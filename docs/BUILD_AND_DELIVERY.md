@@ -1,5 +1,11 @@
 # Windows 构建、验证与交付
 
+## 2026-12-15 · 操纵器拖动与工具键
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-drag-keys-preview) · [验收记录](compatibility/2026-12-15-drag-keys-acceptance.md) · [源码与校验值](compatibility/2026-12-15-drag-keys-preview-snapshot.json)
+
+本版重新编译 Windows x64 原生程序。第一次构建后复现鼠标松开时从原生菜单启动变换无法交接，修正启动事件判断后再次构建并复测。公开回读核对 6534 个文件、156 个指定资源和程序校验值，并重复 5 组窗口检查和跨版本定时恢复。公开包默认 Blender 键位，单独安装的试用目录使用独立偏好。
+
 ## 2026-12-15 · 确认编辑与切换工具
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-handoff-preview) · [验收记录](compatibility/2026-12-15-tool-handoff-acceptance.md) · [源码与校验值](compatibility/2026-12-15-tool-handoff-preview-snapshot.json)

@@ -1,5 +1,7 @@
 # Maya 2026.2 和 AxisMeld 的工具切换对照
 
+> 本页记录 ToolHandoff 预览版。后续 [DragKeys 实测与说明](../development/2026-12-15-drag-keys.md)已更新手柄拖动、按住工具键跨过松手和单点回车的处理。
+
 2026-12-15 · [逐项数据](2026-12-15-maya-tool-comparison.json) · [版本与校验值](2026-12-15-tool-handoff-preview-snapshot.json) · [实现范围](../development/2026-12-15-tool-handoff.md)
 
 **多切割已经落段，或变换手柄已经松开时，直接按下一工具键，两边都保留结果并切换。左键一直按住时，两边的按键处理有差异。** 用户提出的“先 Enter 再切换”适用于仍待提交、可确认的编辑。空闲时向整个窗口送 Enter 会触发其他命令。

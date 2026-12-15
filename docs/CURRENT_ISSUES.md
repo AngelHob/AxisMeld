@@ -1,5 +1,11 @@
 # AxisMeld 当前问题与验收边界
 
+## 2026-12-15 · 操纵器拖动与工具键
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-drag-keys-preview) · [验收记录](compatibility/2026-12-15-drag-keys-acceptance.md) · [源码与校验值](compatibility/2026-12-15-drag-keys-preview-snapshot.json)
+
+[操纵器拖动、菜单启动与单点确认](development/2026-12-15-drag-keys.md)已复测。较早记录中的拖动提前切换与多留一次撤销已修正。Maya 边上单点能拆边，AxisMeld 仍使用原生切割。空闲 Enter 仍是重命名。系统自动连发、平板驱动、第三方模态和真实交付工程待人工复核。默认 FBX 回读诊断沿用原有提示。
+
 ## 2026-12-15 · 确认编辑与切换工具
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-handoff-preview) · [验收记录](compatibility/2026-12-15-tool-handoff-acceptance.md) · [源码与校验值](compatibility/2026-12-15-tool-handoff-preview-snapshot.json)

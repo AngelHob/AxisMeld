@@ -1,5 +1,13 @@
 # AxisMeld 开发接续
 
+## 2026-12-15 · 操纵器拖动与工具键
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-drag-keys-preview) · [验收记录](docs/compatibility/2026-12-15-drag-keys-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-drag-keys-preview-snapshot.json)
+
+- 最新规则见[操纵器拖动与工具键](docs/development/2026-12-15-drag-keys.md)。左键或中键按下并持续控制变换时，点按工具键不中断拖动，松手后不补切。先松手再切换。键盘与菜单启动的预览沿用先确认再切换。不能仅凭最近的鼠标按钮类型或松开确认偏好判断。
+- 多切割有有效切线才写入撤销。单起点不做拆边，空闲回车保留重命名。拖动时机以本版为准，前一版的即时交接记录只作历史对照。
+- 目录 489 项，当前 472 项，历史 17 项。人工标记 47 项，当前 45 项。当前待测 427 项，全表待测 442 项。新增 DK-01～06 保持待测。
+
 ## 2026-12-15 · 确认编辑与切换工具
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-handoff-preview) · [验收记录](docs/compatibility/2026-12-15-tool-handoff-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-tool-handoff-preview-snapshot.json)

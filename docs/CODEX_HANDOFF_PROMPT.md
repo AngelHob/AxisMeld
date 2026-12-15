@@ -5,11 +5,10 @@
 ```text
 请接续开发我的 AxisMeld 项目。默认用中文，结论优先，主动核实并完成有界任务。
 
-2026-12-15 最新 Windows 试用版 axismeld-2026.12.15-tool-handoff-preview 已交付。[下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-handoff-preview)
-先读 docs/compatibility/2026-12-15-tool-handoff-acceptance.md、同目录 2026-12-15-maya-tool-comparison.md 和 docs/development/2026-12-15-tool-handoff.md。
-工具键在窗口管理器内按真实绑定交接。仅在当前编辑待确认时使用其 Enter 语义，空闲 Enter 属于重命名。Maya 在左键拖动中忽略点按，当前 AxisMeld 沿用按下新工具键立即切换。多切割单点不增加拆边算法。
+2026-12-15 最新 Windows 试用版 axismeld-2026.12.15-drag-keys-preview。[下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-drag-keys-preview)
+先读 docs/compatibility/2026-12-15-drag-keys-acceptance.md 与 docs/development/2026-12-15-drag-keys.md。本轮按 Maya 2026.2 校准了拖动期间的工具键。手柄仍由鼠标控制时忽略工具键，松开后重按。菜单和键盘启动的编辑继续允许按新键直接交接。多切割空确认不写撤销，保留原生几何行为和空闲回车重命名。
 保留 Shift＋空格最大化、Ctrl＋空格专注、四模式 Ctrl＋A、Ctrl＋Shift＋A 全选、Q 四向、停留、空白右键、W/E/R 工具侧栏、F2～F6 菜单集。保留菜单平铺、标题栏横向滚动和原生入口。保留子对象等未接入项仍灰显。
-目录 483 项，当前 466 项，历史 17 项。保留 47 项人工标记。当前待测 421 项、全表待测 436 项。新增 TH-01～08 待人工验证。5.4 Alpha 先用项目副本。默认 FBX 静态导入有索引诊断，Legacy 备用通过较早版本的简单样件，未修改导入算法。
+目录 489 项，当前 472 项，历史 17 项。人工标记 47 项。当前待测 427 项、全表待测 442 项。新增 DK-01～06 待人工验证。5.4 Alpha 先用项目副本。默认 FBX 静态导入有索引诊断，Legacy 备用通过较早版本的简单样件，未修改导入算法。
 继续以 UI、交互和 Maya 2026 默认快捷键为优先；新增建模、Skin/Skeleton、UV 算法保持暂停。
 人工维护 tools/testing_site/catalog.json 为权威目录；禁止旧导出器覆盖当前编号和结果。
 前批属性导航、双语和 18px 记录按日期保留为历史；构建源码后允许另有文档提交，以快照 sourceCommit 为包身份。

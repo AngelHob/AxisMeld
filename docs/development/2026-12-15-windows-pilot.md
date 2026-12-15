@@ -64,3 +64,5 @@
 ## 已测的切换时机
 
 [左键与中键拖动](2026-12-15-drag-keys.md)都以松手为确认时机。已经松开手柄后无需再按 Enter，空闲视窗的 Enter 仍然打开 Blender 重命名框。[上版实测](../compatibility/2026-12-15-maya-tool-comparison.md)中拖动被打断和单点确认多占一步撤销的问题已纳入本版回归。
+
+[本版验收](../compatibility/2026-12-15-drag-keys-acceptance.md)记录程序版本、真实菜单复测与文件恢复。

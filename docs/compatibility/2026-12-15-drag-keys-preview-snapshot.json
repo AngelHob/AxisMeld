@@ -1,0 +1,918 @@
+{
+  "status": "STATIC_PACKAGE_PASS",
+  "tag": "axismeld-2026.12.15-drag-keys-preview",
+  "sourceCommit": "79daa736d6a382c7cd03c715e6058bd8e2c435bf",
+  "binarySha256": "429cdb902b33b3f01dc264886b6375d644c32527708349dd9d4f7e47f988b90a",
+  "nativeSourceCommit": "79daa736d6a382c7cd03c715e6058bd8e2c435bf",
+  "previousSourceCommit": "85b1810765452211f6b63117b9cb50f4d750f1eb",
+  "upstreamCommit": "754ebe3c4b4e1402a159df6e1e58823cc93ef887",
+  "archiveBytes": 280195591,
+  "archiveSha256": "99a4aa310add234dc12ea509e3048a56ef77ab92daf413f7da21001d497b6f73",
+  "manifestSha256": "8083330907b433087680bbc28e74c53abf23d03f3143e4fe3d31903f26e15430",
+  "files": 6534,
+  "resources": 156,
+  "resourceFingerprint": "d77e32dbc96f361745b896622b92cb5e98f2f9d31db8623a08b5e101d02a18f6",
+  "evidenceSha256": {
+    "build": "ba6a7bec45ce6f066cb026477504e714cc46ba7be9bca5628a2c296dbb7aebc9",
+    "gui": "10891b2751fadd5fc18a8bee50d3948f6f010654b7e699b9f20f83579b352e0b",
+    "nativeBuildLog": "efa668280c9a077ae84212dd70b545e3d2b7bcb36423d27b0548667baaeca9dd",
+    "nativeInstallLog": "8cdf38cede57dc7f87c6b12c04edb7fdcff298160e8c15086fa39e290b12e967",
+    "previousPackage": "38ec5cc228c6497b838cac58bda1f209dc2929149341be84283f8e951f69168c",
+    "previousManifest": "606afe5ab71df730b1caa98fc9597646733eb09e5c5a037dcfd7aa76737fc7ec"
+  },
+  "auditSha256": {
+    "candidate-static.json": "c68a098c90d72a8cb84e6b4941e59d673aeb37759602a893b698238b002c76fa",
+    "stage-static.json": "ad9e7fa34d57742c86bdae8defae9bf28ef69129669cdeab7ec00000bbef2f07",
+    "extract-static.json": "d504045fb533838d45324252c89f64fa609cf3b17e05699de64c464c07877fb9"
+  },
+  "createdAt": "2026-12-15T09:02:03.697191+00:00",
+  "release": {
+    "status": "PUBLISHED",
+    "tag": "axismeld-2026.12.15-drag-keys-preview",
+    "sourceCommit": "79daa736d6a382c7cd03c715e6058bd8e2c435bf",
+    "nativeSourceCommit": "79daa736d6a382c7cd03c715e6058bd8e2c435bf",
+    "previousSourceCommit": "85b1810765452211f6b63117b9cb50f4d750f1eb",
+    "url": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-drag-keys-preview",
+    "release_id": 482927144,
+    "assets": [
+      {
+        "name": "AxisMeld-2026.12.15-drag-keys-preview-windows-x64.zip",
+        "size": 280195591,
+        "digest": "sha256:99a4aa310add234dc12ea509e3048a56ef77ab92daf413f7da21001d497b6f73",
+        "browser_download_url": "https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.15-drag-keys-preview/AxisMeld-2026.12.15-drag-keys-preview-windows-x64.zip"
+      },
+      {
+        "name": "AxisMeld-2026.12.15-drag-keys-preview-windows-x64.zip.sha256",
+        "size": 120,
+        "digest": "sha256:a3118b2e124eaed3df2e2d513178bc4a81e7ab682889ae8677ffe20664b07c46",
+        "browser_download_url": "https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.15-drag-keys-preview/AxisMeld-2026.12.15-drag-keys-preview-windows-x64.zip.sha256"
+      }
+    ]
+  },
+  "buildInfo": false,
+  "pythonTests": {
+    "component_companion": 4,
+    "component_hotbox": 5,
+    "content_runtime": 5,
+    "context_entries": 4,
+    "context_modeling_hotbox": 12,
+    "creation_hotbox": 10,
+    "history_hotbox": 4,
+    "hotbox_appearance": 6,
+    "hotbox_catalog": 22,
+    "hotbox_geometry_fixture": 9,
+    "hotbox_runtime": 7,
+    "input": 26,
+    "input_audit": 24,
+    "maya_companion_alignment": 4,
+    "maya_hierarchy": 6,
+    "maya_menu_binding": 15,
+    "maya_reference_generator": 12,
+    "maya_root_catalog": 8,
+    "maya_snap_binding": 4,
+    "menubar_actions": 10,
+    "menubar_catalog": 13,
+    "menubar_integration": 7,
+    "menubar_native": 14,
+    "menubar_reference": 11,
+    "menubar_runtime": 14,
+    "menubar_ui": 29,
+    "modeling_cache": 3,
+    "modeling_content": 5,
+    "modeling_registry": 10,
+    "native_modeling_groups": 13,
+    "native_rigging": 17,
+    "object_modeling_composition": 9,
+    "object_modeling_hotbox": 11,
+    "rigging_catalog": 6,
+    "rigging_ui": 7,
+    "skin_weight_plan": 36,
+    "tool_content": 9,
+    "tool_hotbox": 7,
+    "translation_catalog": 8,
+    "workspace_menu_catalog": 14
+  },
+  "blenderRnaTests": {
+    "input": 14,
+    "input_diagnostics": 5,
+    "keymap_ui": 12
+  },
+  "factoryGuiSuites": [
+    "attribute-channel",
+    "context-entries",
+    "context-modeling",
+    "gesture-handoff",
+    "history-hotbox",
+    "hotbox-repost",
+    "knife-return",
+    "maya-content-state",
+    "panel-display",
+    "radial-dwell-release",
+    "release",
+    "temporary-snap",
+    "tool-handoff",
+    "tool-sidebar",
+    "tool-switch",
+    "tools-modifiers",
+    "viewport-menu-keys"
+  ],
+  "extractedGuiSuites": [
+    "knife-return",
+    "tool-switch",
+    "tools-modifiers",
+    "tool-handoff",
+    "gesture-handoff"
+  ],
+  "inputAudit": {
+    "checked": true,
+    "commands_with_default": 66,
+    "bindings_including_aliases": 68,
+    "base_maps": 281,
+    "generated_maps": 282,
+    "protected_maps_checked": 185,
+    "inherited_items": 564,
+    "removed_items": 53,
+    "owned_auxiliary_items": 7
+  },
+  "anonymousArchiveCheck": {
+    "status": "STATIC_RECHECK_PASS",
+    "smokeSuites": [
+      "knife-return",
+      "tool-switch",
+      "tools-modifiers",
+      "tool-handoff",
+      "gesture-handoff"
+    ]
+  },
+  "website": {
+    "url": "https://angelhob.github.io/AxisMeld/",
+    "pagesCommit": "2f13a7a94b14a76f94ecbca8e0bbef420749195f",
+    "byteVerified": true,
+    "recordedAt": "2026-12-15T09:09:03.635182+00:00",
+    "browserChecks": 14,
+    "sha256": {
+      "index.html": "17a02e8ae5c540620de523a3dfeec4fa4198b2a57e10a3a681e363b48a509e76",
+      "app.mjs": "fcdb4c181ab724733fd0f7583d6f2e21c2e04131091dc4f3c01b82d1a7d4e5f9",
+      "styles.css": "368ced53879bbd113aaf1aae63cbd68a3cf22d5aa9c3aca501d5c939f245eb8d",
+      "catalog.json": "f842b6fc67d3b366307a1c26fc3a96d167bed58011ab8ab95d34589ab925ac52",
+      "config.json": "ee2776a760bf11a6cee94d58f367239c565f8e20f152167ae4ee2648c2fa206c",
+      "favicon.svg": "2cca7741a0dede35653d222677e15559e566c8dbab6882229ec6ab7b8f410737"
+    }
+  },
+  "manual": {
+    "total": 489,
+    "current": 472,
+    "history": 17,
+    "testedPreviously": 47,
+    "pendingCurrent": 427,
+    "pendingAll": 442,
+    "new": [
+      "DK-01..DK-06"
+    ]
+  },
+  "nativeMenuTrace": {
+    "mode_count": 22,
+    "header_menu_ids": 58,
+    "header_cases": 156,
+    "host_mode_paths": 14,
+    "original_draw_cases": 448,
+    "inactive_cases": 259,
+    "plain_workspace_headers": 546
+  },
+  "nativeTests": {
+    "ctestGroups": 4,
+    "checks": 152,
+    "extraWindows": [
+      "navigation",
+      "view-lock",
+      "manipulator"
+    ]
+  },
+  "dragChecks": {
+    "sha256": "928f4883d75fb483ae993ad3d0b8953fc314dc4daa967a077c8d9e421b555f6e",
+    "maya": "2026.2",
+    "paired": 72,
+    "nativeMenuCases": 3
+  },
+  "handoff": {
+    "manualPreset": "AxisMeld_Maya_2026",
+    "source": "native undoable 3D View edits",
+    "input": "effective tool and interactive edit bindings",
+    "cases": {
+      "knife-return": [
+        "shortcut Knife -> select_box two quads and single Undo",
+        "K Knife -> move two quads and single Undo",
+        "hotbox Knife -> rotate two quads and single Undo",
+        "shortcut Knife -> scale two quads and single Undo",
+        "shortcut Knife -> poly_build two quads and single Undo",
+        "held Q ring, idle, single point, local undo and Esc leave no empty Undo",
+        "Enter and keypad Enter skip empty cuts but keep a committed segment",
+        "relative-angle R and native Enter",
+        "remapped and disabled Mesh Select shortcut",
+        "Blender preset retains native Knife ownership"
+      ],
+      "tool-switch": [
+        "LEFTMOUSE move E tap continued, switched after release and undone once",
+        "LEFTMOUSE rotate R tap continued, switched after release and undone once",
+        "LEFTMOUSE scale Q tap continued, switched after release and undone once",
+        "LEFTMOUSE move Q hold continued, switched after release and undone once",
+        "MIDDLEMOUSE move E tap continued, switched after release and undone once",
+        "MIDDLEMOUSE rotate R tap continued, switched after release and undone once",
+        "MIDDLEMOUSE scale Q tap continued, switched after release and undone once",
+        "MIDDLEMOUSE move Q hold continued, switched after release and undone once",
+        "LEFTMOUSE rotate W cancel Esc restored the original transform",
+        "LEFTMOUSE move Shift+F18 tap continued, switched after release and undone once",
+        "after mouse release, release_confirm=None -> Q committed and undone once",
+        "after mouse release, release_confirm=True -> Q committed and undone once",
+        "after mouse release, release_confirm=False -> Q committed and undone once",
+        "object transform.trackball -> W committed and undone once",
+        "object transform.rotate -> Q committed and undone once",
+        "object transform.translate -> R committed and undone once",
+        "object transform.resize -> W committed and undone once",
+        "object transform.translate -> E committed and undone once",
+        "continuous W -> E -> R -> Q and three isolated undo/redo steps",
+        "numeric translation -> Q committed and undone once",
+        "full expression retains letter input and Esc cancels",
+        "mesh mesh.bevel -> Q committed and undone once",
+        "mesh mesh.bevel -> E committed and undone once",
+        "mesh transform.translate -> W committed and undone once",
+        "mesh transform.resize -> R committed and undone once",
+        "face mesh.inset -> W committed and undone once",
+        "face mesh.inset -> X committed and undone once",
+        "face mesh.extrude_region_move -> Q committed and undone once",
+        "switching from ring hover creates no cut",
+        "loop cut and slide -> W committed and undone once",
+        "slide VERT -> E committed and undone once",
+        "slide EDGE -> Q committed and undone once",
+        "transform.shrink_fatten -> Q committed and undone once",
+        "transform.edge_crease -> R committed and undone once",
+        "transform.vert_crease -> E committed and undone once"
+      ],
+      "tool-handoff": [
+        "preserved edit for unregistered id",
+        "preserved edit for shadowed binding",
+        "preserved edit for disabled binding",
+        "preserved edit for invalid index",
+        "preserved edit for fallback only",
+        "preserved edit for different editor",
+        "private modal retains keyboard ownership",
+        "F15 F17 axismeld_test.runtime_tool preserved preview and one undo",
+        "F13 F18 builtin.bevel preserved preview and one undo",
+        "F14 F19 builtin.shear preserved preview and one undo",
+        "F13 F20 builtin.spin preserved preview and one undo",
+        "F14 W builtin.move preserved preview and one undo",
+        "translate to native bevel, Esc cancels only bevel, undo restores translation",
+        "point normals RET builtin.select_box corner vectors and one undo",
+        "point normals F17 axismeld_test.runtime_tool corner vectors and one undo",
+        "point normals R builtin.scale corner vectors and one undo",
+        "circle select to K preserves selection and undo",
+        "circle select to direct knife preserves selection and undo",
+        "circle selection retained in object mode and undone once",
+        "raw Enter voxel size edit to W matches Enter and one undo",
+        "object to edit mode separates mode change and transform undo",
+        "curve mode skips unavailable mesh tool, keeps edit on curve tool switch and undoes once",
+        "Blender preset keeps its modal editing behavior"
+      ],
+      "gesture-handoff": [
+        "release reference box-add",
+        "release reference box-sub",
+        "release reference box-middle",
+        "release reference lasso",
+        "release reference bisect",
+        "handoff box-add W Shift False -> False and one undo",
+        "handoff box-sub F16 Shift True -> True and one undo",
+        "handoff box-middle E Shift False -> False and one undo",
+        "handoff box-add F16 Shift False -> True and one undo",
+        "handoff box-sub R Shift True -> False and one undo",
+        "handoff lasso F16 Shift False -> False and one undo",
+        "handoff bisect W Shift False -> False and one undo",
+        "six empty gestures leave selection and undo history intact"
+      ]
+    },
+    "checks": 81
+  },
+  "confirmationPairs": {
+    "exeSha256": "429cdb902b33b3f01dc264886b6375d644c32527708349dd9d4f7e47f988b90a",
+    "groups": {
+      "circle": {
+        "results": {
+          "E": {
+            "checks": {
+              "directUndoRestored": true,
+              "enterUndoRestored": true,
+              "escStable": true,
+              "matchedTargetAndResult": true,
+              "sameKeyDownModal": true,
+              "sameKeyUp": true,
+              "sameMouseRelease": true,
+              "sameUndo": true
+            },
+            "data": {
+              "matrix": [
+                [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              ],
+              "selected": true,
+              "selectionCount": 1
+            },
+            "heldModal": [
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ],
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ]
+            ],
+            "tool": "builtin.rotate"
+          },
+          "Q": {
+            "checks": {
+              "directUndoRestored": true,
+              "enterUndoRestored": true,
+              "escStable": true,
+              "matchedTargetAndResult": true,
+              "sameKeyDownModal": true,
+              "sameKeyUp": true,
+              "sameMouseRelease": true,
+              "sameUndo": true
+            },
+            "data": {
+              "matrix": [
+                [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              ],
+              "selected": true,
+              "selectionCount": 1
+            },
+            "heldModal": [
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ],
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ]
+            ],
+            "tool": "builtin.select_box"
+          },
+          "R": {
+            "checks": {
+              "directUndoRestored": true,
+              "enterUndoRestored": true,
+              "escStable": true,
+              "matchedTargetAndResult": true,
+              "sameKeyDownModal": true,
+              "sameKeyUp": true,
+              "sameMouseRelease": true,
+              "sameUndo": true
+            },
+            "data": {
+              "matrix": [
+                [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              ],
+              "selected": true,
+              "selectionCount": 1
+            },
+            "heldModal": [
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ],
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ]
+            ],
+            "tool": "builtin.scale"
+          },
+          "W": {
+            "checks": {
+              "directUndoRestored": true,
+              "enterUndoRestored": true,
+              "escStable": true,
+              "matchedTargetAndResult": true,
+              "sameKeyDownModal": true,
+              "sameKeyUp": true,
+              "sameMouseRelease": true,
+              "sameUndo": true
+            },
+            "data": {
+              "matrix": [
+                [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              ],
+              "selected": true,
+              "selectionCount": 1
+            },
+            "heldModal": [
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ],
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ]
+            ],
+            "tool": "builtin.move"
+          }
+        },
+        "totals": {
+          "directUndoRestored": 4,
+          "enterUndoRestored": 4,
+          "escStable": 4,
+          "matchedTargetAndResult": 4,
+          "sameKeyDownModal": 4,
+          "sameKeyUp": 4,
+          "sameMouseRelease": 4,
+          "sameUndo": 4
+        }
+      },
+      "segment": {
+        "results": {
+          "E": {
+            "checks": {
+              "directUndoRestored": true,
+              "enterUndoRestored": true,
+              "escStable": true,
+              "matchedTargetAndResult": true,
+              "sameKeyDownModal": true,
+              "sameKeyUp": true,
+              "sameMouseRelease": true,
+              "sameUndo": true
+            },
+            "data": {
+              "area": 16.0,
+              "counts": [
+                6,
+                7,
+                2
+              ],
+              "selection": [
+                6,
+                7,
+                2
+              ]
+            },
+            "heldModal": [
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ],
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ]
+            ],
+            "tool": "builtin.rotate"
+          },
+          "Q": {
+            "checks": {
+              "directUndoRestored": true,
+              "enterUndoRestored": true,
+              "escStable": true,
+              "matchedTargetAndResult": true,
+              "sameKeyDownModal": true,
+              "sameKeyUp": true,
+              "sameMouseRelease": true,
+              "sameUndo": true
+            },
+            "data": {
+              "area": 16.0,
+              "counts": [
+                6,
+                7,
+                2
+              ],
+              "selection": [
+                6,
+                7,
+                2
+              ]
+            },
+            "heldModal": [
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ],
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ]
+            ],
+            "tool": "builtin.select_box"
+          },
+          "R": {
+            "checks": {
+              "directUndoRestored": true,
+              "enterUndoRestored": true,
+              "escStable": true,
+              "matchedTargetAndResult": true,
+              "sameKeyDownModal": true,
+              "sameKeyUp": true,
+              "sameMouseRelease": true,
+              "sameUndo": true
+            },
+            "data": {
+              "area": 16.0,
+              "counts": [
+                6,
+                7,
+                2
+              ],
+              "selection": [
+                6,
+                7,
+                2
+              ]
+            },
+            "heldModal": [
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ],
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ]
+            ],
+            "tool": "builtin.scale"
+          },
+          "W": {
+            "checks": {
+              "directUndoRestored": true,
+              "enterUndoRestored": true,
+              "escStable": true,
+              "matchedTargetAndResult": true,
+              "sameKeyDownModal": true,
+              "sameKeyUp": true,
+              "sameMouseRelease": true,
+              "sameUndo": true
+            },
+            "data": {
+              "area": 16.0,
+              "counts": [
+                6,
+                7,
+                2
+              ],
+              "selection": [
+                6,
+                7,
+                2
+              ]
+            },
+            "heldModal": [
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ],
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ]
+            ],
+            "tool": "builtin.move"
+          }
+        },
+        "totals": {
+          "directUndoRestored": 4,
+          "enterUndoRestored": 4,
+          "escStable": 4,
+          "matchedTargetAndResult": 4,
+          "sameKeyDownModal": 4,
+          "sameKeyUp": 4,
+          "sameMouseRelease": 4,
+          "sameUndo": 4
+        }
+      },
+      "single_point": {
+        "results": {
+          "E": {
+            "checks": {
+              "directUndoRestored": true,
+              "enterUndoRestored": true,
+              "escStable": true,
+              "matchedTargetAndResult": true,
+              "sameKeyDownModal": true,
+              "sameKeyUp": true,
+              "sameMouseRelease": true,
+              "sameUndo": true
+            },
+            "data": {
+              "area": 16.0,
+              "counts": [
+                4,
+                4,
+                1
+              ],
+              "selection": [
+                4,
+                4,
+                1
+              ]
+            },
+            "heldModal": [
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ],
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ]
+            ],
+            "tool": "builtin.rotate"
+          },
+          "Q": {
+            "checks": {
+              "directUndoRestored": true,
+              "enterUndoRestored": true,
+              "escStable": true,
+              "matchedTargetAndResult": true,
+              "sameKeyDownModal": true,
+              "sameKeyUp": true,
+              "sameMouseRelease": true,
+              "sameUndo": true
+            },
+            "data": {
+              "area": 16.0,
+              "counts": [
+                4,
+                4,
+                1
+              ],
+              "selection": [
+                4,
+                4,
+                1
+              ]
+            },
+            "heldModal": [
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ],
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ]
+            ],
+            "tool": "builtin.select_box"
+          },
+          "R": {
+            "checks": {
+              "directUndoRestored": true,
+              "enterUndoRestored": true,
+              "escStable": true,
+              "matchedTargetAndResult": true,
+              "sameKeyDownModal": true,
+              "sameKeyUp": true,
+              "sameMouseRelease": true,
+              "sameUndo": true
+            },
+            "data": {
+              "area": 16.0,
+              "counts": [
+                4,
+                4,
+                1
+              ],
+              "selection": [
+                4,
+                4,
+                1
+              ]
+            },
+            "heldModal": [
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ],
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ]
+            ],
+            "tool": "builtin.scale"
+          },
+          "W": {
+            "checks": {
+              "directUndoRestored": true,
+              "enterUndoRestored": true,
+              "escStable": true,
+              "matchedTargetAndResult": true,
+              "sameKeyDownModal": true,
+              "sameKeyUp": true,
+              "sameMouseRelease": true,
+              "sameUndo": true
+            },
+            "data": {
+              "area": 16.0,
+              "counts": [
+                4,
+                4,
+                1
+              ],
+              "selection": [
+                4,
+                4,
+                1
+              ]
+            },
+            "heldModal": [
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ],
+              [
+                "VIEW3D_OT_axismeld_hotbox"
+              ]
+            ],
+            "tool": "builtin.move"
+          }
+        },
+        "totals": {
+          "directUndoRestored": 4,
+          "enterUndoRestored": 4,
+          "escStable": 4,
+          "matchedTargetAndResult": 4,
+          "sameKeyDownModal": 4,
+          "sameKeyUp": 4,
+          "sameMouseRelease": 4,
+          "sameUndo": 4
+        }
+      }
+    },
+    "measured": 12,
+    "methods": {
+      "all": "Isolated hidden factory GUI, 3D View in orthographic top view. Real wmWindow.event_simulate events. At each preview, either tap the destination directly, or first tap Return. Record key-down, key-up, mouse-up if dragging, Escape, then one Ctrl+Z. No project loaded or saved.",
+      "circle": "Deselect the default scene. Start view3d.select_circle via temporary F13 binding (wait_for_input, radius 32). Left click and release at the default cube origin. Compare selected cube, count and matrix.",
+      "knife": "Single selected quad, vertices (+/-2,+/-2,0), in mesh face edit. Activate with Ctrl+Shift+X. Click left edge midpoint. For a segment also click right edge midpoint. Hover top edge without clicking. Compare connectivity, positions and full selection. For single point, a previous select-all undo step detects spurious new undo entries.",
+      "transform": "Selected default cube. Activate source by W/E/R. Locate a live native handle using axismeld.axis_select.poll. Press left mouse, drag nine times by (+9,+3) pixels in window coordinates. Hold button while tapping destination. Release only after destination key-up. Compare rounded 4x4 world matrix and selection."
+    },
+    "scriptSha256": "89526f976f71090229787c17883124d2d232ae04bdbb2529e53a2d7fdab89ed3",
+    "sources": {
+      "circle-direct.json": "ced0b59c9a9870174b142174cd7e261399d72a23c57a90f2354f2fe5f73c4ddf",
+      "circle-enter.json": "9bf9ee49582a1b899d7df011aff9eaa8a4875f7df3f454d40e9fedbeebf3e042",
+      "knife-direct.json": "c6f37a53ef7abd43b58ce81c68d3aa0ec90a44a1c167b15ce19fd6c66c609da0",
+      "knife-enter.json": "fe1eeb44b4082fb4da0e534d99c38a3fbcf3ad9d812bb8155f025bbfba5d1b59"
+    },
+    "totals": {
+      "directUndoRestored": 12,
+      "enterUndoRestored": 12,
+      "escStable": 12,
+      "matchedTargetAndResult": 12,
+      "sameKeyDownModal": 12,
+      "sameKeyUp": 12,
+      "sameMouseRelease": 12,
+      "sameUndo": 12
+    },
+    "version": "5.4.0 Alpha",
+    "viewport": [
+      1574,
+      896
+    ]
+  },
+  "sameFrame": {
+    "LEFTMOUSE": {
+      "binarySha256": "429cdb902b33b3f01dc264886b6375d644c32527708349dd9d4f7e47f988b90a",
+      "scriptSha256": "b42b7dedf1f7c840b6f424a4cd7b61587c992d33775578aadab88507f5faf291",
+      "group": "LEFTMOUSE",
+      "inputs": {
+        "LEFTMOUSE-tap.json": "fd3d18e8aefb76e8c0d31d2add7181eb486f9e2f7d8b8488acfa7df60bdf6945",
+        "LEFTMOUSE-hold.json": "64aa927bb5b1417b3dda805793ac635a2b0434070124bed4549d3ab7670ffdd6",
+        "LEFTMOUSE-release.json": "e83d5f16bf1173bea0234192300293326746f3f33168e9a4235d109c16c94437",
+        "LEFTMOUSE-control.json": "1eea56e5cd340f77822264fd5a7de2f9d99437b1aa74125f4dba9dcce382e0df"
+      },
+      "passed": true,
+      "cases": {
+        "tap": 12,
+        "hold": 12,
+        "release": 12,
+        "control": 3
+      }
+    },
+    "MIDDLEMOUSE": {
+      "binarySha256": "429cdb902b33b3f01dc264886b6375d644c32527708349dd9d4f7e47f988b90a",
+      "scriptSha256": "b42b7dedf1f7c840b6f424a4cd7b61587c992d33775578aadab88507f5faf291",
+      "group": "MIDDLEMOUSE",
+      "inputs": {
+        "MIDDLEMOUSE-tap.json": "3739cdcfe164725a2b7b8ed06fadb8f08d6104fba53ce67e00aff2a4fb538904",
+        "MIDDLEMOUSE-hold.json": "4cd2c4f8b0bd49d2cb466d18b486e0e10eb640c80dbe53ea714cdd23fc8a144a",
+        "MIDDLEMOUSE-release.json": "e184f7333fb6d156ad00929c1b8cc7983d0a2b1dd4331fa1d9238f5c4299403f",
+        "MIDDLEMOUSE-control.json": "90f611d9578d3c785780f76eede4a69feb23d9cfa2dab6ccb991400dcd279339"
+      },
+      "passed": true,
+      "cases": {
+        "tap": 12,
+        "hold": 12,
+        "release": 12,
+        "control": 3
+      }
+    }
+  },
+  "workflow": {
+    "installation": {
+      "previousBinarySha256": "411498fc373c23c3489a32db849509b454ee5a1708dc4a7ed46ed3e02fe66e3c",
+      "mesh": [
+        103041,
+        102400
+      ],
+      "uvLayers": 2,
+      "linkedObjects": 24,
+      "undoRedo": true,
+      "backupRevision": 1,
+      "manualRevision": 2,
+      "recoveredRevision": 3,
+      "timerSeconds": 60.195,
+      "cleanPreset": "Blender",
+      "reportSha256": "fa8a2b816552fd793e952e194317d36b83543081a0e381713792425a9a4f4715"
+    },
+    "publicCopy": {
+      "previousBinarySha256": "411498fc373c23c3489a32db849509b454ee5a1708dc4a7ed46ed3e02fe66e3c",
+      "mesh": [
+        103041,
+        102400
+      ],
+      "uvLayers": 2,
+      "linkedObjects": 24,
+      "undoRedo": true,
+      "backupRevision": 1,
+      "manualRevision": 2,
+      "recoveredRevision": 3,
+      "timerSeconds": 60.152,
+      "cleanPreset": "Blender",
+      "reportSha256": "ca39e73926200fab4861426678cfc8f0390f3b41357ff5522be312d8054916a1"
+    }
+  }
+}
