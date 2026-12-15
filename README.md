@@ -10,21 +10,24 @@ AxisMeld 官方版本永久免费，不销售软件，不设置付费功能，�
 
 AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、赞助或官方背书关系。Blender、Autodesk 和 Maya 等名称仅用于事实性说明软件基础及兼容目标。
 
-## 当前开发与接续（2026-10-29）
+## 当前版本与开发入口 · 2026-12-15
 
-最新功能分支为 `axismeld/phase-2a`，`axismeld/integration` 尚未合并本批功能。
+**[从现有代码继续开发](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/CONTRIBUTING.md)** · [最新开发分支](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a) · [进度、可领取任务与验收标准](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/ROADMAP.md) · [六个专业的分工](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-15-team-modules.md)
 
-**当前交付：自定义属性参数窗口修复预览。** 版本 `axismeld-2026.10.29-custom-property-preview`；[下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.10.29-custom-property-preview)。 [本批验收](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-10-29-custom-property-acceptance.md) · [集中指纹与验证快照](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-10-29-custom-property-preview-snapshot.json)。
+当前开发在 `axismeld/phase-2a`。请从该分支新建自己的工作分支，提交合并请求时也选择它作为目标。**当前页面位于默认分支 `axismeld/integration`，这里的代码早于 Controls。请从上方链接进入开发分支。** 普通 Python 3.11+ 即可在开发分支根目录运行 `python -B tools/axismeld/quickcheck.py`，先检查菜单分发、模块注册、工具架、场景交换边界、键位及测试目录。拉取和编译步骤见[开发者指南](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/CONTRIBUTING.md)。
 
-继续以 UI、交互和 Maya 2026 默认快捷键为优先；新增建模、Skin/Skeleton、UV 算法保持暂停。 CP-01～CP-05 与原 PN-01～PN-06 继续待人工；物理鼠标操作、物理 F3 搜索、双语和高 DPI 可读性及完整视觉布局仍待人工验收。
+### 试用 Controls 预览
 
-入口：Space → Modify → Add Attribute... / Edit Attribute... / Delete Attribute...。编辑时保留属性类型，Property 下拉重载草稿，首次确认保护原对象来源。
+[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-controls-preview) · [对应功能提交](https://github.com/AngelHob/AxisMeld/commit/bc04af1835c0598fa3c8a70099240751b9a66642) · [校验值和验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-15-controls-acceptance.md) · [键位速查](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-15-windows-pilot.md)
 
-默认 Blender 键位、Layout 和英文；简中在 Preferences → Interface → Language 选择；Maya 流程选择 AxisMeld Maya 2026 键位后进入 Modeling/Rigging。
+将压缩包完整解压到独立可写目录，启动 `blender.exe`。在 Edit → Preferences → Keymap 选择 **AxisMeld Maya 2026**，再点 **Maya** 工作区。简体中文在 Interface → Language 设置。公开包默认保留 Blender 键位和原生工作区。当前使用 Blender 5.4 Alpha 基线，请用工程副本试用。
 
-[修改日志](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/CHANGELOG.md) · [路线图](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/ROADMAP.md) · [接续](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/HANDOFF.md) · [接续提示词](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/CODEX_HANDOFF_PROMPT.md) · [构建交付](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/BUILD_AND_DELIVERY.md) · [公开测试页](https://angelhob.github.io/AxisMeld/)
+- **窗口与工具架**　拖动页签或整组，支持边缘停靠、浮窗和回并。工具架可中键拖入、右键移除、插入分隔线，齿轮可以找回按钮。
+- **视图与操作**　上排菜单、下排图标。用“面板 → Blender 原生视图栏”恢复完整控件。Ctrl+1 在当前视图独立显示物体，编辑模式暂不能单独隔离选中的面。
+- **工具切换**　已落段的多切割可按 Q 确认并切回选择，Esc 取消预览。拖动操纵器时先松鼠标。3D 视窗轻按空格切四视图，长按打开热盒，F2～F6 切换菜单集。
+- **场景交换**　有本机授权 Maya 和 FBX 插件时可导入、导出 .ma 和 .mb。仅导入可信文件，复杂节点和材质可能无法完整往返。3ds Max 暂缓。
 
-前批历史证据：[属性导航验收](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-10-29-property-navigation-acceptance.md) · [双语界面验收](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-10-13-bilingual-ui-acceptance.md)。
+[工作交接](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/HANDOFF.md) · [构建与交付](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/BUILD_AND_DELIVERY.md) · [已知问题](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/CURRENT_ISSUES.md) · [修改日志](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/CHANGELOG.md) · [公开测试页](https://angelhob.github.io/AxisMeld/)
 
 ## AxisMeld project statement
 
