@@ -2410,6 +2410,22 @@
       "isNew": false
     },
     {
+      "id": "AC-03",
+      "title": "用 Ctrl+Shift+A 分别全选对象、网格组件、编辑骨骼和姿态骨骼",
+      "group": "菜单 · Select 选择",
+      "steps": [
+        "在 Maya 键位下准备多个临时对象及多骨骼的骨架，保留隐藏对象和不可选对象。分别在对象、编辑网格、编辑骨架、姿态模式只选一个目标。",
+        "在各模式的 3D 视窗单按 Ctrl+A，核对选区。再按 Ctrl+Shift+A 两次，随后从原生 Select 菜单取消全选。"
+      ],
+      "expected": [
+        "Ctrl+A 只导航属性或通道，已有部分选择不变。Ctrl+Shift+A 全选当前模式可选的对象、组件或骨骼，再按仍保持全选。",
+        "隐藏和禁止选择的目标不被选中，不串到其他选择域。原生取消全选仍可用。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
       "id": "M3-05",
       "title": "Modify：Cube移动、旋转、非均匀缩放后测试Apply、Reset、Origin to Geometry与Origin to Cursor，每次撤销；Ctrl+T激活Universal工具；在Object Relationships→Replace with Active Object Data中明确活动源A和同类型目标B/C，再试混合类型",
       "group": "菜单 · Modify 修改",
@@ -2795,11 +2811,91 @@
         "中英文分别从 Windows 菜单和 F3 找到两入口；在100%/150%缩放和窄窗口检查标签、图标及不可用原因，随后重开 Space/QWER 热盒"
       ],
       "expected": [
-        "文案完整且随语言切换，真实对象名不翻译；原 AE/CB 仍为灰占位。全局栏、Modeling 七根菜单、Views 间隔、18px 伴随列表和持键/取消操作保持"
+        "文案完整且随语言切换，真实对象名不翻译；Space 热盒的 Windows → General Editors 中，Attribute Editor 和 Channel Box / Layer Editor 仍灰显。菜单集内的对应入口见 AC-06。全局栏、Modeling 七根菜单、Views 间隔、18px 伴随列表和持键/取消操作保持"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
       "isNew": false
+    },
+    {
+      "id": "AC-01",
+      "title": "在对象和网格编辑模式用 Ctrl+A 往返属性与通道",
+      "group": "菜单 · Windows 窗口",
+      "steps": [
+        "启用 AxisMeld Maya 2026 键位。在临时场景选中网格，Properties 切到渲染页，关闭 3D 视窗右侧栏。把指针放回视窗内容区，连续三次单按 Ctrl+A，每次查看显示内容。",
+        "进入网格编辑模式，选中部分顶点。先展开右侧栏的 Item 页，再按 Ctrl+A 两次。另在对象模式单按 A。"
+      ],
+      "expected": [
+        "初次显示活动对象的 Object 属性页，再次显示当前视窗的 Item 变换栏，第三次回到属性。Item 已展开时先切回属性。",
+        "编辑模式按相同规则切换，显示当前组件的原生变换控件。模式、选区和几何不变。单按 A 仍将全部内容放入视野。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "AC-02",
+      "title": "在骨架编辑和姿态模式检查活动骨骼与对象属性",
+      "group": "菜单 · Windows 窗口",
+      "steps": [
+        "在 Maya 键位下准备两根骨骼的临时骨架。进入骨架编辑模式，选中一根骨骼，先关闭侧栏，把 Properties 切到渲染页。将指针移回 3D 视窗按 Ctrl+A 两次。",
+        "进入姿态模式，换一根活动骨骼后重复。另在骨架编辑模式使用没有活动骨骼的空骨架，保持骨架对象活动并重复。"
+      ],
+      "expected": [
+        "有活动骨骼时显示当前骨骼的 Bone 属性，再按切到 Item。更换活动骨骼后不会继续显示上一个目标。",
+        "没有活动骨骼时回到骨架的 Object 属性。只切换面板不会选择骨骼、增删骨骼、更改姿态或退出原模式。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "AC-04",
+      "title": "检查固定的 Properties、无属性编辑器及无有效目标",
+      "group": "菜单 · Windows 窗口",
+      "steps": [
+        "在 Maya 键位下准备两个临时网格。把唯一的 Properties 固定到当前对象，按 Ctrl+A 切换。再选择另一个对象并重试。",
+        "在没有 Properties 的临时布局中选中对象，关闭侧栏后按 Ctrl+A。另回到普通布局，取消所有选择后再按 Ctrl+A。"
+      ],
+      "expected": [
+        "固定到同一对象的面板可用，固定到其他对象的面板不被解除固定或替换。没有兼容 Properties 时打开当前视窗 Item，并提示缺少可用的属性编辑器。",
+        "无有效活动选择时不会代选、全选或改动无关面板。全过程不打开新窗口，不拆分或替换编辑器。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "AC-05",
+      "title": "切到通道时检查属性页和搜索条件的恢复范围",
+      "group": "菜单 · Windows 窗口",
+      "steps": [
+        "在 Maya 键位下选中临时网格。关闭 Item，把 Properties 切到渲染页并输入一段可识别的搜索文字。回到视窗按 Ctrl+A 显示属性，再按一次打开 Item。",
+        "重复操作，在显示对象属性后手动切换到其他属性页或修改搜索文字。按 AC-06 的菜单路径选择 Channel Box / Layer Editor 单向打开通道，分别核对手改过的内容。"
+      ],
+      "expected": [
+        "显示对象属性时能看到原生属性。切到通道时，此次导航临时改过且用户未再更改的原始页签和搜索条件可恢复。",
+        "用户后来手动选择的属性页或手改的搜索文字不会被旧记录覆盖。其他编辑器的搜索、固定和页签保持原样。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "AC-06",
+      "title": "从菜单集单向打开属性和通道，对照 Space 热盒同名灰项",
+      "group": "菜单 · Windows 窗口",
+      "steps": [
+        "在 Maya 键位下选中临时网格。打开顶部 Window → Maya Menu Sets → Modeling → Windows → General Editors。连续两次选 Attribute Editor，再连续两次选 Channel Box / Layer Editor。",
+        "在同一目录检查 Blender Object Properties 的两个原生入口。打开 Space 热盒的 Windows → General Editors 对照同名条目。英文与简中各试一次。"
+      ],
+      "expected": [
+        "两个菜单集入口分别明确打开当前对象属性和当前视窗 Item，重复选择不会来回切换。未增加层管理或历史节点界面。",
+        "原生变换和修改器属性入口仍可用。Space 热盒中的 Attribute Editor 与 Channel Box / Layer Editor 仍为灰项。真实对象名称不随界面语言改变。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
     },
     {
       "id": "MT-08",
@@ -5727,6 +5823,22 @@
       "isNew": true
     },
     {
+      "id": "AC-08",
+      "title": "检查侧栏折叠、工具页、跨视窗隔离和撤销",
+      "group": "通用 · 跨入口操作与回归",
+      "steps": [
+        "在 Maya 键位下打开两个窗口，其中一个包含两个 3D 视窗。将一个视窗的右侧栏缩至只剩页签，选中临时对象，用 W 移动一次并确认。记录另一个窗口的属性页和侧栏。",
+        "在折叠侧栏的视窗用 Ctrl+A 切到 Item，再切回属性，随后撤销一次。分别用 W、E、R 热盒打开工具选项，再切回属性。另在切换期间快速移到另一视窗或更换活动对象。"
+      ],
+      "expected": [
+        "Item 可从折叠状态展开。切回属性不会关闭用户手动选择的其他侧栏页。工具页和原有工具选项仍能打开。",
+        "延迟展开不会误改其他视窗或新目标，另一个窗口的属性页与侧栏保持原状。仅导航面板不写入场景撤销栈，一次撤销可还原之前的移动。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
       "id": "S-06",
       "title": "重载个人配置或重启预览程序，确认外观/改键",
       "group": "通用 · 改键、配置与输入隔离",
@@ -5884,6 +5996,22 @@
       "expected": [
         "图像显示比例依次变为 50%、25%、12.5%。文件浏览器仍可进入重命名，取消后文件名不变。这些操作不切换 3D 视窗菜单集。",
         "默认 Blender 键位保留 F3 菜单搜索和 F4 文件菜单，均不触发 Maya 菜单集。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "AC-07",
+      "title": "检查改绑、禁用、默认 Blender 键位与非目标模式",
+      "group": "通用 · 改键、配置与输入隔离",
+      "steps": [
+        "用独立配置启用 Maya 键位。在首选项键位设置中搜索属性与通道切换，核对四种模式。将对象模式的绑定临时换到无冲突的键，测试旧键和新键。再禁用、复测并恢复。",
+        "对照改动前的行为，在曲线编辑模式、带姿态骨架的权重绘制模式和文本编辑器分别测试 Ctrl+A 与 Ctrl+Shift+A。最后切到默认 Blender 键位，在对象模式按 Ctrl+A，再按 Esc 取消。"
+      ],
+      "expected": [
+        "改绑后新键可切换，旧键不再触发该切换。禁用后新键也不再触发。恢复后 Ctrl+A 正常，Ctrl+Shift+A 全选仍可用。",
+        "其他模式和编辑器按原生键位处理，权重绘制不会因借用姿态键图而切换属性或误选骨骼。默认 Blender 的 Ctrl+A 仍打开应用变换菜单。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
