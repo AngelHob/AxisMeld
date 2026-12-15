@@ -62,6 +62,32 @@
   },
   "maya_actions": [
     {
+      "commands": ["view.swap_attribute_channel"],
+      "identity": "ShowAttributeEditorOrChannelBox",
+      "inputs": [
+        {
+          "input": "Ctrl+A",
+          "event": {"type": "A", "value": "PRESS", "ctrl": true},
+          "release": "",
+          "source": ["hotkeys:264", "named-commands:1221", "runtime:21239"]
+        }
+      ],
+      "notes": "The Maya command opens Attribute Editor or swaps to Channel Box. AxisMeld uses Properties and the Item sidebar."
+    },
+    {
+      "commands": ["selection.select_all"],
+      "identity": "SelectAll",
+      "inputs": [
+        {
+          "input": "Ctrl+Shift+A",
+          "event": {"type": "A", "value": "PRESS", "ctrl": true, "shift": true},
+          "release": "",
+          "source": ["hotkeys:63", "named-commands:219", "named-commands:270", "runtime:1679"]
+        }
+      ],
+      "notes": "The uppercase A in the Windows Maya key definition includes Shift. Native Blender selection respects mode and bone visibility."
+    },
+    {
       "commands": [
         "view.menu_set_modeling"
       ],
@@ -746,6 +772,12 @@
       ],
       "decision": "Preserve native painting-tool keymaps outside the modeling input scope.",
       "reason": "The eight Alt mouse primitive bindings are native drawing inputs, not redundant Maya modeling navigation definitions."
+    },
+    {
+      "id": "attribute-channel-selection",
+      "inputs": ["Ctrl+A", "Ctrl+Shift+A"],
+      "decision": "Swap the property and channel views or select all in Object, Mesh Edit, Armature Edit and Pose. Keep Select > None for deselection.",
+      "reason": "Weight Paint can activate the Pose keymap. Its original selection and deselection bindings stay after the two mode-guarded shortcuts."
     },
     {
       "id": "viewport-menu-sets",

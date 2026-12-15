@@ -95,12 +95,24 @@ class KeymapUILabelTests(unittest.TestCase):
     def test_semantic_commands_draw_the_central_label(self):
         item = self.item()
         menu_set = self.item(operator='axismeld.menu_set', key='F2')
+        swap = self.item(operator='axismeld.swap_attribute_channel', key='A', ctrl=True)
         self.assertEqual(item.name, 'AxisMeld Workflow Command')
         for command in COMMANDS.values():
             with self.subTest(command=command.id):
                 entry = menu_set if command.id in MENU_SET_COMMANDS else item
+                if command.id == 'view.swap_attribute_channel':
+                    entry = swap
                 entry.properties.command = command.id
                 self.assertIn(command.label, self.draw(entry).labels())
+
+    def test_attribute_channel_and_bone_selection_are_searchable(self):
+        swap = self.item('view.swap_attribute_channel', operator='axismeld.swap_attribute_channel', key='A', ctrl=True)
+        bones = self.item('selection.select_all', operator='axismeld.select_all_bones', key='A', ctrl=True, shift=True)
+        self.assertEqual(self.filtered('channel box')[1], [swap])
+        self.assertIn('Select All', self.draw(bones).labels())
+        self.assertEqual(self.filtered('select all')[1], [bones])
+        bones.properties.command = 'transform.move'
+        self.assertNotIn('Move Tool', self.draw(bones).labels())
 
     def test_menu_set_names_use_the_dedicated_operator_in_search(self):
         item = self.item('view.menu_set_rigging', operator='axismeld.menu_set', key='F3')

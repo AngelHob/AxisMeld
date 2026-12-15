@@ -57,7 +57,8 @@ class HotboxCatalogTest(unittest.TestCase):
         expected = ('selection.select_all', 'selection.grow', 'selection.shrink')
         expected_differences = {
             'selection.select_all':
-                'Selects eligible objects or mesh components using Blender context; Maya DAG/UFE rules are not reproduced.',
+                'Blender selects eligible objects, mesh components, edit bones or pose bones. '
+                'Maya DAG/UFE rules are not reproduced.',
             'selection.grow':
                 'Uses Blender native topology traversal; Maya GrowPolygonSelectionRegion equivalence is not claimed.',
             'selection.shrink':

@@ -31,6 +31,55 @@ class InputAuditTest(unittest.TestCase):
     def report(self):
         return self.audit.build_report(base=self.base, generated=self.generated)
 
+    def test_attribute_and_select_chords_are_confined_to_four_mode_maps(self):
+        targets = ['Armature', 'Mesh', 'Object Mode', 'Pose']
+        report = self.report()
+        for command, label in (('view.swap_attribute_channel', 'Ctrl+A'), ('selection.select_all', 'Ctrl+Shift+A')):
+            row, = [r for r in report['bindings'] if r['command'] == command]
+            self.assertEqual(row['input'], label)
+            self.assertEqual(row['placements'], targets)
+            self.assertEqual(row['reference_comparison'], 'same_event_definition')
+            for item in row['placement_details']:
+                expected = ('axismeld.swap_attribute_channel' if command.startswith('view.') else
+                            'axismeld.select_all_bones' if item['map'] in {'Armature', 'Pose'} else 'axismeld.command')
+                self.assertEqual(item['operator'], expected)
+                self.assertEqual(item['context'], {'space_type': 'EMPTY', 'region_type': 'WINDOW'})
+        def chords(data):
+            return [(name, item) for name, _, content in data if name not in targets for item in content['items']
+                    if item[1]['type'] == 'A' and item[1].get('ctrl')]
+        self.assertEqual(chords(self.generated), chords(self.base))
+        native_pose = next(c['items'] for n, _, c in self.base if n == 'Pose')
+        pose = next(c['items'] for n, _, c in self.generated if n == 'Pose')
+        self.assertEqual(pose[2:], native_pose)
+        self.assertEqual({item[0] for item in pose[:2]}, {'axismeld.swap_attribute_channel', 'axismeld.select_all_bones'})
+
+    def test_pose_fallback_order_and_extra_armature_changes_fail_audit(self):
+        pose = next(c['items'] for n, _, c in self.generated if n == 'Pose')
+        native = next(item for item in pose if item[0] == 'pose.select_all' and not item[1].get('shift'))
+        pose.remove(native)
+        pose.insert(0, native)
+        armature = next(c['items'] for n, _, c in self.generated if n == 'Armature')
+        armature.append(('wm.other', {'type': 'F21', 'value': 'PRESS'}, None))
+        errors = self.report()['errors']
+        self.assertTrue(any('Pose' in error for error in errors), errors)
+        self.assertTrue(any('Armature' in error for error in errors), errors)
+
+    def test_profile_releases_both_original_inputs_when_rebound_or_disabled(self):
+        bindings = self.audit.baseline_bindings()
+        bindings['view.swap_attribute_channel'] = {'type': 'F13', 'value': 'PRESS'}
+        bindings['selection.select_all'] = None
+        generated = self.audit.generate_keymaps(self.base, bindings)
+        for name in ('Object Mode', 'Mesh', 'Armature', 'Pose'):
+            original = next(c['items'] for n, _, c in self.base if n == name)
+            original = [item for item in original if item[1]['type'] == 'A' and item[1].get('ctrl')]
+            self.assertEqual(len(original), 2)
+            for maps in (generated, self.audit.generate_keymaps(generated, bindings)):
+                items = next(c['items'] for n, _, c in maps if n == name)
+                self.assertEqual([item for item in items if item[1]['type'] == 'A' and item[1].get('ctrl')], original)
+                self.assertEqual([item[1] for item in items if self.audit.command_id(item) == 'view.swap_attribute_channel'],
+                                 [bindings['view.swap_attribute_channel']])
+                self.assertFalse(any(self.audit.command_id(item) == 'selection.select_all' for item in items))
+
     def test_menu_sets_replace_only_the_four_old_views_and_have_vendor_evidence(self):
         report = self.report()
         rows = [r for r in report['bindings'] if r['command'].startswith('view.menu_set_')]

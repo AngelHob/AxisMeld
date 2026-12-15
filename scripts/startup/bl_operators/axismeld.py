@@ -23,6 +23,28 @@ from axismeld.history_hotbox import HISTORY_TRIGGER
 from axismeld import property_navigation, translations
 
 
+class AXISMELD_OT_swap_attribute_channel(Operator):
+    bl_idname = 'axismeld.swap_attribute_channel'
+    bl_label = 'Swap Attribute Editor and Channel Box'
+    bl_description = 'Switch between active object or bone properties and the 3D View Item sidebar'
+    bl_options = {'INTERNAL'}
+
+    command: StringProperty(name='Semantic command', default='view.swap_attribute_channel',
+                            options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return property_navigation.swap_context(context)
+
+    def execute(self, context):
+        if self.command != 'view.swap_attribute_channel':
+            return {'CANCELLED'}
+        result, notice = property_navigation.switch_panel(context)
+        if notice:
+            self.report({'INFO'}, translations.iface(notice))
+        return result
+
+
 class AXISMELD_OT_object_transform_properties(Operator):
     bl_idname = 'axismeld.object_transform_properties'
     bl_label = 'Object Transform Properties'
@@ -56,6 +78,24 @@ class AXISMELD_OT_modifier_properties(Operator):
 
     def execute(self, context):
         return property_navigation.run(context, 'MODIFIER')
+
+
+class AXISMELD_OT_select_all_bones(Operator):
+    bl_idname = 'axismeld.select_all_bones'
+    bl_label = 'Select All Bones'
+    bl_options = {'INTERNAL'}
+
+    command: StringProperty(name='Semantic command', default='selection.select_all', options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        # The Pose keymap can be live in Weight Paint, where the native entries must still work.
+        return context.mode in {'EDIT_ARMATURE', 'POSE'} and adapter.available(context, 'selection.select_all')[0]
+
+    def execute(self, context):
+        if self.command != 'selection.select_all':
+            return {'CANCELLED'}
+        return adapter.run(context, self.command, invoke=False)
 
 
 class AXISMELD_OT_command(Operator):
@@ -348,8 +388,9 @@ class AXISMELD_Preferences(KeyConfigPreferences):
             layout.label(text=message, icon='ERROR')
 
 
-classes = (AXISMELD_OT_object_transform_properties, AXISMELD_OT_modifier_properties,
-           AXISMELD_OT_command, AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch,
+classes = (AXISMELD_OT_swap_attribute_channel,
+           AXISMELD_OT_object_transform_properties, AXISMELD_OT_modifier_properties,
+           AXISMELD_OT_select_all_bones, AXISMELD_OT_command, AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch,
            AXISMELD_OT_hotbox_setting, AXISMELD_OT_hotbox_refresh, AXISMELD_OT_hotbox_reset_appearance,
            *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
            *object_modeling_ops.classes, *skin_weight_ops.classes, *edit_preselection.classes)
@@ -359,6 +400,7 @@ def register():
     from bpy.utils import register_class
     from axismeld import translations
     translations.register()
+    bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(property_navigation.clear_navigation))
     register_class(AXISMELD_Preferences)
     WindowManager.axismeld_hotbox_snapshot = StringProperty(
         name='AxisMeld Hotbox Snapshot', options={'HIDDEN', 'SKIP_SAVE'})
@@ -369,4 +411,6 @@ def unregister():
     from axismeld import translations
     unregister_class(AXISMELD_Preferences)
     del WindowManager.axismeld_hotbox_snapshot
+    bpy.app.handlers.load_pre.remove(property_navigation.clear_navigation)
+    property_navigation.clear_navigation()
     translations.unregister()

@@ -33,6 +33,10 @@ NATIVE_BINDINGS = {
     'PreferencesWindow': 'windows.preferences', 'OutputWindow': 'windows.console',
     'RenderIntoNewWindow': 'render.image', 'RenderViewWindow': 'render.view_render',
 }
+_PANEL_ROWS = {
+    'maya.common.windows.general_editors.attribute_editor': 'properties.attribute',
+    'maya.common.windows.general_editors.channel_box_layer_editor': 'properties.channel',
+}
 ACTION_BINDINGS = {
     value['maya_command']: key for key, value in ACTIONS.items() if value.get('maya_command')
 }
@@ -317,7 +321,11 @@ def build_menubar():
         if reference['kind'] not in {'menu', 'separator'}:
             command, reason = _binding(reference, root_id, candidates)
             result.update(kind='command' if command else 'disabled', command=command, reason=reason)
-            if identity in NATIVE_BINDINGS:
+            if reference['id'] in _PANEL_ROWS:
+                key = _PANEL_ROWS[reference['id']]
+                result.update(kind='action', action_key=key, icon=ACTIONS[key]['icon'],
+                              reason=ACTIONS[key]['reason'])
+            elif identity in NATIVE_BINDINGS:
                 result.update(kind='native', native_key=NATIVE_BINDINGS[identity],
                               reason='Uses the corresponding native Blender operation and file format')
             elif identity in ACTION_BINDINGS:

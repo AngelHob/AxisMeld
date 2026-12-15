@@ -37,8 +37,11 @@ REFERENCE = 'docs/maya-mapping/2026-09-14-m3-modeling-coverage.json'
 INPUT_REFERENCE = 'docs/reference/2026-10-11-input-reference.json'
 MODE_MAPS = {'OBJECT': 'Object Mode', 'EDIT_MESH': 'Mesh', 'EDIT_CURVE': 'Curve',
              'EDIT_SURFACE': 'Curve', 'EDIT_LATTICE': 'Lattice'}
-AUDIT_MAPS = {'Object Mode', 'Mesh', 'Curve', 'Lattice', 'Object Non-modal',
+AUDIT_MAPS = {'Object Mode', 'Mesh', 'Armature', 'Pose', 'Curve', 'Lattice', 'Object Non-modal',
               '3D View', '3D View Generic', 'AxisMeld Hotbox', 'Window', 'Screen', 'Frames'}
+SEMANTIC_OPERATORS = {'axismeld.command', 'axismeld.menu_set', 'axismeld.swap_attribute_channel',
+                      'axismeld.select_all_bones'}
+FOUR_MODE_INPUTS = {'view.swap_attribute_channel', 'selection.select_all'}
 KEY_LABELS = {'SPACE': 'Space', 'LEFTMOUSE': 'LMB', 'MIDDLEMOUSE': 'MMB', 'RIGHTMOUSE': 'RMB',
               'DEL': 'Delete', 'PERIOD': '.', 'COMMA': ',', 'ONE': '1', 'TWO': '2', 'THREE': '3',
               'FOUR': '4', 'FIVE': '5', 'LEFT_ARROW': 'Left', 'RIGHT_ARROW': 'Right'}
@@ -90,7 +93,7 @@ def load_input_reference():
 
 def command_id(item):
     operator, _event, properties = item
-    if operator in {'axismeld.command', 'axismeld.menu_set'}:
+    if operator in SEMANTIC_OPERATORS:
         return dict((properties or {}).get('properties', ())).get('command')
     return None
 
@@ -108,6 +111,8 @@ def input_label(event):
 
 
 def targets(command):
+    if command in FOUR_MODE_INPUTS:
+        return ['Armature', 'Mesh', 'Object Mode', 'Pose']
     if command == 'hotbox.open':
         return ['AxisMeld Hotbox']
     if command in SPECS:
@@ -145,6 +150,10 @@ def references_for(command, reference, input_reference):
 
 
 def interaction(command):
+    if command == 'view.swap_attribute_channel':
+        return 'Ctrl+A switches Properties and the Item sidebar in Object, Mesh Edit, Armature Edit and Pose.'
+    if command == 'selection.select_all':
+        return 'Ctrl+Shift+A selects eligible objects, mesh components or bones. Pose retains native Weight Paint fallbacks.'
     if command in MENU_SET_COMMANDS:
         return 'PRESS in the 3D View selects a Maya menu set for this session. View and workspace stay unchanged.'
     if command in {'tool.select', 'transform.move', 'transform.rotate', 'transform.scale'}:
@@ -188,6 +197,10 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
                 observed.append((identifier, event_signature(item[1]), name))
                 details.append((identifier, event_signature(item[1]), record))
                 operator = 'axismeld.menu_set' if identifier in MENU_SET_COMMANDS else 'axismeld.command'
+                if identifier == 'view.swap_attribute_channel':
+                    operator = 'axismeld.swap_attribute_channel'
+                elif identifier == 'selection.select_all' and name in {'Armature', 'Pose'}:
+                    operator = 'axismeld.select_all_bones'
                 if item[0] != operator:
                     errors.append(f'operator mismatch: {identifier} / {name} / {item[0]}')
                 if args != expected_contexts.get(name):
@@ -196,12 +209,14 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
                     errors.append(f'properties mismatch: {identifier} / {name}')
             elif item[0].startswith('axismeld.'):
                 auxiliary.append(record | {'status': 'axismeld_owned_auxiliary'})
-                if item[0] in {'axismeld.command', 'axismeld.menu_set'}:
+                if item[0] in SEMANTIC_OPERATORS:
                     errors.append(f'missing command property: {name}')
             elif name in AUDIT_MAPS or name.startswith('3D View Tool:'):
                 inherited.append(record | {'status': 'native_inherited_not_maya_verified'})
                 if name == '3D View' and any(overlaps(item[1], bindings[key]) for key in MENU_SET_COMMANDS):
                     errors.append(f'menu set conflict: {input_label(item[1])} / {name} / {item[0]}')
+                if name in {'Object Mode', 'Mesh'} and any(overlaps(item[1], bindings[key]) for key in FOUR_MODE_INPUTS):
+                    errors.append(f'selection conflict: {input_label(item[1])} / {name} / {item[0]}')
     counts = Counter(observed)
     expected = set()
     for command, event in binding_events(bindings):
@@ -239,7 +254,18 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
         current = generated_maps.get((name, tuple(sorted(args.items()))))
         allowed = (modeling_keymap(name, args) or
                    (name in {'Curve', 'Lattice', 'Generic Gizmo Maybe Drag'} and not args.get('modal')))
-        if not allowed:
+        if name in {'Armature', 'Pose'} and args == {'space_type': 'EMPTY', 'region_type': 'WINDOW'}:
+            items = current['items'] if current else []
+            if name == 'Pose':
+                # Poll can also enable this keymap in Weight Paint. The original fallback must come second.
+                if {command_id(item) for item in items[:2]} != FOUR_MODE_INPUTS or items[2:] != content['items']:
+                    errors.append('Pose native fallback changed or precedes a dedicated operator')
+            else:
+                native = [item for item in content['items'] if not any(
+                    overlaps(item[1], bindings[key]) for key in FOUR_MODE_INPUTS)]
+                if [item for item in items if command_id(item) not in FOUR_MODE_INPUTS] != native:
+                    errors.append('Armature map changed outside the two supported inputs')
+        elif not allowed:
             protected += 1
             if current != content:
                 errors.append(f'protected map changed: {name}')
@@ -275,6 +301,7 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
             'native_boundaries': input_reference['native_boundaries'],
             'inherited': inherited, 'owned_auxiliary': auxiliary, 'removed': removed, 'errors': errors,
             'review_notes': [
+                'Two Pose items take priority only in Pose mode. Keep both native selection items for Weight Paint.',
                 'Same-map RMB native fallback and Shift+RMB create/model dispatch are intentional; verify runtime predicates.',
                 'Shared Frames Space and mode/3D View overlaps need handler order and poll; equality is not proof of a bug.',
                 'Alt+LMB DOUBLE_CLICK edgering_select is removed by current PRESS ownership; requires modal event verification.',

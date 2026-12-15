@@ -22,6 +22,16 @@ def profile(**bindings):
 
 
 class ProfilesTest(unittest.TestCase):
+    def test_attribute_channel_input_uses_its_own_modifier_combination(self):
+        bindings = baseline_bindings()
+        for command, ctrl, shift in (('view.frame_all', False, False), ('display.frame_all_panes', False, True),
+                                     ('view.swap_attribute_channel', True, False), ('selection.select_all', True, True)):
+            self.assertEqual(bindings[command], {'type': 'A', 'value': 'PRESS', 'ctrl': ctrl, 'shift': shift,
+                                                  'alt': False, 'oskey': False})
+        resolved = resolve_profiles([('user', profile(**{'view.swap_attribute_channel': bindings['selection.select_all']}))])
+        self.assertEqual(resolved.bindings, bindings)
+        self.assertIn('conflict', resolved.diagnostics[0])
+
     def test_menu_sets_are_named_semantic_commands_with_normal_profile_conflicts(self):
         from axismeld.commands import MENU_SET_COMMANDS
         names = ('Modeling', 'Rigging', 'Animation', 'FX', 'Rendering')
@@ -257,6 +267,16 @@ class KeymapTest(unittest.TestCase):
 
 
 class AddonConflictTest(unittest.TestCase):
+    def test_armature_profiles_share_only_the_two_targeted_chords(self):
+        for keymap in ('Armature', 'Pose', 'Mesh', 'Object Mode'):
+            for shift, command in ((False, 'view.swap_attribute_channel'), (True, 'selection.select_all')):
+                addon = self.addon(keymap, {'type': 'A', 'ctrl': True, 'shift': shift})
+                self.assertEqual(addon_conflicts(addon, baseline_bindings()),
+                                 [f'Addon {keymap}: addon.example overlaps {command}'])
+        for keymap in ('Curve', 'Lattice', 'Weight Paint', 'Text'):
+            self.assertFalse(addon_conflicts(self.addon(keymap, {'type': 'A', 'ctrl': True}), baseline_bindings()))
+        self.assertFalse(addon_conflicts(self.addon('Pose', {'type': 'W'}), baseline_bindings()))
+
     def test_menu_set_reports_view_addons_without_changing_other_editors(self):
         addon = self.addon('3D View', {'type': 'F3'})
         before = copy.deepcopy(addon)

@@ -8,6 +8,8 @@ from . import menubar_runtime
 _MODIFIER_TYPES = frozenset({'EMPTY', 'MESH', 'CURVE', 'FONT', 'SURFACE', 'LATTICE',
                              'GREASEPENCIL', 'CURVES', 'POINTCLOUD', 'VOLUME'})
 REASONS = {
+    'mode': 'Use a 3D View in Object, Edit Mesh, Edit Armature or Pose mode',
+    'channel_only': 'Showing Item channels because there is no compatible Properties editor in this window',
     'target': 'Unknown property navigation target',
     'background': 'Property navigation requires the graphical application',
     'source': 'Property navigation requires a live 3D viewport in the source window',
@@ -64,23 +66,27 @@ def available(context, target):
 
 def run(context, target):
     """Change only a compatible editor's tab/search, restoring both on failure."""
-    import bpy
     try:
         plan, _reason = _plan(context, target)
         if plan is None:
             return {'CANCELLED'}
         source, area = plan
-        space = area.spaces.active
-        previous_context, previous_search = space.context, space.search_filter
+        return _set_tab(source, area, target)
     except _ERRORS:
         return {'CANCELLED'}
+
+
+def _set_tab(source, area, target, search=''):
+    import bpy
+    space = area.spaces.active
+    previous_context, previous_search = space.context, space.search_filter
     try:
         with bpy.context.temp_override(window=source.window, area=area,
                                        region=menubar_runtime._regions(area)[0],
                                        scene=source.scene, view_layer=source.view_layer):
             space.context = target
-            space.search_filter = ''
-            if space.context != target or space.search_filter:
+            space.search_filter = search
+            if space.context != target or space.search_filter != search:
                 raise RuntimeError('Properties navigation did not apply')
         return {'FINISHED'}
     except _ERRORS:
@@ -92,3 +98,159 @@ def run(context, target):
             except _ERRORS:
                 pass
         return {'CANCELLED'}
+
+
+# Transient UI only. Never hold RNA objects across redraws, file loads or window closure.
+_return_tabs = {}
+_pending = {}
+
+
+def clear_navigation(*_args):
+    _return_tabs.clear()
+    _pending.clear()
+
+
+def swap_context(context):
+    from .commands import PRESET_NAME
+    return (getattr(context.area, 'type', '') == 'VIEW_3D' and
+            getattr(context.region, 'type', '') == 'WINDOW' and
+            context.mode in {'OBJECT', 'EDIT_MESH', 'EDIT_ARMATURE', 'POSE'} and
+            getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME)
+
+
+def _panel_plan(context):
+    if not swap_context(context):
+        return None, REASONS['mode']
+    # Reuse the same source, pin and active selection checks as Object Properties.
+    plan, reason = _plan(context, 'OBJECT')
+    if plan is None and reason != REASONS['editor']:
+        return None, reason
+    sidebar = next((r for r in context.area.regions if r.type == 'UI'), None)
+    if sidebar is None:
+        return None, REASONS['source']
+    target = ('BONE' if context.mode in {'EDIT_ARMATURE', 'POSE'} and context.active_bone
+              else 'OBJECT')
+    return (plan, sidebar, target), ''
+
+
+def panel_available(context, destination):
+    try:
+        panels, reason = _panel_plan(context)
+        if panels is None:
+            return False, reason
+        if destination == 'ATTRIBUTE' and panels[0] is None:
+            return False, REASONS['editor']
+        return destination in {'ATTRIBUTE', 'CHANNEL'}, ''
+    except _ERRORS:
+        return False, REASONS['unavailable']
+
+
+def _item_open(context, sidebar):
+    if not context.space_data.show_region_ui or sidebar.width <= 1:
+        return False
+    # A collapsed strip still reports the active tab, but contains no channels.
+    prefs = context.preferences
+    limit = 32 if prefs.system.show_panel_tabs_compact else 26
+    return (sidebar.width > round(limit * prefs.system.ui_scale) and
+            sidebar.active_panel_category == 'Item')
+
+
+def _activate_item(area, sidebar):
+    if sidebar.width <= 1 or sidebar.is_property_readonly('active_panel_category'):
+        return False
+    try:
+        sidebar.active_panel_category = 'Item'
+    except TypeError:  # The dynamic enum is rebuilt during the first visible panel draw.
+        return False
+    area.tag_redraw()
+    return True
+
+
+def _reveal_channel(context, sidebar, key):
+    import bpy
+    context.space_data.show_region_ui = True  # Native setter also expands a tabs-only strip.
+    context.area.tag_redraw()
+    if _activate_item(context.area, sidebar):
+        return
+
+    # A never-drawn sidebar has no category enum yet. A newer request supersedes
+    # this one. Re-resolve the captured window and area instead of using focus.
+    token = menubar_runtime.source_token(context)
+    owner = context.active_object.session_uid
+    mode = context.mode
+    ticket = object()
+    _pending[key] = ticket
+    attempts = 0
+
+    def after_draw():
+        nonlocal attempts
+        if _pending.get(key) is not ticket:
+            return None
+        attempts += 1
+        try:
+            window = next((w for w in bpy.context.window_manager.windows if w.as_pointer() == key[0]), None)
+            if window is not None:
+                with bpy.context.temp_override(window=window):
+                    source = menubar_runtime._from_token(bpy.context, token, True)
+                if source is not None and source.area.spaces.active.as_pointer() == key[2]:
+                    with menubar_runtime._override(source):
+                        ctx = bpy.context
+                        if (swap_context(ctx) and ctx.mode == mode and ctx.space_data.show_region_ui and
+                                ctx.active_object and ctx.active_object.session_uid == owner):
+                            ui = next(r for r in ctx.area.regions if r.type == 'UI')
+                            if not _activate_item(ctx.area, ui) and attempts < 20:
+                                return .025
+        except _ERRORS + (StopIteration,):
+            pass
+        _pending.pop(key, None)
+        return None
+
+    bpy.app.timers.register(after_draw, first_interval=.025)
+
+
+def switch_panel(context, destination='SWAP'):
+    """Switch existing UI only. Return a non-empty notice for the Item-only fallback."""
+    try:
+        panels, reason = _panel_plan(context)
+        if panels is None:
+            return {'CANCELLED'}, reason
+        plan, sidebar, target = panels
+        key = (context.window.as_pointer(), context.area.as_pointer(), context.space_data.as_pointer())
+        pending = _pending.pop(key, None) is not None
+        item = pending or _item_open(context, sidebar)
+        if plan is None:
+            if destination == 'ATTRIBUTE':
+                return {'CANCELLED'}, REASONS['editor']
+            _reveal_channel(context, sidebar, key)
+            return {'FINISHED'}, REASONS['channel_only'] if destination == 'SWAP' else ''
+
+        source, area = plan
+        properties = area.spaces.active
+        identity = (properties.as_pointer(), context.active_object.session_uid,
+                    menubar_runtime._id(properties.pin_id), properties.use_pin_id)
+        current = properties.context, properties.search_filter
+        if destination == 'SWAP':
+            destination = 'CHANNEL' if not item and current == (target, '') else 'ATTRIBUTE'
+
+        saved = _return_tabs.pop(key, None)
+        if destination == 'ATTRIBUTE':
+            if current != (target, ''):
+                if 'FINISHED' not in _set_tab(source, area, target):
+                    return {'CANCELLED'}, REASONS['unavailable']
+                _return_tabs[key] = identity, target, current
+            elif saved and saved[:2] == (identity, target):
+                _return_tabs[key] = saved
+            if item:
+                context.space_data.show_region_ui = False
+            return {'FINISHED'}, ''
+
+        if destination == 'CHANNEL':
+            _reveal_channel(context, sidebar, key)
+            # Restore only our own change. A pin, new target, manual tab choice
+            # or new search belongs to the user and must win.
+            if saved and saved[:2] == (identity, target) and current == (target, ''):
+                _set_tab(source, area, *saved[2])
+            return {'FINISHED'}, ''
+        return {'CANCELLED'}, REASONS['target']
+    except _ERRORS:
+        return {'CANCELLED'}, REASONS['unavailable']

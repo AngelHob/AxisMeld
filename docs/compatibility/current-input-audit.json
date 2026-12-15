@@ -8,13 +8,13 @@
     "reference": "vendor_defaults_and_official_docs_not_maya_runtime_audit"
   },
   "counts": {
-    "commands_with_default": 63,
-    "bindings_including_aliases": 65,
+    "commands_with_default": 64,
+    "bindings_including_aliases": 66,
     "base_maps": 281,
     "generated_maps": 282,
-    "protected_maps_checked": 187,
-    "inherited_items": 495,
-    "removed_items": 49,
+    "protected_maps_checked": 185,
+    "inherited_items": 564,
+    "removed_items": 53,
     "owned_auxiliary_items": 7
   },
   "bindings": [
@@ -250,7 +250,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 37,
+          "index": 36,
           "operator": "axismeld.command",
           "event": {
             "type": "I",
@@ -300,7 +300,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 39,
+          "index": 38,
           "operator": "axismeld.command",
           "event": {
             "type": "I",
@@ -389,7 +389,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 40,
+          "index": 39,
           "operator": "axismeld.command",
           "event": {
             "type": "F9",
@@ -453,7 +453,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 41,
+          "index": 40,
           "operator": "axismeld.command",
           "event": {
             "type": "F10",
@@ -517,7 +517,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 42,
+          "index": 41,
           "operator": "axismeld.command",
           "event": {
             "type": "F11",
@@ -587,7 +587,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 38,
+          "index": 37,
           "operator": "axismeld.command",
           "event": {
             "type": "Z",
@@ -637,7 +637,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 43,
+          "index": 42,
           "operator": "axismeld.command",
           "event": {
             "type": "Z",
@@ -737,7 +737,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 39,
+          "index": 38,
           "operator": "axismeld.command",
           "event": {
             "type": "Z",
@@ -787,7 +787,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 44,
+          "index": 43,
           "operator": "axismeld.command",
           "event": {
             "type": "Z",
@@ -887,7 +887,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 40,
+          "index": 39,
           "operator": "axismeld.command",
           "event": {
             "ctrl": true,
@@ -937,7 +937,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 45,
+          "index": 44,
           "operator": "axismeld.command",
           "event": {
             "ctrl": true,
@@ -1031,7 +1031,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 41,
+          "index": 40,
           "operator": "axismeld.command",
           "event": {
             "type": "C",
@@ -1095,7 +1095,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 42,
+          "index": 41,
           "operator": "axismeld.command",
           "event": {
             "type": "V",
@@ -1159,7 +1159,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 43,
+          "index": 42,
           "operator": "axismeld.command",
           "event": {
             "type": "X",
@@ -1223,7 +1223,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 44,
+          "index": 43,
           "operator": "axismeld.command",
           "event": {
             "type": "G",
@@ -1287,7 +1287,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 45,
+          "index": 44,
           "operator": "axismeld.command",
           "event": {
             "type": "P",
@@ -1351,7 +1351,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 46,
+          "index": 45,
           "operator": "axismeld.command",
           "event": {
             "type": "P",
@@ -1419,7 +1419,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 47,
+          "index": 46,
           "operator": "axismeld.command",
           "event": {
             "type": "D",
@@ -1469,7 +1469,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 46,
+          "index": 45,
           "operator": "axismeld.command",
           "event": {
             "type": "D",
@@ -1533,7 +1533,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 48,
+          "index": 47,
           "operator": "axismeld.command",
           "event": {
             "type": "D",
@@ -1597,7 +1597,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 49,
+          "index": 48,
           "operator": "axismeld.command",
           "event": {
             "type": "D",
@@ -1665,7 +1665,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 50,
+          "index": 49,
           "operator": "axismeld.command",
           "event": {
             "type": "DEL",
@@ -1715,7 +1715,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 47,
+          "index": 46,
           "operator": "axismeld.command",
           "event": {
             "type": "DEL",
@@ -1786,7 +1786,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 51,
+          "index": 50,
           "operator": "axismeld.command",
           "event": {
             "type": "H",
@@ -1850,7 +1850,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 52,
+          "index": 51,
           "operator": "axismeld.command",
           "event": {
             "type": "H",
@@ -1914,7 +1914,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 53,
+          "index": 52,
           "operator": "axismeld.command",
           "event": {
             "type": "H",
@@ -1978,7 +1978,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 54,
+          "index": 53,
           "operator": "axismeld.command",
           "event": {
             "type": "H",
@@ -2042,7 +2042,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 55,
+          "index": 54,
           "operator": "axismeld.command",
           "event": {
             "type": "H",
@@ -2133,7 +2133,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 48,
+          "index": 47,
           "operator": "axismeld.command",
           "event": {
             "type": "H",
@@ -2203,7 +2203,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 56,
+          "index": 55,
           "operator": "axismeld.command",
           "event": {
             "type": "F",
@@ -2253,7 +2253,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 49,
+          "index": 48,
           "operator": "axismeld.command",
           "event": {
             "type": "F",
@@ -2359,7 +2359,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 57,
+          "index": 56,
           "operator": "axismeld.command",
           "event": {
             "ctrl": true,
@@ -2409,7 +2409,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 50,
+          "index": 49,
           "operator": "axismeld.command",
           "event": {
             "ctrl": true,
@@ -2515,7 +2515,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 58,
+          "index": 57,
           "operator": "axismeld.command",
           "event": {
             "type": "A",
@@ -2565,7 +2565,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 51,
+          "index": 50,
           "operator": "axismeld.command",
           "event": {
             "type": "A",
@@ -2654,7 +2654,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 52,
+          "index": 51,
           "operator": "axismeld.command",
           "event": {
             "type": "F7",
@@ -2724,7 +2724,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 59,
+          "index": 58,
           "operator": "axismeld.command",
           "event": {
             "type": "T",
@@ -2774,7 +2774,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 53,
+          "index": 52,
           "operator": "axismeld.command",
           "event": {
             "type": "T",
@@ -2863,7 +2863,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 60,
+          "index": 59,
           "operator": "axismeld.command",
           "event": {
             "type": "D",
@@ -2927,7 +2927,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 54,
+          "index": 53,
           "operator": "axismeld.command",
           "event": {
             "type": "E",
@@ -2991,7 +2991,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 55,
+          "index": 54,
           "operator": "axismeld.command",
           "event": {
             "type": "B",
@@ -3055,7 +3055,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 56,
+          "index": 55,
           "operator": "axismeld.command",
           "event": {
             "type": "RIGHT_ARROW",
@@ -3119,7 +3119,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 57,
+          "index": 56,
           "operator": "axismeld.command",
           "event": {
             "type": "LEFT_ARROW",
@@ -3183,7 +3183,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 58,
+          "index": 57,
           "operator": "axismeld.command",
           "event": {
             "type": "Q",
@@ -3257,7 +3257,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 59,
+          "index": 58,
           "operator": "axismeld.command",
           "event": {
             "type": "X",
@@ -3504,7 +3504,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 61,
+          "index": 60,
           "operator": "axismeld.command",
           "event": {
             "type": "D",
@@ -3529,7 +3529,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 60,
+          "index": 59,
           "operator": "axismeld.command",
           "event": {
             "type": "D",
@@ -3595,7 +3595,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 62,
+          "index": 61,
           "operator": "axismeld.command",
           "event": {
             "type": "Q",
@@ -3620,7 +3620,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 61,
+          "index": 60,
           "operator": "axismeld.command",
           "event": {
             "type": "Q",
@@ -3694,7 +3694,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 63,
+          "index": 62,
           "operator": "axismeld.command",
           "event": {
             "type": "W",
@@ -3719,7 +3719,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 62,
+          "index": 61,
           "operator": "axismeld.command",
           "event": {
             "type": "W",
@@ -3793,7 +3793,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 64,
+          "index": 63,
           "operator": "axismeld.command",
           "event": {
             "type": "E",
@@ -3818,7 +3818,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 63,
+          "index": 62,
           "operator": "axismeld.command",
           "event": {
             "type": "E",
@@ -3892,7 +3892,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 65,
+          "index": 64,
           "operator": "axismeld.command",
           "event": {
             "type": "R",
@@ -3917,7 +3917,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 64,
+          "index": 63,
           "operator": "axismeld.command",
           "event": {
             "type": "R",
@@ -4090,7 +4090,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 66,
+          "index": 65,
           "operator": "axismeld.command",
           "event": {
             "type": "F8",
@@ -4115,7 +4115,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 65,
+          "index": 64,
           "operator": "axismeld.command",
           "event": {
             "type": "F8",
@@ -4181,7 +4181,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 67,
+          "index": 66,
           "operator": "axismeld.command",
           "event": {
             "type": "F9",
@@ -4206,7 +4206,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 66,
+          "index": 65,
           "operator": "axismeld.command",
           "event": {
             "type": "F9",
@@ -4272,7 +4272,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 68,
+          "index": 67,
           "operator": "axismeld.command",
           "event": {
             "type": "F10",
@@ -4297,7 +4297,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 67,
+          "index": 66,
           "operator": "axismeld.command",
           "event": {
             "type": "F10",
@@ -4363,7 +4363,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 69,
+          "index": 68,
           "operator": "axismeld.command",
           "event": {
             "type": "F11",
@@ -4388,7 +4388,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 68,
+          "index": 67,
           "operator": "axismeld.command",
           "event": {
             "type": "F11",
@@ -4427,6 +4427,161 @@
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     },
     {
+      "command": "view.swap_attribute_channel",
+      "label": "Swap Attribute Editor and Channel Box",
+      "input": "Ctrl+A",
+      "event": {
+        "type": "A",
+        "value": "PRESS",
+        "alt": false,
+        "ctrl": true,
+        "shift": false,
+        "oskey": false
+      },
+      "alias": false,
+      "expected_maps": [
+        "Armature",
+        "Mesh",
+        "Object Mode",
+        "Pose"
+      ],
+      "placements": [
+        "Armature",
+        "Mesh",
+        "Object Mode",
+        "Pose"
+      ],
+      "placement_details": [
+        {
+          "map": "Pose",
+          "context": {
+            "space_type": "EMPTY",
+            "region_type": "WINDOW"
+          },
+          "index": 1,
+          "operator": "axismeld.swap_attribute_channel",
+          "event": {
+            "type": "A",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": true,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "view.swap_attribute_channel"
+              ]
+            ]
+          }
+        },
+        {
+          "map": "Object Mode",
+          "context": {
+            "space_type": "EMPTY",
+            "region_type": "WINDOW"
+          },
+          "index": 69,
+          "operator": "axismeld.swap_attribute_channel",
+          "event": {
+            "type": "A",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": true,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "view.swap_attribute_channel"
+              ]
+            ]
+          }
+        },
+        {
+          "map": "Mesh",
+          "context": {
+            "space_type": "EMPTY",
+            "region_type": "WINDOW"
+          },
+          "index": 68,
+          "operator": "axismeld.swap_attribute_channel",
+          "event": {
+            "type": "A",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": true,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "view.swap_attribute_channel"
+              ]
+            ]
+          }
+        },
+        {
+          "map": "Armature",
+          "context": {
+            "space_type": "EMPTY",
+            "region_type": "WINDOW"
+          },
+          "index": 32,
+          "operator": "axismeld.swap_attribute_channel",
+          "event": {
+            "type": "A",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": true,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "view.swap_attribute_channel"
+              ]
+            ]
+          }
+        }
+      ],
+      "references": [
+        {
+          "document": "docs/reference/2026-10-11-input-reference.json",
+          "identity": "ShowAttributeEditorOrChannelBox",
+          "inputs": [
+            {
+              "input": "Ctrl+A",
+              "event": {
+                "type": "A",
+                "value": "PRESS",
+                "ctrl": true
+              },
+              "release": "",
+              "source": [
+                "hotkeys:264",
+                "named-commands:1221",
+                "runtime:21239"
+              ]
+            }
+          ],
+          "notes": "The Maya command opens Attribute Editor or swaps to Channel Box. AxisMeld uses Properties and the Item sidebar."
+        }
+      ],
+      "reference_comparison": "same_event_definition",
+      "interaction": "Ctrl+A switches Properties and the Item sidebar in Object, Mesh Edit, Armature Edit and Pose.",
+      "difference": "Uses the existing Properties editor and the 3D View Item sidebar.",
+      "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
+    },
+    {
       "command": "selection.select_all",
       "label": "Select All",
       "input": "Ctrl+Shift+A",
@@ -4440,14 +4595,43 @@
       },
       "alias": false,
       "expected_maps": [
+        "Armature",
         "Mesh",
-        "Object Mode"
+        "Object Mode",
+        "Pose"
       ],
       "placements": [
+        "Armature",
         "Mesh",
-        "Object Mode"
+        "Object Mode",
+        "Pose"
       ],
       "placement_details": [
+        {
+          "map": "Pose",
+          "context": {
+            "space_type": "EMPTY",
+            "region_type": "WINDOW"
+          },
+          "index": 0,
+          "operator": "axismeld.select_all_bones",
+          "event": {
+            "type": "A",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": true,
+            "shift": true,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "selection.select_all"
+              ]
+            ]
+          }
+        },
         {
           "map": "Object Mode",
           "context": {
@@ -4497,6 +4681,31 @@
               ]
             ]
           }
+        },
+        {
+          "map": "Armature",
+          "context": {
+            "space_type": "EMPTY",
+            "region_type": "WINDOW"
+          },
+          "index": 33,
+          "operator": "axismeld.select_all_bones",
+          "event": {
+            "type": "A",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": true,
+            "shift": true,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "selection.select_all"
+              ]
+            ]
+          }
         }
       ],
       "references": [
@@ -4510,11 +4719,34 @@
               "source": "hotkeySetup.mel:63"
             }
           ]
+        },
+        {
+          "document": "docs/reference/2026-10-11-input-reference.json",
+          "identity": "SelectAll",
+          "inputs": [
+            {
+              "input": "Ctrl+Shift+A",
+              "event": {
+                "type": "A",
+                "value": "PRESS",
+                "ctrl": true,
+                "shift": true
+              },
+              "release": "",
+              "source": [
+                "hotkeys:63",
+                "named-commands:219",
+                "named-commands:270",
+                "runtime:1679"
+              ]
+            }
+          ],
+          "notes": "The uppercase A in the Windows Maya key definition includes Shift. Native Blender selection respects mode and bone visibility."
         }
       ],
-      "reference_comparison": "same_notation",
-      "interaction": "PRESS dispatches declared command; result/poll/Undo remain native or adapted; see M3 and input acceptance.",
-      "difference": "Selects eligible objects or mesh components using Blender context; Maya DAG/UFE rules are not reproduced.",
+      "reference_comparison": "same_event_definition",
+      "interaction": "Ctrl+Shift+A selects eligible objects, mesh components or bones. Pose retains native Weight Paint fallbacks.",
+      "difference": "Blender selects eligible objects, mesh components, edit bones or pose bones. Maya DAG/UFE rules are not reproduced.",
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     },
     {
@@ -5893,6 +6125,15 @@
       ],
       "decision": "Preserve native painting-tool keymaps outside the modeling input scope.",
       "reason": "The eight Alt mouse primitive bindings are native drawing inputs, not redundant Maya modeling navigation definitions."
+    },
+    {
+      "id": "attribute-channel-selection",
+      "inputs": [
+        "Ctrl+A",
+        "Ctrl+Shift+A"
+      ],
+      "decision": "Swap the property and channel views or select all in Object, Mesh Edit, Armature Edit and Pose. Keep Select > None for deselection.",
+      "reason": "Weight Paint can activate the Pose keymap. Its original selection and deselection bindings stay after the two mode-guarded shortcuts."
     },
     {
       "id": "viewport-menu-sets",
@@ -7944,6 +8185,861 @@
       "status": "native_inherited_not_maya_verified"
     },
     {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 2,
+      "operator": "screen.frame_offset",
+      "event": {
+        "type": "LEFT_ARROW",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "delta",
+            -1
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 3,
+      "operator": "screen.frame_offset",
+      "event": {
+        "type": "RIGHT_ARROW",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "delta",
+            1
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 4,
+      "operator": "screen.frame_jump",
+      "event": {
+        "type": "RIGHT_ARROW",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "end",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 5,
+      "operator": "screen.frame_jump",
+      "event": {
+        "type": "LEFT_ARROW",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "end",
+            false
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 6,
+      "operator": "object.parent_set",
+      "event": {
+        "type": "P",
+        "value": "PRESS"
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 7,
+      "operator": "pose.hide",
+      "event": {
+        "type": "H",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "unselected",
+            false
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 8,
+      "operator": "pose.hide",
+      "event": {
+        "type": "H",
+        "value": "PRESS",
+        "shift": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "unselected",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 9,
+      "operator": "pose.reveal",
+      "event": {
+        "type": "H",
+        "value": "PRESS",
+        "alt": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 10,
+      "operator": "pose.rot_clear",
+      "event": {
+        "type": "E",
+        "value": "PRESS",
+        "alt": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 11,
+      "operator": "pose.loc_clear",
+      "event": {
+        "type": "W",
+        "value": "PRESS",
+        "alt": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 12,
+      "operator": "pose.scale_clear",
+      "event": {
+        "type": "R",
+        "value": "PRESS",
+        "alt": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 13,
+      "operator": "pose.copy",
+      "event": {
+        "type": "C",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 14,
+      "operator": "pose.paste",
+      "event": {
+        "type": "V",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "flipped",
+            false
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 15,
+      "operator": "pose.paste",
+      "event": {
+        "type": "V",
+        "value": "PRESS",
+        "shift": true,
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "flipped",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 16,
+      "operator": "pose.select_all",
+      "event": {
+        "type": "A",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "action",
+            "SELECT"
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 17,
+      "operator": "pose.select_all",
+      "event": {
+        "type": "A",
+        "value": "PRESS",
+        "ctrl": true,
+        "shift": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "action",
+            "DESELECT"
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 18,
+      "operator": "pose.select_all",
+      "event": {
+        "type": "I",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "action",
+            "INVERT"
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 19,
+      "operator": "pose.select_parent",
+      "event": {
+        "type": "UP_ARROW",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 20,
+      "operator": "pose.select_hierarchy",
+      "event": {
+        "type": "UP_ARROW",
+        "value": "PRESS",
+        "repeat": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "direction",
+            "PARENT"
+          ],
+          [
+            "extend",
+            false
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 21,
+      "operator": "pose.select_hierarchy",
+      "event": {
+        "type": "UP_ARROW",
+        "value": "PRESS",
+        "shift": true,
+        "repeat": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "direction",
+            "PARENT"
+          ],
+          [
+            "extend",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 22,
+      "operator": "pose.select_hierarchy",
+      "event": {
+        "type": "DOWN_ARROW",
+        "value": "PRESS",
+        "repeat": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "direction",
+            "CHILD"
+          ],
+          [
+            "extend",
+            false
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 23,
+      "operator": "pose.select_hierarchy",
+      "event": {
+        "type": "DOWN_ARROW",
+        "value": "PRESS",
+        "shift": true,
+        "repeat": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "direction",
+            "CHILD"
+          ],
+          [
+            "extend",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 24,
+      "operator": "pose.select_linked",
+      "event": {
+        "type": "L",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 25,
+      "operator": "anim.keyframe_insert",
+      "event": {
+        "type": "S",
+        "value": "PRESS",
+        "shift": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 26,
+      "operator": "anim.keyframe_insert_by_name",
+      "event": {
+        "type": "S",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "type",
+            "LocRotScale"
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 27,
+      "operator": "anim.keyframe_insert_by_name",
+      "event": {
+        "type": "W",
+        "value": "PRESS",
+        "shift": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "type",
+            "Location"
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 28,
+      "operator": "anim.keyframe_insert_by_name",
+      "event": {
+        "type": "E",
+        "value": "PRESS",
+        "shift": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "type",
+            "Rotation"
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 29,
+      "operator": "anim.keyframe_insert_by_name",
+      "event": {
+        "type": "R",
+        "value": "PRESS",
+        "shift": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "type",
+            "Scaling"
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 30,
+      "operator": "anim.keyframe_delete_v3d",
+      "event": {
+        "type": "S",
+        "value": "PRESS",
+        "alt": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 31,
+      "operator": "anim.keying_set_active_set",
+      "event": {
+        "type": "S",
+        "value": "PRESS",
+        "shift": true,
+        "ctrl": true,
+        "alt": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 32,
+      "operator": "wm.call_menu",
+      "event": {
+        "type": "RIGHTMOUSE",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "VIEW3D_MT_pose_context_menu"
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 33,
+      "operator": "wm.call_menu",
+      "event": {
+        "type": "APP",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "VIEW3D_MT_pose_context_menu"
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 34,
+      "operator": "wm.call_menu",
+      "event": {
+        "type": "W",
+        "value": "PRESS",
+        "shift": true,
+        "alt": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "POSE_MT_selection_sets_select"
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 35,
+      "operator": "wm.tool_set_by_id",
+      "event": {
+        "type": "Q",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "builtin.select_box"
+          ],
+          [
+            "cycle",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 36,
+      "operator": "wm.tool_set_by_id",
+      "event": {
+        "type": "W",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "builtin.move"
+          ],
+          [
+            "cycle",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 37,
+      "operator": "wm.tool_set_by_id",
+      "event": {
+        "type": "E",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "builtin.rotate"
+          ],
+          [
+            "cycle",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 38,
+      "operator": "wm.tool_set_by_id",
+      "event": {
+        "type": "R",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "builtin.scale"
+          ],
+          [
+            "cycle",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 39,
+      "operator": "wm.tool_set_by_id",
+      "event": {
+        "type": "T",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "builtin.transform"
+          ],
+          [
+            "cycle",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Pose",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 40,
+      "operator": "wm.tool_set_by_id",
+      "event": {
+        "type": "M",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "builtin.measure"
+          ],
+          [
+            "cycle",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
       "map": "Object Mode",
       "context": {
         "space_type": "EMPTY",
@@ -8042,29 +9138,6 @@
       "index": 9,
       "operator": "object.select_all",
       "event": {
-        "type": "A",
-        "value": "PRESS",
-        "ctrl": true
-      },
-      "properties": {
-        "properties": [
-          [
-            "action",
-            "SELECT"
-          ]
-        ]
-      },
-      "status": "native_inherited_not_maya_verified"
-    },
-    {
-      "map": "Object Mode",
-      "context": {
-        "space_type": "EMPTY",
-        "region_type": "WINDOW"
-      },
-      "index": 10,
-      "operator": "object.select_all",
-      "event": {
         "type": "I",
         "value": "PRESS",
         "ctrl": true
@@ -8085,7 +9158,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 11,
+      "index": 10,
       "operator": "object.select_more",
       "event": {
         "type": "UP_ARROW",
@@ -8101,7 +9174,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 12,
+      "index": 11,
       "operator": "object.select_less",
       "event": {
         "type": "DOWN_ARROW",
@@ -8117,7 +9190,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 13,
+      "index": 12,
       "operator": "object.select_linked",
       "event": {
         "type": "L",
@@ -8133,7 +9206,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 14,
+      "index": 13,
       "operator": "object.select_hierarchy",
       "event": {
         "type": "LEFT_BRACKET",
@@ -8160,7 +9233,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 15,
+      "index": 14,
       "operator": "object.select_hierarchy",
       "event": {
         "type": "LEFT_BRACKET",
@@ -8177,6 +9250,33 @@
           [
             "extend",
             true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Object Mode",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 15,
+      "operator": "object.select_hierarchy",
+      "event": {
+        "type": "RIGHT_BRACKET",
+        "value": "PRESS",
+        "repeat": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "direction",
+            "CHILD"
+          ],
+          [
+            "extend",
+            false
           ]
         ]
       },
@@ -8193,33 +9293,6 @@
       "event": {
         "type": "RIGHT_BRACKET",
         "value": "PRESS",
-        "repeat": true
-      },
-      "properties": {
-        "properties": [
-          [
-            "direction",
-            "CHILD"
-          ],
-          [
-            "extend",
-            false
-          ]
-        ]
-      },
-      "status": "native_inherited_not_maya_verified"
-    },
-    {
-      "map": "Object Mode",
-      "context": {
-        "space_type": "EMPTY",
-        "region_type": "WINDOW"
-      },
-      "index": 17,
-      "operator": "object.select_hierarchy",
-      "event": {
-        "type": "RIGHT_BRACKET",
-        "value": "PRESS",
         "shift": true,
         "repeat": true
       },
@@ -8243,7 +9316,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 18,
+      "index": 17,
       "operator": "wm.context_toggle",
       "event": {
         "type": "B",
@@ -8265,7 +9338,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 19,
+      "index": 18,
       "operator": "object.location_clear",
       "event": {
         "type": "W",
@@ -8288,7 +9361,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 20,
+      "index": 19,
       "operator": "object.rotation_clear",
       "event": {
         "type": "E",
@@ -8311,7 +9384,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 21,
+      "index": 20,
       "operator": "object.scale_clear",
       "event": {
         "type": "R",
@@ -8334,7 +9407,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 22,
+      "index": 21,
       "operator": "object.delete",
       "event": {
         "type": "BACK_SPACE",
@@ -8360,7 +9433,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 23,
+      "index": 22,
       "operator": "object.delete",
       "event": {
         "type": "BACK_SPACE",
@@ -8387,7 +9460,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 24,
+      "index": 23,
       "operator": "object.delete",
       "event": {
         "type": "DEL",
@@ -8414,7 +9487,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 25,
+      "index": 24,
       "operator": "anim.keyframe_insert",
       "event": {
         "type": "S",
@@ -8430,7 +9503,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 26,
+      "index": 25,
       "operator": "anim.keyframe_insert_by_name",
       "event": {
         "type": "S",
@@ -8452,7 +9525,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 27,
+      "index": 26,
       "operator": "anim.keyframe_insert_by_name",
       "event": {
         "type": "W",
@@ -8475,7 +9548,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 28,
+      "index": 27,
       "operator": "anim.keyframe_insert_by_name",
       "event": {
         "type": "E",
@@ -8498,7 +9571,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 29,
+      "index": 28,
       "operator": "anim.keyframe_insert_by_name",
       "event": {
         "type": "R",
@@ -8521,7 +9594,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 30,
+      "index": 29,
       "operator": "anim.keyframe_delete_v3d",
       "event": {
         "type": "S",
@@ -8537,7 +9610,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 31,
+      "index": 30,
       "operator": "anim.keying_set_active_set",
       "event": {
         "type": "S",
@@ -8555,7 +9628,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 32,
+      "index": 31,
       "operator": "wm.call_menu",
       "event": {
         "type": "RIGHTMOUSE",
@@ -8577,7 +9650,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 33,
+      "index": 32,
       "operator": "wm.call_menu",
       "event": {
         "type": "APP",
@@ -8599,7 +9672,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 34,
+      "index": 33,
       "operator": "wm.call_menu",
       "event": {
         "type": "G",
@@ -8623,7 +9696,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 35,
+      "index": 34,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "T",
@@ -8649,7 +9722,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 36,
+      "index": 35,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "M",
@@ -9519,29 +10592,6 @@
       "index": 11,
       "operator": "mesh.select_all",
       "event": {
-        "type": "A",
-        "value": "PRESS",
-        "ctrl": true
-      },
-      "properties": {
-        "properties": [
-          [
-            "action",
-            "SELECT"
-          ]
-        ]
-      },
-      "status": "native_inherited_not_maya_verified"
-    },
-    {
-      "map": "Mesh",
-      "context": {
-        "space_type": "EMPTY",
-        "region_type": "WINDOW"
-      },
-      "index": 12,
-      "operator": "mesh.select_all",
-      "event": {
         "type": "I",
         "value": "PRESS",
         "ctrl": true
@@ -9562,7 +10612,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 13,
+      "index": 12,
       "operator": "mesh.select_more",
       "event": {
         "type": "UP_ARROW",
@@ -9578,7 +10628,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 14,
+      "index": 13,
       "operator": "mesh.select_less",
       "event": {
         "type": "DOWN_ARROW",
@@ -9594,7 +10644,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 15,
+      "index": 14,
       "operator": "mesh.select_linked",
       "event": {
         "type": "L",
@@ -9610,7 +10660,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 16,
+      "index": 15,
       "operator": "mesh.select_mode",
       "event": {
         "type": "ONE",
@@ -9626,6 +10676,33 @@
           [
             "type",
             "VERT"
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Mesh",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 16,
+      "operator": "mesh.select_mode",
+      "event": {
+        "type": "TWO",
+        "value": "PRESS",
+        "shift": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "use_extend",
+            true
+          ],
+          [
+            "type",
+            "EDGE"
           ]
         ]
       },
@@ -9640,7 +10717,7 @@
       "index": 17,
       "operator": "mesh.select_mode",
       "event": {
-        "type": "TWO",
+        "type": "THREE",
         "value": "PRESS",
         "shift": true
       },
@@ -9652,7 +10729,7 @@
           ],
           [
             "type",
-            "EDGE"
+            "FACE"
           ]
         ]
       },
@@ -9667,19 +10744,19 @@
       "index": 18,
       "operator": "mesh.select_mode",
       "event": {
-        "type": "THREE",
+        "type": "ONE",
         "value": "PRESS",
-        "shift": true
+        "ctrl": true
       },
       "properties": {
         "properties": [
           [
-            "use_extend",
+            "use_expand",
             true
           ],
           [
             "type",
-            "FACE"
+            "VERT"
           ]
         ]
       },
@@ -9694,7 +10771,7 @@
       "index": 19,
       "operator": "mesh.select_mode",
       "event": {
-        "type": "ONE",
+        "type": "TWO",
         "value": "PRESS",
         "ctrl": true
       },
@@ -9706,7 +10783,7 @@
           ],
           [
             "type",
-            "VERT"
+            "EDGE"
           ]
         ]
       },
@@ -9721,33 +10798,6 @@
       "index": 20,
       "operator": "mesh.select_mode",
       "event": {
-        "type": "TWO",
-        "value": "PRESS",
-        "ctrl": true
-      },
-      "properties": {
-        "properties": [
-          [
-            "use_expand",
-            true
-          ],
-          [
-            "type",
-            "EDGE"
-          ]
-        ]
-      },
-      "status": "native_inherited_not_maya_verified"
-    },
-    {
-      "map": "Mesh",
-      "context": {
-        "space_type": "EMPTY",
-        "region_type": "WINDOW"
-      },
-      "index": 21,
-      "operator": "mesh.select_mode",
-      "event": {
         "type": "THREE",
         "value": "PRESS",
         "ctrl": true
@@ -9772,7 +10822,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 22,
+      "index": 21,
       "operator": "mesh.select_mode",
       "event": {
         "type": "ONE",
@@ -9804,7 +10854,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 23,
+      "index": 22,
       "operator": "mesh.select_mode",
       "event": {
         "type": "TWO",
@@ -9836,7 +10886,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 24,
+      "index": 23,
       "operator": "mesh.select_mode",
       "event": {
         "type": "THREE",
@@ -9868,7 +10918,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 25,
+      "index": 24,
       "operator": "mesh.hide",
       "event": {
         "type": "H",
@@ -9891,7 +10941,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 26,
+      "index": 25,
       "operator": "mesh.hide",
       "event": {
         "type": "H",
@@ -9914,7 +10964,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 27,
+      "index": 26,
       "operator": "mesh.reveal",
       "event": {
         "type": "H",
@@ -9930,7 +10980,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 28,
+      "index": 27,
       "operator": "wm.call_menu",
       "event": {
         "type": "BACK_SPACE",
@@ -9952,7 +11002,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 29,
+      "index": 28,
       "operator": "mesh.dissolve_mode",
       "event": {
         "type": "BACK_SPACE",
@@ -9968,7 +11018,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 30,
+      "index": 29,
       "operator": "mesh.dissolve_mode",
       "event": {
         "type": "DEL",
@@ -9984,7 +11034,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 31,
+      "index": 30,
       "operator": "wm.context_toggle",
       "event": {
         "type": "B",
@@ -10006,7 +11056,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 32,
+      "index": 31,
       "operator": "wm.call_menu",
       "event": {
         "type": "RIGHTMOUSE",
@@ -10028,7 +11078,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 33,
+      "index": 32,
       "operator": "wm.call_menu",
       "event": {
         "type": "APP",
@@ -10050,7 +11100,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 34,
+      "index": 33,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "T",
@@ -10076,7 +11126,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 35,
+      "index": 34,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "M",
@@ -10102,7 +11152,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 36,
+      "index": 35,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "I",
@@ -10128,7 +11178,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 37,
+      "index": 36,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "K",
@@ -10154,7 +11204,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 38,
+      "index": 37,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "C",
@@ -10166,6 +11216,713 @@
           [
             "name",
             "builtin.loop_cut"
+          ],
+          [
+            "cycle",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 0,
+      "operator": "armature.hide",
+      "event": {
+        "type": "H",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "unselected",
+            false
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 1,
+      "operator": "armature.hide",
+      "event": {
+        "type": "H",
+        "value": "PRESS",
+        "shift": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "unselected",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 2,
+      "operator": "armature.reveal",
+      "event": {
+        "type": "H",
+        "value": "PRESS",
+        "alt": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 3,
+      "operator": "armature.parent_set",
+      "event": {
+        "type": "P",
+        "value": "PRESS"
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 4,
+      "operator": "armature.parent_clear",
+      "event": {
+        "type": "P",
+        "value": "PRESS",
+        "shift": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 5,
+      "operator": "armature.select_all",
+      "event": {
+        "type": "I",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "action",
+            "INVERT"
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 6,
+      "operator": "armature.select_hierarchy",
+      "event": {
+        "type": "LEFT_BRACKET",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "direction",
+            "PARENT"
+          ],
+          [
+            "extend",
+            false
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 7,
+      "operator": "armature.select_hierarchy",
+      "event": {
+        "type": "LEFT_BRACKET",
+        "value": "PRESS",
+        "shift": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "direction",
+            "PARENT"
+          ],
+          [
+            "extend",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 8,
+      "operator": "armature.select_hierarchy",
+      "event": {
+        "type": "RIGHT_BRACKET",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "direction",
+            "CHILD"
+          ],
+          [
+            "extend",
+            false
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 9,
+      "operator": "armature.select_hierarchy",
+      "event": {
+        "type": "RIGHT_BRACKET",
+        "value": "PRESS",
+        "shift": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "direction",
+            "CHILD"
+          ],
+          [
+            "extend",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 10,
+      "operator": "armature.select_more",
+      "event": {
+        "type": "UP_ARROW",
+        "value": "PRESS",
+        "repeat": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 11,
+      "operator": "armature.select_less",
+      "event": {
+        "type": "DOWN_ARROW",
+        "value": "PRESS",
+        "repeat": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 12,
+      "operator": "armature.select_similar",
+      "event": {
+        "type": "G",
+        "value": "PRESS",
+        "shift": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 13,
+      "operator": "armature.select_linked_pick",
+      "event": {
+        "type": "L",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "deselect",
+            false
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 14,
+      "operator": "armature.shortest_path_pick",
+      "event": {
+        "type": "LEFTMOUSE",
+        "value": "PRESS",
+        "ctrl": true,
+        "shift": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 15,
+      "operator": "wm.call_menu",
+      "event": {
+        "type": "DEL",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "VIEW3D_MT_edit_armature_delete"
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 16,
+      "operator": "wm.call_menu",
+      "event": {
+        "type": "BACK_SPACE",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "VIEW3D_MT_edit_armature_delete"
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 17,
+      "operator": "armature.duplicate_move",
+      "event": {
+        "type": "D",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 18,
+      "operator": "armature.dissolve",
+      "event": {
+        "type": "BACK_SPACE",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 19,
+      "operator": "armature.dissolve",
+      "event": {
+        "type": "DEL",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": null,
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 20,
+      "operator": "wm.call_menu",
+      "event": {
+        "type": "RIGHTMOUSE",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "VIEW3D_MT_armature_context_menu"
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 21,
+      "operator": "wm.call_menu",
+      "event": {
+        "type": "APP",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "VIEW3D_MT_armature_context_menu"
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 22,
+      "operator": "wm.tool_set_by_id",
+      "event": {
+        "type": "Q",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "builtin.select_box"
+          ],
+          [
+            "cycle",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 23,
+      "operator": "wm.tool_set_by_id",
+      "event": {
+        "type": "W",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "builtin.move"
+          ],
+          [
+            "cycle",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 24,
+      "operator": "wm.tool_set_by_id",
+      "event": {
+        "type": "E",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "builtin.rotate"
+          ],
+          [
+            "cycle",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 25,
+      "operator": "wm.tool_set_by_id",
+      "event": {
+        "type": "R",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "builtin.scale"
+          ],
+          [
+            "cycle",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 26,
+      "operator": "wm.tool_set_by_id",
+      "event": {
+        "type": "T",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "builtin.transform"
+          ],
+          [
+            "cycle",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 27,
+      "operator": "wm.tool_set_by_id",
+      "event": {
+        "type": "D",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "builtin.annotate"
+          ],
+          [
+            "cycle",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 28,
+      "operator": "wm.tool_set_by_id",
+      "event": {
+        "type": "M",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "builtin.measure"
+          ],
+          [
+            "cycle",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 29,
+      "operator": "wm.tool_set_by_id",
+      "event": {
+        "type": "C",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "builtin.cursor"
+          ],
+          [
+            "cycle",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 30,
+      "operator": "wm.tool_set_by_id",
+      "event": {
+        "type": "Y",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "builtin.roll"
+          ],
+          [
+            "cycle",
+            true
+          ]
+        ]
+      },
+      "status": "native_inherited_not_maya_verified"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 31,
+      "operator": "wm.tool_set_by_id",
+      "event": {
+        "type": "E",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "name",
+            "builtin.extrude"
           ],
           [
             "cycle",
@@ -16948,6 +18705,35 @@
       "event": {
         "type": "A",
         "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "action",
+            "SELECT"
+          ]
+        ]
+      },
+      "ownership": {
+        "commands": [
+          "view.swap_attribute_channel"
+        ],
+        "reserved": [],
+        "meaning": "Physical ownership candidates; not command equivalence or GUI acceptance"
+      },
+      "status": "removed_by_current_preset_review_if_needed"
+    },
+    {
+      "map": "Object Mode",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "operator": "object.select_all",
+      "event": {
+        "type": "A",
+        "value": "PRESS",
         "ctrl": true,
         "shift": true
       },
@@ -17565,6 +19351,35 @@
       "event": {
         "type": "A",
         "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "action",
+            "SELECT"
+          ]
+        ]
+      },
+      "ownership": {
+        "commands": [
+          "view.swap_attribute_channel"
+        ],
+        "reserved": [],
+        "meaning": "Physical ownership candidates; not command equivalence or GUI acceptance"
+      },
+      "status": "removed_by_current_preset_review_if_needed"
+    },
+    {
+      "map": "Mesh",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "operator": "mesh.select_all",
+      "event": {
+        "type": "A",
+        "value": "PRESS",
         "ctrl": true,
         "shift": true
       },
@@ -17978,6 +19793,65 @@
       "status": "removed_by_current_preset_review_if_needed"
     },
     {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "operator": "armature.select_all",
+      "event": {
+        "type": "A",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "action",
+            "SELECT"
+          ]
+        ]
+      },
+      "ownership": {
+        "commands": [
+          "view.swap_attribute_channel"
+        ],
+        "reserved": [],
+        "meaning": "Physical ownership candidates; not command equivalence or GUI acceptance"
+      },
+      "status": "removed_by_current_preset_review_if_needed"
+    },
+    {
+      "map": "Armature",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "operator": "armature.select_all",
+      "event": {
+        "type": "A",
+        "value": "PRESS",
+        "ctrl": true,
+        "shift": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "action",
+            "DESELECT"
+          ]
+        ]
+      },
+      "ownership": {
+        "commands": [
+          "selection.select_all"
+        ],
+        "reserved": [],
+        "meaning": "Physical ownership candidates; not command equivalence or GUI acceptance"
+      },
+      "status": "removed_by_current_preset_review_if_needed"
+    },
+    {
       "map": "Object Non-modal",
       "context": {
         "space_type": "EMPTY",
@@ -18057,6 +19931,7 @@
   ],
   "errors": [],
   "review_notes": [
+    "Two Pose items take priority only in Pose mode. Keep both native selection items for Weight Paint.",
     "Same-map RMB native fallback and Shift+RMB create/model dispatch are intentional; verify runtime predicates.",
     "Shared Frames Space and mode/3D View overlaps need handler order and poll; equality is not proof of a bug.",
     "Alt+LMB DOUBLE_CLICK edgering_select is removed by current PRESS ownership; requires modal event verification.",

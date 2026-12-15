@@ -33,14 +33,16 @@ def _is_operator_available(idname):
 
 def _keymap_item_name(kmi):
     # Shared AxisMeld operators carry the actual action in their properties.
-    if kmi.idname in {"axismeld.command", "axismeld.menu_set"}:
-        from axismeld.commands import COMMANDS, MENU_SET_COMMANDS
+    if kmi.idname in {"axismeld.command", "axismeld.menu_set", "axismeld.swap_attribute_channel", "axismeld.select_all_bones"}:
+        from axismeld.commands import COMMANDS
+        from axismeld.keymap import command_operator
 
         try:
             command = COMMANDS.get(kmi.properties.command)
         except (AttributeError, ReferenceError):
             command = None
-        if command is not None and (command.id in MENU_SET_COMMANDS) == (kmi.idname == "axismeld.menu_set"):
+        keymap = 'Armature' if kmi.idname == 'axismeld.select_all_bones' else None
+        if command is not None and command_operator(command.id, keymap) == kmi.idname:
             return command.label
     return kmi.name
 

@@ -48,10 +48,18 @@ class MenubarCatalogTest(unittest.TestCase):
         self.assertEqual([(node['label'], node.get('action_key')) for node in properties['children']],
                          [('Object Transform Properties', 'properties.object_transform'),
                           ('Modifier Properties', 'properties.modifier')])
+        expected = {'maya.common.windows.general_editors.attribute_editor': 'properties.attribute',
+                    'maya.common.windows.general_editors.channel_box_layer_editor': 'properties.channel'}
+        found = {}
         for node in self.nodes:
-            if node['label'] in {'Attribute Editor', 'Channel Box / Layer Editor'}:
+            if node['id'] in expected:
+                self.assertIn(node, general['children'])
+                self.assertEqual(node['kind'], 'action')
+                found[node['id']] = node['action_key']
+            elif node['label'] in {'Attribute Editor', 'Channel Box / Layer Editor'}:
                 self.assertEqual(node['kind'], 'disabled')
                 self.assertFalse(node.get('action_key'))
+        self.assertEqual(found, expected)
 
     def test_original_maya_rows_remain_at_their_original_parent_in_order(self):
         from axismeld.menubar_reference import REFERENCE_MENUS

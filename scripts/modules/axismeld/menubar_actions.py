@@ -49,6 +49,17 @@ for _key, _label, _icon in (
         'reason': 'Navigate native Blender properties in an existing editor; preserve pins and scene data',
     }
 
+_PANEL_TARGETS = {'properties.attribute': 'ATTRIBUTE', 'properties.channel': 'CHANNEL'}
+for _key, _label, _icon, _reason in (
+        ('properties.attribute', 'Attribute Editor', 'PROPERTIES',
+         'Show native object or bone properties in this window'),
+        ('properties.channel', 'Channel Box / Layer Editor', 'PROPERTIES',
+         'Show the Item sidebar for native channels only, without Maya layer management')):
+    ACTIONS[_key] = {
+        'label': _label, 'category': 'Windows', 'section': ('General Editors',),
+        'icon': _icon, 'reason': _reason,
+    }
+
 _PROPERTY_TARGETS = {'properties.object_transform': 'OBJECT', 'properties.modifier': 'MODIFIER'}
 
 
@@ -70,6 +81,9 @@ def available(context, key):
     try:
         if not _live_window(context):
             return False, 'Source window is unavailable'
+        if key in _PANEL_TARGETS:
+            from . import property_navigation
+            return property_navigation.panel_available(context, _PANEL_TARGETS[key])
         if key in _PROPERTY_TARGETS:
             from . import property_navigation
             return property_navigation.available(context, _PROPERTY_TARGETS[key])
@@ -136,6 +150,9 @@ def run(context, key):
     import bpy
     if not available(context, key)[0]:
         return {'CANCELLED'}
+    if key in _PANEL_TARGETS:
+        from . import property_navigation
+        return property_navigation.switch_panel(context, _PANEL_TARGETS[key])[0]
     if key in _PROPERTY_TARGETS:
         from . import property_navigation
         return property_navigation.run(context, _PROPERTY_TARGETS[key])

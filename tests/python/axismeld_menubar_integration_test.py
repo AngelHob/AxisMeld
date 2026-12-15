@@ -77,6 +77,7 @@ class MenubarIsolationTests(unittest.TestCase):
         # command fingerprint and ensure none leaked into the hotbox dispatch list.
         sets = {'view.menu_set_' + name for name in ('modeling', 'rigging', 'animation', 'fx', 'rendering')}
         from axismeld.hotbox_runtime import SUPPORTED_COMMANDS
+        sets.add('view.swap_attribute_channel')
         self.assertTrue(sets.isdisjoint(SUPPORTED_COMMANDS))
         self.assertTrue(sets.isdisjoint(node.get('command') for node in walk(before)))
         added_commands.update(sets)

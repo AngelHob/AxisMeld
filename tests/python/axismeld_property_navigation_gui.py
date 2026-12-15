@@ -162,16 +162,64 @@ def main():
             record('native-tab-object-and-isolation', target=target, locale=locale,
                    requestedScale=scale, actualScale=prefs.system.ui_scale, captions=captions)
 
+    # Exercise the same source token and one-way routes that the Windows menu uses.
+    preset = next(Path(p) / 'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig')
+                  if (Path(p) / 'AxisMeld_Maya_2026.py').is_file())
+    assert bpy.utils.keyconfig_set(str(preset))
+    yield from settle()
+    ui = next(r for r in viewport.regions if r.type == 'UI')
+    target_space = props.spaces.active
+
+    def navigate(key):
+        with override(source_window, viewport):
+            assert menubar_runtime.available(bpy.context, 'action', key, token)[0]
+            assert menubar_runtime.run(bpy.context, 'action', key, token) == {'FINISHED'}
+
+    for manual in ('', 'search', 'tab'):
+        with override(source_window, props):
+            target_space.context = 'RENDER'
+            target_space.search_filter = 'temporary filter'
+        yield from settle()
+        for _ in range(2):
+            navigate('properties.attribute')
+            yield from settle()
+            assert target_space.context == 'OBJECT' and not target_space.search_filter
+            assert not viewport.spaces.active.show_region_ui
+        if manual == 'search':
+            target_space.search_filter = 'manual filter'
+        if manual == 'tab':
+            target_space.context = 'MODIFIER'
+        yield from settle()
+        for _ in range(2):
+            navigate('properties.channel')
+            yield from settle()
+            assert viewport.spaces.active.show_region_ui and ui.active_panel_category == 'Item'
+            expected = {'': ('RENDER', 'temporary filter'), 'tab': ('MODIFIER', ''),
+                        'search': ('OBJECT', 'manual filter')}[manual]
+            assert (target_space.context, target_space.search_filter) == expected
+        assert state(source_window) == baseline and state(other_window) == other_state
+        assert other_area.spaces.active.search_filter == 'other window search'
+        assert (pinned.spaces.active.context, pinned.spaces.active.search_filter,
+                pinned.spaces.active.pin_id.as_pointer(), pinned.spaces.active.use_pin_id) == pin_state
+        assert hotbox_runtime.recent.items() == recent_before
+        record('one-way-attribute-channel', manual=manual, scale=prefs.system.ui_scale)
+    with override(source_window, viewport):
+        viewport.spaces.active.show_region_ui = False
+    yield from settle()
+
     # Same-object pin survives. All other compatible targets unavailable cancels.
     props.spaces.active.pin_id = obj
     props.spaces.active.use_pin_id = True
     yield from settle()
     with override(source_window, viewport):
         assert bpy.ops.axismeld.object_transform_properties() == {'FINISHED'}
+    navigate('properties.attribute')
     assert props.spaces.active.pin_id == obj and props.spaces.active.use_pin_id
     props.spaces.active.pin_id = pin_obj
     yield from settle()
     with override(source_window, viewport):
+        assert not menubar_runtime.available(bpy.context, 'action', 'properties.attribute', token)[0]
+        assert menubar_runtime.available(bpy.context, 'action', 'properties.channel', token)[0]
         assert not property_navigation.available(bpy.context, 'OBJECT')[0]
         assert property_navigation.run(bpy.context, 'OBJECT') == {'CANCELLED'}
     record('same-object-pin-and-foreign-pin-cancellation')
@@ -187,13 +235,16 @@ def main():
     assert props.spaces.active.pin_id is None and not props.spaces.active.use_pin_id
     obj.select_set(False, view_layer=source_window.view_layer)
     with override(source_window, viewport):
+        assert bpy.ops.axismeld.swap_attribute_channel() == {'CANCELLED'}
+        assert not obj.select_get(view_layer=source_window.view_layer)
         assert property_navigation.run(bpy.context, 'OBJECT') == {'CANCELLED'}
     obj.select_set(True, view_layer=source_window.view_layer)
     with override(source_window, viewport):
         # Removed source type must cancel even when another VIEW_3D exists.
         old_type = viewport.type
         viewport.type = 'TEXT_EDITOR'
-        assert menubar_runtime.run(bpy.context, 'action', 'properties.modifier', token) == {'CANCELLED'}
+        for key in ('properties.modifier', 'properties.attribute', 'properties.channel'):
+            assert menubar_runtime.run(bpy.context, 'action', key, token) == {'CANCELLED'}
         viewport.type = old_type
     yield from settle()
     record('empty-selection-and-stale-source-cancellation')
@@ -229,6 +280,8 @@ def main():
         assert bpy.ops.transform.translate('EXEC_DEFAULT', True, value=(2.0, 0.0, 0.0)) == {'FINISHED'}
         assert tuple(obj.location) != initial_location
         assert bpy.ops.axismeld.modifier_properties() == {'FINISHED'}
+        assert bpy.ops.axismeld.swap_attribute_channel() == {'FINISHED'}
+        assert props.spaces.active.context == 'OBJECT'
         with override(source_window, props):
             assert bpy.context.object == obj, identities()
         assert bpy.ops.ed.undo() == {'FINISHED'}

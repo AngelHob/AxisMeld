@@ -80,8 +80,10 @@ COMMANDS = MappingProxyType({command.id: command for command in (
     Command('selection.vertex_mode', 'Vertex', 'F9'),
     Command('selection.edge_mode', 'Edge', 'F10'),
     Command('selection.face_mode', 'Face', 'F11'),
+    Command('view.swap_attribute_channel', 'Swap Attribute Editor and Channel Box', 'A', ctrl=True,
+            difference='Uses the existing Properties editor and the 3D View Item sidebar.'),
     Command('selection.select_all', 'Select All', 'A', ctrl=True, shift=True,
-            difference=('Selects eligible objects or mesh components using Blender context; '
+            difference=('Blender selects eligible objects, mesh components, edit bones or pose bones. '
                         'Maya DAG/UFE rules are not reproduced.')),
     Command('selection.grow', 'Grow Selection', 'PERIOD', shift=True,
             difference=('Uses Blender native topology traversal; Maya '

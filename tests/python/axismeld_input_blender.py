@@ -12,6 +12,7 @@ import unittest
 import bpy
 from axismeld import adapter, runtime
 from axismeld.commands import MENU_SET_COMMANDS, PRESET_NAME, baseline_bindings, binding_events
+from axismeld.keymap import command_operator
 
 
 def event_signature(event):
@@ -93,12 +94,13 @@ class InstalledInputTest(unittest.TestCase):
                 self.assertEqual(after[2]['items'][1:], before[2]['items'])
                 self.assertEqual(after[2]['items'][0],
                                  ('axismeld.axis_select', {'type': 'LEFTMOUSE', 'value': 'CLICK'}, None))
-            elif not modeling_keymap(before[0], before[1]) and before[0] not in {'Curve', 'Lattice'}:
+            elif not modeling_keymap(before[0], before[1]) and before[0] not in {'Curve', 'Lattice', 'Armature', 'Pose'}:
                 self.assertEqual(before, after, before[0])
             else:
                 name, args, content = before
                 legacy_map = modeling_keymap(name, args)
                 scoped = set(MODELING_SPECS) | set(OBJECT_BOUND_COMMANDS) | set(MENU_SET_COMMANDS)
+                scoped.update(('view.swap_attribute_channel', 'selection.select_all'))
                 owned = [event for command, event in binding_events(bindings)
                          if (command in scoped and name in command_targets(command)) or
                          (legacy_map and command not in scoped and command not in CONTEXT_HOTBOXES)]
@@ -107,7 +109,7 @@ class InstalledInputTest(unittest.TestCase):
                 # Only declared ownership removes a native event. Context sessions retain
                 # their exact fallback; mode-scoped shortcuts preserve other contexts.
                 native_expected = [item for item in content['items']
-                                   if not any(overlaps(item[1], event) for event in owned)]
+                                   if name == 'Pose' or not any(overlaps(item[1], event) for event in owned)]
                 native_actual = [item for item in after[2]['items']
                                  if not item[0].startswith('axismeld.')]
                 self.assertEqual(native_actual, native_expected, name)
@@ -169,9 +171,8 @@ class InstalledInputTest(unittest.TestCase):
                 event_signature({'type': 'F', 'ctrl': True, 'shift': True}),
             ])
             for command, events in expected.items():
-                operator = 'axismeld.menu_set' if command in MENU_SET_COMMANDS else 'axismeld.command'
                 actual = {keymap.name: Counter(event_signature(item) for item in keymap.keymap_items
-                                              if item.idname == operator and
+                                              if item.idname == command_operator(command, keymap.name) and
                                               item.properties.command == command)
                           for keymap in config.keymaps}
                 actual = {name: events for name, events in actual.items() if events}
@@ -229,15 +230,97 @@ class InstalledInputTest(unittest.TestCase):
                 export = Path(directory) / 'AxisMeld_Export_Test.py'
                 keyconfig_export_as_data(bpy.context.window_manager, keyconfigs.active, str(export), all_keymaps=True)
                 self.assertTrue(bpy.utils.keyconfig_set(str(export)))
-                saved = {(item.idname, item.properties.command) for keymap in keyconfigs.active.keymaps
-                         for item in keymap.keymap_items if item.idname in {'axismeld.command', 'axismeld.menu_set'}}
-                self.assertEqual(saved, {('axismeld.menu_set' if command in MENU_SET_COMMANDS else 'axismeld.command', command)
-                                         for command in set(baseline_bindings()) | {'view.front'}})
+                from axismeld.keymap import command_targets
+                saved = {(keymap.name, item.idname, item.properties.command) for keymap in keyconfigs.active.keymaps
+                         for item in keymap.keymap_items if item.idname.startswith('axismeld.') and
+                         hasattr(item.properties, 'command')}
+                self.assertEqual(saved, {(name, command_operator(command, name), command)
+                                         for command in set(baseline_bindings()) | {'view.front'}
+                                         for name in command_targets(command)})
         finally:
             keyconfigs.active = previous
             exported = keyconfigs.get('AxisMeld_Export_Test')
             if exported:
                 keyconfigs.remove(exported)
+
+    def test_real_bone_selection_and_shared_weight_paint_fallbacks(self):
+        configs = bpy.context.window_manager.keyconfigs
+        previous = configs.active
+        bpy.ops.object.armature_add(enter_editmode=True)
+        rig = bpy.context.object
+        try:
+            bones = rig.data.edit_bones
+            for n, name in enumerate(('Second', 'Locked'), 1):
+                bone = bones.new(name)
+                bone.head, bone.tail = (n, 0, 0), (n, 0, 1)
+            bones['Locked'].hide_select = True
+            self.assertTrue(bpy.utils.keyconfig_set(str(self.preset)))
+            configs.update()
+            for mode, keymap, operation in (('EDIT_ARMATURE', 'Armature', bpy.ops.armature.select_all),
+                                            ('POSE', 'Pose', bpy.ops.pose.select_all)):
+                if mode == 'POSE':
+                    bpy.ops.object.mode_set(mode='POSE')
+                self.assertEqual(bpy.context.mode, mode)
+                self.assertTrue(bpy.ops.axismeld.swap_attribute_channel.poll())
+                self.assertTrue(bpy.ops.axismeld.select_all_bones.poll())
+                operation(action='DESELECT')
+                item, = [item for item in configs.active.keymaps[keymap].keymap_items
+                         if item.idname == 'axismeld.select_all_bones']
+                self.assertEqual(item.properties.command, 'selection.select_all')
+                self.assertEqual(bpy.ops.axismeld.select_all_bones(command='selection.clear'), {'CANCELLED'})
+                for _ in range(2):
+                    self.assertEqual(bpy.ops.axismeld.select_all_bones(command=item.properties.command), {'FINISHED'})
+                    current = rig.data.edit_bones if mode == 'EDIT_ARMATURE' else rig.pose.bones
+                    self.assertEqual({b.name for b in current if b.select}, {'Bone', 'Second'})
+                    self.assertEqual(bpy.context.mode, mode)
+                configs.active = configs.default
+                self.assertFalse(bpy.ops.axismeld.select_all_bones.poll())
+                self.assertFalse(bpy.ops.axismeld.swap_attribute_channel.poll())
+                configs.active = configs[PRESET_NAME]
+
+            # Blender allows the Pose keymap while weight-painting an armature-bound mesh.
+            modifier = self.obj.modifiers.new('Armature', 'ARMATURE')
+            modifier.object = rig
+            self.obj.select_set(True)
+            bpy.context.view_layer.objects.active = self.obj
+            bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
+            self.assertEqual(bpy.context.mode, 'PAINT_WEIGHT')
+            self.assertTrue(bpy.ops.pose.select_all.poll())
+            self.assertFalse(bpy.ops.axismeld.select_all_bones.poll())
+            self.assertFalse(bpy.ops.axismeld.swap_attribute_channel.poll())
+            for shift, action in ((True, 'DESELECT'), (False, 'SELECT')):
+                entries = [item for item in configs.active.keymaps['Pose'].keymap_items
+                           if event_signature(item) == event_signature({'type': 'A', 'ctrl': True, 'shift': shift})]
+                self.assertEqual([item.idname for item in entries], [
+                    'axismeld.select_all_bones' if shift else 'axismeld.swap_attribute_channel', 'pose.select_all'])
+                self.assertEqual(entries[-1].properties.action, action)
+                self.assertEqual(bpy.ops.pose.select_all(action=action), {'FINISHED'})
+                self.assertEqual({b.name for b in rig.pose.bones if b.select},
+                                 {'Bone', 'Second'} if action == 'SELECT' else set())
+        finally:
+            configs.active = previous
+            bpy.ops.object.mode_set(mode='OBJECT')
+            bpy.data.objects.remove(rig, do_unlink=True)
+
+    def test_profile_reload_keeps_the_native_selection_bindings_for_vacated_keys(self):
+        configs = bpy.context.window_manager.keyconfigs
+        previous = configs.active
+        try:
+            self.assertTrue(bpy.utils.keyconfig_set(str(self.preset)))
+            config = runtime.load(session={'schema_version': 1, 'bindings': {
+                'view.swap_attribute_channel': {'type': 'F13'}, 'selection.select_all': None}})
+            configs.update()
+            for name in ('Object Mode', 'Mesh', 'Armature', 'Pose'):
+                items = config.keymaps[name].keymap_items
+                self.assertEqual([i.type for i in items if i.idname == 'axismeld.swap_attribute_channel'], ['F13'])
+                for shift, action in ((False, 'SELECT'), (True, 'DESELECT')):
+                    item, = [i for i in items if event_signature(i) == event_signature(
+                        {'type': 'A', 'ctrl': True, 'shift': shift})]
+                    self.assertEqual(item.idname, name.split()[0].lower() + '.select_all')
+                    self.assertEqual(item.properties.action, action)
+        finally:
+            runtime.load()
+            configs.active = previous
 
     def test_native_user_keymap_edit_survives_profile_reload(self):
         keyconfigs = bpy.context.window_manager.keyconfigs

@@ -6,6 +6,13 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Blender Object Properties': 'Blender 对象属性',
+ 'Swap Attribute Editor and Channel Box': '切换属性编辑器与通道盒',
+ 'Switch between active object or bone properties and the 3D View Item sidebar': '在活动对象或骨骼的属性与 3D 视窗的项目侧栏之间切换',
+ 'Use a 3D View in Object, Edit Mesh, Edit Armature or Pose mode': '请在 3D 视窗的对象、网格编辑、骨架编辑或姿态模式中使用',
+ 'Showing Item channels because there is no compatible Properties editor in this window': '当前窗口没有可用属性编辑器，已显示项目侧栏中的通道',
+ 'Show native object or bone properties in this window': '在当前窗口显示原生对象或骨骼属性',
+ 'Show the Item sidebar for native channels only, without Maya layer management': '打开项目侧栏查看原生通道，不含 Maya 图层管理',
+ 'Select All Bones': '全选骨骼',
  'Object Transform Properties': '对象变换属性',
  'Modifier Properties': '修改器属性',
  'Show the active selected object in an existing Properties editor': '在已有属性编辑器中显示当前活动选中对象',

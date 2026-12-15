@@ -6,7 +6,7 @@
 
 JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、来源、差异以及原生继承/移除项完整清单。个人配置不读取。
 
-默认命令 63；含别名输入 65；生成 keymap 282；检查未改动的受保护 keymap 187。
+默认命令 64；含别名输入 66；生成 keymap 282；检查未改动的受保护 keymap 185。
 
 | 输入 | 命令 | 生成到的 keymap | 已存参考身份/输入 | 参考比较 |
 |---|---|---|---|---|
@@ -59,7 +59,8 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 | F9 | selection.vertex_mode | Mesh, Object Mode | SelectVertexMask: F9 | same_notation |
 | F10 | selection.edge_mode | Mesh, Object Mode | SelectEdgeMask: F10 | same_notation |
 | F11 | selection.face_mode | Mesh, Object Mode | SelectFacetMask: F11 | same_notation |
-| Ctrl+Shift+A | selection.select_all | Mesh, Object Mode | SelectAll: Ctrl+Shift+A | same_notation |
+| Ctrl+A | view.swap_attribute_channel | Armature, Mesh, Object Mode, Pose | ShowAttributeEditorOrChannelBox: Ctrl+A | same_event_definition |
+| Ctrl+Shift+A | selection.select_all | Armature, Mesh, Object Mode, Pose | SelectAll: Ctrl+Shift+A; SelectAll: Ctrl+Shift+A | same_event_definition |
 | Shift+. | selection.grow | Mesh, Object Mode | GrowPolygonSelectionRegion: > (Shift+逗号/句号，US布局); GrowPolygonSelectionRegion: Shift+. | same_event_definition |
 | Shift+, | selection.shrink | Mesh, Object Mode | ShrinkPolygonSelectionRegion: < (Shift+逗号/句号，US布局); ShrinkPolygonSelectionRegion: Shift+, | same_event_definition |
 | F | view.focus_selected | 3D View | FitSelectedWithoutChildren: F | same_event_definition |
@@ -107,6 +108,8 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 - RMB context session; pointer target/selection/domain choose branch; commit or cancel on release: P/C/K/D/O groups.
 - PRESS dispatches declared command; result/poll/Undo remain native or adapted; see M3 and input acceptance.
 - QWER press selects tool; held key + repeated LMB opens marking menu; owned release/cancel: G-03/G-04/G-07.
+- Ctrl+A switches Properties and the Item sidebar in Object, Mesh Edit, Armature Edit and Pose.
+- Ctrl+Shift+A selects eligible objects, mesh components or bones. Pose retains native Weight Paint fallbacks.
 - Alt + mouse press starts native navigation; drag/release handled by native modal operator.
 - PRESS in the 3D View selects a Maya menu set for this session. View and workspace stay unchanged.
 - Tap toggles quad; hold opens main menu; center mouse dispatches Views; Space/owned release/cancel: G/MT groups.
@@ -131,6 +134,7 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 
 [输入参考复核说明](../development/2026-10-11-input-reference-review.md)
 
+- Two Pose items take priority only in Pose mode. Keep both native selection items for Weight Paint.
 - Same-map RMB native fallback and Shift+RMB create/model dispatch are intentional; verify runtime predicates.
 - Shared Frames Space and mode/3D View overlaps need handler order and poll; equality is not proof of a bug.
 - Alt+LMB DOUBLE_CLICK edgering_select is removed by current PRESS ownership; requires modal event verification.

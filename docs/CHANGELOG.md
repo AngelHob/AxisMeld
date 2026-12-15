@@ -1,5 +1,12 @@
 # AxisMeld 修改日志
 
+## 2026-12-15 · Ctrl＋A 切换属性和通道
+
+- [属性和通道](development/2026-12-15-attribute-channel.md)沿用已有的 Properties 和项目侧栏。AxisMeld Maya 2026 预设下，对象、编辑网格、编辑骨架和姿态模式的 3D 视窗用 Ctrl＋A 来回切换，Ctrl＋Shift＋A 全选。权重绘制借用姿态键图时仍走原生行为。
+- 使用 Window → Maya Menu Sets → Modeling → Windows → General Editors 下的 Attribute Editor 和 Channel Box / Layer Editor 可分别打开属性和通道。五组菜单集都能找到。当前接入原生对象、骨骼属性和变换通道，未添加 Maya 层管理。Space 热盒中的同名项仍保持原状。
+- 恢复切换前的属性页和搜索条件，尊重手动调整、被固定的编辑器与其他窗口。没有兼容的属性编辑器时显示项目侧栏并提示。无有效目标时不补选。保留 W/E/R 工具面板返回、F2～F6 平铺菜单和全部原生入口。
+- [键位审计](compatibility/current-input-audit.md)现有 64 条带默认键的命令、66 项输入。新增 AC-01～08，明确 PN-06 的 Space 热盒范围，保留所有人工标记。
+
 ## 2026-12-15 · F2～F6 菜单集
 
 - [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-menu-sets-preview) · [验收记录](compatibility/2026-12-15-menu-sets-acceptance.md) · [源码与校验值](compatibility/2026-12-15-menu-sets-preview-snapshot.json)。按用户决定保留所有平铺菜单。标题栏空隙用 Alt＋中键左拖可显示右侧控件，右拖返回。公开下载版已复测。
