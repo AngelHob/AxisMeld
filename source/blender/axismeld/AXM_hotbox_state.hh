@@ -27,6 +27,8 @@ enum class HotboxAction {
 struct SidebarTarget {
   bool visible;
   std::string category;
+  /* Original logical width when only the category strip was visible. */
+  short tabs_width = 0;
   bool operator==(const SidebarTarget &) const = default;
 };
 
@@ -36,22 +38,24 @@ class ToolSidebarState {
   std::optional<SidebarTarget> previous_;
 
  public:
-  void observe(const bool visible, const std::string_view category)
+  void observe(const bool visible, const std::string_view category, const short tabs_width = 0)
   {
-    if (!visible || (!category.empty() && category != "Tool")) {
+    if (!visible || tabs_width || (!category.empty() && category != "Tool")) {
       previous_.reset();
     }
   }
 
-  SidebarTarget toggle(const bool visible, const std::string_view category)
+  SidebarTarget toggle(const bool visible,
+                       const std::string_view category,
+                       const short tabs_width = 0)
   {
-    observe(visible, category);
-    if (visible && category == "Tool") {
+    observe(visible, category, tabs_width);
+    if (visible && !tabs_width && category == "Tool") {
       const SidebarTarget target = previous_.value_or(SidebarTarget{false, "Tool"});
       previous_.reset();
       return target;
     }
-    previous_ = SidebarTarget{visible, std::string(category)};
+    previous_ = SidebarTarget{visible, std::string(category), tabs_width};
     return {true, "Tool"};
   }
 };

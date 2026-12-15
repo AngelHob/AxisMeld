@@ -777,6 +777,80 @@ TEST(axismeld_hotbox_menu, VisibleDirectionEdgesKeepNearestButtonAndDisabledOccl
   }
 }
 
+TEST(axismeld_hotbox_menu, HeldToolMarkerFollowsTheExposedRingAfterFitting)
+{
+  const auto snapshot = default_snapshot();
+  const auto widths = measured(snapshot);
+  for (const std::string root : {"tools.select", "tools.move", "tools.rotate", "tools.scale"}) {
+    const MenuBounds bounds{-120, 70, 1800, 1150};
+    const auto layout = layout_menu_in_bounds(
+        snapshot, bounds, -120, 70, {root}, {}, widths, nullptr, root);
+    ASSERT_TRUE(layout.supported);
+    const auto marker = tool_ring_marker(layout, {root}, true);
+    ASSERT_TRUE(marker.has_value()) << root;
+    const float x = (marker->xmin + marker->xmax) / 2;
+    const float y = (marker->ymin + marker->ymax) / 2;
+    EXPECT_FLOAT_EQ(marker->xmax - marker->xmin, 13);
+    EXPECT_FLOAT_EQ(marker->ymax - marker->ymin, 13);
+    EXPECT_GT(x, bounds.xmin);
+    EXPECT_GT(y, bounds.ymin);
+    EXPECT_EQ(menu_return_target(layout, x, y), root);
+    EXPECT_EQ(hit_marking_menu_rect(layout, root, x, y), nullptr);
+    EXPECT_FALSE(tool_ring_marker(layout, {root}, false));
+    EXPECT_FALSE(tool_ring_marker(layout, {}, true));
+    EXPECT_EQ(tool_ring_marker(layout, {root}, true), marker);
+  }
+}
+
+TEST(axismeld_hotbox_menu, ToolMarkerDoesNotFollowHiddenParentsOrCoverLists)
+{
+  auto snapshot = default_snapshot();
+  snapshot.center_buttons[0] = "tools.move";
+  snapshot.center_buttons[1] = "views";
+  const auto widths = measured(snapshot);
+  const auto cascade = layout_menu(snapshot,
+                                   1920,
+                                   1080,
+                                   960,
+                                   540,
+                                   {"tools.move"},
+                                   {},
+                                   widths,
+                                   nullptr,
+                                   "tools.move",
+                                   {"tools.move_menu", "tools.move_menu.selection_constraints"});
+  ASSERT_TRUE(cascade.supported);
+  ASSERT_NE(rect(cascade, "tools.move_menu.selection_constraints.angle"), nullptr);
+  EXPECT_TRUE(tool_ring_marker(cascade, {"tools.move"}, true));
+  const auto mapped = layout_menu(
+      snapshot, 1920, 1080, 960, 540, {"center", "tools.move"}, {}, widths);
+  ASSERT_TRUE(mapped.supported);
+  ASSERT_FALSE(mapped.return_regions.empty());
+  EXPECT_FALSE(tool_ring_marker(mapped, {"center", "tools.move"}, true));
+  const std::vector<std::string> path{"tools.move", "tools.move.select"};
+  auto child = layout_menu(snapshot, 1920, 1080, 960, 540, path, {}, widths, nullptr, path.front());
+  ASSERT_TRUE(child.supported);
+  ASSERT_EQ(child.return_regions.size(), 2u);
+  const auto marker = tool_ring_marker(child, path, true);
+  ASSERT_TRUE(marker.has_value());
+  const auto &center = child.return_regions.back();
+  EXPECT_FLOAT_EQ((marker->xmin + marker->xmax) / 2, center.x + center.width / 2);
+  EXPECT_FLOAT_EQ((marker->ymin + marker->ymax) / 2, center.y + center.height / 2);
+  EXPECT_FALSE(tool_ring_marker(child, {"tools.move"}, true));
+  EXPECT_FALSE(tool_ring_marker(child, {"tools.move", "tools.move_menu"}, true));
+  // A list covering even the edge of the dot takes precedence.
+  child.rects.push_back({"list", marker->xmax - 1, marker->ymin, 100, 18, 3});
+  EXPECT_FALSE(tool_ring_marker(child, path, true));
+  for (const std::string root : {"context.components", "context.create", "context.convert"}) {
+    const auto other = layout_menu(snapshot, 1920, 1080, 960, 540, {root}, {}, widths, nullptr, root);
+    ASSERT_TRUE(other.supported);
+    EXPECT_FALSE(tool_ring_marker(other, {root}, true));
+  }
+  const auto views = layout_menu(snapshot, 1920, 1080, 960, 540, {"center", "views"}, {}, widths);
+  ASSERT_TRUE(views.supported);
+  EXPECT_FALSE(tool_ring_marker(views, {"center", "views"}, true));
+}
+
 TEST(axismeld_hotbox_menu, ToolReferenceUsesContentWidthsAndInsetDiagonalRows)
 {
   const auto snapshot = default_snapshot();

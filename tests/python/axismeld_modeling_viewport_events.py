@@ -313,6 +313,47 @@ def suite():
     def remove_sentinels():
         for identifier,callback in callbacks:getattr(bpy.types,identifier).remove(callback)
         callbacks.clear()
+    if os.environ.get('AXISMELD_TEST_SUITE') == 'viewport-menu-switch':
+        yield from set_config('AxisMeld_Maya_2026')
+        win.workspace = bpy.data.workspaces['Modeling']
+        yield from settle(16)
+        yield from set_mode('EDIT')
+        wm = bpy.context.window_manager
+        assert wm.axismeld_viewport_menus == 'MAYA'
+        initial = (win.workspace.name, bpy.context.mode, scene_state(), wm.keyconfigs.active.name)
+        assert initial[1] == 'EDIT_MESH'
+        add_sentinels()
+        try:
+            for style, label in (('BLENDER', 'Blender'), ('MAYA', 'Maya')):
+                tag = 'switch-' + style.lower()
+                pixels, boxes = yield from open_path(('View', 'Viewport Menus'), tag)
+                point = locate(pixels, label, (0, 0, win.width, win.height), boxes)
+                yield from click(point)
+                yield from settle(12)
+                assert wm.axismeld_viewport_menus == style
+                assert initial == (win.workspace.name, bpy.context.mode, scene_state(), wm.keyconfigs.active.name)
+                pixels = shot(tag + '-header')
+                bounds = view_menu_rect(pixels)
+                if style == 'BLENDER':
+                    for caption in ('Mesh', 'Vertex', 'Edge', 'Face', 'UV'):
+                        locate(pixels, caption, bounds, (bounds,), ink_levels=(.08,.12,.18,.25))
+                    try:
+                        locate(pixels, 'Mesh Tools', bounds, (bounds,), ink_levels=(.08,.12,.18,.25))
+                    except AssertionError:
+                        pass
+                    else:
+                        raise AssertionError('Maya Mesh Tools still present in the native menu bar')
+                else:
+                    locate(pixels, 'Mesh Tools', bounds, (bounds,), ink_levels=(.08,.12,.18,.25))
+                path = ('Vertex',) if style == 'BLENDER' else ('Edit Mesh', 'Vertex')
+                pixels, boxes = yield from open_path(path, tag + '-plugin')
+                locate(pixels, sentinels[2][1], (0, 0, win.width, win.height), boxes)
+                yield from close()
+                assert not executed
+        finally:
+            remove_sentinels()
+        print('AXISMELD_VIEWPORT_MENU_SWITCH_PASS', flush=True)
+        return
     yield from set_config('Blender')
     verify_topbar('native-layout')
     verify_header('native-layout-viewport',False,'OBJECT')

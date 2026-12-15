@@ -36,6 +36,27 @@ TEST(axismeld_hotbox_state, ToolSidebarDefersToManualChoices)
   EXPECT_EQ(sidebar.toggle(true, "Tool"), (SidebarTarget{true, "NewExtension"}));
 }
 
+TEST(axismeld_hotbox_state, ToolSidebarExpandsAndRestoresTabsOnly)
+{
+  ToolSidebarState sidebar;
+  EXPECT_EQ(sidebar.toggle(true, "View", 26), (SidebarTarget{true, "Tool"}));
+  EXPECT_EQ(sidebar.toggle(true, "Tool"), (SidebarTarget{true, "View", 26}));
+  EXPECT_EQ(sidebar.toggle(true, "Tool", 32), (SidebarTarget{true, "Tool"}));
+  EXPECT_EQ(sidebar.toggle(true, "Tool"), (SidebarTarget{true, "Tool", 32}));
+}
+
+TEST(axismeld_hotbox_state, ManualCollapseOverridesPendingSidebarRestore)
+{
+  ToolSidebarState sidebar;
+  sidebar.toggle(true, "View");
+  sidebar.observe(true, "Tool", 26);
+  /* Even if the user manually expands Tool again, the old View target is gone. */
+  EXPECT_EQ(sidebar.toggle(true, "Tool"), (SidebarTarget{false, "Tool"}));
+  sidebar.toggle(true, "Item");
+  EXPECT_EQ(sidebar.toggle(true, "Tool", 26), (SidebarTarget{true, "Tool"}));
+  EXPECT_EQ(sidebar.toggle(true, "Tool"), (SidebarTarget{true, "Tool", 26}));
+}
+
 TEST(axismeld_hotbox_state, HistoryFramesOnlyOnTriggerReleaseWithoutPosting)
 {
   HistoryHoldState state;

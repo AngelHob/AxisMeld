@@ -3640,6 +3640,22 @@
       "isNew": false
     },
     {
+      "id": "VM-04",
+      "title": "核对 Joints 下的 Edit Bones 和 IK 下的 Pose",
+      "group": "菜单 · Skeleton 骨架",
+      "steps": [
+        "在 Rigging 的视图 → 视窗菜单选择 Maya。用可编辑临时骨架进入编辑模式，打开 Skeleton 的 Joints 章节，展开 Edit Bones。",
+        "进入姿态模式，打开 Skeleton 的 IK 章节，展开 Pose。再用无活动骨架的场景检查这两个入口。"
+      ],
+      "expected": [
+        "Edit Bones 紧接 Joints 标题，Pose 紧接 IK 标题。各自适用模式的原生子菜单可打开，原有 Maya 条目的相对顺序不变。",
+        "缺少有效骨架时相应项保持灰显。只打开菜单不会自动切换模式、选择骨骼或改变姿态。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
       "id": "RG-11",
       "title": "临时网格与骨架按Blender要求选择，以骨架为活动对象从Skin原生Armature Deform入口用Automatic Weights绑定，移动骨骼观察变形并在副本中撤销；另用可编辑的本地Object引用链接只读Armature数据，以它为活动目标用Empty Groups绑定本地网格；再检查空选择、只有网格、只有骨架及错误活动对象",
       "group": "菜单 · Skin 蒙皮与权重",
@@ -3770,6 +3786,22 @@
       "superseded": false,
       "maintainerStatus": "pending",
       "isNew": false
+    },
+    {
+      "id": "VM-05",
+      "title": "核对 Weight Maps 下的 Weights 与独立参数入口",
+      "group": "菜单 · Skin 蒙皮与权重",
+      "steps": [
+        "在 Rigging 的视图 → 视窗菜单选择 Maya。用临时绑定网格进入权重绘制模式，展开 Skin 的 Weight Maps 章节及 Weights。",
+        "回到对象模式，保持绑定网格为活动对象。查看其他蒙皮项和右侧参数格，在有效条件下打开 Normalize Weights 的参数后取消。再清空对象选择，检查 Weights 的可用状态。"
+      ],
+      "expected": [
+        "Weights 紧接 Weight Maps 标题，适用模式下能进入 Blender 的原生权重菜单。其余 Maya 条目的相对顺序保持。",
+        "参数格仍独立，打开再取消不执行正文。无有效目标时对应入口灰显，不会自动选择网格或修改权重。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
     },
     {
       "id": "MB-16",
@@ -4305,6 +4337,104 @@
       "expected": [
         "Ctrl+Shift+右键的末行与对应 W、E、R 入口行为一致。Q 菜单保持原样。方向 World 在简中显示为“世界”。",
         "当前工具与映射不匹配时，移动选项灰显并有对应语言的说明。松开后仍是旋转工具，侧栏和选区不变。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "TS-06",
+      "title": "从仅显示页签的 View 或 Tool 展开工具设置，再恢复折叠宽度",
+      "group": "通用 · Q/W/E/R 工具热盒交互",
+      "steps": [
+        "在临时场景启用 Maya 键位。展开右侧栏并切到 View，再单击当前页签，让侧栏只剩一条页签。记下页签和宽度。",
+        "激活移动工具，从 W 热盒末行选择 Move Options。松开全部按键，确认能看见设置内容后再调用一次。",
+        "把起始页换成 Tool，同样单击页签使其折叠。分别用 E 的 Rotate Options 和 R 的 Scale Options 重试。"
+      ],
+      "expected": [
+        "第一次调用展开 Tool 页，能看到当前工具的设置内容。即使原来折叠的就是 Tool，也要实际展开。",
+        "第二次恢复原先选中的页签和折叠宽度，页签条仍可见。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "TS-07",
+      "title": "手动折回页签后，以最新侧栏状态为准",
+      "group": "通用 · Q/W/E/R 工具热盒交互",
+      "steps": [
+        "在 3D 视窗展开右侧栏的 View 页。激活移动工具，用 W 的 Move Options 临时切到 Tool，再单击 Tool 页签折叠内容。",
+        "从 W 菜单再调用两次 Move Options。随后手动展开 Item 页，调至合适宽度，再调用两次。",
+        "另试在临时展开 Tool 后手动隐藏整个侧栏，再调用两次。"
+      ],
+      "expected": [
+        "手动折回 Tool 后，先展开 Tool 内容，再恢复仅显示页签的 Tool，之前的 View 不会突然出现。",
+        "手动改到 Item 后，第二次调用回到展开的 Item，保留调整后的宽度。手动隐藏后，两次调用依次打开工具设置、隐藏侧栏。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "GF-01",
+      "title": "检查 Q、W、E、R 主环圆点、松键和再次唤出",
+      "group": "通用 · Q/W/E/R 工具热盒交互",
+      "steps": [
+        "按住 Q，在 3D 视窗中央按住鼠标左键，先不要移动。观察菜单中心，再轻移鼠标查看手势线，回到起点松开左键。",
+        "保持 Q 按下，在另一位置再次按住左键，按 Esc 取消，再松开所有按键。分别用 W、E、R 重试。"
+      ],
+      "expected": [
+        "首次和再次唤出时，工具环的可见中心都只有一个带深色细边的灰色小圆点。轻移鼠标后手势线仍可见。",
+        "松开左键或取消时，圆点随菜单消失。换位置重开不残留上一个圆点。中心松开不执行方向命令。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "GF-02",
+      "title": "进入 Select 子环并退回，检查圆点只跟随当前环",
+      "group": "通用 · Q/W/E/R 工具热盒交互",
+      "steps": [
+        "选中临时网格，按住 W 和鼠标左键。记下主环圆点的位置，移到下方 Select 按钮停留，等子环展开。",
+        "移到子环左上方 Marquee，只悬停。再移回子环中心，确认恢复父环。回到最初按下点松开左键，再松 W。"
+      ],
+      "expected": [
+        "进入子环时，只在子环可见中心显示圆点，原父环中心不留第二个圆点。按钮仍可正常高亮。",
+        "退回父环后圆点回到父环中心。手势结束时没有残留，仍为移动工具，选区不变。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "GF-03",
+      "title": "对照贴边位置、不同缩放和非工具菜单的中心显示",
+      "group": "通用 · Q/W/E/R 工具热盒交互",
+      "steps": [
+        "在 100% 和 150% 界面缩放下，分别于 3D 视窗中央和靠近四角的位置按住 W 和鼠标左键。菜单为避让边缘移位后，保持鼠标不动直接松开左键，再松 W。",
+        "在对象模式清空选择，在空白处打开右键菜单。再分别打开四视图热盒和 Space 下的普通列表。只查看后取消。"
+      ],
+      "expected": [
+        "圆点随界面缩放，在贴边时仍对齐移位后的工具环中心。实际按下点可以与圆点分开，原地松开不误选方向。",
+        "空白右键、四视图热盒和普通列表都没有新增工具环圆点。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "TS-08",
+      "title": "从 Q 切到 W，等工具设置动画结束后再唤出热盒",
+      "group": "通用 · Q/W/E/R 工具热盒交互",
+      "steps": [
+        "在 3D 视窗选中临时网格，轻按并松开 Q，确认切到框选工具。手动展开右侧栏的 Tool 页，确保看得到工具设置。",
+        "把指针移回视窗，按住 W，先不按鼠标。等右侧栏的移动工具设置完成变化后再等一秒。保持 W 按下，按住左键，移到末行 Move Options，先松左键再松 W。"
+      ],
+      "expected": [
+        "即使等面板动画结束才按左键，移动工具热盒也能正常出现，无需松开再按 W。",
+        "移动选项只执行一次，手动打开的 Tool 侧栏收起。菜单和按键无残留，物体位置与选区不变。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -5870,6 +6000,22 @@
       "isNew": false
     },
     {
+      "id": "VM-01",
+      "title": "在视图菜单切换 Maya 和 Blender，核对会话范围",
+      "group": "通用 · 全局栏与工作区",
+      "steps": [
+        "在新会话中启用 AxisMeld Maya 键位，进入 Modeling。展开 3D 视窗的 View → Viewport Menus（视图 → 视窗菜单），先选 Blender，再从同一位置选回 Maya。在英文和简体中文下各试一次。",
+        "选 Blender 后在同一会话查看另一建模视窗、Rigging、Layout 和非 3D 编辑器。检查顶部菜单、工作区标签及 Window → Maya Menu Sets。另启新会话复查默认值。"
+      ],
+      "expected": [
+        "视窗菜单位于视图菜单的面板显隐组末尾。默认单选 Maya，切换后只有当前项选中，另一套菜单可随时切回。",
+        "同一会话的相关视窗同步，Layout 与其他编辑器不增加开关。全局菜单和工作区标签仍可用。切换时模式、选区、键位和布局不变，新会话默认 Maya。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
       "id": "MB-02",
       "title": "打开 Modeling 的 Mesh、Edit Mesh、Mesh Tools、Mesh Display、Curves、Surfaces、Deform、UV、Generate",
       "group": "通用 · 建模菜单归类与原生扩展",
@@ -5994,6 +6140,22 @@
       "superseded": false,
       "maintainerStatus": "pending",
       "isNew": false
+    },
+    {
+      "id": "VM-02",
+      "title": "在建模视窗恢复 Blender 的原生菜单、节点资产和插件入口",
+      "group": "通用 · 建模菜单归类与原生扩展",
+      "steps": [
+        "在 Modeling 的对象模式选中临时网格，从视图 → 视窗菜单切到 Blender。检查视窗的 View、Select、Add 和 Object。进入网格编辑模式，再展开 Mesh、Vertex、Edge、Face 和 UV。",
+        "对照同一模式下 Layout 的原生路径。若已有可用节点工具或菜单插件，检查它们原来的入口。保持编辑模式，切换 Maya 和 Blender 两轮。"
+      ],
+      "expected": [
+        "Blender 显示该模式原有菜单和子目录，原有节点工具、插件入口可达，视窗内不混入 Maya 补充目录和重排。",
+        "切回 Maya 后恢复建模分组，重复切换不会叠加条目。仅切换菜单不退出编辑模式或改变几何与选择。未装插件时记录未覆盖的扩展。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
     },
     {
       "id": "M3-01",
@@ -6176,6 +6338,22 @@
       "superseded": false,
       "maintainerStatus": "pending",
       "isNew": false
+    },
+    {
+      "id": "VM-03",
+      "title": "在绑定工作区恢复骨架、姿态和权重的 Blender 原生菜单",
+      "group": "通用 · Rigging 菜单与灰项",
+      "steps": [
+        "在 Rigging 工作区准备临时骨架和可绘制权重的网格。分别进入骨架编辑、姿态和权重绘制模式，每个模式都在视图 → 视窗菜单中从 Maya 切到 Blender，再切回。",
+        "展开对应原生菜单，和 Layout 同模式的菜单比较。若已安装兼容插件，检查其原生菜单项。"
+      ],
+      "expected": [
+        "Blender 模式依次恢复 Armature、Pose、Weights 的原始菜单位置与内容。原先可用的原生子菜单和插件入口仍可打开。",
+        "切回 Maya 时回到 Skeleton 和 Skin 分组，同一项不重复。切换菜单不会改变骨骼、姿态、权重、当前模式或选区。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
     },
     {
       "id": "RG-01",

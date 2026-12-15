@@ -25,6 +25,7 @@ class Layout:
         return props
     def label(self, **kw): self.log.append(('label', kw, self.enabled))
     def separator(self, **kw): self.log.append(('separator', kw))
+    def prop_menu_enum(self, owner, name): self.log.append(('enum', owner, name))
     def prop(self, *args, **kw): self.log.append(('prop', args, kw))
     def context_pointer_set(self, name, value): self.log.append(('context_pointer', name, value))
 
@@ -230,6 +231,55 @@ class MenuBarUIContract(unittest.TestCase):
         containing=next(column for column in columns if any(n['id']=='title' for n in column))
         self.assertIn('child',[n['id'] for n in containing])
         self.assertEqual([n['id'] for col in columns for n in col],[n['id'] for n in nodes])
+    def test_viewport_menu_switch_preserves_native_hosts_and_route_back(self):
+        ui, context = self.ui, self.context
+        wm = context.window_manager
+        wm.keyconfigs.active.name = 'AxisMeld_Maya_2026'
+        context.area = types.SimpleNamespace(type='VIEW_3D')
+        for name, roots in (('Modeling', ui._REPLACED_HEADER_MENUS),
+                            ('建模.001', ui._REPLACED_HEADER_MENUS),
+                            ('Rigging', ui._RIGGING_HEADER_MENUS)):
+            context.workspace = types.SimpleNamespace(name=name)
+            for style in ('MAYA', 'BLENDER', 'MAYA'):
+                wm.axismeld_viewport_menus = style
+                layout = Layout()
+                ui.draw_viewport_menu_choice(layout, context)
+                self.assertEqual(layout.log, [('enum', wm, 'axismeld_viewport_menus')])
+                active = ui.viewport_menu_layout(layout, context)
+                for menu in sorted(roots):
+                    active.menu(menu)
+                visible = [row[1] for row in layout.log if row[0] == 'menu']
+                self.assertEqual(visible, sorted(roots) if style == 'BLENDER' else [])
+                if style == 'BLENDER':
+                    self.assertIs(active, layout)
+                    self.assertFalse(ui.draw_native_modeling_menu(layout, context, 'modeling.mesh'))
+                    self.assertFalse(ui.rigging_workspace(context))
+                self.assertEqual(wm.keyconfigs.active.name, 'AxisMeld_Maya_2026')
+
+    def test_viewport_menu_choice_is_limited_to_customized_3d_views(self):
+        wm = self.context.window_manager
+        for name, area, key in (('Layout', 'VIEW_3D', 'AxisMeld_Maya_2026'),
+                                ('Modeling', 'VIEW_3D', 'Blender'),
+                                ('Modeling', 'IMAGE_EDITOR', 'AxisMeld_Maya_2026'),
+                                ('Rigging', 'PROPERTIES', 'Blender')):
+            self.context.workspace = types.SimpleNamespace(name=name)
+            self.context.area = types.SimpleNamespace(type=area)
+            wm.keyconfigs.active.name = key
+            layout = Layout()
+            self.ui.draw_viewport_menu_choice(layout, self.context)
+            self.assertEqual(layout.log, [])
+            self.assertIs(self.ui.viewport_menu_layout(layout, self.context), layout)
+
+    def test_viewport_menu_choice_is_temporary_and_unregisters(self):
+        self.ui.register_props()
+        wm = self.ui.bpy.types.WindowManager
+        prop = wm.axismeld_viewport_menus
+        self.assertEqual([item[0] for item in prop['items']], ['MAYA', 'BLENDER'])
+        self.assertEqual(prop['default'], 'MAYA')
+        self.assertIn('SKIP_SAVE', prop['options'])
+        self.ui.unregister_props()
+        self.assertFalse(hasattr(wm, 'axismeld_viewport_menus'))
+
     def test_enum_session_only_and_five_modes(self):
         self.ui.register_props()
         prop=self.ui.bpy.types.WindowManager.axismeld_menubar_set

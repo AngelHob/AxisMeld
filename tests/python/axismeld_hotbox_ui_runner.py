@@ -12,7 +12,7 @@ import tempfile
 parser = argparse.ArgumentParser()
 parser.add_argument('--blender', required=True)
 parser.add_argument('--artifacts', help='Optional directory for isolated factory-scene screenshots')
-parser.add_argument('--suite', choices=('tool-sidebar', 'radial-dwell', 'radial-dwell-release', 'bilingual', 'compact-companion', 'hotbox-repost', 'modeling-disabled-reason', 'menu-shortcuts', 'menu-options-navigation', 'menu-options-access', 'hotbox-reasons', 'file-window', 'history-hotbox', 'workspace-menu-layout', 'context-entries', 'temporary-snap', 'menu-options-geometry', 'modeling-viewport', 'workspace-bar', 'menubar-alignment', 'menubar-actions', 'menubar-sets', 'menubar-layout', 'menubar', 'maya-hierarchy', 'full-menu-entry', 'full-menu-lifecycle', 'fully-expanded', 'maya-content', 'maya-content-state', 'maya-companion', 'icons', 'object-menu', 'object-modeling', 'context-modeling', 'modeling', 'create', 'components', 'tools', 'tools-modifiers', 'hotbox', 'menus', 'native-style', 'mappings', 'release', 'release-cross-window', 'profiles', 'selection', 'appearance'), default='hotbox')
+parser.add_argument('--suite', choices=('viewport-menu-switch', 'tool-sidebar', 'radial-dwell', 'radial-dwell-release', 'bilingual', 'compact-companion', 'hotbox-repost', 'modeling-disabled-reason', 'menu-shortcuts', 'menu-options-navigation', 'menu-options-access', 'hotbox-reasons', 'file-window', 'history-hotbox', 'workspace-menu-layout', 'context-entries', 'temporary-snap', 'menu-options-geometry', 'modeling-viewport', 'workspace-bar', 'menubar-alignment', 'menubar-actions', 'menubar-sets', 'menubar-layout', 'menubar', 'maya-hierarchy', 'full-menu-entry', 'full-menu-lifecycle', 'fully-expanded', 'maya-content', 'maya-content-state', 'maya-companion', 'icons', 'object-menu', 'object-modeling', 'context-modeling', 'modeling', 'create', 'components', 'tools', 'tools-modifiers', 'hotbox', 'menus', 'native-style', 'mappings', 'release', 'release-cross-window', 'profiles', 'selection', 'appearance'), default='hotbox')
 args = parser.parse_args()
 binary = Path(args.blender).resolve()
 with binary.open("rb") as stream:
@@ -32,6 +32,7 @@ suite_script, pass_marker = {
     'hotbox-reasons': ('axismeld_hotbox_reason_events.py', b'AXISMELD_HOTBOX_REASON_EVENTS_PASS'),
     'file-window': ('axismeld_file_window_events.py', b'AXISMELD_FILE_WINDOW_EVENTS_PASS'),
     'history-hotbox': ('axismeld_history_hotbox_events.py', b'AXISMELD_HISTORY_HOTBOX_EVENTS_PASS'),
+    'viewport-menu-switch': ('axismeld_modeling_viewport_events.py', b'AXISMELD_VIEWPORT_MENU_SWITCH_PASS'),
     'workspace-menu-layout': ('axismeld_modeling_viewport_events.py', b'AXISMELD_WORKSPACE_MENU_LAYOUT_PASS'),
     'context-entries': ('axismeld_context_entries_events.py', b'AXISMELD_CONTEXT_ENTRIES_EVENTS_PASS'),
     'temporary-snap': ('axismeld_temporary_snap_events.py', b'AXISMELD_TEMPORARY_SNAP_EVENTS_PASS'),

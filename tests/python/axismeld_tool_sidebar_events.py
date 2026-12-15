@@ -120,7 +120,8 @@ def suite():
         assert abs((y1-y0)/scale - expected) <= 4, (name, columns, expected)
         return ((x0+x1)/2, y0 + 9*scale)
 
-    def choose(a, name, key, expected, *, direct=False, cancel=False, mapped=False, change=False, pane=0):
+    def choose(a, name, key, expected, *, direct=False, cancel=False, mapped=False, change=False,
+               pane=0, tabs_width=None, hold_ticks=10):
         r = [r for r in a.regions if r.type == 'WINDOW'][pane]
         origin = (r.x + r.width * .4, r.y + r.height * .6)
         initial = sidebar(a)
@@ -136,7 +137,8 @@ def suite():
             event('LEFT_SHIFT', **mods)
         else:
             event(trigger)
-            yield from settle(10)
+            yield from settle(hold_ticks)
+            assert modals() == ['VIEW3D_OT_axismeld_hotbox'], (name, 'Lost held key before LMB', modals())
         event(button, **mods)
         yield from settle()
         assert modals() == ['VIEW3D_OT_axismeld_hotbox'], (name, modals())
@@ -158,10 +160,13 @@ def suite():
         yield from settle(14)
         actual = sidebar(a)
         print('SIDEBAR', name, point, initial, '->', actual, tool(bpy.context), modals(), flush=True)
-        if actual != expected or actual == 'Tool':
+        if actual != expected or actual == 'Tool' or tabs_width is not None:
             shot(a, name + '-result')
         assert actual == expected, (name, 'Expected', expected, 'got', actual)
-        if actual == 'Tool':
+        if actual == 'Tool' and tabs_width is None:
+            # The panel callback also runs during layout at tabs-only width.
+            width = region(a, 'UI').width
+            assert width > 100*scale, (name, 'Tool content is still collapsed', width)
             assert (a.as_pointer(), expected_tool) in draws, (name, 'Active Tool panel never drew', draws)
         if not (cancel or mapped or change):
             assert 'VIEW3D_OT_axismeld_hotbox' not in modals(), (name, 'Retained old bounds')
@@ -172,7 +177,31 @@ def suite():
             event(trigger, 'RELEASE')
         yield from settle()
         assert not modals() and sidebar(a) == expected, (name, 'Release leaked', modals(), sidebar(a))
+        if tabs_width is not None:
+            assert region(a, 'UI').width == tabs_width, (name, 'Did not restore tabs-only width')
         assert tool(bpy.context) == expected_tool and state(a) == before, (name, 'Unexpected side effects')
+
+    def collapsed_roundtrip(name, key, category):
+        assert sidebar(area) == category and tool(bpy.context) == TOOLS[key]
+        ui = region(area, 'UI')
+        full = ui.width
+        # The factory English tab strip starts with Item, Tool, View. Clicking
+        # the already active tab collapses the content without hiding the strip.
+        tab = (ui.x + ui.width - 12*scale, ui.y + ui.height - {'Tool': 69, 'View': 114}[category]*scale)
+        event('MOUSEMOVE', 'NOTHING', tab)
+        yield from settle()
+        event('LEFTMOUSE')
+        yield from settle(2)
+        event('LEFTMOUSE', 'RELEASE')
+        yield from settle(14)
+        narrow = ui.width
+        assert sidebar(area) == category and 1 < narrow < full/2, (name, 'Tab click', full, narrow)
+        shot(area, name + '-tabs')
+        yield from choose(area, name + '-open', key, 'Tool')
+        expanded = ui.width
+        assert expanded > narrow*2, (name, 'Expected full Tool panel', narrow, expanded)
+        yield from choose(area, name + '-restore', key, category, tabs_width=narrow)
+        print('PASS native tab collapse', name, category, full, narrow, expanded, ui.width, flush=True)
 
     bpy.types.VIEW3D_PT_active_tool.append(panel_draw)
     assert sidebar(area) is None, 'Factory sidebar must start hidden'
@@ -192,12 +221,27 @@ def suite():
     assert bpy.context.active_object.location.x == original, 'Sidebar changed the native Undo stack'
     print('PASS cold sidebar open, close, Undo', flush=True)
 
+    # Select Box and Move lay out different settings in the native Tool tab.
+    # Keep W held beyond the animation and its timer removal before posting.
+    event('Q')
+    yield from settle()
+    event('Q', 'RELEASE')
+    yield from settle()
+    assert not modals() and tool(bpy.context) == 'builtin.select_box'
+    yield from manual(area, 'Tool')
+    yield from choose(area, '02b-tool-animation', 'W', None, hold_ticks=20)
+    print('PASS held W survives the Box Select to Move panel animation', flush=True)
+
     yield from manual(area, 'View')
     yield from manual(area, None)
     yield from choose(area, '03-rotate-hidden', 'E', 'Tool')
     yield from choose(area, '04-rotate-close', 'E', None)
     yield from manual(area, 'View', reveal=True)
     yield from choose(area, '05-scale-cancel', 'R', 'View', cancel=True)
+    yield from collapsed_roundtrip('05b-view', 'R', 'View')
+    yield from manual(area, 'Tool')
+    yield from collapsed_roundtrip('05c-tool', 'R', 'Tool')
+    yield from manual(area, 'View')
     yield from choose(area, '06-scale-view', 'R', 'Tool')
     yield from choose(area, '07-scale-restore', 'R', 'View', direct=True)
     print('PASS hidden View restored on manual reopen, Esc, Scale and current-tool RMB', flush=True)
@@ -206,6 +250,8 @@ def suite():
     yield from choose(area, '08-already-tool', 'W', None)
     yield from manual(area, 'View')
     yield from choose(area, '09-view', 'W', 'Tool', direct=True)
+    # The user's collapse supersedes a pending return to View.
+    yield from collapsed_roundtrip('09a-user-collapse', 'W', 'Tool')
     yield from manual(area, 'Item')
     yield from manual(area, 'Tool')
     yield from choose(area, '09b-manual-tool', 'W', None)

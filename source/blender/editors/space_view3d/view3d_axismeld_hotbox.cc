@@ -1628,6 +1628,13 @@ static bool block_child_hit(HotboxData &data, const wmEvent &event, const float 
 
 static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
+  /* WM_event_timer_remove invalidates queued events when a panel finishes animating.
+   * The remaining event is not a new key press that should end a held tool session. */
+  if (event->type == EVENT_NONE && event->custom == EVT_DATA_TIMER &&
+      event->val == KM_NOTHING && !event->customdata)
+  {
+    return OPERATOR_RUNNING_MODAL | OPERATOR_PASS_THROUGH;
+  }
   auto &data = *static_cast<HotboxData *>(op->customdata);
   const float x = (event->xy[0] - data.region->winrct.xmin) / data.scale;
   const float y = (event->xy[1] - data.region->winrct.ymin) / data.scale;

@@ -1396,6 +1396,41 @@ const MenuRect *nearest_marking_rect(const MenuLayout &layout, const float x, co
   return nearest_marking_rect_impl(layout, x, y, gesture_origin, nullptr);
 }
 
+std::optional<MenuBounds> tool_ring_marker(const MenuLayout &layout,
+                                           const std::vector<std::string> &open_path,
+                                           const bool mouse_held)
+{
+  if (!mouse_held || !layout.supported || open_path.empty() || layout.return_regions.empty()) {
+    return std::nullopt;
+  }
+  const MenuRect &center = layout.return_regions.back();
+  const std::string_view id = center.id;
+  const auto belongs_to = [id](const std::string_view root) {
+    return id == root || (id.starts_with(root) && id[root.size()] == '.');
+  };
+  if (id != open_path.back() ||
+      !(belongs_to("tools.select") || belongs_to("tools.move") || belongs_to("tools.rotate") ||
+        belongs_to("tools.scale")))
+  {
+    return std::nullopt;
+  }
+  const float x = center.x + center.width / 2, y = center.y + center.height / 2;
+  constexpr float radius = 6.5f;
+  const MenuBounds dot{x - radius, y - radius, x + radius, y + radius};
+  // A mapped tool can retain the main hotbox title under its center. Keep that text
+  // and any overlapping companion list clear, even when the row is not interactive.
+  bool visible = false;
+  for (const MenuRect &rect : layout.rects) {
+    if (rect.x < dot.xmax && rect.x + rect.width > dot.xmin && rect.y < dot.ymax &&
+        rect.y + rect.height > dot.ymin)
+    {
+      return std::nullopt;
+    }
+    visible |= rect.depth == center.depth && rect.direction_label && !rect.retained_only;
+  }
+  return visible ? std::optional(dot) : std::nullopt;
+}
+
 const MenuRect *hit_marking_menu_rect(const MenuLayout &layout, const std::string_view owner,
                                     const float x, const float y)
 {

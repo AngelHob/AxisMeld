@@ -62,32 +62,48 @@ class RiggingCatalogTests(unittest.TestCase):
             self.assertTrue(all(n['options']['kind'] == 'skin_weight_options' for n in adapted))
 
     def test_native_entries_land_in_reviewed_purpose_chapters(self):
+        hosts = {'Joints': 'skeleton.edit_bones', 'IK': 'skeleton.pose', 'Weight Maps': 'skin.weights'}
         actual = {}
         for root in self.actual['menus']:
             chapter = None
-            for node in root['children']:
+            for index, node in enumerate(root['children']):
                 if node['kind'] == 'separator' and node.get('label'):
                     chapter = node['label']
+                    if root['id'] in self.actual['rigging_roots'] and chapter in hosts:
+                        self.assertEqual(root['children'][index + 1].get('native_key'), hosts[chapter])
                 if node['kind'] == 'rigging_native':
                     actual[node['native_key']] = (root['id'], chapter)
                     self.assertTrue(node['icon'])
                     self.assertEqual(node['row_count_hint'], 1)
-        self.assertEqual(actual, {
-            'skeleton.create': ('menubar.rigging.skeleton', 'Joints'),
+        expected = {
             'skeleton.edit_bones': ('menubar.rigging.skeleton', 'Joints'),
-            'skeleton.ik': ('menubar.rigging.skeleton', 'IK'),
+            'skeleton.create': ('menubar.rigging.skeleton', 'Joints'),
             'skeleton.pose': ('menubar.rigging.skeleton', 'IK'),
+            'skeleton.ik': ('menubar.rigging.skeleton', 'IK'),
             'skin.bind': ('menubar.rigging.skin', 'Bind'),
-            'skin.weight_paint': ('menubar.rigging.skin', 'Weight Maps'),
             'skin.weights': ('menubar.rigging.skin', 'Weight Maps'),
+            'skin.weight_paint': ('menubar.rigging.skin', 'Weight Maps'),
             'skin.vertex_groups': ('menubar.rigging.skin', 'Other'),
             'skin.group_specials': ('menubar.rigging.skin', 'Other'),
-        })
+        }
+        self.assertEqual(list(actual.items()), list(expected.items()))
 
     def test_repeated_integration_does_not_duplicate_entries(self):
         self.assertEqual(self.api.integrate_rigging_groups(deepcopy(self.actual)), self.actual)
         ids = [n['id'] for n in walk(self.actual['menus'])]
         self.assertEqual(len(ids), len(set(ids)))
+
+    def test_reintegrating_old_chapter_tails_moves_only_the_three_hosts(self):
+        legacy = deepcopy(self.actual)
+        for host, previous in (('skeleton.edit_bones', 'skeleton.create'),
+                               ('skeleton.pose', 'skeleton.ik'),
+                               ('skin.weights', 'skin.weight_paint')):
+            root = self.api.ENTRIES[host]['root']
+            rows = next(r['children'] for r in legacy['menus'] if r['id'] == root)
+            node = next(n for n in rows if n.get('native_key') == host)
+            rows.remove(node)
+            rows.insert(next(i for i, n in enumerate(rows) if n.get('native_key') == previous) + 1, node)
+        self.assertEqual(self.api.integrate_rigging_groups(legacy), self.actual)
 
     def test_missing_chapter_fails_before_mutating_another_root(self):
         broken = deepcopy(self.source)

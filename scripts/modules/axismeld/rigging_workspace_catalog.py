@@ -3,6 +3,8 @@
 """Add native Rigging entry points without changing captured Maya menu payloads."""
 
 RIGGING_ROOTS = ('menubar.rigging.skeleton', 'menubar.rigging.skin')
+# Hosts replacing Blender's mode menus lead their chapters. Other additions stay at the end.
+_CHAPTER_HOSTS = {'skeleton.edit_bones', 'skeleton.pose', 'skin.weights'}
 
 # Entries are one visible menu/operator row each. Full native submenus retain
 # their own hierarchy, context and extension callbacks in the UI renderer.
@@ -21,12 +23,14 @@ ENTRIES = {
 }
 
 
-def _chapter_end(children, label):
+def _chapter_position(children, label, *, first):
     headings = [(i, node['label']) for i, node in enumerate(children)
                 if node['kind'] == 'separator' and node.get('label')]
     starts = [i for i, title in headings if title == label]
     if len(starts) != 1:
         raise ValueError('Rigging native entry needs one exact Maya chapter: ' + label)
+    if first:
+        return starts[0] + 1
     return next((i for i, _title in headings if i > starts[0]), len(children))
 
 
@@ -45,16 +49,19 @@ def integrate_rigging_groups(catalog):
     pending = {identifier: list(root['children']) for identifier, root in roots.items()}
     for key, entry in ENTRIES.items():
         children = pending[entry['root']]
-        index = _chapter_end(children, entry['chapter'])
+        first = key in _CHAPTER_HOSTS
         node = dict(id='workspace.rigging_native.' + key, kind='rigging_native',
                     label=entry['label'], icon=entry['icon'], origin='native_rigging',
                     native_key=key, row_count_hint=1)
         existing = [child for child in children if child['id'] == node['id']]
-        if existing:
-            if existing != [node]:
-                raise ValueError('Rigging native entry payload was changed: ' + key)
-            continue
-        children.insert(index, node)
+        if existing and existing != [node]:
+            raise ValueError('Rigging native entry payload was changed: ' + key)
+        if first and existing:
+            node = existing[0]
+            children.remove(node)
+        index = _chapter_position(children, entry['chapter'], first=first)
+        if first or not existing:
+            children.insert(index, node)
     for identifier, children in pending.items():
         roots[identifier]['children'] = children
     catalog['rigging_roots'] = RIGGING_ROOTS

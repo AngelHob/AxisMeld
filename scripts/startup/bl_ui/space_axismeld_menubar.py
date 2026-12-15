@@ -68,22 +68,37 @@ def enabled(context):
     return getattr(getattr(configs, 'active', None), 'name', '') == PRESET_NAME
 
 
-def modeling_workspace(context):
+def _viewport_role(context):
+    """Resolve eligibility independently of the selected menu style so users can switch back."""
     workspace = getattr(context, 'workspace', None)
-    area = getattr(context, 'area', None)
-    return (not rigging_workspace(context) and enabled(context) and getattr(area, 'type', '') == 'VIEW_3D' and
-            getattr(workspace, 'name', '').partition('.')[0] in {'Modeling', '建模'})
+    if workspace is None or getattr(getattr(context, 'area', None), 'type', '') != 'VIEW_3D':
+        return None
+    name = getattr(workspace, 'name', '').partition('.')[0]
+    role = getattr(workspace, 'get', lambda *_: None)('axismeld_workspace_role')
+    if role == 'RIGGING' or name == 'Rigging':
+        return 'RIGGING'
+    if name in {'Modeling', '建模'} and enabled(context):
+        return 'MODELING'
+    return None
+
+
+def draw_viewport_menu_choice(layout, context):
+    if _viewport_role(context):
+        layout.prop_menu_enum(context.window_manager, 'axismeld_viewport_menus')
+
+
+def _active_role(context):
+    if getattr(context.window_manager, 'axismeld_viewport_menus', 'MAYA') == 'BLENDER':
+        return None
+    return _viewport_role(context)
+
+
+def modeling_workspace(context):
+    return _active_role(context) == 'MODELING'
 
 
 def rigging_workspace(context):
-    workspace = getattr(context, 'workspace', None)
-    area = getattr(context, 'area', None)
-    if getattr(area, 'type', '') != 'VIEW_3D' or workspace is None:
-        return False
-    # A workspace's purpose survives renaming/duplication and does not depend
-    # on the user's choice of keyboard preset.
-    role = getattr(workspace, 'get', lambda *_: None)('axismeld_workspace_role')
-    return role == 'RIGGING' or getattr(workspace, 'name', '').partition('.')[0] == 'Rigging'
+    return _active_role(context) == 'RIGGING'
 
 
 class _ViewportMenuLayout:
@@ -366,6 +381,13 @@ def _set_menu_class(key):
 
 
 def register_props():
+    bpy.types.WindowManager.axismeld_viewport_menus = EnumProperty(
+        name='Viewport Menus',
+        description='Switch menus in all Modeling and Rigging views for this session without changing shortcuts',
+        items=(('MAYA', 'Maya', 'Group menus by task in the current workspace'),
+               ('BLENDER', 'Blender', 'Show the original Blender menus for the current mode')),
+        default='MAYA', options={'SKIP_SAVE'}, update=_redraw,
+    )
     bpy.types.WindowManager.axismeld_menubar_set = EnumProperty(
         name='Menu Set', items=tuple((key, _SET_LABELS[key], '') for key in _CATALOG['sets']),
         default='MODELING', options={'SKIP_SAVE'}, update=_redraw,
@@ -383,6 +405,8 @@ def register_props():
 
 
 def unregister_props():
+    if hasattr(bpy.types.WindowManager, 'axismeld_viewport_menus'):
+        del bpy.types.WindowManager.axismeld_viewport_menus
     for menu, draw in reversed(_HOST_CALLBACKS):
         menu.remove(draw)
     _HOST_CALLBACKS.clear()

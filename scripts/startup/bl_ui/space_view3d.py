@@ -1534,6 +1534,8 @@ class VIEW3D_MT_view(Menu):
         layout.prop(view, "show_region_tool_header")
         layout.prop(view, "show_region_asset_shelf")
         layout.prop(view, "show_region_hud")
+        from bl_ui import space_axismeld_menubar
+        space_axismeld_menubar.draw_viewport_menu_choice(layout, context)
 
         layout.separator()
 

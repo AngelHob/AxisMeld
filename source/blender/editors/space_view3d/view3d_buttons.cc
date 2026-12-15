@@ -563,6 +563,17 @@ static TransformProperties *v3d_transform_props_ensure(View3D *v3d)
   return static_cast<TransformProperties *>(v3d->runtime.properties_storage);
 }
 
+static short tool_sidebar_tabs_width(const ARegion *region)
+{
+  /* A hidden or never-drawn region has no usable View2D scale yet. */
+  if (!(region->flag & RGN_FLAG_HIDDEN) && region->winx > 1 &&
+      (region->v2d.flag & V2D_IS_INIT) && ui::region_panels_fits_only_categories(region))
+  {
+    return region->sizex;
+  }
+  return 0;
+}
+
 void axismeld_tool_sidebar_observe(View3D *v3d, ARegion *region)
 {
   if (!v3d) {
@@ -574,7 +585,7 @@ void axismeld_tool_sidebar_observe(View3D *v3d, ARegion *region)
   }
   const bool visible = !(region->flag & RGN_FLAG_HIDDEN);
   const char *category = visible ? ui::panel_category_active_get(region, false) : nullptr;
-  props->tool_sidebar.observe(visible, category ? category : "");
+  props->tool_sidebar.observe(visible, category ? category : "", tool_sidebar_tabs_width(region));
 }
 
 bool axismeld_tool_sidebar_toggle(bContext *C)
@@ -598,8 +609,9 @@ bool axismeld_tool_sidebar_toggle(bContext *C)
   if (!current && !sidebar->panels_category_active.is_empty()) {
     current = sidebar->panels_category_active.first()->idname;
   }
+  const short tabs_width = tool_sidebar_tabs_width(sidebar);
   const auto target = v3d_transform_props_ensure(v3d)->tool_sidebar.toggle(
-      visible, current ? current : "");
+      visible, current ? current : "", tabs_width);
   if (target.category == "Tool" ||
       (!target.category.empty() && ui::panel_category_find(sidebar, target.category.c_str())))
   {
@@ -618,6 +630,20 @@ bool axismeld_tool_sidebar_toggle(bContext *C)
   if (visible != target.visible) {
     RNA_property_boolean_set(&space, prop, target.visible);
     RNA_property_update(C, &space, prop);
+  }
+  else if (tabs_width || target.tabs_width) {
+    if (target.tabs_width) {
+      sidebar->sizex = target.tabs_width;
+    }
+    else {
+      /* The native setter expands a visible tab strip using Blender's saved panel width. */
+      RNA_property_boolean_set(&space, prop, true);
+    }
+    /* Recompute before the next panel layout observes the old width as a manual collapse. */
+    ScrArea *area = CTX_wm_area(C);
+    ED_area_tag_region_size_update(area, sidebar);
+    ED_area_update_region_sizes(CTX_wm_manager(C), CTX_wm_window(C), area);
+    ED_region_tag_redraw(sidebar);
   }
   return true;
 }

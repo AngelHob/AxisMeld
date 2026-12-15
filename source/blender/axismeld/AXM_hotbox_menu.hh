@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -133,6 +134,10 @@ int menu_scroll_offset_transition(const MenuLayout &layout,
 std::string hit_menu(const MenuLayout &layout, float x, float y);
 /* Retraction must not occlude an active child target overlapping an ancestor center. */
 std::string menu_return_target(const MenuLayout &layout, float x, float y);
+/* Drawing only. The active tool ring's fitted center can differ from the gesture origin. */
+std::optional<MenuBounds> tool_ring_marker(const MenuLayout &layout,
+                                           const std::vector<std::string> &open_path,
+                                           bool mouse_held);
 /* Includes disabled/separator occlusion and preserves the exact visible occurrence/depth. */
 const MenuRect *hit_menu_rect(const MenuLayout &layout, float x, float y);
 /* Closest visible direction rectangle, including disabled occlusion; never native lists. */

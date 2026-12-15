@@ -232,6 +232,16 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
     immUnbindProgram();
   }
   ui::draw_roundbox_corner_set(ui::CNR_ALL);
+  if (const auto dot = tool_ring_marker(data.menu_layout, data.open_path, data.active_mouse != 0)) {
+    const rctf bounds = {dot->xmin * scale + offset_x,
+                         dot->xmax * scale + offset_x,
+                         dot->ymin * scale + offset_y,
+                         dot->ymax * scale + offset_y};
+    constexpr float fill[] = {0.5f, 0.5f, 0.5f, 1.0f};
+    constexpr float edge[] = {0.0f, 0.0f, 0.0f, 1.0f};
+    ui::draw_roundbox_4fv_ex(
+        &bounds, fill, nullptr, 1.0f, edge, scale, BLI_rctf_size_x(&bounds) / 2);
+  }
   for (const Entry &entry : entries) {
     const MenuRect &r = entry.rect;
     if (r.native_menu || r.depth > 0) {

@@ -93,6 +93,7 @@ class NativeRiggingTests(unittest.TestCase):
         fake = ModuleType('bpy')
         fake.types = ModuleType('bpy.types')
         fake.types.Menu = type('Menu', (), {})
+        fake.app = NS(translations=NS(pgettext_tip=lambda message, context='*': message))
         fake.ops = NS(object=NS(parent_set=operation, armature_add=operation),
                       paint=NS(weight_paint_toggle=operation))
         spec = importlib.util.spec_from_file_location('native_rigging_subject', path)
@@ -106,7 +107,8 @@ class NativeRiggingTests(unittest.TestCase):
 
     def draw(self, key, source):
         layout = Layout()
-        self.api.draw_entry(layout, source, key)
+        with patch.dict(sys.modules, {'bpy': self.api.bpy}):
+            self.api.draw_entry(layout, source, key)
         self.assertEqual(len(layout.events), 1, key)
         self.assertTrue(layout.events[0]['icon'])
         return layout.events[0]
@@ -233,7 +235,7 @@ class NativeRiggingTests(unittest.TestCase):
         tree = ast.parse((ROOT / 'scripts/startup/bl_ui/space_axismeld_menubar.py').read_text(encoding='utf-8'))
         declaration = next(node for node in tree.body if getattr(node, 'name', '') == 'AXISMELD_OT_menubar_execute')
         namespace = dict(Operator=type('Operator', (), {}), StringProperty=lambda **_kwargs: None,
-                         menubar_runtime=menubar_runtime)
+                         menubar_runtime=menubar_runtime, tip=self.api.bpy.app.translations.pgettext_tip)
         exec(compile(ast.Module(body=[declaration], type_ignores=[]), 'menubar_executor', 'exec'), namespace)
         operator = namespace['AXISMELD_OT_menubar_execute']
         for key in self.api.ENTRIES:
