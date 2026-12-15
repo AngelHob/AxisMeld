@@ -863,7 +863,7 @@
       ],
       "source_ui_path": "MainPane|viewPanes|modelPanel4|modelPanel4|menu26|menuItem1443|bookMarkHierItem",
       "source_label": "Bookmarks",
-      "reason": "Dynamic Maya bookmark enumeration failed in the audited capture; fixed actions retained",
+      "reason": "Maya isolate bookmarks use scene sets shared by all panels. Blender has no matching bookmark source.",
       "source_evidence": {
         "command": null,
         "runtimeCommand": null,

@@ -15,6 +15,10 @@ class TOPBAR_HT_upper_bar(Header):
     bl_space_type = 'TOPBAR'
 
     def draw(self, context):
+        from bl_ui import space_axismeld_layout
+        if space_axismeld_layout.is_maya(context) and not context.screen.show_fullscreen:
+            space_axismeld_layout.draw_topbar(self.layout, context)
+            return
         region = context.region
 
         if region.alignment == 'RIGHT':
@@ -32,6 +36,8 @@ class TOPBAR_HT_upper_bar(Header):
         layout.separator(type='LINE')
 
         if not screen.show_fullscreen:
+            from bl_ui import space_axismeld_layout
+            space_axismeld_layout.draw_entry(layout, context, compact=True)
             layout.template_ID_tabs(window, "workspace", new="workspace.add", menu="TOPBAR_MT_workspace_menu")
         else:
             layout.operator("screen.back_to_previous", icon='SCREEN_BACK', text="Back to Previous")
@@ -655,6 +661,8 @@ class TOPBAR_MT_window(Menu):
         from bl_ui import space_axismeld_menubar
         space_axismeld_menubar.draw_supplement(layout, context, 'common.windows')
         space_axismeld_menubar.draw_menu_sets_entry(layout, context)
+        from bl_ui import space_axismeld_layout
+        space_axismeld_layout.draw_entry(layout, context)
 
 
 class TOPBAR_MT_help(Menu):

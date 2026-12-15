@@ -19,7 +19,9 @@
 
 #include "BLI_color_types.hh"
 #include "BLI_listbase.hh"
+#include "BLI_map.hh"
 #include "BLI_math_color_c.hh"
+#include "BLI_ordered_edge.hh"
 #include "BLI_string.hh"
 #include "BLI_string_utf8.hh"
 #include "BLI_task.hh"
@@ -89,6 +91,30 @@ static void import_faces(const ufbx_mesh *fmesh, Mesh *mesh)
     for (uint32_t i = 0; i < fface.num_indices; i++) {
       const uint32_t corner_idx = fface.index_begin + i;
       corner_verts[corner_idx] = fmesh->vertex_indices[corner_idx];
+    }
+  }
+}
+
+/* FBX stores edge endpoints but not the edge index for every polygon corner.
+ * Validation reads this layer, so initialize it before checking topology. Keep
+ * FBX edge indices for sharpness and creases. Missing edges are rebuilt by
+ * mesh_validate with allow_missing_edges, after invalid faces are removed. */
+static void import_corner_edges(Mesh &mesh)
+{
+  const Span<int2> edges = mesh.edges();
+  Map<OrderedEdge, int> indices;
+  indices.reserve(edges.size());
+  for (const int i : edges.index_range()) {
+    indices.add(OrderedEdge(edges[i]), i);
+  }
+  const Span<int> verts = mesh.corner_verts();
+  MutableSpan<int> corner_edges = mesh.corner_edges_for_write();
+  const OffsetIndices<int> faces = mesh.faces();
+  for (const int face_i : faces.index_range()) {
+    const IndexRange face = faces[face_i];
+    for (const int corner : face) {
+      const int next = corner == face.last() ? face.start() : corner + 1;
+      corner_edges[corner] = indices.lookup_default(OrderedEdge(verts[corner], verts[next]), -1);
     }
   }
 }
@@ -480,6 +506,7 @@ void import_meshes(Main &bmain,
     /* FBX files may not contain all edges, so missing edges must be added here.
      * Validation will do this, and otherwise calculate them explicitly. */
     if (params.validate_meshes) {
+      import_corner_edges(*mesh);
       const bool allow_missing_edges = true;
 #ifndef NDEBUG
       const bool verbose_validate = true;

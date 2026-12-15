@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstring>
 #include <optional>
+#include <string>
 
 #include "DNA_armature_types.h"
 #include "DNA_curve_types.h"
@@ -21,6 +22,7 @@
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
+#include "DNA_windowmanager_types.h"
 #include "DNA_workspace_types.h"
 
 #include "MEM_guardedalloc.h"
@@ -50,6 +52,7 @@
 #include "BKE_customdata.hh"
 #include "BKE_deform.hh"
 #include "BKE_editmesh.hh"
+#include "BKE_idprop.hh"
 #include "BKE_layer.hh"
 #include "BKE_library.hh"
 #include "BKE_mesh_types.hh"
@@ -190,6 +193,11 @@ struct TransformCoordsOrig {
 struct TransformProperties {
   /* This is per-SpaceView3D runtime storage, cleared on file load and area duplication. */
   axismeld::ToolSidebarState tool_sidebar;
+  int dock_regular_width = 0;
+  int dock_attribute_width = 481;
+  int dock_applied_width = 0;
+  bool dock_attribute_active = false;
+  std::string dock_page;
   float ob_obmat_orig[4][4];
   float ob_dims_orig[3];
   float ob_scale_orig[3];
@@ -574,7 +582,79 @@ static short tool_sidebar_tabs_width(const ARegion *region)
   return 0;
 }
 
-void axismeld_tool_sidebar_observe(View3D *v3d, ARegion *region)
+static void dock_page_observe(TransformProperties *state, wmWindow *window, const char *category)
+{
+  if (!window || state->dock_page == category) {
+    return;
+  }
+  state->dock_page = category;
+  /* Native category changes and Ctrl+A don't redraw the separate global header. */
+  for (ScrArea &area : window->global_areas.areabase) {
+    if (area.spacetype == SPACE_TOPBAR) {
+      ED_area_tag_redraw(&area);
+    }
+  }
+}
+
+static bool axismeld_dock_workspace(const bContext *C)
+{
+  const WorkSpace *workspace = CTX_wm_workspace(C);
+  if (!workspace) {
+    return false;
+  }
+  const IDProperty *tag = IDP_GetPropertyFromGroup_null(workspace->id.properties,
+                                                       "axismeld_maya_layout");
+  return tag && tag->type == IDP_INT && IDP_int_get(tag) == 1;
+}
+
+void axismeld_dock_default(const bContext *C, ARegion *region)
+{
+  /* Seed only new sidebars, before the native first-category fallback. Saved choices,
+   * including native and extension tabs, remain authoritative on startup and file load. */
+  if (region->panels_category_active.is_empty() &&
+      STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && axismeld_dock_workspace(C))
+  {
+    ui::panel_category_active_set_default(region, "Channel Box");
+  }
+}
+
+void axismeld_dock_width_update(const bContext *C, ARegion *region)
+{
+  View3D *v3d = CTX_wm_view3d(C);
+  if (!v3d || (region->flag & RGN_FLAG_HIDDEN) || !axismeld_dock_workspace(C)) {
+    return;
+  }
+  TransformProperties *state = v3d_transform_props_ensure(v3d);
+  if (tool_sidebar_tabs_width(region)) {
+    dock_page_observe(state, CTX_wm_window(C), "");
+    return;
+  }
+  const char *category = ui::panel_category_active_get(region, false);
+  dock_page_observe(state, CTX_wm_window(C), category ? category : "");
+  const bool attribute = STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && category &&
+                         STREQ(category, "Attribute Editor");
+  if (attribute == state->dock_attribute_active) {
+    return; /* Never fight manual resizing while a page is active. */
+  }
+  state->dock_attribute_active = attribute;
+  ScrArea *area = CTX_wm_area(C);
+  if (attribute) {
+    state->dock_regular_width = region->sizex;
+    const int limit = std::max(1, int(0.55f * area->winx / UI_SCALE_FAC));
+    state->dock_applied_width = std::min(state->dock_attribute_width, limit);
+    region->sizex = state->dock_applied_width;
+  }
+  else {
+    if (region->sizex != state->dock_applied_width) {
+      state->dock_attribute_width = region->sizex;
+    }
+    region->sizex = state->dock_regular_width;
+  }
+  ED_area_tag_region_size_update(area, region);
+  ED_region_tag_redraw(region);
+}
+
+void axismeld_tool_sidebar_observe(View3D *v3d, ARegion *region, wmWindow *window)
 {
   if (!v3d) {
     return;
@@ -584,6 +664,9 @@ void axismeld_tool_sidebar_observe(View3D *v3d, ARegion *region)
     return;
   }
   const bool visible = !(region->flag & RGN_FLAG_HIDDEN);
+  if (!visible && !props->dock_page.empty()) {
+    dock_page_observe(props, window, "");
+  }
   const char *category = visible ? ui::panel_category_active_get(region, false) : nullptr;
   props->tool_sidebar.observe(visible, category ? category : "", tool_sidebar_tabs_width(region));
 }

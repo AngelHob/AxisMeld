@@ -37,6 +37,16 @@ def main():
             assert all(isinstance(value, str) and value for value in item[field])
         assert set(item) <= {"id", "title", "group", "steps", "expected", "isNew", "superseded", "maintainerStatus"}, item["id"]
         assert item.get("maintainerStatus") in {None, "pending", "untested", "tested", "passed", "failed"}
+    production_ids = {f"PR-{index:02d}" for index in range(1, 12)}
+    assert {key for key in seen if key.startswith("PR-")} == production_ids
+    current = [item for item in items if not item["superseded"]]
+    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (515, 498, 110)
+    assert sum(item["maintainerStatus"] == "tested" for item in current) == 45
+    assert sum(item["maintainerStatus"] == "tested" for item in items) == 47
+    for item in items:
+        if item["id"] in production_ids:
+            assert item["isNew"] and not item["superseded"] and item["maintainerStatus"] == "pending"
+            assert len(item["steps"]) >= 2 and len(item["expected"]) >= 2
     public_text = json.dumps([catalog, config], ensure_ascii=False)
     for pattern in (r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]", r"file://", r"chatgpt\.site", r"localhost", r"127\.0\.0\.1", r"gh[pousr]_[A-Za-z0-9]{20,}", r"github_pat_", r"Bearer\s+[A-Za-z0-9_-]{16,}"):
         assert not re.search(pattern, public_text, re.I), f"Private/local value in public payload: {pattern}"

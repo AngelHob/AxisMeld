@@ -346,8 +346,7 @@ ZH_HANS = {'Custom property source context or object changed': '自定义属性�
                                                                                                    'Blender '
                                                                                                    '体素重构；属性可能丢失。',
  'Distributes selected static unparented unconstrained objects with zero delta location along one non-degenerate static standalone curve. Uses persistent native Follow Path constraints; resets base locations and preserves scales. Parent/constraint/modifier/bevel/taper/animation networks are unavailable. Closed splines use non-overlapping parameter fractions.': '沿一条非退化、静态且独立的曲线分布选中的静态对象；对象须无父级、无约束且增量位置为零。使用持续原生跟随路径约束，重置基础位置并保留缩放；不支持父级、约束、修改器、倒角、锥化或动画网络。闭合样条使用不重叠的参数比例。',
- 'Dynamic Maya bookmark enumeration failed in the audited capture; fixed actions retained': '审计采集中 Maya '
-                                                                                            '动态书签枚举失败；固定操作保留。',
+ 'Maya isolate bookmarks use scene sets shared by all panels. Blender has no matching bookmark source.': 'Maya 隔离书签保存在场景集里，所有面板共用。Blender 暂无对应的书签来源。',
  'Edit Mesh Boolean between selected and unselected face regions; not object operands.': '在选中与未选中面区域之间执行网格编辑布尔，不使用对象作为运算对象。',
  'Edits native curve data. Offset affects 2D output geometry rather than creating an independent Maya offset curve; resolution only changes sampling.': '编辑原生曲线数据。偏移影响二维输出几何，不会创建独立的 '
                                                                                                                                                         'Maya '

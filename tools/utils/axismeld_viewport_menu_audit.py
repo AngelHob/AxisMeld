@@ -42,7 +42,7 @@ bpy = NS(types=types, app=NS(build_options=NS(bullet=True, freestyle=True),trans
 pkg = ModuleType('bl_ui')
 pkg.__path__ = [str(ROOT / UI)]
 sys.modules.update({'bl_ui':pkg,'blf':NS(),'bpy':bpy,'bpy.types':types,
-                    'bpy.app.translations':trans,'bpy.props':NS(BoolProperty=dict,EnumProperty=dict,StringProperty=dict)})
+                    'bpy.app.translations':trans,'bpy.props':NS(BoolProperty=dict,EnumProperty=dict,StringProperty=dict,IntProperty=dict)})
 from bl_ui import space_axismeld_menubar as ui, space_axismeld_native_modeling as model, space_axismeld_native_rigging as rig
 from axismeld.menubar_reference import MENU_SETS
 def parse(source):
@@ -61,6 +61,11 @@ def host_identity(cls):
 # Allow only the documented UI dispatch calls and identity decorators in the native branch.
 def normalized(node):
     src=ast.unparse(node).replace('_context)', 'context)')
+    # Preserve all native branches. Only this guarded replacement of the global
+    # bar and these three UI calls are new in the dedicated General workspace.
+    if node.name == 'TOPBAR_HT_upper_bar':
+        src=src.replace('        if space_axismeld_layout.is_maya(context) and (not context.screen.show_fullscreen):\n            space_axismeld_layout.draw_topbar(self.layout, context)\n            return\n', '')
+    src=re.sub(r'(?m)^ +space_axismeld_layout\.(?:draw_entry\(layout, context(?:, compact=True)?\)|draw_panel_menus\(layout, context\))\n?', '', src)
     src=re.sub(r'(?m)^ +from bl_ui(?:\.space_axismeld_\w+)? import (?:space_axismeld_\w+|rigging_icon_layout)\n','',src)
     src=re.sub(r'(?m)^ +space_axismeld_menubar\.draw_(?:modeling_menus|rigging_menus|selected_menu_set|supplement|menu_sets_entry|viewport_menu_choice)\(.*\)\n?', '', src)
     src=re.sub(r'(?:space_axismeld_menubar\.viewport_menu_layout|space_axismeld_native_modeling\.modeling_icon_layout|rigging_icon_layout)\(self.layout, .*?\)', 'self.layout',src)
@@ -252,7 +257,7 @@ report['python']=sys.version
 report['states']=['Modeling (AxisMeld Maya)','建模.001 (AxisMeld Maya)','Rigging (Blender)','Renamed (role RIGGING)']
 report['menu_signature_checks']=['registered IDs','native order','keyword arguments','operator properties',
                                 'operator context','enabled','separators','node assets','menu contents']
-watch=[UI+p for p in files+['space_axismeld_menubar.py','space_axismeld_native_modeling.py','space_axismeld_native_rigging.py']]
+watch=[UI+p for p in files+['space_axismeld_menubar.py','space_axismeld_layout.py','space_axismeld_shelf.py','space_axismeld_dock.py','space_axismeld_native_modeling.py','space_axismeld_native_rigging.py']]
 watch.extend(['scripts/modules/axismeld/menubar_reference.py','scripts/modules/axismeld/workspace_menu_catalog.py'])
 report['sha256']={f:sha((ROOT/f).read_bytes()) for f in watch+[rna,rna_area,'tests/python/axismeld_native_modeling_groups_test.py']}
 report['scope']='Offline source traces with stub UI. No GUI execution, operator polling or third-party callbacks.'

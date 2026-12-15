@@ -151,7 +151,9 @@ void viewplace_modal_keymap(wmKeyConfig *keyconf);
 void VIEW3D_OT_object_mode_pie_or_toggle(wmOperatorType *ot);
 void view3d_buttons_register(ARegionType *art);
 bool axismeld_tool_sidebar_toggle(bContext *C);
-void axismeld_tool_sidebar_observe(View3D *v3d, ARegion *region);
+void axismeld_dock_default(const bContext *C, ARegion *region);
+void axismeld_dock_width_update(const bContext *C, ARegion *region);
+void axismeld_tool_sidebar_observe(View3D *v3d, ARegion *region, wmWindow *window);
 
 /* `view3d_camera_control.cc` */
 

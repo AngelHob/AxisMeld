@@ -1,5 +1,14 @@
 # AxisMeld 修改日志
 
+## 2026-12-15 · Maya 常规工作区与个人工具架
+
+- [工作区与工具架操作](development/2026-12-15-maya-general.md) · [界面分析和路线](development/2026-12-15-maya-ui-roadmap.md)。Maya 键位启用后从顶栏 Maya 进入独立常规工作区。保留 Blender 的原始工作区、模式菜单、原生工具、侧栏和插件入口。
+- 四行顶栏将主菜单、状态行、工具架页签与按钮分开。状态行六组可独立收纳，F2～F6 平铺菜单。中键拖工具或受支持的菜单项，Ctrl+Shift 单击菜单追加，支持架内重排、移除、创建个人页、重新加载及上版备份。工具架只保存已登记的动作名。
+- “窗口”打开 24 个原生入口。“面板”在当前视图区切换并可返回。右上角锁保护区域结构。属性页与通道盒独立记宽，修复非活动视图侧栏历史保存；底部场景和预览范围分开拖动。多切割等编辑可交接给左侧工具箱和顶部工具架。
+- 修复默认 FBX 读取时在校验前缺失的面角边索引，复测 [Maya 双向静态 FBX](compatibility/2026-12-15-maya-exchange.md)、[真实工程与扩展](compatibility/2026-12-15-project-roundtrip.md)。隔离书签校正为场景共享、各视图独立启用，未适配的动作保留灰项。
+- Windows 候选程序通过 43 组 467 项 Python、4 组原生测试、31 项输入回读、24 组主界面、导航、视图锁、操纵器、布局锁、时间轴、三进程工具架、六进程定时恢复及 22 种模式审计。新增 PR-01～11，保留既有人工结果。独立安装包另做解压和公开下载回读。
+- 待实测项目有实体手写笔和键盘、另一台电脑、团队插件及工程。模拟窗口可能抢前台。Windows 端基于 Blender 5.4 Alpha，未承诺任意页签停靠、双手柄范围滑块、自动移植 MEL 或完整动画交换。
+
 ## 2026-12-15 · 工具栏、热盒和菜单切换
 
 - [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-unified-tools-preview) · [验收记录](compatibility/2026-12-15-unified-tools-acceptance.md) · [源码与校验值](compatibility/2026-12-15-unified-tools-preview-snapshot.json)。安装版 22 组窗口事件通过，解压和匿名回读各 9 组，安装版和回读版均完成定时恢复。

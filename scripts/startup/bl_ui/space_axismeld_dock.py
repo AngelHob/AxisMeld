@@ -1,0 +1,492 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Maya workspace pages in the standard 3D View sidebar."""
+import bpy
+from bpy.props import StringProperty
+from bpy.types import Menu, Operator, Panel
+from axismeld import menubar_runtime
+from axismeld.translations import tip
+
+_CHANNEL = 'Channel Box'
+_ATTRIBUTE = 'Attribute Editor'
+_MODELING = 'Modeling Toolkit'
+_BUTTONS = (
+    (_MODELING, 'EDITMODE_HLT', 'Show or hide the Modeling Toolkit'),
+    (_ATTRIBUTE, 'PROPERTIES', 'Show or hide the Attribute Editor'),
+    ('Tool', 'TOOL_SETTINGS', 'Show or hide the active tool settings'),
+    (_CHANNEL, 'RENDERLAYERS', 'Show or hide the Channel Box and Layer Editor'),
+)
+_PAGES = {name: text for name, _, text in _BUTTONS}
+_PAGES['Item'] = 'Show the native Item sidebar'
+_pending = {}
+
+
+def is_maya(context):
+    from .space_axismeld_layout import is_maya as enabled
+    return enabled(context)
+
+
+def _sidebar(area):
+    return next((region for region in area.regions if region.type == 'UI'), None)
+
+
+def _current(area):
+    sidebar = _sidebar(area)
+    prefs = bpy.context.preferences
+    compact = 32 if prefs.system.show_panel_tabs_compact else 26
+    if (sidebar and area.spaces.active.show_region_ui and
+            sidebar.width > round(compact * prefs.system.ui_scale)):
+        return sidebar.active_panel_category
+    return None
+
+
+def _activate(area, page):
+    sidebar = _sidebar(area)
+    if not sidebar or sidebar.width <= 1 or sidebar.is_property_readonly('active_panel_category'):
+        return False
+    try:
+        sidebar.active_panel_category = page
+    except TypeError:
+        return False  # Category enums are populated by a visible panel draw.
+    area.tag_redraw()
+    return True
+
+
+def _show(window, area, page, *, toggle=False):
+    if area.type != 'VIEW_3D' or page not in _PAGES or not _sidebar(area):
+        return False
+    space = area.spaces.active
+    key = (window.as_pointer(), window.screen.as_pointer(), area.as_pointer(), space.as_pointer())
+    _pending.pop(key, None)
+    if toggle and _current(area) == page:
+        space.show_region_ui = False
+        area.tag_redraw()
+        return True
+    space.show_region_ui = True
+    area.tag_redraw()
+    if _activate(area, page):
+        return True
+    ticket = object()
+    _pending[key] = ticket
+    attempts = 0
+
+    def after_draw():
+        nonlocal attempts
+        if _pending.get(key) is not ticket:
+            return None
+        attempts += 1
+        try:
+            owner = next((w for w in bpy.context.window_manager.windows if w.as_pointer() == key[0]), None)
+            if owner and owner.screen.as_pointer() == key[1]:
+                target = next((a for a in owner.screen.areas if a.as_pointer() == key[2]), None)
+                if target and target.type == 'VIEW_3D' and target.spaces.active.as_pointer() == key[3]:
+                    with bpy.context.temp_override(window=owner, area=target):
+                        if (is_maya(bpy.context) and target.spaces.active.show_region_ui and
+                                not _activate(target, page) and attempts < 24):
+                            return .04
+        except (AttributeError, ReferenceError, RuntimeError, ValueError):
+            pass
+        _pending.pop(key, None)
+        return None
+
+    bpy.app.timers.register(after_draw, first_interval=.04)
+    return True
+
+
+def activate_default(window, area):
+    """Called only for a newly prepared Maya workspace."""
+    with bpy.context.temp_override(window=window, area=area):
+        return is_maya(bpy.context) and _show(window, area, _CHANNEL)
+
+
+def switch_panel(context, destination):
+    if destination == 'SWAP':
+        destination = 'CHANNEL' if _current(context.area) == _ATTRIBUTE else 'ATTRIBUTE'
+    page = {'CHANNEL': _CHANNEL, 'ATTRIBUTE': _ATTRIBUTE}.get(destination)
+    return bool(page and _show(context.window, context.area, page))
+
+
+class AXISMELD_OT_dock_page(Operator):
+    bl_idname = 'axismeld.dock_page'
+    bl_label = 'Switch Sidebar Page'
+    bl_options = {'INTERNAL'}
+
+    page: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, _context, properties):
+        return tip(_PAGES.get(properties.page, cls.bl_label), 'Operator')
+
+    def execute(self, context):
+        if not is_maya(context):
+            return {'CANCELLED'}
+        source = menubar_runtime._from_token(context, self.token, True)
+        if source and _show(source.window, source.area, self.page, toggle=True):
+            return {'FINISHED'}
+        return {'CANCELLED'}
+
+
+def draw_dock_buttons(layout, context):
+    if not is_maya(context):
+        return
+    source = menubar_runtime.resolve_source(context)
+    if not source:
+        return
+    token = menubar_runtime.source_token(context)
+    current = _current(source.area)
+    row = layout.row(align=True)
+    for page, icon, _ in _BUTTONS:
+        op = row.operator('axismeld.dock_page', text='', icon=icon, depress=page == current)
+        op.page, op.token = page, token
+
+
+class AXISMELD_OT_properties_window(Operator):
+    """Open a separate full Properties editor without changing the current layout"""
+    bl_idname = 'axismeld.properties_window'
+    bl_label = 'Open Properties in New Window'
+    bl_options = {'INTERNAL'}
+
+    @classmethod
+    def poll(cls, context):
+        return is_maya(context) and context.window and bpy.ops.wm.window_new.poll()
+
+    def execute(self, context):
+        return bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor='PROPERTIES')
+
+
+class _DockPanel:
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+
+    @classmethod
+    def poll(cls, context):
+        return is_maya(context)
+
+
+def _target(context):
+    obj = context.active_object
+    if not obj or not obj.select_get(view_layer=context.view_layer):
+        return None
+    if context.mode == 'POSE':
+        return context.active_pose_bone
+    if context.mode == 'EDIT_ARMATURE':
+        return context.active_bone
+    return obj
+
+
+class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
+    bl_category = _CHANNEL
+    bl_label = 'Channels'
+
+    def draw(self, context):
+        layout = self.layout
+        target = _target(context)
+        if target is None:
+            layout.label(text='Select an object or bone')
+            return
+        layout.prop(target, 'name', text='', icon='BONE_DATA' if target != context.active_object else 'OBJECT_DATA')
+        if context.mode == 'EDIT_MESH':
+            op = layout.operator('axismeld.dock_page', text='Component Transform', icon='EDITMODE_HLT')
+            op.page, op.token = 'Item', menubar_runtime.source_token(context)
+        if context.mode == 'EDIT_ARMATURE':
+            layout.use_property_split = True
+            for prop in ('head', 'tail', 'roll'):
+                layout.prop(target, prop)
+            return
+        rotation = {'QUATERNION': 'rotation_quaternion', 'AXIS_ANGLE': 'rotation_axis_angle'}.get(
+            target.rotation_mode, 'rotation_euler')
+        col = layout.column(align=True)
+        col.use_property_split = True
+        for name, prop, locks in (('Translate', 'location', 'lock_location'),
+                                  ('Rotate', rotation, 'lock_rotation'),
+                                  ('Scale', 'scale', 'lock_scale')):
+            axes = {'rotation_quaternion': 'WXYZ', 'rotation_axis_angle': 'AXYZ'}.get(prop, 'XYZ')
+            for index, axis in enumerate(axes):
+                row = col.row(align=True)
+                row.prop(target, prop, index=index, text=name + ' ' + axis, text_ctxt='AxisMeld')
+                lock = row.row(align=True)
+                lock.use_property_decorate = False
+                if len(axes) == 4 and index == 0:
+                    lock.prop(target, 'lock_rotation_w', text='', emboss=False)
+                else:
+                    lock.prop(target, locks, index='XYZ'.index(axis), text='', emboss=False)
+        if target == context.active_object:
+            layout.prop(target, 'hide_viewport', text='Visibility', invert_checkbox=True)
+
+
+class VIEW3D_PT_axismeld_layers(_DockPanel, Panel):
+    bl_category = _CHANNEL
+    bl_label = 'Layer Editor'
+
+    def _draw_collection(self, *args):
+        from .space_view3d import VIEW3D_PT_collections
+        return VIEW3D_PT_collections._draw_collection(self, *args)
+
+    def draw(self, context):
+        from .space_view3d import VIEW3D_PT_collections
+        self.layout.template_search(context.window, 'view_layer', context.scene, 'view_layers',
+                                    new='scene.view_layer_add', unlink='scene.view_layer_remove')
+        VIEW3D_PT_collections.draw(self, context)
+
+
+class VIEW3D_PT_axismeld_attributes(_DockPanel, Panel):
+    bl_category = _ATTRIBUTE
+    bl_label = 'Attribute Editor'
+
+    def draw(self, context):
+        layout = self.layout
+        layout.operator('axismeld.properties_window', icon='WINDOW')
+        obj = context.active_object
+        target = _target(context)
+        if not target:
+            layout.label(text='Select an object or bone')
+            return
+        layout.use_property_split = True
+        layout.prop(obj, 'name', text='Object')
+        if obj.data:
+            layout.prop(obj.data, 'name', text='Data')
+        if target != obj:
+            layout.prop(target, 'name', text='Bone')
+        if context.mode != 'EDIT_ARMATURE':
+            layout.prop(target, 'rotation_mode')
+        if obj.type == 'LIGHT':
+            layout.prop(obj.data, 'color')
+            layout.prop(obj.data, 'energy')
+        elif obj.type == 'CAMERA':
+            layout.prop(obj.data, 'type')
+            layout.prop(obj.data, 'ortho_scale' if obj.data.type == 'ORTHO' else 'lens')
+        elif obj.type in {'MESH', 'CURVE', 'SURFACE', 'FONT'}:
+            layout.template_ID(obj, 'active_material', new='material.new')
+        layout.prop(obj, 'display_type')
+        layout.prop(obj, 'color')
+        layout.prop(obj, 'show_name')
+        layout.prop(obj, 'show_in_front')
+
+
+class VIEW3D_PT_axismeld_modeling(_DockPanel, Panel):
+    bl_category = _MODELING
+    bl_label = 'Modeling Toolkit'
+
+    def draw(self, context):
+        from . import space_axismeld_menubar as menus
+        layout = self.layout
+        if context.mode == 'EDIT_MESH':
+            layout.prop(context.tool_settings, 'mesh_select_mode', text='', expand=True)
+        layout.operator_menu_enum('object.mode_set', 'mode', icon='OBJECT_DATA')
+        col = layout.column(align=True)
+        for identifier in menus._CATALOG['modeling_roots']:
+            menus._root_menu(col, identifier, icon='FILE_FOLDER')
+
+
+class VIEW3D_PT_axismeld_mode_tools(_DockPanel, Panel):
+    bl_category = _MODELING
+    bl_label = 'Tools'
+
+    def draw(self, context):
+        from .space_toolsystem_toolbar import VIEW3D_PT_tools_active
+        VIEW3D_PT_tools_active.draw_cls(self.layout, context, scale_y=1.15)
+
+
+# Area.ui_type names differ from the native Space IDs for these three editors.
+# Subtypes are always explicit so returning from UV, Drivers or Assets cannot
+# silently turn the next Image, Graph or Files request into its previous mode.
+_PANEL_SUBTYPES = {'GRAPH_EDITOR': 'FCURVES', 'DOPESHEET_EDITOR': 'DOPESHEET', 'FILE_BROWSER': 'FILES'}
+
+
+def _panel_token(context, area):
+    """Validate this draw only, never keep an Area or Region across a switch."""
+    return ':'.join(str(item.as_pointer()) for item in
+                    (context.window, context.screen, area, area.spaces.active))
+
+
+def _has_view(area):
+    # Blender keeps each editor and its regions in this Area's native space list.
+    # An ordinary Outliner or Timeline must not acquire a new 3D view on Return.
+    return area.type != 'VIEW_3D' and any(space.type == 'VIEW_3D' for space in area.spaces)
+
+
+def _panel_enabled(context):
+    return (context.window and context.screen == context.window.screen and is_maya(context) and
+            not context.workspace.get('axismeld_layout_locked') and not context.screen.is_temporary and
+            not context.screen.show_fullscreen and not context.window.modal_operators)
+
+
+class AXISMELD_OT_change_panel(Operator):
+    bl_idname = 'axismeld.change_panel'
+    bl_label = 'Change Panel'
+    bl_options = {'INTERNAL'}
+    editor: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _TARGETS, _t
+        if properties.editor == 'VIEW_3D':
+            return _t(context, 'Return to the 3D view in this panel', '返回此面板原有的 3D 视图')
+        en, zh, _ = _TARGETS.get(properties.editor, ('Editor', '编辑器', None))
+        return _t(context, 'Show ' + en + ' in this panel', '在当前面板显示' + zh)
+
+    def execute(self, context):
+        from .space_axismeld_layout import _TARGETS
+        if self.editor not in _TARGETS or not _panel_enabled(context):
+            return {'CANCELLED'}
+        area = next((a for a in context.screen.areas if _panel_token(context, a) == self.token), None)
+        if area is None:
+            return {'CANCELLED'}
+        restoring = self.editor == 'VIEW_3D'
+        if restoring:
+            if not _has_view(area):
+                return {'CANCELLED'}
+        elif area.type != 'VIEW_3D' or area != context.area:
+            return {'CANCELLED'}
+        target = _PANEL_SUBTYPES.get(self.editor, self.editor)
+        try:
+            area.ui_type = target
+            if area.ui_type == target:
+                return {'FINISHED'}
+        except (TypeError, ValueError, RuntimeError) as error:
+            self.report({'WARNING'}, str(error))
+        # A missing subtype must never strand the user in the wrong editor.
+        if not restoring and _has_view(area):
+            area.type = 'VIEW_3D'
+        return {'CANCELLED'}
+
+
+def _panel_button(layout, context, area, key, text, icon):
+    op = layout.operator('axismeld.change_panel', text=text, translate=False, icon=icon)
+    op.editor, op.token = key, _panel_token(context, area)
+
+
+def _panel_group(index, name):
+    def draw(self, context):
+        from .space_axismeld_layout import _GROUPS, _t
+        if context.area.type != 'VIEW_3D' or not is_maya(context):
+            return
+        self.layout.enabled = _panel_enabled(context)
+        for key, en, zh, icon in _GROUPS[index][2]:
+            if key == 'VIEW_3D':
+                self.layout.label(text=_t(context, en, zh), translate=False, icon='CHECKMARK')
+            else:
+                _panel_button(self.layout, context, context.area, key, _t(context, en, zh), icon)
+    return type('VIEW3D_MT_axismeld_panel_group_' + str(index), (Menu,), {
+        '__module__': __name__, 'bl_label': name, 'draw': draw})
+
+
+def _panel_groups():
+    from .space_axismeld_layout import _GROUPS
+    return tuple(_panel_group(i, name) for i, (name, _, _) in enumerate(_GROUPS))
+
+
+class VIEW3D_MT_axismeld_panels(Menu):
+    bl_label = 'Panels'
+
+    @classmethod
+    def poll(cls, context):
+        return is_maya(context) and getattr(context.area, 'type', None) == 'VIEW_3D'
+
+    def draw(self, context):
+        from .space_axismeld_layout import _GROUPS, _t
+        layout = self.layout
+        view = layout.column()
+        view.operator_context = 'INVOKE_REGION_WIN'
+        view.menu('VIEW3D_MT_view_viewpoint', text=_t(context, 'Viewpoint', '视向'), translate=False)
+        view.menu('VIEW3D_MT_view_cameras', text=_t(context, 'Cameras', '摄影机'), translate=False)
+        label = ('Single View', '单视图') if context.space_data.region_quadviews else ('Four View', '四视图')
+        view.operator('screen.region_quadview', text=_t(context, *label), translate=False, icon='MESH_GRID')
+        if context.screen.show_fullscreen:
+            view.operator('screen.back_to_previous', icon='SCREEN_BACK')
+        else:
+            view.operator('axismeld.panel_display', text=_t(context, 'Maximize Panel', '最大化面板'),
+                          translate=False, icon='FULLSCREEN_ENTER').command = 'view.maximize_panel'
+            view.operator('axismeld.panel_display', text=_t(context, 'Focus Panel', '专注模式'),
+                          translate=False, icon='ZOOM_IN').command = 'view.focus_panel'
+        layout.separator()
+        layout.label(text=_t(context, 'In This Panel', '在当前面板中打开'), translate=False)
+        editors = layout.column()
+        editors.enabled = _panel_enabled(context)
+        for i, (en, zh, rows) in enumerate(_GROUPS):
+            editors.menu('VIEW3D_MT_axismeld_panel_group_' + str(i), text=_t(context, en, zh),
+                         translate=False, icon=rows[0][3])
+        layout.separator()
+        layout.menu('AXISMELD_MT_editors', text=_t(context, 'Open in New Window', '在独立窗口中打开'),
+                    translate=False, icon='WINDOW')
+
+
+def _return_header(self, context):
+    if is_maya(context) and _has_view(context.area):
+        row = self.layout.row(align=True)
+        row.enabled = _panel_enabled(context)
+        _panel_button(row, context, context.area, 'VIEW_3D', '', 'SCREEN_BACK')
+
+
+def _return_menu(self, context):
+    if not is_maya(context):
+        return
+    from .space_axismeld_layout import _TARGETS, _t
+    areas = sorted((a for a in context.screen.areas if _has_view(a)), key=lambda a: (-a.y - a.height, a.x))
+    if not areas:
+        return
+    column = self.layout.column()
+    column.enabled = _panel_enabled(context)
+    if len(areas) == 2:
+        a, b = areas
+        if a.x + a.width <= b.x or b.x + b.width <= a.x:
+            areas.sort(key=lambda area: area.x)
+            positions = (_t(context, 'Left', '左侧'), _t(context, 'Right', '右侧'))
+        else:
+            positions = (_t(context, 'Top', '上方'), _t(context, 'Bottom', '下方'))
+    else:
+        positions = [str(i + 1) for i in range(len(areas))]
+    for position, area in zip(positions, areas):
+        label = _t(context, 'Return to 3D View', '返回 3D 视图')
+        if len(areas) > 1:
+            key = next((key for key, ui in _PANEL_SUBTYPES.items() if ui == area.ui_type), area.ui_type)
+            en, zh, _ = _TARGETS.get(key, (key, key, None))
+            label += f' · {position} · {_t(context, en, zh)}'
+        _panel_button(column, context, area, 'VIEW_3D', label, 'SCREEN_BACK')
+    self.layout.separator()
+
+
+def _return_hooks():
+    from .space_axismeld_menubar import _MENU_NAMES
+    headers = ('CLIP', 'CONSOLE', 'DOPESHEET', 'FILEBROWSER', 'GRAPH', 'IMAGE', 'INFO', 'NLA',
+               'NODE', 'OUTLINER', 'PROJECT', 'PROPERTIES', 'SEQUENCER', 'SPREADSHEET', 'TEXT', 'USERPREF')
+    for prefix in headers:
+        yield getattr(bpy.types, prefix + '_HT_header'), _return_header
+    for name in (_MENU_NAMES['common.windows'], 'TOPBAR_MT_window', 'AXISMELD_MT_editors'):
+        yield getattr(bpy.types, name), _return_menu
+
+
+@bpy.app.handlers.persistent
+def _reset(_unused):
+    _pending.clear()
+
+
+def register_props():
+    for host, draw in _return_hooks():
+        host.prepend(draw)
+    if _reset not in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.append(_reset)
+
+
+def unregister_props():
+    for host, draw in _return_hooks():
+        host.remove(draw)
+    _pending.clear()
+    if _reset in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.remove(_reset)
+
+
+classes = (
+    AXISMELD_OT_change_panel,
+    *_panel_groups(),
+    VIEW3D_MT_axismeld_panels,
+    AXISMELD_OT_dock_page,
+    AXISMELD_OT_properties_window,
+    VIEW3D_PT_axismeld_channels,
+    VIEW3D_PT_axismeld_layers,
+    VIEW3D_PT_axismeld_attributes,
+    VIEW3D_PT_axismeld_modeling,
+    VIEW3D_PT_axismeld_mode_tools,
+)

@@ -47,6 +47,13 @@ class MenubarIsolationTests(unittest.TestCase):
                 if node['id'] in added_roots:
                     continue
                 node = dict(node, children=legacy_nodes(node['children']))
+                if node['id'] == 'maya.pane.show.isolate_select.bookmarks':
+                    # Capture now contains two real scene sets. Only the prior
+                    # diagnostic changed, never the command or dynamic children.
+                    self.assertEqual(node['reason'], 'Maya isolate bookmarks use scene sets shared by all panels. '
+                                     'Blender has no matching bookmark source.')
+                    node['reason'] = ('Dynamic Maya bookmark enumeration failed in the audited capture; '
+                                      'fixed actions retained')
                 if node['id'] in tool_settings:
                     # Pin the original tree while authorizing only these three bodies.
                     self.assertEqual((node['kind'], node['enabled'], node['command'], node['reason']),

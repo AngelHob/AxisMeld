@@ -5,7 +5,7 @@ from hashlib import sha256
 import bpy
 import blf
 from bpy.types import Menu, Operator
-from bpy.props import BoolProperty, EnumProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 from axismeld.commands import PRESET_NAME
 from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import menubar_native, menubar_runtime
@@ -118,6 +118,10 @@ def _style(context):
 
 
 def _manual_set(context):
+    # The General workspace has a full menu row above the native mode menus.
+    workspace = getattr(context, 'workspace', None)
+    if getattr(workspace, 'get', lambda *_: None)('axismeld_maya_layout') == 1:
+        return None
     style = _style(context)
     if style in _SET_LABELS and getattr(getattr(context, 'area', None), 'type', '') == 'VIEW_3D':
         if enabled(context) or _viewport_role(context) == 'RIGGING':
@@ -277,6 +281,8 @@ class AXISMELD_OT_menubar_execute(Operator):
     key: StringProperty(options={'SKIP_SAVE'})
     token: StringProperty(options={'SKIP_SAVE'})
     reason: StringProperty(options={'SKIP_SAVE'})
+    axismeld_shelf_index: IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_shelf_key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_tool_target: BoolProperty(
         options={'HIDDEN', 'SKIP_SAVE'},
         get=lambda props: menubar_runtime.is_tool_target(bpy.context, props.kind, props.key, props.token),
@@ -386,6 +392,8 @@ def _draw_item(layout, context, node):
         op = body.operator(AXISMELD_OT_menubar_execute.bl_idname, text=node['label'],
                            text_ctxt=_caption_context(node), icon=_icon(node))
         op.kind, op.key, op.token, op.reason = kind, key, token, reason or node.get('reason', '')
+        if kind in {'command', 'action'} and key and node.get('id'):
+            op.axismeld_shelf_key = '#' + node['id']
         if available and kind == 'action' and key in _ACTION_HINTS:
             op.reason = _ACTION_HINTS[key]
     # Options are distinct UI cells, never aliases of the main action.
@@ -473,6 +481,8 @@ def _menu_class(identifier):
 
 def _redraw(_self, context):
     for window in context.window_manager.windows:
+        if getattr(getattr(window, 'workspace', None), 'get', lambda *_: None)('axismeld_maya_layout') == 1:
+            bpy.msgbus.publish_rna(key=window.workspace.path_resolve('tools', False))
         for area in window.screen.areas:
             if area.type in {'TOPBAR', 'VIEW_3D'}:
                 area.tag_redraw()

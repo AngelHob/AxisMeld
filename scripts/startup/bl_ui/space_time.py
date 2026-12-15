@@ -37,6 +37,58 @@ class TIME_PT_playhead_snapping(Panel):
             col.prop(tool_settings, "snap_playhead_second_step")
 
 
+def _maya_timeline(context):
+    space = context.space_data
+    if not space or space.type != 'DOPESHEET_EDITOR' or space.mode != 'TIMELINE':
+        return False
+    from bl_ui.space_axismeld_layout import is_maya
+    return is_maya(context)
+
+
+class TIME_PT_axismeld_framerate(Panel):
+    bl_space_type = 'DOPESHEET_EDITOR'
+    bl_region_type = 'HEADER'
+    bl_label = "Frame Rate"
+    bl_ui_units_x = 12
+
+    @classmethod
+    def poll(cls, context):
+        return _maya_timeline(context)
+
+    def draw(self, context):
+        layout = self.layout
+        layout.use_property_split = True
+        layout.use_property_decorate = False
+        layout.menu("RENDER_MT_framerate_presets")
+        layout.prop(context.scene.render, "fps")
+        layout.prop(context.scene.render, "fps_base", text="Base")
+
+
+def _maya_ranges(layout, context):
+    from bl_ui.space_axismeld_layout import _t
+
+    scene = context.scene
+    pair_width = 5.0 if context.area.width < 1120 * context.preferences.system.ui_scale else 6.6
+    row = layout.row(align=True)
+    row.label(text=_t(context, "Scene", "场景"), translate=False)
+    pair = row.row(align=True)
+    pair.ui_units_x = pair_width
+    pair.prop(scene, "frame_start", text="")
+    pair.prop(scene, "frame_end", text="")
+    row = layout.row(align=True)
+    row.prop(scene, "use_preview_range", text=_t(context, "Preview", "预览"), toggle=True, translate=False)
+    pair = row.row(align=True)
+    # Blender resets the opposite preview endpoint when editing with preview disabled.
+    pair.enabled = scene.use_preview_range
+    pair.ui_units_x = pair_width
+    pair.prop(scene, "frame_preview_start", text="")
+    pair.prop(scene, "frame_preview_end", text="")
+    render = scene.render
+    effective_fps = render.fps / render.fps_base
+    rate = f"{effective_fps:.3f}".rstrip("0").rstrip(".") if effective_fps >= 0.001 else f"{effective_fps:g}"
+    layout.popover(panel="TIME_PT_axismeld_framerate", text=rate + " fps", translate=False)
+
+
 def playback_controls(layout, context):
     st = context.space_data
     is_sequencer = st.type == 'SEQUENCE_EDITOR'
@@ -53,10 +105,20 @@ def playback_controls(layout, context):
         text="Playback",
     )
 
+    maya = _maya_timeline(context)
+    if maya:
+        _maya_ranges(layout, context)
     layout.separator_spacer()
+
+    if maya:
+        row = layout.row(align=True)
+        row.ui_units_x = 4.5 if scene.show_subframe else 3.5
+        row.prop(scene, "frame_float" if scene.show_subframe else "frame_current", text="")
 
     if tool_settings:
         row = layout.row(align=True)
+        if maya:
+            row.operator("anim.keyframe_insert", text="", icon='KEY_HLT')
         row.prop(tool_settings, "use_keyframe_insert_auto", text="", toggle=True)
         sub = row.row(align=True)
         icon_keytype = 'KEYTYPE_{:s}_VEC'.format(tool_settings.keyframe_type)
@@ -99,6 +161,8 @@ def playback_controls(layout, context):
         sub = row.row(align=True)
         sub.popover(panel="TIME_PT_playhead_snapping", text="")
 
+    if maya:
+        return
     layout.separator_spacer()
 
     if scene:
@@ -373,6 +437,7 @@ class TIME_PT_playback_options(TimelinePanelButtons, Panel):
 
 classes = (
     TIME_MT_view,
+    TIME_PT_axismeld_framerate,
     TIME_PT_playback,
     TIME_PT_keyframing,
     TIME_PT_keyframing_settings,

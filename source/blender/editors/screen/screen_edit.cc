@@ -26,7 +26,9 @@
 #include "BKE_global.hh"
 #include "BKE_icons.hh"
 #include "BKE_image.hh"
+#include "BKE_idprop.hh"
 #include "BKE_layer.hh"
+#include "DNA_workspace_types.h"
 #include "BKE_lib_id.hh"
 #include "BKE_main.hh"
 #include "BKE_report.hh"
@@ -1262,11 +1264,11 @@ static void screen_global_area_refresh(wmWindow *win,
 
     /* Data specific to global areas. */
     area->global = MEM_new<ScrGlobalAreaData>(__func__);
-    area->global->size_max = height_max;
-    area->global->size_min = height_min;
     area->global->align = align;
   }
 
+  area->global->size_min = height_min;
+  area->global->size_max = height_max;
   if (area->global->cur_fixed_height != height_cur) {
     /* Refresh layout if size changes. */
     area->global->cur_fixed_height = height_cur;
@@ -1279,9 +1281,24 @@ static int screen_global_header_size()
   return int(ceilf(ED_area_headersize() / UI_SCALE_FAC));
 }
 
+bool screen_maya_layout(const wmWindow *win)
+{
+  if (win->parent || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+    return false;
+  }
+  const WorkSpace *workspace = WM_window_get_active_workspace(win);
+  const IDProperty *tag = workspace ?
+                              IDP_GetPropertyFromGroup_null(workspace->id.properties,
+                                                            "axismeld_maya_layout") :
+                              nullptr;
+  return tag && tag->type == IDP_INT && IDP_int_get(tag) == 1 &&
+         WM_window_get_active_screen(win)->state == SCREENNORMAL;
+}
+
 static void screen_global_topbar_area_refresh(wmWindow *win, bScreen *screen)
 {
-  const short size = screen_global_header_size();
+  const bool maya = screen_maya_layout(win);
+  const short size = maya ? screen_global_header_size() * 4 + 20 : screen_global_header_size();
   rcti rect;
 
   /* Use content rect to account for CSD, converted to inclusive bounds for area geometry. */
@@ -1292,12 +1309,34 @@ static void screen_global_topbar_area_refresh(wmWindow *win, bScreen *screen)
 
   screen_global_area_refresh(
       win, screen, SPACE_TOPBAR, GLOBAL_AREA_ALIGN_TOP, &rect, size, size, size);
+  /* The two regular split headers share row zero. The status row and two shelf
+   * rows use regular scrollable header regions and can survive screen changes. */
+  for (ScrArea &area : win->global_areas.areabase) {
+    if (area.spacetype != SPACE_TOPBAR) {
+      continue;
+    }
+    int count = 0;
+    for (ARegion &region : area.regionbase) {
+      if (region.regiontype == RGN_TYPE_HEADER && ++count > 2) {
+        SET_FLAG_FROM_TEST(region.flag, !maya, RGN_FLAG_HIDDEN);
+      }
+    }
+    if (maya && count == 2) {
+      ARegion *body = BKE_area_find_region_type(&area, RGN_TYPE_WINDOW);
+      for (int row = 0; row < 3; row++) {
+        ARegion *header = BKE_area_region_new();
+        header->regiontype = RGN_TYPE_HEADER;
+        header->alignment = RGN_ALIGN_TOP;
+        BLI_insertlinkbefore(&area.regionbase, body, header);
+      }
+    }
+  }
 }
 
 static void screen_global_statusbar_area_refresh(wmWindow *win, bScreen *screen)
 {
   const short size_min = 1;
-  const short size_max = 0.85f * screen_global_header_size();
+  const short size_max = screen_maya_layout(win) ? 36 : 0.85f * screen_global_header_size();
   const short size = (screen->flag & SCREEN_COLLAPSE_STATUSBAR) ? size_min : size_max;
   rcti rect;
 

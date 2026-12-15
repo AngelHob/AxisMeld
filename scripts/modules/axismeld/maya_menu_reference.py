@@ -7774,8 +7774,8 @@ REFERENCE_MENUS = ({'id': 'common.file',
                                                         'maya_command': '',
                                                         'indicator': '',
                                                         'children': ()}},),
-                              'dynamic': 'Dynamic Maya bookmark enumeration failed in the audited capture; '
-                                         'fixed actions retained'})},
+                              'dynamic': 'Maya isolate bookmarks use scene sets shared by all panels. '
+                                         'Blender has no matching bookmark source.'})},
                {'id': 'maya.pane.show.separator_bb3cc40cc4',
                 'kind': 'separator',
                 'label': '',

@@ -1499,6 +1499,11 @@ static void write_area(BlendWriter *writer, ScrArea *area)
   for (SpaceLink &sl : area->spacedata) {
     for (ARegion &region : sl.regionbase) {
       write_region(writer, &region, sl.spacetype);
+      /* Keep the original sidebar tab when another editor occupies this viewport at save time.
+       * direct_link_region() already reads the same category list for inactive spaces. */
+      if (sl.spacetype == SPACE_VIEW3D && region.regiontype == RGN_TYPE_UI) {
+        writer->write_struct_list(&region.panels_category_active);
+      }
     }
 
     SpaceType *space_type = BKE_spacetype_from_id(sl.spacetype);

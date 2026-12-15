@@ -43,6 +43,7 @@
 #include "BKE_fcurve.hh"
 #include "BKE_global.hh"
 #include "BKE_icons.hh"
+#include "BKE_idprop.hh"
 #include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
 #include "BKE_library.hh"
@@ -902,16 +903,31 @@ bool ED_operator_camera_poll(bContext *C)
 /** \name Internal Screen Utilities
  * \{ */
 
+/* Lock Area geometry, not the editor contents or temporary maximize/restore. */
+static bool screen_maya_layout_locked(const wmWindow *win)
+{
+  if (!win || !screen_maya_layout(win)) {
+    return false;
+  }
+  const WorkSpace *workspace = WM_window_get_active_workspace(win);
+  const IDProperty *lock = IDP_GetPropertyFromGroup_null(workspace->id.properties,
+                                                         "axismeld_layout_locked");
+  return lock && lock->type == IDP_INT && IDP_int_get(lock) == 1;
+}
+
+static bool screen_layout_editable(bContext *C)
+{
+  return ED_operator_screenactive(C) && !screen_maya_layout_locked(CTX_wm_window(C));
+}
+
 static bool screen_active_editable(bContext *C)
 {
-  if (ED_operator_screenactive(C)) {
-    /* no full window splitting allowed */
-    if (CTX_wm_screen(C)->state != SCREENNORMAL) {
-      return false;
-    }
-    return true;
-  }
-  return false;
+  return screen_layout_editable(C) && CTX_wm_screen(C)->state == SCREENNORMAL;
+}
+
+static bool screen_edge_editable(bContext *C)
+{
+  return ED_operator_screen_mainwinactive(C) && !screen_maya_layout_locked(CTX_wm_window(C));
 }
 
 /**
@@ -1636,7 +1652,9 @@ static wmOperatorStatus area_swap_modal(bContext *C, wmOperator *op, const wmEve
     }
     case LEFTMOUSE: /* release LMB */
       if (event->val == KM_RELEASE) {
-        if (!sad->sa2 || sad->sa1 == sad->sa2) {
+        if (!sad->sa2 || sad->sa1 == sad->sa2 ||
+            screen_maya_layout_locked(WM_window_find_by_area(CTX_wm_manager(C), sad->sa2)))
+        {
           area_swap_cancel(C, op);
           return OPERATOR_CANCELLED;
         }
@@ -1840,7 +1858,7 @@ static wmOperatorStatus area_close_exec(bContext *C, wmOperator *op)
 
 static bool area_close_poll(bContext *C)
 {
-  if (!ED_operator_areaactive(C)) {
+  if (!ED_operator_areaactive(C) || screen_maya_layout_locked(CTX_wm_window(C))) {
     return false;
   }
 
@@ -2617,7 +2635,7 @@ static void SCREEN_OT_area_move(wmOperatorType *ot)
   ot->invoke = area_move_invoke;
   ot->cancel = area_move_cancel;
   ot->modal = area_move_modal;
-  ot->poll = ED_operator_screen_mainwinactive; /* when mouse is over area-edge */
+  ot->poll = screen_edge_editable;
 
   /* flags */
   ot->flag = OPTYPE_BLOCKING | OPTYPE_INTERNAL;
@@ -2668,7 +2686,7 @@ static void SCREEN_OT_edge_merge(wmOperatorType *ot)
   ot->description = "Merge aligned area edges";
   ot->idname = "SCREEN_OT_edge_merge";
   ot->exec = area_edge_merge_exec;
-  ot->poll = ED_operator_screenactive;
+  ot->poll = screen_layout_editable;
 
   /* flags */
   ot->flag = OPTYPE_INTERNAL;
@@ -4923,6 +4941,9 @@ void static area_docking_apply(bContext *C, wmOperator *op)
 
 static int area_join_cursor(sAreaJoinData *jd, const wmEvent *event)
 {
+  if (screen_maya_layout_locked(jd->win2)) {
+    return WM_CURSOR_STOP;
+  }
   if (!jd->sa2 && jd->dock_target == AreaDockTarget::None) {
     /* Mouse outside window, so can open new window. */
     if (event->xy[0] < 0 || event->xy[0] > jd->win1->sizex || event->xy[1] < 1 ||
@@ -5253,6 +5274,13 @@ static void area_join_update_data(bContext *C, sAreaJoinData *jd, const wmEvent 
 
   jd->sa2 = area;
   jd->win2 = WM_window_find_by_area(CTX_wm_manager(C), jd->sa2);
+  /* The operator only polled the source window. Keep a locked drop target distinct
+   * from empty space, which would tear the source area off into a new window. */
+  if (screen_maya_layout_locked(jd->win2)) {
+    jd->dir = SCREEN_DIR_NONE;
+    jd->dock_target = AreaDockTarget::None;
+    return;
+  }
   jd->dir = area_getorientation(jd->sa1, jd->sa2);
   jd->dock_target = area_docking_target(jd, event);
 }
@@ -5505,16 +5533,7 @@ static wmOperatorStatus area_join_modal(bContext *C, wmOperator *op, const wmEve
 
 static bool area_join_poll(bContext *C)
 {
-  if (!ED_operator_screenactive(C)) {
-    return false;
-  }
-
-  bScreen *screen = CTX_wm_screen(C);
-  if (screen->state != SCREENNORMAL || screen->temp) {
-    return false;
-  }
-
-  return true;
+  return screen_active_editable(C) && !CTX_wm_screen(C)->temp;
 }
 
 /* Operator for joining two areas (space types) */

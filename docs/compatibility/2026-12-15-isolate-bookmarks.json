@@ -1,0 +1,509 @@
+{
+  "environment": "Maya 2026.2 / API 20260200 / Windows / en_US / QtTest, independent profiles",
+  "method": "Opened the real model-panel menus. Recorded visible QAction labels and checked filteredObjectList after clicks. Null labels mark separators. Names below are disposable scene fixtures.",
+  "nativeEmpty": {
+    "items": [
+      {
+        "label": "Bookmark Current Objects",
+        "optionBox": false,
+        "command": "createBookmark modelPanel4 bookmarkModelView false",
+        "enable": true
+      },
+      {
+        "label": "bookAnimMarkObjectsDialog",
+        "optionBox": true,
+        "command": "createBookmark modelPanel4 bookmarkModelView true",
+        "enable": true
+      }
+    ],
+    "sha256": "80ef8c92895160e54d5bd2971f92e5f5c3a98ab9758066a7aa8c4635c6897a51"
+  },
+  "samples": [
+    {
+      "sample": "01",
+      "menu": "show",
+      "panel": 4,
+      "camera": "persp",
+      "isolated": false,
+      "rows": [
+        "Bookmark Current Objects"
+      ],
+      "allEnabled": true
+    },
+    {
+      "sample": "02",
+      "menu": "show",
+      "panel": 4,
+      "camera": "persp",
+      "isolated": true,
+      "rows": [
+        "Bookmark Current Objects"
+      ],
+      "allEnabled": true,
+      "clicked": "Bookmark Current Objects",
+      "bookmarkSets": {
+        "Bookmark": [
+          "SampleA"
+        ]
+      }
+    },
+    {
+      "sample": "03",
+      "menu": "show",
+      "panel": 4,
+      "camera": "persp",
+      "isolated": true,
+      "rows": [
+        "Bookmark Current Objects",
+        null,
+        "SetOne"
+      ],
+      "allEnabled": true
+    },
+    {
+      "sample": "05",
+      "menu": "show",
+      "panel": 1,
+      "camera": "top",
+      "isolated": false,
+      "rows": [
+        "Bookmark Current Objects",
+        null,
+        "SetOne"
+      ],
+      "allEnabled": true
+    },
+    {
+      "sample": "07",
+      "menu": "show",
+      "panel": 1,
+      "camera": "top",
+      "isolated": true,
+      "rows": [
+        "Bookmark Current Objects",
+        null,
+        "SetOne",
+        "SetTwo"
+      ],
+      "allEnabled": true,
+      "bookmarkSets": {
+        "SetOne": [
+          "SampleA"
+        ],
+        "SetTwo": [
+          "SampleB"
+        ]
+      },
+      "currentPanelMembers": [
+        "SampleB"
+      ]
+    },
+    {
+      "sample": "08",
+      "menu": "show",
+      "panel": 4,
+      "camera": "persp",
+      "isolated": true,
+      "rows": [
+        "Bookmark Current Objects",
+        null,
+        "SetOne",
+        "SetTwo"
+      ],
+      "allEnabled": true,
+      "currentPanelMembers": [
+        "SampleA"
+      ]
+    },
+    {
+      "sample": "09",
+      "menu": "view",
+      "panel": 4,
+      "camera": "persp",
+      "isolated": true,
+      "rows": [
+        null,
+        "Edit Bookmarks..."
+      ],
+      "allEnabled": true
+    },
+    {
+      "sample": "10",
+      "menu": "view",
+      "panel": 1,
+      "camera": "top",
+      "isolated": true,
+      "rows": [
+        null,
+        "Edit Bookmarks..."
+      ],
+      "allEnabled": true
+    },
+    {
+      "sample": "12",
+      "menu": "view",
+      "panel": 4,
+      "camera": "persp",
+      "isolated": true,
+      "rows": [
+        "PerspBookmark",
+        null,
+        "Edit Bookmarks..."
+      ],
+      "allEnabled": true
+    },
+    {
+      "sample": "13",
+      "menu": "view",
+      "panel": 1,
+      "camera": "top",
+      "isolated": true,
+      "rows": [
+        "TopBookmark",
+        null,
+        "Edit Bookmarks..."
+      ],
+      "allEnabled": true
+    },
+    {
+      "sample": "14",
+      "menu": "show",
+      "panel": 4,
+      "camera": "persp",
+      "isolated": true,
+      "rows": [
+        "Bookmark Current Objects",
+        null,
+        "SetOne",
+        "SetTwo"
+      ],
+      "allEnabled": true,
+      "cameraBookmarks": [
+        "PerspBookmark"
+      ]
+    },
+    {
+      "sample": "15",
+      "menu": "show",
+      "panel": 1,
+      "camera": "top",
+      "isolated": true,
+      "rows": [
+        "Bookmark Current Objects",
+        null,
+        "SetOne",
+        "SetTwo"
+      ],
+      "allEnabled": true,
+      "cameraBookmarks": [
+        "TopBookmark"
+      ]
+    },
+    {
+      "sample": "16",
+      "menu": "view",
+      "panel": 4,
+      "camera": "top",
+      "isolated": true,
+      "rows": [
+        "TopBookmark",
+        null,
+        "Edit Bookmarks..."
+      ],
+      "allEnabled": true,
+      "cameraBookmarks": [
+        "TopBookmark"
+      ]
+    },
+    {
+      "sample": "17",
+      "menu": "show",
+      "panel": 4,
+      "camera": "top",
+      "isolated": true,
+      "rows": [
+        "Bookmark Current Objects",
+        null,
+        "SetOne",
+        "SetTwo"
+      ],
+      "allEnabled": true,
+      "cameraBookmarks": [
+        "TopBookmark"
+      ]
+    },
+    {
+      "sample": "20",
+      "menu": "show",
+      "panel": 4,
+      "camera": "top",
+      "isolated": true,
+      "rows": [
+        "Bookmark Current Objects",
+        null,
+        "ZedOne",
+        "AlphaTwo",
+        "EmptyBookmark"
+      ],
+      "allEnabled": true,
+      "bookmarkSets": {
+        "AlphaTwo": [
+          "SampleB"
+        ],
+        "EmptyBookmark": [],
+        "ZedOne": [
+          "SampleA"
+        ]
+      }
+    },
+    {
+      "sample": "21",
+      "menu": "show",
+      "panel": 1,
+      "camera": "top",
+      "isolated": true,
+      "rows": [
+        "Bookmark Current Objects",
+        null,
+        "ZedOne",
+        "AlphaTwo",
+        "EmptyBookmark"
+      ],
+      "allEnabled": true
+    },
+    {
+      "sample": "22",
+      "menu": "show",
+      "panel": 1,
+      "camera": "top",
+      "isolated": false,
+      "rows": [
+        "Bookmark Current Objects",
+        null,
+        "ZedOne",
+        "AlphaTwo",
+        "EmptyBookmark"
+      ],
+      "allEnabled": true
+    },
+    {
+      "sample": "24",
+      "menu": "show",
+      "panel": 4,
+      "camera": "top",
+      "isolated": false,
+      "rows": [
+        "Bookmark Current Objects"
+      ],
+      "allEnabled": true,
+      "bookmarkSets": {}
+    },
+    {
+      "sample": "25",
+      "menu": "show",
+      "panel": 1,
+      "camera": "top",
+      "isolated": false,
+      "rows": [
+        "Bookmark Current Objects"
+      ],
+      "allEnabled": true
+    },
+    {
+      "sample": "26",
+      "menu": "view",
+      "panel": 1,
+      "camera": "top",
+      "isolated": false,
+      "rows": [
+        "TopBookmark",
+        null,
+        "Edit Bookmarks..."
+      ],
+      "allEnabled": true
+    },
+    {
+      "sample": "36",
+      "menu": "show",
+      "panel": 1,
+      "camera": "top",
+      "isolated": true,
+      "rows": [
+        "Bookmark Current Objects",
+        null,
+        "SetRed",
+        "SetBlue"
+      ],
+      "allEnabled": true,
+      "clicked": "SetRed",
+      "triggered": true,
+      "bookmarkSets": {
+        "SetBlue": [
+          "SampleB"
+        ],
+        "SetRed": [
+          "SampleA"
+        ]
+      }
+    },
+    {
+      "sample": "38",
+      "menu": "show",
+      "panel": 4,
+      "camera": "persp",
+      "isolated": true,
+      "rows": [
+        "Bookmark Current Objects",
+        null,
+        "SetRed",
+        "SetBlue"
+      ],
+      "allEnabled": true,
+      "clicked": "SetBlue",
+      "triggered": true
+    },
+    {
+      "sample": "41",
+      "menu": "show",
+      "panel": 1,
+      "camera": "top",
+      "isolated": false,
+      "rows": [
+        "Bookmark Current Objects",
+        null,
+        "SetRed",
+        "SetBlue"
+      ],
+      "allEnabled": true,
+      "clicked": "SetBlue",
+      "triggered": true
+    }
+  ],
+  "panelFilters": [
+    {
+      "sample": "35b",
+      "panels": {
+        "modelPanel1": {
+          "viewSelected": true,
+          "filteredObjectList": [
+            "SampleB"
+          ]
+        },
+        "modelPanel4": {
+          "viewSelected": true,
+          "filteredObjectList": [
+            "SampleA"
+          ]
+        }
+      }
+    },
+    {
+      "sample": "37",
+      "panels": {
+        "modelPanel1": {
+          "viewSelected": true,
+          "filteredObjectList": [
+            "SampleA"
+          ]
+        },
+        "modelPanel4": {
+          "viewSelected": true,
+          "filteredObjectList": [
+            "SampleA"
+          ]
+        }
+      }
+    },
+    {
+      "sample": "39",
+      "panels": {
+        "modelPanel1": {
+          "viewSelected": true,
+          "filteredObjectList": [
+            "SampleA"
+          ]
+        },
+        "modelPanel4": {
+          "viewSelected": true,
+          "filteredObjectList": [
+            "SampleB"
+          ]
+        }
+      }
+    },
+    {
+      "sample": "40",
+      "panels": {
+        "modelPanel1": {
+          "viewSelected": false,
+          "filteredObjectList": [
+            "SampleA"
+          ]
+        },
+        "modelPanel4": {
+          "viewSelected": true,
+          "filteredObjectList": [
+            "SampleB"
+          ]
+        }
+      }
+    },
+    {
+      "sample": "42",
+      "panels": {
+        "modelPanel1": {
+          "viewSelected": false,
+          "filteredObjectList": [
+            "SampleA"
+          ]
+        },
+        "modelPanel4": {
+          "viewSelected": true,
+          "filteredObjectList": [
+            "SampleB"
+          ]
+        }
+      }
+    }
+  ],
+  "evidence": {
+    "01-empty.json": "d0372ffccb950251308165921e161544fe0170e65f834daf6df9c8fe09532644",
+    "02-create.json": "ab84a3cb4deb6233805713968fccd9e2dc9b32ceac155c8538d6bc5a00841031",
+    "03-one.json": "c899469d85b3b87c5f3861a7c63efbf65de16e41af5b9084e056e03303352b2c",
+    "05-other.json": "b2da7ff27a2bae3ad95fd9e48f0a533a99aba203f7cab4ad31276c55ad779daa",
+    "07-other-both.json": "19990b69baaffdb94e08933fe0fbe7d2316cdc3a7b6438f876081cc4a3730ef4",
+    "08-first-both.json": "e232ac789c42726eaba5d80446d5693e78219406185b15b818c0a9c5ac786468",
+    "09-first-camera.json": "d48882c701ffc42a9b0714f979caf2851082c140224f98c2b95e7bd54e51bd44",
+    "10-other-camera.json": "5f5cb25066136020f76cdd76aa50be8cfc67b747898b322745750868e95b62cf",
+    "12-view-persp.json": "93370399be89356eceedce7c9915ca2590e87db696d65655c3a78dcc5927813e",
+    "13-view-top.json": "efd9c5f3fcdf8991c2ba71a8a4d616150e451dec3c2d16008ac4b76520c04a50",
+    "14-show-persp.json": "ecdafe970ba57dff272e17fd7d4124203625e80f5635d3074129561a8730ff6d",
+    "15-show-top.json": "a5c2e164e905b7744d11b883f0f25e49a22d3e1d35f67fc98904c241ddfb21c3",
+    "16-switch-camera-view.json": "abec672e52379df4ae1bd7e9f2ef165106aa7e426324ffe20d0d0cb9f1215aa8",
+    "17-switch-camera-show.json": "a24dcddeb7a479a17afea50bf5f3c35d97030f58cebd552889f4b8fb8785bd74",
+    "20-rename-control.json": "76f83d7139df8fef5b630e981a1befc011c5f277fc752e008d18c64b514dfa72",
+    "21-rename-control.json": "092d736c314ee50adb08b3d7031ccb8f9f5f84654bbf2b0e7a2f61c93a34cfc6",
+    "22-isolate-off.json": "ec19ee1529e53e4b506f76bc5b36c4339b37be6639cac94dd835c24a13d44639",
+    "24-empty-again.json": "ea3eac797e04da00572647ba7dc7a3845778f969b75657788766ea2f03b49587",
+    "25-empty-again-other.json": "8dfadbb1bfa6e327bac78f9eb6b2a979661f5f19338148fd876068162ffe8906",
+    "26-camera-remains.json": "0ffabb80f98ae9cfb70d1af002c4d2db32e254b4f2e4567bff73aea7dbcfc2a0",
+    "36-pick-red.json": "8d58a1fba9514423c2b1b352bab2165447407c4b8bc8443df4c3a6b2fdb45503",
+    "38-pick-blue.json": "2cfb1622d88c850a13b782cf62889ee2dbfd27777e4c7c21dd966a338dbb68e9",
+    "41-off-pick.json": "fedad3d0bb7e7cae1432abfcf45979b75374b48888c1f5f039c18938e96786cf",
+    "35b-before.json": "b316875aa1528bd5dce464dfc8def465a528722411088a094486e561709807b0",
+    "37-after-first.json": "9702ff059f352eb3cb56726fac6214641511408e3b2f1605dd1851cb4a9f1494",
+    "39-after-second.json": "954319d2ccc1acb6b21fbbf6be275474611dc99d3bd12c74dd2284254b920b33",
+    "40-off.json": "ca6a7319a476689fb44f040f3145732b8249b1ebcb99383477712ca143065917",
+    "42-after-off-pick.json": "84580c780dcd865d8ffad422cda1fa49edd7ce253c1873738a3143e4b52170e4"
+  },
+  "axisMeld": {
+    "method": "Isolated foreground GUI using the UnifiedTools executable with the working-tree Python catalog loaded in a separate namespace. No menu click simulation on this side.",
+    "verified": [
+      "Show > Isolate Select > Bookmarks has exactly one disabled command with a disabled Options child",
+      "View > Bookmarks retains its separator and disabled Edit Bookmarks action",
+      "Creating ordinary collections and changing the scene camera did not inject any entries",
+      "Simplified Chinese command and distinct scene / camera reasons"
+    ],
+    "sha256": "5578643bde85056c0f4ae4757540c3f8190cecacdd2f80015e80eaed88ef90eb"
+  }
+}

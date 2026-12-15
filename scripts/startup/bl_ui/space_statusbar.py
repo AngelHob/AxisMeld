@@ -11,6 +11,9 @@ class STATUSBAR_HT_header(Header):
     def draw(self, _context):
         layout = self.layout
 
+        from bl_ui import space_axismeld_layout
+        space_axismeld_layout.draw_statusbar(layout, _context)
+
         # input status
         layout.template_input_status()
 

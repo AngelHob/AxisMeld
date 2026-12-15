@@ -140,6 +140,8 @@ void screen_animate_area_highlight(wmWindow *win,
 
 /* `screen_edit.cc` */
 
+bool screen_maya_layout(const wmWindow *win);
+
 /**
  * Empty screen, with 1 dummy area without space-data. Uses window size.
  */

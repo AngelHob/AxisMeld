@@ -1,0 +1,143 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Offline shelf persistence and insertion tests. No bpy or user profile."""
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/modules'))
+from axismeld import shelf_config as config
+
+
+class ShelfConfigTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / 'axismeld/shelves.json'
+        self.backup = self.path.with_suffix('.json.bak')
+        self.defaults = {'Poly Modeling': ['move', '|', '|', 'knife'], 'Custom': ['@UV']}
+        self.allowed = {'move', 'knife', 'rotate', '|', '@UV', 'menu:edit.bevel'}
+
+    def load(self):
+        return config.load(self.path, self.defaults, self.allowed)
+
+    def save(self, shelves):
+        return config.save(self.path, shelves, self.defaults, self.allowed)
+
+    def test_fresh_profile_is_detached_and_read_only(self):
+        initial = self.load()
+        initial['Custom'].append('move')
+        self.assertEqual(self.load()['Custom'], ['@UV'])
+        self.assertFalse(self.path.parent.exists())
+
+    def test_save_load_tabs_order_and_repeated_separators(self):
+        shelves = self.load()
+        shelves['自定义一'] = ['move', 'move', '|', '|', 'menu:edit.bevel']
+        shelves['自定义二'] = []
+        self.save(shelves)
+        self.assertEqual(self.load(), shelves)
+        self.assertEqual(list(self.load()), list(shelves))
+        self.assertEqual(json.loads(self.path.read_bytes()), {'schema_version': 1, 'shelves': shelves})
+        self.assertFalse(self.backup.exists())
+
+    def test_last_good_backup_survives_repeated_save(self):
+        shelves = self.load()
+        self.save(shelves)
+        previous = self.path.read_bytes()
+        shelves['Custom'].append('move')
+        self.save(shelves)
+        self.assertEqual(self.backup.read_bytes(), previous)
+        self.save(self.load())
+        self.assertEqual(self.backup.read_bytes(), previous)
+
+    def test_reject_invalid_tabs_actions_and_script_data(self):
+        self.save(self.defaults)
+        before = self.path.read_bytes()
+        for invalid in ({}, {'Custom': []}, {'Custom': 'move'}, None, [],
+                        dict(self.defaults, Custom=[None]), dict(self.defaults, Custom=[{"op": "move"}]),
+                        dict(self.defaults, Custom=['exec("bad")']), dict(self.defaults, Custom=['|'] * 161),
+                        {**self.defaults, ' ': []}, {**self.defaults, 'a\nb': []},
+                        {**self.defaults, 'custom': []}, {**self.defaults, 'a' * 65: []},
+                        {**self.defaults, **{str(i): [] for i in range(31)}}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.save(invalid)
+            self.assertEqual(self.path.read_bytes(), before)
+            self.assertFalse(self.backup.exists())
+
+    def test_size_limits_inclusive(self):
+        shelves = {**self.defaults, **{str(i): ['move'] * 160 for i in range(30)}}
+        self.save(shelves)
+        self.assertEqual(self.load(), shelves)
+
+    def test_invalid_config_is_never_overwritten(self):
+        self.save(self.defaults)
+        self.save({**self.defaults, 'Other': ['rotate']})
+        backup = self.backup.read_bytes()
+        for invalid in (b'broken', b'\xff', b'{}', b'[]', b'{"schema_version":true,"shelves":{}}',
+                        b'{"schema_version":1,"schema_version":1,"shelves":{}}',
+                        b'{"schema_version":2,"shelves":{}}', b'[' * 5000,
+                        json.dumps({'schema_version': 1, 'shelves': self.defaults, 'script': 'x'}).encode(),
+                        b' ' * (config.MAX_BYTES + 1)):
+            self.path.write_bytes(invalid)
+            with self.subTest(prefix=invalid[:16]):
+                with self.assertRaises(ValueError):
+                    self.load()
+                with self.assertRaises(ValueError):
+                    self.save(self.defaults)
+                self.assertEqual(self.path.read_bytes(), invalid)
+                self.assertEqual(self.backup.read_bytes(), backup)
+
+    def test_interrupted_replace_preserves_primary_and_cleans_staging(self):
+        self.save(self.defaults)
+        before = self.path.read_bytes()
+        original = config.os.replace
+
+        def fail_primary(src, dst):
+            if Path(dst) == self.path:
+                raise OSError('simulated permission error')
+            original(src, dst)
+
+        with patch.object(config.os, 'replace', side_effect=fail_primary), self.assertRaises(OSError):
+            self.save({**self.defaults, 'Modeling': ['rotate']})
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(self.load(), self.defaults)
+        self.assertEqual(set(self.path.parent.iterdir()), {self.path, self.backup})
+
+    def test_insert_copy_move_and_same_tab_original_indices(self):
+        tabs = self.defaults
+        result = config.insert(tabs, 'Custom', 1, 'move')
+        self.assertEqual(result['Custom'], ['@UV', 'move'])
+        self.assertEqual(tabs['Custom'], ['@UV'])
+        result['Poly Modeling'].clear()
+        self.assertEqual(len(tabs['Poly Modeling']), 4)
+        moved = config.insert(tabs, 'Custom', 0, 'knife', ('Poly Modeling', 3))
+        self.assertEqual(moved, {'Poly Modeling': ['move', '|', '|'], 'Custom': ['knife', '@UV']})
+        page = 'Poly Modeling'
+        self.assertEqual(config.insert(tabs, page, 4, 'move', (page, 0))[page], ['|', '|', 'knife', 'move'])
+        self.assertEqual(config.insert(tabs, page, 0, 'knife', (page, 3))[page], ['knife', 'move', '|', '|'])
+        for index in (0, 1):
+            self.assertEqual(config.insert(tabs, page, index, 'move', (page, 0)), tabs)
+
+    def test_invalid_drop_or_stale_drag_is_not_applied(self):
+        for tab, index, key, source in [('Unknown', 0, 'move', None), ('Custom', -1, 'move', None),
+                                        ('Custom', True, 'move', None), ('Custom', 2, 'move', None),
+                                        ('Custom', 1, 'knife', ('Custom', 0)),
+                                        ('Custom', 1, 'knife', ('Unknown', 0)),
+                                        ('Custom', 1, '|', ('Poly Modeling', 6))]:
+            with self.assertRaises(ValueError):
+                config.insert(self.defaults, tab, index, key, source)
+        self.assertEqual(self.defaults['Custom'], ['@UV'])
+
+    def test_full_tab_allows_reorder_but_not_copy(self):
+        shelves = {'Custom': ['move'] * 159 + ['rotate']}
+        self.assertEqual(config.insert(shelves, 'Custom', 0, 'rotate', ('Custom', 159))['Custom'][0],
+                         'rotate')
+        with self.assertRaises(ValueError):
+            config.insert(shelves, 'Custom', 160, 'move')
+
+
+if __name__ == '__main__':
+    unittest.main()

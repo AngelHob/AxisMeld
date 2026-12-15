@@ -1701,7 +1701,7 @@ bool ED_region_is_overlap(const int spacetype, const int regiontype)
 }
 
 static void region_rect_recursive(
-    ScrArea *area, ARegion *region, rcti *remainder, rcti *overlap_remainder, int quad)
+    ScrArea *area, ARegion *region, rcti *remainder, rcti *overlap_remainder, int quad, const bool maya)
 {
   using namespace blender::ed;
   rcti *remainder_prev = remainder;
@@ -1728,6 +1728,11 @@ static void region_rect_recursive(
 
   /* set here, assuming userpref switching forces to call this again */
   region->overlap = ED_region_is_overlap(area->spacetype, region->regiontype);
+  if (maya && area->spacetype == SPACE_VIEW3D &&
+      ELEM(region->regiontype, RGN_TYPE_UI, RGN_TYPE_HEADER, RGN_TYPE_TOOL_HEADER))
+  {
+    region->overlap = false;
+  }
 
   /* clear state flags first */
   region->flag &= ~(RGN_FLAG_TOO_SMALL | RGN_FLAG_SIZE_CLAMP_X | RGN_FLAG_SIZE_CLAMP_Y);
@@ -1757,6 +1762,11 @@ static void region_rect_recursive(
 
   if (region->regiontype == RGN_TYPE_HEADER) {
     prefsizey = ED_area_headersize();
+    if (maya && area->spacetype == SPACE_TOPBAR && region->next &&
+        region->next->regiontype == RGN_TYPE_WINDOW)
+    {
+      prefsizey += int(20 * UI_SCALE_FAC);
+    }
   }
   else if (region->regiontype == RGN_TYPE_TOOL_HEADER) {
     prefsizey = ED_area_headersize();
@@ -2086,7 +2096,7 @@ static void region_rect_recursive(
 
   BLI_assert(BLI_rcti_is_valid(&region->winrct));
 
-  region_rect_recursive(area, region->next, remainder, overlap_remainder, quad);
+  region_rect_recursive(area, region->next, remainder, overlap_remainder, quad, maya);
 
   /* Tag for redraw if size changes. */
   if (region->winx != prev_winx || region->winy != prev_winy) {
@@ -2301,7 +2311,7 @@ void ED_area_update_region_sizes(wmWindowManager *wm, wmWindow *win, ScrArea *ar
   /* region rect sizes */
   rcti rect = area->totrct;
   rcti overlap_rect = rect;
-  region_rect_recursive(area, area->regionbase.first(), &rect, &overlap_rect, 0);
+  region_rect_recursive(area, area->regionbase.first(), &rect, &overlap_rect, 0, screen_maya_layout(win));
 
   /* Dynamically sized regions may have changed region sizes, so we have to force azone update. */
   area_azone_init(win, screen, area);
@@ -2406,7 +2416,7 @@ void ED_area_init(bContext *C, const wmWindow *win, ScrArea *area)
   /* region rect sizes */
   rcti rect = area->totrct;
   rcti overlap_rect = rect;
-  region_rect_recursive(area, area->regionbase.first(), &rect, &overlap_rect, 0);
+  region_rect_recursive(area, area->regionbase.first(), &rect, &overlap_rect, 0, screen_maya_layout(win));
   area->flag &= ~AREA_FLAG_REGION_SIZE_UPDATE;
 
   /* default area handlers */

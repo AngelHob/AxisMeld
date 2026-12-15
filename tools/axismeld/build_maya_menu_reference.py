@@ -48,7 +48,7 @@ DYNAMIC = {
     ('View', 'Image Plane', 'Image Plane Attributes'):
         'Image plane members require the live source camera',
     ('Show', 'Isolate Select', 'Bookmarks'):
-        'Dynamic Maya bookmark enumeration failed in the audited capture; fixed actions retained',
+        'Maya isolate bookmarks use scene sets shared by all panels. Blender has no matching bookmark source.',
     ('Panels', 'Perspective'): 'Perspective camera members require the current scene',
     ('Panels', 'Orthographic'): 'Orthographic camera members require the current scene',
     ('Panels', 'Stereo'): 'Stereo rigs and camera sets require scene and plugin providers',
@@ -104,8 +104,11 @@ def normalize(source):
                       **extra})
 
     def removal(raw, parent):
-        # Separators are structure, including empty ones around dynamic providers.
+        # The isolate divider appears with the first scene bookmark and leaves
+        # with the last. View > Bookmarks keeps its own divider even when empty.
         if raw.get('divider'):
+            if parent == ('Show', 'Isolate Select', 'Bookmarks'):
+                return DYNAMIC[parent]
             return None
         if parent in EMPTY_MEMBERS:
             return DYNAMIC[parent]

@@ -133,8 +133,18 @@ def _panel_plan(context):
     return (plan, sidebar, target), ''
 
 
+def _workspace_dock(context):
+    workspace = getattr(context, 'workspace', None)
+    if not (getattr(workspace, 'get', lambda *_: None)('axismeld_maya_layout') and swap_context(context)):
+        return None
+    from bl_ui import space_axismeld_dock
+    return space_axismeld_dock if space_axismeld_dock.is_maya(context) else None
+
+
 def panel_available(context, destination):
     try:
+        if _workspace_dock(context):
+            return destination in {'ATTRIBUTE', 'CHANNEL'}, ''
         panels, reason = _panel_plan(context)
         if panels is None:
             return False, reason
@@ -211,6 +221,11 @@ def _reveal_channel(context, sidebar, key):
 def switch_panel(context, destination='SWAP'):
     """Switch existing UI only. Return a non-empty notice for the Item-only fallback."""
     try:
+        dock = _workspace_dock(context)
+        if dock:
+            if dock.switch_panel(context, destination):
+                return {'FINISHED'}, ''
+            return {'CANCELLED'}, REASONS['unavailable']
         panels, reason = _panel_plan(context)
         if panels is None:
             return {'CANCELLED'}, reason

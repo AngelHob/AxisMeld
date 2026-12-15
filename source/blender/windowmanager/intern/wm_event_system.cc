@@ -2596,12 +2596,49 @@ static bool wm_tool_source(bContext *C, const wmEventHandler_Op *handler)
          STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_data_mode_enum(C) != CTX_MODE_EDIT_TEXT;
 }
 
+/* Only the dedicated workspace's global shelf and left tool box share a
+ * viewport. Never guess between separate views or across a window change. */
+static bool wm_tool_external_shelf(bContext *C, const wmEventHandler_Op *handler)
+{
+  const ScrArea *area = CTX_wm_area(C);
+  const ARegion *region = CTX_wm_region(C);
+  if (!area || !region ||
+      !((area->spacetype == SPACE_TOPBAR && region->regiontype == RGN_TYPE_HEADER) ||
+        (area->spacetype == SPACE_OUTLINER && region->regiontype == RGN_TYPE_TOOLS)) ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !wm_tool_edit(handler) ||
+      handler->context.region_type != RGN_TYPE_WINDOW || CTX_data_mode_enum(C) == CTX_MODE_EDIT_TEXT)
+  {
+    return false;
+  }
+  const WorkSpace *workspace = CTX_wm_workspace(C);
+  const IDProperty *tag = workspace ?
+                              IDP_GetPropertyFromGroup_null(workspace->id.properties,
+                                                            "axismeld_maya_layout") :
+                              nullptr;
+  if (!tag || tag->type != IDP_INT || IDP_int_get(tag) != 1) {
+    return false;
+  }
+  int views = 0;
+  for (const ScrArea &view : CTX_wm_screen(C)->areabase) {
+    if (view.spacetype == SPACE_VIEW3D) {
+      if (&view != handler->context.area) {
+        return false;
+      }
+      for (const ARegion &part : view.regionbase) {
+        views += part.regiontype == RGN_TYPE_WINDOW;
+      }
+    }
+  }
+  return views == 1;
+}
+
 /* Let the UI browse tools without sending the pointer to the edit underneath.
  * Only a real choice, after the button or menu has accepted it, can finish the edit. */
 bool WM_modal_tool_browse(bContext *C, const wmEventHandler_Op *handler, const wmEvent *event)
 {
   ARegion *region = CTX_wm_region(C);
-  if (!region || !wm_tool_source(C, handler)) {
+  const bool external = wm_tool_external_shelf(C, handler);
+  if (!region || !(external || wm_tool_source(C, handler))) {
     return false;
   }
   const bool toolbar = region->regiontype == RGN_TYPE_TOOLS;
@@ -2628,7 +2665,8 @@ bool WM_modal_tool_browse(bContext *C, const wmEventHandler_Op *handler, const w
   }
   if (header && event->type == LEFTMOUSE && event->val == KM_PRESS) {
     const ui::Button *button = ui::but_find_mouse_over(region, event);
-    return button && ui::button_menutype_get(button);
+    return button && (ui::button_menutype_get(button) ||
+                      (external && region->next && region->next->regiontype == RGN_TYPE_WINDOW));
   }
   return true;
 }
@@ -3105,16 +3143,20 @@ bool WM_modal_tool_dispatch(bContext *C, wmOperatorType *target, PointerRNA *pro
       continue;
     }
     auto *handler = reinterpret_cast<wmEventHandler_Op *>(&base);
-    if (!wm_tool_source(C, handler)) {
+    const bool external = wm_tool_external_shelf(C, handler);
+    if (!external && !wm_tool_source(C, handler)) {
       continue;
     }
     ARegion *region = CTX_wm_region(C);
     ScrArea *area = CTX_wm_area(C);
     if (!target || !handler->context.region ||
-        BLI_findindex(&area->regionbase, handler->context.region) == -1 ||
+        BLI_findindex(&handler->context.area->regionbase, handler->context.region) == -1 ||
         (region && region->regiontype == RGN_TYPE_WINDOW && region != handler->context.region))
     {
       return false;
+    }
+    if (external) {
+      CTX_wm_area_set(C, handler->context.area);
     }
     CTX_wm_region_set(C, handler->context.region);
     bool completed = false;

@@ -1,0 +1,576 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Offline Windows x64 build, packaging and independent archive verification.
+
+See docs/development/2026-12-15-reproducible-windows.md. No publish step.
+Use a trusted checkout and, for verify, a trusted out-of-band archive SHA-256.
+"""
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import stat
+import subprocess
+import sys
+from types import SimpleNamespace
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools/utils'))
+sys.path.insert(0, str(ROOT / 'tests/python'))
+from axismeld_native_preview_audit import audit, blobs, digest, git, need, safe
+from axismeld_test_environment import isolated_environment
+
+
+UPSTREAM = '754ebe3c4b4e1402a159df6e1e58823cc93ef887'
+SOURCE_URL = 'https://github.com/AngelHob/AxisMeld/tree/'
+LIBRARY = 'lib/windows_x64'
+PREFIX = 'AxisMeld-Preview'
+MANIFEST = 'AxisMeld-build.json'
+README = 'AxisMeld-README.txt'
+SUITES = {
+    'tool-handoff': 'AXISMELD_TOOL_HANDOFF_PASS',
+    'knife-return': 'AXISMELD_KNIFE_RETURN_PASS',
+    'tool-switch': 'AXISMELD_TOOL_SWITCH_PASS',
+    'tools-modifiers': 'AXISMELD_TOOL_MODIFIER_EVENTS_PASS',
+    'gesture-handoff': 'AXISMELD_GESTURE_HANDOFF_PASS',
+    'tool-entry': 'AXISMELD_TOOL_ENTRY_PASS',
+    'tool-chain': 'AXISMELD_TOOL_CHAIN_PASS',
+    'unified-input': 'AXISMELD_UNIFIED_INPUT_PASS',
+    'unified-ui': 'AXISMELD_UNIFIED_UI_PASS',
+}
+
+
+def save(path, data):
+    with path.open('x', encoding='utf-8', newline='\n') as stream:
+        json.dump(data, stream, ensure_ascii=False, indent=2)
+        stream.write('\n')
+
+
+def read(path):
+    return json.loads(path.read_text(encoding='utf-8-sig'))
+
+
+def command(args, label, argv, env=None):
+    print('Running', label, flush=True)
+    log = args.work / (label + '.log')
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open('xb') as stream:
+        result = subprocess.run(argv, cwd=args.repo, stdout=stream, stderr=subprocess.STDOUT, env=env)
+    need(result.returncode == 0, f'{label} exited with {result.returncode}, see {log}')
+    return dict(stage=label, command=list(map(str, argv)), exitCode=result.returncode,
+                log=log.name, logSha256=digest(log))
+
+
+def checked_path(root, name, expected):
+    path = Path(name)
+    path = path if path.is_absolute() else root / path
+    need(path.is_file() and digest(path) == expected.lower(), 'Changed evidence file ' + path.name)
+    return path
+
+
+def git_paths(args, *options):
+    return set(git(args.repo, *options).decode().rstrip('\0').split('\0')) - {''}
+
+
+def check_source(args):
+    need(re.fullmatch('[a-f0-9]{40}', args.source), 'Use the full source commit')
+    git(args.repo, 'merge-base', '--is-ancestor', UPSTREAM, args.source)
+    if args.action != 'verify':
+        need(git(args.repo, 'rev-parse', 'HEAD').decode().strip() == args.source, 'Source HEAD differs')
+        need(not git(args.repo, 'status', '--porcelain', '--ignore-submodules=none', '--',
+                     'CMakeLists.txt', 'build_files', 'source', 'intern', 'extern', 'scripts', 'release',
+                     'locale', LIBRARY, 'COPYING', 'tools/utils/axismeld_native_preview_audit.py',
+                     'tools/axismeld/windows_delivery.py', 'tools/axismeld/verify_windows_build.ps1',
+                     'tests/python/axismeld_hotbox_ui_runner.py', 'tests/python/axismeld_test_environment.py'),
+             'Uncommitted runtime, build or delivery changes')
+    args.library = git(args.repo, 'rev-parse', args.source + ':' + LIBRARY).decode().strip()
+    changes = git_paths(args, 'diff', '--no-renames', '--name-only', '-z', UPSTREAM, args.source, '--', 'scripts')
+    tracked = git_paths(args, 'ls-tree', '-rz', '--name-only', args.source, '--', 'scripts',
+                        'intern/cycles/blender/addon')
+    args.changed = sorted(changes & tracked)
+    args.removed = changes - tracked
+    # The installed Cycles Python module has its own source directory.
+    args.scripts = {p.replace('intern/cycles/blender/addon/', 'scripts/addons_core/cycles/'): p
+                    for p in tracked if p.endswith('.py') and not p.startswith(
+                        ('scripts/addons_core/bl_pkg/tests/', 'scripts/addons_core/bl_pkg/example_extension/',
+                         'scripts/site/'))}
+    need(set(args.changed) <= args.scripts.keys(), 'Review new non-installed or non-Python script changes')
+    args.script_blobs = blobs(args.repo, args.source, args.scripts.values())
+
+
+def verify_scripts(args, runtime):
+    version, = (p for p in runtime.iterdir() if (p / 'scripts/modules').is_dir())
+    installed = {p.relative_to(version).as_posix() for p in (version / 'scripts').rglob('*.py')}
+    need(installed == args.scripts.keys(), 'Installed Python file set differs: ' +
+         ', '.join(sorted(installed ^ args.scripts.keys())[:6]))
+    for rel, src in args.scripts.items():
+        need((version / rel).read_bytes().replace(b'\r\n', b'\n') ==
+             args.script_blobs[src].replace(b'\r\n', b'\n'), 'Installed script differs: ' + rel)
+    for rel in args.removed:
+        need(not os.path.lexists(version / rel), 'Removed script present: ' + rel)
+
+
+def audit_install(args, root, phase, archive=None):
+    print('Auditing', phase, flush=True)
+    name = 'stage' if phase == 'staging' else phase
+    report = args.tools / (name + '-static.json')
+    # Old packages listed only a subset of the scripts. Independently compare
+    # the complete installed set to Git even when verifying a legacy manifest.
+    result = audit(SimpleNamespace(repo=args.repo, install=root, phase=phase, report=report,
+                                   extra_resource=args.changed if phase == 'candidate' else [],
+                                   archive=archive, archive_prefix=PREFIX))
+    need(result['status'] == 'PASS' and result['binary_sha256'] == args.binary_sha256, 'EXE differs')
+    if phase != 'candidate':
+        need(result['source_commit'] == args.source, 'Manifest source differs')
+    verify_scripts(args, root)
+    save(report, result)
+    return result
+
+
+def safe_member(name):
+    path = PurePosixPath(name)
+    if not safe(name) or len(path.parts) < 2 or path.parts[0] != PREFIX:
+        return False
+    for part in path.parts:
+        if (part[-1] in '. ' or re.search(r'[<>"|?*\x00-\x1f]', part) or
+                re.fullmatch(r'CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]|CONIN\$|CONOUT\$',
+                             part.split('.')[0].rstrip().upper())):
+            return False
+    return True
+
+
+def extract(archive, directory, sha256, source, binary):
+    need(digest(archive) == sha256, 'Unexpected ZIP SHA-256')
+    with zipfile.ZipFile(archive) as z:
+        entries = z.infolist()
+        names = set()
+        for info in entries:
+            name = info.filename
+            need(info.orig_filename == name and safe_member(name) and name.casefold() not in names and
+                 not (info.external_attr & 0x400) and not stat.S_ISLNK(info.external_attr >> 16) and
+                 not (info.flag_bits & 1), 'Unsafe, encrypted or duplicate ZIP entry')
+            names.add(name.casefold())
+        for name in names:
+            need(not any(str(parent) in names for parent in PurePosixPath(name).parents),
+                 'ZIP file would be a directory')
+        key = PREFIX + '/' + MANIFEST
+        data = z.read(key)
+        manifest = json.loads(data)
+        need(manifest['sourceCommit'] == manifest['nativeSourceCommit'] == source and
+             manifest['binarySha256'] == binary, 'Unexpected archive source or executable')
+        expected = {PREFIX + '/' + row['path']: row['size'] for row in manifest['files']}
+        expected[key] = len(data)
+        need(len(expected) == len(manifest['files']) + 1 and
+             expected == {entry.filename: entry.file_size for entry in entries}, 'ZIP inventory differs')
+        directory.mkdir()
+        for entry in entries:
+            path = directory / entry.filename
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with z.open(entry) as src, path.open('xb') as dest:
+                shutil.copyfileobj(src, dest)
+    return directory / PREFIX
+
+
+def validate_gui_log(path, suite, runtime, binary):
+    lines = path.read_text(encoding='utf-8-sig', errors='replace').splitlines()
+    headers = [s for s in lines if s.startswith('AXISMELD_TEST_BINARY ')]
+    expected = f"AXISMELD_TEST_BINARY {runtime / 'blender.exe'} SHA256 {binary} SUITE {suite}"
+    need(len(headers) == 1 and headers[0].casefold() == expected.casefold() and
+         any(s.split(' ', 1)[0] == SUITES[suite] for s in lines) and 'Blender quit' in lines and
+         not any('Traceback' in s for s in lines), 'Missing GUI result or wrong binary for ' + suite)
+
+
+def verify_install_log(runtime, log):
+    # CMake prints both directories and files. Unlike a previous package's file
+    # count this inventory follows the current install rules and library pin.
+    inventory = set()
+    for line in log.read_text(encoding='utf-8-sig', errors='replace').splitlines():
+        match = re.fullmatch(r'-- (?:Installing|Up-to-date): (.+)', line)
+        if match:
+            path = Path(match[1])
+            need(path.is_relative_to(runtime) and path.exists(), 'Missing or foreign installation entry')
+            if path.is_file():
+                inventory.add(path)
+    actual = {p for p in runtime.rglob('*') if p.is_file()}
+    need(inventory == actual and runtime / 'blender.exe' in inventory,
+         'Installation differs from CMake log: ' + ', '.join(sorted(p.name for p in inventory ^ actual)[:5]))
+
+
+def evidence(args):
+    result = {}
+    for label, path in (('build', args.build_receipt), ('gui', args.gui_receipt)):
+        if path is None:
+            continue
+        result[label] = digest(path)
+        data = read(path)
+        need(data['status'] == 'PASS' and data['sourceCommit'] == data['nativeSourceCommit'] == args.source
+             and data['binarySha256'].lower() == args.binary_sha256, 'Mismatched ' + label + ' receipt')
+        if args.previous_source and 'previousSourceCommit' in data:
+            need(data['previousSourceCommit'] == args.previous_source, 'Wrong previous source')
+        runtime = (path.parent / data['candidate']).resolve()
+        need(digest(runtime / 'blender.exe') == args.binary_sha256, 'Receipt runtime EXE differs')
+        if label == 'build':
+            need(runtime == args.candidate, 'Expected the actual clean candidate recorded at install time')
+            steps = {s['stage']: s for s in data['steps']}
+            need(len(steps) == len(data['steps']) and {'build', 'install'} <= steps.keys(), 'Invalid build steps')
+            for name, step in steps.items():
+                need(step['exitCode'] == 0, 'Failed build step')
+                log = checked_path(path.parent, step['log'], step['logSha256'])
+                if name in {'build', 'install'}:
+                    argv = step['command']
+                    need('--' + name in argv and argv[argv.index('--config') + 1] == 'Release',
+                         'Expected a Release build and install')
+                    content = log.read_text(encoding='utf-8-sig', errors='replace').replace('\\', '/').lower()
+                    need('cmake error' not in content and 'blender.exe' in content, 'Incomplete ' + name + ' log')
+                    if name == 'build':
+                        build_dir = Path(argv[argv.index('--build') + 1])
+                        if not args.rehearsal:
+                            need(digest(build_dir / 'bin/Release/blender.exe') == args.binary_sha256,
+                                 'Build output differs from installed EXE')
+                        result['nativeBuildLog'] = digest(log)
+                    else:
+                        need(Path(argv[argv.index('--prefix') + 1]).resolve() == runtime and
+                             (runtime / 'blender.exe').as_posix().lower() in content.replace('/./', '/'),
+                             'Install prefix differs')
+                        verify_install_log(runtime, log)
+                        result['nativeInstallLog'] = digest(log)
+        else:
+            need(runtime != args.candidate, 'GUI checks require a separate runtime')
+            verify_scripts(args, runtime)
+            report = read(checked_path(path.parent, data['report'], data['reportSha256']))
+            need(report['status'] == 'PASS' and len(report['cases']) == data['caseCount'] and
+                 report['cases'][-1]['case'] == 'complete', 'GUI report incomplete')
+            found = set()
+            for item in data['evidenceFiles']:
+                log = checked_path(path.parent, item['path'], item['sha256'])
+                suite = log.parent.name
+                if suite in SUITES and log.name == 'run.log':
+                    validate_gui_log(log, suite, runtime, args.binary_sha256)
+                    found.add(suite)
+            need(found == SUITES.keys(), 'Missing GUI evidence for ' + ', '.join(sorted(SUITES.keys() - found)))
+        need(result[label] == digest(path), 'Receipt changed during validation')
+    return result
+
+
+def make_manifest(args, selected, stage, proof):
+    source = args.source
+    url = SOURCE_URL + source
+    readme = f"""AxisMeld Windows x64
+{args.tag}
+Source / 源码 {url}
+Blender upstream / Blender 基线 {UPSTREAM}
+Windows libraries / Windows 依赖 {args.library}
+
+完整解压到独立可写目录，启动 blender.exe，选择 AxisMeld Maya 2026 键位。
+在 3D 视窗中，Q、W、E、R 分别对应选择、移动、旋转、缩放。改绑后使用实际快捷键。
+已落段的多切割可直接切换工具确认。拖拽操纵器时，请先松开鼠标再按工具键。
+保留旧版本和原项目，使用副本验证扩展、保存、重开、恢复和导入导出。
+偏好保存在 portable 目录。外部 BLENDER_USER_* 环境变量优先，请先确认环境。
+本预览基于 Blender 开发版。请查阅 copying.txt 及 license 目录中的许可。
+
+Extract to a separate writable directory. Run blender.exe and select the AxisMeld Maya 2026 keymap.
+In a 3D viewport, Q/W/E/R select, move, rotate and scale. Use your own bindings if customized.
+Switch tools to commit a placed Multi-Cut segment. Release a dragged handle before switching.
+Keep originals and the previous version. Check extensions, save, reopen, recovery and interchange on copies.
+Preferences use portable unless BLENDER_USER_* overrides apply.
+This preview is based on a Blender development build. See copying.txt and license for terms.
+https://angelhob.github.io/AxisMeld/
+"""
+    (stage / README).write_text(readme, encoding='utf-8', newline='\n')
+    manifest = {
+        'schemaVersion': 1, 'buildId': args.tag, 'sourceCommit': source, 'nativeSourceCommit': source,
+        'nativeSourceCommitMeaning': 'Matching native and Python source identified by the build receipt.',
+        'nativeSource': url, 'nativeBuildId': args.tag, 'previousBuildId': args.previous_tag,
+        'previousSourceCommit': args.previous_source, 'upstreamCommit': UPSTREAM, 'source': url,
+        'binarySha256': args.binary_sha256,
+        'build': {'upstreamCommit': UPSTREAM, 'windowsLibraryCommit': args.library,
+                  'flags': args.build_flags, 'buildinfo': {'ON': True, 'OFF': False}.get(
+                      args.build_flags.get('WITH_BUILDINFO')),
+                  'receiptSha256': proof, 'rehearsal': args.rehearsal,
+                  'provenance': 'Windows Release installation and external build evidence verified.'},
+        'resources': selected['resources'], 'resourceFingerprint': selected['resource_fingerprint'],
+        'embeddedSourceAssets': [{'path': 'release/datafiles/startup.blend',
+                                  'sha256': selected['startup_source_sha256']}],
+        'files': [{'path': p.relative_to(stage).as_posix(), 'sha256': digest(p), 'size': p.stat().st_size}
+                  for p in sorted(stage.rglob('*')) if p.is_file()],
+    }
+    save(stage / MANIFEST, manifest)
+
+
+def stage_package(args):
+    need(re.fullmatch('axismeld-[a-z0-9][a-z0-9.-]*-preview', args.tag), 'Unexpected tag format')
+    need(bool(args.previous_tag) == bool(args.previous_source), 'Supply both previous tag and source')
+    if args.previous_source:
+        need(re.fullmatch('[a-f0-9]{40}', args.previous_source) and
+             re.fullmatch('axismeld-[a-z0-9][a-z0-9.-]*-preview', args.previous_tag), 'Invalid previous release')
+        git(args.repo, 'merge-base', '--is-ancestor', args.previous_source, args.source)
+    proof = evidence(args)
+    build_record = read(args.build_receipt)
+    build_step = next(step for step in build_record['steps'] if step['stage'] == 'build')
+    args.build_flags = {key: value for key, value in build_record.get('flags', build_step.get('flags', {})).items()
+                        if key in BUILD_FLAGS and value in ('ON', 'OFF')}
+    candidate = args.candidate
+    need(not (candidate / MANIFEST).exists() and not (candidate / README).exists(), 'Old package in candidate')
+    selected = audit_install(args, candidate, 'candidate')
+    excluded = sorted(set(selected['staging_todo']) - {'ADD copying.txt FROM source COPYING'})
+    stage = args.tools / 'stage' / PREFIX
+    stage.mkdir(parents=True)
+    for path in candidate.rglob('*'):
+        rel = path.relative_to(candidate)
+        if not path.is_file() or rel.as_posix() in excluded:
+            continue
+        target = stage / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target)
+    shutil.copy2(args.repo / 'COPYING', stage / 'copying.txt')
+    make_manifest(args, selected, stage, proof)
+    staged = audit_install(args, stage, 'staging')
+    release = args.work / 'release'
+    release.mkdir()
+    archive = release / ('AxisMeld-' + args.tag.removeprefix('axismeld-') + '-windows-x64.zip')
+    print('Writing', archive.name, flush=True)
+    with zipfile.ZipFile(archive, 'x', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+        for path in sorted(stage.rglob('*')):
+            if path.is_file():
+                z.write(path, PREFIX + '/' + path.relative_to(stage).as_posix())
+    sha256 = digest(archive)
+    archive.with_suffix('.zip.sha256').write_text(f'{sha256}  {archive.name}\n', encoding='ascii', newline='\n')
+    args.archive, args.sha256 = archive, sha256
+    return staged, proof, excluded
+
+
+def readback(args):
+    extracted = extract(args.archive, args.tools / 'extracted', args.sha256, args.source, args.binary_sha256)
+    result = audit_install(args, extracted, 'extract', args.archive)
+    manifest = read(extracted / MANIFEST)
+    need(result['archive']['sha256'] == args.sha256 and manifest['upstreamCommit'] == UPSTREAM
+         and manifest['build']['windowsLibraryCommit'] == args.library and (extracted / README).is_file(),
+         'Archive, dependency pin or README differs')
+    return extracted, result, manifest
+
+
+def regression(args, extracted):
+    runtime = args.work / 'extracted-run'
+    shutil.copytree(extracted, runtime)
+    binary = runtime / 'blender.exe'
+    need(digest(binary) == args.binary_sha256, 'Changed disposable binary')
+    verify_scripts(args, runtime)
+    temp = args.work / 'isolated'
+    temp.mkdir()
+    env = isolated_environment(temp)
+    command(args, 'windows-identity', ['pwsh', '-NoProfile', '-NonInteractive', '-File',
+            args.repo / 'tools/axismeld/verify_windows_build.ps1', '-InstallDir', runtime], env)
+    expression = ("import bpy, axismeld, os; from pathlib import Path; "
+                  "root=Path(bpy.app.binary_path).resolve().parent; "
+                  "assert Path(axismeld.__file__).resolve().is_relative_to(root); "
+                  "assert Path(bpy.utils.user_resource('CONFIG')).resolve()==Path(os.environ['BLENDER_USER_CONFIG']); "
+                  "assert bpy.context.scene and bpy.app.background; print('AXISMELD_FACTORY_PASS')")
+    command(args, 'factory', [binary, '--background', '--factory-startup', '--disable-autoexec',
+            '--python-exit-code', '1', '--python-expr', expression], env)
+    factory = (args.work / 'factory.log').read_bytes()
+    need(b'AXISMELD_FACTORY_PASS' in factory and b'Blender quit' in factory and b'Traceback' not in factory,
+         'Factory startup failed')
+    results = {}
+    suites = args.suite or SUITES
+    for suite in suites:
+        label = 'extracted-check/' + suite + '/run'
+        info = command(args, label, [sys.executable, '-B', args.repo / 'tests/python/axismeld_hotbox_ui_runner.py',
+                                    '--blender', binary, '--suite', suite], env)
+        validate_gui_log(args.work / (label + '.log'), suite, runtime, args.binary_sha256)
+        results[suite] = info['logSha256']
+    verify_scripts(args, runtime)
+    need(digest(binary) == args.binary_sha256, 'Executable changed during regression')
+    return results
+
+
+def deliver(args):
+    args.tools = args.work / 'package-tools'
+    args.tools.mkdir()
+    if args.action == 'package':
+        staged, proof, excluded = stage_package(args)
+    extracted, result, manifest = readback(args)
+    if args.action == 'package':
+        check_source(args)
+        need(staged['manifest_sha256'] == result['manifest_sha256'] and
+             staged['files_count'] == result['files_count'] and manifest['buildId'] == args.tag and
+             proof == evidence(args), 'Changed input during packaging')
+        package = dict(status='REHEARSAL_PASS' if args.rehearsal else 'STATIC_PACKAGE_PASS', tag=args.tag,
+                       sourceCommit=args.source, nativeSourceCommit=args.source, binarySha256=args.binary_sha256,
+                       previousSourceCommit=args.previous_source, upstreamCommit=UPSTREAM, archive=str(args.archive),
+                       archiveBytes=args.archive.stat().st_size, archiveSha256=args.sha256,
+                       manifestSha256=result['manifest_sha256'], files=result['files_count'],
+                       resources=len(result['resources']), resourceFingerprint=result['resource_fingerprint'],
+                       extracted=str(extracted), excluded=excluded, evidenceSha256=proof,
+                       auditSha256={p.name: digest(p) for p in args.tools.glob('*-static.json')},
+                       createdAt=datetime.now(timezone.utc).isoformat())
+        save(args.tools / 'package-receipt.json', package)
+    gui = regression(args, extracted)
+    need(digest(args.archive) == args.sha256 and digest(extracted / MANIFEST) == result['manifest_sha256'],
+         'Artifact changed during verification')
+    return dict(status='PASS' if set(gui) == SUITES.keys() else 'PARTIAL_PASS',
+                action=args.action, rehearsal=manifest['build'].get('rehearsal', False), tag=manifest['buildId'],
+                sourceCommit=args.source, binarySha256=args.binary_sha256, archiveSha256=args.sha256,
+                manifestSha256=result['manifest_sha256'], resourceFingerprint=result['resource_fingerprint'],
+                files=result['files_count'], licenses=len(result['licenses']), resources=len(result['resources']),
+                pythonScripts=len(args.scripts), changedScripts=len(args.changed), removedScripts=len(args.removed),
+                windowsLibraryCommit=args.library, factory='PASS', windowsIdentity='PASS', guiLogSha256=gui)
+
+
+NATIVE_TESTS = (
+    'editor_hotbox_icons_hotbox_icons', 'editor_hotbox_hotbox_model',
+    'axismeld_hotbox_menu', 'axismeld_hotbox_state',
+)
+BUILD_FLAGS = {
+    'WITH_GTESTS': 'ON',
+    'WITH_TESTS_SINGLE_BINARY': 'OFF',
+    'WITH_WINDOWS_BUNDLE_CRT': 'ON',
+    'WITH_CYCLES_NATIVE_ONLY': 'OFF',
+    'WITH_BUILDINFO': 'OFF',
+}
+
+
+def check_lfs(root, *filters):
+    records = json.loads(git(root, 'lfs', 'ls-files', '--json', *filters))['files']
+    need(records, 'No Git LFS objects listed')
+    for item in records:
+        path = root / item['name']
+        need(item['checkout'] and item['oid_type'] == 'sha256' and path.is_file() and
+             path.stat().st_size == item['size'] and digest(path) == item['oid'],
+             'Missing or incorrect LFS content: ' + item['name'])
+    return len(records)
+
+
+def cache_values(build_dir):
+    entries = {}
+    for line in (build_dir / 'CMakeCache.txt').read_text(encoding='utf-8').splitlines():
+        if not line.startswith(('//', '#')) and '=' in line:
+            key, value = line.split('=', 1)
+            entries[key.split(':', 1)[0]] = value
+    return entries
+
+
+def configure_command(args, build_dir, release):
+    presets = args.repo / 'build_files/cmake/config'
+    return [args.cmake, '-S', args.repo, '-B', build_dir, '-G', args.generator, '-A', 'x64',
+            '-C', presets / 'blender_full.cmake', '-C', presets / 'blender_developer.cmake',
+            '-DCMAKE_INSTALL_PREFIX:PATH=' + release.as_posix(),
+            *(f'-D{name}:BOOL={value}' for name, value in BUILD_FLAGS.items())]
+
+
+def build(args):
+    need(args.jobs > 0, 'Expected positive build parallelism')
+    lib = args.repo / LIBRARY
+    need(git(lib, 'rev-parse', 'HEAD').decode().strip() == args.library and
+         not git(lib, 'status', '--porcelain'), 'Initialize the pinned Windows x64 library submodule')
+    cmake = shutil.which(args.cmake)
+    need(cmake, 'Supply --cmake or add the Visual Studio CMake bin directory to PATH')
+    args.cmake = Path(cmake).resolve()
+    ctest = args.cmake.with_name('ctest.exe')
+    need(ctest.is_file(), 'Missing matching ctest')
+    help_text = subprocess.check_output([args.cmake, '--help'])
+    need(args.generator.encode() in help_text, 'CMake does not support the requested generator')
+    print('Checking build assets and library LFS content', flush=True)
+    # None of the four selected native suites or UI scripts read the upstream
+    # render/regression fixture collection under tests/files.
+    identity = dict(sourceCommit=args.source, nativeSourceCommit=args.source, windowsLibraryCommit=args.library,
+                    generator=args.generator, cmake=subprocess.check_output([args.cmake, '--version']).decode().splitlines()[0],
+                    sourceLfs=check_lfs(args.repo, '-X', 'tests/files/**'), libraryLfs=check_lfs(lib))
+    save(args.work / 'preflight.json', identity)
+    if args.stop_after == 'preflight':
+        return dict(status='PREFLIGHT_PASS', **identity)
+    build_dir = args.work / 'build'
+    release = build_dir / 'bin/Release'
+    candidate = args.work / 'candidate'
+    steps = [command(args, 'configure', configure_command(args, build_dir, release))]
+    cache = cache_values(build_dir)
+    need(cache['CMAKE_GENERATOR'] == args.generator and cache['CMAKE_GENERATOR_PLATFORM'] == 'x64' and
+         Path(cache['CMAKE_HOME_DIRECTORY']) == args.repo and Path(cache['CMAKE_INSTALL_PREFIX']) == release and
+         all(cache[name] == val for name, val in BUILD_FLAGS.items()), 'Unexpected generated CMake cache')
+    identity.update(flags=BUILD_FLAGS, cacheSha256=digest(build_dir / 'CMakeCache.txt'))
+    if args.stop_after == 'configure':
+        return dict(status='CONFIGURE_PASS', steps=steps, **identity)
+    # Install also needs independent targets such as blender-launcher and
+    # translation catalogs. A new build cannot reuse them from an old install.
+    steps.append(command(args, 'build', [args.cmake, '--build', build_dir, '--config', 'Release',
+                                        '--parallel', str(args.jobs), '--', '/p:CL_MPCount=2']))
+    install = [args.cmake, '--install', build_dir, '--config', 'Release', '--prefix']
+    steps.append(command(args, 'test-install', [*install, release]))
+    test_home = args.work / 'ctest-environment'
+    test_home.mkdir()
+    steps.append(command(args, 'ctest', [ctest, '--test-dir', build_dir, '-C', 'Release', '--no-tests=error',
+                                         '--output-on-failure', '-R', '^(' + '|'.join(NATIVE_TESTS) + ')$'],
+                         isolated_environment(test_home)))
+    tests = (args.work / 'ctest.log').read_text(encoding='utf-8', errors='replace')
+    need(all(re.search(r'Test\s+#\d+:\s+' + name + r'\s+.*Passed', tests) for name in NATIVE_TESTS),
+         'Missing native test result')
+    need(not candidate.exists(), 'Candidate must be a fresh installation')
+    steps.append(command(args, 'install', [*install, candidate]))
+    binary = digest(candidate / 'blender.exe')
+    need(digest(release / 'blender.exe') == binary, 'Executable changed on install')
+    check_source(args)
+    verify_scripts(args, candidate)
+    receipt = dict(status='PASS', binarySha256=binary, candidate='candidate', steps=steps, **identity)
+    save(args.work / 'build-receipt.json', receipt)
+    return receipt
+
+
+def configure_parser():
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_subparsers(dest='action', required=True)
+    for mode in ('build', 'package', 'verify'):
+        p = modes.add_parser(mode)
+        p.add_argument('--repo', type=Path, default=ROOT, help='Trusted AxisMeld source checkout')
+        p.add_argument('--source', '--source-commit', type=str.lower, required=True, help='Full source commit')
+        p.add_argument('--work', type=Path, required=True, help='New directory outside the checkout')
+        if mode == 'build':
+            p.add_argument('--cmake', default='cmake', help='cmake executable, on PATH or absolute')
+            p.add_argument('--generator', choices=['Visual Studio 17 2022', 'Visual Studio 18 2026'],
+                           default='Visual Studio 18 2026')
+            p.add_argument('--jobs', type=int, default=2)
+            p.add_argument('--stop-after', choices=['preflight', 'configure'])
+            continue
+        p.add_argument('--binary-sha256', type=str.lower, required=True)
+        p.add_argument('--suite', action='append', choices=SUITES, help='Subset for diagnostics only')
+        if mode == 'package':
+            p.add_argument('--candidate', type=Path, required=True)
+            p.add_argument('--build-receipt', type=Path, required=True)
+            p.add_argument('--gui-receipt', type=Path)
+            p.add_argument('--tag', required=True)
+            p.add_argument('--previous-source')
+            p.add_argument('--previous-tag')
+            p.add_argument('--rehearsal', action='store_true', help='Old build no longer available, never for release')
+        else:
+            p.add_argument('--archive', type=Path, required=True)
+            p.add_argument('--sha256', type=str.lower, required=True, help='Trusted archive digest')
+    return parser
+
+
+def run(args):
+    need(sys.platform == 'win32' and sys.version_info >= (3, 11), 'Requires Windows and Python 3.11+')
+    os.environ.update(GIT_NO_LAZY_FETCH='1', GIT_OPTIONAL_LOCKS='0', GIT_TERMINAL_PROMPT='0',
+                      PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1')
+    args.repo = args.repo.resolve(strict=True)
+    args.work = args.work.resolve()
+    need(not args.work.is_relative_to(args.repo), 'Keep output outside the source checkout')
+    if args.action != 'build':
+        need(re.fullmatch('[a-f0-9]{64}', args.binary_sha256), 'Invalid EXE SHA-256')
+        need(not args.suite or len(args.suite) == len(set(args.suite)), 'Duplicate suite')
+    if args.action == 'package':
+        args.candidate = args.candidate.resolve(strict=True)
+        need(not args.work.is_relative_to(args.candidate), 'Keep output outside the candidate')
+    if args.action == 'verify':
+        args.archive = args.archive.resolve(strict=True)
+        need(re.fullmatch('[a-f0-9]{64}', args.sha256), 'Invalid ZIP SHA-256')
+    args.work.mkdir(parents=True)
+    check_source(args)
+    result = build(args) if args.action == 'build' else deliver(args)
+    save(args.work / 'summary.json', result)
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == '__main__':
+    run(configure_parser().parse_args())

@@ -64,6 +64,8 @@ class VIEW3D_HT_tool_header(Header):
     def draw(self, context):
         layout = self.layout
 
+        from bl_ui import space_axismeld_layout
+        space_axismeld_layout.draw_panel_menus(layout, context)
         self.draw_tool_settings(context)
 
         layout.separator_spacer()

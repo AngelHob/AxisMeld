@@ -51,7 +51,27 @@ class ConversionTests(unittest.TestCase):
         self.assertGreater(len(PATHS['Panels', 'Layouts']['children']), 5)
         n = PATHS['Show', 'Isolate Select', 'Bookmarks', 'Bookmark Current Objects']
         self.assertIn('options', n)
-        self.assertIn('failed', PATHS['Show', 'Isolate Select', 'Bookmarks']['dynamic'])
+        self.assertIn('scene sets', PATHS['Show', 'Isolate Select', 'Bookmarks']['dynamic'])
+        self.assertIn('source camera', PATHS['View', 'Bookmarks']['dynamic'])
+
+    def test_nonempty_bookmark_lists_preserve_only_their_own_fixed_rows(self):
+        altered = copy.deepcopy(SOURCE)
+        roots = {n['label']: n for n in altered['groups']['current_pane']}
+
+        def child(parent, name):
+            return next(n for n in parent['children'] if n['label'] == name)
+
+        isolate = child(child(roots['Show'], 'Isolate Select'), 'Bookmarks')
+        camera = child(roots['View'], 'Bookmarks')
+        # Maya adds this divider only for nonempty isolate lists. The camera
+        # divider, before Edit Bookmarks, is present even with no camera views.
+        isolate['children'].extend([{'divider': True}, {'label': 'SetOne'}, {'label': 'SetTwo'}])
+        camera['children'].insert(0, {'label': 'PerspBookmark'})
+        menus, audit = GEN['normalize'](altered)
+        self.assertEqual(menus, MENUS)
+        self.assertEqual(len(audit), len(AUDIT) + 4)
+        for name in ('SetOne', 'SetTwo', 'PerspBookmark'):
+            self.assertTrue(any(a['action'] == 'remove' and a['source_label'] == name for a in audit))
 
     def test_workspace_template_and_audit(self):
         n = PATHS['Windows', 'Workspaces', 'Reset Current Workspace to Factory Default']

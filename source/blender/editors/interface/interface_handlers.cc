@@ -10463,6 +10463,148 @@ static bool button_value_default(Button *but, double *r_value)
   return false;
 }
 
+/* Only explicit, stable action keys can enter the user's shelf. Never serialize
+ * a button, a Python expression or an operator's contextual properties. */
+struct ShelfDrag {
+  std::string key;
+  int source;
+  int start[2];
+};
+
+static ARegion *shelf_region(wmWindow *win)
+{
+  if (!win || win->parent || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+    return nullptr;
+  }
+  for (ScrArea &area : win->global_areas.areabase) {
+    if (area.spacetype == SPACE_TOPBAR) {
+      int count = 0;
+      for (ARegion &region : area.regionbase) {
+        if (region.regiontype == RGN_TYPE_HEADER && ++count == 5 &&
+            !(region.flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL)))
+        {
+          return &region;
+        }
+      }
+    }
+  }
+  return nullptr;
+}
+
+static int shelf_insertion_index(ARegion *region, const wmEvent *event)
+{
+  int index = -1;
+  float nearest = FLT_MAX;
+  for (Block &block : region->runtime->uiblocks) {
+    for (Button &but : block.buttons()) {
+      if (!but.opptr || !RNA_struct_find_property(but.opptr, "axismeld_shelf_index")) {
+        continue;
+      }
+      const int slot = RNA_int_get(but.opptr, "axismeld_shelf_index");
+      if (slot < 0) {
+        continue;
+      }
+      rctf rect;
+      block_to_window_rctf(region, &block, &rect, &but.rect);
+      const float distance = BLI_rctf_cent_x(&rect) - event->xy[0];
+      if (distance > 0 && distance < nearest) {
+        index = slot;
+        nearest = distance;
+      }
+    }
+  }
+  return index;
+}
+
+static void shelf_drag_remove(bContext *C, void *data)
+{
+  if (wmWindow *win = CTX_wm_window(C)) {
+    WM_cursor_modal_restore(win);
+  }
+  MEM_delete(static_cast<ShelfDrag *>(data));
+}
+
+static int shelf_drag_event(bContext *C, const wmEvent *event, void *data)
+{
+  wmWindow *win = CTX_wm_window(C);
+  ARegion *shelf = shelf_region(win);
+  const bool release = event->type == MIDDLEMOUSE && event->val == KM_RELEASE;
+  const bool inside = shelf && BLI_rcti_isect_pt_v(&shelf->winrct, event->xy);
+  if (!release && !ELEM(event->type, WINDEACTIVATE, EVT_ESCKEY, RIGHTMOUSE) && shelf) {
+    if (ISMOUSE_MOTION(event->type)) {
+      WM_cursor_modal_set(win, inside ? WM_CURSOR_EDIT : WM_CURSOR_MOVE);
+    }
+    return ISTIMER(event->type) ? WM_UI_HANDLER_CONTINUE : WM_UI_HANDLER_BREAK;
+  }
+  const auto &drag = *static_cast<ShelfDrag *>(data);
+  if (release && inside && (abs(drag.start[0] - event->xy[0]) +
+                            abs(drag.start[1] - event->xy[1]) > WM_event_drag_threshold(event)))
+  {
+    if (wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_shelf_drop", true)) {
+      PointerRNA props = WM_operator_properties_create_ptr(ot);
+      RNA_string_set(&props, "key", drag.key.c_str());
+      RNA_int_set(&props, "source", drag.source);
+      RNA_int_set(&props, "index", shelf_insertion_index(shelf, event));
+      WM_operator_name_call_ptr(C, ot, wm::OpCallContext::ExecDefault, &props, event);
+      WM_operator_properties_free(&props);
+    }
+  }
+  WM_event_remove_ui_handler(
+      &win->runtime->modalhandlers, shelf_drag_event, shelf_drag_remove, data, false);
+  shelf_drag_remove(C, data);
+  WM_event_add_mousemove(win);
+  return WM_UI_HANDLER_BREAK;
+}
+
+static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
+{
+  if (event->val != KM_PRESS || !but || !but->opptr ||
+      (but->flag & (BUT_DISABLED | UI_HIDDEN)))
+  {
+    return false;
+  }
+  const bool add = event->type == LEFTMOUSE && event->modifier == (KM_CTRL | KM_SHIFT);
+  if (!add && event->type != MIDDLEMOUSE) {
+    return false;
+  }
+  wmWindow *win = CTX_wm_window(C);
+  if (!shelf_region(win) || !RNA_struct_find_property(but->opptr, "axismeld_shelf_key")) {
+    return false;
+  }
+  const std::string key = RNA_string_get(but->opptr, "axismeld_shelf_key");
+  if (key.empty()) {
+    return false;
+  }
+  if (add) {
+    wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_shelf_drop", true);
+    if (!ot) {
+      return false;
+    }
+    AfterFunc *after = afterfunc_new();
+    after->optype = ot;
+    after->opcontext = wm::OpCallContext::ExecDefault;
+    after->opptr = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
+    RNA_string_set(after->opptr, "key", key.c_str());
+  }
+  else {
+    auto *drag = MEM_new<ShelfDrag>(__func__);
+    drag->key = key;
+    drag->start[0] = event->xy[0];
+    drag->start[1] = event->xy[1];
+    drag->source = RNA_struct_find_property(but->opptr, "axismeld_shelf_index") ?
+                       RNA_int_get(but->opptr, "axismeld_shelf_index") :
+                       -1;
+    WM_cursor_modal_set(win, WM_CURSOR_MOVE);
+    WM_event_add_ui_handler(C,
+                            &win->runtime->modalhandlers,
+                            shelf_drag_event,
+                            shelf_drag_remove,
+                            drag,
+                            WM_HANDLER_BLOCKING);
+  }
+  return true;
+}
+
 static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
 {
   HandleButtonData *data = but->active;
@@ -10474,6 +10616,11 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
   int retval = WM_UI_HANDLER_CONTINUE;
 
   if (data->state == BUTTON_STATE_HIGHLIGHT) {
+    if (!block_is_menu(block) && shelf_button_event(C, event, but)) {
+      data->cancel = true;
+      button_activate_exit(C, but, data, false, false);
+      return WM_UI_HANDLER_BREAK;
+    }
     switch (event->type) {
       case WINDEACTIVATE:
       case EVT_BUT_CANCEL:
@@ -11625,6 +11772,12 @@ static int handle_menu_event(bContext *C,
 
   /* if there's an active modal button, don't check events or outside, except for search menu */
   but = region_find_active_but(region);
+  if (inside && event->val == KM_PRESS && ELEM(event->type, MIDDLEMOUSE, LEFTMOUSE) &&
+      shelf_button_event(C, event, but_find_mouse_over(region, event)))
+  {
+    menu->menuretval = RETURN_OK;
+    return WM_UI_HANDLER_BREAK;
+  }
 
 #ifdef USE_DRAG_POPUP
 

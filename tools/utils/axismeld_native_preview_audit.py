@@ -144,7 +144,8 @@ def audit(args):
         low = rel.lower()
         parts, name = PurePosixPath(low).parts, PurePosixPath(low).name
         if not strict and low == 'portable/.gitignore':
-            need(files[rel].read_bytes() == (repo / 'release/datafiles/axismeld/portable/.gitignore').read_bytes(),
+            expected = (repo / 'release/datafiles/axismeld/portable/.gitignore').read_bytes()
+            need(files[rel].read_bytes().replace(b'\r\n', b'\n') == expected.replace(b'\r\n', b'\n'),
                  'Unexpected portable/.gitignore contents')
             cleanup.append(rel)
             continue

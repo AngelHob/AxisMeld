@@ -758,7 +758,10 @@ static wmEvent *rna_Window_event_add_simulate(wmWindow *win,
                                               bool alt,
                                               bool oskey,
                                               bool hyper,
-                                              int key_modifier)
+                                              int key_modifier,
+                                              bool repeat,
+                                              int tablet,
+                                              float pressure)
 {
   if ((G.f & G_FLAG_EVENT_SIMULATE) == 0) {
     BKE_report(reports, RPT_ERROR, "Not running with '--enable-event-simulate' enabled");
@@ -767,6 +770,20 @@ static wmEvent *rna_Window_event_add_simulate(wmWindow *win,
 
   if (!ELEM(value, KM_PRESS, KM_RELEASE, KM_NOTHING)) {
     BKE_report(reports, RPT_ERROR, "Value: only 'PRESS/RELEASE/NOTHING' are supported");
+    return nullptr;
+  }
+  if (repeat && (!ISKEYBOARD(type) || value != KM_PRESS)) {
+    BKE_report(reports, RPT_ERROR, "Repeat requires a keyboard press");
+    return nullptr;
+  }
+  if (tablet != EVT_TABLET_NONE && !(ISMOUSE_MOTION(type) || ISMOUSE_BUTTON(type))) {
+    BKE_report(reports, RPT_ERROR, "Tablet data requires mouse motion or a mouse button");
+    return nullptr;
+  }
+  if (!(pressure >= 0.0f && pressure <= 1.0f) ||
+      (tablet == EVT_TABLET_NONE && pressure != 1.0f))
+  {
+    BKE_report(reports, RPT_ERROR, "Pressure requires a tablet and a value between zero and one");
     return nullptr;
   }
   if (ISKEYBOARD(type) || ISMOUSE_BUTTON(type)) {
@@ -803,7 +820,7 @@ static wmEvent *rna_Window_event_add_simulate(wmWindow *win,
   /* Simulated input does not pass through GHOST's held-key tracking. Allow tests to
    * supply the same key modifier that a real mouse/keyboard invocation receives. */
   e.keymodifier = wmEventType(key_modifier);
-  e.flag = eWM_EventFlag(0);
+  e.flag = repeat ? WM_EVENT_IS_REPEAT : eWM_EventFlag(0);
   e.xy[0] = x;
   e.xy[1] = y;
 
@@ -829,8 +846,13 @@ static wmEvent *rna_Window_event_add_simulate(wmWindow *win,
     STRNCPY(e.utf8_buf, unicode);
   }
 
-  /* Until we expose setting tablet values here. */
   WM_event_tablet_data_default_set(&e.tablet);
+  if (tablet != EVT_TABLET_NONE) {
+    /* Like a GHOST pen event after the pressure curve has been applied. */
+    e.tablet.active = tablet;
+    e.tablet.pressure = pressure;
+    e.tablet.is_motion_absolute = true;
+  }
 
   return WM_event_add_simulate(win, &e);
 }
@@ -1021,6 +1043,17 @@ void RNA_api_window(StructRNA *srna)
                EVENT_NONE,
                "Key Modifier",
                "Non-modifier key held before this simulated event");
+  static const EnumPropertyItem tablet_items[] = {
+      {EVT_TABLET_NONE, "NONE", 0, "None", ""},
+      {EVT_TABLET_STYLUS, "PEN", 0, "Pen", ""},
+      {EVT_TABLET_ERASER, "ERASER", 0, "Eraser", ""},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  RNA_def_boolean(func, "repeat", false, "Repeat", "Simulate keyboard auto-repeat");
+  RNA_def_enum(
+      func, "tablet", tablet_items, EVT_TABLET_NONE, "Tablet", "Simulated pointing device");
+  RNA_def_float(
+      func, "pressure", 1.0f, 0.0f, 1.0f, "Pressure", "Simulated tablet pressure", 0.0f, 1.0f);
   parm = RNA_def_pointer(func, "event", "Event", "Item", "Added key map item");
   RNA_def_parameter_flags(parm, PROP_NEVER_NULL, ParameterFlag(0));
   RNA_def_function_return(func, parm);

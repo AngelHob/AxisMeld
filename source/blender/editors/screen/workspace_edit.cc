@@ -21,6 +21,7 @@
 #include "BKE_appdir.hh"
 #include "BKE_blendfile.hh"
 #include "BKE_context.hh"
+#include "BKE_idprop.hh"
 #include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
 #include "BKE_main.hh"
@@ -30,8 +31,12 @@
 #include "BLO_readfile.hh"
 
 #include "DNA_screen_types.h"
+#include "DNA_space_types.h"
+#include "DNA_userdef_types.h"
+#include "BLI_rect.hh"
 #include "DNA_windowmanager_types.h"
 #include "DNA_workspace_types.h"
+#include "DNA_view3d_types.h"
 
 #include "ED_datafiles.h"
 #include "ED_object.hh"
@@ -313,6 +318,99 @@ static WorkSpace *workspace_context_get(bContext *C)
 static bool workspace_context_poll(bContext *C)
 {
   return workspace_context_get(C) != nullptr;
+}
+
+static wmOperatorStatus workspace_maya_exec(bContext *C, wmOperator * /*op*/)
+{
+  Main *bmain = CTX_data_main(C);
+  wmWindow *win = CTX_wm_window(C);
+  if (!win || win->parent || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+    return OPERATOR_CANCELLED;
+  }
+  for (WorkSpace &workspace : bmain->workspaces) {
+    const IDProperty *tag = IDP_GetPropertyFromGroup_null(workspace.id.properties,
+                                                         "axismeld_maya_layout");
+    if (tag && tag->type == IDP_INT && IDP_int_get(tag) == 1) {
+      WM_event_add_notifier(C, NC_SCREEN | ND_WORKSPACE_SET, &workspace);
+      return OPERATOR_FINISHED;
+    }
+  }
+  rcti rect;
+  WM_window_screen_rect_calc(win, &rect);
+  const int width = BLI_rcti_size_x(&rect);
+  const int height = BLI_rcti_size_y(&rect);
+  if (width < 480 * UI_SCALE_FAC || height < 300 * UI_SCALE_FAC) {
+    return OPERATOR_CANCELLED;
+  }
+
+  /* Build a separate layout. No area or region from the old screen is moved. */
+  WorkSpace *workspace = ED_workspace_add(bmain, "Maya");
+  WorkSpaceLayout *layout = ED_workspace_layout_add(bmain, workspace, win, "Maya");
+  bScreen *screen = layout->screen;
+  ScrArea *view = screen->areabase.first();
+  ScrArea *time = area_split(win, screen, view, SCREEN_AXIS_H,
+                             std::min(0.21f, 94.0f * UI_SCALE_FAC / height));
+  ScrArea *outline = area_split(win, screen, view, SCREEN_AXIS_V,
+                                std::min(0.28f, 310.0f * UI_SCALE_FAC / width));
+  if (!time || !outline) {
+    ED_workspace_delete(workspace, bmain, C, CTX_wm_manager(C));
+    return OPERATOR_CANCELLED;
+  }
+  auto setup = [&](ScrArea *area, const eSpace_Type type) {
+    area->spacetype = type;
+    area->type = BKE_spacetype_from_id(type);
+    screen_area_spacelink_add(WM_window_get_active_scene(win), area, type);
+  };
+  setup(view, SPACE_VIEW3D);
+  setup(outline, SPACE_OUTLINER);
+  setup(time, SPACE_ACTION);
+  time->type->space_subtype_set(time, SACTCONT_TIMELINE);
+  for (ARegion &region : time->regionbase) {
+    if (region.regiontype == RGN_TYPE_CHANNELS) {
+      region.flag |= RGN_FLAG_HIDDEN;
+    }
+    if (region.regiontype == RGN_TYPE_HEADER) {
+      region.alignment = RGN_ALIGN_BOTTOM;
+    }
+  }
+  for (ARegion &region : view->regionbase) {
+    if (region.regiontype == RGN_TYPE_UI) {
+      region.sizex = std::min(281, int(width / UI_SCALE_FAC / 3));
+      region.flag &= ~RGN_FLAG_HIDDEN;
+    }
+    if (region.regiontype == RGN_TYPE_TOOL_HEADER) {
+      region.flag &= ~(RGN_FLAG_HIDDEN | RGN_FLAG_HIDDEN_BY_USER);
+    }
+  }
+  /* Give the side dock the full height of the viewport, including its two menu rows. */
+  for (const int type : {RGN_TYPE_TOOL_HEADER, RGN_TYPE_UI}) {
+    ARegion *region = BKE_area_find_region_type(view, type);
+    BLI_remlink(&view->regionbase, region);
+    BLI_addhead(&view->regionbase, region);
+  }
+  auto *rv3d = static_cast<RegionView3D *>(
+      BKE_area_find_region_type(view, RGN_TYPE_WINDOW)->regiondata);
+  /* An elevated, three-quarter perspective into the Z-up scene. */
+  const float orbit[4] = {0.800103f, -0.461940f, 0.191342f, 0.331414f};
+  std::copy_n(orbit, 4, rv3d->viewquat);
+  rv3d->dist = 18.0f;
+  ARegion *tools = BKE_area_region_new();
+  tools->regiontype = RGN_TYPE_TOOLS;
+  tools->alignment = RGN_ALIGN_LEFT;
+  tools->sizex = 44;
+  BLI_addhead(&outline->regionbase, tools);
+  IDP_AddToGroup(IDP_EnsureProperties(&workspace->id), IDP_NewInt(1, "axismeld_maya_layout"));
+  WM_event_add_notifier(C, NC_SCREEN | ND_WORKSPACE_SET, workspace);
+  return OPERATOR_FINISHED;
+}
+
+static void WORKSPACE_OT_axismeld_maya(wmOperatorType *ot)
+{
+  ot->name = "Maya Workspace";
+  ot->description = "Open a dedicated Maya layout without replacing any existing workspace";
+  ot->idname = "WORKSPACE_OT_axismeld_maya";
+  ot->exec = workspace_maya_exec;
+  ot->flag = OPTYPE_INTERNAL;
 }
 
 static wmOperatorStatus workspace_new_exec(bContext *C, wmOperator * /*op*/)
@@ -743,6 +841,7 @@ void ED_operatortypes_workspace()
 {
   workspace_add_menu_register();
 
+  WM_operatortype_append(WORKSPACE_OT_axismeld_maya);
   WM_operatortype_append(WORKSPACE_OT_duplicate);
   WM_operatortype_append(WORKSPACE_OT_delete);
   WM_operatortype_append(WORKSPACE_OT_delete_all_others);
