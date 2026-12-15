@@ -6,12 +6,15 @@
  * \ingroup spaction
  */
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
 #include "DNA_action_types.h"
 #include "DNA_collection_types.h"
 #include "DNA_scene_types.h"
+#include "DNA_theme_types.h"
 
 #include "DNA_screen_types.h"
 #include "MEM_guardedalloc.h"
@@ -35,6 +38,7 @@
 #include "WM_types.hh"
 
 #include "UI_interface.hh"
+#include "UI_interface_c.hh"
 #include "UI_resources.hh"
 #include "UI_view2d.hh"
 
@@ -48,6 +52,7 @@
 
 #include "GPU_matrix.hh"
 
+#include "../interface/interface_intern.hh"
 #include "action_intern.hh" /* own include */
 
 namespace blender {
@@ -380,10 +385,131 @@ static void action_channel_region_draw(const bContext *C, ARegion *region)
   ANIM_animdata_freelist(&anim_data);
 }
 
+/* AxisMeld's timeline has a reserved gap between the rate popover and the current frame.
+ * Use the actual laid-out buttons for both drawing and hit testing, even when scrolled. */
+struct TimelineRange {
+  rcti track;
+  int left, right, grip, travel;
+  bool enabled;
+};
+
+static bool timeline_range_bounds(const bContext *C, ARegion *region, TimelineRange &range)
+{
+  const SpaceAction *space = CTX_wm_space_action(C);
+  if (!space || space->mode != SACTCONT_TIMELINE || !region ||
+      region->regiontype != RGN_TYPE_HEADER)
+  {
+    return false;
+  }
+  for (ui::Block &block : region->runtime->uiblocks) {
+    if ((region->runtime->do_draw & RGN_DRAWING) && !block.active) {
+      continue;
+    }
+    bool preview = false;
+    const ui::Button *rate = nullptr;
+    for (const ui::Button &but : block.buttons()) {
+      if (but.rnaprop == &rna_Scene_frame_preview_end) {
+        preview = true;
+      }
+      else if (preview && but.type == ui::ButtonType::Popover) {
+        rate = &but;
+      }
+      else if (rate && ELEM(but.rnaprop, &rna_Scene_frame_current, &rna_Scene_frame_float)) {
+        rcti left, right;
+        ui::button_to_pixelrect(&left, region, &block, rate);
+        ui::button_to_pixelrect(&right, region, &block, &but);
+        const int pad = int(std::round(4 * UI_SCALE_FAC));
+        range.track = {left.xmax + pad, right.xmin - pad, left.ymin + 2, left.ymax - 2};
+        range.grip = int(std::round(10 * UI_SCALE_FAC));
+        /* Reserve two grips and a central drag target even for a single frame. */
+        range.travel = range.track.xmax - range.track.xmin - 4 * range.grip;
+        if (range.travel < 1) {
+          return false;
+        }
+        const RenderData &rd = CTX_data_scene(C)->r;
+        range.enabled = (rd.flag & SCER_PRV_RANGE) != 0;
+        const auto offset = [&](const int frame) {
+          return int(std::round(double(std::clamp(frame, rd.sfra, rd.efra) - rd.sfra) *
+                                range.travel / std::max(1, rd.efra - rd.sfra)));
+        };
+        range.left = range.track.xmin + offset(range.enabled ? rd.psfra : rd.sfra);
+        range.right = range.track.xmin + offset(range.enabled ? rd.pefra : rd.efra) +
+                      4 * range.grip;
+        return true;
+      }
+      else if (rate && !ELEM(but.type, ui::ButtonType::Label, ui::ButtonType::SeprSpacer)) {
+        return false;
+      }
+    }
+  }
+  return false;
+}
+
+static void timeline_range_draw(const bContext *C, ARegion *region)
+{
+  TimelineRange range;
+  if (!timeline_range_bounds(C, region, range)) {
+    return;
+  }
+  const float track[4] = {0.11f, 0.12f, 0.13f, 1.0f};
+  const float bar[4] = {0.28f, 0.35f, 0.42f, 1.0f};
+  const float active[4] = {0.30f, 0.57f, 0.84f, 1.0f};
+  const float idle[4] = {0.47f, 0.54f, 0.61f, 1.0f};
+  const float *grip = range.enabled ? active : idle;
+  ui::draw_roundbox_corner_set(ui::CNR_ALL);
+  const auto draw = [&](const int x1, const int x2, const float *color) {
+    const rctf rect = {float(x1), float(x2), float(range.track.ymin), float(range.track.ymax)};
+    ui::draw_roundbox_4fv(&rect, true, 2 * UI_SCALE_FAC, color);
+  };
+  draw(range.track.xmin, range.track.xmax, track);
+  draw(range.left, range.right, bar);
+  draw(range.left, range.left + range.grip, grip);
+  draw(range.right - range.grip, range.right, grip);
+}
+
+static int timeline_range_handler(bContext *C, const wmEvent *event, void * /*user_data*/)
+{
+  if (event->type != LEFTMOUSE || event->val != KM_PRESS || event->modifier) {
+    return WM_UI_HANDLER_CONTINUE;
+  }
+  ARegion *region = CTX_wm_region(C);
+  TimelineRange range;
+  if (!timeline_range_bounds(C, region, range)) {
+    return WM_UI_HANDLER_CONTINUE;
+  }
+  const int x = event->xy[0] - region->winrct.xmin;
+  const int y = event->xy[1] - region->winrct.ymin;
+  if (x < range.left || x >= range.right || y < range.track.ymin || y >= range.track.ymax) {
+    return WM_UI_HANDLER_CONTINUE;
+  }
+  wmOperatorType *ot = WM_operatortype_find("ACTION_OT_axismeld_preview_range", true);
+  if (!ot) {
+    return WM_UI_HANDLER_CONTINUE;
+  }
+  const int part = x < range.left + range.grip ? -1 : (x >= range.right - range.grip ? 1 : 0);
+  PointerRNA props = WM_operator_properties_create_ptr(ot);
+  RNA_int_set(&props, "part", part);
+  RNA_int_set(&props, "travel", range.travel);
+  const wmOperatorStatus status = WM_operator_name_call_ptr(
+      C, ot, wm::OpCallContext::InvokeDefault, &props, event);
+  WM_operator_properties_free(&props);
+  return (status & OPERATOR_RUNNING_MODAL) ? WM_UI_HANDLER_BREAK : WM_UI_HANDLER_CONTINUE;
+}
+
 /* add handlers, stuff you only do once or on area/region changes */
 static void action_header_region_init(wmWindowManager * /*wm*/, ARegion *region)
 {
   ED_region_header_init(region);
+  if (region->regiontype == RGN_TYPE_HEADER) {
+    WM_event_remove_ui_handler(
+        &region->runtime->handlers, timeline_range_handler, nullptr, nullptr, false);
+    WM_event_add_ui_handler(nullptr,
+                            &region->runtime->handlers,
+                            timeline_range_handler,
+                            nullptr,
+                            nullptr,
+                            eWM_EventHandlerFlag(0));
+  }
 }
 
 static void action_header_region_draw(const bContext *C, ARegion *region)
@@ -394,6 +520,7 @@ static void action_header_region_draw(const bContext *C, ARegion *region)
   ANIM_animdata_get_context(C, &ac);
 
   ED_region_header(C, region);
+  timeline_range_draw(C, region);
 }
 
 static void action_channel_region_listener(const wmRegionListenerParams *params)

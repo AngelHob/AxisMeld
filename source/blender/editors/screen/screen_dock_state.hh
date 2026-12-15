@@ -1,0 +1,65 @@
+/* SPDX-FileCopyrightText: 2026 AxisMeld Authors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+#pragma once
+
+#include "BLI_vector.hh"
+#include "DNA_screen_types.h"
+#include "DNA_space_types.h"
+
+namespace blender {
+
+struct wmWindow;
+struct bContext;
+struct wmOperatorType;
+void SCREEN_OT_axismeld_dock(wmOperatorType *ot);
+bool screen_maya_layout_locked(const wmWindow *win);
+enum class DockSide { Top, Left, Right };
+
+/* The two low bits belong to temporary/full-screen spaces. Zero rank is ordinary
+ * editor history. Explicit ranks keep the visual order stable on activation. */
+constexpr int dock_max_tabs = 63;
+inline int screen_dock_rank(const SpaceLink *sl)
+{
+  return static_cast<unsigned char>(sl->link_flag) >> 2;
+}
+inline void screen_dock_rank_set(SpaceLink *sl, int rank)
+{
+  BLI_assert(rank >= 0 && rank <= dock_max_tabs);
+  sl->link_flag = eSpace_Link_Flag((int(sl->link_flag) & 3) | (rank << 2));
+}
+
+/* ScrArea flags 0..9 remain owned by the core. */
+constexpr int dock_side_mask = 3 << 10;
+constexpr int dock_collapse_mask = 7 << 12;
+inline DockSide screen_dock_side(const ScrArea *area)
+{
+  const DockSide side = DockSide((int(area->flag) & dock_side_mask) >> 10);
+  /* When no edge exists on this axis, collapse on the other axis. */
+  if (int(area->flag) & (1 << 14)) {
+    return side == DockSide::Top ? DockSide::Left : DockSide::Top;
+  }
+  return side;
+}
+inline bool screen_dock_collapsed(const ScrArea *area)
+{
+  return (int(area->flag) & dock_collapse_mask) != 0;
+}
+
+/* Upper bit reserved only on the UI region of a detached editor category. */
+constexpr eRegion_Flag dock_page_flag = eRegion_Flag(1 << 14);
+inline const char *screen_dock_page(const ARegion *region)
+{
+  if (region && region->regiontype == RGN_TYPE_UI && (region->flag & dock_page_flag) &&
+      !region->panels_category_active.is_empty())
+  {
+    return region->panels_category_active.first()->idname;
+  }
+  return nullptr;
+}
+bool screen_dock_enabled(const wmWindow *win);
+Vector<SpaceLink *> screen_dock_tabs(const ScrArea *area);
+void screen_dock_activate(bContext *C, ScrArea *area, SpaceLink *sl);
+
+}  // namespace blender

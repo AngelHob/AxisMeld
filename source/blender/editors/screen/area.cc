@@ -64,6 +64,9 @@
 #include "UI_resources.hh"
 #include "UI_view2d.hh"
 
+#include "screen_dock_state.hh"
+#include "screen_maya_bar.hh"
+#include "screen_dock_strip.hh"
 #include "screen_intern.hh"
 
 namespace blender {
@@ -1762,14 +1765,23 @@ static void region_rect_recursive(
 
   if (region->regiontype == RGN_TYPE_HEADER) {
     prefsizey = ED_area_headersize();
-    if (maya && area->spacetype == SPACE_TOPBAR && region->next &&
-        region->next->regiontype == RGN_TYPE_WINDOW)
-    {
-      prefsizey += int(20 * UI_SCALE_FAC);
+    if (maya && area->spacetype == SPACE_TOPBAR) {
+      const MayaBar role = screen_maya_bar(region);
+      if (role == MayaBar::ShelfTabs) {
+        prefsizey = int(roundf(maya_tab_height * UI_SCALE_FAC));
+      }
+      else if (role == MayaBar::ShelfItems) {
+        /* Give the tray all remaining pixels, including DPI rounding. */
+        prefsizey = BLI_rcti_size_y(remainder) + 1;
+      }
+    }
+    else if (maya && area->spacetype == SPACE_VIEW3D) {
+      prefsizey = int(roundf(maya_view_header * UI_SCALE_FAC));
     }
   }
   else if (region->regiontype == RGN_TYPE_TOOL_HEADER) {
-    prefsizey = ED_area_headersize();
+    prefsizey = maya && area->spacetype == SPACE_VIEW3D ?
+                    int(roundf(maya_view_header * UI_SCALE_FAC)) : ED_area_headersize();
   }
   else if (region->regiontype == RGN_TYPE_FOOTER) {
     prefsizey = ED_area_footersize();
@@ -2297,6 +2309,49 @@ static void ed_default_handlers(wmWindowManager *wm,
   }
 }
 
+static void area_layout_regions(const wmWindow *win, ScrArea *area, rcti bounds)
+{
+  screen_dock_strip_reserve(win, area, &bounds);
+  rcti remainder = bounds;
+  rcti overlap = bounds;
+  region_rect_recursive(area, area->regionbase.first(), &remainder, &overlap, 0,
+                        screen_maya_layout(win));
+  /* A detached category uses its own native 3D space. Only its side panel is
+   * visible. Retain the other regions for context and ordinary Blender layouts. */
+  if (area->spacetype != SPACE_VIEW3D || !screen_dock_enabled(win)) {
+    return;
+  }
+  if (screen_dock_inline_grip(win, area)) {
+    rcti grip;
+    if (screen_dock_strip_rect(win, area, &grip)) {
+      for (ARegion &region : area->regionbase) {
+        if (ELEM(region.regiontype, RGN_TYPE_TOOL_HEADER, RGN_TYPE_HEADER) &&
+            region.winrct.ymax == bounds.ymax && region.winrct.xmax > grip.xmax) {
+          region.winrct.xmin = grip.xmax + 1;
+          ED_region_update_rect(&region);
+          break;
+        }
+      }
+    }
+  }
+  ARegion *panel = BKE_area_find_region_type(area, RGN_TYPE_UI);
+  if (!screen_dock_page(panel)) {
+    return;
+  }
+  for (ARegion &region : area->regionbase) {
+    if (&region == panel) {
+      region.flag &= ~(RGN_FLAG_TOO_SMALL | RGN_FLAG_HIDDEN);
+      region.overlap = false;
+      region.winrct = bounds;
+    }
+    else {
+      region.flag |= RGN_FLAG_TOO_SMALL;
+      region.winrct = {bounds.xmin, bounds.xmin, bounds.ymin, bounds.ymin};
+    }
+    ED_region_update_rect(&region);
+  }
+}
+
 void ED_area_update_region_sizes(wmWindowManager *wm, wmWindow *win, ScrArea *area)
 {
   if (!(area->flag & AREA_FLAG_REGION_SIZE_UPDATE)) {
@@ -2309,9 +2364,7 @@ void ED_area_update_region_sizes(wmWindowManager *wm, wmWindow *win, ScrArea *ar
   area_calc_totrct(screen, area, &window_rect);
 
   /* region rect sizes */
-  rcti rect = area->totrct;
-  rcti overlap_rect = rect;
-  region_rect_recursive(area, area->regionbase.first(), &rect, &overlap_rect, 0, screen_maya_layout(win));
+  area_layout_regions(win, area, area->totrct);
 
   /* Dynamically sized regions may have changed region sizes, so we have to force azone update. */
   area_azone_init(win, screen, area);
@@ -2414,9 +2467,7 @@ void ED_area_init(bContext *C, const wmWindow *win, ScrArea *area)
   area_regions_poll(C, screen, area);
 
   /* region rect sizes */
-  rcti rect = area->totrct;
-  rcti overlap_rect = rect;
-  region_rect_recursive(area, area->regionbase.first(), &rect, &overlap_rect, 0, screen_maya_layout(win));
+  area_layout_regions(win, area, area->totrct);
   area->flag &= ~AREA_FLAG_REGION_SIZE_UPDATE;
 
   /* default area handlers */
@@ -2936,12 +2987,16 @@ void ED_area_swapspace(bContext *C, ScrArea *sa1, ScrArea *sa2)
   ED_area_tag_refresh(sa2);
 }
 
-void ED_area_newspace(bContext *C, ScrArea *area, int type, const bool skip_region_exit)
+static void area_newspace_impl(bContext *C,
+                               ScrArea *area,
+                               int type,
+                               const bool skip_region_exit,
+                               SpaceLink *preferred)
 {
   wmWindow *win = CTX_wm_window(C);
   SpaceType *st = BKE_spacetype_from_id(type);
 
-  if (area->spacetype != type) {
+  if (area->spacetype != type || (preferred && preferred != area->spacedata.first())) {
     SpaceLink *slold = area->spacedata.first_as<SpaceLink>();
     /* store area->type->exit callback */
     void (*area_exit)(wmWindowManager *, ScrArea *) = area->type ? area->type->exit : nullptr;
@@ -2958,7 +3013,7 @@ void ED_area_newspace(bContext *C, ScrArea *area, int type, const bool skip_regi
 
     bool sync_header_alignment = false;
     RegionTypeAlignInfo region_align_info[RGN_TYPE_NUM];
-    if ((slold != nullptr) && (slold->link_flag & SPACE_FLAG_TYPE_TEMPORARY) == 0) {
+    if (!preferred && (slold != nullptr) && (slold->link_flag & SPACE_FLAG_TYPE_TEMPORARY) == 0) {
       region_align_info_from_area(area, region_align_info);
       sync_header_alignment = true;
     }
@@ -2994,7 +3049,7 @@ void ED_area_newspace(bContext *C, ScrArea *area, int type, const bool skip_regi
     /* check previously stored space */
     SpaceLink *sl = nullptr;
     for (SpaceLink &sl_iter : area->spacedata) {
-      if (sl_iter.spacetype == type) {
+      if (sl_iter.spacetype == type && (!preferred || preferred == &sl_iter)) {
         sl = &sl_iter;
         break;
       }
@@ -3041,6 +3096,15 @@ void ED_area_newspace(bContext *C, ScrArea *area, int type, const bool skip_regi
       }
     }
 
+    /* The editor selector replaces the current tab. Editor history stays hidden.
+     * An explicit tab switch must keep the instance's own header and subtype. */
+    if (!preferred && slold && sl && screen_dock_rank(slold) && !screen_dock_rank(sl) &&
+        !skip_region_exit && !(slold->link_flag & SPACE_FLAG_TYPE_TEMPORARY))
+    {
+      screen_dock_rank_set(sl, screen_dock_rank(slold));
+      screen_dock_rank_set(slold, 0);
+    }
+
     /* Sync header alignment. */
     if (sync_header_alignment) {
       region_align_info_to_area(area, region_align_info);
@@ -3058,7 +3122,7 @@ void ED_area_newspace(bContext *C, ScrArea *area, int type, const bool skip_regi
   }
 
   /* Set area space subtype if applicable. */
-  if (st && st->space_subtype_item_extend != nullptr) {
+  if (!preferred && st && st->space_subtype_item_extend != nullptr) {
     if (area->butspacetype_subtype == -1) {
       /* Indication (probably from space_type_set_or_cycle) to ignore the
        * area's current subtype and use last-used, as saved in the space. */
@@ -3096,6 +3160,23 @@ void ED_area_newspace(bContext *C, ScrArea *area, int type, const bool skip_regi
   ED_area_tag_redraw(area);
 }
 
+void ED_area_newspace(bContext *C, ScrArea *area, int type, const bool skip_region_exit)
+{
+  area_newspace_impl(C, area, type, skip_region_exit, nullptr);
+}
+
+void screen_dock_activate(bContext *C, ScrArea *area, SpaceLink *sl)
+{
+  BLI_assert(BLI_findindex(&area->spacedata, sl) != -1);
+  if (sl == area->spacedata.first() || sl->regionbase.is_empty()) {
+    return;
+  }
+  area->runtime.tool = nullptr;
+  area->runtime.is_tool_set = false;
+  area->flag |= AREA_FLAG_ACTIVE_TOOL_UPDATE;
+  area_newspace_impl(C, area, sl->spacetype, false, sl);
+}
+
 static SpaceLink *area_get_prevspace(ScrArea *area)
 {
   SpaceLink *sl = area->spacedata.first_as<SpaceLink>();
@@ -3126,7 +3207,12 @@ void ED_area_prevspace(bContext *C, ScrArea *area)
   if (prevspace) {
     /* Specify that we want last-used if there are subtypes. */
     area->butspacetype_subtype = -1;
-    ED_area_newspace(C, area, prevspace->spacetype, false);
+    if (screen_dock_rank(prevspace)) {
+      screen_dock_activate(C, area, prevspace);
+    }
+    else {
+      ED_area_newspace(C, area, prevspace->spacetype, false);
+    }
     /* We've exited the space, so it can't be considered temporary anymore. */
     sl->link_flag &= ~SPACE_FLAG_TYPE_TEMPORARY;
   }
@@ -3539,6 +3625,11 @@ void ED_region_panels_layout_ex(const bContext *C,
                                 const char *category_override)
 {
 
+  if (const char *page = screen_dock_page(region)) {
+    if (screen_dock_enabled(CTX_wm_window(C))) {
+      category_override = page;
+    }
+  }
   side_region_property_search(C, region);
 
   /* collect panels to draw */
@@ -4270,7 +4361,11 @@ void ED_region_header_layout(const bContext *C, ARegion *region)
   bool region_layout_based = region->flag & RGN_FLAG_DYNAMIC_SIZE;
   const ScrArea *area = CTX_wm_area(C);
   const bool is_global = area && ELEM(area->spacetype, SPACE_TOPBAR, SPACE_STATUSBAR);
-  const int offset = is_global ? 4.0f * UI_SCALE_FAC : int(UI_HEADER_OFFSET);
+  const bool bar = area && area->spacetype == SPACE_TOPBAR && screen_maya_layout(CTX_wm_window(C));
+  const MayaBar role = bar ? screen_maya_bar(region) : MayaBar::Menu;
+  const bool rail = role == MayaBar::ShelfRail;
+  const int offset = rail ? int(10 * UI_SCALE_FAC) :
+                        is_global ? int(4 * UI_SCALE_FAC) : int(UI_HEADER_OFFSET);
 
   /* Height of buttons and scaling needed to achieve it. */
   const int buttony = min_ii(UI_UNIT_Y, region->winy - 2 * UI_SCALE_FAC);
@@ -4278,6 +4373,12 @@ void ED_region_header_layout(const bContext *C, ARegion *region)
 
   /* Vertically center buttons. */
   int2 co = {offset, buttony + (region->winy - buttony) / 2};
+  if (rail) {
+    co.y = region->winy / 2 + buttony + std::max(0, (region->winy - 2 * buttony) / 5);
+  }
+  if (role == MayaBar::ShelfItems) {
+    co.y = (region->winy + int(1.65f * UI_UNIT_Y)) / 2;
+  }
   int maxco = co.x;
 
   /* set view2d view matrix for scrolling (without scrollers) */
@@ -4367,8 +4468,26 @@ static void region_draw_blocks_in_view2d(const bContext *C, const ARegion *regio
 
 void ED_region_header_draw(const bContext *C, ARegion *region)
 {
-  /* clear */
+  /* Keep the selected tab and its tools on one surface with a fixed side rail. */
   ED_region_clear(C, region, region_background_color_id(C, region));
+  if (CTX_wm_area(C)->spacetype == SPACE_TOPBAR && screen_maya_layout(CTX_wm_window(C))) {
+    const MayaBar part = screen_maya_bar(region);
+    const bool tray = part == MayaBar::ShelfItems;
+    const bool receiver = ELEM(part, MayaBar::ShelfRail, MayaBar::ShelfTabs);
+    float color[4];
+    ui::theme::get_color_4fv(TH_HEADER, color);
+    const float alpha = receiver ? 0.045f : 0.105f;
+    const float neutral = color[0] > 0.5f ? 0.0f : 1.0f;
+    for (int i = 0; i < 3; i++) {
+      color[i] += (neutral - color[i]) * alpha;
+    }
+    GPU_clear_color(color[0], color[1], color[2], 1.0f);
+    if (tray || ELEM(part, MayaBar::Status, MayaBar::DockButtons, MayaBar::ShelfRail)) {
+      const rctf rule = {0, float(region->winx), 0, std::max(1.0f, 2 * UI_SCALE_FAC)};
+      ui::theme::get_color_4fv(TH_EDITOR_BORDER, color);
+      ui::draw_roundbox_4fv(&rule, true, 0, color);
+    }
+  }
 
   if (GPU_type_matches_ex(GPU_DEVICE_ATI, GPU_OS_UNIX, GPU_DRIVER_OPENSOURCE, GPU_BACKEND_OPENGL))
   {

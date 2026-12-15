@@ -95,6 +95,7 @@ set(SRC
   ../include/UI_abstract_view.hh
   ../include/UI_grid_view.hh
   ../include/UI_icons.hh
+  ../include/UI_axismeld_dock.hh
   ../include/UI_interface.hh
   ../include/UI_interface_c.hh
   ../include/UI_interface_icons.hh

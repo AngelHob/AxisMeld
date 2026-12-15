@@ -161,7 +161,12 @@ class _DockPanel:
 
     @classmethod
     def poll(cls, context):
-        return is_maya(context)
+        if is_maya(context):
+            return True
+        # Native child windows keep their own screen and share the tagged workspace.
+        from . import space_axismeld_menubar as menus
+        return bool(context.window and context.window.parent and context.workspace and
+                    context.workspace.get('axismeld_maya_layout') == 1 and menus.enabled(context))
 
 
 def _target(context):

@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import bpy
-from bpy.types import Menu, Panel
+from bpy.props import IntProperty
+from bpy.types import Menu, Operator, Panel
 from bpy.app.translations import (
     pgettext_n as n_,
     contexts as i18n_contexts,
@@ -64,11 +65,94 @@ class TIME_PT_axismeld_framerate(Panel):
         layout.prop(context.scene.render, "fps_base", text="Base")
 
 
+class ACTION_OT_axismeld_preview_range(Operator):
+    """Drag the preview endpoints or move the entire playback range"""
+    bl_idname = "action.axismeld_preview_range"
+    bl_label = "Set Preview Range"
+    bl_options = {'INTERNAL', 'BLOCKING', 'UNDO'}
+
+    # The timeline header computes both values from the actual, scrolled button positions.
+    part: IntProperty(min=-1, max=1, options={'HIDDEN', 'SKIP_SAVE'})
+    travel: IntProperty(min=1, options={'HIDDEN', 'SKIP_SAVE'})
+
+    @staticmethod
+    def _state(scene):
+        return scene.use_preview_range, scene.frame_preview_start, scene.frame_preview_end
+
+    @classmethod
+    def _write(cls, scene, state):
+        if cls._state(scene) == state:
+            return
+        enabled, start, end = state
+        # Writing an endpoint while disabled resets the opposite endpoint in RNA.
+        if not scene.use_preview_range:
+            scene.use_preview_range = True
+        scene.frame_preview_start = start
+        scene.frame_preview_end = end
+        if not enabled:
+            scene.use_preview_range = False
+
+    def invoke(self, context, event):
+        if (event.type != 'LEFTMOUSE' or not _maya_timeline(context) or not context.scene.is_editable or
+                not context.region or context.region.type != 'HEADER'):
+            return {'CANCELLED'}
+        scene = context.scene
+        self._scene_uid = scene.session_uid
+        self._region = context.region.as_pointer()
+        self._initial = self._state(scene)
+        self._bounds = scene.frame_start, scene.frame_end
+        self._x = event.mouse_x
+        context.window_manager.modal_handler_add(self)
+        context.window.cursor_modal_set('MOVE_X')
+        return {'RUNNING_MODAL'}
+
+    def cancel(self, context):
+        if context.window:
+            context.window.cursor_modal_restore()
+        scene = next((s for s in bpy.data.scenes if s.session_uid == self._scene_uid), None)
+        if scene:
+            self._write(scene, self._initial)
+
+    def _target(self, x):
+        first, last = self._bounds
+        enabled, a, b = self._initial
+        if not enabled:
+            a, b = first, last
+        delta = round((x - self._x) * (last - first) / self.travel)
+        move_start, move_end = self.part <= 0, self.part >= 0
+        low = first - a if move_start else max(a, first) - b
+        high = last - b if move_end else min(b, last) - a
+        # Numeric entry accepts out-of-scene values. Allow movement back into range,
+        # but never reverse the direction of a drag to force an endpoint inside.
+        delta = min(max(0, high), max(min(0, low), delta))
+        if not delta:
+            return self._initial
+        return True, a + delta if move_start else a, b + delta if move_end else b
+
+    def modal(self, context, event):
+        scene = context.scene
+        if (event.type in {'ESC', 'RIGHTMOUSE', 'WINDOW_DEACTIVATE'} or
+                not scene or scene.session_uid != self._scene_uid or
+                (scene.frame_start, scene.frame_end) != self._bounds or
+                not context.region or context.region.as_pointer() != self._region or
+                not _maya_timeline(context)):
+            self.cancel(context)
+            return {'CANCELLED'}
+        release = event.type == 'LEFTMOUSE' and event.value == 'RELEASE'
+        if event.type == 'MOUSEMOVE' or release:
+            self._write(scene, self._target(event.mouse_x))
+        if release:
+            context.window.cursor_modal_restore()
+            return {'FINISHED'} if self._state(scene) != self._initial else {'CANCELLED'}
+        return {'RUNNING_MODAL'}
+
+
 def _maya_ranges(layout, context):
     from bl_ui.space_axismeld_layout import _t
 
     scene = context.scene
-    pair_width = 5.0 if context.area.width < 1120 * context.preferences.system.ui_scale else 6.6
+    compact = context.area.width < 1180 * context.preferences.system.ui_scale
+    pair_width = 4.75 if compact else 6.6
     row = layout.row(align=True)
     row.label(text=_t(context, "Scene", "场景"), translate=False)
     pair = row.row(align=True)
@@ -86,7 +170,12 @@ def _maya_ranges(layout, context):
     render = scene.render
     effective_fps = render.fps / render.fps_base
     rate = f"{effective_fps:.3f}".rstrip("0").rstrip(".") if effective_fps >= 0.001 else f"{effective_fps:g}"
-    layout.popover(panel="TIME_PT_axismeld_framerate", text=rate + " fps", translate=False)
+    label = rate if compact and len(rate) > 3 else rate + " fps"
+    layout.popover(panel="TIME_PT_axismeld_framerate", text=label, translate=False)
+    # Give the two handles a minimum width. The spacer adds all remaining header space.
+    slot = layout.row(align=True)
+    slot.ui_units_x = 2.2 if compact else 4.0
+    slot.label(text="")
 
 
 def playback_controls(layout, context):
@@ -112,7 +201,8 @@ def playback_controls(layout, context):
 
     if maya:
         row = layout.row(align=True)
-        row.ui_units_x = 4.5 if scene.show_subframe else 3.5
+        compact = context.area.width < 1180 * context.preferences.system.ui_scale
+        row.ui_units_x = 4.5 if scene.show_subframe else 3.0 if compact else 3.5
         row.prop(scene, "frame_float" if scene.show_subframe else "frame_current", text="")
 
     if tool_settings:
@@ -436,6 +526,7 @@ class TIME_PT_playback_options(TimelinePanelButtons, Panel):
 ###################################
 
 classes = (
+    ACTION_OT_axismeld_preview_range,
     TIME_MT_view,
     TIME_PT_axismeld_framerate,
     TIME_PT_playback,

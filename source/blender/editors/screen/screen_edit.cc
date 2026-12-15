@@ -56,6 +56,7 @@
 
 #include "DEG_depsgraph_query.hh"
 
+#include "screen_maya_bar.hh"
 #include "screen_intern.hh" /* own module include */
 
 namespace blender {
@@ -1298,7 +1299,15 @@ bool screen_maya_layout(const wmWindow *win)
 static void screen_global_topbar_area_refresh(wmWindow *win, bScreen *screen)
 {
   const bool maya = screen_maya_layout(win);
-  const short size = maya ? screen_global_header_size() * 4 + 20 : screen_global_header_size();
+  const WorkSpace *ws = WM_window_get_active_workspace(win);
+  const IDProperty *setting = maya ?
+    IDP_GetPropertyFromGroup_null(ws->id.properties, "axismeld_hidden_bars") : nullptr;
+  const int hidden = setting && setting->type == IDP_INT ? IDP_int_get(setting) : 0;
+  const bool status = maya && !(hidden & maya_bar_status);
+  const bool shelf = maya && !(hidden & maya_bar_shelf);
+  const bool tabs = shelf && !(hidden & maya_bar_tabs);
+  const short size = screen_global_header_size() * (1 + int(status)) +
+                     int(tabs) * maya_tab_height + int(shelf) * maya_shelf_height;
   rcti rect;
 
   /* Use content rect to account for CSD, converted to inclusive bounds for area geometry. */
@@ -1309,25 +1318,46 @@ static void screen_global_topbar_area_refresh(wmWindow *win, bScreen *screen)
 
   screen_global_area_refresh(
       win, screen, SPACE_TOPBAR, GLOBAL_AREA_ALIGN_TOP, &rect, size, size, size);
-  /* The two regular split headers share row zero. The status row and two shelf
-   * rows use regular scrollable header regions and can survive screen changes. */
+  /* Main menu + workspace, status + dock buttons, then one shelf with a
+   * fixed rail beside two independently scrollable content regions. */
   for (ScrArea &area : win->global_areas.areabase) {
     if (area.spacetype != SPACE_TOPBAR) {
       continue;
     }
-    int count = 0;
-    for (ARegion &region : area.regionbase) {
-      if (region.regiontype == RGN_TYPE_HEADER && ++count > 2) {
-        SET_FLAG_FROM_TEST(region.flag, !maya, RGN_FLAG_HIDDEN);
+    ARegion *body = BKE_area_find_region_type(&area, RGN_TYPE_WINDOW);
+    if (maya && body && screen_maya_bar(body) == MayaBar::Status) {
+      for (int i = 0; i < 5; i++) {
+        ARegion *row = BKE_area_region_new();
+        row->regiontype = RGN_TYPE_HEADER;
+        row->alignment = RGN_ALIGN_TOP;
+        if (i == 1) {
+          row->alignment = RGN_ALIGN_RIGHT | RGN_SPLIT_PREV;
+        }
+        if (i == 2) {
+          row->alignment = RGN_ALIGN_LEFT;
+          row->sizex = maya_rail_width;
+        }
+        BLI_insertlinkbefore(&area.regionbase, body, row);
       }
     }
-    if (maya && count == 2) {
-      ARegion *body = BKE_area_find_region_type(&area, RGN_TYPE_WINDOW);
-      for (int row = 0; row < 3; row++) {
-        ARegion *header = BKE_area_region_new();
-        header->regiontype = RGN_TYPE_HEADER;
-        header->alignment = RGN_ALIGN_TOP;
-        BLI_insertlinkbefore(&area.regionbase, body, header);
+    for (ARegion &region : area.regionbase) {
+      if (region.regiontype != RGN_TYPE_HEADER) {
+        continue;
+      }
+      switch (screen_maya_bar(&region)) {
+        case MayaBar::Status:
+        case MayaBar::DockButtons:
+          SET_FLAG_FROM_TEST(region.flag, !status, RGN_FLAG_HIDDEN);
+          break;
+        case MayaBar::ShelfRail:
+        case MayaBar::ShelfItems:
+          SET_FLAG_FROM_TEST(region.flag, !shelf, RGN_FLAG_HIDDEN);
+          break;
+        case MayaBar::ShelfTabs:
+          SET_FLAG_FROM_TEST(region.flag, !tabs, RGN_FLAG_HIDDEN);
+          break;
+        default:
+          break;
       }
     }
   }

@@ -1,0 +1,29 @@
+/* SPDX-FileCopyrightText: 2026 AxisMeld Authors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+#pragma once
+
+#include "DNA_screen_types.h"
+
+namespace blender {
+
+enum class MayaBar { Menu, Workspace, Status, DockButtons, ShelfRail, ShelfTabs, ShelfItems };
+
+inline MayaBar screen_maya_bar(const ARegion *region)
+{
+  int n = 0;
+  for (const ARegion *prev = region->prev; prev; prev = prev->prev) {
+    n += prev->regiontype == RGN_TYPE_HEADER;
+  }
+  return MayaBar(n);
+}
+constexpr int maya_bar_status = 1;
+constexpr int maya_bar_shelf = 2;
+constexpr int maya_bar_tabs = 4;
+constexpr int maya_tab_height = 21;
+constexpr int maya_shelf_height = 45;
+constexpr int maya_rail_width = 35;
+constexpr int maya_view_header = 22;
+
+}  // namespace blender

@@ -1,0 +1,329 @@
+/* SPDX-FileCopyrightText: 2026 AxisMeld Authors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** \file
+ * \ingroup edscr
+ */
+
+#include <algorithm>
+#include <cmath>
+#include <string>
+
+#include "DNA_userdef_types.h"
+
+#include "BLI_listbase.hh"
+#include "BLI_rect.hh"
+#include "BLI_string_utf8.hh"
+
+#include "BKE_screen.hh"
+#include "BLF_api.hh"
+#include "BLT_translation.hh"
+
+#include "ED_screen.hh"
+#include "UI_interface.hh"
+#include "UI_resources.hh"
+#include "WM_api.hh"
+
+#include "screen_dock_state.hh"
+#include "screen_dock_strip.hh"
+#include "screen_maya_bar.hh"
+
+namespace blender {
+
+static int scaled(const int pixels)
+{
+  return std::max(1, int(std::round(pixels * UI_SCALE_FAC)));
+}
+
+int screen_dock_strip_size()
+{
+  return scaled(19);
+}
+
+bool screen_dock_inline_grip(const wmWindow *win, const ScrArea *area)
+{
+  if (area->spacetype != SPACE_VIEW3D || screen_dock_side(area) != DockSide::Top ||
+      screen_dock_collapsed(area) || !screen_dock_enabled(win) || win->parent ||
+      area->spacedata.is_empty() || screen_dock_rank(area->spacedata.first()) ||
+      area->winx < scaled(150) || area->winy < scaled(90))
+  {
+    return false;
+  }
+  const ARegion *header = nullptr;
+  for (const ARegion &region : area->regionbase) {
+    if (screen_dock_page(&region)) {
+      return false;
+    }
+    if (!header && ELEM(region.regiontype, RGN_TYPE_TOOL_HEADER, RGN_TYPE_HEADER) &&
+        RGN_ALIGN_ENUM_FROM_MASK(region.alignment) == RGN_ALIGN_TOP &&
+        !(region.flag & (RGN_FLAG_HIDDEN | RGN_FLAG_POLL_FAILED)))
+    {
+      header = &region;
+    }
+  }
+  return header != nullptr;
+}
+
+bool screen_dock_strip_rect(const wmWindow *win, const ScrArea *area, rcti *r_rect)
+{
+  if (!win || !area || area->global || !screen_dock_enabled(win) || area->spacedata.is_empty() ||
+      (area->spacedata.first()->link_flag & SPACE_FLAG_TYPE_TEMPORARY))
+  {
+    return false;
+  }
+  const DockSide side = screen_dock_side(area);
+  const rcti &bounds = area->totrct;
+  const int width = BLI_rcti_size_x(&bounds) + 1;
+  const int height = BLI_rcti_size_y(&bounds) + 1;
+  if (width <= 1 || height <= 1) {
+    return false;
+  }
+
+  /* Preserve the native controls of shallow timelines and very small editors.
+   * The reserved rectangle and the hit target must shrink together. */
+  const bool horizontal = side == DockSide::Top;
+  const int extent = horizontal ? height : width;
+  int size = screen_dock_strip_size();
+  if (screen_dock_collapsed(area)) {
+    size = std::min(extent, std::max(size, scaled(32)));
+  }
+  else {
+    if (horizontal && height < scaled(88)) {
+      size = scaled(14);
+    }
+    size = std::min(size, extent - (horizontal ? ED_area_headersize() : scaled(26)));
+    if (size < scaled(4)) {
+      return false;
+    }
+  }
+
+  *r_rect = bounds;
+  if (screen_dock_inline_grip(win, area)) {
+    r_rect->xmax = bounds.xmin + scaled(18) - 1;
+    r_rect->ymin = bounds.ymax - scaled(maya_view_header) + 1;
+    return true;
+  }
+  if (horizontal) {
+    r_rect->ymin = bounds.ymax - size + 1;
+  }
+  else if (side == DockSide::Left) {
+    r_rect->xmax = bounds.xmin + size - 1;
+  }
+  else {
+    r_rect->xmin = bounds.xmax - size + 1;
+  }
+  return true;
+}
+
+void screen_dock_strip_reserve(const wmWindow *win, const ScrArea *area, rcti *rect)
+{
+  rcti strip;
+  if (!screen_dock_strip_rect(win, area, &strip) || screen_dock_inline_grip(win, area)) {
+    return;
+  }
+  /* Keep region_rect_recursive's remainder valid even when the group is collapsed. */
+  switch (screen_dock_side(area)) {
+    case DockSide::Top:
+      rect->ymax = std::max(rect->ymin, strip.ymin - 1);
+      break;
+    case DockSide::Left:
+      rect->xmin = std::min(rect->xmax, strip.xmax + 1);
+      break;
+    case DockSide::Right:
+      rect->xmax = std::max(rect->xmin, strip.xmin - 1);
+      break;
+  }
+}
+
+namespace {
+
+struct DockTab {
+  std::string title;
+  int extent;
+  bool active;
+};
+
+static std::string tab_title(const ScrArea *area, SpaceLink *sl)
+{
+  const auto &regions = sl == area->spacedata.first() ? area->regionbase : sl->regionbase;
+  for (const ARegion &region : regions) {
+    if (const char *page = screen_dock_page(&region)) {
+      return IFACE_(page);
+    }
+  }
+  /* Use Blender's editor name callbacks for inactive subtypes (Timeline, UV,
+   * node trees, etc.) without relinking anything in the actual group. */
+  ScrArea view{};
+  view.spacetype = sl->spacetype;
+  view.type = BKE_spacetype_from_id(sl->spacetype);
+  view.spacedata.first_ = view.spacedata.last_ = sl;
+  return view.type ? IFACE_(ED_area_name(&view).c_str()) : IFACE_("Editor");
+}
+
+static int grip_size(const int span)
+{
+  return std::min(scaled(20), span / 3);
+}
+
+static Vector<DockTab> layout_tabs(const ScrArea *area, const int span)
+{
+  Vector<DockTab> items;
+  int total = 0;
+  const Vector<SpaceLink *> tabs = screen_dock_tabs(area);
+  for (SpaceLink *sl : tabs) {
+    std::string title = tab_title(area, sl);
+    const int columns = BLI_str_utf8_column_count(title.c_str(), title.size());
+    const int length = scaled(std::clamp(7 * columns + 18, 48, 180));
+    items.append({std::move(title), length, sl == area->spacedata.first()});
+    total += length;
+  }
+
+  /* Give every tab a hit target even when the labels need clipping. */
+  const int available = span - grip_size(span);
+  if (total > available) {
+    int remaining = available;
+    for (DockTab &tab : items) {
+      const int original = tab.extent;
+      tab.extent = (original * remaining) / total;
+      total -= original;
+      remaining -= tab.extent;
+    }
+  }
+  return items;
+}
+
+static void fill(const rcti &box, const float color[4])
+{
+  const rctf rect = {float(box.xmin), float(box.xmax + 1), float(box.ymin), float(box.ymax + 1)};
+  ui::draw_roundbox_4fv(&rect, true, 0.0f, color);
+}
+
+static void draw_label(const DockTab &tab, const DockSide side, const rcti &box, const int size)
+{
+  const int available = tab.extent - scaled(8);
+  if (size < scaled(11) || available < scaled(7)) {
+    return;
+  }
+
+  const uiFontStyle *style = UI_FSTYLE_WIDGET;
+  const int font = style->uifont_id;
+  BLF_size(font, std::min(float(style->points) * UI_SCALE_FAC, float(size - scaled(3))));
+  const char *text = tab.title.c_str();
+  const size_t len = BLF_width_to_strlen(font, text, tab.title.size(), float(available), nullptr);
+  if (!len) {
+    return;
+  }
+  const float length = BLF_width(font, text, len);
+  const float height = BLF_ascender(font) + BLF_descender(font);
+  const float x = BLI_rcti_cent_x_fl(&box);
+  const float y = BLI_rcti_cent_y_fl(&box);
+  float color[4];
+  ui::theme::get_color_4fv(tab.active ? TH_TAB_TEXT_HI : TH_TAB_TEXT, color);
+  BLF_color4fv(font, color);
+  if (side == DockSide::Top) {
+    BLF_position(font, std::round(x - length / 2), std::round(y - height / 2), 0.0f);
+    BLF_draw(font, text, len);
+  }
+  else {
+    const float sign = side == DockSide::Left ? 1.0f : -1.0f;
+    BLF_enable(font, BLF_ROTATION);
+    BLF_rotation(font, sign * float(M_PI_2));
+    BLF_position(font, std::round(x + sign * height / 2), std::round(y - sign * length / 2), 0.0f);
+    BLF_draw(font, text, len);
+    BLF_disable(font, BLF_ROTATION);
+  }
+}
+
+}  // namespace
+
+int screen_dock_strip_hit(const wmWindow *win, const ScrArea *area, const int xy[2])
+{
+  rcti strip;
+  if (!screen_dock_strip_rect(win, area, &strip) || !BLI_rcti_isect_pt_v(&strip, xy)) {
+    return -2;
+  }
+  const bool top = screen_dock_side(area) == DockSide::Top;
+  const int span = (top ? BLI_rcti_size_x(&strip) : BLI_rcti_size_y(&strip)) + 1;
+  if (screen_dock_inline_grip(win, area)) {
+    return -1;
+  }
+  const int offset = top ? xy[0] - strip.xmin : strip.ymax - xy[1];
+  int cursor = grip_size(span);
+  if (offset < cursor) {
+    return -1;
+  }
+  int index = 0;
+  for (const DockTab &tab : layout_tabs(area, span)) {
+    cursor += tab.extent;
+    if (offset < cursor) {
+      return index;
+    }
+    index++;
+  }
+  return -1;
+}
+
+void screen_dock_strip_draw(const wmWindow *win, const ScrArea *area)
+{
+  rcti strip;
+  if (!screen_dock_strip_rect(win, area, &strip)) {
+    return;
+  }
+  const DockSide side = screen_dock_side(area);
+  const bool top = side == DockSide::Top;
+  const int span = (top ? BLI_rcti_size_x(&strip) : BLI_rcti_size_y(&strip)) + 1;
+  const int size = (top ? BLI_rcti_size_y(&strip) : BLI_rcti_size_x(&strip)) + 1;
+  ui::draw_roundbox_corner_set(ui::CNR_ALL);
+  float color[4];
+  ui::theme::get_color_4fv(TH_TAB_BACK, color);
+  color[3] = 1.0f;
+  fill(strip, color);
+  const bool grip_only = screen_dock_inline_grip(win, area);
+  int cursor = grip_only ? span : grip_size(span);
+  ui::theme::get_color_4fv(TH_TAB_TEXT, color);
+  const int dot = scaled(2);
+  for (int i : {-1, 1}) {
+    const int offset = cursor / 2 + i * scaled(3);
+    const int x = top ? strip.xmin + offset : BLI_rcti_cent_x(&strip);
+    const int y = top ? BLI_rcti_cent_y(&strip) : strip.ymax - offset;
+    fill({x - dot / 2, x + (dot - 1) / 2, y - dot / 2, y + (dot - 1) / 2}, color);
+  }
+  if (grip_only) {
+    return;
+  }
+  for (const DockTab &tab : layout_tabs(area, span)) {
+    if (tab.extent <= 0) {
+      continue;
+    }
+    rcti box = strip;
+    if (top) {
+      box.xmin += cursor;
+      box.xmax = box.xmin + tab.extent - 1;
+    }
+    else {
+      box.ymax -= cursor;
+      box.ymin = box.ymax - tab.extent + 1;
+    }
+    cursor += tab.extent;
+    ui::theme::get_color_4fv(tab.active ? TH_TAB_ACTIVE : TH_TAB_INACTIVE, color);
+    fill(box, color);
+    if (tab.active) {
+      rcti edge = box;
+      if (top) {
+        edge.ymin = edge.ymax - dot + 1;
+      }
+      else if (side == DockSide::Left) {
+        edge.xmax = edge.xmin + dot - 1;
+      }
+      else {
+        edge.xmin = edge.xmax - dot + 1;
+      }
+      const float accent[4] = {0.29f, 0.59f, 0.90f, 1.0f};
+      fill(edge, accent);
+    }
+    draw_label(tab, side, box, size);
+  }
+}
+
+}  // namespace blender

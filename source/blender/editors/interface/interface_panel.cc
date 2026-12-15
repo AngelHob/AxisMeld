@@ -42,6 +42,7 @@
 
 #include "ED_screen.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface_c.hh"
 #include "UI_interface_icons.hh"
 #include "UI_resources.hh"
@@ -2628,6 +2629,43 @@ static int handle_panel_category_cycling(const wmEvent *event,
   return WM_UI_HANDLER_CONTINUE;
 }
 
+static void panel_toggle_category(bContext *C, ARegion *region)
+{
+  const float aspect = BLI_rctf_size_y(&region->v2d.cur) /
+                       (BLI_rcti_size_y(&region->v2d.mask) + 1);
+  const bool too_narrow = BLI_rcti_size_x(&region->winrct) <
+                          int(std::floor(
+                              (UI_PANEL_CATEGORY_MIN_WIDTH + PANEL_MIN_DRAW_WIDTH) *
+                              UI_SCALE_FAC / aspect));
+  if (too_narrow) {
+    expand_panel_region(*C, region);
+  }
+  else {
+    /* Minimize region. */
+    region->runtime->type->prefsizex = int(float(BLI_rcti_size_x(&region->winrct) + 1) /
+                                           UI_SCALE_FAC * aspect);
+    panel_region_width_set(region, aspect, UI_PANEL_CATEGORY_MIN_WIDTH);
+    WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
+    ED_region_tag_redraw(region);
+    /* Reset scroll to the top (#38348). */
+    view2d_offset(&region->v2d, -1.0f, 1.0f);
+  }
+}
+
+void dock_select_category(bContext *C, ARegion *region, const char *page)
+{
+  const char *active = panel_category_active_get(region, false);
+  if (active && STREQ(active, page)) {
+    panel_toggle_category(C, region);
+  }
+  else {
+    panel_category_active_set(region, page);
+    expand_panel_region(*C, region);
+    panel_category_show_tab(*C, region, page);
+    ED_region_tag_redraw(region);
+  }
+}
+
 void panel_region_width_set(ARegion *region, const float aspect, int unscaled_size)
 {
   const float size_new = unscaled_size / aspect;
@@ -2674,24 +2712,8 @@ int handler_panel_region(bContext *C,
           reinterpret_cast<ID *>(CTX_wm_screen(C)), RNA_Region, region);
       const int val = RNA_enum_get(&ptr, "active_panel_category");
       if (active_button && active_button->hardmax == val) {
-        const float aspect = BLI_rctf_size_y(&region->v2d.cur) /
-                             (BLI_rcti_size_y(&region->v2d.mask) + 1);
-        const bool too_narrow = BLI_rcti_size_x(&region->winrct) <
-                                int(std::floor(
-                                    (UI_PANEL_CATEGORY_MIN_WIDTH + PANEL_MIN_DRAW_WIDTH) *
-                                    UI_SCALE_FAC / aspect));
-        if (too_narrow) {
-          expand_panel_region(*C, region);
-        }
-        else {
-          /* Minimize region. */
-          region->runtime->type->prefsizex = int(float(BLI_rcti_size_x(&region->winrct) + 1) /
-                                                 UI_SCALE_FAC * aspect);
-          panel_region_width_set(region, aspect, UI_PANEL_CATEGORY_MIN_WIDTH);
-          WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
-          ED_region_tag_redraw(region);
-          /* Reset scroll to the top (#38348). */
-          view2d_offset(&region->v2d, -1.0f, 1.0f);
+        if (!dock_is_category(C, region, active_button)) {
+          panel_toggle_category(C, region);
         }
         /* Do not break event, let click drag activate panel categories. */
       }

@@ -232,6 +232,29 @@ class AXISMELD_MT_shelf_copy(Menu):
                 op.key = key
 
 
+class AXISMELD_MT_shelf_pages(Menu):
+    bl_label = 'Jump to Shelf'
+
+    def draw(self, context):
+        for name in pages():
+            op = self.layout.operator('axismeld.shelf_tab', text=_t(context, name, _NAMES.get(name, name)),
+                                      translate=False, icon='RADIOBUT_ON' if active(context) == name else 'RADIOBUT_OFF')
+            op.tab = name
+
+
+class AXISMELD_MT_shelf_navigation(Menu):
+    bl_label = 'Navigate Shelves'
+
+    def draw(self, context):
+        names = tuple(pages())
+        index = names.index(active(context))
+        for delta, en, zh in ((-1, 'Previous Shelf', '上一个工具架'), (1, 'Next Shelf', '下一个工具架')):
+            op = self.layout.operator('axismeld.shelf_tab', text=_t(context, en, zh), translate=False)
+            op.tab = names[(index + delta) % len(names)]
+        self.layout.separator()
+        self.layout.menu('AXISMELD_MT_shelf_pages', text=_t(context, 'Jump to Shelf…', '跳转到工具架…'))
+
+
 class AXISMELD_MT_shelf(Menu):
     bl_label = 'Shelf'
 
@@ -244,11 +267,14 @@ class AXISMELD_MT_shelf(Menu):
             op = layout.operator('axismeld.shelf_edit', text=_t(context, en, zh), icon=icon)
             op.action, op.tab = action, tab
 
-        layout.label(text=_t(context, 'Middle-drag a tool here or Ctrl Shift click a menu action',
-                             '中键拖入工具，或 Ctrl+Shift 单击菜单命令'))
+        from .space_axismeld_layout import _bar_switch
+        _bar_switch(layout, context, 'TABS', _t(context, 'Shelf Tabs', '工具架选项卡'))
+        layout.menu('AXISMELD_MT_shelf_items', text=_t(context, 'Shelf Editor…', '工具架编辑器…'), icon='PREFERENCES')
+        layout.menu('AXISMELD_MT_shelf_navigation', text=_t(context, 'Navigate Shelves', '导航工具架'))
         layout.separator()
         option('new', 'New Shelf…', '新建工具架…', 'ADD')
-        layout.menu('AXISMELD_MT_shelf_items', text=_t(context, 'Edit Shelf Items', '编辑本页按钮'), icon='PREFERENCES')
+        layout.label(text=_t(context, 'Middle-drag a tool here or Ctrl Shift click a menu action',
+                             '中键拖入工具，或 Ctrl+Shift 单击菜单命令'))
         layout.menu('AXISMELD_MT_shelf_copy', text=_t(context, 'Copy from Shelf', '从其他页复制'), icon='DUPLICATE')
         option('separator', 'Add Separator', '添加分隔线', 'GRIP_V')
         if tab in _DEFAULTS:
@@ -271,10 +297,19 @@ class AXISMELD_MT_shelf(Menu):
             pass
 
 
+def draw_rail(layout, context):
+    rail = layout.column(align=True)
+    rail.emboss = 'NONE'
+    rail.menu('AXISMELD_MT_shelf_pages', text='', icon='DOWNARROW_HLT')
+    if context.region.height > 2.7 * 20 * context.preferences.system.ui_scale:
+        rail.separator(factor=1.2)
+    rail.menu('AXISMELD_MT_shelf', text='', icon='ERROR' if _problem else 'PREFERENCES')
+
+
 def draw_tabs(layout, context):
     current = active(context)
     row = layout.row(align=True)
-    row.menu('AXISMELD_MT_shelf', text='', icon='ERROR' if _problem else 'DOWNARROW_HLT')
+    row.scale_x = 1.08
     for name in pages():
         op = row.operator('axismeld.shelf_tab', text=_t(context, name, _NAMES.get(name, name)),
                           translate=False, depress=current == name)
@@ -283,7 +318,9 @@ def draw_tabs(layout, context):
 
 def draw_items(layout, context, source):
     row = layout.row(align=True)
-    row.scale_x = 1.5
+    row.scale_x = 1.7
+    row.scale_y = 1.65
+    row.emboss = 'NONE_OR_STATUS'
     items = pages()[active(context)]
     if not items:
         row.label(text=_t(context, 'Middle-drag tools here', '用鼠标中键将工具拖到这里'), icon='ADD')
@@ -305,4 +342,5 @@ def draw_items(layout, context, source):
 
 
 classes = (AXISMELD_OT_shelf_tab, AXISMELD_OT_shelf_drop, AXISMELD_OT_shelf_edit,
-           AXISMELD_MT_shelf_items, AXISMELD_MT_shelf_copy, AXISMELD_MT_shelf)
+           AXISMELD_MT_shelf_items, AXISMELD_MT_shelf_copy, AXISMELD_MT_shelf_pages,
+           AXISMELD_MT_shelf_navigation, AXISMELD_MT_shelf)

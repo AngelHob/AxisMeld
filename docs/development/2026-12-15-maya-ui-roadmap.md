@@ -68,3 +68,5 @@ M0、M1 是第一批交付，首要风险是入口不可达和自定义结果丢
 - [工作区](https://help.autodesk.com/cloudhelp/2026/ENU/Maya-Basics/files/GUID-0384C282-3CA1-4587-9775-F7164D3F6980.htm)、[停靠与浮动](https://help.autodesk.com/cloudhelp/2026/ENU/Maya-Basics/files/GUID-67562106-21C8-4ADD-B315-297F94CC8B4C.htm)。工作区锁定应防止调整界面，同时允许编辑场景。
 - [工具架添加方式](https://help.autodesk.com/cloudhelp/2026/ENU/Maya-Customizing/files/GUID-C693E884-F81A-4858-B5D6-3856EB8F394E.htm)、[工具架编辑器](https://help.autodesk.com/cloudhelp/2026/ENU/Maya-Customizing/files/GUID-58C25080-5864-4709-BE3A-0543E9D1FCF2.htm)。中键拖工具和 Ctrl+Shift 选菜单为首要交互。
 - 对照项目内的 [布局测量与配置](2026-12-15-maya-layout.md)、[右侧面板](2026-12-15-maya-dock.md)、[生产验证](2026-12-15-production.md)。不引入外部程序依赖或分发 Autodesk 素材。
+
+本轮按 [面板停靠和时间范围设计](2026-12-15-docking.md) 继续 M2，随后验证 M3～M5。

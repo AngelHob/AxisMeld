@@ -93,6 +93,8 @@
 
 #include "wm_window.hh"
 
+#include "screen_dock_state.hh"
+#include "screen_maya_bar.hh"
 #include "screen_intern.hh" /* own module include */
 
 namespace blender {
@@ -904,15 +906,50 @@ bool ED_operator_camera_poll(bContext *C)
  * \{ */
 
 /* Lock Area geometry, not the editor contents or temporary maximize/restore. */
-static bool screen_maya_layout_locked(const wmWindow *win)
+bool screen_maya_layout_locked(const wmWindow *win)
 {
-  if (!win || !screen_maya_layout(win)) {
+  if (!screen_dock_enabled(win)) {
     return false;
   }
   const WorkSpace *workspace = WM_window_get_active_workspace(win);
   const IDProperty *lock = IDP_GetPropertyFromGroup_null(workspace->id.properties,
                                                          "axismeld_layout_locked");
   return lock && lock->type == IDP_INT && IDP_int_get(lock) == 1;
+}
+
+static wmOperatorStatus maya_bar_exec(bContext *C, wmOperator *op)
+{
+  wmWindow *win = CTX_wm_window(C);
+  if (!win || !screen_maya_layout(win) || screen_maya_layout_locked(win)) {
+    return OPERATOR_CANCELLED;
+  }
+  WorkSpace *ws = WM_window_get_active_workspace(win);
+  IDProperty *group = IDP_EnsureProperties(&ws->id);
+  const IDProperty *old = IDP_GetPropertyFromGroup(group, "axismeld_hidden_bars");
+  const int mask = old && old->type == IDP_INT ? IDP_int_get(old) : 0;
+  const int bit = RNA_enum_get(op->ptr, "element");
+  IDP_ReplaceInGroup(group, IDP_NewInt(mask ^ bit, "axismeld_hidden_bars"));
+  CTX_wm_screen(C)->do_refresh = true;
+  ED_screen_global_areas_refresh(win);
+  WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
+  WM_event_add_mousemove(win);
+  return OPERATOR_FINISHED;
+}
+
+static void SCREEN_OT_axismeld_bar(wmOperatorType *ot)
+{
+  static const EnumPropertyItem items[] = {
+      {maya_bar_status, "STATUS", 0, "Status Line", ""},
+      {maya_bar_shelf, "SHELF", 0, "Shelf", ""},
+      {maya_bar_tabs, "TABS", 0, "Shelf Tabs", ""},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  ot->name = "Toggle UI Element";
+  ot->idname = "SCREEN_OT_axismeld_bar";
+  ot->description = "Show or hide part of the Maya workspace";
+  ot->exec = maya_bar_exec;
+  ot->flag = OPTYPE_INTERNAL;
+  RNA_def_enum(ot->srna, "element", items, maya_bar_tabs, "Element", "");
 }
 
 static bool screen_layout_editable(bContext *C)
@@ -8071,6 +8108,8 @@ void ED_operatortypes_screen()
   WM_operatortype_append(SCREEN_OT_edge_merge);
   WM_operatortype_append(SCREEN_OT_area_split);
   WM_operatortype_append(SCREEN_OT_area_join);
+  WM_operatortype_append(SCREEN_OT_axismeld_dock);
+  WM_operatortype_append(SCREEN_OT_axismeld_bar);
   WM_operatortype_append(SCREEN_OT_area_close);
   WM_operatortype_append(SCREEN_OT_area_options);
   WM_operatortype_append(SCREEN_OT_area_dupli);

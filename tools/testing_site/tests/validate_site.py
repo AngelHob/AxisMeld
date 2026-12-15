@@ -39,12 +39,15 @@ def main():
         assert item.get("maintainerStatus") in {None, "pending", "untested", "tested", "passed", "failed"}
     production_ids = {f"PR-{index:02d}" for index in range(1, 12)}
     assert {key for key in seen if key.startswith("PR-")} == production_ids
+    docking_ids = {f"DOCK-{index:02d}" for index in range(1, 21)}
+    assert {key for key in seen if key.startswith("DOCK-")} == docking_ids
+    assert [item["id"] for item in items if item["id"] in docking_ids] == sorted(docking_ids)
     current = [item for item in items if not item["superseded"]]
-    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (515, 498, 110)
+    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (535, 518, 130)
     assert sum(item["maintainerStatus"] == "tested" for item in current) == 45
     assert sum(item["maintainerStatus"] == "tested" for item in items) == 47
     for item in items:
-        if item["id"] in production_ids:
+        if item["id"] in production_ids | docking_ids:
             assert item["isNew"] and not item["superseded"] and item["maintainerStatus"] == "pending"
             assert len(item["steps"]) >= 2 and len(item["expected"]) >= 2
     public_text = json.dumps([catalog, config], ensure_ascii=False)

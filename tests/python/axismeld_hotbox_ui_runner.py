@@ -12,7 +12,7 @@ import tempfile
 parser = argparse.ArgumentParser()
 parser.add_argument('--blender', required=True)
 parser.add_argument('--artifacts', help='Optional directory for isolated factory-scene screenshots')
-parser.add_argument('--suite', choices=('layout-lock', 'maya-timeline', 'maya-layout', 'maya-dock', 'unified-ui', 'tool-entry', 'tool-chain', 'unified-input', 'knife-return', 'tool-switch', 'tool-handoff', 'gesture-handoff', 'panel-display', 'property-navigation', 'attribute-channel', 'viewport-menu-keys', 'viewport-menu-switch', 'tool-sidebar', 'radial-dwell', 'radial-dwell-release', 'bilingual', 'compact-companion', 'hotbox-repost', 'modeling-disabled-reason', 'menu-shortcuts', 'menu-options-navigation', 'menu-options-access', 'hotbox-reasons', 'file-window', 'history-hotbox', 'workspace-menu-layout', 'context-entries', 'temporary-snap', 'menu-options-geometry', 'modeling-viewport', 'workspace-bar', 'menubar-alignment', 'menubar-actions', 'menubar-sets', 'menubar-layout', 'menubar', 'maya-hierarchy', 'full-menu-entry', 'full-menu-lifecycle', 'fully-expanded', 'maya-content', 'maya-content-state', 'maya-companion', 'icons', 'object-menu', 'object-modeling', 'context-modeling', 'modeling', 'create', 'components', 'tools', 'tools-modifiers', 'hotbox', 'menus', 'native-style', 'mappings', 'release', 'release-cross-window', 'profiles', 'selection', 'appearance'), default='hotbox')
+parser.add_argument('--suite', choices=('docking', 'maya-range', 'layout-lock', 'maya-timeline', 'maya-layout', 'maya-dock', 'unified-ui', 'tool-entry', 'tool-chain', 'unified-input', 'knife-return', 'tool-switch', 'tool-handoff', 'gesture-handoff', 'panel-display', 'property-navigation', 'attribute-channel', 'viewport-menu-keys', 'viewport-menu-switch', 'tool-sidebar', 'radial-dwell', 'radial-dwell-release', 'bilingual', 'compact-companion', 'hotbox-repost', 'modeling-disabled-reason', 'menu-shortcuts', 'menu-options-navigation', 'menu-options-access', 'hotbox-reasons', 'file-window', 'history-hotbox', 'workspace-menu-layout', 'context-entries', 'temporary-snap', 'menu-options-geometry', 'modeling-viewport', 'workspace-bar', 'menubar-alignment', 'menubar-actions', 'menubar-sets', 'menubar-layout', 'menubar', 'maya-hierarchy', 'full-menu-entry', 'full-menu-lifecycle', 'fully-expanded', 'maya-content', 'maya-content-state', 'maya-companion', 'icons', 'object-menu', 'object-modeling', 'context-modeling', 'modeling', 'create', 'components', 'tools', 'tools-modifiers', 'hotbox', 'menus', 'native-style', 'mappings', 'release', 'release-cross-window', 'profiles', 'selection', 'appearance'), default='hotbox')
 args = parser.parse_args()
 binary = Path(args.blender).resolve()
 with binary.open("rb") as stream:
@@ -21,7 +21,9 @@ print("AXISMELD_TEST_BINARY", str(binary), "SHA256", digest, "SUITE", args.suite
 suite_script, pass_marker = {
     'knife-return': ('axismeld_knife_return_events.py', b'AXISMELD_KNIFE_RETURN_PASS'),
     'tool-switch': ('axismeld_tool_switch_events.py', b'AXISMELD_TOOL_SWITCH_PASS'),
+    'docking': ('axismeld_docking_events.py', b'AXISMELD_DOCKING_PASS'),
     'layout-lock': ('axismeld_layout_lock_events.py', b'AXISMELD_LAYOUT_LOCK_PASS'),
+    'maya-range': ('axismeld_maya_range_events.py', b'AXISMELD_RANGE_PASS'),
     'maya-timeline': ('axismeld_maya_timeline_events.py', b'AXISMELD_TIMELINE_PASS'),
     'maya-layout': ('axismeld_maya_layout_events.py', b'AXISMELD_LAYOUT_PASS'),
     'maya-dock': ('axismeld_maya_dock_events.py', b'AXISMELD_DOCK_PASS'),
@@ -102,7 +104,7 @@ with tempfile.TemporaryDirectory(prefix='axismeld-hotbox-') as directory:
         artifacts.mkdir(parents=True, exist_ok=True)
         env['AXISMELD_TEST_ARTIFACTS'] = str(artifacts)
     blender_args = [args.blender, '--factory-startup']
-    if args.suite in {'layout-lock', 'maya-timeline', 'maya-layout', 'maya-dock', 'bilingual', 'compact-companion', 'workspace-bar', 'hotbox-reasons'} and os.environ.get('AXISMELD_TEST_WINDOW_SIZE'):
+    if args.suite in {'docking', 'maya-range', 'layout-lock', 'maya-timeline', 'maya-layout', 'maya-dock', 'bilingual', 'compact-companion', 'workspace-bar', 'hotbox-reasons'} and os.environ.get('AXISMELD_TEST_WINDOW_SIZE'):
         width, height = map(int, os.environ['AXISMELD_TEST_WINDOW_SIZE'].split('x'))
         blender_args += ['--window-border', '--window-geometry', '100', '100', str(width), str(height)]
     if args.suite == 'profiles':

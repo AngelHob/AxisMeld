@@ -21,6 +21,8 @@ set(SRC
   area_utils.cc
   glutil.cc
   screen_context.cc
+  screen_dock.cc
+  screen_dock_strip.cc
   screen_draw.cc
   screen_edit.cc
   screen_geometry.cc
@@ -31,7 +33,10 @@ set(SRC
   workspace_layout_edit.cc
   workspace_listen.cc
 
+  screen_dock_state.hh
+  screen_dock_strip.hh
   screen_intern.hh
+  screen_maya_bar.hh
 )
 
 set(LIB

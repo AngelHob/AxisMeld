@@ -6,6 +6,7 @@
  * \ingroup GHOST
  */
 
+#include <algorithm>
 #include <limits>
 #include <map>
 
@@ -1629,6 +1630,49 @@ void GHOST_SystemWin32::processTrackpad()
   }
 }
 
+/* Windows may leave an owned editor behind when a display disappears. Keep intentional
+ * multi-monitor layouts if a usable part of the title bar remains on any work area. */
+static void recoverOwnedWindow(HWND hwnd, const GHOST_WindowWin32 &window)
+{
+  if (!::GetWindow(hwnd, GW_OWNER) || window.isDialog() || !::IsWindowVisible(hwnd) ||
+      window.getState() != GHOST_kWindowStateNormal)
+  {
+    return;
+  }
+  RECT bounds;
+  POINT client = {0, 0};
+  if (!::GetWindowRect(hwnd, &bounds) || !::ClientToScreen(hwnd, &client) ||
+      client.y <= bounds.top)
+  {
+    return;
+  }
+  const RECT title = {bounds.left, bounds.top, bounds.right, client.y};
+  MONITORINFO monitor{};
+  monitor.cbSize = sizeof(monitor);
+  if (!::GetMonitorInfoW(::MonitorFromRect(&title, MONITOR_DEFAULTTONEAREST), &monitor)) {
+    return;
+  }
+  const RECT &work = monitor.rcWork;
+  RECT visible;
+  if (::IntersectRect(&visible, &title, &work) && visible.right - visible.left >= 96 &&
+      visible.bottom - visible.top >= 16)
+  {
+    return;
+  }
+  const LONG width = std::min(bounds.right - bounds.left, work.right - work.left);
+  const LONG height = std::min(bounds.bottom - bounds.top, work.bottom - work.top);
+  if (width <= 0 || height <= 0) {
+    return;
+  }
+  ::SetWindowPos(hwnd,
+                 nullptr,
+                 std::clamp(bounds.left, work.left, work.right - width),
+                 std::clamp(bounds.top, work.top, work.bottom - height),
+                 width,
+                 height,
+                 SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER);
+}
+
 LRESULT WINAPI GHOST_SystemWin32::s_wndProc(HWND hwnd, uint msg, WPARAM wParam, LPARAM lParam)
 {
   std::unique_ptr<GHOST_Event> event = nullptr;
@@ -2273,6 +2317,10 @@ LRESULT WINAPI GHOST_SystemWin32::s_wndProc(HWND hwnd, uint msg, WPARAM wParam, 
           if (wt) {
             wt->remapCoordinates();
           }
+          recoverOwnedWindow(hwnd, *window);
+          /* WM keeps a bottom-left origin relative to virtual desktop height. A vertical
+           * monitor change affects that mapping even when this HWND never moved. */
+          event = processWindowEvent(GHOST_kEventWindowMove, window);
           window->updateHDRInfo();
           break;
         }

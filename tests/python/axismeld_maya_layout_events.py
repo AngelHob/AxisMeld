@@ -144,6 +144,156 @@ def editor_windows(win):
         assert signature(win) == original and bpy.context.active_object.name == active
 
 
+def bar_geometry(win, count):
+    # Overall viewport top, then the two local header rows immediately above the canvas.
+    view = area(win, 'VIEW_3D')
+    content = region(view, 'WINDOW')
+    top = win.height - view.y - view.height
+    canvas = win.height - content.y - content.height
+    rows = [region(view, key) for key in ('HEADER', 'TOOL_HEADER')]
+    assert canvas - top == sum(r.height for r in rows), (top, canvas, rows)
+    assert abs(top - round(count * bpy.context.preferences.system.ui_scale)) <= 2, (top, count)
+    return top, canvas
+
+
+def topbar_events(win):
+    from bl_ui import space_axismeld_shelf as shelf
+
+    context = bpy.context
+    workspace = win.workspace
+    scale = context.preferences.system.ui_scale
+    mask = 'axismeld_hidden_bars'
+    groups = 'axismeld_status_collapsed'
+    normal = bar_geometry(win, 118)
+    assert workspace.get(mask, 0) == workspace.get(groups, 0) == 0
+    assert shelf.active(context) == 'Poly Modeling'
+    view = area(win, 'VIEW_3D')
+    content = region(view, 'WINDOW')
+    view_state = content.data.view_matrix.copy()
+
+    def point(x, y):
+        return round(x * scale), win.height - round(y * scale)
+
+    def event(pos, button='MOUSEMOVE', value='NOTHING'):
+        win.event_simulate(x=pos[0], y=pos[1], type=button, value=value)
+        yield from settle(2)
+
+    def tap(pos, button):
+        yield from event(pos, button, 'PRESS')
+        yield from event(pos, button, 'RELEASE')
+        yield from settle(2)
+
+    def click(x, y):
+        yield from event(point(x + 1, y + 1))
+        yield from event(point(x, y))
+        yield from tap(point(x, y), 'LEFTMOUSE')
+
+    def toggle(key, expected_mask, height):
+        assert bpy.ops.screen.axismeld_bar(element=key) == {'FINISHED'}
+        yield from settle()
+        assert workspace.get(mask) == expected_mask
+        print('PASS bar', key, expected_mask, bar_geometry(win, height), flush=True)
+
+    # The shelf rail survives hiding just the tabs. Select pages through its actual popup.
+    yield from click(19, 69)
+    capture(win, 'shelf-pages')
+    yield from click(64, 214)
+    assert shelf.active(context) == 'Animation', shelf.active(context)
+    yield from click(19, 98)
+    capture(win, 'shelf-options')
+    yield from click(74, 121)
+    assert workspace.get(mask) == 4 and shelf.active(context) == 'Animation'
+    assert bar_geometry(win, 97)[1] < normal[1]
+    capture(win, 'shelf-no-tabs')
+    yield from click(19, 63)
+    yield from tap(point(19, 63), 'HOME')
+    yield from tap(point(19, 63), 'RET')
+    assert shelf.active(context) == 'Curves' and workspace.get(mask) == 4
+    yield from click(19, 84)
+    yield from tap(point(19, 84), 'HOME')
+    yield from tap(point(19, 84), 'RET')
+    assert workspace.get(mask) == 0 and shelf.active(context) == 'Curves'
+    assert bar_geometry(win, 118) == normal
+
+    # A non-default shelf must survive every menu-set change.
+    pos = content.x + content.width // 2, content.y + content.height // 2
+    yield from event(pos)
+    for number, key in enumerate(('MODELING', 'RIGGING', 'ANIMATION', 'FX', 'RENDERING'), 2):
+        yield from tap(pos, 'F' + str(number))
+        actual = context.window_manager.axismeld_viewport_menus
+        assert actual == key and shelf.active(context) == 'Curves', (key, actual, shelf.active(context))
+        assert win.workspace == workspace and view_state == content.data.view_matrix
+        print('PASS menu set', number, key, 'shelf', shelf.active(context), flush=True)
+    yield from tap(pos, 'F2')
+
+    yield from click(115, 38)
+    assert workspace.get(groups) == 1 and bar_geometry(win, 118) == normal
+    yield from click(115, 38)
+    assert workspace.get(groups) == 0 and bar_geometry(win, 118) == normal
+    yield from toggle('STATUS', 1, 92)
+    yield from toggle('SHELF', 3, 26)
+    capture(win, 'menu-only')
+    yield from toggle('STATUS', 2, 52)
+    yield from toggle('SHELF', 0, 118)
+    assert shelf.active(context) == 'Curves'
+    assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+    yield from settle()
+    for key in ('STATUS', 'SHELF', 'TABS'):
+        assert bpy.ops.screen.axismeld_bar(element=key) == {'CANCELLED'}
+    assert bar_geometry(win, 118) == normal and workspace.get(mask) == 0
+    assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+    yield from settle()
+    yield from click(195, 63)
+    assert shelf.active(context) == 'Poly Modeling' and not win.modal_operators
+    print('PASS shelf rail, visibility, group and lock', win.width, flush=True)
+
+
+def narrow_header(win):
+    # Inspect the real header regions. The workspace picker and side buttons must stay put
+    # when the main menu scrolls instead of overflowing into adjacent rows.
+    headers = []
+
+    def observe(self, context):
+        if context.window == win:
+            headers[:] = [r for r in context.area.regions if r.type == 'HEADER']
+
+    bar = bpy.types.TOPBAR_HT_upper_bar
+    bar.append(observe)
+    try:
+        bpy.msgbus.publish_rna(key=win.workspace.path_resolve('tools', False))
+        yield from settle()
+        assert len(headers) == 7, len(headers)
+        menu, workspace, status, buttons, rail, tabs, icons = headers
+        assert menu.x + menu.width <= workspace.x and status.x + status.width <= buttons.x
+        assert rail.x + rail.width <= min(tabs.x, icons.x) and tabs.x == icons.x
+        assert rail.y == icons.y and rail.y + rail.height == tabs.y + tabs.height
+        assert tabs.y >= icons.y + icons.height
+
+        def positions():
+            return tuple((r.x, r.y, r.width, r.height, round(r.view2d.region_to_view(0, 0)[0])) for r in headers)
+
+        def roll(direction):
+            pos = dict(x=menu.x + menu.width // 2, y=menu.y + menu.height // 2)
+            win.event_simulate(type='MOUSEMOVE', value='NOTHING', **pos)
+            yield from settle(3)
+            for _ in range(5):
+                win.event_simulate(type=direction, value='PRESS', **pos)
+                yield from settle(2)
+            yield from settle()
+
+        before = positions()
+        print('NARROW regions', before, flush=True)
+        yield from roll('WHEELDOWNMOUSE')
+        after = positions()
+        assert before[1:] == after[1:] and before[0][-1] < after[0][-1], (before, after)
+        capture(win, 'narrow-scroll')
+        yield from roll('WHEELUPMOUSE')
+        assert positions() == before
+        print('PASS narrow local scroll', before[0][-1], after[0][-1], flush=True)
+    finally:
+        bar.remove(observe)
+
+
 def viewport_events(win):
     view = area(win, 'VIEW_3D')
     content = region(view, 'WINDOW')
@@ -181,7 +331,7 @@ def viewport_events(win):
     def toolbar(row, target):
         if row is None:
             # Rotate in the default Poly Modeling shelf above the viewport.
-            x = round(720 * scale)
+            x = round(852 * scale)
             y = view.y + view.height + round(24 * scale)
         else:
             # Four contiguous buttons, with a 1.55 UI row height.
@@ -218,14 +368,6 @@ def viewport_events(win):
                 sorted((sorted(map(co, f.verts)), f.select) for f in mesh.faces))
 
     yield from point(*pointer)
-    workspace = win.workspace
-    view_state = content.data.view_matrix.copy()
-    for number, key in enumerate(('MODELING', 'RIGGING', 'ANIMATION', 'FX', 'RENDERING'), 2):
-        yield from tap('F' + str(number))
-        actual = bpy.context.window_manager.axismeld_viewport_menus
-        assert actual == key and win.workspace == workspace and view_state == content.data.view_matrix, (key, actual)
-        print('PASS menu set', number, key, flush=True)
-    yield from tap('F2')
     yield from toolbar(3, 'move')
     yield from toolbar(0, 'select_box')
     with bpy.context.temp_override(window=win, area=view, region=content):
@@ -289,6 +431,9 @@ def suite():
     maya = win.workspace
     assert {w.name for w in bpy.data.workspaces} - initial == {maya.name}
     check_layout(win, 'initial')
+    yield from topbar_events(win)
+    if win.width == 1024:
+        yield from narrow_header(win)
     if sys.platform == 'win32':
         sizes = [(win.width, win.height)]
         targets = [(1024, 700), (1440, 880)]
@@ -297,6 +442,8 @@ def suite():
         for width, height in targets:
             yield from resize_private_window(win, width, height)
             check_layout(win, str(width))
+            if width == 1024:
+                yield from narrow_header(win)
             sizes.append((win.width, win.height))
         assert len(set(sizes)) == 3
     yield from editor_windows(win)
@@ -308,17 +455,32 @@ def suite():
     yield from settle(12)
     assert win.workspace == maya and len(bpy.data.workspaces) == len(initial) + 1
     check_layout(win, 'return')
-    assert bpy.ops.wm.save_as_mainfile(filepath=str(BLEND)) == {'FINISHED'}
+    # Save a non-default combination. The original workspace must stay unchanged.
+    assert bpy.ops.screen.axismeld_bar(element='TABS') == {'FINISHED'}
+    assert bpy.ops.axismeld.status_group(index=0) == {'FINISHED'}
+    yield from settle()
+    bar_geometry(win, 97)
+    assert bpy.ops.wm.save_as_mainfile(filepath=str(BLEND), relative_remap=False) == {'FINISHED'}
     assert BLEND.is_file()
     win.workspace = native
     yield from settle(8)
     assert win.workspace == native
+    assert native.get('axismeld_hidden_bars') is None and native.get('axismeld_status_collapsed') is None
+    assert bpy.ops.screen.axismeld_bar(element='STATUS') == {'CANCELLED'}
     assert bpy.ops.wm.open_mainfile(filepath=str(BLEND), load_ui=True, use_scripts=False) == {'FINISHED'}
     yield from settle(15)
     win = bpy.context.window
     assert Path(bpy.data.filepath) == BLEND
     assert {w.name for w in bpy.data.workspaces} >= initial
     check_layout(win, 'reopened')
+    assert win.workspace.get('axismeld_hidden_bars') == 4
+    assert win.workspace.get('axismeld_status_collapsed') == 1
+    bar_geometry(win, 97)
+    assert bpy.ops.screen.axismeld_bar(element='TABS') == {'FINISHED'}
+    assert bpy.ops.axismeld.status_group(index=0) == {'FINISHED'}
+    yield from settle()
+    bar_geometry(win, 118)
+    print('PASS workspace-local bar visibility and file reload', flush=True)
     yield from viewport_events(win)
     print('AXISMELD_LAYOUT_PASS', flush=True)
 

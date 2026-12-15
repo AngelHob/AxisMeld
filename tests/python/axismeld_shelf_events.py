@@ -19,6 +19,7 @@ def main():
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=False)
     env = isolated_environment(root)
+    width, height = os.environ.get('AXISMELD_TEST_WINDOW_SIZE', '1920x1017').split('x')
     startup = None
     if os.name == 'nt':
         startup = subprocess.STARTUPINFO()
@@ -28,7 +29,7 @@ def main():
         env['SHELF_TEST_STEP'] = step
         result = subprocess.run(
             [str(args.blender), '--offline-mode', '--disable-autoexec', '--factory-startup', '--window-border',
-             '--window-geometry', '20', '20', '1920', '1017', '--enable-event-simulate',
+             '--window-geometry', '20', '20', width, height, '--enable-event-simulate',
              '--python-exit-code', '1', '--python', str(Path(__file__).resolve())],
             env=env, capture_output=True, startupinfo=startup, timeout=110)
         transcript = result.stdout + result.stderr
@@ -72,6 +73,14 @@ def run():
     print('NEW',bpy.ops.axismeld.maya_layout(),flush=True)
     yield from wait(22)
     from bl_ui import space_axismeld_shelf as shelf
+    left = next(a for a in win.screen.areas if a.type == 'OUTLINER')
+    tools = next(r for r in left.regions if r.type == 'TOOLS')
+    tool_x = tools.x + tools.width // 2
+    move_y = win.height - tools.y - tools.height + 22 + 3 * 31
+    rotate_y = move_y + 31
+    # Insertion is before the first center strictly to the right of the pointer.
+    first_x, stride, item_y = 56, 34, 96
+    before_first = first_x - 10
     def info(label):
         print('STATE',label,shelf.active(C),shelf.pages()[shelf.active(C)][:6],len(shelf.pages()[shelf.active(C)]),win.workspace.tools.from_space_view3d_mode("OBJECT").idname,len(C.scene.objects),shelf.path().exists(),flush=True)
     def ev(x,y,key="MOUSEMOVE",val="NOTHING",**kwargs):
@@ -112,7 +121,7 @@ def run():
         yield from wait(7)
         assert shelf.pages()[tab] == ['rotate', '#maya.common.select.all']
         assert len(C.selected_objects) == 1
-        yield from click(57, 100)
+        yield from click(first_x + stride, item_y)
         assert len(C.selected_objects) == 3, len(C.selected_objects)
         assert edit(action='rename', name='验证') == ok
         assert shelf.active(C) == '验证'
@@ -125,33 +134,33 @@ def run():
         assert shelf.pages()['Poly Modeling'] == default
         assert drop(key='unregistered') == {'CANCELLED'}
         assert not file.exists()
-        yield from drag(22, 240, 5, 100)
+        yield from drag(tool_x, move_y, before_first, item_y)
         info('drop')
         assert shelf.pages()['Poly Modeling'] == ['move'] + default
         assert file.exists()
         first = file.read_bytes()
-        yield from drag(18, 100, 106, 100)
+        yield from drag(first_x, item_y, first_x + 2 * stride + 10, item_y)
         info('reorder')
         assert shelf.pages()['Poly Modeling'] == default[:2] + ['move'] + default[2:]
         assert file.with_name('shelves.json.bak').read_bytes() == first
         before = file.read_bytes()
-        yield from drag(22, 274, 10, 100, True)
-        yield from drag(22, 274, 452, 433)
+        yield from drag(tool_x, rotate_y, before_first, item_y, True)
+        yield from drag(tool_x, rotate_y, 452, 433)
         assert file.read_bytes() == before
         assert edit(action='reset') == ok
         assert shelf.pages()['Poly Modeling'] == default
-        yield from click(570, 64)
+        yield from click(650, 63)
         assert shelf.active(C) == 'Custom'
         assert edit(action='new', name=tab) == ok
         yield from wait()
-        yield from drag(22, 274, 30, 100)
+        yield from drag(tool_x, rotate_y, before_first, item_y)
         assert shelf.pages()[tab] == ['rotate']
         assert win.workspace.tools.from_space_view3d_mode('OBJECT').idname == 'builtin.select_box'
         yield from click(172, 13)
         yield from click(230, 35, ctrl=True, shift=True)
         assert shelf.pages()[tab] == ['rotate', '#maya.common.select.all']
         yield from click(172, 13)
-        yield from drag(206, 35, 8, 100)
+        yield from drag(206, 35, before_first, item_y)
         assert shelf.pages()[tab] == ['#maya.common.select.all', 'rotate', '#maya.common.select.all']
         assert len(C.selected_objects) == 1 and len(C.scene.objects) == 3
         assert edit(action='remove', index=0, expected='#maya.common.select.all') == ok
@@ -160,16 +169,16 @@ def run():
         assert edit(action='right', index=0, expected='rotate') == ok
         assert edit(action='left', index=1, expected='rotate') == ok
         yield from wait()
-        yield from click(20, 100)
+        yield from click(first_x, item_y)
         assert win.workspace.tools.from_space_view3d_mode('OBJECT').idname == 'builtin.rotate'
         assert shelf.pages()[tab] == ['rotate', '#maya.common.select.all']
         assert json.loads(file.read_bytes())['shelves'] == shelf.pages()
         (root / 'verified.json').write_bytes(file.read_bytes())
         report('my-shelf')
-        yield from click(15, 65)
+        yield from click(19, 98)
         report('edit-menu')
-        yield from ev(15, 65, 'ESC', 'PRESS')
-        yield from ev(15, 65, 'ESC', 'RELEASE')
+        yield from ev(19, 98, 'ESC', 'PRESS')
+        yield from ev(19, 98, 'ESC', 'RELEASE')
         assert not win.modal_operators
     print('AXISMELD_SHELF_STEP_PASS',step,flush=True)
 

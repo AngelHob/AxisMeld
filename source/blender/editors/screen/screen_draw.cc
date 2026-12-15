@@ -32,6 +32,8 @@
 #include "UI_interface.hh"
 #include "UI_resources.hh"
 
+#include "screen_dock_state.hh"
+#include "screen_dock_strip.hh"
 #include "screen_intern.hh"
 
 namespace blender {
@@ -118,6 +120,15 @@ void ED_screen_draw_edges(wmWindow *win)
 
   if (screen->state != SCREENNORMAL) {
     return;
+  }
+
+  /* A single-editor floating window also needs a way to drag its tab back. */
+  if (screen_dock_enabled(win)) {
+    GPU_blend(GPU_BLEND_ALPHA);
+    for (ScrArea &area : screen->areabase) {
+      screen_dock_strip_draw(win, &area);
+    }
+    GPU_blend(GPU_BLEND_NONE);
   }
 
   if (screen->areabase.is_single() && win->global_areas.areabase.first_ == nullptr) {

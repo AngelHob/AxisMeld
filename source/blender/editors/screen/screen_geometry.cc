@@ -15,6 +15,7 @@
 #include "BLI_rect.hh"
 
 #include "BKE_screen.hh"
+#include "BKE_idprop.hh"
 
 #include "DNA_screen_types.h"
 #include "DNA_windowmanager_types.h"
@@ -26,6 +27,7 @@
 #include "WM_api.hh"
 
 #include "screen_intern.hh"
+#include "screen_dock_state.hh"
 
 namespace blender {
 
@@ -248,6 +250,61 @@ static bool screen_geom_vertices_scale_pass(const wmWindow *win,
   return needs_another_pass;
 }
 
+/* A full-width timeline has a fixed-size header, a dock handle and a frame
+ * ruler. Under a DPI change the usable screen can shrink even as these grow. */
+static void screen_maya_timeline_fit(const wmWindow *win, bScreen *screen, const rcti &rect)
+{
+  if (!screen_maya_layout(win)) {
+    return;
+  }
+  const int total = BLI_rcti_size_y(&rect);
+  constexpr const char *key = "axismeld_timeline_fraction";
+  for (ScrArea &area : screen->areabase) {
+    if (area.spacetype != SPACE_ACTION || screen_dock_collapsed(&area) ||
+        area.v1->vec.y != rect.ymin || area.v1->vec.x != rect.xmin ||
+        area.v4->vec.x != rect.xmax - 1 || area.v2->vec.y >= rect.ymax - 1)
+    {
+      continue;
+    }
+    const SpaceAction *space = area.spacedata.first_as<SpaceAction>();
+    if (!space || space->mode != SACTCONT_TIMELINE) {
+      continue;
+    }
+    const int height = screen_geom_area_height(&area);
+    const int floor = ED_area_headersize() + int(40 * UI_SCALE_FAC);
+    IDProperty *saved = IDP_GetPropertyFromGroup_null(screen->id.properties, key);
+    const int fraction = saved && saved->type == IDP_INT ? IDP_int_get(saved) : 0;
+    const bool restoring = fraction > 0 && fraction <= 5000;
+    const int preferred = restoring ? int(std::round(total * (fraction / 10000.0f))) : height;
+    if (!restoring && height >= floor) {
+      continue;
+    }
+    int target = std::max(floor, preferred);
+    const int original = area.v2->vec.y;
+    for (const ScrArea &above : screen->areabase) {
+      if (above.v1->vec.y == original) {
+        const int spare = screen_geom_area_height(&above) - ED_area_headersize() * 3;
+        target = std::min(target, height + std::max(0, spare));
+      }
+    }
+    if (target != height && total > 0) {
+      if (!restoring) {
+        IDP_ReplaceInGroup(IDP_EnsureProperties(&screen->id),
+                           IDP_NewInt(int(std::round(10000.0f * height / total)), key));
+      }
+      for (ScrVert &vertex : screen->vertbase) {
+        if (vertex.vec.y == original) {
+          vertex.vec.y += target - height;
+        }
+      }
+    }
+    if (restoring && preferred >= floor && target == preferred) {
+      IDP_FreeFromGroup(screen->id.properties, saved);
+    }
+    break;
+  }
+}
+
 void screen_geom_vertices_scale(const wmWindow *win, bScreen *screen)
 {
   rcti window_rect, screen_rect;
@@ -260,6 +317,8 @@ void screen_geom_vertices_scale(const wmWindow *win, bScreen *screen)
     needs_another_pass = screen_geom_vertices_scale_pass(win, screen, &screen_rect);
     max_passes_left--;
   } while (needs_another_pass && (max_passes_left > 0));
+
+  screen_maya_timeline_fit(win, screen, screen_rect);
 
   /* Global areas have a fixed size that only changes with the DPI.
    * Here we ensure that exactly this size is set. */

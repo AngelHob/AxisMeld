@@ -143,11 +143,39 @@ class AXISMELD_MT_editors(Menu):
         self.layout.menu('TOPBAR_MT_window', text=_t(context, 'Window (Blender)', '窗口（Blender）'))
 
 
+def _bar_switch(layout, context, element, text):
+    mask = context.workspace.get('axismeld_hidden_bars', 0)
+    bit = {'STATUS': 1, 'SHELF': 2, 'TABS': 4}[element]
+    hidden = isinstance(mask, int) and mask & bit
+    cell = layout.row()
+    cell.enabled = context.workspace.get('axismeld_layout_locked') != 1
+    op = cell.operator('screen.axismeld_bar', text=text, translate=False,
+                       icon='CHECKBOX_DEHLT' if hidden else 'CHECKBOX_HLT')
+    op.element = element
+
+
+class AXISMELD_MT_ui_elements(Menu):
+    bl_label = 'UI Elements'
+
+    def draw(self, context):
+        for key, en, zh in (('STATUS', 'Status Line', '状态行'), ('SHELF', 'Shelf', '工具架'),
+                            ('TABS', 'Shelf Tabs', '工具架选项卡')):
+            _bar_switch(self.layout, context, key, _t(context, en, zh))
+        source = _source(context)
+        if source:
+            self.layout.separator()
+            view = source.area.spaces.active
+            self.layout.prop(view, 'show_region_header', text=_t(context, 'View Header', '视图标题栏'))
+            self.layout.prop(view, 'show_region_tool_header', text=_t(context, 'Tool Settings', '工具设置'))
+            self.layout.prop(view, 'show_region_ui', text=_t(context, 'Sidebar', '侧栏'))
+
+
 class AXISMELD_MT_native_ui(Menu):
     bl_label = 'Blender'
 
     def draw(self, context):
         layout = self.layout
+        layout.menu('AXISMELD_MT_ui_elements', text=_t(context, 'UI Elements', '用户界面元素'), icon='WINDOW')
         layout.menu('TOPBAR_MT_editor_menus', text=_t(context, 'Blender Main Menus', 'Blender 主菜单'))
         layout.menu('AXISMELD_MT_editors', text=_t(context, 'Editors', '编辑器'))
         layout.separator()
@@ -417,7 +445,8 @@ def _closed(workspace):
 def _status_group(row, context, index):
     closed = bool(_closed(context.workspace) & (1 << index))
     handle = row.row(align=True)
-    handle.scale_x = .65
+    handle.scale_x = .56
+    handle.emboss = 'NONE'
     op = handle.operator('axismeld.status_group', text='', icon='RIGHTARROW' if closed else 'GRIP_V')
     op.index = index
     return not closed
@@ -458,15 +487,16 @@ def draw_entry(layout, context, *, compact=False):
 
 
 def _status(layout, context):
-    from .space_axismeld_dock import draw_dock_buttons
     style = bar._style(context)
     label = 'Blender' if style == 'BLENDER' else bar._SET_LABELS.get(style, 'Modeling')
     choose = layout.row(align=True)
-    choose.ui_units_x = 5.5
+    choose.ui_units_x = 5.2
     if style != 'BLENDER':
         label = _t(context, label, _SETS_ZH.get(style, '建模'))
     choose.menu('AXISMELD_MT_menu_set', text=label, translate=False, icon='DOWNARROW_HLT')
     row = layout.row(align=True)
+    row.scale_x = 1.12
+    row.emboss = 'NONE_OR_STATUS'
     settings = context.tool_settings
     if _status_group(row, context, 0):
         row.operator('wm.read_homefile', text='', icon='FILE_NEW')
@@ -494,13 +524,22 @@ def _status(layout, context):
         _editor(row, context, 'ShaderNodeTree', icon_only=True)
         row.operator('render.view_show', text='', icon='IMAGE_DATA')
         row.operator('render.render', text='', icon='RENDER_STILL')
-    layout.separator_spacer()
-    draw_dock_buttons(layout, context)
+
 
 
 def draw_topbar(layout, context):
     region = context.region
-    if region.alignment == 'RIGHT':
+    headers = [r for r in context.area.regions if r.type == 'HEADER']
+    slot = headers.index(region)
+    if slot == 3:
+        from .space_axismeld_dock import draw_dock_buttons
+        draw_dock_buttons(layout, context)
+        return
+    if slot == 4:
+        from .space_axismeld_shelf import draw_rail
+        draw_rail(layout, context)
+        return
+    if slot == 1:
         if not context.screen.show_statusbar:
             layout.template_reports_banner()
             layout.template_running_jobs()
@@ -512,9 +551,7 @@ def draw_topbar(layout, context):
         locked = context.workspace.get('axismeld_layout_locked') == 1
         layout.operator('axismeld.layout_lock', text='', icon='LOCKED' if locked else 'UNLOCKED', depress=locked)
         return
-    headers = [r for r in context.area.regions if r.type == 'HEADER' and r.alignment != 'RIGHT']
-    index = headers.index(region)
-    if index == 0:
+    if slot == 0:
         layout.menu('AXISMELD_MT_native_ui', icon='BLENDER', text='')
         style = bar._style(context)
         if style == 'BLENDER':
@@ -526,9 +563,9 @@ def draw_topbar(layout, context):
                 bar._root_menu(layout, identifier)
         if context.screen.show_fullscreen:
             layout.operator('screen.back_to_previous', icon='SCREEN_BACK', text='Back to Previous')
-    elif index == 1:
+    elif slot == 2:
         _status(layout, context)
-    elif index == 2:
+    elif slot == 5:
         from .space_axismeld_shelf import draw_tabs
         draw_tabs(layout, context)
     else:
@@ -626,6 +663,6 @@ def unregister_props():
 classes = (
     AXISMELD_OT_status_group, AXISMELD_OT_layout_lock, AXISMELD_OT_open_editor, AXISMELD_OT_choose_workspace, AXISMELD_OT_maya_layout, AXISMELD_OT_shelf_action,
     *(_group(i) for i in range(len(_GROUPS))),
-    AXISMELD_MT_editors, AXISMELD_MT_native_ui, AXISMELD_MT_general_workspace, AXISMELD_MT_menu_set,
+    AXISMELD_MT_editors, AXISMELD_MT_ui_elements, AXISMELD_MT_native_ui, AXISMELD_MT_general_workspace, AXISMELD_MT_menu_set,
     OUTLINER_PT_axismeld_toolbox, VIEW3D_MT_axismeld_renderer,
 )

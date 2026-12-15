@@ -32,6 +32,7 @@
 #include "BKE_path_templates.hh"
 
 #include "RNA_access.hh"
+#include "WM_types.hh"
 
 #include "BLF_api.hh"
 
@@ -1358,7 +1359,12 @@ static void widget_draw_icon(
     return;
   }
 
-  const float aspect = (1.0f / but->icon_scale) * but->block->aspect * UI_INV_SCALE_FAC;
+  /* Only the large, indexed shelf buttons use the expanded icon canvas. */
+  const bool shelf = but->opptr && BLI_rcti_size_y(rect) > 1.25f * UI_UNIT_Y &&
+                     RNA_struct_find_property(but->opptr, "axismeld_shelf_index") &&
+                     RNA_int_get(but->opptr, "axismeld_shelf_index") >= 0;
+  const float scale = shelf ? std::max(1.42f, but->icon_scale) : but->icon_scale;
+  const float aspect = (1.0f / scale) * but->block->aspect * UI_INV_SCALE_FAC;
   const float height = ICON_DEFAULT_HEIGHT / aspect;
   bool force_outline = false;
 
@@ -1443,6 +1449,18 @@ static void widget_draw_icon(
     /* Only use theme colors if the button doesn't override the color. */
     const bool has_theme = !but->col[3] && icon_get_theme_color(int(icon), color);
     const bool outline = force_outline || (btheme->tui.icon_border_intensity > 0.0f && has_theme);
+
+    if (shelf) {
+      if (ELEM(icon, ICON_MESH_UVSPHERE, ICON_MESH_CUBE, ICON_MESH_CYLINDER, ICON_MESH_CONE,
+               ICON_MESH_TORUS, ICON_MESH_PLANE, ICON_MESH_CIRCLE, ICON_MESH_ICOSPHERE, ICON_MESH_GRID)) {
+        color[0] = 242;
+        color[1] = 162;
+        color[2] = 88;
+      }
+      if (but->flag & BUT_DISABLED) {
+        alpha = std::max(alpha, 0.55f);
+      }
+    }
 
     /* to indicate draggable */
     if (button_drag_is_draggable(but) && (but->flag & UI_HOVER)) {
@@ -6119,7 +6137,30 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
 
   const float zoom = 1.0f / but->block->aspect;
   wt->state(wt, &state, but->emboss);
-  if (wt->custom) {
+  if (but->optype && STREQ(but->optype->idname, "AXISMELD_OT_shelf_tab") &&
+      !block_is_menu(but->block))
+  {
+    /* Join the active tab to the tray without a second button border. */
+    const bool selected = (state.but_flag & (UI_SELECT | UI_SELECT_DRAW)) != 0;
+    const float mix = selected ? 0.105f : (state.but_flag & UI_HOVER) ? 0.145f : 0.065f;
+    float color[4];
+    theme::get_color_4fv(TH_HEADER, color);
+    const float neutral = color[0] > 0.5f ? 0.0f : 1.0f;
+    for (int i = 0; i < 3; i++) {
+      color[i] += (neutral - color[i]) * mix;
+    }
+    color[3] = 1.0f;
+    const rctf tab = {float(rect->xmin), float(rect->xmax - 1),
+                      float(rect->ymin - (selected ? 3 : 0)), float(rect->ymax)};
+    draw_roundbox_corner_set(CNR_TOP_LEFT | CNR_TOP_RIGHT);
+    draw_roundbox_4fv(&tab, true, 2 * UI_SCALE_FAC, color);
+    if (selected) {
+      const rctf line = {tab.xmin, tab.xmax, tab.ymax - UI_SCALE_FAC, tab.ymax};
+      theme::get_color_4fv(TH_TAB_TEXT_HI, color);
+      draw_roundbox_4fv(&line, true, 0, color);
+    }
+  }
+  else if (wt->custom) {
     wt->custom(but, &wt->wcol, rect, &state, roundboxalign, zoom);
   }
   else if (wt->draw) {

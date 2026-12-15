@@ -65,6 +65,7 @@
 
 #include "UI_abstract_view.hh"
 #include "UI_interface.hh"
+#include "UI_axismeld_dock.hh"
 #include "UI_interface_c.hh"
 #include "UI_string_search.hh"
 
@@ -10471,17 +10472,18 @@ struct ShelfDrag {
   int start[2];
 };
 
-static ARegion *shelf_region(wmWindow *win)
+static ARegion *shelf_region(wmWindow *win, const bool include_hidden = false)
 {
   if (!win || win->parent || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
     return nullptr;
   }
   for (ScrArea &area : win->global_areas.areabase) {
     if (area.spacetype == SPACE_TOPBAR) {
-      int count = 0;
       for (ARegion &region : area.regionbase) {
-        if (region.regiontype == RGN_TYPE_HEADER && ++count == 5 &&
-            !(region.flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL)))
+        if (region.regiontype == RGN_TYPE_HEADER && region.next &&
+            region.next->regiontype == RGN_TYPE_WINDOW &&
+            RGN_ALIGN_ENUM_FROM_MASK(region.alignment) == RGN_ALIGN_TOP &&
+            (include_hidden || !(region.flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL))))
         {
           return &region;
         }
@@ -10605,6 +10607,42 @@ static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
   return true;
 }
 
+/* Start a movable panel from Maya's four named sidebar tabs. Delaying the
+ * operator until the button exits avoids dangling UI state when a tab moves. */
+bool dock_is_category(bContext *C, ARegion *region, const Button *but)
+{
+  if (!but || !region ||
+      region->regiontype != RGN_TYPE_UI || but->type != ButtonType::Tab || !but->rnaprop ||
+      !STREQ(RNA_property_identifier(but->rnaprop), "active_panel_category") ||
+      !shelf_region(CTX_wm_window(C), true) || !CTX_wm_area(C) || CTX_wm_area(C)->spacetype != SPACE_VIEW3D) {
+    return false;
+  }
+  const auto *category = static_cast<PanelCategoryDyn *>(
+      BLI_findlink(&region->runtime->panels_category, int(but->hardmax)));
+  return category && STR_ELEM(category->idname, "Channel Box", "Attribute Editor", "Modeling Toolkit", "Tool");
+}
+
+static bool dock_category_event(bContext *C, const wmEvent *event, Button *but, ARegion *region)
+{
+  if (event->type != LEFTMOUSE || event->val != KM_PRESS || !dock_is_category(C, region, but)) {
+    return false;
+  }
+  const auto *category = static_cast<PanelCategoryDyn *>(
+      BLI_findlink(&region->runtime->panels_category, int(but->hardmax)));
+  wmOperatorType *ot = WM_operatortype_find("SCREEN_OT_axismeld_dock", true);
+  if (!ot) {
+    return false;
+  }
+  AfterFunc *after = afterfunc_new();
+  after->optype = ot;
+  after->opcontext = wm::OpCallContext::InvokeDefault;
+  after->opptr = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
+  RNA_string_set(after->opptr, "page", category->idname);
+  RNA_int_set(after->opptr, "x", event->xy[0]);
+  RNA_int_set(after->opptr, "y", event->xy[1]);
+  return true;
+}
+
 static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
 {
   HandleButtonData *data = but->active;
@@ -10616,7 +10654,8 @@ static int handle_button_event(bContext *C, const wmEvent *event, Button *but)
   int retval = WM_UI_HANDLER_CONTINUE;
 
   if (data->state == BUTTON_STATE_HIGHLIGHT) {
-    if (!block_is_menu(block) && shelf_button_event(C, event, but)) {
+    if (!block_is_menu(block) && (shelf_button_event(C, event, but) ||
+                                  dock_category_event(C, event, but, region))) {
       data->cancel = true;
       button_activate_exit(C, but, data, false, false);
       return WM_UI_HANDLER_BREAK;

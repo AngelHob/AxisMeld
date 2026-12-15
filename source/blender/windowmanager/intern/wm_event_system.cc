@@ -4581,6 +4581,18 @@ static eHandlerActionFlag wm_event_do_handlers_area_regions(bContext *C,
   /* Case 2. */
   ARegion *region_hovered = ED_area_find_region_xy_visual(area, RGN_TYPE_ANY, event->xy);
   if (!region_hovered) {
+    /* A dock strip lives between the area edge and its editor regions. Never
+     * intercept buttons, gizmos or native keymaps inside an editor. */
+    if (ELEM(event->type, LEFTMOUSE, RIGHTMOUSE) && event->val == KM_PRESS &&
+        STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+    {
+      wmOperatorType *ot = WM_operatortype_find("SCREEN_OT_axismeld_dock", true);
+      if (ot && !(wm_operator_invoke(C, ot, event, nullptr, nullptr, false, false) &
+                  OPERATOR_PASS_THROUGH))
+      {
+        return WM_HANDLER_BREAK;
+      }
+    }
     return WM_HANDLER_CONTINUE;
   }
 

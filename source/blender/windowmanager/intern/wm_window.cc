@@ -46,6 +46,9 @@
 #include "BLI_string_utf8.hh"
 #include "BLI_system.hh"
 #include "BLI_time.hh"
+#ifdef _WIN32
+#  include "BLI_winstuff.hh"
+#endif
 
 #include "BLT_translation.hh"
 
@@ -244,6 +247,37 @@ static void wm_window_check_size(rcti *rect)
     }
   }
 }
+
+#ifdef _WIN32
+/* A detached editor follows its drop point, even when most of its requested rectangle
+ * would lie across the seam on a larger monitor. Coordinates may be negative. */
+static bool wm_window_fit_at_drop(rcti *rect)
+{
+  int2 desktop;
+  if (!wm_get_desktopsize(desktop)) {
+    return false;
+  }
+  const int width = BLI_rcti_size_x(rect);
+  const int height = BLI_rcti_size_y(rect);
+  const POINT drop = {rect->xmin + width / 2, desktop.y - 1 - (rect->ymin + height / 2)};
+  MONITORINFO monitor{};
+  monitor.cbSize = sizeof(monitor);
+  if (!GetMonitorInfoW(MonitorFromPoint(drop, MONITOR_DEFAULTTONEAREST), &monitor)) {
+    return false;
+  }
+  const RECT &work = monitor.rcWork;
+  const int w = std::min(width, int(work.right - work.left));
+  const int h = std::min(height, int(work.bottom - work.top));
+  if (w <= 0 || h <= 0) {
+    return false;
+  }
+  rect->xmin = std::clamp(rect->xmin, int(work.left), int(work.right) - w);
+  rect->ymin = std::clamp(rect->ymin, desktop.y - int(work.bottom), desktop.y - int(work.top) - h);
+  rect->xmax = rect->xmin + w;
+  rect->ymax = rect->ymin + h;
+  return true;
+}
+#endif
 
 static void wm_ghostwindow_destroy(wmWindowManager *wm, wmWindow *win)
 {
@@ -1262,7 +1296,8 @@ static bool wm_window_update_size_position(wmWindow *win)
     int2 scr_size;
     if (wm_get_desktopsize(scr_size)) {
       posx = client_rect.l_;
-      posy = scr_size[1] - client_rect.t_ - win->sizey;
+      /* The cached height still belongs to the previous resize or DPI event. */
+      posy = scr_size[1] - client_rect.b_;
     }
   }
 
@@ -1326,8 +1361,14 @@ wmWindow *WM_window_open(bContext *C,
   rect.xmax = rect.xmin + sizex;
   rect.ymax = rect.ymin + sizey;
 
-  /* Changes rect to fit within desktop. */
-  wm_window_check_size(&rect);
+  /* A floating editor targets the monitor under the drop, not the primary monitor. */
+#ifdef _WIN32
+  if (toplevel || dialog || temp || alignment != WIN_ALIGN_LOCATION_CENTER ||
+      !wm_window_fit_at_drop(&rect))
+#endif
+  {
+    wm_window_check_size(&rect);
+  }
 
   /* Reuse temporary windows when they share the same single area. */
   wmWindow *win = nullptr;
@@ -2984,6 +3025,31 @@ wmWindow *WM_window_find_under_cursor(wmWindow *win,
   int temp_xy[2];
   copy_v2_v2_int(temp_xy, event_xy);
   wm_cursor_position_to_ghost_screen_coords(win, &temp_xy[0], &temp_xy[1]);
+
+#ifdef _WIN32
+  if (G.f & G_FLAG_EVENT_SIMULATE) [[unlikely]] {
+    /* The Win32 backend intentionally queries the physical cursor for mixed-DPI input.
+     * A simulated drag must not depend on the user's pointer. Test the actual client bounds
+     * of this process only, preferring newly created floating editors in an overlap. */
+    wmWindowManager *wm = G_MAIN->wm.first();
+    for (wmWindow *other = wm->windows.last(); other; other = other->prev) {
+      const auto *ghost = static_cast<GHOST_IWindow *>(other->runtime->ghostwin);
+      if (!ghost || ghost->getState() == GHOST_kWindowStateMinimized) {
+        continue;
+      }
+      GHOST_Rect client;
+      ghost->getClientBounds(client);
+      if (temp_xy[0] >= client.l_ && temp_xy[0] < client.r_ && temp_xy[1] >= client.t_ &&
+          temp_xy[1] < client.b_)
+      {
+        wm_cursor_position_from_ghost_screen_coords(other, &temp_xy[0], &temp_xy[1]);
+        copy_v2_v2_int(r_event_xy_other, temp_xy);
+        return other;
+      }
+    }
+    return nullptr;
+  }
+#endif
 
   const GHOST_IWindow *ghost_window = g_system->getWindowUnderCursor(temp_xy[0], temp_xy[1]);
 

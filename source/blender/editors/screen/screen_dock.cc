@@ -1,0 +1,908 @@
+/* SPDX-FileCopyrightText: 2026 AxisMeld Authors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** \file
+ * \ingroup edscreen
+ *
+ * Native editor tabs for the Maya workspace. Keep modal previews read-only.
+ * A committed move transfers the actual SpaceLink, never a reconstructed editor.
+ */
+
+#include <algorithm>
+#include <string>
+
+#include "BKE_context.hh"
+#include "BKE_global.hh"
+#include "BKE_idprop.hh"
+#include "BKE_screen.hh"
+#include "BKE_wm_runtime.hh"
+#include "BLF_api.hh"
+#include "BLI_listbase.hh"
+#include "BLI_math_vector_c.hh"
+#include "BLI_rect.hh"
+#include "BLI_string.hh"
+#include "BLI_string_utf8.hh"
+#include "BLT_lang.hh"
+#include "BLT_translation.hh"
+#include "DNA_userdef_types.h"
+#include "DNA_windowmanager_types.h"
+#include "DNA_workspace_types.h"
+#include "ED_screen.hh"
+#include "ED_screen_types.hh"
+#include "GPU_immediate.hh"
+#include "GPU_state.hh"
+#include "MEM_guardedalloc.h"
+#include "RNA_access.hh"
+#include "RNA_define.hh"
+#include "UI_axismeld_dock.hh"
+#include "UI_interface.hh"
+#include "UI_interface_c.hh"
+#include "UI_interface_layout.hh"
+#include "UI_resources.hh"
+#include "WM_api.hh"
+#include "WM_types.hh"
+#include "wm_event_system.hh"
+#include "wm_window.hh"
+
+#include "screen_dock_state.hh"
+#include "screen_dock_strip.hh"
+#include "screen_intern.hh"
+
+namespace blender {
+
+bool screen_dock_enabled(const wmWindow *win)
+{
+  if (!win || !win->workspace_hook || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+    return false;
+  }
+  const bScreen *screen = WM_window_get_active_screen(win);
+  if (!screen || screen->temp || screen->state != SCREENNORMAL) {
+    return false;
+  }
+  const WorkSpace *ws = WM_window_get_active_workspace(win);
+  const IDProperty *tag = ws ? IDP_GetPropertyFromGroup_null(ws->id.properties,
+                                                             "axismeld_maya_layout") :
+                               nullptr;
+  return tag && tag->type == IDP_INT && IDP_int_get(tag) == 1;
+}
+
+Vector<SpaceLink *> screen_dock_tabs(const ScrArea *area)
+{
+  Vector<SpaceLink *> tabs;
+  SpaceLink *active = area->spacedata.first_as<SpaceLink>();
+  if (!active || area->global || (active->link_flag & SPACE_FLAG_TYPE_TEMPORARY)) {
+    return tabs;
+  }
+  tabs.append(active);
+  if (screen_dock_rank(active)) {
+    for (SpaceLink *sl = active->next; sl; sl = sl->next) {
+      if (screen_dock_rank(sl) && !sl->regionbase.is_empty() &&
+          !(sl->link_flag & SPACE_FLAG_TYPE_TEMPORARY))
+      {
+        tabs.append(sl);
+      }
+    }
+    std::stable_sort(tabs.begin(), tabs.end(), [](const SpaceLink *a, const SpaceLink *b) {
+      return screen_dock_rank(a) < screen_dock_rank(b);
+    });
+  }
+  return tabs;
+}
+
+namespace {
+
+enum DockAction {
+  Drag,
+  Select,
+  Float,
+  Merge,
+  Left,
+  Right,
+  Top,
+  Bottom,
+  Duplicate,
+  Close,
+  Toggle,
+  AlignTop,
+  AlignLeft,
+  AlignRight,
+  Invalid,
+};
+
+struct DockTarget {
+  wmWindow *win = nullptr;
+  ScrArea *area = nullptr;
+  DockAction action = Invalid;
+  int slot = -1;
+};
+
+static void dock_reindex(const Vector<SpaceLink *> &tabs)
+{
+  for (const int i : tabs.index_range()) {
+    screen_dock_rank_set(tabs[i], tabs.size() == 1 ? 0 : i + 1);
+  }
+}
+
+static void dock_refresh(wmWindow *win)
+{
+  bScreen *screen = WM_window_get_active_screen(win);
+  screen->do_refresh = true;
+  screen->do_draw = true;
+  for (ScrArea &area : screen->areabase) {
+    area.flag |= AREA_FLAG_REGION_SIZE_UPDATE;
+    ED_area_tag_redraw(&area);
+  }
+  WM_event_add_mousemove(win);
+}
+
+static void dock_context(bContext *C, wmWindow *win, ScrArea *area)
+{
+  CTX_wm_window_set(C, win);
+  CTX_wm_area_set(C, area);
+  CTX_wm_region_set(C, nullptr);
+  WM_window_get_active_screen(win)->active_region = nullptr;
+}
+
+static void dock_set_side(ScrArea *area, DockSide side)
+{
+  area->flag = eScrArea_Flag((int(area->flag) & ~dock_side_mask) | (int(side) << 10));
+}
+
+/* Move only a connected internal boundary. Preserve T-junctions and leave every
+ * neighboring editor its native minimum size. Store the last extent on the screen
+ * (never on the scene or in a global pointer cache). */
+static bool dock_fold(wmWindow *win, ScrArea *area, const bool alternate = false)
+{
+  bScreen *screen = WM_window_get_active_screen(win);
+  if (screen->areabase.is_single()) {
+    return false;
+  }
+  const int saved = (int(area->flag) & dock_collapse_mask) >> 12;
+  const int saved_edge = saved & 3;
+  const bool vertical = (screen_dock_side(area) != DockSide::Top) != alternate;
+  const auto coord = [vertical](ScrVert *v) -> short & { return vertical ? v->vec.x : v->vec.y; };
+  const int start = coord(area->v1), end = coord(area->v3);
+  const int extent = end - start;
+  const int minimum = vertical ? int(AREAMINX * UI_SCALE_FAC) + 2 : ED_area_headersize() + 2;
+  const std::string key = "axismeld_dock_extent_" +
+                          std::to_string(BLI_findindex(&screen->areabase, area));
+  const IDProperty *prev = IDP_GetPropertyFromGroup_null(screen->id.properties, key.c_str());
+  const int span = vertical ? WM_window_native_pixel_x(win) : WM_window_native_pixel_y(win);
+  /* Screen custom properties can be missing, edited, or saved on a larger display.
+   * Validate before subtracting to avoid overflow and inverted region bounds. */
+  const int stored = prev && prev->type == IDP_INT ? IDP_int_get(prev) : 0;
+  const int restored = stored > minimum && stored <= span ?
+                           stored :
+                           std::max(minimum, std::min(int(UI_UNIT_X * 12), span));
+  const int want = saved_edge ? restored : minimum;
+  const int near = start + end > span ? 1 : 2;
+  for (int attempt = 0; attempt < (saved_edge ? 1 : 2); attempt++) {
+    const int side = saved_edge ? saved_edge : (attempt ? 3 - near : near);
+    ScrVert *a = side == 1 ? area->v1 : area->v3;
+    ScrVert *b = (side == 1) == vertical ? area->v2 : area->v4;
+    ScrEdge *edge = BKE_screen_find_edge(screen, a, b);
+    if (!edge) {
+      continue;
+    }
+    screen_geom_select_connected_edge(win, edge);
+    const int sign = side == 1 ? 1 : -1;
+    int delta = sign * (extent - want);
+    bool internal = false;
+    for (ScrArea &other : screen->areabase) {
+      if (&other == area) {
+        continue;
+      }
+      const bool lo = other.v1->flag && (vertical ? other.v2 : other.v4)->flag;
+      const bool hi = other.v3->flag && (vertical ? other.v4 : other.v2)->flag;
+      internal |= (side == 1 ? hi : lo);
+      const int room = std::max(0, coord(other.v3) - coord(other.v1) - minimum);
+      if (lo) {
+        delta = std::min(delta, room);
+      }
+      if (hi) {
+        delta = std::max(delta, -room);
+      }
+    }
+    const bool valid = internal && (saved_edge || (extent > minimum && abs(delta) > 1));
+    ED_screen_verts_iter(win, screen, v)
+    {
+      if (valid && v->flag) {
+        coord(v) += delta;
+      }
+      v->flag = 0;
+    }
+    if (valid) {
+      if (!saved_edge) {
+        IDP_ReplaceInGroup(IDP_EnsureProperties(&screen->id), IDP_NewInt(extent, key.c_str()));
+      }
+      area->flag = eScrArea_Flag((int(area->flag) & ~dock_collapse_mask) |
+                                 (saved_edge ? 0 : (side | (alternate ? 4 : 0)) << 12));
+      return true;
+    }
+  }
+  return !alternate && !saved_edge && dock_fold(win, area, true);
+}
+
+static bool dock_valid_area(const wmWindow *win, const ScrArea *area)
+{
+  if (!screen_dock_enabled(win) || !area ||
+      BLI_findindex(&WM_window_get_active_screen(win)->areabase, area) == -1 || area->global ||
+      area->spacedata.is_empty() || area->regionbase.is_empty() || !area->type)
+  {
+    return false;
+  }
+  for (const SpaceLink &sl : area->spacedata) {
+    if (sl.link_flag & SPACE_FLAG_TYPE_TEMPORARY) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/* A modal edit owns its editor regions until it commits or cancels. Check both
+ * ends of a transfer, including calls from a script or a menu during a drag. */
+static bool dock_busy(const wmWindow *win, const ScrArea *area, const wmOperator *self)
+{
+  if (G.moving) {
+    return true;
+  }
+  for (const wmEventHandler &base : win->runtime->modalhandlers) {
+    if (base.type != WM_HANDLER_TYPE_OP || (base.flag & WM_HANDLER_DO_FREE)) {
+      continue;
+    }
+    const auto &handler = reinterpret_cast<const wmEventHandler_Op &>(base);
+    if (handler.op && handler.op != self &&
+        (handler.context.area == area || handler.is_fileselect ||
+         (handler.op->type->flag & OPTYPE_BLOCKING)))
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+static void dock_discard(ScrArea *area, SpaceLink *sl)
+{
+  BLI_assert(sl != area->spacedata.first());
+  BLI_remlink(&area->spacedata, sl);
+  ListBaseT<SpaceLink> discarded = {};
+  BLI_addtail(&discarded, sl);
+  BKE_spacedata_freelist(&discarded);
+}
+
+static bool dock_duplicate(bContext *C, ScrArea *area, SpaceLink *sl, Vector<SpaceLink *> &tabs)
+{
+  SpaceType *type = BKE_spacetype_from_id(sl->spacetype);
+  if (!type || !type->duplicate || tabs.size() >= dock_max_tabs) {
+    return false;
+  }
+  SpaceLink *copy = type->duplicate(sl);
+  if (!copy) {
+    return false;
+  }
+  copy->regionbase.clear_no_delete();
+  const auto &regions = sl == area->spacedata.first() ? area->regionbase : sl->regionbase;
+  for (const ARegion &region : regions) {
+    BLI_addtail(&copy->regionbase, BKE_area_region_copy(type, &region));
+  }
+  BLI_addtail(&area->spacedata, copy);
+  tabs.insert(tabs.first_index_of(sl) + 1, copy);
+  dock_reindex(tabs);
+  screen_dock_activate(C, area, copy);
+  return true;
+}
+
+static DockTarget dock_target(wmWindow *source,
+                              const ScrArea *origin,
+                              const wmOperator *op,
+                              const int xy[2],
+                              DockAction action)
+{
+  if (action == Float) {
+    return {nullptr, nullptr, Float};
+  }
+  int local[2];
+  wmWindow *win = WM_window_find_under_cursor(source, xy, local);
+  if (!win) {
+    rcti bounds;
+    WM_window_rect_calc(source, &bounds);
+    if (!BLI_rcti_isect_pt_v(&bounds, xy)) {
+      return {nullptr, nullptr, action == Drag ? Float : Invalid};
+    }
+    return {};
+  }
+  if (screen_maya_layout_locked(win) ||
+      WM_window_get_active_workspace(win) != WM_window_get_active_workspace(source))
+  {
+    return {};
+  }
+  ScrArea *area = BKE_screen_find_area_xy(WM_window_get_active_screen(win), SPACE_TYPE_ANY, local);
+  if (!dock_valid_area(win, area) || dock_busy(win, area, op)) {
+    return {};
+  }
+  const int hit = screen_dock_strip_hit(win, area, local);
+  const rcti &r = area->totrct;
+  const int x = local[0] - r.xmin, y = r.ymax - local[1];
+  if (action == Drag) {
+    const int zone = int(40 * UI_SCALE_FAC);
+    if (hit != -2 || x + y < zone || screen_dock_collapsed(area)) {
+      action = Merge;
+    }
+    else {
+      const float dx = float(x) / std::max<int>(1, area->winx);
+      const float dy = float(y) / std::max<int>(1, area->winy);
+      const float d = std::min({dx, dy, 1 - dx, 1 - dy});
+      /* Dragging into our own content has no merge target. Undock there,
+       * preserving the original hit rules for tabs, corners and splits. */
+      if (d > 0.22f && area == origin) {
+        return {nullptr, nullptr, Float};
+      }
+      action = d > 0.22f ? Merge : d == dx ? Left : d == dy ? Top : dx > dy ? Right : Bottom;
+    }
+  }
+  if (action != Merge && (screen_dock_collapsed(area) ||
+                          (ELEM(action, Left, Right) ? area->winx < 4 * AREAMINX * UI_SCALE_FAC :
+                                                       area->winy < 4 * ED_area_headersize())))
+  {
+    return {};
+  }
+  return {win, area, action, hit};
+}
+
+/* Closing the source is deliberately last. Area joins can resize other areas
+ * or invalidate their pointers. No destination pointers are touched afterwards. */
+static void dock_close_empty(bContext *C, wmOperator *op, wmWindow *win, ScrArea *area)
+{
+  bScreen *screen = WM_window_get_active_screen(win);
+  dock_context(C, win, nullptr);
+  if (screen->areabase.is_single()) {
+    if (win->parent && win->global_areas.areabase.is_empty()) {
+      wm_window_close_request(C, CTX_wm_manager(C), win);
+      return;
+    }
+  }
+  else {
+    screen_area_close(C, op->reports, screen, area);
+  }
+  dock_refresh(win);
+}
+
+static bool dock_transfer(bContext *C,
+                          wmOperator *op,
+                          wmWindow *srcwin,
+                          ScrArea *src,
+                          Vector<SpaceLink *> tabs,
+                          SpaceLink *chosen,
+                          DockTarget to,
+                          const int xy[2])
+{
+  const std::string page = RNA_string_get(op->ptr, "page");
+  const bool panel = !page.empty();
+  if (panel &&
+      (src->spacetype != SPACE_VIEW3D ||
+       !STR_ELEM(page.c_str(), "Channel Box", "Attribute Editor", "Modeling Toolkit", "Tool")))
+  {
+    return false;
+  }
+  if (to.action == Invalid || screen_maya_layout_locked(srcwin) || screen_dock_collapsed(src)) {
+    return false;
+  }
+  /* A grip carries the group. A tab carries just that instance. */
+  const bool empty = !panel && (!chosen || tabs.size() == 1);
+  SpaceLink *activate = chosen ? chosen : src->spacedata.first();
+  if (!panel && to.area == src && to.action == Merge) {
+    if (!chosen || tabs.size() < 2 || to.slot < 0 || to.slot >= tabs.size()) {
+      return false;
+    }
+    tabs.remove(tabs.first_index_of(chosen));
+    tabs.insert(to.slot, chosen);
+    dock_reindex(tabs);
+    screen_dock_activate(C, src, chosen);
+    dock_refresh(srcwin);
+    return true;
+  }
+  if (to.area == src && empty) {
+    return false;
+  }
+  Vector<SpaceLink *> dest;
+  if (to.action == Merge) {
+    dest = screen_dock_tabs(to.area);
+    if (dest.is_empty() || dest.size() + (chosen ? 1 : tabs.size()) > dock_max_tabs) {
+      return false;
+    }
+    if (screen_dock_collapsed(to.area) && !dock_fold(to.win, to.area)) {
+      return false;
+    }
+  }
+  else if (to.action == Float) {
+    const rcti rect = {
+        xy[0],
+        xy[0] + (panel ? int(340 * UI_SCALE_FAC) : std::max<int>(src->winx, 340 * UI_SCALE_FAC)),
+        xy[1],
+        xy[1] + std::max<int>(src->winy, 240 * UI_SCALE_FAC)};
+    to.win = WM_window_open(C,
+                            nullptr,
+                            &rect,
+                            SPACE_VIEW3D,
+                            false,
+                            false,
+                            false,
+                            WIN_ALIGN_LOCATION_CENTER,
+                            nullptr,
+                            nullptr);
+    dock_context(C, srcwin, src);
+    if (!to.win) {
+      return false;
+    }
+    to.area = WM_window_get_active_screen(to.win)->areabase.first();
+  }
+  else {
+    const bool vert = ELEM(to.action, Left, Right);
+    const float fac = ELEM(to.action, Left, Bottom) ? 0.3f : 0.7f;
+    to.area = area_split(to.win,
+                         WM_window_get_active_screen(to.win),
+                         to.area,
+                         vert ? SCREEN_AXIS_V : SCREEN_AXIS_H,
+                         fac);
+    if (!to.area) {
+      return false;
+    }
+    dock_context(C, to.win, to.area);
+    ED_area_init(C, to.win, to.area);
+    dock_context(C, srcwin, src);
+  }
+
+  /* Source exit callbacks must run in the old window, before unlinking any data.
+   * Even the last-page case needs a valid area while the WM processes close. */
+  Vector<SpaceLink *> carry;
+  if (panel) {
+    SpaceType *type = BKE_spacetype_from_id(SPACE_VIEW3D);
+    activate = type->create(src, WM_window_get_active_scene(srcwin));
+    for (ARegion &region : activate->regionbase) {
+      if (region.regiontype == RGN_TYPE_UI) {
+        region.flag |= dock_page_flag;
+        region.flag &= ~RGN_FLAG_HIDDEN;
+        auto *category = MEM_new<PanelCategoryStack>(__func__);
+        STRNCPY_UTF8(category->idname, page.c_str());
+        BLI_addhead(&region.panels_category_active, category);
+      }
+    }
+    carry.append(activate);
+    ARegion *sidebar = BKE_area_find_region_type(src, RGN_TYPE_UI);
+    if (sidebar && !screen_dock_page(sidebar) && !sidebar->panels_category_active.is_empty() &&
+        page == sidebar->panels_category_active.first()->idname)
+    {
+      sidebar->flag |= RGN_FLAG_HIDDEN;
+    }
+  }
+  else if (empty) {
+    SpaceType *type = BKE_spacetype_from_id(SPACE_VIEW3D);
+    SpaceLink *fallback = type->create(src, WM_window_get_active_scene(srcwin));
+    BLI_addtail(&src->spacedata, fallback);
+    screen_dock_activate(C, src, fallback);
+    carry = tabs;
+  }
+  else {
+    const int index = tabs.first_index_of(chosen);
+    tabs.remove(index);
+    if (chosen == src->spacedata.first()) {
+      screen_dock_activate(C, src, tabs[std::min<int>(index, tabs.size() - 1)]);
+    }
+    carry.append(chosen);
+    dock_reindex(tabs);
+  }
+
+  ScrArea *dst = to.area;
+  Vector<SpaceLink *> replaced;
+  if (to.action != Merge) {
+    /* Only the temporary clone generated by area_split/window_open is discarded. */
+    for (SpaceLink &sl : dst->spacedata) {
+      replaced.append(&sl);
+    }
+    dock_set_side(dst, screen_dock_side(src));
+  }
+  int slot = to.slot >= 0 ? std::min<int>(to.slot, dest.size()) : dest.size();
+  for (SpaceLink *sl : carry) {
+    if (!panel) {
+      BLI_remlink(&src->spacedata, sl);
+    }
+    BLI_addtail(&dst->spacedata, sl);
+    dest.insert(slot++, sl);
+  }
+  if (empty) {
+    /* The placeholder at the head belongs to the source until close. All
+     * remaining inactive spaces are native editor history, not extra tabs. */
+    for (SpaceLink &sl : src->spacedata.items_mutable()) {
+      if (&sl != src->spacedata.first() && !(sl.link_flag & SPACE_FLAG_TYPE_TEMPORARY)) {
+        BLI_remlink(&src->spacedata, &sl);
+        screen_dock_rank_set(&sl, 0);
+        BLI_addtail(&dst->spacedata, &sl);
+      }
+    }
+  }
+  dock_reindex(dest);
+  dock_context(C, to.win, dst);
+  screen_dock_activate(C, dst, activate);
+  for (SpaceLink *sl : replaced) {
+    dock_discard(dst, sl);
+  }
+  dock_refresh(to.win);
+  dock_context(C, srcwin, src);
+  WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
+  if (empty) {
+    dock_close_empty(C, op, srcwin, src);
+  }
+  else {
+    dock_refresh(srcwin);
+  }
+  return true;
+}
+
+static wmOperatorStatus dock_run(
+    bContext *C, wmOperator *op, DockAction action, int index, const int xy[2], bool group)
+{
+  wmWindow *win = CTX_wm_window(C);
+  ScrArea *area = CTX_wm_area(C);
+  if (!dock_valid_area(win, area) || dock_busy(win, area, op) ||
+      (screen_maya_layout_locked(win) && action != Select))
+  {
+    return OPERATOR_CANCELLED;
+  }
+  Vector<SpaceLink *> tabs = screen_dock_tabs(area);
+  if (tabs.is_empty() || index > tabs.size()) {
+    return OPERATOR_CANCELLED;
+  }
+  SpaceLink *sl = index > 0 ? tabs[index - 1] : area->spacedata.first();
+  if (ELEM(action, Drag, Float, Merge, Left, Right, Top, Bottom)) {
+    const bool panel = RNA_string_length(op->ptr, "page") != 0;
+    const DockTarget to = dock_target(win, panel ? nullptr : area, op, xy, action);
+    return dock_transfer(C, op, win, area, tabs, group ? nullptr : sl, to, xy) ?
+               OPERATOR_FINISHED :
+               OPERATOR_CANCELLED;
+  }
+  const bool folded = screen_dock_collapsed(area);
+  if (folded && action != Toggle && !screen_maya_layout_locked(win) && !dock_fold(win, area)) {
+    return OPERATOR_CANCELLED;
+  }
+  dock_context(C, win, area);
+  switch (action) {
+    case Select:
+      screen_dock_activate(C, area, sl);
+      break;
+    case Toggle:
+      if (!dock_fold(win, area)) {
+        return OPERATOR_CANCELLED;
+      }
+      break;
+    case Duplicate:
+      if (!dock_duplicate(C, area, sl, tabs)) {
+        return OPERATOR_CANCELLED;
+      }
+      break;
+    case Close:
+      if (tabs.size() == 1) {
+        if (WM_window_get_active_screen(win)->areabase.is_single() && !win->parent) {
+          return OPERATOR_CANCELLED;
+        }
+        dock_close_empty(C, op, win, area);
+        return OPERATOR_FINISHED;
+      }
+      tabs.remove(tabs.first_index_of(sl));
+      if (sl == area->spacedata.first()) {
+        screen_dock_activate(C, area, tabs.first());
+      }
+      dock_reindex(tabs);
+      dock_discard(area, sl);
+      break;
+    case AlignTop:
+    case AlignLeft:
+    case AlignRight:
+      dock_set_side(area,
+                    action == AlignTop  ? DockSide::Top :
+                    action == AlignLeft ? DockSide::Left :
+                                          DockSide::Right);
+      break;
+    default:
+      return OPERATOR_CANCELLED;
+  }
+  dock_refresh(win);
+  WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
+  return OPERATOR_FINISHED;
+}
+
+static wmOperatorStatus dock_exec(bContext *C, wmOperator *op)
+{
+  const int xy[2] = {RNA_int_get(op->ptr, "x"), RNA_int_get(op->ptr, "y")};
+  return dock_run(C,
+                  op,
+                  DockAction(RNA_enum_get(op->ptr, "action")),
+                  RNA_int_get(op->ptr, "index"),
+                  xy,
+                  RNA_boolean_get(op->ptr, "group"));
+}
+
+static const char *dock_text(const char *en, const char *zh)
+{
+  return BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh") ? zh : en;
+}
+
+static void dock_menu(bContext *C, const wmEvent *event, int hit)
+{
+  ui::PopupMenu *pup = ui::popup_menu_begin(C, dock_text("Tabs", "选项卡"), ICON_NONE);
+  ui::Layout &layout = *ui::popup_menu_layout(pup);
+  auto item = [&](DockAction action, const char *title, int icon = ICON_NONE) {
+    PointerRNA ptr = layout.op(
+        "SCREEN_OT_axismeld_dock", title, icon, wm::OpCallContext::ExecDefault, UI_ITEM_NONE);
+    RNA_enum_set(&ptr, "action", action);
+    RNA_int_set(&ptr, "index", hit + 1);
+    RNA_boolean_set(&ptr, "group", hit == -1);
+    RNA_int_set(&ptr, "x", event->xy[0]);
+    RNA_int_set(&ptr, "y", event->xy[1]);
+  };
+  if (screen_dock_collapsed(CTX_wm_area(C))) {
+    item(Toggle, dock_text("Expand Tab Group", "展开选项卡组"));
+  }
+  else {
+    item(Duplicate, dock_text("Duplicate", "复制"), ICON_DUPLICATE);
+    item(Toggle, dock_text("Collapse Tab Group", "收拢选项卡组"));
+    item(Float, dock_text("Float", "浮动"), ICON_WINDOW);
+    layout.separator();
+    layout.label(dock_text("Tab Direction", "选项卡方向"), ICON_NONE);
+    item(AlignTop, dock_text("Top", "顶"));
+    item(AlignLeft, dock_text("Left", "左侧"));
+    item(AlignRight, dock_text("Right", "右侧"));
+    layout.separator();
+    item(Close, dock_text("Close Tab", "关闭选项卡"), ICON_X);
+  }
+  ui::popup_menu_end(C, pup);
+}
+
+struct DockDrag {
+  wmWindow *source = nullptr;
+  ScrArea *area = nullptr;
+  bScreen *screen = nullptr;
+  SpaceLink *tab = nullptr;
+  SpaceLink *active = nullptr;
+  Vector<SpaceLink *> order;
+  rcti bounds = {};
+  int start[2] = {};
+  int hit = -1;
+  bool moved = false;
+  bool panel = false;
+  wmWindow *overlay = nullptr;
+  void *callback = nullptr;
+  rctf rect = {};
+  DockAction preview = Invalid;
+};
+
+static void dock_draw_preview(const wmWindow * /*win*/, void *arg)
+{
+  const DockDrag *drag = static_cast<DockDrag *>(arg);
+  const float inner[4] = {0.06f, 0.36f, 0.73f, 0.24f};
+  const float edge[4] = {0.18f, 0.62f, 1.0f, 0.95f};
+  ui::draw_roundbox_corner_set(ui::CNR_ALL);
+  ui::draw_roundbox_4fv_ex(&drag->rect, inner, nullptr, 1, edge, 2 * UI_SCALE_FAC, 3);
+  if (drag->preview == Merge) {
+    const rctf &r = drag->rect;
+    const float size = std::min({40.0f * UI_SCALE_FAC, BLI_rctf_size_x(&r), BLI_rctf_size_y(&r)});
+    GPUVertFormat *format = immVertexFormat();
+    const uint pos = GPU_vertformat_attr_add(format, "pos", gpu::VertAttrType::SFLOAT_32_32);
+    immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
+    immUniformColor4fv(edge);
+    immBegin(GPU_PRIM_TRIS, 3);
+    immVertex2f(pos, r.xmin, r.ymax);
+    immVertex2f(pos, r.xmin, r.ymax - size);
+    immVertex2f(pos, r.xmin + size, r.ymax);
+    immEnd();
+    immUnbindProgram();
+  }
+  const char *hint = drag->preview == Merge ? dock_text("Tab", "合并选项卡") :
+                     drag->preview == Float ? dock_text("Float", "浮动") :
+                                              dock_text("Dock", "停靠");
+  const int font = ui::style_get_dpi()->widget.uifont_id;
+  BLF_size(font, 13 * UI_SCALE_FAC);
+  BLF_color4f(font, 1, 1, 1, 1);
+  BLF_position(font,
+               BLI_rctf_cent_x(&drag->rect) - BLF_width(font, hint, BLF_DRAW_STR_DUMMY_MAX) / 2,
+               BLI_rctf_cent_y(&drag->rect),
+               0);
+  BLF_draw(font, hint, BLF_DRAW_STR_DUMMY_MAX);
+}
+
+static void dock_unpreview(bContext *C, DockDrag *drag)
+{
+  if (drag->callback && BLI_findindex(&CTX_wm_manager(C)->windows, drag->overlay) != -1) {
+    WM_draw_cb_exit(drag->overlay, drag->callback);
+    WM_window_get_active_screen(drag->overlay)->do_draw = true;
+  }
+  drag->callback = nullptr;
+  drag->overlay = nullptr;
+}
+
+static void dock_preview(bContext *C, wmOperator *op, DockDrag *drag, const wmEvent *event)
+{
+  const DockTarget to = dock_target(drag->source,
+                                    drag->panel ? nullptr : drag->area,
+                                    op,
+                                    event->xy,
+                                    event->modifier & KM_SHIFT ? Float : Drag);
+  const bool same = !drag->panel && to.area == drag->area;
+  const bool invalid = to.action == Invalid || screen_maya_layout_locked(drag->source) ||
+                       (same && (!drag->tab || screen_dock_tabs(drag->area).size() < 2 ||
+                                 (to.action == Merge && to.slot < 0)));
+  wmWindow *overlay = invalid ? nullptr : (to.win ? to.win : drag->source);
+  if (overlay != drag->overlay) {
+    dock_unpreview(C, drag);
+  }
+  WM_cursor_modal_set(drag->source, invalid ? WM_CURSOR_STOP : WM_CURSOR_SWAP_AREA);
+  if (!overlay) {
+    return;
+  }
+  drag->overlay = overlay;
+  drag->preview = to.action;
+  rctf &r = drag->rect;
+  BLI_rctf_rcti_copy(&r, to.area ? &to.area->totrct : &drag->area->totrct);
+  const float w = BLI_rctf_size_x(&r), h = BLI_rctf_size_y(&r);
+  switch (to.action) {
+    case Left:
+      r.xmax = r.xmin + 0.3f * w;
+      break;
+    case Right:
+      r.xmin = r.xmax - 0.3f * w;
+      break;
+    case Top:
+      r.ymin = r.ymax - 0.3f * h;
+      break;
+    case Bottom:
+      r.ymax = r.ymin + 0.3f * h;
+      break;
+    default:
+      break;
+  }
+  if (!drag->callback) {
+    drag->callback = WM_draw_cb_activate(overlay, dock_draw_preview, drag);
+  }
+  WM_window_get_active_screen(overlay)->do_draw = true;
+}
+
+static void dock_cancel(bContext *C, wmOperator *op)
+{
+  DockDrag *drag = static_cast<DockDrag *>(op->customdata);
+  if (drag) {
+    dock_unpreview(C, drag);
+    if (drag->moved && BLI_findindex(&CTX_wm_manager(C)->windows, drag->source) != -1) {
+      WM_cursor_modal_restore(drag->source);
+    }
+    MEM_delete(drag);
+    op->customdata = nullptr;
+  }
+}
+
+static wmOperatorStatus dock_modal(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  DockDrag *drag = static_cast<DockDrag *>(op->customdata);
+  if (ELEM(event->type, EVT_ESCKEY, RIGHTMOUSE, WINDEACTIVATE) ||
+      CTX_wm_window(C) != drag->source || CTX_wm_screen(C) != drag->screen ||
+      !dock_valid_area(drag->source, drag->area) || dock_busy(drag->source, drag->area, op) ||
+      !BLI_rcti_compare(&drag->bounds, &drag->area->totrct) ||
+      drag->active != drag->area->spacedata.first() || drag->order != screen_dock_tabs(drag->area))
+  {
+    dock_cancel(C, op);
+    return OPERATOR_CANCELLED;
+  }
+  if (ELEM(event->type, MOUSEMOVE, LEFTMOUSE)) {
+    drag->moved |= len_manhattan_v2v2_int(event->xy, drag->start) > WM_event_drag_threshold(event);
+    if (event->type == LEFTMOUSE && event->val == KM_RELEASE) {
+      if (drag->panel && !drag->moved) {
+        ARegion *sidebar = BKE_area_find_region_type(drag->area, RGN_TYPE_UI);
+        if (sidebar) {
+          const std::string page = RNA_string_get(op->ptr, "page");
+          ui::dock_select_category(C, sidebar, page.c_str());
+        }
+        dock_cancel(C, op);
+        return OPERATOR_FINISHED;
+      }
+      const bool repeated = drag->tab && drag->tab == drag->area->spacedata.first() &&
+                            !screen_dock_collapsed(drag->area) &&
+                            !screen_maya_layout_locked(drag->source);
+      const DockAction action = drag->moved ? (event->modifier & KM_SHIFT ? Float : Drag) :
+                                              (repeated ? Toggle : Select);
+      const int hit = drag->hit;
+      dock_context(C, drag->source, drag->area);
+      dock_cancel(C, op);
+      return dock_run(
+          C, op, action, hit + 1, event->xy, hit == -1 && !RNA_string_length(op->ptr, "page"));
+    }
+    if (drag->moved) {
+      dock_preview(C, op, drag, event);
+    }
+  }
+  return OPERATOR_RUNNING_MODAL;
+}
+
+static wmOperatorStatus dock_invoke(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  if (RNA_enum_get(op->ptr, "action") != Drag) {
+    return dock_exec(C, op);
+  }
+  wmWindow *win = CTX_wm_window(C);
+  ScrArea *area = CTX_wm_area(C);
+  if (!dock_valid_area(win, area) || dock_busy(win, area, op)) {
+    return OPERATOR_PASS_THROUGH;
+  }
+  const bool panel = RNA_string_length(op->ptr, "page") != 0;
+  const int hit = panel ? -1 : screen_dock_strip_hit(win, area, event->xy);
+  const Vector<SpaceLink *> tabs = screen_dock_tabs(area);
+  if (hit < -1 || tabs.is_empty() || hit >= tabs.size()) {
+    return OPERATOR_PASS_THROUGH;
+  }
+  if (event->type == RIGHTMOUSE) {
+    if (!screen_maya_layout_locked(win)) {
+      dock_menu(C, event, hit);
+    }
+    return OPERATOR_FINISHED;
+  }
+  DockDrag *drag = MEM_new<DockDrag>(__func__);
+  drag->source = win;
+  drag->screen = CTX_wm_screen(C);
+  drag->area = area;
+  /* Modal code elsewhere may replace an editor without deleting its area.
+   * A stale numeric slot must never pick up a different editor on release. */
+  drag->active = area->spacedata.first();
+  drag->bounds = area->totrct;
+  drag->order = tabs;
+  drag->hit = hit;
+  drag->tab = hit == -1 ? nullptr : tabs[hit];
+  drag->panel = panel;
+  if (panel) {
+    drag->start[0] = RNA_int_get(op->ptr, "x");
+    drag->start[1] = RNA_int_get(op->ptr, "y");
+  }
+  else {
+    copy_v2_v2_int(drag->start, event->xy);
+  }
+  op->customdata = drag;
+  WM_event_add_modal_handler(C, op);
+  return OPERATOR_RUNNING_MODAL;
+}
+
+}  // namespace
+
+void SCREEN_OT_axismeld_dock(wmOperatorType *ot)
+{
+  static const EnumPropertyItem actions[] = {
+      {Drag, "DRAG", 0, "Drag", ""},
+      {Select, "SELECT", 0, "Select", ""},
+      {Float, "FLOAT", 0, "Float", ""},
+      {Merge, "MERGE", 0, "Merge", ""},
+      {Left, "LEFT", 0, "Dock Left", ""},
+      {Right, "RIGHT", 0, "Dock Right", ""},
+      {Top, "TOP", 0, "Dock Top", ""},
+      {Bottom, "BOTTOM", 0, "Dock Bottom", ""},
+      {Duplicate, "DUPLICATE", 0, "Duplicate", ""},
+      {Close, "CLOSE", 0, "Close", ""},
+      {Toggle, "TOGGLE", 0, "Collapse or Expand", ""},
+      {AlignTop, "ALIGN_TOP", 0, "Top", ""},
+      {AlignLeft, "ALIGN_LEFT", 0, "Left", ""},
+      {AlignRight, "ALIGN_RIGHT", 0, "Right", ""},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  ot->name = "Dock Editor";
+  ot->idname = "SCREEN_OT_axismeld_dock";
+  ot->description = "Move an editor tab or its group in the Maya workspace";
+  ot->invoke = dock_invoke;
+  ot->exec = dock_exec;
+  ot->modal = dock_modal;
+  ot->cancel = dock_cancel;
+  ot->flag = OPTYPE_INTERNAL;
+  RNA_def_enum(ot->srna, "action", actions, Drag, "Action", "");
+  RNA_def_string(ot->srna, "page", nullptr, 64, "Sidebar Category", "");
+  RNA_def_boolean(ot->srna, "group", false, "Whole Group", "");
+  RNA_def_int(
+      ot->srna, "index", 0, 0, dock_max_tabs, "Tab", "Zero for the active tab", 0, dock_max_tabs);
+  RNA_def_int(ot->srna, "x", 0, INT_MIN, INT_MAX, "X", "", INT_MIN, INT_MAX);
+  RNA_def_int(ot->srna, "y", 0, INT_MIN, INT_MAX, "Y", "", INT_MIN, INT_MAX);
+}
+
+}  // namespace blender
