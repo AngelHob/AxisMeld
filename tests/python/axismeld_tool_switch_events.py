@@ -19,8 +19,8 @@ assert not bpy.data.filepath and not bpy.app.background
 bpy.context.preferences.view.show_splash = False
 
 TOOLS = {'Q': 'select_box', 'W': 'move', 'E': 'rotate', 'R': 'scale', 'X': 'knife'}
-# Temporary keys invoke only the starting operator. All changes of tool use the
-# real preset and the actual modal handlers, with no scripted confirmation.
+# These keys invoke only the starting operator. Tool changes go through the
+# live preset or an explicit user binding, with no scripted confirmation.
 START = {'F13': 'transform.translate', 'F14': 'transform.rotate', 'F15': 'transform.resize',
          'F16': 'mesh.bevel', 'F17': 'mesh.inset', 'F18': 'mesh.extrude_region_move',
          'F19': 'mesh.loopcut_slide', 'F20': 'transform.vert_slide', 'F21': 'transform.edge_slide',
@@ -135,10 +135,15 @@ def suite():
                     return
         raise AssertionError(f'{tool}: no selectable manipulator handle')
 
-    def drag_switch(button, source, dest):
+    def drag_switch(button, source, dest, *, hold=False, cancel=False):
         tool = TOOLS[source]
+        key = dest.removeprefix('Shift+')
+        mods = {'shift': True} if key != dest else {}
+        target = 'builtin.select_lasso' if dest == 'Shift+F18' else 'builtin.' + TOOLS[dest]
+        label = (button, tool, dest, 'hold' if hold else 'cancel' if cancel else 'tap')
         yield from tap(source)
-        assert current() == 'builtin.' + tool
+        original = current()
+        assert original == 'builtin.' + tool and not owners(), label
         before = checkpoint('switch from ' + tool)
         yield from find_handle(tool)
         if button == 'MIDDLEMOUSE':
@@ -153,23 +158,83 @@ def suite():
             yield
         yield from wait()
         preview = state()
-        assert preview != before, (button, tool, 'no preview')
-        yield from tap(dest)
-        assert current() == 'builtin.' + TOOLS[dest] and state() == preview, (button, tool, 'key')
+        modal = owners()
+        assert preview != before and len(modal) == 1 and modal[0].startswith('TRANSFORM_OT_'), (label, modal)
+        event(key, **mods, **({'unicode': key.lower()} if len(key) == 1 else {}))
+        yield from wait(3)
+        assert current() == original and owners() == modal and state() == preview, (label, 'press', current(), owners())
+        if not hold:
+            event(key, 'RELEASE', **mods)
+            yield from wait(2)
+            assert current() == original and owners() == modal and state() == preview, (label, 'key up')
+        # A frozen final preview can look correct even if the drag ended early.
+        yield from move(x - center[0] + 117, y - center[1] + 39)
+        final = state()
+        assert final not in (preview, before) and owners() == modal and current() == original, (label, 'continued drag')
+        if cancel:
+            yield from tap('ESC')
+            assert state() == before and not owners(), (label, 'Esc')
         event(button, 'RELEASE')
         yield from wait()
-        assert current() == 'builtin.' + TOOLS[dest] and state() == preview, (button, tool, 'release')
+        assert not owners() and current() == original and state() == (before if cancel else final), (label, 'mouse up')
+        if cancel:
+            print('PASS', *label, 'Esc restored the original transform', flush=True)
+            return
+        if hold:
+            event(key, 'RELEASE')
+            yield from wait()
+            assert not owners() and current() == original and state() == final, (label, 'late key up')
+            # A fresh held Q must own the next blank click, keeping the selection.
+            yield from move(-235, -152)
+            event(key, unicode=key.lower())
+            yield from wait()
+            assert owners() == ['VIEW3D_OT_axismeld_hotbox'] and current() == target, (label, owners())
+            yield from tap('LEFTMOUSE')
+            assert owners() == ['VIEW3D_OT_axismeld_hotbox'] and bpy.context.active_object.select_get(), label
+            event(key, 'RELEASE')
+            yield from wait()
+        else:
+            yield from tap(key, **mods)
+        assert not owners() and current() == target and state() == final, (label, 'fresh key', current(), owners())
         yield from tap('Z', ctrl=True)
-        assert state() == before, (button, tool, 'undo')
-        print('PASS', button, tool, '->', dest, 'before release and undone once', flush=True)
+        assert state() == before and bpy.context.active_object.select_get(), (label, 'undo')
+        print('PASS', *label, 'continued, switched after release and undone once', flush=True)
 
     yield from wait(12)
     area.spaces.active.show_gizmo = True
     for button in ('LEFTMOUSE', 'MIDDLEMOUSE'):
         for source, dest in [('W', 'E'), ('E', 'R'), ('R', 'Q')]:
             yield from drag_switch(button, source, dest)
+        yield from drag_switch(button, 'W', 'Q', hold=True)
+    yield from drag_switch('LEFTMOUSE', 'E', 'W', cancel=True)
+    # A user-defined tool shortcut must obey the same drag boundary as the preset.
+    user_items = wm.keyconfigs.user.keymaps['3D View'].keymap_items
+    binding = user_items.new('wm.tool_set_by_id', 'F18', 'PRESS', shift=True)
+    binding.properties.name = 'builtin.select_lasso'
+    wm.keyconfigs.update()
+    yield from drag_switch('LEFTMOUSE', 'W', 'Shift+F18')
     area.spaces.active.show_gizmo = False
     yield from wait()
+    # Non-keymap invocation can inherit a mouse release from the window's event state.
+    # Even with release confirmation enabled there is no drag to keep alive here.
+    for option in (None, True, False):
+        yield from tap('W')
+        yield from move(-250, -137)
+        yield from tap('LEFTMOUSE')
+        with override():
+            obj = bpy.data.objects['Cube']
+            obj.select_set(True)
+            bpy.context.view_layer.objects.active = obj
+        label = 'after mouse release, release_confirm=' + str(option)
+        before = checkpoint(label)
+        with override():
+            settings = {} if option is None else {'release_confirm': option}
+            assert bpy.ops.transform.translate('INVOKE_REGION_WIN', **settings) == {'RUNNING_MODAL'}
+        yield from wait()
+        yield from move(-154, -83)
+        assert owners() == ['TRANSFORM_OT_translate'], (label, owners())
+        yield from finish('Q', before, label)
+
     for key, dest in [('Shift+F13', 'W'), ('F14', 'Q'), ('F13', 'R'), ('F15', 'W'), ('F13', 'E')]:
         label = 'object ' + START[key]
         before = checkpoint(label)

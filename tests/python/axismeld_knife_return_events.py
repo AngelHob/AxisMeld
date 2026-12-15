@@ -237,6 +237,31 @@ def suite():
     print('PASS held Q ring, idle, single point, local undo and Esc leave no empty Undo', flush=True)
 
     yield from activate()
+    # A confirmed cut below an empty confirmation must remain the very next undo.
+    yield from stroke()
+    yield from tap('NUMPAD_ENTER')
+    expect('knife')
+    check_split()
+    split = state()
+    for case, key in (('one-point', 'RET'), ('one-point', 'NUMPAD_ENTER'),
+                      ('undone', 'RET')):
+        yield from activate()
+        if case == 'one-point':
+            yield from click(-2, 1)
+            yield from move(2, 1)
+        else:
+            yield from stroke(y=1)
+            yield from tap('Z', ctrl=True)
+            expect('knife', KNIFE)
+        yield from tap(key)
+        expect('knife')
+        assert state() == split, (case, key, state())
+        yield from tap('Q')
+        expect('select_box')
+    yield from undo()
+    print('PASS Enter and keypad Enter skip empty cuts but keep a committed segment', flush=True)
+
+    yield from activate()
     # Start at a corner so two adjacent reference edges are available.
     yield from click(-2, -2)
     yield from move(1, .5)

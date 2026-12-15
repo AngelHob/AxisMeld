@@ -60,6 +60,7 @@
 
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
+#include "DNA_userdef_types.h"
 
 #include "UI_interface.hh"
 #include "UI_resources.hh"
@@ -4294,7 +4295,12 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
 
   /* Handle modal keymap. */
   if (event->type == EVT_MODAL_MAP) {
-    switch (event->val) {
+    /* A snapped start point populates the vertex cache without cutting the mesh.
+     * Manual confirmation and a tool switch must leave the same undo history. */
+    const bool empty_confirm = event->val == KNF_MODAL_CONFIRM &&
+                               STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+                               !knife_has_cut_segment(kcd);
+    switch (empty_confirm ? KNF_MODAL_CANCEL : event->val) {
       case KNF_MODAL_CANCEL:
         /* finish */
         ED_region_tag_redraw(kcd->region);

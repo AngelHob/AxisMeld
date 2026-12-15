@@ -540,6 +540,23 @@ static wmOperatorStatus transform_exec(bContext *C, wmOperator *op)
   return OPERATOR_FINISHED;
 }
 
+template<bool MouseDown>
+static wmToolHandoff transform_tool_handoff(wmOperator *step, int /*modal_action*/)
+{
+  const auto &data = *static_cast<const TransInfo *>(step->customdata);
+  if (data.spacetype != SPACE_VIEW3D ||
+      (data.options & (CTX_CAMERA | CTX_CURSOR | CTX_TEXTURE_SPACE)) ||
+      (data.modifiers & MOD_EDIT_SNAP_SOURCE) || ED_numinput_is_editing_expression(data.num))
+  {
+    return wmToolHandoff::Keep;
+  }
+  if (MouseDown && (data.flag & T_RELEASE_CONFIRM) && ELEM(data.launch_event, LEFTMOUSE, MIDDLEMOUSE))
+  {
+    return wmToolHandoff::Consume;
+  }
+  return wmToolHandoff::Confirm;
+}
+
 static wmOperatorStatus transform_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   if (!transformops_data(C, op, event)) {
@@ -552,18 +569,12 @@ static wmOperatorStatus transform_invoke(bContext *C, wmOperator *op, const wmEv
     return transform_exec(C, op);
   }
 
-  /* Add temp handler. */
-  WM_modal_tool_handoff_set(
-      WM_event_add_modal_handler(C, op), [](wmOperator *step, int) {
-        const auto &data = *static_cast<const TransInfo *>(step->customdata);
-        if (data.spacetype != SPACE_VIEW3D ||
-            (data.options & (CTX_CAMERA | CTX_CURSOR | CTX_TEXTURE_SPACE)) ||
-            (data.modifiers & MOD_EDIT_SNAP_SOURCE) || ED_numinput_is_editing_expression(data.num))
-        {
-          return wmToolHandoff::Keep;
-        }
-        return wmToolHandoff::Confirm;
-      });
+  /* Menu invocation can inherit a mouse release. The button type and release-confirm
+   * preference alone do not tell us whether a drag is still in progress. */
+  const bool mouse_down = event && WM_event_is_mouse_drag_or_press(event);
+  WM_modal_tool_handoff_set(WM_event_add_modal_handler(C, op),
+                            mouse_down ? transform_tool_handoff<true> :
+                                         transform_tool_handoff<false>);
 
   /* Use when modal input has some transformation to begin with. */
   TransInfo *t = static_cast<TransInfo *>(op->customdata);

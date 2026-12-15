@@ -1,5 +1,11 @@
 # AxisMeld 修改日志
 
+## 2026-12-15 · 松开手柄后切换工具
+
+- [使用说明](development/2026-12-15-windows-pilot.md) · [两端对照](development/2026-12-15-drag-keys.md)。拖动操纵器时点按或长按工具键，继续原来的变换。左键和中键都在松手时确认，不补切。松手后重新按键可切换或打开工具菜单。
+- 保留菜单或键盘启动的待确认编辑直接按工具键提交。区分从菜单释放鼠标和真正拖动。多切割单点和撤回全部切线后的手动回车不再新增空撤销。
+- Maya 2026.2 和本版 72 组拖动时序对照通过。从真实标题栏启动移动、旋转和缩放，按 Q 保留变换，单步撤销恢复。新增 DK-01～06 待人工测试。
+
 ## 2026-12-15 · 先确认，再切换工具
 
 - [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-handoff-preview) · [验收记录](compatibility/2026-12-15-tool-handoff-acceptance.md) · [源码与校验值](compatibility/2026-12-15-tool-handoff-preview-snapshot.json) · [Maya 对照](compatibility/2026-12-15-maya-tool-comparison.md)。重新编译后通过 440 项 Python、152 项原生、31 项后台 RNA 及 17 组窗口检查。公开回读复测 5 组交互及定时恢复。手柄松开后两边切换一致，拖动中的点按及单点切割存在差异。

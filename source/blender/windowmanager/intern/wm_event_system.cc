@@ -2615,7 +2615,10 @@ static wmToolHandoff wm_event_tool_handoff(bContext *C,
   const Action action = handler->tool_handoff ?
                             handler->tool_handoff(op, mapped ? mapped->propvalue : -1) :
                             Action::Confirm;
-  if (action == Action::Keep || (action == Action::Confirm && op->next)) {
+  if (ELEM(action, Action::Keep, Action::Consume)) {
+    return action;
+  }
+  if (action == Action::Confirm && op->next) {
     return Action::Keep;
   }
 
@@ -2834,7 +2837,14 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
       }
 
       /* Warning, after this call all context data and 'event' may be freed. see check below. */
-      retval = ot->modal(C, op, handoff == wmToolHandoff::Keep ? event : &finish);
+      /* A release-confirm drag owns its input until mouse-up. Do not let the tool key
+       * turn into an old modal action (e.g. R for trackball) or a deferred switch. */
+      if (handoff == wmToolHandoff::Consume) {
+        retval = OPERATOR_RUNNING_MODAL;
+      }
+      else {
+        retval = ot->modal(C, op, handoff == wmToolHandoff::Keep ? event : &finish);
+      }
       OPERATOR_RETVAL_CHECK(retval);
 
       if (ot->flag & OPTYPE_UNDO && CTX_wm_manager(C) == wm) {
