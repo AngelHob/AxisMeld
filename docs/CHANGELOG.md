@@ -1,5 +1,12 @@
 # AxisMeld 修改日志
 
+## 2026-12-15 · 视窗最大化、专注模式与生产试用
+
+- [试用指南与速查](development/2026-12-15-windows-pilot.md) · [交互设计](development/2026-12-15-panel-display.md)。Maya 键位下，Shift＋空格最大化当前 3D 视窗，Ctrl＋空格进入专注，原键还原。两种状态互斥。保留资产架和原生退出入口。输入文字时保留空格。
+- 修复同帧轻按普通空格误启动播放，以及专注保存后重开时顶部工具标题栏意外显示。重编 Windows 原生程序。公开包默认 Blender 键位不变。
+- 验证旧版偏好和场景、网格及 UV 修改、撤销重做、备份和对象模式定时恢复。对 22 种视窗模式做原生菜单静态对照。新增 PD-01～09，保留已有人工结果。
+- [键位审计](compatibility/current-input-audit.md)现有 66 条带默认键的命令、68 项输入，185 张受保护键图通过检查。仍须用项目副本核对个人设备、扩展和实际交付流程。
+
 ## 2026-12-15 · Ctrl＋A 切换属性和通道
 
 - [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-attribute-channel-preview) · [验收记录](compatibility/2026-12-15-attribute-channel-acceptance.md) · [源码与校验值](compatibility/2026-12-15-attribute-channel-preview-snapshot.json)。431 项 Python、28 项 Blender 后台 RNA 和 8 组窗口回归通过。公开下载副本通过三组复测。

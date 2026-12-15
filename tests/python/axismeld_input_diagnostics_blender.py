@@ -45,6 +45,14 @@ class InputDiagnosticsRNA(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertIn('selection.convert_vert', rows[0])
 
+    def test_modified_space_does_not_overlap_hotbox_or_other_editors(self):
+        self.add('Mesh', 'SPACE', shift=True)
+        self.add('3D View', 'SPACE', ctrl=True)
+        self.add('Text', 'SPACE', ctrl=True)
+        rows = audit.addon_conflicts(self.config, audit.baseline_bindings())
+        self.assertCountEqual(rows, ['Addon Mesh: wm.search_menu overlaps view.maximize_panel',
+                                     'Addon 3D View: wm.search_menu overlaps view.focus_panel'])
+
     def test_real_file_loader_matches_python_artifact(self):
         report = audit.build_report()
         expected = json.loads(audit.OUTPUT.with_suffix('.json').read_text(encoding='utf-8'))

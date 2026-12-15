@@ -13,6 +13,7 @@ from .modeling_registry import SPECS as MODELING_SPECS
 PRESET_NAME = 'AxisMeld_Maya_2026'
 _MENU_SET_KEYS = {'MODELING': 'F2', 'RIGGING': 'F3', 'ANIMATION': 'F4', 'FX': 'F5', 'RENDERING': 'F6'}
 MENU_SET_COMMANDS = MappingProxyType({'view.menu_set_' + key.lower(): key for key in _MENU_SET_KEYS})
+PANEL_DISPLAY_COMMANDS = frozenset({'view.maximize_panel', 'view.focus_panel'})
 SOURCE_URL = ('https://help.autodesk.com/cloudhelp/2026/ENU/Maya-KeyboardShortcuts/files/'
               'GUID-30CACC9D-8FBE-4B85-8A8F-C5ADF32DDD4E.htm')
 
@@ -104,6 +105,10 @@ COMMANDS = MappingProxyType({command.id: command for command in (
       for identifier, key in MENU_SET_COMMANDS.items()),
     Command('hotbox.open', 'View Hotbox', 'SPACE',
             difference='Hold opens the main hotbox with configurable center mouse menus (Views by default); tap toggles single/quad view.'),
+    Command('view.maximize_panel', 'Maximize Panel', 'SPACE', shift=True,
+            difference='Maximize the current 3D View area with its panels. Press again to restore.'),
+    Command('view.focus_panel', 'Focus Panel', 'SPACE', ctrl=True,
+            difference='Hide surrounding panels in the current 3D View without changing the OS window. Press again to restore.'),
     Command('view.toggle_quad', 'Toggle Single / Quad View',
             difference='Uses AxisMeld session view slots; hidden slots are not saved across restart.'),
     Command(TOOL_SETTINGS, 'Tool Settings',

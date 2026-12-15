@@ -96,14 +96,28 @@ class KeymapUILabelTests(unittest.TestCase):
         item = self.item()
         menu_set = self.item(operator='axismeld.menu_set', key='F2')
         swap = self.item(operator='axismeld.swap_attribute_channel', key='A', ctrl=True)
+        panel = self.item(operator='axismeld.panel_display', key='SPACE', shift=True)
         self.assertEqual(item.name, 'AxisMeld Workflow Command')
         for command in COMMANDS.values():
             with self.subTest(command=command.id):
                 entry = menu_set if command.id in MENU_SET_COMMANDS else item
                 if command.id == 'view.swap_attribute_channel':
                     entry = swap
+                if command.id in {'view.maximize_panel', 'view.focus_panel'}:
+                    entry = panel
                 entry.properties.command = command.id
                 self.assertIn(command.label, self.draw(entry).labels())
+
+    def test_panel_display_search_separates_modifiers_from_plain_space(self):
+        zoom = self.item('view.maximize_panel', operator='axismeld.panel_display', key='SPACE', shift=True)
+        focus = self.item('view.focus_panel', operator='axismeld.panel_display', key='SPACE', ctrl=True)
+        self.item('hotbox.open', key='SPACE')
+        self.assertEqual(self.filtered('maximize panel')[1], [zoom])
+        self.assertEqual(self.filtered('focus panel')[1], [focus])
+        self.assertEqual(self.filtered('shift space', 'KEY')[1], [zoom])
+        self.assertEqual(self.filtered('ctrl space', 'KEY')[1], [focus])
+        zoom.properties.command = 'hotbox.open'
+        self.assertEqual(keymap_ui._keymap_item_name(zoom), zoom.name)
 
     def test_attribute_channel_and_bone_selection_are_searchable(self):
         swap = self.item('view.swap_attribute_channel', operator='axismeld.swap_attribute_channel', key='A', ctrl=True)

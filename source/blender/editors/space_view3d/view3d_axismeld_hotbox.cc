@@ -1212,6 +1212,17 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   const bool conversion = tool_root == "context.convert";
   const bool history = tool_root == history_root;
   const bool direct_context = RNA_boolean_get(op->ptr, "direct_context");
+  if (RNA_boolean_get(op->ptr, "use_trigger_event")) {
+    /* A nested Python invoke reads the latest window state, which can already hold the
+     * release or a later key. The dispatcher keeps the current press at the queue head. */
+    const wmEvent *trigger = CTX_wm_window(C)->runtime->event_queue.first();
+    if (!tool_root.empty() || direct_context || !trigger || !ISKEYBOARD(trigger->type) ||
+        trigger->val != KM_PRESS || (trigger->flag & WM_EVENT_IS_REPEAT))
+    {
+      return OPERATOR_CANCELLED;
+    }
+    event = trigger;
+  }
   const bool direct = component || creation || modeling || direct_context;
   if ((conversion && !direct_context) || (direct_context && !conversion &&
       tool_root != "tools.select" && tool_root != "tools.move" &&
@@ -1955,6 +1966,12 @@ void VIEW3D_OT_axismeld_hotbox(wmOperatorType *ot)
                         0,
                         "Tool Menu",
                         "Registered tool root, armed until left mouse press");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna,
+                         "use_trigger_event",
+                         false,
+                         "Use Trigger Event",
+                         "Use the key press currently being handled for the main hotbox");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_boolean(ot->srna, "direct_context", false, "Direct Context",
                         "Open the current tool or conversion menu on its initiating mouse press");

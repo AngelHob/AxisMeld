@@ -22,6 +22,16 @@ def profile(**bindings):
 
 
 class ProfilesTest(unittest.TestCase):
+    def test_panel_shortcuts_do_not_take_the_plain_hotbox_key(self):
+        bindings = baseline_bindings()
+        for command, ctrl, shift in (('hotbox.open', False, False), ('view.maximize_panel', False, True),
+                                     ('view.focus_panel', True, False)):
+            self.assertEqual(bindings[command], {'type': 'SPACE', 'value': 'PRESS', 'ctrl': ctrl, 'shift': shift,
+                                                  'alt': False, 'oskey': False})
+        resolved = resolve_profiles([('user', profile(**{'view.focus_panel': {'type': 'SPACE'}}))])
+        self.assertEqual(resolved.bindings, bindings)
+        self.assertIn('hotbox.open', resolved.diagnostics[0])
+
     def test_attribute_channel_input_uses_its_own_modifier_combination(self):
         bindings = baseline_bindings()
         for command, ctrl, shift in (('view.frame_all', False, False), ('display.frame_all_panes', False, True),
@@ -157,6 +167,23 @@ class ProfilesTest(unittest.TestCase):
 
 
 class KeymapTest(unittest.TestCase):
+    def test_panel_rebinds_and_disables_keep_the_generic_asset_shelf_fallback(self):
+        shelf = ('wm.context_toggle', {'type': 'SPACE', 'value': 'PRESS', 'shift': True},
+                 {'properties': [('data_path', 'space_data.show_region_asset_shelf')]})
+        base = [('3D View Generic', {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'}, {'items': [shelf]})]
+        original = generate_keymaps(base, baseline_bindings())
+        self.assertEqual(original[0][2]['items'][2:], [shelf])
+        rebound = resolve_profiles([('user', profile(**{
+            'view.maximize_panel': {'type': 'F14'}, 'view.focus_panel': None}))])
+        self.assertEqual(rebound.diagnostics, [])
+        for data in (base, original):
+            updated = generate_keymaps(data, rebound.bindings)
+            self.assertEqual(updated[0][2]['items'], [
+                ('axismeld.panel_display', rebound.bindings['view.maximize_panel'],
+                 {'properties': [('command', 'view.maximize_panel')]}), shelf])
+            self.assertEqual(updated[1], original[1])
+        self.assertEqual(base[0][2]['items'], [shelf])
+
     def test_menu_set_ownership_stays_in_the_view_window(self):
         native = ('wm.example', {'type': 'F2', 'value': 'PRESS'}, None)
         base = [(name, {'space_type': space, 'region_type': region}, {'items': [native]})
@@ -267,6 +294,13 @@ class KeymapTest(unittest.TestCase):
 
 
 class AddonConflictTest(unittest.TestCase):
+    def test_panel_shortcuts_report_overlapping_view_maps_only(self):
+        for name in ('3D View Generic', '3D View', 'Object Mode', 'Mesh', 'Armature', 'Pose', 'Curve', 'Lattice'):
+            item = self.addon(name, {'type': 'SPACE', 'shift': True})
+            self.assertEqual(addon_conflicts(item, baseline_bindings()),
+                             [f'Addon {name}: addon.example overlaps view.maximize_panel'])
+        self.assertEqual(addon_conflicts(self.addon('Text', {'type': 'SPACE', 'ctrl': True}), baseline_bindings()), [])
+
     def test_armature_profiles_share_only_the_two_targeted_chords(self):
         for keymap in ('Armature', 'Pose', 'Mesh', 'Object Mode'):
             for shift, command in ((False, 'view.swap_attribute_channel'), (True, 'selection.select_all')):

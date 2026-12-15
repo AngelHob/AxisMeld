@@ -5048,6 +5048,14 @@ void blo_do_versions_280(FileData *fd, Library * /*lib*/, Main *bmain)
             region->flag |= RGN_FLAG_HIDDEN | RGN_FLAG_HIDDEN_BY_USER;
           }
           if (region != nullptr) {
+            /* Focus Mode temporarily hides the active 3D View's tool header. Both the
+             * original layout and its single-area replacement are marked SCREENFULL. */
+            if (screen.state == SCREENFULL && screen.areabase.is_single() &&
+                sl.spacetype == SPACE_VIEW3D && &sl == area.spacedata.first_ &&
+                (region->flag & RGN_FLAG_HIDDEN) && !(region->flag & RGN_FLAG_HIDDEN_BY_USER))
+            {
+              continue;
+            }
             SET_FLAG_FROM_TEST(
                 region->flag, region->flag & RGN_FLAG_HIDDEN_BY_USER, RGN_FLAG_HIDDEN);
           }

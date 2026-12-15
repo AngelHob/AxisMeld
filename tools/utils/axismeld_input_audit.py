@@ -40,7 +40,8 @@ MODE_MAPS = {'OBJECT': 'Object Mode', 'EDIT_MESH': 'Mesh', 'EDIT_CURVE': 'Curve'
 AUDIT_MAPS = {'Object Mode', 'Mesh', 'Armature', 'Pose', 'Curve', 'Lattice', 'Object Non-modal',
               '3D View', '3D View Generic', 'AxisMeld Hotbox', 'Window', 'Screen', 'Frames'}
 SEMANTIC_OPERATORS = {'axismeld.command', 'axismeld.menu_set', 'axismeld.swap_attribute_channel',
-                      'axismeld.select_all_bones'}
+                      'axismeld.select_all_bones', 'axismeld.panel_display'}
+PANEL_INPUTS = {'view.maximize_panel', 'view.focus_panel'}
 FOUR_MODE_INPUTS = {'view.swap_attribute_channel', 'selection.select_all'}
 KEY_LABELS = {'SPACE': 'Space', 'LEFTMOUSE': 'LMB', 'MIDDLEMOUSE': 'MMB', 'RIGHTMOUSE': 'RMB',
               'DEL': 'Delete', 'PERIOD': '.', 'COMMA': ',', 'ONE': '1', 'TWO': '2', 'THREE': '3',
@@ -111,6 +112,8 @@ def input_label(event):
 
 
 def targets(command):
+    if command in PANEL_INPUTS:
+        return ['3D View Generic']
     if command in FOUR_MODE_INPUTS:
         return ['Armature', 'Mesh', 'Object Mode', 'Pose']
     if command == 'hotbox.open':
@@ -150,6 +153,8 @@ def references_for(command, reference, input_reference):
 
 
 def interaction(command):
+    if command in PANEL_INPUTS:
+        return 'PRESS in the 3D View toggles the matching display mode. Plain Space still belongs to the view hotbox.'
     if command == 'view.swap_attribute_channel':
         return 'Ctrl+A switches Properties and the Item sidebar in Object, Mesh Edit, Armature Edit and Pose.'
     if command == 'selection.select_all':
@@ -197,7 +202,9 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
                 observed.append((identifier, event_signature(item[1]), name))
                 details.append((identifier, event_signature(item[1]), record))
                 operator = 'axismeld.menu_set' if identifier in MENU_SET_COMMANDS else 'axismeld.command'
-                if identifier == 'view.swap_attribute_channel':
+                if identifier in PANEL_INPUTS:
+                    operator = 'axismeld.panel_display'
+                elif identifier == 'view.swap_attribute_channel':
                     operator = 'axismeld.swap_attribute_channel'
                 elif identifier == 'selection.select_all' and name in {'Armature', 'Pose'}:
                     operator = 'axismeld.select_all_bones'
@@ -254,7 +261,11 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
         current = generated_maps.get((name, tuple(sorted(args.items()))))
         allowed = (modeling_keymap(name, args) or
                    (name in {'Curve', 'Lattice', 'Generic Gizmo Maybe Drag'} and not args.get('modal')))
-        if name in {'Armature', 'Pose'} and args == {'space_type': 'EMPTY', 'region_type': 'WINDOW'}:
+        if name == '3D View Generic' and args == {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'}:
+            items = current['items'] if current else []
+            if {command_id(item) for item in items[:2]} != PANEL_INPUTS or items[2:] != content['items']:
+                errors.append('3D View Generic must retain native shortcuts after both panel display items')
+        elif name in {'Armature', 'Pose'} and args == {'space_type': 'EMPTY', 'region_type': 'WINDOW'}:
             items = current['items'] if current else []
             if name == 'Pose':
                 # Poll can also enable this keymap in Weight Paint. The original fallback must come second.
@@ -301,6 +312,7 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
             'native_boundaries': input_reference['native_boundaries'],
             'inherited': inherited, 'owned_auxiliary': auxiliary, 'removed': removed, 'errors': errors,
             'review_notes': [
+                'Shift+Space still toggles the asset shelf where the 3D View content-region poll rejects Maximize Panel.',
                 'Two Pose items take priority only in Pose mode. Keep both native selection items for Weight Paint.',
                 'Same-map RMB native fallback and Shift+RMB create/model dispatch are intentional; verify runtime predicates.',
                 'Shared Frames Space and mode/3D View overlaps need handler order and poll; equality is not proof of a bug.',

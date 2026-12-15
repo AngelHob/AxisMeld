@@ -9,7 +9,7 @@ from .tool_hotbox import CURRENT_TOOL_HOTBOX
 from .creation_hotbox import CREATE_HOTBOX
 from .context_modeling_hotbox import MODEL_HOTBOX
 from .object_modeling_hotbox import OBJECT_BOUND_COMMANDS
-from .commands import MENU_SET_COMMANDS, baseline_bindings, binding_events, RESERVED_KEYS
+from .commands import MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, baseline_bindings, binding_events, RESERVED_KEYS
 from .profiles import MODIFIERS
 from .modeling_registry import SPECS as MODELING_SPECS, keymap_targets
 
@@ -24,6 +24,8 @@ SELECTION_COMMANDS = frozenset({'view.swap_attribute_channel', 'selection.select
 
 
 def command_operator(command, keymap):
+    if command in PANEL_DISPLAY_COMMANDS:
+        return 'axismeld.panel_display'
     if command in MENU_SET_COMMANDS:
         return 'axismeld.menu_set'
     if command == 'view.swap_attribute_channel':
@@ -50,6 +52,8 @@ def modeling_keymap(name, args):
 
 def command_targets(command):
     """The declared maps are shared by generation and conflict diagnostics."""
+    if command in PANEL_DISPLAY_COMMANDS:
+        return ('3D View Generic',)
     if command in SELECTION_COMMANDS:
         return SELECTION_MAPS
     if command == 'hotbox.open':
@@ -97,7 +101,8 @@ def validate_global_bindings(base, bindings):
 def generate_keymaps(base, bindings):
     result = deepcopy(base)
     # Context sessions must retain the native fallback for rejected contexts and rebinds.
-    scoped = CONTEXT_HOTBOXES.union(MODELING_SPECS, OBJECT_BOUND_COMMANDS, MENU_SET_COMMANDS, SELECTION_COMMANDS)
+    scoped = CONTEXT_HOTBOXES.union(MODELING_SPECS, OBJECT_BOUND_COMMANDS, MENU_SET_COMMANDS,
+                                    SELECTION_COMMANDS, PANEL_DISPLAY_COMMANDS)
     owned = [event for layer in (baseline_bindings(), bindings) for key, event in layer.items()
              if event and key not in scoped]
     owned.extend({'type': key} for key in RESERVED_KEYS)
@@ -132,7 +137,8 @@ def generate_keymaps(base, bindings):
         if mode_map and name != 'Pose':
             local_owned.extend(event for key, event in bindings.items() if event and key in SELECTION_COMMANDS)
         content['items'] = [item for item in content['items']
-                             if item[0] not in {'axismeld.menu_set', 'axismeld.swap_attribute_channel', 'axismeld.select_all_bones'}
+                             if item[0] not in {'axismeld.menu_set', 'axismeld.swap_attribute_channel',
+                                                'axismeld.select_all_bones', 'axismeld.panel_display'}
                              and not (item[0] == 'axismeld.command' and item[2] and
                                      any(('command', command) in item[2].get('properties', ())
                                          for command in (*CONTEXT_HOTBOXES, *OBJECT_BOUND_COMMANDS, 'selection.select_all')))
@@ -142,11 +148,15 @@ def generate_keymaps(base, bindings):
                 continue
             if command in SELECTION_COMMANDS and not mode_map:
                 continue
+            if command in PANEL_DISPLAY_COMMANDS and (args.get('space_type') != 'VIEW_3D' or
+                                                       args.get('region_type', 'WINDOW') != 'WINDOW'):
+                continue
             target = command_targets(command)
             if name in target and event is not None:
                 operator = command_operator(command, name)
                 item = (operator, dict(event), {'properties': [('command', command)]})
-                if command in CONTEXT_HOTBOXES or name == 'Pose':
+                # Generic also serves non-content regions. Keep the native asset shelf after our poll.
+                if command in CONTEXT_HOTBOXES or command in PANEL_DISPLAY_COMMANDS or name == 'Pose':
                     content['items'].insert(0, item)
                 else:
                     content['items'].append(item)
@@ -187,12 +197,12 @@ def addon_conflicts(keyconfig, bindings):
                      **{key: getattr(item, key) for key in MODIFIERS}}
             for command, owned in binding_events(bindings):
                 targets = command_targets(command)
-                if extra_map and keymap.name not in targets:
+                if extra_map and keymap.name not in targets and '3D View Generic' not in targets:
                     continue
                 # Mode maps cannot run together. Shared view/tool maps can still
                 # overlap mode bindings, so do not filter all maps by exact name.
                 if (keymap.name in {'Object Mode', 'Mesh'} and keymap.name not in targets and
-                        not {'3D View', 'AxisMeld Hotbox'}.intersection(targets)):
+                        not {'3D View', '3D View Generic', 'AxisMeld Hotbox'}.intersection(targets)):
                     continue
                 if owned is not None and overlaps(event, owned):
                     conflicts.append(f'Addon {keymap.name}: {item.idname} overlaps {command}')

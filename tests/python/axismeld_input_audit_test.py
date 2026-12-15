@@ -31,6 +31,39 @@ class InputAuditTest(unittest.TestCase):
     def report(self):
         return self.audit.build_report(base=self.base, generated=self.generated)
 
+    def test_panel_shortcuts_match_source_and_keep_every_other_space_event(self):
+        report = self.report()
+        expected = {'view.maximize_panel': ('Shift+Space', 'ToggleZoomInMode'),
+                    'view.focus_panel': ('Ctrl+Space', 'ToggleFullScreenMode')}
+        for command, (label, identity) in expected.items():
+            row, = [r for r in report['bindings'] if r['command'] == command]
+            self.assertEqual(row['input'], label)
+            self.assertEqual(row['reference_comparison'], 'same_event_definition')
+            self.assertEqual(row['references'][0]['identity'], identity)
+            self.assertEqual(row['placements'], ['3D View Generic'])
+            self.assertEqual(row['placement_details'][0]['operator'], 'axismeld.panel_display')
+        def native_space(maps):
+            return [(name, args, item) for name, args, content in maps for item in content['items']
+                    if item[1]['type'] == 'SPACE' and not item[0].startswith('axismeld.')]
+        self.assertEqual(native_space(self.base), native_space(self.generated))
+        generic = next(c['items'] for n, _, c in self.generated if n == '3D View Generic')
+        self.assertEqual({self.audit.command_id(i) for i in generic[:2]}, set(expected))
+        self.assertEqual(generic[2:], next(c['items'] for n, _, c in self.base if n == '3D View Generic'))
+        hotbox = next(c['items'] for n, _, c in self.generated if n == 'AxisMeld Hotbox')
+        self.assertEqual([self.audit.command_id(i) for i in hotbox], ['hotbox.open'])
+        source = (ROOT / 'scripts/startup/bl_ui/space_view3d.py').read_text(encoding='utf-8')
+        view = next(c for c in ast.parse(source).body if isinstance(c, ast.ClassDef) and c.name == 'VIEW3D_MT_view')
+        self.assertIn("layout.prop(view, 'show_region_asset_shelf')", ast.unparse(view))
+
+    def test_early_asset_shelf_or_wrong_panel_operator_fails_audit(self):
+        generic = next(c['items'] for n, _, c in self.generated if n == '3D View Generic')
+        generic.insert(0, generic.pop(next(i for i, item in enumerate(generic)
+                                          if item[0] == 'wm.context_toggle' and item[1]['type'] == 'SPACE')))
+        self.assertTrue(any('3D View Generic' in e for e in self.report()['errors']))
+        index = next(i for i, item in enumerate(generic) if self.audit.command_id(item) == 'view.focus_panel')
+        generic[index] = ('axismeld.command', *generic[index][1:])
+        self.assertTrue(any('operator' in e and 'view.focus_panel' in e for e in self.report()['errors']))
+
     def test_attribute_and_select_chords_are_confined_to_four_mode_maps(self):
         targets = ['Armature', 'Mesh', 'Object Mode', 'Pose']
         report = self.report()

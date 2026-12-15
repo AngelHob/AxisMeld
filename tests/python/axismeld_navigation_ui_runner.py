@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Run only navigation acceptance in a disposable hidden GUI process."""
 import argparse
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -20,10 +19,8 @@ if sys.platform == 'win32':
     startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     startup.wShowWindow = subprocess.SW_HIDE
 with tempfile.TemporaryDirectory(prefix='axismeld-navigation-') as directory:
-    env = os.environ.copy()
-    env['BLENDER_USER_CONFIG'] = directory
-    env['TEMP'] = env['TMP'] = env['TMPDIR'] = directory
-    env['AXISMELD_TEST_ROOT'] = directory
+    from axismeld_test_environment import isolated_environment
+    env = isolated_environment(directory)
     result = subprocess.run(
         [args.blender, '--factory-startup', '--enable-event-simulate', '--python-exit-code', '1',
          '--python', str(Path(__file__).with_name(script))],

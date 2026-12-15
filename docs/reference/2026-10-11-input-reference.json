@@ -2,8 +2,24 @@
   "schema_version": 1,
   "reviewed_on": "2026-12-15",
   "baseline": "Maya 2026 vendor defaults; Windows; US punctuation notation",
-  "scope": "Supplement prose and punctuation references and F2 through F6 menu set keys. Input facts do not certify operation equivalence or human acceptance.",
+  "scope": "Supplement the modeling reference with checked shortcuts for tools, menus and panel display. Input facts do not certify operation equivalence or human acceptance.",
   "sources": {
+    "panel-zoom": {
+      "kind": "installed_vendor_default",
+      "product": "Maya 2026",
+      "relative_path": "startup/toggleMainWindowZoomInMode.mel",
+      "sha256": "d726e413a28f4b4ab2456120909306ab5860478f55b754ac8fd0351f76ab584b",
+      "checked": "2026-12-15",
+      "redistribution": "Identity, line references and facts only. Vendor source is not copied."
+    },
+    "panel-full-screen": {
+      "kind": "installed_vendor_default",
+      "product": "Maya 2026",
+      "relative_path": "startup/toggleMainWindowFullScreenMode.mel",
+      "sha256": "a58b9f2cc58600212db583ea85aaef5dc82d2cc60395acd7e7544ee2b5d7399d",
+      "checked": "2026-12-15",
+      "redistribution": "Identity, line references and facts only. Vendor source is not copied."
+    },
     "official-hotkeys": {
       "kind": "official_document",
       "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Maya-KeyboardShortcuts/files/GUID-30CACC9D-8FBE-4B85-8A8F-C5ADF32DDD4E.htm",
@@ -61,6 +77,32 @@
     }
   },
   "maya_actions": [
+    {
+      "commands": ["view.maximize_panel"],
+      "identity": "ToggleZoomInMode",
+      "inputs": [
+        {
+          "input": "Shift+Space",
+          "event": {"type": "SPACE", "value": "PRESS", "shift": true},
+          "release": "",
+          "source": ["hotkeys:700", "named-commands:425", "runtime:4492", "panel-zoom:16"]
+        }
+      ],
+      "notes": "Maya's Zoom In mode and Full Screen mode exclude each other. Blender maximizes the current editor."
+    },
+    {
+      "commands": ["view.focus_panel"],
+      "identity": "ToggleFullScreenMode",
+      "inputs": [
+        {
+          "input": "Ctrl+Space",
+          "event": {"type": "SPACE", "value": "PRESS", "ctrl": true},
+          "release": "",
+          "source": ["hotkeys:698", "named-commands:420", "runtime:4486", "panel-full-screen:16"]
+        }
+      ],
+      "notes": "Blender hides the panels for the active 3D View. The operating system window stays unchanged."
+    },
     {
       "commands": ["view.swap_attribute_channel"],
       "identity": "ShowAttributeEditorOrChannelBox",
@@ -772,6 +814,12 @@
       ],
       "decision": "Preserve native painting-tool keymaps outside the modeling input scope.",
       "reason": "The eight Alt mouse primitive bindings are native drawing inputs, not redundant Maya modeling navigation definitions."
+    },
+    {
+      "id": "panel-display",
+      "inputs": ["Shift+Space", "Ctrl+Space"],
+      "decision": "The panel display operator handles modified Space in the 3D View content region. The generic map retains the original Shift+Space asset shelf fallback.",
+      "reason": "Headers, toolbars and sidebars share the same generic map. View > Asset Shelf stays available. Plain Space retains its dedicated hotbox and Frames handlers."
     },
     {
       "id": "attribute-channel-selection",

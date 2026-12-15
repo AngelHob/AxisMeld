@@ -12,13 +12,14 @@ import tempfile
 parser = argparse.ArgumentParser()
 parser.add_argument('--blender', required=True)
 parser.add_argument('--artifacts', help='Optional directory for isolated factory-scene screenshots')
-parser.add_argument('--suite', choices=('property-navigation', 'attribute-channel', 'viewport-menu-keys', 'viewport-menu-switch', 'tool-sidebar', 'radial-dwell', 'radial-dwell-release', 'bilingual', 'compact-companion', 'hotbox-repost', 'modeling-disabled-reason', 'menu-shortcuts', 'menu-options-navigation', 'menu-options-access', 'hotbox-reasons', 'file-window', 'history-hotbox', 'workspace-menu-layout', 'context-entries', 'temporary-snap', 'menu-options-geometry', 'modeling-viewport', 'workspace-bar', 'menubar-alignment', 'menubar-actions', 'menubar-sets', 'menubar-layout', 'menubar', 'maya-hierarchy', 'full-menu-entry', 'full-menu-lifecycle', 'fully-expanded', 'maya-content', 'maya-content-state', 'maya-companion', 'icons', 'object-menu', 'object-modeling', 'context-modeling', 'modeling', 'create', 'components', 'tools', 'tools-modifiers', 'hotbox', 'menus', 'native-style', 'mappings', 'release', 'release-cross-window', 'profiles', 'selection', 'appearance'), default='hotbox')
+parser.add_argument('--suite', choices=('panel-display', 'property-navigation', 'attribute-channel', 'viewport-menu-keys', 'viewport-menu-switch', 'tool-sidebar', 'radial-dwell', 'radial-dwell-release', 'bilingual', 'compact-companion', 'hotbox-repost', 'modeling-disabled-reason', 'menu-shortcuts', 'menu-options-navigation', 'menu-options-access', 'hotbox-reasons', 'file-window', 'history-hotbox', 'workspace-menu-layout', 'context-entries', 'temporary-snap', 'menu-options-geometry', 'modeling-viewport', 'workspace-bar', 'menubar-alignment', 'menubar-actions', 'menubar-sets', 'menubar-layout', 'menubar', 'maya-hierarchy', 'full-menu-entry', 'full-menu-lifecycle', 'fully-expanded', 'maya-content', 'maya-content-state', 'maya-companion', 'icons', 'object-menu', 'object-modeling', 'context-modeling', 'modeling', 'create', 'components', 'tools', 'tools-modifiers', 'hotbox', 'menus', 'native-style', 'mappings', 'release', 'release-cross-window', 'profiles', 'selection', 'appearance'), default='hotbox')
 args = parser.parse_args()
 binary = Path(args.blender).resolve()
 with binary.open("rb") as stream:
     digest = hashlib.file_digest(stream, "sha256").hexdigest().upper()
 print("AXISMELD_TEST_BINARY", str(binary), "SHA256", digest, "SUITE", args.suite, flush=True)
 suite_script, pass_marker = {
+    'panel-display': ('axismeld_panel_display_events.py', b'AXISMELD_PANEL_DISPLAY_EVENTS_PASS'),
     'property-navigation': ('axismeld_property_navigation_gui.py', b'AXISMELD_PROPERTY_NAVIGATION_GUI_PASS'),
     'attribute-channel': ('axismeld_attribute_channel_events.py', b'AXISMELD_ATTRIBUTE_CHANNEL_EVENTS_PASS'),
     'tool-sidebar': ('axismeld_tool_sidebar_events.py', b'AXISMELD_TOOL_SIDEBAR_EVENTS_PASS'),
@@ -81,10 +82,8 @@ if sys.platform == 'win32':
     startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     startup.wShowWindow = subprocess.SW_HIDE
 with tempfile.TemporaryDirectory(prefix='axismeld-hotbox-') as directory:
-    env = os.environ.copy()
-    env['BLENDER_USER_CONFIG'] = directory
-    env['TEMP'] = env['TMP'] = env['TMPDIR'] = directory
-    env['AXISMELD_TEST_ROOT'] = directory
+    from axismeld_test_environment import isolated_environment
+    env = isolated_environment(directory)
     env['AXISMELD_TEST_SUITE'] = args.suite
     if args.artifacts:
         artifacts = Path(args.artifacts).resolve()

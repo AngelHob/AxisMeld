@@ -6,7 +6,7 @@
 
 JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、来源、差异以及原生继承/移除项完整清单。个人配置不读取。
 
-默认命令 64；含别名输入 66；生成 keymap 282；检查未改动的受保护 keymap 185。
+默认命令 66；含别名输入 68；生成 keymap 282；检查未改动的受保护 keymap 185。
 
 | 输入 | 命令 | 生成到的 keymap | 已存参考身份/输入 | 参考比较 |
 |---|---|---|---|---|
@@ -76,6 +76,8 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 | F5 | view.menu_set_fx | 3D View | ShowDynamicsUI: F5 | same_event_definition |
 | F6 | view.menu_set_rendering | 3D View | ShowRenderingUI: F6 | same_event_definition |
 | Space | hotbox.open | AxisMeld Hotbox | PopHotbox: Space | same_event_definition |
+| Shift+Space | view.maximize_panel | 3D View Generic | ToggleZoomInMode: Shift+Space | same_event_definition |
+| Ctrl+Space | view.focus_panel | 3D View Generic | ToggleFullScreenMode: Ctrl+Space | same_event_definition |
 
 `same_event_definition` 仅表示与已核实的按键/修饰键/事件值相同；松键说明单独保留。`same_notation` 仅表示与已存输入文本相同；`review_notation_or_difference` 需要核对写法或差异；`prose_reference_review` 需要读取所指文档。均不等于功能通过。
 
@@ -113,6 +115,7 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 - Alt + mouse press starts native navigation; drag/release handled by native modal operator.
 - PRESS in the 3D View selects a Maya menu set for this session. View and workspace stay unchanged.
 - Tap toggles quad; hold opens main menu; center mouse dispatches Views; Space/owned release/cancel: G/MT groups.
+- PRESS in the 3D View toggles the matching display mode. Plain Space still belongs to the view hotbox.
 
 [统一人工清单](2026-09-14-manual-test-ledger.md) · [当前 UI/输入阶段](../development/2026-09-29-ui-interaction-shortcuts.md)
 
@@ -134,6 +137,7 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 
 [输入参考复核说明](../development/2026-10-11-input-reference-review.md)
 
+- Shift+Space still toggles the asset shelf where the 3D View content-region poll rejects Maximize Panel.
 - Two Pose items take priority only in Pose mode. Keep both native selection items for Weight Paint.
 - Same-map RMB native fallback and Shift+RMB create/model dispatch are intentional; verify runtime predicates.
 - Shared Frames Space and mode/3D View overlaps need handler order and poll; equality is not proof of a bug.

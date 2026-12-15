@@ -23,6 +23,38 @@ from axismeld.history_hotbox import HISTORY_TRIGGER
 from axismeld import property_navigation, translations
 
 
+class AXISMELD_OT_panel_display(Operator):
+    """Use Blender's own maximize/restore pair and never hold area pointers across the swap."""
+    bl_idname = 'axismeld.panel_display'
+    bl_label = 'Toggle Panel Display'
+    bl_description = 'Maximize the current 3D View or hide its panels. Press the same shortcut to restore'
+    bl_options = {'INTERNAL'}
+
+    command: StringProperty(name='Semantic command', options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        # 3D View Generic is also installed on the header, shelf and sidebar.
+        return (getattr(context.area, 'type', '') == 'VIEW_3D' and
+                getattr(context.region, 'type', '') == 'WINDOW' and
+                getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME)
+
+    def invoke(self, context, event):
+        if event.is_repeat:
+            return {'CANCELLED'}
+        return self.execute(context)
+
+    def execute(self, context):
+        if self.command not in {'view.maximize_panel', 'view.focus_panel'}:
+            return {'CANCELLED'}
+        toggle = bpy.ops.screen.screen_full_area
+        if not toggle.poll():
+            return {'CANCELLED'}
+        # The native operator rejects a mismatched exit, temporary screens and
+        # an already-singleton maximize. Consume the chord even when rejected.
+        return toggle('EXEC_DEFAULT', False, use_hide_panels=self.command == 'view.focus_panel')
+
+
 class AXISMELD_OT_swap_attribute_channel(Operator):
     bl_idname = 'axismeld.swap_attribute_channel'
     bl_label = 'Swap Attribute Editor and Channel Box'
@@ -388,7 +420,7 @@ class AXISMELD_Preferences(KeyConfigPreferences):
             layout.label(text=message, icon='ERROR')
 
 
-classes = (AXISMELD_OT_swap_attribute_channel,
+classes = (AXISMELD_OT_panel_display, AXISMELD_OT_swap_attribute_channel,
            AXISMELD_OT_object_transform_properties, AXISMELD_OT_modifier_properties,
            AXISMELD_OT_select_all_bones, AXISMELD_OT_command, AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch,
            AXISMELD_OT_hotbox_setting, AXISMELD_OT_hotbox_refresh, AXISMELD_OT_hotbox_reset_appearance,

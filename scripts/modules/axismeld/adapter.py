@@ -8,7 +8,7 @@ from .context_conversion_hotbox import CONVERSION_HOTBOX, CONVERSION_ROOT
 from .creation_hotbox import CREATE_HOTBOX, CREATE_OPERATORS, CREATE_ROOT
 from .context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from .object_modeling_hotbox import OBJECT_ROOT, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS, object_modeling_targets
-from .commands import COMMANDS, MENU_SET_COMMANDS, PRESET_NAME
+from .commands import COMMANDS, MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, PRESET_NAME
 from .tool_hotbox import (TOOL_ROOTS, ORIENTATIONS, SELECTION_TOOLS, CURRENT_TOOL_HOTBOX,
                           TOOL_SETTINGS, TOOL_SETTINGS_ITEMS, current_tool_root)
 from .history_hotbox import HISTORY_ROOT, HISTORY_TRIGGER
@@ -52,7 +52,8 @@ def _selection_operation(context, command):
 
 
 def available(context, command, *, source_id=None):
-    if command not in COMMANDS or command in MENU_SET_COMMANDS or command == 'view.swap_attribute_channel':
+    if (command not in COMMANDS or command in MENU_SET_COMMANDS or command in PANEL_DISPLAY_COMMANDS or
+            command == 'view.swap_attribute_channel'):
         return False, 'Unknown AxisMeld command'
     if command in MODELING_SPECS:
         return modeling_adapter.available(context, command)
@@ -242,6 +243,7 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
             'INVOKE_DEFAULT', tap_seconds=preferences.hotbox_tap_seconds,
+            use_trigger_event=keyboard_tool_session,
             menu_json=hotbox_runtime.snapshot(context))
     if command in {'view.wireframe', 'view.shaded'}:
         context.space_data.shading.type = 'WIREFRAME' if command == 'view.wireframe' else 'SOLID'

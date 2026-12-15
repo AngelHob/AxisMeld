@@ -8,8 +8,8 @@
     "reference": "vendor_defaults_and_official_docs_not_maya_runtime_audit"
   },
   "counts": {
-    "commands_with_default": 64,
-    "bindings_including_aliases": 66,
+    "commands_with_default": 66,
+    "bindings_including_aliases": 68,
     "base_maps": 281,
     "generated_maps": 282,
     "protected_maps_checked": 185,
@@ -5912,6 +5912,156 @@
       "interaction": "Tap toggles quad; hold opens main menu; center mouse dispatches Views; Space/owned release/cancel: G/MT groups.",
       "difference": "Hold opens the main hotbox with configurable center mouse menus (Views by default); tap toggles single/quad view.",
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
+    },
+    {
+      "command": "view.maximize_panel",
+      "label": "Maximize Panel",
+      "input": "Shift+Space",
+      "event": {
+        "type": "SPACE",
+        "value": "PRESS",
+        "alt": false,
+        "ctrl": false,
+        "shift": true,
+        "oskey": false
+      },
+      "alias": false,
+      "expected_maps": [
+        "3D View Generic"
+      ],
+      "placements": [
+        "3D View Generic"
+      ],
+      "placement_details": [
+        {
+          "map": "3D View Generic",
+          "context": {
+            "space_type": "VIEW_3D",
+            "region_type": "WINDOW"
+          },
+          "index": 1,
+          "operator": "axismeld.panel_display",
+          "event": {
+            "type": "SPACE",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": false,
+            "shift": true,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "view.maximize_panel"
+              ]
+            ]
+          }
+        }
+      ],
+      "references": [
+        {
+          "document": "docs/reference/2026-10-11-input-reference.json",
+          "identity": "ToggleZoomInMode",
+          "inputs": [
+            {
+              "input": "Shift+Space",
+              "event": {
+                "type": "SPACE",
+                "value": "PRESS",
+                "shift": true
+              },
+              "release": "",
+              "source": [
+                "hotkeys:700",
+                "named-commands:425",
+                "runtime:4492",
+                "panel-zoom:16"
+              ]
+            }
+          ],
+          "notes": "Maya's Zoom In mode and Full Screen mode exclude each other. Blender maximizes the current editor."
+        }
+      ],
+      "reference_comparison": "same_event_definition",
+      "interaction": "PRESS in the 3D View toggles the matching display mode. Plain Space still belongs to the view hotbox.",
+      "difference": "Maximize the current 3D View area with its panels. Press again to restore.",
+      "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
+    },
+    {
+      "command": "view.focus_panel",
+      "label": "Focus Panel",
+      "input": "Ctrl+Space",
+      "event": {
+        "type": "SPACE",
+        "value": "PRESS",
+        "alt": false,
+        "ctrl": true,
+        "shift": false,
+        "oskey": false
+      },
+      "alias": false,
+      "expected_maps": [
+        "3D View Generic"
+      ],
+      "placements": [
+        "3D View Generic"
+      ],
+      "placement_details": [
+        {
+          "map": "3D View Generic",
+          "context": {
+            "space_type": "VIEW_3D",
+            "region_type": "WINDOW"
+          },
+          "index": 0,
+          "operator": "axismeld.panel_display",
+          "event": {
+            "type": "SPACE",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": true,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "view.focus_panel"
+              ]
+            ]
+          }
+        }
+      ],
+      "references": [
+        {
+          "document": "docs/reference/2026-10-11-input-reference.json",
+          "identity": "ToggleFullScreenMode",
+          "inputs": [
+            {
+              "input": "Ctrl+Space",
+              "event": {
+                "type": "SPACE",
+                "value": "PRESS",
+                "ctrl": true
+              },
+              "release": "",
+              "source": [
+                "hotkeys:698",
+                "named-commands:420",
+                "runtime:4486",
+                "panel-full-screen:16"
+              ]
+            }
+          ],
+          "notes": "Blender hides the panels for the active 3D View. The operating system window stays unchanged."
+        }
+      ],
+      "reference_comparison": "same_event_definition",
+      "interaction": "PRESS in the 3D View toggles the matching display mode. Plain Space still belongs to the view hotbox.",
+      "difference": "Hide surrounding panels in the current 3D View without changing the OS window. Press again to restore.",
+      "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     }
   ],
   "reserved": [
@@ -6039,6 +6189,22 @@
     }
   ],
   "reference_sources": {
+    "panel-zoom": {
+      "kind": "installed_vendor_default",
+      "product": "Maya 2026",
+      "relative_path": "startup/toggleMainWindowZoomInMode.mel",
+      "sha256": "d726e413a28f4b4ab2456120909306ab5860478f55b754ac8fd0351f76ab584b",
+      "checked": "2026-12-15",
+      "redistribution": "Identity, line references and facts only. Vendor source is not copied."
+    },
+    "panel-full-screen": {
+      "kind": "installed_vendor_default",
+      "product": "Maya 2026",
+      "relative_path": "startup/toggleMainWindowFullScreenMode.mel",
+      "sha256": "a58b9f2cc58600212db583ea85aaef5dc82d2cc60395acd7e7544ee2b5d7399d",
+      "checked": "2026-12-15",
+      "redistribution": "Identity, line references and facts only. Vendor source is not copied."
+    },
     "official-hotkeys": {
       "kind": "official_document",
       "url": "https://help.autodesk.com/cloudhelp/2026/ENU/Maya-KeyboardShortcuts/files/GUID-30CACC9D-8FBE-4B85-8A8F-C5ADF32DDD4E.htm",
@@ -6125,6 +6291,15 @@
       ],
       "decision": "Preserve native painting-tool keymaps outside the modeling input scope.",
       "reason": "The eight Alt mouse primitive bindings are native drawing inputs, not redundant Maya modeling navigation definitions."
+    },
+    {
+      "id": "panel-display",
+      "inputs": [
+        "Shift+Space",
+        "Ctrl+Space"
+      ],
+      "decision": "The panel display operator handles modified Space in the 3D View content region. The generic map retains the original Shift+Space asset shelf fallback.",
+      "reason": "Headers, toolbars and sidebars share the same generic map. View > Asset Shelf stays available. Plain Space retains its dedicated hotbox and Frames handlers."
     },
     {
       "id": "attribute-channel-selection",
@@ -6794,7 +6969,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 0,
+      "index": 2,
       "operator": "wm.context_toggle",
       "event": {
         "type": "LEFT_BRACKET",
@@ -6817,7 +6992,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 1,
+      "index": 3,
       "operator": "wm.context_toggle",
       "event": {
         "type": "RIGHT_BRACKET",
@@ -6840,7 +7015,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 2,
+      "index": 4,
       "operator": "wm.context_toggle",
       "event": {
         "type": "SPACE",
@@ -19931,6 +20106,7 @@
   ],
   "errors": [],
   "review_notes": [
+    "Shift+Space still toggles the asset shelf where the 3D View content-region poll rejects Maximize Panel.",
     "Two Pose items take priority only in Pose mode. Keep both native selection items for Weight Paint.",
     "Same-map RMB native fallback and Shift+RMB create/model dispatch are intentional; verify runtime predicates.",
     "Shared Frames Space and mode/3D View overlaps need handler order and poll; equality is not proof of a bug.",

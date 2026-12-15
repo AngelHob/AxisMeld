@@ -94,6 +94,9 @@ class InstalledInputTest(unittest.TestCase):
                 self.assertEqual(after[2]['items'][1:], before[2]['items'])
                 self.assertEqual(after[2]['items'][0],
                                  ('axismeld.axis_select', {'type': 'LEFTMOUSE', 'value': 'CLICK'}, None))
+            elif before[0] == '3D View Generic':
+                self.assertEqual([item[0] for item in after[2]['items'][:2]], ['axismeld.panel_display'] * 2)
+                self.assertEqual(after[2]['items'][2:], before[2]['items'])
             elif not modeling_keymap(before[0], before[1]) and before[0] not in {'Curve', 'Lattice', 'Armature', 'Pose'}:
                 self.assertEqual(before, after, before[0])
             else:
@@ -242,6 +245,55 @@ class InstalledInputTest(unittest.TestCase):
             exported = keyconfigs.get('AxisMeld_Export_Test')
             if exported:
                 keyconfigs.remove(exported)
+
+    def test_panel_display_keeps_the_plain_hotbox_and_non_window_shelf_fallback(self):
+        configs = bpy.context.window_manager.keyconfigs
+        previous = configs.active
+        try:
+            configs.active = configs.default
+            self.assertFalse(bpy.ops.axismeld.panel_display.poll())
+            self.assertTrue(bpy.utils.keyconfig_set(str(self.preset)))
+            configs.update()
+            self.assertTrue(bpy.ops.axismeld.panel_display.poll())
+            self.assertEqual(bpy.ops.axismeld.panel_display(command='hotbox.open'), {'CANCELLED'})
+            for region_type in ('HEADER', 'UI', 'TOOLS', 'ASSET_SHELF'):
+                region = next(r for r in self.area.regions if r.type == region_type)
+                with bpy.context.temp_override(area=self.area, region=region):
+                    self.assertFalse(bpy.ops.axismeld.panel_display.poll(), region_type)
+            props = next(a for a in bpy.context.screen.areas if a.type == 'PROPERTIES')
+            with bpy.context.temp_override(area=props, region=next(r for r in props.regions if r.type == 'WINDOW')):
+                self.assertFalse(bpy.ops.axismeld.panel_display.poll())
+
+            def matches(config, name, **modifiers):
+                expected = event_signature({'type': 'SPACE', **modifiers})
+                return [i for i in config.keymaps[name].keymap_items if i.active and event_signature(i) == expected]
+
+            generic = '3D View Generic'
+            hotbox = 'AxisMeld Hotbox'
+            config = configs.active
+            self.assertFalse(matches(config, generic))
+            self.assertFalse(matches(config, hotbox, ctrl=True))
+            self.assertFalse(matches(config, hotbox, shift=True))
+            self.assertEqual([item.properties.command for item in matches(config, hotbox)], ['hotbox.open'])
+            zoom, shelf = matches(config, generic, shift=True)
+            focus, = matches(config, generic, ctrl=True)
+            for item, command in ((zoom, 'view.maximize_panel'), (focus, 'view.focus_panel')):
+                self.assertEqual((item.idname, item.properties.command), ('axismeld.panel_display', command))
+                self.assertFalse(item.repeat)
+            self.assertEqual(shelf.idname, 'wm.context_toggle')
+            self.assertEqual(shelf.properties.data_path, 'space_data.show_region_asset_shelf')
+            config = runtime.load(session={'schema_version': 1, 'bindings': {
+                'view.maximize_panel': {'type': 'F13'}, 'view.focus_panel': None}})
+            configs.update()
+            self.assertEqual([(i.type, i.properties.command) for i in config.keymaps[generic].keymap_items
+                              if i.idname == 'axismeld.panel_display'], [('F13', 'view.maximize_panel')])
+            self.assertEqual([i.properties.data_path for i in matches(config, generic, shift=True)],
+                             ['space_data.show_region_asset_shelf'])
+            self.assertFalse(matches(config, generic, ctrl=True))
+            self.assertEqual([i.properties.command for i in matches(config, hotbox)], ['hotbox.open'])
+        finally:
+            runtime.load()
+            configs.active = previous
 
     def test_real_bone_selection_and_shared_weight_paint_fallbacks(self):
         configs = bpy.context.window_manager.keyconfigs

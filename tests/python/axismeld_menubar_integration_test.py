@@ -73,11 +73,11 @@ class MenubarIsolationTests(unittest.TestCase):
                 result.append(node)
             return result
         before = default_catalog()
-        # These keys switch UI sets through their own operator. Keep the original
+        # These keys switch UI state through dedicated operators. Keep the original
         # command fingerprint and ensure none leaked into the hotbox dispatch list.
         sets = {'view.menu_set_' + name for name in ('modeling', 'rigging', 'animation', 'fx', 'rendering')}
         from axismeld.hotbox_runtime import SUPPORTED_COMMANDS
-        sets.add('view.swap_attribute_channel')
+        sets.update(('view.swap_attribute_channel', 'view.maximize_panel', 'view.focus_panel'))
         self.assertTrue(sets.isdisjoint(SUPPORTED_COMMANDS))
         self.assertTrue(sets.isdisjoint(node.get('command') for node in walk(before)))
         added_commands.update(sets)

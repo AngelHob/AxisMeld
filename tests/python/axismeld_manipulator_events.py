@@ -5,6 +5,7 @@
 Use axismeld_manipulator_ui_runner.py --blender /path/to/blender to isolate temp/config.
 No preference or scene files are retained. Failure exits nonzero.
 """
+import json
 import math
 import os
 from pathlib import Path
@@ -24,7 +25,7 @@ test_root = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
 if not Path(bpy.app.tempdir).resolve().is_relative_to(test_root):
     raise RuntimeError('GUI test requires an isolated Blender temporary directory')
 sys.path.insert(0, str(Path(__file__).parent))
-from axismeld_hotbox_geometry_fixture import ellipse_page
+from axismeld_hotbox_geometry_fixture import native_fixture_surface, native_page
 
 
 def check(condition, message):
@@ -237,6 +238,9 @@ def suite():
         hotbox_runtime.reload_settings(bpy.context, session={
             'schema_version': 1, 'settings': {
                 'center_buttons': {'RIGHTMOUSE': 'common.modify'}}})
+        menus = json.loads(hotbox_runtime.snapshot(bpy.context))['menus']
+    common = next(node for node in menus if node['id'] == 'common')
+    modify = next(node for node in common['children'] if node['id'] == 'common.modify')
     menu_origin = (region.x + region.width // 2, region.y + region.height // 2)
     event('MOUSEMOVE', 'NOTHING', x=menu_origin[0], y=menu_origin[1])
     yield from settle()
@@ -246,16 +250,38 @@ def suite():
     yield
     event('RIGHTMOUSE', 'RELEASE')
     yield from settle()
-    # Move is the north item of the three-command elliptical Modify menu.
+    # Modify > Transformation Tools is a pair of native lists. Predict the
+    # input points from the public labels, submenus and separate Options cells.
     scale = bpy.context.preferences.system.ui_scale
     blf.size(0, bpy.context.preferences.ui_styles[0].widget.points * scale)
+    native_fixture_surface((0, 0, win.width, win.height))
+    bounds = (region.x, region.y, region.width, region.height)
+
     def measure(label):
         return blf.dimensions(0, label)[0] / scale
+
+    def menu_item(anchor, menu, identifier):
+        rows = menu['children']
+        icons = 20 + 20 * any(row.get('indicator') for row in rows)
+        widths = {}
+        for row in rows:
+            options = 24 if row['kind'] != 'menu' and row['children'] else 0
+            widths[row['label']] = measure(row['label']) + icons + options
+        page = native_page(anchor, [r['label'] for r in rows], widths.__getitem__, bounds, scale,
+                           submenu_indices=[i for i, r in enumerate(rows) if r['kind'] == 'menu'])
+        index = next(i for i, row in enumerate(rows) if row['id'] == identifier)
+        return rows[index], page['items'][index]
+
     center_width = (measure('AxisMeld') + 60) * scale
     anchor = (menu_origin[0] - center_width / 2, menu_origin[1] - 19 * scale,
               center_width, 38 * scale)
-    move_rect = ellipse_page(anchor, ['Move Tool', 'Rotate Tool', 'Scale Tool', 'Tool Settings'], measure,
-                             (region.x, region.y, region.width, region.height), scale)['items'][0]
+    tools, tools_rect = menu_item(anchor, modify, 'maya.common.modify.transformation_tools')
+    event('MOUSEMOVE', 'NOTHING', x=round(tools_rect[0] + tools_rect[2] / 2),
+          y=round(tools_rect[1] + tools_rect[3] / 2))
+    yield from settle()
+    yield from click()
+    move, move_rect = menu_item(tools_rect, tools, 'maya.common.modify.transformation_tools.move_tool')
+    check(move['enabled'] and move['command'] == 'transform.move', 'Move Tool must be available')
     event('MOUSEMOVE', 'NOTHING', x=round(move_rect[0] + move_rect[2] / 2),
           y=round(move_rect[1] + move_rect[3] / 2))
     yield from settle()
@@ -265,6 +291,8 @@ def suite():
     with bpy.context.temp_override(window=win, area=area, region=region):
         check(hotbox_runtime.recent.items()[:1] == ('transform.move',),
               'real hotbox Move menu item was not executed')
+        tool = bpy.context.workspace.tools.from_space_view3d_mode(bpy.context.mode)
+        check(tool and tool.idname == 'builtin.move', 'hotbox Move did not activate the native tool')
         hotbox_runtime.reload_settings(bpy.context, session={'schema_version': 1, 'settings': {}})
     print('TEST_BOUNDARY hotbox Top/quad/Move menu before W/E/R/axis', flush=True)
     for tool, hotkey in [('move', 'W'), ('rotate', 'E'), ('scale', 'R')]:

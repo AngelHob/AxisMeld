@@ -6,6 +6,10 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Blender Object Properties': 'Blender 对象属性',
+ 'Toggle Panel Display': '切换视窗显示模式',
+ 'Maximize Panel': '最大化视窗',
+ 'Focus Panel': '视窗专注模式',
+ 'Maximize the current 3D View or hide its panels. Press the same shortcut to restore': '最大化当前 3D 视窗或隐藏周围面板，再按相同快捷键还原',
  'Swap Attribute Editor and Channel Box': '切换属性编辑器与通道盒',
  'Switch between active object or bone properties and the 3D View Item sidebar': '在活动物体或骨骼的属性与 3D 视窗侧栏的“条目”页签之间切换',
  'Use a 3D View in Object, Edit Mesh, Edit Armature or Pose mode': '请在 3D 视窗的对象、网格编辑、骨架编辑或姿态模式中使用',
