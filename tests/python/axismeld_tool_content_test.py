@@ -1,12 +1,13 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Independent inventories from Maya 2026 MEL and resources/MayaStrings."""
+from collections import Counter
 from pathlib import Path
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts' / 'modules'))
-from axismeld import hotbox_catalog, tool_hotbox
+from axismeld import hotbox_catalog, tool_hotbox, translations
 
 
 def walk(nodes):
@@ -124,7 +125,7 @@ class ToolContentTest(unittest.TestCase):
             n = self.nodes[identifier]
             self.assertEqual((n['kind'], n['enabled'], n['command'], n['checked']),
                              ('disabled', False, '', False))
-            self.assertIn('state not adapted', n['reason'])
+            self.assertTrue(n['reason'])
         self.assertFalse(any(n['id'].endswith('.options') and n['children']
                              for n in self.nodes.values() if n['id'].startswith('tools.')))
         for tool in ('move', 'scale'):
@@ -135,6 +136,68 @@ class ToolContentTest(unittest.TestCase):
             self.assertEqual(self.labels(p), ['Custom', 'Set to Component', 'Set To Point',
                                              'Set To Edge', 'Set To Face', 'Set To Object', 'Reset'])
             self.assertEqual(self.nodes[p + '.custom']['indicator'], 'checkbox')
+
+    def test_every_disabled_tool_item_has_its_documented_plan_and_translation(self):
+        # Section 4 of 2026-09-11-tool-marking-menus.md. Enumerate the planned
+        # branches independently of the reason lookup and translated captions.
+        expected = {}
+        def group(plan, *parents):
+            for parent in parents:
+                for item in walk((self.nodes[parent],)):
+                    if item['kind'] == 'disabled':
+                        self.assertNotIn(item['id'], expected)
+                        expected[item['id']] = plan
+
+        for tool in ('select', 'move', 'rotate', 'scale'):
+            root = 'tools.' + tool
+            menu = root + '_menu.'
+            group('M1-P01', root + '.symmetry')
+            group('M1-P03', root + '.select.camera', root + '.select_menu.automatic')
+            group('M1-P07', *(root + '.select.' + name for name in
+                              ('options', 'closest', 'backfaces', 'container', 'soft')))
+            group('M1-P08', menu + 'transform_constraints',
+                  *(menu + 'selection_constraints.' + name for name in
+                    ('off', 'angle', 'border', 'loop', 'ring', 'shell')))
+            group('M1-P09', menu + 'selection_constraints.uv_loop')
+            if tool != 'select':
+                group('M1-P06', root + '.axis')
+                group('M1-P08', *(menu + name for name in
+                                  ('extrude', 'duplicate', 'preserve_children', 'tweak')))
+                group('M1-P09', menu + 'preserve_uv')
+        group('M1-P04', 'tools.move.spacing')
+        group('M1-P05', 'tools.move.snap', 'tools.move.snap_menu', 'tools.rotate.discrete',
+              'tools.rotate_menu.relative', 'tools.scale.discrete', 'tools.scale.relative')
+        group('M1-P08', 'tools.move_menu.update_triad', 'tools.rotate_menu.center',
+              'tools.rotate_menu.free_rotate', 'tools.scale_menu.center', 'tools.scale_menu.negative')
+        self.assertEqual(Counter(expected.values()), {
+            'M1-P01': 28, 'M1-P03': 8, 'M1-P04': 1, 'M1-P05': 8,
+            'M1-P06': 29, 'M1-P07': 40, 'M1-P08': 62, 'M1-P09': 7})
+        actual = {key: node['reason'] for key, node in self.nodes.items()
+                  if key.startswith('tools.') and node['kind'] == 'disabled'}
+        self.assertEqual(set(actual), set(expected))
+        for key, plan in expected.items():
+            with self.subTest(item=key):
+                reason = actual[key]
+                self.assertTrue(reason.startswith(plan + ': '), reason)
+                translated = translations.ZH_HANS[reason]
+                self.assertTrue(translated.startswith(plan + '：'), translated)
+                self.assertRegex(translated, r'[\u4e00-\u9fff]')
+                self.assertNotIn(reason, {'M1-P08: Maya state not adapted', 'M1-P08: Maya tool adapter pending'})
+
+    def test_tool_reasons_explain_distinct_settings_in_both_languages(self):
+        for key, english, chinese in (
+                ('tools.move.spacing', 'spacing', '间距'),
+                ('tools.select.select.camera', 'camera', '相机'),
+                ('tools.rotate.axis.reset', 'axis', '轴'),
+                ('tools.select.select.soft.toggle', 'soft selection', '软选择'),
+                ('tools.rotate_menu.preserve_uv', 'UV', '保留 UV'),
+                ('tools.scale_menu.selection_constraints.uv_loop', 'UV', 'UV 循环边'),
+                ('tools.move_menu.extrude', 'extrusion', '挤出'),
+                ('tools.move_menu.duplicate', 'duplication', '复制')):
+            with self.subTest(item=key):
+                reason = self.nodes[key]['reason']
+                self.assertIn(english.lower(), reason.lower())
+                self.assertIn(chinese, translations.ZH_HANS[reason])
 
     def test_controls_inventory_and_views_style_are_separate(self):
         self.assertEqual(self.labels('center.controls'),

@@ -1091,6 +1091,59 @@ TEST(axismeld_hotbox_menu, RadialOutwardHitsRetainDisplayedRowsAndDisabledTarget
   }
 }
 
+TEST(axismeld_hotbox_menu, ToolSettingsOnlyAcceptsTheThreeMatchingCompanionRows)
+{
+  EXPECT_EQ(tool_settings_owner("tools.move_menu.options"), "builtin.move");
+  EXPECT_EQ(tool_settings_owner("tools.rotate_menu.options"), "builtin.rotate");
+  EXPECT_EQ(tool_settings_owner("tools.scale_menu.options"), "builtin.scale");
+  EXPECT_TRUE(tool_settings_owner("tools.select_menu.options").empty());
+  EXPECT_TRUE(tool_settings_owner("tools.move.snap.options").empty());
+  EXPECT_TRUE(tool_settings_owner("tools.move_menu.options.extra").empty());
+}
+
+TEST(axismeld_hotbox_menu, BackgroundRmbOnlyDispatchesTheSouthSelection)
+{
+  const auto root = empty_rmb_menu();
+  EXPECT_EQ(root.id, empty_rmb_root);
+  EXPECT_TRUE(companion_root(root.id).empty());
+  EXPECT_TRUE(empty_rmb_allows_command("context.empty.select_all", "selection.select_all"));
+  EXPECT_FALSE(empty_rmb_allows_command("context.empty.complete_tool", "selection.select_all"));
+  EXPECT_FALSE(empty_rmb_allows_command("context.empty.select_all", "selection.clear"));
+  EXPECT_FALSE(empty_rmb_allows_command("context.component_menu.select_all", "selection.select_all"));
+  EXPECT_FALSE(component_menu_allows_command("context.empty.select_all", "selection.select_all"));
+}
+
+TEST(axismeld_hotbox_menu, BackgroundRmbHasTwoDirectionsAndSixCancellationGaps)
+{
+  auto snapshot = default_snapshot();
+  const auto root = empty_rmb_menu();
+  snapshot.menus.back().children.front().children.push_back(root);
+  const auto widths = measured(snapshot);
+  for (const auto origin : {std::array{600, 400}, std::array{10, 10}, std::array{1190, 790}}) {
+    const auto layout = layout_menu(
+        snapshot, 1200, 800, origin[0], origin[1], {root.id}, {}, widths, nullptr, root.id);
+    ASSERT_TRUE(layout.supported);
+    ASSERT_EQ(layout.rects.size(), 2);
+    ASSERT_EQ(layout.marking_gaps.size(), 6);
+    const auto *south = rect(layout, "context.empty.select_all");
+    const auto *north = rect(layout, "context.empty.complete_tool");
+    ASSERT_NE(south, nullptr);
+    ASSERT_NE(north, nullptr);
+    EXPECT_LT(south->y, north->y);
+    EXPECT_FLOAT_EQ(south->x + south->width / 2, north->x + north->width / 2);
+    EXPECT_FALSE(south->companion || north->companion);
+    EXPECT_TRUE(south->interactive);
+    EXPECT_FALSE(north->interactive);
+    EXPECT_EQ(hit_marking_menu_rect(layout, root.id, south->x + south->width / 2, south->y - 90),
+              south);
+    for (const auto &gap : layout.marking_gaps) {
+      EXPECT_EQ(hit_marking_menu_rect(
+                    layout, root.id, gap.x + gap.width / 2, gap.y + gap.height / 2), &gap);
+      EXPECT_FALSE(gap.interactive);
+    }
+  }
+}
+
 TEST(axismeld_hotbox_menu, MissingRadialDirectionsBlockInsteadOfStealingNeighbours)
 {
   const auto snapshot = default_snapshot();
@@ -2058,7 +2111,8 @@ TEST(axismeld_hotbox_menu, RestrictedClosePolicyUsesLiteralCommandIdentities)
   {
     EXPECT_FALSE(hotbox_command_closes(command)) << command;
   }
-  for (const char *command : {"view.toggle_quad",
+  for (const char *command : {"view.tool_settings",
+                              "view.toggle_quad",
                               "selection.toggle_component",
                               "selection.vertex_mode",
                               "selection.edge_mode",

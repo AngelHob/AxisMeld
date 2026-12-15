@@ -9,6 +9,33 @@
 
 namespace blender::axismeld::tests {
 
+TEST(axismeld_hotbox_state, ToolSidebarRestoresVisibilityAndCategoryPerArea)
+{
+  ToolSidebarState left, right;
+  EXPECT_EQ(left.toggle(false, "View"), (SidebarTarget{true, "Tool"}));
+  EXPECT_EQ(right.toggle(true, "Item"), (SidebarTarget{true, "Tool"}));
+  EXPECT_EQ(left.toggle(true, "Tool"), (SidebarTarget{false, "View"}));
+  EXPECT_EQ(right.toggle(true, "Tool"), (SidebarTarget{true, "Item"}));
+  EXPECT_EQ(right.toggle(true, "Tool"), (SidebarTarget{false, "Tool"}));
+  EXPECT_EQ(left.toggle(false, ""), (SidebarTarget{true, "Tool"}));
+  EXPECT_EQ(left.toggle(true, "Tool"), (SidebarTarget{false, ""}));
+}
+
+TEST(axismeld_hotbox_state, ToolSidebarDefersToManualChoices)
+{
+  ToolSidebarState sidebar;
+  sidebar.toggle(true, "View");
+  sidebar.observe(true, "Item");
+  EXPECT_EQ(sidebar.toggle(true, "Tool"), (SidebarTarget{false, "Tool"}));
+  sidebar.toggle(true, "Item");
+  sidebar.observe(false, "Tool");
+  EXPECT_EQ(sidebar.toggle(false, "View"), (SidebarTarget{true, "Tool"}));
+  EXPECT_EQ(sidebar.toggle(true, "Tool"), (SidebarTarget{false, "View"}));
+  sidebar.toggle(true, "OldExtension");
+  EXPECT_EQ(sidebar.toggle(true, "NewExtension"), (SidebarTarget{true, "Tool"}));
+  EXPECT_EQ(sidebar.toggle(true, "Tool"), (SidebarTarget{true, "NewExtension"}));
+}
+
 TEST(axismeld_hotbox_state, HistoryFramesOnlyOnTriggerReleaseWithoutPosting)
 {
   HistoryHoldState state;

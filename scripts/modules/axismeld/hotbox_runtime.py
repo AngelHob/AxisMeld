@@ -8,6 +8,7 @@ from threading import Lock
 
 from .commands import COMMANDS, PRESET_NAME
 from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
+                         TOOL_SETTINGS, TOOL_SETTINGS_ITEMS,
                          COMPANION_ROOTS as TOOL_COMPANION_ROOTS,
                          UNAVAILABLE_INDICATORS as TOOL_UNAVAILABLE_INDICATORS)
 from .creation_hotbox import CREATE_COMMANDS, CREATE_ROOT, CREATE_MENU, CREATE_WORKFLOW_INDICATORS
@@ -65,7 +66,7 @@ SUPPORTED_COMMANDS = frozenset({
     *OBJECT_ACTION_COMMANDS,
     *MODELING_SPECS,
     *CREATE_COMMANDS,
-    *MENU_COMMANDS, 'mode.object',
+    *MENU_COMMANDS, TOOL_SETTINGS, 'mode.object',
     'view.perspective', 'view.side', 'view.bottom', 'view.front', 'view.back',
     'view.top', 'view.left', 'view.focus_selected', 'view.frame_all', 'view.wireframe',
     'view.shaded', 'view.toggle_quad', 'selection.toggle_component', 'selection.vertex_mode',
@@ -416,6 +417,11 @@ def validate_snapshot(value):
         elif kind == 'command':
             if node['command'] not in COMMANDS:
                 raise ValueError(f'unknown command ID: {node["command"]}')
+            if node['command'] == TOOL_SETTINGS:
+                if identifier not in TOOL_SETTINGS_ITEMS or children:
+                    raise ValueError('invalid tool settings row')
+            elif identifier in TOOL_SETTINGS_ITEMS:
+                raise ValueError('unexpected tool settings command')
             if item_value:
                 raise ValueError('non-setting value must be empty')
         elif kind == 'setting':
@@ -477,8 +483,8 @@ def serialize_snapshot(value):
     return payload
 
 
-def _catalog_with_recent():
-    menus = default_catalog()
+def _catalog_with_recent(*, include_empty_rmb=False):
+    menus = default_catalog(include_empty_rmb=include_empty_rmb)
     center = next(node for node in menus if node['id'] == 'center')
     recent_menu = next(node for node in center['children'] if node['id'] == 'center.recent')
     recent_menu['children'] = [{
@@ -553,6 +559,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
         if node['command'] in MODELING_SPECS:
             enabled, reason = adapter.modeling_adapter.available(
                 context, node['command'], cache=capability_cache)
+        elif node['command'] == TOOL_SETTINGS:
+            enabled, reason = adapter.available(context, TOOL_SETTINGS, source_id=identifier)
         else:
             enabled, reason = adapter.available(context, node['command'])
         if identifier.startswith(OBJECT_MENU + '.') and node['command'] not in OBJECT_ACTION_COMMANDS and node['command'] not in OBJECT_TOOLS:
@@ -614,7 +622,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
     return menus
 
 
-def snapshot(context, *, preselection=None):
+def snapshot(context, *, preselection=None, include_empty_rmb=False):
     """Return a capability-resolved snapshot for a live Blender context."""
-    menus = _apply_runtime_capabilities(context, _catalog_with_recent(), preselection=preselection)
+    catalog = _catalog_with_recent(include_empty_rmb=include_empty_rmb)
+    menus = _apply_runtime_capabilities(context, catalog, preselection=preselection)
     return serialize_snapshot(make_snapshot(generation=_next_generation(), settings=_settings, menus=menus))

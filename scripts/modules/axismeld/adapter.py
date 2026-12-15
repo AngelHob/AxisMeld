@@ -9,7 +9,8 @@ from .creation_hotbox import CREATE_HOTBOX, CREATE_OPERATORS, CREATE_ROOT
 from .context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from .object_modeling_hotbox import OBJECT_ROOT, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS, object_modeling_targets
 from .commands import COMMANDS
-from .tool_hotbox import TOOL_ROOTS, ORIENTATIONS, SELECTION_TOOLS, CURRENT_TOOL_HOTBOX, current_tool_root
+from .tool_hotbox import (TOOL_ROOTS, ORIENTATIONS, SELECTION_TOOLS, CURRENT_TOOL_HOTBOX,
+                          TOOL_SETTINGS, TOOL_SETTINGS_ITEMS, current_tool_root)
 from .history_hotbox import HISTORY_ROOT, HISTORY_TRIGGER
 from . import modeling_adapter
 from .modeling_registry import SPECS as MODELING_SPECS
@@ -24,7 +25,8 @@ VIEW_OPS = {'view.focus_selected': ('view_selected', {'use_all_regions': False})
             'view.frame_all': ('view_all', {'center': False}),
             'view.orbit': ('rotate', {}), 'view.pan': ('move', {}),
             'view.dolly': ('zoom', {'use_axismeld_dolly': True})}
-VIEW_ACTIONS = {'view.toggle_quad': 'TOGGLE_QUAD', 'view.perspective': 'PERSPECTIVE',
+VIEW_ACTIONS = {TOOL_SETTINGS: 'TOOL_SETTINGS',
+                'view.toggle_quad': 'TOGGLE_QUAD', 'view.perspective': 'PERSPECTIVE',
                 'view.side': 'SIDE', 'view.front': 'FRONT', 'view.top': 'TOP',
                 'view.left': 'LEFT', 'view.back': 'BACK', 'view.bottom': 'BOTTOM'}
 FILE_SELECTORS = {'file.open': 'open_mainfile', 'file.save_as': 'save_as_mainfile'}
@@ -46,7 +48,7 @@ def _selection_operation(context, command):
     return None
 
 
-def available(context, command):
+def available(context, command, *, source_id=None):
     if command not in COMMANDS:
         return False, 'Unknown AxisMeld command'
     if command in MODELING_SPECS:
@@ -67,6 +69,16 @@ def available(context, command):
             return False, 'Select a visible, editable mesh first'
     if command == CURRENT_TOOL_HOTBOX and not current_tool_root(context):
         return False, 'The active tool has no supported context menu'
+    if command == TOOL_SETTINGS:
+        active = current_tool_root(context)
+        if source_id is not None:
+            if source_id not in TOOL_SETTINGS_ITEMS:
+                return False, 'Unknown AxisMeld command'
+            required, reason = TOOL_SETTINGS_ITEMS[source_id]
+            if active != required:
+                return False, reason
+        elif not any(active == root for root, _ in TOOL_SETTINGS_ITEMS.values()):
+            return False, 'Activate Move, Rotate or Scale first'
     if command in OBJECT_TOOLS:
         return (True, '') if object_modeling_targets(context) else (False, 'Requires selected editable Mesh Objects')
     if command in OBJECT_ACTION_COMMANDS:

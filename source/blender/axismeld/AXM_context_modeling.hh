@@ -21,6 +21,20 @@ inline constexpr std::string_view object_modeling_menu = "context.modeling_objec
 
 inline constexpr std::string_view creation_root = "context.create";
 inline constexpr std::string_view creation_menu = "context.create_menu";
+inline constexpr std::string_view empty_rmb_root = "context.empty";
+
+inline std::string_view tool_settings_owner(const std::string_view row)
+{
+  if (row == "tools.move_menu.options") { return "builtin.move"; }
+  if (row == "tools.rotate_menu.options") { return "builtin.rotate"; }
+  if (row == "tools.scale_menu.options") { return "builtin.scale"; }
+  return {};
+}
+
+inline bool empty_rmb_allows_command(const std::string_view id, const std::string_view command)
+{
+  return id == "context.empty.select_all" && command == "selection.select_all";
+}
 
 inline constexpr std::pair<std::string_view, std::string_view> companion_roots[] = {
     {"context.modeling_object", "context.modeling_object_menu"},

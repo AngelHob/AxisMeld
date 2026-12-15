@@ -19,7 +19,7 @@
 
 ## 无选择且未命中时右键
 
-原生 Maya 显示北 Complete Tool、南 Select All。AxisMeld 依照 [P-08 和 C-07 人工记录](../compatibility/2026-09-14-manual-test-ledger.md)保留 Blender 右键回退。测试仅保留这一原生参考，不将它纳入 AxisMeld 同构断言。
+原生 Maya 显示北 Complete Tool、南 Select All。首个停留预览按当时 P-08 和 C-07 保留原生回退。后续[空白右键预览](2026-12-15-empty-rmb.md)按用户决定启用独立双向菜单，纳入第十组目录断言。上方因缺少统一提交操作而灰显，下方使用原生对象全选。仅在右键专用快照包含这个菜单，普通目录和可配置中心映射保持不变。
 
 ## 验证边界
 

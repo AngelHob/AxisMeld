@@ -231,7 +231,15 @@ struct Parser {
         return false;
       if (kind == "command") {
         out.kind = MenuKind::Command;
-        if ((!commands.contains(out.command) &&
+        if (out.command == "view.tool_settings") {
+          if (tool_settings_owner(out.id).empty() || !children->elements().is_empty()) {
+            return false;
+          }
+        }
+        else if (!tool_settings_owner(out.id).empty()) {
+          return false;
+        }
+        if ((out.command != "view.tool_settings" && !commands.contains(out.command) &&
              !modeling_root_allows_command(object_modeling_root, out.command) &&
              !object_menu_command_registered(out.command) &&
              !creation_allows_command(out.id, out.command)) ||

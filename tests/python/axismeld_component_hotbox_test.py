@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
+import json
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts' / 'modules'))
 from axismeld import hotbox_catalog, hotbox_runtime
 from axismeld.commands import COMMANDS, baseline_bindings
@@ -16,6 +18,31 @@ def walk(nodes):
 
 
 class ComponentHotboxTest(unittest.TestCase):
+    def test_empty_ring_is_exclusive_to_native_pointer_snapshots(self):
+        for choices in (hotbox_catalog.center_menu_choices(), hotbox_catalog.registered_menu_choices()):
+            self.assertNotIn('context.empty', dict(choices))
+        self.assertNotIn('context.empty', hotbox_runtime.MENU_IDS)
+        self.assertNotIn('context.empty', COMMANDS)
+        self.assertNotIn('context.empty.complete_tool', hotbox_runtime.SUPPORTED_COMMANDS)
+        for button in hotbox_runtime.MOUSE_BUTTONS:
+            self.assertNotIn('context.empty', hotbox_runtime.SETTING_VALUES['center.' + button])
+            layer = {'schema_version': 1, 'settings': {'center_buttons': {button: 'context.empty'}}}
+            _, errors = hotbox_runtime.resolve_hotbox([('user', layer)])
+            self.assertTrue(errors)
+
+        # Existing custom mappings to the parent menus stay valid. A pointer
+        # snapshot must not mutate the shared catalog for subsequent Space use.
+        settings = hotbox_runtime.current_settings()
+        settings['center_buttons'].update(LEFTMOUSE='internal', RIGHTMOUSE='internal.marking')
+        with patch.object(hotbox_runtime, '_settings', settings), patch.object(
+                hotbox_runtime, '_apply_runtime_capabilities', side_effect=lambda _, menus, **kw: menus):
+            for options in ({}, {'include_empty_rmb': True}, {}):
+                data = json.loads(hotbox_runtime.snapshot(None, **options))
+                self.assertEqual(data['settings'], settings)
+                ids = {item['id'] for item in walk(data['menus'])}
+                self.assertEqual('context.empty' in ids, bool(options))
+        self.assertNotIn('context.empty', {item['id'] for item in walk(hotbox_catalog.default_catalog())})
+
     def test_component_ring_and_disabled_slots(self):
         nodes = {n['id']: n for n in walk(hotbox_catalog.default_catalog())}
         self.assertIn('context.components', nodes)

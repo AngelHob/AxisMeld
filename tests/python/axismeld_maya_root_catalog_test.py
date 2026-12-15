@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/modules'))
-from axismeld import hotbox_runtime
+from axismeld import hotbox_catalog, hotbox_runtime
 
 ARCHIVE = ROOT / 'docs/reference/2026-11-24-mwk-maya/catalog.json'
 TOOLS = {'12-w-first-lmb': 'tools.move', '12-e-first-lmb': 'tools.rotate', '12-r-first-lmb': 'tools.scale'}
@@ -167,12 +167,31 @@ class MayaRootCatalogTest(unittest.TestCase):
         self.assertEqual(commands['Marquee'], 'selection.marquee')
         self.assertEqual(commands['Clear Selection'], 'selection.clear')
 
-    def test_empty_rmb_reference_only(self):
-        # P-08 and C-07 retain Blender's native fallback when there is no
-        # selected or hovered mesh. No AxisMeld menu is expected in this case.
+    def test_empty_rmb_matches_maya_with_an_explicit_tool_completion_gap(self):
         ring, rows = self.native_root('15-empty-rmb')
         self.assertEqual(ring, {'N': Item('Complete Tool'), 'S': Item('Select All')})
         self.assertFalse(rows)
+        native = self.native['15-empty-rmb']
+        self.assertEqual((native['context'], native['selection_count']), ('selectSuperContext', 0))
+        self.assertTrue(all(r['enabled']['value'] is True for r in native['root_sequence']))
+
+        menus = hotbox_catalog.default_catalog(include_empty_rmb=True)
+        snapshot = hotbox_runtime.make_snapshot(generation=1, menus=menus)
+        serialized = json.loads(hotbox_runtime.serialize_snapshot(snapshot))
+        nodes = {node['id']: node for node in walk(serialized['menus'])}
+        root = nodes['context.empty']
+        self.assertIn(root, nodes['internal.marking']['children'])
+        self.assertEqual(root['presentation'], 'radial')
+        self.assertNotIn('context.empty_menu', nodes)
+        self.assertEqual({n['direction']: self.axis_item(n) for n in root['children']}, ring)
+        self.assertEqual([n['direction'] for n in root['children']],
+                         [r['direction'] for r in native['root_sequence']])
+        south, north = root['children']
+        self.assertEqual((south['id'], south['kind'], south['enabled'], south['command']),
+                         ('context.empty.select_all', 'command', True, 'selection.select_all'))
+        self.assertEqual((north['id'], north['kind'], north['enabled'], north['command']),
+                         ('context.empty.complete_tool', 'disabled', False, ''))
+        self.assertTrue(north['reason'])
 
 
 if __name__ == '__main__':

@@ -2,14 +2,16 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Full catalog boundary and actual tool-state regressions."""
 from copy import deepcopy
+import importlib.util
 from pathlib import Path
 from types import SimpleNamespace as NS
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts' / 'modules'))
-from axismeld import hotbox_catalog, hotbox_runtime
+import axismeld
+from axismeld import hotbox_catalog, hotbox_runtime, translations
 
 
 def walk(nodes):
@@ -81,6 +83,71 @@ class ContentRuntimeTest(unittest.TestCase):
         with patch.dict(sys.modules, {'axismeld.adapter': adapter}):
             nodes = hotbox_runtime._apply_runtime_capabilities(context, [deepcopy(source[i]) for i in ids[2:]])
         self.assertEqual([n['checked'] for n in nodes], [False, False])
+
+
+class ToolSettingsRuntimeTest(unittest.TestCase):
+    def setUp(self):
+        self.lookup = Mock()
+        self.context = NS(area=NS(type='VIEW_3D'), region=NS(type='WINDOW'), mode='OBJECT',
+                          workspace=NS(tools=NS(from_space_view3d_mode=self.lookup)),
+                          window_manager=NS(keyconfigs=NS(active=NS(name=hotbox_runtime.PRESET_NAME))))
+        self.view = Mock(return_value={'FINISHED'})
+        self.view.poll.return_value = True
+        # Capture the actual adapter call without providing a tool switching operator.
+        spec = importlib.util.spec_from_file_location(
+            'axismeld._tool_settings_test_adapter', Path(axismeld.__file__).with_name('adapter.py'))
+        self.adapter = importlib.util.module_from_spec(spec)
+        bpy = NS(ops=NS(view3d=NS(axismeld_view=self.view)))
+        with patch.dict(sys.modules, {'bpy': bpy}):
+            spec.loader.exec_module(self.adapter)
+        host = patch.object(axismeld, 'adapter', self.adapter, create=True)
+        host.start()
+        self.addCleanup(host.stop)
+
+    def test_only_the_matching_active_tool_can_open_its_options(self):
+        source = {n['id']: n for n in walk(hotbox_catalog.default_catalog())}
+        tools = {'move': '移动', 'rotate': '旋转', 'scale': '缩放'}
+        rows = [source[f'tools.{tool}_menu.options'] for tool in tools]
+        for mode in ('OBJECT', 'EDIT_MESH'):
+            self.context.mode = mode
+            for active in (*tools, 'select_box', 'transform', None):
+                with self.subTest(mode=mode, active=active):
+                    self.lookup.return_value = NS(idname='builtin.' + active) if active else None
+                    nodes = hotbox_runtime._apply_runtime_capabilities(self.context, deepcopy(rows))
+                    self.lookup.assert_called_with(mode, create=False)
+                    for tool, row in zip(tools, nodes, strict=True):
+                        self.assertEqual(row['enabled'], tool == active)
+                        if tool == active:
+                            self.assertEqual(row['reason'], '')
+                        else:
+                            self.assertEqual(row['reason'], f'Activate the {tool.title()} tool first')
+                            self.assertEqual(translations.ZH_HANS[row['reason']], f'请先启用{tools[tool]}工具')
+        self.view.assert_not_called()
+
+    def test_dispatch_rechecks_the_tool_view_and_poll_without_recording_history(self):
+        command = 'view.tool_settings'
+        recent = hotbox_runtime.RecentCommands()
+        recent.record('view.top')
+        with patch.object(hotbox_runtime, 'recent', recent):
+            for tool in ('move', 'rotate', 'scale'):
+                self.lookup.return_value = NS(idname='builtin.' + tool)
+                self.view.reset_mock()
+                self.assertEqual(hotbox_runtime.dispatch(self.context, command), {'FINISHED'})
+                self.view.assert_called_once_with('EXEC_DEFAULT', action='TOOL_SETTINGS')
+            self.view.reset_mock()
+            self.lookup.return_value = NS(idname='builtin.select_box')
+            self.assertEqual(hotbox_runtime.dispatch(self.context, command), {'CANCELLED'})
+            self.assertEqual(translations.ZH_HANS[self.adapter.available(self.context, command)[1]],
+                             '请先启用移动、旋转或缩放工具')
+            self.lookup.return_value = NS(idname='builtin.move')
+            self.context.region.type = 'UI'
+            self.assertEqual(hotbox_runtime.dispatch(self.context, command), {'CANCELLED'})
+            self.context.region.type = 'WINDOW'
+            self.view.poll.return_value = False
+            self.assertFalse(self.adapter.available(self.context, command, source_id='tools.move_menu.options')[0])
+            self.assertEqual(hotbox_runtime.dispatch(self.context, command), {'CANCELLED'})
+            self.view.assert_not_called()
+        self.assertEqual(recent.items(), ('view.top',))
 
 
 if __name__ == '__main__':

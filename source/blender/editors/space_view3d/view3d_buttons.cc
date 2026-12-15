@@ -20,6 +20,8 @@
 #include "DNA_meta_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
+#include "DNA_screen_types.h"
+#include "DNA_workspace_types.h"
 
 #include "MEM_guardedalloc.h"
 
@@ -61,6 +63,7 @@
 
 #include "WM_api.hh"
 #include "WM_types.hh"
+#include "WM_toolsystem.hh"
 
 #include "RNA_access.hh"
 #include "RNA_prototypes.hh"
@@ -79,6 +82,7 @@
 #include "UI_interface_layout.hh"
 #include "UI_resources.hh"
 
+#include "AXM_hotbox_state.hh"
 #include "view3d_intern.hh" /* own include */
 
 namespace blender {
@@ -184,6 +188,8 @@ struct TransformCoordsOrig {
 /* temporary struct for storing transform properties */
 
 struct TransformProperties {
+  /* This is per-SpaceView3D runtime storage, cleared on file load and area duplication. */
+  axismeld::ToolSidebarState tool_sidebar;
   float ob_obmat_orig[4][4];
   float ob_dims_orig[3];
   float ob_scale_orig[3];
@@ -555,6 +561,65 @@ static TransformProperties *v3d_transform_props_ensure(View3D *v3d)
     };
   }
   return static_cast<TransformProperties *>(v3d->runtime.properties_storage);
+}
+
+void axismeld_tool_sidebar_observe(View3D *v3d, ARegion *region)
+{
+  if (!v3d) {
+    return;
+  }
+  auto *props = static_cast<TransformProperties *>(v3d->runtime.properties_storage);
+  if (!props) {
+    return;
+  }
+  const bool visible = !(region->flag & RGN_FLAG_HIDDEN);
+  const char *category = visible ? ui::panel_category_active_get(region, false) : nullptr;
+  props->tool_sidebar.observe(visible, category ? category : "");
+}
+
+bool axismeld_tool_sidebar_toggle(bContext *C)
+{
+  View3D *v3d = CTX_wm_view3d(C);
+  ARegion *sidebar = BKE_area_find_region_type(CTX_wm_area(C), RGN_TYPE_UI);
+  const bToolRef *tool = WM_toolsystem_ref_from_context(C);
+  if (!v3d || !sidebar || !sidebar->runtime->type || !tool ||
+      !ELEM(std::string_view(tool->idname), "builtin.move", "builtin.rotate", "builtin.scale"))
+  {
+    return false;
+  }
+  PointerRNA space = RNA_pointer_create_discrete(&CTX_wm_screen(C)->id, RNA_SpaceView3D, v3d);
+  PropertyRNA *prop = RNA_struct_find_property(&space, "show_region_ui");
+  if (!prop || !RNA_property_editable(&space, prop)) {
+    return false;
+  }
+  const bool visible = RNA_property_boolean_get(&space, prop);
+  const char *current = ui::panel_category_active_get(sidebar, visible);
+  /* A never-drawn sidebar has no dynamic category list. A saved tab can still exist. */
+  if (!current && !sidebar->panels_category_active.is_empty()) {
+    current = sidebar->panels_category_active.first()->idname;
+  }
+  const auto target = v3d_transform_props_ensure(v3d)->tool_sidebar.toggle(
+      visible, current ? current : "");
+  if (target.category == "Tool" ||
+      (!target.category.empty() && ui::panel_category_find(sidebar, target.category.c_str())))
+  {
+    ui::panel_category_active_set(sidebar, target.category.c_str());
+  }
+  else {
+    /* A removed extension (or a first-ever reveal) has no previous live category.
+     * Discard only our temporary Tool entry and let Blender resolve its fallback. */
+    if (PanelCategoryStack *entry = ui::panel_category_active_find(sidebar, "Tool")) {
+      BLI_remlink(&sidebar->panels_category_active, entry);
+      MEM_delete(entry);
+    }
+    ui::panel_category_active_get(sidebar, true);
+    ED_region_tag_redraw(sidebar);
+  }
+  if (visible != target.visible) {
+    RNA_property_boolean_set(&space, prop, target.visible);
+    RNA_property_update(C, &space, prop);
+  }
+  return true;
 }
 
 /** \} */

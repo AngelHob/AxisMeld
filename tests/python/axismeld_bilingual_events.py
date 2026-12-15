@@ -198,7 +198,15 @@ class Observer:
         captions = {}
         for node in children:
             rect = rectangles[node['direction']]
-            caption = self.locate(pixels, iface(node['label']), rect)
+            if node['id'].startswith('tools.') and node['label'] == 'World':
+                label = iface('World', 'View3D')
+                if bpy.app.translations.locale == 'zh_HANS':
+                    assert label == '世界' and iface('World') == '世界环境'
+                    # A prefix match alone would also accept the World data-block label.
+                    assert not self.locate(pixels, '世界环境', rect, required=False), node['id']
+            else:
+                label = iface(node['label'])
+            caption = self.locate(pixels, label, rect)
             captions[node['id']] = caption
         # Same independently observed minimum-clearance contract used by the
         # roomy/Views acceptance. Include visibly separate radial Options cells.

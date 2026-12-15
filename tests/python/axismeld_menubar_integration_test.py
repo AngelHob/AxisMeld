@@ -25,18 +25,19 @@ class MenubarIsolationTests(unittest.TestCase):
         from axismeld.commands import COMMANDS
         from axismeld.hotbox_catalog import default_catalog
         from axismeld.menubar_catalog import build_menubar
-        # Compared node-by-node with isolated 948aaf000e5 modules. Only the
-        # authorized SnapPointToPoint / DuplicateSpecial corrections differ:
-        # disabled Maya rows/options and the two native actions returned to
-        # Blender extensions. Application-menu construction must not mutate it.
-        expected_tree = '4775a154c8a23f8f12b6fbbaedc9aa395ed2b6280aee0a77a8e154b0b18bde50'
+        # Verified against 80a58c2c7cf (previous normalized tree 4775a154).
+        # 53b234ec790 changes only the Q ring and its constraint list. The next
+        # revision changes only 186 disabled tool explanations. Keep these
+        # explanations in the fingerprint along with the original Maya fixes.
+        expected_tree = '00389bea6f0ea86f80c296525123e4f41ab7a5f4b8c8f543116acc04afbf1c75'
         expected_commands = '40dc0b53a83508d66d7c31f628e5dd53a47982e7273bfec241c93f2ad3a08b72'
         # Independently approved context menus extend the hotbox itself, not the
         # application menu. Preserve the old complete-tree fingerprint as well
         # as checking that application-menu construction mutates neither tree.
         added_roots = {'context.convert', 'context.convert_menu', 'context.history'}
         added_commands = {'context.conversion_hotbox', 'context.tool_hotbox',
-                          'file.open', 'file.save_as'}
+                          'file.open', 'file.save_as', 'view.tool_settings'}
+        tool_settings = {f'tools.{tool}_menu.options' for tool in ('move', 'rotate', 'scale')}
         file_leaves = {'maya.common.file.open_scene': 'file.open',
                        'maya.common.file.save_scene_as': 'file.save_as'}
         conversion_leaves = {'m3.selection.convert_' + domain for domain in ('vert', 'edge', 'face')}
@@ -46,6 +47,12 @@ class MenubarIsolationTests(unittest.TestCase):
                 if node['id'] in added_roots:
                     continue
                 node = dict(node, children=legacy_nodes(node['children']))
+                if node['id'] in tool_settings:
+                    # Pin the original tree while authorizing only these three bodies.
+                    self.assertEqual((node['kind'], node['enabled'], node['command'], node['reason']),
+                                     ('command', True, 'view.tool_settings', ''))
+                    node.update(kind='disabled', enabled=False, command='',
+                                reason='M1-P08: This menu cannot open tool settings yet')
                 if node['id'] in file_leaves:
                     self.assertEqual(node['kind'], 'command')
                     self.assertTrue(node['enabled'])
@@ -67,6 +74,7 @@ class MenubarIsolationTests(unittest.TestCase):
             return result
         before = default_catalog()
         command_ids = set(COMMANDS)
+        self.assertTrue(added_commands <= command_ids)
         for _ in range(2):
             build_menubar()
             self.assertEqual(default_catalog(), before)

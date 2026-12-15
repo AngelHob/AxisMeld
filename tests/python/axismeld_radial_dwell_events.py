@@ -66,7 +66,7 @@ def suite():
                 tuple((o.name, tuple(tuple(row) for row in o.matrix_world))
                       for o in bpy.context.scene.objects))
 
-    def observe(name):
+    def observe(name, directions=('N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW')):
         path = ART / (name + '.png')
         with bpy.context.temp_override(window=win, area=area, region=region):
             bpy.ops.screen.screenshot(filepath=str(path))
@@ -76,7 +76,7 @@ def suite():
             pixels = np.asarray(picture.pixels[:], dtype=np.float32).reshape(height, width, 4)
         finally:
             bpy.data.images.remove(picture)
-        ring = observed_radial_rectangles(pixels, scale, ('N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'))
+        ring = observed_radial_rectangles(pixels, scale, directions)
         # The W companion and its ordinary cascade each have many rows.
         # The Select child has just one row, never a full-height column.
         columns = observed_menu_rectangles(menu_background_mask(pixels), 60 * scale, 60 * scale)
@@ -98,6 +98,29 @@ def suite():
     assert len(columns) == 1, columns
     south = midpoint(root['rects']['S'])
     if os.environ['AXISMELD_TEST_SUITE'] == 'radial-dwell-release':
+        # Return via the Symmetry ring's empty lower-left center margin.
+        # The parent Object extension can appear underneath the pointer.
+        for deliberate in (False, True):
+            slot.type = 'GLOBAL'
+            event('MOUSEMOVE', 'NOTHING', midpoint(root['rects']['N']))
+            yield from settle(16)
+            symmetry, _ = observe('symmetry-' + str(deliberate), ('N', 'NE', 'E', 'SE', 'S', 'SW', 'W'))
+            event('MOUSEMOVE', 'NOTHING', midpoint(symmetry['rects']['W']))
+            yield from settle()
+            corner = (symmetry['rects']['W'][2] + 8 * scale, symmetry['center'][1] - 19 * scale)
+            event('MOUSEMOVE', 'NOTHING', corner)
+            yield from settle()
+            assert observe('returned-' + str(deliberate)) == (root, columns)
+            if deliberate:
+                event('MOUSEMOVE', 'NOTHING', midpoint(root['rects']['NW']))
+            event('LEFTMOUSE', 'RELEASE')
+            yield from settle()
+            assert slot.type == ('LOCAL' if deliberate else 'GLOBAL'), (corner, deliberate, slot.type)
+            assert scene() == initial and tool() == 'builtin.move'
+            event('MOUSEMOVE', 'NOTHING', center)
+            event('LEFTMOUSE')
+            yield from settle()
+
         # The upper margin still hits Select. On its child ring, the same
         # position hits the NW Marquee extension, despite no new motion.
         # The lower margin belongs to the companion's occlusion corridor.

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Declarative AxisMeld hotbox menu catalog without Blender dependencies."""
 from copy import deepcopy
-from .context_hotbox import component_menu, component_companion
+from .context_hotbox import component_menu, component_companion, empty_menu
 from .context_conversion_hotbox import conversion_menus
 from .context_modeling_hotbox import modeling_menus, modeling_companions
 from .object_modeling_hotbox import object_modeling_menu, object_modeling_companion
@@ -278,9 +278,16 @@ def _catalog():
 _DEFAULT_CATALOG = _catalog()
 
 
-def default_catalog():
-    """Return an independent copy of the built-in menu tree."""
-    return tuple(deepcopy(_DEFAULT_CATALOG))
+def default_catalog(*, include_empty_rmb=False):
+    """Return an independent tree, with the background ring only for RMB picking."""
+    menus = deepcopy(_DEFAULT_CATALOG)
+    if include_empty_rmb:
+        # Preferences and custom center mappings may expose internal.marking.
+        # Keep the pointer-only ring out of their shared catalog altogether.
+        internal = next(root for root in menus if root['id'] == 'internal')
+        marking = next(node for node in internal['children'] if node['id'] == 'internal.marking')
+        marking['children'].append(empty_menu(_node))
+    return menus
 
 
 def registered_menu_choices():

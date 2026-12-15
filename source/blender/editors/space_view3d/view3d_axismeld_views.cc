@@ -380,7 +380,13 @@ bool axismeld_view_context_poll(bContext *C)
 
 bool axismeld_view_action(bContext *C, wmOperator *op, const HotboxAction action)
 {
-  if (!axismeld_view_context_poll(C) || !supported(C, op)) {
+  if (!axismeld_view_context_poll(C)) {
+    return false;
+  }
+  if (action == HotboxAction::ToolSettings) {
+    return axismeld_tool_sidebar_toggle(C);
+  }
+  if (!supported(C, op)) {
     return false;
   }
   View3D *v3d = CTX_wm_view3d(C);
@@ -451,6 +457,7 @@ static wmOperatorStatus axismeld_view_exec(bContext *C, wmOperator *op)
 void VIEW3D_OT_axismeld_view(wmOperatorType *ot)
 {
   static const EnumPropertyItem actions[] = {
+      {int(HotboxAction::ToolSettings), "TOOL_SETTINGS", 0, "Tool Settings", ""},
       {int(HotboxAction::ToggleQuad),
        "TOGGLE_QUAD",
        0,

@@ -81,9 +81,11 @@ class AXISMELD_OT_command(Operator):
         # Nested native modal operators own their handlers and subsequent mouse events.
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
-    def _native_component(self, context):
+    def _native_component(self, context, event):
+        background = event.type == 'RIGHTMOUSE' and context.mode == 'OBJECT'
         result = bpy.ops.view3d.axismeld_hotbox(
-            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context), tool_menu='context.components')
+            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_empty_rmb=background),
+            tool_menu='context.components')
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
     def execute(self, context):
@@ -124,7 +126,7 @@ class AXISMELD_OT_command(Operator):
             return {'PASS_THROUGH'}
         if self.command == COMPONENT_HOTBOX and event.type in {'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE'}:
             # Native PRESS performs a read-only GPU pick before deciding whether to pass through.
-            return self._native_component(context)
+            return self._native_component(context, event)
         keyboard = event.value == 'PRESS' and event.type not in {
             'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE', 'BUTTON4MOUSE', 'BUTTON5MOUSE',
             'ACTIONZONE_AREA', 'ACTIONZONE_REGION', 'NONE'}

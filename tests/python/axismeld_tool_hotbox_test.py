@@ -56,7 +56,7 @@ class ToolHotboxTest(unittest.TestCase):
                 command = node['command']
                 self.assertIn(command, COMMANDS)
                 self.assertIn(command, hotbox_runtime.SUPPORTED_COMMANDS)
-                self.assertEqual(hotbox_catalog.command_policy(command), (True, True))
+                self.assertEqual(hotbox_catalog.command_policy(command), (True, command != 'view.tool_settings'))
                 if command.startswith(('orientation.', 'selection.marquee', 'selection.paint', 'selection.lasso')):
                     self.assertNotIn(command, baseline_bindings())
                 elif command == 'selection.clear':
@@ -64,6 +64,33 @@ class ToolHotboxTest(unittest.TestCase):
                     self.assertTrue(baseline_bindings()[command]['alt'])
         self.assertNotIn('orientation.move.gimbal', COMMANDS)
         self.assertNotIn('orientation.scale.gimbal', COMMANDS)
+
+    def test_tool_settings_are_plain_final_rows_only_on_transform_companions(self):
+        nodes = {n['id']: n for n in walk(hotbox_catalog.default_catalog())}
+        command = 'view.tool_settings'
+        self.assertEqual({n['id'] for n in nodes.values() if n['command'] == command},
+                         {f'tools.{tool}_menu.options' for tool in ('move', 'rotate', 'scale')})
+        for tool in ('move', 'rotate', 'scale'):
+            menu = f'tools.{tool}_menu'
+            self.assertEqual(nodes[menu]['children'][-1], {
+                'id': menu + '.options', 'label': tool.title() + ' Options', 'kind': 'command',
+                'command': command, 'enabled': True, 'reason': '', 'children': [],
+            })
+        self.assertNotIn(command, baseline_bindings())
+        self.assertEqual(hotbox_catalog.command_policy(command), (True, False))
+        snap = hotbox_runtime.make_snapshot(generation=1)
+        for change in ('wrong_source', 'wrong_command', 'extra_options'):
+            bad = copy.deepcopy(snap)
+            rows = {n['id']: n for n in walk(bad['menus'])}
+            move = rows['tools.move_menu.options']
+            if change == 'wrong_source':
+                rows['tools.select.lasso']['command'] = command
+            elif change == 'wrong_command':
+                move['command'] = 'view.frame_all'
+            else:
+                move['children'] = [dict(move, id=move['id'] + '.options', command='view.frame_all')]
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'tool settings'):
+                hotbox_runtime.serialize_snapshot(bad)
 
     def test_optional_metadata_round_trip_and_strict_placement(self):
         snap = hotbox_runtime.make_snapshot(generation=1)

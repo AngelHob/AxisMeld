@@ -3,8 +3,7 @@
 """Immutable Maya command metadata; Blender implementation lives in adapter.py."""
 from dataclasses import dataclass
 from types import MappingProxyType
-from .tool_hotbox import ORIENTATIONS
-from .tool_hotbox import CURRENT_TOOL_HOTBOX
+from .tool_hotbox import CURRENT_TOOL_HOTBOX, ORIENTATIONS, TOOL_SETTINGS
 from .context_conversion_hotbox import CONVERSION_HOTBOX
 from .creation_hotbox import CREATE_HOTBOX, PRIMITIVES
 from .context_modeling_hotbox import MODEL_HOTBOX
@@ -100,6 +99,8 @@ COMMANDS = MappingProxyType({command.id: command for command in (
             difference='Hold opens the main hotbox with configurable center mouse menus (Views by default); tap toggles single/quad view.'),
     Command('view.toggle_quad', 'Toggle Single / Quad View',
             difference='Uses AxisMeld session view slots; hidden slots are not saved across restart.'),
+    Command(TOOL_SETTINGS, 'Tool Settings',
+            difference='Toggle the active transform tool settings in the current 3D View sidebar.'),
     Command('view.perspective', 'Perspective View',
             difference='Restores the current pane perspective history with Blender navigation semantics.'),
     Command('view.side', 'Side View',

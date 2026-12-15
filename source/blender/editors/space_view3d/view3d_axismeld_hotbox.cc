@@ -21,6 +21,7 @@
 #include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
 #include "DNA_userdef_types.h"
+#include "DNA_workspace_types.h"
 #include "BLI_string.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
@@ -33,6 +34,7 @@
 #include "UI_resources.hh"
 #include "WM_api.hh"
 #include "WM_types.hh"
+#include "WM_toolsystem.hh"
 #include "view3d_axismeld.hh"
 #include "view3d_axismeld_hotbox_internal.hh"
 #include "wm_event_system.hh"
@@ -605,6 +607,21 @@ static bool object_companion_tree_allowed(const MenuNode &node)
   return std::all_of(node.children.begin(), node.children.end(), object_companion_tree_allowed);
 }
 
+static bool empty_rmb_tree_allowed(const MenuNode &root)
+{
+  if (root.kind != MenuKind::Menu || !root.enabled || root.presentation != "radial" ||
+      root.children.size() != 2)
+  {
+    return false;
+  }
+  const MenuNode &south = root.children[0], &north = root.children[1];
+  return south.direction == "S" && south.kind == MenuKind::Command &&
+         empty_rmb_allows_command(south.id, south.command) && south.children.empty() &&
+         north.direction == "N" && north.id == "context.empty.complete_tool" &&
+         north.kind == MenuKind::Disabled && !north.enabled && north.command.empty() &&
+         north.children.empty();
+}
+
 static bool component_companion_tree_allowed(const MenuNode &node)
 {
   if (node.kind == MenuKind::Setting ||
@@ -773,7 +790,7 @@ static bool component_target_valid(bContext *C, const Base *base)
          !ID_IS_OVERRIDE_LIBRARY(base->object->data);
 }
 
-static bool empty_creation_context(bContext *C)
+static bool empty_object_selection(bContext *C)
 {
   if (CTX_data_mode_enum(C) != CTX_MODE_OBJECT) {
     return false;
@@ -969,6 +986,12 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
   // Strings must outlive cleanup and Python rebuilding its catalog/context.
   const std::string command = leaf.command, value = leaf.value;
   const bool setting = leaf.kind == MenuKind::Setting;
+  if (command == "view.tool_settings") {
+    const bToolRef *active = WM_toolsystem_ref_from_context(C);
+    if (!active || tool_settings_owner(leaf.id) != active->idname || !source_context(C, data)) {
+      return close_guard(C, op, !data.direct_context_session);
+    }
+  }
   if (data.direct_context_session) {
     if (setting || (data.conversion_session && !conversion_allows_command(leaf.id, command)) ||
         !source_context(C, data)) {
@@ -1014,7 +1037,7 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
     return OPERATOR_FINISHED;
   }
   if (data.creation_session) {
-    if (setting || !creation_allows_command(leaf.id, command) || !empty_creation_context(C)) {
+    if (setting || !creation_allows_command(leaf.id, command) || !empty_object_selection(C)) {
       cleanup(C, op);
       return OPERATOR_CANCELLED;
     }
@@ -1024,6 +1047,18 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
     return (result & OPERATOR_RUNNING_MODAL) ? OPERATOR_FINISHED : result;
   }
   if (data.component_session) {
+    if (data.tool_root == empty_rmb_root) {
+      if (setting || !empty_rmb_allows_command(leaf.id, command) || !source_context(C, data) ||
+          !empty_object_selection(C))
+      {
+        cleanup(C, op);
+        return OPERATOR_CANCELLED;
+      }
+      cleanup(C, op);
+      /* An empty scene can make Select All pass through. The ring still owns this release. */
+      axismeld_hotbox_dispatch(C, command.c_str());
+      return OPERATOR_FINISHED;
+    }
     if (component_menu_allows_command(leaf.id, command)) {
       if (setting || !source_context(C, data) ||
           (!component_menu_selection_wide(command) && !component_selected_context(C, data))) {
@@ -1166,7 +1201,7 @@ static std::string direction_id(const HotboxAction action)
 
 static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
-  const std::string tool_root = RNA_string_get(op->ptr, "tool_menu");
+  std::string tool_root = RNA_string_get(op->ptr, "tool_menu");
   if (!tool_root.empty() && !axismeld_view_context_poll(C)) {
     return OPERATOR_PASS_THROUGH;
   }
@@ -1207,6 +1242,10 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   std::string error;
   if (!parse_menu_snapshot(RNA_string_get(op->ptr, "menu_json"), snapshot, error)) {
     BKE_report(op->reports, RPT_WARNING, error.c_str());
+    return OPERATOR_CANCELLED;
+  }
+  /* This internal menu is only reachable after a native background pick. */
+  if (!component && hotbox_find_node(snapshot.menus, empty_rmb_root)) {
     return OPERATOR_CANCELLED;
   }
   if (!tool_root.empty()) {
@@ -1313,7 +1352,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
     enable_companion(enable_companion, snapshot.menus);
   }
   if (creation) {
-    if (!empty_creation_context(C)) {
+    if (!empty_object_selection(C)) {
       return OPERATOR_PASS_THROUGH;
     }
     if (ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE, RIGHTMOUSE)) {
@@ -1334,19 +1373,28 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
         return OPERATOR_PASS_THROUGH;
       }
     }
-    if (!target) {
+    if (!target && event->type == RIGHTMOUSE && empty_object_selection(C)) {
+      const MenuNode *background = hotbox_find_node(snapshot.menus, empty_rmb_root);
+      if (!background || !empty_rmb_tree_allowed(*background)) {
+        return OPERATOR_PASS_THROUGH;
+      }
+      tool_root = empty_rmb_root;
+    }
+    else if (!target) {
       target = CTX_data_active_base(C);
       if (!component_target_valid(C, target) || !(target->flag & BASE_SELECTED)) {
         return OPERATOR_PASS_THROUGH;
       }
     }
-    target_uid = target->object->id.session_uid;
-    enable_component_target_commands(snapshot.menus);
+    if (target) {
+      target_uid = target->object->id.session_uid;
+      enable_component_target_commands(snapshot.menus);
+    }
   }
   auto *data = new HotboxData();
   data->component_target_uid = target_uid;
   data->component_view_layer = CTX_data_view_layer(C);
-  if (component) {
+  if (component && tool_root != empty_rmb_root) {
     Base *target = nullptr;
     BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), data->component_view_layer);
     for (Base &base : *BKE_view_layer_object_bases_get(data->component_view_layer)) {
@@ -1500,6 +1548,10 @@ static bool retract_at_center(HotboxData &data, const float x, const float y, co
     return false;
   }
   data.open_path.erase(owner + 1, data.open_path.end());
+  if (motion && current_owner && current_owner->presentation == "radial") {
+    // A restored parent may cover the return stroke. Wait for intentional new movement.
+    data.dwell.park(x, y);
+  }
   data.return_path.clear();
   data.center_return_armed = false;
   data.hover_id.clear();
@@ -1631,7 +1683,7 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
     data.hover_id = hover ? rect.id : "";
     data.hover_depth = hover ? rect.depth : -1;
     const MenuNode *node = hotbox_find_node(data.snapshot.menus, data.hover_id);
-    if (!blocked && ISMOUSE_MOTION(event->type)) {
+    if (!blocked && !returned && ISMOUSE_MOTION(event->type)) {
       track_menu_motion(data, rect, node);
     }
     if (event->type == owned && event->val == KM_RELEASE) {
@@ -1667,7 +1719,7 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
   }
   if (data.draw_failed || event->type == WINDEACTIVATE || event->type == EVT_ESCKEY || !source_context(C, data) ||
-      (data.creation_session && !empty_creation_context(C))) {
+      ((data.creation_session || data.tool_root == empty_rmb_root) && !empty_object_selection(C))) {
     if (event->type == data.active_mouse && event->val == KM_RELEASE) {
       data.active_mouse = 0;
     }
@@ -1810,7 +1862,9 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     ED_region_tag_redraw(data.region);
     return OPERATOR_RUNNING_MODAL;
   }
-  if (!blocked && ISMOUSE_MOTION(event->type) && data.active_mouse && !data.open_path.empty()) {
+  if (!blocked && !returned && ISMOUSE_MOTION(event->type) && data.active_mouse &&
+      !data.open_path.empty())
+  {
     track_menu_motion(data, rect, node);
   }
   if (data.active_mouse && (ISMOUSE_MOTION(event->type) ||

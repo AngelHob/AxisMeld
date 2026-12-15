@@ -1366,11 +1366,16 @@ void ED_view3d_buttons_region_layout_ex(const bContext *C,
 static void view3d_buttons_region_layout(const bContext *C, ARegion *region)
 {
   ED_view3d_buttons_region_layout_ex(C, region, nullptr);
+  /* A manual tab choice supersedes any temporary tool-settings return target. */
+  axismeld_tool_sidebar_observe(CTX_wm_view3d(C), region);
 }
 
 static void view3d_buttons_region_listener(const wmRegionListenerParams *params)
 {
   ARegion *region = params->region;
+  if (region->regiontype == RGN_TYPE_UI && (region->flag & RGN_FLAG_HIDDEN)) {
+    axismeld_tool_sidebar_observe(params->area->spacedata.first_as<View3D>(), region);
+  }
   const wmNotifier *wmn = params->notifier;
 
   /* context changes */

@@ -5,6 +5,12 @@
 TOOL_ROOTS = {'tool.select': 'tools.select', 'transform.move': 'tools.move',
               'transform.rotate': 'tools.rotate', 'transform.scale': 'tools.scale'}
 CURRENT_TOOL_HOTBOX = 'context.tool_hotbox'
+TOOL_SETTINGS = 'view.tool_settings'
+TOOL_SETTINGS_ITEMS = {
+    'tools.move_menu.options': ('tools.move', 'Activate the Move tool first'),
+    'tools.rotate_menu.options': ('tools.rotate', 'Activate the Rotate tool first'),
+    'tools.scale_menu.options': ('tools.scale', 'Activate the Scale tool first'),
+}
 
 
 def current_tool_root(context):
@@ -65,10 +71,50 @@ for _tool in _TOOLS:
 UNAVAILABLE_INDICATORS['tools.move.snap_menu.relative'] = 'checkbox'
 
 
+# M1 tool plan, section 4. Paths are relative to each tool ring or companion.
+# Specific rows take precedence over their group, e.g. UV Edge Loop is P09.
+_DISABLED_REASONS = {
+    'symmetry': 'M1-P01: Maya symmetry settings are unavailable here',
+    'select.camera': 'M1-P03: Camera-based selection is unavailable here',
+    'select_menu.automatic': 'M1-P03: Automatic camera-based selection is unavailable here',
+    'spacing': 'M1-P04: Preserving spacing while snapping is unavailable',
+    'discrete': 'M1-P05: Per-tool snap increments are unavailable here',
+    'snap': 'M1-P05: Move tool snapping is unavailable in this menu',
+    'relative': 'M1-P05: Relative snapping is unavailable in this menu',
+    'axis': 'M1-P06: Maya axis alignment is unavailable here',
+    'select': 'M1-P07: Preselection highlighting is unavailable here',
+    'select.container': 'M1-P07: Asset-centric selection is unavailable here',
+    'select.soft': 'M1-P07: Maya soft selection is unavailable here',
+    'selection_constraints': 'M1-P08: Maya selection constraints are unavailable here',
+    'transform_constraints': 'M1-P08: Maya transform constraints are unavailable here',
+    'center': 'M1-P08: Maya pivot settings are unavailable here',
+    'extrude': 'M1-P08: Shift-drag extrusion is unavailable here',
+    'duplicate': 'M1-P08: Shift-drag duplication is unavailable here',
+    'preserve_children': 'M1-P08: Preserving child positions is unavailable in this menu',
+    'tweak': 'M1-P08: Maya Tweak Mode is unavailable here',
+    'update_triad': 'M1-P08: Live triad updates are unavailable here',
+    'free_rotate': 'M1-P08: Maya free rotation is unavailable here',
+    'negative': 'M1-P08: This menu cannot prevent negative scale',
+    'preserve_uv': 'M1-P09: Preserving UVs is unavailable in this menu',
+    'selection_constraints.uv_loop': 'M1-P09: UV edge loop selection is unavailable in this menu',
+}
+_DISABLED_REASONS['snap.options'] = _DISABLED_REASONS['discrete']
+_DISABLED_REASONS['snap_menu.relative'] = _DISABLED_REASONS['relative']
+
+
+def _disabled_reason(identifier):
+    path = identifier.split('.', 2)[2]
+    while path:
+        if path in _DISABLED_REASONS:
+            return _DISABLED_REASONS[path]
+        path = path.rpartition('.')[0]
+    raise KeyError(identifier)
+
+
 def _disabled(node, identifier, label, direction=None):
     indicator = UNAVAILABLE_INDICATORS.get(identifier)
     result = node(identifier, 'disabled', label, enabled=False, direction=direction,
-                  reason='M1-P08: Maya state not adapted' if indicator else 'M1-P08: Maya tool adapter pending')
+                  reason=_disabled_reason(identifier))
     if indicator:
         result.update(indicator=indicator, checked=False)
     return result
@@ -182,7 +228,8 @@ def tool_companions(node):
                 children.append(disabled(p, 'update_triad', 'Update Triad'))
             elif tool == 'rotate':
                 children.append(disabled(p, 'relative', 'Relative'))
-            children += [sep(p, 'options'), disabled(p, 'options', tool.title() + ' Options')]
+            children += [sep(p, 'options'),
+                         node(p + '.options', 'command', tool.title() + ' Options', command=TOOL_SETTINGS)]
         roots.append(node(p, 'menu', tool.title() + ' Tool Menu', children=children, presentation='list'))
     for tool in _TOOLS:
         p = 'tools.' + tool + '.select_menu'

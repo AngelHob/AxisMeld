@@ -70,12 +70,13 @@ class CompositionTest(unittest.TestCase):
                          NS(use=False, type='GLOBAL') for _ in range(4)]),
                      workspace=NS(tools=NS(from_space_view3d_mode=lambda *args, **kw: None)))
         for reason in hotbox_runtime._CAPABILITY_REASONS:
-            adapter = NS(available=lambda *args: (False, reason),
+            adapter = NS(available=lambda context, command, *, source_id=None: (False, reason),
                          modeling_adapter=NS(available=lambda *args, **kw: (False, reason),
                                              command_state=command_state))
             with patch.object(axismeld, 'adapter', adapter, create=True), patch.object(hotbox_runtime, 'recent', recent), \
                  patch.object(hotbox_runtime, 'object_modeling_targets', return_value=()):
-                menus = hotbox_runtime._catalog_with_recent()
+                # Pointer snapshots also carry the empty-background fallback.
+                menus = hotbox_runtime._catalog_with_recent(include_empty_rmb=True)
                 gaps = {n['id']: n['reason'] for n in walk(menus) if n['kind'] == 'disabled'}
                 hotbox_runtime._apply_runtime_capabilities(context, menus)
                 self.assertEqual({n['id']: n['reason'] for n in walk(menus) if n['kind'] == 'disabled'}, gaps)

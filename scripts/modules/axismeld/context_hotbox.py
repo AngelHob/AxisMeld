@@ -1,8 +1,19 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Maya component content; target identity and dispatch stay runtime-owned."""
+"""Maya context menus; target identity and dispatch stay runtime-owned."""
 COMPONENT_ROOT = 'context.components'
 COMPONENT_HOTBOX = 'context.component_hotbox'
+EMPTY_ROOT = 'context.empty'
+
+
+def empty_menu(node):
+    """Background RMB with no selection, in Maya's captured creation order."""
+    return node(EMPTY_ROOT, 'menu', 'Empty Context', presentation='radial', children=(
+        node(EMPTY_ROOT + '.select_all', 'command', 'Select All',
+             command='selection.select_all', direction='S'),
+        node(EMPTY_ROOT + '.complete_tool', 'disabled', 'Complete Tool', enabled=False,
+             reason='Blender has no generic action to complete the current tool', direction='N'),
+    ))
 
 
 def component_menu(node):

@@ -31,6 +31,9 @@ def node(value):
 
 
 roots = ',\n'.join(node(root) for root in default_catalog())
+internal = next(root for root in default_catalog(include_empty_rmb=True) if root['id'] == 'internal')
+marking = next(item for item in internal['children'] if item['id'] == 'internal.marking')
+empty = node(next(item for item in marking['children'] if item['id'] == 'context.empty'))
 serialized = serialize_snapshot(make_snapshot(generation=73))
 json_chunks = ',\n'.join(json.dumps(serialized[index:index + 4096], ensure_ascii=True)
                          for index in range(0, len(serialized), 4096))
@@ -39,7 +42,7 @@ Path(sys.argv[1]).write_text(
     '#ifndef AXISMELD_JSON_FIXTURE_ONLY\n'
     + ''.join(definitions) + 'static MenuSnapshot default_snapshot() { return {1, "rows", 25, '
     '{"common", "pane", "modeling"}, {"views", "views", "views"}, {' +
-    roots + '}}; }\n#endif\n'
+    roots + '}}; }\nstatic MenuNode empty_rmb_menu() { return ' + empty + '; }\n#endif\n'
     'static std::string default_snapshot_json() {\n'
     '  static const char *chunks[] = {\n' + json_chunks + '\n};\n'
     '  std::string result;\n'

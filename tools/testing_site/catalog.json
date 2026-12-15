@@ -353,6 +353,23 @@
       "isNew": true
     },
     {
+      "id": "RD-08",
+      "title": "从 Symmetry 子环退回后，原地松开与继续划向 Object",
+      "group": "热盒 · W 移动工具",
+      "steps": [
+        "选中临时网格，按住 W 和鼠标左键，向左划到 World 后松开左键。保持 W 按下，重新按住左键，停在上方 Symmetry，等子环出现。",
+        "移到子环左侧的 World，再退到子环中心空白区的左下边缘。100% 缩放时可在左侧按钮右边缘向右约 8 像素、向下约 19 像素处停住。看到父环恢复后，原地松开左键。",
+        "再按住左键，重复同一路线。这次父环恢复后，继续移到父环左上方的 Object，再松开左键和 W。"
+      ],
+      "expected": [
+        "第一次退回后仍为 World（世界轴向），不会因父环重新出现而误切换轴向。",
+        "第二次明确划到 Object 后切换为 Local（局部轴向）。两次都保持移动工具，物体变换和选区不变。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
       "id": "HC-11",
       "title": "E+LMB，核对下方主项并展开Rotate Center",
       "group": "热盒 · E 旋转工具",
@@ -528,7 +545,7 @@
       "expected": [
         "空白有有效活动网格沿用其上下文；无有效目标或命中非网格保留原生右键"
       ],
-      "superseded": false,
+      "superseded": true,
       "maintainerStatus": "tested",
       "isNew": false
     },
@@ -696,7 +713,7 @@
       "expected": [
         "原生右键仍可使用；Object鼠标命中有效未选网格的例外见P-02"
       ],
-      "superseded": false,
+      "superseded": true,
       "maintainerStatus": "tested",
       "isNew": false
     },
@@ -859,6 +876,102 @@
       "superseded": false,
       "maintainerStatus": "pending",
       "isNew": false
+    },
+    {
+      "id": "ER-01",
+      "title": "核对空白右键的上下两个方向和双语灰项",
+      "group": "热盒 · RMB 组件切换与对象上下文",
+      "steps": [
+        "在临时场景启用 AxisMeld Maya 键位。在对象模式选中网格后取消全部选择，即使仍有活动对象，也在 3D 视窗空白处按住右键。",
+        "在视窗中央移到上方按钮，停留查看说明后松开。另在没有对象的临时场景重开。分别用英文和简体中文重试。"
+      ],
+      "expected": [
+        "上方是 Complete Tool（完成工具），下方是 Select All（全选）。没有其他方向按钮、下方列表或参数格。",
+        "完成工具灰显且有不可用说明。松开不更换当前工具，不改变选择或模式。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "ER-02",
+      "title": "在空白处向下划选全选并撤销一次",
+      "group": "热盒 · RMB 组件切换与对象上下文",
+      "steps": [
+        "在对象模式准备两个可选网格、一个隐藏对象和一个禁止选择的对象。清空选择，在空白处按住右键，移到下方全选按钮松开，再撤销一次。",
+        "重新在网格上方的空白处按住右键，沿正下方划出按钮，停到网格表面再松开。再次撤销。"
+      ],
+      "expected": [
+        "两次都全选当前视图层内可见、可选的对象。隐藏和禁止选择的对象保持未选。松开位置的网格不会单独成为操作目标。",
+        "每次只需一次撤销即可恢复空选择，仍在对象模式。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "ER-03",
+      "title": "检查中心、六个空方向、视窗边缘与失焦取消",
+      "group": "热盒 · RMB 组件切换与对象上下文",
+      "steps": [
+        "对象模式清空选择，在空白处按住右键。分别原地松开、向下划出再退回起点松开。再从起点分别向左、右及四个对角划出松开。",
+        "另试 Esc 和切换到其他应用后松开。回到 Blender，在 100% 和 150% 缩放下分别在视窗中央、四角的空白处重开。与四视图热盒比较上下按钮的位置，在按下点松开。"
+      ],
+      "expected": [
+        "上述操作均取消，不误触全选。再开菜单无残留，左键仍可正常选择。",
+        "上下按钮采用四视图热盒的方向间距。边缘避让后文字完整，原地松开仍能取消。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "ER-04",
+      "title": "打开后选择发生变化时，全选不得覆盖新选择",
+      "group": "热盒 · RMB 组件切换与对象上下文",
+      "steps": [
+        "在临时场景准备两个可选网格，其中一个命名为 ER_Check。保持对象模式，清空选择。分出一个 Python 控制台，执行 bpy.app.timers.register(lambda: bpy.data.objects[\"ER_Check\"].select_set(True), first_interval=8)。",
+        "在 8 秒内回到 3D 视窗的空白处按住右键，移到下方全选。等 ER_Check 被选中后再松开。若未在按住期间选中，请重试。"
+      ],
+      "expected": [
+        "只保留计时器选中的 ER_Check，另一个网格保持未选。",
+        "菜单关闭，再次右键可正常使用。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "ER-05",
+      "title": "区分空白、已选网格、指针目标与编辑模式",
+      "group": "热盒 · RMB 组件切换与对象上下文",
+      "steps": [
+        "在对象模式选中网格 A，对着空白处右键。取消选择后直接在网格 B 表面右键。再进入 A 的网格编辑模式，对着空白处右键。每次查看后按 Esc。",
+        "回到对象模式，清空选择，分别对着相机和灯光形状右键。再分别只选相机或灯光，在空白处右键。"
+      ],
+      "expected": [
+        "前三次依次使用 A、B 和当前编辑网格的组件菜单，取消不会切换目标或改选。",
+        "命中相机、灯光或只选择这些对象时保留原生右键，空白菜单不会接管。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "ER-06",
+      "title": "检查修饰键、改绑、原生操作和其他编辑器",
+      "group": "热盒 · RMB 组件切换与对象上下文",
+      "steps": [
+        "在对象模式清空选择，对着空白处分别试 Shift+RMB、Ctrl+RMB、Alt+RMB。临时改绑或禁用组件热盒后再试普通右键，随后恢复原绑定。",
+        "选中临时网格，按 G 移动并右键取消。再在雕刻模式、其他编辑器和默认 Blender 键位下分别试右键。"
+      ],
+      "expected": [
+        "Shift+RMB 仍打开创建热盒。Ctrl 和 Alt 组合沿用各自原行为。组件热盒改绑或禁用后保留原生右键，恢复绑定后空白入口可再次打开。",
+        "移动按原方式取消，雕刻模式、其他编辑器和默认键位下的右键保持原行为，均不弹出空白菜单。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
     },
     {
       "id": "K-01",
@@ -4095,6 +4208,103 @@
       "expected": [
         "进入 Select 后必须再次移到 Soft Select 并停住，才会出现更深一层。灰项不会触发命令。",
         "从灰项回到当前中心只退一层。回到原始按下点可取消，旧子环不会自行重开。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "TR-01",
+      "title": "核对不同工具灰项的中英文说明和对应编号",
+      "group": "通用 · Q/W/E/R 工具热盒交互",
+      "steps": [
+        "启用 AxisMeld Maya 键位，在临时场景按住 W 和鼠标左键，分别停在右下方 Keep Spacing 和下方列表的 Preserve UVs，观察提示并松开。",
+        "从 Q 上方进入 Symmetry 子环，停在其中的灰项上。另在 E 和 R 检查 Discrete Rotate 和 Snap Scale。在简中和英文界面各试一次。"
+      ],
+      "expected": [
+        "保持间距显示 M1-P04，保留 UV 显示 M1-P09，对称显示 M1-P01，离散旋转和缩放吸附显示 M1-P05。",
+        "说明清晰可读，灰项不执行命令，不更改勾选、选区、几何或 UV。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "TS-01",
+      "title": "从 W、E、R 末行打开工具设置，再收起侧栏",
+      "group": "通用 · Q/W/E/R 工具热盒交互",
+      "steps": [
+        "在临时场景启用 AxisMeld Maya 键位。选中网格，手动将 3D 视窗右侧栏切到 View 页，再收起。",
+        "轻按 W 激活移动工具。按住 W 和左键，移到下方列表末行 Move Options（移动选项），先松左键再松 W。重新操作一次，再手动展开侧栏。",
+        "分别用 E 的 Rotate Options（旋转选项）和 R 的 Scale Options（缩放选项）重复。"
+      ],
+      "expected": [
+        "第一次在当前视窗打开右侧栏的 Tool 页，显示对应工具设置。第二次收起侧栏，手动展开时仍是原来的 View 页。",
+        "末行保持紧凑，无额外齿轮或勾选。每次只切换一次，热盒关闭，顶部工具设置栏和左侧工具栏保持原状。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "TS-02",
+      "title": "侧栏已展开时恢复原页，手动显示 Tool 时直接收起",
+      "group": "通用 · Q/W/E/R 工具热盒交互",
+      "steps": [
+        "在当前 3D 视窗展开右侧栏，切到 Item 页。激活移动工具，从 W 热盒下方列表选 Move Options。松开全部按键，再调用一次。",
+        "把起始页换成 View，重复两次调用。最后手动切到 Tool 页，再调用一次。"
+      ],
+      "expected": [
+        "从 Item 或 View 进入时，第一次显示 Tool 页，第二次回到原页，侧栏保持展开。",
+        "直接从手动打开的 Tool 页调用时收起侧栏，不跳回之前已恢复过的页签。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "TS-03",
+      "title": "尊重手动切页和关闭，取消操作不影响侧栏或撤销",
+      "group": "通用 · Q/W/E/R 工具热盒交互",
+      "steps": [
+        "在临时场景移动网格并确认，记下位置、选区、轴向和最近命令。在右侧栏打开 View 页，从 W 热盒执行 Move Options，再手动切到 Item。重新调用两次。",
+        "再调用一次打开 Tool 页，手动关闭侧栏。重开 W 热盒，分别在末行按 Esc、从末行退回中心松开。随后正常调用一次，检查场景和最近命令，再撤销一次。"
+      ],
+      "expected": [
+        "切到 Item 后再次调用，先显示 Tool，再回到 Item。手动收起后两次取消都保持收起，正常调用才重新打开 Tool。",
+        "菜单操作不改变网格位置、选区或轴向，不新增最近命令。一次撤销即可撤回先前的网格移动。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "TS-04",
+      "title": "分屏各自恢复页签，四视图共用一个侧栏",
+      "group": "通用 · Q/W/E/R 工具热盒交互",
+      "steps": [
+        "将工作区分成两个 3D 视窗。左侧视窗打开 Item 页，右侧视窗打开 View 页。激活旋转工具，在两边依次从 E 热盒选 Rotate Options，然后按相反顺序各调用一次。",
+        "在其中一个视窗切为四视图。从一个分窗执行 Rotate Options，再从另一个分窗执行同一项。"
+      ],
+      "expected": [
+        "在任一视窗调用只影响该视窗。两边先后显示 Tool，再分别回到 Item 和 View，均保持展开。",
+        "同一四视图中的分窗共用侧栏，第二个分窗能恢复第一个分窗调用前的页签。另一个 3D 视窗不受影响。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "TS-05",
+      "title": "核对当前工具右键入口、中心映射灰项和双语标签",
+      "group": "通用 · Q/W/E/R 工具热盒交互",
+      "steps": [
+        "依次激活移动、旋转和缩放工具，按住 Ctrl+Shift+右键，移到列表末行再松右键，松开修饰键。用同一入口再调用一次。换成 Q 查看选择工具菜单。",
+        "在临时键位配置中把 Space 热盒的中心左键映射为 Move Tool，先激活旋转工具。长按 Space，从中心按住左键移到 Move Options，查看说明后松开。中英文各试一次，最后恢复原映射。"
+      ],
+      "expected": [
+        "Ctrl+Shift+右键的末行与对应 W、E、R 入口行为一致。Q 菜单保持原样。方向 World 在简中显示为“世界”。",
+        "当前工具与映射不匹配时，移动选项灰显并有对应语言的说明。松开后仍是旋转工具，侧栏和选区不变。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",

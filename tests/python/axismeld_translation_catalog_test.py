@@ -34,7 +34,7 @@ class TranslationCatalogTests(unittest.TestCase):
         self.assertEqual(sorted(sources - translations.ZH_HANS.keys()), [])
 
     def test_every_fixed_hotbox_menu_recent_caption_and_explanation_has_a_translation(self):
-        catalogs = [default_catalog(), build_workspace_menubar()['menus']]
+        catalogs = [default_catalog(include_empty_rmb=True), build_workspace_menubar()['menus']]
         before = deepcopy(catalogs)
         sources = {command.label for command in COMMANDS.values()}
         for catalog in catalogs:

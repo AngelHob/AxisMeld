@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cmath>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -19,7 +20,40 @@ enum class HotboxAction {
   Close,
   Left,
   Back,
-  Bottom
+  Bottom,
+  ToolSettings,
+};
+
+struct SidebarTarget {
+  bool visible;
+  std::string category;
+  bool operator==(const SidebarTarget &) const = default;
+};
+
+/* The return target belongs to one View3D. Keep no panel or region pointers. */
+class ToolSidebarState {
+ private:
+  std::optional<SidebarTarget> previous_;
+
+ public:
+  void observe(const bool visible, const std::string_view category)
+  {
+    if (!visible || (!category.empty() && category != "Tool")) {
+      previous_.reset();
+    }
+  }
+
+  SidebarTarget toggle(const bool visible, const std::string_view category)
+  {
+    observe(visible, category);
+    if (visible && category == "Tool") {
+      const SidebarTarget target = previous_.value_or(SidebarTarget{false, "Tool"});
+      previous_.reset();
+      return target;
+    }
+    previous_ = SidebarTarget{visible, std::string(category)};
+    return {true, "Tool"};
+  }
 };
 
 inline HotboxAction hotbox_direction(const float dx, const float dy, const float dead_zone)

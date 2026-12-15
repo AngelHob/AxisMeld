@@ -53,16 +53,24 @@ def suite():
     with override():
         hotbox_runtime.reload_settings(bpy.context, session={'schema_version': 1, 'settings': {
             'transparency': 0, 'appearance': {'theme_background': True, 'brightness': 0}}})
-    def observe():
-        path = Path(os.environ.get('AXISMELD_TEST_ARTIFACTS', root)) / 'component-input.png'
+    def observe(empty=False):
+        name = 'empty-rmb-' + bpy.app.translations.locale if empty else 'component-input'
+        path = Path(os.environ.get('AXISMELD_TEST_ARTIFACTS', root)) / (name + '.png')
         with override():
             bpy.ops.screen.screenshot(filepath=str(path))
         image = bpy.data.images.load(str(path), check_existing=False)
         try:
             width, height = image.size
             pixels = np.asarray(image.pixels[:], dtype=np.float32).reshape(height, width, 4)
-            ring = observed_radial_rectangles(pixels, scale, ('N','NE','E','SE','S','SW','W'))
-            columns = observed_menu_rectangles(menu_background_mask(pixels), 80*scale, 100*scale)
+            directions = ('N', 'S') if empty else ('N','NE','E','SE','S','SW','W')
+            ring = observed_radial_rectangles(pixels, scale, directions)
+            boxes = observed_menu_rectangles(menu_background_mask(pixels), 35*scale, 13*scale)
+            if empty:
+                # Header and sidebar buttons may also use the diagnostic menu color.
+                nearby = {r for r in boxes if abs((r[0]+r[2])/2-cx) <= 400*scale
+                          and r[1] <= cy+100*scale and r[3] >= cy-200*scale}
+                check(nearby == set(ring['rects'].values()), 'Unexpected empty RMB list or button: ' + str(nearby))
+            columns = [r for r in boxes if r[2]-r[0] > 80*scale and r[3]-r[1] > 100*scale]
             return ring, columns
         finally:
             bpy.data.images.remove(image)
@@ -92,14 +100,14 @@ def suite():
                     rows = node['children']; break
                 pending.extend(node['children'])
             column = min(columns, key=lambda r: abs((r[0]+r[2])/2-ring['center'][0]))
-            check(abs((column[3]-column[1])/scale-570) <= 6,
-                  'component input fixture requires its complete 570px single column')
+            heights = [4.5 if item['kind'] == 'separator' and not item['label'] else 18 for item in rows]
+            check(abs((column[3]-column[1])/scale-sum(heights)) <= 6,
+                  'Expected complete 18px component menu: ' + repr((column, scale, sum(heights))))
             used = 0
-            for item in rows:
-                height = 6 if item['kind'] == 'separator' else 24
+            for item, height in zip(rows, heights):
                 if item['id'] == 'context.component_menu.' + companion_row:
                     # Stay away from the physical press cancel disk and Options column.
-                    pos[:] = (int(column[0]+55*scale), int(column[3]-(2+used+height/2)*scale))
+                    pos[:] = (int(column[0]+55*scale), round(column[3]-(used+height/2)*scale))
                     break
                 used += height
             else:
@@ -296,18 +304,131 @@ def suite():
     with override():
         cube.select_set(False)
         cube.hide_set(True)
+        bpy.context.view_layer.objects.active = cube
         check(not adapter.available(bpy.context, 'context.component_hotbox')[0], 'unselected mesh available')
-    yield from native_rmb()
+
+    def selected():
+        return {obj.name for obj in bpy.context.view_layer.objects if obj.select_get()}
+
+    def empty_rmb(action, *, capture=False, expect_all=None):
+        before = len(native_draws)
+        recent = hotbox_runtime.recent.items()
+        active = bpy.context.active_object
+        tool = bpy.context.workspace.tools.from_space_view3d_mode('OBJECT').idname
+        check(not selected() and bpy.context.mode == 'OBJECT', 'Empty RMB needs an unselected scene')
+        event('MOUSEMOVE', 'NOTHING', (0, 0))
+        yield from settle()
+        event('RIGHTMOUSE')
+        yield from settle()
+        if capture and len(native_draws) > before:
+            with override():
+                path = Path(os.environ.get('AXISMELD_TEST_ARTIFACTS', root)) / 'empty-rmb-fallback.png'
+                bpy.ops.screen.screenshot(filepath=str(path))
+        check(modals() == ['VIEW3D_OT_axismeld_hotbox'] and len(native_draws) == before,
+              'Blank RMB must open one empty ring, got ' + str((modals(), len(native_draws)-before)))
+        check(not selected() and bpy.context.active_object == active, 'Opening the empty ring changed selection')
+        if capture:
+            ring, _ = observe(empty=True)
+            check(np.allclose(ring['center'], (cx, cy), atol=2*scale), 'Empty ring moved away from the press')
+            for direction, dy in (('N', 64), ('S', -64)):
+                x0, y0, x1, y1 = ring['rects'][direction]
+                check(np.allclose(((x0+x1)/2, (y0+y1)/2), (cx, cy+dy*scale), atol=2*scale),
+                      'Unexpected empty ring geometry: ' + str(ring))
+            print('EMPTY_RMB', bpy.app.translations.locale, ring, flush=True)
+        point = {'center': (0, 0), 'north': (0, 64), 'east': (110, 0), 'southwest': (-260, -32),
+                 'extended': (0, -180)}.get(action, (0, -64))
+        event('MOUSEMOVE', 'NOTHING', point)
+        yield from settle()
+        check(not selected(), 'Movement executed an empty-ring command before release')
+        if action == 'return':
+            event('MOUSEMOVE', 'NOTHING', (0, 0))
+        elif action == 'escape':
+            event('ESC')
+            event('ESC', 'RELEASE')
+        elif action == 'focus':
+            event('WINDOW_DEACTIVATE', 'NOTHING')
+        elif action == 'changed':
+            bpy.data.objects['Camera'].select_set(True)
+        yield from settle()
+        if action == 'focus':
+            check(not modals(), 'Empty RMB retained ownership after focus loss')
+        event('RIGHTMOUSE', 'RELEASE')
+        yield from settle()
+        check(not modals() and len(native_draws) == before, 'Empty RMB leaked ownership: ' + action)
+        check(bpy.context.mode == 'OBJECT' and bpy.context.workspace.tools.from_space_view3d_mode(
+              'OBJECT').idname == tool, 'Empty RMB changed mode or tool')
+        if expect_all is not None:
+            check(selected() == expect_all,
+                  'Select All must skip hidden or locked objects: ' + repr((selected(), expect_all)))
+        else:
+            expected = {'Camera'} if action == 'changed' else set()
+            check(selected() == expected and bpy.context.active_object == active,
+                  'Empty RMB cancellation changed selection or active object: ' + action)
+            check(hotbox_runtime.recent.items() == recent, 'Empty RMB cancellation polluted Recent')
+
+    cube_name = cube.name
+    check(bpy.context.active_object == cube and not selected(), 'Expected a residual active mesh')
+    for action in ('center', 'north', 'east', 'southwest', 'return', 'escape', 'focus', 'changed'):
+        yield from empty_rmb(action, capture=action == 'center')
+    bpy.data.objects['Camera'].select_set(False)
+    print('PASS blank RMB with residual active mesh, center, north, missing directions, return, Esc, focus loss, '
+          'selection change', flush=True)
     with override():
-        bpy.context.view_layer.objects.active = bpy.data.objects['Camera']
-        bpy.context.active_object.select_set(True)
-        check(not adapter.available(bpy.context, 'context.component_hotbox')[0], 'non-mesh available')
-    yield from native_rmb()
+        bpy.ops.ed.undo_push(message='Before empty RMB Select All')
+    yield from empty_rmb('south', expect_all={'Camera', 'Light'})
     with override():
-        bpy.context.active_object.select_set(False)
+        check(bpy.ops.ed.undo() == {'FINISHED'}, 'Select All did not register native Undo')
+    yield from settle()
+    cube = bpy.data.objects[cube_name]
+    check(not selected() and cube.hide_get() and bpy.context.active_object == cube,
+          'One Undo must restore the empty selection and hidden mesh')
+    print('PASS blank RMB Select All and native Undo', flush=True)
+
+    # The same visible directions must remain operable without any active object.
+    bpy.context.view_layer.objects.active = None
+    view = bpy.context.preferences.view
+    saved_language = view.language, view.use_translate_interface
+    view.language = 'zh_HANS'
+    view.use_translate_interface = True
+    bpy.data.objects['Light'].hide_select = True
+    yield from settle()
+    check(bpy.app.translations.locale == 'zh_HANS', 'Chinese UI unavailable')
+    yield from empty_rmb('extended', capture=True, expect_all={'Camera'})
+    bpy.data.objects['Light'].hide_select = False
+    view.language, view.use_translate_interface = saved_language
+    with override():
+        bpy.ops.object.select_all(action='DESELECT')
+    yield from settle()
+    print('PASS blank RMB Chinese UI and extended south with no active object, locked light skipped', flush=True)
+
+    # Separate an unselected GPU hit from an unsupported selection on blank space.
+    for name in ('Camera', 'Light'):
+        obj = bpy.data.objects[name]
+        location = obj.location.copy()
+        obj.location = (0, 0, 0)
+        yield from settle()
+        yield from native_rmb()
+        check(not selected() and bpy.context.active_object is None, name + ' hit changed selection')
+        obj.location = location
+        bpy.context.view_layer.objects.active = obj
+        obj.select_set(True)
+        with override():
+            check(not adapter.available(bpy.context, 'context.component_hotbox')[0], name + ' available')
+        yield from settle()
+        yield from native_rmb()
+        check(selected() == {name} and bpy.context.active_object == obj, name + ' selection changed')
+        obj.select_set(False)
+        bpy.context.view_layer.objects.active = None
+    print('PASS camera and light hits and non-mesh selections retained native RMB', flush=True)
+    with override():
         cube.hide_set(False)
         bpy.context.view_layer.objects.active = cube
         cube.select_set(True)
+        cube.location.x = 20
+    yield from gesture((0, 0))
+    check(selected() == {cube.name} and bpy.context.active_object == cube,
+          'Blank RMB with a selected mesh must preserve the component session')
+    cube.location.x = 0
     # Real keymap edits preserve native RMB, and the new trigger owns its own release.
     def binding():
         return next(kmi for km in bpy.context.window_manager.keyconfigs.user.keymaps
@@ -318,6 +439,16 @@ def suite():
     bpy.context.window_manager.keyconfigs.update()
     yield from settle()
     yield from native_rmb()
+    cube.hide_set(True)
+    cube.select_set(False)
+    yield from settle()
+    yield from native_rmb()
+    event('F13')
+    yield from settle()
+    check(not modals(), 'Remapped keyboard trigger opened empty RMB')
+    event('F13', 'RELEASE')
+    cube.hide_set(False)
+    yield from settle()
     with override():
         bpy.ops.mesh.primitive_cube_add(location=(20, 0, 0))
         keyboard_target = bpy.context.active_object
