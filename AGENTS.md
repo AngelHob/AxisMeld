@@ -1,5 +1,13 @@
 # AxisMeld 开发接续
 
+## 2026-12-15 · 选项卡停靠与紧凑顶栏
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-docking-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/tree/b323c31b516d0e251540f91c30c17d3d8542bfd3) · [验证记录](docs/compatibility/2026-12-15-docking-acceptance.md) · [顶栏实测](docs/compatibility/2026-12-15-docking-bars.md)
+
+在 Maya 工作区，双点移动整组，选项卡移动单页。保留原生工作区、未分组编辑器历史、右侧分类和项目独立配置。顶栏由带工作区的主菜单、带固定面板按钮的状态行、含管理列与页签的工具架构成。隐藏选项卡仍可切换工具架。操作及边界见 [面板停靠](docs/development/2026-12-15-docking.md)、[顶栏](docs/development/2026-12-15-docking-bars.md)、[范围控件](docs/development/2026-12-15-maya-range.md)。
+
+后续修改全局横栏时联测狭窄窗口、隐藏单层、独立滚动、左右固定区、切回普通工作区与标题栏中键拖入。改动停靠结构时联测同类多实例、编辑中禁止移动、取消、重开与跨窗回并。保留区分实体热插拔和模拟系统通知的记录。目录 535 项，当前 518 项，历史 17 项。人工记录 47 条，当前待测 473 项。DOCK-01～20 均保留待人工验证状态。
+
 ## 2026-12-15 · Maya 常规工作区与个人工具架
 
 [Windows x64 生产验证预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-production-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/tree/fb6be61147fb80b1de4669021bd5d681009bd7ea) · [验收记录](docs/compatibility/2026-12-15-production-acceptance.md) · [操作说明](docs/development/2026-12-15-maya-general.md)
