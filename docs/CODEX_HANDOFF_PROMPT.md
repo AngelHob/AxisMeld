@@ -5,9 +5,9 @@
 ```text
 请接续开发我的 AxisMeld 项目。默认用中文，结论优先，主动核实并完成有界任务。
 
-2026-12-15 最新 Windows 试用版 axismeld-2026.12.15-unified-tools-preview。[下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-unified-tools-preview)
-先读 docs/compatibility/2026-12-15-unified-tools-acceptance.md 及 docs/development/2026-12-15-pending-work.md。本批优先内容已完成。切换工具由窗口管理器确认旧编辑，保留手柄拖动、数值输入、Esc 与原生撤销。单起点不拆边。保留 Q 四向、停留、空白右键、W/E/R 侧栏、F2～F6 平铺滚动、全部原生入口及灰项。
-人工目录 504 项，当前 487 项，历史 17 项。47 条已测记录保留。当前待测 442 项，含 UT-01～15。预览基于 Blender 5.4 Alpha，先使用副本。既往 FBX 回读索引诊断未处理。
+当前开发分支 axismeld/phase-2a。最新 Windows x64 预览 axismeld-2026.12.15-production-preview，程序及 Python 源码 fb6be61147fb80b1de4669021bd5d681009bd7ea，ZIP SHA256 fb2f216e017d477ec3b35e7bb1de055f1c1ec2fb426f4f595b4e093ee0df354e。
+先读 docs/compatibility/2026-12-15-production-acceptance.md、docs/development/2026-12-15-maya-ui-roadmap.md 与 docs/development/2026-12-15-pending-work.md。自定义工具架、面板返回、布局锁和时间轴范围已核验。后续重点为任意停靠、页签组及范围滑块，保留用户 W/E/R 右侧页签恢复偏好。
+人工目录 515 项，当前 498 项，历史 17 项。保留 47 条结果，当前待测 453 项，含 PR-01～11。实体设备、另一台 Windows 的完整构建和客户项目仍需实测。
 继续以 UI、交互和 Maya 2026 默认快捷键为优先；新增建模、Skin/Skeleton、UV 算法保持暂停。
 人工维护 tools/testing_site/catalog.json 为权威目录；禁止旧导出器覆盖当前编号和结果。
 前批属性导航、双语和 18px 记录按日期保留为历史；构建源码后允许另有文档提交，以快照 sourceCommit 为包身份。

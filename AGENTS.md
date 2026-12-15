@@ -1,5 +1,13 @@
 # AxisMeld 开发接续
 
+## 2026-12-15 · Maya 常规工作区与个人工具架
+
+[Windows x64 生产验证预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-production-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/tree/fb6be61147fb80b1de4669021bd5d681009bd7ea) · [验收记录](docs/compatibility/2026-12-15-production-acceptance.md) · [操作说明](docs/development/2026-12-15-maya-general.md)
+
+使用 Maya 键位后点工作区栏 Maya。保留原生工作区、模式菜单、24 个原生编辑器入口和完整原生工具。窗口另开、面板原位切换；工具架支持中键拖放、Ctrl+Shift 菜单添加及独立个人配置。按 [UI 路线](docs/development/2026-12-15-maya-ui-roadmap.md)继续完善任意停靠和页签组、范围滑块与个人工具架。新 Windows 环境按 [独立构建说明](docs/development/2026-12-15-reproducible-windows.md)验证。
+
+目录 515 项，当前 498 项，历史 17 项。保留 47 条人工记录，当前待测 453 项，含 PR-01～11。实机与模拟输入、独立回读与真正第二台电脑测试分开记录。部分 UI 测试窗口可能切到前台。
+
 ## 2026-12-15 · 工具栏、热盒和菜单切换
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-unified-tools-preview) · [验收记录](docs/compatibility/2026-12-15-unified-tools-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-unified-tools-preview-snapshot.json)
