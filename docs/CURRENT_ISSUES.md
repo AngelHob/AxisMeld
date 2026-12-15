@@ -1,5 +1,11 @@
 # AxisMeld 当前问题与验收边界
 
+## 2026-12-15 · 确认编辑与切换工具
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-handoff-preview) · [验收记录](compatibility/2026-12-15-tool-handoff-acceptance.md) · [源码与校验值](compatibility/2026-12-15-tool-handoff-preview-snapshot.json)
+
+[与 Maya 的细节差异](compatibility/2026-12-15-maya-tool-comparison.md)集中在手柄拖动中点按、单点拆边及空闲时手动 Enter 重命名。暂时保留新工具优先、原生切割和空闲键位。鼠标点击工具栏、第三方模态操作和实物输入设备仍需单独核对。以前版本默认 FBX 导入的索引诊断仍需注意，本批未改文件交换。
+
 ## 2026-12-15 · 工具切换与 Maya 中文术语
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-switch-preview) · [验收记录](compatibility/2026-12-15-tool-switch-acceptance.md) · [源码与校验值](compatibility/2026-12-15-tool-switch-preview-snapshot.json)

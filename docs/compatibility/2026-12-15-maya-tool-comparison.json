@@ -1,0 +1,812 @@
+{
+  "api": 20260200,
+  "hotkeys": "Maya_Default",
+  "binarySha256": "411498fc373c23c3489a32db849509b454ee5a1708dc4a7ed46ed3e02fe66e3c",
+  "source": "85b1810765452211f6b63117b9cb50f4d750f1eb",
+  "contexts": {
+    "Q": "selectSuperContext",
+    "W": "moveSuperContext",
+    "E": "RotateSuperContext",
+    "R": "scaleSuperContext"
+  },
+  "tools": {
+    "Q": "select_box",
+    "W": "move",
+    "E": "rotate",
+    "R": "scale"
+  },
+  "topology": [
+    "vertices",
+    "edges",
+    "faces"
+  ],
+  "directToolResults": [
+    {
+      "source": "cut2",
+      "mouse": "clicked",
+      "key": "Q",
+      "maya": "Q",
+      "axisMeld": "Q",
+      "sameVertexPositions": true,
+      "cutEndpoints": [
+        [
+          -2.0,
+          0.0,
+          0.0
+        ],
+        [
+          2.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "mayaDirect": [
+        6,
+        7,
+        2
+      ],
+      "mayaEnter": [
+        6,
+        7,
+        2
+      ],
+      "axisMeldBoth": [
+        6,
+        7,
+        2
+      ]
+    },
+    {
+      "source": "cut2",
+      "mouse": "clicked",
+      "key": "W",
+      "maya": "W",
+      "axisMeld": "W",
+      "sameVertexPositions": true,
+      "cutEndpoints": [
+        [
+          -2.0,
+          0.0,
+          0.0
+        ],
+        [
+          2.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "mayaDirect": [
+        6,
+        7,
+        2
+      ],
+      "mayaEnter": [
+        6,
+        7,
+        2
+      ],
+      "axisMeldBoth": [
+        6,
+        7,
+        2
+      ]
+    },
+    {
+      "source": "cut2",
+      "mouse": "clicked",
+      "key": "E",
+      "maya": "E",
+      "axisMeld": "E",
+      "sameVertexPositions": true,
+      "cutEndpoints": [
+        [
+          -2.0,
+          0.0,
+          0.0
+        ],
+        [
+          2.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "mayaDirect": [
+        6,
+        7,
+        2
+      ],
+      "mayaEnter": [
+        6,
+        7,
+        2
+      ],
+      "axisMeldBoth": [
+        6,
+        7,
+        2
+      ]
+    },
+    {
+      "source": "cut2",
+      "mouse": "clicked",
+      "key": "R",
+      "maya": "R",
+      "axisMeld": "R",
+      "sameVertexPositions": true,
+      "cutEndpoints": [
+        [
+          -2.0,
+          0.0,
+          0.0
+        ],
+        [
+          2.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "mayaDirect": [
+        6,
+        7,
+        2
+      ],
+      "mayaEnter": [
+        6,
+        7,
+        2
+      ],
+      "axisMeldBoth": [
+        6,
+        7,
+        2
+      ]
+    },
+    {
+      "source": "cut1",
+      "mouse": "clicked",
+      "key": "Q",
+      "maya": "Q",
+      "axisMeld": "Q",
+      "mayaDirect": [
+        5,
+        5,
+        1
+      ],
+      "mayaEnter": [
+        4,
+        4,
+        1
+      ],
+      "axisMeldBoth": [
+        4,
+        4,
+        1
+      ]
+    },
+    {
+      "source": "cut1",
+      "mouse": "clicked",
+      "key": "W",
+      "maya": "W",
+      "axisMeld": "W",
+      "mayaDirect": [
+        4,
+        4,
+        1
+      ],
+      "mayaEnter": [
+        4,
+        4,
+        1
+      ],
+      "axisMeldBoth": [
+        4,
+        4,
+        1
+      ]
+    },
+    {
+      "source": "cut1",
+      "mouse": "clicked",
+      "key": "E",
+      "maya": "E",
+      "axisMeld": "E",
+      "mayaDirect": [
+        4,
+        4,
+        1
+      ],
+      "mayaEnter": [
+        4,
+        4,
+        1
+      ],
+      "axisMeldBoth": [
+        4,
+        4,
+        1
+      ]
+    },
+    {
+      "source": "cut1",
+      "mouse": "clicked",
+      "key": "R",
+      "maya": "R",
+      "axisMeld": "R",
+      "mayaDirect": [
+        4,
+        4,
+        1
+      ],
+      "mayaEnter": [
+        4,
+        4,
+        1
+      ],
+      "axisMeldBoth": [
+        4,
+        4,
+        1
+      ]
+    },
+    {
+      "source": "W",
+      "mouse": "held",
+      "key": "Q",
+      "maya": "W",
+      "axisMeld": "Q",
+      "previewPreservedBothApps": true,
+      "singleUndoRestoresBothApps": true
+    },
+    {
+      "source": "W",
+      "mouse": "held",
+      "key": "W",
+      "maya": "W",
+      "axisMeld": "W",
+      "previewPreservedBothApps": true,
+      "singleUndoRestoresBothApps": true
+    },
+    {
+      "source": "W",
+      "mouse": "held",
+      "key": "E",
+      "maya": "W",
+      "axisMeld": "E",
+      "previewPreservedBothApps": true,
+      "singleUndoRestoresBothApps": true
+    },
+    {
+      "source": "W",
+      "mouse": "held",
+      "key": "R",
+      "maya": "W",
+      "axisMeld": "R",
+      "previewPreservedBothApps": true,
+      "singleUndoRestoresBothApps": true
+    },
+    {
+      "source": "E",
+      "mouse": "held",
+      "key": "Q",
+      "maya": "E",
+      "axisMeld": "Q",
+      "previewPreservedBothApps": true,
+      "singleUndoRestoresBothApps": true
+    },
+    {
+      "source": "E",
+      "mouse": "held",
+      "key": "W",
+      "maya": "E",
+      "axisMeld": "W",
+      "previewPreservedBothApps": true,
+      "singleUndoRestoresBothApps": true
+    },
+    {
+      "source": "E",
+      "mouse": "held",
+      "key": "E",
+      "maya": "E",
+      "axisMeld": "E",
+      "previewPreservedBothApps": true,
+      "singleUndoRestoresBothApps": true
+    },
+    {
+      "source": "E",
+      "mouse": "held",
+      "key": "R",
+      "maya": "E",
+      "axisMeld": "R",
+      "previewPreservedBothApps": true,
+      "singleUndoRestoresBothApps": true
+    },
+    {
+      "source": "R",
+      "mouse": "held",
+      "key": "Q",
+      "maya": "R",
+      "axisMeld": "Q",
+      "previewPreservedBothApps": true,
+      "singleUndoRestoresBothApps": true
+    },
+    {
+      "source": "R",
+      "mouse": "held",
+      "key": "W",
+      "maya": "R",
+      "axisMeld": "W",
+      "previewPreservedBothApps": true,
+      "singleUndoRestoresBothApps": true
+    },
+    {
+      "source": "R",
+      "mouse": "held",
+      "key": "E",
+      "maya": "R",
+      "axisMeld": "E",
+      "previewPreservedBothApps": true,
+      "singleUndoRestoresBothApps": true
+    },
+    {
+      "source": "R",
+      "mouse": "held",
+      "key": "R",
+      "maya": "R",
+      "axisMeld": "R",
+      "previewPreservedBothApps": true,
+      "singleUndoRestoresBothApps": true
+    },
+    {
+      "source": "W",
+      "mouse": "released",
+      "key": "Q",
+      "maya": "Q",
+      "axisMeld": "Q",
+      "axisMeldManualReturn": "W"
+    },
+    {
+      "source": "W",
+      "mouse": "released",
+      "key": "W",
+      "maya": "W",
+      "axisMeld": "W",
+      "axisMeldManualReturn": "W"
+    },
+    {
+      "source": "W",
+      "mouse": "released",
+      "key": "E",
+      "maya": "E",
+      "axisMeld": "E",
+      "axisMeldManualReturn": "W"
+    },
+    {
+      "source": "W",
+      "mouse": "released",
+      "key": "R",
+      "maya": "R",
+      "axisMeld": "R",
+      "axisMeldManualReturn": "W"
+    },
+    {
+      "source": "E",
+      "mouse": "released",
+      "key": "Q",
+      "maya": "Q",
+      "axisMeld": "Q",
+      "axisMeldManualReturn": "E"
+    },
+    {
+      "source": "E",
+      "mouse": "released",
+      "key": "W",
+      "maya": "W",
+      "axisMeld": "W",
+      "axisMeldManualReturn": "E"
+    },
+    {
+      "source": "E",
+      "mouse": "released",
+      "key": "E",
+      "maya": "E",
+      "axisMeld": "E",
+      "axisMeldManualReturn": "E"
+    },
+    {
+      "source": "E",
+      "mouse": "released",
+      "key": "R",
+      "maya": "R",
+      "axisMeld": "R",
+      "axisMeldManualReturn": "E"
+    },
+    {
+      "source": "R",
+      "mouse": "released",
+      "key": "Q",
+      "maya": "Q",
+      "axisMeld": "Q",
+      "axisMeldManualReturn": "R"
+    },
+    {
+      "source": "R",
+      "mouse": "released",
+      "key": "W",
+      "maya": "W",
+      "axisMeld": "W",
+      "axisMeldManualReturn": "R"
+    },
+    {
+      "source": "R",
+      "mouse": "released",
+      "key": "E",
+      "maya": "E",
+      "axisMeld": "E",
+      "axisMeldManualReturn": "R"
+    },
+    {
+      "source": "R",
+      "mouse": "released",
+      "key": "R",
+      "maya": "R",
+      "axisMeld": "R",
+      "axisMeldManualReturn": "R"
+    },
+    {
+      "source": "paint/circle",
+      "mouse": "released",
+      "key": "Q",
+      "maya": "Q",
+      "axisMeld": "Q"
+    },
+    {
+      "source": "paint/circle",
+      "mouse": "released",
+      "key": "W",
+      "maya": "W",
+      "axisMeld": "W"
+    },
+    {
+      "source": "paint/circle",
+      "mouse": "released",
+      "key": "E",
+      "maya": "E",
+      "axisMeld": "E"
+    },
+    {
+      "source": "paint/circle",
+      "mouse": "released",
+      "key": "R",
+      "maya": "R",
+      "axisMeld": "R"
+    }
+  ],
+  "additionalSinglePointMaya": [
+    {
+      "key": "Q",
+      "via": "direct",
+      "mayaCommand": "mtkCutPoint",
+      "topology": [
+        5,
+        5,
+        1
+      ]
+    },
+    {
+      "key": "Q",
+      "via": "enter",
+      "mayaCommand": "mtkSlicePoint",
+      "topology": [
+        4,
+        4,
+        1
+      ]
+    },
+    {
+      "key": "W",
+      "via": "direct",
+      "mayaCommand": "mtkSlicePoint",
+      "topology": [
+        4,
+        4,
+        1
+      ]
+    },
+    {
+      "key": "W",
+      "via": "enter",
+      "mayaCommand": "mtkSlicePoint",
+      "topology": [
+        4,
+        4,
+        1
+      ]
+    },
+    {
+      "key": "E",
+      "via": "direct",
+      "mayaCommand": "mtkSlicePoint",
+      "topology": [
+        4,
+        4,
+        1
+      ]
+    },
+    {
+      "key": "E",
+      "via": "enter",
+      "mayaCommand": "mtkCutPoint",
+      "topology": [
+        5,
+        5,
+        1
+      ]
+    },
+    {
+      "key": "R",
+      "via": "direct",
+      "mayaCommand": "mtkCutPoint",
+      "topology": [
+        5,
+        5,
+        1
+      ]
+    },
+    {
+      "key": "R",
+      "via": "enter",
+      "mayaCommand": "mtkCutPoint",
+      "topology": [
+        5,
+        5,
+        1
+      ]
+    },
+    {
+      "key": "Q",
+      "via": "enter",
+      "mayaCommand": "mtkCutPoint",
+      "topology": [
+        5,
+        5,
+        1
+      ]
+    },
+    {
+      "key": "Q",
+      "via": "direct",
+      "mayaCommand": "mtkCutPoint",
+      "topology": [
+        5,
+        5,
+        1
+      ]
+    },
+    {
+      "key": "W",
+      "via": "enter",
+      "mayaCommand": "mtkCutPoint",
+      "topology": [
+        5,
+        5,
+        1
+      ]
+    },
+    {
+      "key": "W",
+      "via": "direct",
+      "mayaCommand": "mtkCutPoint",
+      "topology": [
+        5,
+        5,
+        1
+      ]
+    },
+    {
+      "key": "E",
+      "via": "enter",
+      "mayaCommand": "mtkCutPoint",
+      "topology": [
+        5,
+        5,
+        1
+      ]
+    },
+    {
+      "key": "E",
+      "via": "direct",
+      "mayaCommand": "mtkCutPoint",
+      "topology": [
+        5,
+        5,
+        1
+      ]
+    },
+    {
+      "key": "R",
+      "via": "enter",
+      "mayaCommand": "mtkCutPoint",
+      "topology": [
+        5,
+        5,
+        1
+      ]
+    },
+    {
+      "key": "R",
+      "via": "direct",
+      "mayaCommand": "mtkSlicePoint",
+      "topology": [
+        4,
+        4,
+        1
+      ]
+    }
+  ],
+  "mayaOnlyCreation": [
+    {
+      "source": "CreatePolygonTool",
+      "key": "Q",
+      "shape": [
+        "mesh",
+        4,
+        4,
+        1
+      ]
+    },
+    {
+      "source": "CreatePolygonTool",
+      "key": "W",
+      "shape": [
+        "mesh",
+        4,
+        4,
+        1
+      ]
+    },
+    {
+      "source": "CVCurveTool",
+      "key": "Q",
+      "shape": [
+        "curve",
+        3,
+        1,
+        4
+      ]
+    },
+    {
+      "source": "CVCurveTool",
+      "key": "W",
+      "shape": [
+        "curve",
+        3,
+        1,
+        4
+      ]
+    },
+    {
+      "source": "EPCurveTool",
+      "key": "Q",
+      "shape": [
+        "curve",
+        3,
+        3,
+        6
+      ]
+    },
+    {
+      "source": "EPCurveTool",
+      "key": "W",
+      "shape": [
+        "curve",
+        3,
+        3,
+        6
+      ]
+    }
+  ],
+  "axisMeldMoveThenHoldQ": {
+    "direct": {
+      "afterRelease": [],
+      "selectedAfterSecondClick": false
+    },
+    "enter": {
+      "afterRelease": [
+        "VIEW3D_OT_axismeld_hotbox"
+      ],
+      "selectedAfterSecondClick": true
+    }
+  },
+  "axisMeldInProgressPairs": {
+    "directUndoRestored": 24,
+    "enterUndoRestored": 20,
+    "escStable": 24,
+    "matchedTargetAndResult": 24,
+    "sameKeyDownModal": 12,
+    "sameKeyUp": 24,
+    "sameMouseRelease": 24,
+    "sameUndo": 20
+  },
+  "axisMeldAfterReleasePairs": {
+    "releaseThenTarget": {
+      "changedPreviewCommittedOnLeftReleaseAndStableThroughTargetAndEsc": 12,
+      "destinationActiveAfterKeyUp": 12,
+      "destinationActiveForDifferentSource": 9,
+      "originalToolStillActive": 3,
+      "hotboxOnTargetKeyDown": 12,
+      "singleUndoBackToInitialData": 12
+    },
+    "releaseThenEnterThenTarget": {
+      "changedPreviewCommittedOnLeftReleaseAndStableThroughTargetAndEsc": 12,
+      "destinationActiveAfterKeyUp": 3,
+      "destinationActiveForDifferentSource": 0,
+      "originalToolStillActive": 12,
+      "hotboxOnTargetKeyDown": 0,
+      "singleUndoBackToInitialData": 12
+    },
+    "nameControl": {
+      "move/Q": {
+        "ret": [
+          [
+            "3D View",
+            "wm.call_panel",
+            "TOPBAR_PT_name"
+          ]
+        ],
+        "nameBefore": "Cube",
+        "nameAfter": "q"
+      },
+      "move/W": {
+        "ret": [
+          [
+            "3D View",
+            "wm.call_panel",
+            "TOPBAR_PT_name"
+          ]
+        ],
+        "nameBefore": "Cube",
+        "nameAfter": "w"
+      },
+      "move/E": {
+        "ret": [
+          [
+            "3D View",
+            "wm.call_panel",
+            "TOPBAR_PT_name"
+          ]
+        ],
+        "nameBefore": "Cube",
+        "nameAfter": "e"
+      },
+      "move/R": {
+        "ret": [
+          [
+            "3D View",
+            "wm.call_panel",
+            "TOPBAR_PT_name"
+          ]
+        ],
+        "nameBefore": "Cube",
+        "nameAfter": "r"
+      }
+    }
+  },
+  "inputSha256": {
+    "maya-reference/main": "221dd829ef40ccfb49ab389114e89028e0e3ca95180479f3082e516e6e80bd2c",
+    "maya-reference/basic": "059557f4d90001748c127f8a2309f02a2b32b165a08fcf1ba4e30048da44b058",
+    "matching-blender/run-02/summary": "06ffc2e3a6e2884fc144c281f4f8988a3caecbb9f0bc485f9bc0a620de14026f",
+    "matching-blender/release-01/summary": "62c290572eb91e11c18f81587bc4f8e8f08e5c0b1fe60bdb5b8a06011d9b0536",
+    "matching-blender/release-01/transform-direct": "cc8da390e938cf9041c2e94fe9c35d8f35980baef7eb1f35296712b6322fd82b",
+    "matching-blender/run-02/circle-direct": "ced0b59c9a9870174b142174cd7e261399d72a23c57a90f2354f2fe5f73c4ddf",
+    "matching-blender/run-02/circle-enter": "9bf9ee49582a1b899d7df011aff9eaa8a4875f7df3f454d40e9fedbeebf3e042",
+    "matching-blender/run-02/knife-direct": "c6f37a53ef7abd43b58ce81c68d3aa0ec90a44a1c167b15ce19fd6c66c609da0",
+    "matching-blender/run-02/knife-enter": "660f4e9ae7d99696a5036113bf661f65804050383eb7f5b591806f6dfb0a3a24",
+    "matching-blender/run-02/transform-direct": "c6afed428ff0aaf773a2888378597f8eafc376836b726198ae5e00c6fec43292",
+    "matching-blender/run-02/transform-enter": "2fdd7305b9acd41d50d240d08a6dd09c9a933644f3a198b600fdd808bd14fd74",
+    "matching-blender/hold-01/hold-comparison": "43d4dc7f15f63f0e77cc11fe0b00bd596a80e70400b0cbe3cbef870a3503326b",
+    "maya-reference/paint": "e8d2fc512743507054c00b0be403a7d44ff79db2d535f107d62f40c017071c5b",
+    "maya-reference/builders": "7b9b3aa32029f2689bcaf61b529793866d34e3d8234f5f081880e6c9d5ab6225",
+    "maya-reference/one-edge": "858f1dcb6e7abfdb29cd703bc9870ed6f25b655804588fbe6320a82ba7215246"
+  }
+}

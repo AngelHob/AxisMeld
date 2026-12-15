@@ -1,5 +1,13 @@
 # 新机器接续开发
 
+## 2026-12-15 · 确认编辑与切换工具
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-handoff-preview) · [验收记录](compatibility/2026-12-15-tool-handoff-acceptance.md) · [源码与校验值](compatibility/2026-12-15-tool-handoff-preview-snapshot.json)
+
+[窗口管理器的工具交接](development/2026-12-15-tool-handoff.md)按生效键图和工具注册表处理，包括改绑、运行时新增工具和原生交互编辑。对可确认的编辑先提交，再正常派发目标键。其他输入框、操作专用按键和未完成的多步操作仍由原处理器决定。不要把手动回车注入空闲视窗。
+
+[Maya 实测](compatibility/2026-12-15-maya-tool-comparison.md)覆盖落段、单点、手柄松开前后、选择和新建。按新键立即切换与 Maya 的拖动中行为不同。用[试用指南](development/2026-12-15-windows-pilot.md)在副本验证 TH-01～08。
+
 ## 2026-12-15 · 工具切换与 Maya 中文术语
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-switch-preview) · [验收记录](compatibility/2026-12-15-tool-switch-acceptance.md) · [源码与校验值](compatibility/2026-12-15-tool-switch-preview-snapshot.json)

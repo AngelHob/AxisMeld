@@ -1,5 +1,11 @@
 # Windows 构建、验证与交付
 
+## 2026-12-15 · 确认编辑与切换工具
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-handoff-preview) · [验收记录](compatibility/2026-12-15-tool-handoff-acceptance.md) · [源码与校验值](compatibility/2026-12-15-tool-handoff-preview-snapshot.json)
+
+重新编译 Windows x64 Release。安装、打包、解压和匿名公开回读验证 6534 个发行文件、156 个指定资源和 EXE 校验值。两份解压版各复测 5 组视窗事件，含 73 项工具相关检查。安装版和匿名回读版各用独立进程验证从上版文件开始的定时恢复。公开包使用 Blender 默认预设。
+
 ## 2026-12-15 · 工具切换与 Maya 中文术语
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-switch-preview) · [验收记录](compatibility/2026-12-15-tool-switch-acceptance.md) · [源码与校验值](compatibility/2026-12-15-tool-switch-preview-snapshot.json)

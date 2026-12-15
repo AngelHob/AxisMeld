@@ -1,5 +1,13 @@
 # AxisMeld 开发接续
 
+## 2026-12-15 · 确认编辑与切换工具
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-handoff-preview) · [验收记录](docs/compatibility/2026-12-15-tool-handoff-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-tool-handoff-preview-snapshot.json)
+
+- 按[窗口管理器交接规则](docs/development/2026-12-15-tool-handoff.md)维护工具切换。按当前的真实快捷键确认旧操作并启动目标。保留空预览、专用输入、原生确认与撤销，不向整个窗口补发 Enter。
+- [Maya 2026.2 实测](docs/compatibility/2026-12-15-maya-tool-comparison.md)区分松开鼠标与拖动中点按。当前按新工具键立即接手，Maya 拖动中会忽略点按。单点拆边涉及几何行为，保留现有算法与 Blender 原生入口。
+- 测试目录 483 项，当前 466 项，历史 17 项。已有人工标记 47 项，当前 45 项。当前待测 421 项，全表待测 436 项。本批新增 TH-01～08。
+
 ## 2026-12-15 · 工具切换与 Maya 中文术语
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-switch-preview) · [验收记录](docs/compatibility/2026-12-15-tool-switch-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-tool-switch-preview-snapshot.json)

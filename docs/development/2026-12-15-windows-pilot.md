@@ -58,3 +58,7 @@
 [上版视窗验收](../compatibility/2026-12-15-panel-display-acceptance.md)记录构建、输入、恢复和发布包验证。
 
 [上一版工具切换验收](../compatibility/2026-12-15-tool-switch-acceptance.md)记录切换、撤销、中文和发布包复测。
+
+## 已测的切换时机
+
+多切割落段后直接按 Q，或松开变换手柄后按工具键。左键仍按住时，本版立即保留变换并切走，Maya 会忽略此时的点按。手柄松开后请直接切换，额外按 Enter 会打开 Blender 重命名框。详见 [Maya 实测](../compatibility/2026-12-15-maya-tool-comparison.md)与[本版验收](../compatibility/2026-12-15-tool-handoff-acceptance.md)。

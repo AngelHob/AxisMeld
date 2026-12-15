@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-15 · 确认编辑与切换工具
+
+[工具交接](development/2026-12-15-tool-handoff.md)已移入窗口管理器。参照 [Maya 实测](compatibility/2026-12-15-maya-tool-comparison.md)继续验证手势、按键时机与旧操作结束条件。保留现有建模算法。
+
 ## 2026-12-15 · 工具切换与 Maya 中文术语
 
 [工具确认逻辑](development/2026-12-15-tool-switch.md)和[中文对照](development/2026-12-15-maya-terms.md)已覆盖常用键盘建模流程。后续复核更多工具的启动、预览、切换与撤销，保留原生入口和专用输入。鼠标点击工具栏与第三方交互仍需单独验证。
@@ -78,8 +82,8 @@ AxisMeld 是可独立拉取、构建、运行的 Blender 衍生版本，以 Maya
 |---|---|
 | 开发源码 | [AngelHob/AxisMeld 的 axismeld/phase-2a](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a)；首批 GUI 收敛的历史起点为 `b9d0977557c6e2991810bc91f3f9d6b117a16eb8`；当前交付见下行，后续以远端为准 |
 | 默认分支 | `axismeld/integration`；目前承担仓库首页入口，**未包含最新开发实现**，不能直接用它继续功能开发 |
-| 当前公开试用包 | [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-switch-preview) · [验收记录](compatibility/2026-12-15-tool-switch-acceptance.md) · [源码与校验值](compatibility/2026-12-15-tool-switch-preview-snapshot.json) |
-| 本批交付验证 | 6534 个发行文件、155 个指定资源。公开回读版复测工具切换、修饰键和跨版本定时恢复。测试页 6 个文件与发布分支一致。 |
+| 当前公开试用包 | [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-handoff-preview) · [验收记录](compatibility/2026-12-15-tool-handoff-acceptance.md) · [源码与校验值](compatibility/2026-12-15-tool-handoff-preview-snapshot.json) |
+| 本批交付验证 | 6534 个发行文件、156 个指定资源。公开回读版复测工具交接、修饰键和跨版本定时恢复。测试页 6 个文件与发布分支一致。 |
 | Blender 基线 | `754ebe3c4b4e1402a159df6e1e58823cc93ef887`，Blender 5.4.0 Alpha；Windows 库固定 `aa0c5db72fa9488bb685bdddbede780d19f483f5`，不代表未来浮动 main |
 | 测试门户 | [GitHub Pages](https://angelhob.github.io/AxisMeld/)，源码 `tools/testing_site/`，部署分支 `gh-pages` |
 | 交接与问题 | [新机器接续](HANDOFF.md) · [可复制提示词](CODEX_HANDOFF_PROMPT.md) · [当前问题](CURRENT_ISSUES.md) · [构建与交付](BUILD_AND_DELIVERY.md) |
