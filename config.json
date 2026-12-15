@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "projectName": "AxisMeld",
-  "buildId": "axismeld-2026.12.15-unified-tools-preview",
+  "buildId": "axismeld-2026.12.15-production-preview",
   "repoUrl": "https://github.com/AngelHob/AxisMeld",
-  "releaseUrl": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-unified-tools-preview",
+  "releaseUrl": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-production-preview",
   "sourceBranch": "axismeld/phase-2a",
   "feedback": {
     "mode": "github",
