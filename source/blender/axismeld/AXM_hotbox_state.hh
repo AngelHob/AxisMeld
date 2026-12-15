@@ -3,6 +3,8 @@
 #pragma once
 
 #include <cmath>
+#include <string>
+#include <string_view>
 
 namespace blender::axismeld {
 
@@ -46,6 +48,79 @@ inline HotboxAction hotbox_direction(const float dx, const float dy, const float
                                       HotboxAction::Bottom};
   return sectors[(int(nearest) + 8) % 8];
 }
+
+/* A motion sample can arm a directory, but only a timer can open it. Use a fixed
+ * anchor so a stream of tiny movements across a label never counts as resting. */
+class RadialDwell {
+ private:
+  static constexpr double delay_seconds = 0.140;
+  static constexpr float radius = 3.0f;
+  std::string id_;
+  int depth_ = -1;
+  float x_ = 0, y_ = 0;
+  double deadline_ = 0;
+  bool parked_ = false;
+
+  bool moved(const float x, const float y) const
+  {
+    const float dx = x - x_, dy = y - y_;
+    return dx * dx + dy * dy > radius * radius;
+  }
+
+ public:
+  void clear()
+  {
+    id_.clear();
+    parked_ = false;
+  }
+
+  /* A newly exposed direction can cover the original stroke's tail. */
+  void park(const float x, const float y)
+  {
+    clear();
+    x_ = x;
+    y_ = y;
+    parked_ = true;
+  }
+
+  bool blocks_hit(const float x, const float y)
+  {
+    if (parked_ && moved(x, y)) {
+      parked_ = false;
+    }
+    return parked_;
+  }
+
+  bool pending() const
+  {
+    return !id_.empty();
+  }
+
+  void track(const std::string_view id, const int depth, const float x, const float y,
+             const double now)
+  {
+    if (id != id_ || depth != depth_ || moved(x, y)) {
+      id_ = id;
+      depth_ = depth;
+      x_ = x;
+      y_ = y;
+      deadline_ = now + delay_seconds;
+    }
+  }
+
+  bool consume(const std::string_view id, const int depth, const double now)
+  {
+    if (!pending() || id_ != id || depth_ != depth) {
+      clear();
+      return false;
+    }
+    if (now < deadline_) {
+      return false;
+    }
+    clear();
+    return true;
+  }
+};
 
 class HotboxState {
  private:

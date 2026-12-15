@@ -126,7 +126,7 @@ def suite():
                 if adjacent:observed[d]=(r[0],r[1],adjacent[0][2],r[3])
             return {d:(r[0],r[1],r[2]-1,r[3]-1) for d,r in observed.items()}
         center=origin
-        if expected is None or len(expected)==8 or 'NE' in expected:
+        if expected is None or len(expected) in (4, 8) or 'NE' in expected:
             directions=set(expected) if expected is not None else {'N','NW','NE','W','E','SW','SE','S'}
             center=observed_radial_rectangles(pixels,scale,directions)['center']
         rgb=pixels[:,:,:3]
@@ -198,10 +198,13 @@ def suite():
             return max(candidates, key=lambda r: (r[2]-r[0])*(r[3]-r[1]))
 
     templates={}
-    def template(label):
-        key=(scale,label)
+    # Only lower companion rows and their cascades use the 18px compact style.
+    companion_factor = 18 / 24
+    def template(label, factor=1):
+        key=(scale,factor,label)
+        blf.disable(0,blf.WORD_WRAP)
+        blf.size(0,bpy.context.preferences.ui_styles[0].widget.points*scale*factor)
         if key not in templates:
-            blf.size(0,bpy.context.preferences.ui_styles[0].widget.points*scale)
             blf.color(0,1,1,1,1)
             blf.position(0,4,10*scale,0)
             canvas=imbuf.new((int(420*scale),int(40*scale)))
@@ -220,14 +223,14 @@ def suite():
                 bpy.data.images.remove(picture)
         return templates[key]
 
-    def locate(pixels,rect,label,required=True,native=False):
+    def locate(pixels,rect,label,required=True,native=False,factor=1):
         # Font-only template matching locates actual rendered text, including
         # complete long labels. FFT correlation keeps many menu rows bounded.
         x0,y0,x1,y1=map(int,rect)
         x0=max(0,x0+2); y0=max(0,y0+2)
         ink=(np.min(pixels[y0:y1-1,x0:x1-1,:3],axis=2)>.55 if native
              else foreground(pixels[y0:y1-1,x0:x1-1]))
-        glyph=template(label)
+        glyph=template(label,factor)
         gh,gw=glyph.shape
         if ink.shape[0]<gh or ink.shape[1]<gw:
             if not required:
@@ -242,8 +245,9 @@ def suite():
         # Border Edges is also a suffix of Texture Border Edges. Exclude the
         # independently matched longer label's actual glyph band, so the
         # full-label observer cannot report that suffix as a sibling row.
-        if label == 'Border Edges':
-            longer = locate(pixels, rect, 'Texture Border Edges', required=False)
+        if label in {'Border Edges', 'Smooth'}:
+            full = 'Texture Border Edges' if label == 'Border Edges' else 'Unsmooth'
+            longer = locate(pixels, rect, full, required=False, factor=factor)
             if longer:
                 band = longer[0]
                 low = max(0, band[1]-y0-gh+1)
@@ -256,29 +260,30 @@ def suite():
         check(score>.75,'actual full label not independently identified: '+repr((label,score,rect)))
         return (x+x0,y+y0,x+x0+gw,y+y0+gh),score
 
-    def semantic_icon(pixels,rect,label,state=False,disabled_state=False):
+    def semantic_icon(pixels,rect,label,state=False,disabled_state=False,factor=1):
         # Semantic and state cells are independently observed on the left of
         # actual text, not inferred from catalog icon data or C++ layout math.
-        text,score=locate(pixels,rect,label)
+        unit=scale*factor
+        text,score=locate(pixels,rect,label,factor=factor)
         x,y,xend,yend=text
-        low=max(int(rect[1])+2,int((y+yend)/2-9*scale))
-        high=min(int(rect[3])-1,int((y+yend)/2+9*scale))
+        low=max(int(rect[1])+2,int((y+yend)/2-9*unit))
+        high=min(int(rect[3])-1,int((y+yend)/2+9*unit))
         # Equal-width Views buttons keep the icon at their left edge while
         # centering unequal labels in the remaining content. Observe the whole
         # actual left-of-text interior for a button, not an assumed text gap.
-        is_button=(rect[3]-rect[1])<30*scale
-        ix=int(rect[0])+2 if is_button else max(int(rect[0])+2,int(x-22*scale))
-        end=int(x-3*scale)
+        is_button=(rect[3]-rect[1])<30*unit
+        ix=int(rect[0])+2 if is_button else max(int(rect[0])+2,int(x-22*unit))
+        end=int(x-3*unit)
         # Disabled native icon alpha blends white with magenta (observed
         # green ~.34 versus background .07); do not require near-gray text.
         icon=pixels[low:high,ix:end,1]>.18
         amount=int(np.count_nonzero(icon))
         print('ICON_OBSERVER',label,'rect',rect,'label_score',score,'label_x',x,
               'left_glyph_pixels',amount,flush=True)
-        check(amount>=10*scale*scale,'visible '+label+' button lacks a separate semantic icon left of its rendered label')
+        check(amount>=10*unit*unit,'visible '+label+' button lacks a separate semantic icon left of its rendered label')
         check(xend<int(rect[2])-2,'full label is clipped against right button edge: '+label)
         if state:
-            state_pixels=pixels[low:high,max(int(rect[0])+2,int(x-44*scale)):int(x-23*scale)]
+            state_pixels=pixels[low:high,max(int(rect[0])+2,int(x-44*unit)):int(x-23*unit)]
             state_ink=foreground(state_pixels)
             if disabled_state:
                 # Native disabled checkbox alpha produces green .22-.26 on this
@@ -287,15 +292,15 @@ def suite():
                 # for this authored unavailable checkbox, and require its outline.
                 state_ink=state_pixels[:,:,1]>.18
                 sy,sx=np.nonzero(state_ink)
-                check(len(sx)>=8*scale*scale,
+                check(len(sx)>=8*unit*unit,
                       'disabled checkbox outline is missing: '+label)
                 left,right,top,bottom=int(sx.min()),int(sx.max()),int(sy.min()),int(sy.max())
-                check(8*scale<=right-left+1<=14*scale and
-                      8*scale<=bottom-top+1<=14*scale,
+                check(8*unit<=right-left+1<=14*unit and
+                      8*unit<=bottom-top+1<=14*unit,
                       'disabled checkbox has the wrong measured shape: '+label)
                 outline=state_ink[top:bottom+1,left:right+1]
-                edge=max(1,int(scale))
-                check(all(np.count_nonzero(side)>=6*scale for side in
+                edge=max(1,int(unit))
+                check(all(np.count_nonzero(side)>=6*unit for side in
                           (outline[:edge,:],outline[-edge:,:],
                            outline[:,:edge],outline[:,-edge:])),
                       'disabled checkbox must expose all four outline sides: '+label)
@@ -304,7 +309,7 @@ def suite():
                       'unavailable checkbox must remain visibly unchecked: '+label)
                 check(float(np.quantile(state_pixels[:,:,1][state_ink],.8))<.4,
                       'disabled checkbox lost its reduced native alpha: '+label)
-            check(np.count_nonzero(state_ink)>=8*scale*scale,
+            check(np.count_nonzero(state_ink)>=8*unit*unit,
                   'state indicator and semantic icon must both appear separately: '+label)
             print('STATE_AND_SEMANTIC',label,int(np.count_nonzero(state_ink)),amount,flush=True)
         colors=pixels[low:high,ix:end,1][icon]
@@ -338,8 +343,7 @@ def suite():
                       'E':'UV','SW':'Vertex Face','SE':'Multi'}
     create_labels={'N':'Create Polygon Tool','NW':'Plane','NE':'Disc','W':'Cylinder',
                    'E':'Sphere','SW':'Cone','SE':'Torus','S':'Cube'}
-    q_labels={'N':'Symmetry','NW':'Marquee','NE':'Drag','W':'Paint Select',
-              'E':'Camera-Based Selection','SW':'Lasso','SE':'Clear Selection','S':'Select'}
+    q_labels={'N':'Symmetry','W':'Paint Select','E':'Lasso','S':'Select'}
     transform_labels={'N':'Symmetry','NW':'Object','NE':'Component','W':'World',
                       'E':'Snap','SW':'Axis','SE':'Keep Spacing','S':'Select'}
 
@@ -412,7 +416,7 @@ def suite():
         # Connected backgrounds preserve real inter-column gaps. The old span
         # closing joined adjacent columns and placed a left-column Options hit
         # at the right edge of a different column.
-        glyph=template(label);gh,gw=glyph.shape
+        glyph=template(label,companion_factor);gh,gw=glyph.shape
         matches=[]
         backgrounds=observed_menu_rectangles(menu_background_mask(pixels),100*scale,13*scale)
         columns=[rect for rect in backgrounds if rect[3]-rect[1]>27*scale]
@@ -429,7 +433,7 @@ def suite():
         for rect in columns:
             if rect[2]-rect[0]-4<gw or rect[3]-rect[1]-4<gh:
                 continue
-            if locate(pixels,rect,label,required=False) is not None:
+            if locate(pixels,rect,label,required=False,factor=companion_factor) is not None:
                 matches.append(rect)
         check(len(matches)==1,'expected one actual native column containing '+label+': '+repr(matches))
         return matches[0]
@@ -438,7 +442,7 @@ def suite():
         yield from settle(1)
         pixels=capture(tag+'-0')
         rect=labelled_column(pixels,label)
-        observed=semantic_icon(pixels,rect,label)
+        observed=semantic_icon(pixels,rect,label,factor=companion_factor)
         return pixels,rect,observed
 
     for requested_scale in (1.0,2.0):
@@ -476,10 +480,20 @@ def suite():
             actual,_=observe_ring(tag+'-'+key,labels)
             gaps(actual,reference,key)
             # Enter a real child ring by hovering its observed parent label.
-            if key=='W':
+            if key=='Q':
+                south=actual['S']
+                event('MOUSEMOVE','NOTHING',((south[0]+south[2])/2,(south[1]+south[3])/2))
+                yield from settle(10)
+                child,_=observe_ring(tag+'-Q-select-child',{
+                    'N':'Preselection Highlight','NE':'Highlight Nearest Component',
+                    'E':'Highlight Backfaces','SE':'Asset Centric','S':'Soft Select',
+                    'SW':'Clear Selection','W':'Camera-Based Selection','NW':'Marquee'})
+                gaps(child,reference,'Q Select')
+                yield from cancel(key)
+            elif key=='W':
                 point=((actual['SW'][0]+actual['SW'][2])/2,(actual['SW'][1]+actual['SW'][3])/2)
                 event('MOUSEMOVE','NOTHING',point)
-                yield from settle(7)
+                yield from settle(10)  # Allow the radial dwell and a complete redraw.
                 child=capture(tag+'-W-axis-child')
                 for label in ('Parent','Normal','Live Object Axis','Along Rotation Axis','Custom'):
                     semantic_icon(child,whole_region(),label)
@@ -506,15 +520,16 @@ def suite():
               'disabled Object icon must use visibly reduced native alpha')
 
         pixels,rect,smooth=yield from find_row('Smooth',tag+'-ordinary')
-        semantic_icon(pixels,rect,'Unsmooth')
+        semantic_icon(pixels,rect,'Unsmooth',factor=companion_factor)
         text=smooth['text'];cy=int((text[1]+text[3])/2)
-        gear=foreground(pixels[int(cy-10*scale):int(cy+10*scale),int(rect[2]-24*scale):int(rect[2]-2*scale)])
+        unit=scale*companion_factor
+        gear=foreground(pixels[int(cy-10*unit):int(cy+10*unit),int(rect[2]-24*unit):int(rect[2]-2*unit)])
         gy,gx=np.nonzero(gear)
-        check(len(gx)>10*scale*scale and gx.max()-gx.min()<=18*scale,
+        check(len(gx)>10*unit*unit and gx.max()-gx.min()<=18*unit,
               'Options must have one gear confined to its independent cell')
         # Actual Options hit area remains separate from the semantic icon/label.
         before=tuple((obj.name,len(obj.modifiers)) for obj in bpy.context.scene.objects)
-        event('MOUSEMOVE','NOTHING',(rect[2]-12*scale,cy),shift=True)
+        event('MOUSEMOVE','NOTHING',(rect[2]-12*unit,cy),shift=True)
         yield from settle(4)
         event('RIGHTMOUSE','RELEASE',shift=True);event('LEFT_SHIFT','RELEASE')
         yield from settle(8)
@@ -532,7 +547,7 @@ def suite():
             event('MOUSEMOVE','NOTHING',observed['point'],shift=True)
             yield from settle(8)
             child=capture(tag+'-'+parent.replace(' ','-')+'-cascade')
-            child_labels=[semantic_icon(child,labelled_column(child,label),label,state=label=='Backface Culling')
+            child_labels=[semantic_icon(child,labelled_column(child,label),label,state=label=='Backface Culling',factor=companion_factor)
                           for label in children]
             check(len({item['text'][0] for item in child_labels})==1,
                   'semantic/state columns misalign sibling labels: '+parent)
@@ -637,7 +652,7 @@ def suite():
             gaps(actual,quad_reference,'quad W2x whole-window complete composition')
             pixels=capture(tag+'-quad-W-expanded-companion')
             companion=companion_rect(pixels)
-            semantic_icon(pixels,companion,'Selection Constraints')
+            semantic_icon(pixels,companion,'Selection Constraints',factor=companion_factor)
             check([op.bl_idname for op in win.modal_operators]==['VIEW3D_OT_axismeld_hotbox'],
                   'whole-window W must retain one visible owner')
             check(scene_tool_state()==before,'expanded W display changed normal held scene/tool/Recent')
@@ -669,7 +684,7 @@ def suite():
             gaps(actual,roomy_reference,'quad W 1.5x complete composition')
             pixels=capture(tag+'-quad-1.5-W-companion')
             companion=companion_rect(pixels)
-            semantic_icon(pixels,companion,'Selection Constraints')
+            semantic_icon(pixels,companion,'Selection Constraints',factor=companion_factor)
             yield from cancel('W')
             bpy.context.preferences.view.ui_scale=2.0
             yield from settle(10)

@@ -908,6 +908,44 @@ TEST(axismeld_hotbox_menu, EveryRadialMatchesViewsHorizontalClearanceAndCenterCa
   }
 }
 
+TEST(axismeld_hotbox_menu, SelectRootHasFourDirectionsAndNoDiagonalActions)
+{
+  const auto snapshot = default_snapshot();
+  const auto widths = measured(snapshot);
+  const std::string owner = "tools.select";
+  const auto layout = layout_menu(snapshot, 1200, 800, 600, 400, {owner}, {}, widths, nullptr, owner);
+  ASSERT_TRUE(layout.supported);
+  ASSERT_EQ(layout.marking_gaps.size(), 4u);
+  for (const auto &gap : layout.marking_gaps) {
+    const auto *hit = hit_marking_menu_rect(
+        layout, owner, gap.x + gap.width / 2, gap.y + gap.height / 2);
+    ASSERT_NE(hit, nullptr);
+    EXPECT_EQ(hit->id, gap.id);
+    EXPECT_FALSE(hit->interactive);
+  }
+  const auto *paint = rect(layout, "tools.select.paint");
+  const auto *lasso = rect(layout, "tools.select.lasso");
+  ASSERT_NE(paint, nullptr);
+  ASSERT_NE(lasso, nullptr);
+  EXPECT_LT(paint->x + paint->width, 600);
+  EXPECT_GT(lasso->x, 600);
+  EXPECT_FLOAT_EQ(paint->y, lasso->y);
+  EXPECT_EQ(rect(layout, "tools.select.clear"), nullptr);
+  const auto *selection = rect(layout, "tools.select_menu.selection_constraints");
+  const auto *transform = rect(layout, "tools.select_menu.transform_constraints");
+  ASSERT_NE(selection, nullptr);
+  ASSERT_NE(transform, nullptr);
+  EXPECT_TRUE(selection->companion && transform->companion);
+  EXPECT_FLOAT_EQ(selection->y - transform->y, 18);
+  const auto child = layout_menu(
+      snapshot, 1200, 800, 600, 400, {owner, "tools.select.select"}, {}, widths, nullptr, owner);
+  ASSERT_TRUE(child.supported);
+  EXPECT_NE(rect(child, "tools.select.select.marquee"), nullptr);
+  EXPECT_NE(rect(child, "tools.select.select.clear"), nullptr);
+  EXPECT_NE(rect(child, "tools.select.select_menu.automatic"), nullptr);
+  EXPECT_EQ(rect(child, "tools.select_menu.selection_constraints"), nullptr);
+}
+
 TEST(axismeld_hotbox_menu, NarrowRadialsRejectAtomicallyInsteadOfReducingViewsClearance)
 {
   const auto snapshot = default_snapshot();

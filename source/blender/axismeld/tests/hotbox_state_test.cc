@@ -275,4 +275,76 @@ TEST(axismeld_hotbox_state, AdvanceAtThresholdOnlyMovesToHeld)
   EXPECT_EQ(state.release_trigger(0.4), HotboxAction::Close);
 }
 
+TEST(axismeld_hotbox_state, RadialCrossingToCompanionCancelsPendingOpen)
+{
+  RadialDwell dwell;
+  dwell.track("tools.move.select", 1, 0, -45, 0.0);
+  dwell.track("tools.move.select", 1, 0, -60, 0.025);
+  EXPECT_FALSE(dwell.consume("tools.move.select", 1, 0.050));
+  dwell.clear();  // The pointer reached Selection Constraints.
+  EXPECT_FALSE(dwell.consume("tools.move.select", 1, 1.0));
+}
+
+TEST(axismeld_hotbox_state, RadialStationaryTimerOpensOnceDespiteJitter)
+{
+  RadialDwell dwell;
+  dwell.track("select", 1, 300, 150, 0.0);
+  dwell.track("select", 1, 303, 150, 0.060);
+  dwell.track("select", 1, 298, 148, 0.120);
+  EXPECT_FALSE(dwell.consume("select", 1, 0.139));
+  EXPECT_TRUE(dwell.consume("select", 1, 0.140));
+  EXPECT_FALSE(dwell.consume("select", 1, 1.0));
+}
+
+TEST(axismeld_hotbox_state, RadialSlowDriftAccumulatesFromOriginalAnchor)
+{
+  RadialDwell dwell;
+  dwell.track("axis", 1, 0, 0, 0.0);
+  dwell.track("axis", 1, 2, 0, 0.065);
+  dwell.track("axis", 1, 3, 1, 0.120);
+  EXPECT_FALSE(dwell.consume("axis", 1, 0.160));
+  EXPECT_TRUE(dwell.consume("axis", 1, 0.270));
+}
+
+TEST(axismeld_hotbox_state, RadialOpeningUnderPointerNeedsANewStrokeBeforeSelection)
+{
+  RadialDwell dwell;
+  EXPECT_FALSE(dwell.blocks_hit(758, 503));
+  dwell.track("select", 1, 756, 503, 0.0);
+  EXPECT_TRUE(dwell.consume("select", 1, 0.150));
+  dwell.park(758, 503);
+  EXPECT_TRUE(dwell.blocks_hit(758, 503));
+  EXPECT_TRUE(dwell.blocks_hit(761, 503));
+  EXPECT_FALSE(dwell.blocks_hit(761, 504));
+  EXPECT_FALSE(dwell.blocks_hit(758, 503));
+  dwell.park(758, 503);
+  dwell.clear();
+  EXPECT_FALSE(dwell.blocks_hit(758, 503));
+}
+
+TEST(axismeld_hotbox_state, RadialCornerSwitchAndDifferentDepthRestartDwell)
+{
+  RadialDwell dwell;
+  dwell.track("axis", 1, 50, 50, 0.0);
+  dwell.track("select", 1, 51, 51, 0.100);
+  EXPECT_FALSE(dwell.consume("select", 1, 0.150));
+  dwell.track("select", 2, 51, 51, 0.200);
+  EXPECT_FALSE(dwell.consume("select", 2, 0.300));
+  EXPECT_TRUE(dwell.consume("select", 2, 0.350));
+}
+
+TEST(axismeld_hotbox_state, RadialRepostAndStaleHitsCannotReuseElapsedTime)
+{
+  RadialDwell dwell;
+  dwell.track("axis", 1, 40, 40, 0.0);
+  dwell.clear();
+  dwell.track("axis", 1, 40, 40, 0.130);
+  EXPECT_FALSE(dwell.consume("axis", 1, 0.200));
+  EXPECT_FALSE(dwell.consume("other", 1, 0.300));
+  EXPECT_FALSE(dwell.consume("axis", 1, 0.400));
+  dwell.track("axis", 1, 40, 40, 0.500);
+  EXPECT_FALSE(dwell.consume("axis", 2, 0.700));
+  EXPECT_FALSE(dwell.consume("axis", 1, 0.800));
+}
+
 }  // namespace blender::axismeld::tests

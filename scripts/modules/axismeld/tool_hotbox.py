@@ -40,11 +40,13 @@ for _tool in _TOOLS:
                     'select.soft.toggle', 'select.soft.volume', 'select.soft.surface',
                     'select.soft.global', 'select.soft.color', 'select_menu.automatic'):
         UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
-    if _tool == 'select':
-        for _suffix in ('drag', 'camera'):
-            UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
-        UNAVAILABLE_INDICATORS[_p + '_menu.automatic'] = 'checkbox'
-    else:
+    _menu = _p + '_menu'
+    for _suffix in ('off', 'angle', 'border', 'loop', 'ring', 'shell', 'uv_loop'):
+        UNAVAILABLE_INDICATORS[_menu + '.selection_constraints.' + _suffix] = 'radio'
+    for _suffix in ('off', 'edge', 'surface'):
+        UNAVAILABLE_INDICATORS[_menu + '.transform_constraints.' + _suffix] = 'radio'
+    UNAVAILABLE_INDICATORS[_menu + '.transform_constraints.normals'] = 'checkbox'
+    if _tool != 'select':
         for _suffix in (('axis.custom',) if _tool == 'rotate' else
                         ('axis.normal', 'axis.parent', 'axis.rotation', 'axis.live', 'axis.custom.custom')):
             UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
@@ -52,16 +54,10 @@ for _tool in _TOOLS:
                         if _tool == 'move' else ('discrete',) if _tool == 'rotate'
                         else ('discrete', 'relative')):
             UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
-        _menu = _p + '_menu'
         for _suffix in ('extrude', 'duplicate', 'preserve_uv', 'preserve_children', 'tweak',
-                        'transform_constraints.normals',
                         *({'move': ('update_triad',), 'rotate': ('free_rotate', 'relative'),
                            'scale': ('negative',)}[_tool])):
             UNAVAILABLE_INDICATORS[_menu + '.' + _suffix] = 'checkbox'
-        for _suffix in ('off', 'angle', 'border', 'loop', 'ring', 'shell', 'uv_loop'):
-            UNAVAILABLE_INDICATORS[_menu + '.selection_constraints.' + _suffix] = 'radio'
-        for _suffix in ('off', 'edge', 'surface'):
-            UNAVAILABLE_INDICATORS[_menu + '.transform_constraints.' + _suffix] = 'radio'
         if _tool != 'move':
             for _suffix in ('default', 'object', 'manip', *(('selection',) if _tool == 'rotate' else ())):
                 UNAVAILABLE_INDICATORS[_menu + '.center.' + _suffix] = 'radio'
@@ -115,11 +111,9 @@ def tool_menus(node):
                     ('surface', 'Surface', 'W'), ('global', 'Global', 'NW'), ('color', 'Color Feedback', 'E'))))]),
         ]
         if tool == 'select':
-            children += [action(p, name, title, 'selection.' + name, direction)
-                         for name, title, direction in (('marquee', 'Marquee', 'NW'),
-                             ('paint', 'Paint Select', 'W'), ('lasso', 'Lasso', 'SW'),
-                             ('clear', 'Clear Selection', 'SE'))]
-            children += pending(p, (('drag', 'Drag', 'NE'), ('camera', 'Camera-Based Selection', 'E')))
+            # Maya 2026.2 selectToolOptionsPopup: Marquee and Clear live under Select.
+            children += [action(p, 'paint', 'Paint Select', 'selection.paint', 'W'),
+                         action(p, 'lasso', 'Lasso', 'selection.lasso', 'E')]
         else:
             children += [action(p, name, title, f'orientation.{tool}.{name}', direction)
                          for name, title, direction in (('world', 'World', 'W'),
@@ -145,7 +139,7 @@ def tool_menus(node):
 
 
 def tool_companions(node):
-    """Native lower lists from the four *MarkingMenuImpl and shared Select MELs."""
+    """Native lower lists for Q/W/E/R, the shared Select submenu and Move Snap."""
     def disabled(p, name, label):
         return _disabled(node, p + '.' + name, label)
 
@@ -170,11 +164,10 @@ def tool_companions(node):
     roots = []
     for tool in _TOOLS:
         p = 'tools.' + tool + '_menu'
-        if tool == 'select':
-            children = [disabled(p, 'automatic', 'Automatic Camera-Based Selection')]
-        else:
-            children = constraints(p) + [sep(p, 'shift'), disabled(p, 'extrude', 'Shift Extrude'),
-                disabled(p, 'duplicate', 'Shift Duplicate'), sep(p, 'settings')]
+        children = constraints(p)
+        if tool != 'select':
+            children += [sep(p, 'shift'), disabled(p, 'extrude', 'Shift Extrude'),
+                         disabled(p, 'duplicate', 'Shift Duplicate'), sep(p, 'settings')]
             if tool != 'move':
                 choices = [('default', 'Default'), ('object', 'Object'), ('manip', 'Manip')]
                 if tool == 'rotate':

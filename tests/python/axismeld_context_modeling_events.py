@@ -293,10 +293,11 @@ def suite():
         anchor[:] = (anchor[0]+dx, anchor[1]+dy)
         return result
 
-    def move_to(root_id, direction, anchor=None, shift=True, ctrl=False, outer=False):
+    def move_to(root_id, direction, anchor=None, shift=True, ctrl=False, outer=False, *, open_child=False):
         point = list(rectangle_targets(root_id, anchor)[direction])
         event('MOUSEMOVE', 'NOTHING', point, shift=shift, ctrl=ctrl)
-        yield from settle()
+        # Radial branches require a stationary dwell before observing their child targets.
+        yield from settle(10 if open_child else 5)
         if outer:
             sx = 0 if direction in {'N', 'S'} else (-1 if 'W' in direction else 1)
             sy = (1 if direction == 'N' else -1) if sx == 0 else 0
@@ -484,7 +485,7 @@ def suite():
     yield from settle()
     before = state()
     yield from begin()
-    child_anchor = yield from move_to(ROOTS['VERT'], 'N')
+    child_anchor = yield from move_to(ROOTS['VERT'], 'N', open_child=True)
     yield from move_to(ROOTS['VERT'] + '.merge', 'NE', anchor=child_anchor)
     event('MOUSEMOVE', 'NOTHING', child_anchor, shift=True)
     yield from settle()
@@ -496,7 +497,7 @@ def suite():
           == 'builtin.select_circle', 'Merge center did not return one level to the parent direction')
     expected = baseline('M2d child Merge baseline')
     yield from begin()
-    child_anchor = yield from move_to(ROOTS['VERT'], 'N')
+    child_anchor = yield from move_to(ROOTS['VERT'], 'N', open_child=True)
     yield from move_to(ROOTS['VERT'] + '.merge', 'N', anchor=child_anchor, outer=True)
     yield from release()
     idle('Merge child outward action')
@@ -509,7 +510,7 @@ def suite():
     yield from settle()
     expected = baseline('M2d Normals child return baseline')
     yield from begin()
-    child_anchor = yield from move_to(ROOTS['FACE'], 'SE')
+    child_anchor = yield from move_to(ROOTS['FACE'], 'SE', open_child=True)
     yield from move_to(ROOTS['FACE'] + '.normals', 'E', anchor=child_anchor)
     event('MOUSEMOVE', 'NOTHING', child_anchor, shift=True)
     yield from settle()
@@ -522,7 +523,7 @@ def suite():
 
     area.spaces.active.overlay.show_face_normals = False
     yield from begin()
-    child_anchor = yield from move_to(ROOTS['FACE'], 'SE')
+    child_anchor = yield from move_to(ROOTS['FACE'], 'SE', open_child=True)
     yield from move_to(ROOTS['FACE'] + '.normals', 'S', anchor=child_anchor)
     yield from release()
     idle('Normals child display action')
@@ -531,7 +532,7 @@ def suite():
     normals_before = tuple(tuple(face.normal) for face in bmesh.from_edit_mesh(bpy.data.objects[name].data).faces)
     recent = hotbox_runtime.recent.items()
     yield from begin()
-    child_anchor = yield from move_to(ROOTS['FACE'], 'SE')
+    child_anchor = yield from move_to(ROOTS['FACE'], 'SE', open_child=True)
     yield from move_to(ROOTS['FACE'] + '.normals', 'E', anchor=child_anchor)
     # Returning to the real original press point cancels the entire child path.
     event('MOUSEMOVE', 'NOTHING', origin, shift=True)
@@ -687,10 +688,10 @@ def suite():
           and not bpy.data.objects[foreground_name].select_get()
           and bpy.context.active_object.name == selected_name, 'modeling gesture changed pointer-object selection or geometry')
 
-    def fallback(label):
+    def fallback(label, point=None):
         expected = state()
         bpy.context.scene.cursor.location = (40, 40, 40)
-        event('MOUSEMOVE', 'NOTHING', midpoint())
+        event('MOUSEMOVE', 'NOTHING', midpoint() if point is None else point)
         yield from settle()
         event('LEFT_SHIFT', shift=True)
         event('RIGHTMOUSE', shift=True)
@@ -706,7 +707,9 @@ def suite():
 
     seed('FACE', selection=())
     yield from settle()
-    yield from fallback('empty Edit selection')
+    # Empty selection now preselects the face under the pointer. Only a miss
+    # on the blank background falls back to native cursor placement.
+    yield from fallback('empty Edit selection on background', point=project((3, 0, 0)))
     seed('FACE')
     bpy.context.tool_settings.mesh_select_mode = (True, True, True)
     yield from settle()

@@ -72,7 +72,7 @@ def suite():
         print('SCREENSHOT', path, flush=True)
 
     def ring(tool_name, origin=None):
-        if showing and tool_name in {'select','move','rotate','scale'}:
+        if showing and tool_name in {'select','select.select','select.symmetry','move','rotate','scale'}:
             key=(display_generation,tool_name)
             if key in observed_roots:
                 return observed_roots[key]
@@ -83,8 +83,12 @@ def suite():
                 width,height=picture.size
                 pixels=np.asarray(picture.pixels[:],dtype=np.float32).reshape(height,width,4).copy()
             finally:bpy.data.images.remove(picture)
-            observed=observed_radial_rectangles(pixels,bpy.context.preferences.system.ui_scale,
-                {'N','NW','NE','W','E','SW','SE','S'})
+            directions = {'N', 'NW', 'NE', 'W', 'E', 'SW', 'SE', 'S'}
+            if tool_name == 'select':
+                directions = {'N', 'W', 'E', 'S'}
+            elif tool_name == 'select.symmetry':
+                directions.remove('NW')
+            observed=observed_radial_rectangles(pixels,bpy.context.preferences.system.ui_scale,directions)
             observed_roots[key]={d:(r[0],r[1],r[2]-r[0],r[3]-r[1]) for d,r in observed['rects'].items()}
             return observed_roots[key]
         # Coordinates only; independent native tests assert direction, spacing and hit ownership.
@@ -139,9 +143,24 @@ def suite():
         event('LEFTMOUSE')
         yield from settle()
 
+    def enter_radial_child(point):
+        # One motion followed by a stationary dwell. Keep leaf, cancel and
+        # ordinary list paths on their original timing.
+        event('MOUSEMOVE', 'NOTHING', point)
+        yield from settle(10)
+
+    def leaf_rect(name, direction, point=None):
+        if isinstance(direction, tuple):
+            parent, direction = direction
+            check((name, parent) == ('select', 'S'), 'Unhandled child path')
+            yield from enter_radial_child(middle(ring(name, point)[parent]))
+            name += '.select'
+        return ring(name, point)[direction]
+
     def gesture(key, name, direction, *, trigger_first=False):
         yield from open_ring(key)
-        event('MOUSEMOVE', 'NOTHING', middle(ring(name)[direction]))
+        rect = yield from leaf_rect(name, direction)
+        event('MOUSEMOVE', 'NOTHING', middle(rect))
         yield from settle()
         if trigger_first:
             event(key, 'RELEASE')
@@ -164,18 +183,17 @@ def suite():
             screenshot(capture)
         if disabled:
             entry = middle(ring(name, point)['N'])
-            event('MOUSEMOVE', 'NOTHING', entry)
-            yield from settle()
+            yield from enter_radial_child(entry)
             event('MOUSEMOVE', 'NOTHING', middle(ring(name + '.symmetry', entry)['W']))
         elif direction is not None:
-            rect = ring(name, point)[direction]
+            rect = yield from leaf_rect(name, direction, point)
             target = middle(rect)
             if beyond:
                 # Follow the displayed row past its horizontal edge. Diagonal rays do
                 # not preserve a row when tool labels have unequal widths.
                 event('MOUSEMOVE', 'NOTHING', target)
                 yield from settle()
-                target = (rect[0] - beyond if 'W' in direction else rect[0] + rect[2] + beyond,
+                target = (rect[0] - beyond if direction[-1].endswith('W') else rect[0] + rect[2] + beyond,
                           target[1])
             event('MOUSEMOVE', 'NOTHING', target)
         yield from settle()
@@ -201,7 +219,7 @@ def suite():
         event('MOUSEMOVE', 'NOTHING', first)
         event(key)
         yield from settle()
-        yield from stroke(name, 'SW' if selected else 'NW', origin=first)
+        yield from stroke(name, 'E' if selected else 'NW', origin=first)
         check(current() == ('builtin.select_lasso' if selected else 'LOCAL'),
               key + ' first held-key stroke did not commit')
         yield from stroke(name, 'W', origin=second,
@@ -213,7 +231,7 @@ def suite():
             screenshot('rearm-' + name + '-waiting.png')
 
         before = current()
-        event('MOUSEMOVE', 'NOTHING', middle(ring(name, second)['NW']))
+        event('MOUSEMOVE', 'NOTHING', middle(ring(name, second)['E' if selected else 'NW']))
         yield from settle()
         check(current() == before, key + ' unpressed motion after commit dispatched a command')
         yield from stroke(name, origin=third)
@@ -222,7 +240,7 @@ def suite():
         yield from stroke(name, origin=first, disabled=True)
         check(current() == before, key + ' disabled Symmetry leaf changed state')
         check_armed(key + ' disabled leaf release must allow another mouse stroke')
-        yield from stroke(name, 'NW' if selected else 'NE', origin=third)
+        yield from stroke(name, ('S', 'NW') if selected else 'NE', origin=third)
         expected = 'builtin.select_box' if selected else 'NORMAL'
         check(current() == expected, key + ' stroke after empty/disabled releases did not reopen')
         check_armed(key + ' final mouse release must retain the held trigger')
@@ -304,13 +322,13 @@ def suite():
             event('MOUSEMOVE', 'NOTHING', (cx, cy))
             event(key)
             yield from settle()
-            directions = ('SW', 'W', 'NW') if selected else ('NW', 'W', 'NE')
+            directions = ('E', 'W', ('S', 'NW')) if selected else ('NW', 'W', 'NE')
             expected = ('builtin.select_lasso', 'builtin.select_circle', 'builtin.select_box') if selected else (
                 'LOCAL', 'GLOBAL', 'NORMAL')
             for direction, result in zip(directions, expected):
                 yield from stroke(name, direction, beyond=64 * scale)
                 current = tool() if selected else bpy.context.scene.transform_orientation_slots[slot_index].type
-                check(current == result, key + ' outer extension of ' + direction + ' did not commit ' + result)
+                check(current == result, key + ' outer extension of ' + str(direction) + ' did not commit ' + result)
                 check_armed(key + ' outer release must keep the held-key session')
             event('LEFTMOUSE', 'PRESS', (cx, cy))
             yield from settle()
@@ -394,6 +412,29 @@ def suite():
                                   ('E', 'rotate', 2), ('R', 'scale', 3)):
         yield from repeat_strokes(key, name, slot_index, capture=True)
     print('PASS held Q/W/E/R repeat strokes, relocated origins and empty/disabled rearming', flush=True)
+    # Probe every absent Q diagonal beside the actual four-direction ring.
+    # Merely hiding the former buttons must not leave active gesture targets.
+    event('MOUSEMOVE', 'NOTHING', (cx, cy))
+    event('Q')
+    yield from settle()
+    selected_before = tuple(obj.name for obj in bpy.context.selected_objects)
+    for diagonal in ('NW', 'NE', 'SW', 'SE'):
+        event('LEFTMOUSE', 'PRESS', (cx, cy))
+        yield from settle()
+        buttons = ring('select')
+        x = middle(buttons[diagonal[1]])[0]
+        y = (middle(buttons[diagonal[0]])[1] + middle(buttons['W'])[1]) / 2
+        event('MOUSEMOVE', 'NOTHING', (x, y))
+        yield from settle(10)
+        event('LEFTMOUSE', 'RELEASE')
+        yield from settle()
+        check(tool() == 'builtin.select_box' and selected_before == tuple(obj.name for obj in bpy.context.selected_objects),
+              'Absent Q diagonal committed a tool or changed selection: ' + diagonal)
+        check_armed('Absent Q diagonal lost the held key: ' + diagonal)
+    event('Q', 'RELEASE')
+    yield from settle()
+    check(not modals(), 'Absent Q diagonal checks left ownership')
+    print('PASS Q four absent diagonals cancel and rearm', flush=True)
     yield from repeat_cancel_paths()
     print('PASS rearmed trigger-first, Escape and lost-release focus cancellation', flush=True)
     yield from extended_strokes()
@@ -440,8 +481,7 @@ def suite():
         event('LEFTMOUSE')
         yield from settle()
         if return_to_origin:
-            event('MOUSEMOVE', 'NOTHING', middle(ring('move', edge)['SW']))
-            yield from settle()
+            yield from enter_radial_child(middle(ring('move', edge)['SW']))
             event('MOUSEMOVE', 'NOTHING', edge)
             yield from settle()
         event('LEFTMOUSE', 'RELEASE')
@@ -463,11 +503,11 @@ def suite():
     check(bpy.context.scene.transform_orientation_slots[2].type == 'GIMBAL', 'Rotate Gimbal failed')
     check(bpy.context.scene.transform_orientation_slots[1].type == 'NORMAL' and
           bpy.context.scene.transform_orientation_slots[3].type == 'NORMAL', 'tool slots leaked')
-    yield from gesture('Q', 'select', 'SW')
+    yield from gesture('Q', 'select', 'E')
     check(tool() == 'builtin.select_lasso', 'Q release reset chosen Lasso')
     yield from gesture('Q', 'select', 'W')
     check(tool() == 'builtin.select_circle', 'Paint must adapt to persistent circle tool')
-    yield from gesture('Q', 'select', 'NW')
+    yield from gesture('Q', 'select', ('S', 'NW'))
     check(tool() == 'builtin.select_box', 'Marquee failed')
     for key, expected in (('W', 'builtin.move'), ('E', 'builtin.rotate'), ('R', 'builtin.scale')):
         event(key)
@@ -495,8 +535,7 @@ def suite():
     bpy.context.scene.transform_orientation_slots[1].type = 'LOCAL'
     yield from open_ring('W')
     axis_rect = ring('move')['SW']
-    event('MOUSEMOVE', 'NOTHING', middle(axis_rect))
-    yield from settle()
+    yield from enter_radial_child(middle(axis_rect))
     scale = bpy.context.preferences.system.ui_scale
     child = ring('move.axis', middle(axis_rect))
     screenshot('compact-tool-axis.png')
@@ -518,12 +557,10 @@ def suite():
         bpy.context.scene.transform_orientation_slots[slot_index].type = 'LOCAL'
         yield from open_ring(key)
         axis_entry = middle(ring(name)['SW'])
-        event('MOUSEMOVE', 'NOTHING', axis_entry)
-        yield from settle()
+        yield from enter_radial_child(axis_entry)
         axis_ring = ring(name + '.axis', axis_entry)
         custom_entry = middle(axis_ring['SW'])
-        event('MOUSEMOVE', 'NOTHING', custom_entry)
-        yield from settle()
+        yield from enter_radial_child(custom_entry)
         custom_ring = ring(name + '.axis.custom', custom_entry)
         event('MOUSEMOVE', 'NOTHING', middle(custom_ring['W']))
         yield from settle()
@@ -553,12 +590,10 @@ def suite():
         bpy.context.scene.transform_orientation_slots[slot_index].type = 'GLOBAL'
         yield from open_ring(key)
         axis_entry = middle(ring(name)['SW'])
-        event('MOUSEMOVE', 'NOTHING', axis_entry)
-        yield from settle()
+        yield from enter_radial_child(axis_entry)
         axis_ring = ring(name + '.axis', axis_entry)
         custom_entry = middle(axis_ring['SW'])
-        event('MOUSEMOVE', 'NOTHING', custom_entry)
-        yield from settle()
+        yield from enter_radial_child(custom_entry)
         custom_ring = ring(name + '.axis.custom', custom_entry)
         hidden_corners = [(cx + dx * scale, cy + dy * scale)
                           for dx, dy in ((10, 10), (-10, 10), (10, -10), (-10, -10))]
@@ -599,8 +634,7 @@ def suite():
     yield from settle()
     edge_ring = ring('move', edge_origin)
     edge_axis_entry = middle(edge_ring['SW'])
-    event('MOUSEMOVE', 'NOTHING', edge_axis_entry)
-    yield from settle()
+    yield from enter_radial_child(edge_axis_entry)
     edge_axis = ring('move.axis', edge_axis_entry)
     event('MOUSEMOVE', 'NOTHING', middle(edge_axis['W']))
     yield from settle()
@@ -685,8 +719,7 @@ def suite():
 
     space_ring, _mouse_origin = yield from open_space_move()
     space_axis_entry = middle(space_ring['SW'])
-    event('MOUSEMOVE', 'NOTHING', space_axis_entry)
-    yield from settle()
+    yield from enter_radial_child(space_axis_entry)
     space_axis = ring('move.axis', space_axis_entry)
     screenshot('compact-space-tool-child.png')
     event('MOUSEMOVE', 'NOTHING', middle(space_axis['W']))
@@ -731,8 +764,7 @@ def suite():
     check(bpy.context.scene.transform_orientation_slots[1].type == before, 'trigger-first committed')
     yield from open_ring('W')
     screenshot('m1-tools-move-ring.png')
-    event('MOUSEMOVE', 'NOTHING', middle(ring('move')['N']))
-    yield from settle()
+    yield from enter_radial_child(middle(ring('move')['N']))
     screenshot('m1-tools-native-child.png')
     event('MOUSEMOVE', 'NOTHING', middle(ring('move')['W']))
     event('LEFTMOUSE', 'RELEASE')
@@ -780,11 +812,11 @@ def suite():
     event('MOUSEMOVE', 'NOTHING', (cx, cy))
     event('Q')
     yield from settle()
-    yield from stroke('select', 'SE')
+    yield from stroke('select', ('S', 'SW'))
     import bmesh
     check(not any(v.select for v in bmesh.from_edit_mesh(cube.data).verts), 'Edit clear failed')
     check_armed('Clear Selection must retain its held Q session')
-    yield from stroke('select', 'SW')
+    yield from stroke('select', 'E')
     check(tool() == 'builtin.select_lasso', 'Q stroke after Clear Selection did not reopen')
     event('Q', 'RELEASE')
     yield from settle()

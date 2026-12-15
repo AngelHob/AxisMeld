@@ -257,6 +257,25 @@ def suite():
     check(state() == before and bpy.context.scene.transform_orientation_slots[1].type == 'GLOBAL',
           'Current-tool World direction failed or modified mesh selection')
     print('PASS Ctrl+Shift+RMB: current Move World action, no tool switch, repeated direct opening', flush=True)
+    # Ctrl+Shift+RMB follows the current tool. Posting an active Paint/Lasso
+    # must not implicitly execute Q or switch to Marquee before release.
+    with override():
+        bpy.ops.wm.tool_set_by_id(name='builtin.select_circle')
+    yield from settle()
+    for prior, direction, expected in (('builtin.select_circle', 'E', 'builtin.select_lasso'),
+                                       ('builtin.select_lasso', 'S', 'builtin.select_box')):
+        yield from begin(ctrl=True, shift=True, point=(region.x+region.width/2, region.y+region.height*.65))
+        event('MOUSEMOVE', 'NOTHING', target(direction, ('N', 'W', 'E', 'S')), ctrl=True, shift=True)
+        yield from settle()
+        if direction == 'S':
+            event('MOUSEMOVE', 'NOTHING', target('NW'), ctrl=True, shift=True)
+            yield from settle()
+        check(bpy.context.workspace.tools.from_space_view3d_mode('EDIT_MESH').idname == prior
+              and state() == before, 'Current selection tool changed on open or hover')
+        yield from release(ctrl=True, shift=True)
+        check(bpy.context.workspace.tools.from_space_view3d_mode('EDIT_MESH').idname == expected
+              and state() == before and not modals(), 'Wrong Q current-tool release: ' + direction)
+    print('PASS Ctrl+Shift+RMB: four-direction selection menu, Lasso and Select > Marquee', flush=True)
     print('AXISMELD_CONTEXT_ENTRIES_EVENTS_PASS', flush=True)
 
 

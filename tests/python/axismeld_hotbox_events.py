@@ -841,8 +841,16 @@ def suite():
     if sys.platform == 'win32':
         import ctypes
         from ctypes import wintypes
-        user32 = ctypes.windll.user32
+        # HWND is pointer-sized. The default ctypes int conversion can overflow
+        # on unrelated 64-bit handles before we can check process ownership.
+        user32 = ctypes.WinDLL('user32')
         callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        user32.GetWindowThreadProcessId.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.DWORD))
+        user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+        user32.ShowWindow.argtypes = (wintypes.HWND, ctypes.c_int)
+        user32.ShowWindow.restype = wintypes.BOOL
+        user32.EnumWindows.argtypes = (callback_type, wintypes.LPARAM)
+        user32.EnumWindows.restype = wintypes.BOOL
 
         @callback_type
         def hide_private_window(hwnd, _):

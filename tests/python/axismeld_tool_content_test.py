@@ -24,10 +24,10 @@ class ToolContentTest(unittest.TestCase):
                 for n in self.nodes[identifier]['children']]
 
     def test_native_lower_lists_in_exact_order(self):
-        common = ['Selection Constraints', 'Transform Constraints', '|',
-                  'Shift Extrude', 'Shift Duplicate', '|']
+        constraints = ['Selection Constraints', 'Transform Constraints']
+        common = constraints + ['|', 'Shift Extrude', 'Shift Duplicate', '|']
         expected = {
-            'select': ['Automatic Camera-Based Selection'],
+            'select': constraints,
             'move': common + ['Preserve UVs', 'Preserve Children', 'Tweak Mode',
                               'Update Triad', '|', 'Move Options'],
             'rotate': common + ['Rotate Center', 'Free Rotate', 'Preserve UVs',
@@ -42,7 +42,7 @@ class ToolContentTest(unittest.TestCase):
                                  ['Automatic Camera-Based Selection'])
 
     def test_constraints_and_centers_are_complete(self):
-        for tool in ('move', 'rotate', 'scale'):
+        for tool in ('select', 'move', 'rotate', 'scale'):
             p = 'tools.' + tool + '_menu'
             self.assertEqual(self.labels(p + '.selection_constraints'),
                              ['Off', 'Angle', 'Border', 'Edge Loop', 'Edge Ring', 'Shell', 'UV Edge Loop'])
@@ -53,8 +53,7 @@ class ToolContentTest(unittest.TestCase):
 
     def test_exact_labels_without_replacing_existing_direction_commands(self):
         expected = {
-            'select': {'N': 'Symmetry', 'S': 'Select', 'NW': 'Marquee', 'W': 'Paint Select',
-                       'SW': 'Lasso', 'SE': 'Clear Selection', 'NE': 'Drag', 'E': 'Camera-Based Selection'},
+            'select': {'N': 'Symmetry', 'S': 'Select', 'W': 'Paint Select', 'E': 'Lasso'},
             'move': {'N': 'Symmetry', 'S': 'Select', 'W': 'World', 'NW': 'Object',
                      'NE': 'Component', 'SW': 'Axis', 'E': 'Snap', 'SE': 'Keep Spacing'},
             'rotate': {'N': 'Symmetry', 'S': 'Select', 'W': 'World', 'NW': 'Object',
@@ -76,13 +75,27 @@ class ToolContentTest(unittest.TestCase):
         for tool in ('move', 'rotate', 'scale'):
             for name in ('world', 'object', 'normal'):
                 self.assertEqual(self.nodes[f'tools.{tool}.{name}']['command'], f'orientation.{tool}.{name}')
-        self.assertEqual(self.nodes['tools.select.drag']['kind'], 'disabled')
+        self.assertEqual(self.nodes['tools.select.select.camera']['kind'], 'disabled')
         self.assertEqual(self.nodes['tools.move.spacing']['kind'], 'disabled')
         self.assertEqual({n['direction'] for n in self.nodes['tools.move.snap']['children']}, {'E', 'SE', 'SW'})
         self.assertNotIn('tools.move.snap.relative', self.nodes)
         for tool in ('move', 'rotate', 'scale'):
             self.assertEqual(self.nodes[f'common.modify.view_orientations.{tool}']['command'],
                              f'orientation.{tool}.view')
+
+    def test_q_constraints_have_independent_disabled_states(self):
+        for suffix, expected in (('selection_constraints', ['radio'] * 7),
+                                 ('transform_constraints', ['radio'] * 3 + ['checkbox'])):
+            parent = self.nodes['tools.select_menu.' + suffix]
+            self.assertEqual(parent['presentation'], 'list')
+            self.assertTrue(parent['enabled'])
+            choices = [n for n in parent['children'] if n['kind'] != 'separator']
+            self.assertEqual([n['indicator'] for n in choices], expected)
+            for node in choices:
+                self.assertEqual((node['kind'], node['enabled'], node['command'], node['checked']),
+                                 ('disabled', False, '', False))
+        for retired in ('tools.select.drag', 'tools.select.camera', 'tools.select_menu.automatic'):
+            self.assertNotIn(retired, tool_hotbox.UNAVAILABLE_INDICATORS)
 
     def test_snap_relative_mode_is_a_nonradial_child_list(self):
         # Maya2026 translateMarkingMenuImpl.mel:133-138 has no radialPosition.

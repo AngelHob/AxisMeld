@@ -34,6 +34,8 @@ class CompositionTest(unittest.TestCase):
         native = [n for n in walk(hotbox_catalog.default_catalog()) if n['command'] == 'mesh.quad_remesh']
         self.assertTrue(native)
         self.assertTrue(all(not n['id'].startswith('context.modeling_object_menu.') for n in native))
+
+    @patch('axismeld.translations.iface', lambda message: message)
     def test_snapshot_budget_with_runtime_disabled_reasons(self):
         value = hotbox_runtime.make_snapshot(generation=1)
         self.assertLess(len(hotbox_runtime.serialize_snapshot(value).encode('utf-8')), hotbox_runtime.MAX_JSON_BYTES)

@@ -41,8 +41,8 @@ class ContentRuntimeTest(unittest.TestCase):
     def test_disabled_states_have_exact_ids_styles_and_false_values(self):
         snap = hotbox_runtime.make_snapshot(generation=1)
         nodes = {n['id']: n for n in walk(snap['menus'])}
-        checkbox = nodes['tools.select.drag']
-        radio = nodes['tools.move_menu.selection_constraints.off']
+        checkbox = nodes['tools.select_menu.transform_constraints.normals']
+        radio = nodes['tools.select_menu.selection_constraints.off']
         self.assertEqual((checkbox['indicator'], checkbox['checked']), ('checkbox', False))
         self.assertEqual((radio['indicator'], radio['checked']), ('radio', False))
         self.assertTrue(nodes['context.create_menu.exit_on_completion']['checked'])
@@ -61,7 +61,7 @@ class ContentRuntimeTest(unittest.TestCase):
 
     def test_live_orientation_inheritance_and_marquee_checkbox(self):
         source = {n['id']: n for n in walk(hotbox_catalog.default_catalog())}
-        ids = ('tools.move.world', 'tools.move.object', 'tools.select.marquee',
+        ids = ('tools.move.world', 'tools.move.object', 'tools.select.select.marquee',
                'tools.move.select.marquee')
         context = NS(scene=NS(transform_orientation_slots=[NS(type='LOCAL', use=True),
                          NS(type='GLOBAL', use=False)]), mode='OBJECT',
@@ -77,6 +77,10 @@ class ContentRuntimeTest(unittest.TestCase):
         with patch.dict(sys.modules, {'axismeld.adapter': adapter}):
             nodes = hotbox_runtime._apply_runtime_capabilities(context, [deepcopy(source[i]) for i in ids[:2]])
         self.assertEqual([n['checked'] for n in nodes], [True, False])
+        context.workspace.tools.from_space_view3d_mode = lambda mode, create=False: NS(idname='builtin.select_lasso')
+        with patch.dict(sys.modules, {'axismeld.adapter': adapter}):
+            nodes = hotbox_runtime._apply_runtime_capabilities(context, [deepcopy(source[i]) for i in ids[2:]])
+        self.assertEqual([n['checked'] for n in nodes], [False, False])
 
 
 if __name__ == '__main__':

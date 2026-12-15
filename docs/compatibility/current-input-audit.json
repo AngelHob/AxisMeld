@@ -3663,7 +3663,7 @@
       ],
       "reference_comparison": "same_event_definition",
       "interaction": "QWER press selects tool; held key + repeated LMB opens marking menu; owned release/cancel: G-03/G-04/G-07.",
-      "difference": "Native box select; hold Q + LMB opens classic tool options; toolkit variants deferred.",
+      "difference": "Native box select. Hold Q + LMB for four directions. Marquee and Clear Selection are under Select.",
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     },
     {

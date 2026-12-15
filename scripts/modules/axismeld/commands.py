@@ -67,7 +67,7 @@ COMMANDS = MappingProxyType({command.id: command for command in (
     *(Command(identifier, orientation.title(),
               difference='Blender per-tool transform orientation; Normal uses Blender selection normals and Gimbal uses Euler semantics.')
       for identifier, (_, orientation) in ORIENTATIONS.items()),
-    Command('tool.select', 'Select Tool', 'Q', difference='Native box select; hold Q + LMB opens classic tool options; toolkit variants deferred.'),
+    Command('tool.select', 'Select Tool', 'Q', difference='Native box select. Hold Q + LMB for four directions. Marquee and Clear Selection are under Select.'),
     Command('transform.move', 'Move Tool', 'W', difference='Native Move tool with classic held-LMB menu; same-tool tap does not reset the active axis.'),
     Command('transform.rotate', 'Rotate Tool', 'E', difference='Native Rotate tool with classic held-LMB menu; same-tool tap does not reset the active axis.'),
     Command('transform.scale', 'Scale Tool', 'R', difference='Native Scale tool with classic held-LMB menu; global object-scale difference remains deferred.'),

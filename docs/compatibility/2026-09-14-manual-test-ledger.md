@@ -1,5 +1,24 @@
 # AxisMeld 待人工测试清单
 
+## 2026-12-15 · 径向子菜单停留展开与 Q 四向选择（新增 10 项，均待人工测试）
+
+使用 `axismeld-2026.12.15-radial-dwell-preview` 或包含本批改动的更新构建，在临时场景启用 Maya 键位。[设计说明](../development/2026-12-15-radial-dwell.md)记录试用参数。测试停留展开时，观察经过、停留和取消的实际效果即可，无需计时。若遇误触，请记下入口、移动路线与界面缩放比例。
+
+[Q 主环](../development/2026-12-15-root-catalog-check.md)采用 Maya 2026.2 的四个方向。旧版八向测试 HC-09 保留为历史记录。L-01 更新了间距比较方法，已有人工状态保持。
+
+| 编号 | 前置条件与操作 | 预期 | 人工状态 |
+|---|---|---|---|
+| RD-01 | 在临时场景启用 Maya 键位。在视窗中央按住 W，再按住鼠标左键。<br>从中心向下快速穿过 Select，直接停在列表第一行 Selection Constraints。等一秒，再移到 Transform Constraints。 | 经过 Select 时不弹出子环，停在列表后也不会补弹。<br>两个列表项按原方式展开各自的级联菜单。移动工具的方向按钮保持可见。 | 待测 |
+| RD-02 | 按住 W 和鼠标左键，移到南侧 Select 的按钮中央。停住一秒，观察指针完全静止时的菜单。<br>重开热盒，在 Select 内轻微抖动手指，再试沿按钮长边连续划过。在 100% 和 150% 界面缩放下各试一次。 | 进入时立即高亮，稍停后显示含 Marquee 和 Soft Select 的子环。指针不动时只展开这一层。<br>小幅抖动仍可打开。连续划过时不会仅因经过时间较长而突然展开，停稳后才展开。 | 待测 |
+| RD-03 | 按住 W 和鼠标左键，擦过 Select 右上角后立即停到右下方的灰色 Keep Spacing，稍等后松开左键。<br>重开后再次擦过 Select，这次停在右侧 Snap。另开一轮，向左短划至 World 后立即松开左键。 | 灰项不执行，也不会弹出 Select 子环。换到 Snap 后只展开 Snap，能看到下方的 Relative Mode。<br>World 无需停留，松开左键即可选中世界方向。 | 待测 |
+| RD-04 | 对 Q、W、E、R 各试一次。按住工具键，再按住鼠标左键划到 Select，在子环展开前松开左键。保持工具键，换位置再按住左键，原地等一秒。<br>另起几轮，划到 Select 后分别立即松工具键、按 Esc 或切出窗口。松开全部按键，返回视窗重开。 | 提前松开左键不会执行子项。再次按住左键时从新位置的根菜单开始，旧子环不会自行弹出。<br>结束手势后无残留菜单或延迟操作。再次唤出和中心取消正常，选区不变。 | 待测 |
+| RD-05 | 按住任一工具键（Q、W、E、R）和鼠标左键，停在 Select 上。看到子环后继续停在原处，再向下移到 Soft Select 并停住。<br>从 Soft Select 子环向右移到灰色 Color Feedback，回到该子环中心。最后回到最初按下左键的位置并松开。 | 进入 Select 后必须再次移到 Soft Select 并停住，才会出现更深一层。灰项不会触发命令。<br>从灰项回到当前中心只退一层。回到原始按下点可取消，旧子环不会自行重开。 | 待测 |
+| RD-06 | 在临时网格的编辑模式选中若干顶点。按住 Ctrl 和右键，快速划过 To Edges 后回到原点。重新打开，这次停在 To Edges 上，查看后回到原点松开。<br>在独立测试配置里，把键位偏好的中心左键临时映射为 Move Tool。长按 Space，从中心按住左键拖到 Select 并停留。再试单击中心打开工具环，松开左键后直接点击 Select。恢复原映射。 | 快速划回原点不会弹出子环。停住时显示 To Edges 子环，回原点取消后保留选区和组件模式。<br>从 Space 按住拖入 Select 也需稍停。直接按下 Select 则立即打开，松开时不会误选子项。 | 待测 |
+| RD-07 | 在视窗中央选中一个临时物体，按住 W 和鼠标左键。移到下方 Select 按钮左上方的空隙，确认 Select 高亮后停住。100% 缩放时可从按钮中心向左约 31 像素、向上约 24 像素。<br>等子环出现后，原地松开左键。回到视窗中央再开一轮，这次在子环出现后轻微抖动一两个像素再松开。<br>仍按住 W，重新按住左键，在同一位置展开子环。这次明确移到子环左上方的 Marquee，再松开左键和 W。 | 前两次都保持移动工具和原选区，子环展开时不会因指针落在新按钮的外延范围而误选。<br>最后一次切到框选工具，原选区保持。松开全部按键后没有残留菜单。 | 待测 |
+| Q-01 | 在视窗中央选中一个临时物体，按住 Q，再按住鼠标左键。查看主环四周。<br>保持 Q 不放，分别向右和向左划到按钮后松开左键。每次重新按住左键开始下一轮。<br>在主环的左上、右上、左下、右下四个空方向各试一次，划到空位后松开左键。最后松开 Q。 | 主环仅有上方 Symmetry、右方 Lasso、下方 Select 和左方 Paint Select。四个斜向留空。<br>右划切换到套索选择，左划切换到 Blender 的圆形选择工具。斜向空位不会切换工具、清空选区或打开子环。 | 待测 |
+| Q-02 | 在临时场景选中多个物体，按住 Q 和鼠标左键，向右划到 Lasso 后松开左键。<br>保持 Q 不放，再按住左键，在下方 Select 停住。子环展开后划到左上方 Marquee，松开左键。<br>保持 Q 不放，重新按住左键，进入 Select 子环，查看 Marquee 勾选状态。划到左下方 Clear Selection，松开左键和 Q。<br>执行一次撤销。再在网格编辑模式选中数个顶点，重复清空和撤销。 | 左上方切换到框选工具，再开子环时 Marquee 的勾选与当前工具一致。子环下方仍显示 Automatic Camera-Based Selection。<br>左下方只清空当前模式的选择。一次撤销恢复清空前的物体或顶点选区，几何不变。 | 待测 |
+| Q-03 | 按住 Q 和鼠标左键，快速穿过下方 Select，停到列表第一行 Selection Constraints。查看子菜单。<br>移到第二行 Transform Constraints。查看子菜单，在灰色选项上松开左键。<br>保持 Q 不放，再按住左键检查主环和列表，然后回到中心松开左键和 Q。 | 主环下方依次显示 Selection Constraints 和 Transform Constraints。第一组有 7 个单选项，第二组有 3 个单选项，分隔线下是带复选框的 Along Normals。<br>两组目录均可展开，未适配的选项灰显且没有虚假勾选。松开不改选区或工具，再开主环不残留上次的子菜单。 | 待测 |
+
 ## 2026-10-29：自定义属性参数窗口（新增5项，全部待人工测试）
 
 使用 `axismeld-2026.10.29-custom-property-preview` 或包含本批修复的新构建。入口是 Space → Modify → Add / Edit / Delete Attribute...（正文打开的原生参数窗口）。PN-01～PN-06 及全部既有人工结果保留；自动化不替代本表勾选。
@@ -238,7 +257,7 @@
 
 | 编号 | 前置条件与操作 | 预期 | 人工状态 |
 |---|---|---|---|
-| L-01 | 同一窗口与缩放下，依次打开Views、Q/W/E/R主环；截取或目视比较第2/4行和第3行左右内缘 | 两类横向净距分别与Views对应行一致；Views本身不被压窄，文字与箭头不挤入留白 | 待测 |
+| L-01 | 在同一窗口和缩放下，依次打开 Views 和 Q、W、E、R 主环。比较中间一行左右按钮的内缘距离。<br>对 W、E、R 另比较第 2 行和第 4 行的左右内缘。查看 Q 主环的四个斜向空位。 | 中间一行的净距与 Views 中间一行一致。W、E、R 的两行斜向按钮间距与 Views 下方成对的斜向按钮一致。<br>Q 主环四个斜向均留空。Views 本身没有被压窄，文字和箭头不挤入留白。 | 待测 |
 | L-02 | 在临时Cube上打开组件RMB，再到空白无选择处打开Shift+RMB创建环，与Views比较；只在中心取消 | 组件与创建环采用同一横距标杆；五行方向不变，取消不换选择或创建物体 | 待测 |
 | L-03 | W/E/R进入Axis与Custom Axis子环，Q进入选择子环，再通过中心按钮映射Marking Menus进入相同子环 | 深层环不退回旧窄间距；短长标签均完整，父级不可见部分不抢子环命中 | 待测 |
 | L-04 | 单视口将鼠标移入第2/4行左右内缘之间的新留白，分别原地松键、回起点释放；再向对应按钮外侧远划释放 | 内侧留白不因旧命中范围误触邻项；有效外划仍保持正确方向，回真实起点取消 | 待测 |
@@ -435,7 +454,7 @@ Maya菜单从Space目录进入；Blender专有名称通过键位偏好将一个�
 | HC-06 | Edit Vertex有有效选择，Shift+RMB，并依次展开列表子菜单 | 顶点菜单下方9个主项、3处分隔；参数入口与Maya一致；Reorder Vertices依赖能力保留灰显说明 | 待测 |
 | HC-07 | Edit Edge有有效选择，Shift+RMB，核对Merge子菜单及下方列表 | 边菜单下方14个主项、3处分隔；Merge Border Edges及其参数入口存在，不把未适配参数绑定为直接执行 | 待测 |
 | HC-08 | Edit Face有有效选择，Shift+RMB，查看Mapping和Polygon Display | 面菜单下方20个主项、4处分隔，含顶部的分隔；保留Smart Extrude、完整Mapping及对应显示菜单 | 待测 |
-| HC-09 | Q+LMB，核对Marquee、Drag、Camera-Based Selection和下方菜单 | 下方为Automatic Camera-Based Selection；Marquee勾选反映实际工具，其他未适配状态灰显且不伪造选中 | 待测 |
+| HC-09 | Q+LMB，核对Marquee、Drag、Camera-Based Selection和下方菜单 | 下方为Automatic Camera-Based Selection；Marquee勾选反映实际工具，其他未适配状态灰显且不伪造选中 | 历史条目 · 待测 |
 | HC-10 | W+LMB，核对下方主项、约束和Move Options | 下方9个主项、3处分隔，Preserve UVs/Children、Tweak Mode、Update Triad等位置正确；方向名称World/Object/Component与真实方向状态一致 | 待测 |
 | HC-11 | E+LMB，核对下方主项并展开Rotate Center | 下方11个主项、3处分隔；Rotate Center含Default/Object/Manip/Selection，保留Free Rotate、Relative和Rotate Options | 待测 |
 | HC-12 | R+LMB，核对下方主项并展开Scale Center | 下方10个主项、3处分隔；Scale Center含Default/Object/Manip，保留Prevent Negative Scale和Scale Options | 待测 |

@@ -55,6 +55,7 @@ struct EditPreselection {
 };
 struct HotboxData : HotboxVisual {
   HotboxState state;
+  RadialDwell dwell;
   wmWindow *window;
   bScreen *screen;
   ScrArea *area;
@@ -729,6 +730,7 @@ static bool refresh(bContext *C, HotboxData &data)
 static void rearm_tool(bContext *C, HotboxData &data)
 {
   remove_draw_callback(C, data);
+  data.dwell.clear();
   data.tool_shown = false;
   data.active_mouse = 0;
   data.open_path.clear();
@@ -1521,6 +1523,57 @@ static const MenuRect *radial_hover(const HotboxData &data, const float x, const
   return owner ? hit_marking_menu_rect(data.menu_layout, owner->id, x, y) : nullptr;
 }
 
+static void track_menu_motion(HotboxData &data, const MenuRect &rect, const MenuNode *node)
+{
+  const bool directory = node && node->enabled && node->kind == MenuKind::Menu;
+  if (directory && rect.direction_label && node->presentation == "radial") {
+    data.dwell.track(rect.id,
+                     rect.depth,
+                     data.pointer_position[0],
+                     data.pointer_position[1],
+                     BLI_time_now_seconds());
+    return;
+  }
+  data.dwell.clear();
+  if (directory) {
+    open_menu(data, rect);
+  }
+}
+
+static void check_radial_dwell(HotboxData &data)
+{
+  /* Recheck the last processed motion against the current ring. A timer is not a new
+   * stroke: don't arm center return, enter another layer or select a leaf here. */
+  const MenuRect *hit = radial_hover(data, data.pointer_position[0], data.pointer_position[1]);
+  if (!hit || !hit->interactive) {
+    data.dwell.clear();
+    return;
+  }
+  if (data.dwell.consume(hit->id, hit->depth, BLI_time_now_seconds())) {
+    const MenuRect rect = *hit;
+    open_menu(data, rect);
+    data.dwell.park(data.pointer_position[0], data.pointer_position[1]);
+    data.hover_id.clear();
+    data.hover_depth = -1;
+    data.pending_leaf.clear();
+    ED_region_tag_redraw(data.region);
+  }
+}
+
+static bool block_child_hit(HotboxData &data, const wmEvent &event, const float x, const float y)
+{
+  const bool release = event.type == data.active_mouse && event.val == KM_RELEASE;
+  /* Only pointer events may leave the new child's dead zone. Timer coordinates can
+   * differ from the last processed motion, in particular with simulated events. */
+  const bool blocked = (ISMOUSE_MOTION(event.type) || release) ?
+                           data.dwell.blocks_hit(x, y) :
+                           data.dwell.blocks_hit(data.pointer_position[0], data.pointer_position[1]);
+  if (release) {
+    data.dwell.clear();
+  }
+  return blocked;
+}
+
 static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   auto &data = *static_cast<HotboxData *>(op->customdata);
@@ -1563,23 +1616,23 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
   if (ISMOUSE_MOTION(event->type) || event->type == owned) {
     data.pointer_position[0] = x;
     data.pointer_position[1] = y;
-    const bool at_origin = (x - data.origin[0]) * (x - data.origin[0]) +
-                               (y - data.origin[1]) * (y - data.origin[1]) <=
-                           12 * 12;
-    const bool returned = retract_at_center(data, x, y, ISMOUSE_MOTION(event->type));
+    const bool blocked = block_child_hit(data, *event, x, y);
+    const float dx = x - data.origin[0], dy = y - data.origin[1];
+    const bool at_origin = dx * dx + dy * dy <= 12 * 12;
+    const bool returned = !blocked && retract_at_center(data, x, y, ISMOUSE_MOTION(event->type));
     // Edge clamping may move a button under the real press origin. The dead zone wins
     // over all menu hit testing, including reopening a child after returning to cancel it.
-    const MenuRect *hover = at_origin || returned ? nullptr :
-                                                    hit_menu_rect(data.menu_layout, x, y);
-    if (!hover && !at_origin && !returned) {
+    const MenuRect *hover = blocked || at_origin || returned ?
+                                nullptr : hit_menu_rect(data.menu_layout, x, y);
+    if (!blocked && !hover && !at_origin && !returned) {
       hover = radial_hover(data, x, y);
     }
     const MenuRect rect = hover ? *hover : MenuRect{};
     data.hover_id = hover ? rect.id : "";
     data.hover_depth = hover ? rect.depth : -1;
     const MenuNode *node = hotbox_find_node(data.snapshot.menus, data.hover_id);
-    if (ISMOUSE_MOTION(event->type) && node && node->enabled && node->kind == MenuKind::Menu) {
-      open_menu(data, rect);
+    if (!blocked && ISMOUSE_MOTION(event->type)) {
+      track_menu_motion(data, rect, node);
     }
     if (event->type == owned && event->val == KM_RELEASE) {
       data.active_mouse = 0;
@@ -1626,6 +1679,12 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     data.history.validate_context(history_context(C));
   }
   data.state.advance(BLI_time_now_seconds());
+  if (event->type == TIMER && event->customdata == data.timer && data.active_mouse &&
+      data.dwell.pending() && (data.tool_root.empty() || event->modifier == data.required_modifiers))
+  {
+    check_radial_dwell(data);
+    return OPERATOR_RUNNING_MODAL;
+  }
   if (ELEM(event->type, WHEELUPMOUSE, WHEELDOWNMOUSE, WHEELINMOUSE, WHEELOUTMOUSE,
            MOUSEPAN, MOUSEZOOM)) {
     // Fully visible menus have no scrolling. Retain ownership so wheels/trackpads
@@ -1663,7 +1722,8 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
   }
   const float x = (event->xy[0] - data.region->winrct.xmin) / data.scale;
   const float y = (event->xy[1] - data.region->winrct.ymin) / data.scale;
-  const bool returned = data.active_mouse &&
+  const bool blocked = data.active_mouse && block_child_hit(data, *event, x, y);
+  const bool returned = data.active_mouse && !blocked &&
                         (ISMOUSE_MOTION(event->type) ||
                          (event->type == data.active_mouse && event->val == KM_RELEASE)) &&
                         retract_at_center(data, x, y, ISMOUSE_MOTION(event->type));
@@ -1671,9 +1731,9 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
                              (x - data.press_position[0]) * (x - data.press_position[0]) +
                                      (y - data.press_position[1]) * (y - data.press_position[1]) <=
                                  12 * 12;
-  const MenuRect *hover = returned || radial_origin ? nullptr :
+  const MenuRect *hover = blocked || returned || radial_origin ? nullptr :
                                                     hit_menu_rect(data.menu_layout, x, y);
-  if (!hover && data.active_mouse && !returned && !radial_origin) {
+  if (!blocked && !hover && data.active_mouse && !returned && !radial_origin) {
     hover = radial_hover(data, x, y);
   }
   // Copy before open_menu/scroll can rebuild the owning rect vector.
@@ -1750,10 +1810,8 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     ED_region_tag_redraw(data.region);
     return OPERATOR_RUNNING_MODAL;
   }
-  if (ISMOUSE_MOTION(event->type) && data.active_mouse && !data.open_path.empty() && node &&
-      node->kind == MenuKind::Menu)
-  {
-    open_menu(data, rect);
+  if (!blocked && ISMOUSE_MOTION(event->type) && data.active_mouse && !data.open_path.empty()) {
+    track_menu_motion(data, rect, node);
   }
   if (data.active_mouse && (ISMOUSE_MOTION(event->type) ||
                             (event->type == data.active_mouse && event->val == KM_RELEASE)))

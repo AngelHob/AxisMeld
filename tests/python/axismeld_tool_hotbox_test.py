@@ -34,12 +34,10 @@ class ToolHotboxTest(unittest.TestCase):
         self.assertEqual(menus[-2]['id'], 'context.convert_menu')
         self.assertEqual(menus[-1]['id'], 'internal')
 
-    def test_other_tool_slots_are_classic_maya_and_placeholders_never_dispatch(self):
+    def test_other_tool_slots_match_maya_2026_and_placeholders_never_dispatch(self):
         nodes = {n['id']: n for n in walk(hotbox_catalog.default_catalog())}
         for tool, expected in {
-            'select': {'N': 'Symmetry', 'NE': 'Drag', 'E': 'Camera-Based Selection',
-                       'SE': 'Clear Selection', 'S': 'Select', 'SW': 'Lasso',
-                       'W': 'Paint Select', 'NW': 'Marquee'},
+            'select': {'N': 'Symmetry', 'E': 'Lasso', 'S': 'Select', 'W': 'Paint Select'},
             'rotate': {'N': 'Symmetry', 'NE': 'Component', 'E': 'Gimbal',
                        'SE': 'Discrete Rotate', 'S': 'Select', 'SW': 'Custom',
                        'W': 'World', 'NW': 'Object'},

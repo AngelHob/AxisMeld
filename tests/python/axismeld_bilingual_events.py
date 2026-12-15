@@ -223,7 +223,10 @@ class Observer:
         return {'root_id': root_id, 'rectangles': expanded, 'horizontalClearances': gaps, 'captions': captions}
 
     def companion(self, pixels, nodes, root_id, sources, options_source=None, raw_names=()):
-        candidates = [r for r in self.boxes(pixels) if r[2]-r[0] > 100*self.scale and r[3]-r[1] > 27*self.scale]
+        # The two short Chinese captions in Q fit a column below 100 px.
+        # The full glyph, row pitch and column edges still have to match.
+        candidates = self.boxes(pixels, minimum_width=60 if root_id == 'tools.select_menu' else 100,
+                                minimum_height=27)
         rows = {}
         for source in sources:
             label = source if source in raw_names else iface(source)
@@ -365,6 +368,13 @@ def main_suite(observer):
                 if case == 'Object':
                     record['list'] = observer.companion(pixels, nodes, 'context.modeling_object_menu',
                         ('Offset Edge Loop Tool', 'Smooth', 'Unsmooth', 'Subdiv Proxy', 'Crease Tool'), 'Smooth')
+                elif case == 'Q':
+                    assert set(record['ring']['rectangles']) == {'N', 'E', 'S', 'W'}, record
+                    record['list'] = observer.companion(pixels, nodes, 'tools.select_menu',
+                        ('Selection Constraints', 'Transform Constraints'))
+                    first, second = record['list']['rows'].values()
+                    assert first['rect'] == second['rect'] and first['baseline_y'] > second['baseline_y'], record
+                    assert first['rect'][3] < record['ring']['rectangles']['S'][1], record
                 elif case in {'W', 'E', 'R'}:
                     companion = 'tools.'+{'W':'move','E':'rotate','R':'scale'}[case]+'_menu'
                     record['list'] = observer.companion(pixels, nodes, companion,

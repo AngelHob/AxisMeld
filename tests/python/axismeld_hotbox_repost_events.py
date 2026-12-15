@@ -5,7 +5,7 @@
 Run in an isolated factory GUI with --enable-event-simulate. All menu targets
 come from rendered glyphs/backgrounds. No native layout or modal data is read.
 The default assertions intentionally fail when a previous companion cascade is
-reposted by another LMB stroke under the same held W/E/R key.
+reposted by another LMB stroke under the same held Q/W/E/R key.
 """
 import json
 import os
@@ -122,11 +122,12 @@ def suite():
         # backgrounds across the window instead of correlating tiny text with
         # unrelated timeline/header pixels.
         boxes = native_boxes(pixels)
-        if text == 'UV Edge Loop':
+        if text in {'UV Edge Loop', 'Edge Slide'}:
             # This leaf only belongs to the child. At small sizes its glyph can
             # correlate with part of the longer parent caption; identify that
             # parent by its complete rendered text before excluding its column.
-            root_score, root_point = caption(pixels, 'Selection Constraints')
+            parent = 'Selection Constraints' if text == 'UV Edge Loop' else 'Transform Constraints'
+            root_score, root_point = caption(pixels, parent)
             if root_score > .75:
                 boxes = [r for r in boxes if not
                          (r[0] <= root_point[0] < r[2] and r[1] <= root_point[1] < r[3])]
@@ -164,9 +165,17 @@ def suite():
 
     before_scene = scene_signature()
     offsets = ((-65, 35), (65, 70), (0, 20), (-75, 55))
-    for key, name, slot_index in (('W', 'move', 1), ('E', 'rotate', 2), ('R', 'scale', 3)):
-        slot = bpy.context.scene.transform_orientation_slots[slot_index]
-        slot.type = 'LOCAL'
+    for key, name, slot_index in (('Q', 'select', None), ('W', 'move', 1),
+                                  ('E', 'rotate', 2), ('R', 'scale', 3)):
+        slot = None if slot_index is None else bpy.context.scene.transform_orientation_slots[slot_index]
+        if slot is not None:
+            slot.type = 'LOCAL'
+
+        def active_value():
+            if slot is None:
+                return bpy.context.workspace.tools.from_space_view3d_mode(bpy.context.mode).idname
+            return slot.type
+
         event('MOUSEMOVE', 'NOTHING', center)
         event(key)
         yield from settle()
@@ -183,25 +192,32 @@ def suite():
             root_pixels = shot(prefix + '-root')
             root_columns = native_boxes(root_pixels)
             assert caption(root_pixels, 'UV Edge Loop')[0] < .7, (prefix, 'initial root has stale cascade')
-            ring = observed_radial_rectangles(root_pixels, scale, {'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'})
-            world = ring['rects']['W']
-            world_point = ((world[0] + world[2]) / 2, (world[1] + world[3]) / 2)
-            event('MOUSEMOVE', 'NOTHING', locate(root_pixels, 'Selection Constraints'))
+            directions = {'N', 'W', 'E', 'S'} if key == 'Q' else {'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'}
+            ring = observed_radial_rectangles(root_pixels, scale, directions)
+            west = ring['rects']['W']  # Paint Select on Q, World on W/E/R.
+            west_point = ((west[0] + west[2]) / 2, (west[1] + west[3]) / 2)
+            parent, leaf = 'Selection Constraints', 'UV Edge Loop'
+            if key == 'Q' and ending == 'center':
+                parent, leaf = 'Transform Constraints', 'Edge Slide'
+            event('MOUSEMOVE', 'NOTHING', locate(root_pixels, parent))
             yield from settle()
             branch_pixels = shot(prefix + '-cascade')
-            leaf_point = locate(branch_pixels, 'UV Edge Loop')
+            leaf_point = locate(branch_pixels, leaf)
             assert len(native_boxes(branch_pixels)) > len(root_columns), (prefix, 'cascade not visibly opened')
             if ending == 'disabled':
                 event('MOUSEMOVE', 'NOTHING', leaf_point)
             elif ending == 'center':
                 event('MOUSEMOVE', 'NOTHING', origin)
             else:
-                event('MOUSEMOVE', 'NOTHING', world_point)
+                event('MOUSEMOVE', 'NOTHING', west_point)
             yield from settle()
             event('LEFTMOUSE', 'RELEASE')
             yield from settle()
-            expected = 'GLOBAL' if ending == 'execute' else 'LOCAL'
-            assert slot.type == expected, (prefix, 'wrong command effect', slot.type, expected)
+            if key == 'Q':
+                expected = 'builtin.select_circle' if ending == 'execute' else 'builtin.select_box'
+            else:
+                expected = 'GLOBAL' if ending == 'execute' else 'LOCAL'
+            assert active_value() == expected, (prefix, 'wrong command effect', active_value(), expected)
             assert scene_signature() == before_scene, (prefix, 'selection or geometry changed')
             assert modals() == ['VIEW3D_OT_axismeld_hotbox'], (prefix, 'not rearmed', modals())
 
@@ -212,11 +228,12 @@ def suite():
             yield from settle()
             repost = shot(prefix + '-reposted')
             root_score = caption(repost, 'Selection Constraints')[0]
-            old_score = caption(repost, 'UV Edge Loop')[0]
+            old_score = caption(repost, leaf)[0]
             repost_columns = native_boxes(repost)
             record = {'key': key, 'ending': ending, 'old_leaf_score': old_score,
                       'root_caption_score': root_score, 'root_columns': root_columns,
-                      'repost_columns': repost_columns, 'orientation': slot.type,
+                      'repost_columns': repost_columns, 'orientation': slot.type if slot is not None else None,
+                      'command_state': active_value(), 'parent': parent, 'leaf': leaf,
                       'modals': modals(), 'scale': scale,
                       'window': [repost.shape[1], repost.shape[0]]}
             save_record(record)
@@ -227,7 +244,7 @@ def suite():
             # committing a hidden leaf, and must keep the same held trigger alive.
             event('LEFTMOUSE', 'RELEASE')
             yield from settle()
-            assert slot.type == expected and scene_signature() == before_scene, (prefix, 'fresh-origin cancel mutated scene')
+            assert active_value() == expected and scene_signature() == before_scene, (prefix, 'fresh-origin cancel mutated scene')
             assert modals() == ['VIEW3D_OT_axismeld_hotbox'], (prefix, 'fresh-origin cancel lost ownership')
             print('PASS REPOST', key, ending, flush=True)
 

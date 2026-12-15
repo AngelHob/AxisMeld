@@ -7,7 +7,7 @@ import logging
 from threading import Lock
 
 from .commands import COMMANDS, PRESET_NAME
-from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS,
+from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
                          COMPANION_ROOTS as TOOL_COMPANION_ROOTS,
                          UNAVAILABLE_INDICATORS as TOOL_UNAVAILABLE_INDICATORS)
 from .creation_hotbox import CREATE_COMMANDS, CREATE_ROOT, CREATE_MENU, CREATE_WORKFLOW_INDICATORS
@@ -33,6 +33,7 @@ MAX_JSON_BYTES = 1024 * 1024
 MAX_TEXT = 128
 NODE_KINDS = frozenset({'menu', 'command', 'separator', 'disabled', 'setting'})
 NODE_FIELDS = frozenset({'id', 'kind', 'label', 'command', 'enabled', 'reason', 'children'})
+_MARQUEE_IDS = frozenset(root + '.select.marquee' for root in TOOL_ROOTS.values())
 UNAVAILABLE_INDICATORS = {
     **MAYA_UNAVAILABLE_INDICATORS,
     **TOOL_UNAVAILABLE_INDICATORS,
@@ -582,8 +583,7 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
             effective = slots[slot] if slots[slot].use else slots[0]
             node['indicator'] = 'checkbox'
             node['checked'] = effective.type == orientation
-        elif identifier == 'tools.select.marquee' or identifier in {
-                f'tools.{tool}.select.marquee' for tool in ('select', 'move', 'rotate', 'scale')}:
+        elif identifier in _MARQUEE_IDS:
             active_tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
             node['indicator'] = 'checkbox'
             node['checked'] = active_tool is not None and active_tool.idname == 'builtin.select_box'

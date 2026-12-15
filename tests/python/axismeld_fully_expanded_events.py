@@ -113,10 +113,10 @@ def suite():
 
     templates={}
     template_baselines={}
-    def template(label, raster_alpha=.35):
-        key=(scale,label) if raster_alpha==.35 else (scale,label,raster_alpha)
+    def template(label, raster_alpha=.35, *, compact=False):
+        key=(scale,label,raster_alpha,compact)
         if key not in templates:
-            blf.size(0,bpy.context.preferences.ui_styles[0].widget.points*scale)
+            blf.size(0,bpy.context.preferences.ui_styles[0].widget.points*scale*(.75 if compact else 1))
             blf.color(0,1,1,1,1)
             blf.position(0,4,10*scale,0)
             canvas=imbuf.new((int(420*scale),int(40*scale)))
@@ -136,14 +136,14 @@ def suite():
                 bpy.data.images.remove(picture)
         return templates[key]
 
-    def locate(pixels,rect,label,required=True,native=False,raster_alpha=.35):
+    def locate(pixels,rect,label,required=True,native=False,raster_alpha=.35,*,compact=False):
         # Font-only template matching locates actual rendered text, including
         # complete long labels. FFT correlation keeps many menu rows bounded.
         x0,y0,x1,y1=map(int,rect)
         x0=max(0,x0+2); y0=max(0,y0+2)
         ink=(np.min(pixels[y0:y1-1,x0:x1-1,:3],axis=2)>.55 if native
              else foreground(pixels[y0:y1-1,x0:x1-1]))
-        glyph=template(label,raster_alpha)
+        glyph=template(label,raster_alpha,compact=compact)
         gh,gw=glyph.shape
         if not required and (ink.shape[0]<gh or ink.shape[1]<gw):
             return None
@@ -202,11 +202,12 @@ def suite():
 
     glyph_template=template
 
-    def rendered_rows(pixels, rect, labels):
+    def rendered_rows(pixels, rect, labels, *, compact=False):
+        unit = scale * (18 / 24 if compact else 1)
         x0, y0, x1, y1 = map(int, rect)
         # Exclude independent Options/arrow cell. Left margin is only for
         # discarding the native backdrop border, not prescribing text origin.
-        ink = foreground(pixels[y0:y1, x0+4:x1-int(26*scale)])
+        ink = foreground(pixels[y0:y1, x0+4:x1-int(26*unit)])
         # Keep thin descender rows (e.g. 2x Pipe's p). Three-pixel occupancy
         # cut away five real glyph rows and falsely resembled Prism.
         occupied = np.flatnonzero(np.sum(ink, axis=1) >= scale)
@@ -226,14 +227,14 @@ def suite():
             # icon slots. Semantic icons are 16px in a 20px slot; checkbox/radio
             # adds another slot. Neither icon is part of the label template.
             columns = np.flatnonzero(np.any(sample, axis=0))
-            for text_start in label_prefix_starts(columns, scale)[1:]:
+            for text_start in label_prefix_starts(columns, unit)[1:]:
                 suffix = sample[:,text_start:]
                 sy,sx = np.nonzero(suffix)
                 if len(sx):
                     samples.append(suffix[sy.min():sy.max()+1,sx.min():sx.max()+1])
             scores = []
             for label in labels:
-                target = glyph_template(label)
+                target = glyph_template(label,compact=compact)
                 best = 0
                 for candidate in samples:
                     if abs(target.shape[1]-candidate.shape[1]) > 6*scale:
@@ -255,10 +256,10 @@ def suite():
                 if score >= .58:
                     # Measure the font baseline, not the union of icon and text
                     # ink: descenders and gear glyphs have different heights.
-                    glyph_match=locate(pixels,(x0,max(y0,y0+low-8*scale),x1,min(y1,y0+high+8*scale)),label,required=False)
+                    glyph_match=locate(pixels,(x0,max(y0,y0+low-8*unit),x1,min(y1,y0+high+8*unit)),label,required=False,compact=compact)
                     if glyph_match is not None:
                         bounds,score=glyph_match
-                        cy=bounds[1]-template_baselines[(scale,label)]+4*scale
+                        cy=bounds[1]-template_baselines[(scale,label,.35,compact)]+4*unit
                         matches.append((label,(x0+x1)/2,cy,score))
         # Disabled narrow caps SVG/CVs lose low-alpha antialias pixels under
         # the observed RGB threshold. Their .60 alpha template retains the same
@@ -270,11 +271,11 @@ def suite():
             if any(row[0]==label for row in matches):
                 continue
             raster_alpha=.6 if label in {'SVG','CVs'} else .35
-            match=locate(pixels,rect,label,required=False,raster_alpha=raster_alpha)
+            match=locate(pixels,rect,label,required=False,raster_alpha=raster_alpha,compact=compact)
             if match is not None:
                 bounds,score=match
-                key=(scale,label) if raster_alpha==.35 else (scale,label,raster_alpha)
-                cy=bounds[1]-template_baselines[key]+4*scale
+                key=(scale,label,raster_alpha,compact)
+                cy=bounds[1]-template_baselines[key]+4*unit
                 if not any(abs(row[2]-cy)<6*scale for row in matches):
                     print('FULL_LABEL_RECOVERED',label,bounds,score,flush=True)
                     matches.append((label,(x0+x1)/2,cy,score))
@@ -336,6 +337,10 @@ def suite():
                 bpy.ops.mesh.select_mode(type='FACE')
                 bpy.ops.mesh.select_all(action='SELECT')
         yield from settle(7)
+        # At 18px the short W list fits at y=300. Place it below the fit
+        # threshold so both samples still require a bottom-aligned layout.
+        if kind=='W' and low_y==300:
+            low_y=240
         origin[:]=[region.x+region.width/2,region.y+low_y*scale]
         event('MOUSEMOVE','NOTHING',origin)
         shift=kind in ('object','create','face')
@@ -348,7 +353,7 @@ def suite():
         before=scene_state()
         picture=capture('fully-expanded-low-'+str(low_y)+'-'+kind)
         rect=companion_rect(picture,minimum_height=30,min_width=80)
-        rows=rendered_rows(picture,rect,labels)
+        rows=rendered_rows(picture,rect,labels,compact=True)
         visible=tuple(row[0] for row in rows)
         missing=tuple(label for label in labels if label not in visible)
         duplicates=tuple(label for label in labels if visible.count(label)>1)
@@ -383,7 +388,7 @@ def suite():
             yield from settle(7)
             after_picture=capture('fully-expanded-wheel-'+str(low_y)+'-'+kind)
             after_rect=companion_rect(after_picture,minimum_height=30,min_width=80)
-            check(tuple(r[0] for r in rendered_rows(after_picture,after_rect,labels))==visible and after_rect==rect,
+            check(tuple(r[0] for r in rendered_rows(after_picture,after_rect,labels,compact=True))==visible and after_rect==rect,
                   'wheel changed complete menu contents or placement '+kind)
             check(view_state()==before_view and scene_state()==before,'wheel leaked to original viewport '+kind)
             # Physical press position remains a cancellation return target even
@@ -488,6 +493,8 @@ def suite():
         from axismeld_hotbox_image_fixture import observed_radial_rectangles
         if labels is views_labels:
             candidates=observed_radial_rectangles(pixels,scale,{'N','NW','W','E','SW','SE','S'})['rects']
+        elif labels is tool_labels['Q']:
+            candidates=observed_radial_rectangles(pixels,scale,{'N','S','W','E'})['rects']
         else:
             from itertools import product
             from axismeld_hotbox_image_fixture import observed_menu_rectangles,menu_background_mask
@@ -524,8 +531,7 @@ def suite():
         return found
     views_labels={'NW':('Left View','Left'),'W':('Top View','Top'),'E':('Right View','Side'),
                   'SW':('Back View','Back'),'SE':('Bottom View','Bottom')}
-    tool_labels={'Q':{'NW':'Marquee','NE':'Drag','W':'Paint Select','E':'Camera-Based Selection',
-                      'SW':'Lasso','SE':'Clear Selection'},
+    tool_labels={'Q':{'N':'Symmetry','S':'Select','W':'Paint Select','E':'Lasso'},
                  'W':{'NW':'Object','NE':'Component','W':'World','E':'Snap','SW':'Axis','SE':'Keep Spacing'},
                  'E':{'NW':'Object','NE':'Component','W':'World','E':'Gimbal','SW':'Custom','SE':'Discrete Rotate'},
                  'R':{'NW':'Object','NE':'Component','W':'World','E':'Snap Scale','SW':'Axis','SE':'Relative'}}
@@ -553,15 +559,15 @@ def suite():
             picture=capture('fully-expanded-quad2-'+key+'-'+str(repeat))
             ring=actual_buttons(picture,tool_labels[key])
             gaps=[]
-            for left,right in (('NW','NE'),('W','E'),('SW','SE')):
+            for left,right in ((('W','E'),) if key=='Q' else (('NW','NE'),('W','E'),('SW','SE'))):
                 a=ring[right][0]-ring[left][2]-1
                 rl,rr=(left,right) if right in reference else ('SW','SE')
                 b=reference[rr][0]-reference[rl][2]-1
                 check(abs(a-b)<=3*scale,'actual quad tool inner edges differ from Views '+repr((key,left,a,b)))
                 gaps.append((a,b))
             if key=='W':
-                menu_columns=columns(picture)
-                sequence=tuple(row[0] for rect in menu_columns for row in rendered_rows(picture,rect,w_labels))
+                menu_columns=columns(picture,minimum_width=150*18/24)
+                sequence=tuple(row[0] for rect in menu_columns for row in rendered_rows(picture,rect,w_labels,compact=True))
                 check(sequence==w_labels,'quad W must show all9 direct entries at once')
                 all_rects=(*ring.values(),*menu_columns)
                 check(any(r[0]<source_bounds[0] or r[1]<source_bounds[1] or
