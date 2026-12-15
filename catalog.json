@@ -3524,6 +3524,21 @@
       "isNew": true
     },
     {
+      "id": "DK-06",
+      "title": "多切割仅有起点时确认，不多占一步撤销",
+      "group": "菜单 · Mesh Tools 网格工具",
+      "steps": [
+        "在临时四边面上用 Ctrl+Shift+X 多切割，点击两条对边中点，按 Enter 提交。再启用多切割，只点一个起点，按 Enter，再按 Q 和一次 Ctrl+Z。",
+        "从初始面重试，改用小键盘回车。另测第二次切割已落段又在工具内撤回所有线段，再按 Enter。"
+      ],
+      "expected": [
+        "有效切线确认后保留。单点和已撤回全部切线的操作不会增添几何或空撤销，最后一次 Ctrl+Z 直接恢复初始面。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
       "id": "M3-20",
       "title": "Mesh Display：临时封闭网格先Reverse再Recalculate Outside；选部分边Mark/Clear Sharp并切平滑显示，查看法线overlay",
       "group": "菜单 · Mesh Display 网格显示",
@@ -4805,6 +4820,54 @@
       "expected": [
         "选择环和子环能辨认“套索”“绘制选择”“框选”“清除选择”。按实际入口检查“世界”“对象”“组件”“父对象”“捕捉”“保持 UV”及移动、旋转、缩放选项。",
         "文字完整，图标和选项格不遮挡标签，切换语言不改变方向、可用状态或按键行为。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "DK-01",
+      "title": "操纵器左键拖动中点按工具键，松手后重新切换",
+      "group": "通用 · Q/W/E/R 工具热盒交互",
+      "steps": [
+        "选择临时立方体，按 W，按住移动轴向手柄并拖动。左键不松，点按 E，再继续拖动，最后松开左键。",
+        "再按 E，然后撤销一次。另用旋转拖动中按 R、缩放拖动中按 Q 重试。"
+      ],
+      "expected": [
+        "按键不会结束拖动，继续移动仍改变原变换。松手时保持原工具。",
+        "松手后重新按键才切换。一次撤销还原拖动前的变换，选择不变。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "DK-02",
+      "title": "中键沿选定轴拖动时，工具键不提前提交",
+      "group": "通用 · Q/W/E/R 工具热盒交互",
+      "steps": [
+        "选择临时立方体，按 W，单击一个轴手柄，再在空白处按住中键拖动。中键未松时点按 E，继续拖动并松开中键。",
+        "重新按 E。撤销后，换旋转、缩放工具重复检查。"
+      ],
+      "expected": [
+        "按键后仍按选定轴继续变换，拖动不中断。松手时没有补切工具或弹出菜单。",
+        "重新按键正常切换，一次撤销还原。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "DK-03",
+      "title": "按住 Q 跨过松手，再重新按住 Q 调用选择菜单",
+      "group": "通用 · Q/W/E/R 工具热盒交互",
+      "steps": [
+        "移动手柄拖动中按住 Q，先松鼠标，再松 Q。左键和选轴后中键分开测试。",
+        "在空白处重新按住 Q，按住左键，在菜单中心松开左键，重复一次，最后松 Q。"
+      ],
+      "expected": [
+        "第一次 Q 不会切换、打开菜单或清空选择。移动结果保留。",
+        "第二次按住 Q 切换到选择，两次左键都能打开选择标记菜单，中心释放不改变选区。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -6179,6 +6242,21 @@
       "isNew": true
     },
     {
+      "id": "DK-04",
+      "title": "比较拖动中取消与键盘预览后切换",
+      "group": "通用 · 跨入口操作与回归",
+      "steps": [
+        "旋转手柄拖动中点按 W，继续拖动，按 Esc 后松手。",
+        "再从原生菜单启动旋转，移动鼠标预览，不按住鼠标，按 W，然后撤销。"
+      ],
+      "expected": [
+        "第一轮 Esc 取消旋转，仍为旋转工具。第二轮立即提交旋转并切换到移动，一次撤销还原。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
       "id": "S-06",
       "title": "重载个人配置或重启预览程序，确认外观/改键",
       "group": "通用 · 改键、配置与输入隔离",
@@ -6448,6 +6526,21 @@
       "expected": [
         "取景优先时，排在后面的工具键位不会提前确认倒角，Esc 可恢复原边。",
         "测量优先时，按键保留当前倒角并切到测量工具。一次撤销还原原边。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "DK-05",
+      "title": "用户改绑的工具键遵循相同的拖动时机",
+      "group": "通用 · 改键、配置与输入隔离",
+      "steps": [
+        "在独立 Maya 配置的 3D View 键图添加 wm.tool_set_by_id，工具填 builtin.select_lasso，绑定一个空闲快捷键并在空闲状态试按。",
+        "按 W 拖动手柄，未松左键时点按新键。继续拖动，松手后再按新键。测试后移除新增条目。"
+      ],
+      "expected": [
+        "第一次按键不打断移动，第二次切换到套索，未在视窗画出套索。一次撤销还原原始位置。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
