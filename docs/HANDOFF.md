@@ -1,5 +1,23 @@
 # 新机器接续开发
 
+## 2026-12-15 · 从 Controls 继续工作
+
+**[贡献者指南](../CONTRIBUTING.md)** 提供克隆、独立检查、源码与测试对照、个人分支和提交步骤。无需原开发者的聊天、私人配置或旧安装目录。先读[开发顺序](ROADMAP.md)选一个任务，再核对[限制](CURRENT_ISSUES.md)与[专业分工](development/2026-12-15-team-modules.md)。
+
+| 要做什么 | 从哪里开始 |
+| --- | --- |
+| 修改现有实现 | 从 `origin/axismeld/phase-2a` 新建个人分支，先运行 `python -B tools/axismeld/quickcheck.py`。合并请求的目标选 `axismeld/phase-2a` |
+| 复现公开预览 | [Controls 源码与 SHA-256](compatibility/2026-12-15-controls-acceptance.md)绑定 `bc04af1835c0598fa3c8a70099240751b9a66642`。后续文档提交不改变包身份 |
+| 还原旧行为 | [试用步骤](development/2026-12-15-windows-pilot.md)和[键位表](compatibility/current-input-audit.md)。从“面板 → Blender 原生视图栏”核对原生设置与扩展 |
+| 验证改动 | [Windows 依赖](BUILD_AND_DELIVERY.md#dependencies)、[干净构建](development/2026-12-15-reproducible-windows.md)、[验收目录](compatibility/2026-10-12-tests-by-entry.md) |
+| 汇报与交接 | 记录实际基线 SHA、任务 ID、改动文件、测试命令、通过与失败、未测范围和下一步。复现材料只使用可共享的脱敏样例 |
+
+**优先接手**　BAR-01～11 侧重全部旧入口和用户配置，DOCK-01～20 侧重页签、停靠与重开。BAR-12 需有 Maya 授权的机器。实际客户项目、物理设备、复杂插件与异机编译仍需验证。新增建模、UV、骨骼和蒙皮算法保持暂停，3ds Max 暂缓。
+
+<details>
+<summary>历次工作区、输入与界面交付记录（其中“本批”和统计只适用于原版本）</summary>
+
+
 ## 2026-12-15 · Maya 常规工作区与个人工具架
 
 [Windows x64 生产验证预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-production-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/tree/fb6be61147fb80b1de4669021bd5d681009bd7ea) · [验收记录](compatibility/2026-12-15-production-acceptance.md) · [操作说明](development/2026-12-15-maya-general.md)
@@ -96,6 +114,8 @@
 
 **上一已核验交付（2026-10-11 18px companion preview）：热盒下方列表 18 像素预览已发布。** 仅将热盒下方伴随列表及其级联普通行高设为 18 逻辑像素（100% 界面缩放），Options 宽 18、细分隔 4.5；文字、图标、列宽和留白沿 18/24 的局部比例同步，高 DPI 保持 Blender 界面缩放规则；周围方向按钮、四视图间隔、主热盒栏及普通原生菜单保持原尺寸。完整条目、底部避让和说明无空间时隐藏的规则保持，不折叠、不滚动，不随窗口继续缩小。 沿用 Blender 5.4 Alpha 固定上游 `754ebe3c4b4e1402a159df6e1e58823cc93ef887`，本批未再次合并上游。6 组 42 项相关 Python、2 组 114 项原生、3 组既有 GUI 回归与 1 组本批列表几何验证通过。[下载新版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.10.11-18px-companion-preview)，源码/native `f72fb413ba9c16f41c453dde98469ef1933285c1`；匿名下载、干净解压及工厂启动已核验。详见[本批验收](compatibility/2026-10-11-18px-companion-acceptance.md)与[发布快照](compatibility/2026-10-11-18px-companion-preview-snapshot.json)。本批 Pages `b448822d223e` 的 6 个公开资源逐字节核验通过。公开目录 345 项（当前 331、历史 14），47 项仅历史已测，当前初始未测 284、全表初始未测 298；最新标记 GU-28。既有编号与人工结果保持，自动化不替用户勾选。新增建模、Skin/Skeleton、UV 算法继续暂停。
 
+</details>
+
 ## 1. 先用正确分支
 
 仓库：<https://github.com/AngelHob/AxisMeld>。最新开发在 **`axismeld/phase-2a`**，默认 **`axismeld/integration` 不是最新功能代码**；`gh-pages` 仅承载公开静态页。不要自动合并功能分支到默认分支或改写历史。
@@ -115,8 +135,8 @@ git log -5 --oneline
 
 1. 根目录 [AGENTS.md](../AGENTS.md)：热盒与交付硬约束。
 2. [ROADMAP](ROADMAP.md)、[CURRENT_ISSUES](CURRENT_ISSUES.md)、[CHANGELOG](CHANGELOG.md)：现状、下一批和已修复事项。
-3. [构建与交付](BUILD_AND_DELIVERY.md)、[上一已核验快照](compatibility/2026-10-11-18px-companion-preview-snapshot.json)：命令、源码与发布版本关系；本批双语本地证据见[双语验收](compatibility/2026-10-13-bilingual-ui-acceptance.md)，[双语发布快照](compatibility/2026-10-13-bilingual-ui-preview-snapshot.json)已绑定确切源码、包及公开核验身份；旧验收仅用于对应历史包。
-4. 当前模块设计；本批先读[双语界面](development/2026-10-12-bilingual-ui.md)，再按需读 [Rigging](development/2026-09-17-rigging-workspace.md)、[Rigify](development/2026-09-15-rigify-builtin.md)、[紧凑建模栏](development/2026-09-15-compact-modeling-public-testing.md)。
+3. [构建与交付](BUILD_AND_DELIVERY.md)、[Controls 验收](compatibility/2026-12-15-controls-acceptance.md)，核对源码、标签、依赖及待测范围。
+4. 按具体模块阅读[工作流分工](development/2026-12-15-team-modules.md)、[UI 阶段表](development/2026-12-15-maya-ui-roadmap.md)与关联设计。
 5. 当前模块源码、测试和[人工总清单](compatibility/2026-09-14-manual-test-ledger.md)。历史架构、旧 plans 用作背景；冲突时遵循用户后续决定及当前总览。
 
 不依赖 Codex 私人记忆、原电脑会话或某个已安装技能。若新机器没有同名技能，按仓库文档完成设计、针对性验证和交付，不因此停工。
@@ -144,7 +164,12 @@ git log -5 --oneline
 4. 准备新机器原生构建并用隔离配置启动。若本批只改 Python 可针对性验证，但 `startup.blend` 或 C++ 有变化必须重新编译内嵌资源，不能复用旧 exe。
 5. 简短报告本机源码 SHA、运行 exe 的来源、检查结果与当前限制，然后继续选定的有界任务。没有图形环境时仍完成可做的开发/结果测试，GUI 留作明确待验收项，不能冒称已经运行。
 
-## 5. 当前 GUI 收敛与下一步
+## 5. 界面验证与下一步
+
+按[当前优先级](ROADMAP.md)选择一项任务。[原生视图栏和独立显示](development/2026-12-15-viewport-strip.md)、[按钮配置](development/2026-12-15-bar-controls.md)、[停靠](development/2026-12-15-docking.md)均已有实现。使用当前提交的安装件验证复现步骤。旧回执可帮助定位回归，不能代替新版本验证。
+
+<details>
+<summary>双语界面阶段的记录与历史待办</summary>
 
 先读[双语设计](development/2026-10-12-bilingual-ui.md)和最新 CHANGELOG，核对当前源码、未提交改动及最终新原生候选身份。固定 upstream 沿用上一批，旧包及[18px 验收](compatibility/2026-10-11-18px-companion-acceptance.md)只用作历史基线；本批同时改变原生语言、标签绘制/测量和安装规则，必须新构建/干净安装，不能用 Python overlay 或旧 EXE。
 
@@ -168,16 +193,25 @@ D/C/F12/1/2/3 及 Shift+J 的缺口分别涉及独立枢轴、曲线最近点、
 
 后续优先处理新构建的具体 UI/输入反馈与显示/手感验收，保留已通过的实现和回归。阶段收敛后先向用户报告范围与限制，恢复功能开发须由用户决定，不自动回到旧 A2 队列。
 
+</details>
+
 ## 6. 每批如何交付
 
 按 [AGENTS](../AGENTS.md) 更新设计、CHANGELOG 和有变化的测试条目，执行相称验证，再 commit/push 并核验远端 SHA；用户已授权每批开发完成上传 GitHub，不需要重复确认。未通过的必要检查不得用“已完成”掩盖。
 
-Pages 只同步前端运行资源；先验证源码/包/解压启动，再发布新版并核对匿名下载和线上字节。完整[双语预览包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.10.12-bilingual-ui-preview)已公开发布；功能/native 源码 `e0c4bd7f90ebc3a6016b1c934b1f4d15c42d556e`，运行 EXE 与本批验证相同。6,532 个发行文件、153 项选定资源、独立解压/工厂启动、匿名下载和公开包 3,737 源词运行时已核验。Pages `af31ae30e55c79781b3ff42e8d811d2f71ca7725` 的六个公开资源逐字节一致。 具体 ZIP/EXE 校验值见[双语快照](compatibility/2026-10-13-bilingual-ui-preview-snapshot.json)。上一已核验完整 [18px companion preview](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.10.11-18px-companion-preview) 已发布；源码/native `f72fb413ba9c16f41c453dde98469ef1933285c1`，基于 Blender 5.4 Alpha。ZIP 303,157,284 字节，SHA256 `c7937d5fa1b29c723db91ffbbcf64b600983f3a9ba3b67566d4b343a516771f6`；EXE SHA256 `1771b999626225aaeecf2e911f7cd8d06149d466485679bc136cd1fe961324fc`。候选、本地解压包及匿名下载解压包工厂启动通过；本地解压包的列表 GUI 也已通过。[发布快照](compatibility/2026-10-11-18px-companion-preview-snapshot.json)保存精确指纹。旧预览包保留。本批 Pages `b448822d223e` 的 6 个公开资源逐字节核验通过。
+Pages 只同步前端运行资源。维护者先验证源码、包和解压启动，发布后检查匿名下载和线上字节。参与者提交的分支与目标分支见[贡献者指南](../CONTRIBUTING.md)。
+
+<details>
+<summary>更早版本的发布与构建记录</summary>
+
+完整[双语预览包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.10.12-bilingual-ui-preview)已公开发布；功能/native 源码 `e0c4bd7f90ebc3a6016b1c934b1f4d15c42d556e`，运行 EXE 与本批验证相同。6,532 个发行文件、153 项选定资源、独立解压/工厂启动、匿名下载和公开包 3,737 源词运行时已核验。Pages `af31ae30e55c79781b3ff42e8d811d2f71ca7725` 的六个公开资源逐字节一致。 具体 ZIP/EXE 校验值见[双语快照](compatibility/2026-10-13-bilingual-ui-preview-snapshot.json)。上一已核验完整 [18px companion preview](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.10.11-18px-companion-preview) 已发布；源码/native `f72fb413ba9c16f41c453dde98469ef1933285c1`，基于 Blender 5.4 Alpha。ZIP 303,157,284 字节，SHA256 `c7937d5fa1b29c723db91ffbbcf64b600983f3a9ba3b67566d4b343a516771f6`；EXE SHA256 `1771b999626225aaeecf2e911f7cd8d06149d466485679bc136cd1fe961324fc`。候选、本地解压包及匿名下载解压包工厂启动通过；本地解压包的列表 GUI 也已通过。[发布快照](compatibility/2026-10-11-18px-companion-preview-snapshot.json)保存精确指纹。旧预览包保留。本批 Pages `b448822d223e` 的 6 个公开资源逐字节核验通过。
 
 历史 A1 另发的 Skin weights 预览包（Python 源码 bf35ab393b7c）复用 Rigging native，旧 tag 和历史测试结果保持；对应记录为 compatibility/2026-09-17-skin-weights-snapshot.json。
 
 9 月 18 日新环境曾从 `33dd3a3e591b` 完成原生构建和指定测试，当时没有另发该 native 的 ZIP；这段历史不代表本批 GUI preview 未发布。步骤与限制见 BUILD_AND_DELIVERY。固定旧 native 的 Python 打包器不适用于包含本轮 CMake 改动的 HEAD，不能因只计划修改 Python 就绕过它的源码白名单。
 
-若新机器无法登录 GitHub，可先完成本机可验证工作并准确说明推送阻碍；不要向用户索取令牌粘贴进对话或文档。使用该机器已有的 Git/凭据管理器或用户自行登录。
+</details>
+
+若新机器无法登录 GitHub，可先完成本机可验证工作并准确说明推送阻碍。不要向用户索取令牌粘贴进对话或文档。使用该机器已有的 Git 凭据管理器或用户自行登录。
 
 给另一台 Codex 的完整文本见 [CODEX_HANDOFF_PROMPT](CODEX_HANDOFF_PROMPT.md)。

@@ -1,5 +1,15 @@
 # Windows 构建、验证与交付
 
+## 当前入口 · 2026-12-15 Controls
+
+1. 第一次参与请先读[贡献者指南](../CONTRIBUTING.md)。纯 Python 检查无需 CMake 和预编译库。
+2. 需要编译时使用完整历史和完整工作树。跳到[依赖与拉取命令](#dependencies)，准备 Windows x64 库与 LFS，再按[独立构建与验证](development/2026-12-15-reproducible-windows.md)执行。已有完整克隆的开发者直接从依赖步骤开始。
+3. 要验证已发布 ZIP，请使用 [Controls 验收页](compatibility/2026-12-15-controls-acceptance.md)中的功能提交及独立校验值。构建自己的改动时用自己的已提交源码和新的工作目录，不复用已发布标签。
+
+<details>
+<summary>以前各批交付记录（旧版本号、下载和计数仅供追溯）</summary>
+
+
 ## 2026-12-15 · Maya 常规工作区与个人工具架
 
 [Windows x64 生产验证预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-production-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/tree/fb6be61147fb80b1de4669021bd5d681009bd7ea) · [验收记录](compatibility/2026-12-15-production-acceptance.md) · [操作说明](development/2026-12-15-maya-general.md)
@@ -110,9 +120,15 @@ Windows x64 Release 重新编译。原生与 Python 源码对应同一提交。�
 
 双语 GUI 入口：`tests/python/axismeld_hotbox_ui_runner.py --blender <新候选exe> --suite bilingual --artifacts <新审计目录>`。后台覆盖与迁移不能替代图形桌面检查；验证后继续第 7/8 节的完整包与公开校验。新机器重建这些证据，不依赖维护者本机 audit/helper 路径，更不能复制其旧 PASS 文件。
 
+</details>
+
+<a id="dependencies"></a>
+
 ## 1. 正确分支、Git LFS 与依赖
 
 仓库：<https://github.com/AngelHob/AxisMeld>。**当前开发分支是 `axismeld/phase-2a`**。本页核验时，远端默认 HEAD 仍指向旧的 `axismeld/integration`。默认分支的 Download ZIP 会拿错代码，也不会准备 Git LFS 和子模块。
+
+克隆时保留 Blender 上游基线历史。仅阅读用的稀疏浅克隆缺少完整历史和源码，不能直接用于交付工具。
 
 以下使用 PowerShell 7.3+（支持 `$PSNativeCommandUseErrorActionPreference`）；自行选择一个**没有空格**的新工作目录。路径只是示例，不是项目运行条件。`make.bat` 会拒绝含空格的源码路径。
 
@@ -128,7 +144,7 @@ New-Item -ItemType Directory -Force $Work | Out-Null
 $previousLfsSkip = $env:GIT_LFS_SKIP_SMUDGE
 try {
     $env:GIT_LFS_SKIP_SMUDGE = '1'
-    git clone --branch axismeld/phase-2a https://github.com/AngelHob/AxisMeld.git $Repo
+    git clone --single-branch --branch axismeld/phase-2a https://github.com/AngelHob/AxisMeld.git $Repo
 } finally {
     $env:GIT_LFS_SKIP_SMUDGE = $previousLfsSkip
 }
@@ -162,6 +178,13 @@ git submodule update --init --progress lib/windows_x64
 git -C lib/windows_x64 lfs pull
 git -C lib/windows_x64 lfs fsck --objects
 git submodule status -- lib/windows_x64
+```
+
+只做当前 Windows 构建和 AxisMeld 自有测试时，可用以下两条命令替换上面根仓库的 `git lfs pull upstream` 和 `git lfs fsck --objects`，跳过上游测试样本。子模块步骤仍要执行。后续要跑依赖样本的上游测试时，先补齐那部分 LFS。
+
+```powershell
+git lfs pull -X 'tests/files/**' upstream
+git -c 'lfs.fetchexclude=tests/files/**' lfs fsck --objects
 ```
 
 完整 LFS/依赖下载可能较大；遇到缺失对象时保存 OID 并按固定来源补齐，不把 pointer 交给 CMake。当前 Windows 子模块 pin 是 `aa0c5db72fa9488bb685bdddbede780d19f483f5`；以源码 gitlink 为准，不自行切到子模块 main。

@@ -10,28 +10,24 @@ AxisMeld 官方版本永久免费，不销售软件，不设置付费功能，�
 
 AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、赞助或官方背书关系。Blender、Autodesk 和 Maya 等名称仅用于事实性说明软件基础及兼容目标。
 
-## 当前开发与接续（2026-12-15）
+## 当前版本与开发入口 · 2026-12-15
 
-[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-unified-tools-preview) · [验收记录](docs/compatibility/2026-12-15-unified-tools-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-unified-tools-preview-snapshot.json) · [试用指南与键位速查](docs/development/2026-12-15-windows-pilot.md)
+**[从现有代码继续开发](CONTRIBUTING.md)** · [最新开发分支](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a) · [进度、可领取任务与验收标准](docs/ROADMAP.md) · [六个专业的分工](docs/development/2026-12-15-team-modules.md)
 
-最新功能位于 `axismeld/phase-2a`，尚未合入默认分支。完整解压预览包，运行 `blender.exe`，选择 AxisMeld Maya 2026 键位后在 3D 视窗试用。
+当前开发在 `axismeld/phase-2a`。请从该分支新建自己的工作分支，提交合并请求时也选择它作为目标。默认分支 `axismeld/integration` 保留较早的代码。普通 Python 3.11+ 即可在开发分支根目录运行 `python -B tools/axismeld/quickcheck.py`，先检查菜单分发、模块注册、工具架、场景交换边界、键位及测试目录。拉取和编译步骤见[开发者指南](CONTRIBUTING.md)。
 
-- [用工具栏或菜单切换](docs/development/2026-12-15-unified-tools.md)时，选中新工具才确认旧编辑。切割已落段可直接右键确认，Esc 取消。新增 [F4 原生动画入口与中文提示](docs/development/2026-12-15-unified-ui.md)，[键位冲突诊断](docs/development/2026-12-15-unified-input.md)读取当前用户和插件配置。
-- [拖动操纵器](docs/development/2026-12-15-drag-keys.md)时，先松鼠标再按工具键。按住左键或中键拖动期间，点按或长按工具键都不会中断变换。用菜单和键盘启动的待确认编辑可[直接切换并保留结果](docs/development/2026-12-15-tool-handoff.md)。另见[中文术语对照](docs/development/2026-12-15-maya-terms.md)。
-- 在 3D 视窗按 [Shift＋空格最大化或 Ctrl＋空格专注](docs/development/2026-12-15-panel-display.md)，原键还原。轻按空格切换单视图和四视图，长按打开热盒。保留原生资产架入口。
-- 本版采用 Blender 5.4 Alpha 基线。生产试用请保留旧版和原件，用项目副本核对。静态样件默认 FBX 导入有索引报错，备用 FBX (.fbx) (Legacy) 已通过同一样件复测。
-- 在对象、网格编辑、骨架编辑、姿态模式按 [Ctrl＋A](docs/development/2026-12-15-attribute-channel.md)，切换对象或骨骼属性与右侧“条目”变换栏。Ctrl＋Shift＋A 全选。没有可用属性编辑器时只打开条目，不拆分当前布局。
-- 在 3D 视窗按 [F2～F6](docs/development/2026-12-15-menu-sets.md) 依次切到建模、绑定、动画、特效、渲染。打开“视图 → 视窗菜单”，选择 Blender 找回当前模式原菜单，或选择 Maya 恢复跟随工作区。
-- 所有菜单平铺。看不到右端着色控件时，将指针放到标题栏空隙，按住 Alt＋中键向左拖，反向拖回。
-- 按住 Q 与左键，向右套索、向左绘制选择、向上对称，向下进入选择子环。子环左上框选、左下清空。
-- W、E、R 与左键的菜单末行开关右侧工具面板，再次调用会恢复侧栏。快速划过目录可以直达下方列表，停留约 140 毫秒才展开子环。
-- 对象模式下取消选择，在空白处按住右键，向下松开全选。上方“完成工具”保留灰项。相机、灯光和其他编辑器的原生右键仍可用。
+### 试用 Controls 预览
 
-默认 Blender 键位、Layout 和英文；简中在 Preferences → Interface → Language 选择；Maya 流程选择 AxisMeld Maya 2026 键位后进入 Modeling/Rigging。
+[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-controls-preview) · [对应功能提交](https://github.com/AngelHob/AxisMeld/commit/bc04af1835c0598fa3c8a70099240751b9a66642) · [校验值和验证记录](docs/compatibility/2026-12-15-controls-acceptance.md) · [键位速查](docs/development/2026-12-15-windows-pilot.md)
 
-[修改日志](docs/CHANGELOG.md) · [路线图](docs/ROADMAP.md) · [接续](docs/HANDOFF.md) · [接续提示词](docs/CODEX_HANDOFF_PROMPT.md) · [构建交付](docs/BUILD_AND_DELIVERY.md) · [公开测试页](https://angelhob.github.io/AxisMeld/)
+将压缩包完整解压到独立可写目录，启动 `blender.exe`。在 Edit → Preferences → Keymap 选择 **AxisMeld Maya 2026**，再点 **Maya** 工作区。简体中文在 Interface → Language 设置。公开包默认保留 Blender 键位和原生工作区。当前使用 Blender 5.4 Alpha 基线，请用工程副本试用。
 
-前批历史证据：[属性导航验收](docs/compatibility/2026-10-29-property-navigation-acceptance.md) · [双语界面验收](docs/compatibility/2026-10-13-bilingual-ui-acceptance.md)。
+- **窗口与工具架**　拖动页签或整组，支持边缘停靠、浮窗和回并。工具架可中键拖入、右键移除、插入分隔线，齿轮可以找回按钮。
+- **视图与操作**　上排菜单、下排图标。用“面板 → Blender 原生视图栏”恢复完整控件。Ctrl+1 在当前视图独立显示物体，编辑模式暂不能单独隔离选中的面。
+- **工具切换**　已落段的多切割可按 Q 确认并切回选择，Esc 取消预览。拖动操纵器时先松鼠标。3D 视窗轻按空格切四视图，长按打开热盒，F2～F6 切换菜单集。
+- **场景交换**　有本机授权 Maya 和 FBX 插件时可导入、导出 .ma 和 .mb。仅导入可信文件，复杂节点和材质可能无法完整往返。3ds Max 暂缓。
+
+[工作交接](docs/HANDOFF.md) · [构建与交付](docs/BUILD_AND_DELIVERY.md) · [已知问题](docs/CURRENT_ISSUES.md) · [修改日志](docs/CHANGELOG.md) · [公开测试页](https://angelhob.github.io/AxisMeld/)
 
 ## AxisMeld project statement
 

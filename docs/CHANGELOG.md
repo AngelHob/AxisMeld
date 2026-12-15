@@ -1,5 +1,12 @@
 # AxisMeld 修改日志
 
+## 2026-12-15 · 开发者接手和多人分工
+
+- [贡献者指南](../CONTRIBUTING.md)给出开发分支、完整克隆与轻量阅读两条路径、源码和测试对照表、验收示例、提交目标。仓库首页指向开发分支，保持默认分支与开发分支分离。
+- [路线图](ROADMAP.md)记录常规工作区、Docking、Controls 三个阶段，将剩余工作拆分为可并行验证的任务。同步[接续说明](HANDOFF.md)、[已知问题](CURRENT_ISSUES.md)、[构建入口](BUILD_AND_DELIVERY.md)和[使用指南](development/2026-12-15-windows-pilot.md)。补充 Maya 交换限制，3ds Max 继续搁置。
+- 新增 `python -B tools/axismeld/quickcheck.py`。独立检查覆盖 31 项 Python 测试、输入快照和验收目录，缺文件时返回非零。另用未登录连接从 GitHub 拉取独立轻量检出，验证这些检查所需文件。完整源码目录以已安装依赖执行 [Windows 配置检查](development/2026-12-15-reproducible-windows.md)，通过 LFS 校验和 CMake 工程生成。
+- 仅更新开发工具和文档。Controls 程序、发布标签、人工编号、结果及测试页未改变。另一台电脑完整编译、实体输入和真实工程验证仍待完成。
+
 ## 2026-12-15 · Maya 视图栏、工具架与场景交换
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-controls-preview) · [功能入口、校验值与验收记录](compatibility/2026-12-15-controls-acceptance.md)。重新下载后核对 ZIP 与校验文件，9 组交互复测通过。公开验收页保留旧记录并新增 12 项。

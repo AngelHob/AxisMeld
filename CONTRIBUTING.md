@@ -1,0 +1,83 @@
+# 在现有 AxisMeld 上继续开发
+
+从 [axismeld/phase-2a](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a) 建自己的分支。仓库首页所在的 `axismeld/integration` 保留较早的代码，`gh-pages` 只部署测试页。你可以先用普通 Python 检查菜单、工具架和输入逻辑。修改原生窗口或输入分发时再准备 Windows 编译环境。
+
+[当前进度与任务](docs/ROADMAP.md) · [已知限制](docs/CURRENT_ISSUES.md) · [六个专业的分工](docs/development/2026-12-15-team-modules.md) · [发布版验收](docs/compatibility/2026-12-15-controls-acceptance.md)
+
+## 1. 拉取开发分支
+
+从准备存放源码的父目录运行。下面使用 PowerShell 7.3+、Git、Git LFS 和 Python 3.11+。选择短、无空格、可写的路径，`AxisMeld-dev` 应为新目录。示例保留该分支完整历史，先跳过大文件下载。已有仓库先核对分支和改动，避免覆盖在做的工作。
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$oldSkip = $env:GIT_LFS_SKIP_SMUDGE
+try {
+    $env:GIT_LFS_SKIP_SMUDGE = '1'
+    git clone --single-branch --branch axismeld/phase-2a https://github.com/AngelHob/AxisMeld.git AxisMeld-dev
+} finally {
+    $env:GIT_LFS_SKIP_SMUDGE = $oldSkip
+}
+Set-Location AxisMeld-dev
+git status --short --branch
+git log -1 --oneline
+python -B tools/axismeld/quickcheck.py
+```
+
+看到 `PASS: 6 standalone checks` 即可开始读代码。四组独立测试覆盖专业模块、个人工具架、菜单集成和场景交换的文件保护，另两步校验输入快照及公开测试目录。失败时从仓库根目录重跑输出中的对应命令。无需安装 Maya、启动 Blender 或复制任何人的偏好文件。运行器不更新快照。此时尚未验证窗口、编译或真实场景转换。
+
+<details>
+<summary>只阅读文档或改 Python 时，如何减少第一次下载量</summary>
+
+在新目录的上级运行以下命令，和上面的完整克隆任选其一。这份检出只含快速检查需要的目录，用于初步上手。准备原生构建或发布验证时请按上面的完整克隆步骤另建目录。交付脚本需要检查 Blender 基线的提交历史和完整源码。
+
+```powershell
+$oldSkip = $env:GIT_LFS_SKIP_SMUDGE
+try {
+    $env:GIT_LFS_SKIP_SMUDGE = '1'
+    git clone --depth 1 --filter=blob:none --no-checkout --no-tags --single-branch --branch axismeld/phase-2a https://github.com/AngelHob/AxisMeld.git AxisMeld-read
+    git -C AxisMeld-read sparse-checkout set --cone docs scripts/modules/axismeld scripts/modules/bl_keymap_utils scripts/startup/bl_ui scripts/presets/keyconfig tests/python tools/axismeld tools/utils tools/testing_site
+    git -C AxisMeld-read checkout axismeld/phase-2a
+} finally {
+    $env:GIT_LFS_SKIP_SMUDGE = $oldSkip
+}
+Set-Location AxisMeld-read
+python -B tools/axismeld/quickcheck.py
+```
+
+</details>
+
+## 2. 接一项工作
+
+建议先读[下一批任务和完成条件](docs/ROADMAP.md)。在团队约定的地方认领一个验收编号，记录基线提交和预期结果，避免两个人同时重写共享注册表。确认快速检查通过后，在自己的工作分支修改。例如，负责 BAR-09 的开发者可以执行 `git switch -c ui/bar-09-viewport`。
+
+| 要改的内容 | 代码入口 | 验证入口 |
+| --- | --- | --- |
+| 建模、UV、绑定、动画、特效、渲染 | [workflows](scripts/modules/axismeld/workflows/) 下的 modeling、uv、rigging、animation、fx、rendering。共用项在 shared | [注册与去重](tests/python/axismeld_workflows_test.py) · [菜单分发](tests/python/axismeld_menubar_integration_test.py) |
+| 工具架、标题栏与独立显示 | [工具架](scripts/startup/bl_ui/space_axismeld_shelf.py)、[个人配置](scripts/modules/axismeld/shelf_config.py)、[视图栏](scripts/startup/bl_ui/space_axismeld_view.py) | [按钮事件](tests/python/axismeld_bar_controls_events.py) · [视图事件](tests/python/axismeld_viewport_strip_events.py) |
+| 面板、停靠、页签和浮窗 | [布局](scripts/startup/bl_ui/space_axismeld_layout.py)、[右侧面板](scripts/startup/bl_ui/space_axismeld_dock.py)、[原生停靠接口](source/blender/editors/include/UI_axismeld_dock.hh) | [停靠事件](tests/python/axismeld_docking_events.py) · [双屏验证边界](docs/development/2026-12-15-docking-monitors.md) |
+| 工具切换、键位与热盒 | [命令](scripts/modules/axismeld/commands.py)、[键位](scripts/modules/axismeld/keymap.py)、[热盒](scripts/modules/axismeld/hotbox_runtime.py)、[原生事件](source/blender/editors/space_view3d/view3d_axismeld_hotbox.cc) | [交接事件](tests/python/axismeld_tool_handoff_events.py) · [工具链](tests/python/axismeld_tool_switch_events.py) · [方向菜单约束](docs/development/2026-09-14-hotbox-reference-contract.md) |
+| Maya 文件交换 | [操作入口](scripts/startup/bl_ui/space_axismeld_exchange.py)、[转换进程](scripts/modules/axismeld/exchange/) | [文件保护](tests/python/axismeld_exchange_test.py) · [实机验证](tests/python/axismeld_maya_exchange_blender.py)，需要本机已授权 Maya 和 FBX 插件 |
+
+**第一个可复现任务**　以 BAR-09 为例，先用[公开预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-controls-preview)选 AxisMeld Maya 2026 键位，进入 Maya 工作区。用“面板 → Blender 原生视图栏”找回完整控件，再从左上角 Blender 图标的“用户界面元素 → Maya 视图栏”切回。记录插件按钮、原生点边面选择、Ctrl 和 Shift 点击是否仍然可用。修改前核对[设计](docs/development/2026-12-15-viewport-strip.md)，把发现的差异变成可重跑的用例。
+
+## 3. 验证自己的改动
+
+1. 确认普通 Python 检查通过。涉及界面时，在独立安装件中复现用户操作。公开 ZIP 适合对照旧行为，测试新代码必须用已包含该改动的安装件。
+2. 编译前按[构建说明](docs/BUILD_AND_DELIVERY.md#dependencies)取回根仓库 LFS 和固定版本的 Windows 库。按[独立构建步骤](docs/development/2026-12-15-reproducible-windows.md)配置并构建。需要提交运行代码后再用交付脚本核对源码身份，可先在自己的分支本地提交。无需推送即可测试。
+3. 下面示例从构建产生的 `$build` 目录运行 BAR-09 的窗口回放。每次使用新的输出目录。运行时窗口可能获得焦点，先保存手头的工程。
+
+```powershell
+$exe = Join-Path $build 'candidate/blender.exe'
+$artifacts = Join-Path ([IO.Path]::GetTempPath()) ('axismeld-bar09-' + [guid]::NewGuid())
+python -B tests/python/axismeld_viewport_strip_events.py --blender $exe --output $artifacts
+```
+
+通过时可在输出中找到 `MESH_NATIVE_MODIFIERS_PASS` 和 `AXISMELD_VIEWPORT_STRIP_PASS`。核对目录中的截图和 `run.log`。使用普通键位及其他编辑器检查是否误拦输入。实体鼠标、多显示器、第三方插件和真实资产的结果分别记录。
+
+## 4. 提交给团队
+
+- 先更新相关设计，保留旧命令 ID、原生入口、个人配置和撤销语义。新功能优先写入对应专业模块。对共享入口的改动单独说明影响范围。
+- 同步 [CHANGELOG](docs/CHANGELOG.md)。验收内容变化时维护 [catalog.json](tools/testing_site/catalog.json)、[总表](docs/compatibility/2026-09-14-manual-test-ledger.md)及[索引](docs/compatibility/2026-10-12-tests-by-entry.md)。沿用编号与既有结果，自动化不能代替人工勾选。请勿用旧导出器覆盖目录。
+- 提交前运行快速检查和 `git diff --cached --check`。只暂存本次相关文件。不要上传个人路径、授权数据、商业场景、偏好、构建目录或 Autodesk 文件。
+- 有权限的贡献者可推送到自己的主题分支，无写权限时推送到自己的 fork。提交合并请求时把目标分支明确选为 `axismeld/phase-2a`，附基线 SHA、任务编号、复现步骤、修改前后结果、回退方式及未测范围。合并与发布由维护者处理。

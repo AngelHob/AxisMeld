@@ -1,5 +1,7 @@
 # AxisMeld 开发接续
 
+首次加入请先读[贡献者指南](CONTRIBUTING.md)和[当前路线图](docs/ROADMAP.md)。运行 `python -B tools/axismeld/quickcheck.py` 可在没有 Blender 和 Maya 的机器上检查独立模块。原生修改仍需对应安装件和窗口测试。下文各批的版本号、统计和通过结果只适用于当时的提交。
+
 ## 2026-12-15 · Maya 视图栏、工具架与 Maya 场景交换
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-controls-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/tree/bc04af1835c0598fa3c8a70099240751b9a66642) · [验收记录](docs/compatibility/2026-12-15-controls-acceptance.md)

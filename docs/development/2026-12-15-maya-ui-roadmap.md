@@ -69,4 +69,13 @@ M0、M1 是第一批交付，首要风险是入口不可达和自定义结果丢
 - [工具架添加方式](https://help.autodesk.com/cloudhelp/2026/ENU/Maya-Customizing/files/GUID-C693E884-F81A-4858-B5D6-3856EB8F394E.htm)、[工具架编辑器](https://help.autodesk.com/cloudhelp/2026/ENU/Maya-Customizing/files/GUID-58C25080-5864-4709-BE3A-0543E9D1FCF2.htm)。中键拖工具和 Ctrl+Shift 选菜单为首要交互。
 - 对照项目内的 [布局测量与配置](2026-12-15-maya-layout.md)、[右侧面板](2026-12-15-maya-dock.md)、[生产验证](2026-12-15-production.md)。不引入外部程序依赖或分发 Autodesk 素材。
 
-本轮按 [面板停靠和时间范围设计](2026-12-15-docking.md) 继续 M2，随后验证 M3～M5。
+## 六、Controls 交付后的状态
+
+| 阶段 | 已有实现 | 接手时要验证 |
+| --- | --- | --- |
+| M0、M1 | [常规工作区](2026-12-15-maya-general.md)、[按钮与个人工具架](2026-12-15-bar-controls.md)，支持移除与找回 | 旧配置、插件、不同缩放与中文布局 |
+| M2 | [停靠与页签](2026-12-15-docking.md)、浮窗回并和布局锁 | [多屏实测边界](2026-12-15-docking-monitors.md)、真实热插拔、同类实例重开 |
+| M3 | [视图菜单和按视图独立显示](2026-12-15-viewport-strip.md)、[范围滑块](2026-12-15-maya-range.md) | 编辑组件级隔离仍缺失，底部命令和帮助按实际入口核对 |
+| M4、M5 | [工具切换](2026-12-15-unified-tools.md)、[整包回读](../compatibility/2026-12-15-controls-acceptance.md)、[Maya 交换样例](2026-12-15-scene-bridge.md) | 跨机完整构建、生产插件与真实工程仍待确认 |
+
+本表记录阶段内已交付的部分。接下来按[总路线图](../ROADMAP.md)分工，保持 UI 和输入优先。

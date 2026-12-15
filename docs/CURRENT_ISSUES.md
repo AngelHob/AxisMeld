@@ -1,5 +1,21 @@
 # AxisMeld 当前问题与验收边界
 
+## 2026-12-15 · Controls 当前边界
+
+[验收证据和版本](compatibility/2026-12-15-controls-acceptance.md) · [后续任务](ROADMAP.md) · [接手步骤](../CONTRIBUTING.md)
+
+| 领域 | 已有行为 | 仍需验证或开发 |
+| --- | --- | --- |
+| 功能保留 | 已核对发布前后命令、动作、工具和编辑器的稳定标识。两种视图栏均验证过标准扩展回调 | 第三方自绘 UI 和已有个人配置仍需实测。旧入口消失、状态被覆盖或撤销异常优先反馈 |
+| 独立显示 | Ctrl+1 以当前视图隔离对象。原扩展到顶点选择可用 Ctrl 点击顶点图标 | 编辑模式暂时无法只隔离选中的面。动态书签、自动加载仍未接入 |
+| 窗口与输入 | 已可拖动页签或整组、分割、浮起和回并。工具切换、取消和连续撤销已有窗口回放 | [实体多屏、混合缩放](development/2026-12-15-docking-monitors.md)、手写笔与插件自管操作分别核验 |
+| 交换文件 | [静态 FBX 样例](compatibility/2026-12-15-maya-exchange.md)已通过修复后复测。可信 .ma 和 .mb 可经本机授权 Maya 转换 | [复杂数据可能丢失](development/2026-12-15-scene-bridge.md)。3ds Max 搁置 |
+| 生产试用 | 发布 ZIP 已匿名取回、重验并启动 | 仍需另一台 Windows 完整构建、真实插件和工程副本验证。自动测试不改变[人工记录](compatibility/2026-10-12-tests-by-entry.md) |
+
+## 早期记录
+
+以下内容按原版本保留，涉及版本、灰项和已修复现象时以对应提交为准。
+
 ## 2026-12-15 · 工具栏、热盒和菜单切换
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-unified-tools-preview) · [验收记录](compatibility/2026-12-15-unified-tools-acceptance.md) · [源码与校验值](compatibility/2026-12-15-unified-tools-preview-snapshot.json)

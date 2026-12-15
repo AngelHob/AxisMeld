@@ -1,11 +1,11 @@
 # 用 AxisMeld 做第一份生产试件
 
-适用版本 `axismeld-2026.12.15-unified-tools-preview`，Windows x64，Blender 5.4 Alpha 基线。建议先用有备份的项目副本做建模、视窗操作、属性编辑和文件往返。原交付工具与原件仍独立保留。
+适用版本 `axismeld-2026.12.15-controls-preview`，Windows x64，Blender 5.4 Alpha 基线。建议先用有备份的项目副本做建模、视窗操作、属性编辑和文件往返。原交付工具与原件仍独立保留。
 
 ## 开始使用
 
-1. 将 [Windows 发布包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-unified-tools-preview) 完整解压到新的可写文件夹。用 PowerShell 的 `Get-FileHash` 核对 ZIP 和同页的 SHA256 文件。
-2. 运行 `blender.exe`，在 Edit → Preferences → Keymap 的预设列表里选 AxisMeld Maya 2026。公开包默认保留 Blender 键位。可在 Interface → Language 设为简体中文。
+1. 将 [Windows 发布包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-controls-preview) 完整解压到新的可写文件夹。用 PowerShell 的 `Get-FileHash` 核对 ZIP 和同页的 SHA256 文件。
+2. 运行 `blender.exe`，在 Edit → Preferences → Keymap 的预设列表里选 AxisMeld Maya 2026，再点 Maya 工作区。公开包默认保留 Blender 键位。可在 Interface → Language 设为简体中文。
 3. 在偏好设置的保存与加载页确认自动保存已启用，保留至少一份旧版本。在新目录打开项目副本，先另存新名。依赖相对路径贴图、库链接和插件时要一并核对。
 4. 用下表试一轮，保存后退出并重开。核对视角、选择、模型、UV、贴图与动画。按实际交付流程检查导出文件和接收软件。
 
@@ -24,10 +24,12 @@
 | 打开工具设置 | W、E、R 菜单末尾的选项 | 再次操作返回原侧栏状态。“保留子对象”仍灰显 |
 | 属性和通道 | Ctrl＋A | 对象、网格编辑、骨架编辑、姿态模式。Ctrl＋Shift＋A 全选 |
 | 菜单集 | F2～F6 | 建模、绑定、动画、特效、渲染。保留当前工作区和视角 |
+| 独立显示 | Ctrl＋1 或下排虚线方框 | 作用于当前视图。编辑模式隔离对象。扩展到顶点选择可 Ctrl 点击顶点图标 |
+| 切换视图栏 | 面板 → Blender 原生视图栏 | 左上 Blender 图标 → 用户界面元素 → Maya 视图栏，切回两行布局 |
 | 标题栏空间不足 | 在空隙按 Alt＋中键左拖 | 右拖返回。保留平铺菜单、原生菜单和着色控件 |
 | 找原有功能 | 在原有菜单、区域右键或编辑器类型列表进入 | 默认 Blender 预设仍可用。Maya 菜单里灰色项不表示已接入 |
 
-两种显示状态互斥。指针放在 3D 视窗内容区，先用原组合键还原，再切另一种。编辑文字对象时，Shift＋空格会插入空格。先退出文字编辑，再按 Shift＋空格还原最大化。Ctrl＋空格在文字编辑时仍可切换专注。只有一个区域的普通布局沿用原生最大化限制。相机、灯光和其他编辑器保留原生右键。详细映射见[键位对照](../compatibility/current-input-audit.md)。
+最大化与专注两种显示状态互斥。指针放在 3D 视窗内容区，先用原组合键还原，再切另一种。编辑文字对象时，Shift＋空格会插入空格。先退出文字编辑，再按 Shift＋空格还原最大化。Ctrl＋空格在文字编辑时仍可切换专注。只有一个区域的普通布局沿用原生最大化限制。相机、灯光和其他编辑器保留原生右键。详细映射见[键位对照](../compatibility/current-input-audit.md)。
 
 ## 切换工具时保留编辑
 
@@ -51,9 +53,11 @@
 
 规则跟随 3D 视窗实际生效的键位。按名称或索引绑定的新工具也可以接手。除对象和网格编辑外，已验证曲线编辑。直接启动原生交互编辑的快捷键须避开旧工具正在用的参数或约束键。输入文字、弹窗、第三方自管操作和其他编辑器保持各自的处理。没有安全确认方式时不会强行关闭旧工具。详见[工具栏和菜单](2026-12-15-unified-tools.md)、[统一交接](2026-12-15-tool-handoff.md)与[中文对照](2026-12-15-maya-terms.md)。
 
-## 静态模型交换
+## 文件交换
 
-此前视窗预览的 OBJ 样件导出和重新导入通过。默认 FBX 回读在校验阶段记录了面角边索引错误，导入后的样件数据核对一致。同一文件经 **文件 → 导入 → FBX (.fbx) (Legacy)** 回读三次均无警告或报错。涉及重要静态模型时，先在副本核对拓扑、UV、法线和材质分配。本次未验证真实项目、蒙皮动画交换或 Maya 端导入。
+旧版默认 FBX 回读的面角边索引问题已修复，[七条静态路径](../compatibility/2026-12-15-maya-exchange.md)通过接收端核对。生产资产仍需检查拓扑、UV、法线、材质、动画与外部贴图。
+
+[交换 Maya 场景](2026-12-15-scene-bridge.md)需要本机授权 Maya 与 FBX 插件。在对象模式下，从 Maya 菜单集“文件 → 导出全部…”选择 Maya ASCII 或 Maya Binary。需要时勾选“仅选中对象”，已有文件请换名。导入只选择可信文件。专有节点和复杂材质可能无法完整往返，保留原件。
 
 ## 文件恢复
 
@@ -75,4 +79,4 @@
 
 [左键与中键拖动](2026-12-15-drag-keys.md)都以松手为确认时机。已经松开手柄后无需再按 Enter，空闲视窗的 Enter 仍然打开 Blender 重命名框。[上版实测](../compatibility/2026-12-15-maya-tool-comparison.md)中拖动被打断和单点确认多占一步撤销的问题已纳入本版回归。
 
-[本版验收](../compatibility/2026-12-15-drag-keys-acceptance.md)记录程序版本、真实菜单复测与文件恢复。
+[拖动行为验收](../compatibility/2026-12-15-drag-keys-acceptance.md) · [Controls 版本与验证记录](../compatibility/2026-12-15-controls-acceptance.md)

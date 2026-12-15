@@ -1,6 +1,6 @@
 # Windows x64 独立构建与交付
 
-2026-12-15，以 UnifiedTools 为基线。解决在新机器上缺少历次发布目录、工作树和本地脚本时无法重新完成交付的问题。复现目标是同一提交、依赖、配置与检查步骤。编译器和系统可能改变二进制字节。
+最初以 UnifiedTools 为基线。当前公开包和校验值见 [Controls 记录](../compatibility/2026-12-15-controls-acceptance.md)。解决在新机器上缺少历次发布目录、工作树和本地脚本时无法重新完成交付的问题。复现目标是同一提交、依赖、配置与检查步骤。编译器和系统可能改变二进制字节。
 
 ## 设计
 
@@ -31,13 +31,14 @@ $sha = (git rev-parse HEAD).Trim()
 $root = Join-Path (Split-Path -Parent (Get-Location).Path) ('delivery-' + $sha.Substring(0, 12))
 $build = Join-Path $root 'native'
 $delivery = Join-Path $root 'package'
+$localTag = 'axismeld-local-' + $sha.Substring(0, 12) + '-preview'
 
 python -B $tool build --source $sha --work $build
 $receipt = Join-Path $build 'build-receipt.json'
 $binary = (Get-Content -Raw -LiteralPath $receipt | ConvertFrom-Json).binarySha256
 python -B $tool package --source $sha --work $delivery --binary-sha256 $binary `
   --candidate (Join-Path $build 'candidate') --build-receipt $receipt `
-  --tag axismeld-2026.12.15-production-preview
+  --tag $localTag
 ```
 
 - 使用 `build --stop-after preflight` 或 `build --stop-after configure` 可单独检查依赖或生成工程。每次另选新目录。四个热盒原生测试和九个 GUI 回归无需下载 `tests/files` 的整套上游渲染样本。其他测试按其真实依赖准备。
@@ -58,7 +59,11 @@ python -B tools/axismeld/windows_delivery.py verify --work $freshDirectory `
 
 记录机器环境、`summary.json` 和失败步骤日志。实际设备表现和跨机结果另行记录。
 
-### 本机实测边界
+### Controls 后续开发者检查
+
+2026-12-15 以 Controls 文档提交 `d03a0feecd194fa154911e4f01d30f98e725040e` 的完整工作目录及已有依赖，使用全新构建目录运行 `build --stop-after configure`。核对 361 份源码 LFS 和 1,260 份依赖 LFS，Visual Studio 18 2026、CMake 4.3.1-msvc1 生成工程通过。本次未触发完整编译。上方 `$localTag` 仅给本地包命名，不创建远端标签。
+
+### 早期 UnifiedTools 本机实测边界
 
 独立 Git 克隆固定到 UnifiedTools 源码 `398610a153581288cb760ab631b81176549147e7`，依赖 `aa0c5db72fa9488bb685bdddbede780d19f483f5`。已核对构建范围 361 份源码 LFS 内容及 1,260 份依赖 LFS 内容。Visual Studio 18 2026、CMake 4.3.1-msvc1 在全新目录成功配置，未在该目录启动完整编译。
 

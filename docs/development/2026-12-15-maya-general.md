@@ -1,5 +1,7 @@
 # Maya 常规工作区和个人工具架
 
+本页记录早期 Production 版。后续已交付[页签与浮窗](2026-12-15-docking.md)、[范围滑块](2026-12-15-maya-range.md)和[视图栏](2026-12-15-viewport-strip.md)。新用户从[当前试用指南](2026-12-15-windows-pilot.md)进入。
+
 适用 AxisMeld 2026.12.15 Production Preview，Windows x64，基于 Blender 5.4 Alpha。使用原生工作区、数据与操作。推荐先打开项目副本试用。
 
 ## 进入和退出
