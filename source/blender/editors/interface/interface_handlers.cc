@@ -81,6 +81,7 @@
 #include "CLG_log.h"
 
 #include "WM_api.hh"
+#include "WM_tool_handoff.hh"
 #include "WM_types.hh"
 #include "wm_event_system.hh"
 
@@ -1183,7 +1184,7 @@ static void apply_but_funcs_after(bContext *C)
       MEM_delete(after.opptr);
     }
 
-    if (after.optype) {
+    if (after.optype && WM_modal_tool_dispatch(C, after.optype, after.opptr ? &opptr : nullptr)) {
       WM_operator_name_call_ptr_with_depends_on_cursor(C,
                                                        after.optype,
                                                        after.opcontext,

@@ -177,6 +177,20 @@ def shortcut_source(context, kind, key, token):
     return source
 
 
+def is_tool_target(context, kind, key, token):
+    """Check the actual destination at the captured viewport without running it."""
+    import bpy
+    from . import adapter
+    try:
+        source = shortcut_source(context, kind, key, token)
+        if source is None:
+            return False
+        with _override(source):
+            return adapter.is_tool_target(bpy.context, key, menu=True)
+    except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
+        return False
+
+
 def available(context, kind, key, token=''):
     """Read current eligibility under the captured source; native keys reject."""
     import bpy

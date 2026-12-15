@@ -5,12 +5,12 @@ from hashlib import sha256
 import bpy
 import blf
 from bpy.types import Menu, Operator
-from bpy.props import EnumProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, StringProperty
 from axismeld.commands import PRESET_NAME
 from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import menubar_native, menubar_runtime
 from axismeld.translations import iface, tip
-from axismeld.translations_maya import MENU_CONTEXT, MENU_LABELS
+from axismeld.translations_maya import MENU_CONTEXT, MENU_LABELS, WORKSPACE_CONTEXT, WORKSPACE_LABELS
 
 _CATALOG = build_workspace_menubar()
 _NODES = {}
@@ -25,6 +25,35 @@ _MENU_NAMES = {key: 'AXISMELD_MT_' + sha256(key.encode()).hexdigest()[:24]
                for key, node in _NODES.items() if node['kind'] == 'menu'}
 _SET_LABELS = {'MODELING': 'Modeling', 'RIGGING': 'Rigging', 'ANIMATION': 'Animation',
                'FX': 'FX', 'RENDERING': 'Rendering'}
+_SET_HINTS = {
+    'MODELING': 'Show Mesh, Edit Mesh, Mesh Tools, Surfaces and UV in the 3D View',
+    'RIGGING': 'Show Skeleton, Skin, Constrain and Control in the 3D View',
+    'ANIMATION': 'Show Key, Playback, Audio and Visualize in the 3D View',
+    'FX': 'Show particles, fluids, fields and solvers in the 3D View',
+    'RENDERING': 'Show Lighting/Shading, Texturing and Render in the 3D View',
+}
+_ACTION_HINTS = {
+    'editor.outliner': 'Open the Blender Outliner in a new window and keep the current layout',
+    'editor.shader': 'Open the Blender Shader Editor in a new window and keep the current layout',
+    'editor.geometry_nodes': 'Open the Blender Geometry Node Editor in a new window and keep the current layout',
+    'editor.compositor': 'Open the Blender Compositor in a new window and keep the current layout',
+    'editor.graph': 'Open the Blender Graph Editor in a new window and keep the current layout',
+    'editor.dopesheet': 'Open the Blender Dope Sheet in a new window and keep the current layout',
+    'editor.nla': 'Open the Blender Nonlinear Animation Editor in a new window and keep the current layout',
+    'editor.text': 'Open the Blender Text Editor in a new window and keep the current layout',
+    'editor.console': 'Open the Blender Python Console in a new window and keep the current layout',
+    'editor.uv': 'Open the Blender UV Editor in a new window and keep the current layout',
+    'properties.object_transform': 'Show Object Properties in this window without changing pins',
+    'properties.modifier': 'Show Modifiers in this window without changing pins',
+    'properties.attribute': 'Show the active object or bone in the Properties editor in this window',
+    'properties.channel': 'Show Item in the 3D View sidebar for native channels only, without Maya layers',
+}
+_ANIMATION_MENUS = {
+    'menubar.animation.key': (
+        {'OBJECT', 'POSE'}, 'VIEW3D_MT_object_animation', 'Animation (Blender)', 'ANIM_DATA'),
+    'menubar.animation.visualize': (
+        {'POSE'}, 'VIEW3D_MT_pose_motion', 'Motion Paths (Blender)', 'CURVE_PATH'),
+}
 _SHARED_FOOTER = frozenset({'menubar.cache', 'menubar.flow', 'menubar.arnold', 'menubar.help'})
 _COMPONENT_MENU_HOSTS = {
     'viewport.modeling.vertex': 'VIEW3D_MT_edit_mesh_vertices',
@@ -137,10 +166,16 @@ def viewport_menu_layout(layout, context):
     return _ViewportMenuLayout(layout) if modeling_workspace(context) else layout
 
 
+def _root_menu(layout, identifier, *, host=None, **kwargs):
+    node = _NODES[identifier]
+    layout.menu(host or _MENU_NAMES[identifier], text=node['label'],
+                text_ctxt=_workspace_context(node) or '*', **kwargs)
+
+
 def draw_rigging_menus(layout, context):
     if rigging_workspace(context) and not _manual_set(context):
         for identifier in _CATALOG.get('rigging_roots', ()):
-            layout.menu(_MENU_NAMES[identifier], text=_NODES[identifier]['label'])
+            _root_menu(layout, identifier)
 
 
 def draw_selected_menu_set(layout, context):
@@ -150,7 +185,7 @@ def draw_selected_menu_set(layout, context):
     if role and role != 'MODELING':
         for identifier in _CATALOG['sets'][role]:
             if not identifier.startswith('common.') and identifier not in _SHARED_FOOTER:
-                layout.menu(_MENU_NAMES[identifier], text=_NODES[identifier]['label'])
+                _root_menu(layout, identifier)
 
 
 def draw_modeling_menus(layout, context):
@@ -161,7 +196,7 @@ def draw_modeling_menus(layout, context):
         menu = _BLENDER_MODELING_MENUS.get(identifier, _MENU_NAMES[identifier])
         if identifier == 'modeling.curves' and getattr(context, 'mode', '') == 'EDIT_CURVES':
             menu = 'VIEW3D_MT_edit_curves'
-        layout.menu(menu, text=_NODES[identifier]['label'])
+        _root_menu(layout, identifier, host=menu)
 
 
 def draw_native_modeling_menu(layout, context, identifier):
@@ -174,8 +209,9 @@ def draw_native_modeling_menu(layout, context, identifier):
 def draw_supplement(layout, context, identifier):
     if enabled(context):
         layout.separator()
+        node = _NODES[identifier]
         layout.menu(_MENU_NAMES[identifier],
-                    text=iface('Maya %s') % iface(_NODES[identifier]['label']),
+                    text=iface('Maya %s') % iface(node['label'], _workspace_context(node) or '*'),
                     translate=False, icon='FILE_FOLDER')
 
 
@@ -241,6 +277,10 @@ class AXISMELD_OT_menubar_execute(Operator):
     key: StringProperty(options={'SKIP_SAVE'})
     token: StringProperty(options={'SKIP_SAVE'})
     reason: StringProperty(options={'SKIP_SAVE'})
+    axismeld_tool_target: BoolProperty(
+        options={'HIDDEN', 'SKIP_SAVE'},
+        get=lambda props: menubar_runtime.is_tool_target(bpy.context, props.kind, props.key, props.token),
+    )
 
     @classmethod
     def description(cls, context, properties):
@@ -267,7 +307,7 @@ def _draw_item(layout, context, node):
                       else 'axismeld.skin_prune_weights')
         body = row.row(align=True)
         body.operator_context = 'EXEC_REGION_WIN'
-        op = body.operator(identifier, text=node['label'], icon=_icon(node))
+        op = body.operator(identifier, text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
         op.show_options = False
         # Explicit defaults prevent a previous F9/Options run changing body semantics.
         if node['skin_operation'] == 'NORMALIZE':
@@ -283,6 +323,9 @@ def _draw_item(layout, context, node):
             options.lock_active = False
         else:
             options.threshold, options.keep_strongest, options.normalize_after = .01, True, True
+        return
+    if kind == 'animation_native':
+        layout.menu(node['host'], text=node['label'], icon=_icon(node))
         return
     if kind == 'rigging_native':
         from bl_ui import space_axismeld_native_rigging
@@ -343,6 +386,8 @@ def _draw_item(layout, context, node):
         op = body.operator(AXISMELD_OT_menubar_execute.bl_idname, text=node['label'],
                            text_ctxt=_caption_context(node), icon=_icon(node))
         op.kind, op.key, op.token, op.reason = kind, key, token, reason or node.get('reason', '')
+        if available and kind == 'action' and key in _ACTION_HINTS:
+            op.reason = _ACTION_HINTS[key]
     # Options are distinct UI cells, never aliases of the main action.
     option = node.get('options')
     if option:
@@ -353,8 +398,20 @@ def _draw_item(layout, context, node):
         op.reason = option.get('reason') or 'Maya option parameters are not implemented'
 
 
-def draw_menu(layout, context, identifier):
+def _menu_nodes(context, identifier):
     nodes = list(_NODES[identifier].get('children', ()))
+    native = _ANIMATION_MENUS.get(identifier)
+    if native and _manual_set(context) == 'ANIMATION' and getattr(context, 'mode', '') in native[0]:
+        # Reuse the Object and Pose menus, including all native polls and add-on hooks.
+        # Leave the shared catalog and every Maya placeholder intact.
+        _, host, label, icon = native
+        first = 1 if nodes and nodes[0]['kind'] == 'separator' else 0
+        nodes.insert(first, {'kind': 'animation_native', 'host': host, 'label': label, 'icon': icon})
+    return nodes
+
+
+def draw_menu(layout, context, identifier):
+    nodes = _menu_nodes(context, identifier)
     columns = menu_columns(nodes, context)
     container = layout.row() if len(columns) > 1 else layout
     scale = max(.5, context.preferences.system.ui_scale)
@@ -375,11 +432,19 @@ def draw_menu(layout, context, identifier):
             _draw_item(column, context, node)
 
 
+def _workspace_context(node):
+    if node.get('origin') == 'maya' and node.get('label') in WORKSPACE_LABELS:
+        return WORKSPACE_CONTEXT
+    return None
+
+
 def _caption_context(node):
     """Match the concrete UI cell, including an empty directory's grey operator."""
+    if _workspace_context(node):
+        return WORKSPACE_CONTEXT
     if node.get('origin') == 'maya' and node.get('label') in MENU_LABELS:
         return MENU_CONTEXT
-    if node['kind'] == 'separator' or (node['kind'] == 'menu' and
+    if node['kind'] in {'separator', 'animation_native'} or (node['kind'] == 'menu' and
             any(child['kind'] != 'separator' for child in node.get('children', ()))):
         return '*'
     return 'Operator'
@@ -391,10 +456,9 @@ def draw_bar(layout, context):
     layout.prop(context.window_manager, 'axismeld_menubar_set', text='')
     menu_set = getattr(context.window_manager, 'axismeld_menubar_set', 'MODELING')
     for identifier in _CATALOG['sets'].get(menu_set, _CATALOG['sets']['MODELING']):
-        node = _NODES[identifier]
         # Category captions follow a native application menu bar. Semantic icons
         # remain on every submenu and function inside the popup.
-        layout.menu(_MENU_NAMES[identifier], text=node['label'])
+        _root_menu(layout, identifier)
     return True
 
 
@@ -425,7 +489,7 @@ class AXISMELD_MT_workspace_menu_sets(Menu):
 def _set_menu_class(key):
     def draw(self, _context):
         for identifier in _CATALOG['sets'][key]:
-            self.layout.menu(_MENU_NAMES[identifier], text=_NODES[identifier]['label'], icon='FILE_FOLDER')
+            _root_menu(self.layout, identifier, icon='FILE_FOLDER')
     return type('AXISMELD_MT_workspace_set_' + key, (Menu,), {
         '__module__': __name__, 'bl_label': _SET_LABELS[key], 'draw': draw,
     })
@@ -437,7 +501,7 @@ def register_props():
         description='Switch menu sets in 3D views for this session without changing workspaces or shortcuts',
         items=(('MAYA', 'Maya', 'Follow the current workspace and clear the manual menu set'),
                ('BLENDER', 'Blender', 'Show the original Blender menus for the current mode'),
-               *((key, label, '') for key, label in _SET_LABELS.items())),
+               *((key, label, _SET_HINTS[key]) for key, label in _SET_LABELS.items())),
         default='MAYA', options={'SKIP_SAVE'}, update=_redraw,
     )
     bpy.types.WindowManager.axismeld_menubar_set = EnumProperty(

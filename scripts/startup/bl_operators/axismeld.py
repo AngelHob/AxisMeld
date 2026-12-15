@@ -143,6 +143,13 @@ class AXISMELD_OT_command(Operator):
         get=lambda props: adapter.is_tool_target(bpy.context, props.command),
     )
 
+    axismeld_tool_menu: BoolProperty(
+        options={'HIDDEN', 'SKIP_SAVE'},
+        get=lambda props: (
+            props.command in {'hotbox.open', MODEL_HOTBOX, CURRENT_TOOL_HOTBOX} and
+            adapter.available(bpy.context, props.command)[0]),
+    )
+
     @classmethod
     def poll(cls, context):
         return adapter.modeling_adapter.menu_context(context)
@@ -222,8 +229,10 @@ class AXISMELD_OT_reload_profile(Operator):
 
     def execute(self, context):
         runtime.load()
-        self.report({'WARNING'} if runtime.diagnostics else {'INFO'},
-                    '; '.join(runtime.diagnostics) or 'AxisMeld profiles loaded')
+        context.window_manager.keyconfigs.update()
+        messages = runtime.current_diagnostics(context)
+        self.report({'WARNING'} if messages else {'INFO'},
+                    '; '.join(messages) or 'AxisMeld profiles loaded')
         return {'FINISHED'}
 
 
@@ -233,6 +242,10 @@ class AXISMELD_OT_hotbox_dispatch(Operator):
     bl_options = {'INTERNAL'}
     command: StringProperty(name='Semantic command')
     file_release_token: IntProperty(default=0, min=0, options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_tool_target: BoolProperty(
+        options={'HIDDEN', 'SKIP_SAVE'},
+        get=lambda props: adapter.is_tool_target(bpy.context, props.command, menu=True),
+    )
 
     def execute(self, context):
         result = hotbox_runtime.dispatch(context, self.command,
@@ -420,7 +433,7 @@ class AXISMELD_Preferences(KeyConfigPreferences):
         layout.prop(self, 'hotbox_center_middlemouse')
         layout.prop(self, 'hotbox_center_rightmouse')
         layout.label(text='Modeling menus use Blender operations; unavailable Maya features link to plans')
-        for message in runtime.diagnostics:
+        for message in runtime.current_diagnostics(bpy.context):
             layout.label(text=message, icon='ERROR')
 
 

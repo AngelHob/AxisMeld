@@ -186,6 +186,113 @@ def suite():
     with override():
         bpy.ops.ed.undo_push(message='Original selected quad')
 
+    if os.environ.get('AXISMELD_TEST_SUITE') == 'tool-chain':
+        def owners():
+            return sorted(op.bl_idname for op in win.modal_operators)
+
+        def choose(direction=None):
+            yield from move(0, 0)
+            event('LEFT_SHIFT', shift=True)
+            event('RIGHTMOUSE', shift=True)
+            yield from settle(9)
+            assert owners() == sorted([HOTBOX, KNIFE]), owners()
+            assert state() == original
+            if direction:
+                rect = ring('chain-' + direction, {'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'})
+                x0, y0, x1, y1 = rect['rects'][direction]
+                pointer[:] = (x0 + x1) // 2, (y0 + y1) // 2
+                event('MOUSEMOVE', 'NOTHING', shift=True)
+                yield from settle()
+                assert owners() == sorted([HOTBOX, KNIFE]) and state() == original
+            event('RIGHTMOUSE', 'RELEASE', shift=True)
+            yield from settle(3)
+            event('LEFT_SHIFT', 'RELEASE')
+            yield from settle()
+
+        yield from activate()
+        yield from stroke()
+        event('RIGHTMOUSE')
+        yield from settle()
+        expect('knife')
+        check_split()
+        event('RIGHTMOUSE', 'RELEASE')
+        yield from settle()
+        yield from undo()
+        print('PASS RMB commits on press, keeps Knife and one undo', flush=True)
+
+        yield from stroke()
+        yield from tap('ESC')
+        expect('knife')
+        assert state() == original
+        print('PASS bare Esc cancels the edit and keeps Knife', flush=True)
+
+        for hold in (3, 18):
+            yield from stroke()
+            event('SPACE')
+            yield from settle(hold)
+            assert owners() == sorted([HOTBOX, KNIFE]), owners()
+            event('SPACE', 'RELEASE')
+            yield from settle()
+            expect('knife', KNIFE)
+            assert state() == original and len([r for r in area.regions if r.type == 'WINDOW']) == 1
+            yield from tap('RET')
+            check_split()
+            yield from undo()
+            print('PASS Space', hold, 'ticks, no quad toggle and preview still committable', flush=True)
+
+        # Center cancellation, an unavailable leaf and a topology operation must
+        # never commit the stroke or change selection below an open menu.
+        for direction in (None, 'E', 'NE'):
+            yield from stroke()
+            yield from choose(direction)
+            expect('knife', KNIFE)
+            assert state() == original
+            yield from tap('RET')
+            check_split()
+            yield from undo()
+            print('PASS browse Shift RMB', direction, 'then manually commit original stroke', flush=True)
+
+        yield from stroke()
+        yield from choose('NW')
+        expect('select_circle')
+        check_split()
+        yield from undo()
+        print('PASS Shift RMB to Paint Select and single undo', flush=True)
+
+        yield from activate()
+        yield from stroke()
+        yield from choose('S')
+        assert len(owners()) == 1 and 'extrude' in owners()[0].lower(), owners()
+        assert len(mesh().verts) > 6
+        yield from tap('Z')
+        event('ONE', unicode='1')
+        event('ONE', 'RELEASE')
+        yield from settle()
+        yield from tap('W')
+        expect('move')
+        extruded = state()
+        assert len(mesh().verts) > 6 and max(v.co.z for v in mesh().verts) > .5, extruded
+        yield from tap('Z', ctrl=True)
+        check_split()
+        cut = state()
+        yield from undo()
+        for expected in (cut, extruded):
+            with override():
+                assert bpy.ops.ed.redo() == {'FINISHED'}
+            yield from settle()
+            assert state() == expected
+        print('PASS cut -> Shift RMB extrusion -> numeric move -> W, two undo and redo steps', flush=True)
+        yield from activate()
+        yield from click(-2, 1)
+        yield from tap('ESC')
+        assert state() == extruded and not owners()
+        yield from tap('Z', ctrl=True)
+        assert state() == cut
+        yield from undo()
+        print('PASS cancelling a subsequent stroke preserves both committed edits', flush=True)
+        print('AXISMELD_TOOL_CHAIN_PASS', flush=True)
+        return
+
     for key, target, source in (('Q', 'select_box', 'shortcut'), ('W', 'move', 'K'),
                                 ('E', 'rotate', 'hotbox'), ('R', 'scale', 'shortcut'),
                                 ('Q', 'poly_build', 'shortcut')):

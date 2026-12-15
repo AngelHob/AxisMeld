@@ -6,6 +6,48 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Blender Object Properties': 'Blender 对象属性',
+ 'Show Mesh, Edit Mesh, Mesh Tools, Surfaces and UV in the 3D View':
+     '在 3D 视窗显示网格、编辑网格、网格工具、曲面和 UV 等菜单',
+ 'Show Skeleton, Skin, Constrain and Control in the 3D View':
+     '在 3D 视窗显示骨架、蒙皮、约束和控制等菜单',
+ 'Show Key, Playback, Audio and Visualize in the 3D View':
+     '在 3D 视窗显示关键帧、播放、音频和可视化等菜单',
+ 'Show particles, fluids, fields and solvers in the 3D View':
+     '在 3D 视窗显示粒子、流体、场和解算器等菜单',
+ 'Show Lighting/Shading, Texturing and Render in the 3D View':
+     '在 3D 视窗显示照明/着色、纹理和渲染等菜单',
+ 'Open the Blender Outliner in a new window and keep the current layout':
+     '在新窗口中打开 Blender 大纲视图，保留当前布局',
+ 'Open the Blender Shader Editor in a new window and keep the current layout':
+     '在新窗口中打开 Blender 着色器编辑器，保留当前布局',
+ 'Open the Blender Geometry Node Editor in a new window and keep the current layout':
+     '在新窗口中打开 Blender 几何节点编辑器，保留当前布局',
+ 'Open the Blender Compositor in a new window and keep the current layout':
+     '在新窗口中打开 Blender 合成器，保留当前布局',
+ 'Open the Blender Graph Editor in a new window and keep the current layout':
+     '在新窗口中打开 Blender 曲线编辑器，保留当前布局',
+ 'Open the Blender Dope Sheet in a new window and keep the current layout':
+     '在新窗口中打开 Blender 动画摄影表，保留当前布局',
+ 'Open the Blender Nonlinear Animation Editor in a new window and keep the current layout':
+     '在新窗口中打开 Blender 非线性动画编辑器，保留当前布局',
+ 'Open the Blender Text Editor in a new window and keep the current layout':
+     '在新窗口中打开 Blender 文本编辑器，保留当前布局',
+ 'Open the Blender Python Console in a new window and keep the current layout':
+     '在新窗口中打开 Blender Python 控制台，保留当前布局',
+ 'Open the Blender UV Editor in a new window and keep the current layout':
+     '在新窗口中打开 Blender UV 编辑器，保留当前布局',
+ 'Show Object Properties in this window without changing pins':
+     '打开当前窗口的物体属性页，保留固定状态',
+ 'Show Modifiers in this window without changing pins':
+     '打开当前窗口的修改器页，保留固定状态',
+ 'Show the active object or bone in the Properties editor in this window':
+     '在当前窗口的属性编辑器中显示活动物体或骨骼',
+ 'Show Item in the 3D View sidebar for native channels only, without Maya layers':
+     '打开 3D 视窗侧栏的“条目”页签，仅显示原生通道，不含 Maya 层管理',
+ 'Animation (Blender)':
+     '动画（Blender）',
+ 'Motion Paths (Blender)':
+     '运动路径（Blender）',
  'Toggle Panel Display': '切换视窗显示模式',
  'Maximize Panel': '最大化视窗',
  'Focus Panel': '视窗专注模式',

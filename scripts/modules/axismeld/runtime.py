@@ -5,9 +5,9 @@ from pathlib import Path
 import bpy
 from bl_keymap_utils.io import keyconfig_init_from_data
 
-from .commands import PRESET_NAME
+from .commands import COMMANDS, PRESET_NAME
 from .profiles import load_profiles, resolve_profiles
-from .keymap import generate_keymaps, addon_conflicts, validate_global_bindings
+from .keymap import generate_keymaps, live_conflicts, validate_global_bindings
 
 diagnostics = []
 sources = {}
@@ -16,6 +16,18 @@ sources = {}
 def profile_directory():
     directory = bpy.utils.user_resource('CONFIG')
     return Path(directory) / 'axismeld' if directory else None
+
+
+def current_diagnostics(context):
+    """Keep file errors until reload, but use current shortcuts on each Preferences draw."""
+    from .translations import iface
+    messages = list(diagnostics)
+    for shortcut, command, name, peer, addon, semantic in live_conflicts(context.window_manager.keyconfigs):
+        label = iface(COMMANDS[command].label, 'Operator')
+        target = iface(COMMANDS[peer].label, 'Operator') if semantic else peer
+        source = (iface('Add-on') + ' · ' if addon else '') + iface(name)
+        messages.append(f'{shortcut} · {label} ↔ {source} / {target}')
+    return messages
 
 
 def load(*, session=None):
@@ -38,7 +50,7 @@ def load(*, session=None):
                 resolve_profiles([('session', session)] if session is not None else [], validate=validate))
     validate_global_bindings(base, resolved.bindings)
     data = generate_keymaps(base, resolved.bindings)
-    diagnostics = resolved.diagnostics + addon_conflicts(keyconfigs.addon, resolved.bindings)
+    diagnostics = list(resolved.diagnostics)
     if bpy.context.preferences.inputs.use_mouse_emulate_3_button:
         diagnostics.append('Emulate 3 Button Mouse uses Alt+LMB; disable it for Maya tumble navigation')
     sources = resolved.sources

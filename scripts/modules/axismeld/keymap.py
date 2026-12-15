@@ -9,7 +9,8 @@ from .tool_hotbox import CURRENT_TOOL_HOTBOX
 from .creation_hotbox import CREATE_HOTBOX
 from .context_modeling_hotbox import MODEL_HOTBOX
 from .object_modeling_hotbox import OBJECT_BOUND_COMMANDS
-from .commands import MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, baseline_bindings, binding_events, RESERVED_KEYS
+from .commands import (COMMANDS, MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, PRESET_NAME,
+                       baseline_bindings, binding_events, RESERVED_KEYS)
 from .profiles import MODIFIERS
 from .modeling_registry import SPECS as MODELING_SPECS, keymap_targets
 
@@ -181,29 +182,127 @@ def generate_keymaps(base, bindings):
     return result
 
 
+# Match the content-region handlers in space_view3d.cc. A mode handler can
+# shadow shared shortcuts even when AxisMeld installs nothing on that map.
+_MODEL_MODES = frozenset({'Object Mode', 'Mesh', 'Curve', 'Lattice'})
+_VIEW_MODES = _MODEL_MODES.union(BONE_MAPS, {
+    'Curves', 'Metaball', 'Particle', 'Point Cloud', 'Font', 'Sculpt', 'Sculpt Curves',
+    'Weight Paint', 'Vertex Paint', 'Image Paint', 'Paint Curve',
+    'Paint Face Mask (Weight, Vertex, Texture)', 'Paint Vertex Selection (Weight, Vertex)',
+    'Grease Pencil Selection', 'Grease Pencil Edit Mode', 'Grease Pencil Draw Mode',
+    'Grease Pencil Sculpt Mode', 'Grease Pencil Weight Paint', 'Grease Pencil Vertex Paint',
+    'Grease Pencil Brush Stroke', 'Grease Pencil Fill Tool',
+})
+_TOOL_MODES = {'Object': 'Object Mode', 'Edit Curve': 'Curve', 'Edit Surface': 'Curve',
+               'Edit Text': 'Font', 'Paint Weight': 'Weight Paint', 'Paint Vertex': 'Vertex Paint',
+               'Paint Texture': 'Image Paint', 'Paint Grease Pencil': 'Grease Pencil Draw Mode',
+               'Edit Grease Pencil': 'Grease Pencil Edit Mode'}
+
+
+def _map_modes(keymap):
+    if keymap.is_modal or getattr(keymap, 'region_type', 'WINDOW') != 'WINDOW':
+        return frozenset()
+    name = keymap.name
+    tool = name.startswith('3D View Tool:')
+    space = 'VIEW_3D' if tool or name in {'3D View', '3D View Generic', 'AxisMeld Hotbox'} else 'EMPTY'
+    if getattr(keymap, 'space_type', space) != space:
+        return frozenset()
+    if tool and ',' in name:
+        mode = name.partition(': ')[2].partition(',')[0]
+        name = _TOOL_MODES.get(mode, mode.removeprefix('Edit '))
+    elif tool or name in {'Window', 'Screen', 'Frames', 'Object Non-modal',
+                          '3D View', '3D View Generic', 'AxisMeld Hotbox'}:
+        return _VIEW_MODES
+    return frozenset({name}) if name in _VIEW_MODES else frozenset()
+
+
+def _command_modes(command):
+    if command in MENU_SET_COMMANDS or command in PANEL_DISPLAY_COMMANDS:
+        return _VIEW_MODES
+    if command == 'hotbox.open':
+        return _MODEL_MODES
+    targets = command_targets(command)
+    return frozenset({'Object Mode', 'Mesh'}) if '3D View' in targets else frozenset(targets)
+
+
 def addon_conflicts(keyconfig, bindings):
-    """Report possible overlaps, never disable a third-party item."""
+    """Check a supplied profile before a merged user keymap is available."""
     conflicts = []
     if keyconfig is None:
         return conflicts
+    by_key = {}
+    for command, event in binding_events(bindings):
+        if event:
+            by_key.setdefault(event['type'], []).append((command, event, _command_modes(command)))
     for keymap in keyconfig.keymaps:
-        extra_map = keymap.name in {'Curve', 'Lattice', *BONE_MAPS} and not keymap.is_modal
-        if not modeling_keymap(keymap.name, {'modal': keymap.is_modal}) and not extra_map:
+        modes = _map_modes(keymap)
+        if not modes:
             continue
         for item in keymap.keymap_items:
-            if not item.active:
+            if not item.active or getattr(item, 'value', 'PRESS') not in {'PRESS', 'ANY'}:
+                continue
+            if (not item.any and getattr(item, 'hyper', False) == 1 or
+                    getattr(item, 'key_modifier', 'NONE') != 'NONE'):
                 continue
             event = {'type': item.type, 'any': item.any,
                      **{key: getattr(item, key) for key in MODIFIERS}}
-            for command, owned in binding_events(bindings):
-                targets = command_targets(command)
-                if extra_map and keymap.name not in targets and '3D View Generic' not in targets:
-                    continue
-                # Mode maps cannot run together. Shared view/tool maps can still
-                # overlap mode bindings, so do not filter all maps by exact name.
-                if (keymap.name in {'Object Mode', 'Mesh'} and keymap.name not in targets and
-                        not {'3D View', '3D View Generic', 'AxisMeld Hotbox'}.intersection(targets)):
-                    continue
-                if owned is not None and overlaps(event, owned):
+            for command, owned, targets in by_key.get(item.type, ()):
+                if not modes.isdisjoint(targets) and overlaps(event, owned):
                     conflicts.append(f'Addon {keymap.name}: {item.idname} overlaps {command}')
     return conflicts
+
+
+def live_conflicts(keyconfigs):
+    """Read the effective maps, including disabled overrides and late add-ons.
+
+    Report potential collisions only. A poll or PASS_THROUGH can still allow
+    another handler. Never run an operator or cache RNA across keymap rebuilds.
+    """
+    if getattr(keyconfigs.active, 'name', '') != PRESET_NAME or not keyconfigs.user:
+        return []
+    addons = {}
+    for km in getattr(keyconfigs.addon, 'keymaps', ()):
+        if _map_modes(km):
+            for item in km.keymap_items:
+                if item.active:
+                    addons.setdefault((km.name, item.idname, item.type), []).append(item)
+    maps = [(km, modes) for km in keyconfigs.user.keymaps if (modes := _map_modes(km))]
+    user_changes = any(km.is_user_modified for km, _ in maps)
+    if not addons and not user_changes:
+        return []
+
+    addon_keys = {key for _, _, key in addons}
+    owners = []
+    by_key = {}
+    for km, modes in maps:
+        for item in km.keymap_items:
+            if not item.active or (not user_changes and item.type not in addon_keys):
+                continue
+            command = None
+            if item.idname.startswith('axismeld.'):
+                command = getattr(item.properties, 'command', None)
+                if command not in COMMANDS or item.idname != command_operator(command, km.name):
+                    continue
+            changed = item.is_user_defined or item.is_user_modified
+            # The same operator and key may be native on a different modifier.
+            candidates = addons.get((km.name, item.idname, item.type))
+            addon = bool(candidates and any(item.compare(raw) for raw in candidates))
+            if command:
+                scope = modes.intersection(_command_modes(command))
+                if scope:
+                    owners.append((item, command, scope, changed or addon))
+            by_key.setdefault(item.type, []).append((km.name, modes, item, command, changed, addon))
+
+    result = {}
+    for item, command, scope, changed in owners:
+        for name, modes, peer, other, edited, addon in by_key[item.type]:
+            # Built-in fallbacks and the two context-dependent menus are intentional.
+            if not (changed or edited or addon) or scope.isdisjoint(modes) or command == other:
+                continue
+            if {command, other} == {CREATE_HOTBOX, MODEL_HOTBOX} or not item.compare(peer):
+                continue
+            shortcut = item.to_string() or item.type
+            identity = other or peer.idname
+            pair = shortcut, name, frozenset({command, identity})
+            result.setdefault(pair, (shortcut, command, name, identity, addon, bool(other)))
+    return list(result.values())

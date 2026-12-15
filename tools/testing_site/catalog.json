@@ -50,6 +50,22 @@
       "isNew": false
     },
     {
+      "id": "UT-04",
+      "title": "切割待确认时点按或长按空格，松开保留预览",
+      "group": "热盒 · Space 主热盒",
+      "steps": [
+        "在单视图编辑临时四边面。按 Ctrl+Shift+X，点两条对边中点。轻点空格，再按 Enter，撤销一次。",
+        "重做切割，长按空格看到热盒，不选命令，原处松开。按 Enter，再撤销一次。"
+      ],
+      "expected": [
+        "轻点时不切到四视图。长按可看见热盒，松开后热盒关闭。",
+        "两轮都不提前提交或丢弃切线。Enter 产生两张四边面，一次撤销还原。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
       "id": "V-01",
       "title": "Space 视图热盒，从左上 Left View 向左拉出按钮后释放",
       "group": "热盒 · Views 视图",
@@ -1830,6 +1846,38 @@
       "isNew": false
     },
     {
+      "id": "UT-05",
+      "title": "从切割预览打开面标记菜单，取消或切到绘制选择面",
+      "group": "热盒 · Shift+RMB Face 建模",
+      "steps": [
+        "在面选择模式选中临时四边面，用 Ctrl+Shift+X 点两条对边中点。在面上按住 Shift+右键，原地松右键，再松 Shift。回车确认后撤销。",
+        "重试并在右侧灰色的面倒角项松开，再用 Enter 确认并撤销。第三次滑到左上方的绘制选择面，先松右键再松 Shift。"
+      ],
+      "expected": [
+        "中心和灰项不切换工具，回车仍能提交原切线。",
+        "选中绘制选择面时才提交，切换到圈选工具，不产生额外刷选。一次撤销还原原面。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "UT-06",
+      "title": "多切割接挤出面，逐步撤销并重做两次",
+      "group": "热盒 · Shift+RMB Face 建模",
+      "steps": [
+        "顶视图中选中朝上的临时四边面，按 Ctrl+Shift+X 点两条对边中点。按 Shift+右键滑到下方挤出面，松右键再松 Shift。",
+        "挤出期间输入 1，直接按 W。按两次 Ctrl+Z，再从编辑菜单连续重做两次，每一步均查看网格。"
+      ],
+      "expected": [
+        "松开后已形成切线，且挤出可以继续调整。按 W 后保留挤出并激活移动。",
+        "第一次撤销只去掉挤出，第二次恢复单面。重做依次恢复切割与挤出，切换工具不占撤销步骤。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
       "id": "GU-01",
       "title": "Edit Mesh 选择组件，Ctrl+RMB 查看转换方向环、下方菜单和各级子环；分别转换 Vertex、Edge、Face，再 Undo；检查空选择和取消",
       "group": "热盒 · Ctrl+RMB 选择转换",
@@ -2964,6 +3012,22 @@
       "isNew": true
     },
     {
+      "id": "UT-12",
+      "title": "区分属性与通道提示、动画编辑器新窗口提示",
+      "group": "菜单 · Windows 窗口",
+      "steps": [
+        "启用简中和工具提示，选中临时物体。从 Maya 菜单集的窗口 → 常规编辑器分别悬停并打开属性编辑器、通道盒/层编辑器。",
+        "从窗口 → 动画编辑器查看曲线图编辑器与摄影表的提示，任选一个打开，关闭这次新增的窗口。"
+      ],
+      "expected": [
+        "属性指向当前窗口的活动物体，通道指向 3D 视窗侧栏的条目页。提示说明仅有原生通道，不提供 Maya 层管理。",
+        "动画编辑器提示说明将新开窗口及对应的 Blender 编辑器。实际窗口与提示一致，关闭后原布局不变。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
       "id": "MT-08",
       "title": "在临时场景打开 Current Pane → View，逐层与Maya对照",
       "group": "菜单 · Current Pane → View",
@@ -3533,6 +3597,38 @@
       ],
       "expected": [
         "有效切线确认后保留。单点和已撤回全部切线的操作不会增添几何或空撤销，最后一次 Ctrl+Z 直接恢复初始面。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "UT-03",
+      "title": "在多切割中浏览网格工具，取消后再选附加到多边形",
+      "group": "菜单 · Mesh Tools 网格工具",
+      "steps": [
+        "按 F2，编辑临时四边面。用 Ctrl+Shift+X 点两条对边中点，打开视窗标题栏的网格工具，悬停附加到多边形（Append to Polygon），按 Esc。",
+        "回视窗按 Enter 并撤销。重复切割，这次按下该菜单项再松手，回视窗撤销一次。"
+      ],
+      "expected": [
+        "第一次 Esc 只关菜单，Enter 能提交原线段。",
+        "第二次按住仍在多切割，松开后保留切线并切到 Blender 的 Poly Build。未点击网格前不新增面，一次撤销恢复原面。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "UT-07",
+      "title": "右键提交多切割，再按 Esc 仅放弃下一笔",
+      "group": "菜单 · Mesh Tools 网格工具",
+      "steps": [
+        "在临时四边面上用 Ctrl+Shift+X 点两条对边中点。停在面内，不按修饰键，按下右键观察，再松开。",
+        "不重新选工具，在已分开的面上开始另一笔，点两个不同的边后按 Esc。最后按一次 Ctrl+Z。"
+      ],
+      "expected": [
+        "右键按下时提交第一笔，松开后工具栏仍高亮多切割，能直接开始下一笔。",
+        "Esc 取消第二笔并保留第一笔，仍可继续多切割。一次撤销移除第一笔。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -4311,6 +4407,38 @@
       "expected": [
         "每种设置下，编辑中按键与空闲试按选中同一工具。默认工具栏编号从 0 开始，编号 1 在展开时对应框选，在折叠时对应 3D 游标。",
         "按键保留当前位移，游标位置不变。一次撤销还原立方体的位置。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "UT-13",
+      "title": "同模式改绑冲突即时显示，恢复按键后即时消失",
+      "group": "菜单 · Preferences → Keymap 键位设置",
+      "steps": [
+        "在独立配置打开偏好设置 → 键位。记下物体模式的移动和旋转按键，把移动改到一个空闲键，再把旋转改成同一按键。",
+        "不重载配置，查看 AxisMeld 的提示。恢复旋转的原按键，复查提示和网格模式的按键，最后恢复移动。"
+      ],
+      "expected": [
+        "提示同时列出冲突键、所在键图和两项命令。恢复旋转后这对冲突消失。",
+        "网格模式的 W、E 未被连带修改，查看提示没有替用户改键或禁用条目。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "UT-14",
+      "title": "加载插件后核对冲突范围、禁用与重载",
+      "group": "菜单 · Preferences → Keymap 键位设置",
+      "steps": [
+        "在独立配置先选 Maya 预设，再启用带测试键位的插件。让它在物体模式使用 W，在雕刻模式分别使用 W 和 F3。打开偏好设置 → 键位，查看 AxisMeld 提示。",
+        "只禁用物体模式下的插件 W 条目，重载 AxisMeld 配置。核对提示和条目状态，再撤回本次测试设置。"
+      ],
+      "expected": [
+        "物体模式 W、雕刻模式 F3 显示插件冲突，雕刻模式的 W 不误报为物体移动。提示列出对应键图与操作。",
+        "重载后物体模式的冲突消失，插件 W 保持禁用。雕刻的 F3 提示仍在，没有自动改键。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -6257,6 +6385,54 @@
       "isNew": true
     },
     {
+      "id": "UT-01",
+      "title": "多切割后点工具栏，区分悬停、按下和松开",
+      "group": "通用 · 跨入口操作与回归",
+      "steps": [
+        "在临时四边面上进入面选择，选中该面。按 Ctrl+Shift+X，依次点击两条对边中点，再移到第三条边但不落点。",
+        "悬停左侧移动按钮，按住左键观察，再原地松开。回到视窗按一次 Ctrl+Z。分别换选择、旋转、缩放按钮重试。"
+      ],
+      "expected": [
+        "悬停或按住按钮时仍在多切割。松开才激活所点工具，只留下最初两点间的切线。",
+        "确认后有 6 个顶点、7 条边、2 张四边面。一次撤销还原原面和选区。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "UT-02",
+      "title": "在工具栏外松手取消，单一起点切换不占撤销",
+      "group": "通用 · 跨入口操作与回归",
+      "steps": [
+        "编辑临时四边面，按 Ctrl+Shift+X，点两条对边中点。按住左侧移动按钮，移到按钮外的空白处松开，回视窗按 Enter。",
+        "在一侧面上再启用多切割，只落一个起点，点击工具栏的选择按钮。回视窗按一次 Ctrl+Z。"
+      ],
+      "expected": [
+        "移出松手不切到移动，按 Enter 仍能提交原切线。",
+        "第二次仅切到选择，单点不拆边。一次撤销直接移除第一次提交的切线。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "UT-08",
+      "title": "输入移动距离后点工具栏旋转，检查位移和撤销",
+      "group": "通用 · 跨入口操作与回归",
+      "steps": [
+        "在网格编辑模式选中临时平面，按 Q。通过菜单搜索启动原生移动（Move），按 Y 再输入 2，保持预览，先不按 Enter。",
+        "移动到工具栏旋转按钮，按住再松开。回到视窗移动鼠标但不点击，再撤销一次。"
+      ],
+      "expected": [
+        "悬停和按住时位移预览保持不变。松开后旋转工具高亮，移动量保留，平面不自行旋转。",
+        "一次撤销还原平面顶点位置与选区。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
       "id": "S-06",
       "title": "重载个人配置或重启预览程序，确认外观/改键",
       "group": "通用 · 改键、配置与输入隔离",
@@ -6541,6 +6717,22 @@
       ],
       "expected": [
         "第一次按键不打断移动，第二次切换到套索，未在视窗画出套索。一次撤销还原原始位置。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "UT-15",
+      "title": "改绑工具按住时切出窗口，返回后检查热盒和输入焦点",
+      "group": "通用 · 改键、配置与输入隔离",
+      "steps": [
+        "在独立配置选中临时立方体，把物体模式的移动工具改到一个空闲按键。按 Q，再按住新键，切换到另一个窗口，在那里松开新键。",
+        "回到 3D 视窗，先按 Q，再点按新键。按 Enter 打开重命名输入框，键入 q 和 r，按 Esc 取消。关闭输入框后按 Q，最后恢复按键。"
+      ],
+      "expected": [
+        "返回时没有遗留的移动标记菜单。Q 和新键可正常切换，不依赖上次松键。",
+        "输入框中的字母不会切换工具，Esc 只取消这次改名。离开输入框后 Q 恢复选择工具。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -7063,6 +7255,54 @@
       "expected": [
         "各次切换均保留编辑模式、选区、几何、活动工具、轴向和视角，工作区与分屏布局保持原样。",
         "一次撤销即可撤销先前的顶点位移，切换菜单没有插入额外撤销步骤。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "UT-09",
+      "title": "F4 的关键帧菜单按模式提供 Blender 原生动画",
+      "group": "通用 · Maya 菜单集与层级",
+      "steps": [
+        "选中临时立方体，在 3D 视窗按 F4。展开关键帧（Key）顶部的动画（Blender），与物体菜单的原生动画项目对照。",
+        "关闭菜单，切到网格编辑模式再看关键帧，最后回到物体模式复查。"
+      ],
+      "expected": [
+        "物体模式可展开原生动画子菜单，原有 Maya 目录和灰项仍在。网格编辑模式不显示这组物体操作，返回后恢复。",
+        "仅浏览不会添加关键帧或切换工作区。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "UT-10",
+      "title": "F4 姿态模式的可视化菜单提供骨骼运动路径",
+      "group": "通用 · Maya 菜单集与层级",
+      "steps": [
+        "在临时骨架的姿态模式选中一根骨骼，按 F4。展开关键帧和可视化（Visualize）菜单，查看各自第一组。",
+        "比较姿态菜单的运动路径命令。回到物体模式，重新查看可视化。"
+      ],
+      "expected": [
+        "姿态模式能展开动画（Blender）和运动路径（Blender），运动路径项目与原生姿态菜单一致。",
+        "回到物体模式不再显示专供姿态的运动路径入口，原生菜单仍可使用。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "UT-11",
+      "title": "菜单集简中术语与英文切换，检查原生入口和提示",
+      "group": "通用 · Maya 菜单集与层级",
+      "steps": [
+        "在独立配置启用简体中文、界面翻译和工具提示。依次按 F3、F4、F6，检查骨架菜单的 Orient Joint、动画菜单的 Key 和渲染菜单的 Lighting/Shading、Stereo。",
+        "悬停视窗菜单集选项查看说明。关闭界面翻译，再打开同一批菜单。"
+      ],
+      "expected": [
+        "对应文字为确定关节方向、关键帧、照明/着色、立体。菜单集说明与切换后可见的菜单对应。",
+        "关闭界面翻译后恢复英文，菜单顺序、原生入口和灰项状态不变。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",

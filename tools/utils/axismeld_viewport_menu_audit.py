@@ -42,7 +42,7 @@ bpy = NS(types=types, app=NS(build_options=NS(bullet=True, freestyle=True),trans
 pkg = ModuleType('bl_ui')
 pkg.__path__ = [str(ROOT / UI)]
 sys.modules.update({'bl_ui':pkg,'blf':NS(),'bpy':bpy,'bpy.types':types,
-                    'bpy.app.translations':trans,'bpy.props':NS(EnumProperty=dict,StringProperty=dict)})
+                    'bpy.app.translations':trans,'bpy.props':NS(BoolProperty=dict,EnumProperty=dict,StringProperty=dict)})
 from bl_ui import space_axismeld_menubar as ui, space_axismeld_native_modeling as model, space_axismeld_native_rigging as rig
 from axismeld.menubar_reference import MENU_SETS
 def parse(source):

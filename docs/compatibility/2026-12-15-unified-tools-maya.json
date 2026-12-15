@@ -1,0 +1,195 @@
+{
+  "date": "2026-12-15",
+  "scope": "Maya 交互基线。40 条已完成记录包含重复试验与取消对照。",
+  "environment": {
+    "application": "Autodesk Maya 2026.2",
+    "api": 20260200,
+    "os": "Windows",
+    "batch": false,
+    "keyset": "Maya_Default",
+    "language": "en_US",
+    "driver": "PySide6 QtTest",
+    "mainWindowPixels": [
+      1920,
+      1017
+    ],
+    "initialViewportPixels": [
+      1317,
+      715
+    ],
+    "isolation": "独立用户配置和临时工程，关闭用户启动脚本与插件自动加载。每次重建未命名场景，清空撤销队列。"
+  },
+  "fixture": {
+    "panel": "modelPanel4",
+    "camera": "front",
+    "orthographicWidth": 9,
+    "plane": "XY 平面，边长 4，中心在原点，单四边面",
+    "cubeEdge": 2,
+    "cutTargets": [
+      [
+        -2,
+        0,
+        0
+      ],
+      [
+        2,
+        0,
+        0
+      ]
+    ],
+    "insetTargets": [
+      [
+        -1.986,
+        0,
+        0
+      ],
+      [
+        1.986,
+        0,
+        0
+      ]
+    ],
+    "hoverAfterCut": [
+      0,
+      1.15,
+      0
+    ],
+    "markingMenuSampleMs": 460,
+    "northOffsetPixels": [
+      0,
+      -55
+    ],
+    "cubeDragPixels": [
+      72,
+      36
+    ],
+    "rotationStartOffsetPixels": [
+      28,
+      0
+    ]
+  },
+  "contexts": {
+    "Q": "selectSuperContext",
+    "W": "moveSuperContext",
+    "E": "RotateSuperContext",
+    "R": "scaleSuperContext",
+    "Multi-Cut": "nexMultiCutCtx1",
+    "Insert Edge Loop": "polySelectEditContext",
+    "Create Polygon": "polyCreateFacetContext"
+  },
+  "columns": {
+    "ref": "原始文件名省略 .json，井号后为 trials 内从 1 开始的序号。",
+    "points": "多切割点击次数。单击左边中点，第二次点右边中点。choose-edge 使用 insetTargets 吸附到边。",
+    "heldOrOpen": "工具按钮或菜单项按住、菜单打开、热盒或标记菜单可见时的网格。所有这些采样的活动工具均为 Multi-Cut。",
+    "after": "按钮或菜单项松开、关闭菜单、松开空格或直接 Esc 后的网格。tool 是这一刻的工具。",
+    "thenEnter": "仅在额外按过 Enter 的试验中出现。用于区分保留预览与取消。",
+    "undoName": "额外 Enter 后（若有）或动作结束时的 Maya 撤销名称。名称不单独证明网格改变。",
+    "matrix": "Maya xform 查询的世界矩阵，按原顺序记录，保留六位小数。held、released 指目标工具栏按钮按下及松开。"
+  },
+  "topology": {
+    "order": [
+      "vertices",
+      "edges",
+      "faces"
+    ],
+    "441": [
+      4,
+      4,
+      1
+    ],
+    "551": [
+      5,
+      5,
+      1
+    ],
+    "672": [
+      6,
+      7,
+      2
+    ]
+  },
+  "checks": {
+    "total": 40,
+    "cutRows": 37,
+    "transformRows": 3,
+    "cutFinalTopologies": {
+      "551": 16,
+      "672": 16,
+      "441": 5
+    },
+    "geometryPreservedAfterSubsequentEscape": 40,
+    "geometryMatchesInitialAfterOneUndo": 40,
+    "undoQueueEmptyAfterOneUndo": 40,
+    "changedGeometryBeforeUndo": 35,
+    "cubeSelectionPreserved": 3,
+    "planeSelectionEmptyFromPreviewThroughUndo": 37
+  },
+  "cutRows": [
+    {"ref": "toolbar#1", "points": 1, "action": "button Q", "heldOrOpen": "441", "after": "551", "tool": "Q", "undoName": "mtkCutPoint"},
+    {"ref": "toolbar#2", "points": 2, "action": "button Q", "heldOrOpen": "441", "after": "672", "tool": "Q", "undoName": "mtkCutPoint"},
+    {"ref": "toolbar#3", "points": 1, "action": "button W", "heldOrOpen": "441", "after": "551", "tool": "W", "undoName": "mtkCutPoint"},
+    {"ref": "toolbar#4", "points": 2, "action": "button W", "heldOrOpen": "441", "after": "672", "tool": "W", "undoName": "mtkCutPoint"},
+    {"ref": "toolbar#5", "points": 1, "action": "button E", "heldOrOpen": "441", "after": "551", "tool": "E", "undoName": "mtkCutPoint"},
+    {"ref": "toolbar#6", "points": 2, "action": "button E", "heldOrOpen": "441", "after": "672", "tool": "E", "undoName": "mtkCutPoint"},
+    {"ref": "toolbar#7", "points": 1, "action": "button R", "heldOrOpen": "441", "after": "551", "tool": "R", "undoName": "mtkCutPoint"},
+    {"ref": "toolbar#8", "points": 2, "action": "button R", "heldOrOpen": "441", "after": "672", "tool": "R", "undoName": "mtkCutPoint"},
+    {"ref": "menu#1", "points": 1, "action": "Move Tool", "heldOrOpen": "441", "after": "551", "tool": "W", "undoName": "mtkCutPoint"},
+    {"ref": "menu#2", "points": 1, "action": "Rotate Tool", "heldOrOpen": "441", "after": "551", "tool": "E", "undoName": "mtkCutPoint"},
+    {"ref": "menu#3", "points": 1, "action": "Scale Tool", "heldOrOpen": "441", "after": "551", "tool": "R", "undoName": "mtkCutPoint"},
+    {"ref": "menu#4", "points": 1, "action": "Insert Edge Loop", "heldOrOpen": "441", "after": "551", "tool": "Insert Edge Loop", "undoName": "mtkCutPoint"},
+    {"ref": "menu#5", "points": 1, "action": "Modify Esc", "heldOrOpen": "441", "after": "441", "tool": "Multi-Cut", "thenEnter": "551", "undoName": "mtkCutPoint"},
+    {"ref": "menu#6", "points": 1, "action": "Escape", "after": "441", "tool": "Multi-Cut", "undoName": "mtkCutPoint"},
+    {"ref": "menu#7", "points": 2, "action": "Move Tool", "heldOrOpen": "441", "after": "672", "tool": "W", "undoName": "mtkCutPoint"},
+    {"ref": "menu#8", "points": 2, "action": "Rotate Tool", "heldOrOpen": "441", "after": "672", "tool": "E", "undoName": "mtkCutPoint"},
+    {"ref": "menu#9", "points": 2, "action": "Scale Tool", "heldOrOpen": "441", "after": "672", "tool": "R", "undoName": "mtkCutPoint"},
+    {"ref": "menu#10", "points": 2, "action": "Insert Edge Loop", "heldOrOpen": "441", "after": "672", "tool": "Insert Edge Loop", "undoName": "mtkSlicePoint"},
+    {"ref": "cancellations#1", "points": 2, "action": "Esc", "after": "441", "tool": "Multi-Cut", "thenEnter": "441", "undoName": "mtkSlicePoint"},
+    {"ref": "cancellations#2", "points": 2, "action": "Mesh Tools Esc", "heldOrOpen": "441", "after": "441", "tool": "Multi-Cut", "thenEnter": "672", "undoName": "mtkSlicePoint"},
+    {"ref": "cancellations#3", "points": 2, "action": "Space 410 ms", "heldOrOpen": "441", "after": "441", "tool": "Multi-Cut", "thenEnter": "672", "undoName": "mtkCutPoint"},
+    {"ref": "cancellations#4", "points": 1, "action": "Esc", "after": "441", "tool": "Multi-Cut", "thenEnter": "441", "undoName": "mtkCutPoint"},
+    {"ref": "cancellations#5", "points": 1, "action": "Mesh Tools Esc", "heldOrOpen": "441", "after": "441", "tool": "Multi-Cut", "thenEnter": "551", "undoName": "mtkCutPoint"},
+    {"ref": "cancellations#6", "points": 1, "action": "Space 410 ms", "heldOrOpen": "441", "after": "441", "tool": "Multi-Cut", "thenEnter": "551", "undoName": "mtkCutPoint"},
+    {"ref": "marking#1", "points": 2, "action": "shift-RMB center", "heldOrOpen": "441", "after": "441", "tool": "Multi-Cut", "thenEnter": "672", "undoName": "mtkCutPoint"},
+    {"ref": "marking#2", "points": 2, "action": "RMB center", "heldOrOpen": "672", "after": "672", "tool": "Multi-Cut", "thenEnter": "672", "undoName": "mtkCutPoint"},
+    {"ref": "marking#3", "points": 1, "action": "shift-RMB center", "heldOrOpen": "441", "after": "441", "tool": "Multi-Cut", "thenEnter": "441", "undoName": "mtkSlicePoint"},
+    {"ref": "marking#4", "points": 1, "action": "RMB center", "heldOrOpen": "551", "after": "551", "tool": "Multi-Cut", "thenEnter": "551", "undoName": "mtkCutPoint"},
+    {"ref": "ring#1", "points": 1, "action": "shift-RMB center", "heldOrOpen": "441", "after": "441", "tool": "Multi-Cut", "thenEnter": "551", "undoName": "mtkCutPoint"},
+    {"ref": "ring#2", "points": 1, "action": "shift-RMB center", "heldOrOpen": "441", "after": "441", "tool": "Multi-Cut", "thenEnter": "551", "undoName": "mtkCutPoint"},
+    {"ref": "ring#3", "points": 2, "action": "shift-RMB center", "heldOrOpen": "441", "after": "441", "tool": "Multi-Cut", "thenEnter": "672", "undoName": "mtkCutPoint"},
+    {"ref": "choose#1", "points": 1, "action": "Shift+RMB north", "heldOrOpen": "441", "after": "441", "tool": "Create Polygon", "undoName": "mtkSlicePoint"},
+    {"ref": "choose#2", "points": 2, "action": "Shift+RMB north", "heldOrOpen": "441", "after": "672", "tool": "Create Polygon", "undoName": "mtkSlicePoint"},
+    {"ref": "choose-edge#1", "points": 1, "action": "Shift+RMB north", "heldOrOpen": "441", "after": "551", "tool": "Create Polygon", "undoName": "mtkCutPoint"},
+    {"ref": "choose-edge#2", "points": 2, "action": "Shift+RMB north", "heldOrOpen": "441", "after": "672", "tool": "Create Polygon", "undoName": "mtkCutPoint"},
+    {"ref": "choose-edge#3", "points": 1, "action": "Shift+RMB north", "heldOrOpen": "441", "after": "551", "tool": "Create Polygon", "undoName": "mtkCutPoint"},
+    {"ref": "choose-edge#4", "points": 2, "action": "Shift+RMB north", "heldOrOpen": "441", "after": "672", "tool": "Create Polygon", "undoName": "mtkCutPoint"}
+  ],
+  "transformRows": [
+    {"ref": "toolbar#9", "held": "W", "released": "E", "command": "move -r 0.492027 -0.246014 0", "matrix": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.492027, -0.246014, 0.0, 1.0]},
+    {"ref": "toolbar#10", "held": "E", "released": "R", "command": "rotate -r -os -fo 0 72.208409 0", "matrix": [0.305556, 0.0, -0.952174, 0.0, 0.0, 1.0, 0.0, 0.0, 0.952174, 0.0, 0.305556, 0.0, 0.0, 0.0, 0.0, 1.0]},
+    {"ref": "toolbar#11", "held": "R", "released": "Q", "command": "scale -r 1.284072 1.284072 1.284072", "matrix": [1.284072, 0.0, 0.0, 0.0, 0.0, 1.284072, 0.0, 0.0, 0.0, 0.0, 1.284072, 0.0, 0.0, 0.0, 0.0, 1.0]}
+  ],
+  "limitations": [
+    "单点命中边界与切片命中有差异。完整记录中保留两次单点未拆边的标记菜单结果。",
+    "menu.json 保留十条完整记录。下一轮悬停未找到子菜单，单独的取消对照取自 cancellations.json。",
+    "Qt 合成输入不能证明实体外设或插件兼容性。该数据集不包含 AxisMeld 发布验收。"
+  ],
+  "sources": [
+    {"name": "toolbar.json", "rows": 11, "sha256": "91fa025ad06dfa2f1991bf3f4083a7573ea052411fdd8a5fd06bc667cd49a58d", "script": "case03.py", "scriptSha256": "f276972b4abc31c8cd69348095d141e6a45562b564c057222516f69fb055a06d", "batchComplete": true},
+    {"name": "menu.json", "rows": 10, "sha256": "f8c54a61418a9189d4477e370b0483ad0795cdac8f63d569dcb543670a06c429", "script": "case07.py", "scriptSha256": "18cacdda3648c75d0972b3ea57d8c3406bf70e7c2d236329a0857c21026d5232", "batchComplete": false},
+    {"name": "cancellations.json", "rows": 6, "sha256": "ddc20e0902b61921cbdbeedec9a4724b060be48bdb479cc5b98e1cc5a82b7285", "script": "case08.py", "scriptSha256": "3e5a03a516889ecb048623d685bd1102a6b3e1f6d5ef6d568b20d425465bc1dd", "batchComplete": true},
+    {"name": "marking.json", "rows": 4, "sha256": "4a927bc2993f57dbcc7a4532c8c39e8b46ceb5e6033465f517736b7edeca5186", "script": "case09.py", "scriptSha256": "4a27d88dd93bf36c9db42d1032b62aa2e4664c19218dae8f1c70d4efb322d3fa", "batchComplete": true},
+    {"name": "ring.json", "rows": 3, "sha256": "e2ab0641e57e84f506269d95ca293259badf98b161e5a8de3383a42cd3cd8ba4", "script": "case10.py", "scriptSha256": "5de89d6d49a06e1b63d6a6895b5146bd5a5282eaae6f1eb128c129341594bae1", "batchComplete": true},
+    {"name": "choose.json", "rows": 2, "sha256": "62cdbf61e613c5485e58b1643f0ef737e6b22baf149e1767a585b3b85a36095c", "script": "case11.py", "scriptSha256": "bcf7f6a3d4d3a0d80b25a827d1b12a9cdfc773f8ff13ca8e9883964ba7b14588", "batchComplete": true},
+    {"name": "choose-edge.json", "rows": 4, "sha256": "a5af60d555480b8e6dacb6a1a70933e9063fabe4ae8453fe3ae617a69d43cb54", "script": "case12.py", "scriptSha256": "fed14886d58e977dd17db778c035201c4681a4ce9a8e9b025c87a6dc5f680e31", "batchComplete": true}
+  ],
+  "supportingFiles": [
+    {"name": "runner.py", "sha256": "74704b03e28ca9e67f7e3e06a23e3314f7d2c4689532b3b19b5e451a87edcbc5"},
+    {"name": "basic.json", "sha256": "4709e9db6ebc7aa1fc4d37138227d3461e311541774fe7f2b623d55702f73305"},
+    {"name": "case01.py", "sha256": "0244eb87acb5b5c060452764b0eec857f351a4e8f05d4949a4304c2b0134e73d"},
+    {"name": "case05.py", "sha256": "d530b9ff81463377db6886d4305774ef23a58ac465dfd98de2418fe8700d9876"},
+    {"name": "case06.py", "sha256": "ea8cfb8ca1921c68bf5962563871cdc26ee45a197e3e4d92183b7319cd55127e"},
+    {"name": "ring0.png", "sha256": "7d9703e2b66868f4455937621a8f10904559a2065ef4a28ef21080f591a2d5ad"},
+    {"name": "choose-edge0.png", "sha256": "e293f834f53a028435a0860f425c1802a27e300bd53136ef88f0f308b277a5f3"},
+    {"name": "end07.json", "sha256": "1b78d59ea9d019364e67a1d985f57ffe915b715b7ea8a6db264f9e6c3d1aea80"}
+  ]
+}

@@ -13,12 +13,14 @@ import numpy as np
 sys.path.insert(0,str(Path(__file__).parent))
 from axismeld_hotbox_image_fixture import observed_menu_rectangles
 
-ART = Path(os.environ['AXISMELD_TEST_ARTIFACTS'])
 ROOT = Path(os.environ['AXISMELD_TEST_ROOT'])
+ART = Path(os.environ.get('AXISMELD_TEST_ARTIFACTS', ROOT))
 PHASE = os.environ.get('AXISMELD_TEST_SUITE','').removeprefix('menubar-')
 if PHASE not in {'actions','sets','layout'}: PHASE=os.environ.get('AXISMELD_MENUBAR_PHASE','all')
 bpy.context.preferences.use_preferences_save = False
 bpy.context.preferences.view.show_splash = False
+if PHASE == 'actions':
+    bpy.context.preferences.view.language = 'en_US'
 
 def settle(count=8):
     for _ in range(count): yield
@@ -108,10 +110,16 @@ def suite():
         event('MOUSEMOVE','NOTHING',*point)
         event('LEFTMOUSE','PRESS',*point);event('LEFTMOUSE','RELEASE',*point)
     def menu_path(labels,tag):
+        # Blender's native top bar now hosts Maya supplements. The full Create
+        # tree is also reachable without a viewport from Window > Maya Menu Sets.
+        roots = {'Create': ('Window', 'Maya Menu Sets', 'Modeling', 'Create'),
+                 'Edit': ('Edit', 'Maya Edit'), 'File': ('File', 'Maya File'),
+                 'Windows': ('Window', 'Maya Windows')}
+        labels = roots[labels[0]] + labels[1:]
         pixels=shot(tag+'-before')
         background=pixels.copy()
         scale=bpy.context.preferences.system.ui_scale
-        point=locate(pixels,labels[0],(95*scale,win.height-26*scale,win.width,win.height),prefer_left=True)
+        point=locate(pixels,labels[0],(0,win.height-26*scale,win.width,win.height),prefer_left=True)
         click(point);yield from settle(10)
         for index,label in enumerate(labels[1:]):
             pixels=shot(tag+'-'+str(index))
@@ -121,6 +129,7 @@ def suite():
             assert boxes,('No actual changed menu background',tag,label)
             print('ACTUAL_POPUP_BACKGROUNDS',tag,label,boxes,flush=True)
             point=locate(pixels,label,(0,0,win.width,win.height-26*scale),boxes)
+            background=pixels
             assert any(x0<point[0]<x1 and y0<point[1]<y1 for x0,y0,x1,y1 in boxes)
             if index==len(labels)-2:
                 if tag=='create-cube':
@@ -258,6 +267,8 @@ def suite():
     assert len(browsers)==1,'native Save As file browser did not open'
     browser_win,browser_area=browsers[0]
     target=ART/'native-menu-save.blend'
+    if target.exists():
+        target=ART/('native-menu-save-' + ROOT.name + '.blend')
     browser_area.spaces.active.params.directory=str(ART).encode()
     browser_area.spaces.active.params.filename=target.name
     browser_area.tag_redraw();yield from settle(10)

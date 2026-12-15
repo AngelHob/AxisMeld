@@ -9,6 +9,7 @@
 #include "RNA_define.hh"
 #include "RNA_enum_types.hh"
 #include "WM_api.hh"
+#include "WM_tool_handoff.hh"
 #include "WM_types.hh"
 
 #include "view3d_axismeld.hh"
@@ -223,11 +224,16 @@ std::string axismeld_hotbox_refresh(bContext *C)
 
 wmOperatorStatus axismeld_hotbox_dispatch(bContext *C, const char *command, int *r_file_token)
 {
-  if (!WM_operatortype_find("AXISMELD_OT_hotbox_dispatch", true)) {
+  wmOperatorType *target = WM_operatortype_find("AXISMELD_OT_hotbox_dispatch", true);
+  if (!target) {
     return OPERATOR_CANCELLED;
   }
   PointerRNA props = WM_operator_properties_create("AXISMELD_OT_hotbox_dispatch");
   RNA_string_set(&props, "command", command);
+  if (!WM_modal_tool_dispatch(C, target, &props)) {
+    WM_operator_properties_free(&props);
+    return OPERATOR_CANCELLED;
+  }
   if (r_file_token) {
     *r_file_token = 0;
     if (ELEM(std::string_view(command), "file.open", "file.save_as")) {
@@ -245,7 +251,8 @@ wmOperatorStatus axismeld_hotbox_dispatch(bContext *C, const char *command, int 
 
 wmOperatorStatus axismeld_hotbox_setting(bContext *C, const char *setting, const char *value)
 {
-  if (!WM_operatortype_find("AXISMELD_OT_hotbox_setting", true)) {
+  if (!WM_modal_tool_dispatch(C, nullptr, nullptr) ||
+      !WM_operatortype_find("AXISMELD_OT_hotbox_setting", true)) {
     return OPERATOR_CANCELLED;
   }
   PointerRNA props = WM_operator_properties_create("AXISMELD_OT_hotbox_setting");

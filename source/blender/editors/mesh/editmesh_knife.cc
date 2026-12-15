@@ -4297,10 +4297,20 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
   if (event->type == EVT_MODAL_MAP) {
     /* A snapped start point populates the vertex cache without cutting the mesh.
      * Manual confirmation and a tool switch must leave the same undo history. */
-    const bool empty_confirm = event->val == KNF_MODAL_CONFIRM &&
-                               STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
-                               !knife_has_cut_segment(kcd);
-    switch (empty_confirm ? KNF_MODAL_CANCEL : event->val) {
+    int action = event->val;
+    if (STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+      /* RMB ends the current operation, leaving the persistent knife tool active.
+       * Keep other bindings of NEW_CUT available for separate segments. */
+      if (action == KNF_MODAL_NEW_CUT && event->prev_type == RIGHTMOUSE &&
+          !event->modifier && knife_has_cut_segment(kcd))
+      {
+        action = KNF_MODAL_CONFIRM;
+      }
+      if (action == KNF_MODAL_CONFIRM && !knife_has_cut_segment(kcd)) {
+        action = KNF_MODAL_CANCEL;
+      }
+    }
+    switch (action) {
       case KNF_MODAL_CANCEL:
         /* finish */
         ED_region_tag_redraw(kcd->region);

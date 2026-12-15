@@ -83,8 +83,12 @@ static void gesture_modal_end(bContext *C, wmOperator *op)
 
 /* The gesture owns the preview, including operators wrapping the gesture modal.
  * Closing it through the outer modal also runs the caller's normal cleanup and undo. */
-static wmToolHandoff gesture_tool_handoff(wmOperator *op, int /*modal_action*/)
+static wmToolHandoff gesture_tool_handoff(wmOperator *op, int modal_action)
 {
+  /* Mouse gestures retain their own release, including outside the viewport. */
+  if (modal_action == WM_TOOL_BROWSE) {
+    return wmToolHandoff::Keep;
+  }
   const auto &gesture = *static_cast<const wmGesture *>(op->customdata);
   if (ELEM(gesture.type, WM_GESTURE_LASSO, WM_GESTURE_LINES)) {
     const int minimum = gesture.type == WM_GESTURE_LASSO ? 3 : 2;

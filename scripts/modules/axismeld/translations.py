@@ -28,6 +28,7 @@ TRANSLATIONS = {'zh_HANS': {(context, source): target
                             for context in ('*', 'Operator', 'AxisMeld')}}
 TRANSLATIONS['zh_HANS'].update(translations_blender.CONTEXTUAL_ZH_HANS)
 for _context, _labels in ((translations_maya.MENU_CONTEXT, translations_maya.MENU_LABELS),
+                          (translations_maya.WORKSPACE_CONTEXT, translations_maya.WORKSPACE_LABELS),
                           (translations_maya.TOOL_CONTEXT, translations_maya.TOOL_LABELS)):
     TRANSLATIONS['zh_HANS'].update({(_context, source): target for source, target in _labels.items()})
 

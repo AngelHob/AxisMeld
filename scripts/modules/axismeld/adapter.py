@@ -136,7 +136,7 @@ def available(context, command, *, source_id=None):
     return True, ''
 
 
-def is_tool_target(context, command):
+def is_tool_target(context, command, *, menu=False):
     """Preflight the same mode-specific destinations used by run(), without activating them."""
     from bl_ui.space_toolsystem_common import item_from_id
     if command in OBJECT_TOOLS:
@@ -144,8 +144,14 @@ def is_tool_target(context, command):
         return available(context, command)[0]
     if command in MODELING_SPECS:
         call = modeling_adapter.resolve(context, command)
-        if not call or call.operator != 'wm.tool_set_by_id':
+        if not call:
             return False
+        if call.operator != 'wm.tool_set_by_id':
+            # Explicit menu choices can start interactive edits (including native macros).
+            # Dialogs, view commands and immediate scene operations are not tool choices.
+            return bool(menu and call.invoke and call.undo and
+                        (call.operator.startswith(('mesh.', 'curve.', 'transform.')) or
+                         call.operator == 'object.duplicate_move') and available(context, command)[0])
         args = dict(call.kwargs)
         if args.get('as_fallback') or args.get('space_type', 'VIEW_3D') != 'VIEW_3D':
             return False

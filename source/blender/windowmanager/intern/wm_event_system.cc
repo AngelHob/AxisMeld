@@ -2546,10 +2546,33 @@ void WM_modal_tool_handoff_set(wmEventHandler_Op *handler, wmToolHandoffPolicy p
   handler->tool_handoff = policy;
 }
 
-/* Tools opt in on the target side, independently of the operator that is editing.
- * The getter checks the live tool registry and this keymap item's actual properties.
- * A matching layer/command with no tool target must still shadow lower bindings. */
-static bool wm_event_is_tool_binding(bContext *C, const wmEvent *event, bool modal_key)
+static wmOperator *wm_tool_edit(const wmEventHandler_Op *handler)
+{
+  if (!handler->op || handler->is_fileselect || handler->op->type->rna_ext.srna) {
+    return nullptr;
+  }
+  wmOperator *op = handler->op->opm ? handler->op->opm : handler->op;
+  return !op->type->rna_ext.srna && (op->type->flag & (OPTYPE_UNDO | OPTYPE_UNDO_GROUPED)) ?
+             op :
+             nullptr;
+}
+
+static bool wm_tool_target(wmOperatorType *ot, PointerRNA *properties, const bool modal_key)
+{
+  if (properties) {
+    PropertyRNA *prop = RNA_struct_find_property(properties, "axismeld_tool_target");
+    if (prop && RNA_property_type(prop) == PROP_BOOLEAN) {
+      return RNA_property_boolean_get(properties, prop);
+    }
+  }
+  /* Native interactive edits are valid destinations too. Keep the old modal keymap's
+   * axes, snap options and numeric shortcuts unless the destination is explicit. */
+  return !modal_key && ot && !ot->rna_ext.srna && ot->invoke && ot->modal &&
+         (ot->flag & OPTYPE_UNDO);
+}
+
+/* Use the winning live binding, including user overrides and higher priority layers. */
+static wmKeyMapItem *wm_tool_binding(bContext *C, const wmEvent *event)
 {
   wmWindowManager *wm = CTX_wm_manager(C);
   wmWindow *win = CTX_wm_window(C);
@@ -2558,24 +2581,56 @@ static bool wm_event_is_tool_binding(bContext *C, const wmEvent *event, bool mod
   ListBaseT<wmEventHandler> *layers[] = {
       &region->runtime->handlers, &area->handlers, &win->runtime->handlers};
   for (ListBaseT<wmEventHandler> *handlers : layers) {
-    wmKeyMapItem *item = WM_event_match_keymap_item_from_handlers(C, wm, win, handlers, event);
-    if (!item) {
-      continue;
+    if (wmKeyMapItem *item = WM_event_match_keymap_item_from_handlers(C, wm, win, handlers, event)) {
+      return item;
     }
-    if (!item->ptr) {
+  }
+  return nullptr;
+}
+
+static bool wm_tool_source(bContext *C, const wmEventHandler_Op *handler)
+{
+  ScrArea *area = CTX_wm_area(C);
+  return area && area->spacetype == SPACE_VIEW3D && area == handler->context.area &&
+         handler->context.region_type == RGN_TYPE_WINDOW && wm_tool_edit(handler) &&
+         STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_data_mode_enum(C) != CTX_MODE_EDIT_TEXT;
+}
+
+/* Let the UI browse tools without sending the pointer to the edit underneath.
+ * Only a real choice, after the button or menu has accepted it, can finish the edit. */
+bool WM_modal_tool_browse(bContext *C, const wmEventHandler_Op *handler, const wmEvent *event)
+{
+  ARegion *region = CTX_wm_region(C);
+  if (!region || !wm_tool_source(C, handler)) {
+    return false;
+  }
+  const bool toolbar = region->regiontype == RGN_TYPE_TOOLS;
+  const bool header = ELEM(region->regiontype, RGN_TYPE_HEADER, RGN_TYPE_TOOL_HEADER);
+  const bool menu = region == handler->context.region && event->val == KM_PRESS &&
+                    (ISKEYBOARD(event->type) || event->type == RIGHTMOUSE) &&
+                    !(event->flag & WM_EVENT_IS_REPEAT);
+  if (!menu && !((toolbar || header) && (ISMOUSE_MOTION(event->type) || event->type == LEFTMOUSE))) {
+    return false;
+  }
+  wmOperator *op = wm_tool_edit(handler);
+  if (handler->tool_handoff) {
+    const wmToolHandoff state = handler->tool_handoff(op, WM_TOOL_BROWSE);
+    if (ELEM(state, wmToolHandoff::Keep, wmToolHandoff::Consume)) {
       return false;
     }
-    PropertyRNA *prop = RNA_struct_find_property(item->ptr, "axismeld_tool_target");
-    if (prop && RNA_property_type(prop) == PROP_BOOLEAN) {
-      return RNA_property_boolean_get(item->ptr, prop);
-    }
-    /* A direct interactive edit can also start a new tool (e.g. Bevel or Knife).
-     * Do not steal the old tool's axis constraints, numeric options or snap keys. */
-    wmOperatorType *target = WM_operatortype_find(item->idname, true);
-    return !modal_key && target && !target->rna_ext.srna && target->invoke && target->modal &&
-           (target->flag & OPTYPE_UNDO);
   }
-  return false;
+  if (menu) {
+    wmKeyMapItem *item = wm_tool_binding(C, event);
+    PropertyRNA *prop = item && item->ptr ?
+                            RNA_struct_find_property(item->ptr, "axismeld_tool_menu") :
+                            nullptr;
+    return prop && RNA_property_type(prop) == PROP_BOOLEAN && RNA_property_boolean_get(item->ptr, prop);
+  }
+  if (header && event->type == LEFTMOUSE && event->val == KM_PRESS) {
+    const ui::Button *button = ui::but_find_mouse_over(region, event);
+    return button && ui::button_menutype_get(button);
+  }
+  return true;
 }
 
 /* Only the old edit sees the confirmation. The window queue never receives Enter.
@@ -2583,24 +2638,25 @@ static bool wm_event_is_tool_binding(bContext *C, const wmEvent *event, bool mod
 static wmToolHandoff wm_event_tool_handoff(bContext *C,
                                            const wmEventHandler_Op *handler,
                                            const wmEvent *event,
-                                           wmEvent &r_finish)
+                                           wmEvent &r_finish,
+                                           const bool chosen)
 {
-  wmOperator *op = handler->op->opm ? handler->op->opm : handler->op;
   using Action = wmToolHandoff;
-  if (!ISKEYBOARD(event->type) || event->val != KM_PRESS || (event->flag & WM_EVENT_IS_REPEAT) ||
-      ELEM(event->type, EVT_ESCKEY, EVT_RETKEY, EVT_PADENTER) ||
-      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || handler->is_fileselect ||
-      !(op->type->flag & (OPTYPE_UNDO | OPTYPE_UNDO_GROUPED)) ||
-      op->type->rna_ext.srna || handler->op->type->rna_ext.srna)
+  if (!chosen && (!ISKEYBOARD(event->type) || event->val != KM_PRESS ||
+                  (event->flag & WM_EVENT_IS_REPEAT) ||
+                  ELEM(event->type, EVT_ESCKEY, EVT_RETKEY, EVT_PADENTER)))
   {
     return Action::Keep;
   }
+  if (!wm_tool_source(C, handler)) {
+    return Action::Keep;
+  }
+  wmOperator *op = wm_tool_edit(handler);
   ScrArea *area = CTX_wm_area(C);
   ARegion *region = CTX_wm_region(C);
   const RegionView3D *rv3d = CTX_wm_region_view3d(C);
-  if (!area || area->spacetype != SPACE_VIEW3D || !region || region->regiontype != RGN_TYPE_WINDOW ||
-      !rv3d || (rv3d->rflag & RV3D_NAVIGATING) || CTX_data_mode_enum(C) == CTX_MODE_EDIT_TEXT ||
-      BKE_area_find_region_xy(area, RGN_TYPE_ANY, event->xy) != region)
+  if (!rv3d || (rv3d->rflag & RV3D_NAVIGATING) ||
+      (!chosen && BKE_area_find_region_xy(area, RGN_TYPE_ANY, event->xy) != region))
   {
     return Action::Keep;
   }
@@ -2608,9 +2664,15 @@ static wmToolHandoff wm_event_tool_handoff(bContext *C,
   wmKeyMap *map = op->type->modalkeymap ?
                       WM_keymap_active(CTX_wm_manager(C), op->type->modalkeymap) :
                       nullptr;
-  const wmKeyMapItem *mapped = map ? wm_eventmatch_modal_keymap_items(map, op, event) : nullptr;
-  if (!wm_event_is_tool_binding(C, event, mapped != nullptr)) {
-    return Action::Keep;
+  const wmKeyMapItem *mapped = !chosen && map ? wm_eventmatch_modal_keymap_items(map, op, event) :
+                                                nullptr;
+  if (!chosen) {
+    wmKeyMapItem *item = wm_tool_binding(C, event);
+    if (!item || !item->ptr ||
+        !wm_tool_target(WM_operatortype_find(item->idname, true), item->ptr, mapped != nullptr))
+    {
+      return Action::Keep;
+    }
   }
   const Action action = handler->tool_handoff ?
                             handler->tool_handoff(op, mapped ? mapped->propvalue : -1) :
@@ -2795,7 +2857,8 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
                                                    wmEventHandler *handler_base,
                                                    wmEvent *event,
                                                    PointerRNA *properties,
-                                                   const char *kmi_idname)
+                                                   const char *kmi_idname,
+                                                   bool *r_completed = nullptr)
 {
   wmOperatorStatus retval = OPERATOR_PASS_THROUGH;
 
@@ -2824,7 +2887,13 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
       wm_region_mouse_co(C, event);
 
       wmEvent finish;
-      const wmToolHandoff handoff = wm_event_tool_handoff(C, handler, event, finish);
+      const wmToolHandoff handoff = wm_event_tool_handoff(
+          C, handler, event, finish, r_completed != nullptr);
+      if (r_completed && ELEM(handoff, wmToolHandoff::Keep, wmToolHandoff::Consume)) {
+        CTX_wm_area_set(C, area);
+        CTX_wm_region_set(C, region);
+        return WM_HANDLER_BREAK;
+      }
       wmEvent_ModalMapStore event_backup{};
       if (handoff == wmToolHandoff::Keep) {
         wm_event_modalkeymap_begin(C, op, event, &event_backup);
@@ -2863,6 +2932,9 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
           if ((retval & OPERATOR_FINISHED) ||
               ((retval & OPERATOR_CANCELLED) && handoff == wmToolHandoff::Discard))
           {
+            if (r_completed) {
+              *r_completed = true;
+            }
             retval |= OPERATOR_PASS_THROUGH;
           }
           else {
@@ -2921,8 +2993,13 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
         if (retval & (OPERATOR_CANCELLED | OPERATOR_FINISHED)) {
           WM_cursor_grab_disable(CTX_wm_window(C), nullptr);
 
-          BLI_remlink(handlers, handler);
-          wm_event_free_handler(&handler->head);
+          if (r_completed) {
+            handler->head.flag |= WM_HANDLER_DO_FREE;
+          }
+          else {
+            BLI_remlink(handlers, handler);
+            wm_event_free_handler(&handler->head);
+          }
 
           /* Prevent silly errors from operator users. */
           // retval &= ~OPERATOR_PASS_THROUGH;
@@ -3012,6 +3089,52 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
   }
 
   return WM_HANDLER_BREAK;
+}
+
+/* Called from the chosen UI action, never while drawing, polling or opening a menu.
+ * A menu may itself be a modal handler. Leave the retired node for the outer loop. */
+bool WM_modal_tool_dispatch(bContext *C, wmOperatorType *target, PointerRNA *properties)
+{
+  wmWindow *win = CTX_wm_window(C);
+  if (!win || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+    return true;
+  }
+  auto &handlers = win->runtime->modalhandlers;
+  for (wmEventHandler &base : handlers) {
+    if (base.type != WM_HANDLER_TYPE_OP || (base.flag & WM_HANDLER_DO_FREE)) {
+      continue;
+    }
+    auto *handler = reinterpret_cast<wmEventHandler_Op *>(&base);
+    if (!wm_tool_source(C, handler)) {
+      continue;
+    }
+    ARegion *region = CTX_wm_region(C);
+    ScrArea *area = CTX_wm_area(C);
+    if (!target || !handler->context.region ||
+        BLI_findindex(&area->regionbase, handler->context.region) == -1 ||
+        (region && region->regiontype == RGN_TYPE_WINDOW && region != handler->context.region))
+    {
+      return false;
+    }
+    CTX_wm_region_set(C, handler->context.region);
+    bool completed = false;
+    const RegionView3D *rv3d = CTX_wm_region_view3d(C);
+    if (rv3d && !(rv3d->rflag & RV3D_NAVIGATING) && wm_tool_target(target, properties, false) &&
+        WM_operator_poll(C, target))
+    {
+      wmEvent event = *win->runtime->eventstate;
+      event.type = EVT_RETKEY;
+      event.val = KM_PRESS;
+      wm_handler_operator_call(C, &handlers, &base, &event, nullptr, nullptr, &completed);
+    }
+    if (CTX_wm_window(C) != win) {
+      return false;
+    }
+    CTX_wm_area_set(C, area);
+    CTX_wm_region_set(C, region);
+    return completed;
+  }
+  return true;
 }
 
 static void wm_operator_free_for_fileselect(wmOperator *file_operator)
@@ -3712,6 +3835,12 @@ static eHandlerActionFlag wm_handlers_do_intern(bContext *C,
     {
       /* In advance to avoid access to freed event on window close. */
       const bool always_pass = wm_event_always_pass(event);
+
+      if (handler_base->type == WM_HANDLER_TYPE_OP &&
+          WM_modal_tool_browse(C, reinterpret_cast<wmEventHandler_Op *>(handler_base), event))
+      {
+        continue;
+      }
 
       /* Modal+blocking handler_base. */
       if (handler_base->flag & WM_HANDLER_BLOCKING) {
@@ -4664,6 +4793,18 @@ void wm_event_do_handlers(bContext *C)
 
       if (event_queue_check_drag_prev && (win.event_queue_check_drag == false)) {
         wm_region_tag_draw_on_gizmo_delay_refresh_for_tweak(&win);
+      }
+
+      /* A nested tool choice may have retired the next handler in the modal list.
+       * The new modal can consume all subsequent events, so don't wait for an
+       * event to reach that node. No dispatch iterator is using it here. */
+      for (wmEventHandler &base : win.runtime->modalhandlers.items_mutable()) {
+        if ((base.flag & WM_HANDLER_DO_FREE) && base.type == WM_HANDLER_TYPE_OP &&
+            !reinterpret_cast<wmEventHandler_Op &>(base).op)
+        {
+          BLI_remlink(&win.runtime->modalhandlers, &base);
+          wm_event_free_handler(&base);
+        }
       }
 
       /* Update previous mouse position for following events to use. */

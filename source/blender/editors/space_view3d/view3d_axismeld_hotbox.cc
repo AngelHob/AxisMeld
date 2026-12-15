@@ -33,6 +33,7 @@
 #include "GPU_state.hh"
 #include "UI_resources.hh"
 #include "WM_api.hh"
+#include "WM_tool_handoff.hh"
 #include "WM_types.hh"
 #include "WM_toolsystem.hh"
 #include "view3d_axismeld.hh"
@@ -1238,6 +1239,15 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   }
   wmWindow *window = CTX_wm_window(C);
   for (const wmEventHandler &handler : window->runtime->modalhandlers) {
+    if (handler.flag & WM_HANDLER_DO_FREE) {
+      continue;
+    }
+    if (handler.type == WM_HANDLER_TYPE_OP &&
+        (tool_root.empty() || (modeling && !object_modeling) || (direct_context && !conversion)) &&
+        WM_modal_tool_browse(C, reinterpret_cast<const wmEventHandler_Op *>(&handler), event))
+    {
+      continue;
+    }
     if (!tool_root.empty() && handler.type == WM_HANDLER_TYPE_OP &&
         axismeld_hotbox_guard_allows_tool_session(
             reinterpret_cast<const wmEventHandler_Op &>(handler).op, event->type))
@@ -1294,6 +1304,10 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
     }
   }
   EditPreselection edit_target;
+  if (modeling && (object_modeling || !selected_modeling_context(C, tool_root)) &&
+      !WM_modal_tool_dispatch(C, nullptr, nullptr)) {
+    return OPERATOR_CANCELLED;
+  }
   if (modeling && !object_modeling && !selected_modeling_context(C, tool_root)) {
     if (!ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE, RIGHTMOUSE) ||
         !capture_edit_target(C, event, modeling_root_domain(tool_root), edit_target) ||

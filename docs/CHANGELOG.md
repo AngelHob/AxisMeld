@@ -1,5 +1,12 @@
 # AxisMeld 修改日志
 
+## 2026-12-15 · 工具栏、热盒和菜单切换
+
+- [使用说明](development/2026-12-15-windows-pilot.md) · [交互规则](development/2026-12-15-unified-tools.md)。在同一 3D 视窗中，工具栏松开、标题栏选中命令、热盒选定工具与键盘切换共用原编辑的确认与撤销。空菜单、移出取消和灰项保留待确认预览。多切割已落段时右键提交，Esc 取消，仍使用 Blender 的几何实现。
+- [界面和简中](development/2026-12-15-unified-ui.md)。补 F4 物体与姿态动画、运动路径的原生入口。校对菜单集、子菜单和编辑器提示。保留 Blender 编辑器、工作区布局、原生菜单和页签。
+- [输入](development/2026-12-15-unified-input.md)。按实际合并的键图检查插件冲突、用户重绑与禁用，覆盖雕刻和绘制。重命名、失焦和跨窗松开保持原有操作边界。
+- 已对照 Maya 2026.2 实测工具栏、菜单、右键和取消。通过连续切割与挤出的分步撤销、重做，449 项 Python、152 项原生检查和 31 项后台 RNA。新增 UT-01～15 均留作人工验收，原有标记不变。
+
 ## 2026-12-15 · 松开手柄后切换工具
 
 - [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-drag-keys-preview) · [验收记录](compatibility/2026-12-15-drag-keys-acceptance.md) · [源码与校验值](compatibility/2026-12-15-drag-keys-preview-snapshot.json)。新版通过 440 项 Python、152 项原生、31 项后台 RNA 及 17 组窗口检查。公开回读复测 5 组窗口事件和定时恢复。

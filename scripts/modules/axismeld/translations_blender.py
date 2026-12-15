@@ -9,6 +9,7 @@ contexts preserve tracking speeds, equalizer sections and keymap event meanings.
 """
 
 ZH_HANS = {
+    'Replace Action...': '替换动作…',
     'Clear Importer': '清除导入器',
     'Reload Importer': '重新加载导入器',
     'Make Importer Local': '将导入器本地化',

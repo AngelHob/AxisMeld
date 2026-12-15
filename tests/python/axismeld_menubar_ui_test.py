@@ -33,7 +33,7 @@ def load_ui():
     bpy = types.ModuleType('bpy')
     bpy.types = types.SimpleNamespace(Menu=type('Menu', (), {}), Operator=type('Operator', (), {}), WindowManager=type('WindowManager', (), {}))
     props = types.ModuleType('bpy.props')
-    props.StringProperty = props.EnumProperty = lambda **kw: kw
+    props.BoolProperty = props.StringProperty = props.EnumProperty = lambda **kw: kw
     nodes = [{'id':'common.file','kind':'menu','label':'File','children':[
         {'id':'new','kind':'command','label':'New','command':'new'},
         {'id':'missing','kind':'disabled','label':'Unavailable','reason':'No adapter', 'options':{'id':'missing.options','kind':'disabled','label':'Options'}},

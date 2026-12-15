@@ -8,6 +8,59 @@ whose Maya usage differs from the existing UI translation.
 
 MENU_CONTEXT = 'AxisMeld Maya'
 TOOL_CONTEXT = 'AxisMeld Maya Tool'
+WORKSPACE_CONTEXT = 'AxisMeld Maya Workspace'
+
+# Maya workspace menus only. In particular Key is not a keyboard key, and
+# Stereo belongs to rendering, not audio. Native editor names stay distinct.
+WORKSPACE_LABELS = {
+    '3D Cut and Sew UV Tool': '3D 切割和缝合 UV 工具',
+    '3D Grab UV Tool': '3D 抓取 UV 工具',
+    'Add Influence': '添加影响物',
+    'Camera-based': '基于摄影机',
+    'Channel Box / Layer Editor': '通道盒/层编辑器',
+    'Control': '控制',
+    'Controls': '控制',
+    'Cut UV Edges': '切割 UV 边',
+    'Cut/Sew': '切割/缝合',
+    'Deform': '变形',
+    'Dope Sheet': '摄影表',
+    'Edit Influences': '编辑影响物',
+    'General Editors': '常规编辑器',
+    'Ghost': '重影',
+    'Go to Bind Pose': '转到绑定姿势',
+    'Graph Editor': '曲线图编辑器',
+    'Interactive Bind Skin': '交互式绑定蒙皮',
+    'Key': '关键帧',
+    'Lighting/Shading': '照明/着色',
+    'Merge UVs': '合并 UV',
+    'Next Key': '下一关键帧',
+    'Normal-Based': '基于法线',
+    'Normalize Weights': '归一化权重',
+    'nParticles': 'nParticle',
+    'Orient Joint': '确定关节方向',
+    'Playback': '播放',
+    'Playback Looping': '播放循环',
+    'Prev Key': '上一关键帧',
+    'Remove Influence': '移除影响物',
+    'Remove Unused Influences': '移除未使用的影响物',
+    'Reroot Skeleton': '重定骨架根',
+    'Set': '集',
+    'Set Driven Key': '设定受驱动关键帧',
+    'Set Key on Animated': '设置动画关键帧',
+    'Set Key on Rotate': '设置旋转关键帧',
+    'Set Key on Scale': '设置缩放关键帧',
+    'Set Key on Translate': '设置平移关键帧',
+    'Settings/Preferences': '设置/首选项',
+    'Snap Keys': '捕捉关键帧',
+    'Split UVs': '分割 UV',
+    'Stereo': '立体',
+    'Surfaces': '曲面',
+    'Texturing': '纹理',
+    'UI Elements': 'UI 元素',
+    'Unbind Skin': '取消绑定蒙皮',
+    'UV Editor': 'UV 编辑器',
+    'Viewport': '视口',
+}
 
 # Parent is a coordinate system in W/R, but an operation in the Edit menu.
 TOOL_LABELS = {

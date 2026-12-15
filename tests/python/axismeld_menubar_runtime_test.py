@@ -56,6 +56,36 @@ class RuntimeTest(unittest.TestCase):
                       patch.object(axismeld,'menubar_actions',actions,create=True)]
         for item in self.patches:item.start();self.addCleanup(item.stop)
     def token(self):return self.runtime.source_token(self.ctx)
+    def test_tool_target_uses_exact_draw_source_and_rejects_stale_or_non_tools(self):
+        calls = []
+        def is_tool_target(ctx, key, *, menu):
+            self.assertTrue(menu)
+            calls.append((ctx.area, ctx.region, key))
+            return self.allowed and key in {'mesh.test', 'transform.move'}
+        token = self.token()
+        other = area()
+        self.screen.areas.append(other)
+        self.ctx.area, self.ctx.region = other, other.regions[0]
+        check = self.runtime.is_tool_target
+        with patch.object(axismeld, 'adapter', NS(is_tool_target=is_tool_target), create=True):
+            for key in ('mesh.test', 'transform.move'):
+                self.assertTrue(check(self.ctx, 'command', key, token))
+                self.assertEqual(calls[-1], (self.viewport, self.viewport.regions[0], key))
+                self.assertIs(self.ctx.area, other)
+                self.assertIs(self.ctx.region, other.regions[0])
+            self.assertFalse(check(self.ctx, 'command', 'selection.clear', token))
+            self.allowed = False
+            self.assertFalse(check(self.ctx, 'command', 'mesh.test', token))
+            self.allowed = True
+            calls.clear()
+            for kind, key, source in [('disabled', 'mesh.test', token), ('action', 'editor.outliner', token),
+                                      ('command', 'unknown', token), ('command', 'mesh.test', ''),
+                                      ('command', 'mesh.test', '{}')]:
+                self.assertFalse(check(self.ctx, kind, key, source))
+            self.screen.areas.remove(self.viewport)
+            self.assertFalse(check(self.ctx, 'command', 'mesh.test', token))
+        self.assertEqual(calls, [])
+        self.assertEqual(self.runs, [])
     def test_current_window_only_and_largest_fallback(self):
         huge=area(width=2000,height=2000)
         self.ctx.window_manager.windows.append(Item(screen=Item(areas=[huge]),scene=self.scene))

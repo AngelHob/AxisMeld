@@ -294,6 +294,42 @@ class KeymapTest(unittest.TestCase):
 
 
 class AddonConflictTest(unittest.TestCase):
+    def test_view_wide_menu_and_panel_shortcuts_reach_sculpt_and_paint(self):
+        for name in ('Sculpt', 'Sculpt Curves', 'Image Paint', 'Vertex Paint', 'Weight Paint',
+                     'Paint Curve', 'Grease Pencil Sculpt Mode', '3D View Tool: Sculpt, Box Mask',
+                     '3D View Tool: Paint Grease Pencil, Draw', 'Pose', 'Armature', 'Curve', 'Lattice'):
+            for event, command in (({'type': 'F3'}, 'view.menu_set_rigging'),
+                                   ({'type': 'SPACE', 'shift': True}, 'view.maximize_panel')):
+                with self.subTest(name=name, event=event):
+                    self.assertEqual(addon_conflicts(self.addon(name, event), baseline_bindings()),
+                                     [f'Addon {name}: addon.example overlaps {command}'])
+
+    def test_mode_and_tool_maps_do_not_gain_unrelated_commands(self):
+        for name in ('Sculpt', 'Weight Paint', '3D View Tool: Sculpt, Box Mask',
+                     '3D View Tool: Edit Armature, Roll', 'Grease Pencil Draw Mode'):
+            for key in ('W', 'A', 'SPACE', 'F'):
+                with self.subTest(name=name, key=key):
+                    self.assertFalse(addon_conflicts(self.addon(name, {'type': key}), baseline_bindings()))
+        for name in ('Curve', 'Lattice'):
+            self.assertEqual(addon_conflicts(self.addon(name, {'type': 'SPACE'}), baseline_bindings()),
+                             [f'Addon {name}: addon.example overlaps hotbox.open'])
+        self.assertFalse(addon_conflicts(self.addon('3D View Tool: Edit Mesh, Bevel', {'type': 'P'}),
+                                         baseline_bindings()))
+
+    def test_conflicts_follow_the_actual_event_and_content_region(self):
+        for attrs in ({'region_type': 'HEADER'}, {'space_type': 'IMAGE_EDITOR'}, {'is_modal': True}):
+            addon = self.addon('3D View', {'type': 'F3'})
+            vars(addon.keymaps[0]).update(attrs)
+            self.assertFalse(addon_conflicts(addon, baseline_bindings()))
+        for event in ({'type': 'F3', 'value': 'RELEASE'}, {'type': 'F3', 'hyper': True}):
+            self.assertFalse(addon_conflicts(self.addon('Object Mode', event), baseline_bindings()))
+        addon = self.addon('Sculpt', {'type': 'F16', 'value': 'ANY'})
+        bindings = dict(baseline_bindings(), **{'view.menu_set_rigging': {'type': 'F16', 'value': 'PRESS'}})
+        self.assertEqual(addon_conflicts(addon, bindings),
+                         ['Addon Sculpt: addon.example overlaps view.menu_set_rigging'])
+        addon.keymaps[0].keymap_items[0].active = False
+        self.assertFalse(addon_conflicts(addon, bindings))
+
     def test_panel_shortcuts_report_overlapping_view_maps_only(self):
         for name in ('3D View Generic', '3D View', 'Object Mode', 'Mesh', 'Armature', 'Pose', 'Curve', 'Lattice'):
             item = self.addon(name, {'type': 'SPACE', 'shift': True})
