@@ -3948,6 +3948,22 @@
       "isNew": false
     },
     {
+      "id": "MS-06",
+      "title": "检查五项菜单集的键位名称、改绑与禁用",
+      "group": "菜单 · Preferences → Keymap 键位设置",
+      "steps": [
+        "在独立测试配置启用 AxisMeld Maya 2026 键位，在首选项的键位设置中找到 3D View 下的五个 Menu Set 命令，分别核对名称和默认按键。",
+        "将 Animation Menu Set 的 F4 临时改到一个无冲突的按键。按 F2 切到建模，试按原来的 F4，再按新键切到动画。禁用该条目，再按 F2 和新键。最后恢复原绑定并测试 F4。"
+      ],
+      "expected": [
+        "五条命令能按各自菜单集辨认，默认依次为 F2～F6。改绑后只有新键触发该项，禁用后新键不再切换菜单集。",
+        "恢复后 F4 可再次切到动画，其余四项和其他编辑器的快捷键不受影响。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
       "id": "G-02",
       "title": "W/E/R经过World/Object按钮后继续水平向外滑出很远，再松LMB",
       "group": "通用 · Q/W/E/R 工具热盒交互",
@@ -5695,6 +5711,22 @@
       "isNew": true
     },
     {
+      "id": "MS-04",
+      "title": "从原生菜单使用旧视角命令，并检查 F1 和修饰组合",
+      "group": "通用 · 跨入口操作与回归",
+      "steps": [
+        "在带相机的临时场景启用 Maya 键位。单按 F2～F5，确认视角保持。随后从 View → Viewpoint 分别选择 Right、Top、Camera，退出相机视图后从 View → Navigation 选择 Orbit Opposite。",
+        "在视窗内单按 F1，再分别按 Ctrl+F1、Ctrl+F2 和 Ctrl+F3。"
+      ],
+      "expected": [
+        "右视、顶视、相机和反向环绕仍可从原生菜单执行。反向环绕转到相对的视角。",
+        "F1、Ctrl+F1、Ctrl+F2、Ctrl+F3 依次切到前、后、左、底视图，均不切换菜单集。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
       "id": "S-06",
       "title": "重载个人配置或重启预览程序，确认外观/改键",
       "group": "通用 · 改键、配置与输入隔离",
@@ -5840,6 +5872,22 @@
       "superseded": false,
       "maintainerStatus": "pending",
       "isNew": false
+    },
+    {
+      "id": "MS-05",
+      "title": "检查图像编辑器、文件浏览器和默认 Blender 键位",
+      "group": "通用 · 改键、配置与输入隔离",
+      "steps": [
+        "在 Maya 键位下打开一张测试图像，将指针放在图像编辑器内，依次单按 F2、F3、F4。再在文件浏览器中选中一个临时文件，按 F2 后立即按 Esc。",
+        "切到默认 Blender 键位，在 3D 视窗按 F3、F4，分别查看后按 Esc 取消。最后恢复测试前的键位。"
+      ],
+      "expected": [
+        "图像显示比例依次变为 50%、25%、12.5%。文件浏览器仍可进入重命名，取消后文件名不变。这些操作不切换 3D 视窗菜单集。",
+        "默认 Blender 键位保留 F3 菜单搜索和 F4 文件菜单，均不触发 Maya 菜单集。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
     },
     {
       "id": "MB-17",
@@ -6009,7 +6057,23 @@
       ],
       "expected": [
         "视窗菜单位于视图菜单的面板显隐组末尾。默认单选 Maya，切换后只有当前项选中，另一套菜单可随时切回。",
-        "同一会话的相关视窗同步，Layout 与其他编辑器不增加开关。全局菜单和工作区标签仍可用。切换时模式、选区、键位和布局不变，新会话默认 Maya。"
+        "同一会话的相关视窗同步。跟随工作区时 Layout 不增加开关。显式切换后，Layout 也能从同一入口切回 Maya。其他编辑器保持原状。全局菜单和工作区标签仍可用。切换时模式、选区、键位和布局不变，新会话默认 Maya。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "MS-03",
+      "title": "手动选择菜单集、恢复跟随工作区或切回原生菜单",
+      "group": "通用 · 全局栏与工作区",
+      "steps": [
+        "在新会话启用 Maya 键位，进入 Layout。先查看默认标题栏，单按 F4，再打开 View → Viewport Menus（视图 → 视窗菜单），依次手动选择 FX、Rendering、Blender。",
+        "观察同一会话的另一个 3D 视窗。再选 Maya，查看 Layout、Modeling 和 Rigging。英文和简中各试一次，重启后复查默认状态。"
+      ],
+      "expected": [
+        "Layout 首次显式选集前保留原生布局。F4 选中动画，手选项与相应功能键的效果一致，相关视窗同步更新。选择 Blender 恢复当前模式原有菜单。",
+        "选择 Maya 恢复跟随各自工作区的菜单，Layout 回到原生布局。菜单选择在会话结束后不保留，个人键位不变。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -6284,6 +6348,38 @@
       "isNew": false
     },
     {
+      "id": "MS-01",
+      "title": "在 3D 视窗用 F2～F6 切换菜单集并重复按键",
+      "group": "通用 · Maya 菜单集与层级",
+      "steps": [
+        "在临时场景启用 AxisMeld Maya 2026 键位，保持 Layout 工作区。把指针放在 3D 视窗中间，依次单按 F2、F3、F4、F5、F6。每次重复按同一键，再展开一项菜单查看后按 Esc。",
+        "依次查找 Mesh Tools、Skeleton、Playback、nParticles、Lighting/Shading。核对顶部 File、Edit、Render、Window、Help 和 Window → Maya Menu Sets。"
+      ],
+      "expected": [
+        "视窗菜单依次切到 Modeling（建模）、Rigging（绑定）、Animation（动画）、FX（特效）、Rendering（渲染）。每组对应的入口均能展开，重按不会叠加菜单或切回上一个集合。",
+        "当前工作区、视角和布局不变。顶部全局菜单仍可用，未适配命令与参数格保持灰显。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "MS-07",
+      "title": "切换菜单时保留编辑状态、活动工具和撤销顺序",
+      "group": "通用 · Maya 菜单集与层级",
+      "steps": [
+        "启用 AxisMeld Maya 2026 键位，在临时网格的编辑模式选中部分顶点，用移动工具作一次明显的位移并确认。记下选区、工具、视角、轴向和当前工作区。",
+        "不再操作网格，依次按 F3、F4、F5、F6、F2，查看标题栏变化。按一次撤销。"
+      ],
+      "expected": [
+        "各次切换均保留编辑模式、选区、几何、活动工具、轴向和视角，工作区与分屏布局保持原样。",
+        "一次撤销即可撤销先前的顶点位移，切换菜单没有插入额外撤销步骤。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
       "id": "MT-30",
       "title": "核对File最近记录、Windows工作区、相机/材质/UV集以及Show→Isolate Select→Bookmarks",
       "group": "通用 · 动态菜单与场景数据",
@@ -6350,6 +6446,22 @@
       "expected": [
         "Blender 模式依次恢复 Armature、Pose、Weights 的原始菜单位置与内容。原先可用的原生子菜单和插件入口仍可打开。",
         "切回 Maya 时回到 Skeleton 和 Skin 分组，同一项不重复。切换菜单不会改变骨骼、姿态、权重、当前模式或选区。"
+      ],
+      "superseded": false,
+      "maintainerStatus": "pending",
+      "isNew": true
+    },
+    {
+      "id": "MS-02",
+      "title": "对照 F3 的六个绑定菜单和跟随工作区时的两个常用菜单",
+      "group": "通用 · Rigging 菜单与灰项",
+      "steps": [
+        "启用 AxisMeld Maya 2026 键位，在 Rigging 工作区从“视图 → 视窗菜单”选 Maya，查看标题栏。把鼠标移回 3D 视窗按 F3，逐个展开绑定菜单。",
+        "在临时骨架的编辑和姿态模式、临时网格的权重绘制模式检查相应原生入口。再从“视图 → 视窗菜单”选 Maya。"
+      ],
+      "expected": [
+        "跟随工作区时显示 Skeleton 和 Skin 两个常用绑定菜单。按 F3 后显示 Skeleton、Skin、Deform、Constrain、Control、Bifrost Rigging。",
+        "对应模式下仍能找到 Edit Bones、Pose 和 Weights。再选 Maya 就恢复跟随工作区的两个常用绑定菜单，不改变选区或模式。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
