@@ -5,7 +5,12 @@
 Names of user objects, bones, paths and feature-set authors are not catalog keys.
 """
 
-ZH_HANS = {'Blender Object Properties': 'Blender 对象属性',
+ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ 'Maya Shelf': 'Maya 工具架',
+ 'Edit Shelf': '编辑工具架',
+ 'Add to Shelf': '添加到工具架',
+ 'Open Blender Editor': '打开 Blender 编辑器',
+ 'Blender Object Properties': 'Blender 对象属性',
  'Channel Box': '通道盒',
  'Layer Editor': '层编辑器',
  'Modeling Toolkit': '建模工具箱',

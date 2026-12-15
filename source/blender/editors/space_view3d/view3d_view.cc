@@ -891,6 +891,7 @@ static bool view3d_localview_init(const Depsgraph *depsgraph,
                                   ViewLayer *view_layer,
                                   ScrArea *area,
                                   const bool frame_selected,
+                                  const bool allow_empty,
                                   const int smooth_viewtx,
                                   ReportList *reports)
 {
@@ -945,8 +946,14 @@ static bool view3d_localview_init(const Depsgraph *depsgraph,
       }
     }
 
-    sub_v3_v3v3(box, max, min);
-    size = std::max({box[0], box[1], box[2]});
+    if (changed) {
+      sub_v3_v3v3(box, max, min);
+      size = std::max({box[0], box[1], box[2]});
+    }
+    else if (allow_empty && !frame_selected) {
+      /* A blank isolation set still owns its own view bit. Never frame empty bounds. */
+      changed = true;
+    }
   }
 
   if (changed == false) {
@@ -1168,6 +1175,7 @@ static wmOperatorStatus localview_exec(bContext *C, wmOperator *op)
                                     view_layer,
                                     area,
                                     frame_selected,
+                                    RNA_boolean_get(op->ptr, "allow_empty"),
                                     smooth_viewtx,
                                     op->reports);
   }
@@ -1209,6 +1217,12 @@ void VIEW3D_OT_localview(wmOperatorType *ot)
                   true,
                   "Frame Selected",
                   "Move the view to frame the selected objects");
+  RNA_def_property_flag(RNA_def_boolean(ot->srna,
+                                        "allow_empty",
+                                        false,
+                                        "Allow Empty View",
+                                        "Enter without a selection when framing is disabled"),
+                        PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 static wmOperatorStatus localview_remove_from_exec(bContext *C, wmOperator *op)

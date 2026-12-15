@@ -330,8 +330,8 @@ def viewport_events(win):
 
     def toolbar(row, target):
         if row is None:
-            # Rotate in the default Poly Modeling shelf above the viewport.
-            x = round(852 * scale)
+            # Rotate belongs to the toolbox. Exercise a real personal shortcut at slot zero.
+            x = round(56 * scale)
             y = view.y + view.height + round(24 * scale)
         else:
             # Four contiguous buttons, with a 1.55 UI row height.
@@ -387,6 +387,8 @@ def viewport_events(win):
     before = state()
     with bpy.context.temp_override(window=win, area=view, region=content):
         bpy.ops.ed.undo_push(message='Maya workspace selected quad')
+    assert bpy.ops.axismeld.shelf_drop(key='rotate', index=0) == {'FINISHED'}
+    yield from settle()
     for row, target in ((3, 'move'), (None, 'rotate')):
         yield from at(0, 0)
         yield from tap('X', ctrl=True, shift=True)

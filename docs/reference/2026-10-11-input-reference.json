@@ -78,6 +78,19 @@
   },
   "maya_actions": [
     {
+      "commands": ["display.isolate"],
+      "identity": "ToggleIsolateSelect",
+      "inputs": [
+        {
+          "input": "Ctrl+1",
+          "event": {"type": "ONE", "value": "PRESS", "ctrl": true},
+          "release": "",
+          "source": ["hotkeys:380", "named-commands:391", "runtime:20124", "runtime:20134"]
+        }
+      ],
+      "notes": "Maya toggles Isolate Select in the focused model panel. AxisMeld uses Blender Local View, which isolates whole objects in Edit Mode. The Maya UV Editor handles Ctrl+1 separately."
+    },
+    {
       "commands": ["view.maximize_panel"],
       "identity": "ToggleZoomInMode",
       "inputs": [

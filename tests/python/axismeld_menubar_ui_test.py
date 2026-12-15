@@ -56,7 +56,9 @@ def load_ui():
     commands = types.ModuleType('axismeld.commands'); commands.PRESET_NAME = 'AxisMeld_Maya_2026'
     translations = types.ModuleType('axismeld.translations')
     translations.iface = translations.tip = lambda text, context='*': text
-    package = types.ModuleType('axismeld'); package.__path__ = []
+    # Use the checkout's workflow modules and mock only Blender-facing adapters.
+    package = types.ModuleType('axismeld')
+    package.__path__ = [str(ROOT / 'scripts/modules/axismeld')]
     modules = {'blf':blf,'bpy':bpy,'bpy.types':bpy.types,'bpy.props':props,'axismeld':package,'axismeld.commands':commands,'axismeld.menubar_catalog':cat,'axismeld.workspace_menu_catalog':projection,'axismeld.menubar_runtime':runtime,'axismeld.menubar_native':native,'axismeld.translations':translations}
     # Keep the Blender API mocked but load the same label/context table as the menus.
     terms = importlib.util.spec_from_file_location(
@@ -64,12 +66,16 @@ def load_ui():
     modules[terms.name] = importlib.util.module_from_spec(terms)
     terms.loader.exec_module(modules[terms.name])
     with patch.dict(sys.modules, modules):
+        for name in tuple(sys.modules):
+            if name == 'axismeld.workflows' or name.startswith('axismeld.workflows.'):
+                del sys.modules[name]
         spec=importlib.util.spec_from_file_location('tested_menubar_ui', UI)
         mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
     return mod
 
 class MenuBarUIContract(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.object(sys, 'path', [str(ROOT / 'scripts/modules'), *sys.path]))
         self.ui=load_ui()
         self.context=types.SimpleNamespace(window_manager=types.SimpleNamespace(keyconfigs=types.SimpleNamespace(active=types.SimpleNamespace(name='Blender')), axismeld_menubar_set='MODELING'), window=types.SimpleNamespace(height=300), preferences=types.SimpleNamespace(system=types.SimpleNamespace(ui_scale=2),ui_styles=[types.SimpleNamespace(widget=types.SimpleNamespace(points=11))]))
     def test_opt_in_and_original_header_survives(self):
@@ -166,7 +172,6 @@ class MenuBarUIContract(unittest.TestCase):
         self.assertEqual([row[1] for row in layout.log if row[0]=='menu'],['AXISMELD_MT_tools'])
         self.assertFalse(any(row[0]=='operator' for row in layout.log))
     def test_all_current_empty_directories_keep_their_labels_icons_and_provenance(self):
-        sys.path.insert(0, str(ROOT / 'scripts/modules'))
         from axismeld.workspace_menu_catalog import build_workspace_menubar
         catalog=build_workspace_menubar()
         before=deepcopy(catalog)

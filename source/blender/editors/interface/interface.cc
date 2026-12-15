@@ -900,6 +900,23 @@ static bool but_equals_old(const Button *but, const Button *oldbut)
   if (but->optype != oldbut->optype) {
     return false;
   }
+  /* An active button retains its operator properties across redraws. A shelf edit
+   * can put a different action (or a different copy of it) at the same position. */
+  if (but->optype && but->opptr && oldbut->opptr &&
+      STR_ELEM(but->optype->idname, "AXISMELD_OT_shelf_action",
+               "AXISMELD_OT_open_editor", "AXISMELD_OT_menubar_execute"))
+  {
+    const auto tab = button_context_string_get(but, "axismeld_shelf_tab");
+    const auto old_tab = button_context_string_get(oldbut, "axismeld_shelf_tab");
+    if (tab != old_tab ||
+        (tab && (RNA_int_get(but->opptr, "axismeld_shelf_index") !=
+                     RNA_int_get(oldbut->opptr, "axismeld_shelf_index") ||
+                 RNA_string_get(but->opptr, "axismeld_shelf_key") !=
+                     RNA_string_get(oldbut->opptr, "axismeld_shelf_key"))))
+    {
+      return false;
+    }
+  }
   if (but->dragtype != oldbut->dragtype) {
     return false;
   }

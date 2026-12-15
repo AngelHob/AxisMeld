@@ -597,6 +597,21 @@ bool popup_context_menu_for_button(bContext *C, Button *but, const wmEvent *even
   set_layout_context_from_button(C, layout, but);
   layout.operator_context_set(wm::OpCallContext::InvokeDefault);
 
+  /* An unavailable command can still be removed from its shelf. Copy the slot and stable
+   * key into the drawing context before the native disabled-button checks below. */
+  if (layout.context_string_get("axismeld_shelf_tab") && but->opptr &&
+      RNA_struct_find_property(but->opptr, "axismeld_shelf_index") &&
+      RNA_struct_find_property(but->opptr, "axismeld_shelf_key"))
+  {
+    if (MenuType *mt = WM_menutype_find("AXISMELD_MT_shelf_button", true)) {
+      Layout &shelf = layout.column(false);
+      shelf.context_int_set("axismeld_shelf_index", RNA_int_get(but->opptr, "axismeld_shelf_index"));
+      shelf.context_string_set("axismeld_shelf_key",
+                               RNA_string_get(but->opptr, "axismeld_shelf_key"));
+      menutype_draw(C, mt, &shelf);
+    }
+  }
+
   const bool is_disabled = but->flag & BUT_DISABLED;
 
   if (is_disabled) {

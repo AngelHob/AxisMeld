@@ -7,7 +7,8 @@ import sys
 import unittest
 from unittest.mock import patch
 
-PATH=Path(__file__).resolve().parents[2]/'scripts/modules/axismeld/menubar_actions.py'
+PACKAGE_DIR=Path(__file__).resolve().parents[2]/'scripts/modules/axismeld'
+PACKAGE='_axismeld_actions_fixture'
 
 class Override:
     def __enter__(self): return self
@@ -29,25 +30,20 @@ def fixture():
                      'volume_add','grease_pencil_add','speaker_add','effector_add']})
     wm=NS(window_new=Op(),window_close=Op())
     bpy=NS(ops=NS(object=object_ops,wm=wm),context=ctx,app=NS(background=False))
-    spec=importlib.util.spec_from_file_location('actions_test_target',PATH)
-    module=importlib.util.module_from_spec(spec)
     sys.modules['bpy']=bpy
-    spec.loader.exec_module(module)
-    return module,bpy,ctx
+    return importlib.import_module(PACKAGE+'.menubar_actions'),bpy,ctx
 
 class MenubarActionsTest(unittest.TestCase):
     def setUp(self):
-        self.old_bpy=sys.modules.get('bpy')
-    def tearDown(self):
-        if self.old_bpy is None:
-            sys.modules.pop('bpy',None)
-        else:
-            sys.modules['bpy']=self.old_bpy
+        # Resolve relative workflow imports from this checkout in a fresh package.
+        spec=importlib.util.spec_from_file_location(PACKAGE, PACKAGE_DIR/'__init__.py')
+        package=importlib.util.module_from_spec(spec)
+        self.enterContext(patch.dict(sys.modules, {PACKAGE:package}))
+        spec.loader.exec_module(package)
+
     def test_metadata_import_does_not_require_bpy(self):
-        spec=importlib.util.spec_from_file_location('actions_without_bpy',PATH)
-        module=importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules,{'bpy':None}):
-            spec.loader.exec_module(module)
+            module=importlib.import_module(PACKAGE+'.menubar_actions')
         self.assertTrue(all(item['category'] in {'Create','Windows'} and
                             isinstance(item['section'],tuple) for item in module.ACTIONS.values()))
 
@@ -58,6 +54,61 @@ class MenubarActionsTest(unittest.TestCase):
         self.assertNotIn('maya_command',mod.ACTIONS['create.armature'])
         self.assertFalse(mod.available(ctx,'object.delete')[0])
         self.assertEqual(mod.run(ctx,'object.delete'),{'CANCELLED'})
+
+    def test_workflows_preserve_native_creation_order_and_arguments(self):
+        mod,bpy,ctx=fixture()
+        expected={
+            'camera': ('camera_add', {}),
+            'light_sun': ('light_add', {'type':'SUN'}),
+            'light_point': ('light_add', {'type':'POINT'}),
+            'light_spot': ('light_add', {'type':'SPOT'}),
+            'light_area': ('light_add', {'type':'AREA'}),
+            'armature': ('armature_add', {}),
+            'metaball': ('metaball_add', {'type':'BALL'}),
+            'volume': ('volume_add', {}),
+            'grease_pencil': ('grease_pencil_add', {'type':'EMPTY'}),
+            'speaker': ('speaker_add', {}),
+            'force_field': ('effector_add', {'type':'FORCE'}),
+        }
+        self.assertEqual([key for key in mod.ACTIONS if key.startswith('create.')],
+                         ['create.'+key for key in expected])
+        for key,(name,props) in expected.items():
+            with self.subTest(key=key):
+                self.assertEqual(mod.run(ctx,'create.'+key),{'FINISHED'})
+                op=getattr(bpy.ops.object,name)
+                self.assertEqual(op.calls,[(('EXEC_DEFAULT',True),props)])
+                op.calls.clear()
+
+    def test_workflows_preserve_native_editor_order_and_subtypes(self):
+        mod,bpy,ctx=fixture()
+        expected={
+            'outliner': ('OUTLINER',None),
+            'shader': ('NODE_EDITOR','ShaderNodeTree'),
+            'geometry_nodes': ('NODE_EDITOR','GeometryNodeTree'),
+            'compositor': ('NODE_EDITOR','CompositorNodeTree'),
+            'graph': ('GRAPH_EDITOR',None),
+            'dopesheet': ('DOPESHEET_EDITOR',None),
+            'nla': ('NLA_EDITOR',None),
+            'text': ('TEXT_EDITOR',None),
+            'console': ('CONSOLE',None),
+            'uv': ('IMAGE_EDITOR','UV'),
+        }
+        self.assertEqual([key for key in mod.ACTIONS if key.startswith('editor.')],
+                         ['editor.'+key for key in expected])
+        def create():
+            area=NS(type='VIEW_3D',spaces=NS(active=NS()))
+            ctx.window_manager.windows.append(NS(screen=NS(areas=[area])))
+            return {'FINISHED'}
+        bpy.ops.wm.window_new.callback=create
+        for key,(kind,subtype) in expected.items():
+            with self.subTest(key=key):
+                self.assertEqual(mod.run(ctx,'editor.'+key),{'FINISHED'})
+                area=ctx.window_manager.windows[-1].screen.areas[0]
+                self.assertEqual(area.type,kind)
+                self.assertEqual(getattr(area.spaces.active,'tree_type',None)
+                                 if kind=='NODE_EDITOR' else getattr(area,'ui_type',None),subtype)
+                self.assertEqual(ctx.area.type,'VIEW_3D')
+
     def test_creation_once_native_undo_and_no_mode_change(self):
         mod,bpy,ctx=fixture()
         self.assertEqual(mod.run(ctx,'create.light_sun'),{'FINISHED'})

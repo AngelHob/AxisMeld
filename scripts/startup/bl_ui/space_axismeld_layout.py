@@ -5,6 +5,9 @@ import bpy
 from bpy.types import Menu, Operator, Panel
 from bpy.props import StringProperty, BoolProperty
 from axismeld import menubar_runtime
+from axismeld.workflows import PRIMITIVES as _PRIMITIVES, TOOLS as _TOOLS, SHELVES as _SHELVES, SETS_ZH as _SETS_ZH
+from axismeld.workflows.shared import TOOLBOX
+from axismeld.workflows import validate_shortcuts
 from bl_ui import space_axismeld_menubar as bar
 
 
@@ -32,10 +35,10 @@ def _view(source):
 _GROUPS = (
     ('General Editors', '常规编辑器', (
         ('OUTLINER', 'Outliner', '大纲视图', 'OUTLINER'),
-        ('PROPERTIES', 'Properties', '属性编辑器', 'PROPERTIES'),
+        ('PROPERTIES', 'Properties', '属性编辑器', 'WINDOW'),
         ('VIEW_3D', '3D Viewport', '3D 视图', 'VIEW3D'),
         ('SPREADSHEET', 'Spreadsheet', '电子表格', 'SPREADSHEET'),
-        ('PREFERENCES', 'Preferences', '偏好设置', 'PREFERENCES'))),
+        ('PREFERENCES', 'Preferences', '偏好设置', 'OPTIONS'))),
     ('Modeling Editors', '建模编辑器', (
         ('UV', 'UV Editor', 'UV 编辑器', 'UV'),
         ('IMAGE_EDITOR', 'Image Editor', '图像编辑器', 'IMAGE'),
@@ -55,7 +58,7 @@ _GROUPS = (
     ('Files and Projects', '文件与项目', (
         ('FILE_BROWSER', 'File Browser', '文件浏览器', 'FILEBROWSER'),
         ('ASSETS', 'Asset Browser', '资产浏览器', 'ASSET_MANAGER'),
-        ('PROJECT', 'Project', '项目', 'FILE_FOLDER'))),
+        ('PROJECT', 'Project', '项目', 'FILE_BLEND'))),
     ('Developer Tools', '脚本与诊断', (
         ('TEXT_EDITOR', 'Text Editor', '文本编辑器', 'TEXT'),
         ('CONSOLE', 'Python Console', 'Python 控制台', 'CONSOLE'),
@@ -161,6 +164,10 @@ class AXISMELD_MT_ui_elements(Menu):
         for key, en, zh in (('STATUS', 'Status Line', '状态行'), ('SHELF', 'Shelf', '工具架'),
                             ('TABS', 'Shelf Tabs', '工具架选项卡')):
             _bar_switch(self.layout, context, key, _t(context, en, zh))
+        self.layout.menu('AXISMELD_MT_status_buttons', text=_t(context, 'Status Line Buttons', '状态行按钮'),
+                         translate=False)
+        from .space_axismeld_view import header_choice
+        header_choice(self.layout, context)
         source = _source(context)
         if source:
             self.layout.separator()
@@ -239,72 +246,6 @@ class AXISMELD_OT_choose_workspace(Operator):
         return {'FINISHED'}
 
 
-# Commands are chosen from a closed set. They always run in this window's
-# viewport. A shelf is a shortcut to a real operation, not a stored command line.
-_PRIMITIVES = {
-    'sphere': ('Sphere', '球体', 'MESH_UVSPHERE', 'mesh.primitive_uv_sphere_add'),
-    'cube': ('Cube', '立方体', 'MESH_CUBE', 'mesh.primitive_cube_add'),
-    'cylinder': ('Cylinder', '圆柱体', 'MESH_CYLINDER', 'mesh.primitive_cylinder_add'),
-    'cone': ('Cone', '圆锥体', 'MESH_CONE', 'mesh.primitive_cone_add'),
-    'torus': ('Torus', '圆环', 'MESH_TORUS', 'mesh.primitive_torus_add'),
-    'plane': ('Plane', '平面', 'MESH_PLANE', 'mesh.primitive_plane_add'),
-    'circle': ('Circle', '圆', 'MESH_CIRCLE', 'mesh.primitive_circle_add'),
-    'ico': ('Icosphere', '棱角球', 'MESH_ICOSPHERE', 'mesh.primitive_ico_sphere_add'),
-    'grid': ('Grid', '网格', 'MESH_GRID', 'mesh.primitive_grid_add'),
-    'bezier': ('Bezier Curve', '贝塞尔曲线', 'CURVE_BEZCURVE', 'curve.primitive_bezier_curve_add'),
-    'bezier_circle': ('Bezier Circle', '贝塞尔圆', 'CURVE_BEZCIRCLE', 'curve.primitive_bezier_circle_add'),
-    'nurbs': ('NURBS Curve', 'NURBS 曲线', 'CURVE_NCURVE', 'curve.primitive_nurbs_curve_add'),
-    'nurbs_circle': ('NURBS Circle', 'NURBS 圆', 'CURVE_NCIRCLE', 'curve.primitive_nurbs_circle_add'),
-    'surface': ('NURBS Surface', 'NURBS 曲面', 'SURFACE_NSURFACE', 'surface.primitive_nurbs_surface_surface_add'),
-    'surface_sphere': ('NURBS Sphere', 'NURBS 球体', 'SURFACE_NSPHERE', 'surface.primitive_nurbs_surface_sphere_add'),
-    'surface_cylinder': ('NURBS Cylinder', 'NURBS 圆柱体', 'SURFACE_NCYLINDER', 'surface.primitive_nurbs_surface_cylinder_add'),
-    'text': ('Text', '文本', 'OUTLINER_OB_FONT', 'object.text_add'),
-    'camera': ('Camera', '摄影机', 'OUTLINER_OB_CAMERA', 'object.camera_add'),
-    'light': ('Light', '灯光', 'LIGHT_POINT', 'object.light_add'),
-    'bone': ('Armature', '骨架', 'ARMATURE_DATA', 'object.armature_add'),
-    'empty': ('Empty', '空物体', 'EMPTY_DATA', 'object.empty_add'),
-    'key': ('Set Key', '设置关键帧', 'KEY_HLT', 'anim.keyframe_insert'),
-    'fit': ('Frame Selected', '框显所选对象', 'ZOOM_SELECTED', 'view3d.view_selected'),
-    'quad': ('Four View', '四视图', 'MESH_GRID', 'screen.region_quadview'),
-    'toggle': ('Blender Toolbar', 'Blender 工具栏', 'TOOL_SETTINGS', None),
-    'focus': ('Maximize Area', '最大化区域', 'FULLSCREEN_ENTER', 'screen.screen_full_area'),
-    'mode': ('Object / Component', '对象 / 组件', 'EDITMODE_HLT', 'object.editmode_toggle'),
-}
-_TOOLS = {
-    'select_box': ('Select', '选择', 'RESTRICT_SELECT_OFF'),
-    'select_lasso': ('Lasso Tool', '套索工具', 'SELECT_EXTEND'),
-    'select_circle': ('Paint Selection Tool', '绘制选择工具', 'BRUSH_DATA'),
-    'move': ('Move', '移动', 'ORIENTATION_GLOBAL'),
-    'rotate': ('Rotate', '旋转', 'ORIENTATION_GIMBAL'),
-    'scale': ('Scale', '缩放', 'FULLSCREEN_ENTER'),
-    'transform': ('Transform', '变换', 'ORIENTATION_NORMAL'),
-    'measure': ('Measure', '测量', 'DRIVER_DISTANCE'),
-    'extrude_region': ('Extrude', '挤出', 'FACESEL'),
-    'inset_faces': ('Inset Faces', '内插面', 'FACESEL'),
-    'bevel': ('Bevel', '倒角', 'MOD_BEVEL'),
-    'loop_cut': ('Insert Edge Loop', '插入循环边', 'MOD_EDGESPLIT'),
-    'knife': ('Multi-Cut', '多切割', 'MOD_BOOLEAN'),
-    'poly_build': ('Quad Draw', '四边形绘制', 'MESH_GRID'),
-    'edge_slide': ('Slide Edge', '滑动边', 'EDGESEL'),
-    'vertex_slide': ('Slide Vertex', '滑动顶点', 'VERTEXSEL'),
-    'spin': ('Spin', '旋绕', 'MOD_SCREW'),
-    'bisect': ('Bisect', '切分', 'MOD_MIRROR'),
-    'annotate': ('Annotate', '标注', 'GREASEPENCIL'),
-}
-_SHELVES = (
-    ('Curves', '曲线', 'bezier bezier_circle nurbs nurbs_circle | text | move rotate scale'),
-    ('Surfaces', '曲面', 'surface surface_sphere surface_cylinder | nurbs nurbs_circle | move rotate scale'),
-    ('Poly Modeling', '多边形建模', 'sphere cube cylinder cone torus plane circle ico grid | text | mode | extrude_region inset_faces bevel loop_cut knife poly_build edge_slide vertex_slide spin bisect | move rotate scale | measure annotate'),
-    ('Sculpting', '雕刻', 'sphere ico cube | mode toggle | move rotate scale | fit @PROPERTIES'),
-    ('UV Editing', 'UV 编辑', '@UV @IMAGE_EDITOR | select_box select_lasso select_circle | mode knife loop_cut'),
-    ('Rigging', '绑定', 'bone empty | move rotate scale | @PROPERTIES @OUTLINER @DRIVERS'),
-    ('Animation', '动画', 'key | @TIMELINE @GRAPH_EDITOR @DOPESHEET_EDITOR @NLA_EDITOR @DRIVERS | camera'),
-    ('Rendering', '渲染', 'camera light | @ShaderNodeTree @CompositorNodeTree @IMAGE_EDITOR @PROPERTIES'),
-    ('FX', '特效', '@GeometryNodeTree @SPREADSHEET @CompositorNodeTree @TextureNodeTree'),
-    ('Custom', '自定义', '@ASSETS @FILE_BROWSER @PROJECT | @TEXT_EDITOR @CONSOLE @INFO @PREFERENCES'),
-)
-
-
 def _tool_item(source, key):
     from bl_ui.space_toolsystem_common import item_from_id
     if source is not None:
@@ -366,7 +307,8 @@ def _button(layout, context, source, key, *, index=-1):
     if key.startswith('@'):
         _editor(layout, context, key[1:], icon_only=True, index=index)
         return
-    cell = layout.row(align=True)
+    # A nested row collapses an isolated icon to 20 px even in a wide toolbox.
+    cell = layout.column(align=True) if context.region.type == 'TOOLS' else layout.row(align=True)
     depressed = False
     if key in _TOOLS:
         item = _tool_item(source, key)
@@ -401,19 +343,124 @@ class OUTLINER_PT_axismeld_toolbox(Panel):
         source = _source(context)
         column = self.layout.column(align=True)
         column.scale_y = 1.55
-        for key in 'select_box select_lasso select_circle move rotate scale | transform toggle | quad focus | fit'.split():
+        for key in TOOLBOX.split():
             if key == '|':
                 column.separator(factor=1.3)
             else:
                 _button(column, context, source, key)
-        column.operator('wm.search_menu', text='', icon='VIEWZOOM')
 
 
-_SETS_ZH = {'MODELING': '建模', 'RIGGING': '绑定', 'ANIMATION': '动画', 'FX': '特效', 'RENDERING': '渲染'}
 _STATUS_GROUPS = (
     ('File', '文件'), ('History', '历史记录'), ('Selection', '选择'),
     ('Snapping', '捕捉'), ('Transform', '变换'), ('Rendering', '渲染'),
 )
+
+# Persist names, not positions or labels. Snap elements use their native RNA identifiers.
+_STATUS_BUTTONS = (
+    (('new', 'New Scene', '新建场景'), ('open', 'Open Scene', '打开场景'), ('save', 'Save Scene', '保存场景')),
+    (('undo', 'Undo', '撤消'), ('redo', 'Redo', '重做')),
+    (('mode', *_PRIMITIVES['mode'][:2]),
+     *((key, *_TOOLS[key][:2]) for key in ('select_box', 'select_lasso', 'select_circle')),
+     ('vertex', 'Vertex', '顶点'), ('edge', 'Edge', '边'), ('face', 'Face', '面')),
+    (('use_snap', 'Snap', '启用捕捉'), ('INCREMENT', 'Increment', '增量'), ('GRID', 'Grid', '栅格'),
+     ('ORIGIN', 'Origin', '原点'), ('VERTEX', 'Vertex', '顶点'), ('EDGE', 'Edge', '边'),
+     ('FACE', 'Face', '面'), ('VOLUME', 'Volume', '体积'), ('EDGE_MIDPOINT', 'Edge Center', '边中点'),
+     ('EDGE_PERPENDICULAR', 'Edge Perpendicular', '边垂点'), ('FACE_MIDPOINT', 'Face Center', '面中心'),
+     ('FACE_PROJECT', 'Face Project', '面投影'), ('FACE_NEAREST', 'Face Nearest', '最近面')),
+    (('pivot', 'Pivot Point', '轴心点'), ('orientation', 'Transform Orientation', '变换坐标系'),
+     ('proportional', 'Proportional Editing', '衰减编辑')),
+    (('shader', *_TARGETS['ShaderNodeTree'][:2]), ('view_render', 'View Render', '查看渲染结果'),
+     ('render', 'Render', '渲染')),
+)
+_STATUS_KEYS = {key: index for index, group in enumerate(_STATUS_BUTTONS) for key, _, _ in group}
+# Selection and transform already live in the toolbox and view header. Keep their
+# shortcuts available to custom layouts, including those saved with the full row.
+_STATUS_DEFAULT_HIDDEN = {key for key, index in _STATUS_KEYS.items() if index in {2, 4}} | {
+    'use_snap', 'shader', 'FACE_PROJECT',  # FACE_PROJECT shares the FACE icon.
+}
+
+
+def _status_hidden(workspace):
+    value = workspace.get('axismeld_status_hidden')
+    return set(value.split()) if isinstance(value, str) else _STATUS_DEFAULT_HIDDEN.copy()
+
+
+class AXISMELD_OT_status_button(Operator):
+    bl_idname = 'axismeld.status_button'
+    bl_label = 'Status Line Buttons'
+    bl_options = {'INTERNAL'}
+    key: StringProperty(options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return is_maya(context) and context.workspace.get('axismeld_layout_locked') != 1
+
+    @classmethod
+    def description(cls, context, properties):
+        if properties.key == 'RESET':
+            return _t(context, 'Restore the compact status line for this workspace', '恢复当前工作区的精简状态行')
+        if properties.key == 'SHOW_ALL':
+            return _t(context, 'Show all status line buttons and expand all groups',
+                      '显示状态行全部按钮并展开所有分组')
+        return _t(context, 'Show or hide this shortcut in the current workspace', '在当前工作区显示或隐藏此快捷按钮')
+
+    def execute(self, context):
+        workspace = context.workspace
+        hidden = _status_hidden(workspace)
+        if self.key in {'RESET', 'SHOW_ALL'}:
+            hidden = _STATUS_DEFAULT_HIDDEN if self.key == 'RESET' else set()
+            workspace['axismeld_status_collapsed'] = 0
+        elif self.key in _STATUS_KEYS:
+            if self.key in hidden:
+                hidden.remove(self.key)
+                workspace['axismeld_status_collapsed'] = _closed(workspace) & ~(1 << _STATUS_KEYS[self.key])
+            else:
+                hidden.add(self.key)
+        else:
+            return {'CANCELLED'}
+        workspace['axismeld_status_hidden'] = ' '.join(sorted(hidden))
+        from .space_axismeld_shelf import _redraw
+        _redraw(context)
+        return {'FINISHED'}
+
+
+def _status_options(layout, context, index):
+    hidden = _status_hidden(context.workspace)
+    for key, en, zh in _STATUS_BUTTONS[index]:
+        layout.operator('axismeld.status_button', text=_t(context, en, zh), translate=False,
+                        icon='CHECKBOX_DEHLT' if key in hidden else 'CHECKBOX_HLT').key = key
+
+
+def _status_menu(index):
+    def draw(self, context):
+        _status_options(self.layout, context, index)
+    return type('AXISMELD_MT_status_buttons_' + str(index), (Menu,), {
+        '__module__': __name__, 'bl_label': _STATUS_GROUPS[index][0], 'draw': draw})
+
+
+class AXISMELD_MT_status_buttons(Menu):
+    bl_label = 'Status Line Buttons'
+
+    def draw(self, context):
+        for index, (en, zh) in enumerate(_STATUS_GROUPS):
+            self.layout.menu('AXISMELD_MT_status_buttons_' + str(index), text=_t(context, en, zh),
+                             translate=False)
+        self.layout.separator()
+        self.layout.operator('axismeld.status_button', text=_t(context, 'Show All Buttons', '显示全部按钮'),
+                             icon='HIDE_OFF', translate=False).key = 'SHOW_ALL'
+        self.layout.operator('axismeld.status_button', text=_t(context, 'Reset to Compact Layout', '恢复精简布局'),
+                             icon='FILE_REFRESH', translate=False).key = 'RESET'
+
+
+def _status_context(self, context):
+    group = getattr(context, 'axismeld_status_group', None)
+    if group is not None and is_maya(context):
+        for index, (en, zh) in enumerate(_STATUS_GROUPS):
+            if group == str(index):
+                self.layout.separator()
+                self.layout.label(text=_t(context, en + ' Buttons', zh + '按钮'), translate=False)
+                _status_options(self.layout, context, index)
+                break
 
 
 class AXISMELD_OT_status_group(Operator):
@@ -425,7 +472,8 @@ class AXISMELD_OT_status_group(Operator):
     @classmethod
     def description(cls, context, properties):
         en, zh = _STATUS_GROUPS[properties.index]
-        return _t(context, 'Show or hide ' + en, '展开或收起' + zh)
+        return _t(context, 'Show or hide ' + en + '. Right-click to choose buttons',
+                  '展开或收起' + zh + '，右键选择要显示的按钮')
 
     def execute(self, context):
         if not is_maya(context):
@@ -442,12 +490,16 @@ def _closed(workspace):
     return value if isinstance(value, int) else 0
 
 
-def _status_group(row, context, index):
+def _status_group(row, context, index, visible):
+    if index not in visible:
+        return False
     closed = bool(_closed(context.workspace) & (1 << index))
+    if index != min(visible):
+        row.separator(type='LINE')
     handle = row.row(align=True)
-    handle.scale_x = .56
-    handle.emboss = 'NONE'
-    op = handle.operator('axismeld.status_group', text='', icon='RIGHTARROW' if closed else 'GRIP_V')
+    handle.ui_units_x = 0.85
+    handle.context_string_set('axismeld_status_group', str(index))
+    op = handle.operator('axismeld.status_group', text='', icon='TRIA_RIGHT' if closed else 'TRIA_DOWN')
     op.index = index
     return not closed
 
@@ -493,37 +545,61 @@ def _status(layout, context):
     choose.ui_units_x = 5.2
     if style != 'BLENDER':
         label = _t(context, label, _SETS_ZH.get(style, '建模'))
-    choose.menu('AXISMELD_MT_menu_set', text=label, translate=False, icon='DOWNARROW_HLT')
+    choose.menu('AXISMELD_MT_menu_set', text=label, translate=False)
     row = layout.row(align=True)
-    row.scale_x = 1.12
-    row.emboss = 'NONE_OR_STATUS'
+    row.scale_x = row.scale_y = 1.1
+    row.emboss = 'NORMAL'
+    # Nested items receive the scale once, like the tools inside _button's own cell.
+    row = row.row(align=True)
+    hidden = _status_hidden(context.workspace)
+    if context.mode != 'EDIT_MESH':
+        hidden.update(('vertex', 'edge', 'face'))
+    visible = {group for key, group in _STATUS_KEYS.items() if key not in hidden}
     settings = context.tool_settings
-    if _status_group(row, context, 0):
-        row.operator('wm.read_homefile', text='', icon='FILE_NEW')
-        row.operator('wm.open_mainfile', text='', icon='FILE_FOLDER')
-        row.operator('wm.save_as_mainfile' if not bpy.data.is_saved else 'wm.save_mainfile', text='', icon='FILE_TICK')
-    if _status_group(row, context, 1):
-        row.operator('ed.undo', text='', icon='LOOP_BACK')
-        row.operator('ed.redo', text='', icon='LOOP_FORWARDS')
-    if _status_group(row, context, 2):
+    if _status_group(row, context, 0, visible):
+        if 'new' not in hidden:
+            row.operator('wm.read_homefile', text='', icon='FILE_NEW')
+        if 'open' not in hidden:
+            row.operator('wm.open_mainfile', text='', icon='FILE_FOLDER')
+        if 'save' not in hidden:
+            row.operator('wm.save_mainfile' if bpy.data.is_saved else 'wm.save_as_mainfile', text='', icon='FILE_TICK')
+    if _status_group(row, context, 1, visible):
+        if 'undo' not in hidden:
+            row.operator('ed.undo', text='', icon='LOOP_BACK')
+        if 'redo' not in hidden:
+            row.operator('ed.redo', text='', icon='LOOP_FORWARDS')
+    if _status_group(row, context, 2, visible):
         source = _source(context)
-        _button(row, context, source, 'mode')
-        for key in ('select_box', 'select_lasso', 'select_circle'):
-            _button(row, context, source, key)
+        for key in ('mode', 'select_box', 'select_lasso', 'select_circle'):
+            if key not in hidden:
+                _button(row, context, source, key)
         if context.mode == 'EDIT_MESH':
-            row.prop(context.tool_settings, 'mesh_select_mode', text='', expand=True)
-    if _status_group(row, context, 3):
-        row.prop(settings, 'use_snap', text='')
-        row.prop(settings, 'snap_elements', expand=True, icon_only=True)
-    if _status_group(row, context, 4):
-        row.prop(settings, 'transform_pivot_point', text='', icon_only=True)
-        row.prop(context.scene.transform_orientation_slots[0], 'type', text='')
-        row.prop(settings, 'use_proportional_edit_objects' if context.mode == 'OBJECT' else 'use_proportional_edit',
-                 text='', icon='PROP_ON')
-    if _status_group(row, context, 5):
-        _editor(row, context, 'ShaderNodeTree', icon_only=True)
-        row.operator('render.view_show', text='', icon='IMAGE_DATA')
-        row.operator('render.render', text='', icon='RENDER_STILL')
+            for index, (key, icon) in enumerate((('vertex', 'VERTEXSEL'), ('edge', 'EDGESEL'), ('face', 'FACESEL'))):
+                if key not in hidden:
+                    row.prop(settings, 'mesh_select_mode', text='', index=index, icon=icon)
+    if _status_group(row, context, 3, visible):
+        if 'use_snap' not in hidden:
+            row.prop(settings, 'use_snap', text='')
+        snaps = row.row(align=True)
+        omitted = [key for key, _, _ in _STATUS_BUTTONS[3][1:] if key in hidden]
+        if omitted:
+            snaps.context_string_set('axismeld_hidden_snap', ' '.join(omitted))
+        snaps.prop(settings, 'snap_elements', expand=True, icon_only=True)
+    if _status_group(row, context, 4, visible):
+        if 'pivot' not in hidden:
+            row.prop(settings, 'transform_pivot_point', text='', icon_only=True)
+        if 'orientation' not in hidden:
+            row.prop(context.scene.transform_orientation_slots[0], 'type', text='')
+        if 'proportional' not in hidden:
+            row.prop(settings, 'use_proportional_edit_objects' if context.mode == 'OBJECT' else 'use_proportional_edit',
+                     text='', icon='PROP_ON')
+    if _status_group(row, context, 5, visible):
+        if 'shader' not in hidden:
+            _editor(row, context, 'ShaderNodeTree', icon_only=True)
+        if 'view_render' not in hidden:
+            row.operator('render.view_show', text='', icon='RENDER_RESULT')
+        if 'render' not in hidden:
+            row.operator('render.render', text='', icon='RENDER_STILL')
 
 
 
@@ -547,7 +623,7 @@ def draw_topbar(layout, context):
         work = layout.row(align=True)
         work.ui_units_x = 8.5
         work.menu('AXISMELD_MT_general_workspace', text=_t(context, 'General', '常规') if context.workspace.name == 'Maya' else context.workspace.name,
-                    translate=False, icon='DOWNARROW_HLT')
+                    translate=False)
         locked = context.workspace.get('axismeld_layout_locked') == 1
         layout.operator('axismeld.layout_lock', text='', icon='LOCKED' if locked else 'UNLOCKED', depress=locked)
         return
@@ -580,19 +656,6 @@ class VIEW3D_MT_axismeld_renderer(Menu):
         self.layout.prop(context.scene.render, 'engine', expand=True)
         self.layout.separator()
         self.layout.menu('TOPBAR_MT_render')
-
-
-def draw_panel_menus(layout, context):
-    if not is_maya(context):
-        return
-    row = layout.row(align=True)
-    row.menu('VIEW3D_MT_view', text=_t(context, 'View', '视图'))
-    row.popover(panel='VIEW3D_PT_shading', text=_t(context, 'Shading', '着色'))
-    row.popover(panel='VIEW3D_PT_shading_lighting', text=_t(context, 'Lighting', '照明'))
-    row.popover(panel='VIEW3D_PT_overlay', text=_t(context, 'Show', '显示'))
-    row.menu('VIEW3D_MT_axismeld_renderer', text=_t(context, 'Renderer', '渲染器'))
-    row.menu('VIEW3D_MT_axismeld_panels', text=_t(context, 'Panels', '面板'))
-    layout.separator(type='LINE')
 
 
 def draw_statusbar(layout, context):
@@ -641,8 +704,11 @@ def _workspaces(self, context):
 
 
 def register_props():
+    validate_shortcuts(_TARGETS)
     bpy.types.WindowManager.axismeld_shelf = StringProperty(
         name='Shelf', default='Poly Modeling', options={'SKIP_SAVE'})
+    bpy.types.UI_MT_button_context_menu.append(_status_context)
+    _hooks.append((bpy.types.UI_MT_button_context_menu, _status_context))
     callbacks = {'common.windows': _window_groups, 'maya.common.windows.workspaces': _workspaces}
     for i, group in enumerate(('general', 'modeling', 'animation', 'rendering')):
         identifier = 'maya.common.windows.' + group + '_editors'
@@ -661,6 +727,8 @@ def unregister_props():
 
 
 classes = (
+    AXISMELD_OT_status_button, AXISMELD_MT_status_buttons,
+    *(_status_menu(i) for i in range(len(_STATUS_GROUPS))),
     AXISMELD_OT_status_group, AXISMELD_OT_layout_lock, AXISMELD_OT_open_editor, AXISMELD_OT_choose_workspace, AXISMELD_OT_maya_layout, AXISMELD_OT_shelf_action,
     *(_group(i) for i in range(len(_GROUPS))),
     AXISMELD_MT_editors, AXISMELD_MT_ui_elements, AXISMELD_MT_native_ui, AXISMELD_MT_general_workspace, AXISMELD_MT_menu_set,

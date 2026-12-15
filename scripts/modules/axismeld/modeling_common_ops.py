@@ -380,6 +380,8 @@ def _setting_available(context, identifier):
 
 
 def command_state(context, identifier):
+    if identifier == 'display.isolate':
+        return 'checkbox', getattr(getattr(context, 'space_data', None), 'local_view', None) is not None
     if identifier == 'display.xray' and _setting_available(context, identifier):
         shading = context.space_data.shading
         return ('checkbox', shading.show_xray_wireframe if shading.type == 'WIREFRAME' else shading.show_xray)

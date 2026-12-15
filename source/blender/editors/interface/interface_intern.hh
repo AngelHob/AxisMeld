@@ -1555,6 +1555,8 @@ void style_init();
 /** Is \a icon_id a preview icon that is being loaded/rendered? */
 bool icon_is_preview_deferred_loading(int icon_id, bool big);
 int id_icon_get(const bContext *C, ID *id, bool big);
+/** Rasterize SVG and tool geometry on the same explicit pixel canvas. */
+void icon_draw_fitted(int x, int y, int icon_id, int side, float alpha, const uchar color[4]);
 
 /* `interface_icons_event.cc` */
 

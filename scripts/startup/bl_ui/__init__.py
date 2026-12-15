@@ -91,6 +91,8 @@ _modules = [
     "space_axismeld_menubar",
     "space_axismeld_layout",
     "space_axismeld_shelf",
+    "space_axismeld_view",
+    "space_axismeld_exchange",
     "space_axismeld_dock",
     "space_axismeld_native_rigging",
     "space_topbar",
@@ -132,6 +134,7 @@ def register():
     space_axismeld_menubar.register_props()
     space_axismeld_layout.register_props()
     space_axismeld_dock.register_props()
+    space_axismeld_exchange.register_props()
     space_filebrowser.register_props()
     properties_paint_common.register()
 
@@ -191,6 +194,7 @@ def register():
 def unregister():
     from bpy.utils import unregister_class
 
+    space_axismeld_exchange.unregister_props()
     space_axismeld_dock.unregister_props()
     space_axismeld_layout.unregister_props()
     space_axismeld_menubar.unregister_props()

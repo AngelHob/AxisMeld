@@ -1663,7 +1663,8 @@ static void icon_draw_size(float x,
                            const uchar mono_rgba[4],
                            const bool mono_border,
                            const IconTextOverlay *text_overlay,
-                           const bool inverted = false)
+                           const bool inverted = false,
+                           const bool expand_tool = true)
 {
   if (icon_id == ICON_NONE) {
     return;
@@ -1713,7 +1714,7 @@ static void icon_draw_size(float x,
 #ifdef USE_UI_TOOLBAR_HACK
     /* TODO(@ideasman42): scale icons up for toolbar,
      * we need a way to detect larger buttons and do this automatic. */
-    {
+    if (expand_tool) {
       float scale = float(ICON_DEFAULT_HEIGHT_TOOLBAR) / float(ICON_DEFAULT_HEIGHT);
       y = (y + (h / 2)) - ((h * scale) / 2);
       w *= scale;
@@ -2268,6 +2269,13 @@ void icon_draw_alpha(float x, float y, int icon_id, float alpha)
 {
   icon_draw_ex(
       x, y, icon_id, UI_INV_SCALE_FAC, alpha, 0.0f, nullptr, false, UI_NO_ICON_OVERLAY_TEXT);
+}
+
+void icon_draw_fitted(
+    const int x, const int y, const int icon_id, const int side, float alpha, const uchar color[4])
+{
+  icon_draw_size(x, y, icon_id, 1.0f, alpha, ICON_SIZE_ICON, side, 0.0f, color, false,
+                 UI_NO_ICON_OVERLAY_TEXT, false, false);
 }
 
 void icon_draw_preview(float x, float y, int icon_id, float aspect, float alpha, int size)

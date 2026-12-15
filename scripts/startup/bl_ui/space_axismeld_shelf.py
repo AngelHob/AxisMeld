@@ -18,6 +18,8 @@ _ALLOWED = set(_PRIMITIVES) | set(_TOOLS) | {'@' + key for key in _TARGETS} | se
 _hidden = {'HIDDEN', 'SKIP_SAVE'}
 _pages = None
 _problem = ''
+# One-step recovery belongs to the shelf, not the scene's undo stack.
+_removed = None
 
 
 def path():
@@ -54,7 +56,7 @@ def _redraw(context):
 
 
 def _save(op, context, value, tab):
-    global _pages
+    global _pages, _removed
     try:
         if _problem:
             raise ValueError(_problem)
@@ -67,6 +69,8 @@ def _save(op, context, value, tab):
         op.report({'WARNING'}, _t(context, 'Shelf unchanged. ', '工具架未更改。') + str(error))
         return {'CANCELLED'}
     _pages = value
+    if _removed and value.get(_removed[0]) != _removed[3]:
+        _removed = None
     context.window_manager.axismeld_shelf = tab
     _redraw(context)
     return {'FINISHED'}
@@ -136,11 +140,12 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
         return self.execute(context)
 
     def execute(self, context):
-        global _pages
+        global _pages, _removed
         tab = self.tab or active(context)
         value = {name: items.copy() for name, items in pages().items()}
         if self.action == 'reload':
             _pages = None
+            _removed = None
             pages()
             _redraw(context)
             if _problem:
@@ -170,18 +175,40 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
             return _save(self, context, value, tab)
         elif self.action == 'separator':
             value[tab].append('|')
-        elif self.action in {'remove', 'left', 'right'}:
+        elif self.action == 'restore':
+            if not _removed or tab != active(context) or _removed[0] != tab or _removed[3] != value[tab]:
+                return {'CANCELLED'}
+            _, index, key, _ = _removed
+            if (self.index >= 0 and self.index != index) or (self.expected and self.expected != key):
+                return {'CANCELLED'}
+            value[tab].insert(index, key)
+        elif self.action in {'remove', 'left', 'right', 'separator_before', 'separator_after',
+                             'remove_before', 'remove_after'}:
             items = value[tab]
             i = self.index
-            if not 0 <= i < len(items) or items[i] != self.expected:
+            if tab != active(context) or not 0 <= i < len(items) or items[i] != self.expected:
                 return {'CANCELLED'}
             if self.action == 'remove':
-                items.pop(i)
-            else:
+                key = items.pop(i)
+                result = _save(self, context, value, tab)
+                if result == {'FINISHED'} and key != '|':
+                    _removed = (tab, i, key, items.copy())
+                return result
+            elif self.action in {'left', 'right'}:
                 j = i + (-1 if self.action == 'left' else 1)
                 if not 0 <= j < len(items):
                     return {'CANCELLED'}
                 items[i], items[j] = items[j], items[i]
+            else:
+                after = self.action.endswith('_after')
+                j = i + (1 if after else -1)
+                adjacent = 0 <= j < len(items) and items[j] == '|'
+                if items[i] == '|' or adjacent != self.action.startswith('remove_'):
+                    return {'CANCELLED'}
+                if adjacent:
+                    items.pop(j)
+                else:
+                    items.insert(i + 1 if after else i, '|')
         else:
             return {'CANCELLED'}
         return _save(self, context, value, tab)
@@ -195,6 +222,46 @@ def _label(key, context):
         return bar.iface(node['label'], bar._caption_context(node))
     entry = _TARGETS[key[1:]] if key.startswith('@') else (_TOOLS.get(key) or _PRIMITIVES[key])
     return _t(context, *entry[:2])
+
+
+def _restore_option(layout, context, tab):
+    if _removed and _removed[0] == tab:
+        _, index, key, _ = _removed
+        label = _t(context, 'Restore Removed Button', '恢复刚移除的按钮')
+        op = layout.operator('axismeld.shelf_edit', text=label + ' · ' + _label(key, context),
+                             translate=False, icon='LOOP_BACK')
+        op.action, op.tab, op.index, op.expected = 'restore', tab, index, key
+
+
+class AXISMELD_MT_shelf_button(Menu):
+    bl_label = 'Edit Shelf'
+
+    def draw(self, context):
+        tab = getattr(context, 'axismeld_shelf_tab', None)
+        if not is_maya(context) or not tab or tab != active(context):
+            return
+        i = getattr(context, 'axismeld_shelf_index', -1)
+        key = getattr(context, 'axismeld_shelf_key', None)
+        items = pages()[tab]
+        if not 0 <= i < len(items) or items[i] != key or key == '|':
+            return
+
+        def option(action, en, zh, icon):
+            op = self.layout.operator('axismeld.shelf_edit', text=_t(context, en, zh),
+                                      translate=False, icon=icon)
+            op.action, op.tab, op.index, op.expected = action, tab, i, key
+
+        option('remove', 'Remove from Shelf', '从工具架移除', 'X')
+        if i > 0 and items[i - 1] == '|':
+            option('remove_before', 'Remove Separator Before', '移除前方分隔线', 'REMOVE')
+        else:
+            option('separator_before', 'Insert Separator Before', '在前方插入分隔线', 'GRIP_V')
+        if i + 1 < len(items) and items[i + 1] == '|':
+            option('remove_after', 'Remove Separator After', '移除后方分隔线', 'REMOVE')
+        else:
+            option('separator_after', 'Insert Separator After', '在后方插入分隔线', 'GRIP_V')
+        _restore_option(self.layout, context, tab)
+        self.layout.separator()
 
 
 class AXISMELD_MT_shelf_items(Menu):
@@ -255,6 +322,35 @@ class AXISMELD_MT_shelf_navigation(Menu):
         self.layout.menu('AXISMELD_MT_shelf_pages', text=_t(context, 'Jump to Shelf…', '跳转到工具架…'))
 
 
+# Keep every registered shortcut reachable even when it is absent from the
+# defaults, or the user has removed the last copy from a personal page.
+_ADD_GROUPS = (
+    ('Tools', '工具', tuple(_TOOLS)),
+    ('Create and View', '创建与视图', tuple(_PRIMITIVES)),
+    ('Editors', '编辑器', tuple('@' + key for key in _TARGETS)),
+)
+
+
+def _add_menu(index):
+    en, _, keys = _ADD_GROUPS[index]
+
+    def draw(self, context):
+        for key in keys:
+            op = self.layout.operator('axismeld.shelf_drop', text=_label(key, context), translate=False)
+            op.key, op.destination = key, active(context)
+
+    return type('AXISMELD_MT_shelf_add_' + str(index), (Menu,), {
+        '__module__': __name__, 'bl_label': en, 'draw': draw})
+
+
+class AXISMELD_MT_shelf_add(Menu):
+    bl_label = 'Add Button'
+
+    def draw(self, context):
+        for i, (en, zh, _) in enumerate(_ADD_GROUPS):
+            self.layout.menu('AXISMELD_MT_shelf_add_' + str(i), text=_t(context, en, zh), translate=False)
+
+
 class AXISMELD_MT_shelf(Menu):
     bl_label = 'Shelf'
 
@@ -270,11 +366,13 @@ class AXISMELD_MT_shelf(Menu):
         from .space_axismeld_layout import _bar_switch
         _bar_switch(layout, context, 'TABS', _t(context, 'Shelf Tabs', '工具架选项卡'))
         layout.menu('AXISMELD_MT_shelf_items', text=_t(context, 'Shelf Editor…', '工具架编辑器…'), icon='PREFERENCES')
+        _restore_option(layout, context, tab)
         layout.menu('AXISMELD_MT_shelf_navigation', text=_t(context, 'Navigate Shelves', '导航工具架'))
         layout.separator()
         option('new', 'New Shelf…', '新建工具架…', 'ADD')
         layout.label(text=_t(context, 'Middle-drag a tool here or Ctrl Shift click a menu action',
                              '中键拖入工具，或 Ctrl+Shift 单击菜单命令'))
+        layout.menu('AXISMELD_MT_shelf_add', text=_t(context, 'Add Button', '添加按钮'), icon='ADD')
         layout.menu('AXISMELD_MT_shelf_copy', text=_t(context, 'Copy from Shelf', '从其他页复制'), icon='DUPLICATE')
         option('separator', 'Add Separator', '添加分隔线', 'GRIP_V')
         if tab in _DEFAULTS:
@@ -319,8 +417,9 @@ def draw_tabs(layout, context):
 def draw_items(layout, context, source):
     row = layout.row(align=True)
     row.scale_x = 1.7
-    row.scale_y = 1.65
-    row.emboss = 'NONE_OR_STATUS'
+    row.scale_y = 1.7
+    row.emboss = 'NORMAL'
+    row.context_string_set('axismeld_shelf_tab', active(context))
     items = pages()[active(context)]
     if not items:
         row.label(text=_t(context, 'Middle-drag tools here', '用鼠标中键将工具拖到这里'), icon='ADD')
@@ -334,7 +433,7 @@ def draw_items(layout, context, source):
             cell = row.row(align=True)
             cell.enabled = available
             op = cell.operator('axismeld.menubar_execute', text=_label(key, context),
-                               icon=bar._icon(node), translate=False)
+                               translate=False)
             op.kind, op.key, op.token, op.reason = kind, command, token, reason or node.get('reason', '')
             op.axismeld_shelf_index, op.axismeld_shelf_key = index, key
         else:
@@ -342,5 +441,6 @@ def draw_items(layout, context, source):
 
 
 classes = (AXISMELD_OT_shelf_tab, AXISMELD_OT_shelf_drop, AXISMELD_OT_shelf_edit,
-           AXISMELD_MT_shelf_items, AXISMELD_MT_shelf_copy, AXISMELD_MT_shelf_pages,
+           *(_add_menu(i) for i in range(len(_ADD_GROUPS))), AXISMELD_MT_shelf_add,
+           AXISMELD_MT_shelf_button, AXISMELD_MT_shelf_items, AXISMELD_MT_shelf_copy, AXISMELD_MT_shelf_pages,
            AXISMELD_MT_shelf_navigation, AXISMELD_MT_shelf)

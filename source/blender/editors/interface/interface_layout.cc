@@ -24,6 +24,7 @@
 #include "BLI_math_base_c.hh"
 #include "BLI_path_utils.hh"
 #include "BLI_rect.hh"
+#include "BLI_string.hh"
 #include "BLI_string_ref.hh"
 #include "BLI_string_utf8.hh"
 
@@ -39,6 +40,7 @@
 #include "RNA_access.hh"
 #include "RNA_prototypes.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface_layout.hh"
 
 #include "ED_id_management.hh"
@@ -1001,8 +1003,22 @@ static void item_enum_expand_exec(Layout *layout,
     item_disabled(layout, IFACE_("Empty list"));
   }
 
+  /* Hide only the requested shortcuts. Keep native click and Shift-click handling on
+   * visible snap elements, even when the first one is omitted. */
+  const auto hidden_snap = layout->root()->type == LayoutType::Header &&
+                                   STREQ(RNA_property_identifier(prop), "snap_elements") ?
+                               layout->context_string_get("axismeld_hidden_snap") :
+                               std::nullopt;
+  const EnumPropertyItem *first = item_array;
   for (const EnumPropertyItem *item = item_array; item->identifier; item++) {
-    const bool is_first = item == item_array;
+    if (hidden_snap && BLI_string_elem_split_by_delim(hidden_snap->c_str(), ' ', item->identifier))
+    {
+      if (first == item) {
+        first++;
+      }
+      continue;
+    }
+    const bool is_first = item == first;
 
     if (!item->identifier[0]) {
       const EnumPropertyItem *next_item = item + 1;
@@ -3059,6 +3075,13 @@ void Layout::menu(MenuType *mt, const std::optional<StringRef> name_opt, int ico
     icon = ICON_BLANK1;
   }
 
+  /* These two header menus show a current value. Give them the same right-side arrow
+   * and text padding as an enum field, leaving ordinary menu titles flat. */
+  const bool selector = root_->type == LayoutType::Header &&
+                        STR_ELEM(mt->idname,
+                                 "AXISMELD_MT_menu_set",
+                                 "AXISMELD_MT_general_workspace") &&
+                        CTX_wm_window(C) && screen_maya_layout(CTX_wm_window(C));
   item_menu(this,
             name,
             icon,
@@ -3066,7 +3089,7 @@ void Layout::menu(MenuType *mt, const std::optional<StringRef> name_opt, int ico
             mt,
             nullptr,
             mt->description ? TIP_(mt->description) : "",
-            false,
+            selector,
             nullptr,
             nullptr);
 }

@@ -67,6 +67,10 @@ CORE_BINDINGS = {
        for name in ('sphere', 'cube', 'cylinder', 'cone', 'torus', 'plane', 'disc')},
 }
 PATH_BINDINGS = {
+    ('pane.show', ('Show', 'Isolate Select', 'View Selected')):
+        ('display.isolate', 'Blender Local View isolation, not a saved Maya isolate-set network.'),
+    ('pane.show', ('Show', 'Isolate Select', 'Remove Selected Objects')):
+        ('display.isolate_remove', 'Uses Blender operation semantics'),
     ('pane.shading', ('Shading', 'Smooth Shade All')):
         ('view.shaded', 'Blender Solid viewport; uses Blender object shading'),
 }

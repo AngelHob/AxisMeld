@@ -64,8 +64,10 @@ class VIEW3D_HT_tool_header(Header):
     def draw(self, context):
         layout = self.layout
 
-        from bl_ui import space_axismeld_layout
-        space_axismeld_layout.draw_panel_menus(layout, context)
+        from bl_ui import space_axismeld_view
+        if space_axismeld_view.compact(context):
+            space_axismeld_view.draw_menus(layout, context)
+            return
         self.draw_tool_settings(context)
 
         layout.separator_spacer()
@@ -869,6 +871,10 @@ class VIEW3D_HT_header(Header):
         view = context.space_data
         shading = view.shading
 
+        from bl_ui import space_axismeld_view
+        if space_axismeld_view.compact(context):
+            space_axismeld_view.draw_buttons(layout, context)
+            return
         layout.row(align=True).template_header()
 
         row = layout.row(align=True)

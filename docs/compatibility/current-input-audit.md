@@ -6,7 +6,7 @@
 
 JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、来源、差异以及原生继承/移除项完整清单。个人配置不读取。
 
-默认命令 66；含别名输入 68；生成 keymap 282；检查未改动的受保护 keymap 185。
+默认命令 67；含别名输入 69；生成 keymap 282；检查未改动的受保护 keymap 185。
 
 | 输入 | 命令 | 生成到的 keymap | 已存参考身份/输入 | 参考比较 |
 |---|---|---|---|---|
@@ -35,6 +35,7 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 | Ctrl+Shift+H | display.show_last_hidden | Object Mode | ShowLastHidden: Ctrl+Shift+H | same_notation |
 | H | display.toggle_visibility | Object Mode | ToggleVisibilityAndKeepSelection: H | same_notation |
 | Ctrl+Alt+H | display.show_components | Curve, Mesh | ShowAllPolyComponents: Ctrl+Alt+H | same_notation |
+| Ctrl+1 | display.isolate | Curve, Lattice, Mesh, Object Mode | ToggleIsolateSelect: Ctrl+1 | same_event_definition |
 | Shift+F | display.frame_selected_all | Curve, Lattice, Mesh, Object Mode | FrameSelectedWithoutChildrenInAllViews: Shift+F; FrameSelectedInAllViews: Ctrl+Shift+F | same_notation |
 | Ctrl+Shift+F（别名） | display.frame_selected_all | Curve, Lattice, Mesh, Object Mode | FrameSelectedWithoutChildrenInAllViews: Shift+F; FrameSelectedInAllViews: Ctrl+Shift+F | same_notation |
 | Shift+A | display.frame_all_panes | Curve, Lattice, Mesh, Object Mode | FrameAllInAllViews: Shift+A | same_notation |

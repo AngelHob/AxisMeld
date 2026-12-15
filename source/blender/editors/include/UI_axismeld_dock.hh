@@ -7,6 +7,11 @@
 namespace blender {
 struct ARegion;
 struct bContext;
+struct wmWindow;
+
+/** Main Maya workspace, with the Maya keymap and regular screen layout. */
+bool screen_maya_layout(const wmWindow *win);
+
 namespace ui {
 struct Button;
 

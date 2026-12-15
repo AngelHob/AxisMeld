@@ -2,31 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Fixed native object additions and editor windows; metadata imports without bpy."""
 
-_CREATES = {
-    'camera': ('Camera', 'camera_add', {}, 'Cameras', 'OUTLINER_OB_CAMERA', 'CreateCameraOnly'),
-    'light_sun': ('Sun Light', 'light_add', {'type': 'SUN'}, 'Lights', 'LIGHT_SUN', 'CreateDirectionalLight'),
-    'light_point': ('Point Light', 'light_add', {'type': 'POINT'}, 'Lights', 'LIGHT_POINT', 'CreatePointLight'),
-    'light_spot': ('Spot Light', 'light_add', {'type': 'SPOT'}, 'Lights', 'LIGHT_SPOT', 'CreateSpotLight'),
-    'light_area': ('Area Light', 'light_add', {'type': 'AREA'}, 'Lights', 'LIGHT_AREA', 'CreateAreaLight'),
-    'armature': ('Armature', 'armature_add', {}, 'Rigging', 'OUTLINER_OB_ARMATURE', ''),
-    'metaball': ('Metaball', 'metaball_add', {'type': 'BALL'}, 'Metaballs', 'OUTLINER_OB_META', ''),
-    'volume': ('Empty Volume', 'volume_add', {}, 'Volumes', 'OUTLINER_OB_VOLUME', ''),
-    'grease_pencil': ('Empty Grease Pencil', 'grease_pencil_add', {'type': 'EMPTY'}, 'Grease Pencil', 'OUTLINER_OB_GREASEPENCIL', ''),
-    'speaker': ('Speaker', 'speaker_add', {}, 'Audio', 'OUTLINER_OB_SPEAKER', ''),
-    'force_field': ('Force Field (Force)', 'effector_add', {'type': 'FORCE'}, 'Force Fields', 'OUTLINER_OB_FORCE_FIELD', ''),
-}
-_EDITORS = {
-    'outliner': ('Outliner', 'OUTLINER', None, 'OUTLINER'),
-    'shader': ('Shader Editor', 'NODE_EDITOR', 'ShaderNodeTree', 'NODE_MATERIAL'),
-    'geometry_nodes': ('Geometry Node Editor', 'NODE_EDITOR', 'GeometryNodeTree', 'GEOMETRY_NODES'),
-    'compositor': ('Compositor', 'NODE_EDITOR', 'CompositorNodeTree', 'NODE_COMPOSITING'),
-    'graph': ('Graph Editor', 'GRAPH_EDITOR', None, 'GRAPH'),
-    'dopesheet': ('Dope Sheet', 'DOPESHEET_EDITOR', None, 'ACTION'),
-    'nla': ('Nonlinear Animation', 'NLA_EDITOR', None, 'NLA'),
-    'text': ('Text Editor', 'TEXT_EDITOR', None, 'TEXT'),
-    'console': ('Python Console', 'CONSOLE', None, 'CONSOLE'),
-    'uv': ('UV Editor', 'IMAGE_EDITOR', 'UV', 'UV'),
-}
+from .workflows import CREATES as _CREATES, EDITORS as _EDITORS
+
 ACTIONS = {}
 for _key, (_label, _operator, _props, _section, _icon, _rtc) in _CREATES.items():
     ACTIONS['create.' + _key] = {

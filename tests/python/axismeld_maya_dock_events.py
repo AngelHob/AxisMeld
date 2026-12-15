@@ -120,10 +120,14 @@ def panels(win, event):
         assert layout() == geometry and len(context.window_manager.windows) == 1
         print('PANEL_RETURN', key, flush=True)
     print('PASS 23 panel editors, native subtypes, header, Window menu, lock and stale token', flush=True)
+    # First entries switch header style and expose the native mode menu.
+    for native in (True, False):
+        yield from popup('VIEW3D_MT_axismeld_panels', 0, '12-toggle-native-' + str(native))
+        assert bool(workspace.get('axismeld_native_headers')) == native
     for count in (4, 0):
-        yield from popup('VIEW3D_MT_axismeld_panels', 2, '12-panel-quad-' + str(count))
+        yield from popup('VIEW3D_MT_axismeld_panels', 4, '12-panel-quad-' + str(count))
         assert len(area.spaces.active.region_quadviews) == count
-    for index, command in ((3, 'maximize_panel'), (4, 'focus_panel')):
+    for index, command in ((5, 'maximize_panel'), (6, 'focus_panel')):
         yield from popup('VIEW3D_MT_axismeld_panels', index, '13-' + command)
         assert win.screen.show_fullscreen
         area, = (a for a in win.screen.areas if a.type == 'VIEW_3D')

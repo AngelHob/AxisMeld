@@ -8,13 +8,13 @@
     "reference": "vendor_defaults_and_official_docs_not_maya_runtime_audit"
   },
   "counts": {
-    "commands_with_default": 66,
-    "bindings_including_aliases": 68,
+    "commands_with_default": 67,
+    "bindings_including_aliases": 69,
     "base_maps": 281,
     "generated_maps": 282,
     "protected_maps_checked": 185,
-    "inherited_items": 564,
-    "removed_items": 53,
+    "inherited_items": 563,
+    "removed_items": 54,
     "owned_auxiliary_items": 7
   },
   "bindings": [
@@ -300,7 +300,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 38,
+          "index": 37,
           "operator": "axismeld.command",
           "event": {
             "type": "I",
@@ -389,7 +389,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 39,
+          "index": 38,
           "operator": "axismeld.command",
           "event": {
             "type": "F9",
@@ -453,7 +453,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 40,
+          "index": 39,
           "operator": "axismeld.command",
           "event": {
             "type": "F10",
@@ -517,7 +517,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 41,
+          "index": 40,
           "operator": "axismeld.command",
           "event": {
             "type": "F11",
@@ -637,7 +637,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 42,
+          "index": 41,
           "operator": "axismeld.command",
           "event": {
             "type": "Z",
@@ -787,7 +787,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 43,
+          "index": 42,
           "operator": "axismeld.command",
           "event": {
             "type": "Z",
@@ -937,7 +937,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 44,
+          "index": 43,
           "operator": "axismeld.command",
           "event": {
             "ctrl": true,
@@ -1469,7 +1469,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 45,
+          "index": 44,
           "operator": "axismeld.command",
           "event": {
             "type": "D",
@@ -1715,7 +1715,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 46,
+          "index": 45,
           "operator": "axismeld.command",
           "event": {
             "type": "DEL",
@@ -2133,7 +2133,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 47,
+          "index": 46,
           "operator": "axismeld.command",
           "event": {
             "type": "H",
@@ -2172,6 +2172,162 @@
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     },
     {
+      "command": "display.isolate",
+      "label": "Toggle Local View",
+      "input": "Ctrl+1",
+      "event": {
+        "type": "ONE",
+        "value": "PRESS",
+        "alt": false,
+        "ctrl": true,
+        "shift": false,
+        "oskey": false
+      },
+      "alias": false,
+      "expected_maps": [
+        "Curve",
+        "Lattice",
+        "Mesh",
+        "Object Mode"
+      ],
+      "placements": [
+        "Curve",
+        "Lattice",
+        "Mesh",
+        "Object Mode"
+      ],
+      "placement_details": [
+        {
+          "map": "Object Mode",
+          "context": {
+            "space_type": "EMPTY",
+            "region_type": "WINDOW"
+          },
+          "index": 55,
+          "operator": "axismeld.command",
+          "event": {
+            "type": "ONE",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": true,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "display.isolate"
+              ]
+            ]
+          }
+        },
+        {
+          "map": "Curve",
+          "context": {
+            "space_type": "EMPTY",
+            "region_type": "WINDOW"
+          },
+          "index": 36,
+          "operator": "axismeld.command",
+          "event": {
+            "type": "ONE",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": true,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "display.isolate"
+              ]
+            ]
+          }
+        },
+        {
+          "map": "Mesh",
+          "context": {
+            "space_type": "EMPTY",
+            "region_type": "WINDOW"
+          },
+          "index": 47,
+          "operator": "axismeld.command",
+          "event": {
+            "type": "ONE",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": true,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "display.isolate"
+              ]
+            ]
+          }
+        },
+        {
+          "map": "Lattice",
+          "context": {
+            "space_type": "EMPTY",
+            "region_type": "WINDOW"
+          },
+          "index": 19,
+          "operator": "axismeld.command",
+          "event": {
+            "type": "ONE",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": true,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "display.isolate"
+              ]
+            ]
+          }
+        }
+      ],
+      "references": [
+        {
+          "document": "docs/reference/2026-10-11-input-reference.json",
+          "identity": "ToggleIsolateSelect",
+          "inputs": [
+            {
+              "input": "Ctrl+1",
+              "event": {
+                "type": "ONE",
+                "value": "PRESS",
+                "ctrl": true
+              },
+              "release": "",
+              "source": [
+                "hotkeys:380",
+                "named-commands:391",
+                "runtime:20124",
+                "runtime:20134"
+              ]
+            }
+          ],
+          "notes": "Maya toggles Isolate Select in the focused model panel. AxisMeld uses Blender Local View, which isolates whole objects in Edit Mode. The Maya UV Editor handles Ctrl+1 separately."
+        }
+      ],
+      "reference_comparison": "same_event_definition",
+      "interaction": "PRESS dispatches declared command; result/poll/Undo remain native or adapted; see M3 and input acceptance.",
+      "difference": "Blender Local View isolation, not a saved Maya isolate-set network.",
+      "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
+    },
+    {
       "command": "display.frame_selected_all",
       "label": "Frame Selected in All Panes",
       "input": "Shift+F",
@@ -2203,7 +2359,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 55,
+          "index": 56,
           "operator": "axismeld.command",
           "event": {
             "type": "F",
@@ -2228,7 +2384,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 36,
+          "index": 37,
           "operator": "axismeld.command",
           "event": {
             "type": "F",
@@ -2278,7 +2434,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 19,
+          "index": 20,
           "operator": "axismeld.command",
           "event": {
             "type": "F",
@@ -2359,7 +2515,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 56,
+          "index": 57,
           "operator": "axismeld.command",
           "event": {
             "ctrl": true,
@@ -2384,7 +2540,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 37,
+          "index": 38,
           "operator": "axismeld.command",
           "event": {
             "ctrl": true,
@@ -2434,7 +2590,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 20,
+          "index": 21,
           "operator": "axismeld.command",
           "event": {
             "ctrl": true,
@@ -2515,7 +2671,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 57,
+          "index": 58,
           "operator": "axismeld.command",
           "event": {
             "type": "A",
@@ -2540,7 +2696,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 38,
+          "index": 39,
           "operator": "axismeld.command",
           "event": {
             "type": "A",
@@ -2590,7 +2746,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 21,
+          "index": 22,
           "operator": "axismeld.command",
           "event": {
             "type": "A",
@@ -2724,7 +2880,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 58,
+          "index": 59,
           "operator": "axismeld.command",
           "event": {
             "type": "T",
@@ -2749,7 +2905,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 39,
+          "index": 40,
           "operator": "axismeld.command",
           "event": {
             "type": "T",
@@ -2799,7 +2955,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 22,
+          "index": 23,
           "operator": "axismeld.command",
           "event": {
             "type": "T",
@@ -2863,7 +3019,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 59,
+          "index": 60,
           "operator": "axismeld.command",
           "event": {
             "type": "D",
@@ -3504,7 +3660,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 60,
+          "index": 61,
           "operator": "axismeld.command",
           "event": {
             "type": "D",
@@ -3595,7 +3751,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 61,
+          "index": 62,
           "operator": "axismeld.command",
           "event": {
             "type": "Q",
@@ -3694,7 +3850,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 62,
+          "index": 63,
           "operator": "axismeld.command",
           "event": {
             "type": "W",
@@ -3793,7 +3949,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 63,
+          "index": 64,
           "operator": "axismeld.command",
           "event": {
             "type": "E",
@@ -3892,7 +4048,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 64,
+          "index": 65,
           "operator": "axismeld.command",
           "event": {
             "type": "R",
@@ -4090,7 +4246,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 65,
+          "index": 66,
           "operator": "axismeld.command",
           "event": {
             "type": "F8",
@@ -4181,7 +4337,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 66,
+          "index": 67,
           "operator": "axismeld.command",
           "event": {
             "type": "F9",
@@ -4272,7 +4428,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 67,
+          "index": 68,
           "operator": "axismeld.command",
           "event": {
             "type": "F10",
@@ -4363,7 +4519,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 68,
+          "index": 69,
           "operator": "axismeld.command",
           "event": {
             "type": "F11",
@@ -4483,7 +4639,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 69,
+          "index": 70,
           "operator": "axismeld.swap_attribute_channel",
           "event": {
             "type": "A",
@@ -4638,7 +4794,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 70,
+          "index": 71,
           "operator": "axismeld.command",
           "event": {
             "type": "A",
@@ -4777,7 +4933,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 71,
+          "index": 72,
           "operator": "axismeld.command",
           "event": {
             "type": "PERIOD",
@@ -4888,7 +5044,7 @@
             "space_type": "EMPTY",
             "region_type": "WINDOW"
           },
-          "index": 72,
+          "index": 73,
           "operator": "axismeld.command",
           "event": {
             "type": "COMMA",
@@ -10919,7 +11075,7 @@
       "index": 18,
       "operator": "mesh.select_mode",
       "event": {
-        "type": "ONE",
+        "type": "TWO",
         "value": "PRESS",
         "ctrl": true
       },
@@ -10931,7 +11087,7 @@
           ],
           [
             "type",
-            "VERT"
+            "EDGE"
           ]
         ]
       },
@@ -10946,33 +11102,6 @@
       "index": 19,
       "operator": "mesh.select_mode",
       "event": {
-        "type": "TWO",
-        "value": "PRESS",
-        "ctrl": true
-      },
-      "properties": {
-        "properties": [
-          [
-            "use_expand",
-            true
-          ],
-          [
-            "type",
-            "EDGE"
-          ]
-        ]
-      },
-      "status": "native_inherited_not_maya_verified"
-    },
-    {
-      "map": "Mesh",
-      "context": {
-        "space_type": "EMPTY",
-        "region_type": "WINDOW"
-      },
-      "index": 20,
-      "operator": "mesh.select_mode",
-      "event": {
         "type": "THREE",
         "value": "PRESS",
         "ctrl": true
@@ -10997,7 +11126,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 21,
+      "index": 20,
       "operator": "mesh.select_mode",
       "event": {
         "type": "ONE",
@@ -11029,7 +11158,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 22,
+      "index": 21,
       "operator": "mesh.select_mode",
       "event": {
         "type": "TWO",
@@ -11061,7 +11190,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 23,
+      "index": 22,
       "operator": "mesh.select_mode",
       "event": {
         "type": "THREE",
@@ -11093,7 +11222,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 24,
+      "index": 23,
       "operator": "mesh.hide",
       "event": {
         "type": "H",
@@ -11116,7 +11245,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 25,
+      "index": 24,
       "operator": "mesh.hide",
       "event": {
         "type": "H",
@@ -11139,7 +11268,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 26,
+      "index": 25,
       "operator": "mesh.reveal",
       "event": {
         "type": "H",
@@ -11155,7 +11284,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 27,
+      "index": 26,
       "operator": "wm.call_menu",
       "event": {
         "type": "BACK_SPACE",
@@ -11177,7 +11306,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 28,
+      "index": 27,
       "operator": "mesh.dissolve_mode",
       "event": {
         "type": "BACK_SPACE",
@@ -11193,7 +11322,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 29,
+      "index": 28,
       "operator": "mesh.dissolve_mode",
       "event": {
         "type": "DEL",
@@ -11209,7 +11338,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 30,
+      "index": 29,
       "operator": "wm.context_toggle",
       "event": {
         "type": "B",
@@ -11231,7 +11360,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 31,
+      "index": 30,
       "operator": "wm.call_menu",
       "event": {
         "type": "RIGHTMOUSE",
@@ -11253,7 +11382,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 32,
+      "index": 31,
       "operator": "wm.call_menu",
       "event": {
         "type": "APP",
@@ -11275,7 +11404,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 33,
+      "index": 32,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "T",
@@ -11301,7 +11430,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 34,
+      "index": 33,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "M",
@@ -11327,7 +11456,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 35,
+      "index": 34,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "I",
@@ -11353,7 +11482,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 36,
+      "index": 35,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "K",
@@ -11379,7 +11508,7 @@
         "space_type": "EMPTY",
         "region_type": "WINDOW"
       },
-      "index": 37,
+      "index": 36,
       "operator": "wm.tool_set_by_id",
       "event": {
         "type": "C",
@@ -19655,6 +19784,39 @@
         "reserved": [
           "THREE"
         ],
+        "meaning": "Physical ownership candidates; not command equivalence or GUI acceptance"
+      },
+      "status": "removed_by_current_preset_review_if_needed"
+    },
+    {
+      "map": "Mesh",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "operator": "mesh.select_mode",
+      "event": {
+        "type": "ONE",
+        "value": "PRESS",
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "use_expand",
+            true
+          ],
+          [
+            "type",
+            "VERT"
+          ]
+        ]
+      },
+      "ownership": {
+        "commands": [
+          "display.isolate"
+        ],
+        "reserved": [],
         "meaning": "Physical ownership candidates; not command equivalence or GUI acceptance"
       },
       "status": "removed_by_current_preset_review_if_needed"

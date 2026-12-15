@@ -425,7 +425,8 @@ for suffix, label, native, kwargs, maya in (
         ctrl=suffix == 'show_components', alt=suffix == 'show_components'))
 _specs.extend((
     _entry('display.isolate', 'Toggle Local View', 'Display', 'view3d.localview', modes=ALL,
-           invoke=True, undo=False, section=('Viewport',),
+           invoke=True, undo=False, section=('Viewport',), key='ONE', ctrl=True,
+           kwargs={'frame_selected': False, 'allow_empty': True},
            difference='Blender Local View isolation, not a saved Maya isolate-set network.'),
     _entry('display.isolate_remove', 'Remove from Local View', 'Display', 'view3d.localview_remove_from',
            undo=False, requires='selection', section=('Viewport',)),

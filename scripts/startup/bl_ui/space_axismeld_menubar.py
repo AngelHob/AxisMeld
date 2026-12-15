@@ -7,6 +7,8 @@ import blf
 from bpy.types import Menu, Operator
 from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 from axismeld.commands import PRESET_NAME
+from axismeld.workflows import SET_LABELS as _SET_LABELS, SET_HINTS as _SET_HINTS
+from axismeld.workflows.animation import NATIVE_MENUS as _ANIMATION_MENUS
 from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import menubar_native, menubar_runtime
 from axismeld.translations import iface, tip
@@ -23,15 +25,6 @@ def _index(nodes):
 _index(_CATALOG['menus'])
 _MENU_NAMES = {key: 'AXISMELD_MT_' + sha256(key.encode()).hexdigest()[:24]
                for key, node in _NODES.items() if node['kind'] == 'menu'}
-_SET_LABELS = {'MODELING': 'Modeling', 'RIGGING': 'Rigging', 'ANIMATION': 'Animation',
-               'FX': 'FX', 'RENDERING': 'Rendering'}
-_SET_HINTS = {
-    'MODELING': 'Show Mesh, Edit Mesh, Mesh Tools, Surfaces and UV in the 3D View',
-    'RIGGING': 'Show Skeleton, Skin, Constrain and Control in the 3D View',
-    'ANIMATION': 'Show Key, Playback, Audio and Visualize in the 3D View',
-    'FX': 'Show particles, fluids, fields and solvers in the 3D View',
-    'RENDERING': 'Show Lighting/Shading, Texturing and Render in the 3D View',
-}
 _ACTION_HINTS = {
     'editor.outliner': 'Open the Blender Outliner in a new window and keep the current layout',
     'editor.shader': 'Open the Blender Shader Editor in a new window and keep the current layout',
@@ -47,12 +40,6 @@ _ACTION_HINTS = {
     'properties.modifier': 'Show Modifiers in this window without changing pins',
     'properties.attribute': 'Show the active object or bone in the Properties editor in this window',
     'properties.channel': 'Show Item in the 3D View sidebar for native channels only, without Maya layers',
-}
-_ANIMATION_MENUS = {
-    'menubar.animation.key': (
-        {'OBJECT', 'POSE'}, 'VIEW3D_MT_object_animation', 'Animation (Blender)', 'ANIM_DATA'),
-    'menubar.animation.visualize': (
-        {'POSE'}, 'VIEW3D_MT_pose_motion', 'Motion Paths (Blender)', 'CURVE_PATH'),
 }
 _SHARED_FOOTER = frozenset({'menubar.cache', 'menubar.flow', 'menubar.arnold', 'menubar.help'})
 _COMPONENT_MENU_HOSTS = {

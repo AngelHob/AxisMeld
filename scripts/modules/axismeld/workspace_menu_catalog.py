@@ -13,10 +13,9 @@ from .workspace_native_catalog import integrate_native_groups
 from .rigging_workspace_catalog import integrate_rigging_groups
 
 
-MODELING_SOURCE_ROOTS = tuple('modeling.' + suffix for suffix in (
-    'mesh', 'edit_mesh', 'mesh_tools', 'mesh_display', 'curves', 'surfaces',
-    'uv',
-))
+from .workflows import MENU_ROOTS, compose_menu_sets
+
+MODELING_SOURCE_ROOTS = MENU_ROOTS['MODELING']
 EXCLUDED_MODELING_ROOTS = ('modeling.deform', 'modeling.generate')
 
 # Maya 2026 PolygonsBuildMenu.mel creates these chapters at lines
@@ -158,8 +157,7 @@ their reference data and all other menu sets stay unchanged.
     # not overlap while their children are relocated.
     _place_edit_mesh_extensions({node['id']: node for node in (*catalog['menus'], *component_groups)})
     shared['children'].extend(component_groups)
-    catalog['sets']['MODELING'] = tuple(identifier for identifier in catalog['sets']['MODELING']
-                                        if identifier not in EXCLUDED_MODELING_ROOTS)
+    catalog['sets'] = compose_menu_sets(catalog['sets'], EXCLUDED_MODELING_ROOTS)
     catalog['modeling_roots'] = MODELING_SOURCE_ROOTS
     catalog['edit_mesh_groups'] = {chapter[1]: group['id'] for chapter, group in zip(EDIT_MESH_CHAPTERS, groups)}
     catalog['excluded_modeling_roots'] = EXCLUDED_MODELING_ROOTS

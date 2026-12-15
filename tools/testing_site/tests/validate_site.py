@@ -42,12 +42,19 @@ def main():
     docking_ids = {f"DOCK-{index:02d}" for index in range(1, 21)}
     assert {key for key in seen if key.startswith("DOCK-")} == docking_ids
     assert [item["id"] for item in items if item["id"] in docking_ids] == sorted(docking_ids)
+    # The File category precedes the toolbar group in the entry-point catalog.
+    bar_ids = ["BAR-12"] + [f"BAR-{index:02d}" for index in range(1, 12)]
+    bars = [item for item in items if item["id"].startswith("BAR-")]
+    assert [item["id"] for item in bars] == bar_ids
+    assert bars[0]["group"] == "菜单 · File 文件"
+    assert all(item["group"] == "通用 · 顶栏、工具架与视图菜单" for item in bars[1:])
     current = [item for item in items if not item["superseded"]]
-    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (535, 518, 130)
+    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (547, 530, 142)
+    assert sum(item["maintainerStatus"] == "pending" for item in current) == 485
     assert sum(item["maintainerStatus"] == "tested" for item in current) == 45
     assert sum(item["maintainerStatus"] == "tested" for item in items) == 47
     for item in items:
-        if item["id"] in production_ids | docking_ids:
+        if item["id"] in production_ids | docking_ids or item["id"] in bar_ids:
             assert item["isNew"] and not item["superseded"] and item["maintainerStatus"] == "pending"
             assert len(item["steps"]) >= 2 and len(item["expected"]) >= 2
     public_text = json.dumps([catalog, config], ensure_ascii=False)

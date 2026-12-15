@@ -38,6 +38,7 @@
 
 #include "ED_node.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface_icons.hh"
 #include "UI_view2d.hh"
 
@@ -1359,11 +1360,13 @@ static void widget_draw_icon(
     return;
   }
 
-  /* Only the large, indexed shelf buttons use the expanded icon canvas. */
-  const bool shelf = but->opptr && BLI_rcti_size_y(rect) > 1.25f * UI_UNIT_Y &&
-                     RNA_struct_find_property(but->opptr, "axismeld_shelf_index") &&
+  /* Only fit icon-only buttons. A command with a text label uses native text padding. */
+  const bool shortcut = but->optype && !but->drawstr[0] && !block_is_menu(but->block) &&
+                        STR_ELEM(but->optype->idname, "AXISMELD_OT_shelf_action",
+                                 "AXISMELD_OT_open_editor");
+  const bool shelf = shortcut && but->opptr &&
                      RNA_int_get(but->opptr, "axismeld_shelf_index") >= 0;
-  const float scale = shelf ? std::max(1.42f, but->icon_scale) : but->icon_scale;
+  const float scale = but->icon_scale;
   const float aspect = (1.0f / scale) * but->block->aspect * UI_INV_SCALE_FAC;
   const float height = ICON_DEFAULT_HEIGHT / aspect;
   bool force_outline = false;
@@ -1460,6 +1463,22 @@ static void widget_draw_icon(
       if (but->flag & BUT_DISABLED) {
         alpha = std::max(alpha, 0.55f);
       }
+    }
+
+    if (shortcut) {
+      /* The regular tool path doubles geometry after centering a 16px icon.
+       * Fit the final canvas to the allocated cell, including at fractional DPI. */
+      const int w = BLI_rcti_size_x(rect);
+      const int h = BLI_rcti_size_y(rect);
+      const int side = std::min(round_fl_to_int(std::min(w, h) * 0.78f),
+                                round_fl_to_int((shelf ? 26 : h > 1.25f * UI_UNIT_Y ? 22 : 16) *
+                                                UI_SCALE_FAC));
+      if (side > 0) {
+        icon_draw_fitted(rect->xmin + (w - side) / 2,
+                         rect->ymin + (h - side) / 2, icon, side, alpha, color);
+      }
+      GPU_blend(GPU_BLEND_NONE);
+      return;
     }
 
     /* to indicate draggable */
@@ -4257,7 +4276,8 @@ static void draw_but_HSV_v(Button *but, const rcti *rect)
 }
 
 /** Separator line. */
-static void draw_separator(const uiWidgetColors *wcol, Button *but, const rcti *rect)
+static void draw_separator(const uiWidgetColors *wcol, Button *but, const rcti *rect,
+                           const bool toolbar = false)
 {
   const ButtonSeparatorLine *but_line = static_cast<ButtonSeparatorLine *>(but);
   const bool vertical = but_line->is_vertical;
@@ -4266,7 +4286,7 @@ static void draw_separator(const uiWidgetColors *wcol, Button *but, const rcti *
       wcol->text[0],
       wcol->text[1],
       wcol->text[2],
-      30,
+      uchar(toolbar ? 138 : 30),
   };
 
   const uint pos = GPU_vertformat_attr_add(
@@ -4275,7 +4295,7 @@ static void draw_separator(const uiWidgetColors *wcol, Button *but, const rcti *
 
   GPU_blend(GPU_BLEND_ALPHA);
   immUniformColor4ubv(col);
-  GPU_line_width(1.0f);
+  GPU_line_width(toolbar ? std::max(1.0f, roundf(UI_SCALE_FAC)) : 1.0f);
 
   immBegin(GPU_PRIM_LINES, 2);
 
@@ -5787,6 +5807,35 @@ static WidgetType *popover_widget_type(Button *but, rcti *rect)
   return widget_type(WidgetStyle::MenuRadio);
 }
 
+static bool maya_workspace(const bContext *C)
+{
+  const wmWindow *win = C ? CTX_wm_window(C) : nullptr;
+  return win && screen_maya_layout(win);
+}
+
+/* Derive the face and border from the active theme. Keep the disabled alpha and let
+ * Blender draw the native arrow, selection and property status in the same button. */
+static void maya_selector_colors(uiWidgetColors &colors, const WidgetStateInfo &state)
+{
+  if (state.but_flag & (UI_SELECT | BUT_ACTIVE_DEFAULT | BUT_ANIMATED | BUT_ANIMATED_KEY |
+                        BUT_DRIVEN | BUT_OVERRIDDEN | BUT_REDALERT))
+  {
+    return;
+  }
+  uchar header[3];
+  theme::get_color_3ubv(TH_HEADER, header);
+  /* Some light themes deliberately put dark fields with light text on pale headers. */
+  const uchar *field = theme::theme_get()->tui.wcol_menu.inner;
+  if (std::abs(srgb_to_grayscale_byte(field) - srgb_to_grayscale_byte(header)) < 25) {
+    const bool hover = state.but_flag & UI_HOVER;
+    copy_v3_v3_uchar(colors.inner, header);
+    copy_v3_v3_uchar(colors.outline, header);
+    color_blend_v3_v3(colors.inner, colors.text, hover ? 0.29f : 0.22f);
+    color_blend_v3_v3(colors.outline, colors.text, hover ? 0.52f : 0.39f);
+  }
+  color_ensure_contrast_v3(colors.item, colors.inner, 110);
+}
+
 /** \} */
 
 /* -------------------------------------------------------------------- */
@@ -5880,7 +5929,12 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
       case ButtonType::SeprSpacer:
         break;
       case ButtonType::SeprLine:
-        draw_separator(&tui->wcol_menu_item, but, rect);
+        draw_separator(&tui->wcol_menu_item,
+                       but,
+                       rect,
+                       region && region->regiontype == RGN_TYPE_HEADER && maya_workspace(C) &&
+                           CTX_wm_area(C) &&
+                           ELEM(CTX_wm_area(C)->spacetype, SPACE_TOPBAR, SPACE_VIEW3D));
         break;
 
       case ButtonType::But:
@@ -6137,6 +6191,11 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
 
   const float zoom = 1.0f / but->block->aspect;
   wt->state(wt, &state, but->emboss);
+  if (wt->draw == widget_menubut && state.emboss == EmbossType::Emboss && region &&
+      ELEM(region->regiontype, RGN_TYPE_HEADER, RGN_TYPE_TOOL_HEADER) && maya_workspace(C))
+  {
+    maya_selector_colors(wt->wcol, state);
+  }
   if (but->optype && STREQ(but->optype->idname, "AXISMELD_OT_shelf_tab") &&
       !block_is_menu(but->block))
   {
@@ -6247,11 +6306,22 @@ static void draw_dialog_alert(Block *block, const rcti *rect)
   draw_roundbox_4fv(&line_rect, true, radius, color);
 }
 
+static void maya_popup_border(const Block *block, uiWidgetColors &colors)
+{
+  if (block && block->handle && (block_is_menu(block) || block_is_popover(block)) &&
+      maya_workspace(static_cast<const bContext *>(block->evil_C)))
+  {
+    copy_v3_v3_uchar(colors.outline, colors.inner);
+    color_blend_v3_v3(colors.outline, theme::theme_get()->tui.wcol_menu_item.text, 0.36f);
+  }
+}
+
 void draw_menu_back(uiStyle * /*style*/, Block *block, const rcti *rect, const bool force_opaque)
 {
   WidgetType *wt = widget_type(WidgetStyle::MenuBack);
 
   wt->state(wt, &STATE_INFO_NULL, EmbossType::Undefined);
+  maya_popup_border(block, wt->wcol);
   if (force_opaque) {
     wt->wcol.inner[3] = 255;
   }
@@ -6351,11 +6421,13 @@ static void draw_popover_back_impl(const uiWidgetColors *wcol,
 void draw_popover_back(ARegion *region, uiStyle * /*style*/, Block *block, const rcti *rect)
 {
   WidgetType *wt = widget_type(WidgetStyle::MenuBack);
+  uiWidgetColors colors = *wt->wcol_theme;
+  maya_popup_border(block, colors);
 
   float mval_origin[2] = {float(block->bounds_offset[0]), float(block->bounds_offset[1])};
   window_to_block_fl(region, block, &mval_origin[0], &mval_origin[1]);
   draw_popover_back_impl(
-      wt->wcol_theme, rect, block->direction, U.widget_unit / block->aspect, mval_origin);
+      &colors, rect, block->direction, U.widget_unit / block->aspect, mval_origin);
 
   draw_clip_tri(block, rect, wt);
 }

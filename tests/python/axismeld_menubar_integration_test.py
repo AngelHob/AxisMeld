@@ -21,6 +21,31 @@ def walk(nodes):
 
 
 class MenubarIsolationTests(unittest.TestCase):
+    def _restore_legacy_isolate_rows(self, tree):
+        # Show > Isolate Select now owns both Local View actions. Rebuild their
+        # former locations on the comparison copy to retain the complete golden.
+        nodes = {node['id']: node for node in walk(tree)}
+        group = 'maya.pane.show.isolate_select'
+        children = nodes[group]['children']
+        view, remove = children[0], children[5]
+        for row, command in ((view, 'display.isolate'), (remove, 'display.isolate_remove')):
+            self.assertEqual((row['id'], row['kind'], row['enabled'], row['command']),
+                             ('m3.' + command, 'command', True, command))
+        self.assertEqual((view['indicator'], view['checked']), ('checkbox', False))
+        self.assertEqual(remove['reason'], 'Uses Blender operation semantics')
+        old_view = dict(view, label='Toggle Local View')
+        del old_view['indicator'], old_view['checked']
+        old_remove = dict(remove, label='Remove from Local View',
+                          reason='Uses Blender native selection, geometry and parameter semantics.')
+        nodes['internal.blender.display']['children'].append({
+            'id': 'internal.blender.display.section.cae567d51593732b',
+            'kind': 'menu', 'label': 'Viewport', 'command': '', 'enabled': True,
+            'reason': '', 'children': [old_view, old_remove], 'presentation': 'list',
+        })
+        for row, suffix in ((view, 'view_selected'), (remove, 'remove_selected_objects')):
+            row.update(id=group + '.' + suffix, kind='disabled', enabled=False,
+                       command='', reason='Maya command adapter not implemented')
+
     def test_new_catalog_keeps_the_verified_hotbox_tree_and_command_boundary(self):
         from axismeld.commands import COMMANDS
         from axismeld.hotbox_catalog import default_catalog
@@ -94,11 +119,36 @@ class MenubarIsolationTests(unittest.TestCase):
             build_menubar()
             self.assertEqual(default_catalog(), before)
             self.assertEqual(set(COMMANDS), command_ids)
-            serialized = json.dumps(legacy_nodes(default_catalog()), sort_keys=True,
-                                    separators=(',', ':')).encode()
+            normalized = legacy_nodes(default_catalog())
+            self._restore_legacy_isolate_rows(normalized)
+            serialized = json.dumps(normalized, sort_keys=True, separators=(',', ':')).encode()
             self.assertEqual(hashlib.sha256(serialized).hexdigest(), expected_tree)
             self.assertEqual(hashlib.sha256('\n'.join(sorted(command_ids - added_commands)).encode()).hexdigest(),
                              expected_commands)
+
+    def test_isolate_select_keeps_one_native_dispatch_per_action(self):
+        from axismeld.commands import COMMANDS
+        from axismeld.hotbox_catalog import default_catalog
+        from axismeld.hotbox_runtime import SUPPORTED_COMMANDS
+        from axismeld.modeling_common import SPECS
+        rows = list(walk(default_catalog()))
+        specs = {spec.id: spec for spec in SPECS}
+        for key, label in (('display.isolate', 'View Selected'),
+                           ('display.isolate_remove', 'Remove Selected Objects')):
+            self.assertIn(key, SUPPORTED_COMMANDS)
+            self.assertEqual([node['label'] for node in rows if node.get('command') == key], [label])
+            self.assertEqual(len(specs[key].calls), 1)
+        shortcut = COMMANDS['display.isolate']
+        self.assertEqual((shortcut.key, shortcut.ctrl, shortcut.alt, shortcut.shift, shortcut.oskey),
+                         ('ONE', True, False, False, False))
+        view = specs['display.isolate'].calls[0]
+        self.assertEqual((view.operator, view.invoke, view.undo), ('view3d.localview', True, False))
+        self.assertEqual(dict(view.kwargs), {'frame_selected': False, 'allow_empty': True})
+        self.assertEqual(view.modes, ('OBJECT', 'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'))
+        remove = specs['display.isolate_remove']
+        self.assertEqual(remove.requires, 'selection')
+        self.assertEqual((remove.calls[0].operator, remove.calls[0].modes, remove.calls[0].undo),
+                         ('view3d.localview_remove_from', ('OBJECT',), False))
 
     def test_authorized_maya_corrections_keep_native_actions_in_extensions(self):
         from axismeld.hotbox_catalog import default_catalog

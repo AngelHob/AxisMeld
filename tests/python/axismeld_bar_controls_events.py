@@ -1,0 +1,310 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Check rendered Maya buttons and native context menus in an isolated Blender window."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import traceback
+
+
+def main():
+    from axismeld_test_environment import isolated_environment
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--blender', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    root = args.output.resolve()
+    root.mkdir(parents=True, exist_ok=False)
+    env = isolated_environment(root)
+    width, height = os.environ.get('AXISMELD_TEST_WINDOW_SIZE', '1920x1017').split('x')
+    startup = None
+    if os.name == 'nt':
+        startup = subprocess.STARTUPINFO()
+        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        startup.wShowWindow = subprocess.SW_HIDE
+    result = subprocess.run(
+        [str(args.blender.resolve()), '--offline-mode', '--disable-autoexec', '--factory-startup',
+         '--window-border', '--window-geometry', '20', '20', width, height,
+         '--enable-event-simulate', '--python-exit-code', '1', '--python', str(Path(__file__).resolve())],
+        env=env, startupinfo=startup, capture_output=True, timeout=180)
+    log = result.stdout + result.stderr
+    (root / 'run.log').write_bytes(log)
+    sys.stdout.buffer.write(log)
+    if result.returncode or b'AXISMELD_BAR_CONTROLS_PASS' not in log or b'Traceback' in log:
+        raise SystemExit(1)
+
+
+if 'bpy' not in sys.modules:
+    main()
+    raise SystemExit(0)
+
+
+import bpy
+import numpy as np
+from bl_ui import space_axismeld_shelf as shelf
+
+
+ROOT = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
+C = bpy.context
+assert not bpy.app.background and not bpy.data.filepath
+assert Path(bpy.app.tempdir).resolve().is_relative_to(ROOT)
+assert Path(os.environ['BLENDER_USER_CONFIG']).resolve().is_relative_to(ROOT)
+assert shelf.path().is_relative_to(ROOT) and not shelf.path().exists()
+
+
+def wait(frames=4):
+    for _ in range(frames):
+        yield
+
+
+def shot(name, *, pixels=False):
+    path = ROOT / (name + '.png')
+    assert bpy.ops.screen.screenshot(filepath=str(path)) == {'FINISHED'}
+    print('CAPTURE', name, flush=True)
+    if pixels:
+        image = bpy.data.images.load(str(path), check_existing=False)
+        try:
+            image.colorspace_settings.name = 'Non-Color'
+            w, h = image.size
+            assert (w, h) == (C.window.width, C.window.height)
+            data = np.empty(w * h * 4, dtype=np.float32)
+            image.pixels.foreach_get(data)
+            return np.rint(data.reshape(h, w, 4)[::-1, :, :3] * 255).astype(np.int16)
+        finally:
+            bpy.data.images.remove(image)
+
+
+def verify_hover(idle, hover, scale, name, bounds, minimum):
+    """Measure the actual hover fill and ensure it encloses the visible glyph."""
+    x0, y0, x1, y1 = [round(value * scale) for value in bounds]
+    resting = idle[y0:y1, x0:x1, :]
+    diff = abs(hover[y0:y1, x0:x1, :] - resting)
+    yy, xx = np.where(np.max(diff, axis=2) > 4)
+    assert len(xx) > 250 * scale ** 2, (name, len(xx))
+    size = int(np.ptp(xx)) + 1, int(np.ptp(yy)) + 1
+    assert min(size) >= minimum * scale and max(size) <= 36 * scale, (name, size)
+    # Inspect ink inside the changed row, including horizontal gutters outside the button.
+    ink = np.max(resting[yy.min():yy.max()+1], axis=2) > 150
+    iy, ix = np.where(ink)
+    assert len(ix) > 12 * scale ** 2, (name, len(ix))
+    margins = (ix.min() - xx.min(), xx.max() - ix.max(), iy.min(), size[1] - 1 - iy.max())
+    print('HOVER', name, scale, size, 'margins', tuple(map(int, margins)), flush=True)
+    assert min(margins) >= scale, (name, margins)
+
+
+def suite():
+    win = C.window
+    prefs = C.preferences
+    prefs.use_preferences_save = False
+    prefs.view.show_splash = False
+    prefs.view.show_tooltips = False
+    prefs.view.language = 'zh_HANS'
+    prefs.view.use_translate_interface = True
+    cfg = next(Path(p) / 'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig')
+               if (Path(p) / 'AxisMeld_Maya_2026.py').is_file())
+    assert bpy.utils.keyconfig_set(str(cfg))
+    yield from wait(10)
+    original = win.workspace
+    assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
+    yield from wait(20)
+    maya = win.workspace
+    assert maya.get('axismeld_maya_layout') == 1
+    assert shelf.active(C) == 'Poly Modeling'
+    pointer = [0, 0]
+
+    def move(x, y):
+        # Logical coordinates from the top left, with negative x measured from the right.
+        scale = prefs.system.ui_scale
+        pointer[:] = (win.width if x < 0 else 0) + round(x * scale), win.height - round(y * scale)
+        for dx in (1, 0):
+            win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=pointer[0] + dx, y=pointer[1])
+            yield from wait(2)
+
+    def tap(key):
+        for value in ('PRESS', 'RELEASE'):
+            win.event_simulate(type=key, value=value, x=pointer[0], y=pointer[1])
+            yield from wait(2)
+
+    def choose(index):
+        yield from tap('END' if index < 0 else 'HOME')
+        for _ in range(index if index >= 0 else -1 - index):
+            yield from tap('UP_ARROW' if index < 0 else 'DOWN_ARROW')
+        yield from tap('RET')
+        yield from wait()
+
+    seen = []
+
+    def observe_shelf(self, context):
+        seen.append((getattr(context, 'axismeld_shelf_tab', None),
+                     getattr(context, 'axismeld_shelf_index', None),
+                     getattr(context, 'axismeld_shelf_key', None)))
+
+    def observe_status(self, context):
+        group = getattr(context, 'axismeld_status_group', None)
+        if group is not None:
+            seen.append(group)
+
+    def menu(x, y, index, name, *, right=True):
+        seen.clear()
+        yield from move(x, y)
+        yield from tap('RIGHTMOUSE' if right else 'LEFTMOUSE')
+        if name:
+            shot(name)
+        # Don't press Return on an unrelated native action if a context menu was misrouted.
+        if right:
+            print('MENU', name, seen, flush=True)
+            assert seen, (name, x, y)
+            if y == 39:
+                assert seen[-1] == ('0' if x == 119 else '3'), seen
+            else:
+                page, slot, key = seen[-1]
+                entries = shelf.pages()[shelf.active(C)]
+                assert page == shelf.active(C) and 0 <= slot < len(entries) and entries[slot] == key, (
+                    seen, entries)
+        if index is None:
+            yield from tap('ESC')
+        else:
+            yield from choose(index)
+
+    def scene_state():
+        return (tuple(o.name for o in C.scene.objects), tuple(o.name for o in C.selected_objects),
+                C.mode, maya.tools.from_space_view3d_mode(C.mode).idname, len(C.window_manager.windows),
+                C.tool_settings.use_snap, set(C.tool_settings.snap_elements))
+
+    state = scene_state()
+    for scale in (1.0, 1.5, 2.0):
+        prefs.view.ui_scale = scale
+        yield from wait(12)
+        assert abs(prefs.system.ui_scale - scale) < .03
+        tag = str(round(scale * 100))
+        yield from move(250, 240)
+        idle = shot('bar-' + tag, pixels=True)
+        yield from move(56, 96)
+        hover = shot('bar-hover-' + tag, pixels=True)
+        verify_hover(idle, hover, scale, 'shelf', (36, 78, 73, 115), 28)
+        # Move is below the visible toolbox in a short window at 200%. Use Lasso in that case.
+        outliner = next(a for a in win.screen.areas if a.type == 'OUTLINER')
+        tools = next(r for r in outliner.regions if r.type == 'TOOLS')
+        y = 253 if tools.height > 132 * scale else 191
+        yield from move(24, y)
+        hover = shot('toolbox-hover-' + tag, pixels=True)
+        # Narrow windows reveal the native toolbox scrollbar in the leftmost nine pixels.
+        verify_hover(idle, hover, scale, 'toolbox', (9.5, y - 27, 42, y + 23), 23)
+        for name, x, y, arrow in [('menu-set', 61, 39, 100), ('workspace', -95, 13, -36)]:
+            # Measure face pixels distinct from the header and visible arrow ink on the right.
+            rows = slice(round((y - 6) * scale), round((y + 6) * scale))
+            field = idle[rows, round((x - 24) * scale):round((x + 24) * scale)]
+            triangle = idle[rows, round((arrow - 9) * scale):round((arrow + 9) * scale)]
+            header = idle[round(39 * scale), 1]
+            contrast = abs(float(np.median(field)) - float(np.median(header)))
+            ink = np.count_nonzero(np.max(triangle, axis=2) > 142)
+            print('SELECTOR', name, tag, 'contrast', contrast, 'arrow', ink, flush=True)
+            assert contrast >= 15 and ink >= 5 * scale ** 2, (name, tag, contrast, ink)
+            yield from move(x, y)
+            yield from tap('LEFTMOUSE')
+            expanded = shot(name + '-' + tag, pixels=True)
+            diff = np.max(abs(expanded - idle), axis=2) > 8
+            assert np.count_nonzero(diff[round(60 * scale):]) > 1800 * scale ** 2, (tag, name)
+            yield from tap('ESC')
+            assert win.workspace == maya and scene_state() == state
+
+    prefs.view.ui_scale = 1.0
+    yield from wait(12)
+    bpy.types.AXISMELD_MT_shelf_button.append(observe_shelf)
+    bpy.types.UI_MT_button_context_menu.append(observe_status)
+    # The final three rows of the file group's native context menu are New, Open, Save.
+    for hidden in (True, False):
+        yield from menu(119, 39, -1, 'status-file-' + ('hide' if hidden else 'show'))
+        keys = maya.get('axismeld_status_hidden', '').split()
+        assert ('save' in keys) == hidden, keys
+        shot('status-file-' + ('hidden' if hidden else 'restored'))
+    for hidden in (True, False):
+        yield from menu(280, 39, -12, 'status-snap-' + ('hide' if hidden else 'show'))
+        keys = maya['axismeld_status_hidden'].split()
+        assert ('INCREMENT' in keys) == hidden and scene_state() == state, keys
+        shot('status-snap-' + ('hidden' if hidden else 'restored'))
+    toggle = bpy.ops.axismeld.status_button
+    assert toggle(key='SHOW_ALL') == {'FINISHED'}
+    yield from wait()
+    assert maya['axismeld_status_hidden'] == ''
+    shot('status-expanded')
+    assert toggle(key='INCREMENT') == {'FINISHED'}
+    yield from wait()
+    assert maya['axismeld_status_hidden'] == 'INCREMENT' and scene_state() == state
+    shot('status-first-snap-hidden')
+    assert toggle(key='RESET') == {'FINISHED'}
+    yield from wait()
+    assert 'INCREMENT' not in maya['axismeld_status_hidden'].split()
+    assert scene_state() == state and not shelf.path().exists()
+
+    # Use a short, known shelf so a disabled tool, editor and text command all fit at 1024px.
+    tab = '按钮验证'
+    edit = bpy.ops.axismeld.shelf_edit
+    assert edit(action='new', name=tab) == {'FINISHED'}
+    items = ['move', 'cube', 'knife', '@UV', '#maya.common.select.all']
+    for key in items:
+        assert bpy.ops.axismeld.shelf_drop(key=key) == {'FINISHED'}
+    yield from wait(8)
+    shot('custom-items')
+
+    def verify(expected):
+        on_disk = json.loads(shelf.path().read_text('utf8'))['shelves']
+        assert shelf.active(C) == tab and shelf.pages()[tab] == expected, shelf.pages()[tab]
+        assert on_disk[tab] == expected
+        assert all(on_disk[k] == v for k, v in shelf._DEFAULTS.items())
+        assert scene_state() == state and not win.modal_operators
+
+    yield from menu(56, 96, None, 'cancel')
+    verify(items)
+    for offset, name in enumerate(('tool', 'primitive', 'disabled', 'editor', 'command')):
+        yield from menu(56 + offset * 34, 96, 0, 'remove-' + name)
+        verify(items[:offset] + items[offset + 1:])
+        if offset == 0:
+            yield from menu(19, 98, 2, 'restore-gear', right=False)
+        else:
+            yield from menu(56, 96, 3, 'restore-button' if offset == 2 else '')
+        verify(items)
+    for index, side in ((1, 'before'), (2, 'after')):
+        yield from menu(56, 96, index, 'insert-' + side)
+        verify(items[:index - 1] + ['|'] + items[index - 1:])
+        shot('separator-' + side)
+        yield from menu(69 if index == 1 else 56, 96, index, 'remove-' + side)
+        verify(items)
+    assert edit(action='remove', tab=tab, index=1, expected='knife') == {'CANCELLED'}
+    assert edit(action='remove', tab='Poly Modeling', index=0, expected='sphere') == {'CANCELLED'}
+    verify(items)
+    prefs.view.language = 'en_US'
+    yield from wait(10)
+    yield from menu(124, 96, None, 'disabled-en')
+    verify(items)
+    bpy.types.AXISMELD_MT_shelf_button.remove(observe_shelf)
+    bpy.types.UI_MT_button_context_menu.remove(observe_status)
+    win.workspace = original
+    yield from wait(12)
+    assert win.workspace == original and not original.get('axismeld_status_hidden')
+    shot('native-layout')
+    print('AXISMELD_BAR_CONTROLS_PASS', win.width, win.height, flush=True)
+
+
+steps = suite()
+
+
+def tick():
+    try:
+        next(steps)
+        return .035
+    except StopIteration:
+        bpy.ops.wm.quit_blender()
+    except Exception:
+        traceback.print_exc()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(1)
+
+
+bpy.app.timers.register(tick, first_interval=.7)

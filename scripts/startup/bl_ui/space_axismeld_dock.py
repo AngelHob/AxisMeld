@@ -393,12 +393,17 @@ class VIEW3D_MT_axismeld_panels(Menu):
     def draw(self, context):
         from .space_axismeld_layout import _GROUPS, _t
         layout = self.layout
+        from .space_axismeld_view import header_choice
+        header_choice(layout, context)
+        layout.menu('VIEW3D_MT_editor_menus', text=_t(context, 'Blender Mode Menus', 'Blender 模式菜单'),
+                    icon='BLENDER', translate=False)
+        layout.separator()
         view = layout.column()
         view.operator_context = 'INVOKE_REGION_WIN'
         view.menu('VIEW3D_MT_view_viewpoint', text=_t(context, 'Viewpoint', '视向'), translate=False)
         view.menu('VIEW3D_MT_view_cameras', text=_t(context, 'Cameras', '摄影机'), translate=False)
         label = ('Single View', '单视图') if context.space_data.region_quadviews else ('Four View', '四视图')
-        view.operator('screen.region_quadview', text=_t(context, *label), translate=False, icon='MESH_GRID')
+        view.operator('screen.region_quadview', text=_t(context, *label), translate=False, icon='AREA_DOCK')
         if context.screen.show_fullscreen:
             view.operator('screen.back_to_previous', icon='SCREEN_BACK')
         else:
