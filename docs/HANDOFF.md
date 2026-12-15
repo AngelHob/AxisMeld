@@ -1,5 +1,11 @@
 # 新机器接续开发
 
+## 2026-12-15 · Ctrl＋A 与属性、通道入口
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-attribute-channel-preview) · [验收记录](compatibility/2026-12-15-attribute-channel-acceptance.md) · [源码与校验值](compatibility/2026-12-15-attribute-channel-preview-snapshot.json)
+
+当前发行源码为 `5a450a8b8732a78d7ee86c0177de0b31e69cc2b2`，开发与验收文档仍在 `axismeld/phase-2a`。四种模式采用 Maya 式 Ctrl＋A 和 Ctrl＋Shift＋A。保留原生选择菜单、权重绘制回退、菜单集与全部 Blender 入口。AC-01～08 已同步。按用户要求仅做界面、交互和键位，未适配的功能继续灰显。
+
 ## 2026-12-15 · F2～F6 与标题栏滚动
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-menu-sets-preview) · [验收记录](compatibility/2026-12-15-menu-sets-acceptance.md) · [源码与校验值](compatibility/2026-12-15-menu-sets-preview-snapshot.json)

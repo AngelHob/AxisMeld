@@ -1,0 +1,190 @@
+{
+  "status": "STATIC_PACKAGE_PASS",
+  "tag": "axismeld-2026.12.15-attribute-channel-preview",
+  "sourceCommit": "5a450a8b8732a78d7ee86c0177de0b31e69cc2b2",
+  "binarySha256": "83435792b771fa0be0c5379f5fc396ad1d767d769e7488c536be807539c734b9",
+  "nativeSourceCommit": "3f22e7a16aae538a04b6070e209a2ba9add7610f",
+  "previousSourceCommit": "b80a968430334f353ce5764859a5402eb5fb9c9b",
+  "upstreamCommit": "754ebe3c4b4e1402a159df6e1e58823cc93ef887",
+  "archiveBytes": 280191108,
+  "archiveSha256": "298505bdfa3a316702e1b253bdcda2f6f2eb7b77e2ba6f8b7e54dd6b3fa9d711",
+  "manifestSha256": "032862294a401042f5b81baf1404c4bb2021a98509dfff552200cda7676fd4a0",
+  "files": 6533,
+  "resources": 154,
+  "resourceFingerprint": "2de41e706f9c2e3df0b813317642949cfa388a2893ea940b311fb74fbc371578",
+  "evidenceSha256": {
+    "build": "894fd6fbd2ba7aac8e8ebe4561ebcc61a338b86f0dbc86094291f145a2a4047c",
+    "gui": "4edadda5d69831b89dc60bbeeceab8c226b4c026618863b0bdd94a564a27d666",
+    "nativeBuild": "e69bbeb3f7f7d036a05b876ed0d8069d76b08c4d12d5538eef6fa0353de3c9f1",
+    "nativePackage": "86c4d231bf58e0eaa34ba761ba00b7c264df5794c385ab906002c37e9ab74520",
+    "nativeBuildLog": "0e96ffad051e5e5a3c633a9795b9f277c2cb26b445e8b4a6b433be8136d63328",
+    "nativeManifest": "e7eca5cbf1e07225431e3cc79fa8acc88922d825304ea9123ffa42ee654e5f10",
+    "previousPackage": "54d3961b62260acc425f4d63f7d818f1a995e9d4774c3cabecbd0f38473ebcd3",
+    "previousManifest": "4b7eea7b711592e5763c6b5aba615e738782a2ac4c8e1244a85935a7995bd1c2"
+  },
+  "auditSha256": {
+    "candidate-static.json": "48a56d71d3f4fa0c07b40c67552b7e5a68ca4b59a9f9ab592e7831549379e275",
+    "stage-static.json": "140f76c6a2d6e9c341542aa29f86581c618cd1933a0340d7793b60cce2e2ffe3",
+    "extract-static.json": "336a794a3ceb7ddfc63233bfb8c2022e22ae98c58aacd1a53ab127aedeb51677"
+  },
+  "createdAt": "2026-12-15T04:53:13.226212+00:00",
+  "release": {
+    "status": "PUBLISHED",
+    "tag": "axismeld-2026.12.15-attribute-channel-preview",
+    "sourceCommit": "5a450a8b8732a78d7ee86c0177de0b31e69cc2b2",
+    "nativeSourceCommit": "3f22e7a16aae538a04b6070e209a2ba9add7610f",
+    "previousSourceCommit": "b80a968430334f353ce5764859a5402eb5fb9c9b",
+    "url": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-attribute-channel-preview",
+    "release_id": 482700795,
+    "assets": [
+      {
+        "name": "AxisMeld-2026.12.15-attribute-channel-preview-windows-x64.zip",
+        "size": 280191108,
+        "digest": "sha256:298505bdfa3a316702e1b253bdcda2f6f2eb7b77e2ba6f8b7e54dd6b3fa9d711",
+        "browser_download_url": "https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.15-attribute-channel-preview/AxisMeld-2026.12.15-attribute-channel-preview-windows-x64.zip"
+      },
+      {
+        "name": "AxisMeld-2026.12.15-attribute-channel-preview-windows-x64.zip.sha256",
+        "size": 128,
+        "digest": "sha256:2404956a40b5fcf5274aed0ceabcb541ab44eea0448b37aa305b695e02329699",
+        "browser_download_url": "https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.15-attribute-channel-preview/AxisMeld-2026.12.15-attribute-channel-preview-windows-x64.zip.sha256"
+      }
+    ]
+  },
+  "buildInfo": false,
+  "pythonTests": {
+    "component_companion": 4,
+    "component_hotbox": 5,
+    "content_runtime": 5,
+    "context_entries": 4,
+    "context_modeling_hotbox": 12,
+    "creation_hotbox": 10,
+    "history_hotbox": 4,
+    "hotbox_appearance": 6,
+    "hotbox_catalog": 22,
+    "hotbox_geometry_fixture": 9,
+    "hotbox_runtime": 7,
+    "input": 23,
+    "input_audit": 22,
+    "maya_companion_alignment": 4,
+    "maya_hierarchy": 6,
+    "maya_menu_binding": 15,
+    "maya_reference_generator": 12,
+    "maya_root_catalog": 8,
+    "maya_snap_binding": 4,
+    "menubar_actions": 10,
+    "menubar_catalog": 13,
+    "menubar_integration": 7,
+    "menubar_native": 14,
+    "menubar_reference": 11,
+    "menubar_runtime": 14,
+    "menubar_ui": 28,
+    "modeling_cache": 3,
+    "modeling_content": 5,
+    "modeling_registry": 10,
+    "native_modeling_groups": 13,
+    "native_rigging": 17,
+    "object_modeling_composition": 9,
+    "object_modeling_hotbox": 11,
+    "rigging_catalog": 6,
+    "rigging_ui": 7,
+    "skin_weight_plan": 36,
+    "tool_content": 9,
+    "tool_hotbox": 7,
+    "translation_catalog": 5,
+    "workspace_menu_catalog": 14
+  },
+  "blenderRnaTests": {
+    "input": 13,
+    "input_diagnostics": 4,
+    "keymap_ui": 11
+  },
+  "factoryGuiSuites": [
+    "attribute-channel",
+    "components",
+    "hotbox-repost",
+    "property-navigation",
+    "tool-sidebar",
+    "tools-modifiers",
+    "viewport-menu-keys",
+    "viewport-menu-switch"
+  ],
+  "extractedGuiSuites": [
+    "attribute-channel",
+    "viewport-menu-keys",
+    "tool-sidebar"
+  ],
+  "inputAudit": {
+    "checked": true,
+    "commands_with_default": 64,
+    "bindings_including_aliases": 66,
+    "base_maps": 281,
+    "generated_maps": 282,
+    "protected_maps_checked": 185,
+    "inherited_items": 564,
+    "removed_items": 53,
+    "owned_auxiliary_items": 7
+  },
+  "anonymousArchiveCheck": {
+    "status": "STATIC_RECHECK_PASS",
+    "smokeSuites": [
+      "attribute-channel",
+      "viewport-menu-keys",
+      "tool-sidebar"
+    ]
+  },
+  "panelChecks": {
+    "roundTrips": [
+      "OBJECT",
+      "EDIT_MESH",
+      "EDIT_ARMATURE",
+      "POSE"
+    ],
+    "selectAllModes": 4,
+    "oneWay": [
+      "restore",
+      "manualSearch",
+      "manualTab"
+    ],
+    "propertyNavigationCases": 17,
+    "preservedWeightPaintPoseKeys": true
+  },
+  "website": {
+    "url": "https://angelhob.github.io/AxisMeld/",
+    "pagesCommit": "daba246c41aa55b17fe12fc3d67e492947864a80",
+    "byteVerified": true,
+    "recordedAt": "2026-12-15T05:06:06.332497+00:00",
+    "browserChecks": 14,
+    "sha256": {
+      "index.html": "17a02e8ae5c540620de523a3dfeec4fa4198b2a57e10a3a681e363b48a509e76",
+      "app.mjs": "fcdb4c181ab724733fd0f7583d6f2e21c2e04131091dc4f3c01b82d1a7d4e5f9",
+      "styles.css": "368ced53879bbd113aaf1aae63cbd68a3cf22d5aa9c3aca501d5c939f245eb8d",
+      "catalog.json": "f79d0eff790aa5805ce36bfecfa5d5f4b659cb7309c161a2dbf63e0b205a3e46",
+      "config.json": "b8ae3e139145399b85de79e15fa184dfba7f036cbade3fc830fa79757b54790c",
+      "favicon.svg": "2cca7741a0dede35653d222677e15559e566c8dbab6882229ec6ab7b8f410737"
+    }
+  },
+  "manual": {
+    "total": 454,
+    "current": 437,
+    "history": 17,
+    "testedPreviously": 47,
+    "pendingCurrent": 392,
+    "pendingAll": 407,
+    "new": [
+      "AC-01..AC-08"
+    ],
+    "clarified": [
+      "PN-06"
+    ]
+  },
+  "nativeMenuTrace": {
+    "mode_count": 22,
+    "header_menu_ids": 58,
+    "header_cases": 156,
+    "host_mode_paths": 14,
+    "original_draw_cases": 448,
+    "inactive_cases": 259,
+    "plain_workspace_headers": 546
+  }
+}

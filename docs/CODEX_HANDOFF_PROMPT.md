@@ -5,11 +5,11 @@
 ```text
 请接续开发我的 AxisMeld 项目。默认用中文，结论优先，主动核实并完成有界任务。
 
-2026-12-15 最新版本 axismeld-2026.12.15-menu-sets-preview 已交付。下载见 https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-menu-sets-preview
-先读 docs/compatibility/2026-12-15-menu-sets-acceptance.md 和 docs/compatibility/2026-12-15-menu-sets-preview-snapshot.json。
-本版含 Q 四向、停留与返回保护、空白右键、W/E/R 工具侧栏、中心反馈、原生菜单切换与 F2～F6。用户明确保留全部 Blender UI 入口和所有平铺菜单，沿用原生标题栏滚动，推荐 Alt＋中键拖动。保留子级与完成工具保持灰项。本包未动 Ctrl＋A。
-公开目录 446 项，当前 429 项，历史 17 项。保留全部 47 项旧人工标记。当前待测 384 项、全表待测 399 项。
-MS-01～07 与此前的 RD、Q、ER、TR、TS、GF、VM 仍待人工。实体键鼠手感、高 DPI 与插件布局未完全覆盖。
+2026-12-15 最新版本 axismeld-2026.12.15-attribute-channel-preview 已交付。下载见 https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-attribute-channel-preview
+先读 docs/compatibility/2026-12-15-attribute-channel-acceptance.md 和 docs/compatibility/2026-12-15-attribute-channel-preview-snapshot.json。
+四模式 Ctrl＋A 切换属性与条目，Ctrl＋Shift＋A 全选。保留权重绘制等模式原键位。Windows → General Editors 已有两个单向菜单入口。未适配 Maya 层管理，Space 两个同名项仍灰显。
+此前含 Q 四向、停留与返回保护、空白右键、W/E/R 工具侧栏、原生菜单切换与 F2～F6。用户保留全部 Blender UI 入口和所有平铺菜单，沿用原生标题栏滚动，推荐 Alt＋中键拖动。保留子级与完成工具保持灰项。
+公开目录 454 项，当前 437 项，历史 17 项。保留全部 47 项旧人工标记。当前待测 392 项、全表待测 407 项。AC-01～08 及此前未验收的交互仍待人工。
 继续以 UI、交互和 Maya 2026 默认快捷键为优先；新增建模、Skin/Skeleton、UV 算法保持暂停。
 人工维护 tools/testing_site/catalog.json 为权威目录；禁止旧导出器覆盖当前编号和结果。
 前批属性导航、双语和 18px 记录按日期保留为历史；构建源码后允许另有文档提交，以快照 sourceCommit 为包身份。

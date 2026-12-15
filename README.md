@@ -12,10 +12,11 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 ## 当前开发与接续（2026-12-15）
 
-[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-menu-sets-preview) · [验收记录](docs/compatibility/2026-12-15-menu-sets-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-menu-sets-preview-snapshot.json)
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-attribute-channel-preview) · [验收记录](docs/compatibility/2026-12-15-attribute-channel-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-attribute-channel-preview-snapshot.json)
 
 最新功能位于 `axismeld/phase-2a`，尚未合入默认分支。完整解压预览包，运行 `blender.exe`，选择 AxisMeld Maya 2026 键位后在 3D 视窗试用。
 
+- 在对象、网格编辑、骨架编辑、姿态模式按 [Ctrl＋A](docs/development/2026-12-15-attribute-channel.md)，切换对象或骨骼属性与右侧“条目”变换栏。Ctrl＋Shift＋A 全选。没有可用属性编辑器时只打开条目，不拆分当前布局。
 - 在 3D 视窗按 [F2～F6](docs/development/2026-12-15-menu-sets.md) 依次切到建模、绑定、动画、特效、渲染。打开“视图 → 视窗菜单”，选择 Blender 找回当前模式原菜单，或选择 Maya 恢复跟随工作区。
 - 所有菜单平铺。看不到右端着色控件时，将指针放到标题栏空隙，按住 Alt＋中键向左拖，反向拖回。
 - 按住 Q 与左键，向右套索、向左绘制选择、向上对称，向下进入选择子环。子环左上框选、左下清空。

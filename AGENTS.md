@@ -1,5 +1,11 @@
 # AxisMeld 开发接续
 
+## 2026-12-15 · Ctrl＋A 与属性、通道入口
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-attribute-channel-preview) · [验收记录](docs/compatibility/2026-12-15-attribute-channel-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-attribute-channel-preview-snapshot.json)
+
+当前按[属性与通道设计](docs/development/2026-12-15-attribute-channel.md)与本版验收接续。四模式 Ctrl＋A 切换属性和通道，Ctrl＋Shift＋A 全选。下方记录中 Ctrl＋A 全选的描述属于旧版本。
+
 ## 2026-12-15 · F2～F6 与标题栏滚动
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-menu-sets-preview) · [验收记录](docs/compatibility/2026-12-15-menu-sets-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-menu-sets-preview-snapshot.json)

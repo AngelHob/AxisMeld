@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-15 · 属性与通道切换
+
+[四模式键位与单向入口](development/2026-12-15-attribute-channel.md)已交付。保留原生属性、变换栏、固定目标、用户搜索和其他编辑器键位。旧版菜单及工具侧栏逻辑延续。
+
 ## 2026-12-15 · 手动切换菜单集
 
 [F2～F6](development/2026-12-15-menu-sets.md)手动切换五组视窗菜单，保留工作区、选择和原生菜单。继续核对紧凑标题栏与编辑器入口，未适配功能保留灰项。上版[原生菜单切换和折叠恢复验收](compatibility/2026-12-15-gesture-feedback-acceptance.md)记录基础版本的覆盖范围。
@@ -66,8 +70,8 @@ AxisMeld 是可独立拉取、构建、运行的 Blender 衍生版本，以 Maya
 |---|---|
 | 开发源码 | [AngelHob/AxisMeld 的 axismeld/phase-2a](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a)；首批 GUI 收敛的历史起点为 `b9d0977557c6e2991810bc91f3f9d6b117a16eb8`；当前交付见下行，后续以远端为准 |
 | 默认分支 | `axismeld/integration`；目前承担仓库首页入口，**未包含最新开发实现**，不能直接用它继续功能开发 |
-| 当前公开试用包 | [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-menu-sets-preview) · [验收记录](compatibility/2026-12-15-menu-sets-acceptance.md) · [源码与校验值](compatibility/2026-12-15-menu-sets-preview-snapshot.json) |
-| 本批交付验证 | 6533 个发行文件、154 个指定资源。匿名下载版通过菜单集、原生菜单切换和侧栏回归。测试页 6 个文件与发布分支一致。 |
+| 当前公开试用包 | [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-attribute-channel-preview) · [验收记录](compatibility/2026-12-15-attribute-channel-acceptance.md) · [源码与校验值](compatibility/2026-12-15-attribute-channel-preview-snapshot.json) |
+| 本批交付验证 | 6533 个发行文件、154 个指定资源。下载版通过属性与通道、菜单集和侧栏复测。测试页 6 个文件与发布分支一致。 |
 | Blender 基线 | `754ebe3c4b4e1402a159df6e1e58823cc93ef887`，Blender 5.4.0 Alpha；Windows 库固定 `aa0c5db72fa9488bb685bdddbede780d19f483f5`，不代表未来浮动 main |
 | 测试门户 | [GitHub Pages](https://angelhob.github.io/AxisMeld/)，源码 `tools/testing_site/`，部署分支 `gh-pages` |
 | 交接与问题 | [新机器接续](HANDOFF.md) · [可复制提示词](CODEX_HANDOFF_PROMPT.md) · [当前问题](CURRENT_ISSUES.md) · [构建与交付](BUILD_AND_DELIVERY.md) |

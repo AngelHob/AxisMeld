@@ -1,5 +1,11 @@
 # Windows 构建、验证与交付
 
+## 2026-12-15 · Ctrl＋A 与属性、通道入口
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-attribute-channel-preview) · [验收记录](compatibility/2026-12-15-attribute-channel-acceptance.md) · [源码与校验值](compatibility/2026-12-15-attribute-channel-preview-snapshot.json)
+
+以 CMake 安装九个更新的 Python 文件并核对 Git 版本，原生 EXE 与菜单集版一致。快照分别记录本批、上一版和原生提交。28 项后台测试使用独立运行副本，未覆盖运行时脚本。安装包和匿名下载的 ZIP 各自解压后复测属性通道、菜单集与工具侧栏。
+
 ## 2026-12-15 · F2～F6 与标题栏滚动
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-menu-sets-preview) · [验收记录](compatibility/2026-12-15-menu-sets-acceptance.md) · [源码与校验值](compatibility/2026-12-15-menu-sets-preview-snapshot.json)

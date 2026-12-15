@@ -33,6 +33,14 @@ class TranslationCatalogTests(unittest.TestCase):
                        ('properties.object_transform', 'properties.modifier'))
         self.assertEqual(sorted(sources - translations.ZH_HANS.keys()), [])
 
+    def test_item_navigation_uses_the_native_chinese_tab_caption(self):
+        from axismeld import property_navigation
+        from axismeld.menubar_actions import ACTIONS
+        for source in (property_navigation.REASONS['channel_only'],
+                       ACTIONS['properties.channel']['reason'],
+                       'Switch between active object or bone properties and the 3D View Item sidebar'):
+            self.assertIn('条目', translations.ZH_HANS[source])
+
     def test_every_fixed_hotbox_menu_recent_caption_and_explanation_has_a_translation(self):
         catalogs = [default_catalog(include_empty_rmb=True), build_workspace_menubar()['menus']]
         before = deepcopy(catalogs)

@@ -1,5 +1,13 @@
 # AxisMeld 当前问题与验收边界
 
+## 2026-12-15 · Ctrl＋A 与属性、通道入口
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-attribute-channel-preview) · [验收记录](compatibility/2026-12-15-attribute-channel-acceptance.md) · [源码与校验值](compatibility/2026-12-15-attribute-channel-preview-snapshot.json)
+
+四模式 Ctrl＋A 的旧冲突已解决。没有可用 Properties 的视窗只打开原生 Item（条目）侧栏，用户固定的目标不变。通道端使用原生变换，尚未适配 Maya 层管理或节点历史。Space 热盒中的同名项保持灰显。AC-01～08 待人工。
+
+本版 Shift＋空格沿用资产架开关。Maya 2026.2 用于放大当前面板，Ctrl＋空格用于隐藏周边面板。原生资产架可从视图菜单进入。以下交付按版本查阅。
+
 ## 2026-12-15 · F2～F6 与标题栏滚动
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-menu-sets-preview) · [验收记录](compatibility/2026-12-15-menu-sets-acceptance.md) · [源码与校验值](compatibility/2026-12-15-menu-sets-preview-snapshot.json)
