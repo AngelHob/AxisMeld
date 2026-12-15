@@ -21,11 +21,8 @@ ZH_HANS = {'Custom property source context or object changed': '自定义属性�
  'Navigate native Blender properties in an existing editor; preserve pins and scene data': '在已有编辑器中打开 Blender 原生属性，保留固定状态和场景数据',
  'Absolute vertex-normal vector settings not implemented': '尚未实现顶点法向的绝对向量设置',
  'Activate the Blender Box Select tool': '激活 Blender 框选工具',
- 'Activate the registered Blender tool; subsequent viewport strokes perform edits. Poly Build is not the complete Maya Quad Draw/Append/Target Weld workflow.': '激活已注册的 '
-                                                                                                                                                                'Blender '
-                                                                                                                                                                '工具；后续视窗笔画执行编辑。多边形构建并非完整的 '
-                                                                                                                                                                'Maya '
-                                                                                                                                                                '四边形绘制、追加多边形或目标焊接工作流。',
+ 'Activate the registered Blender tool; subsequent viewport strokes perform edits. Poly Build is not the complete Maya Quad Draw/Append/Target Weld workflow.': (
+     '激活 Blender 工具后，在视窗中绘制即可编辑。多边形构建与 Maya 的四边形绘制、附加到多边形和目标焊接流程有差异。'),
  'Activates the native combined move/rotate/scale gizmo; Maya tool-specific manipulator options differ.': '激活原生移动/旋转/缩放组合操纵器；与 '
                                                                                                           'Maya '
                                                                                                           '各工具的操纵器选项有差异。',
@@ -153,7 +150,7 @@ ZH_HANS = {'Custom property source context or object changed': '自定义属性�
                                                                                                 '相交面；使用原生拓扑与参数，不包含 '
                                                                                                 'Maya 构建历史。',
  'Blender Keep Transform on current Object selection only': '仅对当前对象选区使用 Blender 保持变换',
- 'Blender Knife adaptation; Maya Multi-Cut behavior differs': '适配 Blender 切割工具；与 Maya 多重切割行为有差异。',
+ 'Blender Knife adaptation; Maya Multi-Cut behavior differs': '使用 Blender 切割工具，操作与 Maya 多切割有差异。',
  'Blender Laplacian Smooth Vertices; native topology and parameters, without Maya construction history.': 'Blender '
                                                                                                           '拉普拉斯平滑顶点；使用原生拓扑与参数，不包含 '
                                                                                                           'Maya 构建历史。',
@@ -180,9 +177,9 @@ ZH_HANS = {'Custom property source context or object changed': '自定义属性�
                                                                                                                                                                                 '的逐实例颜色集。管理操作使用对象模式；设置颜色影响活动对象或选中的编辑域元素。',
  'Blender Poke Faces; native topology and parameters, without Maya construction history.': 'Blender 戳面；使用原生拓扑与参数，不包含 '
                                                                                            'Maya 构建历史。',
- 'Blender Poly Build adaptation; not Maya Append or Quad Draw algorithms': '适配 Blender 多边形构建；不采用 Maya 追加多边形或四边形绘制算法。',
+ 'Blender Poly Build adaptation; not Maya Append or Quad Draw algorithms': '使用 Blender 多边形构建，算法与 Maya 的附加到多边形和四边形绘制有差异。',
  'Blender Poly Build adaptation; not Maya Quad Draw algorithm': '适配 Blender 多边形构建，不采用 Maya 四边形绘制算法。',
- 'Blender Poly Build; Maya Append behavior is not reproduced exactly': '使用 Blender 多边形构建，不能完全复现 Maya 追加多边形行为。',
+ 'Blender Poly Build; Maya Append behavior is not reproduced exactly': '使用 Blender 多边形构建，操作与 Maya 的附加到多边形有差异。',
  'Blender Quadrangulate; native topology and parameters, without Maya construction history.': 'Blender '
                                                                                               '四边形化；使用原生拓扑与参数，不包含 Maya '
                                                                                               '构建历史。',
@@ -254,7 +251,7 @@ ZH_HANS = {'Custom property source context or object changed': '自定义属性�
                                                                                                                                                           '各视图层显示。“显示上次隐藏”跟踪 '
                                                                                                                                                           'AxisMeld '
                                                                                                                                                           '隐藏操作；“取消模板”恢复选中对象或上次模板批次及保存的标记。',
- 'Blender persistent Knife tool; Maya Multi-Cut behavior differs': 'Blender 持续切割工具；与 Maya 多重切割行为有差异。',
+ 'Blender persistent Knife tool; Maya Multi-Cut behavior differs': '持续使用 Blender 切割工具，操作与 Maya 多切割有差异。',
  'Blender persistent Loop Cut tool': 'Blender 持续环切工具',
  'Blender persistent Offset Edge Loop Cut tool': 'Blender 持续偏移环切工具',
  'Blender split/custom normals and sharp-edge attributes; sharp flags do not override all custom normals, and split/merge are not Maya persistent normal locks.': '使用 '
@@ -413,14 +410,14 @@ ZH_HANS = {'Custom property source context or object changed': '自定义属性�
  'Live pfxToon nodes after two fixed actions; paintEffects/buildCartoonMenu.mel:47-64': '两个固定操作之后的实时 pfxToon '
                                                                                         '节点；paintEffects/buildCartoonMenu.mel:47-64',
  'M1-P01: Maya symmetry settings are unavailable here': 'M1-P01：此处暂不支持 Maya 的对称设置',
- 'M1-P03: Camera-based selection is unavailable here': 'M1-P03：此处暂不支持基于相机的选择',
- 'M1-P03: Automatic camera-based selection is unavailable here': 'M1-P03：此处暂不支持自动相机选择',
- 'M1-P04: Preserving spacing while snapping is unavailable': 'M1-P04：吸附时暂不支持保持组件间距',
- 'M1-P05: Per-tool snap increments are unavailable here': 'M1-P05：此处暂不支持单独设置工具的吸附步长',
- 'M1-P05: Move tool snapping is unavailable in this menu': 'M1-P05：此菜单暂不支持设置移动工具的吸附方式',
- 'M1-P05: Relative snapping is unavailable in this menu': 'M1-P05：此菜单暂不支持相对吸附',
+ 'M1-P03: Camera-based selection is unavailable here': 'M1-P03：此处暂不支持基于摄影机的选择',
+ 'M1-P03: Automatic camera-based selection is unavailable here': 'M1-P03：此处暂不支持自动基于摄影机的选择',
+ 'M1-P04: Preserving spacing while snapping is unavailable': 'M1-P04：捕捉时暂不支持保持组件间距',
+ 'M1-P05: Per-tool snap increments are unavailable here': 'M1-P05：此处暂不支持单独设置工具的捕捉步长',
+ 'M1-P05: Move tool snapping is unavailable in this menu': 'M1-P05：此菜单暂不支持设置移动工具的捕捉方式',
+ 'M1-P05: Relative snapping is unavailable in this menu': 'M1-P05：此菜单暂不支持相对捕捉',
  'M1-P06: Maya axis alignment is unavailable here': 'M1-P06：此处暂不支持 Maya 的轴向对齐设置',
- 'M1-P07: Preselection highlighting is unavailable here': 'M1-P07：此处暂不支持预选高亮',
+ 'M1-P07: Preselection highlighting is unavailable here': 'M1-P07：此处暂不支持选择前亮显',
  'M1-P07: Asset-centric selection is unavailable here': 'M1-P07：此处暂不支持以资产为中心进行选择',
  'M1-P07: Maya soft selection is unavailable here': 'M1-P07：此处暂不支持 Maya 的软选择',
  'M1-P08: Maya selection constraints are unavailable here': 'M1-P08：此处暂不支持 Maya 的选择约束',
@@ -428,16 +425,16 @@ ZH_HANS = {'Custom property source context or object changed': '自定义属性�
  'M1-P08: Maya pivot settings are unavailable here': 'M1-P08：此处暂不支持 Maya 的枢轴设置',
  'M1-P08: Shift-drag extrusion is unavailable here': 'M1-P08：此处暂不支持按住 Shift 拖动挤出',
  'M1-P08: Shift-drag duplication is unavailable here': 'M1-P08：此处暂不支持按住 Shift 拖动复制',
- 'M1-P08: Preserving child positions is unavailable in this menu': 'M1-P08：此菜单暂不支持保留子级位置',
- 'M1-P08: Maya Tweak Mode is unavailable here': 'M1-P08：此处暂不支持 Maya 的微调模式',
+ 'M1-P08: Preserving child positions is unavailable in this menu': 'M1-P08：此菜单暂不支持保留子对象位置',
+ 'M1-P08: Maya Tweak Mode is unavailable here': 'M1-P08：此处暂不支持 Maya 的调整模式',
  'M1-P08: Live triad updates are unavailable here': 'M1-P08：此处暂不支持实时更新三轴架',
  'M1-P08: Maya free rotation is unavailable here': 'M1-P08：此处暂不支持 Maya 的自由旋转',
- 'M1-P08: This menu cannot prevent negative scale': 'M1-P08：此菜单暂不支持限制负缩放',
+ 'M1-P08: This menu cannot prevent negative scale': 'M1-P08：此菜单暂不支持防止负比例',
  'Activate the Move tool first': '请先启用移动工具',
  'Activate the Rotate tool first': '请先启用旋转工具',
  'Activate the Scale tool first': '请先启用缩放工具',
  'Activate Move, Rotate or Scale first': '请先启用移动、旋转或缩放工具',
- 'M1-P09: Preserving UVs is unavailable in this menu': 'M1-P09：此菜单暂不支持保留 UV',
+ 'M1-P09: Preserving UVs is unavailable in this menu': 'M1-P09：此菜单暂不支持保持 UV',
  'M1-P09: UV edge loop selection is unavailable in this menu': 'M1-P09：此菜单暂不支持选择 UV 循环边',
  'M2-multi-component: Not implemented': 'M2-multi-component：尚未实现',
  'M2-vertex-face: Not implemented': 'M2-vertex-face：尚未实现',
@@ -584,7 +581,7 @@ ZH_HANS = {'Custom property source context or object changed': '自定义属性�
  'Maya control state not adapted': '尚未适配 Maya 控制状态',
  'Maya dependency-graph input/output operations are not adapted': '尚未适配 Maya 依赖图输入/输出操作',
  'Maya edge and vertex deletion semantics not implemented': '尚未实现 Maya 边与顶点删除语义',
- 'Maya live-surface selection and snapping workflow not implemented': '尚未实现 Maya 实时曲面选择与吸附工作流',
+ 'Maya live-surface selection and snapping workflow not implemented': '尚未实现 Maya 实时曲面选择与捕捉流程',
  'Maya menu requires optional meshReorder plugin; Blender vertex-order adapter not implemented': 'Maya 菜单需要可选 '
                                                                                                  'meshReorder 插件；尚未实现 '
                                                                                                  'Blender 顶点顺序适配。',

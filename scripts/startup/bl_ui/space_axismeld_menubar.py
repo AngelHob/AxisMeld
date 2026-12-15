@@ -10,6 +10,7 @@ from axismeld.commands import PRESET_NAME
 from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import menubar_native, menubar_runtime
 from axismeld.translations import iface, tip
+from axismeld.translations_maya import MENU_CONTEXT, MENU_LABELS
 
 _CATALOG = build_workspace_menubar()
 _NODES = {}
@@ -296,7 +297,7 @@ def _draw_item(layout, context, node):
         if node.get('label'):
             row = layout.row()
             row.enabled = False
-            row.label(text=node['label'])
+            row.label(text=node['label'], text_ctxt=_caption_context(node))
         else:
             layout.separator(factor=.3)
         return
@@ -308,14 +309,14 @@ def _draw_item(layout, context, node):
         if not any(child['kind'] != 'separator' for child in node.get('children', ())):
             row.enabled = False
             op = row.operator(AXISMELD_OT_menubar_execute.bl_idname,
-                              text=node['label'], icon=_icon(node))
+                              text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
             op.kind, op.key, op.token = 'disabled', '', ''
             op.reason = node.get('reason') or 'Maya dynamic menu provider is not implemented'
             return
         menu = _MENU_NAMES[node['id']]
         if modeling_workspace(context):
             menu = _COMPONENT_MENU_HOSTS.get(node['id'], menu)
-        row.menu(menu, text=node['label'], icon=_icon(node))
+        row.menu(menu, text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
     elif kind == 'native':
         menubar_native.draw_native(row, context, node['native_key'], text=node['label'], icon=_icon(node))
     else:
@@ -339,7 +340,8 @@ def _draw_item(layout, context, node):
             # UI validates all owners and list membership before using them.
             for name in ('window', 'screen', 'scene', 'view_layer', 'area', 'region'):
                 body.context_pointer_set('axismeld_shortcut_' + name, getattr(source, name))
-        op = body.operator(AXISMELD_OT_menubar_execute.bl_idname, text=node['label'], icon=_icon(node))
+        op = body.operator(AXISMELD_OT_menubar_execute.bl_idname, text=node['label'],
+                           text_ctxt=_caption_context(node), icon=_icon(node))
         op.kind, op.key, op.token, op.reason = kind, key, token, reason or node.get('reason', '')
     # Options are distinct UI cells, never aliases of the main action.
     option = node.get('options')
@@ -375,6 +377,8 @@ def draw_menu(layout, context, identifier):
 
 def _caption_context(node):
     """Match the concrete UI cell, including an empty directory's grey operator."""
+    if node.get('origin') == 'maya' and node.get('label') in MENU_LABELS:
+        return MENU_CONTEXT
     if node['kind'] == 'separator' or (node['kind'] == 'menu' and
             any(child['kind'] != 'separator' for child in node.get('children', ()))):
         return '*'

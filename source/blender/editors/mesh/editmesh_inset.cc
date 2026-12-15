@@ -35,6 +35,7 @@
 
 #include "ED_mesh.hh"
 #include "ED_numinput.hh"
+#include "ED_axismeld_tool_switch.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
 #include "ED_transform.hh"
@@ -396,12 +397,14 @@ static wmOperatorStatus edbm_inset_modal(bContext *C, wmOperator *op, const wmEv
     edbm_inset_cancel(C, op);
     return OPERATOR_CANCELLED;
   }
-  if ((event->type == opdata->launch_event) && (event->val == KM_RELEASE) &&
-      RNA_boolean_get(op->ptr, "release_confirm"))
+  const bool switch_tool = !ED_numinput_is_editing_expression(opdata->num_input) &&
+                           ED_axismeld_tool_switch_requested(C, event);
+  if (switch_tool || ((event->type == opdata->launch_event) && (event->val == KM_RELEASE) &&
+                      RNA_boolean_get(op->ptr, "release_confirm")))
   {
     edbm_inset_calc(op);
     edbm_inset_exit(C, op);
-    return OPERATOR_FINISHED;
+    return switch_tool ? OPERATOR_FINISHED | OPERATOR_PASS_THROUGH : OPERATOR_FINISHED;
   }
 
   bool handled = false;

@@ -40,6 +40,7 @@
 
 #include "ED_mesh.hh"
 #include "ED_numinput.hh"
+#include "ED_axismeld_tool_switch.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
 #include "ED_transform.hh"
@@ -724,9 +725,12 @@ static wmOperatorStatus edbm_bevel_modal(bContext *C, wmOperator *op, const wmEv
   short etype = event->type;
   short eval = event->val;
 
+  const bool switch_tool = etype != EVT_MODAL_MAP &&
+                           !ED_numinput_is_editing_expression(opdata->num_input[opdata->value_mode]) &&
+                           ED_axismeld_tool_switch_requested(C, event);
   /* When activated from toolbar, need to convert left-mouse release to confirm. */
-  if (ELEM(etype, LEFTMOUSE, opdata->launch_event) && (eval == KM_RELEASE) &&
-      RNA_boolean_get(op->ptr, "release_confirm"))
+  if (switch_tool || (ELEM(etype, LEFTMOUSE, opdata->launch_event) && (eval == KM_RELEASE) &&
+                      RNA_boolean_get(op->ptr, "release_confirm")))
   {
     etype = EVT_MODAL_MAP;
     eval = BEV_MODAL_CONFIRM;
@@ -772,7 +776,7 @@ static wmOperatorStatus edbm_bevel_modal(bContext *C, wmOperator *op, const wmEv
         edbm_bevel_calc(op);
         edbm_bevel_exit(C, op);
         ED_workspace_status_text(C, nullptr);
-        return OPERATOR_FINISHED;
+        return switch_tool ? OPERATOR_FINISHED | OPERATOR_PASS_THROUGH : OPERATOR_FINISHED;
 
       case BEV_MODAL_SEGMENTS_UP:
         opdata->segments = opdata->segments + 1;

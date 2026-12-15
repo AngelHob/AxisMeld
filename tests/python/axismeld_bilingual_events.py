@@ -3,7 +3,7 @@
 """Bilingual representative GUI acceptance in a disposable event-simulated process.
 
 AXISMELD_BILINGUAL_MODE=main (default) checks 100%/150%, English -> Chinese ->
-English, public hotbox gestures and three representative native menus.
+English, public hotbox gestures and representative native menus.
 AXISMELD_BILINGUAL_MODE=reason checks the actual Chinese history explanation;
 AXISMELD_REASON_NO_FIT=1 requires zero new explanation ink in the runner's small
 window. AXISMELD_REASON_RESTORE=1 then enlarges the real window and requires the
@@ -205,7 +205,8 @@ class Observer:
                     # A prefix match alone would also accept the World data-block label.
                     assert not self.locate(pixels, '世界环境', rect, required=False), node['id']
             else:
-                label = iface(node['label'])
+                context = 'AxisMeld Maya Tool' if node['id'].startswith('tools.') else 'AxisMeld Maya'
+                label = iface(node['label'], context)
             caption = self.locate(pixels, label, rect)
             captions[node['id']] = caption
         # Same independently observed minimum-clearance contract used by the
@@ -236,13 +237,14 @@ class Observer:
         candidates = self.boxes(pixels, minimum_width=60 if root_id == 'tools.select_menu' else 100,
                                 minimum_height=27)
         rows = {}
+        context = 'AxisMeld Maya Tool' if root_id.startswith('tools.') else 'AxisMeld Maya'
         for source in sources:
-            label = source if source in raw_names else iface(source)
+            label = source if source in raw_names else iface(source, context)
             matches = []
             for rect in candidates:
                 excluded = []
                 for other in sources:
-                    longer = other if other in raw_names else iface(other)
+                    longer = other if other in raw_names else iface(other, context)
                     if longer != label and label in longer:
                         match = self.locate(pixels, longer, rect, .75, False)
                         if match:
@@ -431,6 +433,7 @@ def main_suite(observer):
             yield from activate_language(observer, language)
             for workspace, root, labels in (
                     ('Modeling', 'Edit Mesh', ('Vertex', 'Edge', 'Face')),
+                    ('Modeling', 'Mesh Tools', ('Multi-Cut', 'Quad Draw', 'Append to Polygon')),
                     ('Rigging', 'Skeleton', ('Joints', 'IK', 'Edit Bones')),
                     ('Rigging', 'Skin', ('Bind', 'Weight Maps', 'Weights'))):
                 win.workspace = bpy.data.workspaces[workspace]; yield from settle(14); observer.refresh()
@@ -446,7 +449,8 @@ def main_suite(observer):
                 assert boxes, ('Native menu popup not observed', root)
                 observed = []
                 for label in labels:
-                    matches = [observer.locate(pixels, iface(label), rect, required=False) for rect in boxes]
+                    context = 'AxisMeld Maya' if root == 'Mesh Tools' else '*'
+                    matches = [observer.locate(pixels, iface(label, context), rect, required=False) for rect in boxes]
                     matches = [m for m in matches if m]
                     assert matches, ('Representative native menu caption missing', root, label)
                     observed.append(max(matches, key=lambda m: m['score']))

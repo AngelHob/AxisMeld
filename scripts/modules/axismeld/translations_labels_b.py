@@ -432,7 +432,7 @@ ZH_HANS: dict[str, str] = {
     "Multi": "多元素",
     "Multi Stereo Rig": "多立体绑定",
     "Multi-Component": "多元素",
-    "Multi-Cut": "多重切割",
+    "Multi-Cut": "多切割",
     "Muscle": "肌肉",
     "Muscle Builder...": "肌肉构建器...",
     "Muscle Creator...": "肌肉创建器...",

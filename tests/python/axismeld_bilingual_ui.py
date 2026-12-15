@@ -44,6 +44,20 @@ def main():
     assert not missing, missing
     for (context, source), expected in translations.translations_blender.CONTEXTUAL_ZH_HANS.items():
         assert bpy.app.translations.pgettext_iface(source, context) == expected, (context, source)
+    maya_terms = {key: value for key, value in translations.TRANSLATIONS['zh_HANS'].items()
+                  if key[0] in {'AxisMeld Maya', 'AxisMeld Maya Tool'}}
+    for (context, source), expected in maya_terms.items():
+        assert bpy.app.translations.pgettext_iface(source, context) == expected, (context, source)
+    assert translations.iface('Multi-Cut') == '多切割'
+    assert translations.iface('Quad Draw') == '四边形绘制'
+    assert translations.iface('Combine') == '合并'
+    assert translations.iface('Combine', 'AxisMeld Maya') == '结合'
+    assert translations.iface('Object') == '物体'
+    assert translations.iface('Object', 'AxisMeld Maya Tool') == '对象'
+    assert translations.iface('Parent') == '父级'
+    assert translations.iface('Parent', 'AxisMeld Maya Tool') == '父对象'
+    knife_tip = 'Blender Knife adaptation; Maya Multi-Cut behavior differs'
+    assert '多切割' in translations.tip(knife_tip)
     for source, expected in {'Cavity': '腔体', 'Xform Ops': '变换操作'}.items():
         assert bpy.app.translations.pgettext_iface(source) == expected, source
     for source, expected in {'Edit Mesh': '编辑网格', 'Mesh Tools': '网格工具',
@@ -52,12 +66,15 @@ def main():
         assert translations.iface(source) == expected, (source, translations.iface(source))
     prefs.view.use_translate_interface = False
     assert translations.iface('Edit Mesh') == 'Edit Mesh'
+    assert all(translations.iface(source, context) == source for context, source in maya_terms)
     prefs.view.use_translate_interface = True
     prefs.view.use_translate_tooltips = False
     assert translations.tip('Options') == 'Options'
+    assert translations.tip(knife_tip) == knife_tip
     prefs.view.use_translate_tooltips = True
     prefs.view.language = 'en_US'
     assert all(translations.iface(label) == label for label in labels)
+    assert all(translations.iface(source, context) == source for context, source in maya_terms)
     assert all(translations.tip(label) == label for label in labels)
     assert before == [(node['id'], node.get('command')) for node in walk(default_catalog())]
     # User data is never replaced by a localized catalog caption.
@@ -83,11 +100,12 @@ def main():
     translations.register()
     prefs.view.language = 'zh_HANS'
     assert translations.iface('Target Weld Tool') == '目标焊接工具'
+    assert all(translations.iface(source, context) == target for (context, source), target in maya_terms.items())
     prefs.view.language = 'en_US'
     report = {'status': 'PASS', 'locales': locales, 'captions': len(labels),
               'unchangedTerms': len(translations.UNCHANGED),
               'normalizedTechnicalTerms': translations.TECHNICAL_TERMS, 'missing': missing,
-              'englishRoundTrip': True, 'userDataProtected': True,
+              'englishRoundTrip': True, 'userDataProtected': True, 'mayaContextTerms': len(maya_terms),
               'interfaceAndTooltipFlags': True, 'registrationReload': True}
     output = os.environ.get('AXISMELD_BILINGUAL_REPORT')
     if output:

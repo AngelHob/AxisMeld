@@ -7,7 +7,7 @@ messages absent from the upstream catalog and use Blender's translation flags.
 """
 from . import (translations_native_labels, translations_labels_a,
                translations_labels_b, translations_labels_c, translations_ui,
-               translations_reasons, translations_blender)
+               translations_reasons, translations_blender, translations_maya)
 
 _MODULES = (translations_native_labels, translations_labels_a,
             translations_labels_b, translations_labels_c, translations_ui,
@@ -27,6 +27,9 @@ TRANSLATIONS = {'zh_HANS': {(context, source): target
                             for source, target in ZH_HANS.items()
                             for context in ('*', 'Operator', 'AxisMeld')}}
 TRANSLATIONS['zh_HANS'].update(translations_blender.CONTEXTUAL_ZH_HANS)
+for _context, _labels in ((translations_maya.MENU_CONTEXT, translations_maya.MENU_LABELS),
+                          (translations_maya.TOOL_CONTEXT, translations_maya.TOOL_LABELS)):
+    TRANSLATIONS['zh_HANS'].update({(_context, source): target for source, target in _labels.items()})
 
 
 def iface(message, context='*'):

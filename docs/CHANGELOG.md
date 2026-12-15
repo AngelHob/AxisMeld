@@ -1,5 +1,11 @@
 # AxisMeld 修改日志
 
+## 2026-12-15 · 切换工具时确认编辑与 Maya 中文术语
+
+- [操作速查](development/2026-12-15-windows-pilot.md) · [工具切换规则](development/2026-12-15-tool-switch.md) · [中文对照](development/2026-12-15-maya-terms.md)。AxisMeld Maya 2026 在 3D 视窗按当前工具快捷键切换。已落下的多切割线段、倒角、内插、对象和网格变换、挤出移动、环切滑移及边和顶点滑移沿用原生确认与撤销。未落段或仅悬停选环时退出空操作。
+- 兼顾按住工具键的标记菜单、改绑和停用、Esc、表达式输入与相对角度参照边。未接入鼠标点击工具栏的跨工具确认。公开包保留默认 Blender 预设和全部原生菜单。
+- 依据 Maya 2026.2 核对 101 个专属中文词条。真实窗口模拟按键验证 9 组多切割、18 组工具切换，双语两档缩放共 56 项。新增 TK-01～12，待用个人键位、鼠标或数位板在项目副本复测。
+
 ## 2026-12-15 · 视窗最大化、专注模式与生产试用
 
 - [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-panel-display-preview) · [验收记录](compatibility/2026-12-15-panel-display-acceptance.md) · [源码与校验值](compatibility/2026-12-15-panel-display-preview-snapshot.json)。437 项 Python、152 项原生、31 项后台 RNA 和 17 组热盒与视窗检查通过。公开包复测定时恢复和三组窗口操作。默认 FBX 静态导入存在索引报错，Legacy 备用入口三次回读干净。

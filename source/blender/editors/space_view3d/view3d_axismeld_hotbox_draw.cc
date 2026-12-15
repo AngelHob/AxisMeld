@@ -31,9 +31,20 @@ std::string hotbox_display_label(const MenuNode &node, const bool compact = fals
   }
   const std::string source = compact ? std::string(hotbox_view_short_label(node.command)) :
                                        node.label;
+  const bool tool = node.id.starts_with("tools.");
   /* Transform orientation and symmetry refer to world space, not the World data-block. */
-  if (node.id.starts_with("tools.") && source == "World") {
+  if (tool && source == "World") {
     return CTX_IFACE_(BLT_I18NCONTEXT_EDITOR_VIEW3D, "World");
+  }
+  /* Keep tool coordinate labels (e.g. Parent) separate from Maya actions and
+   * Blender's default vocabulary. Both measurement and drawing use this path. */
+  if (tool || node.id.starts_with("context.") || node.id.starts_with("maya.") ||
+      node.id.starts_with("m3.") || node.id.starts_with("center.recent."))
+  {
+    const char *label = CTX_IFACE_(tool ? "AxisMeld Maya Tool" : "AxisMeld Maya", source.c_str());
+    if (source != label) {
+      return label;
+    }
   }
   return IFACE_(source.c_str());
 }

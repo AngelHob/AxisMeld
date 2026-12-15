@@ -185,6 +185,11 @@ void outputNumInput(NumInput *n, char *str, const UnitSettings &unit_settings)
   }
 }
 
+bool ED_numinput_is_editing_expression(const NumInput &input)
+{
+  return (input.flag & NUM_EDIT_FULL) && hasNumInput(&input);
+}
+
 bool hasNumInput(const NumInput *n)
 {
   short i;

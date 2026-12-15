@@ -8,6 +8,7 @@
 
 #include "BKE_context.hh"
 #include "BKE_report.hh"
+#include "BKE_screen.hh"
 #include "BLI_listbase.hh"
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector_c.hh"
@@ -17,12 +18,14 @@
 #include "DNA_screen_types.h"
 #include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
+#include "ED_axismeld_tool_switch.hh"
 #include "ED_screen.hh"
 #include "ED_view3d.hh"
 #include "MEM_guardedalloc.h"
 #include "RNA_access.hh"
 #include "RNA_define.hh"
 #include "WM_api.hh"
+#include "WM_keymap.hh"
 #include "WM_types.hh"
 
 #include "view3d_axismeld.hh"
@@ -376,6 +379,52 @@ bool axismeld_view_context_poll(bContext *C)
          CTX_wm_area(C)->spacetype == SPACE_VIEW3D && CTX_wm_region(C) &&
          CTX_wm_region(C)->regiontype == RGN_TYPE_WINDOW && CTX_wm_region_view3d(C) &&
          ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH);
+}
+
+bool ED_axismeld_tool_switch_requested(bContext *C, const wmEvent *event)
+{
+  /* The modal keymap stores the original key here until the handler returns. */
+  const bool mapped = event->type == EVT_MODAL_MAP;
+  const wmEventType type = mapped ? event->prev_type : event->type;
+  if (!ISKEYBOARD(type) || (mapped ? event->prev_val : event->val) != KM_PRESS ||
+      (event->flag & WM_EVENT_IS_REPEAT) || ELEM(type, EVT_ESCKEY, EVT_RETKEY, EVT_PADENTER) ||
+      !axismeld_view_context_poll(C))
+  {
+    return false;
+  }
+  ARegion *region = CTX_wm_region(C);
+  if (BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, event->xy) != region ||
+      (CTX_wm_region_view3d(C)->rflag & RV3D_NAVIGATING))
+  {
+    return false;
+  }
+
+  /* Resolve the user's effective binding before consulting handlers. An unrelated key
+   * must not cause extra operator polls, particularly while a mesh is being previewed. */
+  wmEvent press = *event;
+  press.type = type;
+  press.val = KM_PRESS;
+  wmWindowManager *wm = CTX_wm_manager(C);
+  const bool mesh = CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH;
+  wmKeyMap *keymap = WM_keymap_find_all(wm, mesh ? "Mesh" : "Object Mode", SPACE_EMPTY, RGN_TYPE_WINDOW);
+  if (!keymap) {
+    return false;
+  }
+  for (wmKeyMapItem &item : keymap->items) {
+    if (!STREQ(item.idname, "AXISMELD_OT_command") || !item.ptr || !WM_event_match(&press, &item)) {
+      continue;
+    }
+    const std::string command = RNA_string_get(item.ptr, "command");
+    if (command == "tool.select" || command == "transform.move" ||
+        command == "transform.rotate" || command == "transform.scale" ||
+        (mesh && (command == "tool.mesh_knife" || command == "tool.mesh_poly_build")))
+    {
+      /* Do not commit if a different tool, add-on, or earlier keymap owns this press. */
+      return WM_event_match_keymap_item_from_handlers(
+                 C, wm, CTX_wm_window(C), &region->runtime->handlers, &press) == &item;
+    }
+  }
+  return false;
 }
 
 bool axismeld_view_action(bContext *C, wmOperator *op, const HotboxAction action)

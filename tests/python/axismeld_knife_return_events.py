@@ -1,0 +1,320 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Drive actual Knife strokes and switch tools using the current mesh keymap."""
+import os
+from pathlib import Path
+import sys
+import traceback
+
+import bmesh
+import bpy
+from bpy_extras.view3d_utils import location_3d_to_region_2d
+from mathutils import Quaternion, Vector
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
+from axismeld_hotbox_image_fixture import observed_radial_rectangles
+
+ROOT = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
+ART = Path(os.environ.get('AXISMELD_TEST_ARTIFACTS', ROOT))
+assert Path(bpy.app.tempdir).resolve().is_relative_to(ROOT)
+assert Path(os.environ['BLENDER_USER_CONFIG']).resolve().is_relative_to(ROOT)
+assert not bpy.app.background and not bpy.data.filepath
+bpy.context.preferences.use_preferences_save = False
+bpy.context.preferences.view.show_splash = False
+bpy.context.preferences.view.show_tooltips = False
+bpy.context.preferences.edit.use_global_undo = True
+
+KNIFE = 'MESH_OT_knife_tool'
+HOTBOX = 'VIEW3D_OT_axismeld_hotbox'
+PLANE = ((-2, -2, 0), (2, -2, 0), (2, 2, 0), (-2, 2, 0))
+
+
+def settle(count=6):
+    for _ in range(count):
+        yield
+
+
+def suite():
+    from axismeld import hotbox_runtime
+    win = bpy.context.window
+    wm = bpy.context.window_manager
+    area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
+    region = next(r for r in area.regions if r.type == 'WINDOW')
+    pointer = [region.x + region.width // 2, region.y + region.height // 2]
+
+    def preset(name):
+        path = next(Path(p) / (name + '.py') for p in bpy.utils.preset_paths('keyconfig')
+                    if (Path(p) / (name + '.py')).exists())
+        assert bpy.utils.keyconfig_set(str(path))
+        yield from settle(12)
+        assert wm.keyconfigs.active.name == name
+
+    def override():
+        return bpy.context.temp_override(window=win, area=area, region=region)
+
+    def event(key, value='PRESS', **mods):
+        win.event_simulate(type=key, value=value, x=pointer[0], y=pointer[1], **mods)
+
+    def tap(key, *, ctrl=False, shift=False):
+        # Queue press + release together: a switch may not depend on a later frame.
+        if ctrl:
+            event('LEFT_CTRL', ctrl=True)
+        if shift:
+            event('LEFT_SHIFT', ctrl=ctrl, shift=True)
+        if len(key) == 1 and not ctrl:
+            event(key, shift=shift, unicode=key if shift else key.lower())
+        else:
+            event(key, ctrl=ctrl, shift=shift)
+        event(key, 'RELEASE', ctrl=ctrl, shift=shift)
+        if shift:
+            event('LEFT_SHIFT', 'RELEASE', ctrl=ctrl)
+        if ctrl:
+            event('LEFT_CTRL', 'RELEASE')
+        yield from settle()
+
+    def move(x, y):
+        pixel = location_3d_to_region_2d(region, region.data, Vector((x, y, 0)))
+        assert pixel is not None and 0 < pixel.x < region.width and 0 < pixel.y < region.height
+        pointer[:] = region.x + round(pixel.x), region.y + round(pixel.y)
+        event('MOUSEMOVE', 'NOTHING')
+        yield from settle(3)
+
+    def expect(tool, modal=None):
+        assert bpy.context.mode == 'EDIT_MESH' and bpy.context.active_object.name == name
+        actual = win.workspace.tools.from_space_view3d_mode('EDIT_MESH').idname
+        owners = [op.bl_idname for op in win.modal_operators]
+        assert (actual, owners) == ('builtin.' + tool, [modal] if modal else []), (tool, modal, actual, owners)
+
+    def mesh():
+        return bmesh.from_edit_mesh(bpy.context.active_object.data)
+
+    def state():
+        bm = mesh()
+
+        def coord(v):
+            return tuple(round(c, 5) for c in v.co)
+
+        return (tuple(bpy.context.tool_settings.mesh_select_mode),
+                sorted((coord(v), v.select, v.hide) for v in bm.verts),
+                sorted((sorted(map(coord, e.verts)), e.select, e.hide) for e in bm.edges),
+                sorted((sorted(map(coord, f.verts)), f.select, f.hide) for f in bm.faces))
+
+    def check_split():
+        bm = mesh()
+        assert (len(bm.verts), len(bm.edges), len(bm.faces)) == (6, 7, 2), state()
+        assert all(len(f.verts) == 4 for f in bm.faces)
+        assert abs(sum(f.calc_area() for f in bm.faces) - 16) < 1e-5
+        middle, = [e for e in bm.edges if len(e.link_faces) == 2]
+        assert all(any((v.co - Vector((x, 0, 0))).length < .02 for v in middle.verts)
+                   for x in (-2, 2)), state()
+
+    def undo():
+        yield from tap('Z', ctrl=True)
+        assert not win.modal_operators and state() == original, ('one Ctrl+Z', state())
+
+    def click(x, y, tool='knife'):
+        yield from move(x, y)
+        event('LEFTMOUSE')
+        yield from settle(2)
+        event('LEFTMOUSE', 'RELEASE')
+        yield from settle(3)
+        expect(tool, KNIFE)
+
+    def stroke(y=0, tool='knife'):
+        before = state()
+        yield from click(-2, y, tool)
+        yield from click(2, y, tool)
+        # A third point is only a rubber-band preview. It must never be committed.
+        yield from move(0, 2)
+        assert state() == before
+
+    def ring(tag, directions):
+        path = ART / (tag + '.png')
+        with override():
+            bpy.ops.screen.screenshot(filepath=str(path))
+        image = bpy.data.images.load(str(path), check_existing=False)
+        try:
+            width, height = image.size
+            pixels = np.asarray(image.pixels[:], dtype=np.float32).reshape(height, width, 4)
+            return observed_radial_rectangles(pixels, bpy.context.preferences.system.ui_scale, directions)
+        finally:
+            bpy.data.images.remove(image)
+
+    def activate(source='shortcut'):
+        yield from move(0, 0)
+        if source == 'hotbox':
+            event('LEFT_SHIFT', shift=True)
+            event('RIGHTMOUSE', shift=True)
+            yield from settle(9)
+            x0, y0, x1, y1 = ring('multi-cut', {'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'})['rects']['W']
+            pointer[:] = (x0 + x1) // 2, (y0 + y1) // 2
+            event('MOUSEMOVE', 'NOTHING', shift=True)
+            yield from settle()
+            event('RIGHTMOUSE', 'RELEASE', shift=True)
+            yield from settle(3)
+            event('LEFT_SHIFT', 'RELEASE')
+            yield from settle()
+        elif source == 'K':
+            yield from tap('K')
+        else:
+            yield from tap('X', ctrl=True, shift=True)
+        expect('knife')
+
+    yield from preset('AxisMeld_Maya_2026')
+    theme = bpy.context.preferences.themes[0].user_interface
+    for colors in (theme.wcol_menu, theme.wcol_menu_back, theme.wcol_menu_item):
+        colors.inner = colors.inner_sel = (.8, .04, .65, 1)
+    with override():
+        hotbox_runtime.reload_settings(bpy.context, session={'schema_version': 1, 'settings': {
+            'transparency': 0, 'appearance': {'theme_background': True, 'brightness': 0}}})
+        obj = bpy.context.active_object
+        name = obj.name
+        obj.data.clear_geometry()
+        obj.data.from_pydata(PLANE, [], [(0, 1, 2, 3)])
+        obj.data.update()
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_mode(type='FACE')
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.wm.tool_set_by_id(name='builtin.select_box')
+        region.data.view_rotation = Quaternion((1, 0, 0, 0))
+        region.data.view_location = Vector((0, 0, 0))
+        region.data.view_distance = 10
+        region.data.view_perspective = 'ORTHO'
+    yield from settle(10)
+    original = state()
+    with override():
+        bpy.ops.ed.undo_push(message='Original selected quad')
+
+    for key, target, source in (('Q', 'select_box', 'shortcut'), ('W', 'move', 'K'),
+                                ('E', 'rotate', 'hotbox'), ('R', 'scale', 'shortcut'),
+                                ('Q', 'poly_build', 'shortcut')):
+        yield from activate(source)
+        yield from stroke()
+        if target == 'select_box':
+            with override():
+                bpy.ops.screen.screenshot(filepath=str(ART / 'pending-cut.png'))
+        yield from tap(key, ctrl=target == 'poly_build', shift=target == 'poly_build')
+        expect(target)
+        check_split()
+        yield from undo()
+        print('PASS', source, 'Knife ->', target, 'two quads and single Undo', flush=True)
+
+    # Keep a real edit below the empty operations. A spurious Undo step anywhere
+    # in this sequence would prevent the final Ctrl+Z from restoring the plane.
+    yield from activate()
+    yield from stroke()
+    event('Q', unicode='q')
+    yield from settle()
+    expect('select_box', HOTBOX)
+    check_split()
+    yield from move(0, 0)
+    event('LEFTMOUSE')
+    yield from settle(8)
+    ring('held-select', {'N', 'S', 'E', 'W'})
+    event('LEFTMOUSE', 'RELEASE')
+    event('Q', 'RELEASE')
+    yield from settle()
+    expect('select_box')
+    split = state()
+    for case in ('idle', 'one-point', 'undone', 'escape'):
+        yield from activate()
+        if case == 'one-point':
+            yield from click(-2, 1)
+            yield from move(2, 1)
+        elif case in {'undone', 'escape'}:
+            yield from stroke(y=1)
+            if case == 'undone':
+                yield from tap('Z', ctrl=True)
+                expect('knife', KNIFE)
+            else:
+                yield from tap('ESC')
+                expect('knife')
+        yield from tap('Q')
+        expect('select_box')
+        assert state() == split, (case, state())
+    yield from undo()
+    print('PASS held Q ring, idle, single point, local undo and Esc leave no empty Undo', flush=True)
+
+    yield from activate()
+    # Start at a corner so two adjacent reference edges are available.
+    yield from click(-2, -2)
+    yield from move(1, .5)
+    for key in ('A', 'A', 'R'):
+        yield from tap(key)
+        expect('knife', KNIFE)
+    yield from tap('ESC')
+    expect('knife')
+    assert state() == original
+    yield from stroke()
+    yield from tap('Q', shift=True)
+    expect('knife', KNIFE)
+    yield from tap('RET')
+    expect('knife')
+    check_split()
+    yield from undo()
+    print('PASS relative-angle R and native Enter', flush=True)
+
+    def binding():
+        return next(item for item in wm.keyconfigs.user.keymaps['Mesh'].keymap_items
+                    if item.idname == 'axismeld.command' and item.properties.command == 'tool.select')
+
+    binding().type = 'F13'
+    wm.keyconfigs.update()
+    yield from settle()
+    yield from activate()
+    yield from stroke()
+    yield from tap('Q')
+    expect('knife', KNIFE)
+    yield from tap('F13')
+    expect('select_box')
+    check_split()
+    yield from undo()
+    binding().active = False
+    wm.keyconfigs.update()
+    yield from settle()
+    yield from activate()
+    yield from stroke()
+    yield from tap('F13')
+    expect('knife', KNIFE)
+    yield from tap('ESC')
+    expect('knife')
+    assert state() == original
+    wm.keyconfigs.user.keymaps['Mesh'].restore_to_default()
+    yield from settle()
+    yield from tap('Q')
+    expect('select_box')
+    print('PASS remapped and disabled Mesh Select shortcut', flush=True)
+
+    yield from preset('Blender')
+    yield from move(0, 0)
+    yield from tap('K')
+    expect('select_box', KNIFE)
+    yield from stroke(tool='select_box')
+    yield from tap('Q')
+    expect('select_box', KNIFE)
+    yield from tap('ESC')
+    expect('select_box')
+    assert state() == original
+    print('PASS Blender preset retains native Knife ownership', flush=True)
+    print('AXISMELD_KNIFE_RETURN_PASS', flush=True)
+
+
+steps = suite()
+
+
+def tick():
+    try:
+        next(steps)
+        return .025
+    except StopIteration:
+        bpy.ops.wm.quit_blender()
+    except Exception:
+        traceback.print_exc()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(1)
+    return None
+
+
+bpy.app.timers.register(tick, first_interval=1)

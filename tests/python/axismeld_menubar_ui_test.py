@@ -58,6 +58,11 @@ def load_ui():
     translations.iface = translations.tip = lambda text, context='*': text
     package = types.ModuleType('axismeld'); package.__path__ = []
     modules = {'blf':blf,'bpy':bpy,'bpy.types':bpy.types,'bpy.props':props,'axismeld':package,'axismeld.commands':commands,'axismeld.menubar_catalog':cat,'axismeld.workspace_menu_catalog':projection,'axismeld.menubar_runtime':runtime,'axismeld.menubar_native':native,'axismeld.translations':translations}
+    # Keep the Blender API mocked but load the same label/context table as the menus.
+    terms = importlib.util.spec_from_file_location(
+        'axismeld.translations_maya', ROOT / 'scripts/modules/axismeld/translations_maya.py')
+    modules[terms.name] = importlib.util.module_from_spec(terms)
+    terms.loader.exec_module(modules[terms.name])
     with patch.dict(sys.modules, modules):
         spec=importlib.util.spec_from_file_location('tested_menubar_ui', UI)
         mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
@@ -104,6 +109,17 @@ class MenuBarUIContract(unittest.TestCase):
             self.ui.draw_menu(Layout(), self.context, 'test')
         self.assertEqual(contexts, [('Heading','*'),('Submenu','*'),('Empty','Operator'),('Action','Operator')])
         self.assertEqual([call.args[1] for call in measured.call_args_list], ['分组标题','子菜单','空菜单','操作'])
+    def test_maya_and_blender_rows_keep_distinct_drawing_and_measurement_contexts(self):
+        for origin, expected in (('maya', 'AxisMeld Maya'), ('blender_extension', 'Operator')):
+            node = {'id': 'combine', 'kind': 'command', 'label': 'Combine', 'origin': origin,
+                    'command': 'mesh.combine_objects'}
+            layout = Layout()
+            with patch.object(self.ui, '_NODES', {'test': {'children': [node]}}), \
+                 patch.object(self.ui, 'iface', wraps=self.ui.iface) as measured:
+                self.ui.draw_menu(layout, self.context, 'test')
+            measured.assert_called_once_with('Combine', expected)
+            cell = next(row[2] for row in layout.log if row[0] == 'operator')
+            self.assertEqual((cell['text'], cell['text_ctxt']), ('Combine', expected))
     def test_old_saved_chinese_modeling_name_keeps_workspace_menus(self):
         self.context.area = types.SimpleNamespace(type='VIEW_3D')
         self.context.window_manager.keyconfigs.active.name = 'AxisMeld_Maya_2026'

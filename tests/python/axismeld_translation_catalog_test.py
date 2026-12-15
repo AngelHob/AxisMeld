@@ -22,6 +22,33 @@ def walk(nodes):
 
 
 class TranslationCatalogTests(unittest.TestCase):
+    def test_maya_tool_and_modeling_captions_keep_their_own_context(self):
+        zh = translations.TRANSLATIONS['zh_HANS']
+        for label, expected in (('Multi-Cut', '多切割'), ('Quad Draw', '四边形绘制'),
+                                ('Quad Draw Tool', '四边形绘制工具'), ('Select Tool', '选择工具'),
+                                ('Move Tool', '移动工具'), ('Rotate Tool', '旋转工具'), ('Scale Tool', '缩放工具')):
+            self.assertEqual(zh['*', label], expected)
+        for label, expected in (('Snap', '捕捉'), ('Parent', '父对象'), ('Object', '对象'),
+                                ('Normal', '法线'), ('Clear Selection', '清除选择')):
+            self.assertEqual(zh['AxisMeld Maya Tool', label], expected)
+        self.assertEqual(zh['AxisMeld Maya', 'Combine'], '结合')
+        self.assertEqual(zh['AxisMeld Maya', 'Object Mode'], '对象模式')
+        self.assertNotIn(('AxisMeld Maya', 'Parent'), zh)
+        self.assertEqual(zh['*', 'Parent'], '父级')
+        self.assertEqual(zh['*', 'Combine'], '合并')
+        self.assertNotIn('多重切割', ''.join(translations.ZH_HANS.values()))
+
+    def test_maya_context_overrides_are_in_the_public_menus_only(self):
+        from axismeld import translations_maya
+        nodes = list(walk(default_catalog()))
+        for prefixes, overrides in ((('tools.',), translations_maya.TOOL_LABELS),
+                                    (('context.', 'maya.', 'm3.'), translations_maya.MENU_LABELS)):
+            actual = {node['label'] for node in nodes if node['id'].startswith(prefixes)}
+            self.assertEqual(sorted(overrides.keys() - actual), [])
+        extensions = next(n for n in nodes if n['id'] == 'internal.blender')
+        blender_labels = {n['label'] for n in walk(extensions['children']) if n['id'].startswith('m3.')}
+        self.assertFalse(blender_labels & translations_maya.MENU_LABELS.keys())
+
     def test_property_routes_and_unavailable_reasons_are_bilingual(self):
         from axismeld.menubar_actions import ACTIONS
         from axismeld import property_navigation

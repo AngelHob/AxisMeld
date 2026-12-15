@@ -28,6 +28,7 @@
 
 #include "ED_mesh.hh"
 #include "ED_numinput.hh"
+#include "ED_axismeld_tool_switch.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
 #include "ED_view3d.hh"
@@ -568,6 +569,15 @@ static wmOperatorStatus loopcut_modal(bContext *C, wmOperator *op, const wmEvent
   lcd->region = lcd->vc.region;
 
   view3d_operator_needs_gpu(C);
+
+  /* No cut exists during ring selection. Do not start the slide part of the macro. */
+  if (!ED_numinput_is_editing_expression(lcd->num) && ED_axismeld_tool_switch_requested(C, event)) {
+    ED_region_tag_redraw(lcd->region);
+    ED_workspace_status_text(C, nullptr);
+    ED_area_status_text(CTX_wm_area(C), nullptr);
+    ringcut_cancel(C, op);
+    return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
+  }
 
   /* using the keyboard to input the number of cuts */
   /* Modal numinput active, try to handle numeric inputs first... */

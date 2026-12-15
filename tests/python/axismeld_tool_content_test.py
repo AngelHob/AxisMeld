@@ -187,10 +187,10 @@ class ToolContentTest(unittest.TestCase):
     def test_tool_reasons_explain_distinct_settings_in_both_languages(self):
         for key, english, chinese in (
                 ('tools.move.spacing', 'spacing', '间距'),
-                ('tools.select.select.camera', 'camera', '相机'),
+                ('tools.select.select.camera', 'camera', '摄影机'),
                 ('tools.rotate.axis.reset', 'axis', '轴'),
                 ('tools.select.select.soft.toggle', 'soft selection', '软选择'),
-                ('tools.rotate_menu.preserve_uv', 'UV', '保留 UV'),
+                ('tools.rotate_menu.preserve_uv', 'UV', '保持 UV'),
                 ('tools.scale_menu.selection_constraints.uv_loop', 'UV', 'UV 循环边'),
                 ('tools.move_menu.extrude', 'extrusion', '挤出'),
                 ('tools.move_menu.duplicate', 'duplication', '复制')):
