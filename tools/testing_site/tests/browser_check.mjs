@@ -69,20 +69,24 @@ try {
   await page.screenshot({ path: path.join(artifacts, 'desktop-initial.png') });
   record(`${catalog.items.length}-item catalog loads under /AxisMeld/; fresh visitor has zero tested`, { catalog: catalog.items.length, active: active.length, initialDOM: await page.locator('.test-card').count() });
 
-  const pageCount = Math.ceil(active.length / 50);
-  const paginatedIds = [];
-  for (let number = 1; number <= pageCount; number += 1) {
-    const visible = active.slice((number - 1) * 50, number * 50);
-    await assertGroupedCards(page, visible);
-    assert.equal(await page.locator('#page-label').textContent(), `${number} / ${pageCount} 页`);
-    assert.equal(await page.locator('#previous-page').isDisabled(), number === 1);
-    assert.equal(await page.locator('#next-page').isDisabled(), number === pageCount);
-    paginatedIds.push(...await page.locator('.test-card').evaluateAll(cards => cards.map(card => card.dataset.testId)));
-    if (number < pageCount) await page.locator('#next-page').click();
+  async function checkPagination(items) {
+    const pageCount = Math.ceil(items.length / 50);
+    const paginatedIds = [];
+    for (let number = 1; number <= pageCount; number += 1) {
+      const visible = items.slice((number - 1) * 50, number * 50);
+      await assertGroupedCards(page, visible);
+      assert.equal(await page.locator('#page-label').textContent(), `${number} / ${pageCount} 页`);
+      assert.equal(await page.locator('#previous-page').isDisabled(), number === 1);
+      assert.equal(await page.locator('#next-page').isDisabled(), number === pageCount);
+      paginatedIds.push(...await page.locator('.test-card').evaluateAll(cards => cards.map(card => card.dataset.testId)));
+      if (number < pageCount) await page.locator('#next-page').click();
+    }
+    assert.deepEqual(paginatedIds, items.map(item => item.id), 'pagination must not omit, duplicate or reorder IDs');
+    for (let number = pageCount; number > 1; number -= 1) await page.locator('#previous-page').click();
+    await assertGroupedCards(page, items.slice(0, 50));
+    return { pageCount, paginatedIds };
   }
-  assert.deepEqual(paginatedIds, active.map(item => item.id), 'pagination must not omit, duplicate or reorder IDs');
-  for (let number = pageCount; number > 1; number -= 1) await page.locator('#previous-page').click();
-  await assertGroupedCards(page, active.slice(0, 50));
+  const { pageCount, paginatedIds } = await checkPagination(active);
   record('pagination limits records to 50 and repeats the correct group headings on every page', { pages: pageCount, ids: paginatedIds.length });
 
   const groupedOptions = await page.locator('#group-filter optgroup').evaluateAll(groups => groups.map(group => ({
@@ -109,8 +113,9 @@ try {
   record('hotbox and menu categories filter exact stable IDs within four optgroups', { entryGroups: entryGroups.length, groups: catalogGroups.length });
 
   await page.locator('#recent-toggle').click();
-  assert.equal(await page.locator('.test-card').count(), catalog.items.filter(item => item.isNew && !item.superseded).length);
-  const targetItem = catalog.items.find(item => item.isNew && !item.superseded) || active[0];
+  const recentItems = active.filter(item => item.isNew);
+  await checkPagination(recentItems);
+  const targetItem = recentItems[0] || active[0];
   const id = targetItem.id;
   const card = page.locator(`[data-test-id="${id}"]`);
   const testNote = '中文备注 & ? # + / β\n<img src=x onerror="window.injected=1">\n第二行：菜单未显示。';

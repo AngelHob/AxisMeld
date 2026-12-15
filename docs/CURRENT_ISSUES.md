@@ -1,5 +1,13 @@
 # AxisMeld 当前问题与验收边界
 
+## 2026-12-15 · 视窗最大化与专注模式
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-panel-display-preview) · [验收记录](compatibility/2026-12-15-panel-display-acceptance.md) · [源码与校验值](compatibility/2026-12-15-panel-display-preview-snapshot.json)
+
+同帧轻按空格的误播放与专注重开工具标题栏已修复。文字编辑时 Shift＋空格插入空格，先退出文字编辑再还原。第三方扩展在部分雕刻、绘制模式可能抢先处理按键且无诊断。PD-01～09 待人工。
+
+静态样件默认 FBX 回读产生面角边索引报错，导入后数据一致。文件 → 导入 → FBX (.fbx) (Legacy) 对同一份文件连续三次无报错。此项未修改原生导入算法。真实接收软件、复杂资产和动画交换仍需验证。
+
 ## 2026-12-15 · Ctrl＋A 与属性、通道入口
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-attribute-channel-preview) · [验收记录](compatibility/2026-12-15-attribute-channel-acceptance.md) · [源码与校验值](compatibility/2026-12-15-attribute-channel-preview-snapshot.json)

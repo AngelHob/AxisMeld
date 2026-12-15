@@ -1,0 +1,416 @@
+{
+  "status": "STATIC_PACKAGE_PASS",
+  "tag": "axismeld-2026.12.15-panel-display-preview",
+  "sourceCommit": "7bf2fd5e3b8aa78d56bddd66981ae8ecefdb87c8",
+  "binarySha256": "571b486220c8a5f567c5c45e4cd6f1547970547cca021cca9f2de97b6dc858bd",
+  "nativeSourceCommit": "7bf2fd5e3b8aa78d56bddd66981ae8ecefdb87c8",
+  "previousSourceCommit": "5a450a8b8732a78d7ee86c0177de0b31e69cc2b2",
+  "upstreamCommit": "754ebe3c4b4e1402a159df6e1e58823cc93ef887",
+  "archiveBytes": 280191150,
+  "archiveSha256": "5ae700e915feabe1c5795862d71938fcdcc58fe905bfacbc95985c61c0c4ff5a",
+  "manifestSha256": "64db10a2a11abedd693fc302d8637a12437ffb58f1e1901f833179710fc975b6",
+  "files": 6533,
+  "resources": 154,
+  "resourceFingerprint": "fe34daecfe564b0da00e384c68b23b53512601fefd6d15d55a630acbec349873",
+  "evidenceSha256": {
+    "build": "bf2f2eefd003bfc089d943e0e1a16f44c21f10d5ac6034d75150eb3672886d00",
+    "gui": "d3fb76b47c9eed8937f78be07862d29dae8bfb6388623497cdfacc0c07f50723",
+    "nativeBuildLog": "f56dde8da26c7f7ef3134ed5277ef7312030422eb4d6b0caac70fd3959bc36fa",
+    "nativeInstallLog": "9330d6e59a0fe266eecbed4a85cf2434aba8801cf582a96c2b8f5b439404d4b3",
+    "previousPackage": "6f6909b581429ec1cfd312b39e6e5107aa5fbbfe8c75e91f20855e48ef3a7aa0",
+    "previousManifest": "032862294a401042f5b81baf1404c4bb2021a98509dfff552200cda7676fd4a0"
+  },
+  "auditSha256": {
+    "candidate-static.json": "21d88eda20214df4fcdc9a890cb23d30197334e951eea1308b0cbed007c7d409",
+    "stage-static.json": "a091612ccb92fb20f53d65eff7768018cc40c4b4e47ef3420fc7a2f91d386e87",
+    "extract-static.json": "28c7c4a7be54515ea636df00485bfc5f267d8e0a8844f17b2273a4fe510e424a"
+  },
+  "createdAt": "2026-12-15T05:50:10.611097+00:00",
+  "release": {
+    "status": "PUBLISHED",
+    "tag": "axismeld-2026.12.15-panel-display-preview",
+    "sourceCommit": "7bf2fd5e3b8aa78d56bddd66981ae8ecefdb87c8",
+    "nativeSourceCommit": "7bf2fd5e3b8aa78d56bddd66981ae8ecefdb87c8",
+    "previousSourceCommit": "5a450a8b8732a78d7ee86c0177de0b31e69cc2b2",
+    "url": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-panel-display-preview",
+    "release_id": 482740431,
+    "assets": [
+      {
+        "name": "AxisMeld-2026.12.15-panel-display-preview-windows-x64.zip",
+        "size": 280191150,
+        "digest": "sha256:5ae700e915feabe1c5795862d71938fcdcc58fe905bfacbc95985c61c0c4ff5a",
+        "browser_download_url": "https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.15-panel-display-preview/AxisMeld-2026.12.15-panel-display-preview-windows-x64.zip"
+      },
+      {
+        "name": "AxisMeld-2026.12.15-panel-display-preview-windows-x64.zip.sha256",
+        "size": 124,
+        "digest": "sha256:cba32f3bcdbf38976de9a9078eb5ca4ec0a4182920453dd760d4c87edd621063",
+        "browser_download_url": "https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.15-panel-display-preview/AxisMeld-2026.12.15-panel-display-preview-windows-x64.zip.sha256"
+      }
+    ]
+  },
+  "buildInfo": false,
+  "pythonTests": {
+    "component_companion": 4,
+    "component_hotbox": 5,
+    "content_runtime": 5,
+    "context_entries": 4,
+    "context_modeling_hotbox": 12,
+    "creation_hotbox": 10,
+    "history_hotbox": 4,
+    "hotbox_appearance": 6,
+    "hotbox_catalog": 22,
+    "hotbox_geometry_fixture": 9,
+    "hotbox_runtime": 7,
+    "input": 26,
+    "input_audit": 24,
+    "maya_companion_alignment": 4,
+    "maya_hierarchy": 6,
+    "maya_menu_binding": 15,
+    "maya_reference_generator": 12,
+    "maya_root_catalog": 8,
+    "maya_snap_binding": 4,
+    "menubar_actions": 10,
+    "menubar_catalog": 13,
+    "menubar_integration": 7,
+    "menubar_native": 14,
+    "menubar_reference": 11,
+    "menubar_runtime": 14,
+    "menubar_ui": 28,
+    "modeling_cache": 3,
+    "modeling_content": 5,
+    "modeling_registry": 10,
+    "native_modeling_groups": 13,
+    "native_rigging": 17,
+    "object_modeling_composition": 9,
+    "object_modeling_hotbox": 11,
+    "rigging_catalog": 6,
+    "rigging_ui": 7,
+    "skin_weight_plan": 36,
+    "tool_content": 9,
+    "tool_hotbox": 7,
+    "translation_catalog": 6,
+    "workspace_menu_catalog": 14
+  },
+  "blenderRnaTests": {
+    "input": 14,
+    "input_diagnostics": 5,
+    "keymap_ui": 12
+  },
+  "factoryGuiSuites": [
+    "attribute-channel",
+    "components",
+    "context-entries",
+    "file-window",
+    "history-hotbox",
+    "hotbox-repost",
+    "maya-content-state",
+    "panel-display",
+    "property-navigation",
+    "radial-dwell-release",
+    "release",
+    "release-cross-window",
+    "temporary-snap",
+    "tool-sidebar",
+    "tools-modifiers",
+    "viewport-menu-keys",
+    "viewport-menu-switch"
+  ],
+  "extractedGuiSuites": [
+    "attribute-channel",
+    "viewport-menu-keys",
+    "panel-display"
+  ],
+  "inputAudit": {
+    "checked": true,
+    "commands_with_default": 66,
+    "bindings_including_aliases": 68,
+    "base_maps": 281,
+    "generated_maps": 282,
+    "protected_maps_checked": 185,
+    "inherited_items": 564,
+    "removed_items": 53,
+    "owned_auxiliary_items": 7
+  },
+  "anonymousArchiveCheck": {
+    "status": "STATIC_RECHECK_PASS",
+    "smokeSuites": [
+      "attribute-channel",
+      "viewport-menu-keys",
+      "panel-display"
+    ]
+  },
+  "panelChecks": {
+    "roundTrips": [
+      "OBJECT",
+      "EDIT_MESH",
+      "EDIT_ARMATURE",
+      "POSE"
+    ],
+    "selectAllModes": 4,
+    "oneWay": [
+      "restore",
+      "manualSearch",
+      "manualTab"
+    ],
+    "propertyNavigationCases": 17,
+    "preservedWeightPaintPoseKeys": true
+  },
+  "website": {
+    "url": "https://angelhob.github.io/AxisMeld/",
+    "pagesCommit": "88a60322ebcf27daf38a6324b3abaf102a4f8e47",
+    "byteVerified": true,
+    "recordedAt": "2026-12-15T05:55:47.066673+00:00",
+    "browserChecks": 14,
+    "sha256": {
+      "index.html": "17a02e8ae5c540620de523a3dfeec4fa4198b2a57e10a3a681e363b48a509e76",
+      "app.mjs": "fcdb4c181ab724733fd0f7583d6f2e21c2e04131091dc4f3c01b82d1a7d4e5f9",
+      "styles.css": "368ced53879bbd113aaf1aae63cbd68a3cf22d5aa9c3aca501d5c939f245eb8d",
+      "catalog.json": "1529f931494e08acc632a987ea7744ce6fea5c7a3773e8466feeb72ee8a619b6",
+      "config.json": "9a495e9f8ea1ccf90c7fbe1f45f944c82332a8aa316e87fd1204890fa1c5a1c0",
+      "favicon.svg": "2cca7741a0dede35653d222677e15559e566c8dbab6882229ec6ab7b8f410737"
+    }
+  },
+  "manual": {
+    "total": 463,
+    "current": 446,
+    "history": 17,
+    "testedPreviously": 47,
+    "pendingCurrent": 401,
+    "pendingAll": 416,
+    "new": [
+      "PD-01..PD-09"
+    ]
+  },
+  "nativeMenuTrace": {
+    "mode_count": 22,
+    "header_menu_ids": 58,
+    "header_cases": 156,
+    "host_mode_paths": 14,
+    "original_draw_cases": 448,
+    "inactive_cases": 259,
+    "plain_workspace_headers": 546
+  },
+  "nativeTests": {
+    "ctestGroups": 4,
+    "checks": 152,
+    "extraWindows": [
+      "navigation",
+      "view-lock",
+      "manipulator",
+      "text-input"
+    ]
+  },
+  "panelDisplay": {
+    "roundTrips": 22,
+    "sameFrameTaps": 10,
+    "unexpectedPlayback": 0,
+    "lifecycle": {
+      "repo-green": [
+        "focus-save",
+        "focus-restore",
+        "focus-close",
+        "focus-browser",
+        "maximize-save",
+        "maximize-restore",
+        "maximize-close",
+        "maximize-browser",
+        "normal-save",
+        "normal-restore",
+        "focus-hidden-save",
+        "focus-hidden-restore",
+        "focus-hidden-close",
+        "focus-hidden-browser"
+      ],
+      "repo-green-native": [
+        "focus-save",
+        "focus-restore",
+        "focus-close",
+        "focus-browser",
+        "maximize-save",
+        "maximize-restore",
+        "maximize-close",
+        "maximize-browser",
+        "normal-save",
+        "normal-restore",
+        "focus-hidden-save",
+        "focus-hidden-restore",
+        "focus-hidden-close",
+        "focus-hidden-browser"
+      ],
+      "previous-reopen": [
+        "Blender-focus",
+        "Blender-focus-hidden",
+        "AxisMeld_Maya_2026-focus"
+      ]
+    }
+  },
+  "runtimeMatrix": {
+    "passed": 36,
+    "cases": [
+      "builtin-factory",
+      "builtin-generate",
+      "builtin-reopen",
+      "workspace-factory",
+      "workspace-factory-reset",
+      "language-save-zh",
+      "language-reopen-zh",
+      "builtin-lifecycle",
+      "rigify-features",
+      "rigify-isolation",
+      "bilingual",
+      "hotbox-profiles",
+      "workspace-raw-asset",
+      "workspace-asset",
+      "workspace-old-file",
+      "workspace-no-ui",
+      "workspace-user-startup",
+      "workspace-append-save",
+      "workspace-reopen-append-save",
+      "workspace-embedded-append",
+      "workspace-reopen-embedded-append",
+      "rigify-gui",
+      "workspace-gui",
+      "workspace-gui-reopen",
+      "builtin-legacy-seed",
+      "builtin-legacy-load",
+      "migration-DEFAULT-seed",
+      "migration-DEFAULT-verify",
+      "migration-fr_FR-seed",
+      "migration-fr_FR-verify",
+      "migration-zh_HANT-seed",
+      "migration-zh_HANT-verify",
+      "migration-zh_HANS-seed",
+      "migration-zh_HANS-verify",
+      "migration-en_US-seed",
+      "migration-en_US-verify"
+    ],
+    "unchangedResources": 154
+  },
+  "workflow": {
+    "installation": {
+      "previousBinarySha256": "83435792b771fa0be0c5379f5fc396ad1d767d769e7488c536be807539c734b9",
+      "mesh": [
+        103041,
+        102400
+      ],
+      "uvLayers": 2,
+      "linkedObjects": 24,
+      "undoRedo": true,
+      "backupRevision": 1,
+      "manualRevision": 2,
+      "recoveredRevision": 3,
+      "timerSeconds": 60.251,
+      "cleanPreset": "Blender",
+      "reportSha256": "d94eb325ece5830772d24128a5153e8ff5845078dc98a4ba7b6272135c2f603e"
+    },
+    "directWriter": {
+      "previousBinarySha256": "83435792b771fa0be0c5379f5fc396ad1d767d769e7488c536be807539c734b9",
+      "mesh": [
+        103041,
+        102400
+      ],
+      "uvLayers": 2,
+      "linkedObjects": 24,
+      "undoRedo": true,
+      "backupRevision": 1,
+      "manualRevision": 2,
+      "recoveredRevision": 3,
+      "timerSeconds": null,
+      "cleanPreset": "Blender",
+      "reportSha256": "163025f7072c3673b11347efa7c682bafcef52125966d9bc8c385eb8027beb96"
+    },
+    "publicCopy": {
+      "previousBinarySha256": "83435792b771fa0be0c5379f5fc396ad1d767d769e7488c536be807539c734b9",
+      "mesh": [
+        103041,
+        102400
+      ],
+      "uvLayers": 2,
+      "linkedObjects": 24,
+      "undoRedo": true,
+      "backupRevision": 1,
+      "manualRevision": 2,
+      "recoveredRevision": 3,
+      "timerSeconds": 60.027,
+      "cleanPreset": "Blender",
+      "reportSha256": "05aa57a9fa1101cc4788b311d41104336b1d3b35f5b0633a9486695abf456bd0"
+    }
+  },
+  "staticExchange": {
+    "status": "DATA_PASS_WITH_LOG_DIAGNOSTICS",
+    "formats": {
+      "fbx": {
+        "status": "PASS",
+        "files": {
+          "prism.fbx": {
+            "sha256": "160eb4f0bda667537778f97a91d59d383c0fe30b5509dee3595ce55d1b5c5a5a",
+            "size": 16476
+          }
+        },
+        "vertexCount": 6,
+        "edgeCount": 9,
+        "faceCount": 5,
+        "cornerCount": 18,
+        "triangleCount": 2,
+        "quadCount": 3,
+        "assignments": {
+          "CopperRed": 3,
+          "LakeBlue": 2
+        },
+        "maxVectorDistance": {
+          "worldPosition": 9.702933189928356e-07,
+          "cornerUV": 0.0,
+          "cornerNormal": 1.7504900879369274e-07,
+          "baseColorRGB": 0.0
+        },
+        "windingMatched": true,
+        "cornerEdgesVerified": 18,
+        "validationRequiredChanges": false,
+        "failedTolerances": []
+      },
+      "obj": {
+        "status": "PASS",
+        "files": {
+          "prism.obj": {
+            "sha256": "097036e46732e7ab0c8e4d427a0a94f1445796d4ebee85d6e822e26413bf1663",
+            "size": 915
+          },
+          "prism.mtl": {
+            "sha256": "1fcdf7e04fe850c05fb2693b9df000bf3936369272443cd48170ad4a6bf31ee0",
+            "size": 422
+          }
+        },
+        "vertexCount": 6,
+        "edgeCount": 9,
+        "faceCount": 5,
+        "cornerCount": 18,
+        "triangleCount": 2,
+        "quadCount": 3,
+        "assignments": {
+          "CopperRed": 3,
+          "LakeBlue": 2
+        },
+        "maxVectorDistance": {
+          "worldPosition": 1.1980385328675377e-06,
+          "cornerUV": 0.0,
+          "cornerNormal": 7.592284204278586e-07,
+          "baseColorRGB": 0.0
+        },
+        "windingMatched": true,
+        "cornerEdgesVerified": 18,
+        "validationRequiredChanges": false,
+        "failedTolerances": []
+      }
+    },
+    "defaultFbxImportErrors": 5,
+    "repeatedFbxImports": 3,
+    "mayaImportTested": false,
+    "legacyFbx": {
+      "status": "PASS",
+      "runs": 3,
+      "operator": "import_scene.fbx",
+      "menu": "FBX (.fbx) (Legacy)"
+    }
+  }
+}

@@ -1,5 +1,11 @@
 # Windows 构建、验证与交付
 
+## 2026-12-15 · 视窗最大化与专注模式
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-panel-display-preview) · [验收记录](compatibility/2026-12-15-panel-display-acceptance.md) · [源码与校验值](compatibility/2026-12-15-panel-display-preview-snapshot.json)
+
+本版重新编译 Windows x64 Release，原生和 Python 使用同一源码提交。与上版的有效安装文件相比，变更为主程序及六个脚本。打包、解压和公开下载回读分别做清单检查，下载版另跑跨版本修改与恢复。公开包不含个人偏好。
+
 ## 2026-12-15 · Ctrl＋A 与属性、通道入口
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-attribute-channel-preview) · [验收记录](compatibility/2026-12-15-attribute-channel-acceptance.md) · [源码与校验值](compatibility/2026-12-15-attribute-channel-preview-snapshot.json)

@@ -1,5 +1,11 @@
 # 新机器接续开发
 
+## 2026-12-15 · 视窗最大化与专注模式
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-panel-display-preview) · [验收记录](compatibility/2026-12-15-panel-display-acceptance.md) · [源码与校验值](compatibility/2026-12-15-panel-display-preview-snapshot.json)
+
+当前发布源码和原生构建为 `7bf2fd5e3b8aa78d56bddd66981ae8ecefdb87c8`。按[设计](development/2026-12-15-panel-display.md)保留 UI、交互、键位范围及 Blender 原有入口，继续维持全部菜单平铺。生产试用流程、恢复和限制见[指南](development/2026-12-15-windows-pilot.md)。当前仍有 401 项待人工。
+
 ## 2026-12-15 · Ctrl＋A 与属性、通道入口
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-attribute-channel-preview) · [验收记录](compatibility/2026-12-15-attribute-channel-acceptance.md) · [源码与校验值](compatibility/2026-12-15-attribute-channel-preview-snapshot.json)

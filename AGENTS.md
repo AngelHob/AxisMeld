@@ -1,5 +1,11 @@
 # AxisMeld 开发接续
 
+## 2026-12-15 · 视窗最大化与专注模式
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-panel-display-preview) · [验收记录](docs/compatibility/2026-12-15-panel-display-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-panel-display-preview-snapshot.json)
+
+当前按[视窗显示设计](docs/development/2026-12-15-panel-display.md)、[试用指南](docs/development/2026-12-15-windows-pilot.md)和本版验收接续。Shift＋空格最大化、Ctrl＋空格专注。保留四模式属性与通道键位。旧记录按相应版本查阅。
+
 ## 2026-12-15 · Ctrl＋A 与属性、通道入口
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-attribute-channel-preview) · [验收记录](docs/compatibility/2026-12-15-attribute-channel-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-attribute-channel-preview-snapshot.json)
