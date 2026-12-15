@@ -1,5 +1,13 @@
 # AxisMeld 开发接续
 
+## 2026-12-15 · 工具栏、热盒和菜单切换
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-unified-tools-preview) · [验收记录](docs/compatibility/2026-12-15-unified-tools-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-unified-tools-preview-snapshot.json)
+
+- 本批[交互约定](docs/development/2026-12-15-unified-tools.md)和[Maya 对照](docs/compatibility/2026-12-15-unified-tools-maya.md)优先。按钮松开或菜单选中时才提交。打开、关闭、灰项和移出取消保留旧预览。多切割已落段按普通右键提交，工具仍激活。单起点不拆边。
+- [原生菜单及简中](docs/development/2026-12-15-unified-ui.md)与[输入](docs/development/2026-12-15-unified-input.md)同步。保留原生入口、插件实际优先级和人工记录。
+- 目录 504 项，当前 487 项，历史 17 项。47 项已有人工标记，当前 45 项。当前待测 442 项，全表待测 457 项。UT-01～15 保持待测。
+
 ## 2026-12-15 · 操纵器拖动与工具键
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-drag-keys-preview) · [验收记录](docs/compatibility/2026-12-15-drag-keys-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-drag-keys-preview-snapshot.json)

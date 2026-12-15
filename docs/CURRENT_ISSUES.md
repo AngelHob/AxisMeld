@@ -1,5 +1,11 @@
 # AxisMeld 当前问题与验收边界
 
+## 2026-12-15 · 工具栏、热盒和菜单切换
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-unified-tools-preview) · [验收记录](compatibility/2026-12-15-unified-tools-acceptance.md) · [源码与校验值](compatibility/2026-12-15-unified-tools-preview-snapshot.json)
+
+旧版点击工具栏未接管、打开菜单时预览被取消、快捷键插件漏报和改绑后误报已经过实测修正。单个切割起点不新增几何，菜单内容与撤销后的选择可能和 Maya 不同。操作期间先结束旧编辑再运行非工具的即时命令。优先用项目副本检查实体输入、第三方扩展、不同 DPI 与文件交换。旧版 FBX 回读诊断保留。
+
 ## 2026-12-15 · 操纵器拖动与工具键
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-drag-keys-preview) · [验收记录](compatibility/2026-12-15-drag-keys-acceptance.md) · [源码与校验值](compatibility/2026-12-15-drag-keys-preview-snapshot.json)

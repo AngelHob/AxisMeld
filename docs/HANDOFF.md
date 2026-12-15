@@ -1,5 +1,13 @@
 # 新机器接续开发
 
+## 2026-12-15 · 工具栏、热盒和菜单切换
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-unified-tools-preview) · [验收记录](compatibility/2026-12-15-unified-tools-acceptance.md) · [源码与校验值](compatibility/2026-12-15-unified-tools-preview-snapshot.json)
+
+[交互](development/2026-12-15-unified-tools.md)、[菜单和中文](development/2026-12-15-unified-ui.md)、[输入](development/2026-12-15-unified-input.md)的优先开发内容已实施。单击工具栏在松开时切换。展开菜单后退出不提交。切割后从 Shift＋右键选挤出、输入距离、按 W 能逐步撤销及重做。实测差异见 [Maya 鼠标操作](compatibility/2026-12-15-unified-tools-maya.md)。
+
+按[试用指南](development/2026-12-15-windows-pilot.md)检查 UT-01～15，保留[待验证及暂停项](development/2026-12-15-pending-work.md)的边界。
+
 ## 2026-12-15 · 操纵器拖动与工具键
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-drag-keys-preview) · [验收记录](compatibility/2026-12-15-drag-keys-acceptance.md) · [源码与校验值](compatibility/2026-12-15-drag-keys-preview-snapshot.json)

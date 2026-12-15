@@ -19,8 +19,7 @@ PHASE = os.environ.get('AXISMELD_TEST_SUITE','').removeprefix('menubar-')
 if PHASE not in {'actions','sets','layout'}: PHASE=os.environ.get('AXISMELD_MENUBAR_PHASE','all')
 bpy.context.preferences.use_preferences_save = False
 bpy.context.preferences.view.show_splash = False
-if PHASE == 'actions':
-    bpy.context.preferences.view.language = 'en_US'
+bpy.context.preferences.view.language = 'en_US'
 
 def settle(count=8):
     for _ in range(count): yield
@@ -60,7 +59,15 @@ def suite():
     def event(kind,value='PRESS',x=400,y=500):
         win.event_simulate(type=kind,value=value,x=int(x),y=int(y))
     templates={}
-    def locate(pixels,label,rect,allowed_rectangles=None,prefer_left=False):
+    def locate(pixels,label,rect,allowed_rectangles=None,prefer_left=False,level=None):
+        if level is None and label != 'Save As':
+            # Header and disabled-item theme colors differ from enabled menu text.
+            for threshold in (.08, .12, .18, .25, .055):
+                try:
+                    return locate(pixels,label,rect,allowed_rectangles,prefer_left,threshold)
+                except AssertionError:
+                    pass
+            raise AssertionError(('No complete rendered caption',label,rect,allowed_rectangles))
         scale=bpy.context.preferences.system.ui_scale
         key=(scale,label)
         if key not in templates:
@@ -79,7 +86,12 @@ def suite():
             finally: bpy.data.images.remove(picture)
         glyph=templates[key];gh,gw=glyph.shape
         x0,y0,x1,y1=map(int,rect)
-        ink=np.min(pixels[y0:y1,x0:x1,:3],axis=2)>(.55 if label=='Save As' else .18)
+        if allowed_rectangles:
+            x0 = max(x0, min(b[0] for b in allowed_rectangles))
+            y0 = max(y0, min(b[1] for b in allowed_rectangles))
+            x1 = min(x1, max(b[2] for b in allowed_rectangles))
+            y1 = min(y1, max(b[3] for b in allowed_rectangles))
+        ink=np.min(pixels[y0:y1,x0:x1,:3],axis=2)>(.55 if label=='Save As' else level)
         if allowed_rectangles is not None:
             allowed=np.zeros(ink.shape,dtype=bool)
             for ax0,ay0,ax1,ay1 in allowed_rectangles:
@@ -109,17 +121,22 @@ def suite():
     def click(point):
         event('MOUSEMOVE','NOTHING',*point)
         event('LEFTMOUSE','PRESS',*point);event('LEFTMOUSE','RELEASE',*point)
-    def menu_path(labels,tag):
+    def menu_path(labels,tag, *, inspect=False, viewport_header=None):
         # Blender's native top bar now hosts Maya supplements. The full Create
         # tree is also reachable without a viewport from Window > Maya Menu Sets.
         roots = {'Create': ('Window', 'Maya Menu Sets', 'Modeling', 'Create'),
                  'Edit': ('Edit', 'Maya Edit'), 'File': ('File', 'Maya File'),
                  'Windows': ('Window', 'Maya Windows')}
-        labels = roots[labels[0]] + labels[1:]
+        if not inspect:
+            labels = roots[labels[0]] + labels[1:]
         pixels=shot(tag+'-before')
         background=pixels.copy()
         scale=bpy.context.preferences.system.ui_scale
-        point=locate(pixels,labels[0],(0,win.height-26*scale,win.width,win.height),prefer_left=True)
+        bounds = (0, win.height - 26 * scale, win.width, win.height)
+        if viewport_header is not None:
+            h = viewport_header
+            bounds = (h.x, h.y, h.x + h.width, h.y + h.height)
+        point=locate(pixels,labels[0],bounds,[bounds],prefer_left=True)
         click(point);yield from settle(10)
         for index,label in enumerate(labels[1:]):
             pixels=shot(tag+'-'+str(index))
@@ -131,7 +148,7 @@ def suite():
             point=locate(pixels,label,(0,0,win.width,win.height-26*scale),boxes)
             background=pixels
             assert any(x0<point[0]<x1 and y0<point[1]<y1 for x0,y0,x1,y1 in boxes)
-            if index==len(labels)-2:
+            if index==len(labels)-2 and not inspect:
                 if tag=='create-cube':
                     rgb=pixels[:,:,:3]
                     gear_mask=(np.min(rgb,axis=2)>.18)&(np.max(rgb,axis=2)<.5)
@@ -151,6 +168,13 @@ def suite():
                 event('LEFTMOUSE','RELEASE',*point)
             else: event('MOUSEMOVE','NOTHING',*point)
             yield from settle(12)
+        if inspect:
+            popup = shot(tag + '-popup')
+            dark = np.max(popup[:, :, :3], axis=2) < .15
+            changed = np.max(np.abs(popup[:, :, :3] - background[:, :, :3]), axis=2) > .004
+            boxes = observed_menu_rectangles(dark & changed, 100 * scale, 30 * scale)
+            assert boxes, ('No actual submenu', labels, tag)
+            return popup, boxes
     yield from settle(12)
     assert not ui.enabled(bpy.context)
     shot('native-blender-fallback')
@@ -159,56 +183,96 @@ def suite():
     yield from settle(12)
     assert ui.enabled(bpy.context)
     print('WINDOW',win.width,win.height,[(a.type,a.x,a.y,a.width,a.height) for a in win.screen.areas],flush=True)
+    viewport = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
+    header = next(r for r in viewport.regions if r.type == 'HEADER')
+    center = (viewport.x + viewport.width // 2, viewport.y + viewport.height // 2)
+
+    def choose_set(key, mode):
+        event('MOUSEMOVE', 'NOTHING', *center)
+        yield from settle(3)
+        event(key, 'PRESS', *center)
+        event(key, 'RELEASE', *center)
+        yield from settle(10)
+        assert bpy.context.window_manager.axismeld_viewport_menus == mode, key
+
+    def close_menus(depth):
+        for _ in range(depth):
+            event('ESC')
+            event('ESC', 'RELEASE')
+            yield from settle(3)
+
     if PHASE not in {'actions','layout'}:
         raw=json.loads((Path(__file__).resolve().parents[2]/'docs/reference/maya2026-menubar-tree.json').read_text(encoding='utf-8'))
         initial_scene=tuple(sorted(o.name for o in bpy.data.objects))
         initial_workspace=win.workspace.as_pointer()
-        for mode,label in (('MODELING','Modeling'),('RIGGING','Rigging'),('ANIMATION','Animation'),('FX','FX'),('RENDERING','Rendering'),('MODELING','Modeling')):
-            click((45,win.height-13));yield from settle(8)
-            pixels=shot('selector-'+mode.lower())
-            event('HOME');yield from settle(2)
-            for _ in range(('MODELING','RIGGING','ANIMATION','FX','RENDERING').index(mode)):
-                event('DOWN_ARROW');yield from settle(2)
-            event('RET');yield from settle(8)
-            assert bpy.context.window_manager.axismeld_menubar_set==mode,'actual enum click did not switch menu set'
-            pixels=shot('topbar-'+mode.lower())
-            record=next(r for r in raw['menu_sets'] if r['label']==label)
-            previous=95
-            for title in record['visible_top_labels']:
-                point=locate(pixels,title.strip(),(previous,win.height-25,win.width,win.height),prefer_left=True)
-                assert point[0]>previous
-                previous=point[0]+2
-            assert win.workspace.as_pointer()==initial_workspace
+        initial_mode=bpy.context.mode
+        for key, label in (('F2','Modeling'),('F3','Rigging'),('F4','Animation'),
+                           ('F5','FX'),('F6','Rendering'),('F2','Modeling')):
+            mode = label.upper()
+            yield from choose_set(key, mode)
+            record = next(r for r in raw['menu_sets'] if r['label'] == label)
+            # The viewport uses the reviewed seven modeling menus. Deform and
+            # Generate belong to the original reference, not this projection.
+            titles = [title.strip() for title in record['visible_top_labels']
+                      if mode != 'MODELING' or title.strip() not in {'Deform', 'Generate'}]
+            roots = ui._CATALOG['sets'][mode]
+            assert [ui._NODES[k]['label'] for k in roots] == titles
+            pixels = shot('viewport-' + mode.lower())
+            previous = header.x
+            for title in titles[7:-4]:
+                bounds = (int(previous), header.y, header.x + header.width, header.y + header.height)
+                point = locate(pixels, title, bounds, [bounds], prefer_left=True)
+                assert point[0] > previous
+                previous = point[0] + 2
+            # The complete tree, including common menus and footer, is reached
+            # through the original Window menu. Browsing must not switch sets.
+            popup, boxes = yield from menu_path(('Window', 'Maya Menu Sets', label),
+                                                'sets-' + mode.lower(), inspect=True)
+            previous = win.height
+            for title in titles:
+                point = locate(popup, title, (0, 0, win.width, previous), boxes)
+                assert point[1] < previous, (title, point, previous)
+                previous = point[1] - 2
+            yield from close_menus(3)
+            assert bpy.context.window_manager.axismeld_viewport_menus == mode
+            assert win.workspace.as_pointer()==initial_workspace and bpy.context.mode == initial_mode
             assert tuple(sorted(o.name for o in bpy.data.objects))==initial_scene
+            print('ACTUAL_MENU_SET', key, label, len(titles), flush=True)
         yield from settle(8)
     if PHASE=='sets':
         print('AXISMELD_MENUBAR_SETS_PASS',flush=True)
         return
     print('ACTUAL_SCALE_COLUMNS',bpy.context.preferences.system.ui_scale,[[n['label'] for n in col] for col in ui.menu_columns(ui._NODES['common.edit']['children'],bpy.context)],flush=True)
     if PHASE=='layout':
+        yield from choose_set('F2', 'MODELING')
         for requested in (1.0,2.0):
             bpy.context.preferences.view.ui_scale=requested
             yield from settle(14)
             scale=bpy.context.preferences.system.ui_scale
             for label in ('Create','Edit','File'):
-                pixels=shot('layout-'+str(requested)+'-'+label+'-header')
-                point=locate(pixels,label,(95*scale,win.height-26*scale,win.width,win.height),prefer_left=True)
-                click(point);yield from settle(12)
-                popup=shot('layout-'+str(requested)+'-'+label+'-popup')
-                changed=np.max(np.abs(popup[:,:,:3]-pixels[:,:,:3]),axis=2)>.004
-                boxes=observed_menu_rectangles((np.max(popup[:,:,:3],axis=2)<.15)&changed,100*scale,30*scale)
-                assert boxes,('No actual popup',label,requested)
+                root = 'Add' if label == 'Create' else label
+                popup, boxes = yield from menu_path(
+                    (root, 'Maya ' + label), 'layout-' + str(requested) + '-' + label,
+                    inspect=True, viewport_header=header if label == 'Create' else None)
                 assert all(0<=x0<x1<=win.width and 0<=y0<y1<=win.height for x0,y0,x1,y1 in boxes)
-                if label=='Create':
-                    locate(popup,'Adobe(R) Illustrator(R) Object...',(0,0,win.width,win.height-26*scale),boxes)
-                    locate(popup,'Collections',(0,0,win.width,win.height-26*scale),boxes)
-                elif label=='File':
-                    locate(popup,'New Scene',(0,0,win.width,win.height-26*scale),boxes)
-                    locate(popup,'Exit',(0,0,win.width,win.height-26*scale),boxes)
-                else:
-                    locate(popup,'Unparent',(0,0,win.width,win.height-26*scale),boxes)
+                # A native submenu can open low on screen. Its scroll arrows
+                # are part of the UI contract; actually scroll to the last row.
+                required = {'Create': ('Adobe(R) Illustrator(R) Object...', 'Collections'),
+                            'File': ('New Scene', 'Exit'), 'Edit': ('Unparent',)}[label]
+                for wanted in required:
+                    try:
+                        locate(popup, wanted, (0, 0, win.width, win.height), boxes)
+                    except AssertionError:
+                        x0, y0, x1, y1 = max(boxes, key=lambda b: (b[2]-b[0])*(b[3]-b[1]))
+                        point = (x0 + 12 * scale, (y0 + y1) // 2)
+                        event('MOUSEMOVE', 'NOTHING', *point)
+                        for _ in range(48):
+                            event('WHEELDOWNMOUSE', 'PRESS', *point)
+                        yield from settle(8)
+                        popup = shot('layout-' + str(requested) + '-' + label + '-scrolled')
+                        locate(popup, wanted, (0, 0, win.width, win.height), boxes)
                 print('ACTUAL_LAYOUT_BOUNDS',label,requested,boxes,flush=True)
-                event('ESC');yield from settle(6)
+                yield from close_menus(4)
         print('AXISMELD_MENUBAR_LAYOUT_PASS',flush=True)
         return
     # Real popup traversal; observations come from full rendered labels.

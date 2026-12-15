@@ -1,10 +1,8 @@
 # AxisMeld 整体规划与路线图
 
-## 2026-12-15 · 操纵器拖动与工具键
+## 2026-12-15 · 工具栏、热盒和菜单切换
 
-[待开发清单与灰色入口统计](development/2026-12-15-pending-work.md)区分下一步建议、验证工作、暂停适配和已搁置的事项。
-
-[拖动时机和菜单启动](development/2026-12-15-drag-keys.md)已在独立窗口复核。下一步计划先实测 Maya 中待确认编辑时点击工具栏的结果。核对多切割落段、倒角和变换预览，区分单击新工具、打开工具组、取消和空操作。比较活动工具、编辑结果与一步撤销，再判断窗口管理器的确认逻辑能否复用。随后检查热盒与原生菜单入口。保留原生工具和算法。
+[本批优先开发](development/2026-12-15-pending-work.md)已完成。对照 Maya 2026.2 验证鼠标、菜单、连续编辑与撤销，补齐 F4 原生入口、简中词条和实时键位诊断。手柄仍遵循[松开再切](development/2026-12-15-drag-keys.md)。[验收记录](compatibility/2026-12-15-unified-tools-acceptance.md)包含已知差异及待人工验证内容。
 
 ## 2026-12-15 · 确认编辑与切换工具
 
@@ -12,7 +10,7 @@
 
 ## 2026-12-15 · 工具切换与 Maya 中文术语
 
-[工具确认逻辑](development/2026-12-15-tool-switch.md)和[中文对照](development/2026-12-15-maya-terms.md)已覆盖常用键盘建模流程。后续复核更多工具的启动、预览、切换与撤销，保留原生入口和专用输入。鼠标点击工具栏与第三方交互仍需单独验证。
+[工具确认逻辑](development/2026-12-15-tool-switch.md)和[中文对照](development/2026-12-15-maya-terms.md)已覆盖常用键盘建模流程。后续复核更多工具的启动、预览、切换与撤销，保留原生入口和专用输入。第三方自管交互仍需单独验证。
 
 ## 2026-12-15 · 视窗显示与生产试用
 
@@ -88,8 +86,8 @@ AxisMeld 是可独立拉取、构建、运行的 Blender 衍生版本，以 Maya
 |---|---|
 | 开发源码 | [AngelHob/AxisMeld 的 axismeld/phase-2a](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a)；首批 GUI 收敛的历史起点为 `b9d0977557c6e2991810bc91f3f9d6b117a16eb8`；当前交付见下行，后续以远端为准 |
 | 默认分支 | `axismeld/integration`；目前承担仓库首页入口，**未包含最新开发实现**，不能直接用它继续功能开发 |
-| 当前公开试用包 | [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-drag-keys-preview) · [验收记录](compatibility/2026-12-15-drag-keys-acceptance.md) · [源码与校验值](compatibility/2026-12-15-drag-keys-preview-snapshot.json) |
-| 本批交付验证 | 6534 个发行文件、156 个指定资源。公开回读复测 81 项工具检查、修饰键及跨版本定时恢复。公开测试页 6 个资源与发布分支一致。 |
+| 当前公开试用包 | [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-unified-tools-preview) · [验收记录](compatibility/2026-12-15-unified-tools-acceptance.md) · [源码与校验值](compatibility/2026-12-15-unified-tools-preview-snapshot.json) |
+| 本批交付验证 | 6534 个发行文件、156 个指定资源。22 组安装版窗口测试。匿名回读复测 9 组窗口事件与定时恢复。6 个网页资源与发布分支一致。 |
 | Blender 基线 | `754ebe3c4b4e1402a159df6e1e58823cc93ef887`，Blender 5.4.0 Alpha；Windows 库固定 `aa0c5db72fa9488bb685bdddbede780d19f483f5`，不代表未来浮动 main |
 | 测试门户 | [GitHub Pages](https://angelhob.github.io/AxisMeld/)，源码 `tools/testing_site/`，部署分支 `gh-pages` |
 | 交接与问题 | [新机器接续](HANDOFF.md) · [可复制提示词](CODEX_HANDOFF_PROMPT.md) · [当前问题](CURRENT_ISSUES.md) · [构建与交付](BUILD_AND_DELIVERY.md) |

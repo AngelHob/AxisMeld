@@ -1,5 +1,11 @@
 # Windows 构建、验证与交付
 
+## 2026-12-15 · 工具栏、热盒和菜单切换
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-unified-tools-preview) · [验收记录](compatibility/2026-12-15-unified-tools-acceptance.md) · [源码与校验值](compatibility/2026-12-15-unified-tools-preview-snapshot.json)
+
+本批重新编译 Windows x64。公开包与上个预览版相较，运行文件更新了程序及 10 个脚本。匿名回读核对 6534 个发行文件和 156 个指定资源，复测 9 组窗口事件及跨版定时恢复。公开包默认 Blender，独立试用副本另设 Maya 键位和简中。
+
 ## 2026-12-15 · 操纵器拖动与工具键
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-drag-keys-preview) · [验收记录](compatibility/2026-12-15-drag-keys-acceptance.md) · [源码与校验值](compatibility/2026-12-15-drag-keys-preview-snapshot.json)

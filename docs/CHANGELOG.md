@@ -2,6 +2,7 @@
 
 ## 2026-12-15 · 工具栏、热盒和菜单切换
 
+- [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-unified-tools-preview) · [验收记录](compatibility/2026-12-15-unified-tools-acceptance.md) · [源码与校验值](compatibility/2026-12-15-unified-tools-preview-snapshot.json)。安装版 22 组窗口事件通过，解压和匿名回读各 9 组，安装版和回读版均完成定时恢复。
 - [使用说明](development/2026-12-15-windows-pilot.md) · [交互规则](development/2026-12-15-unified-tools.md)。在同一 3D 视窗中，工具栏松开、标题栏选中命令、热盒选定工具与键盘切换共用原编辑的确认与撤销。空菜单、移出取消和灰项保留待确认预览。多切割已落段时右键提交，Esc 取消，仍使用 Blender 的几何实现。
 - [界面和简中](development/2026-12-15-unified-ui.md)。补 F4 物体与姿态动画、运动路径的原生入口。校对菜单集、子菜单和编辑器提示。保留 Blender 编辑器、工作区布局、原生菜单和页签。
 - [输入](development/2026-12-15-unified-input.md)。按实际合并的键图检查插件冲突、用户重绑与禁用，覆盖雕刻和绘制。重命名、失焦和跨窗松开保持原有操作边界。

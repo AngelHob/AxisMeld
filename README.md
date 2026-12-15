@@ -12,10 +12,11 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 ## 当前开发与接续（2026-12-15）
 
-[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-drag-keys-preview) · [验收记录](docs/compatibility/2026-12-15-drag-keys-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-drag-keys-preview-snapshot.json) · [试用指南与键位速查](docs/development/2026-12-15-windows-pilot.md)
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-unified-tools-preview) · [验收记录](docs/compatibility/2026-12-15-unified-tools-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-unified-tools-preview-snapshot.json) · [试用指南与键位速查](docs/development/2026-12-15-windows-pilot.md)
 
 最新功能位于 `axismeld/phase-2a`，尚未合入默认分支。完整解压预览包，运行 `blender.exe`，选择 AxisMeld Maya 2026 键位后在 3D 视窗试用。
 
+- [用工具栏或菜单切换](docs/development/2026-12-15-unified-tools.md)时，选中新工具才确认旧编辑。切割已落段可直接右键确认，Esc 取消。新增 [F4 原生动画入口与中文提示](docs/development/2026-12-15-unified-ui.md)，[键位冲突诊断](docs/development/2026-12-15-unified-input.md)读取当前用户和插件配置。
 - [拖动操纵器](docs/development/2026-12-15-drag-keys.md)时，先松鼠标再按工具键。按住左键或中键拖动期间，点按或长按工具键都不会中断变换。用菜单和键盘启动的待确认编辑可[直接切换并保留结果](docs/development/2026-12-15-tool-handoff.md)。另见[中文术语对照](docs/development/2026-12-15-maya-terms.md)。
 - 在 3D 视窗按 [Shift＋空格最大化或 Ctrl＋空格专注](docs/development/2026-12-15-panel-display.md)，原键还原。轻按空格切换单视图和四视图，长按打开热盒。保留原生资产架入口。
 - 本版采用 Blender 5.4 Alpha 基线。生产试用请保留旧版和原件，用项目副本核对。静态样件默认 FBX 导入有索引报错，备用 FBX (.fbx) (Legacy) 已通过同一样件复测。
