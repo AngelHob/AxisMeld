@@ -1,5 +1,11 @@
 # Windows 构建、验证与交付
 
+## 2026-12-15 · 右侧工具面板与空白右键
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-empty-rmb-preview) · [验收记录](compatibility/2026-12-15-empty-rmb-acceptance.md) · [源码与校验值](compatibility/2026-12-15-empty-rmb-preview-snapshot.json)
+
+本版重新编译原生视窗交互并安装内置脚本。Buildinfo 关闭，通过清单和回执核对功能源码、原生 EXE 与 ZIP。公开包解压复测和站点检查见本批验收。下方记录仅适用于对应日期的构建。
+
 ## 2026-10-29 · 自定义属性参数窗口交付
 
 **当前交付：自定义属性参数窗口修复预览。** 版本 `axismeld-2026.10.29-custom-property-preview`；[下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.10.29-custom-property-preview)。 [本批验收](../docs/compatibility/2026-10-29-custom-property-acceptance.md) · [集中指纹与验证快照](../docs/compatibility/2026-10-29-custom-property-preview-snapshot.json)。

@@ -8,6 +8,7 @@
 - [空白右键](development/2026-12-15-empty-rmb.md)按 Maya 2026.2 的上下两向显示。在 3D 视窗对象模式，没有选中也没有命中对象时向下划选全选。上方完成工具保留灰项和双语说明。相机、灯光、已有网格目标、编辑模式和其他编辑器沿用原入口。空白菜单不加入中心按钮的配置列表。
 - 复现并修复 W 从上方 Symmetry 退回父环中心左下边缘后，原地松开会把 World 改成 Object 的问题。回退后主动再划选仍可改变轴向。[返回规则](development/2026-12-15-radial-dwell.md)
 - 公开清单新增 ER-01～06、RD-08、TR-01 和 TS-01～05。P-08、C-07 保留原人工记录转入历史。共 428 项，其中当前 411 项、历史 17 项。实机鼠标和高 DPI 仍待人工验证。
+- [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-empty-rmb-preview) · [验收记录](compatibility/2026-12-15-empty-rmb-acceptance.md) · [源码与校验值](compatibility/2026-12-15-empty-rmb-preview-snapshot.json)。原生 148 项、Python 335 项、15 组界面测试通过。公开包重新下载并复测，测试页在线文件与发布提交一致。
 
 ## 2026-12-15 · 径向子菜单停留与 Q 四向选择
 

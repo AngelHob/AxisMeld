@@ -10,15 +10,15 @@ AxisMeld 官方版本永久免费，不销售软件，不设置付费功能，�
 
 AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、赞助或官方背书关系。Blender、Autodesk 和 Maya 等名称仅用于事实性说明软件基础及兼容目标。
 
-## 当前开发与接续（2026-10-29）
+## 当前开发与接续（2026-12-15）
 
-最新功能分支为 `axismeld/phase-2a`，`axismeld/integration` 尚未合并本批功能。
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-empty-rmb-preview) · [验收记录](docs/compatibility/2026-12-15-empty-rmb-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-empty-rmb-preview-snapshot.json)
 
-**当前交付：自定义属性参数窗口修复预览。** 版本 `axismeld-2026.10.29-custom-property-preview`；[下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.10.29-custom-property-preview)。 [本批验收](docs/compatibility/2026-10-29-custom-property-acceptance.md) · [集中指纹与验证快照](docs/compatibility/2026-10-29-custom-property-preview-snapshot.json)。
+最新功能位于 `axismeld/phase-2a`，尚未合入默认分支。完整解压预览包，运行 `blender.exe`，选择 AxisMeld Maya 2026 键位后在 3D 视窗试用。
 
-继续以 UI、交互和 Maya 2026 默认快捷键为优先；新增建模、Skin/Skeleton、UV 算法保持暂停。 CP-01～CP-05 与原 PN-01～PN-06 继续待人工；物理鼠标操作、物理 F3 搜索、双语和高 DPI 可读性及完整视觉布局仍待人工验收。
-
-入口：Space → Modify → Add Attribute... / Edit Attribute... / Delete Attribute...。编辑时保留属性类型，Property 下拉重载草稿，首次确认保护原对象来源。
+- 按住 Q 与左键，向右套索、向左绘制选择、向上对称，向下进入选择子环。子环左上框选、左下清空。
+- W、E、R 与左键的菜单末行开关右侧工具面板，再次调用会恢复侧栏。快速划过目录可以直达下方列表，停留约 140 毫秒才展开子环。
+- 对象模式下取消选择，在空白处按住右键，向下松开全选。上方“完成工具”保留灰项。相机、灯光和其他编辑器的原生右键仍可用。
 
 默认 Blender 键位、Layout 和英文；简中在 Preferences → Interface → Language 选择；Maya 流程选择 AxisMeld Maya 2026 键位后进入 Modeling/Rigging。
 

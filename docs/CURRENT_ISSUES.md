@@ -1,5 +1,11 @@
 # AxisMeld 当前问题与验收边界
 
+## 2026-12-15 · 右侧工具面板与空白右键
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-empty-rmb-preview) · [验收记录](compatibility/2026-12-15-empty-rmb-acceptance.md) · [源码与校验值](compatibility/2026-12-15-empty-rmb-preview-snapshot.json)
+
+空白右键的完成工具仍灰显，保留子级与保留 UV 未接入。停留参数为试用值。RD、Q、ER、TR、TS 条目都等待物理鼠标和显示缩放确认。P-08 和 C-07 的原始空白行为已转入历史。下方为历史记录。
+
 ## 2026-10-29 · 自定义属性参数窗口交付
 
 **当前交付：自定义属性参数窗口修复预览。** 版本 `axismeld-2026.10.29-custom-property-preview`；[下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.10.29-custom-property-preview)。 [本批验收](../docs/compatibility/2026-10-29-custom-property-acceptance.md) · [集中指纹与验证快照](../docs/compatibility/2026-10-29-custom-property-preview-snapshot.json)。

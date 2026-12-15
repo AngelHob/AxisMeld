@@ -20,7 +20,7 @@
 
 ## 尚未接入的变换选项
 
-Maya 2026.2 的 `setTRSPreserveChildPosition` 在操作时同步更新移动、旋转、缩放三个上下文，并记录应用偏好。Blender 已有 `ToolSettings.use_transform_skip_children`，作用域是场景内的对象变换，可能影响本菜单之外的操作。这里保留灰显说明，不改场景变换设置。两者均不能据此推断为每个工具独立的开关。
+Maya 2026.2 的 `setTRSPreserveChildPosition` 在操作时同步更新移动、旋转、缩放三个上下文，并记录应用偏好。Blender 已有 `ToolSettings.use_transform_skip_children`，作用域是场景内的对象变换，可能影响本菜单之外的操作。用户于 2026-12-15 确认保持灰项，继续只推进界面、交互和快捷键。不改场景变换设置。两者均不能据此推断为每个工具独立的开关。
 
 ## 验证
 

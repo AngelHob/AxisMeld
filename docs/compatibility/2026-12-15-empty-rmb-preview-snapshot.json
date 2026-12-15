@@ -1,0 +1,153 @@
+{
+  "status": "STATIC_PACKAGE_PASS",
+  "tag": "axismeld-2026.12.15-empty-rmb-preview",
+  "sourceCommit": "c7c115f9dd1668117b19c061d0f94819c004f1d3",
+  "binarySha256": "fed61520e4661c1bcbfcd8de3a6077a1aea2513d3c056cc2fc459f1819ef5267",
+  "nativeSourceCommit": "c7c115f9dd1668117b19c061d0f94819c004f1d3",
+  "upstreamCommit": "754ebe3c4b4e1402a159df6e1e58823cc93ef887",
+  "archiveBytes": 280183837,
+  "archiveSha256": "280f331f35136520f126693650ca48c6f271d7038c606eb45c872396d7839416",
+  "manifestSha256": "ec93a7215d6c6b1581abdef3e95bd883adbc08efab0695070d984d24a1cacef8",
+  "files": 6533,
+  "resources": 154,
+  "resourceFingerprint": "08eb4336daa80f766c6a7fa49965617595840b1ebbf72ca6064f03b8d994c32f",
+  "evidenceSha256": {
+    "build": "bbf2cc18966feb6c6742f6cc4efdcb4f89796e4ab03be51cefe94796acd69d80",
+    "gui": "f9b98e024040552032f51d352b336eca000d3f6a051c1ebf24cab13d7e5ad4d3"
+  },
+  "auditSha256": {
+    "candidate-static.json": "6f5102b34f7db8c031abdec8f293ff70d98f876be903cc4bb9e9d38ed17db664",
+    "stage-static.json": "117d11ec2612f88414ad9a7aef9c15e13964d536a054eebff8045549e2428131",
+    "extract-static.json": "8829cb3cb5ff6f9c04f8db00edb6fea1aa3a77ae7f7ece22d1d9bf75ca08b4a8"
+  },
+  "createdAt": "2026-12-15T03:41:16.511066+00:00",
+  "release": {
+    "status": "PUBLISHED",
+    "tag": "axismeld-2026.12.15-empty-rmb-preview",
+    "sourceCommit": "c7c115f9dd1668117b19c061d0f94819c004f1d3",
+    "url": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-empty-rmb-preview",
+    "release_id": 482644338,
+    "assets": [
+      {
+        "name": "AxisMeld-2026.12.15-empty-rmb-preview-windows-x64.zip",
+        "size": 280183837,
+        "digest": "sha256:280f331f35136520f126693650ca48c6f271d7038c606eb45c872396d7839416",
+        "browser_download_url": "https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.15-empty-rmb-preview/AxisMeld-2026.12.15-empty-rmb-preview-windows-x64.zip"
+      },
+      {
+        "name": "AxisMeld-2026.12.15-empty-rmb-preview-windows-x64.zip.sha256",
+        "size": 120,
+        "digest": "sha256:d2513a33780d7281ba8ab95321cbc7c263c9cc1e8d4fdeae9cea0a34a272e819",
+        "browser_download_url": "https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.15-empty-rmb-preview/AxisMeld-2026.12.15-empty-rmb-preview-windows-x64.zip.sha256"
+      }
+    ]
+  },
+  "buildInfo": false,
+  "nativeTests": {
+    "icons": 4,
+    "model": 24,
+    "menu": 94,
+    "state": 26
+  },
+  "pythonTests": {
+    "component_companion": 4,
+    "component_hotbox": 5,
+    "content_runtime": 5,
+    "context_entries": 4,
+    "context_modeling_hotbox": 12,
+    "creation_hotbox": 10,
+    "history_hotbox": 4,
+    "hotbox_appearance": 6,
+    "hotbox_catalog": 22,
+    "hotbox_geometry_fixture": 9,
+    "hotbox_runtime": 7,
+    "input": 18,
+    "input_audit": 15,
+    "maya_companion_alignment": 4,
+    "maya_hierarchy": 6,
+    "maya_menu_binding": 15,
+    "maya_reference_generator": 12,
+    "maya_root_catalog": 8,
+    "maya_snap_binding": 4,
+    "menubar_actions": 10,
+    "menubar_catalog": 13,
+    "menubar_integration": 7,
+    "menubar_native": 14,
+    "menubar_reference": 11,
+    "menubar_runtime": 14,
+    "menubar_ui": 23,
+    "modeling_cache": 3,
+    "modeling_content": 5,
+    "modeling_registry": 10,
+    "object_modeling_composition": 9,
+    "object_modeling_hotbox": 11,
+    "tool_content": 9,
+    "tool_hotbox": 7,
+    "translation_catalog": 5,
+    "workspace_menu_catalog": 14
+  },
+  "factoryGuiSuites": [
+    "bilingual",
+    "context-entries",
+    "hotbox-repost",
+    "history-hotbox",
+    "components",
+    "radial-dwell-release",
+    "radial-dwell",
+    "hotbox-reasons",
+    "maya-content",
+    "release",
+    "compact-companion",
+    "maya-content-state",
+    "tools-modifiers",
+    "fully-expanded",
+    "tool-sidebar"
+  ],
+  "extractedGuiSuites": [
+    "components",
+    "tool-sidebar",
+    "radial-dwell-release"
+  ],
+  "anonymousArchiveCheck": {
+    "status": "STATIC_RECHECK_PASS",
+    "smokeSuites": [
+      "tool-sidebar",
+      "components",
+      "radial-dwell-release"
+    ],
+    "themeScale": 1.25,
+    "languages": [
+      "zh_HANS",
+      "en_US"
+    ]
+  },
+  "website": {
+    "url": "https://angelhob.github.io/AxisMeld/",
+    "pagesCommit": "dfc818fbc76b4ad97c4401645a9bc3b04132c1e1",
+    "byteVerified": true,
+    "recordedAt": "2026-12-15T03:47:21.143989+00:00",
+    "browserChecks": 14,
+    "sha256": {
+      "index.html": "17a02e8ae5c540620de523a3dfeec4fa4198b2a57e10a3a681e363b48a509e76",
+      "app.mjs": "fcdb4c181ab724733fd0f7583d6f2e21c2e04131091dc4f3c01b82d1a7d4e5f9",
+      "styles.css": "368ced53879bbd113aaf1aae63cbd68a3cf22d5aa9c3aca501d5c939f245eb8d",
+      "catalog.json": "2a23f7fd82e632ae670038a1cb36d22baf19084cebb347f85fe2aadd64f1b0e3",
+      "config.json": "2ab6403f1d9460dc0c5c180273d6662caaa321f9bf59c96ebe396201eb6643d9",
+      "favicon.svg": "2cca7741a0dede35653d222677e15559e566c8dbab6882229ec6ab7b8f410737"
+    }
+  },
+  "manual": {
+    "total": 428,
+    "current": 411,
+    "history": 17,
+    "testedPreviously": 47,
+    "pendingCurrent": 366,
+    "pendingAll": 381,
+    "new": [
+      "RD-08",
+      "ER-01..ER-06",
+      "TR-01",
+      "TS-01..TS-05"
+    ]
+  }
+}

@@ -5,12 +5,11 @@
 ```text
 请接续开发我的 AxisMeld 项目。默认用中文，结论优先，主动核实并完成有界任务。
 
-最新交付（2026-10-29）：自定义属性参数窗口修复预览，tag axismeld-2026.10.29-custom-property-preview。
-入口：Space → Modify → Add/Edit/Delete Attribute...；保留四种类型、下拉同步草稿与首次确认来源保护。
-发布入口：https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.10.29-custom-property-preview
-先读 docs/compatibility/2026-10-29-custom-property-acceptance.md 和 docs/compatibility/2026-10-29-custom-property-preview-snapshot.json；完整指纹集中于快照，不继承前批测试结论。
-公开目录 405 项（当前 391、历史 14），历史已测 47，当前待测 344、全表待测 358；既有编号与人工结果保留。
-CP-01～CP-05 与原 PN-01～PN-06 继续待人工；物理鼠标操作、物理 F3 搜索、双语和高 DPI 可读性及完整视觉布局仍待人工验收。
+2026-12-15 最新版本 axismeld-2026.12.15-empty-rmb-preview 已交付。下载见 https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-empty-rmb-preview
+先读 docs/compatibility/2026-12-15-empty-rmb-acceptance.md 和 docs/compatibility/2026-12-15-empty-rmb-preview-snapshot.json。
+本版覆盖 Q 四向、径向停留和返回保护、空白右键、工具灰项与右侧工具页签恢复。完成工具保持禁用。用户已决定保留子级继续置灰，只做界面、交互和快捷键。
+公开目录 428 项，当前 411 项，历史 17 项。保留全部 47 项旧人工标记。当前待测 366 项、全表待测 381 项。
+RD-01～08、Q-01～03、ER-01～06、TR-01、TS-01～05 均待人工。物理鼠标手感与高 DPI 视觉效果仍待人工验收。
 继续以 UI、交互和 Maya 2026 默认快捷键为优先；新增建模、Skin/Skeleton、UV 算法保持暂停。
 人工维护 tools/testing_site/catalog.json 为权威目录；禁止旧导出器覆盖当前编号和结果。
 前批属性导航、双语和 18px 记录按日期保留为历史；构建源码后允许另有文档提交，以快照 sourceCommit 为包身份。

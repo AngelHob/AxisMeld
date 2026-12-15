@@ -1,5 +1,11 @@
 # 新机器接续开发
 
+## 2026-12-15 · 右侧工具面板与空白右键
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-empty-rmb-preview) · [验收记录](compatibility/2026-12-15-empty-rmb-acceptance.md) · [源码与校验值](compatibility/2026-12-15-empty-rmb-preview-snapshot.json)
+
+功能提交为 `c7c115f9dd1668117b19c061d0f94819c004f1d3`，功能分支为 `axismeld/phase-2a`。附带的交付文档提交可以比发行标签更新。用户指定只推进界面、交互和快捷键，保留子级维持灰项。下方为旧版记录。
+
 ## 2026-10-29 · 自定义属性参数窗口交付
 
 **当前交付：自定义属性参数窗口修复预览。** 版本 `axismeld-2026.10.29-custom-property-preview`；[下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.10.29-custom-property-preview)。 [本批验收](../docs/compatibility/2026-10-29-custom-property-acceptance.md) · [集中指纹与验证快照](../docs/compatibility/2026-10-29-custom-property-preview-snapshot.json)。
