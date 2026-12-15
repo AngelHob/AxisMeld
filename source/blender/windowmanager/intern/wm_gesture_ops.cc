@@ -18,17 +18,22 @@
 #include <algorithm>
 
 #include "DNA_space_types.h"
+#include "DNA_userdef_types.h"
 #include "DNA_windowmanager_types.h"
 
+#include "BLI_listbase.hh"
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_math_vector_types.hh"
 #include "BLI_rect.hh"
+#include "BLI_string.hh"
 
 #include "BKE_context.hh"
 
 #include "WM_api.hh"
+#include "WM_keymap.hh"
+#include "WM_tool_handoff.hh"
 #include "WM_types.hh"
 
 #include "wm.hh"
@@ -74,6 +79,52 @@ static void gesture_modal_end(bContext *C, wmOperator *op)
   if (RNA_struct_find_property(op->ptr, "cursor")) {
     WM_cursor_modal_restore(win);
   }
+}
+
+/* The gesture owns the preview, including operators wrapping the gesture modal.
+ * Closing it through the outer modal also runs the caller's normal cleanup and undo. */
+static wmToolHandoff gesture_tool_handoff(wmOperator *op, int /*modal_action*/)
+{
+  const auto &gesture = *static_cast<const wmGesture *>(op->customdata);
+  if (ELEM(gesture.type, WM_GESTURE_LASSO, WM_GESTURE_LINES)) {
+    const int minimum = gesture.type == WM_GESTURE_LASSO ? 3 : 2;
+    return gesture.points >= minimum ? wmToolHandoff::Confirm : wmToolHandoff::Discard;
+  }
+  const auto &rect = *static_cast<const rcti *>(gesture.customdata);
+  if (gesture.type == WM_GESTURE_STRAIGHTLINE) {
+    return gesture.is_active && (rect.xmin != rect.xmax || rect.ymin != rect.ymax) ?
+               wmToolHandoff::Confirm :
+               wmToolHandoff::Discard;
+  }
+  if ((gesture.wait_for_input && !gesture.is_active) || rect.xmin == rect.xmax ||
+      rect.ymin == rect.ymax)
+  {
+    return wmToolHandoff::Discard;
+  }
+  if (gesture.wait_for_input &&
+      !ELEM(gesture.modal_state, GESTURE_MODAL_SELECT, GESTURE_MODAL_DESELECT))
+  {
+    return wmToolHandoff::Keep;
+  }
+  return wmToolHandoff::Confirm;
+}
+
+/* Resolve the release action at the start of a box drag. The next tool's modifiers
+ * must not turn subtraction into addition. This lookup does not dispatch an event. */
+static int gesture_box_release_action(bContext *C, wmOperator *op, const wmEvent *begin)
+{
+  wmKeyMap *map = WM_keymap_active(CTX_wm_manager(C), op->type->modalkeymap);
+  wmEvent release = *begin;
+  release.type = begin->prev_type;
+  release.val = KM_RELEASE;
+  for (const wmKeyMapItem &item : map->items) {
+    if (WM_event_match(&release, &item) &&
+        (!map->poll_modal_item || map->poll_modal_item(op, item.propvalue)))
+    {
+      return item.propvalue;
+    }
+  }
+  return 0;
 }
 
 static void gesture_modal_state_to_operator(wmOperator *op, int modal_state)
@@ -217,7 +268,7 @@ wmOperatorStatus WM_gesture_box_invoke(bContext *C, wmOperator *op, const wmEven
   }
 
   /* Add modal handler. */
-  WM_event_add_modal_handler(C, op);
+  WM_modal_tool_handoff_set(WM_event_add_modal_handler(C, op), gesture_tool_handoff);
 
   wm_gesture_tag_redraw(win);
 
@@ -232,6 +283,9 @@ wmOperatorStatus WM_gesture_box_modal(bContext *C, wmOperator *op, const wmEvent
 
   if (event->type == EVT_MODAL_MAP) {
     switch (event->val) {
+      case WM_TOOL_DISCARD:
+        gesture_modal_end(C, op);
+        return OPERATOR_CANCELLED;
       case GESTURE_MODAL_MOVE: {
         gesture->move = !gesture->move;
         break;
@@ -239,15 +293,19 @@ wmOperatorStatus WM_gesture_box_modal(bContext *C, wmOperator *op, const wmEvent
       case GESTURE_MODAL_BEGIN: {
         if (gesture->type == WM_GESTURE_CROSS_RECT && gesture->is_active == false) {
           gesture->is_active = true;
+          if (op->type->modalkeymap && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+            gesture->modal_state = gesture_box_release_action(C, op, event);
+          }
           wm_gesture_tag_redraw(win);
         }
         break;
       }
+      case WM_TOOL_CONFIRM:
       case GESTURE_MODAL_SELECT:
       case GESTURE_MODAL_DESELECT:
       case GESTURE_MODAL_IN:
       case GESTURE_MODAL_OUT: {
-        if (gesture->wait_for_input) {
+        if (gesture->wait_for_input && event->val != WM_TOOL_CONFIRM) {
           gesture->modal_state = event->val;
         }
         if (gesture_box_apply(C, op)) {
@@ -533,7 +591,7 @@ wmOperatorStatus WM_gesture_lasso_invoke(bContext *C, wmOperator *op, const wmEv
   gesture->use_smooth = RNA_boolean_get(op->ptr, "use_smooth_stroke");
 
   /* Add modal handler. */
-  WM_event_add_modal_handler(C, op);
+  WM_modal_tool_handoff_set(WM_event_add_modal_handler(C, op), gesture_tool_handoff);
 
   wm_gesture_tag_redraw(win);
 
@@ -556,7 +614,7 @@ wmOperatorStatus WM_gesture_lines_invoke(bContext *C, wmOperator *op, const wmEv
   }
 
   /* Add modal handler. */
-  WM_event_add_modal_handler(C, op);
+  WM_modal_tool_handoff_set(WM_event_add_modal_handler(C, op), gesture_tool_handoff);
 
   wm_gesture_tag_redraw(win);
 
@@ -604,6 +662,11 @@ wmOperatorStatus WM_gesture_lasso_modal(bContext *C, wmOperator *op, const wmEve
 
   if (event->type == EVT_MODAL_MAP) {
     switch (event->val) {
+      case WM_TOOL_DISCARD:
+        gesture_modal_end(C, op);
+        return OPERATOR_CANCELLED;
+      case WM_TOOL_CONFIRM:
+        return gesture_lasso_apply(C, op);
       case GESTURE_MODAL_MOVE: {
         gesture->move = !gesture->move;
         break;
@@ -1055,7 +1118,7 @@ wmOperatorStatus WM_gesture_straightline_invoke(bContext *C, wmOperator *op, con
   }
 
   /* Add modal handler. */
-  WM_event_add_modal_handler(C, op);
+  WM_modal_tool_handoff_set(WM_event_add_modal_handler(C, op), gesture_tool_handoff);
 
   wm_gesture_tag_redraw(win);
 
@@ -1127,6 +1190,9 @@ wmOperatorStatus WM_gesture_straightline_modal(bContext *C, wmOperator *op, cons
 
   if (event->type == EVT_MODAL_MAP) {
     switch (event->val) {
+      case WM_TOOL_DISCARD:
+        gesture_modal_end(C, op);
+        return OPERATOR_CANCELLED;
       case GESTURE_MODAL_MOVE: {
         gesture->move = !gesture->move;
         break;
@@ -1150,6 +1216,7 @@ wmOperatorStatus WM_gesture_straightline_modal(bContext *C, wmOperator *op, cons
         wm_gesture_tag_redraw(win);
         break;
       }
+      case WM_TOOL_CONFIRM:
       case GESTURE_MODAL_SELECT: {
         if (gesture_straightline_apply(C, op)) {
           gesture_modal_end(C, op);
@@ -1216,6 +1283,9 @@ wmOperatorStatus WM_gesture_straightline_oneshot_modal(bContext *C,
 
   if (event->type == EVT_MODAL_MAP) {
     switch (event->val) {
+      case WM_TOOL_DISCARD:
+        gesture_modal_end(C, op);
+        return OPERATOR_CANCELLED;
       case GESTURE_MODAL_MOVE: {
         gesture->move = !gesture->move;
         break;
@@ -1238,11 +1308,12 @@ wmOperatorStatus WM_gesture_straightline_oneshot_modal(bContext *C,
         wm_gesture_tag_redraw(win);
         break;
       }
+      case WM_TOOL_CONFIRM:
       case GESTURE_MODAL_SELECT:
       case GESTURE_MODAL_DESELECT:
       case GESTURE_MODAL_IN:
       case GESTURE_MODAL_OUT: {
-        if (gesture->wait_for_input) {
+        if (gesture->wait_for_input && event->val != WM_TOOL_CONFIRM) {
           gesture->modal_state = event->val;
         }
         if (gesture_straightline_apply(C, op)) {

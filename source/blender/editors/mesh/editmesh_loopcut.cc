@@ -28,7 +28,6 @@
 
 #include "ED_mesh.hh"
 #include "ED_numinput.hh"
-#include "ED_axismeld_tool_switch.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
 #include "ED_view3d.hh"
@@ -38,6 +37,7 @@
 #include "RNA_enum_types.hh"
 
 #include "WM_api.hh"
+#include "WM_tool_handoff.hh"
 #include "WM_types.hh"
 
 #include "DEG_depsgraph.hh"
@@ -429,7 +429,13 @@ static wmOperatorStatus loopcut_init(bContext *C, wmOperator *op, const wmEvent 
   /* add a modal handler for this operator - handles loop selection */
   if (is_interactive) {
     op->flag |= OP_IS_MODAL_CURSOR_REGION;
-    WM_event_add_modal_handler(C, op);
+    WM_modal_tool_handoff_set(
+        WM_event_add_modal_handler(C, op), [](wmOperator *step, int) {
+          /* Selecting a ring has not inserted any edges. Do not start the slide macro. */
+          const auto &data = *static_cast<const RingSelOpData *>(step->customdata);
+          return ED_numinput_is_editing_expression(data.num) ? wmToolHandoff::Keep :
+                                                               wmToolHandoff::Discard;
+        });
   }
 
   RingSelOpData *lcd = static_cast<RingSelOpData *>(op->customdata);
@@ -570,13 +576,12 @@ static wmOperatorStatus loopcut_modal(bContext *C, wmOperator *op, const wmEvent
 
   view3d_operator_needs_gpu(C);
 
-  /* No cut exists during ring selection. Do not start the slide part of the macro. */
-  if (!ED_numinput_is_editing_expression(lcd->num) && ED_axismeld_tool_switch_requested(C, event)) {
+  if (event->type == EVT_MODAL_MAP && event->val == WM_TOOL_DISCARD) {
     ED_region_tag_redraw(lcd->region);
     ED_workspace_status_text(C, nullptr);
     ED_area_status_text(CTX_wm_area(C), nullptr);
     ringcut_cancel(C, op);
-    return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
+    return OPERATOR_CANCELLED;
   }
 
   /* using the keyboard to input the number of cuts */

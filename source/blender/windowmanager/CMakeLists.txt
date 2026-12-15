@@ -68,6 +68,7 @@ set(SRC
   WM_api.hh
   WM_keymap.hh
   WM_message.hh
+  WM_tool_handoff.hh
   WM_toolsystem.hh
   WM_types.hh
   wm.hh

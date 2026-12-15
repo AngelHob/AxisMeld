@@ -136,6 +136,26 @@ def available(context, command, *, source_id=None):
     return True, ''
 
 
+def is_tool_target(context, command):
+    """Preflight the same mode-specific destinations used by run(), without activating them."""
+    from bl_ui.space_toolsystem_common import item_from_id
+    if command in OBJECT_TOOLS:
+        # This adapter enters Edit Mode before setting its tool.
+        return available(context, command)[0]
+    if command in MODELING_SPECS:
+        call = modeling_adapter.resolve(context, command)
+        if not call or call.operator != 'wm.tool_set_by_id':
+            return False
+        args = dict(call.kwargs)
+        if args.get('as_fallback') or args.get('space_type', 'VIEW_3D') != 'VIEW_3D':
+            return False
+        name = args.get('name')
+    else:
+        name = TOOLS.get(command)
+    return bool(name and available(context, command)[0] and
+                item_from_id(context, 'VIEW_3D', name) is not None)
+
+
 def run(context, command, *, invoke=True, keyboard_tool_session=False, file_release_token=0):
     valid, reason = available(context, command)
     if not valid:

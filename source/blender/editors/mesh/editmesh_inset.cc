@@ -29,13 +29,13 @@
 #include "RNA_define.hh"
 
 #include "WM_api.hh"
+#include "WM_tool_handoff.hh"
 #include "WM_types.hh"
 
 #include "UI_interface.hh"
 
 #include "ED_mesh.hh"
 #include "ED_numinput.hh"
-#include "ED_axismeld_tool_switch.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
 #include "ED_transform.hh"
@@ -373,7 +373,12 @@ static wmOperatorStatus edbm_inset_invoke(bContext *C, wmOperator *op, const wmE
 
   edbm_inset_update_header(op, C);
 
-  WM_event_add_modal_handler(C, op);
+  WM_modal_tool_handoff_set(
+      WM_event_add_modal_handler(C, op), [](wmOperator *step, int) {
+        const auto &data = *static_cast<const InsetData *>(step->customdata);
+        return ED_numinput_is_editing_expression(data.num_input) ? wmToolHandoff::Keep :
+                                                                  wmToolHandoff::Confirm;
+      });
   return OPERATOR_RUNNING_MODAL;
 }
 
@@ -397,14 +402,12 @@ static wmOperatorStatus edbm_inset_modal(bContext *C, wmOperator *op, const wmEv
     edbm_inset_cancel(C, op);
     return OPERATOR_CANCELLED;
   }
-  const bool switch_tool = !ED_numinput_is_editing_expression(opdata->num_input) &&
-                           ED_axismeld_tool_switch_requested(C, event);
-  if (switch_tool || ((event->type == opdata->launch_event) && (event->val == KM_RELEASE) &&
-                      RNA_boolean_get(op->ptr, "release_confirm")))
+  if ((event->type == opdata->launch_event) && (event->val == KM_RELEASE) &&
+      RNA_boolean_get(op->ptr, "release_confirm"))
   {
     edbm_inset_calc(op);
     edbm_inset_exit(C, op);
-    return switch_tool ? OPERATOR_FINISHED | OPERATOR_PASS_THROUGH : OPERATOR_FINISHED;
+    return OPERATOR_FINISHED;
   }
 
   bool handled = false;

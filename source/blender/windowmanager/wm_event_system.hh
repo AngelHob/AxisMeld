@@ -9,6 +9,7 @@
 #pragma once
 
 #include "WM_api.hh"
+#include "WM_tool_handoff.hh"
 struct GHOST_TabletData;
 namespace blender {
 
@@ -115,6 +116,9 @@ struct wmEventHandler_Op {
 
   /** Operator can be NULL. */
   wmOperator *op;
+
+  /** Scoped to the active operator or current macro step. */
+  wmToolHandoffPolicy tool_handoff;
 
   /** Workaround: special case for file-select. */
   bool is_fileselect;

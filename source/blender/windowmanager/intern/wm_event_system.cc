@@ -2541,6 +2541,113 @@ static wmKeyMapItem *wm_eventmatch_modal_keymap_items(const wmKeyMap *keymap,
   return nullptr;
 }
 
+void WM_modal_tool_handoff_set(wmEventHandler_Op *handler, wmToolHandoffPolicy policy)
+{
+  handler->tool_handoff = policy;
+}
+
+/* Tools opt in on the target side, independently of the operator that is editing.
+ * The getter checks the live tool registry and this keymap item's actual properties.
+ * A matching layer/command with no tool target must still shadow lower bindings. */
+static bool wm_event_is_tool_binding(bContext *C, const wmEvent *event, bool modal_key)
+{
+  wmWindowManager *wm = CTX_wm_manager(C);
+  wmWindow *win = CTX_wm_window(C);
+  ScrArea *area = CTX_wm_area(C);
+  ARegion *region = CTX_wm_region(C);
+  ListBaseT<wmEventHandler> *layers[] = {
+      &region->runtime->handlers, &area->handlers, &win->runtime->handlers};
+  for (ListBaseT<wmEventHandler> *handlers : layers) {
+    wmKeyMapItem *item = WM_event_match_keymap_item_from_handlers(C, wm, win, handlers, event);
+    if (!item) {
+      continue;
+    }
+    if (!item->ptr) {
+      return false;
+    }
+    PropertyRNA *prop = RNA_struct_find_property(item->ptr, "axismeld_tool_target");
+    if (prop && RNA_property_type(prop) == PROP_BOOLEAN) {
+      return RNA_property_boolean_get(item->ptr, prop);
+    }
+    /* A direct interactive edit can also start a new tool (e.g. Bevel or Knife).
+     * Do not steal the old tool's axis constraints, numeric options or snap keys. */
+    wmOperatorType *target = WM_operatortype_find(item->idname, true);
+    return !modal_key && target && !target->rna_ext.srna && target->invoke && target->modal &&
+           (target->flag & OPTYPE_UNDO);
+  }
+  return false;
+}
+
+/* Only the old edit sees the confirmation. The window queue never receives Enter.
+ * Its original shortcut remains unchanged for dispatch after modal cleanup and undo. */
+static wmToolHandoff wm_event_tool_handoff(bContext *C,
+                                           const wmEventHandler_Op *handler,
+                                           const wmEvent *event,
+                                           wmEvent &r_finish)
+{
+  wmOperator *op = handler->op->opm ? handler->op->opm : handler->op;
+  using Action = wmToolHandoff;
+  if (!ISKEYBOARD(event->type) || event->val != KM_PRESS || (event->flag & WM_EVENT_IS_REPEAT) ||
+      ELEM(event->type, EVT_ESCKEY, EVT_RETKEY, EVT_PADENTER) ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || handler->is_fileselect ||
+      !(op->type->flag & (OPTYPE_UNDO | OPTYPE_UNDO_GROUPED)) ||
+      op->type->rna_ext.srna || handler->op->type->rna_ext.srna)
+  {
+    return Action::Keep;
+  }
+  ScrArea *area = CTX_wm_area(C);
+  ARegion *region = CTX_wm_region(C);
+  const RegionView3D *rv3d = CTX_wm_region_view3d(C);
+  if (!area || area->spacetype != SPACE_VIEW3D || !region || region->regiontype != RGN_TYPE_WINDOW ||
+      !rv3d || (rv3d->rflag & RV3D_NAVIGATING) || CTX_data_mode_enum(C) == CTX_MODE_EDIT_TEXT ||
+      BKE_area_find_region_xy(area, RGN_TYPE_ANY, event->xy) != region)
+  {
+    return Action::Keep;
+  }
+
+  wmKeyMap *map = op->type->modalkeymap ?
+                      WM_keymap_active(CTX_wm_manager(C), op->type->modalkeymap) :
+                      nullptr;
+  const wmKeyMapItem *mapped = map ? wm_eventmatch_modal_keymap_items(map, op, event) : nullptr;
+  if (!wm_event_is_tool_binding(C, event, mapped != nullptr)) {
+    return Action::Keep;
+  }
+  const Action action = handler->tool_handoff ?
+                            handler->tool_handoff(op, mapped ? mapped->propvalue : -1) :
+                            Action::Confirm;
+  if (action == Action::Keep || (action == Action::Confirm && op->next)) {
+    return Action::Keep;
+  }
+
+  r_finish = *event;
+  r_finish.type = EVT_RETKEY;
+  r_finish.modifier = wmEventModifierFlag(0);
+  r_finish.keymodifier = EVENT_NONE;
+  r_finish.utf8_buf[0] = '\0';
+  if (!map && action == Action::Confirm) {
+    /* Editors without a modal keymap handle Return directly. */
+    return action;
+  }
+
+  const auto *items = map ? static_cast<const EnumPropertyItem *>(map->modal_items) : nullptr;
+  int value = action == Action::Discard ? WM_TOOL_DISCARD : WM_TOOL_CONFIRM;
+  const char *name = action == Action::Discard ? "CANCEL" : "CONFIRM";
+  if (items && RNA_enum_value_from_id(items, name, &value)) {
+    if (map->poll_modal_item && !map->poll_modal_item(op, value)) {
+      return Action::Keep;
+    }
+  }
+  else if (!handler->tool_handoff) {
+    return Action::Keep;
+  }
+  /* A dedicated gesture may have a release action instead of a Return binding. */
+  r_finish.prev_type = action == Action::Discard ? EVT_ESCKEY : EVT_RETKEY;
+  r_finish.prev_val = KM_PRESS;
+  r_finish.type = EVT_MODAL_MAP;
+  r_finish.val = short(value);
+  return action;
+}
+
 struct wmEvent_ModalMapStore {
   wmEventType prev_type;
   short prev_val;
@@ -2713,8 +2820,12 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
       wm_handler_op_context(C, handler, event);
       wm_region_mouse_co(C, event);
 
-      wmEvent_ModalMapStore event_backup;
-      wm_event_modalkeymap_begin(C, op, event, &event_backup);
+      wmEvent finish;
+      const wmToolHandoff handoff = wm_event_tool_handoff(C, handler, event, finish);
+      wmEvent_ModalMapStore event_backup{};
+      if (handoff == wmToolHandoff::Keep) {
+        wm_event_modalkeymap_begin(C, op, event, &event_backup);
+      }
 
       const intptr_t undo_id_prev = wm_operator_undo_active_id(wm);
       const intptr_t register_id_prev = wm_operator_register_active_id(wm);
@@ -2723,7 +2834,7 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
       }
 
       /* Warning, after this call all context data and 'event' may be freed. see check below. */
-      retval = ot->modal(C, op, event);
+      retval = ot->modal(C, op, handoff == wmToolHandoff::Keep ? event : &finish);
       OPERATOR_RETVAL_CHECK(retval);
 
       if (ot->flag & OPTYPE_UNDO && CTX_wm_manager(C) == wm) {
@@ -2735,7 +2846,22 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
        * operator, area, region etc have all been freed. */
       if (CTX_wm_window(C) == win) {
 
-        wm_event_modalkeymap_end(event, &event_backup);
+        if (handoff == wmToolHandoff::Keep) {
+          wm_event_modalkeymap_end(event, &event_backup);
+        }
+        else {
+          if ((retval & OPERATOR_FINISHED) ||
+              ((retval & OPERATOR_CANCELLED) && handoff == wmToolHandoff::Discard))
+          {
+            retval |= OPERATOR_PASS_THROUGH;
+          }
+          else {
+            retval &= ~OPERATOR_PASS_THROUGH;
+            if (retval == 0) {
+              retval = OPERATOR_RUNNING_MODAL;
+            }
+          }
+        }
 
         if (retval & (OPERATOR_CANCELLED | OPERATOR_FINISHED)) {
           wm_operator_reports(C, op, retval, false);
@@ -6724,7 +6850,7 @@ wmKeyMapItem *WM_event_match_keymap_item(bContext *C, wmKeyMap *keymap, const wm
   for (wmKeyMapItem &kmi : keymap->items) {
     if (wm_eventmatch(event, &kmi)) {
       wmOperatorType *ot = WM_operatortype_find(kmi.idname, false);
-      if (WM_operator_poll_context(C, ot, wm::OpCallContext::InvokeDefault)) {
+      if (ot && WM_operator_poll_context(C, ot, wm::OpCallContext::InvokeDefault)) {
         return &kmi;
       }
     }

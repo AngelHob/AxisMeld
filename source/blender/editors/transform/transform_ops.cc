@@ -31,13 +31,13 @@
 #include "WM_api.hh"
 #include "WM_message.hh"
 #include "WM_toolsystem.hh"
+#include "WM_tool_handoff.hh"
 #include "WM_types.hh"
 
 #include "UI_interface.hh"
 #include "UI_interface_layout.hh"
 #include "UI_resources.hh"
 
-#include "ED_axismeld_tool_switch.hh"
 #include "ED_screen.hh"
 /** For #USE_LOOPSLIDE_HACK only. */
 #include "ED_mesh.hh"
@@ -432,32 +432,7 @@ static wmOperatorStatus transform_modal(bContext *C, wmOperator *op, const wmEve
   /* XXX insert keys are called here, and require context. */
   t->context = C;
 
-  /* Finish the current preview before the same key invokes the next persistent tool.
-   * Never complete an intermediate macro step or interrupt snap-source/text editing. */
-  const bool switch_tool = t->spacetype == SPACE_VIEW3D && !op->next &&
-                           !(t->options & (CTX_CAMERA | CTX_CURSOR | CTX_TEXTURE_SPACE)) &&
-                           !(t->modifiers & MOD_EDIT_SNAP_SOURCE) &&
-                           ELEM(t->mode,
-                                TFM_TRANSLATION,
-                                TFM_ROTATION,
-                                TFM_RESIZE,
-                                TFM_TRACKBALL,
-                                TFM_SHRINKFATTEN,
-                                TFM_EDGE_SLIDE,
-                                TFM_VERT_SLIDE,
-                                TFM_EDGE_CREASE,
-                                TFM_VERT_CREASE) &&
-                           (event->type != EVT_MODAL_MAP ||
-                            ELEM(event->val, TFM_MODAL_ROTATE, TFM_MODAL_TRACKBALL)) &&
-                           !ED_numinput_is_editing_expression(t->num) &&
-                           ED_axismeld_tool_switch_requested(C, event);
-  if (switch_tool) {
-    t->state = TRANS_CONFIRM;
-    exit_code = wmOperatorStatus(0);
-  }
-  else {
-    exit_code = transformEvent(t, op, event);
-  }
+  exit_code = transformEvent(t, op, event);
   t->context = nullptr;
 
   /* Allow navigation while transforming. */
@@ -503,12 +478,7 @@ static wmOperatorStatus transform_modal(bContext *C, wmOperator *op, const wmEve
 
   if ((exit_code & OPERATOR_RUNNING_MODAL) == 0) {
     transformops_exit(C, op);
-    if (switch_tool && (exit_code & OPERATOR_FINISHED)) {
-      exit_code |= OPERATOR_PASS_THROUGH;
-    }
-    else {
-      exit_code &= ~OPERATOR_PASS_THROUGH; /* Preventively remove pass-through. */
-    }
+    exit_code &= ~OPERATOR_PASS_THROUGH; /* Preventively remove pass-through. */
   }
   else {
     if (mode_prev != t->mode) {
@@ -583,7 +553,17 @@ static wmOperatorStatus transform_invoke(bContext *C, wmOperator *op, const wmEv
   }
 
   /* Add temp handler. */
-  WM_event_add_modal_handler(C, op);
+  WM_modal_tool_handoff_set(
+      WM_event_add_modal_handler(C, op), [](wmOperator *step, int) {
+        const auto &data = *static_cast<const TransInfo *>(step->customdata);
+        if (data.spacetype != SPACE_VIEW3D ||
+            (data.options & (CTX_CAMERA | CTX_CURSOR | CTX_TEXTURE_SPACE)) ||
+            (data.modifiers & MOD_EDIT_SNAP_SOURCE) || ED_numinput_is_editing_expression(data.num))
+        {
+          return wmToolHandoff::Keep;
+        }
+        return wmToolHandoff::Confirm;
+      });
 
   /* Use when modal input has some transformation to begin with. */
   TransInfo *t = static_cast<TransInfo *>(op->customdata);

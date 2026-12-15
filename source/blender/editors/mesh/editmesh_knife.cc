@@ -49,13 +49,13 @@
 
 #include "ED_mesh.hh"
 #include "ED_numinput.hh"
-#include "ED_axismeld_tool_switch.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
 #include "ED_transform.hh"
 #include "ED_view3d.hh"
 
 #include "WM_api.hh"
+#include "WM_tool_handoff.hh"
 #include "WM_types.hh"
 
 #include "DNA_mesh_types.h"
@@ -4292,16 +4292,9 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
     }
   }
 
-  /* Relative angle snapping owns R while there are reference edges to cycle. */
-  const bool unused_cycle = event->val == KNF_MODAL_CYCLE_ANGLE_SNAP_EDGE &&
-                            !(kcd->angle_snapping &&
-                              kcd->angle_snapping_mode == KNF_CONSTRAIN_ANGLE_MODE_RELATIVE &&
-                              kcd->snap_ref_edges_count);
-  const bool switch_tool = (event->type != EVT_MODAL_MAP || unused_cycle) &&
-                           !ED_numinput_is_editing_expression(kcd->num) &&
-                           ED_axismeld_tool_switch_requested(C, event);
-  if (switch_tool || event->type == EVT_MODAL_MAP) {
-    switch (switch_tool ? KNF_MODAL_CONFIRM : event->val) {
+  /* Handle modal keymap. */
+  if (event->type == EVT_MODAL_MAP) {
+    switch (event->val) {
       case KNF_MODAL_CANCEL:
         /* finish */
         ED_region_tag_redraw(kcd->region);
@@ -4311,17 +4304,19 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
 
         return OPERATOR_CANCELLED;
       case KNF_MODAL_CONFIRM: {
-        const bool changed = switch_tool ? knife_has_cut_segment(kcd) : (kcd->totkvert != 0);
+        const bool changed = (kcd->totkvert != 0);
+        /* finish */
         ED_region_tag_redraw(kcd->region);
-        if (!switch_tool || changed) {
-          knifetool_finish(op);
-        }
+
+        knifetool_finish(op);
         knifetool_exit(op);
         ED_workspace_status_text(C, nullptr);
 
         /* Cancel to prevent undo push for empty cuts. */
-        const wmOperatorStatus result = changed ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
-        return switch_tool ? result | OPERATOR_PASS_THROUGH : result;
+        if (!changed) {
+          return OPERATOR_CANCELLED;
+        }
+        return OPERATOR_FINISHED;
       }
       case KNF_MODAL_UNDO:
         if (BLI_stack_is_empty(kcd->undostack)) {
@@ -4656,7 +4651,18 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
 
   /* Add a modal handler for this operator - handles loop selection. */
   WM_cursor_modal_set(CTX_wm_window(C), WM_CURSOR_KNIFE);
-  WM_event_add_modal_handler(C, op);
+  WM_modal_tool_handoff_set(
+      WM_event_add_modal_handler(C, op), [](wmOperator *step, int modal_action) {
+        auto *data = static_cast<KnifeTool_OpData *>(step->customdata);
+        if (ED_numinput_is_editing_expression(data->num) ||
+            (modal_action == KNF_MODAL_CYCLE_ANGLE_SNAP_EDGE && data->angle_snapping &&
+             data->angle_snapping_mode == KNF_CONSTRAIN_ANGLE_MODE_RELATIVE &&
+             data->snap_ref_edges_count))
+        {
+          return wmToolHandoff::Keep;
+        }
+        return knife_has_cut_segment(data) ? wmToolHandoff::Confirm : wmToolHandoff::Discard;
+      });
 
   if (wait_for_input == false) {
     /* Avoid copy-paste logic. */

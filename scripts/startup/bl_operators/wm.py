@@ -2341,6 +2341,20 @@ class WM_OT_owner_disable(Operator):
         return {'FINISHED'}
 
 
+def _primary_view3d_tool(props):
+    # Read-only query for a live keymap item. No activation, cycling or fallback changes.
+    if props.as_fallback or (props.is_property_set("space_type") and props.space_type != 'VIEW_3D'):
+        return False
+    context = bpy.context
+    if not context.area or context.area.type != 'VIEW_3D':
+        return False
+    from bl_ui.space_toolsystem_common import item_from_id, item_from_flat_index, item_from_index_active
+    if hasattr(props, "index"):
+        lookup = item_from_flat_index if props.expand else item_from_index_active
+        return lookup(context, 'VIEW_3D', props.index) is not None
+    return bool(props.name and item_from_id(context, 'VIEW_3D', props.name) is not None)
+
+
 class WM_OT_tool_set_by_id(Operator):
     """Set the tool by name (for key-maps)"""
     bl_idname = "wm.tool_set_by_id"
@@ -2362,6 +2376,8 @@ class WM_OT_tool_set_by_id(Operator):
         default=False,
         options={'SKIP_SAVE', 'HIDDEN'},
     )
+
+    axismeld_tool_target: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'}, get=_primary_view3d_tool)
 
     space_type: rna_space_type_prop
 
@@ -2496,6 +2512,8 @@ class WM_OT_tool_set_by_index(Operator):
         default=False,
         options={'SKIP_SAVE', 'HIDDEN'},
     )
+
+    axismeld_tool_target: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'}, get=_primary_view3d_tool)
 
     space_type: rna_space_type_prop
 

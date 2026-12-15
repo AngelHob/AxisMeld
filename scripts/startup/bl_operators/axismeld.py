@@ -138,6 +138,10 @@ class AXISMELD_OT_command(Operator):
     bl_options = {'INTERNAL'}
 
     command: StringProperty(name='Semantic command')
+    axismeld_tool_target: BoolProperty(
+        options={'HIDDEN', 'SKIP_SAVE'},
+        get=lambda props: adapter.is_tool_target(bpy.context, props.command),
+    )
 
     @classmethod
     def poll(cls, context):

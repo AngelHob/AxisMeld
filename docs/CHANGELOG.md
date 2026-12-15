@@ -1,5 +1,11 @@
 # AxisMeld 修改日志
 
+## 2026-12-15 · 先确认，再切换工具
+
+- [使用说明](development/2026-12-15-windows-pilot.md) · [交互设计](development/2026-12-15-tool-handoff.md)。Maya 预设下，按新工具快捷键，先按旧操作的 Enter 语义确认，再执行新快捷键。移动中切到倒角，Esc 只取消倒角，Ctrl＋Z 再撤销移动。
+- 窗口管理器统一识别真实绑定和当前工具注册表，移除视窗的目标命令清单和变换类型清单。支持按名称或序号激活工具、AxisMeld 工具命令及直接启动原生交互编辑。保留框选的加减方向、空预览退出、表达式与专用输入。
+- 23 组工具交接、13 组手势对照、9 组多切割和 28 组既有切换通过。包括运行时新注册工具、曲线编辑、指向法线、圈选、没有模态键图的体素大小编辑和独立撤销。TH-01～08 留给人工验证。
+
 ## 2026-12-15 · 切换工具时确认编辑与 Maya 中文术语
 
 - [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-switch-preview) · [验收记录](compatibility/2026-12-15-tool-switch-acceptance.md) · [源码与校验值](compatibility/2026-12-15-tool-switch-preview-snapshot.json)。440 项 Python、152 项原生、31 项后台 RNA 和 15 组窗口检查通过。已匿名下载并复测三组工具操作和跨版本定时恢复。验收提交补充拖动中切换及折痕等 10 组用例，两份解压版均通过扩展后的 28 组切换。

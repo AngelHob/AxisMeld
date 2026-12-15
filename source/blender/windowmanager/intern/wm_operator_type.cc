@@ -440,6 +440,17 @@ static wmOperatorStatus wm_macro_modal(bContext *C, wmOperator *op, const wmEven
         handler = static_cast<wmEventHandler_Op *>(
             BLI_findptr(&win->runtime->modalhandlers, op, offsetof(wmEventHandler_Op, op)));
         if (handler) {
+          /* The new step's temporary handler is removed below. The surviving handler
+           * must use the new step's policy, including when it has no override. */
+          for (wmEventHandler &other : win->runtime->modalhandlers) {
+            if (other.type == WM_HANDLER_TYPE_OP && &other != &handler->head) {
+              auto &active = reinterpret_cast<wmEventHandler_Op &>(other);
+              if (active.op == op) {
+                active.tool_handoff = handler->tool_handoff;
+                break;
+              }
+            }
+          }
           BLI_remlink(&win->runtime->modalhandlers, handler);
           wm_event_free_handler(&handler->head);
         }
