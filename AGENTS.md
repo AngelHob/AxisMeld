@@ -1,5 +1,14 @@
 # AxisMeld 开发接续
 
+## 2026-12-15 · Maya 视图栏、工具架与 Maya 场景交换
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-controls-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/tree/bc04af1835c0598fa3c8a70099240751b9a66642) · [验收记录](docs/compatibility/2026-12-15-controls-acceptance.md)
+
+- 用户明确要求简化 UI 时必须保留全部已有功能。保留个人配置、稳定键、原生命令和扩展入口。每次改动核对旧入口去向与实际可访问性，禁止仅用数量相等代替检查。面板菜单可切回 Blender 原生视图栏，完整模式下从左上角 Blender 图标的“用户界面元素”切回。
+- 工具、按钮、编辑器与专业配置见[模块分工](docs/development/2026-12-15-team-modules.md)、[按钮](docs/development/2026-12-15-bar-controls.md)、[视图栏](docs/development/2026-12-15-viewport-strip.md)。Ctrl+1 用于每视图独立显示，编辑网格时目前按物体隔离。保留原生点边面选择模板的 Ctrl 和 Shift 操作。
+- [Maya 交换](docs/development/2026-12-15-scene-bridge.md)仅支持可信场景，使用本机授权 Maya 和 FBX，不承诺复杂场景无损往返。用户已要求 3ds Max 搁置。
+- 本批 547 项验收，当前 530 项、历史 17 项，保留 47 项原有人工标记。BAR-01～BAR-12 待人工复核。
+
 ## 2026-12-15 · 选项卡停靠与紧凑顶栏
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-docking-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/tree/b323c31b516d0e251540f91c30c17d3d8542bfd3) · [验证记录](docs/compatibility/2026-12-15-docking-acceptance.md) · [顶栏实测](docs/compatibility/2026-12-15-docking-bars.md)

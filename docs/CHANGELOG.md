@@ -2,6 +2,8 @@
 
 ## 2026-12-15 · Maya 视图栏、工具架与场景交换
 
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-controls-preview) · [功能入口、校验值与验收记录](compatibility/2026-12-15-controls-acceptance.md)。重新下载后核对 ZIP 与校验文件，9 组交互复测通过。公开验收页保留旧记录并新增 12 项。
+
 - [视图栏](development/2026-12-15-viewport-strip.md)按参考图改为上排六个菜单、下排分组图标。面板菜单保留 Blender 模式菜单和原生视图栏，网格选择和绘制遮罩复用原生控件。Ctrl+1、虚线方框与显示菜单共用独立显示。编辑网格时隔离正在编辑的对象，暂不隔离单个面。原扩展到顶点操作可 Ctrl 点击顶点图标。
 - [工具架](development/2026-12-15-bar-controls.md)调整底板、图标大小、分隔线和下拉框。右键支持就地移除和插入分隔线，齿轮可恢复或再添加。保留个人配置，状态行支持单项隐藏和恢复。[专业模块](development/2026-12-15-team-modules.md)拆分建模、UV、绑定、动画、特效和渲染的界面配置。
 - [场景交换](development/2026-12-15-scene-bridge.md)通过本机授权 Maya 读写 .ma 与 .mb。FBX 中转有兼容边界。3ds Max 搁置。
