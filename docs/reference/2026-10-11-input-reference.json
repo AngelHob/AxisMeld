@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "reviewed_on": "2026-10-11",
+  "reviewed_on": "2026-12-15",
   "baseline": "Maya 2026 vendor defaults; Windows; US punctuation notation",
-  "scope": "Supplement missing prose and punctuation references; never certify operation equivalence or human GUI acceptance.",
+  "scope": "Supplement prose and punctuation references and F2 through F6 menu set keys. Input facts do not certify operation equivalence or human acceptance.",
   "sources": {
     "official-hotkeys": {
       "kind": "official_document",
@@ -24,7 +24,23 @@
       "product": "Maya 2026",
       "relative_path": "startup/hotkeySetup.mel",
       "sha256": "98d8c0cd82b1c02f06f91b9031395cf1890ed023c561f343e20664366d15c3ba",
-      "checked": "2026-10-11",
+      "checked": "2026-12-15",
+      "redistribution": "Identity, line references and facts only. Vendor source is not copied."
+    },
+    "named-commands": {
+      "kind": "installed_vendor_default",
+      "product": "Maya 2026",
+      "relative_path": "startup/namedCommandSetup.mel",
+      "sha256": "3b4867678896fc46f8973311049ff955da0722ebe19587f49d64195b61d10623",
+      "checked": "2026-12-15",
+      "redistribution": "Identity, line references and facts only. Vendor source is not copied."
+    },
+    "main-menu": {
+      "kind": "installed_vendor_default",
+      "product": "Maya 2026",
+      "relative_path": "startup/initMainMenuBar.mel",
+      "sha256": "e67091de644c4078548c97ceecf1ca74edf77db873702509340b04b0b771c852",
+      "checked": "2026-12-15",
       "redistribution": "Identity, line references and facts only; vendor source is not copied."
     },
     "runtime": {
@@ -32,7 +48,7 @@
       "product": "Maya 2026",
       "relative_path": "startup/defaultRunTimeCommands.mel",
       "sha256": "4228c6f71b1a0f638a9fe5855f579ee2ddeb61193ab45031cd9b30651ea682a5",
-      "checked": "2026-10-11",
+      "checked": "2026-12-15",
       "redistribution": "Identity, line references and facts only; vendor source is not copied."
     },
     "panel": {
@@ -45,6 +61,117 @@
     }
   },
   "maya_actions": [
+    {
+      "commands": [
+        "view.menu_set_modeling"
+      ],
+      "identity": "ShowModelingUI",
+      "inputs": [
+        {
+          "input": "F2",
+          "event": {
+            "type": "F2",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:356",
+            "named-commands:1171",
+            "runtime:21127"
+          ]
+        }
+      ],
+      "notes": "Select the Modeling menu set in the current 3D View."
+    },
+    {
+      "commands": [
+        "view.menu_set_rigging"
+      ],
+      "identity": "ShowRiggingUI",
+      "inputs": [
+        {
+          "input": "F3",
+          "event": {
+            "type": "F3",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:357",
+            "named-commands:1174",
+            "runtime:21134"
+          ]
+        }
+      ],
+      "notes": "Select the Rigging menu set in the current 3D View."
+    },
+    {
+      "commands": [
+        "view.menu_set_animation"
+      ],
+      "identity": "ShowAnimationUI",
+      "inputs": [
+        {
+          "input": "F4",
+          "event": {
+            "type": "F4",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:358",
+            "named-commands:1178",
+            "runtime:21143"
+          ]
+        }
+      ],
+      "notes": "Select the Animation menu set in the current 3D View."
+    },
+    {
+      "commands": [
+        "view.menu_set_fx"
+      ],
+      "identity": "ShowDynamicsUI",
+      "inputs": [
+        {
+          "input": "F5",
+          "event": {
+            "type": "F5",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:360",
+            "named-commands:1181",
+            "runtime:21152",
+            "main-menu:484"
+          ]
+        }
+      ],
+      "notes": "Select the FX menu set in the current 3D View. Maya labels the Dynamics menu set FX."
+    },
+    {
+      "commands": [
+        "view.menu_set_rendering"
+      ],
+      "identity": "ShowRenderingUI",
+      "inputs": [
+        {
+          "input": "F6",
+          "event": {
+            "type": "F6",
+            "value": "PRESS"
+          },
+          "release": "",
+          "source": [
+            "hotkeys:361",
+            "named-commands:1184",
+            "runtime:21160"
+          ]
+        }
+      ],
+      "notes": "Select the Rendering menu set in the current 3D View."
+    },
     {
       "commands": [
         "edit.delete"
@@ -621,9 +748,15 @@
       "reason": "The eight Alt mouse primitive bindings are native drawing inputs, not redundant Maya modeling navigation definitions."
     },
     {
+      "id": "viewport-menu-sets",
+      "inputs": ["F2", "F3", "F4", "F5", "F6"],
+      "decision": "Only the AxisMeld preset's 3D View window uses these unmodified keys for menu sets. The first four replace native view inputs. F6 had no view binding.",
+      "reason": "Right, Top and Camera remain under View > Viewpoint. Orbit Opposite remains under View > Navigation. Keep Ctrl+F2, Ctrl+F3, Image and File Browser bindings."
+    },
+    {
       "id": "inherited-extension",
       "decision": "Other unowned Industry Compatible entries remain native extensions, not Maya-verified shortcuts.",
-      "reason": "Includes F1-F5 view navigation versus Maya help/menu sets, editor-specific tool inputs, and global Blender menus/workspaces; do not claim every inherited key is a Maya match."
+      "reason": "F1 retains native view navigation. Editor-specific tool inputs and global Blender menus and workspaces remain native."
     }
   ],
   "native_modal_inputs": [

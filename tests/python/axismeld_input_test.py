@@ -22,6 +22,25 @@ def profile(**bindings):
 
 
 class ProfilesTest(unittest.TestCase):
+    def test_menu_sets_are_named_semantic_commands_with_normal_profile_conflicts(self):
+        from axismeld.commands import MENU_SET_COMMANDS
+        names = ('Modeling', 'Rigging', 'Animation', 'FX', 'Rendering')
+        self.assertEqual(dict(MENU_SET_COMMANDS), {
+            'view.menu_set_' + name.lower(): name.upper() for name in names})
+        bindings = baseline_bindings()
+        for number, name in enumerate(names, 2):
+            command = 'view.menu_set_' + name.lower()
+            self.assertEqual(COMMANDS[command].label, name + ' Menu Set')
+            self.assertEqual(bindings[command], {'type': f'F{number}', 'value': 'PRESS',
+                                                'ctrl': False, 'alt': False, 'shift': False, 'oskey': False})
+        resolved = resolve_profiles([
+            ('studio', profile(**{'view.menu_set_animation': {'type': 'F15'}})),
+            ('user', profile(**{'view.menu_set_fx': {'type': 'F15'}})),
+        ])
+        self.assertIn('conflict', resolved.diagnostics[0])
+        self.assertEqual(resolved.bindings['view.menu_set_animation']['type'], 'F15')
+        self.assertEqual(resolved.bindings['view.menu_set_fx']['type'], 'F5')
+
     def test_maya_baseline(self):
         expected = {'tool.select': 'Q', 'transform.move': 'W', 'transform.rotate': 'E',
                     'transform.scale': 'R', 'selection.toggle_component': 'F8',
@@ -128,6 +147,17 @@ class ProfilesTest(unittest.TestCase):
 
 
 class KeymapTest(unittest.TestCase):
+    def test_menu_set_ownership_stays_in_the_view_window(self):
+        native = ('wm.example', {'type': 'F2', 'value': 'PRESS'}, None)
+        base = [(name, {'space_type': space, 'region_type': region}, {'items': [native]})
+                for name, space, region in [('3D View', 'VIEW_3D', 'WINDOW'), ('3D View', 'VIEW_3D', 'HEADER'),
+                                            ('Mesh', 'EMPTY', 'WINDOW'), ('3D View Generic', 'VIEW_3D', 'WINDOW')]]
+        result = generate_keymaps(base, baseline_bindings())
+        self.assertNotIn(native, result[0][2]['items'])
+        for name, args, content in result[1:len(base)]:
+            self.assertIn(native, content['items'], (name, args))
+            self.assertNotIn('axismeld.menu_set', [op for op, *_ in content['items']], (name, args))
+
     def test_axis_events_precede_fallback_without_touching_navigation(self):
         items = [('transform.translate', {'type': 'MIDDLEMOUSE', 'value': 'PRESS'}, None),
                  ('view3d.move', {'type': 'MIDDLEMOUSE', 'value': 'PRESS', 'alt': True}, None)]
@@ -227,6 +257,15 @@ class KeymapTest(unittest.TestCase):
 
 
 class AddonConflictTest(unittest.TestCase):
+    def test_menu_set_reports_view_addons_without_changing_other_editors(self):
+        addon = self.addon('3D View', {'type': 'F3'})
+        before = copy.deepcopy(addon)
+        self.assertEqual(addon_conflicts(addon, baseline_bindings()),
+                         ['Addon 3D View: addon.example overlaps view.menu_set_rigging'])
+        self.assertEqual(addon, before)
+        for name in ('Image', 'File Browser'):
+            self.assertEqual(addon_conflicts(self.addon(name, {'type': 'F2'}), baseline_bindings()), [])
+
     def addon(self, name, event):
         item = SimpleNamespace(idname='addon.example', active=True, any=False,
                                **{'ctrl': False, 'shift': False, 'alt': False, 'oskey': False,

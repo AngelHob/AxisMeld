@@ -11,7 +11,7 @@ import unittest
 
 import bpy
 from axismeld import adapter, runtime
-from axismeld.commands import PRESET_NAME, baseline_bindings, binding_events
+from axismeld.commands import MENU_SET_COMMANDS, PRESET_NAME, baseline_bindings, binding_events
 
 
 def event_signature(event):
@@ -98,7 +98,7 @@ class InstalledInputTest(unittest.TestCase):
             else:
                 name, args, content = before
                 legacy_map = modeling_keymap(name, args)
-                scoped = set(MODELING_SPECS) | set(OBJECT_BOUND_COMMANDS)
+                scoped = set(MODELING_SPECS) | set(OBJECT_BOUND_COMMANDS) | set(MENU_SET_COMMANDS)
                 owned = [event for command, event in binding_events(bindings)
                          if (command in scoped and name in command_targets(command)) or
                          (legacy_map and command not in scoped and command not in CONTEXT_HOTBOXES)]
@@ -169,8 +169,9 @@ class InstalledInputTest(unittest.TestCase):
                 event_signature({'type': 'F', 'ctrl': True, 'shift': True}),
             ])
             for command, events in expected.items():
+                operator = 'axismeld.menu_set' if command in MENU_SET_COMMANDS else 'axismeld.command'
                 actual = {keymap.name: Counter(event_signature(item) for item in keymap.keymap_items
-                                              if item.idname == 'axismeld.command' and
+                                              if item.idname == operator and
                                               item.properties.command == command)
                           for keymap in config.keymaps}
                 actual = {name: events for name, events in actual.items() if events}
@@ -228,9 +229,10 @@ class InstalledInputTest(unittest.TestCase):
                 export = Path(directory) / 'AxisMeld_Export_Test.py'
                 keyconfig_export_as_data(bpy.context.window_manager, keyconfigs.active, str(export), all_keymaps=True)
                 self.assertTrue(bpy.utils.keyconfig_set(str(export)))
-                saved = {item.properties.command for keymap in keyconfigs.active.keymaps
-                         for item in keymap.keymap_items if item.idname == 'axismeld.command'}
-                self.assertEqual(saved, set(baseline_bindings()) | {'view.front'})
+                saved = {(item.idname, item.properties.command) for keymap in keyconfigs.active.keymaps
+                         for item in keymap.keymap_items if item.idname in {'axismeld.command', 'axismeld.menu_set'}}
+                self.assertEqual(saved, {('axismeld.menu_set' if command in MENU_SET_COMMANDS else 'axismeld.command', command)
+                                         for command in set(baseline_bindings()) | {'view.front'}})
         finally:
             keyconfigs.active = previous
             exported = keyconfigs.get('AxisMeld_Export_Test')

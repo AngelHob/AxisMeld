@@ -276,13 +276,9 @@ class NativeModelingGroupsTests(unittest.TestCase):
 
     def test_inline_unwrap_icons_are_scoped_and_all_nine_native_actions_are_preserved(self):
         api = self.api()
-        ui_path = ROOT / 'scripts/startup/bl_ui/space_axismeld_menubar.py'
-        ui_tree = ast.parse(ui_path.read_text(encoding='utf-8'))
-        scope = [node for node in ui_tree.body if isinstance(node, ast.FunctionDef)
-                 and node.name in {'enabled', '_viewport_role', '_active_role', 'modeling_workspace', 'rigging_workspace'}]
-        ui = ModuleType('bl_ui.space_axismeld_menubar')
-        ui.PRESET_NAME = 'AxisMeld_Maya_2026'
-        exec(compile(ast.Module(body=scope, type_ignores=[]), str(ui_path), 'exec'), ui.__dict__)
+        # Load the complete routing module so new menu-set dependencies are exercised too.
+        from axismeld_menubar_ui_test import load_ui
+        ui = load_ui()
         package = ModuleType('bl_ui')
         package.space_axismeld_menubar = ui
         package.space_axismeld_native_modeling = api

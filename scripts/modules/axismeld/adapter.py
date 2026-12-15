@@ -8,7 +8,7 @@ from .context_conversion_hotbox import CONVERSION_HOTBOX, CONVERSION_ROOT
 from .creation_hotbox import CREATE_HOTBOX, CREATE_OPERATORS, CREATE_ROOT
 from .context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from .object_modeling_hotbox import OBJECT_ROOT, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS, object_modeling_targets
-from .commands import COMMANDS
+from .commands import COMMANDS, MENU_SET_COMMANDS
 from .tool_hotbox import (TOOL_ROOTS, ORIENTATIONS, SELECTION_TOOLS, CURRENT_TOOL_HOTBOX,
                           TOOL_SETTINGS, TOOL_SETTINGS_ITEMS, current_tool_root)
 from .history_hotbox import HISTORY_ROOT, HISTORY_TRIGGER
@@ -49,7 +49,7 @@ def _selection_operation(context, command):
 
 
 def available(context, command, *, source_id=None):
-    if command not in COMMANDS:
+    if command not in COMMANDS or command in MENU_SET_COMMANDS:
         return False, 'Unknown AxisMeld command'
     if command in MODELING_SPECS:
         return modeling_adapter.available(context, command)

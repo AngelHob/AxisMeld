@@ -1305,6 +1305,7 @@ class VIEW3D_MT_editor_menus(Menu):
 
         space_axismeld_menubar.draw_modeling_menus(self.layout, context)
         space_axismeld_menubar.draw_rigging_menus(self.layout, context)
+        space_axismeld_menubar.draw_selected_menu_set(self.layout, context)
 
 
 # ********** Menu **********

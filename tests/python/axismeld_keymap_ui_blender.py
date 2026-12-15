@@ -17,7 +17,7 @@ from unittest.mock import patch
 
 import bpy
 import rna_keymap_ui as keymap_ui
-from axismeld.commands import COMMANDS
+from axismeld.commands import COMMANDS, MENU_SET_COMMANDS
 
 
 if source := os.environ.get('AXISMELD_KEYMAP_UI_SOURCE'):
@@ -94,11 +94,24 @@ class KeymapUILabelTests(unittest.TestCase):
 
     def test_semantic_commands_draw_the_central_label(self):
         item = self.item()
+        menu_set = self.item(operator='axismeld.menu_set', key='F2')
         self.assertEqual(item.name, 'AxisMeld Workflow Command')
         for command in COMMANDS.values():
             with self.subTest(command=command.id):
-                item.properties.command = command.id
-                self.assertIn(command.label, self.draw(item).labels())
+                entry = menu_set if command.id in MENU_SET_COMMANDS else item
+                entry.properties.command = command.id
+                self.assertIn(command.label, self.draw(entry).labels())
+
+    def test_menu_set_names_use_the_dedicated_operator_in_search(self):
+        item = self.item('view.menu_set_rigging', operator='axismeld.menu_set', key='F3')
+        self.item('view.menu_set_modeling', operator='axismeld.menu_set', key='F2')
+        wrong = self.item('view.menu_set_rigging')
+        self.assertIn(wrong.name, self.draw(wrong).labels())
+        self.assertEqual(self.filtered('rigging menu set')[1], [item])
+        original_iface = keymap_ui.iface_
+        with patch.object(keymap_ui, 'iface_', side_effect=lambda label, *args:
+                          '绑定菜单集' if label == 'Rigging Menu Set' else original_iface(label, *args)):
+            self.assertEqual(self.filtered('绑定菜单集')[1], [item])
 
     def test_name_filter_selects_only_the_matching_action(self):
         move = self.item('transform.move')

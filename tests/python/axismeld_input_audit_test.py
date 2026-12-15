@@ -1,11 +1,13 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Test audit failures against the real bundled keymap, not a miniature fixture."""
+import ast
 import copy
 import importlib.util
 import json
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,6 +30,70 @@ class InputAuditTest(unittest.TestCase):
 
     def report(self):
         return self.audit.build_report(base=self.base, generated=self.generated)
+
+    def test_menu_sets_replace_only_the_four_old_views_and_have_vendor_evidence(self):
+        report = self.report()
+        rows = [r for r in report['bindings'] if r['command'].startswith('view.menu_set_')]
+        self.assertEqual(len(rows), 5)
+        for n, action in enumerate(('Modeling', 'Rigging', 'Animation', 'Dynamics', 'Rendering'), 2):
+            row = next(r for r in rows if r['input'] == f'F{n}')
+            self.assertEqual(row['placements'], ['3D View'])
+            item, = row['placement_details']
+            self.assertEqual(item['operator'], 'axismeld.menu_set')
+            self.assertEqual(item['context'], {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'})
+            self.assertEqual(row['reference_comparison'], 'same_event_definition')
+            reference, = row['references']
+            self.assertEqual(reference['identity'], 'Show' + action + 'UI')
+            self.assertTrue(any(s.startswith('hotkeys:') for s in reference['inputs'][0]['source']))
+        def function_keys(data):
+            return [(name, item) for name, _, content in data for item in content['items']
+                    if item[1]['type'] in {'F1', 'F2', 'F3', 'F4', 'F5', 'F6'} and not item[0].startswith('axismeld.')]
+        displaced = [(name, item) for name, item in function_keys(self.base)
+                     if name == '3D View' and item[1] in ({'type': f'F{n}', 'value': 'PRESS'} for n in range(2, 7))]
+        self.assertEqual({item[1]['type'] for _, item in displaced}, {'F2', 'F3', 'F4', 'F5'})
+        self.assertEqual(function_keys(self.generated), [row for row in function_keys(self.base) if row not in displaced])
+
+    def test_menu_set_rebind_and_disable_return_the_original_view_inputs(self):
+        bindings = self.audit.baseline_bindings()
+        bindings['view.menu_set_modeling'] = {'type': 'F13', 'value': 'PRESS', 'shift': True}
+        bindings['view.menu_set_rigging'] = None
+        generated = self.audit.generate_keymaps(self.base, bindings)
+        for data in (generated, self.audit.generate_keymaps(generated, bindings)):
+            items = next(c['items'] for name, _, c in data if name == '3D View')
+            self.assertEqual([item[1] for item in items if self.audit.command_id(item) == 'view.menu_set_modeling'],
+                             [bindings['view.menu_set_modeling']])
+            self.assertFalse(any(self.audit.command_id(item) == 'view.menu_set_rigging' for item in items))
+            for key, axis in (('F2', 'RIGHT'), ('F3', 'TOP')):
+                self.assertIn(('view3d.view_axis', {'type': key, 'value': 'PRESS'},
+                               {'properties': [('type', axis)]}), items)
+
+    def test_menu_set_wrong_operator_or_surviving_view_collision_is_an_error(self):
+        items = next(c['items'] for name, _, c in self.generated if name == '3D View')
+        rigging = next(i for i in items if self.audit.command_id(i) == 'view.menu_set_rigging')
+        items[items.index(rigging)] = ('axismeld.command', *rigging[1:])
+        self.assertTrue(any('operator' in error and 'view.menu_set_rigging' in error for error in self.report()['errors']))
+        items.append(('view3d.view_camera', {'type': 'F4', 'value': 'PRESS'}, None))
+        self.assertTrue(any('view3d.view_camera' in error and 'F4' in error for error in self.report()['errors']))
+
+    def test_native_view_menu_entries_remain_reachable_with_original_parameters(self):
+        from axismeld_native_modeling_groups_test import Layout
+        source = (ROOT / 'scripts/startup/bl_ui/space_view3d.py').read_text(encoding='utf-8')
+        classes = {c.name: c for c in ast.parse(source).body if isinstance(c, ast.ClassDef)}
+        view = classes['VIEW3D_MT_view']
+        for host, expected in (
+                ('VIEW3D_MT_view_viewpoint', [('view3d.view_axis', {'type': 'RIGHT'}),
+                                             ('view3d.view_axis', {'type': 'TOP'}), ('view3d.view_camera', {})]),
+                ('VIEW3D_MT_view_navigation', [('view3d.view_orbit', {'type': 'ORBITRIGHT', 'angle': 3.141592653589793})])):
+            self.assertTrue(any(isinstance(n, ast.Call) and ast.unparse(n.func) == 'layout.menu'
+                                and n.args and ast.unparse(n.args[0]) == repr(host) for n in ast.walk(view)))
+            fn = next(n for n in classes[host].body if isinstance(n, ast.FunctionDef) and n.name == 'draw')
+            env = dict(i18n_contexts=SimpleNamespace(editor_view3d='View3D'))
+            exec(compile(ast.Module([fn], []), host, 'exec'), env)
+            layout = Layout()
+            env['draw'](SimpleNamespace(layout=layout), None)
+            calls = [(row[1], row[3]) for row in layout.log if row[0] == 'operator']
+            for item in expected:
+                self.assertIn(item, calls)
 
     def test_real_generation_preserves_source_and_has_all_aliases(self):
         before = copy.deepcopy(self.base)

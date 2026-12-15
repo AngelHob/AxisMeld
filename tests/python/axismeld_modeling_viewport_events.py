@@ -313,6 +313,96 @@ def suite():
     def remove_sentinels():
         for identifier,callback in callbacks:getattr(bpy.types,identifier).remove(callback)
         callbacks.clear()
+    if os.environ.get('AXISMELD_TEST_SUITE') == 'viewport-menu-keys':
+        yield from set_config('AxisMeld_Maya_2026')
+        wm = bpy.context.window_manager
+        assert win.workspace.name == 'Layout' and wm.axismeld_viewport_menus == 'MAYA'
+        image = next(a for a in win.screen.areas if a.type == 'PROPERTIES')
+        image.type = 'IMAGE_EDITOR'
+        image.spaces.active.image = bpy.data.images.new('Menu keys', width=512, height=512)
+        yield from set_mode('EDIT')
+        verify_header('keys-follow-layout', False, 'EDIT')
+
+        def press(area, key):
+            region = next(r for r in area.regions if r.type == 'WINDOW')
+            point = region.x + region.width // 2, region.y + region.height // 2
+            event('MOUSEMOVE', 'NOTHING', *point)
+            yield from settle(3)
+            event(key, 'PRESS', *point)
+            event(key, 'RELEASE', *point)
+            yield from settle(10)
+
+        def viewport_state():
+            space = view().spaces.active
+            rv = space.region_3d
+            mode = bpy.context.mode
+            tool = win.workspace.tools.from_space_view3d_mode(mode, create=False)
+            return (win.workspace.as_pointer(), win.screen.as_pointer(), view().as_pointer(),
+                    space.as_pointer(), rect(view()), mode, tool.idname if tool else None,
+                    rv.view_perspective, tuple(map(tuple, rv.view_matrix)), scene_state(),
+                    wm.keyconfigs.active.name)
+
+        initial = viewport_state()
+        assert bpy.context.mode == 'EDIT_MESH'
+        # The other editor must still act on these keys, not silently swallow them.
+        for key, zoom in (('F2', 50), ('F3', 25), ('F4', 12.5)):
+            yield from press(image, key)
+            assert image.spaces.active.zoom_percentage == zoom, (key, image.spaces.active.zoom_percentage)
+            assert wm.axismeld_viewport_menus == 'MAYA' and viewport_state() == initial
+            print('IMAGE_ZOOM_KEY_PASS', key, zoom, flush=True)
+
+        cases = (('F3', 'RIGGING', 'Skeleton', 'Joints'),
+                 ('F4', 'ANIMATION', 'Playback', 'Cached Playback'),
+                 ('F5', 'FX', 'nParticles', 'Create'),
+                 ('F6', 'RENDERING', 'Lighting/Shading', 'Materials'),
+                 ('F2', 'MODELING', 'Mesh Tools', 'Tools'))
+        for key, style, root, child in cases:
+            for _ in range(2):
+                yield from press(view(), key)
+                assert wm.axismeld_viewport_menus == style, (key, wm.axismeld_viewport_menus)
+                assert viewport_state() == initial, (key, 'Viewport or scene changed')
+            pixels, boxes = yield from open_path((root,), 'keys-' + key)
+            locate(pixels, child, (0, 0, win.width, win.height), boxes, ink_levels=(.08,.12,.18,.25))
+            yield from close()
+            assert not executed and viewport_state() == initial
+            print('VIEWPORT_MENU_KEY_PASS', key, style, root, child, flush=True)
+
+        for style, label, caption in (('BLENDER', 'Blender', 'Vertex'),
+                                      ('RIGGING', 'Rigging', 'Skeleton'),
+                                      ('MAYA', 'Maya', 'Vertex')):
+            tag = 'keys-menu-' + style.lower()
+            yield from activate_path(('View', 'Viewport Menus', label), tag)
+            assert wm.axismeld_viewport_menus == style and viewport_state() == initial
+            pixels = shot(tag + '-header')
+            locate(pixels, caption, view_menu_rect(pixels), ink_levels=(.08,.12,.18,.25))
+            if style == 'RIGGING':
+                prefs = bpy.context.preferences.view
+                prefs.language = 'zh_HANS'
+                prefs.use_translate_interface = True
+                yield from settle(12)
+                translated = ui.iface(caption)
+                assert translated != caption
+                locate(shot(tag + '-zh'), translated, rect(header()), ink_levels=(.08,.12,.18,.25))
+                prefs.language = 'en_US'
+                yield from settle(12)
+            else:
+                try:
+                    locate(pixels, 'Skeleton', view_menu_rect(pixels), ink_levels=(.08,.12,.18,.25))
+                except AssertionError:
+                    pass
+                else:
+                    raise AssertionError(('Rigging still visible', style))
+        verify_header('keys-return-layout', False, 'EDIT')
+        yield from set_config('Blender')
+        baseline = shot('keys-blender-before')
+        yield from press(view(), 'F4')
+        pixels = shot('keys-blender-file')
+        boxes = popup(pixels, baseline, 'Blender F4')
+        locate(pixels, 'Open Recent', (0, 0, win.width, win.height), boxes)
+        yield from close()
+        assert wm.axismeld_viewport_menus == 'MAYA' and not executed
+        print('AXISMELD_VIEWPORT_MENU_KEYS_PASS', flush=True)
+        return
     if os.environ.get('AXISMELD_TEST_SUITE') == 'viewport-menu-switch':
         yield from set_config('AxisMeld_Maya_2026')
         win.workspace = bpy.data.workspaces['Modeling']

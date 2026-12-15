@@ -20,7 +20,7 @@ parser.add_argument('--report', type=Path, help='Write a new JSON report with th
 args = parser.parse_args()
 ROOT = Path(__file__).resolve().parents[2]
 UP = '754ebe3c4b4e1402a159df6e1e58823cc93ef887'
-PRE = '6709c117b0b5f434642b110861b0d6c6364bdb5d'
+PRE = '3f22e7a16aae538a04b6070e209a2ba9add7610f'
 UI = 'scripts/startup/bl_ui/'
 sys.path[:0] = [str(ROOT / 'scripts/modules'), str(ROOT / 'tests/python')]
 def git(*args):
@@ -44,6 +44,7 @@ pkg.__path__ = [str(ROOT / UI)]
 sys.modules.update({'bl_ui':pkg,'blf':NS(),'bpy':bpy,'bpy.types':types,
                     'bpy.app.translations':trans,'bpy.props':NS(EnumProperty=dict,StringProperty=dict)})
 from bl_ui import space_axismeld_menubar as ui, space_axismeld_native_modeling as model, space_axismeld_native_rigging as rig
+from axismeld.menubar_reference import MENU_SETS
 def parse(source):
     tree=ast.parse(source)
     classes={c.name:c for c in tree.body if isinstance(c,ast.ClassDef)}
@@ -61,7 +62,7 @@ def host_identity(cls):
 def normalized(node):
     src=ast.unparse(node).replace('_context)', 'context)')
     src=re.sub(r'(?m)^ +from bl_ui(?:\.space_axismeld_\w+)? import (?:space_axismeld_\w+|rigging_icon_layout)\n','',src)
-    src=re.sub(r'(?m)^ +space_axismeld_menubar\.draw_(?:modeling_menus|rigging_menus|supplement|menu_sets_entry|viewport_menu_choice)\(.*\)\n?', '', src)
+    src=re.sub(r'(?m)^ +space_axismeld_menubar\.draw_(?:modeling_menus|rigging_menus|selected_menu_set|supplement|menu_sets_entry|viewport_menu_choice)\(.*\)\n?', '', src)
     src=re.sub(r'(?:space_axismeld_menubar\.viewport_menu_layout|space_axismeld_native_modeling\.modeling_icon_layout|rigging_icon_layout)\(self.layout, .*?\)', 'self.layout',src)
     src=src.replace('layout = self.layout\n        self.draw_generic(layout, is_editmode=False)', 'self.draw_generic(self.layout, is_editmode=False)')
     return ast.dump(ast.parse(src))
@@ -120,15 +121,43 @@ def context(name='Modeling',role=None,area='VIEW_3D',preset=ui.PRESET_NAME,style
     wm=NS(axismeld_viewport_menus=style,keyconfigs=NS(active=NS(name=preset)))
     return NS(workspace=NS(name=name,get=lambda key:role),window_manager=wm,area=NS(type=area))
 states=[context(),context('建模.001'),context('Rigging',preset='Blender'),context('Renamed','RIGGING')]
+plain=[context('Layout'),context('Animation')]
+styles=('MAYA','BLENDER','MODELING','RIGGING','ANIMATION','FX','RENDERING')
+assert tuple(MENU_SETS)==styles[2:]
+assert ui._RIGGING_HEADER_MENUS=={'VIEW3D_MT_edit_armature','VIEW3D_MT_pose','VIEW3D_MT_paint_weight'}
+report['plain_workspaces']=[ctx.workspace.name for ctx in plain]
+report['viewport_choices']=styles
+report['manual_roots']={}
+for style, roots in MENU_SETS.items():
+    skip={'menubar.cache','menubar.flow','menubar.arnold','menubar.help'}
+    if style=='MODELING':
+        skip.update(('modeling.deform','modeling.generate'))
+    report['manual_roots'][style]=[k for k in roots if not k.startswith('common.') and k not in skip]
+
+def check_manual_header(ctx, native, style):
+    """Only the two regrouped sets may replace native hosts. Other sets append their own roots."""
+    ctx.window_manager.axismeld_viewport_menus=style
+    rows=traces[header][1](ctx)
+    hidden={'MODELING':model._ORIGINAL,'RIGGING':ui._RIGGING_HEADER_MENUS}.get(style,())
+    kept=[r for r in native if r[0]!='menu' or r[1] not in hidden]
+    assert rows[:len(kept)]==kept,(style,ctx.mode)
+    roots=report['manual_roots'].get(style,())
+    hosts=ui._BLENDER_MODELING_MENUS if style=='MODELING' else {}
+    ids=[hosts.get(k,ui._MENU_NAMES[k]) for k in roots]
+    if style=='MODELING' and ctx.mode=='EDIT_CURVES':
+        ids[roots.index('modeling.curves')]='VIEW3D_MT_edit_curves'
+    assert [(r[0],r[1]) for r in rows[len(kept):]]==[('menu',k) for k in ids],(style,ctx.mode)
+
 for mode in modes:
     for mask in (range(4) if mode in {'PAINT_WEIGHT','PAINT_TEXTURE','PAINT_VERTEX'} else
                  range(8) if mode=='SCULPT_GREASE_PENCIL' else range(2) if mode=='OBJECT' else range(1)):
         kind={'EDIT_TEXT':'FONT','EDIT_METABALL':'META','POSE':'ARMATURE','SCULPT_CURVES':'CURVES'}.get(
             mode,'GREASEPENCIL' if mode.endswith('GREASE_PENCIL') else mode[5:] if mode.startswith('EDIT_') else 'MESH')
         obj=NS(type=kind,data=NS(use_paint_mask=bool(mask&1),use_paint_mask_vertex=bool(mask&2)))
-        for ctx in states:
+        for ctx in (*states,*plain):
             ctx.mode,ctx.active_object,ctx.edit_object=mode,None if mode=='OBJECT' and mask else obj,obj if mode.startswith('EDIT_') else None
             ctx.tool_settings=NS(use_gpencil_select_mask_point=mask&1,use_gpencil_select_mask_stroke=mask&2,use_gpencil_select_mask_segment=mask&4)
+        for ctx in states:
             a,b=(f(ctx) for f in traces[header])
             assert a==b,(mode,mask,a,b)
             report['headers'][f'{mode}/{mask}']=[row[1] if row[0]=='menu' else row[0] for row in a]
@@ -139,6 +168,11 @@ for mode in modes:
                     assert left==right,(mode,host,inherit,[(i,x,y) for i,(x,y) in enumerate(zip(left,right)) if x!=y][:3],len(left),len(right))
                     key=mode+'/'+host
                     report['bodies'].setdefault(key,[]).append(sha(json.dumps(left,sort_keys=True).encode()))
+        # Plain workspaces stay native until a deliberate choice. Returning to Maya clears the choice.
+        for ctx in plain:
+            native=traces[header][0](ctx)
+            for style in styles:
+                check_manual_header(ctx,native,style)
 assert {k.split('/')[1] for k in report['bodies']}==set(model._ORIGINAL)
 ids={m for row in report['headers'].values() for m in row}-{'root_assets'}
 assert ids<=set(after[3]) and ids<=after[1].keys(),ids-set(after[3])
@@ -155,7 +189,7 @@ for cycle in range(2):
     ui.register_props()
     assert types.WindowManager.axismeld_viewport_menus['default']=='MAYA'
     assert types.WindowManager.axismeld_viewport_menus['options']=={'SKIP_SAVE'}
-    assert [k for k,*_ in types.WindowManager.axismeld_viewport_menus['items']]==['MAYA','BLENDER']
+    assert tuple(k for k,*_ in types.WindowManager.axismeld_viewport_menus['items'])==styles
     assert all(len(lst)==3 for lst in hosts.values())
     for ctx in states:
         assert ui.viewport_menu_layout(hosts,ctx) is hosts
@@ -164,18 +198,25 @@ for cycle in range(2):
             layout=Layout()
             lst[-1](NS(layout=layout),ctx)
             assert not layout.log
-        for style in ('BLENDER','MAYA','BLENDER'):
+        for style in (*styles,'BLENDER'):
             ctx.window_manager.axismeld_viewport_menus=style
             seen=[]
             ui.draw_viewport_menu_choice(NS(prop_menu_enum=lambda wm,key:seen.append(key)),ctx)
             assert seen==['axismeld_viewport_menus']
             roles=(ui.modeling_workspace(ctx),ui.rigging_workspace(ctx))
-            assert roles==((ctx in states[:2],ctx in states[2:]) if style=='MAYA' else (False,False))
+            expected=(ctx in states[:2],ctx in states[2:]) if style=='MAYA' else (style=='MODELING',style=='RIGGING')
+            assert roles==expected
     ui.unregister_props()
     assert hosts==sentinels and not ui._HOST_CALLBACKS
     assert not hasattr(types.WindowManager,'axismeld_viewport_menus')
 report['supplement_hosts']=sorted(hosts)
-inactive=[context('Layout'),context('Modeling',preset='Blender'),context('Animation')]
+for ctx,style in product(plain,styles):
+    ctx.window_manager.axismeld_viewport_menus=style
+    seen=[]
+    ui.draw_viewport_menu_choice(NS(prop_menu_enum=lambda wm,key:seen.append(key)),ctx)
+    assert seen==([] if style=='MAYA' else ['axismeld_viewport_menus'])
+    assert ui._active_role(ctx)==(style if style in MENU_SETS else None)
+inactive=[context('Modeling',preset='Blender')]
 rna_area='source/blender/makesrna/intern/rna_space.cc'
 def read_areas(text):
     block=text.split('rna_enum_space_type_items[] = {')[1].split('};')[0]
@@ -185,23 +226,24 @@ areas=read_areas(git('show',UP+':'+rna_area))
 assert areas==read_areas((ROOT/rna_area).read_text())
 assert {'IMAGE_EDITOR','OUTLINER','PROPERTIES','TOPBAR'}<=set(areas),areas
 inactive.extend(context(name,area=area) for area,name in product(areas,('Modeling','Rigging')))
-for ctx,style in product(inactive,('BLENDER','MAYA')):
+for ctx,style in product(inactive,styles):
     ctx.window_manager.axismeld_viewport_menus=style
     assert ui.viewport_menu_layout(hosts,ctx) is hosts
     ui.draw_viewport_menu_choice(NS(),ctx)
+    ui.draw_selected_menu_set(NS(),ctx)
     assert not ui.modeling_workspace(ctx) and not ui.rigging_workspace(ctx)
     assert model.modeling_icon_layout(hosts,ctx,None) is hosts and rig.rigging_icon_layout(hosts,ctx,None) is hosts
 report['non_target_area_ids']=areas
 for preset in (ui.PRESET_NAME,'Blender'):
     entries=[]
-    for style in ('BLENDER','MAYA'):
+    for style in styles:
         layout=Layout()
         ctx=context(area='TOPBAR',preset=preset,style=style)
         for key in ('common.file','common.edit','common.windows','menubar.help'):
             ui.draw_supplement(layout,ctx,key)
         ui.draw_menu_sets_entry(layout,ctx)
         entries.append([r[1] for r in layout.log if r[0]=='menu'])
-    assert entries[0]==entries[1]
+    assert all(entry==entries[0] for entry in entries)
     assert entries[0]==([ui._MENU_NAMES[k] for k in ('common.file','common.edit','common.windows','menubar.help')]+
                         ['AXISMELD_MT_workspace_menu_sets'] if preset==ui.PRESET_NAME else [])
     report.setdefault('global_supplements_by_keymap',{})[preset]=entries[0]
@@ -211,10 +253,12 @@ report['states']=['Modeling (AxisMeld Maya)','建模.001 (AxisMeld Maya)','Riggi
 report['menu_signature_checks']=['registered IDs','native order','keyword arguments','operator properties',
                                 'operator context','enabled','separators','node assets','menu contents']
 watch=[UI+p for p in files+['space_axismeld_menubar.py','space_axismeld_native_modeling.py','space_axismeld_native_rigging.py']]
+watch.extend(['scripts/modules/axismeld/menubar_reference.py','scripts/modules/axismeld/workspace_menu_catalog.py'])
 report['sha256']={f:sha((ROOT/f).read_bytes()) for f in watch+[rna,rna_area,'tests/python/axismeld_native_modeling_groups_test.py']}
 report['scope']='Offline source traces with stub UI. No GUI execution, operator polling or third-party callbacks.'
 report['summary']=dict(mode_count=len(modes),header_menu_ids=len(ids),header_cases=len(report['headers'])*len(states),host_mode_paths=len(report['bodies']),
-                       original_draw_cases=sum(map(len,report['bodies'].values())),inactive_cases=len(inactive)*2)
+                       original_draw_cases=sum(map(len,report['bodies'].values())),inactive_cases=len(inactive)*len(styles),
+                       plain_workspace_headers=len(plain)*len(styles)*len(report['headers']))
 report['bodies']={k:dict(cases=len(v),distinct_trace_hashes=sorted(set(v))) for k,v in report['bodies'].items()}
 if args.report:
     with args.report.open('x', encoding='utf-8', newline='\n') as stream:

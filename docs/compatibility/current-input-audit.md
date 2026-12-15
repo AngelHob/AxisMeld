@@ -6,7 +6,7 @@
 
 JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、来源、差异以及原生继承/移除项完整清单。个人配置不读取。
 
-默认命令 58；含别名输入 60；生成 keymap 282；检查未改动的受保护 keymap 187。
+默认命令 63；含别名输入 65；生成 keymap 282；检查未改动的受保护 keymap 187。
 
 | 输入 | 命令 | 生成到的 keymap | 已存参考身份/输入 | 参考比较 |
 |---|---|---|---|---|
@@ -69,6 +69,11 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 | Alt+RMB | view.dolly | 3D View | Dolly: Alt+RMB | same_event_definition |
 | 4 | view.wireframe | 3D View | WireframeDisplay: 4 | same_event_definition |
 | 5 | view.shaded | 3D View | ShadedDisplay: 5 | same_event_definition |
+| F2 | view.menu_set_modeling | 3D View | ShowModelingUI: F2 | same_event_definition |
+| F3 | view.menu_set_rigging | 3D View | ShowRiggingUI: F3 | same_event_definition |
+| F4 | view.menu_set_animation | 3D View | ShowAnimationUI: F4 | same_event_definition |
+| F5 | view.menu_set_fx | 3D View | ShowDynamicsUI: F5 | same_event_definition |
+| F6 | view.menu_set_rendering | 3D View | ShowRenderingUI: F6 | same_event_definition |
 | Space | hotbox.open | AxisMeld Hotbox | PopHotbox: Space | same_event_definition |
 
 `same_event_definition` 仅表示与已核实的按键/修饰键/事件值相同；松键说明单独保留。`same_notation` 仅表示与已存输入文本相同；`review_notation_or_difference` 需要核对写法或差异；`prose_reference_review` 需要读取所指文档。均不等于功能通过。
@@ -103,6 +108,7 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 - PRESS dispatches declared command; result/poll/Undo remain native or adapted; see M3 and input acceptance.
 - QWER press selects tool; held key + repeated LMB opens marking menu; owned release/cancel: G-03/G-04/G-07.
 - Alt + mouse press starts native navigation; drag/release handled by native modal operator.
+- PRESS in the 3D View selects a Maya menu set for this session. View and workspace stay unchanged.
 - Tap toggles quad; hold opens main menu; center mouse dispatches Views; Space/owned release/cancel: G/MT groups.
 
 [统一人工清单](2026-09-14-manual-test-ledger.md) · [当前 UI/输入阶段](../development/2026-09-29-ui-interaction-shortcuts.md)

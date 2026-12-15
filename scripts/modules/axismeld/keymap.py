@@ -9,7 +9,7 @@ from .tool_hotbox import CURRENT_TOOL_HOTBOX
 from .creation_hotbox import CREATE_HOTBOX
 from .context_modeling_hotbox import MODEL_HOTBOX
 from .object_modeling_hotbox import OBJECT_BOUND_COMMANDS
-from .commands import baseline_bindings, binding_events, RESERVED_KEYS
+from .commands import MENU_SET_COMMANDS, baseline_bindings, binding_events, RESERVED_KEYS
 from .profiles import MODIFIERS
 from .modeling_registry import SPECS as MODELING_SPECS, keymap_targets
 
@@ -81,11 +81,10 @@ def validate_global_bindings(base, bindings):
 def generate_keymaps(base, bindings):
     result = deepcopy(base)
     # Context sessions must retain the native fallback for rejected contexts and rebinds.
-    owned = [*(value for key, value in baseline_bindings().items()
-               if key not in CONTEXT_HOTBOXES and key not in MODELING_SPECS and key not in OBJECT_BOUND_COMMANDS),
-             *(value for key, value in bindings.items()
-               if value and key not in CONTEXT_HOTBOXES and key not in MODELING_SPECS and key not in OBJECT_BOUND_COMMANDS),
-             *({'type': key} for key in RESERVED_KEYS)]
+    scoped = CONTEXT_HOTBOXES.union(MODELING_SPECS, OBJECT_BOUND_COMMANDS, MENU_SET_COMMANDS)
+    owned = [event for layer in (baseline_bindings(), bindings) for key, event in layer.items()
+             if event and key not in scoped]
+    owned.extend({'type': key} for key in RESERVED_KEYS)
     for name, args, content in result:
         # Native operators poll the Maya preset, modeling context and highlighted/armed
         # transform gizmo. Other gizmos and unconstrained drags fall through unchanged.
@@ -106,18 +105,24 @@ def generate_keymaps(base, bindings):
         if name == 'Object Mode':
             local_owned.extend(event for identifier, event in binding_events(bindings)
                                if event and identifier in OBJECT_BOUND_COMMANDS)
+        # Rebinding or disabling a menu set gives its old key back to the native view.
+        menu_set_map = (name == '3D View' and args.get('space_type') == 'VIEW_3D'
+                        and args.get('region_type', 'WINDOW') == 'WINDOW')
+        if menu_set_map:
+            local_owned.extend(event for key, event in bindings.items() if event and key in MENU_SET_COMMANDS)
         content['items'] = [item for item in content['items']
-                             if not (item[0] == 'axismeld.command' and item[2] and
+                             if item[0] != 'axismeld.menu_set'
+                             and not (item[0] == 'axismeld.command' and item[2] and
                                      any(('command', command) in item[2].get('properties', ())
                                          for command in (*CONTEXT_HOTBOXES, *OBJECT_BOUND_COMMANDS)))
                             and not any(overlaps(item[1], event) for event in local_owned)]
         for command, event in binding_events(bindings):
-            if command == 'hotbox.open':
+            if command == 'hotbox.open' or (command in MENU_SET_COMMANDS and not menu_set_map):
                 continue
             target = command_targets(command)
             if name in target and event is not None:
-                item = ('axismeld.command', dict(event),
-                        {'properties': [('command', command)]})
+                operator = 'axismeld.menu_set' if command in MENU_SET_COMMANDS else 'axismeld.command'
+                item = (operator, dict(event), {'properties': [('command', command)]})
                 if command in CONTEXT_HOTBOXES:
                     content['items'].insert(0, item)
                 else:

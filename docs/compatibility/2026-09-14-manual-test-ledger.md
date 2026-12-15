@@ -1,12 +1,28 @@
 # AxisMeld 待人工测试清单
 
+## 2026-12-15 · F2～F6 切换 Maya 菜单集（新增 7 项，均待人工测试）
+
+使用 `axismeld-2026.12.15-menu-sets-preview` 或包含[菜单集切换](../development/2026-12-15-menu-sets.md)的更新构建。在临时场景启用 AxisMeld Maya 2026 键位。除检查其他编辑器和键位外，单按功能键时把指针放在 3D 视窗内容区。选择“视图 → 视窗菜单 → Maya”可恢复跟随工作区，选择 Blender 可查看当前模式原有菜单。
+
+PN-01、PN-02、PN-06 中的 F3 搜索步骤适用于默认 Blender 键位。使用 Maya 键位时从 Edit → Menu Search 进入搜索。
+
+| 编号 | 前置条件与操作 | 预期 | 人工状态 |
+|---|---|---|---|
+| MS-01 | 在临时场景启用 AxisMeld Maya 2026 键位，保持 Layout 工作区。把指针放在 3D 视窗中间，依次单按 F2、F3、F4、F5、F6。每次重复按同一键，再展开一项菜单查看后按 Esc。<br>依次查找 Mesh Tools、Skeleton、Playback、nParticles、Lighting/Shading。核对顶部 File、Edit、Render、Window、Help 和 Window → Maya Menu Sets。 | 视窗菜单依次切到 Modeling（建模）、Rigging（绑定）、Animation（动画）、FX（特效）、Rendering（渲染）。每组对应的入口均能展开，重按不会叠加菜单或切回上一个集合。<br>当前工作区、视角和布局不变。顶部全局菜单仍可用，未适配命令与参数格保持灰显。 | 待测 |
+| MS-02 | 启用 AxisMeld Maya 2026 键位，在 Rigging 工作区从“视图 → 视窗菜单”选 Maya，查看标题栏。把鼠标移回 3D 视窗按 F3，逐个展开绑定菜单。<br>在临时骨架的编辑和姿态模式、临时网格的权重绘制模式检查相应原生入口。再从“视图 → 视窗菜单”选 Maya。 | 跟随工作区时显示 Skeleton 和 Skin 两个常用绑定菜单。按 F3 后显示 Skeleton、Skin、Deform、Constrain、Control、Bifrost Rigging。<br>对应模式下仍能找到 Edit Bones、Pose 和 Weights。再选 Maya 就恢复跟随工作区的两个常用绑定菜单，不改变选区或模式。 | 待测 |
+| MS-03 | 在新会话启用 Maya 键位，进入 Layout。先查看默认标题栏，单按 F4，再打开 View → Viewport Menus（视图 → 视窗菜单），依次手动选择 FX、Rendering、Blender。<br>观察同一会话的另一个 3D 视窗。再选 Maya，查看 Layout、Modeling 和 Rigging。英文和简中各试一次，重启后复查默认状态。 | Layout 首次显式选集前保留原生布局。F4 选中动画，手选项与相应功能键的效果一致，相关视窗同步更新。选择 Blender 恢复当前模式原有菜单。<br>选择 Maya 恢复跟随各自工作区的菜单，Layout 回到原生布局。菜单选择在会话结束后不保留，个人键位不变。 | 待测 |
+| MS-04 | 在带相机的临时场景启用 Maya 键位。单按 F2～F5，确认视角保持。随后从 View → Viewpoint 分别选择 Right、Top、Camera，退出相机视图后从 View → Navigation 选择 Orbit Opposite。<br>在视窗内单按 F1，再分别按 Ctrl+F1、Ctrl+F2 和 Ctrl+F3。 | 右视、顶视、相机和反向环绕仍可从原生菜单执行。反向环绕转到相对的视角。<br>F1、Ctrl+F1、Ctrl+F2、Ctrl+F3 依次切到前、后、左、底视图，均不切换菜单集。 | 待测 |
+| MS-05 | 在 Maya 键位下打开一张测试图像，将指针放在图像编辑器内，依次单按 F2、F3、F4。再在文件浏览器中选中一个临时文件，按 F2 后立即按 Esc。<br>切到默认 Blender 键位，在 3D 视窗按 F3、F4，分别查看后按 Esc 取消。最后恢复测试前的键位。 | 图像显示比例依次变为 50%、25%、12.5%。文件浏览器仍可进入重命名，取消后文件名不变。这些操作不切换 3D 视窗菜单集。<br>默认 Blender 键位保留 F3 菜单搜索和 F4 文件菜单，均不触发 Maya 菜单集。 | 待测 |
+| MS-06 | 在独立测试配置启用 AxisMeld Maya 2026 键位，在首选项的键位设置中找到 3D View 下的五个 Menu Set 命令，分别核对名称和默认按键。<br>将 Animation Menu Set 的 F4 临时改到一个无冲突的按键。按 F2 切到建模，试按原来的 F4，再按新键切到动画。禁用该条目，再按 F2 和新键。最后恢复原绑定并测试 F4。 | 五条命令能按各自菜单集辨认，默认依次为 F2～F6。改绑后只有新键触发该项，禁用后新键不再切换菜单集。<br>恢复后 F4 可再次切到动画，其余四项和其他编辑器的快捷键不受影响。 | 待测 |
+| MS-07 | 启用 AxisMeld Maya 2026 键位，在临时网格的编辑模式选中部分顶点，用移动工具作一次明显的位移并确认。记下选区、工具、视角、轴向和当前工作区。<br>不再操作网格，依次按 F3、F4、F5、F6、F2，查看标题栏变化。按一次撤销。 | 各次切换均保留编辑模式、选区、几何、活动工具、轴向和视角，工作区与分屏布局保持原样。<br>一次撤销即可撤销先前的顶点位移，切换菜单没有插入额外撤销步骤。 | 待测 |
+
 ## 2026-12-15 · 视窗菜单与工具切换动画（新增 6 项，均待人工测试）
 
 使用 `axismeld-2026.12.15-gesture-feedback-preview` 或包含[视窗菜单](../development/2026-12-15-viewport-menus.md)和[工具切换动画修复](../development/2026-12-15-gesture-feedback.md)的更新构建。在临时场景启用 AxisMeld Maya 键位。切换菜单时使用 3D 视窗标题栏的“视图 → 视窗菜单”，键位配置保持不变。
 
 | 编号 | 前置条件与操作 | 预期 | 人工状态 |
 |---|---|---|---|
-| VM-01 | 在新会话中启用 AxisMeld Maya 键位，进入 Modeling。展开 3D 视窗的 View → Viewport Menus（视图 → 视窗菜单），先选 Blender，再从同一位置选回 Maya。在英文和简体中文下各试一次。<br>选 Blender 后在同一会话查看另一建模视窗、Rigging、Layout 和非 3D 编辑器。检查顶部菜单、工作区标签及 Window → Maya Menu Sets。另启新会话复查默认值。 | 视窗菜单位于视图菜单的面板显隐组末尾。默认单选 Maya，切换后只有当前项选中，另一套菜单可随时切回。<br>同一会话的相关视窗同步，Layout 与其他编辑器不增加开关。全局菜单和工作区标签仍可用。切换时模式、选区、键位和布局不变，新会话默认 Maya。 | 待测 |
+| VM-01 | 在新会话中启用 AxisMeld Maya 键位，进入 Modeling。展开 3D 视窗的 View → Viewport Menus（视图 → 视窗菜单），先选 Blender，再从同一位置选回 Maya。在英文和简体中文下各试一次。<br>选 Blender 后在同一会话查看另一建模视窗、Rigging、Layout 和非 3D 编辑器。检查顶部菜单、工作区标签及 Window → Maya Menu Sets。另启新会话复查默认值。 | 视窗菜单位于视图菜单的面板显隐组末尾。默认单选 Maya，切换后只有当前项选中，另一套菜单可随时切回。<br>同一会话的相关视窗同步。跟随工作区时 Layout 不增加开关。显式切换后，Layout 也能从同一入口切回 Maya。其他编辑器保持原状。全局菜单和工作区标签仍可用。切换时模式、选区、键位和布局不变，新会话默认 Maya。 | 待测 |
 | VM-02 | 在 Modeling 的对象模式选中临时网格，从视图 → 视窗菜单切到 Blender。检查视窗的 View、Select、Add 和 Object。进入网格编辑模式，再展开 Mesh、Vertex、Edge、Face 和 UV。<br>对照同一模式下 Layout 的原生路径。若已有可用节点工具或菜单插件，检查它们原来的入口。保持编辑模式，切换 Maya 和 Blender 两轮。 | Blender 显示该模式原有菜单和子目录，原有节点工具、插件入口可达，视窗内不混入 Maya 补充目录和重排。<br>切回 Maya 后恢复建模分组，重复切换不会叠加条目。仅切换菜单不退出编辑模式或改变几何与选择。未装插件时记录未覆盖的扩展。 | 待测 |
 | VM-03 | 在 Rigging 工作区准备临时骨架和可绘制权重的网格。分别进入骨架编辑、姿态和权重绘制模式，每个模式都在视图 → 视窗菜单中从 Maya 切到 Blender，再切回。<br>展开对应原生菜单，和 Layout 同模式的菜单比较。若已安装兼容插件，检查其原生菜单项。 | Blender 模式依次恢复 Armature、Pose、Weights 的原始菜单位置与内容。原先可用的原生子菜单和插件入口仍可打开。<br>切回 Maya 时回到 Skeleton 和 Skin 分组，同一项不重复。切换菜单不会改变骨骼、姿态、权重、当前模式或选区。 | 待测 |
 | VM-04 | 在 Rigging 的视图 → 视窗菜单选择 Maya。用可编辑临时骨架进入编辑模式，打开 Skeleton 的 Joints 章节，展开 Edit Bones。<br>进入姿态模式，打开 Skeleton 的 IK 章节，展开 Pose。再用无活动骨架的场景检查这两个入口。 | Edit Bones 紧接 Joints 标题，Pose 紧接 IK 标题。各自适用模式的原生子菜单可打开，原有 Maya 条目的相对顺序不变。<br>缺少有效骨架时相应项保持灰显。只打开菜单不会自动切换模式、选择骨骼或改变姿态。 | 待测 |

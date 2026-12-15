@@ -274,11 +274,65 @@ class MenuBarUIContract(unittest.TestCase):
         self.ui.register_props()
         wm = self.ui.bpy.types.WindowManager
         prop = wm.axismeld_viewport_menus
-        self.assertEqual([item[0] for item in prop['items']], ['MAYA', 'BLENDER'])
+        self.assertEqual([item[0] for item in prop['items']],
+                         ['MAYA', 'BLENDER', 'MODELING', 'RIGGING', 'ANIMATION', 'FX', 'RENDERING'])
         self.assertEqual(prop['default'], 'MAYA')
         self.assertIn('SKIP_SAVE', prop['options'])
         self.ui.unregister_props()
         self.assertFalse(hasattr(wm, 'axismeld_viewport_menus'))
+
+    def test_explicit_sets_draw_domain_roots_in_catalog_order(self):
+        ui, ctx = self.ui, self.context
+        ctx.area = types.SimpleNamespace(type='VIEW_3D')
+        ctx.workspace = types.SimpleNamespace(name='Layout')
+        wm = ctx.window_manager
+        wm.keyconfigs.active.name = 'AxisMeld_Maya_2026'
+        from axismeld.workspace_menu_catalog import build_workspace_menubar
+        catalog = build_workspace_menubar()
+        roots = {node['id']: node for node in catalog['menus']}
+        names = {identifier: 'host.' + identifier for identifier in roots}
+        with patch.multiple(ui, _CATALOG=catalog, _NODES=roots, _MENU_NAMES=names):
+            for key in ('MODELING', 'RIGGING', 'ANIMATION', 'FX', 'RENDERING'):
+                wm.axismeld_viewport_menus = key
+                layout = Layout()
+                ui.draw_modeling_menus(layout, ctx)
+                ui.draw_rigging_menus(layout, ctx)
+                ui.draw_selected_menu_set(layout, ctx)
+                titles = [row[2]['text'] for row in layout.log if row[0] == 'menu']
+                expected = [roots[name]['label'] for name in catalog['sets'][key]
+                            if not name.startswith('common.') and
+                            name not in {'menubar.cache', 'menubar.flow', 'menubar.arnold', 'menubar.help'}]
+                self.assertEqual(titles, expected)
+                self.assertTrue(titles)
+                self.assertEqual(len(titles), len(set(titles)))
+                self.assertEqual(ctx.workspace.name, 'Layout')
+                hosts = ui.viewport_menu_layout(layout, ctx)
+                self.assertEqual(hosts is layout, key not in {'MODELING', 'RIGGING'})
+            wm.axismeld_viewport_menus = 'BLENDER'
+            ui.draw_viewport_menu_choice(layout, ctx)
+            self.assertEqual(layout.log[-1][0], 'enum')
+            wm.axismeld_viewport_menus = 'MAYA'
+            self.assertIsNone(ui._active_role(ctx))
+
+    def test_menu_set_operator_is_confined_to_maya_view_windows(self):
+        ctx = self.context
+        op = self.ui.AXISMELD_OT_menu_set()
+        ctx.area = types.SimpleNamespace(type='VIEW_3D')
+        ctx.region = types.SimpleNamespace(type='WINDOW')
+        self.assertFalse(op.poll(ctx))
+        ctx.window_manager.keyconfigs.active.name = 'AxisMeld_Maya_2026'
+        self.assertTrue(op.poll(ctx))
+        op.command = 'view.menu_set_fx'
+        self.assertEqual(op.execute(ctx), {'FINISHED'})
+        self.assertEqual(ctx.window_manager.axismeld_viewport_menus, 'FX')
+        op.command = 'view.menu_set_invalid'
+        self.assertEqual(op.execute(ctx), {'CANCELLED'})
+        self.assertEqual(ctx.window_manager.axismeld_viewport_menus, 'FX')
+        ctx.region.type = 'UI'
+        self.assertFalse(op.poll(ctx))
+        ctx.region.type = 'WINDOW'
+        ctx.area.type = 'IMAGE_EDITOR'
+        self.assertFalse(op.poll(ctx))
 
     def test_enum_session_only_and_five_modes(self):
         self.ui.register_props()

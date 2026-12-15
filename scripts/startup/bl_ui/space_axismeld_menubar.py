@@ -24,6 +24,7 @@ _MENU_NAMES = {key: 'AXISMELD_MT_' + sha256(key.encode()).hexdigest()[:24]
                for key, node in _NODES.items() if node['kind'] == 'menu'}
 _SET_LABELS = {'MODELING': 'Modeling', 'RIGGING': 'Rigging', 'ANIMATION': 'Animation',
                'FX': 'FX', 'RENDERING': 'Rendering'}
+_SHARED_FOOTER = frozenset({'menubar.cache', 'menubar.flow', 'menubar.arnold', 'menubar.help'})
 _COMPONENT_MENU_HOSTS = {
     'viewport.modeling.vertex': 'VIEW3D_MT_edit_mesh_vertices',
     'viewport.modeling.edge': 'VIEW3D_MT_edit_mesh_edges',
@@ -82,15 +83,29 @@ def _viewport_role(context):
     return None
 
 
+def _style(context):
+    return getattr(context.window_manager, 'axismeld_viewport_menus', 'MAYA')
+
+
+def _manual_set(context):
+    style = _style(context)
+    if style in _SET_LABELS and getattr(getattr(context, 'area', None), 'type', '') == 'VIEW_3D':
+        if enabled(context) or _viewport_role(context) == 'RIGGING':
+            return style
+    return None
+
+
 def draw_viewport_menu_choice(layout, context):
-    if _viewport_role(context):
+    # After a deliberate switch even a plain Layout view needs a route back to automatic menus.
+    if _viewport_role(context) or (_style(context) != 'MAYA' and enabled(context) and
+                                   getattr(getattr(context, 'area', None), 'type', '') == 'VIEW_3D'):
         layout.prop_menu_enum(context.window_manager, 'axismeld_viewport_menus')
 
 
 def _active_role(context):
-    if getattr(context.window_manager, 'axismeld_viewport_menus', 'MAYA') == 'BLENDER':
+    if _style(context) == 'BLENDER':
         return None
-    return _viewport_role(context)
+    return _manual_set(context) or _viewport_role(context)
 
 
 def modeling_workspace(context):
@@ -122,10 +137,19 @@ def viewport_menu_layout(layout, context):
 
 
 def draw_rigging_menus(layout, context):
-    if not rigging_workspace(context):
-        return
-    for identifier in _CATALOG.get('rigging_roots', ()):
-        layout.menu(_MENU_NAMES[identifier], text=_NODES[identifier]['label'])
+    if rigging_workspace(context) and not _manual_set(context):
+        for identifier in _CATALOG.get('rigging_roots', ()):
+            layout.menu(_MENU_NAMES[identifier], text=_NODES[identifier]['label'])
+
+
+def draw_selected_menu_set(layout, context):
+    # Modeling uses the same native hosts in both automatic and explicit modes.
+    # The common menus and shared footer are already accessible from the top bar.
+    role = _manual_set(context)
+    if role and role != 'MODELING':
+        for identifier in _CATALOG['sets'][role]:
+            if not identifier.startswith('common.') and identifier not in _SHARED_FOOTER:
+                layout.menu(_MENU_NAMES[identifier], text=_NODES[identifier]['label'])
 
 
 def draw_modeling_menus(layout, context):
@@ -182,6 +206,29 @@ def menu_columns(nodes, context):
     if column:
         columns.append(column)
     return columns
+
+
+class AXISMELD_OT_menu_set(Operator):
+    """Select a menu set without changing the scene, tool or workspace."""
+    bl_idname = 'axismeld.menu_set'
+    bl_label = 'Switch Maya Menu Set'
+    bl_options = {'INTERNAL'}
+
+    command: StringProperty(options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return (getattr(context.area, 'type', '') == 'VIEW_3D' and
+                getattr(context.region, 'type', '') == 'WINDOW' and enabled(context))
+
+    def execute(self, context):
+        from axismeld.commands import MENU_SET_COMMANDS
+        choice = MENU_SET_COMMANDS.get(self.command)
+        if choice not in _SET_LABELS:
+            return {'CANCELLED'}
+        if _style(context) != choice:
+            context.window_manager.axismeld_viewport_menus = choice
+        return {'FINISHED'}
 
 
 class AXISMELD_OT_menubar_execute(Operator):
@@ -383,9 +430,10 @@ def _set_menu_class(key):
 def register_props():
     bpy.types.WindowManager.axismeld_viewport_menus = EnumProperty(
         name='Viewport Menus',
-        description='Switch menus in all Modeling and Rigging views for this session without changing shortcuts',
-        items=(('MAYA', 'Maya', 'Group menus by task in the current workspace'),
-               ('BLENDER', 'Blender', 'Show the original Blender menus for the current mode')),
+        description='Switch menu sets in 3D views for this session without changing workspaces or shortcuts',
+        items=(('MAYA', 'Maya', 'Follow the current workspace and clear the manual menu set'),
+               ('BLENDER', 'Blender', 'Show the original Blender menus for the current mode'),
+               *((key, label, '') for key, label in _SET_LABELS.items())),
         default='MAYA', options={'SKIP_SAVE'}, update=_redraw,
     )
     bpy.types.WindowManager.axismeld_menubar_set = EnumProperty(
@@ -414,6 +462,6 @@ def unregister_props():
         del bpy.types.WindowManager.axismeld_menubar_set
 
 
-classes = ((AXISMELD_OT_menubar_execute, AXISMELD_MT_workspace_menu_sets) +
+classes = ((AXISMELD_OT_menu_set, AXISMELD_OT_menubar_execute, AXISMELD_MT_workspace_menu_sets) +
            tuple(_menu_class(key) for key in _MENU_NAMES) +
            tuple(_set_menu_class(key) for key in _SET_LABELS))

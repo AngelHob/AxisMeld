@@ -8,13 +8,13 @@
     "reference": "vendor_defaults_and_official_docs_not_maya_runtime_audit"
   },
   "counts": {
-    "commands_with_default": 58,
-    "bindings_including_aliases": 60,
+    "commands_with_default": 63,
+    "bindings_including_aliases": 65,
     "base_maps": 281,
     "generated_maps": 282,
     "protected_maps_checked": 187,
-    "inherited_items": 499,
-    "removed_items": 45,
+    "inherited_items": 495,
+    "removed_items": 49,
     "owned_auxiliary_items": 7
   },
   "bindings": [
@@ -4765,7 +4765,7 @@
             "space_type": "VIEW_3D",
             "region_type": "WINDOW"
           },
-          "index": 62,
+          "index": 58,
           "operator": "axismeld.command",
           "event": {
             "type": "F",
@@ -4837,7 +4837,7 @@
             "space_type": "VIEW_3D",
             "region_type": "WINDOW"
           },
-          "index": 63,
+          "index": 59,
           "operator": "axismeld.command",
           "event": {
             "type": "A",
@@ -4909,7 +4909,7 @@
             "space_type": "VIEW_3D",
             "region_type": "WINDOW"
           },
-          "index": 64,
+          "index": 60,
           "operator": "axismeld.command",
           "event": {
             "type": "LEFTMOUSE",
@@ -4981,7 +4981,7 @@
             "space_type": "VIEW_3D",
             "region_type": "WINDOW"
           },
-          "index": 65,
+          "index": 61,
           "operator": "axismeld.command",
           "event": {
             "type": "MIDDLEMOUSE",
@@ -5053,7 +5053,7 @@
             "space_type": "VIEW_3D",
             "region_type": "WINDOW"
           },
-          "index": 66,
+          "index": 62,
           "operator": "axismeld.command",
           "event": {
             "type": "RIGHTMOUSE",
@@ -5125,7 +5125,7 @@
             "space_type": "VIEW_3D",
             "region_type": "WINDOW"
           },
-          "index": 67,
+          "index": 63,
           "operator": "axismeld.command",
           "event": {
             "type": "FOUR",
@@ -5197,7 +5197,7 @@
             "space_type": "VIEW_3D",
             "region_type": "WINDOW"
           },
-          "index": 68,
+          "index": 64,
           "operator": "axismeld.command",
           "event": {
             "type": "FIVE",
@@ -5241,6 +5241,372 @@
       "reference_comparison": "same_event_definition",
       "interaction": "PRESS dispatches declared command; result/poll/Undo remain native or adapted; see M3 and input acceptance.",
       "difference": "Uses Blender semantics; input lifecycle and context are verified separately.",
+      "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
+    },
+    {
+      "command": "view.menu_set_modeling",
+      "label": "Modeling Menu Set",
+      "input": "F2",
+      "event": {
+        "type": "F2",
+        "value": "PRESS",
+        "alt": false,
+        "ctrl": false,
+        "shift": false,
+        "oskey": false
+      },
+      "alias": false,
+      "expected_maps": [
+        "3D View"
+      ],
+      "placements": [
+        "3D View"
+      ],
+      "placement_details": [
+        {
+          "map": "3D View",
+          "context": {
+            "space_type": "VIEW_3D",
+            "region_type": "WINDOW"
+          },
+          "index": 65,
+          "operator": "axismeld.menu_set",
+          "event": {
+            "type": "F2",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": false,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "view.menu_set_modeling"
+              ]
+            ]
+          }
+        }
+      ],
+      "references": [
+        {
+          "document": "docs/reference/2026-10-11-input-reference.json",
+          "identity": "ShowModelingUI",
+          "inputs": [
+            {
+              "input": "F2",
+              "event": {
+                "type": "F2",
+                "value": "PRESS"
+              },
+              "release": "",
+              "source": [
+                "hotkeys:356",
+                "named-commands:1171",
+                "runtime:21127"
+              ]
+            }
+          ],
+          "notes": "Select the Modeling menu set in the current 3D View."
+        }
+      ],
+      "reference_comparison": "same_event_definition",
+      "interaction": "PRESS in the 3D View selects a Maya menu set for this session. View and workspace stay unchanged.",
+      "difference": "Select the menu set for this session without changing the workspace or view.",
+      "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
+    },
+    {
+      "command": "view.menu_set_rigging",
+      "label": "Rigging Menu Set",
+      "input": "F3",
+      "event": {
+        "type": "F3",
+        "value": "PRESS",
+        "alt": false,
+        "ctrl": false,
+        "shift": false,
+        "oskey": false
+      },
+      "alias": false,
+      "expected_maps": [
+        "3D View"
+      ],
+      "placements": [
+        "3D View"
+      ],
+      "placement_details": [
+        {
+          "map": "3D View",
+          "context": {
+            "space_type": "VIEW_3D",
+            "region_type": "WINDOW"
+          },
+          "index": 66,
+          "operator": "axismeld.menu_set",
+          "event": {
+            "type": "F3",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": false,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "view.menu_set_rigging"
+              ]
+            ]
+          }
+        }
+      ],
+      "references": [
+        {
+          "document": "docs/reference/2026-10-11-input-reference.json",
+          "identity": "ShowRiggingUI",
+          "inputs": [
+            {
+              "input": "F3",
+              "event": {
+                "type": "F3",
+                "value": "PRESS"
+              },
+              "release": "",
+              "source": [
+                "hotkeys:357",
+                "named-commands:1174",
+                "runtime:21134"
+              ]
+            }
+          ],
+          "notes": "Select the Rigging menu set in the current 3D View."
+        }
+      ],
+      "reference_comparison": "same_event_definition",
+      "interaction": "PRESS in the 3D View selects a Maya menu set for this session. View and workspace stay unchanged.",
+      "difference": "Select the menu set for this session without changing the workspace or view.",
+      "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
+    },
+    {
+      "command": "view.menu_set_animation",
+      "label": "Animation Menu Set",
+      "input": "F4",
+      "event": {
+        "type": "F4",
+        "value": "PRESS",
+        "alt": false,
+        "ctrl": false,
+        "shift": false,
+        "oskey": false
+      },
+      "alias": false,
+      "expected_maps": [
+        "3D View"
+      ],
+      "placements": [
+        "3D View"
+      ],
+      "placement_details": [
+        {
+          "map": "3D View",
+          "context": {
+            "space_type": "VIEW_3D",
+            "region_type": "WINDOW"
+          },
+          "index": 67,
+          "operator": "axismeld.menu_set",
+          "event": {
+            "type": "F4",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": false,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "view.menu_set_animation"
+              ]
+            ]
+          }
+        }
+      ],
+      "references": [
+        {
+          "document": "docs/reference/2026-10-11-input-reference.json",
+          "identity": "ShowAnimationUI",
+          "inputs": [
+            {
+              "input": "F4",
+              "event": {
+                "type": "F4",
+                "value": "PRESS"
+              },
+              "release": "",
+              "source": [
+                "hotkeys:358",
+                "named-commands:1178",
+                "runtime:21143"
+              ]
+            }
+          ],
+          "notes": "Select the Animation menu set in the current 3D View."
+        }
+      ],
+      "reference_comparison": "same_event_definition",
+      "interaction": "PRESS in the 3D View selects a Maya menu set for this session. View and workspace stay unchanged.",
+      "difference": "Select the menu set for this session without changing the workspace or view.",
+      "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
+    },
+    {
+      "command": "view.menu_set_fx",
+      "label": "FX Menu Set",
+      "input": "F5",
+      "event": {
+        "type": "F5",
+        "value": "PRESS",
+        "alt": false,
+        "ctrl": false,
+        "shift": false,
+        "oskey": false
+      },
+      "alias": false,
+      "expected_maps": [
+        "3D View"
+      ],
+      "placements": [
+        "3D View"
+      ],
+      "placement_details": [
+        {
+          "map": "3D View",
+          "context": {
+            "space_type": "VIEW_3D",
+            "region_type": "WINDOW"
+          },
+          "index": 68,
+          "operator": "axismeld.menu_set",
+          "event": {
+            "type": "F5",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": false,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "view.menu_set_fx"
+              ]
+            ]
+          }
+        }
+      ],
+      "references": [
+        {
+          "document": "docs/reference/2026-10-11-input-reference.json",
+          "identity": "ShowDynamicsUI",
+          "inputs": [
+            {
+              "input": "F5",
+              "event": {
+                "type": "F5",
+                "value": "PRESS"
+              },
+              "release": "",
+              "source": [
+                "hotkeys:360",
+                "named-commands:1181",
+                "runtime:21152",
+                "main-menu:484"
+              ]
+            }
+          ],
+          "notes": "Select the FX menu set in the current 3D View. Maya labels the Dynamics menu set FX."
+        }
+      ],
+      "reference_comparison": "same_event_definition",
+      "interaction": "PRESS in the 3D View selects a Maya menu set for this session. View and workspace stay unchanged.",
+      "difference": "Select the menu set for this session without changing the workspace or view.",
+      "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
+    },
+    {
+      "command": "view.menu_set_rendering",
+      "label": "Rendering Menu Set",
+      "input": "F6",
+      "event": {
+        "type": "F6",
+        "value": "PRESS",
+        "alt": false,
+        "ctrl": false,
+        "shift": false,
+        "oskey": false
+      },
+      "alias": false,
+      "expected_maps": [
+        "3D View"
+      ],
+      "placements": [
+        "3D View"
+      ],
+      "placement_details": [
+        {
+          "map": "3D View",
+          "context": {
+            "space_type": "VIEW_3D",
+            "region_type": "WINDOW"
+          },
+          "index": 69,
+          "operator": "axismeld.menu_set",
+          "event": {
+            "type": "F6",
+            "value": "PRESS",
+            "alt": false,
+            "ctrl": false,
+            "shift": false,
+            "oskey": false
+          },
+          "properties": {
+            "properties": [
+              [
+                "command",
+                "view.menu_set_rendering"
+              ]
+            ]
+          }
+        }
+      ],
+      "references": [
+        {
+          "document": "docs/reference/2026-10-11-input-reference.json",
+          "identity": "ShowRenderingUI",
+          "inputs": [
+            {
+              "input": "F6",
+              "event": {
+                "type": "F6",
+                "value": "PRESS"
+              },
+              "release": "",
+              "source": [
+                "hotkeys:361",
+                "named-commands:1184",
+                "runtime:21160"
+              ]
+            }
+          ],
+          "notes": "Select the Rendering menu set in the current 3D View."
+        }
+      ],
+      "reference_comparison": "same_event_definition",
+      "interaction": "PRESS in the 3D View selects a Maya menu set for this session. View and workspace stay unchanged.",
+      "difference": "Select the menu set for this session without changing the workspace or view.",
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     },
     {
@@ -5461,7 +5827,23 @@
       "product": "Maya 2026",
       "relative_path": "startup/hotkeySetup.mel",
       "sha256": "98d8c0cd82b1c02f06f91b9031395cf1890ed023c561f343e20664366d15c3ba",
-      "checked": "2026-10-11",
+      "checked": "2026-12-15",
+      "redistribution": "Identity, line references and facts only. Vendor source is not copied."
+    },
+    "named-commands": {
+      "kind": "installed_vendor_default",
+      "product": "Maya 2026",
+      "relative_path": "startup/namedCommandSetup.mel",
+      "sha256": "3b4867678896fc46f8973311049ff955da0722ebe19587f49d64195b61d10623",
+      "checked": "2026-12-15",
+      "redistribution": "Identity, line references and facts only. Vendor source is not copied."
+    },
+    "main-menu": {
+      "kind": "installed_vendor_default",
+      "product": "Maya 2026",
+      "relative_path": "startup/initMainMenuBar.mel",
+      "sha256": "e67091de644c4078548c97ceecf1ca74edf77db873702509340b04b0b771c852",
+      "checked": "2026-12-15",
       "redistribution": "Identity, line references and facts only; vendor source is not copied."
     },
     "runtime": {
@@ -5469,7 +5851,7 @@
       "product": "Maya 2026",
       "relative_path": "startup/defaultRunTimeCommands.mel",
       "sha256": "4228c6f71b1a0f638a9fe5855f579ee2ddeb61193ab45031cd9b30651ea682a5",
-      "checked": "2026-10-11",
+      "checked": "2026-12-15",
       "redistribution": "Identity, line references and facts only; vendor source is not copied."
     },
     "panel": {
@@ -5513,9 +5895,21 @@
       "reason": "The eight Alt mouse primitive bindings are native drawing inputs, not redundant Maya modeling navigation definitions."
     },
     {
+      "id": "viewport-menu-sets",
+      "inputs": [
+        "F2",
+        "F3",
+        "F4",
+        "F5",
+        "F6"
+      ],
+      "decision": "Only the AxisMeld preset's 3D View window uses these unmodified keys for menu sets. The first four replace native view inputs. F6 had no view binding.",
+      "reason": "Right, Top and Camera remain under View > Viewpoint. Orbit Opposite remains under View > Navigation. Keep Ctrl+F2, Ctrl+F3, Image and File Browser bindings."
+    },
+    {
       "id": "inherited-extension",
       "decision": "Other unowned Industry Compatible entries remain native extensions, not Maya-verified shortcuts.",
-      "reason": "Includes F1-F5 view navigation versus Maya help/menu sets, editor-specific tool inputs, and global Blender menus/workspaces; do not claim every inherited key is a Maya match."
+      "reason": "F1 retains native view navigation. Editor-specific tool inputs and global Blender menus and workspaces remain native."
     }
   ],
   "inherited": [
@@ -6708,21 +7102,6 @@
         "region_type": "WINDOW"
       },
       "index": 24,
-      "operator": "view3d.view_camera",
-      "event": {
-        "type": "F4",
-        "value": "PRESS"
-      },
-      "properties": null,
-      "status": "native_inherited_not_maya_verified"
-    },
-    {
-      "map": "3D View",
-      "context": {
-        "space_type": "VIEW_3D",
-        "region_type": "WINDOW"
-      },
-      "index": 25,
       "operator": "view3d.view_axis",
       "event": {
         "type": "F1",
@@ -6744,51 +7123,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 26,
-      "operator": "view3d.view_axis",
-      "event": {
-        "type": "F2",
-        "value": "PRESS"
-      },
-      "properties": {
-        "properties": [
-          [
-            "type",
-            "RIGHT"
-          ]
-        ]
-      },
-      "status": "native_inherited_not_maya_verified"
-    },
-    {
-      "map": "3D View",
-      "context": {
-        "space_type": "VIEW_3D",
-        "region_type": "WINDOW"
-      },
-      "index": 27,
-      "operator": "view3d.view_axis",
-      "event": {
-        "type": "F3",
-        "value": "PRESS"
-      },
-      "properties": {
-        "properties": [
-          [
-            "type",
-            "TOP"
-          ]
-        ]
-      },
-      "status": "native_inherited_not_maya_verified"
-    },
-    {
-      "map": "3D View",
-      "context": {
-        "space_type": "VIEW_3D",
-        "region_type": "WINDOW"
-      },
-      "index": 28,
+      "index": 25,
       "operator": "view3d.view_axis",
       "event": {
         "type": "F1",
@@ -6811,7 +7146,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 29,
+      "index": 26,
       "operator": "view3d.view_axis",
       "event": {
         "type": "F2",
@@ -6834,7 +7169,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 30,
+      "index": 27,
       "operator": "view3d.view_axis",
       "event": {
         "type": "F3",
@@ -6857,33 +7192,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 31,
-      "operator": "view3d.view_orbit",
-      "event": {
-        "type": "F5",
-        "value": "PRESS"
-      },
-      "properties": {
-        "properties": [
-          [
-            "angle",
-            3.1415927
-          ],
-          [
-            "type",
-            "ORBITRIGHT"
-          ]
-        ]
-      },
-      "status": "native_inherited_not_maya_verified"
-    },
-    {
-      "map": "3D View",
-      "context": {
-        "space_type": "VIEW_3D",
-        "region_type": "WINDOW"
-      },
-      "index": 32,
+      "index": 28,
       "operator": "view3d.ndof_orbit_zoom",
       "event": {
         "type": "NDOF_MOTION",
@@ -6898,7 +7207,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 33,
+      "index": 29,
       "operator": "view3d.ndof_orbit",
       "event": {
         "type": "NDOF_MOTION",
@@ -6914,7 +7223,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 34,
+      "index": 30,
       "operator": "view3d.ndof_pan",
       "event": {
         "type": "NDOF_MOTION",
@@ -6930,7 +7239,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 35,
+      "index": 31,
       "operator": "view3d.ndof_all",
       "event": {
         "type": "NDOF_MOTION",
@@ -6947,7 +7256,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 36,
+      "index": 32,
       "operator": "view3d.view_selected",
       "event": {
         "type": "NDOF_BUTTON_FIT",
@@ -6969,7 +7278,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 37,
+      "index": 33,
       "operator": "view3d.view_roll",
       "event": {
         "type": "NDOF_BUTTON_ROLL_CCW",
@@ -6991,7 +7300,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 38,
+      "index": 34,
       "operator": "view3d.view_roll",
       "event": {
         "type": "NDOF_BUTTON_ROLL_CCW",
@@ -7013,7 +7322,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 39,
+      "index": 35,
       "operator": "view3d.view_axis",
       "event": {
         "type": "NDOF_BUTTON_FRONT",
@@ -7035,7 +7344,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 40,
+      "index": 36,
       "operator": "view3d.view_axis",
       "event": {
         "type": "NDOF_BUTTON_BACK",
@@ -7057,7 +7366,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 41,
+      "index": 37,
       "operator": "view3d.view_axis",
       "event": {
         "type": "NDOF_BUTTON_LEFT",
@@ -7079,7 +7388,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 42,
+      "index": 38,
       "operator": "view3d.view_axis",
       "event": {
         "type": "NDOF_BUTTON_RIGHT",
@@ -7101,7 +7410,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 43,
+      "index": 39,
       "operator": "view3d.view_axis",
       "event": {
         "type": "NDOF_BUTTON_TOP",
@@ -7123,7 +7432,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 44,
+      "index": 40,
       "operator": "view3d.view_axis",
       "event": {
         "type": "NDOF_BUTTON_BOTTOM",
@@ -7145,7 +7454,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 45,
+      "index": 41,
       "operator": "view3d.view_axis",
       "event": {
         "type": "NDOF_BUTTON_FRONT",
@@ -7172,7 +7481,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 46,
+      "index": 42,
       "operator": "view3d.view_axis",
       "event": {
         "type": "NDOF_BUTTON_RIGHT",
@@ -7199,7 +7508,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 47,
+      "index": 43,
       "operator": "view3d.view_axis",
       "event": {
         "type": "NDOF_BUTTON_TOP",
@@ -7226,7 +7535,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 48,
+      "index": 44,
       "operator": "view3d.select",
       "event": {
         "type": "LEFTMOUSE",
@@ -7248,7 +7557,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 49,
+      "index": 45,
       "operator": "view3d.select",
       "event": {
         "type": "LEFTMOUSE",
@@ -7271,7 +7580,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 50,
+      "index": 46,
       "operator": "view3d.select",
       "event": {
         "type": "LEFTMOUSE",
@@ -7298,7 +7607,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 51,
+      "index": 47,
       "operator": "view3d.select",
       "event": {
         "type": "LEFTMOUSE",
@@ -7330,7 +7639,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 52,
+      "index": 48,
       "operator": "view3d.select",
       "event": {
         "type": "LEFTMOUSE",
@@ -7358,7 +7667,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 53,
+      "index": 49,
       "operator": "view3d.select",
       "event": {
         "type": "LEFTMOUSE",
@@ -7391,7 +7700,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 54,
+      "index": 50,
       "operator": "view3d.zoom_border",
       "event": {
         "type": "Z",
@@ -7406,7 +7715,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 55,
+      "index": 51,
       "operator": "view3d.copybuffer",
       "event": {
         "type": "C",
@@ -7422,7 +7731,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 56,
+      "index": 52,
       "operator": "view3d.pastebuffer",
       "event": {
         "type": "V",
@@ -7438,7 +7747,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 57,
+      "index": 53,
       "operator": "wm.call_menu_pie",
       "event": {
         "type": "X",
@@ -7461,7 +7770,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 58,
+      "index": 54,
       "operator": "transform.translate",
       "event": {
         "type": "LEFTMOUSE",
@@ -7476,7 +7785,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 59,
+      "index": 55,
       "operator": "wm.call_menu_pie",
       "event": {
         "type": "PERIOD",
@@ -7498,7 +7807,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 60,
+      "index": 56,
       "operator": "wm.call_menu_pie",
       "event": {
         "type": "COMMA",
@@ -7520,7 +7829,7 @@
         "space_type": "VIEW_3D",
         "region_type": "WINDOW"
       },
-      "index": 61,
+      "index": 57,
       "operator": "view3d.toggle_xray",
       "event": {
         "type": "X",
@@ -16486,6 +16795,115 @@
       "ownership": {
         "commands": [
           "view.frame_all"
+        ],
+        "reserved": [],
+        "meaning": "Physical ownership candidates; not command equivalence or GUI acceptance"
+      },
+      "status": "removed_by_current_preset_review_if_needed"
+    },
+    {
+      "map": "3D View",
+      "context": {
+        "space_type": "VIEW_3D",
+        "region_type": "WINDOW"
+      },
+      "operator": "view3d.view_camera",
+      "event": {
+        "type": "F4",
+        "value": "PRESS"
+      },
+      "properties": null,
+      "ownership": {
+        "commands": [
+          "view.menu_set_animation"
+        ],
+        "reserved": [],
+        "meaning": "Physical ownership candidates; not command equivalence or GUI acceptance"
+      },
+      "status": "removed_by_current_preset_review_if_needed"
+    },
+    {
+      "map": "3D View",
+      "context": {
+        "space_type": "VIEW_3D",
+        "region_type": "WINDOW"
+      },
+      "operator": "view3d.view_axis",
+      "event": {
+        "type": "F2",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "type",
+            "RIGHT"
+          ]
+        ]
+      },
+      "ownership": {
+        "commands": [
+          "view.menu_set_modeling"
+        ],
+        "reserved": [],
+        "meaning": "Physical ownership candidates; not command equivalence or GUI acceptance"
+      },
+      "status": "removed_by_current_preset_review_if_needed"
+    },
+    {
+      "map": "3D View",
+      "context": {
+        "space_type": "VIEW_3D",
+        "region_type": "WINDOW"
+      },
+      "operator": "view3d.view_axis",
+      "event": {
+        "type": "F3",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "type",
+            "TOP"
+          ]
+        ]
+      },
+      "ownership": {
+        "commands": [
+          "view.menu_set_rigging"
+        ],
+        "reserved": [],
+        "meaning": "Physical ownership candidates; not command equivalence or GUI acceptance"
+      },
+      "status": "removed_by_current_preset_review_if_needed"
+    },
+    {
+      "map": "3D View",
+      "context": {
+        "space_type": "VIEW_3D",
+        "region_type": "WINDOW"
+      },
+      "operator": "view3d.view_orbit",
+      "event": {
+        "type": "F5",
+        "value": "PRESS"
+      },
+      "properties": {
+        "properties": [
+          [
+            "angle",
+            3.1415927
+          ],
+          [
+            "type",
+            "ORBITRIGHT"
+          ]
+        ]
+      },
+      "ownership": {
+        "commands": [
+          "view.menu_set_fx"
         ],
         "reserved": [],
         "meaning": "Physical ownership candidates; not command equivalence or GUI acceptance"

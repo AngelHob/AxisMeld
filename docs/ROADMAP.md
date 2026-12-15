@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-15 · 手动切换菜单集
+
+[F2～F6](development/2026-12-15-menu-sets.md)手动切换五组视窗菜单，保留工作区、选择和原生菜单。继续核对紧凑标题栏与编辑器入口，未适配功能保留灰项。上版[原生菜单切换和折叠恢复验收](compatibility/2026-12-15-gesture-feedback-acceptance.md)记录基础版本的覆盖范围。
+
 ## 2026-12-15 · 视窗菜单、原生入口与交互
 
 [热盒中心和侧栏折叠](development/2026-12-15-gesture-feedback.md)与键位回归完成后，开始[工作区界面对齐](development/2026-12-15-viewport-menus.md)。默认按 Maya 习惯分组，原生菜单同窗可切回。保留 Blender 各编辑器、工作区与原有调用。后续按原生入口、模式与 Maya 对照逐项检查界面，不自动启动新功能适配。

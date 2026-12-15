@@ -23,7 +23,9 @@ if _API not in sys.modules:
     _spec.loader.exec_module(_package)
 elif Path(sys.modules[_API].__file__).resolve() != _package_path:
     raise RuntimeError('An input audit from another checkout is already loaded')
-from _axismeld_input_audit_api.commands import COMMANDS, RESERVED_KEYS, baseline_bindings, binding_events
+from _axismeld_input_audit_api.commands import (
+    COMMANDS, MENU_SET_COMMANDS, RESERVED_KEYS, baseline_bindings, binding_events,
+)
 from _axismeld_input_audit_api.keymap import (
     CONTEXT_TARGETS, addon_conflicts, generate_keymaps, modeling_keymap, overlaps, validate_global_bindings,
 )
@@ -88,7 +90,9 @@ def load_input_reference():
 
 def command_id(item):
     operator, _event, properties = item
-    return dict((properties or {}).get('properties', ())).get('command') if operator == 'axismeld.command' else None
+    if operator in {'axismeld.command', 'axismeld.menu_set'}:
+        return dict((properties or {}).get('properties', ())).get('command')
+    return None
 
 
 def event_signature(event):
@@ -141,6 +145,8 @@ def references_for(command, reference, input_reference):
 
 
 def interaction(command):
+    if command in MENU_SET_COMMANDS:
+        return 'PRESS in the 3D View selects a Maya menu set for this session. View and workspace stay unchanged.'
     if command in {'tool.select', 'transform.move', 'transform.rotate', 'transform.scale'}:
         return 'QWER press selects tool; held key + repeated LMB opens marking menu; owned release/cancel: G-03/G-04/G-07.'
     if command == 'hotbox.open':
@@ -181,16 +187,21 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
             if identifier:
                 observed.append((identifier, event_signature(item[1]), name))
                 details.append((identifier, event_signature(item[1]), record))
+                operator = 'axismeld.menu_set' if identifier in MENU_SET_COMMANDS else 'axismeld.command'
+                if item[0] != operator:
+                    errors.append(f'operator mismatch: {identifier} / {name} / {item[0]}')
                 if args != expected_contexts.get(name):
                     errors.append(f'context mismatch: {identifier} / {name}')
                 if item[2] != {'properties': [('command', identifier)]}:
                     errors.append(f'properties mismatch: {identifier} / {name}')
             elif item[0].startswith('axismeld.'):
                 auxiliary.append(record | {'status': 'axismeld_owned_auxiliary'})
-                if item[0] == 'axismeld.command':
+                if item[0] in {'axismeld.command', 'axismeld.menu_set'}:
                     errors.append(f'missing command property: {name}')
             elif name in AUDIT_MAPS or name.startswith('3D View Tool:'):
                 inherited.append(record | {'status': 'native_inherited_not_maya_verified'})
+                if name == '3D View' and any(overlaps(item[1], bindings[key]) for key in MENU_SET_COMMANDS):
+                    errors.append(f'menu set conflict: {input_label(item[1])} / {name} / {item[0]}')
     counts = Counter(observed)
     expected = set()
     for command, event in binding_events(bindings):

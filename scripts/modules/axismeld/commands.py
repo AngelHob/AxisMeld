@@ -11,6 +11,8 @@ from .object_modeling_hotbox import OBJECT_TOOLS, OBJECT_ACTION_COMMANDS
 from .modeling_registry import SPECS as MODELING_SPECS
 
 PRESET_NAME = 'AxisMeld_Maya_2026'
+_MENU_SET_KEYS = {'MODELING': 'F2', 'RIGGING': 'F3', 'ANIMATION': 'F4', 'FX': 'F5', 'RENDERING': 'F6'}
+MENU_SET_COMMANDS = MappingProxyType({'view.menu_set_' + key.lower(): key for key in _MENU_SET_KEYS})
 SOURCE_URL = ('https://help.autodesk.com/cloudhelp/2026/ENU/Maya-KeyboardShortcuts/files/'
               'GUID-30CACC9D-8FBE-4B85-8A8F-C5ADF32DDD4E.htm')
 
@@ -95,6 +97,9 @@ COMMANDS = MappingProxyType({command.id: command for command in (
     Command('view.dolly', 'Dolly', 'RIGHTMOUSE', alt=True),
     Command('view.wireframe', 'Wireframe', 'FOUR'),
     Command('view.shaded', 'Shaded', 'FIVE'),
+    *(Command(identifier, ('FX' if key == 'FX' else key.title()) + ' Menu Set', _MENU_SET_KEYS[key],
+              difference='Select the menu set for this session without changing the workspace or view.')
+      for identifier, key in MENU_SET_COMMANDS.items()),
     Command('hotbox.open', 'View Hotbox', 'SPACE',
             difference='Hold opens the main hotbox with configurable center mouse menus (Views by default); tap toggles single/quad view.'),
     Command('view.toggle_quad', 'Toggle Single / Quad View',
