@@ -1,5 +1,11 @@
 # Windows 构建、验证与交付
 
+## 2026-12-15 · 工具切换与 Maya 中文术语
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-switch-preview) · [验收记录](compatibility/2026-12-15-tool-switch-acceptance.md) · [源码与校验值](compatibility/2026-12-15-tool-switch-preview-snapshot.json)
+
+Windows x64 Release 重新编译。原生与 Python 源码对应同一提交。安装、打包、解压和匿名公开回读核对 6534 个发行文件、155 个指定资源和主程序 SHA-256。用独立的运行副本复测多切割、连续切换与修饰键。安装版和公开回读版分别从上版启动跨版本定时恢复检查。公开包沿用默认 Blender 键位，未写入个人偏好。
+
 ## 2026-12-15 · 视窗最大化与专注模式
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-panel-display-preview) · [验收记录](compatibility/2026-12-15-panel-display-acceptance.md) · [源码与校验值](compatibility/2026-12-15-panel-display-preview-snapshot.json)

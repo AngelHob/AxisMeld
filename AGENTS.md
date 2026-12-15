@@ -1,5 +1,13 @@
 # AxisMeld 开发接续
 
+## 2026-12-15 · 工具切换与 Maya 中文术语
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-switch-preview) · [验收记录](docs/compatibility/2026-12-15-tool-switch-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-tool-switch-preview-snapshot.json)
+
+- 快捷键切换工具时要统一考虑编辑确认、空操作退出、取消、撤销与持续按键。参见[工具切换](docs/development/2026-12-15-tool-switch.md)。按实际生效的键图和上下文处理。用户举的多切割是示例，其他操作也按同样的原则逐项核对。只在明确接入的原生操作中处理，避免全局补发 Enter。
+- 简中工具和菜单优先按 [Maya 2026.2 词条](docs/development/2026-12-15-maya-terms.md)核对。保留 Blender 原生菜单、翻译、数据名和其他语言。保留子对象仍为灰项。
+- 公开目录 475 项，当前 458 项，历史 17 项。人工已测标记 47 项，当前 45 项。当前待测 413 项，全表待测 428 项。本批新增 TK-01～12，自动化没有替用户勾选。
+
 ## 2026-12-15 · 视窗最大化与专注模式
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-panel-display-preview) · [验收记录](docs/compatibility/2026-12-15-panel-display-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-panel-display-preview-snapshot.json)

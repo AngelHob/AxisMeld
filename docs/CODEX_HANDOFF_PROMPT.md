@@ -5,11 +5,11 @@
 ```text
 请接续开发我的 AxisMeld 项目。默认用中文，结论优先，主动核实并完成有界任务。
 
-2026-12-15 最新 Windows 试用版 axismeld-2026.12.15-panel-display-preview 已交付。[下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-panel-display-preview)
-先读 docs/compatibility/2026-12-15-panel-display-acceptance.md、同目录快照与 docs/development/2026-12-15-windows-pilot.md。
-本版重编原生主程序。Shift＋空格最大化，Ctrl＋空格专注，原键退出。保留文字输入、资产架和所有 Blender 原生入口。修复同帧轻按误播放和专注重开标题栏。测试热盒移动须走 Modify → Transformation Tools → Move Tool。
-沿用四模式 Ctrl＋A 属性和条目切换、Ctrl＋Shift＋A 全选、Q 四向、停留、空白右键、W/E/R 工具侧栏、F2～F6 菜单集。保留菜单平铺和原生标题栏滚动。保留子级等未接入项仍灰显。
-公开目录 463 项，当前 446 项，历史 17 项。原有 47 项人工标记保留。当前待测 401 项、全表待测 416 项。PD-01～09 及此前未验收的交互仍待人工。默认 FBX 静态导入报索引诊断，Legacy 备用已通过简单样件，未修改导入算法。
+2026-12-15 最新 Windows 试用版 axismeld-2026.12.15-tool-switch-preview 已交付。[下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-switch-preview)
+先读 docs/compatibility/2026-12-15-tool-switch-acceptance.md、同目录快照与 docs/development/2026-12-15-tool-switch.md、2026-12-15-maya-terms.md。
+用户要求对齐工具操作逻辑。多切割属于其中一个例子。当前在对象和网格编辑的常用操作内按真实工具键切换，保留已编辑内容、取消空预览。继续核对工具族中的确认、撤销、专用输入和上下文优先级。仅键盘，鼠标点击工具栏不在本批范围。
+保留 Shift＋空格最大化、Ctrl＋空格专注、四模式 Ctrl＋A、Ctrl＋Shift＋A 全选、Q 四向、停留、空白右键、W/E/R 工具侧栏、F2～F6 菜单集。保留菜单平铺、标题栏横向滚动和原生入口。保留子对象等未接入项仍灰显。
+目录 475 项，当前 458 项，历史 17 项。保留 47 项人工标记。当前待测 413 项、全表待测 428 项。新增 TK-01～12 待人工验证。5.4 Alpha 先用项目副本。默认 FBX 静态导入有索引诊断，Legacy 备用通过上版简单样件，未修改导入算法。
 继续以 UI、交互和 Maya 2026 默认快捷键为优先；新增建模、Skin/Skeleton、UV 算法保持暂停。
 人工维护 tools/testing_site/catalog.json 为权威目录；禁止旧导出器覆盖当前编号和结果。
 前批属性导航、双语和 18px 记录按日期保留为历史；构建源码后允许另有文档提交，以快照 sourceCommit 为包身份。

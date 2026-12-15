@@ -8,6 +8,7 @@ import traceback
 
 import bpy
 import bmesh
+from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Quaternion
 
 ROOT = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
@@ -22,7 +23,9 @@ TOOLS = {'Q': 'select_box', 'W': 'move', 'E': 'rotate', 'R': 'scale', 'X': 'knif
 # real preset and the actual modal handlers, with no scripted confirmation.
 START = {'F13': 'transform.translate', 'F14': 'transform.rotate', 'F15': 'transform.resize',
          'F16': 'mesh.bevel', 'F17': 'mesh.inset', 'F18': 'mesh.extrude_region_move',
-         'F19': 'mesh.loopcut_slide', 'F20': 'transform.vert_slide', 'F21': 'transform.edge_slide'}
+         'F19': 'mesh.loopcut_slide', 'F20': 'transform.vert_slide', 'F21': 'transform.edge_slide',
+         'F22': 'transform.shrink_fatten', 'F23': 'transform.edge_crease', 'F24': 'transform.vert_crease',
+         'Shift+F13': 'transform.trackball'}
 
 
 def wait(frames=5):
@@ -51,7 +54,7 @@ def suite():
     assert bpy.utils.keyconfig_set(str(preset))
     km = wm.keyconfigs.addon.keymaps.new(name='3D View', space_type='VIEW_3D')
     for key, op in START.items():
-        kmi = km.keymap_items.new(op, key, 'PRESS')
+        kmi = km.keymap_items.new(op, key.removeprefix('Shift+'), 'PRESS', shift=key.startswith('Shift+'))
         if key == 'F19':
             kmi.properties.TRANSFORM_OT_edge_slide.release_confirm = False
 
@@ -84,7 +87,11 @@ def suite():
         bm = bmesh.from_edit_mesh(bpy.context.active_object.data)
         def position(v):
             return tuple(round(c, 5) for c in v.co)
-        return (sorted(position(v) for v in bm.verts),
+        def creases(seq, name):
+            layer = seq.layers.float.get(name)
+            return sorted(round(e[layer], 5) if layer else 0 for e in seq)
+        return (sorted(position(v) for v in bm.verts), creases(bm.edges, 'crease_edge'),
+                creases(bm.verts, 'crease_vert'),
                 sorted(sorted(map(position, edge.verts)) for edge in bm.edges),
                 sorted(sorted(map(position, face.verts)) for face in bm.faces))
 
@@ -96,7 +103,7 @@ def suite():
     def start(key, x=80, y=10):
         assert not owners(), owners()
         yield from move(x, y)
-        yield from tap(key)
+        yield from tap(key.removeprefix('Shift+'), shift=key.startswith('Shift+'))
         assert len(win.modal_operators) > 0, (key, current())
         print('BEGIN', key, START[key], current(), flush=True)
 
@@ -115,8 +122,55 @@ def suite():
         assert state() == before, (label, 'one undo did not restore', state(), before)
         print('PASS', label, '->', key, 'committed and undone once', flush=True)
 
+    def find_handle(tool):
+        center_2d = location_3d_to_region_2d(region, view, bpy.context.active_object.matrix_world.translation)
+        for radius in range(20, 155, 3):
+            # Look for an actual pickable axis in the live viewport, including at high DPI.
+            offset = round(radius * 0.7071) if tool == 'rotate' else radius
+            x = int(region.x + center_2d.x - center[0]) + offset
+            y = int(region.y + center_2d.y - center[1]) + (offset if tool == 'rotate' else 0)
+            yield from move(x, y)
+            with override():
+                if bpy.ops.axismeld.axis_select.poll():
+                    return
+        raise AssertionError(f'{tool}: no selectable manipulator handle')
+
+    def drag_switch(button, source, dest):
+        tool = TOOLS[source]
+        yield from tap(source)
+        assert current() == 'builtin.' + tool
+        before = checkpoint('switch from ' + tool)
+        yield from find_handle(tool)
+        if button == 'MIDDLEMOUSE':
+            yield from tap('LEFTMOUSE')
+            yield from move(xy[0] - center[0] + 176, xy[1] - center[1] + 78)
+        event(button)
+        yield from wait(2)
+        x, y = xy
+        for step in range(1, 10):
+            xy[:] = x + step * 9, y + step * 3
+            event('MOUSEMOVE', 'NOTHING')
+            yield
+        yield from wait()
+        preview = state()
+        assert preview != before, (button, tool, 'no preview')
+        yield from tap(dest)
+        assert current() == 'builtin.' + TOOLS[dest] and state() == preview, (button, tool, 'key')
+        event(button, 'RELEASE')
+        yield from wait()
+        assert current() == 'builtin.' + TOOLS[dest] and state() == preview, (button, tool, 'release')
+        yield from tap('Z', ctrl=True)
+        assert state() == before, (button, tool, 'undo')
+        print('PASS', button, tool, '->', dest, 'before release and undone once', flush=True)
+
     yield from wait(12)
-    for key, dest in [('F14', 'Q'), ('F13', 'R'), ('F15', 'W'), ('F13', 'E')]:
+    area.spaces.active.show_gizmo = True
+    for button in ('LEFTMOUSE', 'MIDDLEMOUSE'):
+        for source, dest in [('W', 'E'), ('E', 'R'), ('R', 'Q')]:
+            yield from drag_switch(button, source, dest)
+    area.spaces.active.show_gizmo = False
+    yield from wait()
+    for key, dest in [('Shift+F13', 'W'), ('F14', 'Q'), ('F13', 'R'), ('F15', 'W'), ('F13', 'E')]:
         label = 'object ' + START[key]
         before = checkpoint(label)
         yield from start(key)
@@ -227,6 +281,15 @@ def suite():
         yield from start(key, 85, 85)
         yield from move(27, 60)
         yield from finish(dest, before, 'slide ' + mode)
+    for key, mode, dest in [('F22', 'FACE', 'Q'), ('F23', 'EDGE', 'R'), ('F24', 'VERT', 'E')]:
+        with override():
+            bpy.ops.mesh.select_mode(type=mode)
+            bpy.ops.mesh.select_all(action='SELECT')
+        yield from wait()
+        before = checkpoint(START[key])
+        yield from start(key, 31, 10)
+        yield from move(180, 100)
+        yield from finish(dest, before, START[key])
     print('AXISMELD_TOOL_SWITCH_PASS', flush=True)
 
 

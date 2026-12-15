@@ -12,10 +12,11 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 ## 当前开发与接续（2026-12-15）
 
-[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-panel-display-preview) · [验收记录](docs/compatibility/2026-12-15-panel-display-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-panel-display-preview-snapshot.json) · [试用指南与键位速查](docs/development/2026-12-15-windows-pilot.md)
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-switch-preview) · [验收记录](docs/compatibility/2026-12-15-tool-switch-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-tool-switch-preview-snapshot.json) · [试用指南与键位速查](docs/development/2026-12-15-windows-pilot.md)
 
 最新功能位于 `axismeld/phase-2a`，尚未合入默认分支。完整解压预览包，运行 `blender.exe`，选择 AxisMeld Maya 2026 键位后在 3D 视窗试用。
 
+- [切换工具时保留编辑](docs/development/2026-12-15-tool-switch.md)。多切割落段、倒角、内插、变换和滑移等预览可直接按 Q、W、E、R 确认并切换。空切割和悬停选环不会添加几何。限对象和网格编辑的指定快捷键。工具及菜单按 [Maya 简体中文](docs/development/2026-12-15-maya-terms.md)核对。
 - 在 3D 视窗按 [Shift＋空格最大化或 Ctrl＋空格专注](docs/development/2026-12-15-panel-display.md)，原键还原。轻按空格切换单视图和四视图，长按打开热盒。保留原生资产架入口。
 - 本版采用 Blender 5.4 Alpha 基线。生产试用请保留旧版和原件，用项目副本核对。静态样件默认 FBX 导入有索引报错，备用 FBX (.fbx) (Legacy) 已通过同一样件复测。
 - 在对象、网格编辑、骨架编辑、姿态模式按 [Ctrl＋A](docs/development/2026-12-15-attribute-channel.md)，切换对象或骨骼属性与右侧“条目”变换栏。Ctrl＋Shift＋A 全选。没有可用属性编辑器时只打开条目，不拆分当前布局。

@@ -1,5 +1,11 @@
 # AxisMeld 当前问题与验收边界
 
+## 2026-12-15 · 工具切换与 Maya 中文术语
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-switch-preview) · [验收记录](compatibility/2026-12-15-tool-switch-acceptance.md) · [源码与校验值](compatibility/2026-12-15-tool-switch-preview-snapshot.json)
+
+本批已验证对象和网格编辑的常用键盘工具切换及连续撤销、重做。真实设备、第三方冲突、鼠标点工具栏和未覆盖的操作仍需单独核对。术语适配限 Maya 界面，Blender 原生区域保留原译名。使用[试用指南](development/2026-12-15-windows-pilot.md)在副本中复核 TK-01～12。沿用上版默认 FBX 导入的静态样件索引诊断，本批未改文件交换。
+
 ## 2026-12-15 · 视窗最大化与专注模式
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-panel-display-preview) · [验收记录](compatibility/2026-12-15-panel-display-acceptance.md) · [源码与校验值](compatibility/2026-12-15-panel-display-preview-snapshot.json)

@@ -1,0 +1,303 @@
+{
+  "status": "STATIC_PACKAGE_PASS",
+  "tag": "axismeld-2026.12.15-tool-switch-preview",
+  "sourceCommit": "ff72cf1a2be5b98fbac34f1445cd5dfab7e913a9",
+  "binarySha256": "eeacc4c7cf7c564c557a4419e5595ebd3d661af867482efcbcecd71ed83aa545",
+  "nativeSourceCommit": "ff72cf1a2be5b98fbac34f1445cd5dfab7e913a9",
+  "previousSourceCommit": "7bf2fd5e3b8aa78d56bddd66981ae8ecefdb87c8",
+  "upstreamCommit": "754ebe3c4b4e1402a159df6e1e58823cc93ef887",
+  "archiveBytes": 280195117,
+  "archiveSha256": "84a99716260a9dc8f8d27564188ba161003a3b698033c26542aabb84080a5523",
+  "manifestSha256": "916a15d83cdcde9f401357cfef2bcb5a6cad2143187baf868ee29c7dff7263c6",
+  "files": 6534,
+  "resources": 155,
+  "resourceFingerprint": "ff99004f846c613882fe64c856e9db23ea9544e4551e9cf6e4d954b004a45cf4",
+  "evidenceSha256": {
+    "build": "0eb216d862aca6d860e0f59643d1175eac4d35b627f1f3a3f88a396a9226fdaf",
+    "gui": "2c24d659002be59477e82bb2341f444542f5fb59e80a86ea62213e463e3ab955",
+    "nativeBuildLog": "ef5b1132877f5add5da792716165237a59a1a9974d8b427579764644baed1f7c",
+    "nativeInstallLog": "f2dea52d948748166c70927bf56f0376c12b2c0576d16ab9a62df912885e34a4",
+    "previousPackage": "dce22483248af02eb6e712ec0081cdc884dc499ebd65f4000b84c5597207670b",
+    "previousManifest": "64db10a2a11abedd693fc302d8637a12437ffb58f1e1901f833179710fc975b6"
+  },
+  "auditSha256": {
+    "candidate-static.json": "6313406f15307b0bc97a92cd94d9695778898ed87eec6b1a3639dd64e6a67e93",
+    "stage-static.json": "bcc22fde14cbd9c12e5586ff6395ad30f2ccac3ef38a7f12386cf7cdbe0c0894",
+    "extract-static.json": "8581b91cd6cd78090e643fd7f121ac1c3994e2aa19701714e82e0dc9fc971e0e"
+  },
+  "createdAt": "2026-12-15T07:02:10.063966+00:00",
+  "release": {
+    "status": "PUBLISHED",
+    "tag": "axismeld-2026.12.15-tool-switch-preview",
+    "sourceCommit": "ff72cf1a2be5b98fbac34f1445cd5dfab7e913a9",
+    "nativeSourceCommit": "ff72cf1a2be5b98fbac34f1445cd5dfab7e913a9",
+    "previousSourceCommit": "7bf2fd5e3b8aa78d56bddd66981ae8ecefdb87c8",
+    "url": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-tool-switch-preview",
+    "release_id": 482802661,
+    "assets": [
+      {
+        "name": "AxisMeld-2026.12.15-tool-switch-preview-windows-x64.zip",
+        "size": 280195117,
+        "digest": "sha256:84a99716260a9dc8f8d27564188ba161003a3b698033c26542aabb84080a5523",
+        "browser_download_url": "https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.15-tool-switch-preview/AxisMeld-2026.12.15-tool-switch-preview-windows-x64.zip"
+      },
+      {
+        "name": "AxisMeld-2026.12.15-tool-switch-preview-windows-x64.zip.sha256",
+        "size": 122,
+        "digest": "sha256:4474818312dc3cf7964c533ae7cff8a9ec13769a3fd8dafc21b1a3c6046c9a09",
+        "browser_download_url": "https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.15-tool-switch-preview/AxisMeld-2026.12.15-tool-switch-preview-windows-x64.zip.sha256"
+      }
+    ]
+  },
+  "buildInfo": false,
+  "pythonTests": {
+    "component_companion": 4,
+    "component_hotbox": 5,
+    "content_runtime": 5,
+    "context_entries": 4,
+    "context_modeling_hotbox": 12,
+    "creation_hotbox": 10,
+    "history_hotbox": 4,
+    "hotbox_appearance": 6,
+    "hotbox_catalog": 22,
+    "hotbox_geometry_fixture": 9,
+    "hotbox_runtime": 7,
+    "input": 26,
+    "input_audit": 24,
+    "maya_companion_alignment": 4,
+    "maya_hierarchy": 6,
+    "maya_menu_binding": 15,
+    "maya_reference_generator": 12,
+    "maya_root_catalog": 8,
+    "maya_snap_binding": 4,
+    "menubar_actions": 10,
+    "menubar_catalog": 13,
+    "menubar_integration": 7,
+    "menubar_native": 14,
+    "menubar_reference": 11,
+    "menubar_runtime": 14,
+    "menubar_ui": 29,
+    "modeling_cache": 3,
+    "modeling_content": 5,
+    "modeling_registry": 10,
+    "native_modeling_groups": 13,
+    "native_rigging": 17,
+    "object_modeling_composition": 9,
+    "object_modeling_hotbox": 11,
+    "rigging_catalog": 6,
+    "rigging_ui": 7,
+    "skin_weight_plan": 36,
+    "tool_content": 9,
+    "tool_hotbox": 7,
+    "translation_catalog": 8,
+    "workspace_menu_catalog": 14
+  },
+  "blenderRnaTests": {
+    "input": 14,
+    "input_diagnostics": 5,
+    "keymap_ui": 12
+  },
+  "factoryGuiSuites": [
+    "attribute-channel",
+    "context-entries",
+    "context-modeling",
+    "history-hotbox",
+    "hotbox-repost",
+    "knife-return",
+    "maya-content-state",
+    "panel-display",
+    "radial-dwell-release",
+    "release",
+    "temporary-snap",
+    "tool-sidebar",
+    "tool-switch",
+    "tools-modifiers",
+    "viewport-menu-keys"
+  ],
+  "extractedGuiSuites": [
+    "knife-return",
+    "tool-switch",
+    "tools-modifiers"
+  ],
+  "inputAudit": {
+    "checked": true,
+    "commands_with_default": 66,
+    "bindings_including_aliases": 68,
+    "base_maps": 281,
+    "generated_maps": 282,
+    "protected_maps_checked": 185,
+    "inherited_items": 564,
+    "removed_items": 53,
+    "owned_auxiliary_items": 7
+  },
+  "anonymousArchiveCheck": {
+    "status": "STATIC_RECHECK_PASS",
+    "smokeSuites": [
+      "knife-return",
+      "tool-switch",
+      "tools-modifiers"
+    ]
+  },
+  "website": {
+    "url": "https://angelhob.github.io/AxisMeld/",
+    "pagesCommit": "e879c014187c5a6866de0e3d7aaeb28b177a2df1",
+    "byteVerified": true,
+    "recordedAt": "2026-12-15T07:08:56.876063+00:00",
+    "browserChecks": 14,
+    "sha256": {
+      "index.html": "17a02e8ae5c540620de523a3dfeec4fa4198b2a57e10a3a681e363b48a509e76",
+      "app.mjs": "fcdb4c181ab724733fd0f7583d6f2e21c2e04131091dc4f3c01b82d1a7d4e5f9",
+      "styles.css": "368ced53879bbd113aaf1aae63cbd68a3cf22d5aa9c3aca501d5c939f245eb8d",
+      "catalog.json": "da1f2a632d6e4e648f944df8e1c64e7efcbe6f3fa8b2dcfcd2c269de7a507731",
+      "config.json": "74dcb2e4562a91003634275a87ae96d9bfa8455f2a02d2d8c33a092f8d371037",
+      "favicon.svg": "2cca7741a0dede35653d222677e15559e566c8dbab6882229ec6ab7b8f410737"
+    }
+  },
+  "manual": {
+    "total": 475,
+    "current": 458,
+    "history": 17,
+    "testedPreviously": 47,
+    "pendingCurrent": 413,
+    "pendingAll": 428,
+    "new": [
+      "TK-01..TK-12"
+    ]
+  },
+  "nativeMenuTrace": {
+    "mode_count": 22,
+    "header_menu_ids": 58,
+    "header_cases": 156,
+    "host_mode_paths": 14,
+    "original_draw_cases": 448,
+    "inactive_cases": 259,
+    "plain_workspace_headers": 546
+  },
+  "nativeTests": {
+    "ctestGroups": 4,
+    "checks": 152,
+    "extraWindows": [
+      "navigation",
+      "view-lock",
+      "manipulator"
+    ]
+  },
+  "switching": {
+    "modes": [
+      "OBJECT",
+      "EDIT_MESH"
+    ],
+    "input": "effective keyboard bindings in 3D View",
+    "continuousUndoRedo": 3,
+    "cases": {
+      "knife-return": [
+        "shortcut Knife -> select_box two quads and single Undo",
+        "K Knife -> move two quads and single Undo",
+        "hotbox Knife -> rotate two quads and single Undo",
+        "shortcut Knife -> scale two quads and single Undo",
+        "shortcut Knife -> poly_build two quads and single Undo",
+        "held Q ring, idle, single point, local undo and Esc leave no empty Undo",
+        "relative-angle R and native Enter",
+        "remapped and disabled Mesh Select shortcut",
+        "Blender preset retains native Knife ownership"
+      ],
+      "tool-switch": [
+        "object transform.rotate -> Q committed and undone once",
+        "object transform.translate -> R committed and undone once",
+        "object transform.resize -> W committed and undone once",
+        "object transform.translate -> E committed and undone once",
+        "continuous W -> E -> R -> Q and three isolated undo/redo steps",
+        "numeric translation -> Q committed and undone once",
+        "full expression retains letter input and Esc cancels",
+        "mesh mesh.bevel -> Q committed and undone once",
+        "mesh mesh.bevel -> E committed and undone once",
+        "mesh transform.translate -> W committed and undone once",
+        "mesh transform.resize -> R committed and undone once",
+        "face mesh.inset -> W committed and undone once",
+        "face mesh.inset -> X committed and undone once",
+        "face mesh.extrude_region_move -> Q committed and undone once",
+        "switching from ring hover creates no cut",
+        "loop cut and slide -> W committed and undone once",
+        "slide VERT -> E committed and undone once",
+        "slide EDGE -> Q committed and undone once"
+      ]
+    },
+    "extendedCases": [
+      "LEFTMOUSE move -> E before release and undone once",
+      "LEFTMOUSE rotate -> R before release and undone once",
+      "LEFTMOUSE scale -> Q before release and undone once",
+      "MIDDLEMOUSE move -> E before release and undone once",
+      "MIDDLEMOUSE rotate -> R before release and undone once",
+      "MIDDLEMOUSE scale -> Q before release and undone once",
+      "object transform.trackball -> W committed and undone once",
+      "transform.shrink_fatten -> Q committed and undone once",
+      "transform.edge_crease -> R committed and undone once",
+      "transform.vert_crease -> E committed and undone once"
+    ],
+    "extendedTestSha256": "d53756f7e4151256201283f3258d62c7c75a2dd4ab063ba653111140e2ae3b08"
+  },
+  "localization": {
+    "bilingualCases": 56,
+    "scales": [
+      1,
+      1.5
+    ],
+    "terms": 101,
+    "matched": 100,
+    "composite": "Snap Menu",
+    "referenceSha256": "6a34d11fe7fa54c44aa316d5fb34811d4bfeed1d037e42075c5943667248ee4b",
+    "checks": {
+      "status": "PASS",
+      "locales": [
+        "en_US",
+        "zh_HANS"
+      ],
+      "captions": 3804,
+      "unchangedTerms": 68,
+      "normalizedTechnicalTerms": {
+        "UVs": "UV",
+        "Nurbs": "NURBS"
+      },
+      "missing": [],
+      "englishRoundTrip": true,
+      "userDataProtected": true,
+      "mayaContextTerms": 101,
+      "interfaceAndTooltipFlags": true,
+      "registrationReload": true
+    }
+  },
+  "workflow": {
+    "installation": {
+      "previousBinarySha256": "571b486220c8a5f567c5c45e4cd6f1547970547cca021cca9f2de97b6dc858bd",
+      "mesh": [
+        103041,
+        102400
+      ],
+      "uvLayers": 2,
+      "linkedObjects": 24,
+      "undoRedo": true,
+      "backupRevision": 1,
+      "manualRevision": 2,
+      "recoveredRevision": 3,
+      "timerSeconds": 60.072,
+      "cleanPreset": "Blender",
+      "reportSha256": "28dee353fcfff3fc636847a2d47af25fd26c075a58770bd7b03910f1cff5e84e"
+    },
+    "publicCopy": {
+      "previousBinarySha256": "571b486220c8a5f567c5c45e4cd6f1547970547cca021cca9f2de97b6dc858bd",
+      "mesh": [
+        103041,
+        102400
+      ],
+      "uvLayers": 2,
+      "linkedObjects": 24,
+      "undoRedo": true,
+      "backupRevision": 1,
+      "manualRevision": 2,
+      "recoveredRevision": 3,
+      "timerSeconds": 60.222,
+      "cleanPreset": "Blender",
+      "reportSha256": "854ebdcdc1a874fd005a4e37b4adc4d4a587b6810e3f8edfb46ac55fa1796c23"
+    }
+  }
+}
