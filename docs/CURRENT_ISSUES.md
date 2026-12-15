@@ -1,5 +1,13 @@
 # AxisMeld 当前问题与验收边界
 
+## 2026-12-15 · F2～F6 与标题栏滚动
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-menu-sets-preview) · [验收记录](compatibility/2026-12-15-menu-sets-acceptance.md) · [源码与校验值](compatibility/2026-12-15-menu-sets-preview-snapshot.json)
+
+在编辑网格的窄视窗，F5 的九个平铺菜单可能使右端着色控件暂时位于可见范围之外。按用户决定保留平铺。在标题栏空隙用 Alt＋中键左拖可显示右端，右拖返回。实测单独中键无效，Ctrl＋滚轮可能改变经过的变换方向控件。保留原生行为。
+
+本版 Ctrl＋A 仍在对象、网格、骨架和姿态模式全选，Maya 2026.2 则切换属性编辑器和通道盒。对象和网格另有 Ctrl＋Shift＋A 全选。未把 Blender 侧栏与属性编辑器当作 Maya 的完整功能等价物。MS-01～07 和此前未验收的交互仍待人工。
+
 ## 2026-12-15 · 右侧工具面板与空白右键
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-empty-rmb-preview) · [验收记录](compatibility/2026-12-15-empty-rmb-acceptance.md) · [源码与校验值](compatibility/2026-12-15-empty-rmb-preview-snapshot.json)

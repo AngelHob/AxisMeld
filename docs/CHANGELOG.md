@@ -2,6 +2,7 @@
 
 ## 2026-12-15 · F2～F6 菜单集
 
+- [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-menu-sets-preview) · [验收记录](compatibility/2026-12-15-menu-sets-acceptance.md) · [源码与校验值](compatibility/2026-12-15-menu-sets-preview-snapshot.json)。按用户决定保留所有平铺菜单。标题栏空隙用 Alt＋中键左拖可显示右侧控件，右拖返回。公开下载版已复测。
 - [菜单集键位与操作](development/2026-12-15-menu-sets.md)按 Maya 2026.2 分别切换建模、绑定、动画、特效和渲染。仅在 AxisMeld Maya 2026 的 3D 视窗生效。按键切换不更换工作区或视角。右视、顶视、相机和反向观察保留原生菜单入口。
 - “视图 → 视窗菜单”可指定菜单集。选 Maya 恢复跟随当前工作区，选 Blender 走原生菜单。保留原来的全局栏、模式菜单和插件入口。较长的特效菜单可能需要横向滚动标题栏才能看到右端着色按钮。
 - [输入审计](compatibility/current-input-audit.md)共 63 个默认命令、65 次输入、187 张受保护键图。40 组 426 项 Python 检查、25 项 Blender 后台验证及 8 组窗口回归通过。未改变前版原生程序或新增算法。新增 MS-01～07，明确 VM-01 的跟随条件，原人工状态保留。

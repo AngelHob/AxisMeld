@@ -1,5 +1,11 @@
 # Windows 构建、验证与交付
 
+## 2026-12-15 · F2～F6 与标题栏滚动
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-menu-sets-preview) · [验收记录](compatibility/2026-12-15-menu-sets-acceptance.md) · [源码与校验值](compatibility/2026-12-15-menu-sets-preview-snapshot.json)
+
+七个安装脚本变化，复用上一版原生 EXE。快照分别记录 sourceCommit 和 nativeSourceCommit。匿名分段下载后比对完整 ZIP 与校验文件的 SHA256，解压复核 6533 个文件与 154 项指定资源。独立副本完成按键、菜单切换和侧栏复测。下方旧版编译说明按版本区分。
+
 ## 2026-12-15 · 右侧工具面板与空白右键
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-empty-rmb-preview) · [验收记录](compatibility/2026-12-15-empty-rmb-acceptance.md) · [源码与校验值](compatibility/2026-12-15-empty-rmb-preview-snapshot.json)

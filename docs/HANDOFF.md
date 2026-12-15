@@ -1,5 +1,11 @@
 # 新机器接续开发
 
+## 2026-12-15 · F2～F6 与标题栏滚动
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-menu-sets-preview) · [验收记录](compatibility/2026-12-15-menu-sets-acceptance.md) · [源码与校验值](compatibility/2026-12-15-menu-sets-preview-snapshot.json)
+
+发行源码为 `b80a968430334f353ce5764859a5402eb5fb9c9b`，`axismeld/phase-2a` 另有验收文档提交。F2～F6 切换五个菜单集，视图 → 视窗菜单可切回 Blender 或跟随工作区。保留所有 Blender 界面入口和原生滚动。仅做界面、交互和快捷键，未接入的功能继续灰显。MS-01～07 已加入测试页。Ctrl＋A 本版仍为全选。以下按历史版本查阅。
+
 ## 2026-12-15 · 右侧工具面板与空白右键
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-empty-rmb-preview) · [验收记录](compatibility/2026-12-15-empty-rmb-acceptance.md) · [源码与校验值](compatibility/2026-12-15-empty-rmb-preview-snapshot.json)

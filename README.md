@@ -12,10 +12,12 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 ## 当前开发与接续（2026-12-15）
 
-[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-empty-rmb-preview) · [验收记录](docs/compatibility/2026-12-15-empty-rmb-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-empty-rmb-preview-snapshot.json)
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-menu-sets-preview) · [验收记录](docs/compatibility/2026-12-15-menu-sets-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-menu-sets-preview-snapshot.json)
 
 最新功能位于 `axismeld/phase-2a`，尚未合入默认分支。完整解压预览包，运行 `blender.exe`，选择 AxisMeld Maya 2026 键位后在 3D 视窗试用。
 
+- 在 3D 视窗按 [F2～F6](docs/development/2026-12-15-menu-sets.md) 依次切到建模、绑定、动画、特效、渲染。打开“视图 → 视窗菜单”，选择 Blender 找回当前模式原菜单，或选择 Maya 恢复跟随工作区。
+- 所有菜单平铺。看不到右端着色控件时，将指针放到标题栏空隙，按住 Alt＋中键向左拖，反向拖回。
 - 按住 Q 与左键，向右套索、向左绘制选择、向上对称，向下进入选择子环。子环左上框选、左下清空。
 - W、E、R 与左键的菜单末行开关右侧工具面板，再次调用会恢复侧栏。快速划过目录可以直达下方列表，停留约 140 毫秒才展开子环。
 - 对象模式下取消选择，在空白处按住右键，向下松开全选。上方“完成工具”保留灰项。相机、灯光和其他编辑器的原生右键仍可用。

@@ -1,5 +1,11 @@
 # AxisMeld 开发接续
 
+## 2026-12-15 · F2～F6 与标题栏滚动
+
+[Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-menu-sets-preview) · [验收记录](docs/compatibility/2026-12-15-menu-sets-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-menu-sets-preview-snapshot.json)
+
+本版含前几批热盒、工具侧栏与视窗菜单调整。以本版验收和[菜单集设计](docs/development/2026-12-15-menu-sets.md)为准。用户保留所有平铺菜单，使用原生横向滚动。下方为历史交付记录。
+
 ## 2026-12-15 · 右侧工具面板与空白右键
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-empty-rmb-preview) · [验收记录](docs/compatibility/2026-12-15-empty-rmb-acceptance.md) · [源码与校验值](docs/compatibility/2026-12-15-empty-rmb-preview-snapshot.json)
