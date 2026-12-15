@@ -1,0 +1,134 @@
+{
+  "status": "STATIC_PACKAGE_PASS",
+  "tag": "axismeld-2026.12.15-radial-dwell-preview",
+  "sourceCommit": "9ab25724cf7a6a1a76bded65137a9d12f22beb33",
+  "binarySha256": "9b4ec0051838c845faa482a7907150bbd2b8dbf8be66d0f8855b35780b5609bf",
+  "nativeSourceCommit": "9ab25724cf7a6a1a76bded65137a9d12f22beb33",
+  "upstreamCommit": "754ebe3c4b4e1402a159df6e1e58823cc93ef887",
+  "archiveBytes": 280177924,
+  "archiveSha256": "f3b00b995043cfe818d16fb9a6d3b39a523c2bb0f4d7d67c773054b719ed3d42",
+  "manifestSha256": "d951ca88d47e404325360cad27c5cbec901a55d7dca1d23521c804bf1562a2da",
+  "files": 6533,
+  "resources": 154,
+  "resourceFingerprint": "796080474f06d522d6d816b2817f267495a2e65c8d76b788f56ffc6a2228e891",
+  "evidenceSha256": {
+    "build": "d8d946661a97b5184cfc64f7469ba59c9969c9e1bd61eff4b917dfc409e1c61d",
+    "gui": "79610e7960f138e61ce050f996ed59250b8613fa48e804d26226acb7ccb6cf3b"
+  },
+  "auditSha256": {
+    "candidate-static.json": "34a61f48375fbd59976a6decdf6080b7f3ba95d849e8fd4117b34e1692789e1d",
+    "stage-static.json": "37a59caca5a6934fbce09386914f716a3b717ed77c75459c7a073f61409003ce",
+    "extract-static.json": "ee5e1c60e1b4998db791dde3325296c2fadebbe0092627043a2ca9681166975d"
+  },
+  "createdAt": "2026-12-15T02:59:24.623770+00:00",
+  "release": {
+    "status": "PUBLISHED",
+    "tag": "axismeld-2026.12.15-radial-dwell-preview",
+    "sourceCommit": "9ab25724cf7a6a1a76bded65137a9d12f22beb33",
+    "url": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-radial-dwell-preview",
+    "release_id": 482612464,
+    "assets": [
+      {
+        "name": "AxisMeld-2026.12.15-radial-dwell-preview-windows-x64.zip",
+        "size": 280177924,
+        "digest": "sha256:f3b00b995043cfe818d16fb9a6d3b39a523c2bb0f4d7d67c773054b719ed3d42",
+        "browser_download_url": "https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.15-radial-dwell-preview/AxisMeld-2026.12.15-radial-dwell-preview-windows-x64.zip"
+      },
+      {
+        "name": "AxisMeld-2026.12.15-radial-dwell-preview-windows-x64.zip.sha256",
+        "size": 123,
+        "digest": "sha256:3cabb45b2162559a591cf922c23635a736e04966c48f65cb0d9aaa9b73bf25ec",
+        "browser_download_url": "https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.15-radial-dwell-preview/AxisMeld-2026.12.15-radial-dwell-preview-windows-x64.zip.sha256"
+      }
+    ]
+  },
+  "buildInfo": false,
+  "nativeTests": {
+    "icons": 4,
+    "model": 24,
+    "menu": 91,
+    "state": 24
+  },
+  "pythonTests": {
+    "component_companion": 4,
+    "component_hotbox": 4,
+    "content_runtime": 3,
+    "context_entries": 4,
+    "context_modeling_hotbox": 12,
+    "creation_hotbox": 10,
+    "history_hotbox": 4,
+    "hotbox_appearance": 6,
+    "hotbox_catalog": 22,
+    "hotbox_geometry_fixture": 9,
+    "hotbox_runtime": 7,
+    "input_audit": 15,
+    "maya_root_catalog": 8,
+    "modeling_content": 5,
+    "object_modeling_composition": 9,
+    "object_modeling_hotbox": 11,
+    "tool_content": 7,
+    "tool_hotbox": 6,
+    "translation_catalog": 5
+  },
+  "factoryGuiSuites": [
+    "radial-dwell",
+    "radial-dwell-release",
+    "tools",
+    "context-modeling",
+    "compact-companion",
+    "bilingual",
+    "hotbox-repost",
+    "icons",
+    "context-entries",
+    "tools-modifiers",
+    "release",
+    "history-hotbox",
+    "hotbox",
+    "fully-expanded"
+  ],
+  "additionalGuiSuites": [
+    "maya-companion",
+    "maya-content",
+    "maya-content-state"
+  ],
+  "anonymousArchiveCheck": {
+    "status": "STATIC_RECHECK_PASS",
+    "smokeSuites": [
+      "radial-dwell",
+      "radial-dwell-release",
+      "maya-content-state"
+    ],
+    "themeScale": 1.25,
+    "languages": [
+      "zh_HANS",
+      "en_US"
+    ]
+  },
+  "website": {
+    "url": "https://angelhob.github.io/AxisMeld/",
+    "pagesCommit": "d41094964523790783b850e346b0f2bafa2e3737",
+    "byteVerified": true,
+    "recordedAt": "2026-12-15T03:05:02.129766+00:00",
+    "browserChecks": 14,
+    "sha256": {
+      "index.html": "17a02e8ae5c540620de523a3dfeec4fa4198b2a57e10a3a681e363b48a509e76",
+      "app.mjs": "fcdb4c181ab724733fd0f7583d6f2e21c2e04131091dc4f3c01b82d1a7d4e5f9",
+      "styles.css": "368ced53879bbd113aaf1aae63cbd68a3cf22d5aa9c3aca501d5c939f245eb8d",
+      "catalog.json": "f20c6491361d9d107b5c09e6d372bc83291342d0293044b6382d8310943364a7",
+      "config.json": "f9a772fc350daf28a929f87954d6f3f27370a07c2a097e7d208de5562311c6f8",
+      "favicon.svg": "2cca7741a0dede35653d222677e15559e566c8dbab6882229ec6ab7b8f410737"
+    }
+  },
+  "manual": {
+    "total": 415,
+    "current": 400,
+    "history": 15,
+    "testedPreviously": 47,
+    "pendingCurrent": 353,
+    "pendingAll": 368,
+    "new": [
+      "RD-01..RD-07",
+      "Q-01..Q-03"
+    ]
+  }
+}

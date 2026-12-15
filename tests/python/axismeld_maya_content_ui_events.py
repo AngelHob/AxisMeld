@@ -74,50 +74,29 @@ def suite():
         rgb = pixels[:, :, :3]
         return (rgb[:, :, 1] > .24) & (rgb[:, :, 1] > np.maximum(rgb[:, :, 0], rgb[:, :, 2])*.45)
 
-    def companion_rect(pixels, exclude=None, minimum_height=58, min_width=None):
-            # Actual long colored row spans establish bounds; no list-layout constants
-            # or expected coordinates enter this measurement. Text-sized holes close,
-            # while the established radial inner gaps keep radial buttons separate.
-            rgb = pixels[:, :, :3]
-            colored = ((rgb[:, :, 0] > .3) & (rgb[:, :, 2] > .25)
-                       & (np.minimum(rgb[:, :, 0], rgb[:, :, 2]) > 2.2*rgb[:, :, 1]))
-            if exclude is not None:
-                xa,ya,xb,yb = map(int,exclude)
-                colored[max(0,ya-3):yb+3,max(0,xa-3):xb+3] = False
-            minimum_width = (min_width if min_width is not None else (100 if exclude is not None else 150))*scale
-            groups = {}
-            for y in range(region.y+3, region.y+region.height-3):
-                xs = np.flatnonzero(colored[y, region.x+2:region.x+region.width-2])+region.x+2
-                if len(xs) < minimum_width-10*scale:
-                    continue
-                cuts = np.flatnonzero(np.diff(xs) > 28*scale)+1
-                for span in np.split(xs, cuts):
-                    if len(span) and span[-1]-span[0] > minimum_width:
-                        key = (round(int(span[0])/(4*scale)), round(int(span[-1])/(4*scale)))
-                        groups.setdefault(key, []).append((int(span[0]), int(span[-1]), y))
-            candidates = []
-            for rows in groups.values():
-                ys = [row[2] for row in rows]
-                if max(ys)-min(ys) > minimum_height*scale and len(ys) > min(25, minimum_height*.4)*scale:
-                    candidates.append((min(row[0] for row in rows), min(ys),
-                                       max(row[1] for row in rows)+1, max(ys)+1))
-            check(candidates, 'no independently observed companion rectangle')
-            rect=max(candidates, key=lambda r: (r[2]-r[0])*(r[3]-r[1]))
-            # A touching parent button can merge the top row's horizontal
-            # span. Follow the observed list's solid right interior vertically
-            # to retain those rows, independently of labels and row counts.
-            xa,ya,xb,yb=rect
-            column=np.any(colored[:,int(xb-4*scale):int(xb-2*scale)],axis=1)
-            while ya>region.y and column[ya-1]:ya-=1
-            while yb<region.y+region.height and column[yb]:yb+=1
-            return xa,ya,xb,yb
+    def companion_rect(pixels, exclude=None, minimum_height=58, min_width=100):
+        # Follow the observed backdrop around text and icons. Compact rows may
+        # have no long unbroken horizontal spans between their glyphs.
+        mask=menu_background_mask(pixels)
+        if exclude is not None:
+            xa,ya,xb,yb=map(int,exclude)
+            mask[ya:yb,xa:xb]=False
+        candidates=observed_menu_rectangles(mask,min_width*scale,minimum_height*scale)
+        check(candidates, 'no independently observed companion rectangle')
+        return max(candidates,key=lambda r:(r[2]-r[0])*(r[3]-r[1]))
+
+    # Companion columns and their children use 18px rows, with 4.5px
+    # separators. The Space controls list and radial buttons stay at 24px.
+    companion_factor=18/24
+    def menu_units(compact):
+        return scale*(companion_factor if compact else 1)
 
     templates={}
     template_baselines={}
-    def template(label):
-        key=(scale,label)
+    def template(label,compact=False):
+        key=(scale,label,compact)
         if key not in templates:
-            blf.size(0,bpy.context.preferences.ui_styles[0].widget.points*scale)
+            blf.size(0,bpy.context.preferences.ui_styles[0].widget.points*menu_units(compact))
             blf.color(0,1,1,1,1)
             blf.position(0,4,10*scale,0)
             canvas=imbuf.new((int(420*scale),int(40*scale)))
@@ -137,14 +116,14 @@ def suite():
                 bpy.data.images.remove(picture)
         return templates[key]
 
-    def locate(pixels,rect,label,required=True,native=False):
+    def locate(pixels,rect,label,required=True,native=False,compact=False):
         # Font-only template matching locates actual rendered text, including
         # complete long labels. FFT correlation keeps many menu rows bounded.
         x0,y0,x1,y1=map(int,rect)
         x0=max(0,x0+2); y0=max(0,y0+2)
         ink=(np.min(pixels[y0:y1-1,x0:x1-1,:3],axis=2)>.55 if native
              else foreground(pixels[y0:y1-1,x0:x1-1]))
-        glyph=template(label)
+        glyph=template(label,compact)
         gh,gw=glyph.shape
         check(ink.shape[0]>=gh and ink.shape[1]>=gw,'observed box cannot contain '+label)
         shape=(ink.shape[0]+gh-1,ink.shape[1]+gw-1)
@@ -242,20 +221,19 @@ def suite():
               'actual screenshot did not expose all eight radial button rectangles: '+repr(found))
         return found
 
-    glyph_template=template
-
-    def rendered_rows(pixels, rect, labels):
+    def rendered_rows(pixels, rect, labels, compact):
+        units=menu_units(compact)
         x0, y0, x1, y1 = map(int, rect)
         # Exclude independent Options/arrow cell. Left margin is only for
         # discarding the native backdrop border, not prescribing text origin.
-        ink = foreground(pixels[y0:y1, x0+4:x1-int(26*scale)])
+        ink = foreground(pixels[y0:y1, x0+4:x1-int(26*units)])
         # Keep thin descender rows (e.g. 2x Pipe's p). Three-pixel occupancy
         # cut away five real glyph rows and falsely resembled Prism.
-        occupied = np.flatnonzero(np.sum(ink, axis=1) >= scale)
-        bands = np.split(occupied, np.flatnonzero(np.diff(occupied)>2*scale)+1)
+        occupied = np.flatnonzero(np.sum(ink, axis=1) >= units)
+        bands = np.split(occupied, np.flatnonzero(np.diff(occupied)>2*units)+1)
         matches = []
         for band in bands:
-            if len(band) < 3*scale:
+            if len(band) < 3*units:
                 continue
             low, high = int(band[0]), int(band[-1])+1
             sample = ink[low:high]
@@ -268,17 +246,17 @@ def suite():
             # icon slots. Semantic icons are 16px in a 20px slot; checkbox/radio
             # adds another slot. Neither icon is part of the label template.
             columns = np.flatnonzero(np.any(sample, axis=0))
-            for text_start in label_prefix_starts(columns, scale)[1:]:
+            for text_start in label_prefix_starts(columns, units)[1:]:
                 suffix = sample[:,text_start:]
                 sy,sx = np.nonzero(suffix)
                 if len(sx):
                     samples.append(suffix[sy.min():sy.max()+1,sx.min():sx.max()+1])
             scores = []
             for label in labels:
-                target = glyph_template(label)
+                target = template(label,compact)
                 best = 0
                 for candidate in samples:
-                    if abs(target.shape[1]-candidate.shape[1]) > 6*scale:
+                    if abs(target.shape[1]-candidate.shape[1]) > 6*units:
                         continue
                     for dy in range(-2, 3):
                         for dx in range(-2, 3):
@@ -297,10 +275,11 @@ def suite():
                 if score >= .58:
                     # Measure the font baseline, not the union of icon and text
                     # ink: descenders and gear glyphs have different heights.
-                    glyph_match=locate(pixels,(x0,max(y0,y0+low-8*scale),x1,min(y1,y0+high+8*scale)),label,required=False)
+                    search=(x0,max(y0,y0+low-8*units),x1,min(y1,y0+high+8*units))
+                    glyph_match=locate(pixels,search,label,required=False,compact=compact)
                     if glyph_match is not None:
                         bounds,score=glyph_match
-                        cy=bounds[1]-template_baselines[(scale,label)]+4*scale
+                        cy=bounds[1]-template_baselines[(scale,label,compact)]+4*units
                         matches.append((label,(x0+x1)/2,cy,score))
         return sorted(matches, key=lambda item: -item[2])
 
@@ -336,7 +315,7 @@ def suite():
         initial=companion_rect(picture)
     except AssertionError:
         raise AssertionError('Vertex Shift+RMB lacks the required simultaneous Maya9-row companion')
-    check(locate(picture,initial,'Crease Tool',required=False),
+    check(locate(picture,initial,'Crease Tool',required=False,compact=True),
           'Vertex companion lacks independently rendered Crease Tool')
     yield from cancel()
     from axismeld import hotbox_runtime
@@ -360,7 +339,7 @@ def suite():
                'UV Sets','Color Sets','Time Editor','|','Scene Assembly','|','Material Attributes...','|',
                'Assign New Material','Assign Favorite Material','Assign Existing Material')
     TOOLS={
-        'Q':('Automatic Camera-Based Selection',),
+        'Q':('Selection Constraints','Transform Constraints'),
         'W':('Selection Constraints','Transform Constraints','|','Shift Extrude','Shift Duplicate','|',
              'Preserve UVs','Preserve Children','Tweak Mode','Update Triad','|','Move Options'),
         'E':('Selection Constraints','Transform Constraints','|','Shift Extrude','Shift Duplicate','|',
@@ -423,38 +402,45 @@ def suite():
 
     def browse(kind,expected,tag,stop=None):
         yield from settle(1)
+        compact=kind!='SPACE'
+        units=menu_units(compact)
         labels=all_labels(expected)
         separator_after={expected[i-1].removesuffix(' +O') for i,x in enumerate(expected) if x=='|' and i>0}
         options={x.removesuffix(' +O') for x in expected if x.endswith(' +O')}
         picture=capture(tag+'-complete')
-        rectangles=observed_menu_rectangles(menu_background_mask(picture),150*scale,58*scale)
+        # Q has only two companion rows. Distinguish those from single radial
+        # buttons without accepting the taller Space center as a menu column.
+        min_height=(27 if compact else 58)*scale
+        rectangles=observed_menu_rectangles(menu_background_mask(picture),150*units,min_height)
         check(rectangles,'no independently observed complete menu columns '+tag)
         sequence=[];total_height=0;last_result=None;stop_result=None
         for column,rect in enumerate(rectangles):
-            rows=rendered_rows(picture,rect,labels)
+            rows=rendered_rows(picture,rect,labels,compact)
             check(rows,'no full labels recognized in column '+repr((tag,column,rect)))
             sequence.extend(row[0] for row in rows)
             total_height+=rect[3]-rect[1]
             for a,b in zip(rows,rows[1:]):
                 check(labels.index(b[0])==labels.index(a[0])+1,
                       'actual column skipped or reordered label '+repr((tag,a,b)))
-                wanted=30 if a[0] in separator_after else 24
-                check(abs((a[2]-b[2])/scale-wanted)<=2,
-                      'actual24/6 menu pitch changed '+repr((tag,a,b)))
+                wanted=(30 if a[0] in separator_after else 24)*units
+                check(abs((a[2]-b[2])-wanted)<=2*units,
+                      'actual menu pitch changed '+repr((tag,a,b)))
             for row in rows:
                 if row[0] in options:
-                    cy=row[2];mask=picture[int(cy-9*scale):int(cy+9*scale),int(rect[2]-24*scale):int(rect[2]-2*scale),1]>.18
+                    cy=row[2];mask=picture[int(cy-9*units):int(cy+9*units),int(rect[2]-24*units):int(rect[2]-2*units),1]>.18
                     yy,xx=np.nonzero(mask)
-                    check(len(xx)>8*scale*scale and xx.max()-xx.min()>=8*scale,'missing Options glyph '+row[0])
+                    check(len(xx)>8*units*units and xx.max()-xx.min()>=8*units,'missing Options glyph '+row[0])
                 if row[0]==stop: stop_result=(picture,rect,row)
             print('CONTENT_ROWS',tag,'column',column,[(r[0],round(r[2],1)) for r in rows],flush=True)
             last_result=(picture,rect,rows)
         check(sequence==labels,'actual complete menu order/multiplicity mismatch '+repr((tag,sequence,labels)))
-        # Separator rows at column breaks have no adjacent baseline pair. Total
-        # observed backdrop height retains that 6px coverage instead of skipping it.
-        expected_height=24*len(labels)+6*expected.count('|')
-        check(abs(total_height/scale-expected_height)<=2*len(rectangles),
-              'actual complete24/6 total height changed '+repr((tag,total_height/scale,expected_height)))
+        # Include separators at column breaks. The magenta fill excludes the
+        # native 1px top and bottom outlines, even on compact menus. Allow one
+        # device pixel per column for rounding fractional separator heights.
+        expected_height=(24*len(labels)+6*expected.count('|'))*units
+        observed_height=total_height+2*scale*len(rectangles)
+        check(abs(observed_height-expected_height)<=len(rectangles),
+              'actual complete menu height changed '+repr((tag,observed_height,expected_height)))
         if stop is not None:
             check(stop_result is not None,'requested row not displayed '+stop)
             return stop_result
@@ -485,21 +471,23 @@ def suite():
         yield from settle(8)
         return rect
 
-    def child_labels(parent,labels,tag):
+    def child_labels(parent,labels,tag,compact=True):
+        units=menu_units(compact)
         picture=capture(tag)
         rect=companion_rect(picture,exclude=parent,minimum_height=30,min_width=55)
-        rows=rendered_rows(picture,rect,labels)
+        rows=rendered_rows(picture,rect,labels,compact)
         check(len(rows)==len(labels),'actual child row count differs '+repr((tag,rows)))
-        texts=[locate(picture,(rect[0],row[2]-12*scale,rect[2],row[2]+12*scale),label)[0]
+        texts=[locate(picture,(rect[0],row[2]-12*units,rect[2],row[2]+12*units),label,compact=compact)[0]
                for label,row in zip(labels,rows)]
         check([t[1] for t in texts]==sorted([t[1] for t in texts],reverse=True),
               'actual child labels are not in specified order '+tag)
         return picture,rect,texts
 
-    def checkbox_pixels(picture,text,tag):
+    def checkbox_pixels(picture,text,tag,compact=True):
+        units=menu_units(compact)
         x,y,x1,y1=text;cy=(y+y1)/2
-        mask=picture[int(cy-8*scale):int(cy+8*scale),int(x-44*scale):int(x-23*scale),1]>.18
-        check(np.count_nonzero(mask)>=8*scale*scale,'missing actual separate state glyph '+tag)
+        mask=picture[int(cy-8*units):int(cy+8*units),int(x-44*units):int(x-23*units),1]>.18
+        check(np.count_nonzero(mask)>=8*units*units,'missing actual separate state glyph '+tag)
         return mask
 
     def escape(kind):
@@ -521,17 +509,19 @@ def suite():
             setup();configure();yield from settle(5)
             before=state()
             # All ordinary constraint children; actual state slots remain separate from semantic icons.
-            for key,parent,labels in (
-                ('W','Selection Constraints',('Off','Angle','Border','Edge Loop','Edge Ring','Shell','UV Edge Loop')),
-                ('W','Transform Constraints',('Off','Edge Slide','Surface Slide','Along Normals')),
-                ('E','Rotate Center',('Default','Object','Manip','Selection')),
-                ('R','Scale Center',('Default','Object','Manip'))):
-                yield from begin(key)
-                rect=yield from hover_row(key,TOOLS[key],parent,'state-'+str(scale)+'-'+parent)
-                picture,child,texts=child_labels(rect,labels,'state-'+str(scale)+'-'+parent+'-child')
-                for label,text in zip(labels,texts):checkbox_pixels(picture,text,parent+' '+label)
-                yield from escape(key)
-                check(state()==before,'disabled constraint hover mutated scene')
+            for keys,parent,labels in (
+                (('Q','W'),'Selection Constraints',('Off','Angle','Border','Edge Loop','Edge Ring','Shell','UV Edge Loop')),
+                (('Q','W'),'Transform Constraints',('Off','Edge Slide','Surface Slide','Along Normals')),
+                (('E',),'Rotate Center',('Default','Object','Manip','Selection')),
+                (('R',),'Scale Center',('Default','Object','Manip'))):
+                for key in keys:
+                    tag=f'state-{scale}-{key}-{parent}'
+                    yield from begin(key)
+                    rect=yield from hover_row(key,TOOLS[key],parent,tag)
+                    picture,child,texts=child_labels(rect,labels,tag+'-child')
+                    for label,text in zip(labels,texts):checkbox_pixels(picture,text,parent+' '+label)
+                    yield from escape(key)
+                    check(state()==before,'disabled constraint hover mutated scene '+tag)
             # Component UV directory is an ordinary two-item list, not a new radial.
             yield from begin('component');picture=capture('state-uv-parent-'+str(scale))
             ring=radial_rectangles(picture,{'N','NE','E','SE','S','SW','W'})
@@ -547,7 +537,7 @@ def suite():
             r=radial_rectangles(picture)['S']
             event('MOUSEMOVE','NOTHING',((r[0]+r[2])/2,(r[1]+r[3])/2));yield from settle(9)
             picture=capture('state-shared-select-child-'+str(scale))
-            text,_=locate(picture,whole,'Automatic Camera-Based Selection')
+            text,_=locate(picture,whole,'Automatic Camera-Based Selection',compact=True)
             checkbox_pixels(picture,text,'shared Select automatic')
             locate(picture,whole,'Preselection Highlight');locate(picture,whole,'Highlight Nearest Component')
             yield from escape('W');check(state()==before,'shared Select hover changed scene')
@@ -560,10 +550,10 @@ def suite():
                                   ('Window Options',('Show Main Menubar','Show Pane Menubars'))):
                 yield from begin('SPACE')
                 rect=yield from hover_row('SPACE',controls,parent,'state-control-'+str(scale)+'-'+parent)
-                picture,child,texts=child_labels(rect,labels,'state-control-'+str(scale)+'-'+parent+'-child')
+                picture,child,texts=child_labels(rect,labels,'state-control-'+str(scale)+'-'+parent+'-child',compact=False)
                 for label,text in zip(labels,texts):
                     if label not in ('Modeling Only','Zones and Menu Rows','Zones Only','Center Zone Only'):
-                        checkbox_pixels(picture,text,label)
+                        checkbox_pixels(picture,text,label,compact=False)
                 yield from escape('SPACE')
             configure();check(state()==before,'Controls content mutated scene')
         bpy.context.preferences.view.ui_scale=1.0;yield from settle(8)
@@ -571,7 +561,7 @@ def suite():
         # Options release cannot launch its main Crease action or change selection.
         setup();configure();yield from settle(5);before=state();yield from begin('vertex')
         picture,rect,row=yield from browse('vertex',MODEL['vertex'],'state-disabled-options',stop='Crease Tool')
-        event('MOUSEMOVE','NOTHING',(rect[2]-12*scale,row[2]),shift=True);yield from settle(3)
+        event('MOUSEMOVE','NOTHING',(rect[2]-12*menu_units(True),row[2]),shift=True);yield from settle(3)
         yield from finish('vertex',False);check(state()==before,'disabled Options executed main action')
         # Actual component operation and one Undo, independent mesh observer.
         setup('face');yield from settle(5)
@@ -598,7 +588,7 @@ def suite():
         expected=tuple('PointerB...' if x=='AuditMesh...' else x for x in COMPONENT)
         before=state();yield from begin('component',point)
         picture=capture('state-pointer-title');rect=companion_rect(picture)
-        locate(picture,rect,'PointerB...');yield from finish('component')
+        locate(picture,rect,'PointerB...',compact=True);yield from finish('component')
         check(state()==before,'pointer title/open/cancel selected the target')
         yield from begin('component',point)
         picture,rect,row=yield from browse('component',expected,'state-pointer-invert',stop='Invert Selection')
@@ -651,7 +641,7 @@ def suite():
                 'edge':dict(N='Merge/Collapse Edges',NE='Flip/Spin Edge',E='Bevel Edge',S='Extrude Edge',SW='Delete Edge',SE='Soften/Harden Edges',W='Multi-Cut',NW='Paint Select Edges'),
                 'face':dict(N='Merge Faces To Center',NE='Poke Face',E='Bevel Face',S='Extrude Face',SW='Wedge Face',SE='Face Normals',W='Multi-Cut',NW='Paint Select Faces')}
             labels_by_domain.update({
-                'Q':dict(N='Symmetry',NW='Marquee',NE='Drag',W='Paint Select',E='Camera-Based Selection',SW='Lasso',SE='Clear Selection',S='Select'),
+                'Q':dict(N='Symmetry',W='Paint Select',E='Lasso',S='Select'),
                 'W':dict(N='Symmetry',NW='Object',NE='Component',W='World',E='Snap',SW='Axis',SE='Keep Spacing',S='Select'),
                 'E':dict(N='Symmetry',NW='Object',NE='Component',W='World',E='Gimbal',SW='Custom',SE='Discrete Rotate',S='Select'),
                 'R':dict(N='Symmetry',NW='Object',NE='Component',W='World',E='Snap Scale',SW='Axis',SE='Relative',S='Select'),
@@ -659,9 +649,7 @@ def suite():
             def matches(direction,r):
                 text=labels_by_domain[kind][direction];gh,gw=template(text).shape
                 return r[2]-r[0]-4>=gw and r[3]-r[1]-4>=gh and locate(picture,r,text,required=False) is not None
-            actual=labelled_radial_rectangles(picture,scale,
-                {'N','NE','E','SE','S','SW','W'} if kind=='component' else
-                {'N','NE','E','SE','S','SW','W','NW'},matches)['rects']
+            actual=labelled_radial_rectangles(picture,scale,set(labels_by_domain[kind]),matches)['rects']
             # Include the separately drawn Options cell in each actual button
             # group before comparing its inner edge against Views.
             cells=observed_menu_rectangles(menu_background_mask(picture),10*scale,13*scale)
@@ -673,8 +661,10 @@ def suite():
                 if adjacent:actual[direction]=(r[0],r[1],adjacent[0][2],r[3])
             check_edges(actual,base,kind)
             if kind=='Q':
-                label,_=locate(picture,(region.x,region.y,region.x+region.width,region.y+region.height),'Automatic Camera-Based Selection')
-                check(label[3]<min(r[1] for r in actual.values()),'Q companion must be below actual ring')
+                bounds=(region.x,region.y,region.x+region.width,region.y+region.height)
+                first,second=(locate(picture,bounds,label,compact=True)[0] for label in TOOLS['Q'])
+                check(second[3]<first[1] and first[3]<min(r[1] for r in actual.values()),
+                      'Q constraints must be in order below the ring')
             elif requested_scale==1.0 or kind=='face':
                 yield from browse(kind,MODEL.get(kind,COMPONENT if kind=='component' else TOOLS.get(kind)),
                                   'content-'+str(requested_scale)+'-'+kind)

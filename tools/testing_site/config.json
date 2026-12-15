@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "projectName": "AxisMeld",
-  "buildId": "axismeld-2026.10.29-custom-property-preview",
+  "buildId": "axismeld-2026.12.15-radial-dwell-preview",
   "repoUrl": "https://github.com/AngelHob/AxisMeld",
-  "releaseUrl": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.10.29-custom-property-preview",
+  "releaseUrl": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-radial-dwell-preview",
   "sourceBranch": "axismeld/phase-2a",
   "feedback": {
     "mode": "github",

@@ -21,6 +21,12 @@ artifacts=Path(os.environ.get('AXISMELD_TEST_ARTIFACTS',root))
 bpy.context.preferences.use_preferences_save=False
 bpy.context.preferences.view.show_splash=False
 
+# Companion rows and their own cascades are locally scaled. All directional
+# buttons, their Options and ordinary menus retain native UI dimensions.
+ROW = 18.0
+SEPARATOR = 4.5
+COMPANION = ROW / 24.0
+
 def check(value,message):
     if not value:
         raise AssertionError(message)
@@ -86,7 +92,7 @@ def suite():
             if exclude is not None:
                 xa,ya,xb,yb = map(int,exclude)
                 colored[max(0,ya-3):yb+3,max(0,xa-3):xb+3] = False
-            minimum_width = (100 if exclude is not None else 150)*scale
+            minimum_width = (100 if exclude is not None else 150)*scale*COMPANION
             groups = {}
             for y in range(3,pixels.shape[0]-3):
                 xs = np.flatnonzero(colored[y,2:pixels.shape[1]-2])+2
@@ -107,10 +113,11 @@ def suite():
             return max(candidates, key=lambda r: (r[2]-r[0])*(r[3]-r[1]))
 
     templates={}
-    def template(label):
-        key=(scale,label)
+    def template(label, factor=1):
+        blf.disable(0,blf.WORD_WRAP)
+        blf.size(0,bpy.context.preferences.ui_styles[0].widget.points*scale*factor)
+        key=(scale,factor,label)
         if key not in templates:
-            blf.size(0,bpy.context.preferences.ui_styles[0].widget.points*scale)
             blf.color(0,1,1,1,1)
             blf.position(0,4,10*scale,0)
             canvas=imbuf.new((int(420*scale),int(40*scale)))
@@ -129,14 +136,14 @@ def suite():
                 bpy.data.images.remove(picture)
         return templates[key]
 
-    def locate(pixels,rect,label,required=True,native=False):
+    def locate(pixels,rect,label,required=True,native=False,factor=1):
         # Font-only template matching locates actual rendered text, including
         # complete long labels. FFT correlation keeps many menu rows bounded.
         x0,y0,x1,y1=map(int,rect)
         x0=max(0,x0+2); y0=max(0,y0+2)
         ink=(np.min(pixels[y0:y1-1,x0:x1-1,:3],axis=2)>.55 if native
              else foreground(pixels[y0:y1-1,x0:x1-1]))
-        glyph=template(label)
+        glyph=template(label,factor)
         gh,gw=glyph.shape
         check(ink.shape[0]>=gh and ink.shape[1]>=gw,'observed box cannot contain '+label)
         shape=(ink.shape[0]+gh-1,ink.shape[1]+gw-1)
@@ -251,20 +258,19 @@ def suite():
               'actual screenshot did not expose all eight radial button rectangles: '+repr(found))
         return found
 
-    glyph_template=template
-
     def rendered_rows(pixels, rect, labels):
         x0, y0, x1, y1 = map(int, rect)
+        units = scale * COMPANION
         # Exclude independent Options/arrow cell. Left margin is only for
         # discarding the native backdrop border, not prescribing text origin.
-        ink = foreground(pixels[y0:y1, x0+4:x1-int(26*scale)])
+        ink = foreground(pixels[y0:y1, x0+4:x1-int(26*units)])
         # Keep thin descender rows (e.g. 2x Pipe's p). Three-pixel occupancy
         # cut away five real glyph rows and falsely resembled Prism.
-        occupied = np.flatnonzero(np.sum(ink, axis=1) >= scale)
-        bands = np.split(occupied, np.flatnonzero(np.diff(occupied)>2*scale)+1)
+        occupied = np.flatnonzero(np.sum(ink, axis=1) >= units)
+        bands = np.split(occupied, np.flatnonzero(np.diff(occupied)>2*units)+1)
         matches = []
         for band in bands:
-            if len(band) < 3*scale:
+            if len(band) < 3*units:
                 continue
             low, high = int(band[0]), int(band[-1])+1
             sample = ink[low:high]
@@ -277,17 +283,17 @@ def suite():
             # icon slots. Semantic icons are 16px in a 20px slot; checkbox/radio
             # adds another slot. Neither icon is part of the label template.
             columns = np.flatnonzero(np.any(sample, axis=0))
-            for text_start in label_prefix_starts(columns, scale)[1:]:
+            for text_start in label_prefix_starts(columns, units)[1:]:
                 suffix = sample[:,text_start:]
                 sy,sx = np.nonzero(suffix)
                 if len(sx):
                     samples.append(suffix[sy.min():sy.max()+1,sx.min():sx.max()+1])
             scores = []
             for label in labels:
-                target = glyph_template(label)
+                target = template(label, COMPANION)
                 best = 0
                 for candidate in samples:
-                    if abs(target.shape[1]-candidate.shape[1]) > 6*scale:
+                    if abs(target.shape[1]-candidate.shape[1]) > 6*units:
                         continue
                     for dy in range(-2, 3):
                         for dx in range(-2, 3):
@@ -377,11 +383,11 @@ def suite():
         return state()
 
     def actual_columns(picture,labels):
-        # A complete menu may end in a single 24px row in its own column.
+        # A complete menu may end in a single 18px row in its own column.
         # Admit short background components only when a complete companion
         # caption is actually rendered there; toolbar/radial boxes are not
         # columns merely because they share the diagnostic background color.
-        candidates=observed_menu_rectangles(menu_background_mask(picture),150*scale,13*scale)
+        candidates=observed_menu_rectangles(menu_background_mask(picture),150*scale*COMPANION,13*scale)
         full_columns=[rect for rect in candidates if rect[3]-rect[1]>=58*scale]
         columns=[]
         for rect in candidates:
@@ -398,15 +404,16 @@ def suite():
             if not rendered_rows(picture,rect,labels):
                 continue
             for label in labels:
-                gh,gw=template(label).shape
+                gh,gw=template(label,COMPANION).shape
                 if rect[3]-rect[1]-3<gh or rect[2]-rect[0]-3<gw:
                     continue
-                if locate(picture,rect,label,required=False) is not None:
+                if locate(picture,rect,label,required=False,factor=COMPANION) is not None:
                     columns.append(rect)
                     break
         return columns
 
     def inventory(domain,tag):
+        units=scale*COMPANION
         labels=object_labels if domain=='object' else create_labels
         yield from settle(0)
         picture=capture(tag+'-full')
@@ -418,35 +425,38 @@ def suite():
             check(rows,'empty actual Maya column')
             all_rows.extend(rows)
             for previous,current in zip(rows,rows[1:]):
-                check(labels.index(current[0])==labels.index(previous[0])+1,'Maya column skipped/duplicated a row')
+                check(labels.index(current[0])==labels.index(previous[0])+1,
+                      'Maya column skipped/duplicated a row '+repr((rect,rows)))
                 delta=(previous[2]-current[2])/scale
-                expected=30 if previous[0] in separators[domain] else 24
-                check(abs(delta-expected)<=2,'actual24/6 row/separator pitch changed '+repr((previous[0],delta,expected)))
-                if expected==30:separator_points.append(((rect[0]+rect[2])/2,(previous[2]+current[2])/2))
+                expected=ROW+SEPARATOR if previous[0] in separators[domain] else ROW
+                check(abs(delta-expected)<=2,'actual 18/4.5 row/separator pitch changed '+repr((previous[0],delta,expected)))
+                if expected>ROW:separator_points.append(((rect[0]+rect[2])/2,(previous[2]+current[2])/2))
             for row in rows:
                 cy=row[2]
                 if domain=='object' and row[0] in {'Mapping','Booleans','Polygon Display'}:
-                    slot=foreground(picture[int(cy-8*scale):int(cy+8*scale),int(rect[2]-22*scale):int(rect[2]-2*scale)])
+                    slot=foreground(picture[int(cy-8*units):int(cy+8*units),int(rect[2]-22*units):int(rect[2]-2*units)])
                     arrows[row[0]]=int(np.count_nonzero(slot))
-                    check(arrows[row[0]]>=5*scale*scale,'actual submenu arrow overwritten beside Options')
+                    check(arrows[row[0]]>=5*units*units,'actual submenu arrow overwritten beside Options')
                 if domain=='create':
-                    slot=picture[int(cy-9*scale):int(cy+9*scale),int(rect[2]-24*scale):int(rect[2]-2*scale),1]>.18
+                    slot=picture[int(cy-9*units):int(cy+9*units),int(rect[2]-24*units):int(rect[2]-2*units),1]>.18
                     yy,xx=np.nonzero(slot)
-                    gear=bool(len(xx)>8*scale*scale and xx.max()-xx.min()>=8*scale)
+                    gear=bool(len(xx)>8*units*units and xx.max()-xx.min()>=8*units)
                     if row[0] in create_options:check(gear,'missing independent Options gear '+row[0])
                     elif row[0] in {'Type','SVG','Interactive Creation','Exit On Completion'}:check(not gear,'unexpected Options gear '+row[0])
             if rows[-1][0] in separators[domain]:
-                # A column break can follow the actual trailing6px separator.
+                # A column break can follow a trailing 4.5px separator.
                 # Measure its retained band instead of demanding a next-row
                 # baseline in a different column.
-                tail=(rows[-1][2]-rect[1])/scale
-                check(abs(tail-17)<=2,'column-boundary6px separator band missing '+repr(tail))
-                separator_points.append(((rect[0]+rect[2])/2,rect[1]+3*scale))
+                tail=(rows[-1][2]-rect[1])/scale+1
+                check(abs(tail-(ROW/2+SEPARATOR))<=2,'column-boundary separator band missing '+repr(tail))
+                separator_points.append(((rect[0]+rect[2])/2,rect[1]+(SEPARATOR/2-1)*scale))
             if domain=='create':verify_workflow(picture,rect,rows)
         check(tuple(row[0] for row in all_rows)==labels,'complete Maya order/multiplicity mismatch '+repr(all_rows))
-        height=sum(rect[3]-rect[1] for rect in columns)/scale
-        expected=len(labels)*24+len(separators[domain])*6
-        check(abs(height-expected)<=2*len(columns),'actual complete columns lost6px separators '+repr((height,expected)))
+        # The magenta mask measures the fill inside the native outline. Add
+        # top and bottom strokes (one logical pixel each) before testing height.
+        height=sum((rect[3]-rect[1])/scale+2 for rect in columns)
+        expected=len(labels)*ROW+len(separators[domain])*SEPARATOR
+        check(abs(height-expected)<=len(columns)/scale,'actual complete columns lost 4.5px separators '+repr((height,expected,columns)))
         if domain=='object':check(set(arrows)=={'Mapping','Booleans','Polygon Display'},'missing actual submenu arrow')
         print('MAYA_FULL_ROWS',tag,columns,[row[0] for row in all_rows],arrows,flush=True)
         return columns[0],all_rows,separator_points
@@ -461,15 +471,16 @@ def suite():
         raise AssertionError('actual full menu label missing: '+label)
 
     def verify_workflow(picture,rect,rows):
+        units=scale*COMPANION
         indexed={row[0]:row for row in rows}
         if not {'Interactive Creation','Exit On Completion'}<=indexed.keys():
             return
         masks=[]
         for label in ('Interactive Creation','Exit On Completion'):
-            text,_=locate(picture,rect,label)
+            text,_=locate(picture,rect,label,factor=COMPANION)
             x,y,x1,y1=text;cy=(y+y1)/2
-            mask=picture[int(cy-8*scale):int(cy+8*scale),int(x-44*scale):int(x-23*scale),1]>.18
-            check(np.count_nonzero(mask)>8*scale*scale,'disabled workflow checkbox missing: '+label)
+            mask=picture[int(cy-8*units):int(cy+8*units),int(x-44*units):int(x-23*units),1]>.18
+            check(np.count_nonzero(mask)>8*units*units,'disabled workflow checkbox missing: '+label)
             masks.append(mask)
         check(masks[0].shape==masks[1].shape and not np.array_equal(masks[0],masks[1]),
               'Interactive Creation and Exit On Completion must display different unchecked/checked states')
@@ -549,7 +560,7 @@ def suite():
         before=seed('create')
         yield from settle(6);yield from start(point=midpoint)
         picture,rect,point=yield from find_row('create','Platonic Solid','maya-create-disabled-options-'+str(requested_scale))
-        event('MOUSEMOVE','NOTHING',(rect[2]-12*scale,point[1]),shift=True)
+        event('MOUSEMOVE','NOTHING',(rect[2]-ROW*scale/2,point[1]),shift=True)
         yield from settle(4)
         event('RIGHTMOUSE','RELEASE',shift=True);event('LEFT_SHIFT','RELEASE')
         yield from settle(7)
@@ -567,8 +578,8 @@ def suite():
                     continue
                 check(create_labels.index(lower[0])==create_labels.index(upper[0])+1,
                       'separator neighbors must be consecutive complete labels')
-                check(abs((upper[2]-lower[2])/scale-30)<=2,
-                      'actual separator neighbors must preserve 24+6 pitch')
+                check(abs((upper[2]-lower[2])/scale-(ROW+SEPARATOR))<=2,
+                      'actual separator neighbors must preserve 18+4.5 pitch')
                 observed_separators.append(((rect[0]+rect[2])/2,(upper[2]+lower[2])/2))
         check(observed_separators,'separator hit fixture must expose same-column neighboring labels')
         point=observed_separators[0]
@@ -617,11 +628,12 @@ def suite():
             observed={}
             texts={}
             for label in ('Discrete Move','Vertex','Face Center','Relative Mode'):
-                glyph=template(label);gh,gw=glyph.shape
+                factor=COMPANION if label=='Relative Mode' else 1
+                glyph=template(label,factor);gh,gw=glyph.shape
                 choices=[]
                 for box in boxes:
                     if box[2]-box[0]-4<gw or box[3]-box[1]-4<gh:continue
-                    match=locate(picture,box,label,required=False)
+                    match=locate(picture,box,label,required=False,factor=factor)
                     if match is not None:choices.append((box,match[0]))
                 check(len(choices)==1,'Snap must expose one complete actual label '+repr((label,choices)))
                 observed[label],texts[label]=choices[0]
@@ -629,11 +641,12 @@ def suite():
             relative=observed['Relative Mode']
             check(sw[2]<se[0] and abs(sw[1]-se[1])<=3*scale,'Snap SW/SE actual order or row changed')
             check(relative[3]<min(sw[1],se[1],east[1]),'Relative Mode must be below all three actual radial leaves')
-            check(abs((relative[3]-relative[1])/scale-24)<=2,'Snap companion must be one complete24px row')
+            check(abs((relative[3]-relative[1])/scale+2-ROW)<=1/scale,'Snap companion must be one complete 18px row')
             text=texts['Relative Mode'];x,y,x1,y1=text;cy=(y+y1)/2
-            checkbox=picture[int(cy-8*scale):int(cy+8*scale),int(x-44*scale):int(x-23*scale),1]>.18
-            check(np.count_nonzero(checkbox)>8*scale*scale,'Relative Mode disabled checkbox is not visible')
-            yy,xx=np.nonzero(checkbox);inset=int(3*scale)
+            units=scale*COMPANION
+            checkbox=picture[int(cy-8*units):int(cy+8*units),int(x-44*units):int(x-23*units),1]>.18
+            check(np.count_nonzero(checkbox)>8*units*units,'Relative Mode disabled checkbox is not visible')
+            yy,xx=np.nonzero(checkbox);inset=round(3*units)
             inside=checkbox[yy.min()+inset:yy.max()+1-inset,xx.min()+inset:xx.max()+1-inset]
             check(inside.size and np.mean(inside)<.15,'Relative Mode must render an empty checkbox interior')
             with override():resolved=json.loads(hotbox_runtime.snapshot(bpy.context))
@@ -730,7 +743,8 @@ def suite():
     event('MOUSEMOVE','NOTHING',point,shift=True);yield from settle(7)
     picture=capture('maya-display-child');child=companion_rect(picture,exclude=rect)
     prior_culling=area.spaces.active.shading.show_backface_culling
-    text,_=locate(picture,child,'Backface Culling off for All Polys' if prior_culling else 'Backface Culling on for All Polys')
+    text,_=locate(picture,child,'Backface Culling off for All Polys' if prior_culling else 'Backface Culling on for All Polys',
+                  factor=COMPANION)
     prior_culling=area.spaces.active.shading.show_backface_culling
     event('MOUSEMOVE','NOTHING',((text[0]+text[2])/2,(text[1]+text[3])/2),shift=True)
     yield from settle(3);event('RIGHTMOUSE','RELEASE',shift=True);event('LEFT_SHIFT','RELEASE')
