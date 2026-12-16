@@ -42,6 +42,9 @@ class Controls:
     def menu(self, name, **kwargs):
         self.items.append(name)
 
+    def separator(self):
+        pass
+
     def separator_spacer(self):
         pass
 
@@ -82,7 +85,14 @@ def suite():
                     'TIME_PT_keyframing', 'TIME_PT_playback', 'TIME_PT_playback_options',
                     'TIME_PT_playhead_snapping', 'frame_float' if scene.show_subframe else 'frame_current']:
             assert names.count(key) == 1, (key, names)
-        assert names.count('screen.keyframe_jump') == names.count('screen.time_jump') == 2
+        assert names.count('screen.keyframe_jump') == 2
+        assert names.count('screen.frame_offset') == (2 if maya else 0)
+        assert names.count('screen.time_jump') == (0 if maya else 2)
+        with timeline():
+            jumps = Controls()
+            space_time.TIME_PT_playback_options.draw(SimpleNamespace(layout=jumps), ctx)
+            assert jumps.items.count('screen.time_jump') == (2 if maya else 0)
+            assert jumps.items.count('time_jump_unit') == jumps.items.count('time_jump_delta') == 1
         assert names.count('screen.animation_pause') == int(playing)
         for field in SCENE + PREVIEW + [PANEL, 'anim.keyframe_insert']:
             visible = maya or field in (PREVIEW if scene.use_preview_range else SCENE)
@@ -91,11 +101,12 @@ def suite():
     def snapshot(name):
         assert bpy.ops.screen.screenshot(filepath=str(ART / (name + '.png'))) == {'FINISHED'}
 
-    def header_event(x, key='LEFTMOUSE', *, drag=0):
+    def header_event(x, key='LEFTMOUSE', *, drag=0, above=0):
         area = next(a for a in win.screen.areas if a.ui_type == 'TIMELINE')
         head = next(r for r in area.regions if r.type == 'HEADER')
         anchor = head.x if x >= 0 else head.x + head.width
         xy = dict(x=anchor + round(x * ctx.preferences.system.ui_scale), y=head.y + head.height // 2)
+        xy['y'] += round(above * ctx.preferences.system.ui_scale)
         win.event_simulate(type='MOUSEMOVE', value='NOTHING', **xy)
         yield from wait(3)
         win.event_simulate(type=key, value='PRESS', **xy)
@@ -123,6 +134,22 @@ def suite():
         other = SimpleNamespace(space_data=SimpleNamespace(type=editor, mode='DOPESHEET'))
         assert not space_time._maya_timeline(other)
     snapshot('scene')
+    for unit, delta in (('SECOND', 1), ('FRAME', 7)):
+        scene.time_jump_unit, scene.time_jump_delta = unit, delta
+        scene.frame_set(50)
+        yield from header_event(-261)
+        assert scene.frame_current == 49, (unit, scene.frame_current)
+        yield from header_event(-161)
+        assert scene.frame_current == 50, (unit, scene.frame_current)
+        assert (scene.time_jump_unit, scene.time_jump_delta) == (unit, delta)
+        yield from header_event(-121)
+        snapshot('step-' + unit.lower())
+        yield from header_event(-230, above=39)
+        assert scene.frame_current == (26 if unit == 'SECOND' else 43), scene.frame_current
+        yield from header_event(-91, above=39)
+        assert scene.frame_current == 50, scene.frame_current
+        yield from header_event(-121, 'ESC')
+    print('PASS single-frame controls with seconds and custom frames', flush=True)
     compact = win.width < 1120 * ctx.preferences.system.ui_scale
     scene.frame_start, scene.frame_end = 10, 200
     yield from header_event(354)

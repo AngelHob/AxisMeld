@@ -704,13 +704,14 @@ void axismeld_tool_sidebar_observe(View3D *v3d, ARegion *region, wmWindow *windo
   props->tool_sidebar.observe(visible, category ? category : "", tool_sidebar_tabs_width(region));
 }
 
-bool axismeld_tool_sidebar_toggle(bContext *C)
+static bool axismeld_tool_sidebar_set(bContext *C, const bool show_only)
 {
   View3D *v3d = CTX_wm_view3d(C);
   ARegion *sidebar = BKE_area_find_region_type(CTX_wm_area(C), RGN_TYPE_UI);
   const bToolRef *tool = WM_toolsystem_ref_from_context(C);
   if (!v3d || !sidebar || !sidebar->runtime->type || !tool ||
-      !ELEM(std::string_view(tool->idname), "builtin.move", "builtin.rotate", "builtin.scale"))
+      (!show_only &&
+       !ELEM(std::string_view(tool->idname), "builtin.move", "builtin.rotate", "builtin.scale")))
   {
     return false;
   }
@@ -726,6 +727,10 @@ bool axismeld_tool_sidebar_toggle(bContext *C)
     current = sidebar->panels_category_active.first()->idname;
   }
   const short tabs_width = tool_sidebar_tabs_width(sidebar);
+  /* Keep the return page from the first double-click, even after switching tools. */
+  if (show_only && visible && !tabs_width && current && STREQ(current, "Tool")) {
+    return true;
+  }
   const auto target = v3d_transform_props_ensure(v3d)->tool_sidebar.toggle(
       visible, current ? current : "", tabs_width);
   if (target.category == "Tool" ||
@@ -762,6 +767,29 @@ bool axismeld_tool_sidebar_toggle(bContext *C)
     ED_region_tag_redraw(sidebar);
   }
   return true;
+}
+
+bool axismeld_tool_sidebar_toggle(bContext *C)
+{
+  return axismeld_tool_sidebar_set(C, false);
+}
+
+static wmOperatorStatus axismeld_show_tool_settings_exec(bContext *C, wmOperator * /*op*/)
+{
+  if (!STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !axismeld_tool_sidebar_set(C, true)) {
+    return OPERATOR_CANCELLED;
+  }
+  return OPERATOR_FINISHED;
+}
+
+void VIEW3D_OT_axismeld_show_tool_settings(wmOperatorType *ot)
+{
+  ot->name = "Show Tool Settings";
+  ot->idname = "VIEW3D_OT_axismeld_show_tool_settings";
+  ot->description = "Show the active tool settings without toggling the sidebar";
+  ot->poll = ED_operator_view3d_active;
+  ot->exec = axismeld_show_tool_settings_exec;
+  ot->flag = OPTYPE_INTERNAL;
 }
 
 /** \} */

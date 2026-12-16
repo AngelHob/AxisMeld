@@ -220,7 +220,10 @@ def playback_controls(layout, context):
 
     row = layout.row(align=True)
     row.operator("screen.frame_jump", text="", icon='REW').end = False
-    row.operator("screen.time_jump", text="", icon='FRAME_PREV').backward = True
+    if maya:
+        row.operator("screen.frame_offset", text="", icon='FRAME_PREV').delta = -1
+    else:
+        row.operator("screen.time_jump", text="", icon='FRAME_PREV').backward = True
     row.operator("screen.keyframe_jump", text="", icon='PREV_KEYFRAME').next = False
 
     if not screen.is_animation_playing:
@@ -240,7 +243,10 @@ def playback_controls(layout, context):
         row.scale_x = 1
 
     row.operator("screen.keyframe_jump", text="", icon='NEXT_KEYFRAME').next = True
-    row.operator("screen.time_jump", text="", icon='FRAME_NEXT').backward = False
+    if maya:
+        row.operator("screen.frame_offset", text="", icon='FRAME_NEXT').delta = 1
+    else:
+        row.operator("screen.time_jump", text="", icon='FRAME_NEXT').backward = False
     row.operator("screen.frame_jump", text="", icon='FF').end = True
 
     row.popover(panel="TIME_PT_playback_options", text="")
@@ -521,6 +527,13 @@ class TIME_PT_playback_options(TimelinePanelButtons, Panel):
         layout.separator()
         layout.prop(scene, "time_jump_unit", expand=True, text="Jump Unit")
         layout.prop(scene, "time_jump_delta", text="Delta")
+        if _maya_timeline(context):
+            from bl_ui.space_axismeld_layout import _t
+            row = layout.row(align=True)
+            row.operator("screen.time_jump", text=_t(context, "Jump Back", "按步长后退"),
+                         translate=False).backward = True
+            row.operator("screen.time_jump", text=_t(context, "Jump Forward", "按步长前进"),
+                         translate=False).backward = False
 
 
 ###################################

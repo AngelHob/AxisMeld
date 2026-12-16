@@ -204,6 +204,8 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
             axes = {'rotation_quaternion': 'WXYZ', 'rotation_axis_angle': 'AXYZ'}.get(prop, 'XYZ')
             for index, axis in enumerate(axes):
                 row = col.row(align=True)
+                if context.mode == 'OBJECT':
+                    row.context_string_set('axismeld_channel', prop)
                 row.prop(target, prop, index=index, text=name + ' ' + axis, text_ctxt='AxisMeld')
                 lock = row.row(align=True)
                 lock.use_property_decorate = False

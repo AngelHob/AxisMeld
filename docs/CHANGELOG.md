@@ -1,5 +1,12 @@
 # AxisMeld 修改日志
 
+## 2026-12-16 · 通道盒、工具箱和时间轴
+
+- [对象通道盒](development/2026-12-16-channel-input.md)直接输入对所有可写选中对象设置相同数值，Alt＋单击只改活动对象。按轴检查锁、旋转表示和驱动，保留仅在确认时按 Alt 的增量输入、原有拖动与原生属性。修复框内撤销后误改其他对象，以及带驱动的动画通道多写隐藏关键帧的问题。
+- [左侧工具箱](development/2026-12-16-toolbox.md)的六个基础工具和最近工具支持双击显示工具设置，保留返回页签。最近工具只能重新激活当前模式可用的工具，不重复执行上次编辑。
+- [时间轴](development/2026-12-16-frame-step.md)前后逐帧各走一帧。原先按秒或按帧数跳转的两个按钮移到播放选项内，保留场景配置、原生时间轴和序列编辑器行为。
+- 开发期通过通道盒 38 项输入回放、25 次单步撤销和 3 次重做，左侧工具箱六项双击与最近工具切换，以及三种窗口宽度的逐帧和步长点击。47 组 507 项 Python 和 8 项独立检查通过。RET-14～16 仍待人工验证，保留上版全部 560 条验收记录及原有人工状态。
+
 ## 2026-12-16 · 个人工作区、专业预设和属性编辑器
 
 [Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) · [验收与校验值](compatibility/2026-12-16-workspaces-acceptance.md) · [源码 29c2b04857ef](https://github.com/AngelHob/AxisMeld/commit/29c2b04857ef653143a3458b532afd9c4b821dc0)

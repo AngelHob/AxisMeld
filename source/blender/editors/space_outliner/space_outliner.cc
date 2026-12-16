@@ -720,6 +720,7 @@ void ED_spacetype_outliner()
   art->init = ED_region_panels_init;
   art->layout = ED_region_panels_layout;
   art->draw = ED_region_panels_draw;
+  art->message_subscribe = ED_region_generic_tools_region_message_subscribe;
   BLI_addhead(&st->regiontypes, art);
 
   BKE_spacetype_register(std::move(st));

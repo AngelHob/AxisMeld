@@ -17,6 +17,8 @@
 
 #include "MEM_guardedalloc.h"
 
+#include "DNA_action_types.h"
+#include "DNA_anim_types.h"
 #include "DNA_brush_types.h"
 #include "DNA_curveprofile_types.h"
 #include "DNA_scene_types.h"
@@ -35,13 +37,16 @@
 #include "BLI_time.hh"
 #include "BLI_utildefines.hh"
 
+#include "BKE_anim_data.hh"
 #include "BKE_animsys.hh"
 #include "BKE_blender_undo.hh"
 #include "BKE_brush.hh"
 #include "BKE_colorband.hh"
 #include "BKE_colortools.hh"
 #include "BKE_context.hh"
+#include "BKE_idprop.hh"
 #include "BKE_curveprofile.h"
+#include "BKE_fcurve.hh"
 #include "BKE_global.hh"
 #include "BKE_main.hh"
 #include "BKE_movieclip.hh"
@@ -294,6 +299,13 @@ struct uiSelectContextStore {
    * - dragging numbers uses delta.
    * - typing in values will assign to all. */
   bool is_copy = false;
+
+  /* Only an Object transform number field explicitly marked by the AxisMeld Channel Box. */
+  bool channel_text = false;
+  bool channel_single = false;
+  /* An explicit re-entry of the displayed value counts, undo to initial text does not. */
+  int channel_edits = 0;
+  bool channel_skip_active = false;
 };
 
 static bool selectcontext_begin(bContext *C, Button *but, uiSelectContextStore *selctx_data);
@@ -432,6 +444,7 @@ struct HandleButtonData {
   bool apply_through_extra_icon = false;
   bool changed_cursor = false;
   bool changed_wokspace_status = false;
+  bool axismeld_toolbox_double_click = false;
   wmTimer *flashtimer = nullptr;
 
   TextEdit text_edit;
@@ -931,6 +944,13 @@ static void popup_check(bContext *C, wmOperator *op)
   }
 }
 
+static bool axismeld_toolbox_button(const Button *but)
+{
+  return but->optype && STREQ(but->optype->idname, "AXISMELD_OT_shelf_action") && but->opptr &&
+         RNA_struct_find_property(but->opptr, "axismeld_toolbox_button") &&
+         RNA_boolean_get(but->opptr, "axismeld_toolbox_button");
+}
+
 /**
  * Check if a #uiAfterFunc is needed for this button.
  */
@@ -998,11 +1018,21 @@ static void apply_but_func(bContext *C, Button *but)
   if (!but->operator_never_call) {
     after->optype = but->optype;
     after->opcontext = but->opcontext;
-    after->opptr = but->opptr;
-
-    but->optype = nullptr;
-    but->opcontext = wm::OpCallContext(0);
-    but->opptr = nullptr;
+    if (axismeld_toolbox_button(but)) {
+      /* Both clicks can arrive before the next redraw. Keep this button live and put
+       * the one-shot settings request only on the deferred operator. */
+      after->opptr = MEM_new<PointerRNA>(__func__, *but->opptr);
+      after->opptr->data = IDP_CopyProperty(static_cast<IDProperty *>(but->opptr->data));
+      if (but->active && but->active->axismeld_toolbox_double_click) {
+        RNA_boolean_set(after->opptr, "axismeld_show_settings", true);
+      }
+    }
+    else {
+      after->opptr = but->opptr;
+      but->optype = nullptr;
+      but->opcontext = wm::OpCallContext(0);
+      but->opptr = nullptr;
+    }
   }
 
   after->rnapoin = but->rnapoin;
@@ -1434,6 +1464,20 @@ static void apply_but_NUM(bContext *C, Button *but, HandleButtonData *data)
     }
 #endif
 
+#ifdef USE_ALLSELECT
+    if (data->select_others.channel_skip_active) {
+      /* Parse once, without ever assigning or keying a locked source channel. */
+      double value;
+      if (!button_string_eval_number(C, but, data->text_edit.edit_string, &value)) {
+        WM_report_banner_show(CTX_wm_manager(C), CTX_wm_window(C));
+        data->cancel = true;
+        return;
+      }
+      data->value = std::clamp(value, double(but->hardmin), double(but->hardmax));
+      data->applied = true;
+      return;
+    }
+#endif
     if (button_string_set(C, but, data->text_edit.edit_string)) {
       data->value = button_value_get(but);
     }
@@ -1952,6 +1996,54 @@ static bool but_is_drag_toggle(const Button *but)
 
 #ifdef USE_ALLSELECT
 
+static bool axismeld_channel_field(const Button *but)
+{
+  if (but->rnapoin.type != RNA_Object || !but->rnaprop || but->rnaindex < 0 ||
+      RNA_property_type(but->rnaprop) != PROP_FLOAT)
+  {
+    return false;
+  }
+  const auto channel = button_context_string_get(but, "axismeld_channel");
+  return channel && *channel == RNA_property_identifier(but->rnaprop) &&
+         ELEM(*channel,
+              "location",
+              "rotation_euler",
+              "rotation_quaternion",
+              "rotation_axis_angle",
+              "scale");
+}
+
+static bool axismeld_channel_writable(PointerRNA &ptr, PropertyRNA *prop, const int index)
+{
+  if (ptr.type != RNA_Object || !RNA_property_editable_index(&ptr, prop, index)) {
+    return false;
+  }
+  const StringRef name = RNA_property_identifier(prop);
+  if (name.startswith("rotation_")) {
+    const int mode = RNA_enum_get(&ptr, "rotation_mode");
+    if (name == "rotation_euler") {
+      if (mode < ROT_MODE_XYZ) {
+        return false;
+      }
+    }
+    else {
+      if (mode != (name == "rotation_quaternion" ? ROT_MODE_QUAT : ROT_MODE_AXISANGLE)) {
+        return false;
+      }
+      /* The Channel Box shows these locks even when native 4D locking is disabled. */
+      bool locked[3];
+      RNA_boolean_get_array(&ptr, "lock_rotation", locked);
+      if (index == 0 ? RNA_boolean_get(&ptr, "lock_rotation_w") : locked[index - 1]) {
+        return false;
+      }
+    }
+  }
+  /* An Action can mask an existing driver in the usual RNA curve lookup.
+   * Here all five channels are direct Object properties, so their IDs are their paths. */
+  AnimData *adt = BKE_animdata_from_id(ptr.owner_id);
+  return !adt || !BKE_fcurve_find(&adt->drivers, RNA_property_identifier(prop), index);
+}
+
 static bool selectcontext_begin(bContext *C, Button *but, uiSelectContextStore *selctx_data)
 {
   PointerRNA lptr;
@@ -1992,7 +2084,8 @@ static bool selectcontext_begin(bContext *C, Button *but, uiSelectContextStore *
                                             path.has_value() ? path->c_str() : nullptr,
                                             use_path_from_id,
                                             &lptr,
-                                            &lprop))
+                                            &lprop) ||
+            (selctx_data->channel_text && !axismeld_channel_writable(lptr, lprop, index)))
         {
           selctx_data->elems.pop_last();
           i -= 1;
@@ -2404,7 +2497,29 @@ static void apply_but(
       wmWindow *win = CTX_wm_window(C);
       const wmEvent *event = win->runtime->eventstate;
       /* May have been enabled before activating, don't do for array pasting. */
-      if (data->select_others.is_enabled || IS_ALLSELECT_EVENT(event)) {
+      uiSelectContextStore &selection = data->select_others;
+      if (selection.channel_text) {
+        if (selection.channel_edits == 0) {
+          /* Browsing or tabbing through mixed values must not flatten the selection. */
+          data->cancel = true;
+          return;
+        }
+        /* Native expression editing and driver creation remain local to the source. */
+        const bool expression = (but->flag & BUT_DRIVEN) != 0;
+        const bool driver = expression || data->text_edit.edit_string[0] == '#';
+        selection.channel_skip_active = !expression && !axismeld_channel_writable(
+            but->rnapoin, but->rnaprop, but->rnaindex);
+        if (!selection.channel_single && !driver) {
+          /* Preserve the original Alt-at-confirmation delta shortcut. */
+          selection.is_copy = !IS_ALLSELECT_EVENT(event);
+          selectcontext_begin(C, but, &selection);
+        }
+        if (selection.channel_skip_active && selection.elems.is_empty()) {
+          data->cancel = true;
+          return;
+        }
+      }
+      else if (selection.is_enabled || IS_ALLSELECT_EVENT(event)) {
         /* See comment for #IS_ALLSELECT_EVENT why this needs to be filtered here. */
         const bool is_array_paste = (event->val == KM_PRESS) &&
                                     (event->modifier & (KM_CTRL | KM_OSKEY)) &&
@@ -2560,7 +2675,9 @@ static void apply_but(
 #endif
 
 #ifdef USE_ALLSELECT
-  selectcontext_apply(C, but, &data->select_others, data->value, data->origvalue);
+  if (!data->cancel || !data->select_others.channel_text) {
+    selectcontext_apply(C, but, &data->select_others, data->value, data->origvalue);
+  }
 #endif
 
   if (data->cancel) {
@@ -3859,7 +3976,11 @@ static void textedit_begin(bContext *C, Button *but, HandleButtonData *data)
 
 #ifdef USE_ALLSELECT
   if (is_num_but) {
-    if (IS_ALLSELECT_EVENT(win->runtime->eventstate)) {
+    if (axismeld_channel_field(but) && CTX_data_mode_enum(C) == CTX_MODE_OBJECT) {
+      data->select_others.channel_text = true;
+      data->select_others.channel_single |= IS_ALLSELECT_EVENT(win->runtime->eventstate);
+    }
+    else if (IS_ALLSELECT_EVENT(win->runtime->eventstate)) {
       data->select_others.is_enabled = true;
       data->select_others.is_copy = true;
     }
@@ -4544,6 +4665,12 @@ static int do_but_textedit(
     textbox_scroll_to_cursor(textbox);
   }
   if (changed) {
+#ifdef USE_ALLSELECT
+    if (data->select_others.channel_text) {
+      const bool undo = skip_undo_push && !(event->modifier & KM_SHIFT);
+      data->select_others.channel_edits += undo ? -1 : 1;
+    }
+#endif
     /* The undo stack may be nullptr if an event exits editing. */
     if ((skip_undo_push == false) && (text_edit.undo_stack_text != nullptr)) {
       textedit_undo_push(text_edit.undo_stack_text, text_edit.edit_string, but->pos);
@@ -5175,7 +5302,15 @@ static int do_but_BUT(bContext *C, Button *but, HandleButtonData *data, const wm
     data->changed_wokspace_status = true;
   }
   if (data->state == BUTTON_STATE_HIGHLIGHT) {
-    if (event->type == LEFTMOUSE && event->val == KM_PRESS) {
+    /* Keep regular release and drag-out cancellation. The initial press must have
+     * been in this same toolbox button, even with a large drag threshold. */
+    data->axismeld_toolbox_double_click =
+        event->type == LEFTMOUSE && event->val == KM_DBL_CLICK && !event->modifier &&
+        !event->keymodifier && data->area && data->area->spacetype == SPACE_OUTLINER &&
+        data->region->regiontype == RGN_TYPE_TOOLS && axismeld_toolbox_button(but) &&
+        button_contains_point_px(but, data->region, event->prev_press_xy);
+    if ((event->type == LEFTMOUSE && event->val == KM_PRESS) || data->axismeld_toolbox_double_click)
+    {
       button_activate_state(C, but, BUTTON_STATE_WAIT_RELEASE);
       return WM_UI_HANDLER_BREAK;
     }
@@ -6343,6 +6478,10 @@ static int do_but_NUM(
         retval = WM_UI_HANDLER_BREAK;
       }
       else if (event->type == LEFTMOUSE) {
+#ifdef USE_ALLSELECT
+        /* Alt may already be released when the mouse-up enters text editing. */
+        data->select_others.channel_single = IS_ALLSELECT_EVENT(event);
+#endif
         data->dragstartx = data->draglastx = button_is_cursor_warp(but) ? screen_mx : mx;
         button_activate_state(C, but, BUTTON_STATE_NUM_EDITING);
         retval = WM_UI_HANDLER_BREAK;
@@ -9845,7 +9984,12 @@ static void button_activate_exit(
   if (!onfree && !data->cancel) {
     /* autokey & undo push */
     apply_but_undo(but);
-    apply_but_autokey(C, but);
+#ifdef USE_ALLSELECT
+    if (!data->select_others.channel_skip_active)
+#endif
+    {
+      apply_but_autokey(C, but);
+    }
 
 #ifdef USE_ALLSELECT
     {

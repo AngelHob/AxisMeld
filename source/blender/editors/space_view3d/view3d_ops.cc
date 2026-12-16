@@ -192,6 +192,7 @@ void view3d_operatortypes()
   WM_operatortype_append(VIEW3D_OT_axismeld_hotbox);
   WM_operatortype_append(VIEW3D_OT_axismeld_hotbox_release_guard);
   WM_operatortype_append(VIEW3D_OT_axismeld_view);
+  WM_operatortype_append(VIEW3D_OT_axismeld_show_tool_settings);
   WM_operatortype_append(VIEW3D_OT_rotate);
   WM_operatortype_append(VIEW3D_OT_move);
   WM_operatortype_append(VIEW3D_OT_zoom);

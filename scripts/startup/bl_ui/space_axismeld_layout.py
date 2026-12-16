@@ -79,6 +79,7 @@ def _apply_interface(context, *, switching=False):
 
 @bpy.app.handlers.persistent
 def _load_interface(_filepath):
+    _recent_tools.clear()
     from .space_axismeld_workspaces import rebind
     rebind(_filepath)
     # Command-line factory startup is the upstream clean-room diagnostic mode.
@@ -365,7 +366,36 @@ def _op(key):
     return getattr(getattr(bpy.ops, namespace), name)
 
 
-def _target(key):
+_toolbox_primary = frozenset(TOOLBOX.split('|', 1)[0].split())
+_toolbox_fixed = frozenset('builtin.' + key for key in TOOLBOX.split() if key in _TOOLS)
+_recent_tools = {}
+
+
+def _recent_item(source, *, remember=False):
+    """Session-local tool identity only. Never store the last executed operator."""
+    from bl_ui.space_toolsystem_common import item_from_id
+    if not source:
+        return None
+    with _view(source):
+        context = bpy.context
+        workspace = context.workspace
+        slot = (source.window.as_pointer(), workspace.session_uid, source.screen.session_uid, context.mode)
+        if remember:
+            active = workspace.tools.from_space_view3d_mode(context.mode, create=False)
+            name = active.idname if active else ''
+            if name.startswith('builtin.') and name not in _toolbox_fixed:
+                item = item_from_id(context, 'VIEW_3D', name)
+                if item and item.icon:
+                    _recent_tools[slot] = name
+                    return item
+        name = _recent_tools.get(slot)
+        return item_from_id(context, 'VIEW_3D', name) if name else None
+
+
+def _target(key, recent=''):
+    if recent:
+        item = _recent_item(_source(bpy.context))
+        return item is not None and item.idname == recent
     return key in _TOOLS and _tool_item(_source(bpy.context), key) is not None
 
 
@@ -376,13 +406,29 @@ class AXISMELD_OT_shelf_action(Operator):
     key: StringProperty(options={'SKIP_SAVE'})
     axismeld_shelf_index: bpy.props.IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
-    axismeld_tool_target: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'}, get=lambda p: _target(p.key))
+    axismeld_toolbox_button: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_show_settings: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    recent: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_tool_target: BoolProperty(
+        options={'HIDDEN', 'SKIP_SAVE'}, get=lambda p: _target(p.key, p.recent))
 
     @classmethod
     def description(cls, context, properties):
         key = properties.key
         values = _TOOLS.get(key) or _PRIMITIVES.get(key)
-        return _t(context, *values[:2]) if values else ''
+        if key == 'recent_empty':
+            return _t(context, 'No recent tool', '暂无最近工具')
+        if properties.recent:
+            item = _recent_item(_source(context))
+            if item and item.idname == properties.recent:
+                title = _t(context, 'Recent Tool', '最近工具') + ' · ' + bpy.app.translations.pgettext_iface(item.label)
+            else:
+                return _t(context, 'No recent tool', '暂无最近工具')
+        else:
+            title = _t(context, *values[:2]) if values else ''
+        if properties.axismeld_toolbox_button:
+            title += _t(context, '\nDouble-click for Tool Settings', '\n双击显示工具设置')
+        return title
 
     def execute(self, context):
         source = _source(context)
@@ -390,10 +436,15 @@ class AXISMELD_OT_shelf_action(Operator):
             return {'CANCELLED'}
         key = self.key
         with _view(source):
-            if key in _TOOLS:
-                if not _target(key):
+            if key in _TOOLS or self.recent:
+                if not _target(key, self.recent):
                     return {'CANCELLED'}
-                return bpy.ops.wm.tool_set_by_id(name='builtin.' + key, cycle=False)
+                name = self.recent or 'builtin.' + key
+                if self.axismeld_show_settings and self.axismeld_toolbox_button:
+                    active = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
+                    if active and active.idname == name:
+                        return bpy.ops.view3d.axismeld_show_tool_settings('EXEC_DEFAULT', False)
+                return bpy.ops.wm.tool_set_by_id(name=name, cycle=False)
             if key == 'toggle':
                 space = source.area.spaces.active
                 space.show_region_toolbar = not space.show_region_toolbar
@@ -434,6 +485,23 @@ def _button(layout, context, source, key, *, index=-1):
         icon = {'icon': _PRIMITIVES[key][2]}
     op = cell.operator('axismeld.shelf_action', text='', depress=depressed, **icon)
     op.key, op.axismeld_shelf_key, op.axismeld_shelf_index = key, key, index
+    op.axismeld_toolbox_button = context.region.type == 'TOOLS' and key in _toolbox_primary
+
+
+def _recent_button(layout, context, source):
+    from bl_ui.space_toolsystem_common import ToolSelectPanelHelper
+    item = _recent_item(source, remember=True)
+    cell = layout.column(align=True)
+    if not item or not item.icon:
+        cell.enabled = False
+        cell.operator('axismeld.shelf_action', text='', icon='TIME').key = 'recent_empty'
+        return
+    active = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
+    op = cell.operator('axismeld.shelf_action', text='',
+                       icon_value=ToolSelectPanelHelper._icon_value_from_icon_handle(item.icon),
+                       depress=active is not None and active.idname == item.idname)
+    op.recent = item.idname
+    op.axismeld_toolbox_button = True
 
 
 class OUTLINER_PT_axismeld_toolbox(Panel):
@@ -450,9 +518,13 @@ class OUTLINER_PT_axismeld_toolbox(Panel):
         source = _source(context)
         column = self.layout.column(align=True)
         column.scale_y = 1.55
+        recent_drawn = False
         for key in TOOLBOX.split():
             if key == '|':
                 column.separator(factor=1.3)
+                if not recent_drawn:
+                    _recent_button(column, context, source)
+                    recent_drawn = True
             else:
                 _button(column, context, source, key)
 
@@ -830,6 +902,7 @@ def register_props():
 
 
 def unregister_props():
+    _recent_tools.clear()
     if _load_interface in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(_load_interface)
     if bpy.app.timers.is_registered(_retry_interface):
