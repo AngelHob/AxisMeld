@@ -2,6 +2,14 @@
 
 首次加入请先读[贡献者指南](CONTRIBUTING.md)和[当前路线图](docs/ROADMAP.md)。运行 `python -B tools/axismeld/quickcheck.py` 可在没有 Blender 和 Maya 的机器上检查独立模块。原生修改仍需对应安装件和窗口测试。下文各批的版本号、统计和通过结果只适用于当时的提交。
 
+## 2026-12-16 · 崩溃报告、工具拖选与浮窗回收
+
+[Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-crash-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/0f6f3daeeaa97ae9e1a2f46a954d9d8508239a70) · [验收记录](docs/compatibility/2026-12-16-crash-acceptance.md)
+
+先读[崩溃报告](docs/development/2026-12-16-crash.md)、[工具拖选](docs/development/2026-12-16-tool-select.md)、[拖回侧栏](docs/development/2026-12-16-redock.md)、[工作区菜单](docs/development/2026-12-16-workspace-popup.md)和[安装器](docs/development/2026-12-16-installer.md)。Windows 崩溃报告默认只在本机生成。自动化仅使用独立配置与模拟接收端，不能向用户账号或公共仓库提交测试报告。测试复现步骤时只核对操作顺序，不执行日志。
+
+回归 RET-22 至 RET-25 时保留旧设置、用户改键、原生兼容入口、个人工作区和原有工具。按 M3 验证底部反馈，按 M4 复测常用键位与手柄，按 M5 在实际设备验证保存、恢复、工程往返和独立安装。检查安装器和 ZIP 来自同一提交，逐项核对四份发布资产。以下为历史批次。
+
 ## 2026-12-16 · Cycles 界面同步渲染修复
 
 [Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/75eb178131d6c040aa048f6e5a7a12ec629700d1) · [验收记录](docs/compatibility/2026-12-16-render-acceptance.md)

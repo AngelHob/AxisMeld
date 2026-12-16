@@ -7,12 +7,12 @@
 | 要做什么 | 从哪里开始 |
 | --- | --- |
 | 修改现有实现 | 从 `origin/axismeld/phase-2a` 新建个人分支，先运行 `python -B tools/axismeld/quickcheck.py`。合并请求的目标选 `axismeld/phase-2a` |
-| 复现公开预览 | [本轮源码与 SHA-256](compatibility/2026-12-16-render-acceptance.md)对应 [`axismeld-2026.12.16-render-preview`](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview)，绑定 `75eb178131d6c040aa048f6e5a7a12ec629700d1`。后续文档提交不改变包身份 |
+| 复现公开预览 | [本轮源码与 SHA-256](compatibility/2026-12-16-crash-acceptance.md)对应 [`axismeld-2026.12.16-crash-preview`](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-crash-preview)，绑定 `0f6f3daeeaa97ae9e1a2f46a954d9d8508239a70`。后续文档提交不改变包身份 |
 | 还原旧行为 | [试用步骤](development/2026-12-15-windows-pilot.md)和[键位表](compatibility/current-input-audit.md)。从“偏好设置 → 界面 → 显示”切换兼容界面，核对原生设置与扩展 |
 | 验证改动 | [Windows 依赖](BUILD_AND_DELIVERY.md#dependencies)、[干净构建](development/2026-12-15-reproducible-windows.md)、[验收目录](compatibility/2026-10-12-tests-by-entry.md) |
 | 汇报与交接 | 记录实际基线 SHA、任务 ID、改动文件、测试命令、通过与失败、未测范围和下一步。复现材料只使用可共享的脱敏样例 |
 
-**优先接手**　沿[界面路线](development/2026-12-15-maya-ui-roadmap.md)继续 M4 输入与中文核对，兼顾 M3 层编辑器和底部反馈，按 M5 执行生产验证。既有功能和用户数据全部保留。对照[上版验收](compatibility/2026-12-16-layers-acceptance.md)的 [3e40d2bfcd16f01c11acb76bf2ad471ca7b52125](https://github.com/AngelHob/AxisMeld/commit/3e40d2bfcd16f01c11acb76bf2ad471ca7b52125) 与 [Layers 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) 检查原生上下文恢复，旧版复现只在隔离窗口和临时样件中进行。对照[侧栏验收](compatibility/2026-12-16-focus-acceptance.md)的 [64f244625140654961b6e723c3f6aa757fa8201a](https://github.com/AngelHob/AxisMeld/commit/64f244625140654961b6e723c3f6aa757fa8201a) 与 [Focus 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) 检查层编辑器新增入口和原生兼容。对照[通道盒验收](compatibility/2026-12-16-channels-acceptance.md)的 [a489c05cf961249191f74fd3a8288b0cfc5c9d88](https://github.com/AngelHob/AxisMeld/commit/a489c05cf961249191f74fd3a8288b0cfc5c9d88) 与 [Channels 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview) 检查侧栏键位。对照[工作区验收](compatibility/2026-12-16-workspaces-acceptance.md)的 [29c2b04857ef653143a3458b532afd9c4b821dc0](https://github.com/AngelHob/AxisMeld/commit/29c2b04857ef653143a3458b532afd9c4b821dc0) 与 [Workspaces 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) 检查入口和原交互。对照[更早的视口验收](compatibility/2026-12-16-continuity-acceptance.md)的 `38778c0c8f4b0e2def5dca52dc0c58005c7edc2d` 检查旧入口。
+**优先接手**　沿[界面路线](development/2026-12-15-maya-ui-roadmap.md)继续 M4 输入与中文核对，兼顾 M3 层编辑器和底部反馈，按 M5 执行生产验证。既有功能和用户数据全部保留。对照[上版验收](compatibility/2026-12-16-render-acceptance.md)的 [75eb178131d6c040aa048f6e5a7a12ec629700d1](https://github.com/AngelHob/AxisMeld/commit/75eb178131d6c040aa048f6e5a7a12ec629700d1) 和 [Render 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) 验证交互和安装。保留用户隐私边界，自动化禁止真实提交。对照[Layers 验收](compatibility/2026-12-16-layers-acceptance.md)的 [3e40d2bfcd16f01c11acb76bf2ad471ca7b52125](https://github.com/AngelHob/AxisMeld/commit/3e40d2bfcd16f01c11acb76bf2ad471ca7b52125) 与 [Layers 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) 检查原生上下文恢复，旧版复现只在隔离窗口和临时样件中进行。对照[侧栏验收](compatibility/2026-12-16-focus-acceptance.md)的 [64f244625140654961b6e723c3f6aa757fa8201a](https://github.com/AngelHob/AxisMeld/commit/64f244625140654961b6e723c3f6aa757fa8201a) 与 [Focus 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) 检查层编辑器新增入口和原生兼容。对照[通道盒验收](compatibility/2026-12-16-channels-acceptance.md)的 [a489c05cf961249191f74fd3a8288b0cfc5c9d88](https://github.com/AngelHob/AxisMeld/commit/a489c05cf961249191f74fd3a8288b0cfc5c9d88) 与 [Channels 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview) 检查侧栏键位。对照[工作区验收](compatibility/2026-12-16-workspaces-acceptance.md)的 [29c2b04857ef653143a3458b532afd9c4b821dc0](https://github.com/AngelHob/AxisMeld/commit/29c2b04857ef653143a3458b532afd9c4b821dc0) 与 [Workspaces 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) 检查入口和原交互。对照[更早的视口验收](compatibility/2026-12-16-continuity-acceptance.md)的 `38778c0c8f4b0e2def5dca52dc0c58005c7edc2d` 检查旧入口。
 
 | 本批核对项 | 设计与操作 | 独立测试（位于 `tests/python/`） |
 | --- | --- | --- |
@@ -29,6 +29,12 @@
 | RET-19 | [集合成员选择](development/2026-12-16-layer-members.md)，核对单击与 Shift、撤销、不可选和局部集合 | `axismeld_layer_members.py` |
 | RET-20 | [集合归属修改](development/2026-12-16-layer-edit.md)，核对多集合、最后归属、共享场景、实例循环和重开 | `axismeld_layer_edit.py` |
 | RET-21 | [Cycles 同步渲染](development/2026-12-16-render-context.md)，核对界面同步完成、异步作业、取消、像素变化和视图重绘 | `axismeld_render_context.py` |
+| RET-22 | [Windows 崩溃报告](development/2026-12-16-crash.md)，核对本地、授权、禁网和撤销 | `axismeld_crash_report.py` |
+| RET-23 | [工具拖选](development/2026-12-16-tool-select.md)，普通启动后复测手柄、左拖与修饰键 | `axismeld_tool_select.py` |
+| RET-24 | [拖回侧栏](development/2026-12-16-redock.md)，核对单页拖手、页签、隐藏和取消 | `axismeld_sidebar_return.py` |
+| RET-25 | [工作区菜单](development/2026-12-16-workspace-popup.md)，核对工程名称、个人配置和五个菜单集 | `axismeld_workspace_popup.py` |
+
+[Windows 安装器](development/2026-12-16-installer.md) 使用 `tools/axismeld/installer/build.py` 从已校验的 ZIP 构建。按 `tools/axismeld/installer/verify.py` 在新目录检查安装、已有目录保护、快捷方式和损坏输入。
 
 **回归旧功能**　复测 RET-06～08 的整页工具架、停靠收拢、视口与热盒，再复核 RET-01～05 的重启、旧文件、插件和多屏组合，旧编号中的界面切换按 RET-04 操作。BAR-01～11 侧重全部旧入口和用户配置，DOCK-01～20 侧重页签、停靠与重开。BAR-12 需有 Maya 授权的机器。实际客户项目、物理设备、复杂插件与异机编译仍需验证。新增建模、UV、骨骼和蒙皮算法保持暂停，3ds Max 暂缓。
 

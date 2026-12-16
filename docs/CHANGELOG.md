@@ -1,5 +1,15 @@
 # AxisMeld 修改日志
 
+## 2026-12-16 · Windows 安装器、崩溃报告与 Maya 工具交互
+
+[Windows 预览与校验文件](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-crash-preview) · [源码 0f6f3daeeaa9](https://github.com/AngelHob/AxisMeld/commit/0f6f3daeeaa97ae9e1a2f46a954d9d8508239a70) · [测试范围与版本摘要](compatibility/2026-12-16-crash-acceptance.md)
+
+- [安装器](development/2026-12-16-installer.md)可单文件安装到新目录，保留 ZIP 和原有版本。本批未做数字签名。
+- [崩溃报告](development/2026-12-16-crash.md)默认保存在本机。只有在首选项中主动授权且允许联网后，程序才会通过用户的 GitHub 账号自动公开提交版本、故障类型与可识别的命令顺序。
+- [视图框选](development/2026-12-16-tool-select.md)修复常规启动后激活变换工具，从空白左拖误移动对象的问题。Shift 切换、Ctrl 减选、Ctrl＋Shift 加选。保持工具手柄、Q 轮换和用户选择的拖动方式，设置、下拉菜单与饼菜单显示实际动作。
+- [拖回侧栏](development/2026-12-16-redock.md)支持把单个分类拖回原侧栏或隐藏后的原边缘。保留已有视图、页签和分类宽度。
+- [工作区菜单](development/2026-12-16-workspace-popup.md)将工程工作区名称输入框移入重命名对话框，保留已有工作区。顶部菜单集只列出五个专业，勾选当前实际使用的一项。
+
 ## 2026-12-16 · 同步渲染后的窗口恢复
 
 [Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) · [四版本对照与验收](compatibility/2026-12-16-render-acceptance.md) · [源码 75eb178131d6](https://github.com/AngelHob/AxisMeld/commit/75eb178131d6c040aa048f6e5a7a12ec629700d1)

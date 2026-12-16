@@ -16,11 +16,21 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 当前开发在 `axismeld/phase-2a`。请从该分支新建自己的工作分支，提交合并请求时也选择它作为目标。默认分支 `axismeld/integration` 保留较早的代码。普通 Python 3.11+ 即可在开发分支根目录运行 `python -B tools/axismeld/quickcheck.py`，先检查菜单分发、模块注册、工具架、场景交换边界、键位及测试目录。拉取和编译步骤见[开发者指南](CONTRIBUTING.md)。
 
-### 试用 AxisMeld · Cycles 界面同步渲染修复
+### 试用 AxisMeld · 安装、崩溃报告与操作更新
 
-[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) · [对应功能提交](https://github.com/AngelHob/AxisMeld/commit/75eb178131d6c040aa048f6e5a7a12ec629700d1) · [校验值和验证记录](docs/compatibility/2026-12-16-render-acceptance.md) · [键位速查](docs/development/2026-12-15-windows-pilot.md)
+[Windows 安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-crash-preview/AxisMeld-2026.12.16-Crash-Setup.exe) · [免安装 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-crash-preview/AxisMeld-2026.12.16-crash-preview-windows-x64.zip) · [安装说明](docs/development/2026-12-16-installer.md)
 
-**脚本可继续同步渲染。** 本版修复 Windows 界面中同步执行 `bpy.ops.render.render()` 时可能触发断言并退出的问题。调用完成后仍能直接读取结果，无需改为异步。保留 F6 渲染菜单、顶部渲染按钮、Ctrl＋Enter 以及原生 Blender 键位的 F12。[渲染上下文与复测](docs/development/2026-12-16-render-context.md)
+[发布页及 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-crash-preview) · [对应功能提交](https://github.com/AngelHob/AxisMeld/commit/0f6f3daeeaa97ae9e1a2f46a954d9d8508239a70) · [校验值和验证记录](docs/compatibility/2026-12-16-crash-acceptance.md) · [键位速查](docs/development/2026-12-15-windows-pilot.md)
+
+**两种方式任选一种。** 安装器未做代码签名。下载后请先核对发布页同名 `.sha256` 文件。安装到新的目录，桌面快捷方式可选。ZIP 完整解压后也能直接使用。两种安装方式使用同一份程序与资源。保留旧版目录和个人设置。
+
+**Windows 崩溃报告**　默认只保留在本机。在“偏好设置 → 系统 → 网络 → 崩溃报告”可以打开报告目录、授权或撤销。只有主动授权并允许联网时，程序才可用你的 GitHub 账号自动创建公开 Issue。报告包含版本、故障类别和近期可识别的操作，不发送工程、文件路径、命令参数或原始日志。[内容和限制](docs/development/2026-12-16-crash.md)
+
+**工具拖选**　普通启动后按 W、E、R 或选择组合变换工具，从空白处左拖框选。松开后继续用原工具。默认 Shift 切换、Ctrl 减选、Ctrl＋Shift 添加。[手柄和备用工具](docs/development/2026-12-16-tool-select.md)
+
+**浮窗与工作区**　从浮窗拖动侧栏分类的页签或单页拖手，移到原侧栏或隐藏时的右边缘，出现预览后松开。顶部工作区菜单里的工程改名进入单独对话框。菜单集只列建模、绑定、动画、特效、渲染，旧配置的自动选择按实际生效项显示。[拖回侧栏](docs/development/2026-12-16-redock.md) · [工作区菜单](docs/development/2026-12-16-workspace-popup.md)
+
+**脚本可继续同步渲染。** Render 版已修复 Windows 界面中同步执行 `bpy.ops.render.render()` 时可能触发断言并退出的问题。调用完成后仍能直接读取结果，无需改为异步。保留 F6 渲染菜单、顶部渲染按钮、Ctrl＋Enter 以及原生 Blender 键位的 F12。[渲染上下文与复测](docs/development/2026-12-16-render-context.md)
 
 **仍在用 Focus 或 Layers 时**　请先保存工程。若暂不升级，可在后台运行脚本，或在界面中使用 `bpy.ops.render.render('INVOKE_DEFAULT')` 并等待作业完成。升级时把完整 ZIP 解压到另一个目录。
 
@@ -46,7 +56,9 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 **查看选中项**　在 3D 视窗按 Ctrl+A 打开属性编辑器，按对象类型查看形状、数据、材质或骨骼。再次按键返回通道盒和层。“在新窗口打开属性编辑器”保留完整原生属性。[属性页签](docs/development/2026-12-16-property-tabs.md)
 
-[上一版 · 层编辑器与集合归属](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [对应提交](https://github.com/AngelHob/AxisMeld/commit/3e40d2bfcd16f01c11acb76bf2ad471ca7b52125) · [验证记录](docs/compatibility/2026-12-16-layers-acceptance.md)
+[上一版 · Cycles 界面同步渲染](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) · [对应提交](https://github.com/AngelHob/AxisMeld/commit/75eb178131d6c040aa048f6e5a7a12ec629700d1) · [验证记录](docs/compatibility/2026-12-16-render-acceptance.md)
+
+[层编辑器与集合归属](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [对应提交](https://github.com/AngelHob/AxisMeld/commit/3e40d2bfcd16f01c11acb76bf2ad471ca7b52125) · [验证记录](docs/compatibility/2026-12-16-layers-acceptance.md)
 
 [侧栏焦点与底部命令搜索](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) · [对应提交](https://github.com/AngelHob/AxisMeld/commit/64f244625140654961b6e723c3f6aa757fa8201a) · [验证记录](docs/compatibility/2026-12-16-focus-acceptance.md)
 
@@ -58,7 +70,7 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 “显示 → 视口”控制当前视图的多边形、摄像机、灯光、栅格、操纵器和选择亮显。菜单与热盒共用隔离成员操作。工具架编辑器可以左右移动整页。收拢大纲时优先保留主视图的高度。
 
-**完整解压，双击 `AxisMeld.exe`。** 首次正常启动直接进入 Maya 布局与键位。简体中文可在左上角菜单 → Preferences → Interface → Language 设置。基于 Blender 5.4 Alpha，请用工程副本试用。
+**安装或完整解压后，双击 `AxisMeld.exe`。** 首次正常启动直接进入 Maya 布局与键位。简体中文可在左上角菜单 → Preferences → Interface → Language 设置。基于 Blender 5.4 Alpha，请用工程副本试用。
 
 需要使用 Blender 原生布局时，在左上角菜单 → 偏好设置 → 界面 → 显示中选择 **Blender 兼容界面**。从 Blender 的编辑 → 偏好设置 → 界面 → 显示选择 **AxisMeld (Maya)** 返回。保存偏好后重启仍沿用选择。旧工程和原生工作区保留。
 
@@ -81,9 +93,9 @@ AxisMeld is not affiliated with, endorsed by, sponsored by, or an official relea
 
 ## Current Windows preview
 
-Extract the full ZIP and start **AxisMeld.exe**. The Maya layout and keymap are active on first launch. To access the original workspaces, choose **Blender Compatibility** from the top-left menu → Preferences → Interface → Display. Return via Edit → Preferences → Interface → Display → AxisMeld (Maya). Save preferences to keep your choice across restarts.
+Choose the [Windows installer](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-crash-preview/AxisMeld-2026.12.16-Crash-Setup.exe) or the [portable ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-crash-preview/AxisMeld-2026.12.16-crash-preview-windows-x64.zip). The installer is unsigned. Check the matching SHA-256 file before use. Install or extract to a new folder and start **AxisMeld.exe**. Crash reports stay local by default. Automatic public GitHub Issues require separate authorization and network access. The Maya layout and keymap are active on first launch. To access the original workspaces, choose **Blender Compatibility** from the top-left menu → Preferences → Interface → Display. Return via Edit → Preferences → Interface → Display → AxisMeld (Maya). Save preferences to keep your choice across restarts.
 
-This preview fixes an exit during synchronous Cycles rendering in the Windows UI. Existing calls to `bpy.ops.render.render()` can stay synchronous. If you still use the Focus or Layers build, save your work and run the script in background mode or wait for an asynchronous render to finish before reading the result.
+The Render preview fixed an exit during synchronous Cycles rendering in the Windows UI. Existing calls to `bpy.ops.render.render()` can stay synchronous. If you still use the Focus or Layers build, save your work and run the script in background mode or wait for an asynchronous render to finish before reading the result.
 
 In Object Mode, click the icon to the left of a collection name to select visible, selectable members. Shift-click to extend the selection. Use the menu next to the eye to add or remove selected objects. Blender supports multiple collection memberships. Changes persist in the file and can affect shared scenes and rendering. Try this on a copy.
 

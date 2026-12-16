@@ -1,10 +1,10 @@
 # 用 AxisMeld 做第一份生产试件
 
-适用版本 `axismeld-2026.12.16-render-preview`，Windows x64，Blender 5.4 Alpha 基线。建议先用有备份的项目副本做建模、视窗操作、属性编辑和文件往返。原交付工具与原件仍独立保留。
+适用版本 `axismeld-2026.12.16-crash-preview`，Windows x64，Blender 5.4 Alpha 基线。建议先用有备份的项目副本做建模、视窗操作、属性编辑和文件往返。原交付工具与原件仍独立保留。
 
 ## 开始使用
 
-1. 将 [Windows 发布包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) 完整解压到新的可写文件夹。用 PowerShell 的 `Get-FileHash` 核对 ZIP 和同页的 SHA256 文件。
+1. 从 [Windows 发布页](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-crash-preview) 选[安装器](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-crash-preview/AxisMeld-2026.12.16-Crash-Setup.exe)或[免安装 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-crash-preview/AxisMeld-2026.12.16-crash-preview-windows-x64.zip)。先用 PowerShell 的 `Get-FileHash` 核对同名 `.sha256` 文件。安装器未签名，普通账号可安装，桌面快捷方式可选。两种方式都要选新目录，ZIP 需要完整解压。详见[安装与移除](2026-12-16-installer.md)。
 2. 运行根目录的 `AxisMeld.exe`。首次进入 Maya 布局与键位。左上角菜单 → Preferences → Interface → Language 可选简体中文。
 3. 在偏好设置的保存与加载页确认自动保存已启用，保留至少一份旧版本。在新目录打开项目副本，先另存新名。依赖相对路径贴图、库链接和插件时要一并核对。
 4. 用下表试一轮，保存后退出并重开。核对视角、选择、模型、UV、贴图与动画。按实际交付流程检查导出文件和接收软件。
@@ -12,6 +12,18 @@
 配置通常放在程序旁边的 `portable`，自定义 `BLENDER_USER_*` 变量可能改变位置。升级时保留旧目录。需要原生布局时，从左上角菜单 → 偏好设置 → 界面 → 显示选择“Blender 兼容界面”。回退工作时使用旧程序和旧场景副本，旧版 Blender 未必能完整读取新版本保存的场景。
 
 给 Maya 交接 .ma 或 .mb 时，建议使用不含英文分号的文件夹。Maya 2026.2 后台直接打开带有这类父目录的文件会报找不到文件。中文目录、空格和括号均已通过样件测试。
+
+## 核对本次操作变化
+
+- 正常启动后，在 3D 视图按 W、E 或 R。从空白处按住左键拖框，松手后仍用原工具。Shift 切换，Ctrl 减选，Ctrl＋Shift 添加。拖手柄仍然变换。[工具选择](2026-12-16-tool-select.md)
+- 从右侧拆出分类后，把浮窗的单页拖手或分类页签拖到侧栏。侧栏收起时，拖到主视图原来的右边缘，预览出现后松手。Esc 可取消。[返回侧栏](2026-12-16-redock.md)
+- 打开顶部工作区菜单，点“重命名当前工作区…”。在对话框中确认才会修改工程工作区的名称。另存的个人工作区按原入口重命名。顶部菜单集只显示建模、绑定、动画、特效和渲染。旧配置的自动选项仍按实际生效菜单显示勾选。[工作区菜单](2026-12-16-workspace-popup.md)
+
+## Windows 崩溃报告
+
+打开“偏好设置 → 系统 → 网络 → 崩溃报告”。默认仅在本机保留脱敏报告，可直接打开报告目录。版本、故障类型和近期操作顺序仅供复现参考。文件路径、原始日志、工程内容与输入文字不提交。[隐私和适用范围](2026-12-16-crash.md)
+
+主动授权并允许联网后，自动提交会以你的 GitHub 账号创建公开 Issue。专用凭据由 Windows 凭据管理器保存。可在同一位置撤销本机授权，已公开内容不会因此删除。未开通期间的报告不会补传。正常退出、断电及观察器尚未启动时的故障不保证有报告。
 
 ## 把布局带到另一个工程
 
@@ -34,7 +46,7 @@
 
 先保存工程，在新建的默认立方体场景里选择 Cycles 和 CPU。默认 AxisMeld 键位下，可用顶部渲染按钮、Ctrl＋Enter，或按 F6 后选“渲染 → 渲染当前帧”。原生 Blender 键位仍用 F12。
 
-本版已修复在窗口中同步渲染时可能触发断言并退出的问题。打开 Python 控制台，运行 `import bpy` 后直接执行 `bpy.ops.render.render()`。同步调用返回后再查看结果。切换立方体的渲染可见性，连续渲染并确认每次画面有变化。关闭渲染结果后检查 3D 视图能继续旋转和重绘。
+从 Render 版起，已修复在窗口中同步渲染时可能触发断言并退出的问题。打开 Python 控制台，运行 `import bpy` 后直接执行 `bpy.ops.render.render()`。同步调用返回后再查看结果。切换立方体的渲染可见性，连续渲染并确认每次画面有变化。关闭渲染结果后检查 3D 视图能继续旋转和重绘。
 
 现有脚本可继续同步调用，无需改为异步。[适用范围与验证方法](2026-12-16-render-context.md)
 
@@ -147,7 +159,9 @@
 
 ## 本版和历史验证记录
 
-[本版验收与校验值](../compatibility/2026-12-16-render-acceptance.md) · [上版 Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [上版层编辑器](../compatibility/2026-12-16-layers-acceptance.md)
+[本版验收与校验值](../compatibility/2026-12-16-crash-acceptance.md) · [上版 Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) · [上版同步渲染](../compatibility/2026-12-16-render-acceptance.md)
+
+[Layers Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [层编辑器](../compatibility/2026-12-16-layers-acceptance.md)
 
 [Focus Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) · [侧栏与底部搜索](../compatibility/2026-12-16-focus-acceptance.md)
 
