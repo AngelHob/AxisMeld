@@ -2,9 +2,11 @@
 
 2026-12-16 更新。公开网页与本索引按同一分类组织，可在网页记录自己的结果。原[人工总清单](2026-09-14-manual-test-ledger.md)保留开发批次、完整步骤及历史初始状态。
 
-目录共 567 项，其中当前 550 项、历史 17 项。当前条目中，维护者初始待测 505 项，历史已测 45 项。全表保留 47 项历史已测记录，包含已转入历史的 P-08 和 C-07，均未判定是否通过。访客结果仍在各自浏览器。
+目录共 568 项，其中当前 551 项、历史 17 项。当前条目中，维护者初始待测 506 项，历史已测 45 项。全表保留 47 项历史已测记录，包含已转入历史的 P-08 和 C-07，均未判定是否通过。访客结果仍在各自浏览器。
 
-“最近新增”显示 162 项。RET-19 检查[层编辑器成员选择](../development/2026-12-16-layer-members.md)，RET-20 检查[集合归属编辑](../development/2026-12-16-layer-edit.md)、撤销、保存和渲染影响。原 565 项的编号、内容和人工状态保持不变。
+“最近新增”显示 163 项。RET-21 检查[Cycles 界面同步渲染](../development/2026-12-16-render-context.md)、结果更新、视图重绘、异步渲染和取消。原 567 项的编号、内容和人工状态保持不变。
+
+RET-19 检查[层编辑器成员选择](../development/2026-12-16-layer-members.md)，RET-20 检查[集合归属编辑](../development/2026-12-16-layer-edit.md)、撤销、保存和渲染影响。原 565 项的编号、内容和人工状态保持不变。
 
 RET-17 检查[侧栏焦点与重做](../development/2026-12-16-sidebar-focus.md)、输入框、改键和原生回退。RET-18 检查[底部命令搜索](../development/2026-12-16-status-search.md)、控制台和信息窗口。原 563 项的编号、内容和人工状态保持不变。
 
@@ -87,7 +89,7 @@ TS-06～TS-07 和 GF-01～GF-03 在“通用 · Q/W/E/R 工具热盒交互”，
 | 菜单 · Current Pane → Shading | 2 | 0 |
 | 菜单 · Current Pane → Lighting | 2 | 0 |
 | 菜单 · Current Pane → Show | 2 | 0 |
-| 菜单 · Current Pane → Renderer | 2 | 0 |
+| 菜单 · Current Pane → Renderer | 3 | 0 |
 | 菜单 · Current Pane → Panels | 2 | 0 |
 | 菜单 · Mesh 网格 | 5 | 0 |
 | 菜单 · Edit Mesh 编辑网格 | 7 | 1 |
@@ -484,6 +486,7 @@ TS-06～TS-07 和 GF-01～GF-03 在“通用 · Q/W/E/R 工具热盒交互”，
 |---|---|---|
 | MT-12 | 在临时场景打开 Current Pane → Renderer，逐层与Maya对照 | 待测试 |
 | BI-M14 | Current Pane → Renderer：中英文菜单与对应界面 | 待测试 |
+| RET-21 | Cycles 界面同步渲染后可继续操作，异步渲染和取消仍可用 | 待测试 |
 
 ## 菜单 · Current Pane → Panels
 

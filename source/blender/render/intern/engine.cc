@@ -1367,17 +1367,16 @@ void RE_engine_gpu_context_destroy(RenderEngine *engine)
 
   const bool drw_state = DRW_gpu_context_release();
 
-  WM_system_gpu_context_activate(engine->system_gpu_context);
   if (engine->blender_gpu_context) {
-    GPUContext *restore_context = GPU_context_active_get();
-    GPU_context_active_set(engine->blender_gpu_context);
-    GPU_context_discard(engine->blender_gpu_context);
-    if (restore_context != engine->blender_gpu_context) {
-      GPU_context_active_set(restore_context);
-    }
+    /* A synchronous render can finish with a window context active. Restore its GHOST
+     * drawing context before reactivating the paired GPU context. */
+    gpu::GPUSecondaryContextData contexts{engine->system_gpu_context, engine->blender_gpu_context};
+    gpu::GPU_destroy_secondary_context(contexts);
     engine->blender_gpu_context = nullptr;
   }
-  WM_system_gpu_context_dispose(engine->system_gpu_context);
+  else {
+    WM_system_gpu_context_dispose(engine->system_gpu_context);
+  }
   engine->system_gpu_context = nullptr;
 
   DRW_gpu_context_activate(drw_state);

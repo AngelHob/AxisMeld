@@ -1,5 +1,10 @@
 # AxisMeld 修改日志
 
+## 2026-12-16 · 同步渲染后的窗口恢复
+
+- [渲染上下文](development/2026-12-16-render-context.md)按 Blender 原生成对释放的顺序恢复窗口。保留同步和异步调用语义、后台渲染、顶部按钮及现有断言。
+- 新增 [RET-21 窗口回归](../tests/python/axismeld_render_context.py)，分别检查 Vulkan 与 OpenGL 下的启动脚本、连续同步调用、写盘、F12、取消、异步作业与视窗重绘。保留此前 567 条记录及已有人工状态。
+
 ## 2026-12-16 · 层编辑器的成员选择和集合归属
 
 [Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [验收与校验值](compatibility/2026-12-16-layers-acceptance.md) · [源码 3e40d2bfcd16](https://github.com/AngelHob/AxisMeld/commit/3e40d2bfcd16f01c11acb76bf2ad471ca7b52125)
