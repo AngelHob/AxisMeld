@@ -717,6 +717,20 @@ void wm_event_do_notifiers(bContext *C)
       }
     }
 
+    /* A workspace change removes all popup handlers. Display file warnings only after
+     * the last switch for this window, without adding another entry to the Info editor. */
+    if (!win.runtime->pending_file_reports.is_empty()) {
+      ReportList popup;
+      BKE_reports_init(&popup, RPT_STORE | RPT_PRINT_HANDLED_BY_OWNER);
+      BKE_report_print_level_set(&popup, RPT_INFO);
+      for (const auto &[type, message] : win.runtime->pending_file_reports) {
+        BKE_reportf(&popup, type, "%s", message.c_str());
+      }
+      win.runtime->pending_file_reports.clear();
+      ui::popup_menu_reports(C, &popup);
+      BKE_reports_free(&popup);
+    }
+
     if (clear_info_stats) {
       /* Only do once since adding notifiers is slow when there are many. */
       ViewLayer *view_layer = CTX_data_view_layer(C);
@@ -1204,6 +1218,41 @@ void WM_operator_region_active_win_set(bContext *C)
   }
 }
 
+static void wm_operator_reports_popup(bContext *C, wmOperator *op)
+{
+  wmWindow *win = CTX_wm_window(C);
+  if (win && !G.background && !(U.flag & USER_AXISMELD_BLENDER_UI) &&
+      STR_ELEM(op->type->idname,
+               "WM_OT_open_mainfile",
+               "WM_OT_revert_mainfile",
+               "WM_OT_recover_last_session",
+               "WM_OT_recover_auto_save"))
+  {
+    /* The load handler has already queued a workspace change, but its screen is not
+     * active yet. Keep no pointers into the old screen or the operator's reports. */
+    for (const wmNotifier &note : CTX_wm_manager(C)->runtime->notifier_queue) {
+      if (note.window != win || note.category != NC_SCREEN || note.data != ND_WORKSPACE_SET ||
+          !note.reference)
+      {
+        continue;
+      }
+      const WorkSpace *target = static_cast<const WorkSpace *>(note.reference);
+      const IDProperty *tag = IDP_GetPropertyFromGroup_null(target->id.properties,
+                                                           "axismeld_maya_layout");
+      if (tag && tag->type == IDP_INT && IDP_int_get(tag) == 1) {
+        std::scoped_lock lock(*op->reports->lock);
+        for (const Report &report : op->reports->list) {
+          if (report.type >= op->reports->printlevel) {
+            win->runtime->pending_file_reports.append({eReportType(report.type), report.message});
+          }
+        }
+        return;
+      }
+    }
+  }
+  ui::popup_menu_reports(C, op->reports);
+}
+
 /**
  * \param caller_owns_reports: True when called from Python.
  */
@@ -1226,7 +1275,7 @@ static void wm_operator_reports(bContext *C,
         CTX_wm_window_set(C, CTX_wm_manager(C)->windows.first());
       }
 
-      ui::popup_menu_reports(C, op->reports);
+      wm_operator_reports_popup(C, op);
 
       CTX_wm_window_set(C, win_prev);
       CTX_wm_area_set(C, area_prev);
@@ -3396,7 +3445,7 @@ static eHandlerActionFlag wm_handler_fileselect_do(bContext *C,
           }
 
           BKE_report_print_level_set(handler->op->reports, RPT_WARNING);
-          ui::popup_menu_reports(C, handler->op->reports);
+          wm_operator_reports_popup(C, handler->op);
 
           WM_reports_from_reports_move(CTX_wm_manager(C), handler->op->reports);
 

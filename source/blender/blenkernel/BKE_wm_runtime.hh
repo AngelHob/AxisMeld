@@ -15,6 +15,7 @@
 #include "DNA_windowmanager_types.h"
 
 #include "BLI_set.hh"
+#include "BLI_vector.hh"
 
 namespace blender {
 
@@ -149,6 +150,9 @@ enum class wmIMEOwnerType : int8_t {
 };
 
 struct WindowRuntime {
+  /** Only until this window's queued file-load workspace switch has been applied. */
+  Vector<std::pair<eReportType, std::string>, 0> pending_file_reports;
+
   /** All events #wmEvent (ghost level events were handled). */
   ListBaseT<wmEvent> event_queue = {nullptr, nullptr};
 
