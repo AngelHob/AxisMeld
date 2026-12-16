@@ -38,7 +38,7 @@ def launch():
     print(text, flush=True)
     result.update(binarySha256=digest, cases=[line for line in text.splitlines() if line.startswith('RETURN_OK ')])
     result['passed'] = (not result['returncode'] and not result['foreground'] and
-                        len(result['cases']) == 4 and 'AXISMELD_SIDEBAR_RETURN_PASS' in text and
+                        len(result['cases']) == 8 and 'AXISMELD_SIDEBAR_RETURN_PASS' in text and
                         'Traceback' not in text and 'BLI_assert failed' not in text)
     (output / 'result.json').write_text(json.dumps(result, indent=2), encoding='utf8')
     if not result['passed']:
@@ -61,6 +61,25 @@ prefs.view.show_splash = False
 prefs.view.show_tooltips = False
 import axismeld_docking_events as dock
 bpy.app.timers.unregister(dock.tick)
+
+
+def check_return(win, view, before, page, panel, width):
+    windows = bpy.context.window_manager.windows
+    assert len(windows) == 1 and dock.layout(win) == before, (len(windows), dock.layout(win), before)
+    assert view.spaces.active.show_region_ui and dock.sidebar(view).active_panel_category == page
+    assert abs(dock.sidebar(view).width - width) < 4, (width, dock.sidebar(view).width)
+    drawn = []
+
+    def record(self, context):
+        drawn.append(context.area.as_pointer())
+
+    panel.append(record)
+    try:
+        view.tag_redraw()
+        yield from dock.settle()
+        assert view.as_pointer() in drawn
+    finally:
+        panel.remove(record)
 
 
 def exercise():
@@ -110,22 +129,30 @@ def exercise():
                 start = dock.strip(tab, 145)
             yield from dock.pointer(source, start, point)
             yield from dock.settle(12)
-            assert len(windows) == 1 and dock.layout(win) == before, (len(windows), dock.layout(win), before)
-            assert view.spaces.active.show_region_ui and dock.sidebar(view).active_panel_category == page
-            assert abs(dock.sidebar(view).width - width) < 4, (width, dock.sidebar(view).width)
-            drawn = []
-
-            def record(self, context):
-                drawn.append(context.area.as_pointer())
-
-            panel.append(record)
-            try:
-                view.tag_redraw()
-                yield from dock.settle()
-                assert view.as_pointer() in drawn
-            finally:
-                panel.remove(record)
+            yield from check_return(win, view, before, page, panel, width)
             print('RETURN_OK', language, page, width, flush=True)
+
+            # Merge the category with its own view. Switch back to the first tab and
+            # return the inactive second tab directly, without an intermediate window.
+            yield from dock.event(win, dock.center(view))
+            yield from dock.settle(8)
+            yield from dock.pointer(win, dock.category(view, page), dock.center(view))
+            yield from dock.verify_panel(view, panel)
+            yield from dock.pointer(win, dock.strip(view, 37))
+            yield from dock.settle(8)
+            assert not view.spaces.active.show_region_ui
+            if not floating:
+                view.spaces.active.show_region_ui = True
+                yield from dock.settle(10)
+            point = (view.x + view.width - 34, view.y + view.height // 2)
+            start = dock.strip(view, 127)
+            yield from dock.pointer(win, start, point, 'ESC')
+            assert view.spaces.active.show_region_ui != floating and len(windows) == 1
+            yield from dock.settle(8)
+            yield from dock.pointer(win, start, point)
+            yield from dock.settle(12)
+            yield from check_return(win, view, before, page, panel, width)
+            print('RETURN_OK', language, page, width, 'same group', flush=True)
     print('AXISMELD_SIDEBAR_RETURN_PASS', flush=True)
 
 

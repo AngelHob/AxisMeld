@@ -587,7 +587,10 @@ static bool dock_transfer(bContext *C,
   if (to.action == Sidebar) {
     const char *category = dock_return_page(src, chosen);
     ARegion *sidebar = BKE_area_find_region_type(to.area, RGN_TYPE_UI);
-    if (panel || !category || !sidebar || to.area == src ||
+    /* An inactive category tab can return to the visible view in its own group.
+     * Never discard the receiving view or its entire group. */
+    if (panel || !category || !sidebar ||
+        (to.area == src && (empty || chosen == src->spacedata.first())) ||
         (empty && !srcwin->parent && WM_window_get_active_screen(srcwin)->areabase.is_single()))
     {
       return false;
