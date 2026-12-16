@@ -18,9 +18,9 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 ### 试用 AxisMeld · 安装、崩溃报告与操作更新
 
-[Windows 安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-crash-preview/AxisMeld-2026.12.16-Crash-Setup.exe) · [免安装 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-crash-preview/AxisMeld-2026.12.16-crash-preview-windows-x64.zip) · [安装说明](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-installer.md)
+[Windows 安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-redock-preview/AxisMeld-2026.12.16-Redock-Setup.exe) · [免安装 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-redock-preview/AxisMeld-2026.12.16-redock-preview-windows-x64.zip) · [安装说明](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-installer.md)
 
-[发布页及 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-crash-preview) · [对应功能提交](https://github.com/AngelHob/AxisMeld/commit/0f6f3daeeaa97ae9e1a2f46a954d9d8508239a70) · [校验值和验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-crash-acceptance.md) · [键位速查](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-15-windows-pilot.md)
+[发布页及 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-redock-preview) · [对应功能提交](https://github.com/AngelHob/AxisMeld/commit/2fbf6ec9b1e864d97ce8e19d8532704833a8891f) · [校验值和验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-redock-acceptance.md) · [键位速查](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-15-windows-pilot.md)
 
 **两种方式任选一种。** 安装器未做代码签名。下载后请先核对发布页同名 `.sha256` 文件。安装到新的目录，桌面快捷方式可选。ZIP 完整解压后也能直接使用。两种安装方式使用同一份程序与资源。保留旧版目录和个人设置。
 
@@ -28,7 +28,7 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 **工具拖选**　普通启动后按 W、E、R 或选择组合变换工具，从空白处左拖框选。松开后继续用原工具。默认 Shift 切换、Ctrl 减选、Ctrl＋Shift 添加。[手柄和备用工具](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-tool-select.md)
 
-**浮窗与工作区**　从浮窗拖动侧栏分类的页签或单页拖手，移到原侧栏或隐藏时的右边缘，出现预览后松开。顶部工作区菜单里的工程改名进入单独对话框。菜单集只列建模、绑定、动画、特效、渲染，旧配置的自动选择按实际生效项显示。[拖回侧栏](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-redock.md) · [工作区菜单](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-workspace-popup.md)
+**浮窗与工作区**　如果分类和视图已合并，请先点同组的 **3D 视图**，再把相邻的分类页签拖到右侧栏，看到预览后松开。按 Esc 可取消。从浮窗拖动侧栏分类的页签或单页拖手，移到原侧栏或隐藏时的右边缘，出现预览后松开。顶部工作区菜单里的工程改名进入单独对话框。菜单集只列建模、绑定、动画、特效、渲染，旧配置的自动选择按实际生效项显示。[拖回侧栏](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-redock.md) · [工作区菜单](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-workspace-popup.md)
 
 **脚本可继续同步渲染。** Render 版已修复 Windows 界面中同步执行 `bpy.ops.render.render()` 时可能触发断言并退出的问题。调用完成后仍能直接读取结果，无需改为异步。保留 F6 渲染菜单、顶部渲染按钮、Ctrl＋Enter 以及原生 Blender 键位的 F12。[渲染上下文与复测](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-render-context.md)
 
@@ -93,7 +93,9 @@ AxisMeld is not affiliated with, endorsed by, sponsored by, or an official relea
 
 ## Current Windows preview
 
-Choose the [Windows installer](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-crash-preview/AxisMeld-2026.12.16-Crash-Setup.exe) or the [portable ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-crash-preview/AxisMeld-2026.12.16-crash-preview-windows-x64.zip). The installer is unsigned. Check the matching SHA-256 file before use. Install or extract to a new folder and start **AxisMeld.exe**. Crash reports stay local by default. Automatic public GitHub Issues require separate authorization and network access. The Maya layout and keymap are active on first launch. To access the original workspaces, choose **Blender Compatibility** from the top-left menu → Preferences → Interface → Display. Return via Edit → Preferences → Interface → Display → AxisMeld (Maya). Save preferences to keep your choice across restarts.
+If a detached panel and the 3D view share a tab group, select the 3D view and drag the neighboring panel tab onto its sidebar. Press Esc to cancel.
+
+Choose the [Windows installer](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-redock-preview/AxisMeld-2026.12.16-Redock-Setup.exe) or the [portable ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-redock-preview/AxisMeld-2026.12.16-redock-preview-windows-x64.zip). The installer is unsigned. Check the matching SHA-256 file before use. Install or extract to a new folder and start **AxisMeld.exe**. Crash reports stay local by default. Automatic public GitHub Issues require separate authorization and network access. The Maya layout and keymap are active on first launch. To access the original workspaces, choose **Blender Compatibility** from the top-left menu → Preferences → Interface → Display. Return via Edit → Preferences → Interface → Display → AxisMeld (Maya). Save preferences to keep your choice across restarts.
 
 The Render preview fixed an exit during synchronous Cycles rendering in the Windows UI. Existing calls to `bpy.ops.render.render()` can stay synchronous. If you still use the Focus or Layers build, save your work and run the script in background mode or wait for an asynchronous render to finish before reading the result.
 
