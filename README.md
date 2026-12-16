@@ -16,9 +16,15 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 当前开发在 `axismeld/phase-2a`。请从该分支新建自己的工作分支，提交合并请求时也选择它作为目标。**当前页面位于默认分支 `axismeld/integration`，这里的代码早于 Controls。请从上方链接进入开发分支。** 普通 Python 3.11+ 即可在开发分支根目录运行 `python -B tools/axismeld/quickcheck.py`，先检查菜单分发、模块注册、工具架、场景交换边界、键位及测试目录。拉取和编译步骤见[开发者指南](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/CONTRIBUTING.md)。
 
-### 试用 AxisMeld · 通道盒、工具箱与时间轴
+### 试用 AxisMeld · 侧栏焦点与底部命令搜索
 
-[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview) · [对应功能提交](https://github.com/AngelHob/AxisMeld/commit/a489c05cf961249191f74fd3a8288b0cfc5c9d88) · [校验值和验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-channels-acceptance.md) · [键位速查](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-15-windows-pilot.md)
+[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) · [对应功能提交](https://github.com/AngelHob/AxisMeld/commit/64f244625140654961b6e723c3f6aa757fa8201a) · [校验值和验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-focus-acceptance.md) · [键位速查](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-15-windows-pilot.md)
+
+**在侧栏接着操作**　结束输入后，把鼠标留在右侧通道盒、属性编辑器或建模工具包，轻按 Q、W、E、R 选择或变换，按 Ctrl+Y 重做场景操作。对象、网格、骨架和姿态模式中可用 Ctrl+A 切换通道盒与属性编辑器。改绑后使用当前视图实际启用的键位。[侧栏焦点与例外](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-sidebar-focus.md)
+
+**用底部搜索命令**　选中网格并进入编辑模式，点底部“搜索命令”查找“细分”。结果随同窗 3D 视图的模式变化。没有 3D 视图时沿用原生状态栏搜索。Python 控制台和信息仍可分别打开独立窗口。[搜索范围](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-status-search.md)
+
+**编辑框内保留文字操作**　输入名称或数字时，Ctrl+A 选择框内文字，Ctrl+Y 和 Ctrl+Shift+Z 只重做框内输入。原生侧栏和其他编辑器沿用原有操作。
 
 **批量改同一通道**　在对象模式多选物体，单击右侧通道盒的平移、旋转或缩放数值框，输入新值后确认。所有可编辑的选中项会使用这个值。只改活动物体时，按住 Alt 单击数值框，再松开 Alt 输入。只查看数值或按 Esc 取消不会批量写入。[录入和拖动的区别](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-channel-input.md)
 
@@ -30,7 +36,9 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 **查看选中项**　在 3D 视窗按 Ctrl+A 打开属性编辑器，按对象类型查看形状、数据、材质或骨骼。再次按键返回通道盒和层。“在新窗口打开属性编辑器”保留完整原生属性。[属性页签](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-property-tabs.md)
 
-[上一版 · 个人工作区与属性页签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) · [对应提交](https://github.com/AngelHob/AxisMeld/commit/29c2b04857ef653143a3458b532afd9c4b821dc0) · [验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-workspaces-acceptance.md)
+[上一版 · 通道盒、工具箱与时间轴](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview) · [对应提交](https://github.com/AngelHob/AxisMeld/commit/a489c05cf961249191f74fd3a8288b0cfc5c9d88) · [验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-channels-acceptance.md)
+
+[个人工作区与属性页签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) · [对应提交](https://github.com/AngelHob/AxisMeld/commit/29c2b04857ef653143a3458b532afd9c4b821dc0) · [验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-workspaces-acceptance.md)
 
 [视口显示、停靠与工具架](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-continuity-preview) · [对应提交](https://github.com/AngelHob/AxisMeld/commit/38778c0c8f4b0e2def5dca52dc0c58005c7edc2d) · [验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-continuity-acceptance.md)
 
@@ -60,6 +68,8 @@ AxisMeld is not affiliated with, endorsed by, sponsored by, or an official relea
 ## Current Windows preview
 
 Extract the full ZIP and start **AxisMeld.exe**. The Maya layout and keymap are active on first launch. To access the original workspaces, choose **Blender Compatibility** from the top-left menu → Preferences → Interface → Display. Return via Edit → Preferences → Interface → Display → AxisMeld (Maya). Save preferences to keep your choice across restarts.
+
+After you finish typing, you can keep the pointer over the Channel Box, Attribute Editor or Modeling Toolkit. Tap Q, W, E or R to switch tools, or Ctrl+Y to redo a scene edit. Ctrl+A switches panels in Object Mode, mesh and armature Edit Mode, and Pose Mode. While typing, Ctrl+A selects the field text and Ctrl+Y redoes a text edit. Custom viewport bindings still apply. Search Commands in the status bar uses a visible 3D Viewport in the same window when available. The Python Console and Info buttons open separate windows.
 
 In Object Mode, type a transform value in the Channel Box to set the same value on all editable selected objects. Alt-click the field to edit only the active object. You can release Alt before typing. Press Esc to cancel.
 
