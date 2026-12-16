@@ -1,10 +1,10 @@
 # 用 AxisMeld 做第一份生产试件
 
-适用版本 `axismeld-2026.12.16-workspaces-preview`，Windows x64，Blender 5.4 Alpha 基线。建议先用有备份的项目副本做建模、视窗操作、属性编辑和文件往返。原交付工具与原件仍独立保留。
+适用版本 `axismeld-2026.12.16-channels-preview`，Windows x64，Blender 5.4 Alpha 基线。建议先用有备份的项目副本做建模、视窗操作、属性编辑和文件往返。原交付工具与原件仍独立保留。
 
 ## 开始使用
 
-1. 将 [Windows 发布包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) 完整解压到新的可写文件夹。用 PowerShell 的 `Get-FileHash` 核对 ZIP 和同页的 SHA256 文件。
+1. 将 [Windows 发布包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview) 完整解压到新的可写文件夹。用 PowerShell 的 `Get-FileHash` 核对 ZIP 和同页的 SHA256 文件。
 2. 运行根目录的 `AxisMeld.exe`。首次进入 Maya 布局与键位。左上角菜单 → Preferences → Interface → Language 可选简体中文。
 3. 在偏好设置的保存与加载页确认自动保存已启用，保留至少一份旧版本。在新目录打开项目副本，先另存新名。依赖相对路径贴图、库链接和插件时要一并核对。
 4. 用下表试一轮，保存后退出并重开。核对视角、选择、模型、UV、贴图与动画。按实际交付流程检查导出文件和接收软件。
@@ -29,6 +29,29 @@
 在 3D 视窗按 Ctrl＋A，或点状态行右侧的“属性编辑器”。选择网格、灯光或相机，查看适用的对象、形状或数据、材质页。编辑或姿态模式选中活动骨骼时可查看骨骼页。再次按 Ctrl＋A 返回通道盒和层。
 
 材质页的颜色和粗糙度用于视口显示，编辑节点请打开着色器编辑器。“在新窗口打开属性编辑器”保留完整原生属性，窄栏显示“完整属性”。[页签范围](2026-12-16-property-tabs.md)
+
+## 在通道盒输入变换数值
+
+在对象模式多选两个物体，活动物体的平移 X 为 1，另一个为 4。在右侧通道盒试用下列操作，每次先恢复到 1 和 4。
+
+| 操作 | 活动物体 | 另一个可编辑的选中物体 |
+| --- | --- | --- |
+| 普通单击 X，输入 7 并回车 | 7 | 7 |
+| 按住 Alt 单击 X，松开 Alt 后输入 7 并回车 | 7 | 4 |
+| 普通单击 X，输入 7，仅在确认时按住 Alt | 7 | 10 |
+| 输入后按 Esc，或只查看后离开 | 1 | 4 |
+
+主动重输 1 也会把另一个可写物体的 X 改为 1。锁定活动物体的 X 后普通输入 7，活动物体保持 1，另一个变为 7。普通拖动只改活动项，Alt 拖动保持差值。一次撤销可恢复各自原值。其他原生数字框继续用原交互。[输入范围](2026-12-16-channel-input.md)
+
+## 打开工具设置与最近工具
+
+双击左侧工具箱中的选择、套索、绘制选择、移动、旋转或缩放，不按修饰键。该视图会显示当前工具设置，重复双击保持打开。W、E、R 菜单末尾的选项仍可开关设置并返回原侧栏。
+
+最近工具格记住本窗口、当前工作区和模式下最近使用的非固定内建工具。单击只重新激活工具，双击显示设置，不重放编辑。打开文件后重新记录。[工具箱](2026-12-16-toolbox.md)
+
+## 时间轴逐帧与按步长跳转
+
+在 AxisMeld 时间轴点击前一帧或后一帧，每次移动一帧。要按秒或指定帧数跳转，打开播放选项，在跳转单位和步长旁点“按步长后退”或“按步长前进”。例如在每秒 24 帧的工程中，步长为 1 秒时会移动 24 帧。原生时间轴仍使用原步长。[时间轴](2026-12-16-frame-step.md)
 
 ## Maya 用户的 3D 视窗速查
 
@@ -89,7 +112,9 @@
 
 ## 本版和历史验证记录
 
-[本版验收与校验值](../compatibility/2026-12-16-workspaces-acceptance.md) · [上版 Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-continuity-preview) · [上版视口、停靠和工具架验收](../compatibility/2026-12-16-continuity-acceptance.md)
+[本版验收与校验值](../compatibility/2026-12-16-channels-acceptance.md) · [上版 Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) · [上版工作区与属性页签](../compatibility/2026-12-16-workspaces-acceptance.md)
+
+[视口版 Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-continuity-preview) · [视口、停靠和工具架验收](../compatibility/2026-12-16-continuity-acceptance.md)
 
 ### 早期版本的试件记录
 

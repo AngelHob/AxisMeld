@@ -2,6 +2,16 @@
 
 首次加入请先读[贡献者指南](CONTRIBUTING.md)和[当前路线图](docs/ROADMAP.md)。运行 `python -B tools/axismeld/quickcheck.py` 可在没有 Blender 和 Maya 的机器上检查独立模块。原生修改仍需对应安装件和窗口测试。下文各批的版本号、统计和通过结果只适用于当时的提交。
 
+## 2026-12-16 · 通道盒、工具箱与时间轴
+
+[Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/a489c05cf961249191f74fd3a8288b0cfc5c9d88) · [验收记录](docs/compatibility/2026-12-16-channels-acceptance.md)
+
+先读[改动前的 Maya 与 AxisMeld 对照](docs/compatibility/2026-12-16-channel-input.md)和[通道盒输入设计](docs/development/2026-12-16-channel-input.md)。RET-14 只改变对象模式通道盒的变换数值录入。直接输入给可编辑的选中项赋相同绝对值，Alt＋单击只改活动项。保留增量拖动、仅确认时按 Alt、原生侧栏和属性编辑器的行为。复测浏览、撤销、锁定的活动轴和自动关键帧。
+
+RET-15 检查[双击工具设置和最近工具](docs/development/2026-12-16-toolbox.md)，按窗口、工作区和模式区分最近项。RET-16 检查[逐帧与按步长跳转](docs/development/2026-12-16-frame-step.md)，保留原生时间轴和旧键位。
+
+接续 M3 层编辑器与底部命令和反馈，随后处理 M4 输入一致性和 M5 生产验收。保留旧入口、个人布局和原生兼容路径，见[窗口测试](docs/BUILD_AND_DELIVERY.md)。以下为历史批次。
+
 ## 2026-12-16 · 个人工作区、专业预设与属性页签
 
 [Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/29c2b04857ef653143a3458b532afd9c4b821dc0) · [验收记录](docs/compatibility/2026-12-16-workspaces-acceptance.md)

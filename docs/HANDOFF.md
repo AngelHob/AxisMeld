@@ -7,12 +7,12 @@
 | 要做什么 | 从哪里开始 |
 | --- | --- |
 | 修改现有实现 | 从 `origin/axismeld/phase-2a` 新建个人分支，先运行 `python -B tools/axismeld/quickcheck.py`。合并请求的目标选 `axismeld/phase-2a` |
-| 复现公开预览 | [本轮源码与 SHA-256](compatibility/2026-12-16-workspaces-acceptance.md)对应 [`axismeld-2026.12.16-workspaces-preview`](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview)，绑定 `29c2b04857ef653143a3458b532afd9c4b821dc0`。后续文档提交不改变包身份 |
+| 复现公开预览 | [本轮源码与 SHA-256](compatibility/2026-12-16-channels-acceptance.md)对应 [`axismeld-2026.12.16-channels-preview`](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview)，绑定 `a489c05cf961249191f74fd3a8288b0cfc5c9d88`。后续文档提交不改变包身份 |
 | 还原旧行为 | [试用步骤](development/2026-12-15-windows-pilot.md)和[键位表](compatibility/current-input-audit.md)。从“偏好设置 → 界面 → 显示”切换兼容界面，核对原生设置与扩展 |
 | 验证改动 | [Windows 依赖](BUILD_AND_DELIVERY.md#dependencies)、[干净构建](development/2026-12-15-reproducible-windows.md)、[验收目录](compatibility/2026-10-12-tests-by-entry.md) |
 | 汇报与交接 | 记录实际基线 SHA、任务 ID、改动文件、测试命令、通过与失败、未测范围和下一步。复现材料只使用可共享的脱敏样例 |
 
-**优先接手**　沿[界面路线](development/2026-12-15-maya-ui-roadmap.md)继续 M3 通道盒与层、工具箱和底部，接着做 M4 输入一致性和 M5 生产验证。既有功能和用户数据全部保留。对照[上版验收](compatibility/2026-12-16-continuity-acceptance.md)的 `38778c0c8f4b0e2def5dca52dc0c58005c7edc2d` 检查旧入口。
+**优先接手**　沿[界面路线](development/2026-12-15-maya-ui-roadmap.md)继续 M3 层编辑器、底部命令和帮助反馈，接着做 M4 输入一致性和 M5 生产验证。既有功能和用户数据全部保留。对照[上版验收](compatibility/2026-12-16-workspaces-acceptance.md)的 [29c2b04857ef653143a3458b532afd9c4b821dc0](https://github.com/AngelHob/AxisMeld/commit/29c2b04857ef653143a3458b532afd9c4b821dc0) 与 [Workspaces 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) 检查入口和原交互。对照[更早的视口验收](compatibility/2026-12-16-continuity-acceptance.md)的 `38778c0c8f4b0e2def5dca52dc0c58005c7edc2d` 检查旧入口。
 
 | 本批核对项 | 设计与操作 | 独立测试（位于 `tests/python/`） |
 | --- | --- | --- |
@@ -21,6 +21,9 @@
 | RET-11 | [浮窗、停靠与页签](development/2026-12-16-workspace-windows.md) | `axismeld_workspace_windows.py` |
 | RET-12 | [常规与六个专业](development/2026-12-16-workspace-presets.md)，检查原生编辑器子类型与 F2～F6 | `axismeld_workspace_presets_test.py`、`axismeld_personal_workspaces.py` |
 | RET-13 | [属性编辑器](development/2026-12-16-property-tabs.md)切换选中项、不同视图与完整原生入口 | `axismeld_property_tabs.py` |
+| RET-14 | [通道盒录入](development/2026-12-16-channel-input.md)与[改动前对照](compatibility/2026-12-16-channel-input.md)，检查绝对值、活动项、锁定、撤销 | `axismeld_channel_numeric.py` |
+| RET-15 | [工具箱](development/2026-12-16-toolbox.md)双击设置、最近工具与模式隔离 | `axismeld_toolbox_events.py` |
+| RET-16 | [时间轴](development/2026-12-16-frame-step.md)逐帧、按步长跳转和原生回退 | `axismeld_maya_timeline_events.py`，使用 `maya-timeline` 套件 |
 
 **回归旧功能**　复测 RET-06～08 的整页工具架、停靠收拢、视口与热盒，再复核 RET-01～05 的重启、旧文件、插件和多屏组合，旧编号中的界面切换按 RET-04 操作。BAR-01～11 侧重全部旧入口和用户配置，DOCK-01～20 侧重页签、停靠与重开。BAR-12 需有 Maya 授权的机器。实际客户项目、物理设备、复杂插件与异机编译仍需验证。新增建模、UV、骨骼和蒙皮算法保持暂停，3ds Max 暂缓。
 
