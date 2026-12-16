@@ -1,5 +1,11 @@
 # AxisMeld 修改日志
 
+## 2026-12-16 · 同组页签拖回侧栏
+
+修复分类页和 3D 视图合在同一组时，松手未能放回侧栏的问题。请先点同组的 **3D 视图**，再把相邻的分类页签拖到右侧栏，看到预览后松开。按 Esc 可取消。
+
+[Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-redock-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/2fbf6ec9b1e864d97ce8e19d8532704833a8891f) · [设计](development/2026-12-16-redock.md) · [验证记录](compatibility/2026-12-16-redock-acceptance.md)
+
 ## 2026-12-16 · Windows 安装器、崩溃报告与 Maya 工具交互
 
 [Windows 预览与校验文件](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-crash-preview) · [源码 0f6f3daeeaa9](https://github.com/AngelHob/AxisMeld/commit/0f6f3daeeaa97ae9e1a2f46a954d9d8508239a70) · [测试范围与版本摘要](compatibility/2026-12-16-crash-acceptance.md)

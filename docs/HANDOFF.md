@@ -7,7 +7,7 @@
 | 要做什么 | 从哪里开始 |
 | --- | --- |
 | 修改现有实现 | 从 `origin/axismeld/phase-2a` 新建个人分支，先运行 `python -B tools/axismeld/quickcheck.py`。合并请求的目标选 `axismeld/phase-2a` |
-| 复现公开预览 | [本轮源码与 SHA-256](compatibility/2026-12-16-crash-acceptance.md)对应 [`axismeld-2026.12.16-crash-preview`](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-crash-preview)，绑定 `0f6f3daeeaa97ae9e1a2f46a954d9d8508239a70`。后续文档提交不改变包身份 |
+| 复现公开预览 | [本轮源码与 SHA-256](compatibility/2026-12-16-redock-acceptance.md)对应 [`axismeld-2026.12.16-redock-preview`](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-redock-preview)，绑定 `2fbf6ec9b1e864d97ce8e19d8532704833a8891f`。后续文档提交不改变包身份 |
 | 还原旧行为 | [试用步骤](development/2026-12-15-windows-pilot.md)和[键位表](compatibility/current-input-audit.md)。从“偏好设置 → 界面 → 显示”切换兼容界面，核对原生设置与扩展 |
 | 验证改动 | [Windows 依赖](BUILD_AND_DELIVERY.md#dependencies)、[干净构建](development/2026-12-15-reproducible-windows.md)、[验收目录](compatibility/2026-10-12-tests-by-entry.md) |
 | 汇报与交接 | 记录实际基线 SHA、任务 ID、改动文件、测试命令、通过与失败、未测范围和下一步。复现材料只使用可共享的脱敏样例 |

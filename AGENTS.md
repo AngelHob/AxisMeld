@@ -2,6 +2,12 @@
 
 首次加入请先读[贡献者指南](CONTRIBUTING.md)和[当前路线图](docs/ROADMAP.md)。运行 `python -B tools/axismeld/quickcheck.py` 可在没有 Blender 和 Maya 的机器上检查独立模块。原生修改仍需对应安装件和窗口测试。下文各批的版本号、统计和通过结果只适用于当时的提交。
 
+## 2026-12-16 · 同组页签拖回侧栏
+
+同组拖回只回收非活动的独立分类页，保留当前视图和其他页签。回归入口为 `tests/python/axismeld_sidebar_return.py`，用中英文检查 8 个场景、取消和实际绘制。
+
+[Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-redock-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/2fbf6ec9b1e864d97ce8e19d8532704833a8891f) · [设计](docs/development/2026-12-16-redock.md) · [验证记录](docs/compatibility/2026-12-16-redock-acceptance.md)
+
 ## 2026-12-16 · 崩溃报告、工具拖选与浮窗回收
 
 [Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-crash-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/0f6f3daeeaa97ae9e1a2f46a954d9d8508239a70) · [验收记录](docs/compatibility/2026-12-16-crash-acceptance.md)

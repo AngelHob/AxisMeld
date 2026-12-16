@@ -2,9 +2,9 @@
 
 ## 当前进度与开发顺序 · 2026-12-16
 
-[开发者上手](../CONTRIBUTING.md) · [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-crash-preview) · [验收与校验值](compatibility/2026-12-16-crash-acceptance.md) · [按入口查测试](compatibility/2026-10-12-tests-by-entry.md)
+[开发者上手](../CONTRIBUTING.md) · [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-redock-preview) · [验收与校验值](compatibility/2026-12-16-redock-acceptance.md) · [按入口查测试](compatibility/2026-10-12-tests-by-entry.md)
 
-从 `axismeld/phase-2a` 最新提交建分支。要重现发布包，使用 [0f6f3daeeaa](https://github.com/AngelHob/AxisMeld/commit/0f6f3daeeaa97ae9e1a2f46a954d9d8508239a70)。发布包基于 Blender 5.4 Alpha，当前处于生产试用阶段。
+从 `axismeld/phase-2a` 最新提交建分支。要重现发布包，使用 [2fbf6ec9b1e](https://github.com/AngelHob/AxisMeld/commit/2fbf6ec9b1e864d97ce8e19d8532704833a8891f)。发布包基于 Blender 5.4 Alpha，当前处于生产试用阶段。
 
 ### 已交付的里程碑
 
@@ -22,7 +22,7 @@
 | [Focus](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) · [源码](https://github.com/AngelHob/AxisMeld/commit/64f244625140654961b6e723c3f6aa757fa8201a) · [M4 侧栏焦点](compatibility/2026-12-16-focus-acceptance.md) | 三个右侧面板可沿用视图工具、切页和重做键位，编辑时保留框内选字与重做。中文统一为“建模工具包” | [输入范围](development/2026-12-16-sidebar-focus.md) · [窗口回归](BUILD_AND_DELIVERY.md) |
 | [Layers](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [源码](https://github.com/AngelHob/AxisMeld/commit/3e40d2bfcd16f01c11acb76bf2ad471ca7b52125) · [M3 层编辑器](compatibility/2026-12-16-layers-acceptance.md) | 左侧图标选择成员，Shift 追加。眼睛旁的菜单修改直接归属，保留其他集合和最后一条场景路径。注意渲染影响 | [选择](development/2026-12-16-layer-members.md) · [归属](development/2026-12-16-layer-edit.md) · [窗口回归](BUILD_AND_DELIVERY.md) |
 | [上一版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) · [源码](https://github.com/AngelHob/AxisMeld/commit/75eb178131d6c040aa048f6e5a7a12ec629700d1) · [M5 Cycles 界面同步渲染](compatibility/2026-12-16-render-acceptance.md) | 恢复渲染结束时的窗口绘图上下文，保留同步调用、异步作业、取消、原生菜单与按键 | [渲染上下文](development/2026-12-16-render-context.md) · [窗口回归](BUILD_AND_DELIVERY.md) |
-| [M3～M5 操作回归与独立安装](compatibility/2026-12-16-crash-acceptance.md) | [崩溃报告](development/2026-12-16-crash.md)、[左键框选](development/2026-12-16-tool-select.md)、[浮窗回收](development/2026-12-16-redock.md)和[工作区菜单](development/2026-12-16-workspace-popup.md) | [Windows 安装器](development/2026-12-16-installer.md) · [回归入口](BUILD_AND_DELIVERY.md) |
+| [M3～M5 操作回归与独立安装](compatibility/2026-12-16-redock-acceptance.md) | [崩溃报告](development/2026-12-16-crash.md)、[左键框选](development/2026-12-16-tool-select.md)、[浮窗回收](development/2026-12-16-redock.md)和[工作区菜单](development/2026-12-16-workspace-popup.md) | [Windows 安装器](development/2026-12-16-installer.md) · [回归入口](BUILD_AND_DELIVERY.md) |
 
 ### 接下来的开发顺序
 

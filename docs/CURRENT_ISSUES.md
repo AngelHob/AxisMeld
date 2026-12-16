@@ -1,8 +1,10 @@
 # AxisMeld 当前问题与验收边界
 
-## 2026-12-16 · 崩溃报告、工具拖选与浮窗回收
+## 2026-12-16 · 同组页签、崩溃报告与工具拖选
 
-[本版验收与复现方法](compatibility/2026-12-16-crash-acceptance.md) · [崩溃报告](development/2026-12-16-crash.md) · [工具拖选](development/2026-12-16-tool-select.md) · [侧栏回收](development/2026-12-16-redock.md) · [工作区菜单](development/2026-12-16-workspace-popup.md) · [安装器](development/2026-12-16-installer.md)
+[前一版](compatibility/2026-12-16-crash-acceptance.md)在同组拖回时有预览，释放后却保留了原页签。本版已修复。请先点同组的 **3D 视图**，再把相邻的分类页签拖到右侧栏，看到预览后松开。按 Esc 可取消。整组拖手仍操作整组。
+
+[本版验收与复现方法](compatibility/2026-12-16-redock-acceptance.md) · [崩溃报告](development/2026-12-16-crash.md) · [工具拖选](development/2026-12-16-tool-select.md) · [侧栏回收](development/2026-12-16-redock.md) · [工作区菜单](development/2026-12-16-workspace-popup.md) · [安装器](development/2026-12-16-installer.md)
 
 - Windows 交互进程的观察器启动后才能记录已识别的故障。启动前故障、断电、普通结束任务、后台批处理或无法识别的退出不保证有报告。操作列表仅供复现参考。原生恢复功能保留。
 - 报告默认留在本机。开通自动提交后，允许联网时会使用单独授权的 GitHub 账号公开创建 Issue。撤销本机授权不能删除已公开的内容。专项自动化使用模拟接收端，不验证真实账号和公共接口。

@@ -6,15 +6,17 @@
 
 1. 第一次参与请先读[贡献者指南](../CONTRIBUTING.md)。纯 Python 检查无需 CMake 和预编译库。
 2. 需要编译时使用完整历史和完整工作树。跳到[依赖与拉取命令](#dependencies)，准备 Windows x64 库与 LFS，再按[独立构建与验证](development/2026-12-15-reproducible-windows.md)执行。已有完整克隆的开发者直接从依赖步骤开始。
-3. 要验证已发布安装包或 ZIP，请使用 [本轮验收页](compatibility/2026-12-16-crash-acceptance.md)中的功能提交及独立校验值。构建自己的改动时用自己的已提交源码和新的工作目录，不复用已发布标签。
+3. 要验证已发布安装包或 ZIP，请使用 [本轮验收页](compatibility/2026-12-16-redock-acceptance.md)中的功能提交及独立校验值。构建自己的改动时用自己的已提交源码和新的工作目录，不复用已发布标签。
 
 ### 崩溃报告、拖选、侧栏与工作区回归
+
+侧栏回归包括同组页签。确认中英文各两次 `same group` 成功，合计 8 条 `RETURN_OK`。保留原视图的标识、宽度和其他页签。
 
 运行安装回归请确认程序实际加载的 scripts 与本次源码对应。CMake 将应用安装到另一文件夹时，构建目录 bin/Release 可能遗留旧脚本。可在临时目录复制构建树 tests/python/CTestTestfile.cmake，只把其中的 Release 程序路径改为本次完整安装的同摘要程序。用 `ctest --test-dir <临时目录> -C Release -R "^axismeld_" --output-on-failure` 运行 6 个应用测试。原来的 4 个原生单元测试在构建树运行。GUI 桌面测试会清理外部 BLENDER_SYSTEM_ 环境变量，仅设置资源环境变量不能替换完整安装。
 
 层编辑器回归继续由 3 个独立后台进程读回临时副本，检查 `ALPHA_PASS` 三项。渲染上下文回归另在有界面的窗口中验证 Cycles 同步调用。旧版风险见[已知问题](CURRENT_ISSUES.md)。
 
-[公开标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-crash-preview) `axismeld-2026.12.16-crash-preview` 对应功能提交 [`0f6f3daeeaa97ae9e1a2f46a954d9d8508239a70`](https://github.com/AngelHob/AxisMeld/commit/0f6f3daeeaa97ae9e1a2f46a954d9d8508239a70)。与[上版 Render](compatibility/2026-12-16-render-acceptance.md)对照时分别使用独立目录和配置。[上版标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) · [上版源码](https://github.com/AngelHob/AxisMeld/commit/75eb178131d6c040aa048f6e5a7a12ec629700d1)
+[公开标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-redock-preview) `axismeld-2026.12.16-redock-preview` 对应功能提交 [`2fbf6ec9b1e864d97ce8e19d8532704833a8891f`](https://github.com/AngelHob/AxisMeld/commit/2fbf6ec9b1e864d97ce8e19d8532704833a8891f)。与[上版 Crash](compatibility/2026-12-16-crash-acceptance.md)对照时分别使用独立目录和配置。[上版标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-crash-preview) · [上版源码](https://github.com/AngelHob/AxisMeld/commit/0f6f3daeeaa97ae9e1a2f46a954d9d8508239a70)
 
 历史对照可查 [Layers](compatibility/2026-12-16-layers-acceptance.md) · [Layers 标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [Layers 源码](https://github.com/AngelHob/AxisMeld/commit/3e40d2bfcd16f01c11acb76bf2ad471ca7b52125)
 

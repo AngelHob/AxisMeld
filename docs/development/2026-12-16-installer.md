@@ -19,7 +19,7 @@
 在开发分支根目录运行。示例假定 `$zip`、`$zipSha256`、`$sourceCommit` 已取自可信的本次交付凭证，`$out` 位于源码外。构建和验证目录均应为新路径。
 
 ```powershell
-$name = 'AxisMeld-2026.12.16-Crash-Setup'
+$name = 'AxisMeld-2026.12.16-Redock-Setup'
 python -I -B -X utf8 tools/axismeld/installer/build.py --archive $zip --source-commit $sourceCommit --sha256 $zipSha256 --output "$out/installer" --name $name
 python -I -B -X utf8 tools/axismeld/installer/verify.py --archive $zip --installer "$out/installer/$name.exe" --output "$out/installer-check"
 ```

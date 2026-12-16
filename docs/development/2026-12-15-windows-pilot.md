@@ -1,10 +1,10 @@
 # 用 AxisMeld 做第一份生产试件
 
-适用版本 `axismeld-2026.12.16-crash-preview`，Windows x64，Blender 5.4 Alpha 基线。建议先用有备份的项目副本做建模、视窗操作、属性编辑和文件往返。原交付工具与原件仍独立保留。
+适用版本 `axismeld-2026.12.16-redock-preview`，Windows x64，Blender 5.4 Alpha 基线。建议先用有备份的项目副本做建模、视窗操作、属性编辑和文件往返。原交付工具与原件仍独立保留。
 
 ## 开始使用
 
-1. 从 [Windows 发布页](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-crash-preview) 选[安装器](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-crash-preview/AxisMeld-2026.12.16-Crash-Setup.exe)或[免安装 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-crash-preview/AxisMeld-2026.12.16-crash-preview-windows-x64.zip)。先用 PowerShell 的 `Get-FileHash` 核对同名 `.sha256` 文件。安装器未签名，普通账号可安装，桌面快捷方式可选。两种方式都要选新目录，ZIP 需要完整解压。详见[安装与移除](2026-12-16-installer.md)。
+1. 从 [Windows 发布页](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-redock-preview) 选[安装器](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-redock-preview/AxisMeld-2026.12.16-Redock-Setup.exe)或[免安装 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-redock-preview/AxisMeld-2026.12.16-redock-preview-windows-x64.zip)。先用 PowerShell 的 `Get-FileHash` 核对同名 `.sha256` 文件。安装器未签名，普通账号可安装，桌面快捷方式可选。两种方式都要选新目录，ZIP 需要完整解压。详见[安装与移除](2026-12-16-installer.md)。
 2. 运行根目录的 `AxisMeld.exe`。首次进入 Maya 布局与键位。左上角菜单 → Preferences → Interface → Language 可选简体中文。
 3. 在偏好设置的保存与加载页确认自动保存已启用，保留至少一份旧版本。在新目录打开项目副本，先另存新名。依赖相对路径贴图、库链接和插件时要一并核对。
 4. 用下表试一轮，保存后退出并重开。核对视角、选择、模型、UV、贴图与动画。按实际交付流程检查导出文件和接收软件。
@@ -16,7 +16,7 @@
 ## 核对本次操作变化
 
 - 正常启动后，在 3D 视图按 W、E 或 R。从空白处按住左键拖框，松手后仍用原工具。Shift 切换，Ctrl 减选，Ctrl＋Shift 添加。拖手柄仍然变换。[工具选择](2026-12-16-tool-select.md)
-- 从右侧拆出分类后，把浮窗的单页拖手或分类页签拖到侧栏。侧栏收起时，拖到主视图原来的右边缘，预览出现后松手。Esc 可取消。[返回侧栏](2026-12-16-redock.md)
+- 从右侧拆出分类后，把浮窗的单页拖手或分类页签拖到侧栏。侧栏收起时，拖到主视图原来的右边缘，预览出现后松手。若分类和 3D 视图合在一组，请先点同组的 **3D 视图**，再把相邻的分类页签拖到右侧栏，看到预览后松开。按 Esc 可取消。[返回侧栏](2026-12-16-redock.md)
 - 打开顶部工作区菜单，点“重命名当前工作区…”。在对话框中确认才会修改工程工作区的名称。另存的个人工作区按原入口重命名。顶部菜单集只显示建模、绑定、动画、特效和渲染。旧配置的自动选项仍按实际生效菜单显示勾选。[工作区菜单](2026-12-16-workspace-popup.md)
 
 ## Windows 崩溃报告
@@ -159,7 +159,7 @@
 
 ## 本版和历史验证记录
 
-[本版验收与校验值](../compatibility/2026-12-16-crash-acceptance.md) · [上版 Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) · [上版同步渲染](../compatibility/2026-12-16-render-acceptance.md)
+[本版验收与校验值](../compatibility/2026-12-16-redock-acceptance.md) · [上一版安装包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-crash-preview) · [早期同步渲染](../compatibility/2026-12-16-render-acceptance.md)
 
 [Layers Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [层编辑器](../compatibility/2026-12-16-layers-acceptance.md)
 
