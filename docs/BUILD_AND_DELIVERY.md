@@ -6,11 +6,13 @@
 
 1. 第一次参与请先读[贡献者指南](../CONTRIBUTING.md)。纯 Python 检查无需 CMake 和预编译库。
 2. 需要编译时使用完整历史和完整工作树。跳到[依赖与拉取命令](#dependencies)，准备 Windows x64 库与 LFS，再按[独立构建与验证](development/2026-12-15-reproducible-windows.md)执行。已有完整克隆的开发者直接从依赖步骤开始。
-3. 要验证已发布 ZIP，请使用 [本轮验收页](compatibility/2026-12-16-channels-acceptance.md)中的功能提交及独立校验值。构建自己的改动时用自己的已提交源码和新的工作目录，不复用已发布标签。
+3. 要验证已发布 ZIP，请使用 [本轮验收页](compatibility/2026-12-16-focus-acceptance.md)中的功能提交及独立校验值。构建自己的改动时用自己的已提交源码和新的工作目录，不复用已发布标签。
 
-### 通道盒、工具箱、时间轴和工作区回归
+### 侧栏焦点、底部搜索与既有工作流回归
 
-[公开标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview) `axismeld-2026.12.16-channels-preview` 对应功能提交 [`a489c05cf961249191f74fd3a8288b0cfc5c9d88`](https://github.com/AngelHob/AxisMeld/commit/a489c05cf961249191f74fd3a8288b0cfc5c9d88)。与[上版 Workspaces](compatibility/2026-12-16-workspaces-acceptance.md)对照时单独解压两份，保留各自的便携配置。[上版标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) · [上版源码](https://github.com/AngelHob/AxisMeld/commit/29c2b04857ef653143a3458b532afd9c4b821dc0) · [早期视口验收](compatibility/2026-12-16-continuity-acceptance.md)
+[公开标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) `axismeld-2026.12.16-focus-preview` 对应功能提交 [`64f244625140654961b6e723c3f6aa757fa8201a`](https://github.com/AngelHob/AxisMeld/commit/64f244625140654961b6e723c3f6aa757fa8201a)。与[上版 Channels](compatibility/2026-12-16-channels-acceptance.md)对照时分别解压，保留各自的便携配置。[上版标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview) · [上版源码](https://github.com/AngelHob/AxisMeld/commit/a489c05cf961249191f74fd3a8288b0cfc5c9d88)
+
+历史对照可查 [Workspaces](compatibility/2026-12-16-workspaces-acceptance.md) · [Workspaces 标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) · [Workspaces 源码](https://github.com/AngelHob/AxisMeld/commit/29c2b04857ef653143a3458b532afd9c4b821dc0) · [早期视口验收](compatibility/2026-12-16-continuity-acceptance.md)
 
 从仓库根目录执行。`$exe` 指向安装完成的候选程序，`$previous` 指向上版程序，`$out` 指向本轮新建的独立输出目录。每个子目录交由对应脚本创建。普通启动结果与工厂模式测试分别记录。
 
@@ -21,10 +23,17 @@ python -B tests/python/axismeld_personal_workspaces.py --blender $exe --output "
 python -B tests/python/axismeld_workspace_roundtrip.py --blender $exe --output "$out/projects"
 python -B tests/python/axismeld_workspace_windows.py --blender $exe --output "$out/monitors"
 python -B tests/python/axismeld_property_tabs.py --blender $exe --output "$out/attributes"
+python -B tests/python/axismeld_sidebar_focus.py --blender $exe --output "$out/focus"
+python -B tests/python/axismeld_sidebar_focus.py --blender $exe --output "$out/focus-modes" --modes
+python -B tests/python/axismeld_status_search.py --blender $exe --output "$out/status"
 python -B tests/python/axismeld_channel_numeric.py --blender $exe --output "$out/channels"
 python -B tests/python/axismeld_hotbox_ui_runner.py --blender $exe --artifacts "$out/timeline" --suite maya-timeline
 python -B tools/axismeld/check_interface_inventory.py --previous $previous --blender $exe --output "$out/inventory"
 ```
+
+RET-17 先按[侧栏焦点设计](development/2026-12-16-sidebar-focus.md)核对同一视图与右侧三个页签的操作。检查 `events.log`、`events.json`、`result.json` 的输入状态、失败项和退出码。文字、数字编辑、用户重绑定和原生保护应分别核对。另用 `--modes` 核对各模式的选择工具和 Ctrl+A。
+
+RET-18 按[底部搜索设计](development/2026-12-16-status-search.md)核对来源、命令执行与取消、无视图回退、控制台与信息窗口。确认 `AXISMELD_STATUS_SEARCH_PASS`。测试和试用安装用同一已校验 ZIP 分别解压，避免把测试产生的 Python 缓存复制到个人安装。
 
 RET-14 复核[多选录入](development/2026-12-16-channel-input.md)、锁定项、撤销与原生数字框。RET-15 按[工具箱设计](development/2026-12-16-toolbox.md)用 `tests/python/axismeld_toolbox_events.py` 检查无修饰双击、最近工具和侧栏返回。RET-16 对照[时间轴](development/2026-12-16-frame-step.md)检查固定一帧与可配置步长。独立窗口事件和实体鼠标反馈分开记录。
 

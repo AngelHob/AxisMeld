@@ -2,6 +2,16 @@
 
 首次加入请先读[贡献者指南](CONTRIBUTING.md)和[当前路线图](docs/ROADMAP.md)。运行 `python -B tools/axismeld/quickcheck.py` 可在没有 Blender 和 Maya 的机器上检查独立模块。原生修改仍需对应安装件和窗口测试。下文各批的版本号、统计和通过结果只适用于当时的提交。
 
+## 2026-12-16 · 侧栏焦点与底部命令搜索
+
+[Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/64f244625140654961b6e723c3f6aa757fa8201a) · [验收记录](docs/compatibility/2026-12-16-focus-acceptance.md)
+
+M4 的 RET-17 对照[侧栏焦点设计](docs/development/2026-12-16-sidebar-focus.md)与[独立窗口测试](docs/BUILD_AND_DELIVERY.md)。只在 Maya 界面的通道盒、属性编辑器和建模工具包使用当前视图已启用的工具、切页和重做键位。文本框、弹窗、拖动、用户改绑与插件优先。无需为其他编辑器添加全局键位。曲线和晶格编辑时保留主视图的 Ctrl+A 全选，侧栏不新增全选。
+
+RET-18 对照[底部命令搜索设计](docs/development/2026-12-16-status-search.md)。点底部搜索时沿用同窗可见的 3D 视图，无 3D 视图时退回原生状态栏搜索。保留 Python 控制台、信息窗口和原生状态帮助。
+
+接续 M4 输入、焦点和中文核对，保留 M3 层编辑器和底部反馈的后续工作，按 M5 验证工程恢复、第三方插件和实体设备。保留个人配置、历史功能和原生兼容入口。以下为历史批次。
+
 ## 2026-12-16 · 通道盒、工具箱与时间轴
 
 [Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/a489c05cf961249191f74fd3a8288b0cfc5c9d88) · [验收记录](docs/compatibility/2026-12-16-channels-acceptance.md)

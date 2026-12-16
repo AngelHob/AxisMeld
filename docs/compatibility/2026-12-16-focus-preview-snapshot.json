@@ -1,0 +1,164 @@
+{
+  "tag": "axismeld-2026.12.16-focus-preview",
+  "sourceCommit": "64f244625140654961b6e723c3f6aa757fa8201a",
+  "binarySha256": "579206ca3fbb04eb43eff42d0ef49dcd336ef82efe590bcb9ce912960848255d",
+  "archiveSha256": "38855c9cbcfe731d8b4f01fec7447c127682ef5c09a970f42f4babf72cf56434",
+  "manifestSha256": "8ce77746d3a3a39e8f8fb1556058a2f42bbdf9f6856154ed77f6315dc4137493",
+  "resourceFingerprint": "4a41f39703395ea964f84573d0015aa8738caca940ae1666383933010ba74567",
+  "files": 6541,
+  "resources": 179,
+  "licenses": 29,
+  "windowsLibraryCommit": "aa0c5db72fa9488bb685bdddbede780d19f483f5",
+  "upstreamCommit": "754ebe3c4b4e1402a159df6e1e58823cc93ef887",
+  "release": {
+    "url": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview",
+    "assets": [
+      {
+        "name": "AxisMeld-2026.12.16-focus-preview-windows-x64.zip",
+        "size": 280251783,
+        "digest": "sha256:38855c9cbcfe731d8b4f01fec7447c127682ef5c09a970f42f4babf72cf56434",
+        "browser_download_url": "https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-focus-preview/AxisMeld-2026.12.16-focus-preview-windows-x64.zip"
+      },
+      {
+        "name": "AxisMeld-2026.12.16-focus-preview-windows-x64.zip.sha256",
+        "size": 116,
+        "digest": "sha256:d969dacd3dc77a18aafd59df3075b07a875f1549001edccfda70d842862633ff",
+        "browser_download_url": "https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.16-focus-preview/AxisMeld-2026.12.16-focus-preview-windows-x64.zip.sha256"
+      }
+    ]
+  },
+  "pages": {
+    "commit": "17b9e1e30b7a82ccd7b4f5bb89899c25ade7325b",
+    "resources": {
+      "index.html": "17a02e8ae5c540620de523a3dfeec4fa4198b2a57e10a3a681e363b48a509e76",
+      "app.mjs": "fcdb4c181ab724733fd0f7583d6f2e21c2e04131091dc4f3c01b82d1a7d4e5f9",
+      "styles.css": "368ced53879bbd113aaf1aae63cbd68a3cf22d5aa9c3aca501d5c939f245eb8d",
+      "catalog.json": "9aacd2a934cff9852821fd0b79bd4f7dd68ae11107d0ede0aa9036e396689563",
+      "config.json": "c3ec919749a3ae6e97e92fdb113fe5d2cf6d1faeda773a2ae6814439d29dbc88",
+      "favicon.svg": "2cca7741a0dede35653d222677e15559e566c8dbab6882229ec6ab7b8f410737"
+    }
+  },
+  "inventory": {
+    "commands": {
+      "previous": 655,
+      "current": 655,
+      "missing": [],
+      "added": []
+    },
+    "menu_actions": {
+      "previous": 25,
+      "current": 25,
+      "missing": [],
+      "added": []
+    },
+    "panels": {
+      "previous": 24,
+      "current": 24,
+      "missing": [],
+      "added": []
+    },
+    "tools": {
+      "previous": 46,
+      "current": 46,
+      "missing": [],
+      "added": []
+    },
+    "shelf": {
+      "previous": 707,
+      "current": 707,
+      "missing": [],
+      "added": []
+    },
+    "hotbox_commands": {
+      "previous": 646,
+      "current": 646,
+      "missing": [],
+      "added": []
+    },
+    "menu_ids": {
+      "previous": 3098,
+      "current": 3098,
+      "missing": [],
+      "added": []
+    },
+    "menu_entries": {
+      "previous": 714,
+      "current": 714,
+      "missing": [],
+      "added": []
+    },
+    "shortcuts": {
+      "previous": 67,
+      "current": 67,
+      "missing": [],
+      "added": []
+    }
+  },
+  "logs": {
+    "run-qa.log": "d25249c7b3173a2aae66fbe2a8cd8c941b8eb21d6bd9652ad3e034e5ba140789",
+    "ctest.log": "ebc7929fb668a94f9b2f4eff9c6093aa2cccd4b7ba31a52713b957b8ba53268b",
+    "quickcheck.log": "26e184465304fcfcc2da821520cac6aa9f959872a6a001fe4c62e02bbff918c2",
+    "pilot-start.log": "171eec9b9addf6caf12b4c857670def33cbccbefee1ac69bc6dbfd3200913d3d",
+    "inventory/inventory.json": "895dda32d948be0bdad72b2a9a1f766ea2bd3ebc03b2a00ee84f953ecb1603e4",
+    "ch-final/channel_numeric/samples.json": "8ece8b390a9790cc6bf11d4729792cff301c9138d563ab7d056586ace35afa9e",
+    "ch-final/channel_numeric/result.json": "0472b79f7b197e69f6bd8ad84d788590566a9690e0c8405add4869b5a520ef81",
+    "ch-final/channel_numeric/events.log": "40dd363d6936b1cd68da802b3087b4525fed624bff10edff2ef7b4b177a2c675",
+    "ch-final/toolbox_events/result.json": "f87a76d85d34e55162d37dafb5c0682f6b001420fb59a5605724a3d6bb760028",
+    "ch-final/toolbox_events/events.log": "68d32b9a3f36a37ae7f489bb56fe984fe298da69187f43c4b0e5856617116314",
+    "ch-final/time-1060x760.log": "4749d33e49b914f13d8b7a29f8b97fddc304ab596563ffd6b80319d380d8664f",
+    "ch-final/time-1600x960.log": "51d64a8c11991eafd26cdb8d7a46f17cd52e193295b99d0e300009c3f405023a",
+    "ch-final/time-1920x1080.log": "d7e62cb9a79ed243948033be6520c75974179ee165c79036d0c6bde49d1b4bc2",
+    "extracted-ch/channel_numeric/samples.json": "8ece8b390a9790cc6bf11d4729792cff301c9138d563ab7d056586ace35afa9e",
+    "extracted-ch/channel_numeric/result.json": "f080887d0b125ce314dfe4e7d53d72d73c9031edd619dcb2e199d5c18586a94d",
+    "extracted-ch/channel_numeric/events.log": "2c16b256dd87ad1e7d913ea2c074c3a085ef44caf2e97cb8812b8f581bf2b52b",
+    "extracted-ch/toolbox_events/result.json": "def6cd6ea7087e77c0e7244df7235339df05f466f51bc2a1a755164a9f9fbdaa",
+    "extracted-ch/toolbox_events/events.log": "a913469819ff24413b5bd15fd70f16d6238dd2c9b4ee9e055cb440a7708fdfa1",
+    "extracted-ch/time-1060x760.log": "72721f7c9bdd5e291643c68b89c9b055afc1efe15a2132767900d6167c46d20e",
+    "extracted-ch/time-1600x960.log": "30d1fa705c23e5e598b7179343771ee5807c6653e5725428568553dbd26327be",
+    "extracted-ch/time-1920x1080.log": "a60b84a90eacb9d28c44a25aebfa588fa34d08017c64a9a618f0efb0c5cdfec0",
+    "ws-final/personal_workspaces.log": "77669f919fa9808c313e92a2fc18e5dcf53819ec32f444e6c28a00b97483191d",
+    "ws-final/workspace_roundtrip.log": "8f5898bd2e8f8d740ebe0ee300a9ba6924309d5dfbbffaedb1ac66c76790d63e",
+    "ws-final/property_tabs.log": "093652071e6f862ef7be195110e0ccf93a151478234f84e5fd7fa2a1f66505c1",
+    "ws-final/workspace_windows.log": "1636f69dfa5aa1e933cee06af4a49d7c9506c86f0e53cee2813803ecea8c99b3",
+    "ws-final/interface_startup.log": "c774bf189613af2ada791f8e6e9fe51da4bcd74cad227fd2d444913ff46ca699",
+    "focus-final/sidebar_focus/events.json": "7774b077f89c48afaf254863f860e786b069fcef7af107423521241f73bddbfb",
+    "focus-final/sidebar_focus/result.json": "c18b1198464473f24969e37a2370c4de00b8d99ae8b9585aa6fc6b2f0594c6f6",
+    "focus-final/sidebar_focus/events.log": "1e811682c6ab72a63fba0ca34387bb0fe90de255ef19b9b6a0fbdd00222a8c1d",
+    "focus-final/sidebar_modes/events.json": "14670c9dd0c05a71ac9dc3539e074022f2a21b15069f4cfeb19ea9321fb77d5a",
+    "focus-final/sidebar_modes/result.json": "a2596a22dabf68dbbcdaeef377060ee888b26034891f790eea902ce0548085ff",
+    "focus-final/sidebar_modes/events.log": "e343dc4d1f95eec7132bf96f8eb49d6883c7d224acf2b725d86d862f45e560f8",
+    "focus-final/status_search/result.json": "6a0f64e30a4d116e52ea0707fed8902cf95296d7f998b814051754a53113c8e9",
+    "focus-final/status_search/events.log": "89058b745fac49a39d5aa6f0a19403b359ec96eb2dc5df76a2b8be90ac78c7cf",
+    "extracted-focus/sidebar_focus/events.json": "7774b077f89c48afaf254863f860e786b069fcef7af107423521241f73bddbfb",
+    "extracted-focus/sidebar_focus/result.json": "395630fe20050f8ddbaf1e1efe7ce389d8a31201fe351d985f4119afd69b8e18",
+    "extracted-focus/sidebar_focus/events.log": "34e7c5714b9e5243877a3f0dc14b621306f09f36103e2863ae32ea52f3282c27",
+    "extracted-focus/sidebar_modes/events.json": "14670c9dd0c05a71ac9dc3539e074022f2a21b15069f4cfeb19ea9321fb77d5a",
+    "extracted-focus/sidebar_modes/result.json": "520dab170ede75374cf092aa96736e20855f3069c60fd77775adafc64b9623f8",
+    "extracted-focus/sidebar_modes/events.log": "1352efe22a790779fef65928deead2714a023d72f24d9a29a512f17887d23998",
+    "extracted-focus/status_search/result.json": "6afbf80cd68d1b5ff793dbe6a676eb4bde752033cb5c7cbe6c67c8b9e2504c94",
+    "extracted-focus/status_search/events.log": "d22ca7835862d1c30a571abe150ca961c73692d5711349ad8083b6bb9d4bd9f0",
+    "m5/r02/summary.json": "72bd95e817ce83a9b64da84d8b5635f25cf779479371fbb0f88221e197b30689"
+  },
+  "packageChecks": {
+    "tool-handoff": "ce7ef00836c30aa82bd9389dafc5d9d843acd4859822373309f0291f339d9af1",
+    "knife-return": "4c0e08e3731fa5facea0abdcb8a50fc49cd3ebb30cbe1da350f39b4299253720",
+    "tool-switch": "3d11e9f0f81ca6abb2dc7237888ccd55b32fa7fedaf3d774be8ad0859aa92f9a",
+    "tools-modifiers": "8ec41e413bbdd5476ee57d494c235fe2b77dc6e9c3c0e3318a8eade4d0f35bdc",
+    "gesture-handoff": "1bd8adf99459dfe6f419f3e527f5708e78546475a9f8981bd3a87cb13e2ecefd",
+    "tool-entry": "72ef017c5ff5dd4971522cc6ce0106e6f467d14c32933fa8007a66eecefaef46",
+    "tool-chain": "f7787fb66bbcf21aede9de04b509d3fcaad057a0275466dceeafbbe12bd07568",
+    "unified-input": "2c6ef7cbffb0a129ea6c8c4f51f5de94aa19ba5ec10bab43b3f2457705640b60",
+    "unified-ui": "2bde3d46c0d04c105a947a32c9acb946bd91e2f41a2987ff1054f92fb091cdf4"
+  },
+  "anonymousDownloadChecks": {
+    "tool-handoff": "d71e671e1a256194eb5fcdc1f87cf588eac670e20b79faa9fa72e788590146ac",
+    "knife-return": "406f62dd845b24e6fa253f2b1f50a346dc8cfc82cad23b650155344b42bf2488",
+    "tool-switch": "25434923d20ab9eda93bf4b43015438a45064346395baffa0dd300457b0bb3d2",
+    "tools-modifiers": "8307afa53c089743938b6589f5b780c47e90acc0e950e6d7a59c8d28b9ba2f4d",
+    "gesture-handoff": "57710f95c465227e353fef72d489fac84ad621a0d9b4e781c0cfc163a15911ce",
+    "tool-entry": "7361d3c85fb816302b7be4d1729412c7bcc3283604b74cde9ee1bb0aa82f56f7",
+    "tool-chain": "e50be316d29f225dcd52e049487781a582a17d0eee8cc2f0c0c3b2c17faf71bf",
+    "unified-input": "faae1e3e28e95b59b5c6eb41659353fca4b7cbc78d2fa3a87a7c61ba41c59cd5",
+    "unified-ui": "a17e1396020b76b5aa6ca5ec48985a7b3c79a819ee578b11822b7ed238d959f8"
+  }
+}
