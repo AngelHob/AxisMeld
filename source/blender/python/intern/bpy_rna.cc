@@ -48,6 +48,7 @@
 
 #include "RNA_access.hh"
 #include "RNA_define.hh" /* RNA_def_property_free_identifier */
+#include "RNA_depsgraph.hh"
 #include "RNA_enum_types.hh"
 #include "RNA_prototypes.hh"
 
@@ -295,22 +296,11 @@ static PyObject *id_free_weakref_cb(PyObject *weakinfo_pair, PyObject *weakref);
 static PyMethodDef id_free_weakref_cb_def = {
     "id_free_weakref_cb", (PyCFunction)id_free_weakref_cb, METH_O, nullptr};
 
-/**
- * Only used when there are values left on exit (causing memory leaks).
- */
-static void id_weakref_pool_free_value_fn(void *p)
-{
-  GHash *weakinfo_hash = static_cast<GHash *>(p);
-  BLI_ghash_free(weakinfo_hash, nullptr, nullptr);
-}
-
 /* Adds a reference to the list, remember to decref. */
 static GHash *id_weakref_pool_get(ID *id)
 {
   GHash *weakinfo_hash = static_cast<GHash *>(BLI_ghash_lookup(id_weakref_pool, (void *)id));
   if (weakinfo_hash == nullptr) {
-    /* This could be a set, values are used to keep a reference back to the ID
-     * (all of them are the same). */
     weakinfo_hash = BLI_ghash_ptr_new("rna_id");
     BLI_ghash_insert(id_weakref_pool, id, weakinfo_hash);
   }
@@ -320,15 +310,18 @@ static GHash *id_weakref_pool_get(ID *id)
 /* Called from pyrna_struct_CreatePyObject() and pyrna_prop_CreatePyObject(). */
 static void id_weakref_pool_add(ID *id, BPy_DummyPointerRNA *pyrna)
 {
+  /* Python finalizers can still access properties after BPY_rna_exit. */
+  if (!id_weakref_pool) {
+    return;
+  }
   PyObject *weakref;
   PyObject *weakref_capsule;
   PyObject *weakref_cb_py;
 
-  /* Create a new function instance and insert the list as 'self'
-   * so we can remove ourself from it. */
   GHash *weakinfo_hash = id_weakref_pool_get(id); /* New or existing. */
 
-  weakref_capsule = PyCapsule_New(weakinfo_hash, nullptr, nullptr);
+  /* Use an opaque lookup key. The table itself can die before this callback. */
+  weakref_capsule = PyCapsule_New(id, nullptr, nullptr);
   weakref_cb_py = PyCFunction_New(&id_free_weakref_cb_def, weakref_capsule);
   Py_DECREF(weakref_capsule);
 
@@ -337,32 +330,25 @@ static void id_weakref_pool_add(ID *id, BPy_DummyPointerRNA *pyrna)
 
   Py_DECREF(weakref_cb_py); /* Function owned by the weakref now. */
 
-  /* Important to add at the end of the hash, since first removal looks at the end. */
-
-  /* Using a hash table as a set, all 'id's are the same. */
-  BLI_ghash_insert(weakinfo_hash, weakref, id);
-  /* weakinfo_hash owns the weakref */
-}
-
-/* Workaround to get the last id without a lookup. */
-static ID *_id_tmp_ptr;
-static void value_id_set(void *id)
-{
-  _id_tmp_ptr = (ID *)id;
+  /* The table owns the weak reference. */
+  BLI_ghash_insert(weakinfo_hash, weakref, nullptr);
 }
 
 static void id_release_weakref_list(struct ID *id, GHash *weakinfo_hash);
 static PyObject *id_free_weakref_cb(PyObject *weakinfo_pair, PyObject *weakref)
 {
-  /* Important to search backwards. */
-  GHash *weakinfo_hash = static_cast<GHash *>(PyCapsule_GetPointer(weakinfo_pair, nullptr));
-
-  if (BLI_ghash_len(weakinfo_hash) > 1) {
-    BLI_ghash_remove(weakinfo_hash, weakref, nullptr, nullptr);
+  /* Python can retain the weak reference after its ID or the entire pool is
+   * gone. Even a new ID at the same address cannot own this old reference. */
+  if (!id_weakref_pool) {
+    Py_RETURN_NONE;
   }
-  else { /* Get the last id and free it. */
-    BLI_ghash_remove(weakinfo_hash, weakref, nullptr, value_id_set);
-    id_release_weakref_list(_id_tmp_ptr, weakinfo_hash);
+  ID *id = static_cast<ID *>(PyCapsule_GetPointer(weakinfo_pair, nullptr));
+  GHash *weakinfo_hash = static_cast<GHash *>(BLI_ghash_lookup(id_weakref_pool, id));
+  if (!weakinfo_hash || !BLI_ghash_remove(weakinfo_hash, weakref, nullptr, nullptr)) {
+    Py_RETURN_NONE;
+  }
+  if (BLI_ghash_len(weakinfo_hash) == 0) {
+    id_release_weakref_list(id, weakinfo_hash);
   }
 
   Py_DECREF(weakref);
@@ -370,15 +356,12 @@ static PyObject *id_free_weakref_cb(PyObject *weakinfo_pair, PyObject *weakref)
   Py_RETURN_NONE;
 }
 
-static void id_release_weakref_list(struct ID *id, GHash *weakinfo_hash)
+static void id_weakref_pool_free_value_fn(void *ptr)
 {
+  GHash *weakinfo_hash = static_cast<GHash *>(ptr);
   GHashIterator weakinfo_hash_iter;
 
   BLI_ghashIterator_init(&weakinfo_hash_iter, weakinfo_hash);
-
-#  ifdef DEBUG_RNA_WEAKREF
-  fprintf(stdout, "id_release_weakref: '%s', %d items\n", id->name, BLI_ghash_len(weakinfo_hash));
-#  endif
 
   while (!BLI_ghashIterator_done(&weakinfo_hash_iter)) {
     PyObject *weakref = (PyObject *)BLI_ghashIterator_getKey(&weakinfo_hash_iter);
@@ -396,8 +379,16 @@ static void id_release_weakref_list(struct ID *id, GHash *weakinfo_hash)
     BLI_ghashIterator_step(&weakinfo_hash_iter);
   }
 
-  BLI_ghash_remove(id_weakref_pool, (void *)id, nullptr, nullptr);
   BLI_ghash_free(weakinfo_hash, nullptr, nullptr);
+}
+
+static void id_release_weakref_list(struct ID *id, GHash *weakinfo_hash)
+{
+#  ifdef DEBUG_RNA_WEAKREF
+  fprintf(stdout, "id_release_weakref: %p, %d items\n", (void *)id, BLI_ghash_len(weakinfo_hash));
+#  endif
+  BLI_ghash_remove(id_weakref_pool, (void *)id, nullptr, nullptr);
+  id_weakref_pool_free_value_fn(weakinfo_hash);
 }
 
 static void id_release_weakref(struct ID *id)
@@ -8186,6 +8177,19 @@ static int pyrna_prop_collection_iter_init(PyObject *self,
 static void pyrna_prop_collection_iter_dealloc(PyObject *self);
 static PyObject *pyrna_prop_collection_iter_next(PyObject *self);
 
+static int pyrna_prop_collection_iter_traverse(PyObject *self, visitproc visit, void *arg)
+{
+  /* A loop can stop before exhaustion. In that case the cached rows and their
+   * iterator keep each other alive unless the GC can see both directions. */
+  const auto &iter = reinterpret_cast<BPy_PropertyCollectionIterRNA *>(self)->iter;
+  if (iter && iter->prop == &rna_Depsgraph_object_instances && iter->internal.custom) {
+    for (void *row : RNA_depsgraph_instances_python_references(*iter)) {
+      Py_VISIT(static_cast<PyObject *>(row));
+    }
+  }
+  return 0;
+}
+
 static PyTypeObject pyrna_prop_collection_iter_Type = {
     /*ob_base*/ PyVarObject_HEAD_INIT(nullptr, 0)
     /*tp_name*/ "bpy_prop_collection_iter",
@@ -8206,9 +8210,9 @@ static PyTypeObject pyrna_prop_collection_iter_Type = {
     /*tp_getattro*/ PyObject_GenericGetAttr,
     /*tp_setattro*/ nullptr,
     /*tp_as_buffer*/ nullptr,
-    /*tp_flags*/ Py_TPFLAGS_DEFAULT,
+    /*tp_flags*/ Py_TPFLAGS_DEFAULT | Py_TPFLAGS_HAVE_GC,
     /*tp_doc*/ nullptr,
-    /*tp_traverse*/ nullptr,
+    /*tp_traverse*/ pyrna_prop_collection_iter_traverse,
     /*tp_clear*/ nullptr,
     /*tp_richcompare*/ nullptr,
 #  ifdef USE_WEAKREFS
@@ -8229,7 +8233,7 @@ static PyTypeObject pyrna_prop_collection_iter_Type = {
     /*tp_init*/ pyrna_prop_collection_iter_init,
     /*tp_alloc*/ nullptr,
     /*tp_new*/ pyrna_prop_collection_iter_new,
-    /*tp_free*/ nullptr,
+    /*tp_free*/ PyObject_GC_Del,
     /*tp_is_gc*/ nullptr,
     /*tp_bases*/ nullptr,
     /*tp_mro*/ nullptr,
@@ -8319,6 +8323,7 @@ static int pyrna_prop_collection_iter_init(PyObject *self, PyObject *args, PyObj
 
 static void pyrna_prop_collection_iter_dealloc(PyObject *self)
 {
+  PyObject_GC_UnTrack(self);
   /* Save the current exception, if any. */
   PyObject *error_type, *error_value, *error_traceback;
   PyErr_Fetch(&error_type, &error_value, &error_traceback);
@@ -8378,9 +8383,8 @@ static PyObject *pyrna_prop_collection_iter_next(PyObject *self)
 {
   BPy_PropertyCollectionIterRNA *self_property = reinterpret_cast<BPy_PropertyCollectionIterRNA *>(
       self);
-  if (self_property->iter->valid == false) {
-    /* Free collection iterator immediately before tp_dealloc, to break cycles the GC can not
-     * solve, between e.g. USE_PYRNA_STRUCT_REFERENCE and RNA_DepsgraphIterator.py_instance. */
+  if (!self_property->iter || !self_property->iter->valid) {
+    /* Release cached rows immediately on exhaustion, without waiting for cyclic GC. */
     if (self_property->iter.has_value()) {
       RNA_property_collection_end(&self_property->iter.value());
       self_property->iter.reset();
@@ -9055,21 +9059,18 @@ void BPY_rna_init()
 void BPY_rna_exit()
 {
 #ifdef USE_PYRNA_INVALIDATE_WEAKREF
-  /* This can help track down which kinds of data were not released.
-   * If they were in fact freed by Blender, printing their names
-   * will crash giving a useful error with address sanitizer. The likely cause
-   * for this list not being empty is a missing call to: #BKE_libblock_free_data_py. */
+  /* A missing #BKE_libblock_free_data_py may leave stale keys. Never dereference
+   * them for diagnostics. Python-owned temporary IDs can also still be alive. */
   const int id_weakref_pool_len = BLI_ghash_len(id_weakref_pool);
   if (id_weakref_pool_len != 0) {
-    printf("Found %d unreleased ID's\n", id_weakref_pool_len);
-    GHashIterator gh_iter;
-    GHASH_ITER (gh_iter, id_weakref_pool) {
-      ID *id = static_cast<ID *>(BLI_ghashIterator_getKey(&gh_iter));
-      printf("ID: %s\n", id->name);
-    }
+    printf("Releasing Python references to %d remaining ID(s) at shutdown\n", id_weakref_pool_len);
   }
-  BLI_ghash_free(id_weakref_pool, nullptr, id_weakref_pool_free_value_fn);
+  /* An add-on can retain temporary IDs (e.g. InlineShaderNodes) until Py_Finalize.
+   * Detach first so callbacks cannot enter a partially destroyed pool. Release
+   * the pool's weak references before their Python targets are torn down. */
+  GHash *pool = id_weakref_pool;
   id_weakref_pool = nullptr;
+  BLI_ghash_free(pool, nullptr, id_weakref_pool_free_value_fn);
 #endif
 }
 

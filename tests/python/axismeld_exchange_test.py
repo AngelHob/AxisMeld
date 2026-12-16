@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts' / 'modules'))
 from axismeld import exchange
+from axismeld.exchange import maya_worker
 
 
 class SceneExchangeTest(unittest.TestCase):
@@ -58,6 +59,22 @@ class SceneExchangeTest(unittest.TestCase):
             run.assert_not_called()
         self.assertEqual(self.dest.read_bytes(), b'existing')
         self.assertEqual(self.src.read_bytes(), b'test input')
+
+    def test_fbx_relative_images_and_cleanup(self):
+        target = self.work / 'converted.fbx'
+        texture = self.root / 'sourceimages' / 'mark.png'
+        with maya_worker._staged_path(target) as staged:
+            self.assertTrue(staged.is_file())
+            self.assertNotEqual(staged, target)
+            relative = os.path.relpath(texture, staged.parent)
+            staged.rename(target)
+        self.assertEqual((target.parent / relative).resolve(), texture)
+        target.write_bytes(b'protected')
+        with self.assertRaises(ValueError), maya_worker._staged_path(target) as partial:
+            partial.write_bytes(b'partial')
+            raise ValueError('conversion failed')
+        self.assertFalse(partial.exists())
+        self.assertEqual(target.read_bytes(), b'protected')
 
     def launch(self, *, result=None, code=0, log=b'', output=None):
         def run(command, directory, env):

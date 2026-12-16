@@ -357,6 +357,9 @@ def blen_read_custom_properties(fbx_obj, blen_obj, settings):
                     elif prop_type == b'Vector2D':
                         assert fbx_prop.props_type[4:6] == bytes((data_types.FLOAT64,)) * 2
                         blen_obj[prop_name] = fbx_prop.props[4:6]
+                    elif (prop_type == b'Short' and len(fbx_prop.props_type) > 4 and
+                          fbx_prop.props_type[4] == data_types.INT16):
+                        blen_obj[prop_name] = fbx_prop.props[4]
                     elif prop_type in {b'Integer', b'int'}:
                         assert fbx_prop.props_type[4] == data_types.INT32
                         blen_obj[prop_name] = fbx_prop.props[4]

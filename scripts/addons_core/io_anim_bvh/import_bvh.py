@@ -97,12 +97,9 @@ def sorted_nodes(bvh_nodes):
 
 
 def read_bvh(context, file_path, rotate_mode='XYZ', global_scale=1.0):
-    # File loading stuff
-    # Open the file for importing
-    file = open(file_path, 'r')
+    with open(file_path, 'r') as file:
+        file_lines = file.readlines()
 
-    # Separate into a list of lists, each line a list of words.
-    file_lines = file.readlines()
     # Non standard carriage returns?
     if len(file_lines) == 1:
         file_lines = file_lines[0].split('\r')

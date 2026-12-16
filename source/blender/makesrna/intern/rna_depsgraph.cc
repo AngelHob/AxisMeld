@@ -35,7 +35,9 @@
 #  include "DNA_scene_types.h"
 
 #  include "RNA_access.hh"
+#  include "RNA_depsgraph.hh"
 
+#  include "BKE_lib_id.hh"
 #  include "BKE_object.hh"
 #  include "BKE_report.hh"
 #  include "BKE_scene.hh"
@@ -57,7 +59,8 @@ struct RNA_DepsgraphIterator {
    * Store the Python instance so the #BPy_StructRNA can be set as invalid iteration is completed.
    * Otherwise accessing from Python (e.g. console auto-complete) crashes, see: #100286.
    */
-  void *py_instance;
+  void *py_instance = nullptr;
+  bool temp_object_exposed = false;
 #  endif
 };
 
@@ -67,11 +70,30 @@ void **rna_DepsgraphIterator_instance(PointerRNA *ptr)
   RNA_DepsgraphIterator *di = static_cast<RNA_DepsgraphIterator *>(ptr->data);
   return &di->py_instance;
 }
+
+static void rna_DepsgraphIterator_release_temp_object(RNA_DepsgraphIterator &di)
+{
+  if (di.temp_object_exposed) {
+    DEGObjectIterData *data = static_cast<DEGObjectIterData *>(di.iter.data);
+    ID &id = data->temp_dupli_object.id;
+    BKE_libblock_free_data_py(&id);
+    id.py_instance = nullptr;
+    di.temp_object_exposed = false;
+  }
+}
 #  endif
 
 static PointerRNA rna_DepsgraphObjectInstance_object_get(PointerRNA *ptr)
 {
   RNA_DepsgraphIterator *di = static_cast<RNA_DepsgraphIterator *>(ptr->data);
+#  ifdef WITH_PYTHON
+  DEGObjectIterData *data = static_cast<DEGObjectIterData *>(di->iter.data);
+  if (di->iter.current == &data->temp_dupli_object && !di->temp_object_exposed) {
+    /* This shallow copy must never borrow or release the source object's wrapper. */
+    data->temp_dupli_object.id.py_instance = nullptr;
+    di->temp_object_exposed = true;
+  }
+#  endif
   return RNA_id_pointer_create(reinterpret_cast<ID *>(di->iter.current));
 }
 
@@ -370,6 +392,15 @@ struct RNA_Depsgraph_Instances_Iterator {
   int counter;
 };
 
+#  ifdef WITH_PYTHON
+std::array<void *, 2> RNA_depsgraph_instances_python_references(
+    const CollectionPropertyIterator &iter)
+{
+  const auto *data = static_cast<const RNA_Depsgraph_Instances_Iterator *>(iter.internal.custom);
+  return {data->iterators[0].py_instance, data->iterators[1].py_instance};
+}
+#  endif
+
 static void rna_Depsgraph_object_instances_begin(CollectionPropertyIterator *iter, PointerRNA *ptr)
 {
   RNA_Depsgraph_Instances_Iterator *di_it = MEM_new<RNA_Depsgraph_Instances_Iterator>(__func__);
@@ -395,6 +426,10 @@ static void rna_Depsgraph_object_instances_next(CollectionPropertyIterator *iter
   RNA_Depsgraph_Instances_Iterator *di_it = static_cast<RNA_Depsgraph_Instances_Iterator *>(
       iter->internal.custom);
 
+#  ifdef WITH_PYTHON
+  /* Python reads ahead one item. Release only the slot about to be overwritten. */
+  rna_DepsgraphIterator_release_temp_object(di_it->iterators[(di_it->counter + 1) % 2]);
+#  endif
   /* We need to copy current iterator status to next one being worked on. */
   di_it->iterators[(di_it->counter + 1) % 2].iter = di_it->iterators[di_it->counter % 2].iter;
   di_it->deg_data[(di_it->counter + 1) % 2].transfer_from(di_it->deg_data[di_it->counter % 2]);
@@ -420,9 +455,19 @@ static void rna_Depsgraph_object_instances_end(CollectionPropertyIterator *iter)
 {
   RNA_Depsgraph_Instances_Iterator *di_it = static_cast<RNA_Depsgraph_Instances_Iterator *>(
       iter->internal.custom);
+  if (!di_it) {
+    return;
+  }
+  /* A DECREF below may run Python or the cycle collector. Detach both rows
+   * before either of their cached wrappers becomes invalid. */
+  iter->internal.custom = nullptr;
+  iter->valid = false;
   for (int i = 0; i < ARRAY_SIZE(di_it->iterators); i++) {
     RNA_DepsgraphIterator *di = &di_it->iterators[i];
     DEGObjectIterData *data = &di_it->deg_data[i];
+#  ifdef WITH_PYTHON
+    rna_DepsgraphIterator_release_temp_object(*di);
+#  endif
     if (i == 0) {
       /* Is shared between both iterators. */
       MEM_delete(data->settings);

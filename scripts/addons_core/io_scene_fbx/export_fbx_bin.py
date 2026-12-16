@@ -1786,7 +1786,7 @@ def fbx_data_video_elements(root, vid, scene_data):
                 elem_data_single_bytes(fbx_vid, b"Content", vid.packed_file.data)
                 msetts.embedded_set.add(fname_abs)
         else:
-            filepath = bpy.path.abspath(vid.filepath)
+            filepath = bpy.path.abspath(vid.filepath, library=vid.library)
             # We only ever embed a given file once!
             if filepath not in msetts.embedded_set:
                 try:

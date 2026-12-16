@@ -43,6 +43,28 @@ def _set_keymap(context, name):
     return configs.active.name == name
 
 
+# A compatibility round trip should return to each window's existing screen,
+# even if a workspace is renamed. Never retain RNA references across a load.
+_interface_workspaces = {}
+_interface_pending = {}
+
+
+def _next_interface_window():
+    if not _interface_pending:
+        return
+    token, (origin, target) = _interface_pending.popitem()
+    window = next((w for w in bpy.context.window_manager.windows if w.as_pointer() == token), None)
+    if window and not window.parent and not window.screen.is_temporary and window.workspace.session_uid == origin:
+        workspace = next((w for w in bpy.data.workspaces if w.session_uid == target), None)
+        if workspace and _tagged(workspace) != bpy.context.preferences.view.use_axismeld_blender_ui:
+            window.workspace = workspace
+            if _tagged(workspace):
+                _interface_workspaces.pop(token, None)
+    else:
+        _interface_workspaces.pop(token, None)
+    return .02 if _interface_pending else None
+
+
 def _apply_interface(context, *, switching=False):
     """Use the user's interface preference, never a layout flag from a loaded file."""
     native = context.preferences.view.use_axismeld_blender_ui
@@ -50,6 +72,21 @@ def _apply_interface(context, *, switching=False):
     windows = [w for w in manager.windows if not w.parent and not w.screen.is_temporary]
     if not windows:
         return False
+    _interface_pending.clear()
+    targets = set()
+
+    def assign(window, target):
+        # Native workspace notifiers are deduplicated by target, ignoring the window.
+        # Queue explicit preferences too, so a second click can supersede an
+        # unsent request. First display still needs its immediate notification.
+        if switching or target.session_uid in targets:
+            _interface_pending[window.as_pointer()] = window.workspace.session_uid, target.session_uid
+            if not bpy.app.timers.is_registered(_next_interface_window):
+                bpy.app.timers.register(_next_interface_window, first_interval=.02)
+        else:
+            targets.add(target.session_uid)
+            window.workspace = target
+
     if native:
         if switching and not _set_keymap(context, 'Blender'):
             return False
@@ -59,7 +96,9 @@ def _apply_interface(context, *, switching=False):
             target = next((w for w in original if w.name == 'Layout'), original[0])
             for window in windows:
                 if _tagged(window.workspace):
-                    window.workspace = target
+                    if switching:
+                        _interface_workspaces[window.as_pointer()] = window.workspace.session_uid
+                    assign(window, target)
         return True
     if not _set_keymap(context, bar.PRESET_NAME):
         return False
@@ -71,14 +110,30 @@ def _apply_interface(context, *, switching=False):
             if not switching and window == windows[0] and restore_startup(context):
                 continue
             if _tagged(window.workspace):
+                _interface_workspaces.pop(window.as_pointer(), None)
                 continue
-            if bpy.ops.workspace.axismeld_maya('EXEC_DEFAULT', False) != {'FINISHED'}:
+            if switching:
+                uid = _interface_workspaces.get(window.as_pointer())
+                previous = next((w for w in bpy.data.workspaces if w.session_uid == uid and _tagged(w)), None)
+                if previous is not None:
+                    assign(window, previous)
+                    continue
+            # A native project can open with several windows and no saved return
+            # targets. Use the same first tagged workspace as the native operator.
+            existing = next((w for w in bpy.data.workspaces if _tagged(w)), None) if len(windows) > 1 else None
+            if existing is not None:
+                assign(window, existing)
+            elif bpy.ops.workspace.axismeld_maya('EXEC_DEFAULT', False) != {'FINISHED'}:
                 return False
+            elif len(windows) > 1:
+                targets.update(w.session_uid for w in bpy.data.workspaces if _tagged(w))
     return True
 
 
 @bpy.app.handlers.persistent
 def _load_interface(_filepath):
+    _interface_pending.clear()
+    _interface_workspaces.clear()
     _recent_tools.clear()
     from .space_axismeld_workspaces import rebind
     rebind(_filepath)
@@ -1021,6 +1076,10 @@ def register_props():
 
 
 def unregister_props():
+    _interface_pending.clear()
+    if bpy.app.timers.is_registered(_next_interface_window):
+        bpy.app.timers.unregister(_next_interface_window)
+    _interface_workspaces.clear()
     _recent_tools.clear()
     if _load_interface in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(_load_interface)

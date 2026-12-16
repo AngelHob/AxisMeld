@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Convert one trusted FBX or Maya scene with a private mayapy session."""
 
+from contextlib import contextmanager
 import json
 import math
 import os
@@ -90,9 +91,27 @@ def _write(cmds, mel, path):
         mel.eval('FBXResetExport;')
         mel.eval('FBXExportSmoothingGroups -v true;')
         mel.eval('FBXExportEmbeddedTextures -v false;')
-        cmds.file(path.as_posix(), exportAll=True, type='FBX export', options='v=0;', prompt=False)
+        # Replace only the empty temporary file reserved by _staged_path.
+        cmds.file(path.as_posix(), exportAll=True, type='FBX export', options='v=0;', prompt=False, force=True)
     if not path.is_file() or not path.stat().st_size:
         raise RuntimeError('Maya produced no output')
+
+
+@contextmanager
+def _staged_path(target):
+    suffix = target.suffix.lower()
+    if suffix == '.fbx':
+        # FBX stores image paths relative to its directory. Only rename the
+        # verified file within that directory, keeping those links intact.
+        with tempfile.NamedTemporaryFile(dir=target.parent, prefix='axm-', suffix=suffix, delete=False) as tmp:
+            staged = Path(tmp.name)
+        try:
+            yield staged
+        finally:
+            staged.unlink(missing_ok=True)
+    else:
+        with tempfile.TemporaryDirectory(dir=target.parent, prefix='axm-') as stage:
+            yield Path(stage) / ('scene' + suffix)
 
 
 def convert(source, target, job_dir):
@@ -107,7 +126,7 @@ def convert(source, target, job_dir):
     # mayaLog stays open until mayapy exits. The parent cleans its whole job
     # directory after waiting for this process, including the private profile.
     _isolate(Path(tempfile.mkdtemp(dir=job_dir, prefix='maya-')))
-    with tempfile.TemporaryDirectory(dir=target.parent, prefix='axm-') as stage:
+    with _staged_path(target) as staged:
         import maya.standalone
 
         maya.standalone.initialize(name='python')
@@ -120,7 +139,6 @@ def convert(source, target, job_dir):
                 raise RuntimeError('Maya did not initialize an isolated session')
             cmds.loadPlugin('fbxmaya', quiet=True)
             original = _read(cmds, mel, source)
-            staged = Path(stage) / ('scene' + target.suffix.lower())
             _write(cmds, mel, staged)
             verified = _read(cmds, mel, staged)
             if original['meshes'] and not verified['meshes']:
