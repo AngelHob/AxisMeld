@@ -1006,6 +1006,14 @@ def _activate_by_item(context, space_type, item, index, *, as_fallback=False):
     cls = ToolSelectPanelHelper._tool_class_from_space_type(space_type)
     tool = ToolSelectPanelHelper._tool_active_from_context(context, space_type, create=True)
     tool_fallback_id = cls.tool_fallback_id
+    # With Blender's toolbar hidden, no selection group has been drawn yet.
+    # Default the drag to Box, but don't feed this implicit choice back into
+    # the shared group on the next activation: Q cycles through that group.
+    default_box = False
+    if (not as_fallback and space_type == 'VIEW_3D' and tool_fallback_id == "builtin.select" and
+            tool_fallback_id not in cls._tool_group_active and tool.idname_fallback in {"", "builtin.select_box"}):
+        from . import space_axismeld_layout, space_axismeld_menubar
+        default_box = space_axismeld_layout.is_maya_panel(context) and space_axismeld_menubar.enabled(context)
 
     if as_fallback:
         # To avoid complicating logic too much, isolate all fallback logic to this block.
@@ -1032,7 +1040,7 @@ def _activate_by_item(context, space_type, item, index, *, as_fallback=False):
         # Done, now get the current tool to replace the item & index.
         tool_active = ToolSelectPanelHelper._tool_active_from_context(context, space_type)
         item, index = cls._tool_get_by_id(context, getattr(tool_active, "idname", None))
-    else:
+    elif not default_box:
         # Ensure the active fallback tool is read from saved state (even if the fallback tool is not in use).
         stored_idname_fallback = tool.idname_fallback
         if stored_idname_fallback:
@@ -1044,16 +1052,10 @@ def _activate_by_item(context, space_type, item, index, *, as_fallback=False):
     _item, select_index = cls._tool_get_by_id(context, tool_fallback_id)
     if select_index != -1:
         item_fallback, _index = cls._tool_get_active_by_index(context, select_index)
-        # AxisMeld starts without drawing Blender's toolbar. Until that toolbar
-        # records a selection tool, don't let its first group item (Tweak)
-        # turn an empty-space drag into a transform.
-        if (space_type == 'VIEW_3D' and tool_fallback_id == "builtin.select" and
-                tool_fallback_id not in cls._tool_group_active):
-            from . import space_axismeld_layout, space_axismeld_menubar
-            if space_axismeld_layout.is_maya_panel(context) and space_axismeld_menubar.enabled(context):
-                box, _index = cls._tool_get_by_id(context, "builtin.select_box")
-                if box:
-                    item_fallback = box
+        if default_box:
+            box, _index = cls._tool_get_by_id(context, "builtin.select_box")
+            if box:
+                item_fallback = box
     # End calculating fallback.
 
     gizmo_group = item.widget or ""

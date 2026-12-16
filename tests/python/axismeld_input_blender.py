@@ -113,6 +113,18 @@ class InstalledInputTest(unittest.TestCase):
                 # their exact fallback; mode-scoped shortcuts preserve other contexts.
                 native_expected = [item for item in content['items']
                                    if name == 'Pose' or not any(overlaps(item[1], event) for event in owned)]
+                if name in {'3D View Tool: Select Box', '3D View Tool: Select Box (fallback)'}:
+                    # Compare all four real drag events in order. Only the two Maya
+                    # modifier modes may differ from Industry Compatible.
+                    drag = {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG'}
+                    for index, modifiers, old, new in (
+                            (1, {'shift': True}, 'ADD', 'XOR'),
+                            (3, {'shift': True, 'ctrl': True}, 'AND', 'ADD')):
+                        event = dict(drag, **modifiers)
+                        self.assertEqual(native_expected[index], (
+                            'view3d.select_box', event, {'properties': [('mode', old)]}), name)
+                        native_expected[index] = (
+                            'view3d.select_box', event, {'properties': [('mode', new)]})
                 native_actual = [item for item in after[2]['items']
                                  if not item[0].startswith('axismeld.')]
                 self.assertEqual(native_actual, native_expected, name)
