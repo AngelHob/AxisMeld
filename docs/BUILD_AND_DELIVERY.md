@@ -6,7 +6,25 @@
 
 1. 第一次参与请先读[贡献者指南](../CONTRIBUTING.md)。纯 Python 检查无需 CMake 和预编译库。
 2. 需要编译时使用完整历史和完整工作树。跳到[依赖与拉取命令](#dependencies)，准备 Windows x64 库与 LFS，再按[独立构建与验证](development/2026-12-15-reproducible-windows.md)执行。已有完整克隆的开发者直接从依赖步骤开始。
-3. 要验证已发布 ZIP，请使用 [本轮验收页](compatibility/2026-12-16-continuity-acceptance.md)中的功能提交及独立校验值。构建自己的改动时用自己的已提交源码和新的工作目录，不复用已发布标签。
+3. 要验证已发布 ZIP，请使用 [本轮验收页](compatibility/2026-12-16-workspaces-acceptance.md)中的功能提交及独立校验值。构建自己的改动时用自己的已提交源码和新的工作目录，不复用已发布标签。
+
+### 个人工作区和属性页签回归
+
+[公开标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) `axismeld-2026.12.16-workspaces-preview` 对应功能提交 [`29c2b04857ef653143a3458b532afd9c4b821dc0`](https://github.com/AngelHob/AxisMeld/commit/29c2b04857ef653143a3458b532afd9c4b821dc0)。与[上一版](compatibility/2026-12-16-continuity-acceptance.md)对照时单独解压两份，保留各自的便携配置。
+
+从仓库根目录执行。`$exe` 指向安装完成的候选程序，`$previous` 指向上版程序，`$out` 指向本轮新建的独立输出目录。每个子目录交由对应脚本创建。普通启动结果与工厂模式测试分别记录。
+
+```powershell
+python -B tools/axismeld/quickcheck.py
+python -B tests/python/axismeld_interface_startup.py --blender $exe --output "$out/startup"
+python -B tests/python/axismeld_personal_workspaces.py --blender $exe --output "$out/personal"
+python -B tests/python/axismeld_workspace_roundtrip.py --blender $exe --output "$out/projects"
+python -B tests/python/axismeld_workspace_windows.py --blender $exe --output "$out/monitors"
+python -B tests/python/axismeld_property_tabs.py --blender $exe --output "$out/attributes"
+python -B tools/axismeld/check_interface_inventory.py --previous $previous --blender $exe --output "$out/inventory"
+```
+
+对照[工作区与工程](development/2026-12-16-workspaces.md)和[属性页签](development/2026-12-16-property-tabs.md)核对 RET-09～13。清单差异还要检查实际入口。保留此前的停靠、工具架、输入、工程往返及重新解压验证，实体多屏、插件和生产工程另记证据。
 
 <details>
 <summary>以前各批交付记录（旧版本号、下载和计数仅供追溯）</summary>

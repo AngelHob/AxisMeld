@@ -2,6 +2,10 @@
 
 ## 2026-12-16 · 个人工作区、专业预设和属性编辑器
 
+[Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) · [验收与校验值](compatibility/2026-12-16-workspaces-acceptance.md) · [源码 29c2b04857ef](https://github.com/AngelHob/AxisMeld/commit/29c2b04857ef653143a3458b532afd9c4b821dc0)
+
+发布前通过 4 项原生测试、28 组交互回放和 5 组工作区专项回归。打包与公开下载副本各通过启动检查及 9 组交互回归，ZIP 摘要一致。公开验收页 6 项资源逐字节核对通过。
+
 - 顶部“工作区”支持另存、更新、改名、删除、重置和恢复上次布局。个人命名副本与最近布局分开，退出和切换工程时不改命名副本，保存失败保留原文件。[工作区](development/2026-12-16-workspaces.md)只带界面，旧工程工作区和偏好设置里的原生兼容模式保留。
 - [浮窗和页签](development/2026-12-16-workspace-windows.md)保存分区、同类多页、页签顺序、侧栏与折叠状态、四视图及浮窗位置。当前工程复用对应编辑器，跨工程按编辑器类型重建，避免带入旧工程的图片、脚本和对象。
 - [常规和六个专业预设](development/2026-12-16-workspace-presets.md)复用同一套工作区机制。[属性编辑器](development/2026-12-16-property-tabs.md)按对象、形状、数据、材质与骨骼组织页面。修复宽度变化后第一帧绘制与点击错位，保留原生属性窗口、通道盒与层。

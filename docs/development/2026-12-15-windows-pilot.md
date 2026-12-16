@@ -1,17 +1,34 @@
 # 用 AxisMeld 做第一份生产试件
 
-适用版本 `axismeld-2026.12.16-continuity-preview`，Windows x64，Blender 5.4 Alpha 基线。建议先用有备份的项目副本做建模、视窗操作、属性编辑和文件往返。原交付工具与原件仍独立保留。
+适用版本 `axismeld-2026.12.16-workspaces-preview`，Windows x64，Blender 5.4 Alpha 基线。建议先用有备份的项目副本做建模、视窗操作、属性编辑和文件往返。原交付工具与原件仍独立保留。
 
 ## 开始使用
 
-1. 将 [Windows 发布包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-continuity-preview) 完整解压到新的可写文件夹。用 PowerShell 的 `Get-FileHash` 核对 ZIP 和同页的 SHA256 文件。
+1. 将 [Windows 发布包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) 完整解压到新的可写文件夹。用 PowerShell 的 `Get-FileHash` 核对 ZIP 和同页的 SHA256 文件。
 2. 运行根目录的 `AxisMeld.exe`。首次进入 Maya 布局与键位。左上角菜单 → Preferences → Interface → Language 可选简体中文。
 3. 在偏好设置的保存与加载页确认自动保存已启用，保留至少一份旧版本。在新目录打开项目副本，先另存新名。依赖相对路径贴图、库链接和插件时要一并核对。
 4. 用下表试一轮，保存后退出并重开。核对视角、选择、模型、UV、贴图与动画。按实际交付流程检查导出文件和接收软件。
 
-配置通常放在程序旁边的 `portable`，自定义 `BLENDER_USER_*` 变量可能改变位置。升级时保留旧目录。更换预设可以恢复原生键位。回退工作时使用旧程序和旧场景副本，旧版 Blender 未必能完整读取新版本保存的场景。
+配置通常放在程序旁边的 `portable`，自定义 `BLENDER_USER_*` 变量可能改变位置。升级时保留旧目录。需要原生布局时，从左上角菜单 → 偏好设置 → 界面 → 显示选择“Blender 兼容界面”。回退工作时使用旧程序和旧场景副本，旧版 Blender 未必能完整读取新版本保存的场景。
 
 给 Maya 交接 .ma 或 .mb 时，建议使用不含英文分号的文件夹。Maya 2026.2 后台直接打开带有这类父目录的文件会报找不到文件。中文目录、空格和括号均已通过样件测试。
+
+## 把布局带到另一个工程
+
+1. 在顶部工作区菜单选“UV 编辑”，调整分区，拖出一个浮窗。这里还可以选常规、建模 - 标准、绑定、动画、特效和渲染 - 标准。[预设说明](2026-12-16-workspace-presets.md)
+2. 选“另存工作区…”，输入个人名称。打开另一个工程副本，从“我的工作区”选择这个名称。核对分区和页签。场景、选择和隔离成员留在各自的工程中。
+3. 改动后想保留新布局，选“更新已保存的工作区”。切回已打开的工作区时会保留本次改动。“重置当前工作区”重新打开命名副本或内置预设，原布局仍在工程里。
+4. 需要整理列表时，用“重命名已保存的工作区…”或“删除已保存的工作区…”。删除个人记录会保留工程中的窗口和编辑器。
+
+**最近布局**　正常退出或换工程前记录首个普通主窗口及其从属浮窗，不改写命名副本。空白启动和没有 AxisMeld 工作区的工程可沿用最近布局。启用“加载用户界面”且文件带有 AxisMeld 工作区时，优先采用工程布局。要用最近一次布局，选“恢复上次布局”。[恢复规则](2026-12-16-workspaces.md)
+
+**个人配置**　默认便携包的 `portable/config/axismeld/workspaces.json` 保存工作区，`shelves.json` 单独保存工具架。遇到配置错误请保留原文件，退出后按[备份说明](2026-12-16-workspace-storage.md)检查 `workspaces.json.bak`。提示布局未完全恢复时，请先检查显示器、窗口大小或缺失的插件，再试“恢复上次布局”。
+
+## 查看选中对象的属性
+
+在 3D 视窗按 Ctrl＋A，或点状态行右侧的“属性编辑器”。选择网格、灯光或相机，查看适用的对象、形状或数据、材质页。编辑或姿态模式选中活动骨骼时可查看骨骼页。再次按 Ctrl＋A 返回通道盒和层。
+
+材质页的颜色和粗糙度用于视口显示，编辑节点请打开着色器编辑器。“在新窗口打开属性编辑器”保留完整原生属性，窄栏显示“完整属性”。[页签范围](2026-12-16-property-tabs.md)
 
 ## Maya 用户的 3D 视窗速查
 
@@ -70,7 +87,13 @@
 - 异常退出后，走 File → Recover → Auto Save，按时间选择正确文件。先另存到新的文件名，再比对原件。正常退出还可检查 Recover → Last Session。
 - 自动保存可能因模态操作推迟，编辑和雕刻中的变更也可能未写入。关键步骤请手动存版本。外部图像等资源须单独保存。
 
-## 已验证的范围
+## 本版和历史验证记录
+
+[本版验收与校验值](../compatibility/2026-12-16-workspaces-acceptance.md) · [上版 Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-continuity-preview) · [上版视口、停靠和工具架验收](../compatibility/2026-12-16-continuity-acceptance.md)
+
+### 早期版本的试件记录
+
+以下“上一版”和“本版”均指当时参加测试的版本。
 
 跨版本检查用独立测试配置，先在上一版建立场景，再升级至本版。验证网格及 UV 修改、撤销重做、手动保存、新进程打开、旧版本读取、对象模式定时恢复和独立空配置启动。测试直接比对顶点、拓扑和两套 UV 的内容摘要，并检查材质色、抽样权重、骨骼、形态键、动画采样、24 个共享网格的对象。测试入口为 [production_workflow.py](../../tests/python/axismeld_production_workflow.py)，加 `--timed-autosave` 使用一分钟定时器。布局跨进程检查见 [panel_lifecycle.py](../../tests/python/axismeld_panel_lifecycle.py)。
 
@@ -80,7 +103,7 @@
 
 [上一版工具切换验收](../compatibility/2026-12-15-tool-switch-acceptance.md)记录切换、撤销、中文和发布包复测。
 
-## 已测的切换时机
+### 早期版本已测的切换时机
 
 [左键与中键拖动](2026-12-15-drag-keys.md)都以松手为确认时机。已经松开手柄后无需再按 Enter，空闲视窗的 Enter 仍然打开 Blender 重命名框。[上版实测](../compatibility/2026-12-15-maya-tool-comparison.md)中拖动被打断和单点确认多占一步撤销的问题已纳入本版回归。
 

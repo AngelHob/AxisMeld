@@ -2,6 +2,16 @@
 
 首次加入请先读[贡献者指南](CONTRIBUTING.md)和[当前路线图](docs/ROADMAP.md)。运行 `python -B tools/axismeld/quickcheck.py` 可在没有 Blender 和 Maya 的机器上检查独立模块。原生修改仍需对应安装件和窗口测试。下文各批的版本号、统计和通过结果只适用于当时的提交。
 
+## 2026-12-16 · 个人工作区、专业预设与属性页签
+
+[Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/29c2b04857ef653143a3458b532afd9c4b821dc0) · [验收记录](docs/compatibility/2026-12-16-workspaces-acceptance.md)
+
+先读[独立工作区](docs/development/2026-12-16-workspaces.md)。RET-09～12 分别覆盖[命名副本](docs/development/2026-12-16-workspace-storage.md)、启动与跨工程、[浮窗和页签](docs/development/2026-12-16-workspace-windows.md)、[七套预设](docs/development/2026-12-16-workspace-presets.md)。RET-13 对照[属性页签](docs/development/2026-12-16-property-tabs.md)。运行[窗口回归](docs/BUILD_AND_DELIVERY.md)，另按普通启动验证重开与兼容偏好。
+
+区分个人命名副本、最近布局和工程内工作区。自动保存不得覆盖命名副本，个人配置不得携带场景内容或执行脚本。兼容模式保留原生入口。F2～F6 只换菜单集，Ctrl+A 保留返回通道盒和层的路径。
+
+接续 M3 通道盒与层、工具箱和底部控件，随后推进 M4 输入一致性、M5 生产验证。按[界面路线](docs/development/2026-12-15-maya-ui-roadmap.md)保留既有功能和用户数据。以下为历史批次。
+
 ## 2026-12-16 · 视口显示、停靠与工具架
 
 [预览包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-continuity-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/38778c0c8f4b0e2def5dca52dc0c58005c7edc2d) · [验收记录](docs/compatibility/2026-12-16-continuity-acceptance.md)
