@@ -4,6 +4,8 @@
 
 ## 2026-12-16 · 默认 Maya 界面
 
+[预览包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-retention-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/2430a17d12599df4c3e929d44cb22a6e9e160c0a) · [验收记录](docs/compatibility/2026-12-16-retention-acceptance.md)
+
 公开 Windows 包只提供 `AxisMeld.exe` 入口。默认 Maya 布局与键位，原生兼容界面仅从“偏好设置 → 界面 → 显示”选择。旧文档中的手选键位和原生视图栏入口由此取代。保留所有功能与个人数据。见[启动](docs/development/2026-12-16-maya-startup.md)、[页签](docs/development/2026-12-16-dock-history.md)、[浮窗](docs/development/2026-12-16-viewport-retention.md)和[工具架](docs/development/2026-12-16-shelf-retention.md)。常规启动与重启采用 `tests/python/axismeld_interface_startup.py`，不能仅靠带工厂参数的窗口回放验收。
 
 ## 2026-12-15 · Maya 视图栏、工具架与 Maya 场景交换

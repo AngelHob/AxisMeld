@@ -1,10 +1,10 @@
 # AxisMeld 整体规划与路线图
 
-## 当前进度与开发顺序 · 2026-12-15 Controls
+## 当前进度与开发顺序 · 2026-12-16
 
-[开发者上手](../CONTRIBUTING.md) · [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-controls-preview) · [验收与校验值](compatibility/2026-12-15-controls-acceptance.md) · [按入口查测试](compatibility/2026-10-12-tests-by-entry.md)
+[开发者上手](../CONTRIBUTING.md) · [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-retention-preview) · [验收与校验值](compatibility/2026-12-16-retention-acceptance.md) · [按入口查测试](compatibility/2026-10-12-tests-by-entry.md)
 
-从 `axismeld/phase-2a` 最新提交建分支。要重现发布包，使用 [bc04af1835c](https://github.com/AngelHob/AxisMeld/commit/bc04af1835c0598fa3c8a70099240751b9a66642)。发布包基于 Blender 5.4 Alpha，当前处于生产试用阶段。
+从 `axismeld/phase-2a` 最新提交建分支。要重现发布包，使用 [2430a17d125](https://github.com/AngelHob/AxisMeld/commit/2430a17d12599df4c3e929d44cb22a6e9e160c0a)。发布包基于 Blender 5.4 Alpha，当前处于生产试用阶段。
 
 ### 已交付的里程碑
 

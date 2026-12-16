@@ -6,7 +6,7 @@
 
 1. 第一次参与请先读[贡献者指南](../CONTRIBUTING.md)。纯 Python 检查无需 CMake 和预编译库。
 2. 需要编译时使用完整历史和完整工作树。跳到[依赖与拉取命令](#dependencies)，准备 Windows x64 库与 LFS，再按[独立构建与验证](development/2026-12-15-reproducible-windows.md)执行。已有完整克隆的开发者直接从依赖步骤开始。
-3. 要验证已发布 ZIP，请使用 [Controls 验收页](compatibility/2026-12-15-controls-acceptance.md)中的功能提交及独立校验值。构建自己的改动时用自己的已提交源码和新的工作目录，不复用已发布标签。
+3. 要验证已发布 ZIP，请使用 [本轮验收页](compatibility/2026-12-16-retention-acceptance.md)中的功能提交及独立校验值。构建自己的改动时用自己的已提交源码和新的工作目录，不复用已发布标签。
 
 <details>
 <summary>以前各批交付记录（旧版本号、下载和计数仅供追溯）</summary>
