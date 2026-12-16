@@ -16,9 +16,13 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 当前开发在 `axismeld/phase-2a`。请从该分支新建自己的工作分支，提交合并请求时也选择它作为目标。**当前页面位于默认分支 `axismeld/integration`，这里的代码早于 Controls。请从上方链接进入开发分支。** 普通 Python 3.11+ 即可在开发分支根目录运行 `python -B tools/axismeld/quickcheck.py`，先检查菜单分发、模块注册、工具架、场景交换边界、键位及测试目录。拉取和编译步骤见[开发者指南](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/CONTRIBUTING.md)。
 
-### 试用 AxisMeld · 层编辑器与集合归属
+### 试用 AxisMeld · Cycles 界面同步渲染修复
 
-[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [对应功能提交](https://github.com/AngelHob/AxisMeld/commit/3e40d2bfcd16f01c11acb76bf2ad471ca7b52125) · [校验值和验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-layers-acceptance.md) · [键位速查](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-15-windows-pilot.md)
+[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) · [对应功能提交](https://github.com/AngelHob/AxisMeld/commit/75eb178131d6c040aa048f6e5a7a12ec629700d1) · [校验值和验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-render-acceptance.md) · [键位速查](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-15-windows-pilot.md)
+
+**脚本可继续同步渲染。** 本版修复 Windows 界面中同步执行 `bpy.ops.render.render()` 时可能触发断言并退出的问题。调用完成后仍能直接读取结果，无需改为异步。保留 F6 渲染菜单、顶部渲染按钮、Ctrl＋Enter 以及原生 Blender 键位的 F12。[渲染上下文与复测](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-render-context.md)
+
+**仍在用 Focus 或 Layers 时**　请先保存工程。若暂不升级，可在后台运行脚本，或在界面中使用 `bpy.ops.render.render('INVOKE_DEFAULT')` 并等待作业完成。升级时把完整 ZIP 解压到另一个目录。
 
 **选择集合成员**　在对象模式打开通道盒下方的层编辑器。单击集合名称左侧图标，选择当前视图中可见且可选的成员，包括子集合。按住 Shift 单击可追加。没有可选成员时保留原选择。[成员选择](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-layer-members.md)
 
@@ -42,7 +46,9 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 **查看选中项**　在 3D 视窗按 Ctrl+A 打开属性编辑器，按对象类型查看形状、数据、材质或骨骼。再次按键返回通道盒和层。“在新窗口打开属性编辑器”保留完整原生属性。[属性页签](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-property-tabs.md)
 
-[上一版 · 侧栏焦点与底部命令搜索](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) · [对应提交](https://github.com/AngelHob/AxisMeld/commit/64f244625140654961b6e723c3f6aa757fa8201a) · [验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-focus-acceptance.md)
+[上一版 · 层编辑器与集合归属](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [对应提交](https://github.com/AngelHob/AxisMeld/commit/3e40d2bfcd16f01c11acb76bf2ad471ca7b52125) · [验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-layers-acceptance.md)
+
+[侧栏焦点与底部命令搜索](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) · [对应提交](https://github.com/AngelHob/AxisMeld/commit/64f244625140654961b6e723c3f6aa757fa8201a) · [验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-focus-acceptance.md)
 
 [通道盒、工具箱与时间轴](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview) · [对应提交](https://github.com/AngelHob/AxisMeld/commit/a489c05cf961249191f74fd3a8288b0cfc5c9d88) · [验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-channels-acceptance.md)
 
@@ -76,6 +82,8 @@ AxisMeld is not affiliated with, endorsed by, sponsored by, or an official relea
 ## Current Windows preview
 
 Extract the full ZIP and start **AxisMeld.exe**. The Maya layout and keymap are active on first launch. To access the original workspaces, choose **Blender Compatibility** from the top-left menu → Preferences → Interface → Display. Return via Edit → Preferences → Interface → Display → AxisMeld (Maya). Save preferences to keep your choice across restarts.
+
+This preview fixes an exit during synchronous Cycles rendering in the Windows UI. Existing calls to `bpy.ops.render.render()` can stay synchronous. If you still use the Focus or Layers build, save your work and run the script in background mode or wait for an asynchronous render to finish before reading the result.
 
 In Object Mode, click the icon to the left of a collection name to select visible, selectable members. Shift-click to extend the selection. Use the menu next to the eye to add or remove selected objects. Blender supports multiple collection memberships. Changes persist in the file and can affect shared scenes and rendering. Try this on a copy.
 
