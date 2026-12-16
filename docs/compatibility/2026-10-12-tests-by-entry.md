@@ -4,6 +4,8 @@
 
 目录共 572 项，其中当前 555 项、历史 17 项。当前条目中，维护者初始待测 510 项，历史已测 45 项。全表保留 47 项历史已测记录，包含已转入历史的 P-08 和 C-07，均未判定是否通过。访客结果仍在各自浏览器。
 
+本版补充 RD-04、TS-08、RET-23 的[热盒失焦、按键重叠与快速套索](../development/2026-12-16-queued-tools.md)，PR-06 的[连续编辑与撤销](../development/2026-12-16-tool-endurance.md)，以及 RET-11 的[双浮窗跨工作区切换](../development/2026-12-16-workspace-identity.md)。保留原编号和人工状态。
+
 同一批编号补充检查 RET-18 [中英文底部帮助](../development/2026-12-16-status-help.md)与[打开文件警告](../development/2026-12-16-open-reports.md)、RET-23 [套索修饰键](../development/2026-12-16-tool-qa.md)、RET-25 [工作区恢复与带点名称](../development/2026-12-16-workspace-stability.md)和 BAR-05 [双进程工具架保存](../development/2026-12-16-shelf-qa.md)。已有手工状态不变。
 
 “最近新增”显示 167 项。RET-22 到 RET-25 检查[崩溃报告](../development/2026-12-16-crash.md)、[工具拖选](../development/2026-12-16-tool-select.md)、[拖回侧栏](../development/2026-12-16-redock.md)和[工作区菜单](../development/2026-12-16-workspace-popup.md)。原 568 项编号、内容和人工状态保留。请使用[安装包或 ZIP](../development/2026-12-16-installer.md)在独立目录验证。

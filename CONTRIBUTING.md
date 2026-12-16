@@ -2,7 +2,7 @@
 
 从 [axismeld/phase-2a](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a) 建自己的分支。仓库首页所在的 `axismeld/integration` 保留较早的代码，`gh-pages` 只部署测试页。你可以先用普通 Python 检查菜单、工具架和输入逻辑。修改原生窗口或输入分发时再准备 Windows 编译环境。
 
-[当前进度与任务](docs/ROADMAP.md) · [已知限制](docs/CURRENT_ISSUES.md) · [六个专业的分工](docs/development/2026-12-15-team-modules.md) · [发布版验收](docs/compatibility/2026-12-16-interaction-acceptance.md)
+[当前进度与任务](docs/ROADMAP.md) · [已知限制](docs/CURRENT_ISSUES.md) · [六个专业的分工](docs/development/2026-12-15-team-modules.md) · [发布版验收](docs/compatibility/2026-12-16-endurance-acceptance.md) · [上一版验收](docs/compatibility/2026-12-16-interaction-acceptance.md)
 
 ## 1. 拉取开发分支
 
@@ -78,6 +78,37 @@ python -B tests/python/axismeld_viewport_strip_events.py --blender $exe --output
 ```
 
 通过时可在输出中找到 `MESH_NATIVE_MODIFIERS_PASS` 和 `AXISMELD_VIEWPORT_STRIP_PASS`。核对目录中的截图和 `run.log`。使用普通键位及其他编辑器检查是否误拦输入。实体鼠标、多显示器、第三方插件和真实资产的结果分别记录。
+
+### Endurance
+
+从仓库根目录运行。对照 [Interaction](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-interaction-preview) 时使用 [Endurance 功能提交](https://github.com/AngelHob/AxisMeld/commit/0968ef00910328104e7e12048e3dc7d6b935a796)。原生事件处理和 Python 脚本必须来自同一安装件。把 `$exe` 指向完整安装或解压目录内的可执行文件。下面的窗口回放使用 Windows 私有桌面，每次使用新的输出目录。
+
+| 复测任务 | 代码入口 | 重点检查 |
+| --- | --- | --- |
+| [TS-08、RD-04、RET-23 连续按键](docs/development/2026-12-16-queued-tools.md) | [工具入口](scripts/modules/axismeld/adapter.py) · [原生热盒](source/blender/editors/space_view3d/view3d_axismeld_hotbox.cc) · [面板状态](source/blender/editors/interface/interface_panel.cc) | 交错松键、Q 右划、热盒失焦、撤销重做。普通单击工具键时不生成整套热盒目录 |
+| [RET-11 多浮窗](docs/development/2026-12-16-workspace-identity.md) | [工作区切换](scripts/startup/bl_ui/space_axismeld_workspaces.py) | 两个工作区各开两扇浮窗。关闭或补开 UV 的第一扇，切回常规核对每张图像、文本及位置 |
+| [PR-06 连续编辑](docs/development/2026-12-16-tool-endurance.md) | [场景、编辑和采样](tests/python/axismeld_tool_endurance.py) | 对象与网格交替，检查编辑提交、取消、逐步撤销重做、保存和重开 |
+
+```powershell
+$out = Join-Path ([IO.Path]::GetTempPath()) ('axismeld-endurance-' + [guid]::NewGuid())
+python -B tests/python/axismeld_queued_tools.py --blender $exe --output "$out/queued"
+python -B tests/python/axismeld_workspace_identity.py --blender $exe --output "$out/windows"
+python -B tests/python/axismeld_tool_endurance.py --blender $exe --output "$out/short" --seconds 30 --min-rounds 15
+```
+
+先核对每条命令的退出码和两个窗口回放的 `result.json`。需要长测时，另起一个进程连续运行以下命令。
+
+```powershell
+python -B tests/python/axismeld_tool_endurance.py --blender $exe --output "$out/continuous" --seconds 3600
+```
+
+核对 `samples.jsonl` 的进程编号、轮次和实际时长，检查各副本的 `REOPEN_PASS` 与 `summary.json`。切换观测时间含回放等待，只在同条件下比较。短测和多次启动分别记录。实测结果见[本版验收记录](docs/compatibility/2026-12-16-endurance-acceptance.md)。
+
+图形测试请串行执行，保留每次失败和重试的输出。遇到设备错误先查[中断与复验记录](docs/compatibility/2026-12-16-endurance-risk.md)。从开发分支最新提交运行[连续建模回放](docs/development/2026-12-16-modeling-endurance.md)，按原生回车的结果核对多切割、挤出、内插与逐步撤销。该脚本随验收记录加入。
+
+```powershell
+python -B tests/python/axismeld_modeling_endurance.py --blender $exe --output "$out/modeling" --rounds 120
+```
 
 ### Interaction
 

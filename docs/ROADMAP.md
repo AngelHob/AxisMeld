@@ -2,9 +2,9 @@
 
 ## 当前进度与开发顺序 · 2026-12-16
 
-[开发者上手](../CONTRIBUTING.md) · [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-interaction-preview) · [验收与校验值](compatibility/2026-12-16-interaction-acceptance.md) · [按入口查测试](compatibility/2026-10-12-tests-by-entry.md)
+[开发者上手](../CONTRIBUTING.md) · [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-endurance-preview) · [验收与校验值](compatibility/2026-12-16-endurance-acceptance.md) · [上一版 Interaction](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-interaction-preview) · [按入口查测试](compatibility/2026-10-12-tests-by-entry.md)
 
-从 `axismeld/phase-2a` 最新提交建分支。要重现发布包，使用 [67ead6efcca](https://github.com/AngelHob/AxisMeld/commit/67ead6efccade7165492116343e9f96ccf694eba)。发布包基于 Blender 5.4 Alpha，当前处于生产试用阶段。
+从 `axismeld/phase-2a` 最新提交建分支。要重现发布包，使用 [0968ef00910](https://github.com/AngelHob/AxisMeld/commit/0968ef00910328104e7e12048e3dc7d6b935a796)。发布包基于 Blender 5.4 Alpha，当前处于生产试用阶段。
 
 ### 已交付的里程碑
 
@@ -24,12 +24,15 @@
 | [Render](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) · [源码](https://github.com/AngelHob/AxisMeld/commit/75eb178131d6c040aa048f6e5a7a12ec629700d1) · [M5 Cycles 界面同步渲染](compatibility/2026-12-16-render-acceptance.md) | 恢复渲染结束时的窗口绘图上下文，保留同步调用、异步作业、取消、原生菜单与按键 | [渲染上下文](development/2026-12-16-render-context.md) · [窗口回归](BUILD_AND_DELIVERY.md) |
 | [Redock](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-redock-preview) · [M3～M5 操作回归与独立安装](compatibility/2026-12-16-redock-acceptance.md) | [崩溃报告](development/2026-12-16-crash.md)、[左键框选](development/2026-12-16-tool-select.md)、[浮窗回收](development/2026-12-16-redock.md)和[工作区菜单](development/2026-12-16-workspace-popup.md) | [Windows 安装器](development/2026-12-16-installer.md) · [回归入口](BUILD_AND_DELIVERY.md) |
 | [Interaction](compatibility/2026-12-16-interaction-acceptance.md) · [源码](https://github.com/AngelHob/AxisMeld/commit/67ead6efccade7165492116343e9f96ccf694eba) | [底栏帮助](development/2026-12-16-status-help.md)、[套索选择](development/2026-12-16-tool-qa.md)、[工具架保存冲突保护](development/2026-12-16-shelf-qa.md)、[重复恢复与工作区名称](development/2026-12-16-workspace-stability.md)、[切换工作区后保留原生警告](development/2026-12-16-open-reports.md) | [代码入口与复跑命令](../CONTRIBUTING.md#interaction) · [已知边界](CURRENT_ISSUES.md) |
+| [Endurance](compatibility/2026-12-16-endurance-acceptance.md) · [源码](https://github.com/AngelHob/AxisMeld/commit/0968ef00910328104e7e12048e3dc7d6b935a796) | [连续按键、快速套索与热盒失焦](development/2026-12-16-queued-tools.md)、[浮窗与编辑器配对](development/2026-12-16-workspace-identity.md) | [单进程连续编辑](development/2026-12-16-tool-endurance.md) · [复跑命令](../CONTRIBUTING.md#endurance) |
 
 ### 接下来的开发顺序
 
 M3 已交付[层编辑器](compatibility/2026-12-16-layers-acceptance.md)。沿用 Blender 的多集合，直接改动工程，渲染结果随集合归属变化。后续实现保留这一规则。
 
 沿[界面路线](development/2026-12-15-maya-ui-roadmap.md)推进，每批都核对旧入口和用户配置。
+
+优先复核连续操作中会丢失编辑或错误切换工具的路径。沿 TS-08、RD-04、RET-23 交替使用工具键、菜单、工具架和热盒，用实体鼠标与数位笔分别检查连按、失焦、输入框和改键。沿 PR-06 在可公开复现的副本上记录单进程资源趋势，沿 RET-11 对照两个工作区中多扇浮窗的位置和内容。重现问题时保存最短操作顺序、首次异常前后的数据和对照版本。
 
 1. **M3**　沿 RET-18 核对底部命令、工具提示与操作反馈。优先检查窄窗口、多语言、输入框和耗时操作中的状态切换。保留原生命令、时间轴和报告优先级。
 2. **M4**　沿 RET-23 对照 Maya，连续使用 Q 套索、W/E/R 变换与热盒。核对焦点、撤销、用户改键、第三方工具和中文术语。发现丢失编辑或快捷键误拦时先补最小回归。

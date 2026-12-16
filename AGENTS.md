@@ -2,6 +2,14 @@
 
 首次加入请先读[贡献者指南](CONTRIBUTING.md)和[当前路线图](docs/ROADMAP.md)。运行 `python -B tools/axismeld/quickcheck.py` 可在没有 Blender 和 Maya 的机器上检查独立模块。原生修改仍需对应安装件和窗口测试。下文各批的版本号、统计和通过结果只适用于当时的提交。
 
+## 2026-12-16 · Endurance
+
+[功能提交](https://github.com/AngelHob/AxisMeld/commit/0968ef00910328104e7e12048e3dc7d6b935a796) · [下载与核验](docs/compatibility/2026-12-16-endurance-acceptance.md) · [复跑命令](CONTRIBUTING.md#endurance)
+
+先读[连续按键与热盒失焦](docs/development/2026-12-16-queued-tools.md)。改动事件处理时同步检查 TS-08 的两键松开顺序、RET-23 的快速套索与 RD-04 的失焦。保留输入框、面板拖动、用户改键和插件处理器的优先级。
+
+按[连续编辑](docs/development/2026-12-16-tool-endurance.md)复测 PR-06，分开记录单进程实际时长、短测、撤销与副本重开结果。按[多浮窗切换](docs/development/2026-12-16-workspace-identity.md)复测 RET-11，检查每扇浮窗的位置与实际内容。屏幕身份只在本次工程运行期间使用，不写进个人布局。自动回放沿用独立配置，人工状态由测试者确认。
+
 ## 2026-12-16 · Interaction
 
 [功能提交](https://github.com/AngelHob/AxisMeld/commit/67ead6efccade7165492116343e9f96ccf694eba) · [下载与核验](docs/compatibility/2026-12-16-interaction-acceptance.md) · [复跑命令](CONTRIBUTING.md#interaction)

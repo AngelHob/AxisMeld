@@ -1,5 +1,14 @@
 # AxisMeld 当前问题与验收边界
 
+## 2026-12-16 · Endurance 预览
+
+[验收记录与校验值](compatibility/2026-12-16-endurance-acceptance.md) · [开发者复跑命令](../CONTRIBUTING.md#endurance)
+
+- [主机中断与套索复验](compatibility/2026-12-16-endurance-risk.md)记录了一次 Windows 系统超时和一次驱动变更时段的套索失败。两次独立长测、默认与 OpenGL 套索复验通过，原始故障原因仍未确定。图形回放请逐项运行。
+- [连续按键](development/2026-12-16-queued-tools.md)按键盘事件的实际顺序切换。正拖动操纵器、修改数值或使用第三方工具时，原有输入规则仍生效。热盒未执行命令就失焦时会收起，已调用的命令和文件浏览器仍按原规则处理松键。
+- [多浮窗恢复](development/2026-12-16-workspace-identity.md)只在同一工程中接回存活的屏幕和编辑器。跨工程的个人布局不传递其他工程的图像与文本。请分别核对实体拔屏、混合缩放和插件编辑器。
+- [长时间回放](development/2026-12-16-tool-endurance.md)使用合成场景。资源趋势需结合预热、撤销历史和显卡缓存判断。程序基于 Blender 5.4 Alpha，请先使用完整工程及其关联库的副本验证实际制作流程。
+
 ## 2026-12-16 · Interaction 预览
 
 [验收记录与校验值](compatibility/2026-12-16-interaction-acceptance.md) · [开发者复跑命令](../CONTRIBUTING.md#interaction)
