@@ -2,6 +2,14 @@
 
 首次加入请先读[贡献者指南](CONTRIBUTING.md)和[当前路线图](docs/ROADMAP.md)。运行 `python -B tools/axismeld/quickcheck.py` 可在没有 Blender 和 Maya 的机器上检查独立模块。原生修改仍需对应安装件和窗口测试。下文各批的版本号、统计和通过结果只适用于当时的提交。
 
+## 2026-12-16 · 层编辑器与集合归属
+
+[Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/3e40d2bfcd16f01c11acb76bf2ad471ca7b52125) · [验收记录](docs/compatibility/2026-12-16-layers-acceptance.md)
+
+先读[层编辑器的成员选择](docs/development/2026-12-16-layer-members.md)和[修改集合归属](docs/development/2026-12-16-layer-edit.md)。RET-19 使用集合名称左侧图标，只改当前视图层中的选择和活动项。RET-20 使用眼睛左侧的集合菜单，直接修改 Blender 集合。按用户决定保留多集合归属，注意共享场景和渲染影响。复测最后一条场景路径、撤销重做、保存重开及不可写目标。
+
+接续 M3 底部命令和操作反馈、M4 输入和中文核对、M5 工程与设备验证。保留已有命令、个人工作区和原生兼容入口。以下为历史批次。
+
 ## 2026-12-16 · 侧栏焦点与底部命令搜索
 
 [Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/64f244625140654961b6e723c3f6aa757fa8201a) · [验收记录](docs/compatibility/2026-12-16-focus-acceptance.md)

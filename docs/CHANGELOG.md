@@ -2,6 +2,10 @@
 
 ## 2026-12-16 · 层编辑器的成员选择和集合归属
 
+[Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [验收与校验值](compatibility/2026-12-16-layers-acceptance.md) · [源码 3e40d2bfcd16](https://github.com/AngelHob/AxisMeld/commit/3e40d2bfcd16f01c11acb76bf2ad471ca7b52125)
+
+正式构建完成 28 组窗口回归、5 组工作区、10 项 CTest 和两套层编辑器检查。后台渲染对照为 0 → 960 → 0 个可见像素。打包与匿名回读各完成 9 组交互，9 类旧入口未缺项。使用界面内同步 Cycles 脚本前请先看[已知问题](CURRENT_ISSUES.md)。
+
 - 在通道盒下方的层编辑器中，[单击状态图标](development/2026-12-16-layer-members.md)选择可见且能选择的成员，含子集合。Shift 单击追加，空集合保留已选项。名称独显、眼睛、局部集合与原生视图层控件保留。
 - 眼睛左侧的[集合菜单](development/2026-12-16-layer-edit.md)直接添加和移除选中对象。沿用 Blender 多集合，移除只解除直接归属，必要时先链接回对应场景根。菜单说明渲染风险，底部报告实际改动数量。共享该集合的场景也会生效。
 - 开发副本通过成员选择及 47 项归属检查，含共享场景、空集合、撤销重做、隐藏路径、链接库、集合实例循环和保存重开。保留此前 565 条验收记录，RET-19、RET-20 待人工复核。

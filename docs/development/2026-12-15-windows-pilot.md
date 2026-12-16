@@ -1,10 +1,10 @@
 # 用 AxisMeld 做第一份生产试件
 
-适用版本 `axismeld-2026.12.16-focus-preview`，Windows x64，Blender 5.4 Alpha 基线。建议先用有备份的项目副本做建模、视窗操作、属性编辑和文件往返。原交付工具与原件仍独立保留。
+适用版本 `axismeld-2026.12.16-layers-preview`，Windows x64，Blender 5.4 Alpha 基线。建议先用有备份的项目副本做建模、视窗操作、属性编辑和文件往返。原交付工具与原件仍独立保留。
 
 ## 开始使用
 
-1. 将 [Windows 发布包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) 完整解压到新的可写文件夹。用 PowerShell 的 `Get-FileHash` 核对 ZIP 和同页的 SHA256 文件。
+1. 将 [Windows 发布包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) 完整解压到新的可写文件夹。用 PowerShell 的 `Get-FileHash` 核对 ZIP 和同页的 SHA256 文件。
 2. 运行根目录的 `AxisMeld.exe`。首次进入 Maya 布局与键位。左上角菜单 → Preferences → Interface → Language 可选简体中文。
 3. 在偏好设置的保存与加载页确认自动保存已启用，保留至少一份旧版本。在新目录打开项目副本，先另存新名。依赖相对路径贴图、库链接和插件时要一并核对。
 4. 用下表试一轮，保存后退出并重开。核对视角、选择、模型、UV、贴图与动画。按实际交付流程检查导出文件和接收软件。
@@ -29,6 +29,17 @@
 在 3D 视窗按 Ctrl＋A，或点状态行右侧的“属性编辑器”。选择网格、灯光或相机，查看适用的对象、形状或数据、材质页。编辑或姿态模式选中活动骨骼时可查看骨骼页。再次按 Ctrl＋A 返回通道盒和层。
 
 材质页的颜色和粗糙度用于视口显示，编辑节点请打开着色器编辑器。“在新窗口打开属性编辑器”保留完整原生属性，窄栏显示“完整属性”。[页签范围](2026-12-16-property-tabs.md)
+
+**Cycles 脚本兼容提醒**　本机 Windows 的 Focus 和 Layers 在有界面时同步调用 `bpy.ops.render.render()` 会触发底层断言并退出。请先保存工作。常规渲染可用顶部渲染按钮或 Ctrl＋Enter。脚本可改用后台进程，或在界面调用 `bpy.ops.render.render('INVOKE_DEFAULT')` 并等待作业完成再读取结果。两种方式均已用样件验证。
+
+## 用层编辑器整理集合
+
+1. 在副本里进入对象模式，打开通道盒下方的层编辑器。点集合名称左侧图标选择可见且允许选择的成员，包括子集合。Shift 单击可以追加。
+2. 点集合行眼睛左侧的小菜单，选择“添加选中对象”。对象会保留原来的其他集合归属。
+3. 选择“移除选中对象”只会断开当前集合的直接链接。若对象将失去某个场景的最后一条归属，会先转接到该场景的根集合。
+4. 在大纲中核对对象路径。撤销、重做，再重开保存的副本，检查各场景的显示和渲染结果。
+
+**提醒**　这里使用 Blender 多集合。修改归属会写入工程，可能影响共享集合的其他场景和渲染。名称仍可独显，Shift 单击名称仍可扩展，眼睛控制可见性。原生大纲和“移动到集合”仍可使用。[成员选择](2026-12-16-layer-members.md) · [集合归属](2026-12-16-layer-edit.md)
 
 ## 在侧栏继续操作
 
@@ -130,7 +141,9 @@
 
 ## 本版和历史验证记录
 
-[本版验收与校验值](../compatibility/2026-12-16-focus-acceptance.md) · [上版 Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview) · [上版通道盒、工具箱与时间轴](../compatibility/2026-12-16-channels-acceptance.md)
+[本版验收与校验值](../compatibility/2026-12-16-layers-acceptance.md) · [上版 Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) · [上版侧栏与底部搜索](../compatibility/2026-12-16-focus-acceptance.md)
+
+[Channels Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview) · [通道盒、工具箱与时间轴](../compatibility/2026-12-16-channels-acceptance.md)
 
 [工作区版 Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) · [工作区与属性页签](../compatibility/2026-12-16-workspaces-acceptance.md)
 

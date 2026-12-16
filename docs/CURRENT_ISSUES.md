@@ -1,8 +1,20 @@
 # AxisMeld 当前问题与验收边界
 
+## 2026-12-16 · 层编辑器与集合归属
+
+**Cycles 脚本兼容提醒**　本机 Windows 的 Focus 和 Layers 在有界面时同步调用 `bpy.ops.render.render()` 会触发底层断言并退出。请先保存工作。常规渲染可用顶部渲染按钮或 Ctrl＋Enter。脚本可改用后台进程，或在界面调用 `bpy.ops.render.render('INVOKE_DEFAULT')` 并等待作业完成再读取结果。两种方式均已用样件验证。
+
+本机 18 项对照有 6 次同步退出，Vulkan 和 OpenGL 均出现。原生 Blender 键位及 Maya 键位均能复现。在调用任何集合修改前已触发。断言出现在渲染清理的 GPU 上下文恢复阶段，详见[本版验证](compatibility/2026-12-16-layers-acceptance.md)。
+
+[本版验收与复现方法](compatibility/2026-12-16-layers-acceptance.md) · [层成员选择](development/2026-12-16-layer-members.md) · [集合归属编辑](development/2026-12-16-layer-edit.md)
+
+- **操作范围**　对象模式下可用。状态图标选择可见且可选的成员，包括子集合。没有可选成员时保留选择。名称独显、Shift 扩展、眼睛和局部集合沿用原操作。
+- **多集合与渲染**　眼睛左侧的菜单直接修改集合归属。添加可保留多条路径，移除仅断开直接链接。共享集合的场景可能一起变化，请用副本核对大纲、视图层排除和最终渲染。
+- **场景保护**　若移除会让对象失去某个场景的最后一条路径，先链接到该场景根集合。只读目标、库覆盖、导入器管理的集合及可能造成实例循环的操作受到限制。保留原生大纲和兼容界面。
+
 ## 2026-12-16 · 侧栏焦点与底部命令搜索
 
-[本版验收与复现方法](compatibility/2026-12-16-focus-acceptance.md) · [侧栏操作范围](development/2026-12-16-sidebar-focus.md) · [底部搜索](development/2026-12-16-status-search.md)
+[侧栏与底部搜索版本验收](compatibility/2026-12-16-focus-acceptance.md) · [侧栏操作范围](development/2026-12-16-sidebar-focus.md) · [底部搜索](development/2026-12-16-status-search.md)
 
 - **适用区域**　仅 AxisMeld Maya 布局和键位下的 3D 视图通道盒、属性编辑器与建模工具包。结束输入后可直接轻按 Q、W、E、R，使用 Ctrl+A 切页、Ctrl+Y 重做。曲线和晶格编辑时 Ctrl+A 仍在主视图全选，侧栏不额外触发。按住工具键配合鼠标的标记菜单仍在视图内使用。
 - **底部搜索**　使用当前窗口明确的 3D 视图来源，未指定时优先最大可见 3D 视图。无 3D 视图时仅返回原生状态栏可用命令。Python 控制台和信息按钮各自打开独立窗口。
