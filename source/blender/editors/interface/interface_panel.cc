@@ -39,6 +39,7 @@
 
 #include "WM_api.hh"
 #include "WM_types.hh"
+#include "wm_event_system.hh"
 
 #include "ED_screen.hh"
 
@@ -2899,6 +2900,16 @@ static int handler_panel(bContext *C, const wmEvent *event, void *userdata)
     return WM_UI_HANDLER_CONTINUE;
   }
   return WM_UI_HANDLER_BREAK;
+}
+
+bool panel_handler_is_animating(const wmEventHandler_UI &handler)
+{
+  if (handler.handle_fn != handler_panel || !handler.user_data) {
+    return false;
+  }
+  const Panel &panel = *static_cast<const Panel *>(handler.user_data);
+  const auto *data = static_cast<const HandlePanelData *>(panel.activedata);
+  return data && data->state == PANEL_STATE_ANIMATION;
 }
 
 static void handler_remove_panel(bContext *C, void *userdata)

@@ -27,6 +27,7 @@
 #include "ED_space_api.hh"
 #include "RNA_access.hh"
 #include "RNA_define.hh"
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
 #include "GPU_framebuffer.hh"
 #include "GPU_texture.hh"
@@ -731,12 +732,28 @@ static wmOperatorStatus close_guard(bContext *C, wmOperator *op, const bool trig
   return OPERATOR_FINISHED;
 }
 
-static bool refresh(bContext *C, HotboxData &data)
+static const MenuNode *radial_root(const MenuSnapshot &snapshot, const std::string &id)
+{
+  const MenuNode *root = hotbox_find_node(snapshot.menus, id);
+  return root && root->kind == MenuKind::Menu && root->enabled && root->presentation == "radial" ?
+             root :
+             nullptr;
+}
+
+static bool refresh(bContext *C, HotboxData &data, const bool opening_tool = false)
 {
   MenuSnapshot next;
   std::string error;
   if (!parse_menu_snapshot(axismeld_hotbox_refresh(C), next, error)) {
     return false;
+  }
+  if (opening_tool) {
+    const MenuNode *root = radial_root(next, data.tool_root);
+    if (!root || hotbox_find_node(next.menus, empty_rmb_root) ||
+        (data.history_session && !history_tree_allowed(*root)))
+    {
+      return false;
+    }
   }
   data.snapshot = std::move(next);
   hotbox_measure(data);
@@ -1212,22 +1229,24 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   const bool modeling = object_modeling || modeling_root_domain(tool_root) >= 0;
   const bool conversion = tool_root == "context.convert";
   const bool history = tool_root == history_root;
+  const bool tool = tool_root == "tools.select" || tool_root == "tools.move" ||
+                    tool_root == "tools.rotate" || tool_root == "tools.scale";
   const bool direct_context = RNA_boolean_get(op->ptr, "direct_context");
-  if (RNA_boolean_get(op->ptr, "use_trigger_event")) {
+  const bool from_key = RNA_boolean_get(op->ptr, "use_trigger_event");
+  if (from_key) {
     /* A nested Python invoke reads the latest window state, which can already hold the
      * release or a later key. The dispatcher keeps the current press at the queue head. */
     const wmEvent *trigger = CTX_wm_window(C)->runtime->event_queue.first();
-    if (!tool_root.empty() || direct_context || !trigger || !ISKEYBOARD(trigger->type) ||
-        trigger->val != KM_PRESS || (trigger->flag & WM_EVENT_IS_REPEAT))
+    if (direct_context || (!tool_root.empty() && !tool && !history) || !trigger ||
+        !ISKEYBOARD(trigger->type) || trigger->val != KM_PRESS ||
+        (trigger->flag & WM_EVENT_IS_REPEAT))
     {
       return OPERATOR_CANCELLED;
     }
     event = trigger;
   }
   const bool direct = component || creation || modeling || direct_context;
-  if ((conversion && !direct_context) || (direct_context && !conversion &&
-      tool_root != "tools.select" && tool_root != "tools.move" &&
-      tool_root != "tools.rotate" && tool_root != "tools.scale")) {
+  if ((conversion && !direct_context) || (direct_context && !conversion && !tool)) {
     return OPERATOR_CANCELLED;
   }
   if ((!ISKEYBOARD(event->type) &&
@@ -1255,13 +1274,28 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
       // The priority guard retains its old key; it does not own this trigger or the mouse.
       continue;
     }
+    if (from_key && tool && handler.type == WM_HANDLER_TYPE_UI) {
+      /* Confirming the previous edit can start an Adjust Last Operation panel animation.
+       * Its timer does not own the tool key. A drag, button, or popup still does. */
+      const auto &ui_handler = reinterpret_cast<const wmEventHandler_UI &>(handler);
+      if (ui_handler.context.area == CTX_wm_area(C) && !ui_handler.context.region_popup &&
+          ui_handler.context.region &&
+          ui_handler.context.region == BKE_area_find_region_type(CTX_wm_area(C), RGN_TYPE_HUD) &&
+          ui::panel_handler_is_animating(ui_handler))
+      {
+        continue;
+      }
+    }
     if (ELEM(handler.type, WM_HANDLER_TYPE_OP, WM_HANDLER_TYPE_UI)) {
       return OPERATOR_PASS_THROUGH;
     }
   }
+  /* Keyboard tools already refresh on every stroke. Avoid building and measuring a
+   * duplicate catalog on key-down, including for a tap that never opens a menu. */
+  const bool deferred = from_key && tool && !RNA_struct_property_is_set(op->ptr, "menu_json");
   MenuSnapshot snapshot;
   std::string error;
-  if (!parse_menu_snapshot(RNA_string_get(op->ptr, "menu_json"), snapshot, error)) {
+  if (!deferred && !parse_menu_snapshot(RNA_string_get(op->ptr, "menu_json"), snapshot, error)) {
     BKE_report(op->reports, RPT_WARNING, error.c_str());
     return OPERATOR_CANCELLED;
   }
@@ -1269,12 +1303,9 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   if (!component && hotbox_find_node(snapshot.menus, empty_rmb_root)) {
     return OPERATOR_CANCELLED;
   }
-  if (!tool_root.empty()) {
-    const MenuNode *root = hotbox_find_node(snapshot.menus, tool_root);
-    if ((tool_root != "tools.select" && tool_root != "tools.move" && tool_root != "tools.rotate" &&
-         tool_root != "tools.scale" && !direct && !history) ||
-        !root || root->kind != MenuKind::Menu || !root->enabled || root->presentation != "radial")
-    {
+  if (!tool_root.empty() && !deferred) {
+    const MenuNode *root = radial_root(snapshot, tool_root);
+    if ((!tool && !direct && !history) || !root) {
       return OPERATOR_CANCELLED;
     }
     if (creation && (!creation_tree_allowed(*root) ||
@@ -1493,7 +1524,9 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   data->overflow_bounds = hotbox_window_bounds(*window, *data->region, data->scale);
   data->center[0] = (event->xy[0] - data->region->winrct.xmin) / data->scale;
   data->center[1] = (event->xy[1] - data->region->winrct.ymin) / data->scale;
-  hotbox_measure(*data);
+  if (!deferred) {
+    hotbox_measure(*data);
+  }
   if (tool_root.empty()) {
     hotbox_layout(*data);
   }
@@ -1690,7 +1723,7 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
     data.pointer_position[0] = x;
     data.pointer_position[1] = y;
     data.open_path = {data.tool_root};
-    if (!refresh(C, data)) {
+    if (!refresh(C, data, true)) {
       return close_guard(C, op, true);
     }
     data.draw_handle = WM_draw_cb_activate(data.window, draw, &data);
@@ -1744,13 +1777,13 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
 static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   auto &data = *static_cast<HotboxData *>(op->customdata);
-  if (event->type == WINDEACTIVATE && !data.tool_root.empty()) {
+  if (event->type == WINDEACTIVATE) {
     // Releases may occur outside this window. Do not create a guard after the focus-loss
     // event it would need in order to clear its own ownership.
     cleanup(C, op);
     return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
   }
-  if (data.draw_failed || event->type == WINDEACTIVATE || event->type == EVT_ESCKEY || !source_context(C, data) ||
+  if (data.draw_failed || event->type == EVT_ESCKEY || !source_context(C, data) ||
       ((data.creation_session || data.tool_root == empty_rmb_root) && !empty_object_selection(C))) {
     if (event->type == data.active_mouse && event->val == KM_RELEASE) {
       data.active_mouse = 0;
@@ -1985,7 +2018,7 @@ void VIEW3D_OT_axismeld_hotbox(wmOperatorType *ot)
                          "use_trigger_event",
                          false,
                          "Use Trigger Event",
-                         "Use the key press currently being handled for the main hotbox");
+                         "Use the key press currently being handled for keyboard menus");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_boolean(ot->srna, "direct_context", false, "Direct Context",
                         "Open the current tool or conversion menu on its initiating mouse press");

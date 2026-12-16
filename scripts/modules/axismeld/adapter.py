@@ -179,7 +179,8 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
     if command == HISTORY_TRIGGER and invoke and keyboard_tool_session:
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
-            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context), tool_menu=HISTORY_ROOT)
+            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context), tool_menu=HISTORY_ROOT,
+            use_trigger_event=True)
     if command in {CONVERSION_HOTBOX, CURRENT_TOOL_HOTBOX}:
         if not invoke:
             raise ValueError('Context hotbox requires an invoke event')
@@ -217,10 +218,9 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         # Explicit selection is idempotent; repeated W must not cycle tools.
         result = bpy.ops.wm.tool_set_by_id('EXEC_DEFAULT', name=TOOLS[command], cycle=False)
         if result == {'FINISHED'} and keyboard_tool_session and command in TOOL_ROOTS:
-            from . import hotbox_runtime
+            # The held menu takes a live snapshot on its first mouse press.
             return bpy.ops.view3d.axismeld_hotbox(
-                'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context),
-                tool_menu=TOOL_ROOTS[command])
+                'INVOKE_DEFAULT', tool_menu=TOOL_ROOTS[command], use_trigger_event=True)
         return result
     if command in ORIENTATIONS:
         index, orientation = ORIENTATIONS[command]

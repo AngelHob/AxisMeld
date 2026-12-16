@@ -60,9 +60,20 @@ def _write(state):
         raise
 
 
+def _screen_key(screen):
+    return screen.session_uid, screen.as_pointer()
+
+
 def _children(context, parent):
-    return [w for w in context.window_manager.windows
-            if w.parent == parent and not w.screen.is_temporary]
+    children = [w for w in context.window_manager.windows
+                if w.parent == parent and not w.screen.is_temporary]
+    # Reopening an earlier child appends it to the native window list. Keep
+    # the original capture order for session comparisons, then any new children.
+    screens = _live.get(parent.workspace.session_uid, {}).get('screens')
+    if screens and len(children) > 1:
+        order = {key: i for i, key in enumerate(screens)}
+        children.sort(key=lambda w: order.get(_screen_key(w.screen), len(order)))
+    return children
 
 
 def _capture_screen(context, window):
@@ -166,17 +177,26 @@ def _finish(context, parent, data, screens):
     # Never target a file dialog, preferences window or unrelated main window.
     _switch_controls(context, data)
     children = _children(context, parent)
+    if any(w.workspace != parent.workspace for w in children):
+        raise config.WorkspaceError('Workspace windows are not ready')
+    remaining = {_screen_key(w.screen): w for w in children}
     for index, saved in enumerate(data['windows']):
-        if index < len(children):
-            with context.temp_override(window=children[index]):
+        # A surviving child can own a later screen after another workspace
+        # closed the first window. Only portable layouts lack runtime keys.
+        key = screens[index] if index < len(screens) else None
+        # On first restore Blender has already constructed windows in layout order.
+        match = key if key is not None else next(iter(remaining), None)
+        child = remaining.pop(match, None)
+        if child is not None:
+            with context.temp_override(window=child):
                 if bpy.ops.wm.axismeld_layout_position.poll():
                     bpy.ops.wm.axismeld_layout_position('EXEC_DEFAULT', False, **_geometry(saved))
             continue
         # Runtime-only links keep pinned images, text and other editor state
         # inside this project. Never take a screen name from the JSON file.
-        if index < len(screens):
+        if key is not None:
             screen = next((s for s in parent.workspace.screens if
-                           (s.session_uid, s.as_pointer()) == screens[index] and not s.is_temporary), None)
+                           _screen_key(s) == key and not s.is_temporary), None)
             if screen and bpy.ops.wm.axismeld_layout_window(
                     'EXEC_DEFAULT', False, screen_name=screen.name, **_geometry(saved)) == {'FINISHED'}:
                 continue
@@ -189,7 +209,7 @@ def _finish(context, parent, data, screens):
             raise config.WorkspaceError('Floating editor fell back to a single view')
     # These are newly switched, unused duplicates of the incoming main screen.
     # Their outgoing screens are owned by the previous workspace, not discarded.
-    for extra in children[len(data['windows']):]:
+    for extra in remaining.values():
         with context.temp_override(window=extra):
             if bpy.ops.wm.window_close.poll():
                 bpy.ops.wm.window_close('EXEC_DEFAULT', False)
@@ -260,7 +280,7 @@ def _remember(context):
             # normal project navigation. Leave its native workspace intact.
             print('AxisMeld: keeping the original project workspace:', error)
             return
-        screens = [(w.screen.session_uid, w.screen.as_pointer()) for w in _children(context, context.window)]
+        screens = [_screen_key(w.screen) for w in _children(context, context.window)]
         entry = _live.setdefault(workspace.session_uid, {})
         entry.update(data=data, profile=entry.get('profile', ''), screens=screens,
                      owner=context.window.as_pointer())
