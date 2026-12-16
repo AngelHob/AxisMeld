@@ -36,7 +36,7 @@ $oldSkip = $env:GIT_LFS_SKIP_SMUDGE
 try {
     $env:GIT_LFS_SKIP_SMUDGE = '1'
     git clone --depth 1 --filter=blob:none --no-checkout --no-tags --single-branch --branch axismeld/phase-2a https://github.com/AngelHob/AxisMeld.git AxisMeld-read
-    git -C AxisMeld-read sparse-checkout set --cone docs scripts/modules/axismeld scripts/modules/bl_keymap_utils scripts/startup/bl_ui scripts/presets/keyconfig tests/python tools/axismeld tools/utils tools/testing_site
+    git -C AxisMeld-read sparse-checkout set --cone docs scripts/modules/axismeld scripts/modules/_bpy_internal/filesystem scripts/modules/bl_keymap_utils scripts/startup/bl_ui scripts/presets/keyconfig tests/python tools/axismeld tools/utils tools/testing_site
     git -C AxisMeld-read checkout axismeld/phase-2a
 } finally {
     $env:GIT_LFS_SKIP_SMUDGE = $oldSkip
@@ -54,6 +54,7 @@ python -B tools/axismeld/quickcheck.py
 | 要改的内容 | 代码入口 | 验证入口 |
 | --- | --- | --- |
 | 建模、UV、绑定、动画、特效、渲染 | [workflows](scripts/modules/axismeld/workflows/) 下的 modeling、uv、rigging、animation、fx、rendering。共用项在 shared | [注册与去重](tests/python/axismeld_workflows_test.py) · [菜单分发](tests/python/axismeld_menubar_integration_test.py) |
+| 个人工作区与专业预设 | [保存](scripts/modules/axismeld/workspace_config.py) · [布局](scripts/modules/axismeld/workflows/workspaces.py) · [界面](scripts/startup/bl_ui/space_axismeld_workspaces.py) · [原生构造](source/blender/editors/screen/workspace_axismeld.cc) | [隔离重启](tests/python/axismeld_personal_workspaces.py) · [跨屏](tests/python/axismeld_workspace_windows.py) |
 | 工具架、标题栏与独立显示 | [工具架](scripts/startup/bl_ui/space_axismeld_shelf.py)、[个人配置](scripts/modules/axismeld/shelf_config.py)、[视图栏](scripts/startup/bl_ui/space_axismeld_view.py) | [按钮事件](tests/python/axismeld_bar_controls_events.py) · [视图事件](tests/python/axismeld_viewport_strip_events.py) |
 | 启动与兼容界面 | [首次启动设计](docs/development/2026-12-16-maya-startup.md) · [偏好设置](scripts/startup/bl_ui/space_userpref.py) · [切换和文件加载](scripts/startup/bl_ui/space_axismeld_layout.py) | [首次启动及重启](tests/python/axismeld_interface_startup.py) · [页签历史](tests/python/axismeld_dock_history_events.py) |
 | 面板、停靠、页签和浮窗 | [布局](scripts/startup/bl_ui/space_axismeld_layout.py)、[右侧面板](scripts/startup/bl_ui/space_axismeld_dock.py)、[原生停靠接口](source/blender/editors/include/UI_axismeld_dock.hh) | [停靠事件](tests/python/axismeld_docking_events.py) · [双屏验证边界](docs/development/2026-12-15-docking-monitors.md) |

@@ -14,6 +14,7 @@
 #include <cctype>
 #include <cerrno>
 #include <cfloat>
+#include <climits>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -83,6 +84,7 @@
 #include "IMB_imbuf.hh"
 #include "IMB_imbuf_types.hh"
 
+#include "ED_axismeld_layout.hh"
 #include "ED_fileselect.hh"
 #include "ED_gpencil_legacy.hh"
 #include "ED_grease_pencil.hh"
@@ -114,6 +116,7 @@
 #include "wm_event_types.hh"
 #include "wm_files.hh"
 #include "wm_window.hh"
+#include "wm_window_private.hh"
 
 #ifdef WITH_XR_OPENXR
 #  include "wm_xr.hh"
@@ -2471,6 +2474,150 @@ static void WM_OT_window_new(wmOperatorType *ot)
   ot->poll = wm_operator_winactive_not_full;
 }
 
+struct AxisMeldWindowSetup {
+  bContext *C;
+  const Scene *scene;
+  const char *layout;
+};
+
+static void wm_axismeld_window_setup(bScreen *screen, ScrArea *area, void *user_data)
+{
+  const auto &setup = *static_cast<AxisMeldWindowSetup *>(user_data);
+  if (!ED_screen_axismeld_layout_build(screen, setup.scene, setup.layout)) {
+    /* A monitor change can leave too little space for the saved split. */
+    CTX_wm_area_set(setup.C, area);
+    ED_area_newspace(setup.C, area, SPACE_VIEW3D, false);
+  }
+}
+
+static bool wm_axismeld_layout_window_poll(bContext *C)
+{
+  const wmWindow *win = CTX_wm_window(C);
+  return wm_operator_winactive_normal(C) && !win->parent && win->runtime->ghostwin;
+}
+
+static bool wm_axismeld_layout_rect(wmOperator *op, rcti &rect)
+{
+  const int x = RNA_int_get(op->ptr, "x");
+  const int y = RNA_int_get(op->ptr, "y");
+  const int w = RNA_int_get(op->ptr, "width");
+  const int h = RNA_int_get(op->ptr, "height");
+  /* Validate before doing arithmetic or allocating a window. wmWindow stores shorts. */
+  if (x < SHRT_MIN || x > SHRT_MAX || y < SHRT_MIN || y > SHRT_MAX || w < 200 ||
+      w > SHRT_MAX || h < 150 || h > SHRT_MAX)
+  {
+    return false;
+  }
+  rect = {x, x + w, y, y + h};
+  return true;
+}
+
+static wmOperatorStatus wm_axismeld_layout_window_exec(bContext *C, wmOperator *op)
+{
+  wmWindow *parent = CTX_wm_window(C);
+  ScrArea *area = CTX_wm_area(C);
+  ARegion *region = CTX_wm_region(C);
+  /* This optional name is passed separately by the in-project workspace switcher.
+   * Never resolve a screen name from a portable layout. */
+  const std::string screen_name = RNA_string_get(op->ptr, "screen_name");
+  const std::string layout = RNA_string_get(op->ptr, "layout");
+  rcti saved;
+  if (!wm_axismeld_layout_rect(op, saved) ||
+      (screen_name.empty() && !layout.empty() && !ED_screen_axismeld_layout_validate(layout.c_str())))
+  {
+    return OPERATOR_CANCELLED;
+  }
+
+  /* RNA stores the absolute lower left client corner. Reuse the dock drop path for
+   * monitor selection and clamping, including desktops extending left of the primary. */
+  int w = saved.xmax - saved.xmin;
+  int h = saved.ymax - saved.ymin;
+  int x = saved.xmin + w / 2 - parent->posx;
+  int y = saved.ymin + h / 2 - parent->posy;
+  WM_window_native_pixel_coords(parent, &x, &y);
+  WM_window_native_pixel_coords(parent, &w, &h);
+  const rcti rect = {x, x + w, y, y + h};
+  wmWindow *child;
+  if (!screen_name.empty()) {
+    child = wm_window_reopen_layout(C, rect, screen_name.c_str());
+  }
+  else {
+    AxisMeldWindowSetup setup{C, CTX_data_scene(C), layout.c_str()};
+    child = WM_window_open(C,
+                           nullptr,
+                           &rect,
+                           layout.empty() ? SPACE_VIEW3D : SPACE_EMPTY,
+                           false,
+                           false,
+                           false,
+                           WIN_ALIGN_LOCATION_CENTER,
+                           layout.empty() ? nullptr : wm_axismeld_window_setup,
+                           &setup);
+  }
+  /* Restoring several floating editors must not change the source for the next one. */
+  CTX_wm_window_set(C, parent);
+  CTX_wm_area_set(C, area);
+  CTX_wm_region_set(C, region);
+  WM_window_dpi_set_userdef(parent);
+  if (!child) {
+    if (screen_name.empty()) {
+      BKE_report(op->reports, RPT_ERROR, "Failed to create window");
+    }
+    return OPERATOR_CANCELLED;
+  }
+  return OPERATOR_FINISHED;
+}
+
+static void wm_axismeld_layout_rect_properties(wmOperatorType *ot)
+{
+  /* Keep the full input range so corrupt coordinates are rejected, never silently clamped. */
+  RNA_def_int(ot->srna, "x", 0, INT_MIN, INT_MAX, "X", "", SHRT_MIN, SHRT_MAX);
+  RNA_def_int(ot->srna, "y", 0, INT_MIN, INT_MAX, "Y", "", SHRT_MIN, SHRT_MAX);
+  RNA_def_int(ot->srna, "width", 0, INT_MIN, INT_MAX, "Width", "", 200, SHRT_MAX);
+  RNA_def_int(ot->srna, "height", 0, INT_MIN, INT_MAX, "Height", "", 150, SHRT_MAX);
+}
+
+static void WM_OT_axismeld_layout_window(wmOperatorType *ot)
+{
+  ot->name = "Restore Floating Window";
+  ot->idname = "WM_OT_axismeld_layout_window";
+  ot->description = "Restore a floating editor in the current workspace";
+  ot->exec = wm_axismeld_layout_window_exec;
+  ot->poll = wm_axismeld_layout_window_poll;
+  ot->flag = OPTYPE_INTERNAL;
+
+  wm_axismeld_layout_rect_properties(ot);
+  RNA_def_property_flag(
+      RNA_def_string(ot->srna, "layout", nullptr, 0, "Layout", ""), PROP_SKIP_SAVE);
+  RNA_def_property_flag(
+      RNA_def_string(ot->srna, "screen_name", nullptr, 0, "Existing Screen", ""), PROP_SKIP_SAVE);
+}
+
+static bool wm_axismeld_layout_position_poll(bContext *C)
+{
+  return !G.background && wm_window_can_restore_position(CTX_wm_window(C));
+}
+
+static wmOperatorStatus wm_axismeld_layout_position_exec(bContext *C, wmOperator *op)
+{
+  rcti rect;
+  if (!wm_axismeld_layout_rect(op, rect) || !wm_window_restore_position(CTX_wm_window(C), rect)) {
+    return OPERATOR_CANCELLED;
+  }
+  return OPERATOR_FINISHED;
+}
+
+static void WM_OT_axismeld_layout_position(wmOperatorType *ot)
+{
+  ot->name = "Restore Floating Window Position";
+  ot->idname = "WM_OT_axismeld_layout_position";
+  ot->description = "Move and resize the current floating editor without raising it";
+  ot->exec = wm_axismeld_layout_position_exec;
+  ot->poll = wm_axismeld_layout_position_poll;
+  ot->flag = OPTYPE_INTERNAL;
+  wm_axismeld_layout_rect_properties(ot);
+}
+
 static void WM_OT_window_new_main(wmOperatorType *ot)
 {
   ot->name = "New Main Window";
@@ -4346,6 +4493,8 @@ void wm_operatortypes_register()
 {
   WM_operatortype_append(WM_OT_window_close);
   WM_operatortype_append(WM_OT_window_new);
+  WM_operatortype_append(WM_OT_axismeld_layout_window);
+  WM_operatortype_append(WM_OT_axismeld_layout_position);
   WM_operatortype_append(WM_OT_window_new_main);
   WM_operatortype_append(WM_OT_read_history);
   WM_operatortype_append(WM_OT_read_homefile);

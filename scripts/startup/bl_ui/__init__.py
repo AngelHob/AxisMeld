@@ -90,6 +90,7 @@ _modules = [
     "space_time",
     "space_axismeld_menubar",
     "space_axismeld_layout",
+    "space_axismeld_workspaces",
     "space_axismeld_shelf",
     "space_axismeld_view",
     "space_axismeld_exchange",
@@ -133,6 +134,7 @@ def register():
 
     space_axismeld_menubar.register_props()
     space_axismeld_layout.register_props()
+    space_axismeld_workspaces.register_props()
     space_axismeld_dock.register_props()
     space_axismeld_exchange.register_props()
     space_filebrowser.register_props()
@@ -196,6 +198,7 @@ def unregister():
 
     space_axismeld_exchange.unregister_props()
     space_axismeld_dock.unregister_props()
+    space_axismeld_workspaces.unregister_props()
     space_axismeld_layout.unregister_props()
     space_axismeld_menubar.unregister_props()
     properties_paint_common.unregister()

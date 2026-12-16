@@ -17,7 +17,14 @@ namespace blender {
 
 struct bContext;
 struct bScreen;
+struct rcti;
 struct wmWindow;
+
+/** Restore an owned editor's client rectangle without activating or raising it. */
+bool wm_window_can_restore_position(const wmWindow *win);
+bool wm_window_restore_position(const wmWindow *win, rcti rect);
+/** Reattach an unused local screen belonging to the current parent workspace. */
+wmWindow *wm_window_reopen_layout(bContext *C, const rcti &rect, const char *screen_name);
 
 /* *************** Message box *************** */
 /* `WM_ghost_show_message_box` is implemented in `wm_windows.c` it is

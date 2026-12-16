@@ -230,38 +230,176 @@ class VIEW3D_PT_axismeld_layers(_DockPanel, Panel):
         VIEW3D_PT_collections.draw(self, context)
 
 
+# Only the selected role is view-local. Never retain references to scene data across draws.
+_attribute_tabs = {}
+_ATTRIBUTE_LABELS = {
+    'OBJECT': ('Object', '对象', 'OBJECT_DATA'),
+    'SHAPE': ('Shape', '形状', None),
+    'DATA': ('Data', '数据', None),
+    'MATERIAL': ('Material', '材质', 'MATERIAL'),
+    'BONE': ('Bone', '骨骼', 'BONE_DATA'),
+}
+
+
+def _attribute_pages(context):
+    target = _target(context)
+    if target is None:
+        return ()
+    obj = context.active_object
+    pages = ['OBJECT']
+    if obj.data is not None:
+        pages.append('SHAPE' if obj.type in {'MESH', 'CURVE', 'SURFACE', 'FONT'} else 'DATA')
+        if hasattr(obj.data, 'materials'):
+            pages.append('MATERIAL')
+    if target != obj:
+        pages.append('BONE')
+    return tuple(pages)
+
+
+def _attribute_view(context):
+    return context.screen.session_uid, context.space_data.as_pointer()
+
+
+def _attribute_token(context):
+    return f'{_panel_token(context, context.area)}:{context.active_object.session_uid}:{context.mode}'
+
+
+def _attribute_page(context, pages):
+    if not pages:
+        return None
+    obj = context.active_object
+    saved = _attribute_tabs.get(_attribute_view(context))
+    if saved and saved[:2] == (obj.session_uid, context.mode) and saved[2] in pages:
+        return saved[2]
+    if 'BONE' in pages:
+        return 'BONE'
+    if obj.type in {'LIGHT', 'CAMERA'}:
+        return 'DATA'
+    return 'OBJECT'
+
+
+class AXISMELD_OT_attribute_tab(Operator):
+    bl_idname = 'axismeld.attribute_tab'
+    bl_label = 'Attribute Editor'
+    bl_options = {'INTERNAL'}
+
+    page: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        en, zh, _ = _ATTRIBUTE_LABELS.get(properties.page, ('Attribute Editor', '属性编辑器', ''))
+        return _t(context, en, zh)
+
+    def execute(self, context):
+        if (not context.area or context.area.type != 'VIEW_3D' or not is_maya(context) or
+                self.page not in _attribute_pages(context) or self.token != _attribute_token(context)):
+            return {'CANCELLED'}
+        key = _attribute_view(context)
+        if key not in _attribute_tabs:
+            # Discard views closed since the previous selection, including inactive editor tabs.
+            live = {(screen.session_uid, space.as_pointer()) for screen in bpy.data.screens
+                    for area in screen.areas for space in area.spaces if space.type == 'VIEW_3D'}
+            for stale in _attribute_tabs.keys() - live:
+                del _attribute_tabs[stale]
+        _attribute_tabs[key] = (context.active_object.session_uid, context.mode, self.page)
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
+def _draw_attribute_data(layout, context, obj):
+    from .space_axismeld_layout import _t
+    data = obj.data
+    layout.prop(data, 'name', text='Data')
+    if obj.type == 'LIGHT':
+        layout.prop(data, 'type')
+        layout.prop(data, 'color')
+        layout.prop(data, 'energy')
+    elif obj.type == 'CAMERA':
+        layout.prop(data, 'type')
+        layout.prop(data, 'ortho_scale' if data.type == 'ORTHO' else 'lens')
+        layout.prop(data, 'clip_start')
+        layout.prop(data, 'clip_end')
+    elif obj.type == 'ARMATURE':
+        layout.prop(data, 'display_type')
+        layout.prop(data, 'show_names')
+        layout.prop(data, 'show_axes')
+    elif obj.type == 'MESH' and data.uv_layers:
+        layout.label(text=_t(context, 'UV Maps', 'UV 贴图'), translate=False)
+        layout.template_list('MESH_UL_uvmaps', 'axismeld', data, 'uv_layers', data.uv_layers, 'active_index', rows=2)
+    elif obj.type in {'CURVE', 'SURFACE', 'FONT'}:
+        layout.prop(data, 'resolution_u')
+        layout.prop(data, 'extrude')
+        layout.prop(data, 'bevel_depth')
+
+
+def _draw_attribute_material(layout, context, obj):
+    from .space_axismeld_layout import _t
+    if len(obj.material_slots) > 1:
+        layout.template_list('MATERIAL_UL_matslots', 'axismeld', obj, 'material_slots',
+                             obj, 'active_material_index', rows=2)
+    layout.template_ID(obj, 'active_material', new='material.new')
+    material = obj.active_material
+    if material is not None:
+        layout.label(text=_t(context, 'Viewport Display', '视口显示'), translate=False)
+        layout.prop(material, 'diffuse_color')
+        layout.prop(material, 'metallic')
+        layout.prop(material, 'roughness')
+
+
 class VIEW3D_PT_axismeld_attributes(_DockPanel, Panel):
     bl_category = _ATTRIBUTE
     bl_label = 'Attribute Editor'
 
     def draw(self, context):
+        from .space_axismeld_layout import _t
         layout = self.layout
-        layout.operator('axismeld.properties_window', icon='WINDOW')
+        pages = _attribute_pages(context)
+        page = _attribute_page(context, pages)
+        width = context.region.width / context.preferences.system.ui_scale
+        if len(pages) > 1:
+            row = layout.grid_flow(columns=len(pages), even_columns=True, align=True)
+            token = _attribute_token(context)
+            for key in pages:
+                en, zh, icon = _ATTRIBUTE_LABELS[key]
+                if icon is None:
+                    icon = bpy.types.Object.bl_rna.properties['type'].enum_items[context.active_object.type].icon
+                label = _t(context, en, zh) if width >= 220 else ''
+                op = row.operator('axismeld.attribute_tab', text=label, translate=False, depress=key == page,
+                                  icon=icon if width >= 310 or not label else 'NONE')
+                op.page, op.token = key, token
+
         obj = context.active_object
-        target = _target(context)
-        if not target:
-            layout.label(text='Select an object or bone')
-            return
-        layout.use_property_split = True
-        layout.prop(obj, 'name', text='Object')
-        if obj.data:
-            layout.prop(obj.data, 'name', text='Data')
-        if target != obj:
-            layout.prop(target, 'name', text='Bone')
-        if context.mode != 'EDIT_ARMATURE':
-            layout.prop(target, 'rotation_mode')
-        if obj.type == 'LIGHT':
-            layout.prop(obj.data, 'color')
-            layout.prop(obj.data, 'energy')
-        elif obj.type == 'CAMERA':
-            layout.prop(obj.data, 'type')
-            layout.prop(obj.data, 'ortho_scale' if obj.data.type == 'ORTHO' else 'lens')
-        elif obj.type in {'MESH', 'CURVE', 'SURFACE', 'FONT'}:
-            layout.template_ID(obj, 'active_material', new='material.new')
-        layout.prop(obj, 'display_type')
-        layout.prop(obj, 'color')
-        layout.prop(obj, 'show_name')
-        layout.prop(obj, 'show_in_front')
+        body = layout.column()
+        body.use_property_split = width >= 280
+        if page == 'OBJECT':
+            body.prop(obj, 'name', text='Object')
+            body.prop(obj, 'rotation_mode')
+            body.prop(obj, 'display_type')
+            body.prop(obj, 'color')
+            body.prop(obj, 'show_name')
+            body.prop(obj, 'show_in_front')
+        elif page in {'SHAPE', 'DATA'}:
+            _draw_attribute_data(body, context, obj)
+        elif page == 'MATERIAL':
+            _draw_attribute_material(body, context, obj)
+        elif page == 'BONE':
+            bone = _target(context)
+            body.prop(bone, 'name', text='Bone')
+            if context.mode == 'POSE':
+                body.prop(bone, 'rotation_mode')
+            else:
+                for prop in ('head', 'tail', 'roll'):
+                    body.prop(bone, prop)
+        else:
+            body.label(text='Select an object or bone')
+        layout.separator()
+        if width < 260:
+            layout.operator('axismeld.properties_window', text=_t(context, 'Full Properties', '完整属性'),
+                            translate=False, icon='WINDOW')
+        else:
+            layout.operator('axismeld.properties_window', icon='WINDOW')
 
 
 class VIEW3D_PT_axismeld_modeling(_DockPanel, Panel):
@@ -466,6 +604,7 @@ def _return_hooks():
 @bpy.app.handlers.persistent
 def _reset(_unused):
     _pending.clear()
+    _attribute_tabs.clear()
 
 
 def register_props():
@@ -479,6 +618,7 @@ def unregister_props():
     for host, draw in _return_hooks():
         host.remove(draw)
     _pending.clear()
+    _attribute_tabs.clear()
     if _reset in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(_reset)
 
@@ -489,6 +629,7 @@ classes = (
     VIEW3D_MT_axismeld_panels,
     AXISMELD_OT_dock_page,
     AXISMELD_OT_properties_window,
+    AXISMELD_OT_attribute_tab,
     VIEW3D_PT_axismeld_channels,
     VIEW3D_PT_axismeld_layers,
     VIEW3D_PT_axismeld_attributes,

@@ -71,6 +71,7 @@
 #include "RNA_access.hh"
 #include "RNA_prototypes.hh"
 
+#include "ED_axismeld_layout.hh"
 #include "ED_curves.hh"
 #include "ED_grease_pencil.hh"
 #include "ED_mesh.hh"
@@ -190,11 +191,13 @@ struct TransformCoordsOrig {
 
 /* temporary struct for storing transform properties */
 
+static constexpr int dock_attribute_default_width = 481;
+
 struct TransformProperties {
   /* This is per-SpaceView3D runtime storage, cleared on file load and area duplication. */
   axismeld::ToolSidebarState tool_sidebar;
   int dock_regular_width = 0;
-  int dock_attribute_width = 481;
+  int dock_attribute_width = dock_attribute_default_width;
   int dock_applied_width = 0;
   bool dock_attribute_active = false;
   std::string dock_page;
@@ -571,6 +574,31 @@ static TransformProperties *v3d_transform_props_ensure(View3D *v3d)
   return static_cast<TransformProperties *>(v3d->runtime.properties_storage);
 }
 
+void ED_axismeld_sidebar_widths(const View3D *view, int &regular, int &attribute)
+{
+  /* Both arguments start at the current region width. Read the active width directly
+   * to include a manual resize even if the user has not switched categories yet. */
+  const auto *state = static_cast<const TransformProperties *>(view->runtime.properties_storage);
+  if (state && state->dock_attribute_active) {
+    regular = state->dock_regular_width;
+    if (attribute != state->dock_applied_width && attribute > 0) {
+      return;
+    }
+  }
+  /* An automatic narrow-window limit must not replace the preferred width. */
+  attribute = state ? state->dock_attribute_width : dock_attribute_default_width;
+}
+
+void ED_axismeld_sidebar_restore(View3D *view, int regular, int attribute)
+{
+  /* A fresh view starts at the regular width. Its first layout will apply the same
+   * screen limit as an interactive switch to the Attribute Editor. */
+  TransformProperties *state = v3d_transform_props_ensure(view);
+  state->dock_regular_width = std::clamp(regular, 0, 8192);
+  state->dock_attribute_width = attribute > 0 ? std::min(attribute, 8192) :
+                                                dock_attribute_default_width;
+}
+
 static short tool_sidebar_tabs_width(const ARegion *region)
 {
   /* A hidden or never-drawn region has no usable View2D scale yet. */
@@ -636,6 +664,7 @@ void axismeld_dock_width_update(const bContext *C, ARegion *region)
   if (attribute == state->dock_attribute_active) {
     return; /* Never fight manual resizing while a page is active. */
   }
+  const int previous_width = region->sizex;
   state->dock_attribute_active = attribute;
   ScrArea *area = CTX_wm_area(C);
   if (attribute) {
@@ -650,8 +679,12 @@ void axismeld_dock_width_update(const bContext *C, ARegion *region)
     }
     region->sizex = state->dock_regular_width;
   }
-  ED_area_tag_region_size_update(area, region);
-  ED_region_tag_redraw(region);
+  if (region->sizex != previous_width) {
+    ED_area_tag_region_size_update(area, region);
+    /* The button rectangles were computed at the previous width. A redraw tag while
+     * laying out this region can be ignored. Rebuild once after the resize instead. */
+    WM_event_add_notifier(C, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+  }
 }
 
 void axismeld_tool_sidebar_observe(View3D *v3d, ARegion *region, wmWindow *window)

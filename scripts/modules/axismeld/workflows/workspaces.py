@@ -1,0 +1,90 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Generate fresh, data-only workspace layouts in screen coordinates."""
+
+
+PRESETS = {
+    'GENERAL': ('General', '常规'),
+    'MODELING': ('Modeling - Standard', '建模 - 标准'),
+    'UV': ('UV Editing', 'UV 编辑'),
+    'RIGGING': ('Rigging', '绑定'),
+    'ANIMATION': ('Animation', '动画'),
+    'FX': ('FX', '特效'),
+    'RENDERING': ('Rendering - Standard', '渲染 - 标准'),
+}
+
+# Stable menu, shelf, 3D sidebar and companion editor IDs. Labels never serve as IDs.
+_LAYOUTS = {
+    'GENERAL': ('MODELING', 'Poly Modeling', 'Channel Box', ()),
+    'MODELING': ('MODELING', 'Poly Modeling', 'Modeling Toolkit', ()),
+    'UV': ('MODELING', 'UV Editing', '', ('UV', 'IMAGE_EDITOR')),
+    'RIGGING': ('RIGGING', 'Rigging', 'Channel Box', ('DRIVERS', 'PROPERTIES')),
+    'ANIMATION': ('ANIMATION', 'Animation', 'Channel Box', ('GRAPH_EDITOR', 'DOPESHEET_EDITOR', 'NLA_EDITOR')),
+    'FX': ('FX', 'FX', 'Attribute Editor', ('GeometryNodeTree', 'SPREADSHEET')),
+    'RENDERING': ('RENDERING', 'Rendering', 'Attribute Editor',
+                  ('ShaderNodeTree', 'CompositorNodeTree', 'IMAGE_EDITOR')),
+}
+
+
+def _area(x, y, width, height, *spaces):
+    if width < 3 or height < 3:
+        raise ValueError('Workspace area too small for the native screen')
+    if len(spaces) > 1:
+        for rank, space in enumerate(spaces, 1):
+            space['rank'] = rank
+    return {'x': x, 'y': y, 'w': width, 'h': height, 'spaces': list(spaces)}
+
+
+def preset(key, width, height, scale=1.0):
+    """Fit the workspace to the drawable screen. Sidebar widths are in unscaled UI units."""
+    if not isinstance(key, str) or key not in _LAYOUTS:
+        raise ValueError('Unknown workspace preset')
+    if (type(width) is not int or type(height) is not int or
+            not 1 <= width <= 32767 or not 1 <= height <= 32767 or
+            type(scale) not in (int, float) or not 0 < scale < float('inf')):
+        raise ValueError('Invalid workspace dimensions')
+
+    menu, shelf, page, editors = _LAYOUTS[key]
+    left = round(min(width * 0.28, 310 * scale))
+    bottom = round(min(height * 0.21, 94 * scale))
+    body_w, body_h = width - left, height - bottom
+    view_w, view_y = body_w, bottom
+    outline_y = bottom
+    companion = None
+    tabs = [{'type': editor, 'header': True} for editor in editors]
+
+    if key == 'UV':
+        # Give UV the wider half and open its own tool settings instead of two sidebars.
+        side_by_side = body_w >= 760 * scale
+        uv_tools = body_w >= (970 if side_by_side else 640) * scale
+        tabs[0].update(tools=True, sidebar='Tool' if uv_tools else '', sidebar_width=281)
+        if side_by_side:
+            available = body_w - (281 * scale if uv_tools else 0)
+            view_w = round(max(360 * scale, available * 0.43))
+            companion = _area(left + view_w, bottom, body_w - view_w, body_h, *tabs)
+
+    if tabs and companion is None and body_h >= 430 * scale:
+        lower = round(body_h * (0.45 if key == 'UV' else 0.32))
+        view_y += lower
+        # Span the graph across the window only when enough height remains for the toolbox.
+        start = left
+        if key == 'ANIMATION' and height - view_y >= 424 * scale:
+            start = 0
+            outline_y = view_y
+        companion = _area(start, bottom, width - start, lower, *tabs)
+
+    # Attribute Editor remembers the regular page width and applies its own expanded width.
+    view = {'type': 'VIEW_3D', 'tools': False, 'header': True, 'tool_header': True,
+            'sidebar': page if view_w >= 580 * scale else '',
+            'sidebar_width': max(1, int(min(281, width / (3 * scale))))}
+    # Short screens keep every companion as a tab beside the active viewport.
+    view_tabs = tabs if companion is None else []
+    areas = [
+        _area(left, view_y, view_w, height - view_y, view, *view_tabs),
+        _area(0, outline_y, left, height - outline_y, {'type': 'OUTLINER', 'tools': True, 'header': True}),
+        _area(0, 0, width, bottom, {'type': 'TIMELINE', 'header': True}),
+    ]
+    if companion is not None:
+        areas.append(companion)
+    return {'main': {'width': width, 'height': height, 'areas': areas},
+            'windows': [], 'menu': menu, 'shelf': shelf, 'builtin': key}

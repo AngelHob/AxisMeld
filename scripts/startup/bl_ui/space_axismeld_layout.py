@@ -66,9 +66,12 @@ def _apply_interface(context, *, switching=False):
     if manager.axismeld_viewport_menus == 'BLENDER':
         manager.axismeld_viewport_menus = 'MAYA'
     for window in windows:
-        if _tagged(window.workspace):
-            continue
         with context.temp_override(window=window):
+            from .space_axismeld_workspaces import restore_startup
+            if not switching and window == windows[0] and restore_startup(context):
+                continue
+            if _tagged(window.workspace):
+                continue
             if bpy.ops.workspace.axismeld_maya('EXEC_DEFAULT', False) != {'FINISHED'}:
                 return False
     return True
@@ -76,6 +79,8 @@ def _apply_interface(context, *, switching=False):
 
 @bpy.app.handlers.persistent
 def _load_interface(_filepath):
+    from .space_axismeld_workspaces import rebind
+    rebind(_filepath)
     # Command-line factory startup is the upstream clean-room diagnostic mode.
     if bpy.app.background or bpy.app.factory_startup:
         return
@@ -303,13 +308,8 @@ class AXISMELD_MT_general_workspace(Menu):
     bl_label = 'Workspaces'
 
     def draw(self, context):
-        for workspace in bpy.data.workspaces:
-            if not _tagged(workspace):
-                continue
-            op = self.layout.operator('axismeld.choose_workspace', text=workspace.name, translate=False,
-                                      icon='CHECKMARK' if workspace == context.workspace else 'NONE')
-            op.name = workspace.name
-        self.layout.separator()
+        from .space_axismeld_workspaces import draw_menu
+        draw_menu(self.layout, context)
         self.layout.operator('workspace.duplicate', icon='DUPLICATE', text=_t(context, 'Duplicate Workspace', '复制当前工作区'))
         self.layout.prop(context.workspace, 'name', text=_t(context, 'Name', '名称'))
 
@@ -348,7 +348,8 @@ class AXISMELD_OT_choose_workspace(Operator):
         workspace = bpy.data.workspaces.get(self.name)
         if not _tagged(workspace):
             return {'CANCELLED'}
-        context.window.workspace = workspace
+        from .space_axismeld_workspaces import choose
+        choose(context, workspace)
         return {'FINISHED'}
 
 
@@ -728,8 +729,9 @@ def draw_topbar(layout, context):
         layout.label(text=_t(context, 'Workspace', '工作区'))
         work = layout.row(align=True)
         work.ui_units_x = 8.5
-        work.menu('AXISMELD_MT_general_workspace', text=_t(context, 'General', '常规') if context.workspace.name == 'Maya' else context.workspace.name,
-                    translate=False)
+        from .space_axismeld_workspaces import _label
+        work.menu('AXISMELD_MT_general_workspace', text=_label(context, context.workspace),
+                  translate=False)
         locked = context.workspace.get('axismeld_layout_locked') == 1
         layout.operator('axismeld.layout_lock', text='', icon='LOCKED' if locked else 'UNLOCKED', depress=locked)
         return

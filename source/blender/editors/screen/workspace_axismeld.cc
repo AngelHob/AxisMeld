@@ -1,0 +1,629 @@
+/* SPDX-FileCopyrightText: 2026 AxisMeld Authors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** \file
+ * \ingroup edscr
+ *
+ * Materialize a workspace from editor kinds and rectangles only. Never append a
+ * .blend library, copy scene pointers, or mutate an existing editor to restore it.
+ */
+
+#include <algorithm>
+#include <sstream>
+
+#include "BLI_listbase.hh"
+#include "BLI_math_rotation_c.hh"
+#include "BLI_serialize.hh"
+#include "BLI_string_utf8.hh"
+#include "BLI_utildefines.hh"
+#include "BKE_context.hh"
+#include "BKE_idprop.hh"
+#include "BKE_main.hh"
+#include "BKE_node.hh"
+#include "BKE_screen.hh"
+#include "BKE_workspace.hh"
+#include "DNA_action_types.h"
+#include "DNA_screen_types.h"
+#include "DNA_space_types.h"
+#include "DNA_view3d_types.h"
+#include "DNA_windowmanager_types.h"
+#include "DNA_workspace_types.h"
+#include "ED_axismeld_layout.hh"
+#include "ED_screen.hh"
+#include "ED_view3d.hh"
+#include "RNA_access.hh"
+#include "RNA_define.hh"
+#include "WM_api.hh"
+#include "WM_types.hh"
+#include "screen_dock_state.hh"
+#include "screen_intern.hh"
+
+namespace blender {
+namespace {
+
+using namespace io::serialize;
+using Dict = DictionaryValue;
+
+/* Keep the identifiers shared by panel replacement, the shelf and workspaces.
+ * Dynamic RNA enum values (notably node tree indices) are not stable on disk. */
+struct Editor {
+  const char *key;
+  eSpace_Type type;
+  int subtype = -1;
+};
+constexpr Editor editors[] = {
+    {"VIEW_3D", SPACE_VIEW3D}, {"OUTLINER", SPACE_OUTLINER},
+    {"PROPERTIES", SPACE_PROPERTIES}, {"SPREADSHEET", SPACE_SPREADSHEET},
+    {"PREFERENCES", SPACE_USERPREF}, {"UV", SPACE_IMAGE, SI_MODE_UV},
+    {"IMAGE_EDITOR", SPACE_IMAGE, SI_MODE_VIEW},
+    {"GeometryNodeTree", SPACE_NODE}, {"TextureNodeTree", SPACE_NODE},
+    {"GRAPH_EDITOR", SPACE_GRAPH, SIPO_MODE_ANIMATION}, {"DRIVERS", SPACE_GRAPH, SIPO_MODE_DRIVERS},
+    {"DOPESHEET_EDITOR", SPACE_ACTION, SACTCONT_DOPESHEET},
+    {"TIMELINE", SPACE_ACTION, SACTCONT_TIMELINE}, {"NLA_EDITOR", SPACE_NLA},
+    {"ShaderNodeTree", SPACE_NODE}, {"CompositorNodeTree", SPACE_NODE},
+    {"SEQUENCE_EDITOR", SPACE_SEQ}, {"CLIP_EDITOR", SPACE_CLIP},
+    {"FILE_BROWSER", SPACE_FILE, FILE_BROWSE_MODE_FILES},
+    {"ASSETS", SPACE_FILE, FILE_BROWSE_MODE_ASSETS}, {"PROJECT", SPACE_PROJECT},
+    {"TEXT_EDITOR", SPACE_TEXT}, {"CONSOLE", SPACE_CONSOLE}, {"INFO", SPACE_INFO},
+};
+
+static const Editor *editor_for(const Dict &data)
+{
+  const auto key = data.lookup_str("type");
+  for (const Editor &item : editors) {
+    if (key && *key == item.key) {
+      return &item;
+    }
+  }
+  /* A registered add-on is allowed to supply a node editor. A missing add-on
+   * must never cause a named layout to be rewritten with a different tree. */
+  if (key && !key->is_empty() && key->size() < 64 && bke::node_tree_type_find(*key)) {
+    static constexpr Editor custom = {"", SPACE_NODE};
+    return &custom;
+  }
+  return nullptr;
+}
+
+static const char *editor_key(const SpaceLink &sl)
+{
+  int subtype = -1;
+  switch (sl.spacetype) {
+    case SPACE_IMAGE:
+      subtype = reinterpret_cast<const SpaceImage &>(sl).mode == SI_MODE_UV ? SI_MODE_UV :
+                                                                             SI_MODE_VIEW;
+      break;
+    case SPACE_FILE:
+      subtype = reinterpret_cast<const SpaceFile &>(sl).browse_mode;
+      break;
+    case SPACE_GRAPH:
+      subtype = reinterpret_cast<const SpaceGraph &>(sl).mode;
+      break;
+    case SPACE_ACTION:
+      subtype = reinterpret_cast<const SpaceAction &>(sl).mode == SACTCONT_TIMELINE ?
+                    SACTCONT_TIMELINE : SACTCONT_DOPESHEET;
+      break;
+    case SPACE_NODE:
+      return reinterpret_cast<const SpaceNode &>(sl).tree_idname;
+  }
+  for (const Editor &item : editors) {
+    if (item.type == sl.spacetype && item.subtype == subtype) {
+      return item.key;
+    }
+  }
+  return "";
+}
+
+static int number(const Dict &data, const char *key, int fallback = 0)
+{
+  const int64_t n = data.lookup_int(key).value_or(fallback);
+  return n < 0 || n > 32767 ? -1 : int(n);
+}
+
+struct Box {
+  int x, y, w, h;
+  const Dict *data;
+};
+
+struct Plan {
+  std::unique_ptr<Value> root;
+  int width = 0, height = 0;
+  Vector<Box> boxes;
+};
+
+static bool parse_layout(const char *layout, Plan &plan)
+{
+  if (!layout || !*layout || strlen(layout) > 512 * 1024) {
+    return false;
+  }
+  /* Also bound nesting for direct operator calls, before recursive conversion. */
+  int depth = 0;
+  bool quoted = false;
+  for (const char *p = layout; *p; p++) {
+    if (quoted && *p == '\\' && p[1]) {
+      p++;
+    }
+    else if (*p == '"') {
+      quoted = !quoted;
+    }
+    else if (!quoted && ELEM(*p, '[', '{') && ++depth > 12) {
+      return false;
+    }
+    else if (!quoted && ELEM(*p, ']', '}')) {
+      depth--;
+    }
+  }
+  std::istringstream stream(layout);
+  plan.root = JsonFormatter().deserialize(stream);
+  const Dict *root = plan.root ? plan.root->as_dictionary_value() : nullptr;
+  const ArrayValue *areas = root ? root->lookup_array("areas") : nullptr;
+  if (!areas || areas->elements().size() > 128) {
+    return false;
+  }
+  plan.width = number(*root, "width");
+  plan.height = number(*root, "height");
+  if (plan.width < 1 || plan.height < 1) {
+    return false;
+  }
+  int64_t pixels = 0;
+  int total = 0;
+  for (const auto &item : areas->elements()) {
+    const Dict *area = item->as_dictionary_value();
+    const ArrayValue *spaces = area ? area->lookup_array("spaces") : nullptr;
+    if (!spaces || spaces->elements().is_empty() || spaces->elements().size() > 256) {
+      return false;
+    }
+    const int x = number(*area, "x", -1), y = number(*area, "y", -1);
+    const int w = number(*area, "w"), h = number(*area, "h");
+    if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > plan.width || y + h > plan.height ||
+        number(*area, "side") < 0 || number(*area, "side") > 2 ||
+        !ELEM(number(*area, "fold"), 0, 1, 2, 5, 6))
+    {
+      return false;
+    }
+    for (const Box &other : plan.boxes) {
+      if (x < other.x + other.w && y < other.y + other.h && x + w > other.x && y + h > other.y) {
+        return false;
+      }
+    }
+    plan.boxes.append({x, y, w, h, area});
+    pixels += w * h;
+    bool ranked[dock_max_tabs + 1] = {};
+    int tabs = 0, max_rank = 0;
+    for (const auto &entry : spaces->elements()) {
+      const Dict *page = entry->as_dictionary_value();
+      const Editor *editor = page ? editor_for(*page) : nullptr;
+      if (!editor || !BKE_spacetype_from_id(editor->type) || ++total > 512) {
+        return false;
+      }
+      if (const ArrayValue *views = page->lookup_array("views")) {
+        if (editor->type != SPACE_VIEW3D || !ELEM(views->elements().size(), 1, 4)) {
+          return false;
+        }
+        for (const auto &part : views->elements()) {
+          const Dict *view = part->as_dictionary_value();
+          if (!view || !IN_RANGE_INCL(number(*view, "axis"), 0, 6) ||
+              !IN_RANGE_INCL(number(*view, "roll"), 0, 3) ||
+              !IN_RANGE_INCL(number(*view, "locks"), 0, 7))
+          {
+            return false;
+          }
+        }
+      }
+      const int rank = number(*page, "rank");
+      if (rank < 0 || rank > dock_max_tabs || (rank && ranked[rank])) {
+        return false;
+      }
+      ranked[rank] = true;
+      max_rank = std::max(max_rank, rank);
+      tabs += rank > 0;
+    }
+    if (tabs != max_rank || tabs == 1 ||
+        (tabs && !number(*spaces->elements().first()->as_dictionary_value(), "rank")))
+    {
+      return false;
+    }
+  }
+  return pixels == plan.width * plan.height;
+}
+
+static std::string extent_key(int index)
+{
+  return "axismeld_dock_extent_" + std::to_string(index);
+}
+
+static void capture_regions(const ListBaseT<ARegion> &regions, const SpaceLink &sl, Dict &page)
+{
+  auto views = sl.spacetype == SPACE_VIEW3D ? page.append_array("views") : nullptr;
+  for (const ARegion &region : regions) {
+    if (views && region.regiontype == RGN_TYPE_WINDOW && region.regiondata) {
+      const auto &rv = *static_cast<const RegionView3D *>(region.regiondata);
+      auto view = views->append_dict();
+      view->append_int("axis", RV3D_VIEW_IS_AXIS(rv.view) ? int(rv.view) : 0);
+      view->append_int("roll", int(rv.view_axis_roll));
+      view->append_int("locks", int(rv.viewlock) & 7);
+      view->append_bool("ortho", rv.persp == RV3D_ORTHO);
+      /* Camera IDs, scene-dependent framing and local view membership stay
+       * in the project. Only the orientation belongs to the layout. */
+      if (rv.persp != RV3D_CAMOB && rv.view == RV3D_VIEW_USER) {
+        for (int i = 0; i < 4; i++) {
+          view->append_double("q" + std::to_string(i), rv.viewquat[i]);
+        }
+      }
+    }
+    const bool show = !(region.flag & RGN_FLAG_HIDDEN);
+    switch (region.regiontype) {
+      case RGN_TYPE_UI:
+        page.append_bool("show_sidebar", show);
+        if (sl.spacetype == SPACE_VIEW3D) {
+          int regular = region.sizex, attribute = region.sizex;
+          ED_axismeld_sidebar_widths(reinterpret_cast<const View3D *>(&sl), regular, attribute);
+          page.append_int("sidebar_width", regular);
+          page.append_int("attribute_width", attribute);
+        }
+        else {
+          page.append_int("sidebar_width", region.sizex);
+        }
+        if (!region.panels_category_active.is_empty()) {
+          page.append_str("sidebar", region.panels_category_active.first()->idname);
+        }
+        page.append_bool("detached", screen_dock_page(&region) != nullptr);
+        break;
+      case RGN_TYPE_TOOLS:
+        page.append_bool("tools", show);
+        page.append_int("tools_width", region.sizex);
+        break;
+      case RGN_TYPE_CHANNELS:
+        page.append_bool("channels", show);
+        page.append_int("channels_width", region.sizex);
+        break;
+      case RGN_TYPE_HEADER:
+        page.append_bool("header", show);
+        page.append_bool("bottom", region.alignment == RGN_ALIGN_BOTTOM);
+        break;
+      case RGN_TYPE_TOOL_HEADER:
+        page.append_bool("tool_header", show && !(region.flag & RGN_FLAG_HIDDEN_BY_USER));
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+static wmOperatorStatus capture_exec(bContext *C, wmOperator * /*op*/)
+{
+  const bScreen *screen = CTX_wm_screen(C);
+  if (!screen || screen->temp || screen->state != SCREENNORMAL || screen->areabase.is_empty()) {
+    return OPERATOR_CANCELLED;
+  }
+  int x0 = 32767, y0 = 32767, x1 = 0, y1 = 0;
+  for (const ScrArea &area : screen->areabase) {
+    x0 = std::min<int>(x0, area.v1->vec.x);
+    y0 = std::min<int>(y0, area.v1->vec.y);
+    x1 = std::max<int>(x1, area.v3->vec.x);
+    y1 = std::max<int>(y1, area.v3->vec.y);
+  }
+  Dict root;
+  root.append_int("width", x1 - x0);
+  root.append_int("height", y1 - y0);
+  auto areas = root.append_array("areas");
+  int index = 0;
+  for (const ScrArea &area : screen->areabase) {
+    auto data = areas->append_dict();
+    data->append_int("x", area.v1->vec.x - x0);
+    data->append_int("y", area.v1->vec.y - y0);
+    data->append_int("w", area.v3->vec.x - area.v1->vec.x);
+    data->append_int("h", area.v3->vec.y - area.v1->vec.y);
+    data->append_int("side", (int(area.flag) & dock_side_mask) >> 10);
+    data->append_double("quad_x", area.quadview_ratio[0]);
+    data->append_double("quad_y", area.quadview_ratio[1]);
+    data->append_int("fold", (int(area.flag) & dock_collapse_mask) >> 12);
+    const IDProperty *extent = IDP_GetPropertyFromGroup_null(screen->id.properties,
+                                                            extent_key(index++).c_str());
+    if (extent && extent->type == IDP_INT && screen_dock_collapsed(&area)) {
+      data->append_int("extent", IDP_int_get(extent));
+    }
+    auto pages = data->append_array("spaces");
+    for (const SpaceLink &sl : area.spacedata) {
+      if (sl.link_flag & SPACE_FLAG_TYPE_TEMPORARY) {
+        return OPERATOR_CANCELLED;
+      }
+      auto page = pages->append_dict();
+      page->append_str("type", editor_key(sl));
+      page->append_int("rank", screen_dock_rank(&sl));
+      capture_regions(&sl == area.spacedata.first() ? area.regionbase : sl.regionbase, sl, *page);
+    }
+  }
+  std::ostringstream stream;
+  JsonFormatter().serialize(stream, root);
+  const std::string json = stream.str();
+  if (!ED_screen_axismeld_layout_validate(json.c_str())) {
+    return OPERATOR_CANCELLED;
+  }
+  PointerRNA manager = RNA_id_pointer_create(&CTX_wm_manager(C)->id);
+  if (!RNA_struct_find_property(&manager, "axismeld_layout_buffer")) {
+    return OPERATOR_CANCELLED;
+  }
+  RNA_string_set(&manager, "axismeld_layout_buffer", json.c_str());
+  return OPERATOR_FINISHED;
+}
+
+static void set_visible(ARegion &region, bool visible)
+{
+  if (visible) {
+    region.flag &= ~(RGN_FLAG_HIDDEN | RGN_FLAG_HIDDEN_BY_USER);
+  }
+  else {
+    region.flag |= RGN_FLAG_HIDDEN;
+    if (region.regiontype == RGN_TYPE_TOOL_HEADER) {
+      region.flag |= RGN_FLAG_HIDDEN_BY_USER;
+    }
+  }
+}
+
+static void build_page(ScrArea *area, const Scene *scene, const Dict &page)
+{
+  const Editor &item = *editor_for(page);
+  /* Construct backwards so the active page is first, with each inactive
+   * page retaining its own regions (including ordinary, unranked history). */
+  if (SpaceLink *previous = area->spacedata.first()) {
+    previous->regionbase = area->regionbase;
+    area->regionbase.clear_no_delete();
+  }
+  area->spacetype = item.type;
+  area->type = BKE_spacetype_from_id(item.type);
+  screen_area_spacelink_add(scene, area, item.type);
+  SpaceLink *sl = area->spacedata.first();
+  screen_dock_rank_set(sl, number(page, "rank"));
+  if (item.type == SPACE_NODE) {
+    const auto tree = page.lookup_str("type");
+    STRNCPY_UTF8(area->spacedata.first_as<SpaceNode>()->tree_idname, tree->c_str());
+  }
+  else if (item.subtype >= 0) {
+    area->type->space_subtype_set(area, item.subtype);
+  }
+
+  if (item.type == SPACE_OUTLINER && page.lookup_bool("tools").value_or(false) &&
+      !BKE_area_find_region_type(area, RGN_TYPE_TOOLS))
+  {
+    ARegion *tools = BKE_area_region_new();
+    tools->regiontype = RGN_TYPE_TOOLS;
+    tools->alignment = RGN_ALIGN_LEFT;
+    BLI_addhead(&area->regionbase, tools);
+  }
+  const bool timeline = item.type == SPACE_ACTION && item.subtype == SACTCONT_TIMELINE;
+  for (ARegion &region : area->regionbase) {
+    const bool show = !(region.flag & RGN_FLAG_HIDDEN);
+    switch (region.regiontype) {
+      case RGN_TYPE_UI: {
+        const auto category = page.lookup_str("sidebar");
+        if (category && !category->is_empty()) {
+          auto *tab = MEM_new<PanelCategoryStack>(__func__);
+          STRNCPY_UTF8(tab->idname, category->c_str());
+          BLI_addhead(&region.panels_category_active, tab);
+          if (item.type == SPACE_VIEW3D && page.lookup_bool("detached").value_or(false)) {
+            region.flag |= dock_page_flag;
+          }
+        }
+        region.sizex = std::clamp(number(page, "sidebar_width", region.sizex), 0, 8192);
+        if (item.type == SPACE_VIEW3D && number(page, "attribute_width") > 0) {
+          ED_axismeld_sidebar_restore(area->spacedata.first_as<View3D>(),
+                                      region.sizex,
+                                      std::clamp(number(page, "attribute_width"), 1, 8192));
+        }
+        set_visible(region, page.lookup_bool("show_sidebar").value_or(
+                                category ? !category->is_empty() : show));
+        break;
+      }
+      case RGN_TYPE_TOOLS:
+        region.sizex = std::clamp(number(page, "tools_width",
+                                          item.type == SPACE_OUTLINER ? 44 : region.sizex), 0, 8192);
+        set_visible(region, page.lookup_bool("tools").value_or(show));
+        break;
+      case RGN_TYPE_CHANNELS:
+        region.sizex = std::clamp(number(page, "channels_width", region.sizex), 0, 8192);
+        set_visible(region, page.lookup_bool("channels").value_or(show && !timeline));
+        break;
+      case RGN_TYPE_HEADER:
+        set_visible(region, page.lookup_bool("header").value_or(show));
+        if (ELEM(region.alignment, RGN_ALIGN_BOTTOM, RGN_ALIGN_TOP)) {
+          region.alignment = page.lookup_bool("bottom").value_or(timeline ||
+                                                                  region.alignment == RGN_ALIGN_BOTTOM) ?
+                                 RGN_ALIGN_BOTTOM : RGN_ALIGN_TOP;
+        }
+        break;
+      case RGN_TYPE_TOOL_HEADER:
+        set_visible(region, page.lookup_bool("tool_header").value_or(item.type == SPACE_VIEW3D || show));
+        break;
+      default:
+        break;
+    }
+  }
+  if (item.type == SPACE_VIEW3D) {
+    for (const int type : {RGN_TYPE_TOOL_HEADER, RGN_TYPE_UI}) {
+      if (ARegion *region = BKE_area_find_region_type(area, type)) {
+        BLI_remlink(&area->regionbase, region);
+        BLI_addhead(&area->regionbase, region);
+      }
+    }
+    ARegion *window = BKE_area_find_region_type(area, RGN_TYPE_WINDOW);
+    auto *rv3d = static_cast<RegionView3D *>(window->regiondata);
+    const float orbit[] = {0.800103f, -0.461940f, 0.191342f, 0.331414f};
+    std::copy_n(orbit, 4, rv3d->viewquat);
+    rv3d->dist = 18.0f;
+    if (const ArrayValue *views = page.lookup_array("views")) {
+      /* A quad split lives in one area and survives when this is a dormant tab. */
+      if (views->elements().size() == 4) {
+        window->alignment = RGN_ALIGN_QSPLIT;
+        for (int i = 0; i < 3; i++) {
+          BLI_addtail(&area->regionbase, BKE_area_region_copy(area->type, window));
+        }
+      }
+      for (const auto &entry : views->elements()) {
+        const Dict &view = *entry->as_dictionary_value();
+        auto &rv = *static_cast<RegionView3D *>(window->regiondata);
+        rv.view = eRegionView3D_View(number(view, "axis"));
+        rv.view_axis_roll = eRegionView3D_ViewAxisRoll(number(view, "roll"));
+        rv.viewlock = eRegionView3D_ViewLock(number(view, "locks"));
+        rv.persp = view.lookup_bool("ortho").value_or(false) ? RV3D_ORTHO : RV3D_PERSP;
+        if (rv.view != RV3D_VIEW_USER) {
+          ED_view3d_quat_from_axis_view(rv.view, rv.view_axis_roll, rv.viewquat);
+        }
+        else {
+          float q[4];
+          for (int i = 0; i < 4; i++) {
+            q[i] = float(view.lookup_double("q" + std::to_string(i)).value_or(0.0));
+          }
+          const float norm = normalize_qt(q);
+          if (IN_RANGE_INCL(norm, 0.99f, 1.01f)) {
+            copy_qt_qt(rv.viewquat, q);
+          }
+        }
+        window = window->next;
+      }
+    }
+  }
+}
+
+static bool materialize(bScreen *screen, const Scene *scene, const Plan &plan)
+{
+  ScrArea *first = screen->areabase.first();
+  if (!screen->areabase.is_single() || !first->spacedata.is_empty()) {
+    return false;
+  }
+  const int x0 = first->v1->vec.x, y0 = first->v1->vec.y;
+  const int width = first->v3->vec.x - x0, height = first->v3->vec.y - y0;
+  auto x = [&](int u) { return x0 + (u * width + plan.width / 2) / plan.width; };
+  auto y = [&](int v) { return y0 + (v * height + plan.height / 2) / plan.height; };
+  /* Check all scaled edges before the first mutation, even on a small monitor. */
+  for (const Box &box : plan.boxes) {
+    if (x(box.x + box.w) - x(box.x) < 3 || y(box.y + box.h) - y(box.y) < 3) {
+      return false;
+    }
+  }
+  int index = 0;
+  for (const Box &box : plan.boxes) {
+    ScrArea *area = first;
+    if (index != 0) {
+      area = MEM_new<ScrArea>(__func__);
+      BLI_addtail(&screen->areabase, area);
+    }
+    area->v1 = screen_geom_vertex_add(screen, x(box.x), y(box.y));
+    area->v2 = screen_geom_vertex_add(screen, x(box.x), y(box.y + box.h));
+    area->v3 = screen_geom_vertex_add(screen, x(box.x + box.w), y(box.y + box.h));
+    area->v4 = screen_geom_vertex_add(screen, x(box.x + box.w), y(box.y));
+    screen_geom_edge_add(screen, area->v1, area->v2);
+    screen_geom_edge_add(screen, area->v2, area->v3);
+    screen_geom_edge_add(screen, area->v3, area->v4);
+    screen_geom_edge_add(screen, area->v4, area->v1);
+    const Dict &data = *box.data;
+    area->flag = eScrArea_Flag((number(data, "side") << 10) | (number(data, "fold") << 12));
+    const double qx = data.lookup_double("quad_x").value_or(0.0);
+    const double qy = data.lookup_double("quad_y").value_or(0.0);
+    if (qx > 0 && qy > 0) {
+      area->quadview_ratio[0] = float(std::clamp(qx, 0.1, 0.9));
+      area->quadview_ratio[1] = float(std::clamp(qy, 0.2, 0.8));
+    }
+    const int extent = number(data, "extent");
+    if (extent > 0 && screen_dock_collapsed(area)) {
+      IDP_AddToGroup(IDP_EnsureProperties(&screen->id),
+                     IDP_NewInt(extent, extent_key(index).c_str()));
+    }
+    const auto pages = data.lookup_array("spaces")->elements();
+    for (int i = int(pages.size()) - 1; i >= 0; --i) {
+      build_page(area, scene, *pages[i]->as_dictionary_value());
+    }
+    index++;
+  }
+  BKE_screen_remove_double_scrverts(screen);
+  BKE_screen_remove_double_scredges(screen);
+  BKE_screen_remove_unused_scredges(screen);
+  BKE_screen_remove_unused_scrverts(screen);
+  return true;
+}
+
+static wmOperatorStatus layout_exec(bContext *C, wmOperator *op)
+{
+  wmWindow *win = CTX_wm_window(C);
+  Main *bmain = CTX_data_main(C);
+  Plan plan;
+  if (!win || !parse_layout(RNA_string_get(op->ptr, "layout").c_str(), plan)) {
+    return OPERATOR_CANCELLED;
+  }
+  if (RNA_boolean_get(op->ptr, "check")) {
+    return OPERATOR_FINISHED;
+  }
+  const std::string name = RNA_string_get(op->ptr, "name");
+  if (name.empty() || win->parent || WM_window_get_active_screen(win)->temp) {
+    return OPERATOR_CANCELLED;
+  }
+  WorkSpace *workspace = ED_workspace_add(bmain, name.c_str());
+  WorkSpaceLayout *layout = ED_workspace_layout_add(bmain, workspace, win, name.c_str());
+  if (!materialize(layout->screen, WM_window_get_active_scene(win), plan)) {
+    ED_workspace_delete(workspace, bmain, C, CTX_wm_manager(C));
+    return OPERATOR_CANCELLED;
+  }
+  /* Existing child windows follow WM_window_set_active_workspace in list order.
+   * Offer those windows their own unused screens before Blender would duplicate
+   * the new main view. Missing windows are opened only after the switch. */
+  const ArrayValue *children = plan.root->as_dictionary_value()->lookup_array("children");
+  if (children) {
+    int index = 0;
+    for (wmWindow &child : CTX_wm_manager(C)->windows) {
+      if (index >= children->elements().size()) {
+        break;
+      }
+      if (child.parent != win || WM_window_get_active_screen(&child)->temp) {
+        continue;
+      }
+      WorkSpaceLayout *other = ED_workspace_layout_add(bmain, workspace, &child, name.c_str());
+      const auto *value = children->elements()[index++]->as_string_value();
+      if (!value || !ED_screen_axismeld_layout_build(
+                        other->screen, WM_window_get_active_scene(&child), value->value().c_str()))
+      {
+        ED_workspace_delete(workspace, bmain, C, CTX_wm_manager(C));
+        return OPERATOR_CANCELLED;
+      }
+    }
+  }
+  IDP_AddToGroup(IDP_EnsureProperties(&workspace->id), IDP_NewInt(1, "axismeld_maya_layout"));
+  WM_event_add_notifier(C, NC_SCREEN | ND_WORKSPACE_SET, workspace);
+  return OPERATOR_FINISHED;
+}
+}  // namespace
+
+bool ED_screen_axismeld_layout_validate(const char *layout)
+{
+  Plan plan;
+  return parse_layout(layout, plan);
+}
+
+bool ED_screen_axismeld_layout_build(bScreen *screen, const Scene *scene, const char *layout)
+{
+  Plan plan;
+  return parse_layout(layout, plan) && materialize(screen, scene, plan);
+}
+
+void WORKSPACE_OT_axismeld_capture(wmOperatorType *ot)
+{
+  ot->name = "Read Workspace Layout";
+  ot->idname = "WORKSPACE_OT_axismeld_capture";
+  ot->exec = capture_exec;
+  ot->flag = OPTYPE_INTERNAL;
+}
+
+void WORKSPACE_OT_axismeld_layout(wmOperatorType *ot)
+{
+  ot->name = "Restore Workspace Layout";
+  ot->idname = "WORKSPACE_OT_axismeld_layout";
+  ot->exec = layout_exec;
+  ot->flag = OPTYPE_INTERNAL;
+  RNA_def_property_flag(
+      RNA_def_string(ot->srna, "layout", nullptr, 0, "Layout", ""), PROP_SKIP_SAVE);
+  RNA_def_property_flag(
+      RNA_def_string(ot->srna, "name", "Maya", 0, "Name", ""), PROP_SKIP_SAVE);
+  RNA_def_property_flag(
+      RNA_def_boolean(ot->srna, "check", false, "Validate Only", ""), PROP_SKIP_SAVE);
+}
+
+}  // namespace blender

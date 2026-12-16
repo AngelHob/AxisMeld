@@ -35,6 +35,9 @@
 #include "GHOST_ISystem.hh"
 #include "GHOST_IWindow.hh"
 #include "GHOST_Types.hh"
+#ifdef _WIN32
+#  include "intern/GHOST_Window.hh"
+#endif
 
 #include "BLI_enum_flags.hh"
 #include "BLI_fileops.hh"
@@ -251,7 +254,7 @@ static void wm_window_check_size(rcti *rect)
 #ifdef _WIN32
 /* A detached editor follows its drop point, even when most of its requested rectangle
  * would lie across the seam on a larger monitor. Coordinates may be negative. */
-static bool wm_window_fit_at_drop(rcti *rect)
+static bool wm_window_fit_at_drop(rcti *rect, int *r_work_top = nullptr)
 {
   int2 desktop;
   if (!wm_get_desktopsize(desktop)) {
@@ -275,6 +278,9 @@ static bool wm_window_fit_at_drop(rcti *rect)
   rect->ymin = std::clamp(rect->ymin, desktop.y - int(work.bottom), desktop.y - int(work.top) - h);
   rect->xmax = rect->xmin + w;
   rect->ymax = rect->ymin + h;
+  if (r_work_top) {
+    *r_work_top = work.top;
+  }
   return true;
 }
 #endif
@@ -550,7 +556,7 @@ void wm_window_close_request(bContext *C, wmWindowManager *wm, wmWindow *win)
   wm_window_close(C, wm, win);
 }
 
-void wm_window_close(bContext *C, wmWindowManager *wm, wmWindow *win)
+static void wm_window_close_ex(bContext *C, wmWindowManager *wm, wmWindow *win, bool keep_layout)
 {
   bScreen *screen = WM_window_get_active_screen(win);
 
@@ -584,7 +590,7 @@ void wm_window_close(bContext *C, wmWindowManager *wm, wmWindow *win)
   /* If temp screen, delete it after window free (it stops jobs that can access it).
    * Also delete windows with single editor. If required, they are easy to restore, see: !132978.
    */
-  if ((screen && screen->temp) || is_single_editor) {
+  if (!keep_layout && ((screen && screen->temp) || is_single_editor)) {
     Main *bmain = CTX_data_main(C);
 
     BLI_assert(BKE_workspace_layout_screen_get(layout) == screen);
@@ -593,6 +599,11 @@ void wm_window_close(bContext *C, wmWindowManager *wm, wmWindow *win)
   }
 
   WM_main_add_notifier(NC_WINDOW | NA_REMOVED, nullptr);
+}
+
+void wm_window_close(bContext *C, wmWindowManager *wm, wmWindow *win)
+{
+  wm_window_close_ex(C, wm, win, false);
 }
 
 /**
@@ -1311,16 +1322,17 @@ static bool wm_window_update_size_position(wmWindow *win)
   return false;
 }
 
-wmWindow *WM_window_open(bContext *C,
-                         const char *title,
-                         const rcti *rect_unscaled,
-                         int space_type,
-                         bool toplevel,
-                         bool dialog,
-                         bool temp,
-                         eWindowAlignment alignment,
-                         void (*area_setup_fn)(bScreen *screen, ScrArea *area, void *user_data),
-                         void *area_setup_user_data)
+static wmWindow *wm_window_open_ex(bContext *C,
+                                   const char *title,
+                                   const rcti *rect_unscaled,
+                                   int space_type,
+                                   bool toplevel,
+                                   bool dialog,
+                                   bool temp,
+                                   eWindowAlignment alignment,
+                                   void (*area_setup_fn)(bScreen *, ScrArea *, void *),
+                                   void *area_setup_user_data,
+                                   WorkSpaceLayout *existing_layout)
 {
   Main *bmain = CTX_data_main(C);
   wmWindowManager *wm = CTX_wm_manager(C);
@@ -1412,9 +1424,10 @@ wmWindow *WM_window_open(bContext *C,
   }
 
   if (screen == nullptr) {
-    /* Add new screen layout. */
+    /* Reopening an editor in this project preserves its pinned data and space history. */
     WorkSpace *workspace = WM_window_get_active_workspace(win);
-    WorkSpaceLayout *layout = ED_workspace_layout_add(bmain, workspace, win, "temp");
+    WorkSpaceLayout *layout = existing_layout ? existing_layout :
+                                               ED_workspace_layout_add(bmain, workspace, win, "temp");
 
     screen = BKE_workspace_layout_screen_get(layout);
     WM_window_set_active_layout(win, workspace, layout);
@@ -1487,9 +1500,68 @@ wmWindow *WM_window_open(bContext *C,
   }
 
   /* Very unlikely! but opening a new window can fail. */
-  wm_window_close(C, wm, win);
+  wm_window_close_ex(C, wm, win, existing_layout != nullptr);
   CTX_wm_window_set(C, win_prev);
 
+  return nullptr;
+}
+
+wmWindow *WM_window_open(bContext *C,
+                         const char *title,
+                         const rcti *rect_unscaled,
+                         int space_type,
+                         bool toplevel,
+                         bool dialog,
+                         bool temp,
+                         eWindowAlignment alignment,
+                         void (*area_setup_fn)(bScreen *screen, ScrArea *area, void *user_data),
+                         void *area_setup_user_data)
+{
+  return wm_window_open_ex(C,
+                           title,
+                           rect_unscaled,
+                           space_type,
+                           toplevel,
+                           dialog,
+                           temp,
+                           alignment,
+                           area_setup_fn,
+                           area_setup_user_data,
+                           nullptr);
+}
+
+wmWindow *wm_window_reopen_layout(bContext *C, const rcti &rect, const char *screen_name)
+{
+  wmWindow *parent = CTX_wm_window(C);
+  WorkSpace *workspace = WM_window_get_active_workspace(parent);
+  for (WorkSpaceLayout &layout : workspace->layouts) {
+    bScreen *screen = BKE_workspace_layout_screen_get(&layout);
+    if (!screen || !STREQ(screen->id.name + 2, screen_name)) {
+      continue;
+    }
+    if (screen == WM_window_get_active_screen(parent) || screen->temp ||
+        screen->state != SCREENNORMAL || screen->areabase.is_empty() || BKE_screen_is_used(screen))
+    {
+      return nullptr;
+    }
+    /* Also check the window hooks before a pending refresh has assigned screen->winid. */
+    for (const wmWindow &win : CTX_wm_manager(C)->windows) {
+      if (WM_window_get_active_screen(&win) == screen) {
+        return nullptr;
+      }
+    }
+    return wm_window_open_ex(C,
+                             nullptr,
+                             &rect,
+                             SPACE_EMPTY,
+                             false,
+                             false,
+                             false,
+                             WIN_ALIGN_LOCATION_CENTER,
+                             nullptr,
+                             nullptr,
+                             &layout);
+  }
   return nullptr;
 }
 
@@ -2946,6 +3018,78 @@ void wm_window_set_size(wmWindow *win, int width, int height)
 {
   GHOST_IWindow *ghost_window = static_cast<GHOST_IWindow *>(win->runtime->ghostwin);
   ghost_window->setClientSize(width, height);
+}
+
+#ifdef _WIN32
+static const GHOST_Window *wm_window_owned_editor(const wmWindow *win)
+{
+  if (!win || !win->parent || !win->runtime->ghostwin || !win->parent->runtime->ghostwin) {
+    return nullptr;
+  }
+  const bScreen *screen = WM_window_get_active_screen(win);
+  const auto *ghost = static_cast<const GHOST_Window *>(
+      static_cast<const GHOST_IWindow *>(win->runtime->ghostwin));
+  const auto *owner = static_cast<const GHOST_Window *>(
+      static_cast<const GHOST_IWindow *>(win->parent->runtime->ghostwin));
+  if (!screen || screen->temp || screen->state != SCREENNORMAL || ghost->isDialog() ||
+      ghost->getState() != GHOST_kWindowStateNormal ||
+      ::GetWindow(static_cast<HWND>(ghost->getOSWindow()), GW_OWNER) != owner->getOSWindow())
+  {
+    return nullptr;
+  }
+  return ghost;
+}
+#endif
+
+bool wm_window_can_restore_position(const wmWindow *win)
+{
+#ifdef _WIN32
+  return wm_window_owned_editor(win) != nullptr;
+#else
+  UNUSED_VARS(win);
+  return false;
+#endif
+}
+
+bool wm_window_restore_position(const wmWindow *win, rcti rect)
+{
+#ifdef _WIN32
+  const GHOST_Window *ghost = wm_window_owned_editor(win);
+  int2 desktop;
+  int work_top;
+  if (!ghost || !wm_get_desktopsize(desktop) || !wm_window_fit_at_drop(&rect, &work_top)) {
+    return false;
+  }
+  /* Match the title-bar constraint for new GHOST windows. A cross-monitor move may
+   * synchronously change DPI and frame borders. Recheck them once on the target. */
+  for (int i = 0; i < 2; i++) {
+    GHOST_Rect client, frame;
+    ghost->getClientBounds(client);
+    ghost->getWindowBounds(frame);
+    const int left = rect.xmin - (client.l_ - frame.l_);
+    const int top = std::max(work_top, desktop.y - rect.ymax - (client.t_ - frame.t_));
+    const int right = rect.xmax + (frame.r_ - client.r_);
+    const int bottom = desktop.y - rect.ymin + (frame.b_ - client.b_);
+    if (left == frame.l_ && top == frame.t_ && right == frame.r_ && bottom == frame.b_) {
+      return true;
+    }
+    if (!::SetWindowPos(static_cast<HWND>(ghost->getOSWindow()),
+                        nullptr,
+                        left,
+                        top,
+                        right - left,
+                        bottom - top,
+                        SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER))
+    {
+      return false;
+    }
+  }
+  /* Let the normal GHOST move and size events update RNA and redraw the screen. */
+  return true;
+#else
+  UNUSED_VARS(win, rect);
+  return false;
+#endif
 }
 
 /** \} */

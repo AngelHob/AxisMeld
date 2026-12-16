@@ -1,0 +1,599 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Personal workspaces live outside the project. Persist editor layout, never project IDs."""
+import json
+from pathlib import Path
+
+import bpy
+from bpy.props import StringProperty
+from bpy.types import Menu, Operator
+from bpy.app.handlers import persistent
+
+from axismeld import workspace_config as config
+from axismeld.workflows.workspaces import PRESETS, preset
+from . import space_axismeld_layout as general
+from . import space_axismeld_menubar as bar
+
+_t = general._t
+_state = None
+_load_error = ''
+_pending = {}
+_live = {}
+_presets = {}
+_carry = {}
+_flags = ('axismeld_layout_locked', 'axismeld_hidden_bars', 'axismeld_status_collapsed')
+_errors = (OSError, RuntimeError, ReferenceError, ValueError, KeyError, TypeError, AttributeError)
+
+
+def _root():
+    folder = bpy.utils.user_resource('CONFIG')
+    if not folder:
+        raise config.WorkspaceError('No user configuration folder')
+    return Path(folder) / 'axismeld'
+
+
+def _read():
+    global _state, _load_error
+    if _state is None:
+        try:
+            _state = config.load(_root())
+        except config.WorkspaceError as error:
+            _load_error = str(error)
+            raise
+        # Another running instance may have renamed or deleted a personal
+        # snapshot since our last write. Its local project copy remains live.
+        for entry in _live.values():
+            if entry['profile'] not in _state['profiles']:
+                entry['profile'] = ''
+        if _state['last'] not in _state['profiles']:
+            _state['last'] = ''
+        _load_error = ''
+    return _state
+
+
+def _write(state):
+    global _state
+    try:
+        config.save(_root(), state)
+    except _errors:
+        _state = None
+        raise
+
+
+def _children(context, parent):
+    return [w for w in context.window_manager.windows
+            if w.parent == parent and not w.screen.is_temporary]
+
+
+def _capture_screen(context, window):
+    manager = context.window_manager
+    with context.temp_override(window=window):
+        if bpy.ops.workspace.axismeld_capture('EXEC_DEFAULT', False) != {'FINISHED'}:
+            raise config.WorkspaceError('Finish the current editor operation before saving')
+        try:
+            return json.loads(manager.axismeld_layout_buffer)
+        finally:
+            manager.axismeld_layout_buffer = ''
+
+
+def _builtin(workspace):
+    key = workspace.get('axismeld_builtin')
+    if isinstance(key, str) and key in PRESETS:
+        return key
+    return 'GENERAL' if workspace.name == 'Maya' else ''
+
+
+def _current(workspace):
+    return _live.get(workspace.session_uid, {}).get('profile', '')
+
+
+def _available(workspace, window):
+    # A second main window cannot occupy the same screen. Otherwise Blender
+    # duplicates the outgoing screen, giving a UV label to a General layout.
+    if window.workspace == workspace:
+        return True
+    owner = _live.get(workspace.session_uid, {}).get('owner')
+    return not any(w != window and not w.parent and
+                   (w.workspace == workspace or w.as_pointer() == owner)
+                   for w in bpy.context.window_manager.windows)
+
+
+def _instance(key, window):
+    candidates = [w for w in bpy.data.workspaces if general._tagged(w) and
+                  _builtin(w) == key and not _current(w) and _available(w, window)]
+    return next((w for w in candidates if w.session_uid == _presets.get((window.as_pointer(), key))),
+                candidates[0] if candidates else None)
+
+
+def _capture(context, window):
+    manager = context.window_manager
+    workspace = window.workspace
+    children = _children(context, window)
+    if len(children) > 16 or any(w.workspace != workspace for w in children):
+        raise config.WorkspaceError('Workspace windows are not ready')
+    windows = [dict(x=w.x, y=w.y, width=w.width, height=w.height, screen=_capture_screen(context, w))
+               for w in children]
+    settings = {k: workspace.get(k, 0) for k in _flags if type(workspace.get(k, 0)) is int}
+    settings['axismeld_status_hidden'] = ' '.join(sorted(general._status_hidden(workspace)))
+    return dict(main=_capture_screen(context, window), windows=windows, settings=settings,
+                menu=manager.axismeld_viewport_menus, shelf=manager.axismeld_shelf,
+                builtin=_builtin(workspace), name=workspace.name)
+
+
+def _packed(screen):
+    if not isinstance(screen, dict) or 'children' in screen:
+        raise config.WorkspaceError('Invalid screen')
+    value = json.dumps(screen, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+    if bpy.ops.workspace.axismeld_layout('EXEC_DEFAULT', False, layout=value, check=True) != {'FINISHED'}:
+        raise config.WorkspaceError('Invalid editor layout')
+    return value
+
+
+def _geometry(item):
+    values = {k: item[k] for k in ('x', 'y', 'width', 'height')}
+    if any(type(n) is not int or not -32768 <= n <= 32767 for n in values.values()):
+        raise config.WorkspaceError('Invalid floating window coordinates')
+    values['width'] = max(200, values['width'])
+    values['height'] = max(150, values['height'])
+    return values
+
+
+def _settings(workspace, settings):
+    for key, mask in zip(_flags, (1, 7, 0x7fffffff)):
+        value = settings.get(key)
+        if type(value) is int:
+            workspace[key] = value & mask
+    buttons = settings.get('axismeld_status_hidden')
+    if isinstance(buttons, str):
+        workspace['axismeld_status_hidden'] = ' '.join(
+            key for key in general._STATUS_KEYS if key in buttons.split())
+
+
+def _switch_controls(context, data):
+    from .space_axismeld_shelf import pages, _redraw
+    manager = context.window_manager
+    menu = data.get('menu')
+    shelf = data.get('shelf')
+    if isinstance(menu, str) and (menu == 'MAYA' or menu in bar._SET_LABELS):
+        manager.axismeld_viewport_menus = menu
+    if isinstance(shelf, str) and shelf in pages():
+        manager.axismeld_shelf = shelf
+    _redraw(context)
+
+
+def _finish(context, parent, data, screens):
+    # The workspace notifier has now bound the existing native child screens.
+    # Never target a file dialog, preferences window or unrelated main window.
+    _switch_controls(context, data)
+    children = _children(context, parent)
+    for index, saved in enumerate(data['windows']):
+        if index < len(children):
+            with context.temp_override(window=children[index]):
+                if bpy.ops.wm.axismeld_layout_position.poll():
+                    bpy.ops.wm.axismeld_layout_position('EXEC_DEFAULT', False, **_geometry(saved))
+            continue
+        # Runtime-only links keep pinned images, text and other editor state
+        # inside this project. Never take a screen name from the JSON file.
+        if index < len(screens):
+            screen = next((s for s in parent.workspace.screens if
+                           (s.session_uid, s.as_pointer()) == screens[index] and not s.is_temporary), None)
+            if screen and bpy.ops.wm.axismeld_layout_window(
+                    'EXEC_DEFAULT', False, screen_name=screen.name, **_geometry(saved)) == {'FINISHED'}:
+                continue
+        before = {w.as_pointer() for w in context.window_manager.windows}
+        if bpy.ops.wm.axismeld_layout_window(
+                'EXEC_DEFAULT', False, layout=_packed(saved['screen']), **_geometry(saved)) != {'FINISHED'}:
+            raise config.WorkspaceError('Could not restore a floating editor')
+        opened = [w for w in _children(context, parent) if w.as_pointer() not in before]
+        if len(opened) != 1 or len(opened[0].screen.areas) != len(saved['screen']['areas']):
+            raise config.WorkspaceError('Floating editor fell back to a single view')
+    # These are newly switched, unused duplicates of the incoming main screen.
+    # Their outgoing screens are owned by the previous workspace, not discarded.
+    for extra in children[len(data['windows']):]:
+        with context.temp_override(window=extra):
+            if bpy.ops.wm.window_close.poll():
+                bpy.ops.wm.window_close('EXEC_DEFAULT', False)
+
+
+def _complete_switch():
+    context = bpy.context
+    windows = {w.as_pointer(): w for w in context.window_manager.windows if not w.parent}
+    for token, (uid, data, attempts) in tuple(_pending.items()):
+        window = windows.get(token)
+        if window and window.workspace.session_uid != uid and attempts < 40:
+            _pending[token] = uid, data, attempts + 1
+            continue
+        del _pending[token]
+        if not window or window.workspace.session_uid != uid:
+            continue
+        try:
+            with context.temp_override(window=window):
+                _finish(context, window, data, _live[uid].get('screens', ()))
+        except _errors as error:
+            # A small monitor can force a usable single-view fallback. Do not
+            # auto-save that incomplete screen over the last restorable layout.
+            _live[uid]['incomplete'] = True
+            print('AxisMeld: workspace switch:', error)
+    return .05 if _pending else None
+
+
+def _schedule(window, workspace, data, profile, screens=()):
+    uid = workspace.session_uid
+    # Reset keeps the previous project workspace, but the personal name must
+    # resolve only to the newly restored copy, even after another switch.
+    if profile:
+        for other, entry in _live.items():
+            if (other != uid and entry['profile'] == profile and
+                    entry.get('owner') in {None, window.as_pointer()}):
+                entry['profile'] = ''
+    elif _builtin(workspace):
+        _presets[window.as_pointer(), _builtin(workspace)] = uid
+    _live[uid] = dict(data=data, profile=profile, screens=screens, owner=window.as_pointer())
+    _pending[window.as_pointer()] = uid, data, 0
+    if not bpy.app.timers.is_registered(_complete_switch):
+        bpy.app.timers.register(_complete_switch, first_interval=.02)
+
+
+def _remember(context):
+    workspace = context.workspace
+    if general._tagged(workspace) and not _live.get(workspace.session_uid, {}).get('incomplete'):
+        try:
+            data = _capture(context, context.window)
+        except _errors as error:
+            # An editor from a temporarily missing extension must not disable
+            # normal project navigation. Leave its native workspace intact.
+            print('AxisMeld: keeping the original project workspace:', error)
+            return
+        screens = [(w.screen.session_uid, w.screen.as_pointer()) for w in _children(context, context.window)]
+        _live[workspace.session_uid] = dict(data=data, profile=_current(workspace), screens=screens,
+                                            owner=context.window.as_pointer())
+
+
+def choose(context, workspace):
+    if context.workspace == workspace:
+        return
+    _remember(context)
+    entry = _live.get(workspace.session_uid)
+    context.window.workspace = workspace
+    if entry:
+        _schedule(context.window, workspace, entry['data'], entry['profile'], entry.get('screens', ()))
+
+
+def _restore(context, data, profile=''):
+    window = context.window
+    if window.parent or window.as_pointer() in _pending or window.screen.show_fullscreen:
+        raise config.WorkspaceError('Workspace switch in progress')
+    saved = data['windows']
+    if not isinstance(saved, list) or len(saved) > 16 or not isinstance(data.get('settings', {}), dict):
+        raise config.WorkspaceError('Invalid workspace')
+    _packed(data['main'])
+    for item in saved:
+        _geometry(item)
+    children = [_packed(item['screen']) for item in saved]
+    payload = json.dumps(dict(data['main'], children=children), ensure_ascii=False, separators=(',', ':'))
+    key = data.get('builtin')
+    if not isinstance(key, str) or key not in PRESETS:
+        key = ''
+    name = profile or data.get('name') or ('Maya ' + key.title() if key != 'GENERAL' else 'Maya')
+    if not isinstance(name, str) or not name.strip() or len(name.encode()) > 255:
+        raise config.WorkspaceError('Invalid workspace name')
+    _remember(context)
+    before = {ws.session_uid for ws in bpy.data.workspaces}
+    if bpy.ops.workspace.axismeld_layout(
+            'EXEC_DEFAULT', False, name=name, layout=payload) != {'FINISHED'}:
+        raise config.WorkspaceError('Cannot fit the workspace in this window')
+    workspace = next(ws for ws in bpy.data.workspaces if ws.session_uid not in before)
+    if key:
+        workspace['axismeld_builtin'] = key
+    _settings(workspace, data.get('settings', {}))
+    _schedule(window, workspace, data, profile)
+    return workspace
+
+
+def _enabled(context):
+    return not (bpy.app.background or bpy.app.factory_startup or
+                context.preferences.view.use_axismeld_blender_ui)
+
+
+def restore_startup(context):
+    if not _enabled(context) or _live:
+        return False
+    if bpy.data.filepath and any(general._tagged(w) for w in bpy.data.workspaces):
+        return False
+    try:
+        state = _read()
+        if state['session']:
+            # A customized startup.blend is still startup. Keep its layout if
+            # unchanged and bind the personal name without adding a duplicate.
+            if general._tagged(context.workspace) and _capture(context, context.window) == state['session']:
+                _schedule(context.window, context.workspace, state['session'], state['last'])
+            else:
+                _restore(context, state['session'], state['last'])
+            return True
+    except _errors as error:
+        global _load_error
+        _load_error = str(error)
+        print('AxisMeld: keeping the original workspace configuration:', error)
+    return False
+
+
+def save_session(context):
+    if not _enabled(context) or _pending or _load_error or not context.window_manager:
+        return
+    window = next((w for w in context.window_manager.windows
+                   if not w.parent and not w.screen.is_temporary and general._tagged(w.workspace)), None)
+    if window is None or _live.get(window.workspace.session_uid, {}).get('incomplete'):
+        return
+    try:
+        state = _read()
+        data = _capture(context, window)
+        profile = _current(window.workspace)
+        if data != state['session'] or state['last'] != profile:
+            state['session'] = data
+            state['last'] = profile
+            _write(state)
+    except _errors as error:
+        print('AxisMeld: previous workspace kept:', error)
+
+
+@persistent
+def _leaving(_filepath):
+    save_session(bpy.context)
+    _pending.clear()
+    # Loading without the UI preserves the actual workspace objects while
+    # assigning fresh session IDs. Never retain RNA references across a load.
+    _carry.clear()
+    for workspace in bpy.data.workspaces:
+        uid = workspace.session_uid
+        if uid in _live:
+            key = _builtin(workspace)
+            owner = _live[uid].get('owner')
+            _carry[workspace.as_pointer(), workspace.name] = (
+                _live[uid], key if _presets.get((owner, key)) == uid else '')
+    _live.clear()
+    _presets.clear()
+
+
+@persistent
+def rebind(_filepath):
+    if not _carry:
+        return
+    for workspace in bpy.data.workspaces:
+        record = _carry.get((workspace.as_pointer(), workspace.name))
+        if record and general._tagged(workspace):
+            entry, key = record
+            if entry.get('screens'):
+                surviving = {s.as_pointer(): s.session_uid for s in workspace.screens}
+                entry['screens'] = [(surviving.get(ptr), ptr) for _, ptr in entry['screens']]
+            _live[workspace.session_uid] = entry
+            if key:
+                _presets[entry.get('owner'), key] = workspace.session_uid
+    _carry.clear()
+
+
+@persistent
+def _exiting(user_exit):
+    if user_exit:
+        save_session(bpy.context)
+
+
+def register_props():
+    bpy.types.WindowManager.axismeld_layout_buffer = StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    bpy.app.handlers.load_pre.append(_leaving)
+    bpy.app.handlers.load_post_fail.append(rebind)
+    bpy.app.handlers.exit_pre.append(_exiting)
+
+
+def unregister_props():
+    for handler, fn in ((bpy.app.handlers.load_pre, _leaving),
+                        (bpy.app.handlers.load_post_fail, rebind),
+                        (bpy.app.handlers.exit_pre, _exiting)):
+        if fn in handler:
+            handler.remove(fn)
+    if bpy.app.timers.is_registered(_complete_switch):
+        bpy.app.timers.unregister(_complete_switch)
+    _pending.clear()
+    _live.clear()
+    _presets.clear()
+    _carry.clear()
+    del bpy.types.WindowManager.axismeld_layout_buffer
+
+
+def _preset(context, key):
+    areas = context.window.screen.areas
+    width = max(a.x + a.width for a in areas) - min(a.x for a in areas)
+    height = max(a.y + a.height for a in areas) - min(a.y for a in areas)
+    return preset(key, width, height, context.preferences.system.ui_scale)
+
+
+def _label(context, workspace):
+    profile = _current(workspace)
+    if profile:
+        return profile
+    key = _builtin(workspace)
+    if key and workspace.name.partition('.')[0] in {'Maya', 'Maya ' + key.title()}:
+        return _t(context, *PRESETS[key])
+    return workspace.name
+
+
+def _apply(context, action, target, name):
+    global _load_error
+    if action == 'PRESET':
+        existing = _instance(target, context.window)
+        if existing:
+            choose(context, existing)
+        else:
+            _restore(context, _preset(context, target))
+        return
+    if action == 'RESET' and not target:
+        _restore(context, _preset(context, _builtin(context.workspace) or 'GENERAL'))
+        return
+    state = _read()
+    if action == 'SESSION':
+        if state['session'] is None:
+            raise config.WorkspaceError('No previous layout')
+        _restore(context, state['session'], state['last'])
+        return
+    if action in {'OPEN', 'RESET'}:
+        if action == 'OPEN':
+            existing = next((w for w in bpy.data.workspaces
+                             if _current(w) == target and _available(w, context.window)), None)
+            if existing:
+                choose(context, existing)
+                return
+        _restore(context, state['profiles'][target], target)
+        return
+    if action in {'SAVE', 'UPDATE'}:
+        data = _capture(context, context.window)
+        profile = config.put(state, target if action == 'UPDATE' else name, data, replace=action == 'UPDATE')
+        state['session'] = data
+        _write(state)
+        _live[context.workspace.session_uid] = dict(data=data, profile=profile,
+                                                    owner=context.window.as_pointer())
+    elif action in {'RENAME', 'DELETE'}:
+        if action == 'DELETE':
+            config.remove(state, target)
+            profile = ''
+        else:
+            profile = config.rename(state, target, name)
+        _write(state)
+        for entry in _live.values():
+            if entry['profile'] == target:
+                entry['profile'] = profile
+    else:
+        raise config.WorkspaceError('Unknown workspace action')
+    _load_error = ''
+    for area in context.screen.areas:
+        area.tag_redraw()
+
+
+_actions = {
+    'SAVE': ('Save Workspace As…', '另存工作区…'),
+    'UPDATE': ('Update Saved Workspace', '更新已保存的工作区'),
+    'RENAME': ('Rename Saved Workspace…', '重命名已保存的工作区…'),
+    'DELETE': ('Delete Saved Workspace…', '删除已保存的工作区…'),
+    'RESET': ('Reset Current Workspace', '重置当前工作区'),
+    'SESSION': ('Restore Last Layout', '恢复上次布局'),
+    'OPEN': ('Open Saved Workspace', '打开已保存的工作区'),
+    'PRESET': ('Switch Workspace', '切换工作区'),
+}
+
+
+class AXISMELD_OT_workspace_profile(Operator):
+    bl_idname = 'axismeld.workspace_profile'
+    bl_label = 'Workspace'
+    bl_options = {'INTERNAL'}
+
+    action: StringProperty(options={'SKIP_SAVE'})
+    target: StringProperty(options={'SKIP_SAVE'})
+    name: StringProperty(options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return general.is_maya(context) and not context.screen.show_fullscreen and not _pending
+
+    @classmethod
+    def description(cls, context, properties):
+        if properties.action == 'DELETE':
+            return _t(context, 'Delete the personal snapshot only. Keep the project and its open editors.',
+                      '仅删除个人布局副本，保留工程和打开的编辑器')
+        return _t(context, *_actions.get(properties.action, ('Workspace', '工作区')))
+
+    def draw(self, context):
+        self.layout.prop(self, 'name', text=_t(context, 'Name', '名称'), translate=False)
+
+    def invoke(self, context, event):
+        title = _t(context, *_actions[self.action])
+        wm = context.window_manager
+        if self.action in {'SAVE', 'RENAME'}:
+            self.name = self.target if self.action == 'RENAME' else _label(context, context.workspace)
+            return wm.invoke_props_dialog(self, width=340, title=title, translate=False)
+        if self.action in {'UPDATE', 'DELETE'}:
+            return wm.invoke_confirm(self, event, title=title, message=self.target, translate=False)
+        return self.execute(context)
+
+    def execute(self, context):
+        try:
+            if self.action in {'SAVE', 'RENAME'}:
+                name = config.clean_name(self.name)
+                other = self.target if self.action == 'RENAME' else ''
+                if any(k != other and k.casefold() == name.casefold() for k in _read()['profiles']):
+                    self.report({'WARNING'}, _t(context, 'Workspace name already exists', '工作区名称已存在'))
+                    return {'CANCELLED'}
+            _apply(context, self.action, self.target, self.name)
+            return {'FINISHED'}
+        except _errors as error:
+            print('AxisMeld: workspace:', error)
+            self.report({'WARNING'}, _t(context,
+                'Could not change the workspace. Check the name, layout or configuration file.',
+                '未能更改工作区，请检查名称、布局或配置文件'))
+            return {'CANCELLED'}
+
+
+def _button(layout, context, action, target='', label=None, icon='NONE'):
+    op = layout.operator('axismeld.workspace_profile', text=label or _t(context, *_actions[action]),
+                         translate=False, icon=icon)
+    op.action, op.target = action, target
+
+
+def _saved_menu(action):
+    def draw(self, context):
+        try:
+            for name in _read()['profiles']:
+                _button(self.layout, context, action, name, name,
+                        'CHECKMARK' if name == _current(context.workspace) else 'NONE')
+        except config.WorkspaceError:
+            self.layout.label(text=_t(context, 'Cannot read workspaces', '无法读取工作区'), icon='ERROR')
+    return type('AXISMELD_MT_workspace_' + action.lower(), (Menu,), {
+        '__module__': __name__, 'bl_label': _actions[action][0], 'draw': draw})
+
+
+def draw_menu(layout, context):
+    try:
+        state = _read()
+    except config.WorkspaceError:
+        state = None
+    active = _current(context.workspace)
+    key = _builtin(context.workspace)
+    for identifier, labels in PRESETS.items():
+        _button(layout, context, 'PRESET', identifier, _t(context, *labels),
+                'CHECKMARK' if identifier == key and not active and
+                _instance(identifier, context.window) == context.workspace else 'NONE')
+    # Keep project copies, including the layout that was active before a reset.
+    defaults = {w for k in PRESETS if (w := _instance(k, context.window))}
+    copies = []
+    for workspace in bpy.data.workspaces:
+        if not general._tagged(workspace) or _current(workspace):
+            continue
+        if workspace not in defaults and _available(workspace, context.window):
+            copies.append(workspace)
+    if copies:
+        layout.separator()
+        layout.label(text=_t(context, 'Project Workspaces', '工程工作区'), translate=False)
+        for workspace in copies:
+            op = layout.operator('axismeld.choose_workspace', text=workspace.name, translate=False,
+                                 icon='CHECKMARK' if workspace == context.workspace else 'NONE')
+            op.name = workspace.name
+    layout.separator()
+    if _live.get(context.workspace.session_uid, {}).get('incomplete'):
+        layout.label(text=_t(context, 'Incomplete layout. Last layout kept.',
+                             '布局未完全恢复，已保留上次布局'), translate=False, icon='ERROR')
+    if _load_error:
+        layout.label(text=_t(context, 'Check workspaces.json', '请检查 workspaces.json'), icon='ERROR')
+    if state and state['profiles']:
+        layout.menu('AXISMELD_MT_workspace_open', text=_t(context, 'My Workspaces', '我的工作区'),
+                    translate=False, icon='WORKSPACE')
+    if state and state['session'] and not _load_error:
+        _button(layout, context, 'SESSION', icon='RECOVER_LAST')
+    _button(layout, context, 'SAVE', icon='FILE_NEW')
+    if state and state['profiles']:
+        if active in state['profiles']:
+            _button(layout, context, 'UPDATE', active, icon='FILE_TICK')
+        for action in ('RENAME', 'DELETE'):
+            layout.menu('AXISMELD_MT_workspace_' + action.lower(), text=_t(context, *_actions[action]),
+                        translate=False)
+    _button(layout, context, 'RESET', active, icon='LOOP_BACK')
+    layout.separator()
+
+
+classes = (AXISMELD_OT_workspace_profile, *(_saved_menu(action) for action in ('OPEN', 'RENAME', 'DELETE')))

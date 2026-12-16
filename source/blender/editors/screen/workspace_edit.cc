@@ -39,6 +39,7 @@
 #include "DNA_workspace_types.h"
 #include "DNA_view3d_types.h"
 
+#include "ED_axismeld_layout.hh"
 #include "ED_datafiles.h"
 #include "ED_object.hh"
 #include "ED_screen.hh"
@@ -857,6 +858,8 @@ void ED_operatortypes_workspace()
   workspace_add_menu_register();
 
   WM_operatortype_append(WORKSPACE_OT_axismeld_maya);
+  WM_operatortype_append(WORKSPACE_OT_axismeld_capture);
+  WM_operatortype_append(WORKSPACE_OT_axismeld_layout);
   WM_operatortype_append(WORKSPACE_OT_duplicate);
   WM_operatortype_append(WORKSPACE_OT_delete);
   WM_operatortype_append(WORKSPACE_OT_delete_all_others);
