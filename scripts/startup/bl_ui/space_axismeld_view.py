@@ -153,7 +153,7 @@ def draw_menus(layout, context):
 
 
 def draw_buttons(layout, context):
-    from .space_view3d import _toggle_xray_operator
+    from .space_view3d import VIEW3D_HT_header, _toggle_xray_operator
     view = context.space_data
     overlay = view.overlay
     shading = view.shading
@@ -183,12 +183,11 @@ def draw_buttons(layout, context):
     row.operator_menu_enum('object.mode_set', 'mode', text='', icon=icon)
     # The native template dispatches mesh.select_mode with Ctrl/Shift and includes paint masks.
     row.template_header_3D_mode()
-    row.prop(context.tool_settings, 'use_snap', text='', icon='SNAP_ON')
-    row.popover(panel='VIEW3D_PT_snapping', text='')
-    row.prop(context.scene.transform_orientation_slots[0], 'type', text='', icon_only=True)
-    row.prop(context.tool_settings, 'transform_pivot_point', text='', icon_only=True)
-    row.separator(type='LINE', factor=1.6)
-    row.template_header()
+    # Use the header's own layout so orientation names, mixed snapping and falloff
+    # retain their native widths, popovers and mode-specific availability.
+    VIEW3D_HT_header.draw_xform_template(layout, context)
+    layout.separator(type='LINE', factor=1.6)
+    layout.template_header()
 
 
 classes = (AXISMELD_OT_view_header, AXISMELD_OT_isolate_members, VIEW3D_MT_axismeld_isolate,
