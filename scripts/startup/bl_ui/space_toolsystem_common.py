@@ -849,8 +849,7 @@ class ToolSelectPanelHelper:
 
             # Show popover which looks like an enum but isn't one.
             if tool_settings.workspace_tool_type == 'FALLBACK':
-                tool_fallback_id = cls.tool_fallback_id
-                item, _select_index = cls._tool_get_by_id_active(context, tool_fallback_id)
+                item, _select_index, _group = cls._fallback_for_display(context, space_type)
                 label = item.label
             else:
                 label = "Active Tool"
@@ -865,6 +864,22 @@ class ToolSelectPanelHelper:
 
         return tool
 
+    @classmethod
+    def _fallback_for_display(cls, context, space_type):
+        # A drag default need not be the current tool in the Q cycle.
+        group_id = cls.tool_fallback_id
+        item, index, group = cls._tool_get_by_id_active_with_group(context, group_id)
+        if (group and space_type == 'VIEW_3D' and group_id == "builtin.select" and
+                group_id not in cls._tool_group_active):
+            tool = cls._tool_active_from_context(context, space_type)
+            if getattr(tool, "idname_fallback", None) == "builtin.select_box":
+                from . import space_axismeld_layout, space_axismeld_menubar
+                if space_axismeld_layout.is_maya_panel(context) and space_axismeld_menubar.enabled(context):
+                    for i, candidate in enumerate(group):
+                        if candidate and candidate.idname == tool.idname_fallback:
+                            return candidate, i, group
+        return item, index, group
+
     # Show a list of tools in the popover.
     @staticmethod
     def draw_fallback_tool_items(layout, context):
@@ -873,9 +888,7 @@ class ToolSelectPanelHelper:
             space_type = 'VIEW_3D'
 
         cls = ToolSelectPanelHelper._tool_class_from_space_type(space_type)
-        tool_fallback_id = cls.tool_fallback_id
-
-        _item, _select_index, item_group = cls._tool_get_by_id_active_with_group(context, tool_fallback_id)
+        _item, index_current, item_group = cls._fallback_for_display(context, space_type)
 
         if item_group is None:
             # Could print comprehensive message - listing available items.
@@ -894,8 +907,6 @@ class ToolSelectPanelHelper:
         col = layout.column(align=True)
         if is_active_tool:
             index_current = -1
-        else:
-            index_current = cls._tool_group_active_get_from_item(item_group)
 
         for i, sub_item in enumerate(item_group):
             is_active = (i == index_current)
@@ -916,9 +927,7 @@ class ToolSelectPanelHelper:
             space_type = 'VIEW_3D'
 
         cls = ToolSelectPanelHelper._tool_class_from_space_type(space_type)
-        tool_fallback_id = cls.tool_fallback_id
-
-        _item, _select_index, item_group = cls._tool_get_by_id_active_with_group(context, tool_fallback_id)
+        _item, index_current, item_group = cls._fallback_for_display(context, space_type)
 
         if item_group is None:
             # Could print comprehensive message - listing available items.
@@ -946,8 +955,6 @@ class ToolSelectPanelHelper:
 
         if is_active_tool:
             index_current = -1
-        else:
-            index_current = cls._tool_group_active_get_from_item(item_group)
         for i, sub_item in enumerate(item_group):
             is_active = (i == index_current)
             props = pie.operator(
