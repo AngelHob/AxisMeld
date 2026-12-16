@@ -1,12 +1,21 @@
 # AxisMeld 当前问题与验收边界
 
+## 2026-12-16 · Cycles 界面同步渲染修复
+
+官方 Windows Blender 5.3.0 的六组测试均通过。同一脚本在上游 5.4 Alpha 的同基线构建中复现了 Layers 的四次同步退出。修复版保留断言，六组全部通过。
+
+[本版验收与复现方法](compatibility/2026-12-16-render-acceptance.md) · [渲染上下文](development/2026-12-16-render-context.md)
+
+- **本版**　使用原生函数释放临时渲染上下文，并恢复配对的窗口和 GPU 上下文。界面中的 Cycles 同步脚本保持原调用方式，无需改为异步。
+- **验证范围**　Vulkan 和 OpenGL 指窗口绘图后端，Cycles 样件使用 CPU。其他 GPU、驱动、插件及实际生产工程仍需复测。请保留工程副本并记录使用的后端和设备。
+
 ## 2026-12-16 · 层编辑器与集合归属
 
-**Cycles 脚本兼容提醒**　本机 Windows 的 Focus 和 Layers 在有界面时同步调用 `bpy.ops.render.render()` 会触发底层断言并退出。请先保存工作。常规渲染可用顶部渲染按钮或 Ctrl＋Enter。脚本可改用后台进程，或在界面调用 `bpy.ops.render.render('INVOKE_DEFAULT')` 并等待作业完成再读取结果。两种方式均已用样件验证。
+**旧版 Focus 和 Layers 的 Cycles 提醒**　本机 Windows 的 Focus 和 Layers 在有界面时同步调用 `bpy.ops.render.render()` 会触发底层断言并退出。请先保存工作。常规渲染可用顶部渲染按钮或 Ctrl＋Enter。脚本可改用后台进程，或在界面调用 `bpy.ops.render.render('INVOKE_DEFAULT')` 并等待作业完成再读取结果。两种方式均已用样件验证。
 
-本机 18 项对照有 6 次同步退出，Vulkan 和 OpenGL 均出现。原生 Blender 键位及 Maya 键位均能复现。在调用任何集合修改前已触发。断言出现在渲染清理的 GPU 上下文恢复阶段，详见[本版验证](compatibility/2026-12-16-layers-acceptance.md)。
+本机 18 项对照有 6 次同步退出，Vulkan 和 OpenGL 均出现。原生 Blender 键位及 Maya 键位均能复现。在调用任何集合修改前已触发。断言出现在渲染清理的 GPU 上下文恢复阶段，详见[Layers 验证](compatibility/2026-12-16-layers-acceptance.md)。
 
-[本版验收与复现方法](compatibility/2026-12-16-layers-acceptance.md) · [层成员选择](development/2026-12-16-layer-members.md) · [集合归属编辑](development/2026-12-16-layer-edit.md)
+[层编辑器版本验收](compatibility/2026-12-16-layers-acceptance.md) · [层成员选择](development/2026-12-16-layer-members.md) · [集合归属编辑](development/2026-12-16-layer-edit.md)
 
 - **操作范围**　对象模式下可用。状态图标选择可见且可选的成员，包括子集合。没有可选成员时保留选择。名称独显、Shift 扩展、眼睛和局部集合沿用原操作。
 - **多集合与渲染**　眼睛左侧的菜单直接修改集合归属。添加可保留多条路径，移除仅断开直接链接。共享集合的场景可能一起变化，请用副本核对大纲、视图层排除和最终渲染。

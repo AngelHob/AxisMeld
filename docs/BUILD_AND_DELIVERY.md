@@ -6,15 +6,17 @@
 
 1. 第一次参与请先读[贡献者指南](../CONTRIBUTING.md)。纯 Python 检查无需 CMake 和预编译库。
 2. 需要编译时使用完整历史和完整工作树。跳到[依赖与拉取命令](#dependencies)，准备 Windows x64 库与 LFS，再按[独立构建与验证](development/2026-12-15-reproducible-windows.md)执行。已有完整克隆的开发者直接从依赖步骤开始。
-3. 要验证已发布 ZIP，请使用 [本轮验收页](compatibility/2026-12-16-layers-acceptance.md)中的功能提交及独立校验值。构建自己的改动时用自己的已提交源码和新的工作目录，不复用已发布标签。
+3. 要验证已发布 ZIP，请使用 [本轮验收页](compatibility/2026-12-16-render-acceptance.md)中的功能提交及独立校验值。构建自己的改动时用自己的已提交源码和新的工作目录，不复用已发布标签。
 
-### 层编辑器与既有工作流回归
+### Cycles 同步渲染与既有工作流回归
 
 运行安装回归请确认程序实际加载的 scripts 与本次源码对应。CMake 将应用安装到另一文件夹时，构建目录 bin/Release 可能遗留旧脚本。可在临时目录复制构建树 tests/python/CTestTestfile.cmake，只把其中的 Release 程序路径改为本次完整安装的同摘要程序。用 `ctest --test-dir <临时目录> -C Release -R "^axismeld_" --output-on-failure` 运行 6 个应用测试。原来的 4 个原生单元测试在构建树运行。GUI 桌面测试会清理外部 BLENDER_SYSTEM_ 环境变量，仅设置资源环境变量不能替换完整安装。
 
-渲染用例创建临时副本并交给 3 个独立后台进程读回。检查 `ALPHA_PASS` 三项，避免在带界面的 Python 主线程直接同步调用 Cycles，详见[已知问题](CURRENT_ISSUES.md)。
+层编辑器回归继续由 3 个独立后台进程读回临时副本，检查 `ALPHA_PASS` 三项。渲染上下文回归另在有界面的窗口中验证 Cycles 同步调用。旧版风险见[已知问题](CURRENT_ISSUES.md)。
 
-[公开标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) `axismeld-2026.12.16-layers-preview` 对应功能提交 [`3e40d2bfcd16f01c11acb76bf2ad471ca7b52125`](https://github.com/AngelHob/AxisMeld/commit/3e40d2bfcd16f01c11acb76bf2ad471ca7b52125)。与[上版 Focus](compatibility/2026-12-16-focus-acceptance.md)对照时分别解压，保留各自的便携配置。[上版标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) · [上版源码](https://github.com/AngelHob/AxisMeld/commit/64f244625140654961b6e723c3f6aa757fa8201a)
+[公开标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) `axismeld-2026.12.16-render-preview` 对应功能提交 [`75eb178131d6c040aa048f6e5a7a12ec629700d1`](https://github.com/AngelHob/AxisMeld/commit/75eb178131d6c040aa048f6e5a7a12ec629700d1)。与[上版 Layers](compatibility/2026-12-16-layers-acceptance.md)对照时分别解压，保留各自的便携配置。[上版标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [上版源码](https://github.com/AngelHob/AxisMeld/commit/3e40d2bfcd16f01c11acb76bf2ad471ca7b52125)
+
+历史对照可查 [Focus](compatibility/2026-12-16-focus-acceptance.md) · [Focus 标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) · [Focus 源码](https://github.com/AngelHob/AxisMeld/commit/64f244625140654961b6e723c3f6aa757fa8201a)
 
 历史对照可查 [Channels](compatibility/2026-12-16-channels-acceptance.md) · [Channels 标签](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview) · [Channels 源码](https://github.com/AngelHob/AxisMeld/commit/a489c05cf961249191f74fd3a8288b0cfc5c9d88)
 
@@ -29,6 +31,7 @@ python -B tests/python/axismeld_personal_workspaces.py --blender $exe --output "
 python -B tests/python/axismeld_workspace_roundtrip.py --blender $exe --output "$out/projects"
 python -B tests/python/axismeld_workspace_windows.py --blender $exe --output "$out/monitors"
 python -B tests/python/axismeld_property_tabs.py --blender $exe --output "$out/attributes"
+python -B tests/python/axismeld_render_context.py --blender $exe --output "$out/render-context"
 python -B tests/python/axismeld_layer_members.py --blender $exe --output "$out/layer-members"
 python -B tests/python/axismeld_layer_edit.py --blender $exe --output "$out/layer-edit"
 python -B tests/python/axismeld_layer_render.py --blender $exe --output "$out/layer-render"
@@ -40,9 +43,13 @@ python -B tests/python/axismeld_hotbox_ui_runner.py --blender $exe --artifacts "
 python -B tools/axismeld/check_interface_inventory.py --previous $previous --blender $exe --output "$out/inventory"
 ```
 
+RET-21 使用[原生渲染上下文测试](development/2026-12-16-render-context.md)。在 Windows 临时桌面的 Vulkan、OpenGL 窗口分别测试启动时直接渲染、连续同步渲染和异步作业。检查 `result.json`、各进程的 `events.log` 与 `frames.json`，核对程序摘要、退出码、断言、写盘、像素、取消和重绘。另回归默认渲染菜单、按钮和 Ctrl＋Enter。
+
+本版只改原生代码。确认 `engine.cc` 已重新编译，`bf_render` 已重新链接，并从本次构建取得 Release 程序。完整安装的脚本和资源仍应与 Layers 一致，程序文件摘要必须不同。
+
 RET-19 按[成员选择](development/2026-12-16-layer-members.md)检查选中范围、Shift 追加、撤销和原集合入口。RET-20 按[集合归属](development/2026-12-16-layer-edit.md)复测添加、移除、同一物体跨集合及跨场景的最后路径、撤销重做和保存重开。核对各自的 `result.json` 与窗口日志。只在副本检查实际渲染影响。
 
-本批运行代码只改 Python。验证时请核对完整 ZIP、资源指纹、脚本和来源提交。程序文件本身可能与上版相同。
+Layers 版本只改 Python。验证历史版本时仍需核对完整 ZIP、资源指纹、脚本和来源提交。
 
 RET-17 先按[侧栏焦点设计](development/2026-12-16-sidebar-focus.md)核对同一视图与右侧三个页签的操作。检查 `events.log`、`events.json`、`result.json` 的输入状态、失败项和退出码。文字、数字编辑、用户重绑定和原生保护应分别核对。另用 `--modes` 核对各模式的选择工具和 Ctrl+A。
 

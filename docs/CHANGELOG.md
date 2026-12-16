@@ -2,6 +2,10 @@
 
 ## 2026-12-16 · 同步渲染后的窗口恢复
 
+[Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) · [四版本对照与验收](compatibility/2026-12-16-render-acceptance.md) · [源码 75eb178131d6](https://github.com/AngelHob/AxisMeld/commit/75eb178131d6c040aa048f6e5a7a12ec629700d1)
+
+同一测试在官方 Blender 5.3.0 上 6 组通过，在保留相同断言的上游 5.4 Alpha 和 Layers 各复现 4 组同步退出。修复版本机构建和 ZIP 解压版各通过 6 组，窗口回放 28 组均有通过记录。匿名下载后 9 组交互通过。
+
 - [渲染上下文](development/2026-12-16-render-context.md)按 Blender 原生成对释放的顺序恢复窗口。保留同步和异步调用语义、后台渲染、顶部按钮及现有断言。
 - 新增 [RET-21 窗口回归](../tests/python/axismeld_render_context.py)，分别检查 Vulkan 与 OpenGL 下的启动脚本、连续同步调用、写盘、F12、取消、异步作业与视窗重绘。保留此前 567 条记录及已有人工状态。
 

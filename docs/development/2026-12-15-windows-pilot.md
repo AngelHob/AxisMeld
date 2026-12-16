@@ -1,10 +1,10 @@
 # 用 AxisMeld 做第一份生产试件
 
-适用版本 `axismeld-2026.12.16-layers-preview`，Windows x64，Blender 5.4 Alpha 基线。建议先用有备份的项目副本做建模、视窗操作、属性编辑和文件往返。原交付工具与原件仍独立保留。
+适用版本 `axismeld-2026.12.16-render-preview`，Windows x64，Blender 5.4 Alpha 基线。建议先用有备份的项目副本做建模、视窗操作、属性编辑和文件往返。原交付工具与原件仍独立保留。
 
 ## 开始使用
 
-1. 将 [Windows 发布包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) 完整解压到新的可写文件夹。用 PowerShell 的 `Get-FileHash` 核对 ZIP 和同页的 SHA256 文件。
+1. 将 [Windows 发布包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) 完整解压到新的可写文件夹。用 PowerShell 的 `Get-FileHash` 核对 ZIP 和同页的 SHA256 文件。
 2. 运行根目录的 `AxisMeld.exe`。首次进入 Maya 布局与键位。左上角菜单 → Preferences → Interface → Language 可选简体中文。
 3. 在偏好设置的保存与加载页确认自动保存已启用，保留至少一份旧版本。在新目录打开项目副本，先另存新名。依赖相对路径贴图、库链接和插件时要一并核对。
 4. 用下表试一轮，保存后退出并重开。核对视角、选择、模型、UV、贴图与动画。按实际交付流程检查导出文件和接收软件。
@@ -30,7 +30,13 @@
 
 材质页的颜色和粗糙度用于视口显示，编辑节点请打开着色器编辑器。“在新窗口打开属性编辑器”保留完整原生属性，窄栏显示“完整属性”。[页签范围](2026-12-16-property-tabs.md)
 
-**Cycles 脚本兼容提醒**　本机 Windows 的 Focus 和 Layers 在有界面时同步调用 `bpy.ops.render.render()` 会触发底层断言并退出。请先保存工作。常规渲染可用顶部渲染按钮或 Ctrl＋Enter。脚本可改用后台进程，或在界面调用 `bpy.ops.render.render('INVOKE_DEFAULT')` 并等待作业完成再读取结果。两种方式均已用样件验证。
+## 检查 Cycles 界面渲染
+
+先保存工程，在新建的默认立方体场景里选择 Cycles 和 CPU。默认 AxisMeld 键位下，可用顶部渲染按钮、Ctrl＋Enter，或按 F6 后选“渲染 → 渲染当前帧”。原生 Blender 键位仍用 F12。
+
+本版已修复在窗口中同步渲染时可能触发断言并退出的问题。打开 Python 控制台，运行 `import bpy` 后直接执行 `bpy.ops.render.render()`。同步调用返回后再查看结果。切换立方体的渲染可见性，连续渲染并确认每次画面有变化。关闭渲染结果后检查 3D 视图能继续旋转和重绘。
+
+现有脚本可继续同步调用，无需改为异步。[适用范围与验证方法](2026-12-16-render-context.md)
 
 ## 用层编辑器整理集合
 
@@ -141,7 +147,9 @@
 
 ## 本版和历史验证记录
 
-[本版验收与校验值](../compatibility/2026-12-16-layers-acceptance.md) · [上版 Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) · [上版侧栏与底部搜索](../compatibility/2026-12-16-focus-acceptance.md)
+[本版验收与校验值](../compatibility/2026-12-16-render-acceptance.md) · [上版 Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [上版层编辑器](../compatibility/2026-12-16-layers-acceptance.md)
+
+[Focus Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) · [侧栏与底部搜索](../compatibility/2026-12-16-focus-acceptance.md)
 
 [Channels Windows 包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview) · [通道盒、工具箱与时间轴](../compatibility/2026-12-16-channels-acceptance.md)
 

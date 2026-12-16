@@ -2,6 +2,14 @@
 
 首次加入请先读[贡献者指南](CONTRIBUTING.md)和[当前路线图](docs/ROADMAP.md)。运行 `python -B tools/axismeld/quickcheck.py` 可在没有 Blender 和 Maya 的机器上检查独立模块。原生修改仍需对应安装件和窗口测试。下文各批的版本号、统计和通过结果只适用于当时的提交。
 
+## 2026-12-16 · Cycles 界面同步渲染修复
+
+[Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/75eb178131d6c040aa048f6e5a7a12ec629700d1) · [验收记录](docs/compatibility/2026-12-16-render-acceptance.md)
+
+先读[渲染上下文设计](docs/development/2026-12-16-render-context.md)。RET-21 在有界面的 Windows 上检查 Cycles 同步调用、渲染后重绘、异步调用、取消和再次渲染。保留 `bpy.ops.render.render()` 的同步完成语义，继续使用原生上下文销毁和断言。构建要重新编译 `source/blender/render/intern/engine.cc`，检查 `bf_render` 和最终 Release 程序，并验证完整安装。
+
+继续按 M3 核对命令与反馈，按 M4 检查输入和中文，按 M5 验证实际设备、驱动及工程副本。保留已有功能、个人工作区及 Blender 兼容入口。以下为历史批次。
+
 ## 2026-12-16 · 层编辑器与集合归属
 
 [Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/3e40d2bfcd16f01c11acb76bf2ad471ca7b52125) · [验收记录](docs/compatibility/2026-12-16-layers-acceptance.md)

@@ -2,9 +2,9 @@
 
 ## 当前进度与开发顺序 · 2026-12-16
 
-[开发者上手](../CONTRIBUTING.md) · [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [验收与校验值](compatibility/2026-12-16-layers-acceptance.md) · [按入口查测试](compatibility/2026-10-12-tests-by-entry.md)
+[开发者上手](../CONTRIBUTING.md) · [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-render-preview) · [验收与校验值](compatibility/2026-12-16-render-acceptance.md) · [按入口查测试](compatibility/2026-10-12-tests-by-entry.md)
 
-从 `axismeld/phase-2a` 最新提交建分支。要重现发布包，使用 [3e40d2bfcd1](https://github.com/AngelHob/AxisMeld/commit/3e40d2bfcd16f01c11acb76bf2ad471ca7b52125)。发布包基于 Blender 5.4 Alpha，当前处于生产试用阶段。
+从 `axismeld/phase-2a` 最新提交建分支。要重现发布包，使用 [75eb178131d](https://github.com/AngelHob/AxisMeld/commit/75eb178131d6c040aa048f6e5a7a12ec629700d1)。发布包基于 Blender 5.4 Alpha，当前处于生产试用阶段。
 
 ### 已交付的里程碑
 
@@ -19,8 +19,9 @@
 | [M3 属性页签](development/2026-12-16-property-tabs.md) | 按选择显示对象、形状或数据、材质和骨骼。保留通道盒和层及原生完整属性入口 | [窗口回归](BUILD_AND_DELIVERY.md) · [已知边界](CURRENT_ISSUES.md) |
 | [Channels](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview) · [源码](https://github.com/AngelHob/AxisMeld/commit/a489c05cf961249191f74fd3a8288b0cfc5c9d88) · [M3 通道盒、工具箱与时间轴](compatibility/2026-12-16-channels-acceptance.md) | 直接输入批量赋值，Alt＋单击仅改活动项。双击打开工具设置，最近工具可重新激活。逐帧与按步长跳转分开 | [改动前对照](compatibility/2026-12-16-channel-input.md) · [通道盒](development/2026-12-16-channel-input.md) · [工具箱](development/2026-12-16-toolbox.md) · [时间轴](development/2026-12-16-frame-step.md) |
 | [M3 底部命令搜索](compatibility/2026-12-16-focus-acceptance.md) | 从同窗 3D 视图查找当前模式可用命令。没有视图时沿用原生状态栏搜索，控制台和信息仍可独立打开 | [来源与回退](development/2026-12-16-status-search.md) |
-| [上一版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) · [源码](https://github.com/AngelHob/AxisMeld/commit/64f244625140654961b6e723c3f6aa757fa8201a) · [M4 侧栏焦点](compatibility/2026-12-16-focus-acceptance.md) | 三个右侧面板可沿用视图工具、切页和重做键位，编辑时保留框内选字与重做。中文统一为“建模工具包” | [输入范围](development/2026-12-16-sidebar-focus.md) · [窗口回归](BUILD_AND_DELIVERY.md) |
-| [M3 层编辑器](compatibility/2026-12-16-layers-acceptance.md) | 左侧图标选择成员，Shift 追加。眼睛旁的菜单修改直接归属，保留其他集合和最后一条场景路径。注意渲染影响 | [选择](development/2026-12-16-layer-members.md) · [归属](development/2026-12-16-layer-edit.md) · [窗口回归](BUILD_AND_DELIVERY.md) |
+| [Focus](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) · [源码](https://github.com/AngelHob/AxisMeld/commit/64f244625140654961b6e723c3f6aa757fa8201a) · [M4 侧栏焦点](compatibility/2026-12-16-focus-acceptance.md) | 三个右侧面板可沿用视图工具、切页和重做键位，编辑时保留框内选字与重做。中文统一为“建模工具包” | [输入范围](development/2026-12-16-sidebar-focus.md) · [窗口回归](BUILD_AND_DELIVERY.md) |
+| [上一版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-layers-preview) · [源码](https://github.com/AngelHob/AxisMeld/commit/3e40d2bfcd16f01c11acb76bf2ad471ca7b52125) · [M3 层编辑器](compatibility/2026-12-16-layers-acceptance.md) | 左侧图标选择成员，Shift 追加。眼睛旁的菜单修改直接归属，保留其他集合和最后一条场景路径。注意渲染影响 | [选择](development/2026-12-16-layer-members.md) · [归属](development/2026-12-16-layer-edit.md) · [窗口回归](BUILD_AND_DELIVERY.md) |
+| [M5 Cycles 界面同步渲染](compatibility/2026-12-16-render-acceptance.md) | 恢复渲染结束时的窗口绘图上下文，保留同步调用、异步作业、取消、原生菜单与按键 | [渲染上下文](development/2026-12-16-render-context.md) · [窗口回归](BUILD_AND_DELIVERY.md) |
 
 ### 接下来的开发顺序
 
@@ -34,7 +35,7 @@ M3 已交付[层编辑器](compatibility/2026-12-16-layers-acceptance.md)。沿�
 
 ### 可并行领取的验证任务
 
-先按 RET-19、RET-20 核对成员选择、直接归属、共享场景、撤销、重开和渲染影响。按 RET-17 复测三页悬停、文本重做、用户改绑与原生回退。按 RET-18 复测底部搜索、取消、撤销、控制台和信息窗口。按 RET-14～16 复测通道盒多选与撤销、双击和最近工具、逐帧与播放选项。按 RET-09～13 检查命名副本、重启与工程优先级、浮窗与页签、七套预设和属性页签。继续核对 RET-01～08，复测自有插件、旧启动文件和真实多屏。旧 BAR 条目里原生界面切换以 RET-04 的偏好入口为准。P1 可同时准备设备和工程副本，发现会丢失编辑或原生入口的问题优先修复。下表给出建议拆分，不代表已创建 GitHub Issue 或已分配人员。
+先按 RET-21 复测同步渲染、结果更新、重绘和取消，分别记录实际后端、驱动和设备。按 RET-19、RET-20 核对成员选择、直接归属、共享场景、撤销、重开和渲染影响。按 RET-17 复测三页悬停、文本重做、用户改绑与原生回退。按 RET-18 复测底部搜索、取消、撤销、控制台和信息窗口。按 RET-14～16 复测通道盒多选与撤销、双击和最近工具、逐帧与播放选项。按 RET-09～13 检查命名副本、重启与工程优先级、浮窗与页签、七套预设和属性页签。继续核对 RET-01～08，复测自有插件、旧启动文件和真实多屏。旧 BAR 条目里原生界面切换以 RET-04 的偏好入口为准。P1 可同时准备设备和工程副本，发现会丢失编辑或原生入口的问题优先修复。下表给出建议拆分，不代表已创建 GitHub Issue 或已分配人员。
 
 | 优先级与任务 | 先做什么 | 完成条件与提交证据 |
 | --- | --- | --- |
@@ -49,7 +50,7 @@ M3 已交付[层编辑器](compatibility/2026-12-16-layers-acceptance.md)。沿�
 - 保留全部既有能力。对照上一版 655 个命令 ID、707 个工具架可用键、25 个菜单动作、46 个工具与创建入口、24 个编辑器和视图入口，还要实际试用找回路径。个人重复项、原生菜单和扩展入口均需保留。
 - 独立显示目前按对象隔离，编辑模式下仍显示该对象的其他组件。组件级隔离与动态书签未完成。Maya 交换需要本机授权和 FBX，复杂场景可能有损失。3ds Max 搁置。
 - 继续优先处理 UI、交互、快捷键及中文。新增建模、骨架、蒙皮和 UV 算法维持暂停。专业模块独立维护的范围是界面和入口，详见[暂停清单](development/2026-12-15-pending-work.md)。
-- [公开目录](https://angelhob.github.io/AxisMeld/)共 567 项，当前 550、历史 17。保留 47 条历史已测标记，其中当前有效 45 条，当前待人工确认 505 项。自动化通过只记入验证记录。
+- [公开目录](https://angelhob.github.io/AxisMeld/)共 568 项，当前 551、历史 17。保留 47 条历史已测标记，其中当前有效 45 条，当前待人工确认 506 项。自动化通过只记入验证记录。
 
 ## 历史阶段记录
 
