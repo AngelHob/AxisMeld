@@ -241,6 +241,8 @@ static BlendFileReadWMSetupData *wm_file_read_setup_wm_init(bContext *C,
   wmWindow *active_win = CTX_wm_window(C);
   for (wmWindow &win : wm->windows) {
     CTX_wm_window_set(C, &win); /* Needed by operator close callbacks. */
+    /* A second open can reuse the windows before the first workspace change ran. */
+    win.runtime->pending_file_reports.clear();
     WM_event_remove_handlers(C, &win.runtime->handlers);
     WM_event_remove_handlers(C, &win.runtime->modalhandlers);
     ED_screen_exit(C, &win, WM_window_get_active_screen(&win));

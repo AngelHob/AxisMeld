@@ -727,6 +727,8 @@ void wm_event_do_notifiers(bContext *C)
         BKE_reportf(&popup, type, "%s", message.c_str());
       }
       win.runtime->pending_file_reports.clear();
+      /* Changing a workspace can leave the context on its last child window. */
+      CTX_wm_window_set(C, &win);
       ui::popup_menu_reports(C, &popup);
       BKE_reports_free(&popup);
     }
