@@ -16,9 +16,15 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 当前开发在 `axismeld/phase-2a`。请从该分支新建自己的工作分支，提交合并请求时也选择它作为目标。**当前页面位于默认分支 `axismeld/integration`，这里的代码早于 Controls。请从上方链接进入开发分支。** 普通 Python 3.11+ 即可在开发分支根目录运行 `python -B tools/axismeld/quickcheck.py`，先检查菜单分发、模块注册、工具架、场景交换边界、键位及测试目录。拉取和编译步骤见[开发者指南](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/CONTRIBUTING.md)。
 
-### 试用 AxisMeld · 视口显示、停靠与工具架
+### 试用 AxisMeld · 个人工作区、专业预设与属性页签
 
-[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-continuity-preview) · [对应功能提交](https://github.com/AngelHob/AxisMeld/commit/38778c0c8f4b0e2def5dca52dc0c58005c7edc2d) · [校验值和验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-continuity-acceptance.md) · [键位速查](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-15-windows-pilot.md)
+[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview) · [对应功能提交](https://github.com/AngelHob/AxisMeld/commit/29c2b04857ef653143a3458b532afd9c4b821dc0) · [校验值和验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-workspaces-acceptance.md) · [键位速查](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-15-windows-pilot.md)
+
+**保存个人布局**　在顶部工作区菜单选择“UV 编辑”等预设，调整分区、页签和浮窗，再选“另存工作区…”。换工程后从“我的工作区”打开。要把这次调整写回原记录，选“更新已保存的工作区”。正常退出保存的最近布局与命名副本分开。[工作区与恢复规则](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-workspaces.md)
+
+**查看选中项**　在 3D 视窗按 Ctrl+A 打开属性编辑器，按对象类型查看形状、数据、材质或骨骼。再次按键返回通道盒和层。“在新窗口打开属性编辑器”保留完整原生属性。[属性页签](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-16-property-tabs.md)
+
+[上一版 · 视口显示、停靠与工具架](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-continuity-preview) · [对应提交](https://github.com/AngelHob/AxisMeld/commit/38778c0c8f4b0e2def5dca52dc0c58005c7edc2d) · [验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-continuity-acceptance.md)
 
 “显示 → 视口”控制当前视图的多边形、摄像机、灯光、栅格、操纵器和选择亮显。菜单与热盒共用隔离成员操作。工具架编辑器可以左右移动整页。收拢大纲时优先保留主视图的高度。
 
@@ -46,6 +52,8 @@ AxisMeld is not affiliated with, endorsed by, sponsored by, or an official relea
 ## Current Windows preview
 
 Extract the full ZIP and start **AxisMeld.exe**. The Maya layout and keymap are active on first launch. To access the original workspaces, choose **Blender Compatibility** from the top-left menu → Preferences → Interface → Display. Return via Edit → Preferences → Interface → Display → AxisMeld (Maya). Save preferences to keep your choice across restarts.
+
+Use the workspace menu to choose a preset, arrange tabs and floating windows, then select **Save Workspace As…**. Reopen it from **My Workspaces** in another project. Choose **Update Saved Workspace** to keep further changes. In the 3D Viewport, Ctrl+A switches between the Attribute Editor and the Channel Box and layers.
 
 ## Phase 0 status (historical)
 
