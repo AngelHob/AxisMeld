@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "projectName": "AxisMeld",
-  "buildId": "axismeld-2026.12.16-workspaces-preview",
+  "buildId": "axismeld-2026.12.16-channels-preview",
   "repoUrl": "https://github.com/AngelHob/AxisMeld",
-  "releaseUrl": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-workspaces-preview",
+  "releaseUrl": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview",
   "sourceBranch": "axismeld/phase-2a",
   "feedback": {
     "mode": "github",
