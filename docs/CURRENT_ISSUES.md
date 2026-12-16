@@ -1,10 +1,22 @@
 # AxisMeld 当前问题与验收边界
 
+## 2026-12-16 · Interaction 预览
+
+[验收记录与校验值](compatibility/2026-12-16-interaction-acceptance.md) · [开发者复跑命令](../CONTRIBUTING.md#interaction)
+
+- [打开工程后的原生报告](development/2026-12-16-open-reports.md)在同一窗口自动切入 AxisMeld 工作区后显示。新旧主文件与链接库混用时，旧代理升级可能导致链接缺失。提示不会修复缺失项或替你保存。请保留原文件，用副本核对主文件和依赖库。
+- [底栏帮助](development/2026-12-16-status-help.md)随指针和工具切换。模态操作、工作区指定文字、报告与进度优先。窄窗口可能缩短提示。Maya 实机未能稳定触发所有悬停文案，仍需人工核对中英文与不同显示缩放。
+- [套索选择](development/2026-12-16-tool-qa.md)调整 3D 视窗默认修饰键。遮挡、投影和撤销仍由 Blender 处理。手柄、原生预设和个人改键保持原行为。Maya 对照已写出两份一致结果，两次退出均超时，不能据此确认正常退出。
+- [工具架保存](development/2026-12-16-shelf-qa.md)遇到内容变化时拒绝覆盖，请重新加载再编辑。遇到占用或只读时先检查权限或稍后重试。未使用同一文件锁的外部写入程序仍可能造成冲突。
+- [恢复上次布局](development/2026-12-16-workspace-stability.md)只复用相同的已恢复布局。不同布局和主动复制的工作区可能有编号后缀。合成工程回放未覆盖实际断电、物理拔屏或客户工程恢复。请先在副本上核对旧启动文件、插件和链接库。
+
+当前仍为 Blender 5.4 Alpha 上的生产试用版。隔离测试和实体设备验收分别记录，人工状态沿用原表。
+
 ## 2026-12-16 · 同组页签、崩溃报告与工具拖选
 
-[前一版](compatibility/2026-12-16-crash-acceptance.md)在同组拖回时有预览，释放后却保留了原页签。本版已修复。请先点同组的 **3D 视图**，再把相邻的分类页签拖到右侧栏，看到预览后松开。按 Esc 可取消。整组拖手仍操作整组。
+[Crash](compatibility/2026-12-16-crash-acceptance.md)在同组拖回时有预览，释放后却保留了原页签。Redock 已修复。请先点同组的 **3D 视图**，再把相邻的分类页签拖到右侧栏，看到预览后松开。按 Esc 可取消。整组拖手仍操作整组。
 
-[本版验收与复现方法](compatibility/2026-12-16-redock-acceptance.md) · [崩溃报告](development/2026-12-16-crash.md) · [工具拖选](development/2026-12-16-tool-select.md) · [侧栏回收](development/2026-12-16-redock.md) · [工作区菜单](development/2026-12-16-workspace-popup.md) · [安装器](development/2026-12-16-installer.md)
+[Redock 验收与复现方法](compatibility/2026-12-16-redock-acceptance.md) · [崩溃报告](development/2026-12-16-crash.md) · [工具拖选](development/2026-12-16-tool-select.md) · [侧栏回收](development/2026-12-16-redock.md) · [工作区菜单](development/2026-12-16-workspace-popup.md) · [安装器](development/2026-12-16-installer.md)
 
 - Windows 交互进程的观察器启动后才能记录已识别的故障。启动前故障、断电、普通结束任务、后台批处理或无法识别的退出不保证有报告。操作列表仅供复现参考。原生恢复功能保留。
 - 报告默认留在本机。开通自动提交后，允许联网时会使用单独授权的 GitHub 账号公开创建 Issue。撤销本机授权不能删除已公开的内容。专项自动化使用模拟接收端，不验证真实账号和公共接口。

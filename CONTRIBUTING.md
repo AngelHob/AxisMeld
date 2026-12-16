@@ -2,7 +2,7 @@
 
 从 [axismeld/phase-2a](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a) 建自己的分支。仓库首页所在的 `axismeld/integration` 保留较早的代码，`gh-pages` 只部署测试页。你可以先用普通 Python 检查菜单、工具架和输入逻辑。修改原生窗口或输入分发时再准备 Windows 编译环境。
 
-[当前进度与任务](docs/ROADMAP.md) · [已知限制](docs/CURRENT_ISSUES.md) · [六个专业的分工](docs/development/2026-12-15-team-modules.md) · [发布版验收](docs/compatibility/2026-12-15-controls-acceptance.md)
+[当前进度与任务](docs/ROADMAP.md) · [已知限制](docs/CURRENT_ISSUES.md) · [六个专业的分工](docs/development/2026-12-15-team-modules.md) · [发布版验收](docs/compatibility/2026-12-16-interaction-acceptance.md)
 
 ## 1. 拉取开发分支
 
@@ -24,7 +24,7 @@ git log -1 --oneline
 python -B tools/axismeld/quickcheck.py
 ```
 
-看到 `PASS: 6 standalone checks` 即可开始读代码。四组独立测试覆盖专业模块、个人工具架、菜单集成和场景交换的文件保护，另两步校验输入快照及公开测试目录。失败时从仓库根目录重跑输出中的对应命令。无需安装 Maya、启动 Blender 或复制任何人的偏好文件。运行器不更新快照。此时尚未验证窗口、编译或真实场景转换。
+本批显示 `PASS: 8 standalone checks`。六组独立测试覆盖专业模块、工具架、工作区配置、专业预设、菜单集成和场景交换的文件保护，另两步校验输入快照及公开测试目录。失败时从仓库根目录重跑输出中的对应命令。无需安装 Maya、启动 Blender 或复制任何人的偏好文件。运行器不更新快照。此时尚未验证窗口、编译或真实场景转换。
 
 <details>
 <summary>只阅读文档或改 Python 时，如何减少第一次下载量</summary>
@@ -78,6 +78,39 @@ python -B tests/python/axismeld_viewport_strip_events.py --blender $exe --output
 ```
 
 通过时可在输出中找到 `MESH_NATIVE_MODIFIERS_PASS` 和 `AXISMELD_VIEWPORT_STRIP_PASS`。核对目录中的截图和 `run.log`。使用普通键位及其他编辑器检查是否误拦输入。实体鼠标、多显示器、第三方插件和真实资产的结果分别记录。
+
+### Interaction
+
+在最新开发分支上领取任务。重现这批预览时，用[功能提交 `67ead6efcca`](https://github.com/AngelHob/AxisMeld/commit/67ead6efccade7165492116343e9f96ccf694eba) 与 [Redock](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-redock-preview) 对照。对本批改动，先运行上面的快速检查，再从下表选择对应路径。
+
+| 任务 | 修改入口 | 复测重点 |
+| --- | --- | --- |
+| [RET-18 底栏帮助](docs/development/2026-12-16-status-help.md) | [状态模板](source/blender/editors/interface/templates/interface_template_status.cc) · [高亮变化](source/blender/editors/interface/interface_handlers.cc) · [布局](scripts/startup/bl_ui/space_axismeld_layout.py) | 重新编译两个 C++ 文件并完整安装。关闭浮动提示，检查中英文、窄窗、搜索、取消和原生回退 |
+| [RET-23 选择修饰键](docs/development/2026-12-16-tool-qa.md) | [预设生成器](scripts/modules/axismeld/keymap.py) · [安装版断言](tests/python/axismeld_input_blender.py) | 保留框选回放，另跑套索。对照选择集、几何、手柄、撤销及用户改键 |
+| [BAR-05 工具架](docs/development/2026-12-16-shelf-qa.md) | [文件保存](scripts/modules/axismeld/shelf_config.py) · [重载与编辑](scripts/startup/bl_ui/space_axismeld_shelf.py) | 并发保存、只读、重载、重试、重开和备份 |
+| [RET-10、RET-25 工作区](docs/development/2026-12-16-workspace-stability.md) | [菜单与恢复](scripts/startup/bl_ui/space_axismeld_workspaces.py) | 重复恢复、同名不同布局、带点名称和多窗口恢复 |
+| [打开工程后的原生报告](docs/development/2026-12-16-open-reports.md) | [文件与窗口归属](source/blender/windowmanager/intern/wm_files.cc) · [窗口报告分发](source/blender/windowmanager/intern/wm_event_system.cc) · [窗口运行时状态](source/blender/blenkernel/BKE_wm_runtime.hh) | 对照同版和混用链接库，检查切换工作区后警告只显示一次，信息记录保留。复测从第二窗口打开、兼容模式、关闭“加载界面”和下一次正常打开 |
+
+在仓库根目录用 PowerShell 7.3+ 运行。`$build` 沿用上面的构建目录。每项使用新路径，工作区恢复测试会有意中断专用测试进程，只处理临时合成工程。
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$exe = (Resolve-Path (Join-Path $build 'candidate/blender.exe')).Path
+$out = Join-Path ([IO.Path]::GetTempPath()) ('axismeld-' + [guid]::NewGuid())
+python -B tests/python/axismeld_input_test.py
+python -B tests/python/axismeld_tool_select.py --blender $exe --output "$out/box"
+python -B tests/python/axismeld_tool_select.py --blender $exe --output "$out/lasso" --lasso
+python -B tests/python/axismeld_status_help.py --blender $exe --output "$out/help"
+python -B tests/python/axismeld_status_search.py --blender $exe --output "$out/search"
+python -B tests/python/axismeld_shelf_events.py --blender $exe --output "$out/shelf"
+python -B tests/python/axismeld_workspace_stability.py --blender $exe --output "$out/layout"
+python -B tests/python/axismeld_workspace_recovery.py --blender $exe --output "$out/recovery"
+python -B tests/python/axismeld_open_reports.py --blender $exe --output "$out/open-reports"
+python -B tests/python/axismeld_shot_handoff.py --blender $exe --output "$out/shot" --window
+```
+
+核对每条命令的退出码和对应输出目录。[整套工程交接](docs/development/2026-12-16-shot-handoff.md)生成独立的场景、PNG 和 `summary.json`，脚本随验收记录提交。在最新开发分支运行，去掉 `--window` 可单独检查后台流程。工具架记录分步日志，其他窗口回放另有 `result.json`。保留复测前后的选择、恢复版本和缺失项。用 `$oldExe` 指向完整解压的 Redock 程序，运行 `python -B tools/axismeld/check_interface_inventory.py --previous $oldExe --blender $exe --output "$out/inventory"` 逐项比较九类注册入口。还需在界面验证实际位置和可用性，详见[验收记录](docs/compatibility/2026-12-16-interaction-acceptance.md)。
 
 ## 4. 提交给团队
 

@@ -2,6 +2,16 @@
 
 首次加入请先读[贡献者指南](CONTRIBUTING.md)和[当前路线图](docs/ROADMAP.md)。运行 `python -B tools/axismeld/quickcheck.py` 可在没有 Blender 和 Maya 的机器上检查独立模块。原生修改仍需对应安装件和窗口测试。下文各批的版本号、统计和通过结果只适用于当时的提交。
 
+## 2026-12-16 · Interaction
+
+[功能提交](https://github.com/AngelHob/AxisMeld/commit/67ead6efccade7165492116343e9f96ccf694eba) · [下载与核验](docs/compatibility/2026-12-16-interaction-acceptance.md) · [复跑命令](CONTRIBUTING.md#interaction)
+
+先对照[底栏帮助](docs/development/2026-12-16-status-help.md)、[套索](docs/development/2026-12-16-tool-qa.md)、[工具架](docs/development/2026-12-16-shelf-qa.md)和[工作区](docs/development/2026-12-16-workspace-stability.md)。RET-18 保留模态反馈、报告、用户指定状态和原生兼容界面。RET-23 只调整 3D 视窗中套索与备用套索的默认拖动修饰键，保留用户改绑、手柄及其他编辑器。
+
+按[打开工程后的原生报告](docs/development/2026-12-16-open-reports.md)核对默认工作区切换、兼容模式和关闭“加载界面”。只在原窗口切换完成后显示待处理报告，保留信息记录。不要自动重连缺失链接或改写用户工程。
+
+BAR-05 验证两个进程共享临时工具架，冲突时先重载。RET-10、RET-25 复测同一布局重复恢复、不同布局保留和带点名称。核对旧入口、原生回退和撤销，再在工程副本与实体设备上记录未覆盖的操作。自动回放不更新人工勾选。以下为历史批次。
+
 ## 2026-12-16 · 同组页签拖回侧栏
 
 同组拖回只回收非活动的独立分类页，保留当前视图和其他页签。回归入口为 `tests/python/axismeld_sidebar_return.py`，用中英文检查 8 个场景、取消和实际绘制。
