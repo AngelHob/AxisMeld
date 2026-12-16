@@ -1,5 +1,11 @@
 # AxisMeld 修改日志
 
+## 2026-12-16 · 层编辑器的成员选择和集合归属
+
+- 在通道盒下方的层编辑器中，[单击状态图标](development/2026-12-16-layer-members.md)选择可见且能选择的成员，含子集合。Shift 单击追加，空集合保留已选项。名称独显、眼睛、局部集合与原生视图层控件保留。
+- 眼睛左侧的[集合菜单](development/2026-12-16-layer-edit.md)直接添加和移除选中对象。沿用 Blender 多集合，移除只解除直接归属，必要时先链接回对应场景根。菜单说明渲染风险，底部报告实际改动数量。共享该集合的场景也会生效。
+- 开发副本通过成员选择及 47 项归属检查，含共享场景、空集合、撤销重做、隐藏路径、链接库、集合实例循环和保存重开。保留此前 565 条验收记录，RET-19、RET-20 待人工复核。
+
 ## 2026-12-16 · 侧栏焦点与底部命令搜索
 
 [Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-focus-preview) · [验收与校验值](compatibility/2026-12-16-focus-acceptance.md) · [源码 64f244625140](https://github.com/AngelHob/AxisMeld/commit/64f244625140654961b6e723c3f6aa757fa8201a)

@@ -6401,7 +6401,8 @@ class VIEW3D_PT_collections(Panel):
     bl_label = "Collections"
     bl_options = {'DEFAULT_CLOSED'}
 
-    def _draw_collection(self, layout, view_layer, use_local_collections, collection, index):
+    def _draw_collection(self, layout, view_layer, use_local_collections, collection, index, *,
+                         draw_members=None, draw_actions=None):
         need_separator = index
         for child in collection.children:
             index += 1
@@ -6431,13 +6432,19 @@ class VIEW3D_PT_collections(Panel):
             sub = row.split(factor=0.98)
             subrow = sub.row()
             subrow.alignment = 'LEFT'
+            if draw_members is not None:
+                icon = draw_members(subrow, child, icon)
             subrow.operator(
                 "object.hide_collection", text=child.name, icon=icon, emboss=False,
+                translate=draw_members is None,
             ).collection_index = index
 
             sub = row.split()
             subrow = sub.row(align=True)
             subrow.alignment = 'RIGHT'
+            if draw_actions is not None:
+                draw_actions(subrow, child)
+                subrow = subrow.row(align=True)  # Only the eye inherits the parent's visibility.
             if not use_local_collections:
                 subrow.active = collection.is_visible  # Parent collection runtime visibility
                 subrow.prop(child, "hide_viewport", text="", emboss=False)

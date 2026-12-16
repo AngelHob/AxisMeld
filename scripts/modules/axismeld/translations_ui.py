@@ -13,6 +13,8 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Blender Object Properties': 'Blender 对象属性',
  'Channel Box': '通道盒',
  'Layer Editor': '层编辑器',
+ 'Edit Collection Membership': '编辑集合归属',
+ 'Select Objects in Collection': '选择集合成员',
  'Modeling Toolkit': '建模工具包',
  'Switch Sidebar Page': '切换侧栏页签',
  'Show or hide the Modeling Toolkit': '显示或隐藏建模工具包',

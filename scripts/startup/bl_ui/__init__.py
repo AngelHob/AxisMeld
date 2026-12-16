@@ -94,6 +94,7 @@ _modules = [
     "space_axismeld_shelf",
     "space_axismeld_view",
     "space_axismeld_exchange",
+    "space_axismeld_layer_edit",
     "space_axismeld_dock",
     "space_axismeld_native_rigging",
     "space_topbar",

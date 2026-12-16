@@ -218,13 +218,83 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
             layout.prop(target, 'hide_viewport', text='Visibility', invert_checkbox=True)
 
 
+def _layer_token(layer):
+    # Undo rebuilds LayerCollection pointers while the button under the cursor stays active.
+    # Bind the occurrence via context and validate the underlying (possibly linked) ID.
+    return str(layer.collection.session_uid)
+
+
+class AXISMELD_OT_layer_members(Operator):
+    bl_idname = 'axismeld.layer_members'
+    bl_label = 'Select Objects in Collection'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        return _t(context,
+                  'Select visible, selectable objects including child collections. Shift-click to add',
+                  '选择集合和子集合中可见且允许选择的物体。Shift 单击追加选择')
+
+    @classmethod
+    def poll(cls, context):
+        return (context.area is not None and context.area.type == 'VIEW_3D' and
+                bpy.ops.object.collection_objects_select.poll())
+
+    def invoke(self, context, event):
+        layer = context.layer_collection
+        if (not layer or self.token != _layer_token(layer) or not layer.visible_get() or
+                not is_maya(context)):
+            return {'CANCELLED'}
+
+        # Only inspect membership on click. Keep the current viewport's selection restrictions,
+        # including local view, hidden bases and objects with more than one collection path.
+        members = set(layer.collection.all_objects)
+        targets = [obj for obj in context.selectable_objects if obj in members]
+        if not targets:
+            return {'CANCELLED'}
+        selected = set(context.selected_objects)
+        desired = set(targets)
+        if event.shift:
+            desired.update(selected)
+        objects = context.view_layer.objects
+        if desired == selected and objects.active in desired:
+            return {'CANCELLED'}
+        for obj in selected - desired:
+            obj.select_set(False)
+        for obj in desired - selected:
+            obj.select_set(True)
+        if objects.active not in desired:
+            objects.active = targets[0]
+        return {'FINISHED'}
+
+
+def _draw_layer_members(row, layer, icon):
+    """Split the status icon from the isolation button, leaving the library mark on the name."""
+    button = row.row(align=True)
+    if icon == 'BLANK1' and (layer.children or next(iter(layer.collection.objects), None)):
+        icon = 'LAYER_USED'
+    button.enabled = layer.visible_get() and icon != 'BLANK1'
+    button.context_pointer_set('layer_collection', layer)
+    op = button.operator('axismeld.layer_members', text='', emboss=False,
+                         icon='OUTLINER_COLLECTION' if icon == 'BLANK1' else icon)
+    op.token = _layer_token(layer)
+    if layer.collection.library:
+        return 'LIBRARY_DATA_INDIRECT' if layer.collection.is_library_indirect else 'LIBRARY_DATA_DIRECT'
+    return 'NONE'
+
+
 class VIEW3D_PT_axismeld_layers(_DockPanel, Panel):
     bl_category = _CHANNEL
     bl_label = 'Layer Editor'
 
     def _draw_collection(self, *args):
         from .space_view3d import VIEW3D_PT_collections
-        return VIEW3D_PT_collections._draw_collection(self, *args)
+        from .space_axismeld_layer_edit import draw_actions
+        return VIEW3D_PT_collections._draw_collection(self, *args, draw_members=_draw_layer_members,
+                                                      draw_actions=draw_actions)
 
     def draw(self, context):
         from .space_view3d import VIEW3D_PT_collections
@@ -637,6 +707,7 @@ classes = (
     AXISMELD_OT_dock_page,
     AXISMELD_OT_properties_window,
     AXISMELD_OT_attribute_tab,
+    AXISMELD_OT_layer_members,
     VIEW3D_PT_axismeld_channels,
     VIEW3D_PT_axismeld_layers,
     VIEW3D_PT_axismeld_attributes,
