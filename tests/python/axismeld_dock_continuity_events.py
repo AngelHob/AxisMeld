@@ -232,11 +232,14 @@ def resize_private_window(win, width, height):
 
 
 def resize_folded(out, view, timeline):
-    width = out.width
     yield from dock(out, 'ALIGN_LEFT')
     yield from resize_private_window(C.window, 980, 670)
     C.preferences.view.ui_scale = 1.5
     yield from settle(14)
+    # The native layout scaled the expanded editor before it was folded.
+    # Measure the shared boundary, including the native border, at this point.
+    report('before folding small window')
+    width = view.x - out.x
     yield from dock(out, 'TOGGLE')
     yield from resize_private_window(C.window, 1920, 1017)
     C.preferences.view.ui_scale = 1.0
@@ -250,7 +253,8 @@ def resize_folded(out, view, timeline):
     regions = [(region.type, region.width) for region in out.regions]
     assert all(size <= 1 for _, size in regions), regions
     yield from click(out, 'LEFT')
-    assert out.width == width and out.x + out.width <= view.x, layout()
+    report('after reopening large window')
+    assert view.x - out.x == width and out.x + out.width <= view.x, layout()
     assert any(r.type == 'TOOLS' and r.width > 1 for r in out.regions)
 
 

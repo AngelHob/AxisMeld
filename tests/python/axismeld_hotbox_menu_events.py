@@ -378,8 +378,8 @@ def suite():
             bpy.context, session={'schema_version': 1, 'settings': {}})
     observed = []
     real_dispatch = hotbox_runtime.dispatch
-    def observed_dispatch(context, command):
-        result = real_dispatch(context, command)
+    def observed_dispatch(context, command, *, file_release_token=0):
+        result = real_dispatch(context, command, file_release_token=file_release_token)
         observed.append((command, result))
         return result
     hotbox_runtime.dispatch = observed_dispatch
@@ -840,6 +840,54 @@ def suite():
         print('AXISMELD_HOTBOX_MENU_EVENTS_PASS', flush=True)
         return
     pane_labels = ['View', 'Shading', 'Lighting', 'Show', 'Renderer', 'Panels']
+    if os.environ.get('AXISMELD_TEST_VIEWPORT_SHOW'):
+        show_anchor = row_title(pane_labels, 3, 48)
+        rows = catalog_page(show_anchor, 'pane.show')
+        isolation = 'maya.pane.show.isolate_select'
+        viewport = 'maya.pane.show.viewport'
+
+        def send_show(command, group=None):
+            start = len(observed)
+            yield from open_box()
+            yield from settle(8)
+            yield from move(midpoint(show_anchor))
+            event('LEFTMOUSE')
+            yield from settle(6)
+            items = rows
+            if group:
+                yield from move(midpoint(rows[group]))
+                yield from settle(15)
+                items = catalog_page(rows[group], group)
+            yield from move(midpoint(items['m3.' + command]))
+            screenshot(command + '.png')
+            event('LEFTMOUSE', 'RELEASE')
+            yield from settle(6)
+            yield from close_box()
+            check(observed[start:] == [(command, {'FINISHED'})], f'Expected {command}, received {observed[start:]}')
+
+        view = area.spaces.active
+        cube = bpy.data.objects['Cube']
+        yield from send_show('display.viewport_none')
+        check(not view.show_object_viewport_mesh, 'Mesh still shown')
+        yield from send_show('display.viewport_mesh', viewport)
+        check(view.show_object_viewport_mesh and not view.show_object_viewport_light, 'Wrong type filter')
+        yield from send_show('display.viewport_all')
+        check(view.show_object_viewport_light, 'Light still missing')
+        yield from send_show('display.isolate', isolation)
+        check(view.local_view is not None and cube.local_view_get(view), 'Isolation missing')
+        yield from send_show('display.isolate_subtract', isolation)
+        check(view.local_view is not None and not cube.local_view_get(view) and cube.select_get(),
+              'Selection or empty isolation lost')
+        yield from send_show('display.isolate_add', isolation)
+        check(cube.local_view_get(view), 'Add missing')
+        yield from send_show('display.isolate_load', isolation)
+        check(cube.local_view_get(view), 'Load missing')
+        hotbox_runtime.dispatch = real_dispatch
+        hotbox_runtime.apply_setting = real_apply_setting
+        print('AXISMELD_PANEL_SHOW_INPUT_PASS', flush=True)
+        print('AXISMELD_HOTBOX_MENU_EVENTS_PASS', flush=True)
+        return
+
     shading = row_title(pane_labels, 1, 48)
     shading_items = shading_targets(shading)
     review_failures = []

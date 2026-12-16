@@ -2,9 +2,11 @@
 
 首次加入请先读[贡献者指南](CONTRIBUTING.md)和[当前路线图](docs/ROADMAP.md)。运行 `python -B tools/axismeld/quickcheck.py` 可在没有 Blender 和 Maya 的机器上检查独立模块。原生修改仍需对应安装件和窗口测试。下文各批的版本号、统计和通过结果只适用于当时的提交。
 
-## 2026-12-16 · 默认 Maya 界面
+## 2026-12-16 · 视口显示、停靠与工具架
 
-[预览包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-viewport-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/3f3f00c270fa2ac31267391bf6f654fb1d271281) · [验收记录](docs/compatibility/2026-12-16-viewport-acceptance.md)
+[预览包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-continuity-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/commit/38778c0c8f4b0e2def5dca52dc0c58005c7edc2d) · [验收记录](docs/compatibility/2026-12-16-continuity-acceptance.md)
+
+[显示与热盒](docs/development/2026-12-16-view-continuity.md)、[停靠恢复](docs/development/2026-12-16-dock-continuity.md)、[工具架整页管理](docs/development/2026-12-16-shelf-continuity.md)见 RET-06～08。下一轮对照 655 个命令、707 个工具架可用键、25 个菜单动作、24 个视图与编辑器入口和 46 个工具与创建键。保留显示菜单与热盒的同一来源视口和原生局部视图的独立语义。
 
 公开 Windows 包只提供 `AxisMeld.exe` 入口。默认 Maya 布局与键位，原生兼容界面仅从“偏好设置 → 界面 → 显示”选择。旧文档中的手选键位和原生视图栏入口由此取代。保留所有功能与个人数据。见[启动](docs/development/2026-12-16-maya-startup.md)、[页签](docs/development/2026-12-16-dock-history.md)、[浮窗](docs/development/2026-12-16-viewport-retention.md)和[工具架](docs/development/2026-12-16-shelf-retention.md)。常规启动与重启采用 `tests/python/axismeld_interface_startup.py`，不能仅靠带工厂参数的窗口回放验收。
 

@@ -271,8 +271,8 @@ def mapping_suite():
     real_dispatch = hotbox_runtime.dispatch
     real_apply_setting = hotbox_runtime.apply_setting
 
-    def observed_dispatch(context, command):
-        result = real_dispatch(context, command)
+    def observed_dispatch(context, command, *, file_release_token=0):
+        result = real_dispatch(context, command, file_release_token=file_release_token)
         observed.append((command, result))
         return result
 
