@@ -17,6 +17,7 @@ _COMMANDS = {'#' + key: node for key, node in bar._NODES.items()
 _ALLOWED = set(_PRIMITIVES) | set(_TOOLS) | {'@' + key for key in _TARGETS} | set(_COMMANDS) | {'|'}
 _hidden = {'HIDDEN', 'SKIP_SAVE'}
 _pages = None
+_revision = None
 _problem = ''
 # Keep one removal per tab, independent of the scene's undo stack.
 _removed = {}
@@ -30,9 +31,9 @@ def path():
 
 
 def _reload():
-    global _pages, _problem
+    global _pages, _revision, _problem
     try:
-        _pages = shelf_config.load(path(), _DEFAULTS, _ALLOWED)
+        _pages, _revision = shelf_config.load_snapshot(path(), _DEFAULTS, _ALLOWED)
     except (OSError, ValueError) as error:
         # An external editor can leave a temporarily invalid file. Keep the last
         # usable tabs read-only until a complete configuration is loaded.
@@ -65,15 +66,18 @@ def _redraw(context):
 
 
 def _save(op, context, value, tab):
-    global _pages
+    global _pages, _revision
     try:
         if _problem:
             raise ValueError(_problem)
-        file = path()
-        original = shelf_config.load(file, _DEFAULTS, _ALLOWED)
-        if list(original.items()) != list(pages().items()):
-            raise ValueError(_t(context, 'File changed. Reload shelves first.', '配置已变化，请先重新加载工具架'))
-        shelf_config.save(file, value, _DEFAULTS, _ALLOWED)
+        _revision = shelf_config.save(path(), value, _DEFAULTS, _ALLOWED, expected=_revision)
+    except shelf_config.ShelfChangedError:
+        op.report({'WARNING'}, _t(context, 'File changed. Reload shelves first.', '配置已变化，请先重新加载工具架'))
+        return {'CANCELLED'}
+    except shelf_config.ShelfBusyError:
+        op.report({'WARNING'}, _t(context, 'Shelf configuration is busy or read-only. Try again later.',
+                                  '工具架配置正被占用或只读，请稍后重试'))
+        return {'CANCELLED'}
     except (OSError, ValueError) as error:
         op.report({'WARNING'}, _t(context, 'Shelf unchanged. ', '工具架未更改。') + str(error))
         return {'CANCELLED'}
@@ -472,8 +476,9 @@ def draw_items(layout, context, source):
             available, reason = menubar_runtime.available(context, kind, command, token)
             cell = row.row(align=True)
             cell.enabled = available
-            op = cell.operator('axismeld.menubar_execute', text=_label(key, context),
-                               translate=False)
+            title = _label(key, context)
+            cell.context_string_set('axismeld_help', title)
+            op = cell.operator('axismeld.menubar_execute', text=title, translate=False)
             op.kind, op.key, op.token, op.reason = kind, command, token, reason or node.get('reason', '')
             op.axismeld_shelf_index, op.axismeld_shelf_key = index, key
         else:

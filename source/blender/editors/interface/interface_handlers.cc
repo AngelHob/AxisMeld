@@ -9604,6 +9604,14 @@ static void button_activate_state(bContext *C, Button *but, HandleButtonState st
     return;
   }
 
+  /* Neighboring buttons share a region, so a region change alone misses these transitions. */
+  if ((state == BUTTON_STATE_HIGHLIGHT || data->state == BUTTON_STATE_HIGHLIGHT) &&
+      button_context_string_get(but, "axismeld_help") && data->window &&
+      screen_maya_layout(data->window))
+  {
+    WM_window_status_area_tag_redraw(data->window);
+  }
+
   /* Highlight has timers for tool-tips and auto open. */
   if (state == BUTTON_STATE_HIGHLIGHT) {
     but->flag &= ~UI_SELECT;

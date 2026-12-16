@@ -195,6 +195,14 @@ def _finish(context, parent, data, screens):
                 bpy.ops.wm.window_close('EXEC_DEFAULT', False)
 
 
+def _try_capture(context, window):
+    # A missing extension may prevent capture. Leave the restore path available.
+    try:
+        return _capture(context, window)
+    except _errors:
+        return None
+
+
 def _complete_switch():
     context = bpy.context
     windows = {w.as_pointer(): w for w in context.window_manager.windows if not w.parent}
@@ -214,6 +222,11 @@ def _complete_switch():
             # auto-save that incomplete screen over the last restorable layout.
             _live[uid]['incomplete'] = True
             print('AxisMeld: workspace switch:', error)
+        else:
+            if _state is not None and data is _state['session']:
+                # The new workspace may have an ID suffix or normalized view
+                # rotations. Compare future restores with the applied result.
+                _live[uid]['restored'] = dict(source=data, owner=token, layout=_try_capture(context, window))
     return .05 if _pending else None
 
 
@@ -228,7 +241,10 @@ def _schedule(window, workspace, data, profile, screens=()):
                 entry['profile'] = ''
     elif _builtin(workspace):
         _presets[window.as_pointer(), _builtin(workspace)] = uid
-    _live[uid] = dict(data=data, profile=profile, screens=screens, owner=window.as_pointer())
+    # Switching to another preset and back refreshes live data. Keep the
+    # originally applied layout separate so an edited layout is still detected.
+    _live.setdefault(uid, {}).update(data=data, profile=profile, screens=screens,
+                                     owner=window.as_pointer(), incomplete=False)
     _pending[window.as_pointer()] = uid, data, 0
     if not bpy.app.timers.is_registered(_complete_switch):
         bpy.app.timers.register(_complete_switch, first_interval=.02)
@@ -245,8 +261,9 @@ def _remember(context):
             print('AxisMeld: keeping the original project workspace:', error)
             return
         screens = [(w.screen.session_uid, w.screen.as_pointer()) for w in _children(context, context.window)]
-        _live[workspace.session_uid] = dict(data=data, profile=_current(workspace), screens=screens,
-                                            owner=context.window.as_pointer())
+        entry = _live.setdefault(workspace.session_uid, {})
+        entry.update(data=data, profile=entry.get('profile', ''), screens=screens,
+                     owner=context.window.as_pointer())
 
 
 def choose(context, workspace):
@@ -411,7 +428,13 @@ def _label(context, workspace):
     if profile:
         return profile
     key = _builtin(workspace)
-    if key and workspace.name.partition('.')[0] in {'Maya', 'Maya ' + key.title()}:
+    # Strip only Blender-style numeric suffixes. A user may name a project
+    # workspace "Maya.Stage", which should keep its own label.
+    name = workspace.name
+    base, dot, suffix = name.rpartition('.')
+    if dot and len(suffix) >= 3 and suffix.isascii() and suffix.isdigit():
+        name = base
+    if key and name in {'Maya', 'Maya ' + key.title()}:
         return _t(context, *PRESETS[key])
     return workspace.name
 
@@ -430,9 +453,18 @@ def _apply(context, action, target, name):
         return
     state = _read()
     if action == 'SESSION':
-        if state['session'] is None:
+        session = state['session']
+        if session is None:
             raise config.WorkspaceError('No previous layout')
-        _restore(context, state['session'], state['last'])
+        entry = _live.get(context.workspace.session_uid, {})
+        if not entry.get('incomplete') and _current(context.workspace) == state['last']:
+            expected = session
+            restored = entry.get('restored')
+            if restored and restored['source'] is session and restored['owner'] == context.window.as_pointer():
+                expected = restored['layout'] or session
+            if _try_capture(context, context.window) == expected:
+                return
+        _restore(context, session, state['last'])
         return
     if action in {'OPEN', 'RESET'}:
         if action == 'OPEN':

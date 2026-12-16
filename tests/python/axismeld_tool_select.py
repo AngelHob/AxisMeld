@@ -16,6 +16,7 @@ def launch():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--blender', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--lasso', action='store_true', help='Exercise lasso selection and its transform fallback')
     args = parser.parse_args()
     if sys.platform != 'win32':
         parser.error('A private Windows desktop is required')
@@ -35,6 +36,8 @@ def launch():
     with tempfile.TemporaryDirectory(prefix='tool-select-', dir=output) as temp:
         env = isolated_environment(temp)
         env['AXISMELD_TEST_ARTIFACTS'] = str(output)
+        if args.lasso:
+            command.extend(['--', '--lasso'])
         result = run_private(command, env, log, timeout=180)
     with binary.open('rb') as stream:
         result['binarySha256'] = hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -146,7 +149,7 @@ def point(win, x, y):
         return r.x + round(p.x), r.y + round(p.y)
 
 
-def drag(win, start, end, label, *, button='LEFTMOUSE', **mods):
+def drag(win, start, end, label, *, button='LEFTMOUSE', lasso=False, cancel=False, **mods):
     x, y = start
     held = [('LEFT_' + k.upper(), k) for k in ('shift', 'ctrl', 'alt') if mods.get(k)]
     for event, _ in held:
@@ -156,13 +159,19 @@ def drag(win, start, end, label, *, button='LEFTMOUSE', **mods):
     yield from wait(3)
     win.event_simulate(type=button, value='PRESS', x=x, y=y, **mods)
     yield from wait(3)
-    for i in range(1, 6):
-        x = round(start[0] + (end[0] - start[0]) * i / 5)
-        y = round(start[1] + (end[1] - start[1]) * i / 5)
+    if lasso:
+        # Exceed the drag threshold before tracing all four corners. The initial
+        # PRESS alone is not necessarily recorded in Blender's lasso polyline.
+        path = ((x, y + 16), start, (end[0], y), end, (x, end[1]), (x, y - 1))
+    else:
+        path = [(round(x + (end[0] - x) * i / 5), round(y + (end[1] - y) * i / 5)) for i in range(1, 6)]
+    for x, y in path:
         win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y, **mods)
         yield from wait(2)
     if label:
         snap(win, label + '-drag')
+    if cancel:
+        yield from key(win, (x, y), 'ESC', **mods)
     win.event_simulate(type=button, value='RELEASE', x=x, y=y, **mods)
     for event, name in reversed(held):
         mods[name] = False
@@ -361,6 +370,10 @@ def native_interface(win):
     assert C.preferences.view.use_axismeld_blender_ui
     assert C.window_manager.keyconfigs.active.name == 'Blender'
     assert not win.workspace.get('axismeld_maya_layout')
+
+
+def native_box(win):
+    yield from native_interface(win)
     yield from set_tool(win, 'builtin.select_box')
     both = ('Cube', 'Other')
     yield from rectangle(win, 'native-shift', 'select_box', both, both, shift=True)
@@ -390,15 +403,98 @@ def preferences(win):
     yield from rectangle(win, 'user-mode', 'move', expected=(), shift=True)
 
 
+def lasso_cases(win):
+    # Enter the active tool via the actual Q + LMB east stroke, then keep it
+    # selected as the auxiliary tool while switching transform tools.
+    x, y = point(win, 0, 0)
+    for event, value, offset in (('MOUSEMOVE', 'NOTHING', 0), ('Q', 'PRESS', 0),
+                                 ('LEFTMOUSE', 'PRESS', 0), ('MOUSEMOVE', 'NOTHING', 120),
+                                 ('LEFTMOUSE', 'RELEASE', 120), ('Q', 'RELEASE', 120)):
+        win.event_simulate(type=event, value=value, x=x + offset, y=y)
+        yield from wait(5)
+    check('q-lasso', state(win)['id'] == 'builtin.select_lasso' and not win.modal_operators)
+    both = ('Cube', 'Other')
+    left, right = ('Cube',), ('Other',)
+
+    def gesture(name, initial, expected, **options):
+        yield from select(win, *initial)
+        before = state(win)
+        yield from drag(win, point(win, 4.6, 1.6), point(win, 1.4, -1.6), None, lasso=True, **options)
+        after = state(win)
+        check(name, after == dict(before, selected=list(expected)), before=before, after=after)
+
+    yield from gesture('plain', left, right)
+    yield from gesture('shift-on', left, both, shift=True)
+    yield from gesture('shift-off', both, left, shift=True)
+    yield from gesture('ctrl', both, left, ctrl=True)
+    yield from gesture('add', left, both, ctrl=True, shift=True)
+    yield from gesture('add-existing', both, both, ctrl=True, shift=True)
+    yield from gesture('cancel', left, left, cancel=True)
+    with override(win, 'WINDOW'):
+        C.workspace.tools.from_space_view3d_mode('OBJECT').operator_properties('view3d.select_lasso').mode = 'AND'
+    yield from gesture('intersect', left, ())
+    with override(win, 'WINDOW'):
+        C.workspace.tools.from_space_view3d_mode('OBJECT').operator_properties('view3d.select_lasso').mode = 'SET'
+    for event, tool in (('W', 'move'), ('E', 'rotate'), ('R', 'scale')):
+        yield from key(win, point(win, 0, 3), event)
+        if event == 'W':
+            yield from set_tool(win, 'builtin.select_lasso', fallback=True)
+        assert state(win)['id'] == 'builtin.' + tool and state(win)['fallback'] == 'builtin.select_lasso'
+        yield from gesture(tool + '-toggle', both, left, shift=True)
+        yield from gesture(tool + '-add', left, both, ctrl=True, shift=True)
+
+    yield from select(win, *left)
+    with override(win, 'WINDOW'):
+        assert bpy.ops.ed.undo_push(message='Before lasso selection') == {'FINISHED'}
+    yield from gesture('history', left, both, ctrl=True, shift=True)
+    yield from key(win, point(win, 0, 3), 'Z', ctrl=True)
+    check('undo', state(win)['selected'] == list(left))
+    yield from key(win, point(win, 0, 3), 'Y', ctrl=True)
+    check('redo', state(win)['selected'] == list(both))
+
+    yield from select(win, *left)
+    with override(win, 'WINDOW'):
+        C.space_data.shading.show_xray = True
+        assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+        bpy.ops.mesh.select_all(action='SELECT')
+    yield from wait()
+    yield from set_tool(win, 'builtin.select_lasso')
+    for name, options, count in (('mesh-toggle', dict(shift=True), 4), ('mesh-add', dict(shift=True, ctrl=True), 8)):
+        yield from drag(win, point(win, -4.6, 1.6), point(win, -3.5, -1.6), name, lasso=True, **options)
+        with override(win, 'WINDOW'):
+            mesh = bmesh.from_edit_mesh(C.edit_object.data)
+            selected = [list(v.co) for v in mesh.verts if v.select]
+            check(name, len(mesh.verts) == 8 and len(selected) == count and
+                  (count == 8 or all(co[0] == 1 for co in selected)), selected=selected)
+    with override(win, 'WINDOW'):
+        C.space_data.shading.show_xray = False
+        assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
+    yield from wait()
+    yield from set_tool(win, 'builtin.select_lasso')
+    km = C.window_manager.keyconfigs.user.keymaps['3D View Tool: Select Lasso']
+    item = next(i for i in km.keymap_items if i.idname == 'view3d.select_lasso' and i.shift and not i.ctrl)
+    item.properties.mode = 'AND'
+    C.window_manager.keyconfigs.update()
+    yield from wait()
+    yield from gesture('user-mode', left, (), shift=True)
+    yield from native_interface(win)
+    yield from set_tool(win, 'builtin.select_lasso')
+    yield from gesture('native-shift', both, both, shift=True)
+    yield from gesture('native-intersect', left, (), ctrl=True, shift=True)
+
+
 def suite():
     win = C.window
     yield from start(win)
+    if '--lasso' in sys.argv:
+        yield from lasso_cases(win)
+        return
     yield from object_cases(win)
     yield from handle_cases(win)
     yield from mesh_cases(win)
     yield from other_tools(win)
     yield from preferences(win)
-    yield from native_interface(win)
+    yield from native_box(win)
 
 
 steps = suite()

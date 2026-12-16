@@ -88,6 +88,13 @@ class InstalledInputTest(unittest.TestCase):
         self.assertEqual(hotbox[1], {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'})
         self.assertEqual(hotbox[2]['items'][0][0], 'axismeld.command')
         self.assertEqual(hotbox[2]['items'][0][2]['properties'], [('command', 'hotbox.open')])
+        drag_operators = {
+            '3D View Tool: Select Box': 'view3d.select_box',
+            '3D View Tool: Select Box (fallback)': 'view3d.select_box',
+            '3D View Tool: Select Lasso': 'view3d.select_lasso',
+            '3D View Tool: Select Lasso (fallback)': 'view3d.select_lasso',
+        }
+        self.assertTrue(drag_operators.keys() <= generated_by_name.keys())
         for before in base:
             after = generated_by_name[before[0]]
             if before[0] == 'Generic Gizmo Maybe Drag':
@@ -113,7 +120,7 @@ class InstalledInputTest(unittest.TestCase):
                 # their exact fallback; mode-scoped shortcuts preserve other contexts.
                 native_expected = [item for item in content['items']
                                    if name == 'Pose' or not any(overlaps(item[1], event) for event in owned)]
-                if name in {'3D View Tool: Select Box', '3D View Tool: Select Box (fallback)'}:
+                if name in drag_operators:
                     # Compare all four real drag events in order. Only the two Maya
                     # modifier modes may differ from Industry Compatible.
                     drag = {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG'}
@@ -122,9 +129,9 @@ class InstalledInputTest(unittest.TestCase):
                             (3, {'shift': True, 'ctrl': True}, 'AND', 'ADD')):
                         event = dict(drag, **modifiers)
                         self.assertEqual(native_expected[index], (
-                            'view3d.select_box', event, {'properties': [('mode', old)]}), name)
+                            drag_operators[name], event, {'properties': [('mode', old)]}), name)
                         native_expected[index] = (
-                            'view3d.select_box', event, {'properties': [('mode', new)]})
+                            drag_operators[name], event, {'properties': [('mode', new)]})
                 native_actual = [item for item in after[2]['items']
                                  if not item[0].startswith('axismeld.')]
                 self.assertEqual(native_actual, native_expected, name)

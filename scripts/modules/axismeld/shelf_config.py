@@ -1,17 +1,28 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Ordered Maya shelf tabs containing only registered action identifiers."""
+import hashlib
 import json
 import os
 from pathlib import Path
 import tempfile
 import unicodedata
 
+from _bpy_internal.filesystem.locking import mutex_lock_and_open
+
 
 MAX_TABS = 32
 MAX_ITEMS = 160
 MAX_NAME = 64
 MAX_BYTES = 1024 * 1024
+
+
+class ShelfChangedError(ValueError):
+    """The on-disk profile no longer matches the shelf that was edited."""
+
+
+class ShelfBusyError(OSError):
+    """Another writer owns the lock or it cannot be created."""
 
 
 def _unique_object(pairs):
@@ -64,12 +75,17 @@ def _read(path, defaults, allowed):
     return _validate(document['shelves'], defaults, allowed), data
 
 
+def load_snapshot(path, defaults, allowed):
+    """Return ordered tabs and a revision, distinguishing defaults from a missing file."""
+    shelves, raw = _read(Path(path), defaults, allowed)
+    if raw is None:
+        return _validate(defaults, defaults, allowed), None
+    return shelves, hashlib.sha256(raw).digest()
+
+
 def load(path, defaults, allowed):
     """Return independent ordered tabs. Missing profiles use defaults without writing anything."""
-    shelves, _ = _read(Path(path), defaults, allowed)
-    if shelves is None:
-        return _validate(defaults, defaults, allowed)
-    return shelves
+    return load_snapshot(path, defaults, allowed)[0]
 
 
 def _atomic_write(path, data):
@@ -88,20 +104,38 @@ def _atomic_write(path, data):
             temporary.unlink(missing_ok=True)
 
 
-def save(path, shelves, defaults, allowed):
-    """Validate both snapshots before replacing either file. Do not rotate a no-op save."""
+def save(path, shelves, defaults, allowed, *, expected=...):
+    """Check the caller's revision under the write lock and return the saved revision.
+    Pass None when the file was missing. Omit expected for explicit, unconditional saves.
+    """
     path = Path(path)
     value = _validate(shelves, defaults, allowed)
     data = (json.dumps({'schema_version': 1, 'shelves': value}, ensure_ascii=False, indent=2) + '\n').encode()
     if len(data) > MAX_BYTES:
         raise ValueError('Shelf configuration exceeds 1 MiB')
-    previous, raw = _read(path, defaults, allowed)
-    if previous is not None and list(previous.items()) == list(value.items()):
-        return
     path.parent.mkdir(parents=True, exist_ok=True)
-    if raw is not None:
-        _atomic_write(path.with_name(path.name + '.bak'), raw)
-    _atomic_write(path, data)
+    # Lock a persistent sibling. Replacing the profile must not drop the lock.
+    lock, release = mutex_lock_and_open(path.with_name(path.name + '.lock'), 'ab')
+    if lock is None:
+        raise ShelfBusyError('Shelf configuration is busy or read-only')
+    try:
+        previous, raw = _read(path, defaults, allowed)
+        revision = hashlib.sha256(raw).digest() if raw is not None else None
+        if expected is not ... and revision != expected:
+            raise ShelfChangedError('File changed. Reload shelves first.')
+        if previous is not None and list(previous.items()) == list(value.items()):
+            return revision
+        if raw is not None:
+            backup = path.with_name(path.name + '.bak')
+            # Do not rotate a valid backup when the primary file is read-only.
+            for target in (path, backup):
+                if target.exists() and not target.stat().st_mode & 0o222:
+                    raise PermissionError('Read-only shelf configuration')
+            _atomic_write(backup, raw)
+        _atomic_write(path, data)
+        return hashlib.sha256(data).digest()
+    finally:
+        release(lock)
 
 
 def position_tab(shelves, tab, index):

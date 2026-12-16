@@ -14,7 +14,7 @@
     "generated_maps": 282,
     "protected_maps_checked": 185,
     "inherited_items": 563,
-    "removed_items": 58,
+    "removed_items": 62,
     "owned_auxiliary_items": 7
   },
   "bindings": [
@@ -13222,7 +13222,7 @@
         "properties": [
           [
             "mode",
-            "ADD"
+            "XOR"
           ]
         ]
       },
@@ -13269,7 +13269,7 @@
         "properties": [
           [
             "mode",
-            "AND"
+            "ADD"
           ]
         ]
       },
@@ -13307,7 +13307,7 @@
         "properties": [
           [
             "mode",
-            "ADD"
+            "XOR"
           ]
         ]
       },
@@ -13354,7 +13354,7 @@
         "properties": [
           [
             "mode",
-            "AND"
+            "ADD"
           ]
         ]
       },
@@ -20333,6 +20333,116 @@
         "region_type": "WINDOW"
       },
       "operator": "view3d.select_box",
+      "event": {
+        "type": "LEFTMOUSE",
+        "value": "CLICK_DRAG",
+        "shift": true,
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "mode",
+            "AND"
+          ]
+        ]
+      },
+      "ownership": {
+        "commands": [],
+        "reserved": [],
+        "meaning": "Physical ownership candidates; not command equivalence or GUI acceptance"
+      },
+      "status": "removed_by_current_preset_review_if_needed"
+    },
+    {
+      "map": "3D View Tool: Select Lasso",
+      "context": {
+        "space_type": "VIEW_3D",
+        "region_type": "WINDOW"
+      },
+      "operator": "view3d.select_lasso",
+      "event": {
+        "type": "LEFTMOUSE",
+        "value": "CLICK_DRAG",
+        "shift": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "mode",
+            "ADD"
+          ]
+        ]
+      },
+      "ownership": {
+        "commands": [],
+        "reserved": [],
+        "meaning": "Physical ownership candidates; not command equivalence or GUI acceptance"
+      },
+      "status": "removed_by_current_preset_review_if_needed"
+    },
+    {
+      "map": "3D View Tool: Select Lasso",
+      "context": {
+        "space_type": "VIEW_3D",
+        "region_type": "WINDOW"
+      },
+      "operator": "view3d.select_lasso",
+      "event": {
+        "type": "LEFTMOUSE",
+        "value": "CLICK_DRAG",
+        "shift": true,
+        "ctrl": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "mode",
+            "AND"
+          ]
+        ]
+      },
+      "ownership": {
+        "commands": [],
+        "reserved": [],
+        "meaning": "Physical ownership candidates; not command equivalence or GUI acceptance"
+      },
+      "status": "removed_by_current_preset_review_if_needed"
+    },
+    {
+      "map": "3D View Tool: Select Lasso (fallback)",
+      "context": {
+        "space_type": "VIEW_3D",
+        "region_type": "WINDOW"
+      },
+      "operator": "view3d.select_lasso",
+      "event": {
+        "type": "LEFTMOUSE",
+        "value": "CLICK_DRAG",
+        "shift": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "mode",
+            "ADD"
+          ]
+        ]
+      },
+      "ownership": {
+        "commands": [],
+        "reserved": [],
+        "meaning": "Physical ownership candidates; not command equivalence or GUI acceptance"
+      },
+      "status": "removed_by_current_preset_review_if_needed"
+    },
+    {
+      "map": "3D View Tool: Select Lasso (fallback)",
+      "context": {
+        "space_type": "VIEW_3D",
+        "region_type": "WINDOW"
+      },
+      "operator": "view3d.select_lasso",
       "event": {
         "type": "LEFTMOUSE",
         "value": "CLICK_DRAG",

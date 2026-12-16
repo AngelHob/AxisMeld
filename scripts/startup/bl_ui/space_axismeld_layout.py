@@ -228,6 +228,8 @@ class AXISMELD_OT_open_editor(Operator):
 
 def _editor(layout, context, key, *, icon_only=False, index=-1):
     en, zh, icon = _TARGETS[key]
+    if index >= 0:
+        layout.context_string_set('axismeld_help', _t(context, en, zh))
     op = layout.operator('axismeld.open_editor', text='' if icon_only else _t(context, en, zh),
                          icon=icon, translate=False)
     op.editor, op.axismeld_shelf_index, op.axismeld_shelf_key = key, index, '@' + key
@@ -510,9 +512,14 @@ def _button(layout, context, source, key, *, index=-1):
             with _view(source):
                 cell.enabled = _op(key).poll()
         icon = {'icon': _PRIMITIVES[key][2]}
+    primary = context.region.type == 'TOOLS' and key in _toolbox_primary
+    title = _t(context, *(_TOOLS.get(key) or _PRIMITIVES[key])[:2])
+    if primary:
+        title += _t(context, ' · Double-click for Tool Settings', ' · 双击显示工具设置')
+    cell.context_string_set('axismeld_help', title)
     op = cell.operator('axismeld.shelf_action', text='', depress=depressed, **icon)
     op.key, op.axismeld_shelf_key, op.axismeld_shelf_index = key, key, index
-    op.axismeld_toolbox_button = context.region.type == 'TOOLS' and key in _toolbox_primary
+    op.axismeld_toolbox_button = primary
 
 
 def _recent_button(layout, context, source):
@@ -524,6 +531,8 @@ def _recent_button(layout, context, source):
         cell.operator('axismeld.shelf_action', text='', icon='TIME').key = 'recent_empty'
         return
     active = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
+    cell.context_string_set('axismeld_help', _t(context, 'Recent Tool', '最近工具') + ' · ' +
+                            bpy.app.translations.pgettext_iface(item.label))
     op = cell.operator('axismeld.shelf_action', text='',
                        icon_value=ToolSelectPanelHelper._icon_value_from_icon_handle(item.icon),
                        depress=active is not None and active.idname == item.idname)
@@ -578,6 +587,7 @@ _STATUS_BUTTONS = (
     (('shader', *_TARGETS['ShaderNodeTree'][:2]), ('view_render', 'View Render', '查看渲染结果'),
      ('render', 'Render', '渲染')),
 )
+_STATUS_LABELS = {key: (en, zh) for group in _STATUS_BUTTONS for key, en, zh in group}
 _STATUS_KEYS = {key: index for index, group in enumerate(_STATUS_BUTTONS) for key, _, _ in group}
 # Selection and transform already live in the toolbox and view header. Keep their
 # shortcuts available to custom layouts, including those saved with the full row.
@@ -705,6 +715,7 @@ def _status_group(row, context, index, visible):
     handle = row.row(align=True)
     handle.ui_units_x = 0.85
     handle.context_string_set('axismeld_status_group', str(index))
+    handle.context_string_set('axismeld_help', _t(context, *_STATUS_GROUPS[index]))
     op = handle.operator('axismeld.status_group', text='', icon='TRIA_RIGHT' if closed else 'TRIA_DOWN')
     op.index = index
     return not closed
@@ -762,6 +773,7 @@ def _status(layout, context):
     choose.ui_units_x = 5.2
     if style != 'BLENDER':
         label = _t(context, label, _SETS_ZH.get(style, '建模'))
+    choose.context_string_set('axismeld_help', _t(context, 'Menu Set', '菜单集'))
     choose.menu('AXISMELD_MT_menu_set', text=label, translate=False)
     row = layout.row(align=True)
     row.scale_x = row.scale_y = 1.1
@@ -775,15 +787,20 @@ def _status(layout, context):
     settings = context.tool_settings
     if _status_group(row, context, 0, visible):
         if 'new' not in hidden:
+            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['new']))
             row.operator('wm.read_homefile', text='', icon='FILE_NEW')
         if 'open' not in hidden:
+            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['open']))
             row.operator('wm.open_mainfile', text='', icon='FILE_FOLDER')
         if 'save' not in hidden:
+            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['save']))
             row.operator('wm.save_mainfile' if bpy.data.is_saved else 'wm.save_as_mainfile', text='', icon='FILE_TICK')
     if _status_group(row, context, 1, visible):
         if 'undo' not in hidden:
+            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['undo']))
             row.operator('ed.undo', text='', icon='LOOP_BACK')
         if 'redo' not in hidden:
+            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['redo']))
             row.operator('ed.redo', text='', icon='LOOP_FORWARDS')
     if _status_group(row, context, 2, visible):
         source = _source(context)
@@ -793,29 +810,38 @@ def _status(layout, context):
         if context.mode == 'EDIT_MESH':
             for index, (key, icon) in enumerate((('vertex', 'VERTEXSEL'), ('edge', 'EDGESEL'), ('face', 'FACESEL'))):
                 if key not in hidden:
+                    row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS[key]))
                     row.prop(settings, 'mesh_select_mode', text='', index=index, icon=icon)
     if _status_group(row, context, 3, visible):
         if 'use_snap' not in hidden:
+            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['use_snap']))
             row.prop(settings, 'use_snap', text='')
         snaps = row.row(align=True)
         omitted = [key for key, _, _ in _STATUS_BUTTONS[3][1:] if key in hidden]
         if omitted:
             snaps.context_string_set('axismeld_hidden_snap', ' '.join(omitted))
+        snaps.context_string_set('axismeld_help', _t(context, 'Snap to', '捕捉到'))
         snaps.prop(settings, 'snap_elements', expand=True, icon_only=True)
     if _status_group(row, context, 4, visible):
         if 'pivot' not in hidden:
+            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['pivot']))
             row.prop(settings, 'transform_pivot_point', text='', icon_only=True)
         if 'orientation' not in hidden:
+            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['orientation']))
             row.prop(context.scene.transform_orientation_slots[0], 'type', text='')
         if 'proportional' not in hidden:
+            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['proportional']))
             row.prop(settings, 'use_proportional_edit_objects' if context.mode == 'OBJECT' else 'use_proportional_edit',
                      text='', icon='PROP_ON')
     if _status_group(row, context, 5, visible):
         if 'shader' not in hidden:
+            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['shader']))
             _editor(row, context, 'ShaderNodeTree', icon_only=True)
         if 'view_render' not in hidden:
+            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['view_render']))
             row.operator('render.view_show', text='', icon='RENDER_RESULT')
         if 'render' not in hidden:
+            row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['render']))
             row.operator('render.render', text='', icon='RENDER_STILL')
 
 
@@ -903,6 +929,32 @@ class AXISMELD_OT_status_search(Operator):
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
 
+def _active_tool_help(context):
+    """Describe only tools with a known viewport gesture. Never create a tool during redraw."""
+    tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
+    if not tool:
+        return ''
+    key = tool.idname.removeprefix('builtin.')
+    if key not in _TOOLS:
+        return ''
+    title = _t(context, *_TOOLS[key][:2])
+    if context.region.width < 900 * context.preferences.system.ui_scale:
+        return title
+    if key == 'select_box':
+        return _t(context, 'Select · Drag to box select', '选择 · 拖动框选')
+    if key in {'move', 'rotate', 'scale', 'transform'}:
+        if context.tool_settings.workspace_tool_type == 'FALLBACK':
+            drag = tool.idname_fallback
+            if drag == 'builtin.select_box':
+                return title + _t(context, ' · Drag to box select', ' · 空白处拖动框选')
+            if drag == 'builtin.select_lasso':
+                return title + _t(context, ' · Drag to lasso select', ' · 空白处拖动套索选择')
+            if drag == 'builtin.select_circle':
+                return title + _t(context, ' · Drag to paint select', ' · 空白处拖动绘制选择')
+        return title + _t(context, ' · Drag a handle', ' · 拖动手柄')
+    return title
+
+
 def draw_statusbar(layout, context):
     if not is_maya(context):
         return
@@ -912,6 +964,7 @@ def draw_statusbar(layout, context):
                  translate=False)
     _editor(row, context, 'INFO', icon_only=True)
     layout.separator(type='LINE')
+    layout.context_string_set('axismeld_active_tool', _active_tool_help(context))
 
 
 _hooks = []

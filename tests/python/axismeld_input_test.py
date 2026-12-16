@@ -167,22 +167,29 @@ class ProfilesTest(unittest.TestCase):
 
 
 class KeymapTest(unittest.TestCase):
-    def test_box_drag_defaults_are_local_to_the_viewport_selection_tools(self):
+    def test_drag_defaults_are_local_to_the_viewport_selection_tools(self):
+        for tool, operator in (('Select Box', 'view3d.select_box'), ('Select Lasso', 'view3d.select_lasso')):
+            with self.subTest(tool=tool):
+                self.check_drag_defaults('3D View Tool: ' + tool, operator)
+
+    def check_drag_defaults(self, name, operator):
         drag = {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG'}
+        other = 'view3d.select_lasso' if operator == 'view3d.select_box' else 'view3d.select_box'
         items = [
-            ('view3d.select_box', drag, None),
-            ('view3d.select_box', dict(drag, shift=True), {'properties': [('mode', 'ADD')]}),
-            ('view3d.select_box', dict(drag, ctrl=True), {'properties': [('mode', 'SUB')]}),
-            ('view3d.select_box', dict(drag, ctrl=True, shift=True), {'properties': [('mode', 'AND')]}),
-            ('view3d.select_box', dict(drag, shift=True), {'properties': [('mode', 'AND')]}),
-            ('view3d.select_box', dict(drag, alt=True, shift=True), {'properties': [('mode', 'ADD')]}),
-            ('view3d.select_lasso', dict(drag, shift=True), {'properties': [('mode', 'ADD')]}),
+            (operator, drag, None),
+            (operator, dict(drag, shift=True), {'properties': [('mode', 'ADD')]}),
+            (operator, dict(drag, ctrl=True), {'properties': [('mode', 'SUB')]}),
+            (operator, dict(drag, ctrl=True, shift=True), {'properties': [('mode', 'AND')]}),
+            (operator, dict(drag, shift=True), {'properties': [('mode', 'AND')]}),
+            (operator, dict(drag, alt=True, shift=True), {'properties': [('mode', 'ADD')]}),
+            (operator, dict(drag, shift=True), {'properties': [('mode', 'ADD'), ('wait_for_input', False)]}),
+            (other, dict(drag, shift=True), {'properties': [('mode', 'ADD')]}),
         ]
-        base = [(name, {'space_type': 'VIEW_3D'}, {'items': copy.deepcopy(items)})
-                for name in ('3D View Tool: Select Box', '3D View Tool: Select Box (fallback)',
-                             '3D View Tool: Select Lasso')]
+        base = [(entry, {'space_type': 'VIEW_3D'}, {'items': copy.deepcopy(items)})
+                for entry in (name, name + ' (fallback)', '3D View Tool: Select Circle', name + ' Custom')]
         base.append((base[0][0], {'space_type': 'IMAGE_EDITOR'}, {'items': copy.deepcopy(items)}))
         base.append((base[0][0], {'space_type': 'VIEW_3D', 'region_type': 'UI'}, {'items': copy.deepcopy(items)}))
+        base.append((name, {'space_type': 'VIEW_3D', 'modal': True}, {'items': copy.deepcopy(items)}))
         data = generate_keymaps(base, baseline_bindings())
         for _, _, content in data[:2]:
             expected = copy.deepcopy(items)

@@ -3,12 +3,15 @@
 """Offline shelf persistence and insertion tests. No bpy or user profile."""
 import json
 from pathlib import Path
+import stat
+import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/modules'))
+MODULES = Path(__file__).resolve().parents[2] / 'scripts/modules'
+sys.path.insert(0, str(MODULES))
 from axismeld import shelf_config as config
 
 
@@ -90,6 +93,74 @@ class ShelfConfigTest(unittest.TestCase):
                 self.assertEqual(self.path.read_bytes(), invalid)
                 self.assertEqual(self.backup.read_bytes(), backup)
 
+    def test_compare_against_snapshot_inside_write_lock(self):
+        # A previously accepted write must survive a later save from a stale window.
+        _, missing = config.load_snapshot(self.path, self.defaults, self.allowed)
+        self.assertFalse(self.path.parent.exists())
+        first = config.save(self.path, self.defaults, self.defaults, self.allowed, expected=missing)
+        self.assertIsNotNone(first)
+        with self.assertRaises(config.ShelfChangedError):
+            config.save(self.path, self.defaults, self.defaults, self.allowed, expected=missing)
+        self.assertFalse(self.backup.exists())
+        tabs, revision = config.load_snapshot(self.path, self.defaults, self.allowed)
+        self.assertEqual(revision, first)
+        external = dict(reversed(list(tabs.items())))
+        latest = config.save(self.path, external, self.defaults, self.allowed, expected=revision)
+        self.assertNotEqual(latest, first)
+        saved = self.path.read_bytes(), self.backup.read_bytes()
+        with self.assertRaises(config.ShelfChangedError):
+            config.save(self.path, {**tabs, 'New': ['move']}, self.defaults, self.allowed, expected=revision)
+        self.assertEqual((self.path.read_bytes(), self.backup.read_bytes()), saved)
+        self.assertEqual(config.save(self.path, external, self.defaults, self.allowed, expected=latest), latest)
+        self.assertEqual((self.path.read_bytes(), self.backup.read_bytes()), saved)
+        self.path.unlink()
+        with self.assertRaises(config.ShelfChangedError):
+            config.save(self.path, external, self.defaults, self.allowed, expected=latest)
+        self.assertFalse(self.path.exists())
+        self.assertEqual(self.backup.read_bytes(), saved[1])
+
+    def test_other_writer_releases_lock_without_changing_shelves(self):
+        self.save(self.defaults)
+        self.save({**self.defaults, 'Other': ['move']})
+        snapshot = self.path.read_bytes(), self.backup.read_bytes()
+        lock, release = config.mutex_lock_and_open(self.path.with_name('shelves.json.lock'), 'ab')
+        self.assertIsNotNone(lock)
+        try:
+            subprocess.run([sys.executable, '-B', '-I', '-c', """
+import sys
+sys.path.insert(0, sys.argv[1])
+from axismeld import shelf_config as config
+defaults = {'Custom': []}
+allowed = {'move', 'knife', '|', '@UV'}
+shelves, revision = config.load_snapshot(sys.argv[2], defaults, allowed)
+shelves['Another'] = ['move']
+try:
+    config.save(sys.argv[2], shelves, defaults, allowed, expected=revision)
+except config.ShelfBusyError:
+    pass
+else:
+    raise AssertionError('Another process holds the lock')
+""", str(MODULES), str(self.path)], check=True, timeout=30)
+            self.assertEqual((self.path.read_bytes(), self.backup.read_bytes()), snapshot)
+        finally:
+            release(lock)
+        self.save(self.defaults)
+        self.assertEqual(self.load(), self.defaults)
+        self.assertEqual(self.backup.read_bytes(), snapshot[0])
+
+    def test_read_only_backup_or_primary_prevents_partial_update(self):
+        self.save(self.defaults)
+        self.save({**self.defaults, 'Other': ['rotate']})
+        snapshot = self.path.read_bytes(), self.backup.read_bytes()
+        for target in (self.path, self.backup):
+            target.chmod(stat.S_IREAD)
+            try:
+                with self.assertRaises(PermissionError):
+                    self.save(self.defaults)
+                self.assertEqual((self.path.read_bytes(), self.backup.read_bytes()), snapshot)
+            finally:
+                target.chmod(stat.S_IWRITE | stat.S_IREAD)
+
     def test_interrupted_replace_preserves_primary_and_cleans_staging(self):
         self.save(self.defaults)
         before = self.path.read_bytes()
@@ -104,7 +175,10 @@ class ShelfConfigTest(unittest.TestCase):
             self.save({**self.defaults, 'Modeling': ['rotate']})
         self.assertEqual(self.path.read_bytes(), before)
         self.assertEqual(self.load(), self.defaults)
-        self.assertEqual(set(self.path.parent.iterdir()), {self.path, self.backup})
+        self.assertEqual(set(self.path.parent.iterdir()), {
+            self.path, self.backup, self.path.with_name('shelves.json.lock')})
+        self.save({**self.defaults, 'Modeling': ['rotate']})
+        self.assertEqual(self.load()['Modeling'], ['rotate'])
 
     def test_insert_copy_move_and_same_tab_original_indices(self):
         tabs = self.defaults

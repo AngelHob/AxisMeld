@@ -190,28 +190,39 @@ def draw_buttons(layout, context):
     shading = view.shading
     row = layout.row(align=True)
     row.operator_context = 'INVOKE_REGION_WIN'
+    row.context_string_set('axismeld_help', _t(context, 'Camera View', '相机视图'))
     row.operator('view3d.view_camera', text='', icon='VIEW_CAMERA',
                  depress=view.region_3d.view_perspective == 'CAMERA')
+    row.context_string_set('axismeld_help', _t(context, 'Toggle Perspective / Orthographic', '切换透视和正交视图'))
     row.operator('view3d.view_persportho', text='', icon='VIEW_ORTHO',
                  depress=view.region_3d.view_perspective == 'ORTHO')
     row.separator(type='LINE', factor=1.6)
+    row.context_string_set('axismeld_help', _t(context, 'Grid', '栅格'))
     row.prop(overlay, viewport_grid_property(view), text='', icon='GRID')
+    row.context_string_set('axismeld_help', _t(context, 'Overlays', '叠加层'))
     row.prop(overlay, 'show_overlays', text='', icon='OVERLAY')
+    row.context_string_set('axismeld_help', _t(context, 'Show Manipulators', '显示操纵器'))
     row.prop(view, 'show_gizmo', text='', icon='GIZMO')
     row.separator(type='LINE', factor=1.6)
+    row.context_string_set('axismeld_help', _t(context, 'Viewport Shading', '视图着色'))
     row.prop(shading, 'type', text='', expand=True)
     xray = row.row(align=True)
     xray.active = context.mode in {'EDIT_MESH', 'POSE'} or shading.type in {'WIREFRAME', 'SOLID'}
+    xray.context_string_set('axismeld_help', _t(context, 'X-Ray', '透视显示'))
     _toggle_xray_operator(xray, context, text='')
+    row.context_string_set('axismeld_help', _t(context, 'Wireframe on Shaded', '着色时显示线框'))
     row.prop(overlay, 'show_wireframes', text='', icon='MOD_WIREFRAME')
     row.separator(type='LINE', factor=1.6)
+    row.context_string_set('axismeld_help', _t(context, 'Isolate Select', '独立显示'))
     isolate(row, context, icon_only=True)
     row.separator(type='LINE', factor=1.6)
     obj = context.active_object
     mode = obj.mode if obj else 'OBJECT'
     icon = bpy.types.Object.bl_rna.properties['mode'].enum_items[mode].icon
+    row.context_string_set('axismeld_help', _t(context, 'Interaction Mode', '交互模式'))
     row.operator_menu_enum('object.mode_set', 'mode', text='', icon=icon)
     # The native template dispatches mesh.select_mode with Ctrl/Shift and includes paint masks.
+    row.context_string_set('axismeld_help', '')
     row.template_header_3D_mode()
     # Use the header's own layout so orientation names, mixed snapping and falloff
     # retain their native widths, popovers and mode-specific availability.

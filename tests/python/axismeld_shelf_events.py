@@ -116,6 +116,27 @@ def check_retention(shelf, tab):
     original = file.read_bytes()
     previous = backup.read_bytes()
     good = list(shelf.pages().items())
+
+    # A rejected restore must leave the undo record and both files intact.
+    from _bpy_internal.filesystem.locking import mutex_lock_and_open
+    lock, release = mutex_lock_and_open(file.with_name(file.name + '.lock'), 'ab')
+    assert lock is not None
+    try:
+        assert edit(action='restore') == cancelled
+        assert shelf.active(C) == tab and list(shelf.pages().items()) == good
+        assert (file.read_bytes(), backup.read_bytes()) == (original, previous)
+    finally:
+        release(lock)
+    # A third-party editor may have saved the same buttons with different formatting.
+    file.write_bytes(original + b' ')
+    assert edit(action='restore') == cancelled
+    assert (file.read_bytes(), backup.read_bytes()) == (original + b' ', previous)
+    file.write_bytes(original)
+    assert edit(action='restore') == ok and shelf.pages()[tab] == entries
+    assert edit(action='remove', index=3, expected='rotate') == ok
+    assert (file.read_bytes(), backup.read_bytes()) == (original, previous)
+    print('SHELF_BUSY_RETRY_PASS', flush=True)
+
     file.write_bytes(b'{"schema_version":1,')
     assert edit(action='reload') == cancelled
     yield from wait()

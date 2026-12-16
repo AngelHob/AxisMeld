@@ -334,6 +334,33 @@ void uiTemplateInputStatus(Layout *layout, bContext *C)
     return;
   }
 
+  /* Only the AxisMeld status layout supplies this key. Read the currently highlighted
+   * button in this window, never the last active button or a cached UI pointer. */
+  const auto tool = layout->context_string_get("axismeld_active_tool");
+  const bool show_help = tool && region && !CTX_wm_reports(C)->reporttimer &&
+                         BLI_rcti_isect_pt_v(&region->winrct, win->runtime->eventstate->xy);
+  if (show_help && (area->spacetype == SPACE_TOPBAR ||
+                    ELEM(region->regiontype, RGN_TYPE_HEADER, RGN_TYPE_TOOL_HEADER, RGN_TYPE_TOOLS)))
+  {
+    if (Button *but = region_find_active_but(region)) {
+      if (const auto hint = button_context_string_get(but, "axismeld_help");
+          hint && !hint->is_empty())
+      {
+        /* Expanded snap and shading buttons share a layout. Use the hovered enum item,
+         * not the current property value. Never ask an operator to generate a tooltip. */
+        const auto item = but->rnaprop && but->type == ButtonType::Row ?
+                              button_rna_enum_item_get(*C, *but) :
+                              std::nullopt;
+        if (item && item->name) {
+          row.label(fmt::format("{} · {}", hint->c_str(), item->name), ICON_INFO);
+        }
+        else {
+          row.label(*hint, ICON_INFO);
+        }
+      }
+    }
+  }
+
   if (region && uiTemplateInputStatusHeader(region, &row)) {
     /* Over a header region. */
     return;
@@ -347,6 +374,12 @@ void uiTemplateInputStatus(Layout *layout, bContext *C)
   if (!area || !region) {
     /* Keymap status only if over a region in an area. */
     return;
+  }
+
+  if (show_help && !tool->is_empty() && area->spacetype == SPACE_VIEW3D &&
+      region->regiontype == RGN_TYPE_WINDOW)
+  {
+    row.label(*tool, ICON_INFO);
   }
 
   /* Otherwise should cursor keymap status. */
