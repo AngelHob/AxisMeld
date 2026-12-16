@@ -16,9 +16,11 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 当前开发在 `axismeld/phase-2a`。请从该分支新建自己的工作分支，提交合并请求时也选择它作为目标。**当前页面位于默认分支 `axismeld/integration`，这里的代码早于 Controls。请从上方链接进入开发分支。** 普通 Python 3.11+ 即可在开发分支根目录运行 `python -B tools/axismeld/quickcheck.py`，先检查菜单分发、模块注册、工具架、场景交换边界、键位及测试目录。拉取和编译步骤见[开发者指南](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/CONTRIBUTING.md)。
 
-### 试用 AxisMeld · Maya 布局与原生变换控件
+### 试用 AxisMeld · 视口显示、停靠与工具架
 
-[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-viewport-preview) · [对应功能提交](https://github.com/AngelHob/AxisMeld/commit/3f3f00c270fa2ac31267391bf6f654fb1d271281) · [校验值和验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-viewport-acceptance.md) · [键位速查](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-15-windows-pilot.md)
+[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-continuity-preview) · [对应功能提交](https://github.com/AngelHob/AxisMeld/commit/38778c0c8f4b0e2def5dca52dc0c58005c7edc2d) · [校验值和验证记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-continuity-acceptance.md) · [键位速查](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-15-windows-pilot.md)
+
+“显示 → 视口”控制当前视图的多边形、摄像机、灯光、栅格、操纵器和选择亮显。菜单与热盒共用隔离成员操作。工具架编辑器可以左右移动整页。收拢大纲时优先保留主视图的高度。
 
 **完整解压，双击 `AxisMeld.exe`。** 首次正常启动直接进入 Maya 布局与键位。简体中文可在左上角菜单 → Preferences → Interface → Language 设置。基于 Blender 5.4 Alpha，请用工程副本试用。
 
