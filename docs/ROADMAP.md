@@ -2,9 +2,9 @@
 
 ## 当前进度与开发顺序 · 2026-12-16
 
-[开发者上手](../CONTRIBUTING.md) · [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-retention-preview) · [验收与校验值](compatibility/2026-12-16-retention-acceptance.md) · [按入口查测试](compatibility/2026-10-12-tests-by-entry.md)
+[开发者上手](../CONTRIBUTING.md) · [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-viewport-preview) · [验收与校验值](compatibility/2026-12-16-viewport-acceptance.md) · [按入口查测试](compatibility/2026-10-12-tests-by-entry.md)
 
-从 `axismeld/phase-2a` 最新提交建分支。要重现发布包，使用 [2430a17d125](https://github.com/AngelHob/AxisMeld/commit/2430a17d12599df4c3e929d44cb22a6e9e160c0a)。发布包基于 Blender 5.4 Alpha，当前处于生产试用阶段。
+从 `axismeld/phase-2a` 最新提交建分支。要重现发布包，使用 [3f3f00c270f](https://github.com/AngelHob/AxisMeld/commit/3f3f00c270fa2ac31267391bf6f654fb1d271281)。发布包基于 Blender 5.4 Alpha，当前处于生产试用阶段。
 
 ### 已交付的里程碑
 
@@ -13,11 +13,11 @@
 | [常规工作区](https://github.com/AngelHob/AxisMeld/commit/fb6be61147fb80b1de4669021bd5d681009bd7ea) | Maya 工作区、可保存的个人工具架、原生编辑器入口。沿用已实现的工具交接、热盒、菜单集和输入诊断 | [工作区](development/2026-12-15-maya-general.md) · [切换工具](development/2026-12-15-unified-tools.md) |
 | [Docking](https://github.com/AngelHob/AxisMeld/commit/b323c31b516d0e251540f91c30c17d3d8542bfd3) | 页签与整组拖放、边缘停靠、浮窗回并、紧凑顶栏和范围滑块 | [窗口设计](development/2026-12-15-docking.md) · [双屏边界](development/2026-12-15-docking-monitors.md) |
 | [Controls](compatibility/2026-12-15-controls-acceptance.md) | 六个专业的界面配置分开维护。两行视图栏、原生回退、按钮编辑、按视图独立显示、本机 Maya 读写 .ma 和 .mb | [专业分工](development/2026-12-15-team-modules.md) · [视图栏](development/2026-12-15-viewport-strip.md) · [交换边界](development/2026-12-15-scene-bridge.md) |
-| [默认 Maya](development/2026-12-16-maya-startup.md) | 单一启动入口，偏好决定兼容模式。独立页签历史、浮窗返回、工具架按页恢复 | [页签](development/2026-12-16-dock-history.md) · [浮窗](development/2026-12-16-viewport-retention.md) · [工具架](development/2026-12-16-shelf-retention.md) |
+| [默认 Maya](development/2026-12-16-maya-startup.md) | 单一启动入口，偏好决定兼容模式。独立页签历史、浮窗返回、工具架按页恢复和[原生变换控件](development/2026-12-16-viewport-transform.md) | [页签](development/2026-12-16-dock-history.md) · [浮窗](development/2026-12-16-viewport-retention.md) · [工具架](development/2026-12-16-shelf-retention.md) |
 
 ### 下一批可以并行领取的任务
 
-先完成 RET-01～04，复测自有插件、旧启动文件和真实多屏。旧 BAR 条目里原生界面切换以 RET-04 的偏好入口为准。P1 可同时准备设备和工程副本，发现会丢失编辑或原生入口的问题优先修复。下表给出建议拆分，不代表已创建 GitHub Issue 或已分配人员。
+先完成 RET-01～05，复测自有插件、旧启动文件和真实多屏。旧 BAR 条目里原生界面切换以 RET-04 的偏好入口为准。P1 可同时准备设备和工程副本，发现会丢失编辑或原生入口的问题优先修复。下表给出建议拆分，不代表已创建 GitHub Issue 或已分配人员。
 
 | 优先级与任务 | 先做什么 | 完成条件与提交证据 |
 | --- | --- | --- |
@@ -32,7 +32,7 @@
 - 保留全部既有能力。对照 Docking 的 644 个命令 ID、25 个菜单动作、46 个工具与创建入口、24 个编辑器和视图入口，还要实际试用找回路径。个人重复项、原生菜单和扩展入口均需保留。
 - 独立显示目前按对象隔离，编辑模式下仍显示该对象的其他组件。组件级隔离与动态书签未完成。Maya 交换需要本机授权和 FBX，复杂场景可能有损失。3ds Max 搁置。
 - 继续优先处理 UI、交互、快捷键及中文。新增建模、骨架、蒙皮和 UV 算法维持暂停。专业模块独立维护的范围是界面和入口，详见[暂停清单](development/2026-12-15-pending-work.md)。
-- [公开目录](https://angelhob.github.io/AxisMeld/)共 551 项，当前 534、历史 17。保留 47 条历史已测标记，其中当前有效 45 条，当前待人工确认 489 项。自动化通过只记入验证记录。
+- [公开目录](https://angelhob.github.io/AxisMeld/)共 552 项，当前 535、历史 17。保留 47 条历史已测标记，其中当前有效 45 条，当前待人工确认 490 项。自动化通过只记入验证记录。
 
 ## 历史阶段记录
 

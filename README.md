@@ -16,16 +16,16 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 当前开发在 `axismeld/phase-2a`。请从该分支新建自己的工作分支，提交合并请求时也选择它作为目标。默认分支 `axismeld/integration` 保留较早的代码。普通 Python 3.11+ 即可在开发分支根目录运行 `python -B tools/axismeld/quickcheck.py`，先检查菜单分发、模块注册、工具架、场景交换边界、键位及测试目录。拉取和编译步骤见[开发者指南](CONTRIBUTING.md)。
 
-### 试用 AxisMeld · 默认 Maya 界面
+### 试用 AxisMeld · Maya 布局与原生变换控件
 
-[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-retention-preview) · [对应功能提交](https://github.com/AngelHob/AxisMeld/commit/2430a17d12599df4c3e929d44cb22a6e9e160c0a) · [校验值和验证记录](docs/compatibility/2026-12-16-retention-acceptance.md) · [键位速查](docs/development/2026-12-15-windows-pilot.md)
+[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-viewport-preview) · [对应功能提交](https://github.com/AngelHob/AxisMeld/commit/3f3f00c270fa2ac31267391bf6f654fb1d271281) · [校验值和验证记录](docs/compatibility/2026-12-16-viewport-acceptance.md) · [键位速查](docs/development/2026-12-15-windows-pilot.md)
 
 **完整解压，双击 `AxisMeld.exe`。** 首次正常启动直接进入 Maya 布局与键位。简体中文可在左上角菜单 → Preferences → Interface → Language 设置。基于 Blender 5.4 Alpha，请用工程副本试用。
 
 需要使用 Blender 原生布局时，在左上角菜单 → 偏好设置 → 界面 → 显示中选择 **Blender 兼容界面**。从 Blender 的编辑 → 偏好设置 → 界面 → 显示选择 **AxisMeld (Maya)** 返回。保存偏好后重启仍沿用选择。旧工程和原生工作区保留。
 
 - **窗口与工具架**　拖动页签或整组，支持边缘停靠、浮窗和回并。每个页签保留自己的视角。工具架可中键拖入、右键移除、插入分隔线，齿轮按页恢复最后一次移除。
-- **视图与操作**　上排菜单、下排图标。模式菜单和编辑器在“面板”中，常用界面开关在左上角菜单。Ctrl+1 在当前视图独立显示物体，编辑模式暂不能单独隔离选中的面。
+- **视图与操作**　上排菜单、下排按钮。方向、轴心、吸附和衰减使用原生控件，保留当前名称和下拉菜单。模式菜单和编辑器在“面板”中，常用界面开关在左上角菜单。Ctrl+1 在当前视图独立显示物体，编辑模式暂不能单独隔离选中的面。
 - **工具切换**　已落段的多切割可按 Q 确认并切回选择，Esc 取消预览。拖动操纵器时先松鼠标。3D 视窗轻按空格切四视图，长按打开热盒，F2～F6 切换菜单集。
 - **场景交换**　有本机授权 Maya 和 FBX 插件时可导入、导出 .ma 和 .mb。仅导入可信文件，复杂节点和材质可能无法完整往返。3ds Max 暂缓。
 
