@@ -3,37 +3,49 @@
 """Two viewport rows, backed by the active area's native SpaceView3D."""
 import bpy
 from bpy.types import Menu, Operator
-from .space_axismeld_layout import is_maya, _t
+from .space_axismeld_layout import is_maya_panel, _source, _t
 
 
 def compact(context):
-    view = context.space_data
-    return (is_maya(context) and view.show_region_header and view.show_region_tool_header and
-            not context.workspace.get('axismeld_native_headers', False))
+    # Hiding one row must not turn the other into the compatibility interface.
+    return is_maya_panel(context)
 
 
 class AXISMELD_OT_view_header(Operator):
     bl_idname = 'axismeld.view_header'
-    bl_label = 'Switch Viewport Bars'
+    bl_label = 'Restore Maya Viewport Bars'
     bl_options = {'INTERNAL'}
+
+    token: bpy.props.StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
 
     @classmethod
     def poll(cls, context):
-        return is_maya(context)
+        return is_maya_panel(context)
 
     def execute(self, context):
-        workspace = context.workspace
-        workspace['axismeld_native_headers'] = not workspace.get('axismeld_native_headers', False)
-        for area in context.screen.areas:
-            if area.type == 'VIEW_3D':
-                area.tag_redraw()
+        from .space_axismeld_dock import _panel_token
+        area = context.area
+        if self.token:
+            area = next((a for a in context.screen.areas if _panel_token(context, a) == self.token), None)
+        if not area or area.type != 'VIEW_3D':
+            return {'CANCELLED'}
+        with context.temp_override(area=area):
+            view = area.spaces.active
+            view.show_region_header = True
+            view.show_region_tool_header = True
+            area.tag_redraw()
         return {'FINISHED'}
 
 
 def header_choice(layout, context):
-    label = (('Maya Viewport Bars', 'Maya 视图栏') if context.workspace.get('axismeld_native_headers')
-             else ('Blender Viewport Bars', 'Blender 原生视图栏'))
-    layout.operator('axismeld.view_header', text=_t(context, *label), icon='WORKSPACE', translate=False)
+    from .space_axismeld_dock import _panel_token
+    source = _source(context)
+    if source:
+        view = source.area.spaces.active
+        if not view.show_region_header or not view.show_region_tool_header:
+            label = _t(context, 'Restore Maya Viewport Bars', '恢复 Maya 视图栏')
+            layout.operator('axismeld.view_header', text=label, icon='WORKSPACE',
+                            translate=False).token = _panel_token(context, source.area)
 
 
 class AXISMELD_OT_isolate_members(Operator):

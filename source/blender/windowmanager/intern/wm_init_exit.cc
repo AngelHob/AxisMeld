@@ -414,7 +414,11 @@ void WM_init(bContext *C, int argc, const char **argv)
 
 static bool wm_init_splash_show_on_startup_check()
 {
-  if (U.uiflag & USER_SPLASH_DISABLE) {
+  /* The first-run Quick Setup presents the upstream keymap before the workspace is drawn.
+   * Keep it available through Help and in the opt-in compatibility interface. */
+  if ((!G.factory_startup && !(U.flag & USER_AXISMELD_BLENDER_UI)) ||
+      (U.uiflag & USER_SPLASH_DISABLE))
+  {
     return false;
   }
 

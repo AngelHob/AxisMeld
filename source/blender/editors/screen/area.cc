@@ -3046,12 +3046,18 @@ static void area_newspace_impl(bContext *C,
      * area->type->context() callback has changed but data may be invalid
      * (e.g. with properties editor) until space-data is properly created */
 
-    /* check previously stored space */
-    SpaceLink *sl = nullptr;
-    for (SpaceLink &sl_iter : area->spacedata) {
-      if (sl_iter.spacetype == type && (!preferred || preferred == &sl_iter)) {
-        sl = &sl_iter;
-        break;
+    /* A selector changes this tab only. In particular, UV and Image Editor
+     * share a space type, but changing one must never rewrite a sibling. */
+    SpaceLink *sl = preferred;
+    if (!sl) {
+      for (SpaceLink *item = slold; item; item = item->next) {
+        if (item != slold && screen_dock_rank(item)) {
+          break;
+        }
+        if (item->spacetype == type) {
+          sl = item;
+          break;
+        }
       }
     }
 
@@ -3075,9 +3081,16 @@ static void area_newspace_impl(bContext *C,
        * at this point. */
       sl->link_flag &= ~SPACE_FLAG_TYPE_WAS_ACTIVE;
 
-      /* put in front of list */
-      BLI_remlink(&area->spacedata, sl);
-      BLI_addhead(&area->spacedata, sl);
+      /* An explicit tab switch brings its history along. Visual order is
+       * independent of list order. A temporary overlay must instead stay
+       * beside the tab it covered when the previous space is restored. */
+      if (preferred && screen_dock_rank(sl) && !(slold->link_flag & SPACE_FLAG_TYPE_TEMPORARY)) {
+        BLI_listbase_rotate_first(&area->spacedata, sl);
+      }
+      else {
+        BLI_remlink(&area->spacedata, sl);
+        BLI_addhead(&area->spacedata, sl);
+      }
     }
     else {
       /* new space */
@@ -3099,7 +3112,8 @@ static void area_newspace_impl(bContext *C,
     /* The editor selector replaces the current tab. Editor history stays hidden.
      * An explicit tab switch must keep the instance's own header and subtype. */
     if (!preferred && slold && sl && screen_dock_rank(slold) && !screen_dock_rank(sl) &&
-        !skip_region_exit && !(slold->link_flag & SPACE_FLAG_TYPE_TEMPORARY))
+        !skip_region_exit &&
+        !(slold->link_flag & (SPACE_FLAG_TYPE_TEMPORARY | SPACE_FLAG_TYPE_WAS_ACTIVE)))
     {
       screen_dock_rank_set(sl, screen_dock_rank(slold));
       screen_dock_rank_set(slold, 0);

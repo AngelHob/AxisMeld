@@ -208,7 +208,8 @@ def run_step(step):
         finished(bpy.ops.wm.save_as_mainfile(filepath=str(path), check_existing=False))
         record['file'] = digest(path)
     elif step == 'clean':
-        assert cfg.active.name == 'Blender'
+        assert cfg.active.name == MAYA
+        assert not prefs.view.use_axismeld_blender_ui
         assert not (config / 'userpref.blend').exists()
         assert not (config / 'startup.blend').exists()
     else:
@@ -302,7 +303,11 @@ def run_step(step):
                             if bpy.data.is_dirty and time.monotonic() - saved_at < 15:
                                 return 0.25
                             assert not bpy.data.is_dirty
-                            with bpy.context.temp_override(window=win, area=area):
+                            # Workspace changes queued by loading a legacy file have now run.
+                            # Resolve the live viewport instead of keeping the old screen's Area.
+                            assert win.workspace.get('axismeld_maya_layout') == 1
+                            active_area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
+                            with bpy.context.temp_override(window=win, area=active_area):
                                 third_revision()
                                 finished(bpy.ops.ed.undo_push(message='Unsaved test revision'))
                                 assert bpy.data.is_dirty and bpy.context.mode == 'OBJECT'

@@ -48,13 +48,21 @@ def main():
     assert [item["id"] for item in bars] == bar_ids
     assert bars[0]["group"] == "菜单 · File 文件"
     assert all(item["group"] == "通用 · 顶栏、工具架与视图菜单" for item in bars[1:])
+    retention_groups = {
+        "RET-01": "通用 · 面板停靠与选项卡",
+        "RET-02": "通用 · 浮窗与多显示器",
+        "RET-03": "通用 · 顶栏、工具架与视图菜单",
+        "RET-04": "通用 · 全局栏与工作区",
+    }
+    assert {item["id"]: item["group"] for item in items if item["id"].startswith("RET-")} == retention_groups
     current = [item for item in items if not item["superseded"]]
-    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (547, 530, 142)
-    assert sum(item["maintainerStatus"] == "pending" for item in current) == 485
+    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (551, 534, 146)
+    assert sum(item["maintainerStatus"] == "pending" for item in current) == 489
     assert sum(item["maintainerStatus"] == "tested" for item in current) == 45
     assert sum(item["maintainerStatus"] == "tested" for item in items) == 47
+    recent_ids = production_ids | docking_ids | set(bar_ids) | set(retention_groups)
     for item in items:
-        if item["id"] in production_ids | docking_ids or item["id"] in bar_ids:
+        if item["id"] in recent_ids:
             assert item["isNew"] and not item["superseded"] and item["maintainerStatus"] == "pending"
             assert len(item["steps"]) >= 2 and len(item["expected"]) >= 2
     public_text = json.dumps([catalog, config], ensure_ascii=False)

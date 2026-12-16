@@ -10474,7 +10474,7 @@ struct ShelfDrag {
 
 static ARegion *shelf_region(wmWindow *win, const bool include_hidden = false)
 {
-  if (!win || win->parent || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+  if (!win || !screen_maya_layout(win)) {
     return nullptr;
   }
   for (ScrArea &area : win->global_areas.areabase) {

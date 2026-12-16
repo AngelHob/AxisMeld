@@ -53,7 +53,9 @@ namespace blender {
 
 bool screen_dock_enabled(const wmWindow *win)
 {
-  if (!win || !win->workspace_hook || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+  const bool maya = G.factory_startup ? STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") :
+                                        !(U.flag & USER_AXISMELD_BLENDER_UI);
+  if (!win || !win->workspace_hook || !maya) {
     return false;
   }
   const bScreen *screen = WM_window_get_active_screen(win);
@@ -273,20 +275,28 @@ static void dock_discard(ScrArea *area, SpaceLink *sl)
 
 static bool dock_duplicate(bContext *C, ScrArea *area, SpaceLink *sl, Vector<SpaceLink *> &tabs)
 {
-  SpaceType *type = BKE_spacetype_from_id(sl->spacetype);
-  if (!type || !type->duplicate || tabs.size() >= dock_max_tabs) {
+  if (tabs.size() >= dock_max_tabs) {
     return false;
   }
-  SpaceLink *copy = type->duplicate(sl);
-  if (!copy) {
-    return false;
+  /* Build the whole copy off-list. Never expose a partial history if one of
+   * the editors cannot be duplicated. */
+  ListBaseT<SpaceLink> copies = {};
+  for (SpaceLink *item = sl; item; item = screen_dock_history_next(item)) {
+    SpaceType *type = BKE_spacetype_from_id(item->spacetype);
+    SpaceLink *duplicate = type && type->duplicate ? type->duplicate(item) : nullptr;
+    if (!duplicate) {
+      BKE_spacedata_freelist(&copies);
+      return false;
+    }
+    duplicate->regionbase.clear_no_delete();
+    const auto &regions = item == area->spacedata.first() ? area->regionbase : item->regionbase;
+    for (const ARegion &region : regions) {
+      BLI_addtail(&duplicate->regionbase, BKE_area_region_copy(type, &region));
+    }
+    BLI_addtail(&copies, duplicate);
   }
-  copy->regionbase.clear_no_delete();
-  const auto &regions = sl == area->spacedata.first() ? area->regionbase : sl->regionbase;
-  for (const ARegion &region : regions) {
-    BLI_addtail(&copy->regionbase, BKE_area_region_copy(type, &region));
-  }
-  BLI_addtail(&area->spacedata, copy);
+  SpaceLink *copy = copies.first();
+  BLI_movelisttolist(&area->spacedata, &copies);
   tabs.insert(tabs.first_index_of(sl) + 1, copy);
   dock_reindex(tabs);
   screen_dock_activate(C, area, copy);
@@ -490,7 +500,6 @@ static bool dock_transfer(bContext *C,
       screen_dock_activate(C, src, tabs[std::min<int>(index, tabs.size() - 1)]);
     }
     carry.append(chosen);
-    dock_reindex(tabs);
   }
 
   ScrArea *dst = to.area;
@@ -503,23 +512,21 @@ static bool dock_transfer(bContext *C,
     dock_set_side(dst, screen_dock_side(src));
   }
   int slot = to.slot >= 0 ? std::min<int>(to.slot, dest.size()) : dest.size();
-  for (SpaceLink *sl : carry) {
-    if (!panel) {
-      BLI_remlink(&src->spacedata, sl);
-    }
-    BLI_addtail(&dst->spacedata, sl);
-    dest.insert(slot++, sl);
-  }
-  if (empty) {
-    /* The placeholder at the head belongs to the source until close. All
-     * remaining inactive spaces are native editor history, not extra tabs. */
-    for (SpaceLink &sl : src->spacedata.items_mutable()) {
-      if (&sl != src->spacedata.first() && !(sl.link_flag & SPACE_FLAG_TYPE_TEMPORARY)) {
-        BLI_remlink(&src->spacedata, &sl);
-        screen_dock_rank_set(&sl, 0);
-        BLI_addtail(&dst->spacedata, &sl);
+  /* Move every tab with its own history. Do not clear the last remaining
+   * sibling's rank until all source boundaries have been consumed. */
+  for (SpaceLink *tab : carry) {
+    for (SpaceLink *sl = tab; sl;) {
+      SpaceLink *next = panel ? nullptr : screen_dock_history_next(sl);
+      if (!panel) {
+        BLI_remlink(&src->spacedata, sl);
       }
+      BLI_addtail(&dst->spacedata, sl);
+      sl = next;
     }
+    dest.insert(slot++, tab);
+  }
+  if (!empty && !panel) {
+    dock_reindex(tabs);
   }
   dock_reindex(dest);
   dock_context(C, to.win, dst);
@@ -592,8 +599,11 @@ static wmOperatorStatus dock_run(
       if (sl == area->spacedata.first()) {
         screen_dock_activate(C, area, tabs.first());
       }
-      dock_reindex(tabs);
+      while (SpaceLink *history = screen_dock_history_next(sl)) {
+        dock_discard(area, history);
+      }
       dock_discard(area, sl);
+      dock_reindex(tabs);
       break;
     case AlignTop:
     case AlignLeft:

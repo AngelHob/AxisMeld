@@ -30,6 +30,17 @@ inline void screen_dock_rank_set(SpaceLink *sl, int rank)
   sl->link_flag = eSpace_Link_Flag((int(sl->link_flag) & 3) | (rank << 2));
 }
 
+/* A tab owns the ordinary spaces immediately after it, up to the next tab.
+ * This also works for a single unranked tab. Keep the saved list order intact
+ * for older files, which have no additional history ownership information. */
+inline SpaceLink *screen_dock_history_next(const SpaceLink *sl)
+{
+  SpaceLink *next = sl->next;
+  return next && !screen_dock_rank(next) && !(next->link_flag & SPACE_FLAG_TYPE_TEMPORARY) ?
+             next :
+             nullptr;
+}
+
 /* ScrArea flags 0..9 remain owned by the core. */
 constexpr int dock_side_mask = 3 << 10;
 constexpr int dock_collapse_mask = 7 << 12;

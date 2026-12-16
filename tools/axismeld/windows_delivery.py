@@ -21,7 +21,9 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/utils'))
 sys.path.insert(0, str(ROOT / 'tests/python'))
-from axismeld_native_preview_audit import audit, blobs, digest, git, need, safe
+from axismeld_native_preview_audit import (
+    NATIVE_EXE, NATIVE_LAUNCHER, PUBLIC_EXE, audit, blobs, digest, git, need, runtime_binaries, safe,
+)
 from axismeld_test_environment import isolated_environment
 
 
@@ -126,6 +128,8 @@ def audit_install(args, root, phase, archive=None):
     need(result['status'] == 'PASS' and result['binary_sha256'] == args.binary_sha256, 'EXE differs')
     if phase != 'candidate':
         need(result['source_commit'] == args.source, 'Manifest source differs')
+        if args.action == 'package':
+            need(result['executable'] == PUBLIC_EXE, 'Expected a single public executable')
     verify_scripts(args, root)
     save(report, result)
     return result
@@ -162,6 +166,7 @@ def extract(archive, directory, sha256, source, binary):
         manifest = json.loads(data)
         need(manifest['sourceCommit'] == manifest['nativeSourceCommit'] == source and
              manifest['binarySha256'] == binary, 'Unexpected archive source or executable')
+        runtime_binaries((row['path'] for row in manifest['files']), manifest)
         expected = {PREFIX + '/' + row['path']: row['size'] for row in manifest['files']}
         expected[key] = len(data)
         need(len(expected) == len(manifest['files']) + 1 and
@@ -175,10 +180,10 @@ def extract(archive, directory, sha256, source, binary):
     return directory / PREFIX
 
 
-def validate_gui_log(path, suite, runtime, binary):
+def validate_gui_log(path, suite, runtime, binary, executable=NATIVE_EXE):
     lines = path.read_text(encoding='utf-8-sig', errors='replace').splitlines()
     headers = [s for s in lines if s.startswith('AXISMELD_TEST_BINARY ')]
-    expected = f"AXISMELD_TEST_BINARY {runtime / 'blender.exe'} SHA256 {binary} SUITE {suite}"
+    expected = f"AXISMELD_TEST_BINARY {runtime / executable} SHA256 {binary} SUITE {suite}"
     need(len(headers) == 1 and headers[0].casefold() == expected.casefold() and
          any(s.split(' ', 1)[0] == SUITES[suite] for s in lines) and 'Blender quit' in lines and
          not any('Traceback' in s for s in lines), 'Missing GUI result or wrong binary for ' + suite)
@@ -265,14 +270,16 @@ Source / 源码 {url}
 Blender upstream / Blender 基线 {UPSTREAM}
 Windows libraries / Windows 依赖 {args.library}
 
-完整解压到独立可写目录，启动 blender.exe，选择 AxisMeld Maya 2026 键位。
+完整解压到独立可写目录，启动 {PUBLIC_EXE}。首次正常启动默认使用 Maya 界面和 AxisMeld Maya 2026 键位。
+如需 Blender 原生界面，请在左上角菜单的“偏好设置 → 界面 → 显示”选择“Blender 兼容界面”。保存偏好设置后重启仍然生效。
 在 3D 视窗中，Q、W、E、R 分别对应选择、移动、旋转、缩放。改绑后使用实际快捷键。
 已落段的多切割可直接切换工具确认。拖拽操纵器时，请先松开鼠标再按工具键。
 保留旧版本和原项目，使用副本验证扩展、保存、重开、恢复和导入导出。
 偏好保存在 portable 目录。外部 BLENDER_USER_* 环境变量优先，请先确认环境。
 本预览基于 Blender 开发版。请查阅 copying.txt 及 license 目录中的许可。
 
-Extract to a separate writable directory. Run blender.exe and select the AxisMeld Maya 2026 keymap.
+Extract to a separate writable directory. Run {PUBLIC_EXE}. First launch uses the Maya interface and AxisMeld Maya 2026 keymap.
+To switch to the native Blender interface, choose Blender Compatibility in the top-left menu > Preferences > Interface > Display. Save preferences to keep this choice.
 In a 3D viewport, Q/W/E/R select, move, rotate and scale. Use your own bindings if customized.
 Switch tools to commit a placed Multi-Cut segment. Release a dragged handle before switching.
 Keep originals and the previous version. Check extensions, save, reopen, recovery and interchange on copies.
@@ -286,7 +293,7 @@ https://angelhob.github.io/AxisMeld/
         'nativeSourceCommitMeaning': 'Matching native and Python source identified by the build receipt.',
         'nativeSource': url, 'nativeBuildId': args.tag, 'previousBuildId': args.previous_tag,
         'previousSourceCommit': args.previous_source, 'upstreamCommit': UPSTREAM, 'source': url,
-        'binarySha256': args.binary_sha256,
+        'executable': PUBLIC_EXE, 'binarySha256': args.binary_sha256,
         'build': {'upstreamCommit': UPSTREAM, 'windowsLibraryCommit': args.library,
                   'flags': args.build_flags, 'buildinfo': {'ON': True, 'OFF': False}.get(
                       args.build_flags.get('WITH_BUILDINFO')),
@@ -299,6 +306,26 @@ https://angelhob.github.io/AxisMeld/
                   for p in sorted(stage.rglob('*')) if p.is_file()],
     }
     save(stage / MANIFEST, manifest)
+
+
+def stage_payload(candidate, stage, cleanup):
+    """Copy the CMake tree without editing it or dropping nested tools and runtime files."""
+    excluded = set(cleanup)
+    stage.mkdir(parents=True)
+    for path in candidate.rglob('*'):
+        rel = path.relative_to(candidate)
+        if not path.is_file() or rel.as_posix() in excluded:
+            continue
+        if rel.as_posix() == NATIVE_LAUNCHER or (len(rel.parts) == 1 and rel.suffix.lower() in {'.cmd', '.bat'}):
+            excluded.add(rel.as_posix())
+            continue
+        target = stage / (PUBLIC_EXE if rel.as_posix() == NATIVE_EXE else rel)
+        need(not os.path.lexists(target), 'Staging collision: ' + rel.as_posix())
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target)
+    runtime_binaries((path.name for path in stage.iterdir() if path.is_file()), {'executable': PUBLIC_EXE})
+    need(digest(stage / PUBLIC_EXE) == digest(candidate / NATIVE_EXE), 'Executable changed during staging')
+    return sorted(excluded)
 
 
 def stage_package(args):
@@ -316,16 +343,9 @@ def stage_package(args):
     candidate = args.candidate
     need(not (candidate / MANIFEST).exists() and not (candidate / README).exists(), 'Old package in candidate')
     selected = audit_install(args, candidate, 'candidate')
-    excluded = sorted(set(selected['staging_todo']) - {'ADD copying.txt FROM source COPYING'})
+    cleanup = set(selected['staging_todo']) - {'ADD copying.txt FROM source COPYING'}
     stage = args.tools / 'stage' / PREFIX
-    stage.mkdir(parents=True)
-    for path in candidate.rglob('*'):
-        rel = path.relative_to(candidate)
-        if not path.is_file() or rel.as_posix() in excluded:
-            continue
-        target = stage / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(path, target)
+    excluded = stage_payload(candidate, stage, cleanup)
     shutil.copy2(args.repo / 'COPYING', stage / 'copying.txt')
     make_manifest(args, selected, stage, proof)
     staged = audit_install(args, stage, 'staging')
@@ -353,10 +373,10 @@ def readback(args):
     return extracted, result, manifest
 
 
-def regression(args, extracted):
+def regression(args, extracted, executable):
     runtime = args.work / 'extracted-run'
     shutil.copytree(extracted, runtime)
-    binary = runtime / 'blender.exe'
+    binary = runtime / executable
     need(digest(binary) == args.binary_sha256, 'Changed disposable binary')
     verify_scripts(args, runtime)
     temp = args.work / 'isolated'
@@ -380,7 +400,7 @@ def regression(args, extracted):
         label = 'extracted-check/' + suite + '/run'
         info = command(args, label, [sys.executable, '-B', args.repo / 'tests/python/axismeld_hotbox_ui_runner.py',
                                     '--blender', binary, '--suite', suite], env)
-        validate_gui_log(args.work / (label + '.log'), suite, runtime, args.binary_sha256)
+        validate_gui_log(args.work / (label + '.log'), suite, runtime, args.binary_sha256, executable)
         results[suite] = info['logSha256']
     verify_scripts(args, runtime)
     need(digest(binary) == args.binary_sha256, 'Executable changed during regression')
@@ -400,6 +420,7 @@ def deliver(args):
              proof == evidence(args), 'Changed input during packaging')
         package = dict(status='REHEARSAL_PASS' if args.rehearsal else 'STATIC_PACKAGE_PASS', tag=args.tag,
                        sourceCommit=args.source, nativeSourceCommit=args.source, binarySha256=args.binary_sha256,
+                       executable=result['executable'],
                        previousSourceCommit=args.previous_source, upstreamCommit=UPSTREAM, archive=str(args.archive),
                        archiveBytes=args.archive.stat().st_size, archiveSha256=args.sha256,
                        manifestSha256=result['manifest_sha256'], files=result['files_count'],
@@ -408,12 +429,13 @@ def deliver(args):
                        auditSha256={p.name: digest(p) for p in args.tools.glob('*-static.json')},
                        createdAt=datetime.now(timezone.utc).isoformat())
         save(args.tools / 'package-receipt.json', package)
-    gui = regression(args, extracted)
+    gui = regression(args, extracted, result['executable'])
     need(digest(args.archive) == args.sha256 and digest(extracted / MANIFEST) == result['manifest_sha256'],
          'Artifact changed during verification')
     return dict(status='PASS' if set(gui) == SUITES.keys() else 'PARTIAL_PASS',
                 action=args.action, rehearsal=manifest['build'].get('rehearsal', False), tag=manifest['buildId'],
                 sourceCommit=args.source, binarySha256=args.binary_sha256, archiveSha256=args.sha256,
+                executable=result['executable'],
                 manifestSha256=result['manifest_sha256'], resourceFingerprint=result['resource_fingerprint'],
                 files=result['files_count'], licenses=len(result['licenses']), resources=len(result['resources']),
                 pythonScripts=len(args.scripts), changedScripts=len(args.changed), removedScripts=len(args.removed),

@@ -11,10 +11,112 @@ from axismeld.workflows import validate_shortcuts
 from bl_ui import space_axismeld_menubar as bar
 
 
+def _tagged(workspace):
+    return workspace is not None and workspace.get('axismeld_maya_layout') == 1
+
+
+def is_maya_panel(context):
+    """A detached editor shares the workspace but owns its screen and its return path."""
+    window = getattr(context, 'window', None)
+    return bool(window and _tagged(context.workspace) and context.screen == window.screen and
+                not context.screen.is_temporary and
+                (not window.parent or window.parent.workspace == context.workspace) and
+                (bar.enabled(context) if bpy.app.factory_startup else
+                 not context.preferences.view.use_axismeld_blender_ui))
+
+
 def is_maya(context):
-    workspace = getattr(context, 'workspace', None)
-    return bool(workspace and workspace.get('axismeld_maya_layout') == 1 and
-                getattr(context, 'window', None) and not context.window.parent and bar.enabled(context))
+    return is_maya_panel(context) and not context.window.parent
+
+
+def _set_keymap(context, name):
+    configs = context.window_manager.keyconfigs
+    if configs.active.name == name:
+        return True
+    if name in configs:
+        configs.active = configs[name]
+    else:
+        path = bpy.utils.preset_find(name, 'keyconfig')
+        if not path or not bpy.utils.keyconfig_set(path):
+            return False
+    configs.update()
+    return configs.active.name == name
+
+
+def _apply_interface(context, *, switching=False):
+    """Use the user's interface preference, never a layout flag from a loaded file."""
+    native = context.preferences.view.use_axismeld_blender_ui
+    manager = context.window_manager
+    windows = [w for w in manager.windows if not w.parent and not w.screen.is_temporary]
+    if not windows:
+        return False
+    if native:
+        if switching and not _set_keymap(context, 'Blender'):
+            return False
+        # A previous file may have saved Maya as its active workspace.
+        original = [w for w in bpy.data.workspaces if not _tagged(w)]
+        if original:
+            target = next((w for w in original if w.name == 'Layout'), original[0])
+            for window in windows:
+                if _tagged(window.workspace):
+                    window.workspace = target
+        return True
+    if not _set_keymap(context, bar.PRESET_NAME):
+        return False
+    if manager.axismeld_viewport_menus == 'BLENDER':
+        manager.axismeld_viewport_menus = 'MAYA'
+    for window in windows:
+        if _tagged(window.workspace):
+            continue
+        with context.temp_override(window=window):
+            if bpy.ops.workspace.axismeld_maya('EXEC_DEFAULT', False) != {'FINISHED'}:
+                return False
+    return True
+
+
+@bpy.app.handlers.persistent
+def _load_interface(_filepath):
+    # Command-line factory startup is the upstream clean-room diagnostic mode.
+    if bpy.app.background or bpy.app.factory_startup:
+        return
+    if not _apply_interface(bpy.context):
+        # Native window geometry can be unavailable during window creation. Retry
+        # on the main loop, never across file loads or after a user changes mode.
+        if not bpy.app.timers.is_registered(_retry_interface):
+            bpy.app.timers.register(_retry_interface)
+
+
+def _retry_interface():
+    if not _apply_interface(bpy.context):
+        print('AxisMeld: could not activate the requested workspace. Check window size and keymap.')
+
+
+class AXISMELD_OT_interface_mode(Operator):
+    bl_idname = 'axismeld.interface_mode'
+    bl_label = 'Interface'
+    bl_options = {'INTERNAL'}
+
+    native: BoolProperty(options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return context.area and context.area.type == 'PREFERENCES'
+
+    def execute(self, context):
+        view = context.preferences.view
+        previous = view.use_axismeld_blender_ui
+        keymap = context.window_manager.keyconfigs.active.name
+        view.use_axismeld_blender_ui = self.native
+        if not _apply_interface(context, switching=True):
+            view.use_axismeld_blender_ui = previous
+            _set_keymap(context, keymap)
+            self.report({'WARNING'}, _t(context, 'Check the window size and keymap',
+                                        '请检查主窗口大小和键位预设'))
+            return {'CANCELLED'}
+        for window in context.window_manager.windows:
+            for area in window.screen.areas:
+                area.tag_redraw()
+        return {'FINISHED'}
 
 
 def _t(context, english, chinese):
@@ -97,6 +199,9 @@ class AXISMELD_OT_open_editor(Operator):
                 raise RuntimeError('Expected a new single-editor window')
             area = win.screen.areas[0]
             with context.temp_override(window=win, area=area):
+                if area.type == 'VIEW_3D' and is_maya_panel(context):
+                    area.spaces.active.show_region_header = True
+                    area.spaces.active.show_region_tool_header = True
                 if self.editor in {'ShaderNodeTree', 'GeometryNodeTree', 'CompositorNodeTree', 'TextureNodeTree'}:
                     area.type = 'NODE_EDITOR'
                     area.spaces.active.tree_type = self.editor
@@ -138,12 +243,12 @@ def draw_editor_groups(layout, context):
 
 
 class AXISMELD_MT_editors(Menu):
-    bl_label = 'Blender Editors'
+    bl_label = 'Editors'
 
     def draw(self, context):
         draw_editor_groups(self.layout, context)
         self.layout.separator()
-        self.layout.menu('TOPBAR_MT_window', text=_t(context, 'Window (Blender)', '窗口（Blender）'))
+        self.layout.menu('TOPBAR_MT_window', text=_t(context, 'Window Commands', '窗口命令'))
 
 
 def _bar_switch(layout, context, element, text):
@@ -178,16 +283,16 @@ class AXISMELD_MT_ui_elements(Menu):
 
 
 class AXISMELD_MT_native_ui(Menu):
-    bl_label = 'Blender'
+    bl_label = 'AxisMeld'
 
     def draw(self, context):
         layout = self.layout
+        layout.operator('screen.userpref_show', text=_t(context, 'Preferences', '偏好设置'),
+                        translate=False, icon='PREFERENCES').section = 'INTERFACE'
         layout.menu('AXISMELD_MT_ui_elements', text=_t(context, 'UI Elements', '用户界面元素'), icon='WINDOW')
-        layout.menu('TOPBAR_MT_editor_menus', text=_t(context, 'Blender Main Menus', 'Blender 主菜单'))
+        layout.menu('TOPBAR_MT_editor_menus', text=_t(context, 'All Main Menus', '完整主菜单'))
         layout.menu('AXISMELD_MT_editors', text=_t(context, 'Editors', '编辑器'))
         layout.separator()
-        layout.operator('workspace.add', text=_t(context, 'Add Workspace', '添加工作区'), icon='ADD')
-        layout.menu('TOPBAR_MT_workspace_menu', text=_t(context, 'Manage Workspaces', '管理工作区'))
         layout.template_ID(context.window, 'scene', new='scene.new', unlink='scene.delete')
         layout.template_search(context.window, 'view_layer', context.scene, 'view_layers',
                                new='scene.view_layer_add', unlink='scene.view_layer_remove')
@@ -199,13 +304,14 @@ class AXISMELD_MT_general_workspace(Menu):
 
     def draw(self, context):
         for workspace in bpy.data.workspaces:
+            if not _tagged(workspace):
+                continue
             op = self.layout.operator('axismeld.choose_workspace', text=workspace.name, translate=False,
                                       icon='CHECKMARK' if workspace == context.workspace else 'NONE')
             op.name = workspace.name
         self.layout.separator()
         self.layout.operator('workspace.duplicate', icon='DUPLICATE', text=_t(context, 'Duplicate Workspace', '复制当前工作区'))
-        self.layout.operator('workspace.add', icon='ADD')
-        self.layout.menu('TOPBAR_MT_workspace_menu', text=_t(context, 'Manage Workspaces', '管理工作区'))
+        self.layout.prop(context.workspace, 'name', text=_t(context, 'Name', '名称'))
 
 
 class AXISMELD_OT_layout_lock(Operator):
@@ -240,7 +346,7 @@ class AXISMELD_OT_choose_workspace(Operator):
 
     def execute(self, context):
         workspace = bpy.data.workspaces.get(self.name)
-        if not workspace:
+        if not _tagged(workspace):
             return {'CANCELLED'}
         context.window.workspace = workspace
         return {'FINISHED'}
@@ -513,8 +619,7 @@ class AXISMELD_MT_menu_set(Menu):
         for key, label in bar._SET_LABELS.items():
             self.layout.prop_enum(context.window_manager, 'axismeld_viewport_menus', key,
                                   text=_t(context, label, _SETS_ZH[key]), translate=False)
-        self.layout.separator()
-        self.layout.prop_enum(context.window_manager, 'axismeld_viewport_menus', 'BLENDER')
+
 
 
 
@@ -533,7 +638,8 @@ class AXISMELD_OT_maya_layout(Operator):
 
 
 def draw_entry(layout, context, *, compact=False):
-    if bar.enabled(context) and context.window and not context.window.parent and not is_maya(context):
+    if (not context.preferences.view.use_axismeld_blender_ui and bar.enabled(context) and
+            context.window and not context.window.parent and not is_maya(context)):
         layout.operator('axismeld.maya_layout', icon='WORKSPACE',
                         text='Maya' if compact else _t(context, 'Maya General', 'Maya 常规工作区'))
 
@@ -628,7 +734,7 @@ def draw_topbar(layout, context):
         layout.operator('axismeld.layout_lock', text='', icon='LOCKED' if locked else 'UNLOCKED', depress=locked)
         return
     if slot == 0:
-        layout.menu('AXISMELD_MT_native_ui', icon='BLENDER', text='')
+        layout.menu('AXISMELD_MT_native_ui', icon='MENU_PANEL', text='')
         style = bar._style(context)
         if style == 'BLENDER':
             from .space_topbar import TOPBAR_MT_editor_menus
@@ -698,13 +804,15 @@ def _editor_hook(index, identifier):
 
 def _workspaces(self, context):
     if is_maya(context):
-        self.layout.menu('AXISMELD_MT_general_workspace', text=_t(context, 'Blender Workspaces', 'Blender 工作区'),
+        self.layout.menu('AXISMELD_MT_general_workspace', text=_t(context, 'Workspaces', '工作区'),
                          icon='WORKSPACE')
         self.layout.separator()
 
 
 def register_props():
     validate_shortcuts(_TARGETS)
+    if _load_interface not in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.append(_load_interface)
     bpy.types.WindowManager.axismeld_shelf = StringProperty(
         name='Shelf', default='Poly Modeling', options={'SKIP_SAVE'})
     bpy.types.UI_MT_button_context_menu.append(_status_context)
@@ -720,6 +828,10 @@ def register_props():
 
 
 def unregister_props():
+    if _load_interface in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.remove(_load_interface)
+    if bpy.app.timers.is_registered(_retry_interface):
+        bpy.app.timers.unregister(_retry_interface)
     for host, draw in reversed(_hooks):
         host.remove(draw)
     _hooks.clear()
@@ -727,6 +839,7 @@ def unregister_props():
 
 
 classes = (
+    AXISMELD_OT_interface_mode,
     AXISMELD_OT_status_button, AXISMELD_MT_status_buttons,
     *(_status_menu(i) for i in range(len(_STATUS_GROUPS))),
     AXISMELD_OT_status_group, AXISMELD_OT_layout_lock, AXISMELD_OT_open_editor, AXISMELD_OT_choose_workspace, AXISMELD_OT_maya_layout, AXISMELD_OT_shelf_action,

@@ -22,7 +22,7 @@ _pending = {}
 
 
 def is_maya(context):
-    from .space_axismeld_layout import is_maya as enabled
+    from .space_axismeld_layout import is_maya_panel as enabled
     return enabled(context)
 
 
@@ -161,12 +161,7 @@ class _DockPanel:
 
     @classmethod
     def poll(cls, context):
-        if is_maya(context):
-            return True
-        # Native child windows keep their own screen and share the tagged workspace.
-        from . import space_axismeld_menubar as menus
-        return bool(context.window and context.window.parent and context.workspace and
-                    context.workspace.get('axismeld_maya_layout') == 1 and menus.enabled(context))
+        return is_maya(context)
 
 
 def _target(context):
@@ -277,7 +272,7 @@ class VIEW3D_PT_axismeld_modeling(_DockPanel, Panel):
         from . import space_axismeld_menubar as menus
         layout = self.layout
         if context.mode == 'EDIT_MESH':
-            layout.prop(context.tool_settings, 'mesh_select_mode', text='', expand=True)
+            layout.template_header_3D_mode()
         layout.operator_menu_enum('object.mode_set', 'mode', icon='OBJECT_DATA')
         col = layout.column(align=True)
         for identifier in menus._CATALOG['modeling_roots']:
@@ -308,7 +303,7 @@ def _panel_token(context, area):
 def _has_view(area):
     # Blender keeps each editor and its regions in this Area's native space list.
     # An ordinary Outliner or Timeline must not acquire a new 3D view on Return.
-    return area.type != 'VIEW_3D' and any(space.type == 'VIEW_3D' for space in area.spaces)
+    return area.axismeld_has_view3d_history
 
 
 def _panel_enabled(context):
@@ -395,8 +390,8 @@ class VIEW3D_MT_axismeld_panels(Menu):
         layout = self.layout
         from .space_axismeld_view import header_choice
         header_choice(layout, context)
-        layout.menu('VIEW3D_MT_editor_menus', text=_t(context, 'Blender Mode Menus', 'Blender 模式菜单'),
-                    icon='BLENDER', translate=False)
+        layout.menu('VIEW3D_MT_editor_menus', text=_t(context, 'Mode Menus', '模式菜单'),
+                    icon='MENU_PANEL', translate=False)
         layout.separator()
         view = layout.column()
         view.operator_context = 'INVOKE_REGION_WIN'

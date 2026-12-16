@@ -55,21 +55,24 @@ python -B tools/axismeld/quickcheck.py
 | --- | --- | --- |
 | 建模、UV、绑定、动画、特效、渲染 | [workflows](scripts/modules/axismeld/workflows/) 下的 modeling、uv、rigging、animation、fx、rendering。共用项在 shared | [注册与去重](tests/python/axismeld_workflows_test.py) · [菜单分发](tests/python/axismeld_menubar_integration_test.py) |
 | 工具架、标题栏与独立显示 | [工具架](scripts/startup/bl_ui/space_axismeld_shelf.py)、[个人配置](scripts/modules/axismeld/shelf_config.py)、[视图栏](scripts/startup/bl_ui/space_axismeld_view.py) | [按钮事件](tests/python/axismeld_bar_controls_events.py) · [视图事件](tests/python/axismeld_viewport_strip_events.py) |
+| 启动与兼容界面 | [首次启动设计](docs/development/2026-12-16-maya-startup.md) · [偏好设置](scripts/startup/bl_ui/space_userpref.py) · [切换和文件加载](scripts/startup/bl_ui/space_axismeld_layout.py) | [首次启动及重启](tests/python/axismeld_interface_startup.py) · [页签历史](tests/python/axismeld_dock_history_events.py) |
 | 面板、停靠、页签和浮窗 | [布局](scripts/startup/bl_ui/space_axismeld_layout.py)、[右侧面板](scripts/startup/bl_ui/space_axismeld_dock.py)、[原生停靠接口](source/blender/editors/include/UI_axismeld_dock.hh) | [停靠事件](tests/python/axismeld_docking_events.py) · [双屏验证边界](docs/development/2026-12-15-docking-monitors.md) |
 | 工具切换、键位与热盒 | [命令](scripts/modules/axismeld/commands.py)、[键位](scripts/modules/axismeld/keymap.py)、[热盒](scripts/modules/axismeld/hotbox_runtime.py)、[原生事件](source/blender/editors/space_view3d/view3d_axismeld_hotbox.cc) | [交接事件](tests/python/axismeld_tool_handoff_events.py) · [工具链](tests/python/axismeld_tool_switch_events.py) · [方向菜单约束](docs/development/2026-09-14-hotbox-reference-contract.md) |
 | Maya 文件交换 | [操作入口](scripts/startup/bl_ui/space_axismeld_exchange.py)、[转换进程](scripts/modules/axismeld/exchange/) | [文件保护](tests/python/axismeld_exchange_test.py) · [实机验证](tests/python/axismeld_maya_exchange_blender.py)，需要本机已授权 Maya 和 FBX 插件 |
 
-**第一个可复现任务**　以 BAR-09 为例，先用[公开预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-controls-preview)选 AxisMeld Maya 2026 键位，进入 Maya 工作区。用“面板 → Blender 原生视图栏”找回完整控件，再从左上角 Blender 图标的“用户界面元素 → Maya 视图栏”切回。记录插件按钮、原生点边面选择、Ctrl 和 Shift 点击是否仍然可用。修改前核对[设计](docs/development/2026-12-15-viewport-strip.md)，把发现的差异变成可重跑的用例。
+**第一个可复现任务**　从 [RET-04 设计](docs/development/2026-12-16-maya-startup.md)开始。解压新包，双击 `AxisMeld.exe`，直接进入 Maya。在左上角菜单 → 偏好设置 → 界面 → 显示选择 Blender 兼容界面。保存偏好并重启。用旧版工程打开，再在相同位置选择 AxisMeld (Maya)。核对工程、个人工具架和快捷键。开发安装仍用 `blender.exe`，直接运行，不附加工厂参数。
 
 ## 3. 验证自己的改动
 
 1. 确认普通 Python 检查通过。涉及界面时，在独立安装件中复现用户操作。公开 ZIP 适合对照旧行为，测试新代码必须用已包含该改动的安装件。
 2. 编译前按[构建说明](docs/BUILD_AND_DELIVERY.md#dependencies)取回根仓库 LFS 和固定版本的 Windows 库。按[独立构建步骤](docs/development/2026-12-15-reproducible-windows.md)配置并构建。需要提交运行代码后再用交付脚本核对源码身份，可先在自己的分支本地提交。无需推送即可测试。
-3. 下面示例从构建产生的 `$build` 目录运行 BAR-09 的窗口回放。每次使用新的输出目录。运行时窗口可能获得焦点，先保存手头的工程。
+3. 下面示例从构建产生的 `$build` 目录分别运行普通启动、页签历史与视图栏回放。每次使用新的输出目录。运行时窗口可能获得焦点，先保存手头的工程。
 
 ```powershell
 $exe = Join-Path $build 'candidate/blender.exe'
 $artifacts = Join-Path ([IO.Path]::GetTempPath()) ('axismeld-bar09-' + [guid]::NewGuid())
+python -B tests/python/axismeld_interface_startup.py --blender $exe --output "$artifacts-startup"
+python -B tests/python/axismeld_dock_history_events.py --blender $exe --output "$artifacts-history"
 python -B tests/python/axismeld_viewport_strip_events.py --blender $exe --output $artifacts
 ```
 

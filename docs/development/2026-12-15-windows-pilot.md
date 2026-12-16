@@ -1,11 +1,11 @@
 # 用 AxisMeld 做第一份生产试件
 
-适用版本 `axismeld-2026.12.15-controls-preview`，Windows x64，Blender 5.4 Alpha 基线。建议先用有备份的项目副本做建模、视窗操作、属性编辑和文件往返。原交付工具与原件仍独立保留。
+适用版本 `axismeld-2026.12.16-retention-preview`，Windows x64，Blender 5.4 Alpha 基线。建议先用有备份的项目副本做建模、视窗操作、属性编辑和文件往返。原交付工具与原件仍独立保留。
 
 ## 开始使用
 
-1. 将 [Windows 发布包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-controls-preview) 完整解压到新的可写文件夹。用 PowerShell 的 `Get-FileHash` 核对 ZIP 和同页的 SHA256 文件。
-2. 运行 `blender.exe`，在 Edit → Preferences → Keymap 的预设列表里选 AxisMeld Maya 2026，再点 Maya 工作区。公开包默认保留 Blender 键位。可在 Interface → Language 设为简体中文。
+1. 将 [Windows 发布包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-retention-preview) 完整解压到新的可写文件夹。用 PowerShell 的 `Get-FileHash` 核对 ZIP 和同页的 SHA256 文件。
+2. 运行根目录的 `AxisMeld.exe`。首次进入 Maya 布局与键位。左上角菜单 → Preferences → Interface → Language 可选简体中文。
 3. 在偏好设置的保存与加载页确认自动保存已启用，保留至少一份旧版本。在新目录打开项目副本，先另存新名。依赖相对路径贴图、库链接和插件时要一并核对。
 4. 用下表试一轮，保存后退出并重开。核对视角、选择、模型、UV、贴图与动画。按实际交付流程检查导出文件和接收软件。
 
@@ -25,7 +25,7 @@
 | 属性和通道 | Ctrl＋A | 对象、网格编辑、骨架编辑、姿态模式。Ctrl＋Shift＋A 全选 |
 | 菜单集 | F2～F6 | 建模、绑定、动画、特效、渲染。保留当前工作区和视角 |
 | 独立显示 | Ctrl＋1 或下排虚线方框 | 作用于当前视图。编辑模式隔离对象。扩展到顶点选择可 Ctrl 点击顶点图标 |
-| 切换视图栏 | 面板 → Blender 原生视图栏 | 左上 Blender 图标 → 用户界面元素 → Maya 视图栏，切回两行布局 |
+| 切换界面 | 左上角菜单 → 偏好设置 → 界面 → 显示 → Blender 兼容界面 | 在 Blender 的编辑 → 偏好设置 → 界面 → 显示选择 AxisMeld (Maya) 返回。保存偏好可跨重启保留 |
 | 标题栏空间不足 | 在空隙按 Alt＋中键左拖 | 右拖返回。保留平铺菜单、原生菜单和着色控件 |
 | 找原有功能 | 在原有菜单、区域右键或编辑器类型列表进入 | 默认 Blender 预设仍可用。Maya 菜单里灰色项不表示已接入 |
 

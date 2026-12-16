@@ -89,6 +89,59 @@ class DeliveryTests(unittest.TestCase):
                      '-DWITH_TESTS_SINGLE_BINARY:BOOL=OFF'):
             self.assertGreater(argv.index(flag), developer)
 
+    def test_release_tree_has_one_entry_and_preserves_native_install(self):
+        runtime, stage = self.root / 'native', self.root / 'stage'
+        files = {
+            'blender.exe': b'MZ application', 'blender-launcher.exe': b'MZ launcher',
+            'blender_debug_gpu.cmd': b'debug', 'factory.CMD': b'factory', 'extra.bat': b'batch',
+            'blender.shared/core.dll': b'MZ core', 'ucrtbase.dll': b'MZ runtime',
+            'license/LICENSE.txt': b'license', 'portable/README.txt': b'portable',
+            '5.4/python/bin/python.exe': b'MZ python', '5.4/scripts/helper.cmd': b'helper',
+            'blender.pdb': b'debug symbols',
+        }
+        for rel, data in files.items():
+            target = runtime / rel
+            target.parent.mkdir(exist_ok=True, parents=True)
+            target.write_bytes(data)
+        skipped = wd.stage_payload(runtime, stage, ['blender.pdb'])
+        self.assertEqual(set(skipped), {'blender.pdb', 'blender-launcher.exe', 'blender_debug_gpu.cmd',
+                                       'factory.CMD', 'extra.bat'})
+        expected = {name: data for name, data in files.items() if name not in skipped}
+        expected['AxisMeld.exe'] = expected.pop('blender.exe')
+        self.assertEqual({p.relative_to(stage).as_posix(): p.read_bytes()
+                          for p in stage.rglob('*') if p.is_file()}, expected)
+        self.assertEqual({p.relative_to(runtime).as_posix(): p.read_bytes()
+                          for p in runtime.rglob('*') if p.is_file()}, files)
+        self.assertEqual(wd.digest(stage / 'AxisMeld.exe'), wd.digest(runtime / 'blender.exe'))
+
+    def test_package_readme_and_manifest_match_the_only_entry(self):
+        stage = self.root / 'stage'
+        stage.mkdir()
+        (stage / 'AxisMeld.exe').write_bytes(b'MZ')
+        args = SimpleNamespace(source=self.source, tag='axismeld-test-preview', library='a' * 40,
+                               previous_tag=None, previous_source=None, binary_sha256=wd.digest(stage / 'AxisMeld.exe'),
+                               build_flags={}, rehearsal=False)
+        wd.make_manifest(args, {'resources': [], 'resource_fingerprint': 'f' * 64,
+                                'startup_source_sha256': 'a' * 64}, stage, {})
+        manifest = wd.read(stage / wd.MANIFEST)
+        self.assertEqual(manifest['executable'], 'AxisMeld.exe')
+        readme = (stage / wd.README).read_text(encoding='utf-8')
+        self.assertIn('启动 AxisMeld.exe', readme)
+        self.assertIn('Run AxisMeld.exe', readme)
+        self.assertNotIn('blender.exe', readme.casefold())
+
+    def test_new_gui_receipt_rejects_original_binary_path(self):
+        log = self.root / 'run.log'
+        suite = 'tool-switch'
+        for exe in ('AxisMeld.exe', 'blender.exe'):
+            header = f"AXISMELD_TEST_BINARY {self.root / exe} SHA256 {self.binary} SUITE {suite}"
+            log.write_text('\n'.join([header, wd.SUITES[suite], 'Blender quit']), encoding='utf-8')
+            if exe == 'AxisMeld.exe':
+                wd.validate_gui_log(log, suite, self.root, self.binary, 'AxisMeld.exe')
+            else:
+                with self.assertRaises(ValueError):
+                    wd.validate_gui_log(log, suite, self.root, self.binary, 'AxisMeld.exe')
+
     def test_gui_requires_exact_runtime_and_successful_quit(self):
         log = self.root / 'run.log'
         suite = 'tool-switch'

@@ -89,12 +89,12 @@ class NativePreviewAuditTests(unittest.TestCase):
     def tearDown(self):
         self.case.cleanup()
 
-    def manifest(self):
+    def manifest(self, executable=None):
         resources = {p: AUDIT.digest(self.install / '5.3' / p) for p in self.resources}
         value = {
             'sourceCommit': self.commit, 'nativeSourceCommit': self.commit,
             'source': 'https://github.com/AngelHob/AxisMeld/tree/' + self.commit,
-            'binarySha256': AUDIT.digest(self.install / 'blender.exe'),
+            'binarySha256': AUDIT.digest(self.install / (executable or 'blender.exe')),
             'resources': resources,
             'resourceFingerprint': AUDIT.sha(json.dumps(
                 resources, sort_keys=True, separators=(',', ':')).encode()),
@@ -104,6 +104,8 @@ class NativePreviewAuditTests(unittest.TestCase):
                       for p in self.install.rglob('*')
                       if p.is_file() and p.name != 'AxisMeld-build.json'},
         }
+        if executable is not None:
+            value['executable'] = executable
         write(self.install, 'AxisMeld-build.json', json.dumps(value).encode())
 
     def archive(self, extra=()):
@@ -124,9 +126,36 @@ class NativePreviewAuditTests(unittest.TestCase):
                   for p in directory.rglob('*') if p.is_file()}
         result = AUDIT.audit(self.args)
         self.assertEqual(result['status'], 'PASS')
+        self.assertEqual(result['executable'], 'blender.exe')
         self.assertEqual(result['archive']['files'], result['files_count'])
         self.assertFalse(self.args.report.exists())
         self.assertEqual(before, {p: AUDIT.digest(p) for p in before})
+
+    def test_single_entry_zip_preserves_runtime_and_rejects_extra_launchers(self):
+        (self.install / 'blender.exe').rename(self.install / 'AxisMeld.exe')
+        (self.install / 'blender-launcher.exe').unlink()
+        write(self.install, '5.3/scripts/nested.cmd', b'nested helper')
+        self.manifest('AxisMeld.exe')
+        self.archive()
+        result = AUDIT.audit(self.args)
+        self.assertEqual(result['executable'], 'AxisMeld.exe')
+        self.assertEqual(result['binary_sha256'], AUDIT.digest(self.template / 'blender.exe'))
+        self.args.archive = None
+        for name in ('blender.exe', 'blender-launcher.exe', 'debug.CMD', 'shortcut.lnk', 'extra.exe', 'extra.bat'):
+            with self.subTest(name=name):
+                write(self.install, name, b'MZ unwanted')
+                self.manifest('AxisMeld.exe')
+                with self.assertRaisesRegex(ValueError, 'entry point'):
+                    AUDIT.audit(self.args)
+                (self.install / name).unlink()
+
+    def test_legacy_or_candidate_cannot_contain_both_main_executables(self):
+        write(self.install, 'AxisMeld.exe', b'MZ duplicate')
+        self.manifest()
+        for phase in ('staging', 'candidate'):
+            self.args.phase = phase
+            with self.assertRaisesRegex(ValueError, 'entry point'):
+                AUDIT.audit(self.args)
 
     def test_self_manifest_cannot_admit_uncommitted_managed_module_files(self):
         for module, filename in (('rigify', 'stale.py'), ('axismeld', 'stale.txt')):

@@ -18,8 +18,8 @@ _ALLOWED = set(_PRIMITIVES) | set(_TOOLS) | {'@' + key for key in _TARGETS} | se
 _hidden = {'HIDDEN', 'SKIP_SAVE'}
 _pages = None
 _problem = ''
-# One-step recovery belongs to the shelf, not the scene's undo stack.
-_removed = None
+# Keep one removal per tab, independent of the scene's undo stack.
+_removed = {}
 
 
 def path():
@@ -29,15 +29,24 @@ def path():
     return Path(folder) / 'axismeld' / 'shelves.json'
 
 
-def pages():
+def _reload():
     global _pages, _problem
-    if _pages is None:
-        try:
-            _pages = shelf_config.load(path(), _DEFAULTS, _ALLOWED)
-            _problem = ''
-        except (OSError, ValueError) as error:
-            _problem = str(error)
+    try:
+        _pages = shelf_config.load(path(), _DEFAULTS, _ALLOWED)
+    except (OSError, ValueError) as error:
+        # An external editor can leave a temporarily invalid file. Keep the last
+        # usable tabs read-only until a complete configuration is loaded.
+        _problem = str(error) or type(error).__name__
+        if _pages is None:
             _pages = _DEFAULTS
+        return
+    _problem = ''
+    _removed.clear()
+
+
+def pages():
+    if _pages is None:
+        _reload()
     return _pages
 
 
@@ -56,7 +65,7 @@ def _redraw(context):
 
 
 def _save(op, context, value, tab):
-    global _pages, _removed
+    global _pages
     try:
         if _problem:
             raise ValueError(_problem)
@@ -69,8 +78,11 @@ def _save(op, context, value, tab):
         op.report({'WARNING'}, _t(context, 'Shelf unchanged. ', '工具架未更改。') + str(error))
         return {'CANCELLED'}
     _pages = value
-    if _removed and value.get(_removed[0]) != _removed[3]:
-        _removed = None
+    # A drag can change both its origin and its destination. Discard only
+    # records for changed or missing tabs (including a rename or deletion).
+    for name, (_, _, snapshot) in list(_removed.items()):
+        if value.get(name) != snapshot:
+            del _removed[name]
     context.window_manager.axismeld_shelf = tab
     _redraw(context)
     return {'FINISHED'}
@@ -140,18 +152,15 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
         return self.execute(context)
 
     def execute(self, context):
-        global _pages, _removed
-        tab = self.tab or active(context)
-        value = {name: items.copy() for name, items in pages().items()}
         if self.action == 'reload':
-            _pages = None
-            _removed = None
-            pages()
+            _reload()
             _redraw(context)
             if _problem:
-                self.report({'WARNING'}, _problem)
+                self.report({'WARNING'}, _t(context, 'Shelf unchanged. ', '工具架未更改。') + _problem)
                 return {'CANCELLED'}
             return {'FINISHED'}
+        tab = self.tab or active(context)
+        value = {name: items.copy() for name, items in pages().items()}
         if tab not in value:
             return {'CANCELLED'}
         if self.action in {'new', 'rename'}:
@@ -176,9 +185,11 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
         elif self.action == 'separator':
             value[tab].append('|')
         elif self.action == 'restore':
-            if not _removed or tab != active(context) or _removed[0] != tab or _removed[3] != value[tab]:
+            if _problem or tab != active(context) or tab not in _removed:
                 return {'CANCELLED'}
-            _, index, key, _ = _removed
+            index, key, snapshot = _removed[tab]
+            if snapshot != value[tab]:
+                return {'CANCELLED'}
             if (self.index >= 0 and self.index != index) or (self.expected and self.expected != key):
                 return {'CANCELLED'}
             value[tab].insert(index, key)
@@ -192,7 +203,7 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
                 key = items.pop(i)
                 result = _save(self, context, value, tab)
                 if result == {'FINISHED'} and key != '|':
-                    _removed = (tab, i, key, items.copy())
+                    _removed[tab] = (i, key, items.copy())
                 return result
             elif self.action in {'left', 'right'}:
                 j = i + (-1 if self.action == 'left' else 1)
@@ -225,8 +236,8 @@ def _label(key, context):
 
 
 def _restore_option(layout, context, tab):
-    if _removed and _removed[0] == tab:
-        _, index, key, _ = _removed
+    if not _problem and tab in _removed:
+        index, key, _ = _removed[tab]
         label = _t(context, 'Restore Removed Button', '恢复刚移除的按钮')
         op = layout.operator('axismeld.shelf_edit', text=label + ' · ' + _label(key, context),
                              translate=False, icon='LOOP_BACK')

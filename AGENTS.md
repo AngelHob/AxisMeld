@@ -2,6 +2,10 @@
 
 首次加入请先读[贡献者指南](CONTRIBUTING.md)和[当前路线图](docs/ROADMAP.md)。运行 `python -B tools/axismeld/quickcheck.py` 可在没有 Blender 和 Maya 的机器上检查独立模块。原生修改仍需对应安装件和窗口测试。下文各批的版本号、统计和通过结果只适用于当时的提交。
 
+## 2026-12-16 · 默认 Maya 界面
+
+公开 Windows 包只提供 `AxisMeld.exe` 入口。默认 Maya 布局与键位，原生兼容界面仅从“偏好设置 → 界面 → 显示”选择。旧文档中的手选键位和原生视图栏入口由此取代。保留所有功能与个人数据。见[启动](docs/development/2026-12-16-maya-startup.md)、[页签](docs/development/2026-12-16-dock-history.md)、[浮窗](docs/development/2026-12-16-viewport-retention.md)和[工具架](docs/development/2026-12-16-shelf-retention.md)。常规启动与重启采用 `tests/python/axismeld_interface_startup.py`，不能仅靠带工厂参数的窗口回放验收。
+
 ## 2026-12-15 · Maya 视图栏、工具架与 Maya 场景交换
 
 [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.15-controls-preview) · [功能提交](https://github.com/AngelHob/AxisMeld/tree/bc04af1835c0598fa3c8a70099240751b9a66642) · [验收记录](docs/compatibility/2026-12-15-controls-acceptance.md)

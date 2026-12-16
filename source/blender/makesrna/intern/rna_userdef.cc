@@ -5273,6 +5273,12 @@ static void rna_def_userdef_view(BlenderRNA *brna)
   RNA_def_struct_ui_text(srna, "View & Controls", "Preferences related to viewing data");
 
   /* View. */
+  prop = RNA_def_property(srna, "use_axismeld_blender_ui", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "flag", USER_AXISMELD_BLENDER_UI);
+  RNA_def_property_ui_text(
+      prop, "Blender Interface", "Use Blender workspaces instead of the Maya layout");
+  RNA_def_property_update(prop, 0, "rna_userdef_update");
+
   prop = RNA_def_property(srna, "ui_scale", PROP_FLOAT, PROP_NONE);
   RNA_def_property_ui_text(
       prop, "UI Scale", "Changes the size of the fonts and widgets in the interface");

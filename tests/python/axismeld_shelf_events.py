@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""End-to-end shelf edits in three independent, isolated Blender sessions."""
+"""End-to-end shelf edits in independent, isolated Blender sessions."""
 import argparse
 from pathlib import Path
 import json
@@ -25,7 +25,7 @@ def main():
         startup = subprocess.STARTUPINFO()
         startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         startup.wShowWindow = subprocess.SW_HIDE
-    for step in ('edit', 'reopen', 'damaged'):
+    for step in ('edit', 'reopen', 'damaged', 'retention'):
         env['SHELF_TEST_STEP'] = step
         result = subprocess.run(
             [str(args.blender), '--offline-mode', '--disable-autoexec', '--factory-startup', '--window-border',
@@ -64,6 +64,86 @@ def report(name):
     w=C.window
     print(name,w.workspace.name,w.width,w.height,[(a.type,a.x,a.y,a.width,a.height,[(r.type,r.width,r.height) for r in a.regions if r.width>2 and r.height>2]) for a in w.screen.areas],flush=True)
     bpy.ops.screen.screenshot(filepath=str(root/(name+'.png')))
+
+
+def check_retention(shelf, tab):
+    """Use real operators with duplicate items and an independently edited config."""
+    edit = bpy.ops.axismeld.shelf_edit
+    drop = bpy.ops.axismeld.shelf_drop
+    page = bpy.ops.axismeld.shelf_tab
+    ok, cancelled = {'FINISHED'}, {'CANCELLED'}
+    file = shelf.path()
+    backup = file.with_suffix('.json.bak')
+    other = '另一页'
+    assert page(tab=tab) == ok
+    assert edit(action='separator') == ok
+    assert drop(key='rotate') == ok
+    entries = ['rotate', '#maya.common.select.all', '|', 'rotate']
+    assert shelf.pages()[tab] == entries
+    assert edit(action='remove', index=3, expected='rotate') == ok
+    assert edit(action='new', name=other) == ok
+    assert drop(key='@UV') == ok
+    assert edit(action='remove', index=0, expected='@UV') == ok
+    assert page(tab=tab) == ok
+    assert edit(action='restore', index=0, expected='rotate') == cancelled
+    result = edit(action='restore', index=3, expected='rotate')
+    print('RESTORE_AFTER_OTHER_PAGE', result, flush=True)
+    assert result == ok
+    assert shelf.pages()[tab] == entries and not shelf.pages()[other]
+    assert edit(action='restore') == cancelled
+    assert page(tab=other) == ok
+    assert edit(action='restore', index=0, expected='@UV') == ok
+    assert shelf.pages()[other] == ['@UV']
+    assert json.loads(file.read_bytes())['shelves'] == shelf.pages()
+
+    # Edits, renames and deleting/reusing a name must not resurrect old buttons.
+    for action in ('edited', 'renamed', 'deleted'):
+        assert edit(action='remove', index=0, expected='@UV') == ok
+        if action == 'edited':
+            assert edit(action='separator') == ok
+            assert edit(action='remove', index=0, expected='|') == ok
+        elif action == 'renamed':
+            assert edit(action='rename', name='临时名称') == ok
+            assert edit(action='rename', name=other) == ok
+        else:
+            assert edit(action='delete') == ok
+            assert edit(action='new', name=other) == ok
+        assert edit(action='restore') == cancelled
+        assert drop(key='@UV') == ok
+
+    assert page(tab=tab) == ok
+    assert edit(action='remove', index=3, expected='rotate') == ok
+    original = file.read_bytes()
+    previous = backup.read_bytes()
+    good = list(shelf.pages().items())
+    file.write_bytes(b'{"schema_version":1,')
+    assert edit(action='reload') == cancelled
+    yield from wait()
+    report('retained-after-invalid-reload')
+    assert shelf._problem and shelf.active(C) == tab and list(shelf.pages().items()) == good
+    assert drop(key='move') == cancelled
+    assert edit(action='restore') == cancelled
+    assert file.read_bytes() == b'{"schema_version":1,' and backup.read_bytes() == previous
+    file.write_bytes(original)
+    assert edit(action='reload') == ok
+    assert not shelf._problem and shelf.active(C) == tab and list(shelf.pages().items()) == good
+    assert edit(action='restore') == cancelled
+    assert drop(key='rotate') == ok
+    assert shelf.pages()[tab] == entries
+
+    # External tab reordering is a real edit even if all per-tab lists are identical.
+    document = json.loads(file.read_bytes())
+    document['shelves'] = dict(reversed(list(document['shelves'].items())))
+    external = json.dumps(document).encode('utf8')
+    previous = backup.read_bytes()
+    file.write_bytes(external)
+    assert edit(action='remove', index=3, expected='rotate') == cancelled
+    assert file.read_bytes() == external and backup.read_bytes() == previous
+    assert edit(action='reload') == ok
+    assert list(shelf.pages().items()) == list(document['shelves'].items())
+    print('SHELF_RETENTION_PASS', flush=True)
+
+
 def run():
     win=C.window
     cfg=next(Path(d)/'AxisMeld_Maya_2026.py' for d in bpy.utils.preset_paths('keyconfig') if (Path(d)/'AxisMeld_Maya_2026.py').is_file())
@@ -107,7 +187,9 @@ def run():
     page = bpy.ops.axismeld.shelf_tab
     ok = {'FINISHED'}
     tab = '我的建模'
-    if step == 'damaged':
+    if step == 'retention':
+        yield from check_retention(shelf, tab)
+    elif step == 'damaged':
         assert shelf._problem and shelf.pages() == shelf._DEFAULTS
         before = file.read_bytes()
         assert drop(key='move') == {'CANCELLED'}

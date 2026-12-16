@@ -69,6 +69,7 @@ const EnumPropertyItem rna_enum_region_panel_category_items[] = {
 #  include "ED_info.hh"
 #  include "ED_node.hh"
 #  include "ED_screen.hh"
+#  include "../../editors/screen/screen_dock_state.hh"
 
 #  include "UI_view2d.hh"
 
@@ -122,6 +123,25 @@ static bool rna_Screen_fullscreen_get(PointerRNA *ptr)
 {
   bScreen *screen = static_cast<bScreen *>(ptr->data);
   return (screen->state == SCREENMAXIMIZED || screen->state == SCREENFULL);
+}
+
+static bool rna_Area_axismeld_has_view3d_history_get(PointerRNA *ptr)
+{
+  const ScrArea *area = static_cast<const ScrArea *>(ptr->data);
+  const SpaceLink *active = area->spacedata.first();
+  if (!active || active->spacetype == SPACE_VIEW3D ||
+      (active->link_flag & SPACE_FLAG_TYPE_TEMPORARY))
+  {
+    return false;
+  }
+  for (const SpaceLink *sl = screen_dock_history_next(active); sl;
+       sl = screen_dock_history_next(sl))
+  {
+    if (sl->spacetype == SPACE_VIEW3D && !sl->regionbase.is_empty()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 static int rna_Area_type_get(PointerRNA *ptr)
@@ -506,6 +526,12 @@ static void rna_def_area(BlenderRNA *brna)
                            "(NOTE: Useful for example to restore a previously used 3D view space "
                            "in a certain area to get the old view orientation)");
   rna_def_area_spaces(brna, prop);
+
+  prop = RNA_def_property(srna, "axismeld_has_view3d_history", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop, "rna_Area_axismeld_has_view3d_history_get", nullptr);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_ui_text(
+      prop, "Has 3D View History", "The current tab can return to its previous 3D Viewport");
 
   prop = RNA_def_property(srna, "regions", PROP_COLLECTION, PROP_NONE);
   RNA_def_property_collection_sdna(prop, nullptr, "regionbase", nullptr);

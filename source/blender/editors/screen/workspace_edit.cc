@@ -21,6 +21,7 @@
 #include "BKE_appdir.hh"
 #include "BKE_blendfile.hh"
 #include "BKE_context.hh"
+#include "BKE_global.hh"
 #include "BKE_idprop.hh"
 #include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
@@ -45,6 +46,7 @@
 #include "RNA_access.hh"
 #include "RNA_define.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
 #include "UI_interface_layout.hh"
 #include "UI_resources.hh"
@@ -188,6 +190,18 @@ bool ED_workspace_change(WorkSpace *workspace_new, bContext *C, wmWindowManager 
 {
   Main *bmain = CTX_data_main(C);
   WorkSpace *workspace_old = WM_window_get_active_workspace(win);
+  /* Workspace cycling and scripted workspace switches share this path. Keep the original
+   * layouts intact but out of the normal cycle until compatibility mode is requested. */
+  if (!G.background && !G.factory_startup && !(U.flag & USER_AXISMELD_BLENDER_UI) &&
+      workspace_old != workspace_new && screen_maya_layout(win))
+  {
+    const IDProperty *tag = IDP_GetPropertyFromGroup_null(workspace_new->id.properties,
+                                                         "axismeld_maya_layout");
+    if (!tag || tag->type != IDP_INT || IDP_int_get(tag) != 1) {
+      win->workspace_hook->temp_layout_store = nullptr;
+      return false;
+    }
+  }
   WorkSpaceLayout *layout_new = workspace_change_get_new_layout(bmain, workspace_new, win);
   bScreen *screen_new = BKE_workspace_layout_screen_get(layout_new);
   bScreen *screen_old = BKE_workspace_active_screen_get(win->workspace_hook);
@@ -275,8 +289,9 @@ bool ED_workspace_delete(WorkSpace *workspace, Main *bmain, bContext *C, wmWindo
 
   for (wmWindow &win : wm->windows) {
     WorkSpace *workspace_active = WM_window_get_active_workspace(&win);
-    if (workspace_active == workspace) {
-      ED_workspace_change(new_active, C, wm, &win);
+    if (workspace_active == workspace && !ED_workspace_change(new_active, C, wm, &win)) {
+      /* A blocked compatibility layout must not leave a window pointing at freed data. */
+      return false;
     }
   }
 

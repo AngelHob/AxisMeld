@@ -1,6 +1,8 @@
 # Windows 构建、验证与交付
 
-## 当前入口 · 2026-12-15 Controls
+## 当前入口 · 2026-12-16
+
+开发构建使用 `blender.exe`。发行 ZIP 根目录唯一的启动程序为 `AxisMeld.exe`。两者 SHA-256 一致，发布工具同时检查 DLL、脚本、许可证和入口数量。普通首次启动必须直达 Maya，另跑 `tests/python/axismeld_interface_startup.py` 观察第一帧、偏好切换与工程重开。命令行 `--factory-startup` 仅供上游基线对照，无法代替这一检查。
 
 1. 第一次参与请先读[贡献者指南](../CONTRIBUTING.md)。纯 Python 检查无需 CMake 和预编译库。
 2. 需要编译时使用完整历史和完整工作树。跳到[依赖与拉取命令](#dependencies)，准备 Windows x64 库与 LFS，再按[独立构建与验证](development/2026-12-15-reproducible-windows.md)执行。已有完整克隆的开发者直接从依赖步骤开始。

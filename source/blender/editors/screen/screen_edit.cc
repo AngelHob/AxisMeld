@@ -56,6 +56,7 @@
 
 #include "DEG_depsgraph_query.hh"
 
+#include "screen_dock_state.hh"
 #include "screen_maya_bar.hh"
 #include "screen_intern.hh" /* own module include */
 
@@ -1284,16 +1285,7 @@ static int screen_global_header_size()
 
 bool screen_maya_layout(const wmWindow *win)
 {
-  if (win->parent || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
-    return false;
-  }
-  const WorkSpace *workspace = WM_window_get_active_workspace(win);
-  const IDProperty *tag = workspace ?
-                              IDP_GetPropertyFromGroup_null(workspace->id.properties,
-                                                            "axismeld_maya_layout") :
-                              nullptr;
-  return tag && tag->type == IDP_INT && IDP_int_get(tag) == 1 &&
-         WM_window_get_active_screen(win)->state == SCREENNORMAL;
+  return !win->parent && screen_dock_enabled(win);
 }
 
 static void screen_global_topbar_area_refresh(wmWindow *win, bScreen *screen)

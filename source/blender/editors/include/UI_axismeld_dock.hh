@@ -9,7 +9,7 @@ struct ARegion;
 struct bContext;
 struct wmWindow;
 
-/** Main Maya workspace, with the Maya keymap and regular screen layout. */
+/** Main Maya workspace with the AxisMeld interface and a regular screen. */
 bool screen_maya_layout(const wmWindow *win);
 
 namespace ui {

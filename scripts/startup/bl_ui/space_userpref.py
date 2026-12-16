@@ -228,6 +228,15 @@ class USERPREF_PT_interface_display(InterfacePanel, CenterAlignMixIn, Panel):
 
         col = layout.column()
 
+        from .space_axismeld_layout import _t
+        native = view.use_axismeld_blender_ui
+        row = col.row(align=True)
+        row.operator("axismeld.interface_mode", text="AxisMeld (Maya)", translate=False,
+                     depress=not native).native = False
+        row.operator("axismeld.interface_mode", text=_t(context, "Blender Compatibility", "Blender 兼容界面"),
+                     translate=False, depress=native).native = True
+        col.separator()
+
         col.prop(view, "ui_scale", text="Resolution Scale")
         col.prop(view, "ui_line_width", text="Line Width")
         col.prop(view, "show_splash", text="Splash Screen")

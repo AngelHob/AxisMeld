@@ -46,6 +46,7 @@ if 'bpy' not in sys.modules:
 
 import bpy
 from axismeld import hotbox_runtime
+from bl_ui import space_axismeld_dock as dock
 from bl_ui import space_axismeld_view as panel
 from bl_ui import space_axismeld_shelf as shelf
 
@@ -58,6 +59,107 @@ def wait(n=5):
         yield
 
 
+def check_headers(window, area, *, maya):
+    """Both original header classes must still draw extensions in the requested view."""
+    drawn = set()
+
+    def draw(self, context):
+        if context.window == window and context.area == area:
+            drawn.add(context.region.type)
+            self.layout.label(text='Test Extension')
+
+    hosts = (bpy.types.VIEW3D_HT_header, bpy.types.VIEW3D_HT_tool_header)
+    for host in hosts:
+        host.append(draw)
+    try:
+        area.tag_redraw()
+        yield from wait(8)
+        assert area.spaces.active.show_region_header and area.spaces.active.show_region_tool_header
+        with C.temp_override(window=window, area=area):
+            assert panel.compact(C) == maya
+            assert dock.VIEW3D_MT_axismeld_panels.poll(C) == maya
+        assert drawn == {'HEADER', 'TOOL_HEADER'}, drawn
+        assert all(r.height > 1 for r in area.regions if r.type in drawn)
+    finally:
+        for host in hosts:
+            host.remove(draw)
+    print('VIEWPORT_HEADER_CALLBACKS', maya, bool(window.parent), flush=True)
+
+
+def floating_views(main, first, second):
+    """A detached UV area owns its return history. A new window starts with two rows."""
+    first.spaces.active.lens = 35
+    second.spaces.active.lens = 77
+    first.spaces.active.show_region_tool_header = False
+    second.spaces.active.show_region_tool_header = False
+    second.spaces.active.show_region_header = False
+    yield from wait()
+    assert not first.spaces.active.show_region_tool_header and not second.spaces.active.show_region_header
+    with C.temp_override(window=main, area=second):
+        assert panel.compact(C)
+        assert bpy.ops.axismeld.view_header() == {'FINISHED'}
+    yield from check_headers(main, second, maya=True)
+    assert not first.spaces.active.show_region_tool_header
+    assert first.spaces.active.show_region_header
+    with C.temp_override(window=main, area=second):
+        assert bpy.ops.axismeld.change_panel(editor='UV', token=dock._panel_token(C, second)) == {'FINISHED'}
+    yield from wait()
+    assert second.ui_type == 'UV' and dock._has_view(second)
+    with C.temp_override(window=main, area=second):
+        stale = dock._panel_token(C, second)
+        assert bpy.ops.screen.axismeld_dock(action='FLOAT', index=0, x=second.x + second.width // 2,
+                                           y=second.y + second.height // 2) == {'FINISHED'}
+    yield from wait(12)
+    child, = (w for w in C.window_manager.windows if w != main)
+    target, = child.screen.areas
+    assert child.parent == main and child.workspace == main.workspace
+    assert target.ui_type == 'UV' and dock._has_view(target)
+    with C.temp_override(window=child, area=target):
+        assert dock._panel_enabled(C)
+        assert bpy.ops.axismeld.change_panel(editor='VIEW_3D', token=stale) == {'CANCELLED'}
+    with C.temp_override(window=main):
+        assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+    with C.temp_override(window=child, area=target):
+        assert bpy.ops.axismeld.change_panel(editor='VIEW_3D', token=dock._panel_token(C, target)) == {'CANCELLED'}
+    assert target.ui_type == 'UV'
+    with C.temp_override(window=main):
+        assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+    yield from wait()
+    # Click the actual return button, not just the operator behind it.
+    header = next(r for r in target.regions if r.type == 'HEADER')
+    x = header.x + round(15 * C.preferences.system.ui_scale)
+    y = header.y + header.height // 2
+    for kind, value in (('MOUSEMOVE', 'NOTHING'), ('LEFTMOUSE', 'PRESS'), ('LEFTMOUSE', 'RELEASE')):
+        child.event_simulate(type=kind, value=value, x=x, y=y)
+        yield from wait(4)
+    assert target.type == 'VIEW_3D' and target.spaces.active.lens == 77, target.ui_type
+    yield from check_headers(child, target, maya=True)
+    for editor, subtype in (('GRAPH_EDITOR', 'FCURVES'), ('VIEW_3D', 'VIEW_3D')):
+        with C.temp_override(window=child, area=target):
+            assert bpy.ops.axismeld.change_panel(editor=editor, token=dock._panel_token(C, target)) == {'FINISHED'}
+        yield from wait()
+        assert target.ui_type == subtype
+    assert target.spaces.active.lens == 77 and first.spaces.active.lens == 35
+    target.spaces.active.show_region_tool_header = False
+    yield from wait()
+    with C.temp_override(window=main, area=first):
+        assert bpy.ops.axismeld.open_editor('EXEC_DEFAULT', False, editor='VIEW_3D') == {'FINISHED'}
+    yield from wait(12)
+    new, = (w for w in C.window_manager.windows if w not in (main, child))
+    fresh, = new.screen.areas
+    assert new.parent == main and fresh.type == 'VIEW_3D'
+    yield from check_headers(new, fresh, maya=True)
+    assert not target.spaces.active.show_region_tool_header
+    with C.temp_override(window=child, area=target):
+        assert bpy.ops.axismeld.view_header(token=stale) == {'CANCELLED'}
+        assert not target.spaces.active.show_region_tool_header
+        assert bpy.ops.axismeld.view_header() == {'FINISHED'}
+    yield from check_headers(child, target, maya=True)
+    assert not first.spaces.active.show_region_tool_header
+    assert target.spaces.active.lens == 77 and first.spaces.active.lens == 35
+    print('FLOATING_VIEW_RETURN_AND_HEADERS_PASS', flush=True)
+
+
 def suite():
     win = C.window
     assert not bpy.data.filepath and shelf.path().is_relative_to(ROOT)
@@ -65,6 +167,9 @@ def suite():
     C.preferences.view.language = 'zh_HANS'
     C.preferences.view.use_translate_interface = True
     C.preferences.view.show_splash = False
+    factory_area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
+    factory_area.spaces.active.show_region_tool_header = True
+    yield from check_headers(win, factory_area, maya=False)
     cfg = next(Path(p) / 'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig')
                if (Path(p) / 'AxisMeld_Maya_2026.py').exists())
     assert bpy.utils.keyconfig_set(str(cfg))
@@ -189,12 +294,6 @@ def suite():
         snap(menu)
         yield from event('ESC', 'PRESS', center)
         yield from event('ESC', 'RELEASE', center)
-    for name in ('full-native', 'compact'):
-        with C.temp_override(window=win, area=area, region=region):
-            assert bpy.ops.axismeld.view_header() == {'FINISHED'}
-            assert panel.compact(C) == (name == 'compact')
-        yield from wait()
-        snap(name)
     with C.temp_override(window=win, area=area, region=region):
         assert bpy.ops.screen.area_split(direction='VERTICAL', factor=.5) == {'FINISHED'}
     yield from wait(10)
@@ -206,6 +305,8 @@ def suite():
     snap('per-view')
     yield from toggle()
     assert all(not a.spaces.active.local_view for a in views)
+    yield from floating_views(win, area, next(a for a in views if a != area))
+    assert {o.name: o.hide_get() for o in C.scene.objects} == visible
     print('AXISMELD_VIEWPORT_STRIP_PASS', flush=True)
 
 

@@ -1,6 +1,6 @@
 # 新机器接续开发
 
-## 2026-12-15 · 从 Controls 继续工作
+## 2026-12-16 · 从默认 Maya 界面继续工作
 
 **[贡献者指南](../CONTRIBUTING.md)** 提供克隆、独立检查、源码与测试对照、个人分支和提交步骤。无需原开发者的聊天、私人配置或旧安装目录。先读[开发顺序](ROADMAP.md)选一个任务，再核对[限制](CURRENT_ISSUES.md)与[专业分工](development/2026-12-15-team-modules.md)。
 
@@ -8,11 +8,11 @@
 | --- | --- |
 | 修改现有实现 | 从 `origin/axismeld/phase-2a` 新建个人分支，先运行 `python -B tools/axismeld/quickcheck.py`。合并请求的目标选 `axismeld/phase-2a` |
 | 复现公开预览 | [Controls 源码与 SHA-256](compatibility/2026-12-15-controls-acceptance.md)绑定 `bc04af1835c0598fa3c8a70099240751b9a66642`。后续文档提交不改变包身份 |
-| 还原旧行为 | [试用步骤](development/2026-12-15-windows-pilot.md)和[键位表](compatibility/current-input-audit.md)。从“面板 → Blender 原生视图栏”核对原生设置与扩展 |
+| 还原旧行为 | [试用步骤](development/2026-12-15-windows-pilot.md)和[键位表](compatibility/current-input-audit.md)。从“偏好设置 → 界面 → 显示”切换兼容界面，核对原生设置与扩展 |
 | 验证改动 | [Windows 依赖](BUILD_AND_DELIVERY.md#dependencies)、[干净构建](development/2026-12-15-reproducible-windows.md)、[验收目录](compatibility/2026-10-12-tests-by-entry.md) |
 | 汇报与交接 | 记录实际基线 SHA、任务 ID、改动文件、测试命令、通过与失败、未测范围和下一步。复现材料只使用可共享的脱敏样例 |
 
-**优先接手**　BAR-01～11 侧重全部旧入口和用户配置，DOCK-01～20 侧重页签、停靠与重开。BAR-12 需有 Maya 授权的机器。实际客户项目、物理设备、复杂插件与异机编译仍需验证。新增建模、UV、骨骼和蒙皮算法保持暂停，3ds Max 暂缓。
+**优先接手**　先测 RET-01～04 的重启、旧文件、插件和多屏组合，旧编号中的界面切换按 RET-04 操作。BAR-01～11 侧重全部旧入口和用户配置，DOCK-01～20 侧重页签、停靠与重开。BAR-12 需有 Maya 授权的机器。实际客户项目、物理设备、复杂插件与异机编译仍需验证。新增建模、UV、骨骼和蒙皮算法保持暂停，3ds Max 暂缓。
 
 <details>
 <summary>历次工作区、输入与界面交付记录（其中“本批”和统计只适用于原版本）</summary>

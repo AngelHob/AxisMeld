@@ -19,6 +19,11 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
+NATIVE_EXE = 'blender.exe'
+PUBLIC_EXE = 'AxisMeld.exe'
+NATIVE_LAUNCHER = 'blender-launcher.exe'
+ROOT_LAUNCHERS = {'.exe', '.cmd', '.bat', '.com', '.ps1', '.vbs', '.js', '.wsf', '.scr', '.lnk', '.url', '.msi'}
+
 INTEGRATION = '''scripts/addons_core/bl_pkg/bl_extension_ui.py
 scripts/modules/addon_utils.py
 scripts/modules/rna_keymap_ui.py
@@ -114,6 +119,19 @@ def file_map(value, label):
     return result
 
 
+def runtime_binaries(files, manifest):
+    # The CMake install and pre-Retention packages have both upstream launchers.
+    # A declared entry point is a public package with exactly one launcher.
+    if manifest is not None and 'executable' in manifest:
+        entries = {name for name in files if '/' not in name and PurePosixPath(name).suffix.lower() in ROOT_LAUNCHERS}
+        need(manifest['executable'] == PUBLIC_EXE and entries == {PUBLIC_EXE},
+             'Unexpected public entry point: ' + ', '.join(sorted(entries)))
+        return (PUBLIC_EXE,)
+    need(PUBLIC_EXE.casefold() not in {name.casefold() for name in files if '/' not in name},
+         'Undeclared public entry point in native or legacy install')
+    return (NATIVE_EXE, NATIVE_LAUNCHER)
+
+
 def audit(args):
     root, repo = args.install.resolve(), args.repo.resolve()
     need(root.is_dir(), 'Install directory missing')
@@ -132,10 +150,14 @@ def audit(args):
     versions = [p for p in root.iterdir() if (p / 'scripts/modules').is_dir()]
     need(len(versions) == 1, 'Require exactly one versioned runtime')
     version = versions[0]
-    for rel in ('blender.exe', 'blender-launcher.exe', 'ucrtbase.dll',
+    manifest_path = root / 'AxisMeld-build.json'
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8-sig')) if manifest_path.exists() else None
+    need(not strict or manifest is not None, 'Formal package requires AxisMeld-build.json')
+    binaries = runtime_binaries(files, manifest if strict else None)
+    for rel in (*binaries, 'ucrtbase.dll',
                 'portable/README.txt', version.name + '/python/bin/python.exe'):
         need(rel in files and files[rel].stat().st_size > 0, 'Missing runtime: ' + rel)
-    for rel in ('blender.exe', 'blender-launcher.exe', 'ucrtbase.dll'):
+    for rel in (*binaries, 'ucrtbase.dll'):
         with files[rel].open('rb') as stream:
             need(stream.read(2) == b'MZ', 'Not a PE executable: ' + rel)
     need(not (version / 'scripts/addons_core/rigify').exists(), 'Old Rigify addon present')
@@ -183,9 +205,6 @@ def audit(args):
             members[name] = digest(files[member])
         assemblies[assembly] = {'manifest_sha256': digest(files[rel]), 'members': members}
 
-    manifest_path = root / 'AxisMeld-build.json'
-    manifest = json.loads(manifest_path.read_text(encoding='utf-8-sig')) if manifest_path.exists() else None
-    need(not strict or manifest is not None, 'Formal package requires AxisMeld-build.json')
     revision = manifest.get('sourceCommit') if manifest else None
     if strict:
         for key in ('sourceCommit', 'nativeSourceCommit'):
@@ -260,7 +279,7 @@ def audit(args):
          sources[marker].replace(b'\r\n', b'\n'), 'Portable marker mismatch')
     need(not sources[asset].startswith(b'version https://git-lfs.github.com/spec/v1'),
          'Expected actual ordinary Git startup asset, not an LFS pointer')
-    binary_sha = digest(files['blender.exe'])
+    binary_sha = digest(files[binaries[0]])
     if manifest:
         need(manifest.get('binarySha256') == binary_sha, 'Manifest binary mismatch')
         embedded = file_map(manifest.get('embeddedSourceAssets', []), 'embeddedSourceAssets')
@@ -333,7 +352,8 @@ def audit(args):
         archive = {'name': args.archive.name, 'sha256': archive_sha, 'files': len(archive_files)}
     return {'schema_version': 1, 'status': 'PASS', 'phase': args.phase,
             'audit_utc': datetime.now(timezone.utc).isoformat(), 'source_commit': revision,
-            'binary_sha256': binary_sha, 'version_directory': version.name, 'files_count': len(files),
+            'executable': binaries[0], 'binary_sha256': binary_sha,
+            'version_directory': version.name, 'files_count': len(files),
             'assemblies': assemblies, 'licenses': licenses, 'resources': rows,
             'resource_fingerprint': fingerprint, 'newline_only_resources': newline_only,
             'startup_source_sha256': sha(sources[asset]), 'staging_todo': cleanup,

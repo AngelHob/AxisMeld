@@ -120,14 +120,18 @@ def panels(win, event):
         assert layout() == geometry and len(context.window_manager.windows) == 1
         print('PANEL_RETURN', key, flush=True)
     print('PASS 23 panel editors, native subtypes, header, Window menu, lock and stale token', flush=True)
-    # First entries switch header style and expose the native mode menu.
-    for native in (True, False):
-        yield from popup('VIEW3D_MT_axismeld_panels', 0, '12-toggle-native-' + str(native))
-        assert bool(workspace.get('axismeld_native_headers')) == native
+    # Restore missing rows in this view. When both rows are present, the
+    # first item is the mode menu and the next two are viewpoint and cameras.
+    area.spaces.active.show_region_tool_header = False
+    yield from settle()
+    assert not area.spaces.active.show_region_tool_header
+    yield from popup('VIEW3D_MT_axismeld_panels', 0, '12-restore-rows')
+    assert area.spaces.active.show_region_header and area.spaces.active.show_region_tool_header
+    assert state() == previous
     for count in (4, 0):
-        yield from popup('VIEW3D_MT_axismeld_panels', 4, '12-panel-quad-' + str(count))
+        yield from popup('VIEW3D_MT_axismeld_panels', 3, '12-panel-quad-' + str(count))
         assert len(area.spaces.active.region_quadviews) == count
-    for index, command in ((5, 'maximize_panel'), (6, 'focus_panel')):
+    for index, command in ((4, 'maximize_panel'), (5, 'focus_panel')):
         yield from popup('VIEW3D_MT_axismeld_panels', index, '13-' + command)
         assert win.screen.show_fullscreen
         area, = (a for a in win.screen.areas if a.type == 'VIEW_3D')

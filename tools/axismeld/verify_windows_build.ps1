@@ -9,9 +9,15 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$exe = Join-Path $InstallDir 'blender.exe'
-if (-not (Test-Path -LiteralPath $exe)) {
-  throw "Missing executable: $exe"
+$rootFiles = @(Get-ChildItem -LiteralPath $InstallDir -File -Force)
+$applications = @($rootFiles | Where-Object { $_.Name -in 'AxisMeld.exe', 'blender.exe' })
+if ($applications.Count -ne 1) {
+  throw 'Expected exactly one AxisMeld application binary.'
+}
+$exe = $applications[0].FullName
+if ($applications[0].Name -eq 'AxisMeld.exe' -and
+    ($rootFiles | Where-Object { $_.Name -ne 'AxisMeld.exe' -and $_.Extension -in '.exe', '.bat', '.cmd' })) {
+  throw 'The public package has an extra launch entry.'
 }
 
 $versionOutput = @(& $exe --version 2>&1)
@@ -49,6 +55,7 @@ if ($firstLine -notmatch $versionPattern) {
 }
 
 $versionInfo = (Get-Item -LiteralPath $exe).VersionInfo
+# The release copy is renamed without modifying native PE resources.
 $expectedVersionInfo = [ordered]@{
   CompanyName = 'AxisMeld Project'
   FileDescription = 'AxisMeld - Maya-style workflow built on Blender'
