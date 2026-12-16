@@ -149,6 +149,18 @@ async function boot() {
     link('roadmap-link', roadmap);
   }
   link('download-link', release);
+  const windows = config.windowsDownloads;
+  const releaseId = /^axismeld-([0-9A-Za-z.-]+)-preview$/.exec(buildId);
+  if (windows && releaseId && repo?.href === 'https://github.com/AngelHob/AxisMeld' &&
+      release?.href === repo.href + '/releases/tag/' + buildId &&
+      typeof windows.setup === 'string' &&
+      windows.setup.toLowerCase() === ('AxisMeld-' + releaseId[1] + '-Setup.exe').toLowerCase() &&
+      windows.zip === 'AxisMeld-' + releaseId[1] + '-preview-windows-x64.zip') {
+    const prefix = repo.href + '/releases/download/' + buildId + '/';
+    link('setup-link', new URL(prefix + windows.setup));
+    link('zip-link', new URL(prefix + windows.zip));
+    byId('download-link').textContent = '版本说明与校验值 ↗';
+  }
   byId('download-pending').hidden = Boolean(release);
   link('feedback-list-link', feedbackList);
   byId('published-build').textContent = buildId;

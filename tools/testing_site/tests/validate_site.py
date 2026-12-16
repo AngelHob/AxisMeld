@@ -70,11 +70,15 @@ def main():
         "RET-19": "菜单 · Windows 窗口",
         "RET-20": "菜单 · Windows 窗口",
         "RET-21": "菜单 · Current Pane → Renderer",
+        "RET-22": "菜单 · Help 帮助",
+        "RET-23": "通用 · Q/W/E/R 工具热盒交互",
+        "RET-24": "通用 · 浮窗与多显示器",
+        "RET-25": "通用 · 全局栏与工作区",
     }
     assert {item["id"]: item["group"] for item in items if item["id"].startswith("RET-")} == retention_groups
     current = [item for item in items if not item["superseded"]]
-    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (568, 551, 163)
-    assert sum(item["maintainerStatus"] == "pending" for item in current) == 506
+    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (572, 555, 167)
+    assert sum(item["maintainerStatus"] == "pending" for item in current) == 510
     assert sum(item["maintainerStatus"] == "tested" for item in current) == 45
     assert sum(item["maintainerStatus"] == "tested" for item in items) == 47
     recent_ids = production_ids | docking_ids | set(bar_ids) | set(retention_groups)
@@ -85,6 +89,15 @@ def main():
     public_text = json.dumps([catalog, config], ensure_ascii=False)
     for pattern in (r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]", r"file://", r"chatgpt\.site", r"localhost", r"127\.0\.0\.1", r"gh[pousr]_[A-Za-z0-9]{20,}", r"github_pat_", r"Bearer\s+[A-Za-z0-9_-]{16,}"):
         assert not re.search(pattern, public_text, re.I), f"Private/local value in public payload: {pattern}"
+    if config.get("windowsDownloads") is not None:
+        assert config["repoUrl"] == "https://github.com/AngelHob/AxisMeld"
+        assert config["releaseUrl"] == config["repoUrl"] + "/releases/tag/" + config["buildId"]
+        names = config["windowsDownloads"]
+        assert set(names) == {"setup", "zip"}
+        assert re.fullmatch(r"AxisMeld-[0-9A-Za-z.-]+-Setup[.]exe", names["setup"])
+        assert names["zip"] == "AxisMeld-" + config["buildId"].removeprefix("axismeld-") + "-windows-x64.zip"
+        build = config["buildId"].removeprefix("axismeld-").removesuffix("-preview")
+        assert names["setup"].lower() == ("AxisMeld-" + build + "-Setup.exe").lower()
     for key in ("repoUrl", "releaseUrl"):
         if config.get(key):
             url = urlparse(config[key])

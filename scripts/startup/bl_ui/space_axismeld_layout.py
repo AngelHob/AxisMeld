@@ -305,6 +305,32 @@ class AXISMELD_MT_native_ui(Menu):
         layout.operator('wm.search_menu', icon='VIEWZOOM')
 
 
+class AXISMELD_OT_rename_workspace(Operator):
+    """Rename the workspace in this project, independently of saved layout profiles"""
+    bl_idname = 'axismeld.rename_workspace'
+    bl_label = 'Rename Workspace'
+    bl_options = {'INTERNAL'}
+
+    name: StringProperty(name='Name', options={'SKIP_SAVE'})
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return is_maya_panel(context) and not context.workspace.is_property_readonly('name')
+
+    def invoke(self, context, event):
+        self.token = str(context.workspace.session_uid)
+        self.name = context.workspace.name
+        title = _t(context, 'Rename Project Workspace', '重命名工程工作区')
+        return context.window_manager.invoke_props_dialog(self, width=300, title=title, translate=False)
+
+    def execute(self, context):
+        if self.token != str(context.workspace.session_uid) or not self.name.strip():
+            return {'CANCELLED'}
+        context.workspace.name = self.name
+        return {'FINISHED'}
+
+
 class AXISMELD_MT_general_workspace(Menu):
     bl_label = 'Workspaces'
 
@@ -312,9 +338,8 @@ class AXISMELD_MT_general_workspace(Menu):
         from .space_axismeld_workspaces import draw_menu
         draw_menu(self.layout, context)
         self.layout.operator('workspace.duplicate', icon='DUPLICATE', text=_t(context, 'Duplicate Workspace', '复制当前工作区'))
-        # Menu search can index enum and boolean properties, not text fields.
-        if not getattr(context, 'is_menu_search', False):
-            self.layout.prop(context.workspace, 'name', text=_t(context, 'Name', '名称'))
+        self.layout.operator('axismeld.rename_workspace', icon='GREASEPENCIL', translate=False,
+                             text=_t(context, 'Rename Workspace…', '重命名当前工作区…'))
 
 
 class AXISMELD_OT_layout_lock(Operator):
@@ -685,15 +710,26 @@ def _status_group(row, context, index, visible):
     return not closed
 
 
+def _top_menu_set(context):
+    style = bar._style(context)
+    if style != 'MAYA':
+        return style
+    # Resolve automatic without overwriting it. General and UV use the modeling menus.
+    key = context.workspace.get('axismeld_builtin')
+    return key if isinstance(key, str) and key in bar._SET_LABELS else 'MODELING'
+
+
 class AXISMELD_MT_menu_set(Menu):
     bl_label = 'Menu Set'
 
     def draw(self, context):
-        self.layout.prop_enum(context.window_manager, 'axismeld_viewport_menus', 'MAYA',
-                              text=_t(context, 'Automatic', '自动'))
+        active = _top_menu_set(context)
+        # prop_enum draws the stored value, which has no visible row in automatic mode.
         for key, label in bar._SET_LABELS.items():
-            self.layout.prop_enum(context.window_manager, 'axismeld_viewport_menus', key,
-                                  text=_t(context, label, _SETS_ZH[key]), translate=False)
+            op = self.layout.operator('wm.context_set_enum', text=_t(context, label, _SETS_ZH[key]),
+                                      translate=False, icon='CHECKMARK' if key == active else 'NONE')
+            op.data_path = 'window_manager.axismeld_viewport_menus'
+            op.value = key
 
 
 
@@ -720,7 +756,7 @@ def draw_entry(layout, context, *, compact=False):
 
 
 def _status(layout, context):
-    style = bar._style(context)
+    style = _top_menu_set(context)
     label = 'Blender' if style == 'BLENDER' else bar._SET_LABELS.get(style, 'Modeling')
     choose = layout.row(align=True)
     choose.ui_units_x = 5.2
@@ -802,7 +838,9 @@ def draw_topbar(layout, context):
             layout.template_running_jobs()
         layout.label(text=_t(context, 'Workspace', '工作区'))
         work = layout.row(align=True)
-        work.ui_units_x = 8.5
+        # Match the stock menu labels while allowing long project names to grow the popup.
+        view = context.preferences.view
+        work.ui_units_x = 8.5 if view.use_translate_interface and view.language.startswith('zh') else 9.7
         from .space_axismeld_workspaces import _label
         work.menu('AXISMELD_MT_general_workspace', text=_label(context, context.workspace),
                   translate=False)
@@ -811,7 +849,7 @@ def draw_topbar(layout, context):
         return
     if slot == 0:
         layout.menu('AXISMELD_MT_native_ui', icon='MENU_PANEL', text='')
-        style = bar._style(context)
+        style = _top_menu_set(context)
         if style == 'BLENDER':
             from .space_topbar import TOPBAR_MT_editor_menus
             TOPBAR_MT_editor_menus.draw_collapsible(context, layout)
@@ -942,7 +980,7 @@ def unregister_props():
 
 
 classes = (
-    AXISMELD_OT_interface_mode, AXISMELD_OT_status_search,
+    AXISMELD_OT_interface_mode, AXISMELD_OT_status_search, AXISMELD_OT_rename_workspace,
     AXISMELD_OT_status_button, AXISMELD_MT_status_buttons,
     *(_status_menu(i) for i in range(len(_STATUS_GROUPS))),
     AXISMELD_OT_status_group, AXISMELD_OT_layout_lock, AXISMELD_OT_open_editor, AXISMELD_OT_choose_workspace, AXISMELD_OT_maya_layout, AXISMELD_OT_shelf_action,

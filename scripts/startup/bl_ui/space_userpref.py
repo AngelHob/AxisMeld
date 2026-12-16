@@ -857,6 +857,9 @@ class USERPREF_PT_system_network(SystemPanel, CenterAlignMixIn, Panel):
         layout.row().prop(system, "network_timeout", text="Time Out")
         layout.row().prop(system, "network_connection_limit", text="Connection Limit")
 
+        from axismeld import crash_ui
+        crash_ui.draw(layout)
+
 
 class USERPREF_PT_system_memory(SystemPanel, CenterAlignMixIn, Panel):
     bl_label = "Memory & Limits"

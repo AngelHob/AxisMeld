@@ -160,6 +160,7 @@ enum DockAction {
   AlignTop,
   AlignLeft,
   AlignRight,
+  Sidebar,
   Invalid,
 };
 
@@ -392,8 +393,83 @@ static bool dock_duplicate(bContext *C, ScrArea *area, SpaceLink *sl, Vector<Spa
   return true;
 }
 
+/* A detached Maya category is a temporary, otherwise empty VIEW_3D. Never
+ * consume an editor with its own history, or an entire multi-tab group. */
+static const char *dock_return_page(const ScrArea *area, const SpaceLink *tab)
+{
+  if (!area) {
+    return nullptr;
+  }
+  if (!tab) {
+    if (!area->spacedata.is_single()) {
+      return nullptr;
+    }
+    tab = area->spacedata.first();
+  }
+  if (tab->spacetype != SPACE_VIEW3D || screen_dock_history_next(tab)) {
+    return nullptr;
+  }
+  const auto &regions = tab == area->spacedata.first() ? area->regionbase : tab->regionbase;
+  for (const ARegion &region : regions) {
+    const char *page = screen_dock_page(&region);
+    if (page && STR_ELEM(page, "Channel Box", "Attribute Editor", "Modeling Toolkit", "Tool")) {
+      return page;
+    }
+  }
+  return nullptr;
+}
+
+static bool dock_sidebar_rect(ScrArea *area, rcti &rect)
+{
+  if (area->spacetype != SPACE_VIEW3D || screen_dock_collapsed(area)) {
+    return false;
+  }
+  ARegion *region = BKE_area_find_region_type(area, RGN_TYPE_UI);
+  if (!region || !region->runtime->type || (region->flag & (dock_page_flag | RGN_FLAG_POLL_FAILED))) {
+    return false;
+  }
+  if (!(region->flag & RGN_FLAG_HIDDEN) && region->winx > 1) {
+    rect = region->winrct;
+    return true;
+  }
+  /* The active category hides the sidebar on tear-off. Keep its old footprint
+   * available, leaving the middle of the view for ordinary tab merges. */
+  rect = area->totrct;
+  const int width = std::min(int(area->winx * 0.40f),
+                             int(std::max<int>(region->sizex, 64) * UI_SCALE_FAC));
+  if (RGN_ALIGN_ENUM_FROM_MASK(region->alignment) == RGN_ALIGN_LEFT) {
+    rect.xmax = rect.xmin + width;
+  }
+  else {
+    rect.xmin = rect.xmax - width;
+  }
+  return true;
+}
+
+static DockTarget dock_sidebar_target(wmWindow *source,
+                                      wmWindow *win,
+                                      const int local[2],
+                                      const wmOperator *op)
+{
+  if (!screen_dock_enabled(win) || screen_maya_layout_locked(win) ||
+      WM_window_get_active_workspace(win) != WM_window_get_active_workspace(source))
+  {
+    return {};
+  }
+  ScrArea *area = BKE_screen_find_area_xy(WM_window_get_active_screen(win), SPACE_TYPE_ANY, local);
+  rcti rect;
+  if (dock_valid_area(win, area) && !dock_busy(win, area, op) &&
+      screen_dock_strip_hit(win, area, local) == -2 && dock_sidebar_rect(area, rect) &&
+      BLI_rcti_isect_pt_v(&rect, local))
+  {
+    return {win, area, Sidebar};
+  }
+  return {};
+}
+
 static DockTarget dock_target(wmWindow *source,
                               const ScrArea *origin,
+                              const SpaceLink *tab,
                               const wmOperator *op,
                               const int xy[2],
                               DockAction action)
@@ -403,6 +479,25 @@ static DockTarget dock_target(wmWindow *source,
   }
   int local[2];
   wmWindow *win = WM_window_find_under_cursor(source, xy, local);
+  if (win && action == Drag && dock_return_page(origin, tab)) {
+    /* A floating category often covers the exact spot it came from. Only
+     * look through that one-page child, and only for a real parent sidebar. */
+    wmWindow *target = win;
+    int point[2] = {local[0], local[1]};
+    if (win == source && source->parent &&
+        WM_window_get_active_screen(source)->areabase.is_single() &&
+        origin->spacedata.is_single() && screen_dock_strip_hit(source, origin, local) == -2 &&
+        (WM_capabilities_flag() & WM_CAPABILITY_WINDOW_POSITION))
+    {
+      target = source->parent;
+      wm_cursor_position_to_ghost_screen_coords(source, &point[0], &point[1]);
+      wm_cursor_position_from_ghost_screen_coords(target, &point[0], &point[1]);
+    }
+    const DockTarget sidebar = dock_sidebar_target(source, target, point, op);
+    if (sidebar.action == Sidebar) {
+      return sidebar;
+    }
+  }
   if (!win) {
     rcti bounds;
     WM_window_rect_calc(source, &bounds);
@@ -489,6 +584,44 @@ static bool dock_transfer(bContext *C,
   }
   /* A grip carries the group. A tab carries just that instance. */
   const bool empty = !panel && (!chosen || tabs.size() == 1);
+  if (to.action == Sidebar) {
+    const char *category = dock_return_page(src, chosen);
+    ARegion *sidebar = BKE_area_find_region_type(to.area, RGN_TYPE_UI);
+    if (panel || !category || !sidebar || to.area == src ||
+        (empty && !srcwin->parent && WM_window_get_active_screen(srcwin)->areabase.is_single()))
+    {
+      return false;
+    }
+    /* Select explicitly. Clicking an already active category would collapse it. */
+    dock_context(C, to.win, to.area);
+    ui::panel_category_active_set(sidebar, category);
+    if (sidebar->sizex <= int(UI_PANEL_CATEGORY_MIN_WIDTH + 8)) {
+      sidebar->sizex = UI_SIDEBAR_PANEL_WIDTH;
+    }
+    if (sidebar->flag & RGN_FLAG_HIDDEN) {
+      sidebar->flag &= ~RGN_FLAG_HIDDEN;
+      ED_region_visibility_change_update(C, to.area, sidebar);
+    }
+    /* A newly unhidden region has no category button block until the next
+     * redraw. Start at the Maya tabs without querying a stale UI block. */
+    sidebar->category_scroll = 0;
+    dock_refresh(to.win);
+    dock_context(C, srcwin, src);
+    WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
+    if (empty) {
+      dock_close_empty(C, op, srcwin, src);
+    }
+    else {
+      tabs.remove(tabs.first_index_of(chosen));
+      if (chosen == src->spacedata.first()) {
+        screen_dock_activate(C, src, tabs.first());
+      }
+      dock_discard(src, chosen);
+      dock_reindex(tabs);
+      dock_refresh(srcwin);
+    }
+    return true;
+  }
   SpaceLink *activate = chosen ? chosen : src->spacedata.first();
   if (!panel && to.area == src && to.action == Merge) {
     if (!chosen || tabs.size() < 2 || to.slot < 0 || to.slot >= tabs.size()) {
@@ -652,7 +785,8 @@ static wmOperatorStatus dock_run(
   SpaceLink *sl = index > 0 ? tabs[index - 1] : area->spacedata.first();
   if (ELEM(action, Drag, Float, Merge, Left, Right, Top, Bottom)) {
     const bool panel = RNA_string_length(op->ptr, "page") != 0;
-    const DockTarget to = dock_target(win, panel ? nullptr : area, op, xy, action);
+    const DockTarget to = dock_target(
+        win, panel ? nullptr : area, group ? nullptr : sl, op, xy, action);
     return dock_transfer(C, op, win, area, tabs, group ? nullptr : sl, to, xy) ?
                OPERATOR_FINISHED :
                OPERATOR_CANCELLED;
@@ -796,7 +930,8 @@ static void dock_draw_preview(const wmWindow * /*win*/, void *arg)
     immEnd();
     immUnbindProgram();
   }
-  const char *hint = drag->preview == Merge ? dock_text("Tab", "合并选项卡") :
+  const char *hint = drag->preview == Sidebar ? dock_text("Return to Sidebar", "放回侧栏") :
+                     drag->preview == Merge ? dock_text("Tab", "合并选项卡") :
                      drag->preview == Float ? dock_text("Float", "浮动") :
                                               dock_text("Dock", "停靠");
   const int font = ui::style_get_dpi()->widget.uifont_id;
@@ -823,6 +958,7 @@ static void dock_preview(bContext *C, wmOperator *op, DockDrag *drag, const wmEv
 {
   const DockTarget to = dock_target(drag->source,
                                     drag->panel ? nullptr : drag->area,
+                                    drag->tab,
                                     op,
                                     event->xy,
                                     event->modifier & KM_SHIFT ? Float : Drag);
@@ -844,6 +980,13 @@ static void dock_preview(bContext *C, wmOperator *op, DockDrag *drag, const wmEv
   BLI_rctf_rcti_copy(&r, to.area ? &to.area->totrct : &drag->area->totrct);
   const float w = BLI_rctf_size_x(&r), h = BLI_rctf_size_y(&r);
   switch (to.action) {
+    case Sidebar: {
+      rcti rect;
+      if (dock_sidebar_rect(to.area, rect)) {
+        BLI_rctf_rcti_copy(&r, &rect);
+      }
+      break;
+    }
     case Left:
       r.xmax = r.xmin + 0.3f * w;
       break;

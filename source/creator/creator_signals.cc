@@ -31,6 +31,7 @@
 #    include "BLI_winstuff.hh"
 
 #    include "GPU_platform.hh"
+#    include "WM_axismeld_crash.hh"
 #  endif
 
 #  include "BLI_fileops.hh"
@@ -170,8 +171,40 @@ static void sig_handle_crash_fn(int signum)
   std::call_once(crash_func_once, crash_func);
 }
 #  else
+/* The kernel holds these pages while the bundled observer has them mapped.
+ * Never start a process, access the disk or submit a report in a fault handler. */
+static void axismeld_journal_init()
+{
+  wchar_t name[80];
+  swprintf_s(name, L"Local\\AxisMeldCrashV1-%lu", GetCurrentProcessId());
+  HANDLE mapping = CreateFileMappingW(
+      INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(axismeld_crash::Journal), name);
+  if (mapping) {
+    if (GetLastError() != ERROR_ALREADY_EXISTS) {
+      axismeld_crash::journal = static_cast<axismeld_crash::Journal *>(
+          MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, sizeof(axismeld_crash::Journal)));
+      if (axismeld_crash::journal) {
+        axismeld_crash::journal->magic = 0x41584d31;
+        /* The last handle owns the name. Keep it, like the mapped view, for
+         * this process lifetime so the observer can attach after Python init. */
+        return;
+      }
+    }
+    CloseHandle(mapping);
+  }
+}
+
+static void axismeld_fault(const DWORD code)
+{
+  if (axismeld_crash::journal && !axismeld_crash::journal->fault) {
+    axismeld_crash::journal->online = (G.f & G_FLAG_INTERNET_ALLOW) != 0;
+    axismeld_crash::journal->fault = code;
+  }
+}
+
 extern LONG WINAPI windows_exception_handler(EXCEPTION_POINTERS *ExceptionInfo)
 {
+  axismeld_fault(ExceptionInfo->ExceptionRecord->ExceptionCode);
   /* If this is a stack overflow then we can't walk the stack, so just try to show
    * where the error happened. */
   if (ExceptionInfo->ExceptionRecord->ExceptionCode == EXCEPTION_STACK_OVERFLOW) {
@@ -227,6 +260,9 @@ extern LONG WINAPI windows_exception_handler(EXCEPTION_POINTERS *ExceptionInfo)
 
 static void sig_handle_abort(int /*signum*/)
 {
+#  ifdef WIN32
+  axismeld_fault(0x40000015); /* STATUS_FATAL_APP_EXIT */
+#  endif
   /* Delete content of temp directory. */
   BKE_tempdir_session_purge();
 }
@@ -235,6 +271,7 @@ void main_signal_setup()
 {
   if (app_state.signal.use_crash_handler) {
 #  ifdef WIN32
+    axismeld_journal_init();
     SetUnhandledExceptionFilter(windows_exception_handler);
 #  else
     /* After parsing arguments. */

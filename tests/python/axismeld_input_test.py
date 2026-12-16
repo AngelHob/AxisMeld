@@ -167,6 +167,32 @@ class ProfilesTest(unittest.TestCase):
 
 
 class KeymapTest(unittest.TestCase):
+    def test_box_drag_defaults_are_local_to_the_viewport_selection_tools(self):
+        drag = {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG'}
+        items = [
+            ('view3d.select_box', drag, None),
+            ('view3d.select_box', dict(drag, shift=True), {'properties': [('mode', 'ADD')]}),
+            ('view3d.select_box', dict(drag, ctrl=True), {'properties': [('mode', 'SUB')]}),
+            ('view3d.select_box', dict(drag, ctrl=True, shift=True), {'properties': [('mode', 'AND')]}),
+            ('view3d.select_box', dict(drag, shift=True), {'properties': [('mode', 'AND')]}),
+            ('view3d.select_box', dict(drag, alt=True, shift=True), {'properties': [('mode', 'ADD')]}),
+            ('view3d.select_lasso', dict(drag, shift=True), {'properties': [('mode', 'ADD')]}),
+        ]
+        base = [(name, {'space_type': 'VIEW_3D'}, {'items': copy.deepcopy(items)})
+                for name in ('3D View Tool: Select Box', '3D View Tool: Select Box (fallback)',
+                             '3D View Tool: Select Lasso')]
+        base.append((base[0][0], {'space_type': 'IMAGE_EDITOR'}, {'items': copy.deepcopy(items)}))
+        base.append((base[0][0], {'space_type': 'VIEW_3D', 'region_type': 'UI'}, {'items': copy.deepcopy(items)}))
+        data = generate_keymaps(base, baseline_bindings())
+        for _, _, content in data[:2]:
+            expected = copy.deepcopy(items)
+            expected[1][2]['properties'] = [('mode', 'XOR')]
+            expected[3][2]['properties'] = [('mode', 'ADD')]
+            self.assertEqual(content['items'], expected)
+        self.assertEqual(data[2:len(base)], base[2:])
+        self.assertTrue(all(km[2]['items'] == items for km in base))
+        self.assertEqual(generate_keymaps(data, baseline_bindings()), data)
+
     def test_panel_rebinds_and_disables_keep_the_generic_asset_shelf_fallback(self):
         shelf = ('wm.context_toggle', {'type': 'SPACE', 'value': 'PRESS', 'shift': True},
                  {'properties': [('data_path', 'space_data.show_region_asset_shelf')]})

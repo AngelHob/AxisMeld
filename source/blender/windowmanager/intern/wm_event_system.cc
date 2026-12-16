@@ -76,6 +76,9 @@
 #include "UI_view2d.hh"
 
 #include "WM_api.hh"
+#ifdef WIN32
+#  include "WM_axismeld_crash.hh"
+#endif
 #include "WM_keymap.hh"
 #include "WM_message.hh"
 #include "WM_toolsystem.hh"
@@ -1658,6 +1661,11 @@ static wmOperatorStatus wm_operator_invoke(bContext *C,
   }
 
   if (WM_operator_poll(C, ot)) {
+#ifdef WIN32
+    if (!G.background && (!event || !ELEM(event->type, MOUSEMOVE, INBETWEEN_MOUSEMOVE))) {
+      axismeld_crash::note(ot->idname, G.f & G_FLAG_INTERNET_ALLOW);
+    }
+#endif
     PRF_scope_with_name("Operator Call (exec/invoke)", ProfileCategory::Default);
     PRF_scope_set_dynamic_name("Op: %s", ot->idname);
     wmWindowManager *wm = CTX_wm_manager(C);

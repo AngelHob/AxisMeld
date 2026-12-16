@@ -20,7 +20,7 @@ from axismeld import modeling_common_ops, modeling_mesh_ops, modeling_shapes_ops
 from axismeld import skin_weight_ops
 from axismeld import edit_preselection
 from axismeld.history_hotbox import HISTORY_TRIGGER
-from axismeld import property_navigation, translations
+from axismeld import crash_ui, property_navigation, translations
 
 
 class AXISMELD_OT_panel_display(Operator):
@@ -442,13 +442,14 @@ classes = (AXISMELD_OT_panel_display, AXISMELD_OT_swap_attribute_channel,
            AXISMELD_OT_select_all_bones, AXISMELD_OT_command, AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch,
            AXISMELD_OT_hotbox_setting, AXISMELD_OT_hotbox_refresh, AXISMELD_OT_hotbox_reset_appearance,
            *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
-           *object_modeling_ops.classes, *skin_weight_ops.classes, *edit_preselection.classes)
+           *object_modeling_ops.classes, *skin_weight_ops.classes, *edit_preselection.classes, *crash_ui.classes)
 
 
 def register():
     from bpy.utils import register_class
     from axismeld import translations
     translations.register()
+    crash_ui.register()
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(property_navigation.clear_navigation))
     register_class(AXISMELD_Preferences)
     WindowManager.axismeld_hotbox_snapshot = StringProperty(
@@ -458,6 +459,7 @@ def register():
 def unregister():
     from bpy.utils import unregister_class
     from axismeld import translations
+    crash_ui.unregister()
     unregister_class(AXISMELD_Preferences)
     del WindowManager.axismeld_hotbox_snapshot
     bpy.app.handlers.load_pre.remove(property_navigation.clear_navigation)

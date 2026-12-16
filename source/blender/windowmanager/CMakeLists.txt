@@ -66,6 +66,7 @@ set(SRC
   message_bus/intern/wm_message_bus_static.cc
 
   WM_api.hh
+  WM_axismeld_crash.hh
   WM_keymap.hh
   WM_message.hh
   WM_tool_handoff.hh

@@ -108,6 +108,18 @@ def generate_keymaps(base, bindings):
              if event and key not in scoped]
     owned.extend({'type': key} for key in RESERVED_KEYS)
     for name, args, content in result:
+        if (name in {'3D View Tool: Select Box', '3D View Tool: Select Box (fallback)'} and
+                args.get('space_type') == 'VIEW_3D' and args.get('region_type', 'WINDOW') == 'WINDOW'):
+            # Maya toggles with Shift and adds with Ctrl+Shift. The plain
+            # drag still uses the tool's mode, including Intersect.
+            drag = {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG', 'shift': True}
+            for operator, event, settings in content['items']:
+                if operator != 'view3d.select_box' or not settings:
+                    continue
+                if event == drag and settings.get('properties') == [('mode', 'ADD')]:
+                    settings['properties'] = [('mode', 'XOR')]
+                elif event == dict(drag, ctrl=True) and settings.get('properties') == [('mode', 'AND')]:
+                    settings['properties'] = [('mode', 'ADD')]
         # Native operators poll the Maya preset, modeling context and highlighted/armed
         # transform gizmo. Other gizmos and unconstrained drags fall through unchanged.
         if name == 'Generic Gizmo Maybe Drag':

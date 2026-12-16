@@ -1044,6 +1044,16 @@ def _activate_by_item(context, space_type, item, index, *, as_fallback=False):
     _item, select_index = cls._tool_get_by_id(context, tool_fallback_id)
     if select_index != -1:
         item_fallback, _index = cls._tool_get_active_by_index(context, select_index)
+        # AxisMeld starts without drawing Blender's toolbar. Until that toolbar
+        # records a selection tool, don't let its first group item (Tweak)
+        # turn an empty-space drag into a transform.
+        if (space_type == 'VIEW_3D' and tool_fallback_id == "builtin.select" and
+                tool_fallback_id not in cls._tool_group_active):
+            from . import space_axismeld_layout, space_axismeld_menubar
+            if space_axismeld_layout.is_maya_panel(context) and space_axismeld_menubar.enabled(context):
+                box, _index = cls._tool_get_by_id(context, "builtin.select_box")
+                if box:
+                    item_fallback = box
     # End calculating fallback.
 
     gizmo_group = item.widget or ""
