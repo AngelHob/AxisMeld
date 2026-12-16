@@ -1,5 +1,11 @@
 # AxisMeld 修改日志
 
+## 2026-12-16 · 侧栏焦点与底部命令搜索
+
+- [侧栏焦点](development/2026-12-16-sidebar-focus.md)按当前视图实际启用的快捷键切换工具、切换通道盒和属性页、重做。输入框内 Ctrl+Y 只重做文字，Ctrl+Shift+Z 保留。用户重绑、禁用、插件页、原生侧栏和模态操作优先。中文名称按 Maya 统一为“建模工具包”。
+- [底部搜索](development/2026-12-16-status-search.md)从同一窗口的 3D 视图查找命令。解决了网格细分在编辑模式下显示为不可用和框显选择缺少当前视图的问题。保留无 3D 视图的原生回退、Python 控制台、信息窗口和工作区名称输入。
+- 开发期通过 28 组焦点回放和 8 组骨架、姿态、曲线、晶格对照。实际按键覆盖重绑与禁用，命令搜索覆盖视图框显和网格细分。RET-17 与 RET-18 待人工验证，保留此前 563 条验收记录和已有人工状态。
+
 ## 2026-12-16 · 通道盒、工具箱和时间轴
 
 [Windows 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-channels-preview) · [验收与校验值](compatibility/2026-12-16-channels-acceptance.md) · [源码 a489c05cf961](https://github.com/AngelHob/AxisMeld/commit/a489c05cf961249191f74fd3a8288b0cfc5c9d88)

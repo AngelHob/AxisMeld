@@ -181,6 +181,7 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
 
     def draw(self, context):
         layout = self.layout
+        layout.context_string_set('axismeld_sidebar', _CHANNEL)
         target = _target(context)
         if target is None:
             layout.label(text='Select an object or bone')
@@ -227,6 +228,7 @@ class VIEW3D_PT_axismeld_layers(_DockPanel, Panel):
 
     def draw(self, context):
         from .space_view3d import VIEW3D_PT_collections
+        self.layout.context_string_set('axismeld_sidebar', _CHANNEL)
         self.layout.template_search(context.window, 'view_layer', context.scene, 'view_layers',
                                     new='scene.view_layer_add', unlink='scene.view_layer_remove')
         VIEW3D_PT_collections.draw(self, context)
@@ -357,6 +359,7 @@ class VIEW3D_PT_axismeld_attributes(_DockPanel, Panel):
     def draw(self, context):
         from .space_axismeld_layout import _t
         layout = self.layout
+        layout.context_string_set('axismeld_sidebar', _ATTRIBUTE)
         pages = _attribute_pages(context)
         page = _attribute_page(context, pages)
         width = context.region.width / context.preferences.system.ui_scale
@@ -411,6 +414,7 @@ class VIEW3D_PT_axismeld_modeling(_DockPanel, Panel):
     def draw(self, context):
         from . import space_axismeld_menubar as menus
         layout = self.layout
+        layout.context_string_set('axismeld_sidebar', _MODELING)
         if context.mode == 'EDIT_MESH':
             layout.template_header_3D_mode()
         layout.operator_menu_enum('object.mode_set', 'mode', icon='OBJECT_DATA')
@@ -425,6 +429,7 @@ class VIEW3D_PT_axismeld_mode_tools(_DockPanel, Panel):
 
     def draw(self, context):
         from .space_toolsystem_toolbar import VIEW3D_PT_tools_active
+        self.layout.context_string_set('axismeld_sidebar', _MODELING)
         VIEW3D_PT_tools_active.draw_cls(self.layout, context, scale_y=1.15)
 
 

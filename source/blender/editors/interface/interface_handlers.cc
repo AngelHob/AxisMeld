@@ -4568,10 +4568,15 @@ static int do_but_textedit(
         }
         retval = WM_UI_HANDLER_BREAK;
         break;
+      case EVT_YKEY:
+        /* The Maya sidebar's Ctrl-Y must stay inside the focused text field. */
+        if (event->modifier != KM_CTRL || !button_context_string_get(but, "axismeld_sidebar")) {
+          break;
+        }
+        ATTR_FALLTHROUGH;
       case EVT_ZKEY: {
         /* Ctrl-Z or Ctrl-Shift-Z: Undo/Redo (allowing for OS-Key on Apple). */
-
-        const bool is_redo = (event->modifier & KM_SHIFT);
+        const bool is_redo = event->type == EVT_YKEY || (event->modifier & KM_SHIFT);
         if (
 #if defined(__APPLE__)
             ((event->modifier & KM_OSKEY) && ((event->modifier & (KM_ALT | KM_CTRL)) == 0)) ||
@@ -4667,7 +4672,7 @@ static int do_but_textedit(
   if (changed) {
 #ifdef USE_ALLSELECT
     if (data->select_others.channel_text) {
-      const bool undo = skip_undo_push && !(event->modifier & KM_SHIFT);
+      const bool undo = skip_undo_push && event->type == EVT_ZKEY && !(event->modifier & KM_SHIFT);
       data->select_others.channel_edits += undo ? -1 : 1;
     }
 #endif

@@ -312,7 +312,9 @@ class AXISMELD_MT_general_workspace(Menu):
         from .space_axismeld_workspaces import draw_menu
         draw_menu(self.layout, context)
         self.layout.operator('workspace.duplicate', icon='DUPLICATE', text=_t(context, 'Duplicate Workspace', '复制当前工作区'))
-        self.layout.prop(context.workspace, 'name', text=_t(context, 'Name', '名称'))
+        # Menu search can index enum and boolean properties, not text fields.
+        if not getattr(context, 'is_menu_search', False):
+            self.layout.prop(context.workspace, 'name', text=_t(context, 'Name', '名称'))
 
 
 class AXISMELD_OT_layout_lock(Operator):
@@ -838,12 +840,38 @@ class VIEW3D_MT_axismeld_renderer(Menu):
         self.layout.menu('TOPBAR_MT_render')
 
 
+class AXISMELD_OT_status_search(Operator):
+    bl_idname = 'axismeld.status_search'
+    bl_label = 'Search Commands'
+    bl_options = {'INTERNAL'}
+
+    @classmethod
+    def poll(cls, context):
+        return is_maya(context)
+
+    @classmethod
+    def description(cls, context, properties):
+        return _t(context, 'Search menus and commands in this window', '搜索当前窗口内的菜单和命令')
+
+    def execute(self, context):
+        # The native status bar has no editor menu of its own. Use the same visible
+        # viewport as the menu bar, keeping global menu search in windows without one.
+        source = _source(context)
+        if source is None:
+            result = bpy.ops.wm.search_menu('INVOKE_DEFAULT', False)
+        else:
+            with _view(source):
+                result = bpy.ops.wm.search_menu('INVOKE_DEFAULT', False)
+        return {'FINISHED'} if 'RUNNING_MODAL' in result else result
+
+
 def draw_statusbar(layout, context):
     if not is_maya(context):
         return
     row = layout.row(align=True)
     _editor(row, context, 'CONSOLE')
-    row.operator('wm.search_menu', icon='VIEWZOOM', text=_t(context, 'Search Commands', '搜索命令'))
+    row.operator('axismeld.status_search', icon='VIEWZOOM', text=_t(context, 'Search Commands', '搜索命令'),
+                 translate=False)
     _editor(row, context, 'INFO', icon_only=True)
     layout.separator(type='LINE')
 
@@ -914,7 +942,7 @@ def unregister_props():
 
 
 classes = (
-    AXISMELD_OT_interface_mode,
+    AXISMELD_OT_interface_mode, AXISMELD_OT_status_search,
     AXISMELD_OT_status_button, AXISMELD_MT_status_buttons,
     *(_status_menu(i) for i in range(len(_STATUS_GROUPS))),
     AXISMELD_OT_status_group, AXISMELD_OT_layout_lock, AXISMELD_OT_open_editor, AXISMELD_OT_choose_workspace, AXISMELD_OT_maya_layout, AXISMELD_OT_shelf_action,

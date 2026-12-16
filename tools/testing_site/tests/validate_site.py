@@ -65,11 +65,13 @@ def main():
         "RET-14": "菜单 · Windows 窗口",
         "RET-15": "通用 · 跨入口操作与回归",
         "RET-16": "通用 · 时间轴与播放范围",
+        "RET-17": "通用 · 改键、配置与输入隔离",
+        "RET-18": "通用 · 跨入口操作与回归",
     }
     assert {item["id"]: item["group"] for item in items if item["id"].startswith("RET-")} == retention_groups
     current = [item for item in items if not item["superseded"]]
-    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (563, 546, 158)
-    assert sum(item["maintainerStatus"] == "pending" for item in current) == 501
+    assert (len(items), len(current), sum(item["isNew"] for item in items)) == (565, 548, 160)
+    assert sum(item["maintainerStatus"] == "pending" for item in current) == 503
     assert sum(item["maintainerStatus"] == "tested" for item in current) == 45
     assert sum(item["maintainerStatus"] == "tested" for item in items) == 47
     recent_ids = production_ids | docking_ids | set(bar_ids) | set(retention_groups)

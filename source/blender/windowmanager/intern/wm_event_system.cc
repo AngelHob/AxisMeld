@@ -4599,6 +4599,100 @@ static eHandlerActionFlag wm_event_do_handlers_area_regions(bContext *C,
   return wm_event_do_region_handlers(C, event, region_hovered);
 }
 
+static bool wm_axismeld_sidebar_binding(const bContext *C, const wmKeyMapItem *item)
+{
+  if (!item || !item->ptr) {
+    return false;
+  }
+  if (STR_ELEM(item->idname, "AXISMELD_OT_command", "AXISMELD_OT_swap_attribute_channel")) {
+    return ELEM(RNA_string_get(item->ptr, "command"),
+                "tool.select",
+                "transform.move",
+                "transform.rotate",
+                "transform.scale",
+                "view.swap_attribute_channel",
+                "edit.redo");
+  }
+  /* These modes retain the bundled primary tool bindings, including group cycling. */
+  return STREQ(item->idname, "WM_OT_tool_set_by_id") &&
+         ELEM(CTX_data_mode_enum(C),
+              CTX_MODE_EDIT_ARMATURE,
+              CTX_MODE_POSE,
+              CTX_MODE_EDIT_CURVE,
+              CTX_MODE_EDIT_LATTICE) &&
+         ELEM(RNA_string_get(item->ptr, "name"),
+              "builtin.select_box",
+              "builtin.move",
+              "builtin.rotate",
+              "builtin.scale") &&
+         RNA_boolean_get(item->ptr, "axismeld_tool_target");
+}
+
+/* Use the active viewport's live shortcut only after all normal handlers declined it.
+ * Never run an arbitrary viewport operator with sidebar coordinates. */
+static bool wm_axismeld_sidebar_key(bContext *C, wmEvent *event)
+{
+  if (event->val != KM_PRESS || !ISKEYBOARD(event->type) ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
+      (!G.factory_startup && (U.flag & USER_AXISMELD_BLENDER_UI)))
+  {
+    return false;
+  }
+  wmWindow *win = CTX_wm_window(C);
+  ScrArea *area = CTX_wm_area(C);
+  wmWindowManager *wm = CTX_wm_manager(C);
+  if (!area || area->spacetype != SPACE_VIEW3D || !wm->runtime->drags.is_empty() ||
+      !CTX_wm_screen(C) || CTX_wm_screen(C)->temp)
+  {
+    return false;
+  }
+  ARegion *sidebar = ED_area_find_region_xy_visual(area, RGN_TYPE_ANY, event->xy);
+  if (!sidebar || sidebar->regiontype != RGN_TYPE_UI) {
+    return false;
+  }
+  /* A persistent keymap handler may be present even with no modal interaction. */
+  for (const wmEventHandler &handler : win->runtime->modalhandlers) {
+    if (ELEM(handler.type, WM_HANDLER_TYPE_OP, WM_HANDLER_TYPE_UI) &&
+        !(handler.flag & WM_HANDLER_DO_FREE))
+    {
+      return false;
+    }
+  }
+  const char *page = ui::panel_category_active_get(sidebar, false);
+  const WorkSpace *workspace = CTX_wm_workspace(C);
+  const IDProperty *tag = workspace ?
+                              IDP_GetPropertyFromGroup_null(workspace->id.properties,
+                                                            "axismeld_maya_layout") :
+                              nullptr;
+  if (!tag || tag->type != IDP_INT || IDP_int_get(tag) != 1 || !page ||
+      !ELEM(std::string_view(page), "Channel Box", "Attribute Editor", "Modeling Toolkit"))
+  {
+    return false;
+  }
+  ARegion *view = BKE_area_find_region_active_win(area);
+  if (!view || view->regiontype != RGN_TYPE_WINDOW) {
+    return false;
+  }
+
+  ARegion *previous = CTX_wm_region(C);
+  CTX_wm_region_set(C, view);
+  wm_region_mouse_co(C, event);
+  wmKeyMapItem *item = WM_event_match_keymap_item_from_handlers(
+      C, wm, win, &view->runtime->handlers, event);
+  bool handled = false;
+  if (wm_axismeld_sidebar_binding(C, item)) {
+    /* Execute a tool tap. A held mouse menu only belongs to the viewport itself. */
+    const wmOperatorStatus result = WM_operator_name_call(
+        C, item->idname, wm::OpCallContext::ExecDefault, item->ptr, nullptr);
+    handled = (result & OPERATOR_FINISHED) != 0;
+  }
+  if (CTX_wm_window(C) == win && CTX_wm_area(C) == area) {
+    CTX_wm_region_set(C, previous);
+    wm_region_mouse_co(C, event);
+  }
+  return handled;
+}
+
 void wm_event_do_handlers(bContext *C)
 {
   PRF_scope(ProfileCategory::Core);
@@ -4821,6 +4915,11 @@ void wm_event_do_handlers(bContext *C)
           wm_region_mouse_co(C, event);
 
           action |= wm_handlers_do(C, event, &win.runtime->handlers);
+          if (action == WM_HANDLER_CONTINUE && CTX_wm_window(C) &&
+              wm_axismeld_sidebar_key(C, event))
+          {
+            action |= WM_HANDLER_BREAK;
+          }
 
           /* File-read case. */
           if (CTX_wm_window(C) == nullptr) {
