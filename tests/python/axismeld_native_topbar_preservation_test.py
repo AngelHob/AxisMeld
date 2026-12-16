@@ -66,14 +66,29 @@ def source_draw(class_name, method='draw', **namespace):
 
 def context():
     scene = SimpleNamespace(render=SimpleNamespace(use_multiview=False))
+    screen = SimpleNamespace(show_fullscreen=False, show_statusbar=False, is_temporary=False)
     return SimpleNamespace(
         area=SimpleNamespace(show_menus=True),
-        window=SimpleNamespace(scene=scene),
-        screen=SimpleNamespace(show_fullscreen=False, show_statusbar=False),
+        window=SimpleNamespace(scene=scene, screen=screen, parent=None),
+        screen=screen, workspace={},
         scene=scene, blend_data=SimpleNamespace(is_saved=True),
-        preferences=SimpleNamespace(view=SimpleNamespace(show_developer_ui=False)),
+        preferences=SimpleNamespace(view=SimpleNamespace(
+            show_developer_ui=False, use_axismeld_blender_ui=True, use_translate_interface=False)),
         tool_settings=SimpleNamespace(lock_object_mode=True),
     )
+
+
+def layout_extension(menubar):
+    """Execute the real entry and visibility checks without registering any Blender classes."""
+    source = SOURCE.with_name('space_axismeld_layout.py')
+    tree = ast.parse(source.read_text(encoding='utf-8'))
+    names = {'draw_entry', '_t', '_tagged', 'is_maya_panel', 'is_maya'}
+    functions = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
+    module = ModuleType('bl_ui.space_axismeld_layout')
+    module.bar = menubar
+    module.bpy = SimpleNamespace(app=SimpleNamespace(factory_startup=False))
+    exec(compile(ast.Module(body=functions, type_ignores=[]), str(source), 'exec'), vars(module))
+    return module
 
 
 @contextmanager
@@ -84,6 +99,7 @@ def extensions(enabled=True):
     helper.draw_supplement = lambda layout, _context, identifier: layout.events.append(('supplement', identifier))
     helper.draw_menu_sets_entry = lambda layout, _context: layout.events.append(('menu_sets',))
     ui.space_axismeld_menubar = helper
+    ui.space_axismeld_layout = layout_extension(helper)
     utility = ModuleType('_bl_ui_utils.layout')
 
     @contextmanager
@@ -92,6 +108,7 @@ def extensions(enabled=True):
 
     utility.operator_context = operator_context
     with patch.dict(sys.modules, {'bl_ui': ui, 'bl_ui.space_axismeld_menubar': helper,
+                                 'bl_ui.space_axismeld_layout': ui.space_axismeld_layout,
                                  '_bl_ui_utils.layout': utility}):
         yield
 
@@ -119,6 +136,30 @@ class NativeTopbarPreservationTests(unittest.TestCase):
                     self.assertEqual(layout.events[-2], ('separator', {'type': 'LINE'}))
                     self.assertEqual(layout.events[-1], ('workspace', ctx.window, 'workspace',
                         {'new': 'workspace.add', 'menu': 'TOPBAR_MT_workspace_menu'}))
+
+    def test_workspace_entry_in_header_and_window_menu_respects_interface_and_window(self):
+        left = source_draw('TOPBAR_HT_upper_bar', 'draw_left',
+                           TOPBAR_MT_editor_menus=SimpleNamespace(draw_collapsible=lambda *_args: None))
+        window = source_draw('TOPBAR_MT_window')
+        for native, enabled, tagged, child, visible in (
+                (True, True, False, False, False),
+                (False, False, False, False, False),
+                (False, True, True, False, False),
+                (False, True, False, True, False),
+                (False, True, False, False, True)):
+            with self.subTest(native=native, enabled=enabled, tagged=tagged, child=child), extensions(enabled):
+                ctx = context()
+                ctx.preferences.view.use_axismeld_blender_ui = native
+                if tagged:
+                    ctx.workspace['axismeld_maya_layout'] = 1
+                if child:
+                    ctx.window.parent = SimpleNamespace(workspace=ctx.workspace)
+                for draw, caption in ((left, 'Maya'), (window, 'Maya General')):
+                    layout = Layout()
+                    draw(SimpleNamespace(layout=layout), ctx)
+                    entries = [event[2]['text'] for event in layout.events
+                               if event[:2] == ('operator', 'axismeld.maya_layout')]
+                    self.assertEqual(entries, [caption] if visible else [])
 
     def test_native_project_menu_uses_current_settings_operator(self):
         layout = Layout()

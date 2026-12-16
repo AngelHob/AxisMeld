@@ -3,6 +3,9 @@
 """Two viewport rows, backed by the active area's native SpaceView3D."""
 import bpy
 from bpy.types import Menu, Operator
+from axismeld.modeling_common import ISOLATE_ACTIONS, VIEWPORT_FILTERS
+from axismeld.translations_maya import MENU_CONTEXT
+from axismeld.modeling_common_ops import viewport_filter_checked, viewport_grid_property
 from .space_axismeld_layout import is_maya_panel, _source, _t
 
 
@@ -57,7 +60,8 @@ class AXISMELD_OT_isolate_members(Operator):
     @classmethod
     def poll(cls, context):
         return (context.area and context.area.type == 'VIEW_3D' and context.mode == 'OBJECT'
-                and context.space_data.local_view is not None)
+                and context.space_data.local_view is not None
+                and any(ob.select_get(view_layer=context.view_layer) for ob in context.view_layer.objects))
 
     def execute(self, context):
         view = context.space_data
@@ -94,10 +98,33 @@ class VIEW3D_MT_axismeld_isolate(Menu):
         self.layout.operator_context = 'INVOKE_REGION_WIN'
         isolate(self.layout, context)
         self.layout.separator()
-        for action, en, zh in (('LOAD', 'Load Selected Objects', '加载选定对象'),
-                               ('ADD', 'Add Selected Objects', '添加选定对象'),
-                               ('REMOVE', 'Remove Selected Objects', '移除选定对象')):
-            self.layout.operator('axismeld.isolate_members', text=_t(context, en, zh), translate=False).action = action
+        for action, (_, label) in ISOLATE_ACTIONS.items():
+            self.layout.operator('axismeld.isolate_members', text=label).action = action
+
+
+def _filter_item(layout, context, action):
+    label, attribute = VIEWPORT_FILTERS[action]
+    checked = viewport_filter_checked(context.space_data, action)
+    if attribute:
+        icon = 'CHECKBOX_HLT' if checked else 'CHECKBOX_DEHLT'
+    else:
+        icon = 'RADIOBUT_ON' if checked else 'RADIOBUT_OFF'
+    layout.operator('axismeld.viewport_filter', text=label, icon=icon).action = action
+
+
+class VIEW3D_MT_axismeld_viewport(Menu):
+    bl_label = 'Viewport'
+    bl_translation_context = MENU_CONTEXT
+
+    def draw(self, context):
+        layout = self.layout
+        for action, (_, attribute) in VIEWPORT_FILTERS.items():
+            if attribute:
+                if action in {'CAMERA', 'GRID'}:
+                    layout.separator()
+                _filter_item(layout, context, action)
+        layout.separator()
+        layout.popover(panel='VIEW3D_PT_object_type_visibility', text=_t(context, 'Object Types', '对象类型'))
 
 
 class VIEW3D_MT_axismeld_show(Menu):
@@ -108,13 +135,17 @@ class VIEW3D_MT_axismeld_show(Menu):
         layout.menu('VIEW3D_MT_axismeld_isolate', text=_t(context, 'Isolate Select', '隔离选择（独立显示）'),
                     translate=False, icon='SELECT_SET')
         layout.separator()
-        layout.popover(panel='VIEW3D_PT_object_type_visibility', text=_t(context, 'Object Types', '对象类型'))
+        layout.menu('VIEW3D_MT_axismeld_viewport', text=_t(context, 'Viewport', '视口'), translate=False)
+        layout.separator()
+        layout.label(text=_t(context, 'Viewport Presets', '视口预设'), translate=False)
+        _filter_item(layout, context, 'ALL')
+        _filter_item(layout, context, 'NONE')
+        layout.separator()
         layout.popover(panel='VIEW3D_PT_overlay', text=_t(context, 'Overlays', '叠加层'))
         view = context.space_data
         layout.prop(view.overlay, 'show_text')
         layout.prop(view.overlay, 'show_stats')
         layout.prop(view.overlay, 'show_relationship_lines')
-        layout.prop(view.overlay, 'show_outline_selected')
 
 
 class VIEW3D_MT_axismeld_shading(Menu):
@@ -164,8 +195,7 @@ def draw_buttons(layout, context):
     row.operator('view3d.view_persportho', text='', icon='VIEW_ORTHO',
                  depress=view.region_3d.view_perspective == 'ORTHO')
     row.separator(type='LINE', factor=1.6)
-    axis = view.region_3d.is_orthographic_side_view and not view.region_3d.is_perspective
-    row.prop(overlay, 'show_ortho_grid' if axis else 'show_floor', text='', icon='GRID')
+    row.prop(overlay, viewport_grid_property(view), text='', icon='GRID')
     row.prop(overlay, 'show_overlays', text='', icon='OVERLAY')
     row.prop(view, 'show_gizmo', text='', icon='GIZMO')
     row.separator(type='LINE', factor=1.6)
@@ -191,4 +221,4 @@ def draw_buttons(layout, context):
 
 
 classes = (AXISMELD_OT_view_header, AXISMELD_OT_isolate_members, VIEW3D_MT_axismeld_isolate,
-           VIEW3D_MT_axismeld_show, VIEW3D_MT_axismeld_shading, VIEW3D_MT_axismeld_lighting)
+           VIEW3D_MT_axismeld_viewport, VIEW3D_MT_axismeld_show, VIEW3D_MT_axismeld_shading, VIEW3D_MT_axismeld_lighting)

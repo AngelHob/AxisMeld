@@ -164,6 +164,10 @@ ScrArea *area_split(
  */
 int screen_area_join(
     bContext *C, ReportList *reports, bScreen *screen, ScrArea *sa1, ScrArea *sa2);
+/** Update saved dock sizes before unlinking the absorbed area. */
+void screen_dock_area_join(bScreen *screen, ScrArea *kept, const ScrArea *removed, eScreenDir dir);
+/** Restore the physical thickness of collapsed tab strips after a window resize. */
+void screen_dock_resize_strips(const wmWindow *win);
 /**
  * with `sa_a` as center, `sa_b` is located at: 0=W, 1=N, 2=E, 3=S
  * -1 = not valid check.

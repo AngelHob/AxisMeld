@@ -6,7 +6,7 @@ from bpy.props import EnumProperty, StringProperty, FloatVectorProperty
 from bpy.types import Operator
 from mathutils import Matrix, Vector
 
-from .modeling_common import ALL, SETTINGS, SPECS
+from .modeling_common import ALL, SETTINGS, SPECS, VIEWPORT_FILTERS
 
 
 def _object_mode(context):
@@ -379,7 +379,60 @@ def _setting_available(context, identifier):
     return target is not None and hasattr(target, attribute)
 
 
+# Use only native type visibility bits. Selectability, hide flags, local view
+# membership, overlays and plugin properties are independent of these presets.
+_VIEW_TYPES = tuple('show_object_viewport_' + name for name in (
+    'mesh', 'curve', 'surf', 'meta', 'font', 'curves', 'pointcloud', 'volume',
+    'grease_pencil', 'armature', 'lattice', 'empty', 'light', 'light_probe', 'camera', 'speaker'))
+
+
+def viewport_grid_property(view):
+    region = view.region_3d
+    return 'show_ortho_grid' if region.is_orthographic_side_view and not region.is_perspective else 'show_floor'
+
+
+def _filter_target(view, action):
+    if action == 'GRID':
+        return view.overlay, viewport_grid_property(view)
+    return (view.overlay if action == 'OUTLINE' else view), VIEWPORT_FILTERS[action][1]
+
+
+def viewport_filter_checked(view, action):
+    target, attribute = _filter_target(view, action)
+    if attribute:
+        return getattr(target, attribute)
+    return all(getattr(view, prop) == (action == 'ALL') for prop in _VIEW_TYPES)
+
+
+class AXISMELD_OT_viewport_filter(Operator):
+    bl_idname = 'axismeld.viewport_filter'
+    bl_label = 'Viewport'
+    bl_options = {'INTERNAL'}
+
+    action: EnumProperty(items=[(key, label, '') for key, (label, _) in VIEWPORT_FILTERS.items()])
+
+    @classmethod
+    def poll(cls, context):
+        return context.area and context.area.type == 'VIEW_3D'
+
+    def execute(self, context):
+        view = context.space_data
+        target, attribute = _filter_target(view, self.action)
+        if attribute:
+            setattr(target, attribute, not getattr(target, attribute))
+        else:
+            for prop in _VIEW_TYPES:
+                if getattr(view, prop) != (self.action == 'ALL'):
+                    setattr(view, prop, self.action == 'ALL')
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
 def command_state(context, identifier):
+    if identifier.startswith('display.viewport_'):
+        action = identifier.removeprefix('display.viewport_').upper()
+        if action in VIEWPORT_FILTERS and AXISMELD_OT_viewport_filter.poll(context):
+            return 'radio', viewport_filter_checked(context.space_data, action)
     if identifier == 'display.isolate':
         return 'checkbox', getattr(getattr(context, 'space_data', None), 'local_view', None) is not None
     if identifier == 'display.xray' and _setting_available(context, identifier):
@@ -1305,7 +1358,7 @@ for spec in SPECS:
 
 classes = (AXISMELD_OT_m3_group, AXISMELD_OT_m3_ungroup, AXISMELD_OT_m3_match, AXISMELD_OT_m3_cut,
            AXISMELD_OT_m3_duplicate_repeat, AXISMELD_OT_m3_delete_components, AXISMELD_OT_m3_select,
-           AXISMELD_OT_m3_setting, AXISMELD_OT_m3_create, AXISMELD_OT_m3_object_display, AXISMELD_OT_m3_frame_all,
+           AXISMELD_OT_viewport_filter, AXISMELD_OT_m3_setting, AXISMELD_OT_m3_create, AXISMELD_OT_m3_object_display, AXISMELD_OT_m3_frame_all,
            AXISMELD_OT_m3_selection_convert, AXISMELD_OT_m3_rotation_order, AXISMELD_OT_m3_custom_property,
            AXISMELD_OT_m3_bounds, AXISMELD_OT_m3_wire_color, AXISMELD_OT_m3_bake_history,
            AXISMELD_OT_m3_relationship)

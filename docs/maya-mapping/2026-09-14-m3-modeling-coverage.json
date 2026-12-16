@@ -9,11 +9,11 @@
     "planned": 197,
     "dynamic_dependency": 3
   },
-  "command_count": 564,
+  "command_count": 575,
   "category_commands": {
     "Select": 94,
     "Modify": 89,
-    "Display": 65,
+    "Display": 76,
     "Edit": 25,
     "Create": 31,
     "Mesh": 44,
@@ -10095,6 +10095,448 @@
         }
       ],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.isolate_load",
+      "label": "Load Selected Objects",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.isolate_members",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "LOAD"
+            ]
+          ],
+          "invoke": false,
+          "undo": false
+        }
+      ],
+      "section": [
+        "Viewport",
+        "Isolate Select"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Changes only the objects in this viewport’s Local View. Keeps selection and empty isolation.",
+      "source": "scripts/startup/bl_ui/space_axismeld_view.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Show > Isolate Select / Viewport in the active 3D View"
+    },
+    {
+      "id": "display.isolate_add",
+      "label": "Add Selected Objects",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.isolate_members",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "ADD"
+            ]
+          ],
+          "invoke": false,
+          "undo": false
+        }
+      ],
+      "section": [
+        "Viewport",
+        "Isolate Select"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Changes only the objects in this viewport’s Local View. Keeps selection and empty isolation.",
+      "source": "scripts/startup/bl_ui/space_axismeld_view.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Show > Isolate Select / Viewport in the active 3D View"
+    },
+    {
+      "id": "display.isolate_subtract",
+      "label": "Remove Selected Objects",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.isolate_members",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "REMOVE"
+            ]
+          ],
+          "invoke": false,
+          "undo": false
+        }
+      ],
+      "section": [
+        "Viewport",
+        "Isolate Select"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Changes only the objects in this viewport’s Local View. Keeps selection and empty isolation.",
+      "source": "scripts/startup/bl_ui/space_axismeld_view.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Show > Isolate Select / Viewport in the active 3D View"
+    },
+    {
+      "id": "display.viewport_mesh",
+      "label": "Polygons",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "MESH"
+            ]
+          ],
+          "invoke": false,
+          "undo": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Changes visibility in this viewport only. All and None affect object types only.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Show > Isolate Select / Viewport in the active 3D View"
+    },
+    {
+      "id": "display.viewport_camera",
+      "label": "Cameras",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "CAMERA"
+            ]
+          ],
+          "invoke": false,
+          "undo": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Changes visibility in this viewport only. All and None affect object types only.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Show > Isolate Select / Viewport in the active 3D View"
+    },
+    {
+      "id": "display.viewport_light",
+      "label": "Lights",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "LIGHT"
+            ]
+          ],
+          "invoke": false,
+          "undo": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Changes visibility in this viewport only. All and None affect object types only.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Show > Isolate Select / Viewport in the active 3D View"
+    },
+    {
+      "id": "display.viewport_grid",
+      "label": "Grid",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "GRID"
+            ]
+          ],
+          "invoke": false,
+          "undo": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Changes visibility in this viewport only. All and None affect object types only.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Show > Isolate Select / Viewport in the active 3D View"
+    },
+    {
+      "id": "display.viewport_gizmo",
+      "label": "Manipulators",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "GIZMO"
+            ]
+          ],
+          "invoke": false,
+          "undo": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Changes visibility in this viewport only. All and None affect object types only.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Show > Isolate Select / Viewport in the active 3D View"
+    },
+    {
+      "id": "display.viewport_outline",
+      "label": "Selection Highlighting",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "OUTLINE"
+            ]
+          ],
+          "invoke": false,
+          "undo": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Changes visibility in this viewport only. All and None affect object types only.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Show > Isolate Select / Viewport in the active 3D View"
+    },
+    {
+      "id": "display.viewport_all",
+      "label": "All",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "ALL"
+            ]
+          ],
+          "invoke": false,
+          "undo": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Changes visibility in this viewport only. All and None affect object types only.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Show > Isolate Select / Viewport in the active 3D View"
+    },
+    {
+      "id": "display.viewport_none",
+      "label": "None",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "NONE"
+            ]
+          ],
+          "invoke": false,
+          "undo": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Changes visibility in this viewport only. All and None affect object types only.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Show > Isolate Select / Viewport in the active 3D View"
     },
     {
       "id": "display.isolate",

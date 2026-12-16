@@ -423,6 +423,33 @@ for suffix, label, native, kwargs, maya in (
         maya=(maya,) if maya else (), section=('Component Display',), line=5282,
         key='H' if suffix == 'show_components' else None,
         ctrl=suffix == 'show_components', alt=suffix == 'show_components'))
+# The same source panel, property and action are used by Show and the hotbox.
+ISOLATE_ACTIONS = {
+    'LOAD': ('display.isolate_load', 'Load Selected Objects'),
+    'ADD': ('display.isolate_add', 'Add Selected Objects'),
+    'REMOVE': ('display.isolate_subtract', 'Remove Selected Objects'),
+}
+VIEWPORT_FILTERS = {
+    'MESH': ('Polygons', 'show_object_viewport_mesh'),
+    'CAMERA': ('Cameras', 'show_object_viewport_camera'),
+    'LIGHT': ('Lights', 'show_object_viewport_light'),
+    'GRID': ('Grid', 'show_floor'),
+    'GIZMO': ('Manipulators', 'show_gizmo'),
+    'OUTLINE': ('Selection Highlighting', 'show_outline_selected'),
+    'ALL': ('All', None),
+    'NONE': ('None', None),
+}
+ISOLATE_REASON = 'Changes only the objects in this viewport’s Local View. Keeps selection and empty isolation.'
+FILTER_REASON = 'Changes visibility in this viewport only. All and None affect object types only.'
+for action, (identifier, label) in ISOLATE_ACTIONS.items():
+    _specs.append(op(identifier, label, 'Display', 'axismeld.isolate_members',
+                     kwargs={'action': action}, section=('Viewport', 'Isolate Select'), undo=False, replayable=False,
+                     source='scripts/startup/bl_ui/space_axismeld_view.py', difference=ISOLATE_REASON))
+for action, (label, _attribute) in VIEWPORT_FILTERS.items():
+    _specs.append(op('display.viewport_' + action.lower(), label, 'Display', 'axismeld.viewport_filter',
+                     modes=ALL, kwargs={'action': action}, section=('Viewport',), undo=False, replayable=False,
+                     source='scripts/modules/axismeld/modeling_common_ops.py', difference=FILTER_REASON))
+
 _specs.extend((
     _entry('display.isolate', 'Toggle Local View', 'Display', 'view3d.localview', modes=ALL,
            invoke=True, undo=False, section=('Viewport',), key='ONE', ctrl=True,

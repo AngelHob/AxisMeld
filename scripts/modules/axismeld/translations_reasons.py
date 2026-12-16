@@ -6,7 +6,12 @@ Full source strings are keys, including plan IDs and native confirmation suffixe
 Translations preserve selection, topology, data, cancellation and Undo boundaries.
 """
 
-ZH_HANS = {'Custom property source context or object changed': '自定义属性的来源上下文或对象已改变',
+ZH_HANS = {
+ 'Changes only the objects in this viewport’s Local View. Keeps selection and empty isolation.':
+     '只更改当前视口的隔离成员。保留选择，移除最后一个对象后仍处于隔离状态。',
+ 'Changes visibility in this viewport only. All and None affect object types only.':
+     '仅更改当前视口的显示。全部和无只影响对象类型。',
+ 'Custom property source context or object changed': '自定义属性的来源上下文或对象已改变',
  'No supported custom property on the active object': '活动对象上没有支持的自定义属性',
  'Selected custom property is missing or unsupported': '所选自定义属性已丢失或类型不受支持',
  'Custom property value is invalid for the selected type': '自定义属性值不符合所选类型',

@@ -25,7 +25,7 @@ def main():
         startup = subprocess.STARTUPINFO()
         startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         startup.wShowWindow = subprocess.SW_HIDE
-    for step in ('edit', 'reopen', 'damaged', 'retention'):
+    for step in ('edit', 'reopen', 'damaged', 'retention', 'editor', 'order'):
         env['SHELF_TEST_STEP'] = step
         result = subprocess.run(
             [str(args.blender), '--offline-mode', '--disable-autoexec', '--factory-startup', '--window-border',
@@ -144,6 +144,107 @@ def check_retention(shelf, tab):
     print('SHELF_RETENTION_PASS', flush=True)
 
 
+def check_editor(shelf, click, ev):
+    """Open the actual shelf editor with tabs hidden. Exercise its last row and page controls."""
+    edit = bpy.ops.axismeld.shelf_edit
+    page = bpy.ops.axismeld.shelf_tab
+    ok, cancelled = {'FINISHED'}, {'CANCELLED'}
+    file = shelf.path()
+    backup = file.with_suffix('.json.bak')
+    original = list(shelf.pages())
+    state = (C.workspace, C.workspace.tools.from_space_view3d_mode('OBJECT').idname, C.selected_objects)
+    tab = 'Animation'
+    index = original.index(tab)
+    assert 0 < index < len(original) - 1 and page(tab=tab) == ok
+    entries = shelf.pages()[tab].copy()
+    assert len(entries) == 6
+    assert bpy.ops.screen.axismeld_bar(element='TABS') == ok
+    yield from wait()
+
+    def tap(key):
+        for value in ('PRESS', 'RELEASE'):
+            yield from ev(19, 84, key, value)
+
+    def editor():
+        yield from click(19, 84)
+        for key in ('HOME', 'DOWN_ARROW', 'RIGHT_ARROW'):
+            yield from tap(key)
+        yield from wait(12)
+
+    yield from editor()
+    report('shelf-editor-hidden-tabs')
+    # In the previous layout this cell was beyond the window's right edge.
+    yield from click(538, 323)
+    yield from wait()
+    assert shelf.pages()[tab] == entries[:-1]
+    assert edit(action='restore') == ok and shelf.pages()[tab] == entries
+    before = file.read_bytes(), backup.read_bytes()
+    yield from editor()
+    for key in ('HOME', 'DOWN_ARROW', 'DOWN_ARROW', 'RET'):
+        yield from tap(key)
+    yield from wait()
+    report('new-after-dialog')
+    yield from tap('ESC')
+    yield from wait()
+    assert (file.read_bytes(), backup.read_bytes()) == before
+    assert list(shelf.pages()) == original and shelf.active(C) == tab
+
+    # Move a built-in page, with the current removal still restorable on that page.
+    assert edit(action='remove', index=5, expected=entries[-1]) == ok
+    yield from editor()
+    yield from tap('HOME')
+    yield from tap('RET')
+    yield from wait()
+    assert shelf.active(C) == tab and list(shelf.pages()).index(tab) == index - 1
+    assert edit(action='restore') == ok and shelf.pages()[tab] == entries
+    assert edit(action='page_right', tab=tab, index=index - 1) == ok
+    assert list(shelf.pages()) == original and shelf.active(C) == tab
+    assert edit(action='delete', tab=tab) == cancelled
+    assert edit(action='rename', name='测试改名') == cancelled
+
+    # Same order as the Maya shelf editor: insert after, move left/right, delete to previous.
+    temp = '临时页'
+    assert edit(action='new_after', tab=tab, index=index, name=temp) == ok
+    assert shelf.active(C) == temp and list(shelf.pages()).index(temp) == index + 1
+    for key in ('move', '|', 'move'):
+        assert bpy.ops.axismeld.shelf_drop(key=key) == ok
+    assert edit(action='page_left', tab=temp, index=index + 1) == ok
+    assert shelf.active(C) == temp and list(shelf.pages()).index(temp) == index
+    before = file.read_bytes(), backup.read_bytes()
+    assert edit(action='page_right', tab=temp, index=index + 1) == cancelled
+    assert edit(action='page_left', tab=tab, index=index + 1) == cancelled
+    assert edit(action='new_after', tab=tab, index=index + 1, name='过期') == cancelled
+    assert (file.read_bytes(), backup.read_bytes()) == before
+    assert edit(action='page_right', tab=temp, index=index) == ok
+    assert shelf.pages()[temp] == ['move', '|', 'move']
+    assert edit(action='delete') == ok
+    assert shelf.active(C) == tab and list(shelf.pages()) == original
+    assert page(tab=original[0]) == ok
+    assert edit(action='page_left', index=0) == cancelled
+    assert edit(action='new_after', index=0, name=temp) == ok
+    assert edit(action='page_left', index=1) == ok
+    assert edit(action='delete') == ok and shelf.active(C) == original[0]
+    assert edit(action='new', name=temp) == ok and list(shelf.pages())[-1] == temp
+    assert edit(action='page_right', index=len(original)) == cancelled
+    assert edit(action='page_left', index=len(original)) == ok
+    assert list(shelf.pages()) == original[:-1] + [temp, original[-1]]
+
+    # A conflicting reorder outside the application cannot be overwritten.
+    saved, prior = file.read_bytes(), backup.read_bytes()
+    file.write_bytes(prior)
+    assert edit(action='page_left', index=len(original) - 1) == cancelled
+    assert file.read_bytes() == prior and backup.read_bytes() == prior
+    file.write_bytes(saved)
+    assert C.workspace['axismeld_hidden_bars'] == 4 and shelf.active(C) == temp
+    assert bpy.ops.screen.axismeld_bar(element='TABS') == ok
+    yield from wait()
+    assert shelf.active(C) == temp and not C.window.modal_operators
+    assert (C.workspace, C.workspace.tools.from_space_view3d_mode('OBJECT').idname, C.selected_objects) == state
+    (root / 'reordered.json').write_bytes(saved)
+    report('shelf-editor-visible-tabs')
+    print('SHELF_EDITOR_PASS', flush=True)
+
+
 def run():
     win=C.window
     cfg=next(Path(d)/'AxisMeld_Maya_2026.py' for d in bpy.utils.preset_paths('keyconfig') if (Path(d)/'AxisMeld_Maya_2026.py').is_file())
@@ -187,7 +288,15 @@ def run():
     page = bpy.ops.axismeld.shelf_tab
     ok = {'FINISHED'}
     tab = '我的建模'
-    if step == 'retention':
+    if step == 'editor':
+        yield from check_editor(shelf, click, ev)
+    elif step == 'order':
+        saved = (root / 'reordered.json').read_bytes()
+        assert file.read_bytes() == saved
+        assert list(shelf.pages().items()) == list(json.loads(saved)['shelves'].items())
+        assert list(shelf.pages())[-2] == '临时页'
+        assert page(tab='临时页') == ok and shelf.active(C) == '临时页'
+    elif step == 'retention':
         yield from check_retention(shelf, tab)
     elif step == 'damaged':
         assert shelf._problem and shelf.pages() == shelf._DEFAULTS

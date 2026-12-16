@@ -138,6 +138,28 @@ class ShelfConfigTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             config.insert(shelves, 'Custom', 160, 'move')
 
+    def test_reorder_tabs_keeps_contents_and_rotates_backup_once(self):
+        tabs = {**self.defaults, '临时页': ['move', '|', '|', 'move']}
+        self.save(tabs)
+        before = self.path.read_bytes()
+        moved = config.position_tab(tabs, '临时页', 0)
+        self.assertEqual(list(moved), ['临时页', 'Poly Modeling', 'Custom'])
+        self.assertEqual(moved, tabs)
+        self.assertEqual(list(tabs), ['Poly Modeling', 'Custom', '临时页'])
+        self.save(moved)
+        self.assertEqual(list(self.load().items()), list(moved.items()))
+        self.assertEqual(self.backup.read_bytes(), before)
+        self.save(config.position_tab(moved, '临时页', 0))
+        self.assertEqual(self.backup.read_bytes(), before)
+        self.assertEqual(list(config.position_tab(moved, '临时页', 2)), list(tabs))
+        moved['临时页'].clear()
+        self.assertEqual(tabs['临时页'], ['move', '|', '|', 'move'])
+
+    def test_invalid_tab_positions_are_rejected(self):
+        for tab, index in [('Custom', -1), ('Custom', 2), ('Poly Modeling', True), ('Unknown', 0)]:
+            with self.subTest(tab=tab, index=index), self.assertRaises(ValueError):
+                config.position_tab(self.defaults, tab, index)
+
 
 if __name__ == '__main__':
     unittest.main()

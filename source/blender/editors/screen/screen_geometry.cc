@@ -245,6 +245,8 @@ static bool screen_geom_vertices_scale_pass(const wmWindow *win,
         }
       }
     }
+    /* Only a change in the actual screen dimensions scales a collapsed strip. */
+    screen_dock_resize_strips(win);
   }
 
   return needs_another_pass;

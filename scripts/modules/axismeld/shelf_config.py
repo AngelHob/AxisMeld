@@ -104,6 +104,17 @@ def save(path, shelves, defaults, allowed):
     _atomic_write(path, data)
 
 
+def position_tab(shelves, tab, index):
+    """Move a whole shelf to its final zero-based position, keeping all items."""
+    if (not isinstance(tab, str) or tab not in shelves or type(index) is not int or
+            not 0 <= index < len(shelves)):
+        raise ValueError('Invalid shelf position')
+    names = list(shelves)
+    names.remove(tab)
+    names.insert(index, tab)
+    return {name: shelves[name].copy() for name in names}
+
+
 def insert(shelves, tab, index, key, source=None):
     """Copy or move to a gap in the original target list, including len(items) for append."""
     if (not isinstance(tab, str) or tab not in shelves or type(index) is not int or

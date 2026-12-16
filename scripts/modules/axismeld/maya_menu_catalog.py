@@ -13,6 +13,7 @@ from .creation_hotbox import CREATE_ROOT
 from .object_modeling_hotbox import OBJECT_ROOT
 from .tool_hotbox import TOOL_ROOTS
 from .modeling_registry import SPECS
+from .modeling_common import ISOLATE_ACTIONS, ISOLATE_REASON, VIEWPORT_FILTERS, FILTER_REASON
 
 
 # Reviewed explicitly; dictionary order is never a choice among different actions.
@@ -69,8 +70,11 @@ CORE_BINDINGS = {
 PATH_BINDINGS = {
     ('pane.show', ('Show', 'Isolate Select', 'View Selected')):
         ('display.isolate', 'Blender Local View isolation, not a saved Maya isolate-set network.'),
-    ('pane.show', ('Show', 'Isolate Select', 'Remove Selected Objects')):
-        ('display.isolate_remove', 'Uses Blender operation semantics'),
+    **{('pane.show', ('Show', 'Isolate Select', label)): (command, ISOLATE_REASON)
+       for command, label in ISOLATE_ACTIONS.values()},
+    **{('pane.show', ('Show', 'Viewport', label) if attribute else ('Show', label)):
+       ('display.viewport_' + action.lower(), FILTER_REASON)
+       for action, (label, attribute) in VIEWPORT_FILTERS.items()},
     ('pane.shading', ('Shading', 'Smooth Shade All')):
         ('view.shaded', 'Blender Solid viewport; uses Blender object shading'),
 }

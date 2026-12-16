@@ -20,30 +20,41 @@ def walk(nodes):
             yield from walk((node['options'],))
 
 
+# Only the following formerly inactive rows are enabled for Maya panel menus.
+PANEL_ROWS = {
+    'isolate_load': 'isolate_select.load_selected_objects',
+    'isolate_add': 'isolate_select.add_selected_objects',
+    'isolate_subtract': 'isolate_select.remove_selected_objects',
+    'viewport_mesh': 'viewport.polygons',
+    'viewport_camera': 'viewport.cameras',
+    'viewport_light': 'viewport.lights',
+    'viewport_grid': 'viewport.grid',
+    'viewport_gizmo': 'viewport.manipulators',
+    'viewport_outline': 'viewport.selection_highlighting',
+    'viewport_all': 'all',
+    'viewport_none': 'none',
+}
+
+
 class MenubarIsolationTests(unittest.TestCase):
     def _restore_legacy_isolate_rows(self, tree):
-        # Show > Isolate Select now owns both Local View actions. Rebuild their
-        # former locations on the comparison copy to retain the complete golden.
+        # Recreate only the verified earlier positions and disabled bodies.
         nodes = {node['id']: node for node in walk(tree)}
-        group = 'maya.pane.show.isolate_select'
-        children = nodes[group]['children']
-        view, remove = children[0], children[5]
-        for row, command in ((view, 'display.isolate'), (remove, 'display.isolate_remove')):
-            self.assertEqual((row['id'], row['kind'], row['enabled'], row['command']),
-                             ('m3.' + command, 'command', True, command))
-        self.assertEqual((view['indicator'], view['checked']), ('checkbox', False))
-        self.assertEqual(remove['reason'], 'Uses Blender operation semantics')
+        native = nodes['internal.blender.display.section.cae567d51593732b']['children']
+        self.assertEqual([n['command'] for n in native], ['display.isolate_remove'])
+        view = nodes['maya.pane.show.isolate_select']['children'][0]
+        self.assertEqual((view['command'], view['indicator'], view['checked']), ('display.isolate', 'checkbox', False))
         old_view = dict(view, label='Toggle Local View')
         del old_view['indicator'], old_view['checked']
-        old_remove = dict(remove, label='Remove from Local View',
-                          reason='Uses Blender native selection, geometry and parameter semantics.')
-        nodes['internal.blender.display']['children'].append({
-            'id': 'internal.blender.display.section.cae567d51593732b',
-            'kind': 'menu', 'label': 'Viewport', 'command': '', 'enabled': True,
-            'reason': '', 'children': [old_view, old_remove], 'presentation': 'list',
-        })
-        for row, suffix in ((view, 'view_selected'), (remove, 'remove_selected_objects')):
-            row.update(id=group + '.' + suffix, kind='disabled', enabled=False,
+        native.insert(0, old_view)
+        for command, suffix in {'isolate': 'isolate_select.view_selected', **PANEL_ROWS}.items():
+            row = nodes['m3.display.' + command]
+            self.assertEqual((row['command'], row['enabled'], row['kind']), ('display.' + command, True, 'command'))
+            if command == 'viewport_grid':
+                # Options keeps its own disabled action and is keyed by its parent row.
+                self.assertEqual(row['children'][0]['id'], row['id'] + '.options')
+                row['children'][0]['id'] = 'maya.pane.show.viewport.grid.options'
+            row.update(id='maya.pane.show.' + suffix, kind='disabled', enabled=False,
                        command='', reason='Maya command adapter not implemented')
 
     def test_new_catalog_keeps_the_verified_hotbox_tree_and_command_boundary(self):
@@ -113,6 +124,7 @@ class MenubarIsolationTests(unittest.TestCase):
         self.assertTrue(sets.isdisjoint(SUPPORTED_COMMANDS))
         self.assertTrue(sets.isdisjoint(node.get('command') for node in walk(before)))
         added_commands.update(sets)
+        added_commands.update('display.' + key for key in PANEL_ROWS)
         command_ids = set(COMMANDS)
         self.assertTrue(added_commands <= command_ids)
         for _ in range(2):
@@ -134,7 +146,10 @@ class MenubarIsolationTests(unittest.TestCase):
         rows = list(walk(default_catalog()))
         specs = {spec.id: spec for spec in SPECS}
         for key, label in (('display.isolate', 'View Selected'),
-                           ('display.isolate_remove', 'Remove Selected Objects')):
+                           ('display.isolate_load', 'Load Selected Objects'),
+                           ('display.isolate_add', 'Add Selected Objects'),
+                           ('display.isolate_subtract', 'Remove Selected Objects'),
+                           ('display.isolate_remove', 'Remove from Local View')):
             self.assertIn(key, SUPPORTED_COMMANDS)
             self.assertEqual([node['label'] for node in rows if node.get('command') == key], [label])
             self.assertEqual(len(specs[key].calls), 1)
@@ -145,6 +160,10 @@ class MenubarIsolationTests(unittest.TestCase):
         self.assertEqual((view.operator, view.invoke, view.undo), ('view3d.localview', True, False))
         self.assertEqual(dict(view.kwargs), {'frame_selected': False, 'allow_empty': True})
         self.assertEqual(view.modes, ('OBJECT', 'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'))
+        for suffix, action in (('load', 'LOAD'), ('add', 'ADD'), ('subtract', 'REMOVE')):
+            member = specs['display.isolate_' + suffix].calls[0]
+            self.assertEqual((member.operator, member.modes, member.undo, dict(member.kwargs)),
+                             ('axismeld.isolate_members', ('OBJECT',), False, {'action': action}))
         remove = specs['display.isolate_remove']
         self.assertEqual(remove.requires, 'selection')
         self.assertEqual((remove.calls[0].operator, remove.calls[0].modes, remove.calls[0].undo),

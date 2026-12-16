@@ -142,7 +142,7 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
     expected: StringProperty(options=_hidden)
 
     def invoke(self, context, event):
-        if self.action in {'new', 'rename'}:
+        if self.action in {'new', 'new_after', 'rename'}:
             self.name = self.tab if self.action == 'rename' else ''
             return context.window_manager.invoke_props_dialog(self, width=290)
         if self.action in {'reset', 'delete'}:
@@ -163,21 +163,32 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
         value = {name: items.copy() for name, items in pages().items()}
         if tab not in value:
             return {'CANCELLED'}
-        if self.action in {'new', 'rename'}:
+        if self.action in {'new_after', 'page_left', 'page_right'}:
+            if tab != active(context) or self.index != tuple(value).index(tab):
+                return {'CANCELLED'}
+        if self.action in {'new', 'new_after', 'rename'}:
             name = self.name.strip()
             if not name or name in value:
                 self.report({'WARNING'}, _t(context, 'Enter a unique name', '请输入未使用的工具架名称'))
                 return {'CANCELLED'}
-            if self.action == 'new':
+            if self.action in {'new', 'new_after'}:
                 value[name] = []
+                if self.action == 'new_after':
+                    value = shelf_config.position_tab(value, name, self.index + 1)
             elif tab not in _DEFAULTS:
                 value = {(name if old == tab else old): items for old, items in value.items()}
             else:
                 return {'CANCELLED'}
             tab = name
+        elif self.action in {'page_left', 'page_right'}:
+            destination = self.index + (-1 if self.action == 'page_left' else 1)
+            if not 0 <= destination < len(value):
+                return {'CANCELLED'}
+            value = shelf_config.position_tab(value, tab, destination)
         elif self.action == 'delete' and tab not in _DEFAULTS:
+            index = tuple(value).index(tab)
             del value[tab]
-            tab = 'Poly Modeling'
+            tab = tuple(value)[max(0, index - 1)]
         elif self.action == 'reset' and tab in _DEFAULTS:
             value[tab] = _DEFAULTS[tab].copy()
         elif self.action == 'save':
@@ -281,12 +292,30 @@ class AXISMELD_MT_shelf_items(Menu):
     def draw(self, context):
         tab = active(context)
         items = pages()[tab]
+        index = tuple(pages()).index(tab)
+        count = len(pages())
+        title = _t(context, tab, _NAMES.get(tab, tab))
+        self.layout.label(text=f'{index + 1} / {count}  ·  {title}', translate=False)
+        self.layout.operator_context = 'INVOKE_DEFAULT'
+        for action, en, zh, icon, allowed in (
+                ('page_left', 'Move Shelf Left', '将本页左移', 'TRIA_LEFT', index > 0),
+                ('page_right', 'Move Shelf Right', '将本页右移', 'TRIA_RIGHT', index + 1 < count),
+                ('new_after', 'New Shelf After This One…', '在本页后新建工具架…', 'ADD',
+                 count < shelf_config.MAX_TABS)):
+            cell = self.layout.row()
+            cell.enabled = allowed and not _problem
+            op = cell.operator('axismeld.shelf_edit', text=_t(context, en, zh), translate=False, icon=icon)
+            op.action, op.tab, op.index = action, tab, index
+        self.layout.separator()
+        # Nested cells must share the row's alignment group. Otherwise popup
+        # sizing treats each button as a new column and pushes later rows offscreen.
+        column = self.layout.column()
         for i, key in enumerate(items):
-            row = self.layout.row(align=True)
+            row = column.row(align=True)
             row.label(text=_label(key, context), translate=False)
             for action, icon, allowed in (('left', 'TRIA_LEFT', i > 0), ('right', 'TRIA_RIGHT', i+1 < len(items)),
                                            ('remove', 'X', True)):
-                cell = row.row()
+                cell = row.row(align=True)
                 cell.enabled = allowed
                 op = cell.operator('axismeld.shelf_edit', text='', icon=icon)
                 op.action, op.tab, op.index, op.expected = action, tab, i, key

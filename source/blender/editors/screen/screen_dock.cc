@@ -92,6 +92,57 @@ Vector<SpaceLink *> screen_dock_tabs(const ScrArea *area)
   return tabs;
 }
 
+static std::string dock_extent_key(const int index)
+{
+  return "axismeld_dock_extent_" + std::to_string(index);
+}
+
+static void dock_clear_fold(bScreen *screen, ScrArea *area)
+{
+  area->flag = eScrArea_Flag(int(area->flag) & ~dock_collapse_mask);
+  const std::string key = dock_extent_key(BLI_findindex(&screen->areabase, area));
+  IDProperty *size = IDP_GetPropertyFromGroup_null(screen->id.properties, key.c_str());
+  if (size && size->type == IDP_INT) {
+    IDP_FreeFromGroup(screen->id.properties, size);
+  }
+}
+
+void screen_dock_area_join(bScreen *screen,
+                           ScrArea *kept,
+                           const ScrArea *removed,
+                           const eScreenDir dir)
+{
+  /* Absorbing the neighbor on the folded axis already expanded this area. */
+  if (screen_dock_collapsed(kept) &&
+      (screen_dock_side(kept) == DockSide::Top) == SCREEN_DIR_IS_VERTICAL(dir))
+  {
+    dock_clear_fold(screen, kept);
+  }
+  IDProperty *props = screen->id.properties;
+  if (!props) {
+    return;
+  }
+  /* The saved keys use the screen's area order. Move in ascending order so
+   * consecutive collapsed groups never overwrite the next group's size. */
+  int index = BLI_findindex(&screen->areabase, removed);
+  for (const ScrArea *area = removed; area; area = area->next, index++) {
+    if (!screen_dock_collapsed(area)) {
+      continue;
+    }
+    IDProperty *size = IDP_GetPropertyFromGroup(props, dock_extent_key(index).c_str());
+    if (!size || size->type != IDP_INT) {
+      continue;
+    }
+    if (area == removed) {
+      IDP_FreeFromGroup(props, size);
+      continue;
+    }
+    IDP_RemoveFromGroup(props, size);
+    STRNCPY(size->name, dock_extent_key(index - 1).c_str());
+    IDP_ReplaceInGroup(props, size);
+  }
+}
+
 namespace {
 
 enum DockAction {
@@ -151,10 +202,15 @@ static void dock_set_side(ScrArea *area, DockSide side)
   area->flag = eScrArea_Flag((int(area->flag) & ~dock_side_mask) | (int(side) << 10));
 }
 
+enum class FoldMode { Independent, Shared, Restore, Resize };
+
 /* Move only a connected internal boundary. Preserve T-junctions and leave every
  * neighboring editor its native minimum size. Store the last extent on the screen
  * (never on the scene or in a global pointer cache). */
-static bool dock_fold(wmWindow *win, ScrArea *area, const bool alternate = false)
+static bool dock_fold_axis(const wmWindow *win,
+                           ScrArea *area,
+                           const FoldMode mode,
+                           const bool alternate = false)
 {
   bScreen *screen = WM_window_get_active_screen(win);
   if (screen->areabase.is_single()) {
@@ -167,8 +223,7 @@ static bool dock_fold(wmWindow *win, ScrArea *area, const bool alternate = false
   const int start = coord(area->v1), end = coord(area->v3);
   const int extent = end - start;
   const int minimum = vertical ? int(AREAMINX * UI_SCALE_FAC) + 2 : ED_area_headersize() + 2;
-  const std::string key = "axismeld_dock_extent_" +
-                          std::to_string(BLI_findindex(&screen->areabase, area));
+  const std::string key = dock_extent_key(BLI_findindex(&screen->areabase, area));
   const IDProperty *prev = IDP_GetPropertyFromGroup_null(screen->id.properties, key.c_str());
   const int span = vertical ? WM_window_native_pixel_x(win) : WM_window_native_pixel_y(win);
   /* Screen custom properties can be missing, edited, or saved on a larger display.
@@ -177,7 +232,10 @@ static bool dock_fold(wmWindow *win, ScrArea *area, const bool alternate = false
   const int restored = stored > minimum && stored <= span ?
                            stored :
                            std::max(minimum, std::min(int(UI_UNIT_X * 12), span));
-  const int want = saved_edge ? restored : minimum;
+  const int want = mode == FoldMode::Restore ? restored : minimum;
+  if (mode == FoldMode::Resize && extent == want) {
+    return true;
+  }
   const int near = start + end > span ? 1 : 2;
   for (int attempt = 0; attempt < (saved_edge ? 1 : 2); attempt++) {
     const int side = saved_edge ? saved_edge : (attempt ? 3 - near : near);
@@ -191,6 +249,7 @@ static bool dock_fold(wmWindow *win, ScrArea *area, const bool alternate = false
     const int sign = side == 1 ? 1 : -1;
     int delta = sign * (extent - want);
     bool internal = false;
+    bool coupled = false;
     for (ScrArea &other : screen->areabase) {
       if (&other == area) {
         continue;
@@ -198,6 +257,7 @@ static bool dock_fold(wmWindow *win, ScrArea *area, const bool alternate = false
       const bool lo = other.v1->flag && (vertical ? other.v2 : other.v4)->flag;
       const bool hi = other.v3->flag && (vertical ? other.v4 : other.v2)->flag;
       internal |= (side == 1 ? hi : lo);
+      coupled |= (side == 1 ? lo : hi);
       const int room = std::max(0, coord(other.v3) - coord(other.v1) - minimum);
       if (lo) {
         delta = std::min(delta, room);
@@ -206,7 +266,8 @@ static bool dock_fold(wmWindow *win, ScrArea *area, const bool alternate = false
         delta = std::max(delta, -room);
       }
     }
-    const bool valid = internal && (saved_edge || (extent > minimum && abs(delta) > 1));
+    const bool valid = internal && (!coupled || mode != FoldMode::Independent) &&
+                       (saved_edge || (extent > minimum && abs(delta) > 1));
     ED_screen_verts_iter(win, screen, v)
     {
       if (valid && v->flag) {
@@ -215,15 +276,43 @@ static bool dock_fold(wmWindow *win, ScrArea *area, const bool alternate = false
       v->flag = 0;
     }
     if (valid) {
-      if (!saved_edge) {
-        IDP_ReplaceInGroup(IDP_EnsureProperties(&screen->id), IDP_NewInt(extent, key.c_str()));
+      if (mode == FoldMode::Resize) {
+        /* Keep both the original expanded size and the tab strip direction. */
+        return true;
       }
-      area->flag = eScrArea_Flag((int(area->flag) & ~dock_collapse_mask) |
-                                 (saved_edge ? 0 : (side | (alternate ? 4 : 0)) << 12));
+      if (mode == FoldMode::Restore) {
+        dock_clear_fold(screen, area);
+      }
+      else {
+        IDP_ReplaceInGroup(IDP_EnsureProperties(&screen->id), IDP_NewInt(extent, key.c_str()));
+        area->flag = eScrArea_Flag((int(area->flag) & ~dock_collapse_mask) |
+                                   ((side | (alternate ? 4 : 0)) << 12));
+      }
       return true;
     }
   }
-  return !alternate && !saved_edge && dock_fold(win, area, true);
+  return false;
+}
+
+static bool dock_fold(wmWindow *win, ScrArea *area)
+{
+  if (screen_dock_collapsed(area)) {
+    if (!dock_fold_axis(win, area, FoldMode::Restore)) {
+      /* Old files can retain a fold after its internal edge was removed.
+       * The area already grew into the freed space. Let it be used again. */
+      dock_clear_fold(WM_window_get_active_screen(win), area);
+    }
+    return true;
+  }
+  /* The default Outliner shares its bottom edge with the viewport. Try its
+   * free side before shrinking both editors into the timeline. A full grid
+   * may only have connected edges, so keep those as a last resort. */
+  for (const FoldMode mode : {FoldMode::Independent, FoldMode::Shared}) {
+    if (dock_fold_axis(win, area, mode) || dock_fold_axis(win, area, mode, true)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 static bool dock_valid_area(const wmWindow *win, const ScrArea *area)
@@ -878,6 +967,20 @@ static wmOperatorStatus dock_invoke(bContext *C, wmOperator *op, const wmEvent *
 }
 
 }  // namespace
+
+void screen_dock_resize_strips(const wmWindow *win)
+{
+  if (!screen_dock_enabled(win)) {
+    return;
+  }
+  /* Like a fixed-size header, a collapsed strip must not grow into a live
+   * fragment of its editor. Only adjust the already folded edge. */
+  for (ScrArea &area : WM_window_get_active_screen(win)->areabase) {
+    if (screen_dock_collapsed(&area)) {
+      dock_fold_axis(win, &area, FoldMode::Resize);
+    }
+  }
+}
 
 void SCREEN_OT_axismeld_dock(wmOperatorType *ot)
 {

@@ -456,6 +456,7 @@ static bool screen_area_join_aligned(
     screen_geom_edge_add(screen, sa1->v3, sa1->v4);
   }
 
+  screen_dock_area_join(screen, sa1, sa2, dir);
   screen_delarea(C, screen, sa2);
   BKE_screen_remove_double_scrverts(screen);
   /* Update preview thumbnail */

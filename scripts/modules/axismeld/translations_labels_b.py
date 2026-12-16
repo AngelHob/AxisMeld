@@ -302,7 +302,7 @@ ZH_HANS: dict[str, str] = {
     "Linked Objects": "关联物体",
     "Linked Spline": "关联样条",
     "Live Object Axis": "活动物体轴",
-    "Load Selected Objects": "加载选中物体",
+    "Load Selected Objects": "加载选定对象",
     "Load/Save Weights...": "加载/保存权重...",
     "Local Rotation Axes": "局部旋转轴",
     "Local Space -> World Space": "局部空间 -> 世界空间",
