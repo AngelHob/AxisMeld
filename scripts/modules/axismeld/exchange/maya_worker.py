@@ -7,6 +7,8 @@ from contextlib import contextmanager
 import json
 import math
 import os
+import shutil
+import stat
 from pathlib import Path
 import tempfile
 
@@ -59,6 +61,76 @@ def _read(cmds, mel, path):
         'time_unit': cmds.currentUnit(query=True, time=True),
         'up': cmds.upAxis(query=True, axis=True),
     }
+
+
+@contextmanager
+def _input_path(source, job_dir):
+    # Maya interprets special characters in scene paths. Keep the original
+    # directory for resolving relative images in this private input copy.
+    if source.suffix.lower() not in _NATIVE_TYPES or not any(c in str(source) for c in ';$%'):
+        yield source
+        return
+    with tempfile.TemporaryDirectory(dir=job_dir, prefix='source-') as folder:
+        private = Path(folder) / ('input' + source.suffix.lower())
+        with source.open('rb') as src, private.open('xb') as dst:
+            shutil.copyfileobj(src, dst)
+        yield private
+
+
+def _local_image(folder, name):
+    """Resolve a literal child file without searching, following links or expanding variables."""
+    rel = Path(name)
+    if not folder.is_absolute() or rel.anchor or not rel.parts or any(
+            part == '..' or part.rstrip(' .') != part or any(ch in part for ch in ':*?<>|$%#')
+            for part in rel.parts):
+        return None
+    if os.name == 'nt':
+        import ctypes
+        reserved = os.path.isreserved(rel) if hasattr(os.path, 'isreserved') else rel.is_reserved()
+        if folder.drive.startswith('\\\\') or reserved:
+            return None
+        # Only local fixed/removable, optical and RAM drives. A drive letter can be a share.
+        if ctypes.windll.kernel32.GetDriveTypeW(folder.anchor) not in {2, 3, 5, 6}:
+            return None
+    candidate = folder
+    for part in rel.parts:
+        candidate = candidate / part
+        try:
+            info = candidate.stat(follow_symlinks=False)
+        except (OSError, ValueError):
+            return None
+        if stat.S_ISLNK(info.st_mode) or (os.name == 'nt' and
+                                        info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+            return None
+    return candidate if stat.S_ISREG(info.st_mode) else None
+
+
+def _restore_relative_images(cmds, folder):
+    """Repair ordinary File nodes only in the private scene used for FBX conversion."""
+    import maya.api.OpenMaya as om
+
+    unresolved = 0
+    for node in cmds.ls(exactType='file'):
+        selection = om.MSelectionList()
+        selection.add(node)
+        fn = om.MFnDependencyNode(selection.getDependNode(0))
+        plug = fn.findPlug('fileTextureName', False)
+        if plug.isDestination:
+            continue
+        name = plug.asString()
+        if not name or Path(name).anchor:
+            continue
+        if (not plug.isLocked and not fn.findPlug('useFrameExtension', False).asBool() and
+                not fn.findPlug('uvTilingMode', False).asInt()):
+            path = _local_image(folder, name)
+            if path is not None:
+                try:
+                    plug.setString(path.as_posix())
+                    continue
+                except RuntimeError:
+                    pass
+        unresolved += 1
+    return unresolved
 
 
 def _restore_time_range(cmds):
@@ -126,7 +198,7 @@ def convert(source, target, job_dir):
     # mayaLog stays open until mayapy exits. The parent cleans its whole job
     # directory after waiting for this process, including the private profile.
     _isolate(Path(tempfile.mkdtemp(dir=job_dir, prefix='maya-')))
-    with _staged_path(target) as staged:
+    with _staged_path(target) as staged, _input_path(source, job_dir) as read_path:
         import maya.standalone
 
         maya.standalone.initialize(name='python')
@@ -138,9 +210,12 @@ def convert(source, target, job_dir):
                     os.environ['MAYA_APP_DIR']).resolve():
                 raise RuntimeError('Maya did not initialize an isolated session')
             cmds.loadPlugin('fbxmaya', quiet=True)
-            original = _read(cmds, mel, source)
+            original = _read(cmds, mel, read_path)
+            unresolved = _restore_relative_images(cmds, source.parent) if read_path != source else 0
             _write(cmds, mel, staged)
             verified = _read(cmds, mel, staged)
+            if unresolved:
+                verified['unresolved_images'] = unresolved
             if original['meshes'] and not verified['meshes']:
                 raise RuntimeError('No meshes survived conversion')
             if staged.suffix in _NATIVE_TYPES and any(

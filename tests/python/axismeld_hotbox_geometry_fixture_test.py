@@ -1,9 +1,14 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Independent literal cases for visible WINDOW bounds used by GUI fixtures."""
+import json
+from pathlib import Path
+import sys
+from types import SimpleNamespace
 import unittest
 
-from axismeld_hotbox_geometry_fixture import ellipse_page, native_page, native_fixture_surface, visible_bounds
+from axismeld_hotbox_geometry_fixture import (ellipse_page, native_page, native_fixture_surface,
+                                             primary_placeholder, primary_titles, visible_bounds)
 
 
 class VisibleBoundsTest(unittest.TestCase):
@@ -12,6 +17,46 @@ class VisibleBoundsTest(unittest.TestCase):
 
     def tearDown(self):
         native_fixture_surface(None)
+
+    def test_temporary_primary_placeholder_validates_and_restores_live_directory(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts' / 'modules'))
+        try:
+            from axismeld import hotbox_runtime
+        finally:
+            sys.path.pop(0)
+        source = hotbox_runtime.make_snapshot(generation=1)
+        original = hotbox_runtime.serialize_snapshot(source)
+        runtime = SimpleNamespace(snapshot=lambda: original)
+        source_file = source['menus'][0]['children'][0]
+        self.assertEqual((source_file['id'], source_file['kind'], source_file['enabled']),
+                         ('common.file', 'menu', True))
+        self.assertTrue(source_file['children'])
+        with self.assertRaisesRegex(RuntimeError, 'interrupted capture'):
+            with primary_placeholder(runtime):
+                copy = json.loads(runtime.snapshot())
+                hotbox_runtime.validate_snapshot(copy)
+                item = copy['menus'][0]['children'][0]
+                self.assertEqual((item['id'], item['label'], item['kind'], item['enabled']),
+                                 ('common.file', source_file['label'], 'disabled', False))
+                copy['menus'][0]['children'][0] = source_file
+                self.assertEqual(copy, source)
+                raise RuntimeError('interrupted capture')
+        self.assertEqual(runtime.snapshot(), original)
+
+    def test_primary_buttons_use_measured_widths_and_independent_center_size(self):
+        catalog = [{'id': name, 'children': [{'label': label} for label in labels]}
+                   for name, labels in [('common', ('File', 'Edit')), ('pane', ('View',)),
+                                        ('modeling', ('Mesh', 'Deform')), ('center', ('Recent', 'Title', 'Controls'))]]
+        for scale in (1, 2):
+            titles = primary_titles(catalog, (960, 540), scale, lambda label: 80)
+            file, edit = titles['File'], titles['Edit']
+            self.assertAlmostEqual(edit[0] - file[0] - file[2], 5 * scale)
+            self.assertAlmostEqual((file[0] + edit[0] + edit[2]) / 2, 960)
+            self.assertAlmostEqual(file[1] + file[3] / 2, 540 + 76 * scale)
+            self.assertAlmostEqual(file[1] - titles['View'][1], 38 * scale)
+            self.assertAlmostEqual(titles['View'][2], (120 + 2 * (83.6 + 120) + 10) * scale)
+            self.assertEqual(titles['Mesh'][3], 31 * scale)
+            self.assertLess(titles['Deform'][2], titles['Mesh'][2])
 
     def test_label_prefix_candidates_preserve_full_text_after_two_icon_slots(self):
         from axismeld_hotbox_geometry_fixture import label_prefix_starts

@@ -9,6 +9,7 @@ from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 from axismeld.commands import PRESET_NAME
 from axismeld.workflows import SET_LABELS as _SET_LABELS, SET_HINTS as _SET_HINTS
 from axismeld.workflows.animation import NATIVE_MENUS as _ANIMATION_MENUS
+from axismeld.workflows import rendering as _rendering
 from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import menubar_native, menubar_runtime
 from axismeld.translations import iface, tip
@@ -38,6 +39,7 @@ _ACTION_HINTS = {
     'editor.uv': 'Open the Blender UV Editor in a new window and keep the current layout',
     'properties.object_transform': 'Show Object Properties in this window without changing pins',
     'properties.modifier': 'Show Modifiers in this window without changing pins',
+    'properties.render': 'Open Render Properties for this scene without changing pins or searches',
     'properties.attribute': 'Show the active object or bone in the Properties editor in this window',
     'properties.channel': 'Show Item in the 3D View sidebar for native channels only, without Maya layers',
 }
@@ -157,8 +159,22 @@ def viewport_menu_layout(layout, context):
     return _ViewportMenuLayout(layout) if modeling_workspace(context) else layout
 
 
-def _root_menu(layout, identifier, *, host=None, **kwargs):
+def _engine_title(context):
+    render = getattr(getattr(context, 'scene', None), 'render', None)
+    if render is not None:
+        # Static RNA enum_items has only the fallback engine. Query the live
+        # enum callback so a plug-in can appear or disappear between redraws.
+        title = bpy.types.UILayout.enum_item_name(render, 'engine', render.engine)
+        if title:
+            return title
+    return iface('Renderer')
+
+
+def _root_menu(layout, identifier, *, host=None, context=None, **kwargs):
     node = _NODES[identifier]
+    if identifier == _rendering.ENGINE_MENU:
+        layout.menu(_MENU_NAMES[identifier], text=_engine_title(context), translate=False, **kwargs)
+        return
     layout.menu(host or _MENU_NAMES[identifier], text=node['label'],
                 text_ctxt=_workspace_context(node) or '*', **kwargs)
 
@@ -236,6 +252,49 @@ def menu_columns(nodes, context):
     return columns
 
 
+_HELP_ROOT = 'maya.menubar.help.'
+_HELP_OMIT = frozenset(_HELP_ROOT + key for key in (
+    'maya_help', 'quick_tour', 'youtube_learning_channel', 'advance', 'autodesk_app_store', 'about_maya',
+    'separator_42f9507be9',
+))
+
+
+def _feedback_chinese(context):
+    view = context.preferences.view
+    return view.use_translate_interface and bpy.app.translations.locale in {'zh_CN', 'zh_HANS'}
+
+
+class AXISMELD_OT_feedback(Operator):
+    bl_idname = "axismeld.feedback"
+    bl_label = "Feedback"
+    bl_description = "Open the public AxisMeld issue editor on GitHub"
+
+    def invoke(self, context, _event):
+        zh = _feedback_chinese(context)
+        return context.window_manager.invoke_props_dialog(
+            self, width=455, title='向 AxisMeld 反馈' if zh else 'Send Feedback to AxisMeld',
+            confirm_text='打开反馈窗口' if zh else 'Open Feedback Window')
+
+    def draw(self, context):
+        zh = _feedback_chinese(context)
+        col = self.layout.column(align=True)
+        col.label(text='GitHub  /  AngelHob/AxisMeld', icon='URL', translate=False)
+        for line in (('登录后填写标题和说明，在正文按 Ctrl+V 粘贴图片。', '图片粘贴时即上传。请先遮挡敏感内容。',
+                      '可先预览，点击“创建议题”后公开发布。') if zh else
+                     ('Sign in, describe the problem and paste images in the body.',
+                      'Pasting uploads public images. Hide private details first.',
+                      'Preview the post, then choose Create to publish it.')):
+            col.label(text=line, translate=False)
+
+    def execute(self, context):
+        from axismeld.feedback import open_editor
+        if not open_editor(_feedback_chinese(context)):
+            self.report({'ERROR'}, '无法打开浏览器，请检查默认浏览器设置。' if _feedback_chinese(context)
+                        else 'Could not open the browser. Check your default browser settings.')
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
 class AXISMELD_OT_menu_set(Operator):
     """Select a menu set without changing the scene, tool or workspace."""
     bl_idname = 'axismeld.menu_set'
@@ -292,6 +351,14 @@ class AXISMELD_OT_menubar_execute(Operator):
 
 def _draw_item(layout, context, node):
     kind = node['kind']
+    if kind == 'engine_selector':
+        layout.prop_menu_enum(context.scene.render, 'engine', text=node['label'], icon=_icon(node))
+        return
+    if kind == 'help_operator':
+        row = layout.row(align=True)
+        row.operator_context = 'INVOKE_DEFAULT'
+        row.operator(node['operator'], text=node['label'], text_ctxt=_caption_context(node), icon=node['icon'])
+        return
     if kind == 'skin_weight':
         from axismeld.skin_weight_ops import context_error
         row = layout.row(align=True)
@@ -354,7 +421,8 @@ def _draw_item(layout, context, node):
             menu = _COMPONENT_MENU_HOSTS.get(node['id'], menu)
         row.menu(menu, text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
     elif kind == 'native':
-        menubar_native.draw_native(row, context, node['native_key'], text=node['label'], icon=_icon(node))
+        menubar_native.draw_native(row, context, node['native_key'], text=node['label'], icon=_icon(node),
+                                   text_ctxt=_caption_context(node))
     else:
         token = menubar_runtime.source_token(context) if kind in {'command', 'action'} else ''
         key = node.get('command', '') if kind == 'command' else node.get('action_key', '')
@@ -393,8 +461,60 @@ def _draw_item(layout, context, node):
         op.reason = option.get('reason') or 'Maya option parameters are not implemented'
 
 
+_TEST_RESOLUTION = 'maya.menubar.rendering.render.test_resolution'
+# These are immutable captured identifiers, independent of the UI language.
+_TEST_SCALES = {
+    'render_settings_960x540': 100,
+    '10_settings_96x54': 10, '25_settings_240x135': 25, '50_settings_480x270': 50,
+    '75_settings_720x405': 75, '110_settings_1056x594': 110, '125_settings_1200x675': 125,
+    '150_settings_1440x810': 150,
+}
+
+
+def _resolution_rows(nodes, render):
+    # BKE_render_resolution(use_crop=false) truncates to whole pixels first.
+    # Keep tiny previews readable without writing anything back to RenderData.
+    width = max(1, render.resolution_x * render.resolution_percentage // 100)
+    height = max(1, render.resolution_y * render.resolution_percentage // 100)
+    full = iface('Render Settings ({width}x{height})')
+    scaled = iface('{percent}% Settings ({width}x{height})')
+    for node in nodes:
+        percent = _TEST_SCALES.get(node['id'].rsplit('.', 1)[-1])
+        if percent is not None and node['kind'] == 'disabled':
+            text = full if percent == 100 else scaled
+            label = text.format(percent=percent, width=max(1, width * percent // 100),
+                                height=max(1, height * percent // 100))
+            node = dict(node, label=label)
+        yield node
+
+
 def _menu_nodes(context, identifier):
+    if identifier in _rendering.ENGINE_MENUS:
+        # Reuse existing shelf IDs and native poll logic. A captured Maya
+        # option box does not apply to a native Blender light preset.
+        result = []
+        for spec in _rendering.ENGINE_MENUS[identifier]:
+            row = dict(spec) if 'kind' in spec else {**_NODES[spec['id']], **spec}
+            row.pop('options', None)
+            result.append(row)
+        return result
     nodes = list(_NODES[identifier].get('children', ()))
+    if identifier == 'menubar.rendering.render':
+        return [dict(_rendering.ENGINE_SELECTOR_ROW) if n['id'] == _rendering.ENGINE_SELECTOR else n for n in nodes]
+    if identifier == 'menubar.help':
+        # Keep the reference capture and IDs intact. Only replace the disabled preview entries.
+        result = []
+        for node in nodes:
+            if node['id'] in _HELP_OMIT:
+                continue
+            if node['id'] == _HELP_ROOT + 'search':
+                node = dict(node, kind='help_operator', operator='wm.search_operator', icon='VIEWZOOM')
+            elif node['id'] == _HELP_ROOT + 'feedback':
+                node = dict(node, kind='help_operator', operator='axismeld.feedback', icon='URL', children=[])
+            result.append(node)
+        return result
+    if identifier == _TEST_RESOLUTION and getattr(context, 'scene', None):
+        return list(_resolution_rows(nodes, context.scene.render))
     native = _ANIMATION_MENUS.get(identifier)
     if native and _manual_set(context) == 'ANIMATION' and getattr(context, 'mode', '') in native[0]:
         # Reuse the Object and Pose menus, including all native polls and add-on hooks.
@@ -406,6 +526,10 @@ def _menu_nodes(context, identifier):
 
 
 def draw_menu(layout, context, identifier):
+    if identifier == _rendering.ENGINE_SELECTOR:
+        # Direct calls to the original F6 submenu use the live list too.
+        layout.prop(context.scene.render, 'engine', expand=True)
+        return
     nodes = _menu_nodes(context, identifier)
     columns = menu_columns(nodes, context)
     container = layout.row() if len(columns) > 1 else layout
@@ -453,7 +577,7 @@ def draw_bar(layout, context):
     for identifier in _CATALOG['sets'].get(menu_set, _CATALOG['sets']['MODELING']):
         # Category captions follow a native application menu bar. Semantic icons
         # remain on every submenu and function inside the popup.
-        _root_menu(layout, identifier)
+        _root_menu(layout, identifier, context=context)
     return True
 
 
@@ -462,7 +586,8 @@ def _menu_class(identifier):
         draw_menu(self.layout, context, identifier)
     return type(_MENU_NAMES[identifier], (Menu,), {
         '__module__': __name__, 'bl_idname': _MENU_NAMES[identifier],
-        'bl_label': _NODES[identifier]['label'], 'draw': draw,
+        'bl_label': 'Renderer' if identifier == _rendering.ENGINE_MENU else _NODES[identifier]['label'],
+        'draw': draw,
     })
 
 
@@ -484,9 +609,9 @@ class AXISMELD_MT_workspace_menu_sets(Menu):
 
 
 def _set_menu_class(key):
-    def draw(self, _context):
+    def draw(self, context):
         for identifier in _CATALOG['sets'][key]:
-            _root_menu(self.layout, identifier, icon='FILE_FOLDER')
+            _root_menu(self.layout, identifier, context=context, icon='FILE_FOLDER')
     return type('AXISMELD_MT_workspace_set_' + key, (Menu,), {
         '__module__': __name__, 'bl_label': _SET_LABELS[key], 'draw': draw,
     })
@@ -527,6 +652,6 @@ def unregister_props():
         del bpy.types.WindowManager.axismeld_menubar_set
 
 
-classes = ((AXISMELD_OT_menu_set, AXISMELD_OT_menubar_execute, AXISMELD_MT_workspace_menu_sets) +
+classes = ((AXISMELD_OT_feedback, AXISMELD_OT_menu_set, AXISMELD_OT_menubar_execute, AXISMELD_MT_workspace_menu_sets) +
            tuple(_menu_class(key) for key in _MENU_NAMES) +
            tuple(_set_menu_class(key) for key in _SET_LABELS))

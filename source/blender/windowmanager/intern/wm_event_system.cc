@@ -1407,10 +1407,12 @@ static void wm_operator_finished(bContext *C,
     }
   }
 
-  if (hud_status != NOP) {
+  /* A script can override the area in background mode without initializing
+   * its UI. Register the operator normally, but never build a redo panel there. */
+  if (!G.background && hud_status != NOP) {
     if (hud_status == SET) {
       ScrArea *area = CTX_wm_area(C);
-      if (area && ((area->flag & AREA_FLAG_OFFSCREEN) == 0)) {
+      if (area && area->type && ((area->flag & AREA_FLAG_OFFSCREEN) == 0)) {
         ui::ED_area_type_hud_ensure(C, area);
       }
     }

@@ -143,13 +143,23 @@ void hotbox_layout(HotboxVisual &data)
                                             data.marking ? &origin : nullptr,
                                             data.tool_root,
                                             data.companion_path);
-  // Keep normal popups at the viewport bottom. A small pane must not force hidden
-  // rows or miniature targets: use the same window's larger surface when necessary.
+  // A long companion can fit the viewport but move its marking ring far from
+  // the press. As in Maya, let it extend over e.g. the timeline in this window.
+  const auto displacement = [&](const MenuLayout &layout) {
+    if (layout.return_regions.empty() || data.tool_root.empty()) {
+      return 0.0f;
+    }
+    const MenuRect &root = layout.return_regions.front();
+    const float dx = root.x + root.width / 2 - data.center[0];
+    const float dy = root.y + root.height / 2 - data.center[1];
+    return dx * dx + dy * dy;
+  };
+  const float shift = displacement(data.menu_layout);
   const bool needs_space = !data.menu_layout.supported ||
                           std::any_of(data.menu_layout.rects.begin(),
                                       data.menu_layout.rects.end(),
                                       [](const MenuRect &rect) { return rect.column > 0; });
-  if (needs_space && data.overflow_bounds.xmax > data.overflow_bounds.xmin &&
+  if ((needs_space || shift > 1.0f) && data.overflow_bounds.xmax > data.overflow_bounds.xmin &&
       data.overflow_bounds.ymax > data.overflow_bounds.ymin) {
     MenuLayout expanded = layout_menu_in_bounds(data.snapshot,
                                                 data.overflow_bounds,
@@ -158,7 +168,7 @@ void hotbox_layout(HotboxVisual &data)
                                                 data.label_widths,
                                                 data.marking ? &origin : nullptr,
                                                 data.tool_root, data.companion_path);
-    if (expanded.supported) {
+    if (expanded.supported && (needs_space || displacement(expanded) < shift)) {
       data.menu_layout = std::move(expanded);
     }
   }

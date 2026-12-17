@@ -86,7 +86,7 @@ def suite():
         return max(candidates,key=lambda r:(r[2]-r[0])*(r[3]-r[1]))
 
     # Companion columns and their children use 18px rows, with 4.5px
-    # separators. The Space controls list and radial buttons stay at 24px.
+    # separators. Space controls use 24px and tool directions use 22px.
     companion_factor=18/24
     def menu_units(compact):
         return scale*(companion_factor if compact else 1)

@@ -1,5 +1,9 @@
 # AxisMeld 开发接续
 
+## 2026-12-17 · Studio
+
+先读[工作流与复测](docs/compatibility/2026-12-17-studio-acceptance.md)。热盒把绘制、命中和退回作为同一路径验证。多切割使用同一查询做悬停和第一次点击，改动后需重复检查同拓扑几何更新、撤销、跨编辑器和原生键位。安装测试仅用 verify.py 分配的隔离键和新目录，保留已有安装和用户工程。
+
 首次加入请先读[贡献者指南](CONTRIBUTING.md)和[当前路线图](docs/ROADMAP.md)。运行 `python -B tools/axismeld/quickcheck.py` 可在没有 Blender 和 Maya 的机器上检查独立模块。原生修改仍需对应安装件和窗口测试。下文各批的版本号、统计和通过结果只适用于当时的提交。
 
 ## 2026-12-16 · Endurance

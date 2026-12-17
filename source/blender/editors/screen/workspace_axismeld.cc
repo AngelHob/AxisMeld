@@ -120,6 +120,34 @@ static int number(const Dict &data, const char *key, int fallback = 0)
   return n < 0 || n > 32767 ? -1 : int(n);
 }
 
+/* These names match SpaceSequenceEditor.view_type. Never persist DNA enum numbers. */
+static constexpr struct {
+  const char *key;
+  eSpaceSeq_Displays mode;
+} sequencer_views[] = {
+    {"SEQUENCER", SEQ_VIEW_SEQUENCE},
+    {"PREVIEW", SEQ_VIEW_PREVIEW},
+    {"SEQUENCER_PREVIEW", SEQ_VIEW_SEQUENCE_PREVIEW},
+};
+
+static bool valid_sequencer_view(const Dict &page, const eSpace_Type type)
+{
+  if (!page.lookup("sequencer_view")) {
+    return !page.lookup("preview_height");
+  }
+  const auto view = page.lookup_str("sequencer_view");
+  if (type != SPACE_SEQ || !view) {
+    return false;
+  }
+  for (const auto &item : sequencer_views) {
+    if (*view == item.key) {
+      return !page.lookup("preview_height") ||
+             (item.mode == SEQ_VIEW_SEQUENCE_PREVIEW && number(page, "preview_height") >= 10);
+    }
+  }
+  return false;
+}
+
 struct Box {
   int x, y, w, h;
   const Dict *data;
@@ -193,7 +221,9 @@ static bool parse_layout(const char *layout, Plan &plan)
     for (const auto &entry : spaces->elements()) {
       const Dict *page = entry->as_dictionary_value();
       const Editor *editor = page ? editor_for(*page) : nullptr;
-      if (!editor || !BKE_spacetype_from_id(editor->type) || ++total > 512) {
+      if (!editor || !BKE_spacetype_from_id(editor->type) || ++total > 512 ||
+          !valid_sequencer_view(*page, editor->type))
+      {
         return false;
       }
       if (const ArrayValue *views = page->lookup_array("views")) {
@@ -235,6 +265,23 @@ static std::string extent_key(int index)
 static void capture_regions(const ListBaseT<ARegion> &regions, const SpaceLink &sl, Dict &page)
 {
   auto views = sl.spacetype == SPACE_VIEW3D ? page.append_array("views") : nullptr;
+  if (sl.spacetype == SPACE_SEQ) {
+    const auto &seq = reinterpret_cast<const SpaceSeq &>(sl);
+    for (const auto &item : sequencer_views) {
+      if (seq.view == item.mode) {
+        page.append_str("sequencer_view", item.key);
+        break;
+      }
+    }
+    if (seq.view == SEQ_VIEW_SEQUENCE_PREVIEW) {
+      for (const ARegion &region : regions) {
+        if (region.regiontype == RGN_TYPE_PREVIEW && region.sizey >= 10) {
+          page.append_int("preview_height", region.sizey);
+          break;
+        }
+      }
+    }
+  }
   for (const ARegion &region : regions) {
     if (views && region.regiontype == RGN_TYPE_WINDOW && region.regiondata) {
       const auto &rv = *static_cast<const RegionView3D *>(region.regiondata);
@@ -378,6 +425,25 @@ static void build_page(ScrArea *area, const Scene *scene, const Dict &page)
   if (item.type == SPACE_NODE) {
     const auto tree = page.lookup_str("type");
     STRNCPY_UTF8(area->spacedata.first_as<SpaceNode>()->tree_idname, tree->c_str());
+  }
+  else if (item.type == SPACE_SEQ) {
+    if (const auto view = page.lookup_str("sequencer_view")) {
+      for (const auto &option : sequencer_views) {
+        if (*view == option.key) {
+          area->spacedata.first_as<SpaceSeq>()->view = option.mode;
+          break;
+        }
+      }
+      if (ARegion *region = BKE_area_find_region_type(area, RGN_TYPE_PREVIEW)) {
+        /* Match sequencer_refresh before the new screen has its first layout. */
+        if (area->spacedata.first_as<SpaceSeq>()->view == SEQ_VIEW_PREVIEW) {
+          region->alignment = RGN_ALIGN_NONE;
+        }
+        else if (const int height = number(page, "preview_height")) {
+          region->sizey = height;
+        }
+      }
+    }
   }
   else if (item.subtype >= 0) {
     area->type->space_subtype_set(area, item.subtype);

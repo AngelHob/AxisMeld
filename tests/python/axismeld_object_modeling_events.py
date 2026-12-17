@@ -17,7 +17,7 @@ import bmesh
 import bpy
 import numpy as np
 sys.path.insert(0,str(Path(__file__).parent))
-from axismeld_hotbox_image_fixture import observed_radial_rectangles
+from axismeld_hotbox_image_fixture import observed_radial_rectangles, observed_row_spans
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Quaternion, Vector
 
@@ -231,9 +231,9 @@ def suite():
                 continue
             sx, sy = vectors[item['direction']]
             width = max(84, blf.dimensions(0, item['label'])[0] / scale +
-                        (60 if item['kind'] == 'menu' else 16))
+                        (36 if item['kind'] == 'menu' else 16))
             x = sx * ((width + center_width) / 2 + 8 - (16 if sy else 0)) if sx else 0
-            y = sy * (32 if sx else 64)
+            y = sy * (28 if sx else 56)
             result[item['direction']] = (origin_x + x * scale, origin_y + y * scale)
         return result
 
@@ -322,6 +322,20 @@ def suite():
             check(hotbox_runtime.recent.items() == recent, 'persistent tool entry polluted Recent')
             yield from undo_to(expected, 'Object ' + tool + ' entry')
     print('PASS three tools selected/preselected entry and one Undo mode/selection transaction', flush=True)
+
+    name = seed()
+    ortho()
+    yield from settle(8)
+    before = baseline('Object via Normals to Multi-Cut')
+    yield from begin(point=project((0, 0, 0)))
+    yield from move_to(OBJECT, 'SE')
+    check(state() == before, 'passing through Normals must not edit the mesh')
+    yield from move_to(OBJECT, 'W')
+    yield from release()
+    activated('builtin.knife', [name])
+    check(topology(name) == (4, 4, 1), 'passing through Normals changed mesh data')
+    yield from undo_to(before, 'Object via Normals to Multi-Cut')
+    print('PASS Object Normals list to Multi-Cut and a single Undo', flush=True)
 
     # A genuine partial native activation is followed by an injected exception.
     # Only the boundary is replaced; target capture, event dispatch, mode entry,
@@ -816,43 +830,17 @@ def suite():
         image = bpy.data.images.load(str(path), check_existing=False)
         try:
             width, height = image.size
-            pixels = list(image.pixels)
+            rgba = np.asarray(image.pixels[:], dtype=np.float32).reshape(height, width, 4)
             cx, cy = origin
+            ring = None
             if not reference:
-                rgba=np.asarray(pixels,dtype=np.float32).reshape(height,width,4)
-                cx,cy=observed_radial_rectangles(rgba,scale,{'N','NW','NE','W','E','SW','SE','S'})['center']
+                ring = observed_radial_rectangles(rgba, scale, {'N','NW','NE','W','E','SW','SE','S'})
+                cx, cy = ring['center']
             results = []
             # Views and component roots may have different vertical row spacing.
             # Search a band around each row; inner x edges remain independently observed.
             for row in (1, 0, -1):
-                colored = set()
-                previous_y = {}
-                runs = {}
-                # Require a continuous vertical background run, then a continuous
-                # horizontal span. Single cursor/axis antialiasing pixels cannot
-                # masquerade as a button edge, while glyph holes do not shift it.
-                # Include solid strips above/below label glyphs. Cropping to
-                # the middle 13px can split a short inner-edge strip from the
-                # rest of a disabled label and wrongly discard its true edge.
-                offsets = (-12, 12) if row == 0 else sorted((row*20, row*44))
-                for yy in range(int(cy + offsets[0]*scale), int(cy + offsets[1]*scale)+1):
-                    if not 0 <= yy < height:
-                        continue
-                    for xx in range(max(2,int(cx-470*scale)),
-                                    min(width-2,int(cx+470*scale))):
-                        r, g, b = pixels[(yy*width + xx)*4:(yy*width + xx)*4+3]
-                        if r > .3 and b > .25 and min(r, b) > 2.2*g:
-                            runs[xx] = runs.get(xx, 0)+1 if previous_y.get(xx) == yy-1 else 1
-                            previous_y[xx] = yy
-                            if runs[xx] >= max(4, int(4*scale)):
-                                colored.add(xx)
-                spans = []
-                for xx in sorted(colored):
-                    if not spans or xx - spans[-1][1] > 3:
-                        spans.append([xx, xx])
-                    else:
-                        spans[-1][1] = xx
-                spans = [span for span in spans if span[1] - span[0] >= 18*scale]
+                spans = observed_row_spans(rgba, ring, cx, cy, row, scale)
                 left = [span for span in spans if span[1] < cx - 6*scale]
                 right = [span for span in spans if span[0] > cx + 6*scale]
                 if reference and row==1 and left and not right:

@@ -32,10 +32,22 @@ NATIVE_BINDINGS = {
     'Redo': 'edit.redo', 'RepeatLast': 'edit.repeat_last',
     'PreferencesWindow': 'windows.preferences', 'OutputWindow': 'windows.console',
     'RenderIntoNewWindow': 'render.image', 'RenderViewWindow': 'render.view_render',
+    'SetKey': 'animation.set_key',
+    'SetKeyTranslate': 'animation.set_key_translate',
+    'SetKeyRotate': 'animation.set_key_rotate',
+    'SetKeyScale': 'animation.set_key_scale',
+    'PlaybackForward': 'animation.play', 'PlaybackBackward': 'animation.reverse',
+    'PlaybackStop': 'animation.stop',
+    'NextKey': 'animation.next_key', 'PreviousKey': 'animation.prev_key',
+    'NextFrame': 'animation.next_frame', 'PreviousFrame': 'animation.prev_frame',
+    'GoToMinFrame': 'animation.start', 'GoToMaxFrame': 'animation.end',
 }
 _PANEL_ROWS = {
     'maya.common.windows.general_editors.attribute_editor': 'properties.attribute',
     'maya.common.windows.general_editors.channel_box_layer_editor': 'properties.channel',
+    # The Render menu row has no runtime command in the captured Maya data.
+    # Bind only this fixed row, never a dynamic test resolution by caption.
+    'maya.menubar.rendering.render.render_settings_6cec3be042_1': 'properties.render',
 }
 ACTION_BINDINGS = {
     value['maya_command']: key for key, value in ACTIONS.items() if value.get('maya_command')
@@ -211,6 +223,13 @@ KEY_ICONS = {
     'edit.repeat_last': 'FILE_REFRESH', 'edit.search': 'VIEWZOOM',
     'windows.preferences': 'PREFERENCES', 'windows.console': 'CONSOLE',
     'render.image': 'RENDER_STILL', 'render.animation': 'RENDER_ANIMATION',
+    'animation.set_key': 'KEY_HLT', 'animation.play': 'PLAY',
+    'animation.set_key_translate': 'CON_LOCLIKE', 'animation.set_key_rotate': 'CON_ROTLIKE',
+    'animation.set_key_scale': 'CON_SIZELIKE',
+    'animation.reverse': 'PLAY_REVERSE', 'animation.stop': 'PAUSE',
+    'animation.next_key': 'NEXT_KEYFRAME', 'animation.prev_key': 'PREV_KEYFRAME',
+    'animation.next_frame': 'FRAME_NEXT', 'animation.prev_frame': 'FRAME_PREV',
+    'animation.start': 'REW', 'animation.end': 'FF',
     'render.mixdown': 'SOUND', 'help.about': 'INFO', 'help.sysinfo': 'INFO',
     'transform.move': 'EMPTY_ARROWS', 'transform.rotate': 'ORIENTATION_GIMBAL',
     'transform.scale': 'FULLSCREEN_ENTER',

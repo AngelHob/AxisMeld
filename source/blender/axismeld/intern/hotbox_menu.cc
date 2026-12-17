@@ -147,7 +147,9 @@ std::string menu_return_target(const MenuLayout &layout, const float x, const fl
 }
 namespace {
 constexpr float row_height = 38.0f;
-constexpr float gap = 10.0f;
+constexpr float outer_height = 31.0f;
+constexpr float outer_padding = 16.0f;
+constexpr float gap = 5.0f;
 // User-supplied Maya reference: ~87px of space beside a ~40px-high central button.
 constexpr float center_gap = 2.2f * row_height;
 constexpr float margin = 12.0f;
@@ -157,18 +159,21 @@ constexpr float secondary_padding = 16.0f;
 constexpr float secondary_gap = 4.0f;
 constexpr float native_menu_padding = 40.0f;
 constexpr float native_entry_padding = 60.0f;  // Native submenu icon/arrow and text padding.
-constexpr float row_step = row_height + gap;
+constexpr float row_step = 38.0f;
+constexpr float marking_height = 22.0f;
 
 std::array<float, 2> marking_position(const float nx,
                                       const float ny,
                                       const float button_width,
                                       const float center_width,
                                       const float center_height,
-                                      const bool compact)
+                                      const bool compact,
+                                      const bool tool_ring = false)
 {
   // All marking rings share five staggered rows. Label width changes X only.
-  const float step = std::max(secondary_height + (compact ? 4 : 8),
-                              (center_height + secondary_height) / 2 + secondary_gap);
+  const float step = tool_ring ? 28.0f :
+                                std::max(secondary_height + (compact ? 4 : 8),
+                                         (center_height + secondary_height) / 2 + secondary_gap);
   const float side = (button_width + center_width) / 2 + 8;
   return {nx == 0 ? 0 : std::copysign(side - (ny == 0 ? 0 : 16), nx),
           ny == 0 ? 0 : std::copysign(step * (nx == 0 ? 2 : 1), ny)};
@@ -251,8 +256,10 @@ class LayoutBuilder {
 
   void add(const MenuNode &node, float x, float y, float w, int depth)
   {
-    result.rects.push_back(
-        {node.id, x, y, w, depth ? secondary_height : row_height, depth, interactive(node)});
+    const bool outer = !depth && node.id != "views" && !node.id.starts_with("center.");
+    const float h = depth ? secondary_height : outer ? outer_height : row_height;
+    result.rects.push_back({node.id, x, y + (outer ? (row_height - h) / 2 : 0),
+                            w, h, depth, interactive(node)});
   }
 
   float native_width(const MenuNode &owner, const float scale = 1.0f) const
@@ -490,16 +497,18 @@ class LayoutBuilder {
     const std::array<float, 4> taper = {0.72f, 0.92f, 0.92f, 0.64f};
     const std::array<float, 4> y_offset = {2 * row_step, row_step, -row_step, -2 * row_step};
     std::array<float, 4> natural{};
-    float span = center.width + 2 * (center_gap + padding +
-                                     std::max(widths.at(central->children.front().id),
-                                              widths.at(central->children.back().id)));
+    const float widest_side = std::max(widths.at(central->children.front().id),
+                                       widths.at(central->children.back().id));
+    // Keep the two adjacent bands wider than the isolated center even with short labels.
+    const float center_span = center.width + 2 * (center_gap + padding + widest_side);
+    float span = (center_span + 2 * gap) / std::min(taper[1], taper[2]);
     for (int i = 0; i < 4; i++) {
       if (rows[i].empty()) {
         return false;
       }
       natural[i] = -gap;
       for (const MenuNode *node : rows[i]) {
-        natural[i] += widths.at(node->id) + padding + gap;
+        natural[i] += widths.at(node->id) + outer_padding + gap;
       }
       span = std::max(span, natural[i] / taper[i]);
     }
@@ -519,7 +528,7 @@ class LayoutBuilder {
       const float extra = (row_width - natural[i]) / rows[i].size();
       float x = center_x - row_width / 2;
       for (const MenuNode *node : rows[i]) {
-        const float w = widths.at(node->id) + padding + extra;
+        const float w = widths.at(node->id) + outer_padding + extra;
         add(*node, x, center.y + y_offset[i], w, 0);
         x += w + gap;
       }
@@ -566,7 +575,7 @@ class LayoutBuilder {
     }
     float total = -gap;
     for (const MenuNode *node : nodes) {
-      total += widths.at(node->id) + padding + gap;
+      total += widths.at(node->id) + outer_padding + gap;
     }
     if (total > width - 2 * margin || y < 0) {
       result.supported = false;
@@ -574,7 +583,7 @@ class LayoutBuilder {
     }
     float x = std::clamp(center_x - total / 2, margin, width - margin - total);
     for (const MenuNode *node : nodes) {
-      const float w = widths.at(node->id) + padding;
+      const float w = widths.at(node->id) + outer_padding;
       add(*node, x, y, w, 0);
       x += w + gap;
     }
@@ -631,16 +640,17 @@ class LayoutBuilder {
         const bool tool_ring = owner.presentation == "radial";
         const float fit_width = tool_ring ? std::max(84.0f, item.width) :
                                            item.node ? button_width : item.width;
+        const float h = tool_ring ? marking_height : secondary_height;
         const auto position = marking_position(item.nx, item.ny,
                                                 tool_ring ? fit_width : button_width,
-                                                center_width, center_height, compact);
+                                                center_width, center_height, compact, tool_ring);
         const float px = view_ring ? position[0] : item.nx * rx;
         const float py = view_ring ? position[1] : item.ny * ry;
         const MenuRect candidate{item.id,
                                  px - fit_width / 2,
-                                 py - secondary_height / 2,
+                                 py - h / 2,
                                  fit_width,
-                                 secondary_height,
+                                 h,
                                  depth,
                                  item.enabled,
                                  item.direction,
@@ -817,7 +827,7 @@ class LayoutBuilder {
         items.push_back({&node,
                          node.id,
                          widths.at(node.id) +
-                             (node.kind == MenuKind::Menu ? native_entry_padding : secondary_padding) +
+                             (node.kind == MenuKind::Menu ? 36.0f : secondary_padding) +
                              (node.kind != MenuKind::Menu && !node.children.empty() ? 24.0f : 0.0f),
                          direction->second[0],
                          direction->second[1],
@@ -845,11 +855,11 @@ class LayoutBuilder {
             continue;
           }
           const float w = 84;
-          const auto position = marking_position(vector[0], vector[1], w, center_width, 24, false);
+          const auto position = marking_position(vector[0], vector[1], w, center_width, 24, false, true);
           result.marking_gaps.push_back({"@gap:" + owner.id + ":" + direction,
                                          center.x + center.width / 2 + position[0] - w / 2,
-                                         center.y + center.height / 2 + position[1] - 12,
-                                         w, secondary_height, depth, false, true});
+                                         center.y + center.height / 2 + position[1] - marking_height / 2,
+                                         w, marking_height, depth, false, true});
         }
       }
       return;
@@ -1157,7 +1167,7 @@ MenuLayout layout_menu(const MenuSnapshot &snapshot,
       std::vector<const MenuNode *> line;
       float used = 0;
       for (const MenuNode *node : nodes) {
-        const float item_width = label_widths.at(node->id) + padding;
+        const float item_width = label_widths.at(node->id) + outer_padding;
         if (item_width > width - 2 * margin) { return {{}, false}; }
         if (!line.empty() && used + gap + item_width > width - 2 * margin) {
           wrapped_rows.push_back({owner, std::move(line)});
@@ -1296,7 +1306,8 @@ static const MenuRect *nearest_marking_rect_impl(const MenuLayout &layout,
                                                 const float x,
                                                 const float y,
                                                 const std::array<float, 2> *gesture_origin,
-                                                const MenuRect *active_center)
+                                                const MenuRect *active_center,
+                                                const bool include_retained = false)
 {
   if (!layout.supported || !std::isfinite(x) || !std::isfinite(y)) {
     return nullptr;
@@ -1313,7 +1324,8 @@ static const MenuRect *nearest_marking_rect_impl(const MenuLayout &layout,
   std::vector<const MenuRect *> directions;
   for (const auto *rects : {&layout.rects, &layout.marking_gaps}) {
     for (const MenuRect &item : *rects) {
-      if (!item.retained_only && item.depth >= layout.hit_depth && item.direction_label &&
+      if ((!item.retained_only || include_retained) && item.depth >= layout.hit_depth &&
+          item.direction_label &&
           (!active_center || item.depth == active_center->depth) &&
           (!item.native_menu || item.native_menu_standalone)) {
         directions.push_back(&item);
@@ -1388,6 +1400,50 @@ static const MenuRect *nearest_marking_rect_impl(const MenuLayout &layout,
     }
   }
   return nearest;
+}
+
+bool retract_marking_list(MenuLayout &layout,
+                          std::vector<std::string> &open_path,
+                          const float x,
+                          const float y)
+{
+  if (!layout.supported || layout.return_regions.empty() || open_path.size() < 2) {
+    return false;
+  }
+  // Only the last visible ring owns directions. A real radial child replaces its parent.
+  const MenuRect &center = layout.return_regions.back();
+  const auto ring = std::find(open_path.begin(), open_path.end(), center.id);
+  if (ring == open_path.end() || ring + 1 == open_path.end() || hit_menu_rect(layout, x, y)) {
+    return false;
+  }
+  const auto anchor = std::find_if(layout.rects.begin(), layout.rects.end(), [&](const MenuRect &r) {
+    return r.depth == center.depth && r.direction_label && r.native_menu_standalone &&
+           r.id == *(ring + 1);
+  });
+  if (anchor == layout.rects.end()) {
+    return false;
+  }
+  // Resolve against all directions, including the active anchor, disabled rows and
+  // missing slots. The open list and its entire footprint already won the hit test.
+  const MenuRect *target = nearest_marking_rect_impl(layout, x, y, nullptr, &center, true);
+  if (!target || !target->retained_only) {
+    return false;
+  }
+  // Removing a tall list can change the fitted ring center and move a different
+  // command under the pointer. Keep the displayed ring and companion exactly in place.
+  for (auto *rects : {&layout.rects, &layout.native_columns, &layout.occlusion_regions}) {
+    std::erase_if(*rects, [&](const MenuRect &r) {
+      return !r.companion && !r.owner.empty() &&
+             std::find(ring + 1, open_path.end(), r.owner) != open_path.end();
+    });
+  }
+  for (MenuRect &r : layout.rects) {
+    if (r.depth == center.depth) {
+      r.retained_only = false;
+    }
+  }
+  open_path.erase(ring + 1, open_path.end());
+  return true;
 }
 
 const MenuRect *nearest_marking_rect(const MenuLayout &layout, const float x, const float y,

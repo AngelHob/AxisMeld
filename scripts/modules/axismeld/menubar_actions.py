@@ -38,6 +38,28 @@ for _key, _label, _icon, _reason in (
     }
 
 _PROPERTY_TARGETS = {'properties.object_transform': 'OBJECT', 'properties.modifier': 'MODIFIER'}
+ACTIONS['properties.render'] = {
+    'label': 'Render Settings', 'category': 'Windows', 'section': ('Rendering Editors',),
+    'maya_command': 'RenderGlobalsWindow', 'icon': 'RENDER_RESULT',
+    'reason': 'Open Render Properties for this scene without changing pins or searches',
+}
+
+
+def _render_editor(context):
+    from . import menubar_runtime
+    windows = [context.window]
+    windows.extend(w for w in context.window_manager.windows if w.parent == context.window and
+                   not w.screen.is_temporary and w.scene == context.scene and
+                   w.workspace == context.window.workspace)
+    for window in windows:
+        for area in window.screen.areas:
+            if (area.type != 'PROPERTIES' or not menubar_runtime._visible(area) or
+                    not menubar_runtime._regions(area)):
+                continue
+            space = area.spaces.active
+            if not space.use_pin_id and space.pin_id is None and not space.search_filter:
+                return menubar_runtime.Source(window, window.screen, window.scene, window.view_layer), area
+    return None
 
 
 def _identity(value):
@@ -64,9 +86,11 @@ def available(context, key):
         if key in _PROPERTY_TARGETS:
             from . import property_navigation
             return property_navigation.available(context, _PROPERTY_TARGETS[key])
-        if key.startswith('editor.'):
+        if key.startswith('editor.') or key == 'properties.render':
             if bpy.app.background:
                 return False, 'Editor windows require the graphical application'
+            if key == 'properties.render' and _render_editor(context):
+                return True, ''
             with bpy.context.temp_override(window=context.window):
                 return (True, '') if bpy.ops.wm.window_new.poll() else (False, 'Cannot create a new window')
         if context.mode != 'OBJECT':
@@ -102,10 +126,17 @@ def _open_editor(context, key):
         if result != {'FINISHED'} or _identity(target.screen) in existing_screens or len(target.screen.areas) != 1:
             raise RuntimeError('New editor window did not own an independent single-area screen')
         area = target.screen.areas[0]
-        _, area_type, subtype, _ = _EDITORS[key[7:]]
+        if key == 'properties.render':
+            area_type, subtype = 'PROPERTIES', 'RENDER'
+        else:
+            _, area_type, subtype, _ = _EDITORS[key[7:]]
         with bpy.context.temp_override(window=target, area=area):
             area.type = area_type
-            if area_type == 'NODE_EDITOR':
+            if area_type == 'PROPERTIES':
+                area.spaces.active.context = subtype
+                if area.spaces.active.context != subtype:
+                    raise RuntimeError('Render Properties are unavailable')
+            elif area_type == 'NODE_EDITOR':
                 area.spaces.active.tree_type = subtype
                 if area.spaces.active.tree_type != subtype:
                     raise RuntimeError('Node editor subtype did not change')
@@ -133,6 +164,12 @@ def run(context, key):
     if key in _PROPERTY_TARGETS:
         from . import property_navigation
         return property_navigation.run(context, _PROPERTY_TARGETS[key])
+    if key == 'properties.render':
+        editor = _render_editor(context)
+        if editor:
+            from . import property_navigation
+            return property_navigation._set_tab(*editor, 'RENDER')
+        return _open_editor(context, key)
     if key.startswith('editor.'):
         return _open_editor(context, key)
     _, name, props, _, _, _ = _CREATES[key[7:]]

@@ -39,6 +39,7 @@ def inspect_zip(path, source):
         manifest = json.loads(raw)
         need(manifest['sourceCommit'] == manifest['nativeSourceCommit'] == source, 'Wrong source commit')
         expected = file_map(manifest['files'], 'Package')
+        need('uninstall.exe' not in names, 'Reserved installer filename')
         need(MANIFEST not in expected and runtime_binaries(expected, manifest) == (PUBLIC_EXE,),
              'Expected one public launcher')
         need(expected[PUBLIC_EXE]['sha256'] == manifest['binarySha256'], 'Wrong executable')
@@ -64,16 +65,21 @@ def compile_exe(work, compiler, filename):
     compiler = compiler.resolve(strict=True)
     refs = base / 'Reference Assemblies/Microsoft/Framework/.NETFramework/v4.8'
     assemblies = ['mscorlib', 'System', 'System.Core', 'System.Windows.Forms', 'System.Drawing',
-                  'System.IO.Compression', 'Microsoft.CSharp']
-    for item in ('Setup.cs', 'app.manifest'):
+                  'System.IO.Compression', 'Microsoft.CSharp', 'System.Web', 'System.Web.Extensions']
+    for item in ('Setup.cs', 'Uninstall.cs', 'Maintenance.cs', 'app.manifest'):
         shutil.copyfile(HERE / item, work / item)
     cmd = [str(compiler), '/noconfig', '/nostdlib+', '/nologo', '/target:winexe', '/platform:x64',
            '/codepage:65001', '/deterministic+', '/optimize+', '/debug-', '/highentropyva+',
-           '/out:' + filename, '/win32manifest:app.manifest', '/resource:payload.zip,payload',
-           '/resource:inventory.txt,inventory',
-           *['/reference:' + str(refs / (a + '.dll')) for a in assemblies], 'Setup.cs']
-    subprocess.run(cmd, cwd=work, check=True, env=dict(os.environ, TEMP=str(work), TMP=str(work)))
-    return digest(compiler)
+           '/win32manifest:app.manifest',
+           *['/reference:' + str(refs / (a + '.dll')) for a in assemblies], 'Maintenance.cs']
+    env = dict(os.environ, TEMP=str(work), TMP=str(work))
+    subprocess.run([*cmd, '/out:Uninstall.exe', 'Uninstall.cs'], cwd=work, check=True, env=env)
+    helper = digest(work / 'Uninstall.exe')
+    with (work / 'inventory.txt').open('a', encoding='utf8', newline='\n') as inventory:
+        inventory.write(f"{helper}\t{(work / 'Uninstall.exe').stat().st_size}\tUninstall.exe\n")
+    subprocess.run([*cmd, '/out:' + filename, '/resource:payload.zip,payload', '/resource:inventory.txt,inventory',
+                    '/resource:Uninstall.exe,uninstaller', 'Setup.cs'], cwd=work, check=True, env=env)
+    return digest(compiler), helper
 
 
 def build(args):
@@ -92,13 +98,14 @@ def build(args):
         (work / 'inventory.txt').write_text(match[1] + '\n' + args.sha256 + '\n' + ''.join(lines),
                                              encoding='utf-8', newline='\n')
         filename = args.name + '.exe'
-        csc_sha = compile_exe(work, args.csc, filename)
+        csc_sha, helper_sha = compile_exe(work, args.csc, filename)
         exe = work / filename
         subprocess.run([str(exe), '--verify'], cwd=work, check=True, timeout=300)
         sha = digest(exe)
         receipt = dict(status='passed', sourceCommit=args.source_commit, archiveSha256=args.sha256,
                        installerFile=filename, installerSha256=sha, installerBytes=exe.stat().st_size,
-                       binarySha256=binary, fileCount=len(lines), compilerSha256=csc_sha)
+                       binarySha256=binary, fileCount=len(lines), compilerSha256=csc_sha,
+                       uninstallerSha256=helper_sha)
         result = work / 'result'
         result.mkdir()
         exe.rename(result / filename)

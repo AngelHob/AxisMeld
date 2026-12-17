@@ -8,6 +8,8 @@
  * Interactive editmesh knife tool.
  */
 
+#include <optional>
+
 #include <fmt/format.h>
 
 #include "MEM_guardedalloc.h"
@@ -36,17 +38,22 @@
 #include "BKE_bvhutils.hh"
 #include "BKE_context.hh"
 #include "BKE_editmesh.hh"
+#include "BKE_global.hh"
 #include "BKE_layer.hh"
+#include "BKE_main.hh"
 #include "BKE_mesh_types.hh"
 #include "BKE_report.hh"
 #include "BKE_scene.hh"
 #include "BKE_screen.hh"
 #include "BKE_unit.hh"
+#include "BKE_wm_runtime.hh"
 
 #include "GPU_immediate.hh"
+#include "GPU_immediate_util.hh"
 #include "GPU_matrix.hh"
 #include "GPU_state.hh"
 
+#include "ED_gizmo_utils.hh"
 #include "ED_mesh.hh"
 #include "ED_numinput.hh"
 #include "ED_screen.hh"
@@ -56,11 +63,13 @@
 
 #include "WM_api.hh"
 #include "WM_tool_handoff.hh"
+#include "WM_toolsystem.hh"
 #include "WM_types.hh"
 
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
 #include "DNA_userdef_types.h"
+#include "DNA_workspace_types.h"
 
 #include "UI_interface.hh"
 #include "UI_resources.hh"
@@ -68,6 +77,7 @@
 #include "RNA_access.hh"
 #include "RNA_define.hh"
 
+#include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_query.hh"
 
 #include "mesh_intern.hh" /* Own include. */
@@ -78,6 +88,11 @@ namespace blender {
 #define USE_NET_ISLAND_CONNECT
 
 #define KMAXDIST (10 * UI_SCALE_FAC) /* Max mouse distance from edge before not detecting it. */
+
+static float knife_edge_snap_radius(const bool axismeld)
+{
+  return axismeld ? 14.0f * UI_SCALE_FAC : KMAXDIST;
+}
 
 /* WARNING: Knife float precision is fragile:
  * Be careful before making changes here see: (#43229, #42864, #42459, #41164).
@@ -261,6 +276,7 @@ struct KnifeTool_OpData {
 
   float vthresh;
   float ethresh;
+  bool axismeld_edge_snap;
 
   /* Used for drag-cutting. */
   Vector<KnifeLineHit> linehits;
@@ -3105,7 +3121,10 @@ static bool knife_find_closest_face(KnifeTool_OpData *kcd,
   }
 
   if (f == nullptr) {
-    if (kcd->is_interactive) {
+    if (kcd->is_interactive &&
+        (!kcd->axismeld_edge_snap || kcd->is_angle_snapping || kcd->axis_constrained ||
+         kcd->ignore_edge_snapping))
+    {
       /* Try to use back-buffer selection method if ray casting failed.
        *
        * Apply the mouse coordinates to a copy of the view-context
@@ -3247,12 +3266,16 @@ static bool knife_find_closest_edge_of_face(KnifeTool_OpData *kcd,
                                             const float3 *curr_cage_constrain,
                                             const float3 &ray_orig,
                                             const float3 &ray_dir,
-                                            KnifePosData *r_kpd)
+                                            KnifePosData *r_kpd,
+                                            float *r_distance_sq = nullptr)
 {
   float maxdist;
 
   if (kcd->is_interactive) {
     maxdist = knife_snap_size(kcd, kcd->ethresh);
+    if (kcd->axismeld_edge_snap) {
+      maxdist = max_ff(maxdist, 6.0f * UI_SCALE_FAC);
+    }
 
     if (kcd->ignore_vert_snapping) {
       maxdist *= 0.5f;
@@ -3310,7 +3333,15 @@ static bool knife_find_closest_edge_of_face(KnifeTool_OpData *kcd,
       }
     }
 
+    if (kcd->axismeld_edge_snap &&
+        !point_is_visible(kcd, test_cagep, closest_ss, bm_elem_from_knife_edge(kfe)))
+    {
+      continue;
+    }
     cur_dist_sq = dis_sq;
+    if (r_distance_sq) {
+      *r_distance_sq = dis_sq;
+    }
 
     r_kpd->edge = kfe;
     if (kcd->snap_midpoints) {
@@ -3643,6 +3674,59 @@ static void knife_constrain_axis(const KnifeTool_OpData *kcd,
   r_cage = kcd->prev.cage + cage_dir;
 }
 
+/* At a silhouette the cursor ray can miss the mesh or hit a face behind it.
+ * Probe only a small screen-space neighborhood in the existing cut BVH. The probes
+ * identify visible faces, never the actual cut position: measure every candidate
+ * against the original ray, using the same snapping rules as a direct hit. */
+static void knife_snap_nearby_boundary(KnifeTool_OpData *kcd,
+                                       const float2 &mval,
+                                       const float3 &ray_orig,
+                                       const float3 &ray_dir)
+{
+  const KnifePosData original = kcd->curr;
+  KnifePosData best = original;
+  float distance_sq = square_f(kcd->ethresh);
+  BMFace *seen[16];
+  int count = 0;
+  for (const float radius : {0.5f, 1.1f}) {
+    for (int i = 0; i < 8; i++) {
+      const float angle = i * float(M_PI_4);
+      const float2 probe = mval + float2(cosf(angle), sinf(angle)) * (radius * kcd->ethresh);
+      float3 origin, direction, hit;
+      ED_view3d_win_to_ray_clipped(
+          kcd->vc.depsgraph, kcd->region, kcd->vc.v3d, probe, origin, direction, false);
+      int index;
+      BMFace *face = knife_bvh_raycast(kcd, origin, direction, 0.0f, nullptr, hit, &index);
+      if (!face || face == original.bmface || Span<BMFace *>(seen, count).contains(face) ||
+          (kcd->only_select && !BM_elem_flag_test(face, BM_ELEM_SELECT)))
+      {
+        continue;
+      }
+      seen[count++] = face;
+      /* Density scaling uses the current face and its world-space hit. */
+      kcd->curr = original;
+      kcd->curr.ob_index = index;
+      kcd->curr.bmface = face;
+      kcd->curr.cage = hit;
+      kcd->curr.mval = mval;
+      KnifePosData candidate = kcd->curr;
+      /* Choose the nearest edge before applying the optional midpoint constraint. */
+      float d;
+      if (knife_find_closest_edge_of_face(
+              kcd, index, face, mval, nullptr, ray_orig, ray_dir, &candidate, &d) &&
+          d < distance_sq)
+      {
+        distance_sq = d;
+        best = candidate;
+      }
+    }
+  }
+  kcd->curr = best;
+  if (best.edge && !kcd->ignore_vert_snapping) {
+    knife_find_closest_vert_of_edge(kcd, best.edge, best.mval, &kcd->curr);
+  }
+}
+
 /**
  * \param curr_cage_constrain: This the value of `kcd->curr.cage` with constraints applied.
  * This is needed since snapping re-calculates coordinates in 3D space.
@@ -3677,6 +3761,12 @@ static void knife_snap_curr(KnifeTool_OpData *kcd,
         }
       }
     }
+  }
+
+  if (kcd->axismeld_edge_snap && !kcd->ignore_edge_snapping && !curr_cage_constrain &&
+      !kcd->curr.edge && !kcd->curr.vert)
+  {
+    knife_snap_nearby_boundary(kcd, mval, ray_orig, ray_dir);
   }
 
   if (kcd->curr.vert || kcd->curr.edge || kcd->curr.bmface) {
@@ -3991,7 +4081,8 @@ static void knifetool_init(ViewContext *vc,
   kcd->edgenet.edge_visit = MEM_new<Set<BMEdge *>>(__func__);
 
   kcd->vthresh = KMAXDIST - 1;
-  kcd->ethresh = KMAXDIST;
+  kcd->axismeld_edge_snap = is_interactive && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026");
+  kcd->ethresh = knife_edge_snap_radius(kcd->axismeld_edge_snap);
 
   knife_recalc_ortho(kcd);
 
@@ -4619,6 +4710,254 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
   return OPERATOR_RUNNING_MODAL;
 }
 
+/** \} */
+
+/* -------------------------------------------------------------------- */
+/** \name First point preview for the AxisMeld tool
+ *
+ * Like the sequencer blade, this is a paint cursor owned by a tool group. It has
+ * no input handlers. The first click still invokes the original Knife operator.
+ * \{ */
+
+struct KnifePreviewObject {
+  uint object_uid;
+  uint mesh_uid;
+  int verts;
+  int faces;
+  int64_t triangles;
+  float4x4 object_to_world;
+
+  bool operator==(const KnifePreviewObject &) const = default;
+};
+
+/* Only the numeric acceleration structure and copied positions survive a draw.
+ * Never keep BMesh elements (including the BVH callback's looptris) across undo. */
+struct KnifePreviewGeometry {
+  Vector<KnifePreviewObject> objects;
+  Array<Array<float3>> positions;
+  BVHTree *tree = nullptr;
+  uint64_t update_count;
+
+  ~KnifePreviewGeometry()
+  {
+    if (tree) {
+      BLI_bvhtree_free(tree);
+    }
+  }
+};
+
+struct KnifePreview {
+  ARegion *region;
+  wmPaintCursor *cursor;
+  std::optional<KnifePreviewGeometry> geometry;
+};
+
+static bool knife_preview_geometry_prepare(KnifePreview &preview, KnifeTool_OpData &data)
+{
+  const ViewContext &vc = data.vc;
+  data.objects = BKE_view_layer_array_from_objects_in_edit_mode_unique_data(
+      *vc.bmain, vc.scene, vc.view_layer, vc.v3d);
+  Vector<KnifePreviewObject> keys;
+  bool has_faces = false;
+  for (Object *ob : data.objects) {
+    const BMEditMesh *em = BKE_editmesh_from_object(ob);
+    const BMesh *bm = BKE_editmesh_bmesh_get(ob);
+    if (!em || !bm) {
+      return false;
+    }
+    keys.append({ob->id.session_uid,
+                 id_cast<Mesh *>(ob->data)->id.session_uid,
+                 bm->totvert,
+                 bm->totface,
+                 em->looptris.size(),
+                 ob->object_to_world()});
+    has_faces |= !em->looptris.is_empty();
+  }
+  if (!has_faces) {
+    preview.geometry.reset();
+    return false;
+  }
+
+  const uint64_t version = DEG_get_update_count(vc.depsgraph);
+  data.objects_info.reinitialize(data.objects.size());
+  if (!preview.geometry || preview.geometry->update_count != version ||
+      preview.geometry->objects != keys)
+  {
+    KnifePreviewGeometry &cache = preview.geometry.emplace();
+    cache.update_count = version;
+    cache.objects = std::move(keys);
+    cache.positions.reinitialize(data.objects.size());
+    for (const int i : data.objects.index_range()) {
+      knifetool_init_obinfo(&data, data.objects[i], i, false);
+    }
+    knife_bvh_init(&data);
+    cache.tree = data.bvh.tree;
+  }
+  else {
+    data.bvh.tree = preview.geometry->tree;
+    for (const int i : data.objects.index_range()) {
+      KnifeObjectInfo &info = data.objects_info[i];
+      info.em = BKE_editmesh_from_object(data.objects[i]);
+      info.bm = BKE_editmesh_bmesh_get_for_write(data.objects[i]);
+      BM_mesh_elem_index_ensure(info.bm, BM_VERT);
+      info.positions_cage = std::move(preview.geometry->positions[i]);
+    }
+  }
+  return true;
+}
+
+static void knife_preview_marker(const KnifeTool_OpData &data, const float2 &offset)
+{
+  const KnifePosData &hit = data.curr;
+  if (!hit.vert && !hit.edge) {
+    return;
+  }
+
+  const float2 point = hit.mval + offset;
+  const float scale = UI_SCALE_FAC;
+  const uint pos = GPU_vertformat_attr_add(immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+  immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
+  if (hit.edge && !hit.vert) {
+    /* A short highlight near the visible point avoids painting a long line over other faces. */
+    const float width = GPU_line_width_get();
+    GPU_line_width(2.0f * scale);
+    immUniformColor3ubv(data.colors.edge);
+    for (const KnifeVert *end : {hit.edge->v1, hit.edge->v2}) {
+      float2 p;
+      if (ED_view3d_project_float_global(
+              data.region, end->cageco, p, V3D_PROJ_TEST_CLIP_NEAR) == V3D_PROJ_RET_OK)
+      {
+        const float2 delta = p - hit.mval;
+        const float2 to = point + math::normalize(delta) * std::min(math::length(delta), 32 * scale);
+        immBegin(GPU_PRIM_LINES, 2);
+        immVertex2fv(pos, point);
+        immVertex2fv(pos, to);
+        immEnd();
+      }
+    }
+    GPU_line_width(width);
+  }
+  immUniformColor3ub(20, 20, 20);
+  imm_draw_circle_fill_2d(pos, point.x, point.y, 5.5f * scale, 16);
+  immUniformColor3ubv(data.colors.curpoint);
+  if (hit.vert) {
+    imm_draw_circle_wire_2d(pos, point.x, point.y, 5.0f * scale, 16);
+  }
+  imm_draw_circle_fill_2d(pos, point.x, point.y, 3.5f * scale, 16);
+  immUnbindProgram();
+}
+
+static bool knife_preview_poll(bContext *C)
+{
+  const wmWindow *win = CTX_wm_window(C);
+  const ScrArea *area = CTX_wm_area(C);
+  const RegionView3D *rv3d = CTX_wm_region_view3d(C);
+  return win && win->active && area && area->runtime.tool &&
+         STREQ(area->runtime.tool->idname, "builtin.knife") &&
+         STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && rv3d && !G.moving &&
+         !(rv3d->rflag & RV3D_NAVIGATING) && ED_operator_editmesh_view3d(C);
+}
+
+static void knife_preview_draw(bContext *C,
+                               const int2 &xy,
+                               const float2 & /*tilt*/,
+                               void *customdata)
+{
+  KnifePreview &preview = *static_cast<KnifePreview *>(customdata);
+  if (preview.region != CTX_wm_region(C)) {
+    return;
+  }
+  wmWindow *win = CTX_wm_window(C);
+  const wmEvent *event = win->runtime->eventstate;
+  wmOperatorType *ot = WM_operatortype_find("MESH_OT_knife_tool", false);
+  if (!event || event->modifier || WM_operator_find_modal_by_type(win, ot)) {
+    return;
+  }
+
+  KnifeTool_OpData data{};
+  data.vc = em_setup_viewcontext(C);
+  data.scene = data.vc.scene;
+  data.region = preview.region;
+  if (!knife_preview_geometry_prepare(preview, data)) {
+    return;
+  }
+
+  PointerRNA props;
+  bToolRef *tool = WM_toolsystem_ref_from_context(C);
+  if (tool && WM_toolsystem_ref_properties_get_from_operator(tool, ot, &props)) {
+    data.only_select = RNA_boolean_get(&props, "only_selected");
+    data.cut_through = !RNA_boolean_get(&props, "use_occlude_geometry");
+  }
+  data.is_interactive = data.axismeld_edge_snap = true;
+  data.ethresh = knife_edge_snap_radius(true);
+  data.vthresh = KMAXDIST - 1;
+  knife_recalc_ortho(&data);
+  knife_init_colors(&data.colors);
+  knife_pos_data_clear(&data.prev);
+
+  /* Use the same query as the first click. Only wrappers for the candidate faces
+   * are needed, without allocating an operator, draw callbacks or undo stacks. */
+  Map<BMVert *, KnifeVert *> verts;
+  Map<BMEdge *, KnifeEdge *> edges;
+  Map<BMFace *, ListBaseT<LinkData> *> faces;
+  data.origvertmap = &verts;
+  data.origedgemap = &edges;
+  data.kedgefacemap = &faces;
+  data.arena = BLI_memarena_new(2048, __func__);
+  data.refs = BLI_mempool_create(sizeof(LinkData), 0, 128, 0);
+  data.kverts = BLI_mempool_create(sizeof(KnifeVert), 0, 32, 0);
+  data.kedges = BLI_mempool_create(sizeof(KnifeEdge), 0, 32, 0);
+
+  const float2 offset(data.region->winrct.xmin, data.region->winrct.ymin);
+  knife_start_cut(&data, float2(xy) - offset);
+  knife_preview_marker(data, offset);
+
+  BLI_mempool_destroy(data.refs);
+  BLI_mempool_destroy(data.kverts);
+  BLI_mempool_destroy(data.kedges);
+  BLI_memarena_free(data.arena);
+  for (const int i : data.objects.index_range()) {
+    preview.geometry->positions[i] = std::move(data.objects_info[i].positions_cage);
+  }
+}
+
+static void knife_preview_refresh(const bContext * /*C*/, wmGizmoGroup *group)
+{
+  if (group->customdata) {
+    static_cast<KnifePreview *>(group->customdata)->geometry.reset();
+  }
+}
+
+static void MESH_GGT_knife_preview(wmGizmoGroupType *type)
+{
+  type->name = "Knife First Point";
+  type->idname = "MESH_GGT_knife_preview";
+  type->gzmap_params.spaceid = SPACE_VIEW3D;
+  type->gzmap_params.regionid = RGN_TYPE_WINDOW;
+  type->poll = ED_gizmo_poll_or_unlink_delayed_from_tool;
+  type->refresh = knife_preview_refresh;
+  type->setup = [](const bContext *C, wmGizmoGroup *group) {
+    auto *preview = MEM_new<KnifePreview>(__func__);
+    preview->region = CTX_wm_region(C);
+    preview->cursor = WM_paint_cursor_activate(
+        SPACE_VIEW3D, RGN_TYPE_WINDOW, knife_preview_poll, knife_preview_draw, preview);
+    group->customdata = preview;
+    group->customdata_free = [](void *customdata) {
+      auto *state = static_cast<KnifePreview *>(customdata);
+      if (G_MAIN->wm.first()) {
+        WM_paint_cursor_end(state->cursor);
+      }
+      MEM_delete(state);
+    };
+  };
+}
+
+/** \} */
+
+/* -------------------------------------------------------------------- */
+/** \name Knife Operator
+ * \{ */
+
 static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   const bool only_select = RNA_boolean_get(op->ptr, "only_selected");
@@ -4631,6 +4970,12 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
       RNA_float_get(op->ptr, "angle_snapping_increment"));
 
   ViewContext vc = em_setup_viewcontext(C);
+
+  if (wmGizmoMap *map = vc.region->runtime->gizmo_map) {
+    if (wmGizmoGroup *group = WM_gizmomap_group_find(map, "MESH_GGT_knife_preview")) {
+      knife_preview_refresh(C, group);
+    }
+  }
 
   /* alloc new customdata */
   KnifeTool_OpData *kcd = MEM_new<KnifeTool_OpData>(__func__);
@@ -4774,6 +5119,8 @@ void MESH_OT_knife_tool(wmOperatorType *ot)
 
   prop = RNA_def_boolean(ot->srna, "wait_for_input", true, "Wait for Input", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+
+  WM_gizmogrouptype_append(MESH_GGT_knife_preview);
 }
 
 /** \} */

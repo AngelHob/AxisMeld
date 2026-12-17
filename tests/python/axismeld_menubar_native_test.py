@@ -33,8 +33,8 @@ class Layout:
 def context(saved=False, developer=False, multiview=False):
     ns = types.SimpleNamespace
     return ns(blend_data=ns(is_saved=saved), preferences=ns(view=ns(show_developer_ui=developer)),
-              tool_settings=ns(lock_object_mode=False), screen=ns(show_statusbar=True),
-              scene=ns(render=ns(use_multiview=multiview)))
+              tool_settings=ns(lock_object_mode=False), screen=ns(show_statusbar=True, is_animation_playing=False),
+              scene=ns(render=ns(use_multiview=multiview), sync_mode='NONE'))
 
 class NativeMenuTest(unittest.TestCase):
     @classmethod

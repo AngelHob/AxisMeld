@@ -1066,6 +1066,9 @@ def _activate_by_item(context, space_type, item, index, *, as_fallback=False):
     # End calculating fallback.
 
     gizmo_group = item.widget or ""
+    if (item.idname == "builtin.knife" and space_type == 'VIEW_3D' and
+            context.window_manager.keyconfigs.active.name == "AxisMeld_Maya_2026"):
+        gizmo_group = "MESH_GGT_knife_preview"
 
     idname_fallback = (item_fallback and item_fallback.idname) or ""
     keymap_fallback = (item_fallback and item_fallback.keymap and item_fallback.keymap[0]) or ""

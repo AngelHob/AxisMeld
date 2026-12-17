@@ -6,7 +6,7 @@ using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
-using System.Runtime.InteropServices;
+using static Maintenance;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -26,17 +26,9 @@ internal static class Setup
     static int longest;
     static readonly Dictionary<string, string> Files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    static extern bool CreateDirectory(string path, IntPtr attributes);
-
     static Stream Resource(string name)
     {
         return Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
-    }
-
-    static void Require(bool ok, string message)
-    {
-        if (!ok) throw new InvalidDataException(message);
     }
 
     static void Inventory()
@@ -54,51 +46,21 @@ internal static class Setup
                 longest = Math.Max(longest, parts[2].Length);
             }
         }
-        Require(Files.ContainsKey("AxisMeld.exe"), "未找到启动程序。");
+        Require(Files.ContainsKey("AxisMeld.exe") && Files.ContainsKey(Helper), "未找到启动程序。");
     }
 
-    internal static string Folder { get { return "AxisMeld-" + Version; } }
+    internal static string Folder { get { return "AxisMeld"; } }
     internal static long Megabytes { get { return (total + 1048575) / 1048576; } }
-
-    static string Hash(Stream stream)
-    {
-        using (var hash = SHA256.Create())
-            return BitConverter.ToString(hash.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
-    }
-
-    static void CheckPart(string part)
-    {
-        Require(part.Length != 0 && part.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
-                part.TrimEnd(' ', '.') == part &&
-                !Regex.IsMatch(part.Split('.')[0].TrimEnd().ToUpperInvariant(),
-                               @"^(CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³]|CONIN\$|CONOUT\$)$"),
-                "路径中含有无效的文件名。");
-    }
-
-    static void CheckParent(string path)
-    {
-        for (var dir = new DirectoryInfo(path); dir != null; dir = dir.Parent)
-            Require(dir.Exists && (dir.Attributes & FileAttributes.ReparsePoint) == 0,
-                    "请选择已存在、可写且没有重定向的本机目录。");
-    }
 
     static string MakeStage(string dest)
     {
-        Require(Regex.IsMatch(dest, @"^[A-Za-z]:\\") && Path.GetFullPath(dest) == dest,
-                "请使用本机绝对路径，例如 D:\\Apps\\AxisMeld-Preview。");
-        foreach (string part in dest.Substring(3).Split('\\')) CheckPart(part);
+        CheckTarget(dest);
         string parent = Path.GetDirectoryName(dest);
-        CheckParent(parent);
         var drive = new DriveInfo(dest.Substring(0, 3));
-        Require(drive.DriveType == DriveType.Fixed || drive.DriveType == DriveType.Removable,
-                "请选择本机磁盘。");
-        Require(!Directory.Exists(dest) && !File.Exists(dest), "目标已存在。请给新版本另选目录，旧版会保留。");
-        string stage = Path.Combine(parent, ".am-" + Guid.NewGuid().ToString("N").Substring(0, 20));
+        string stage = Path.Combine(parent, ".am-" + new string('0', 20));
         Require(Math.Max(dest.Length, stage.Length) + longest + 1 < 250, "安装路径过长，请选择更短的目录。");
         Require(drive.AvailableFreeSpace >= total + 64L * 1024 * 1024, "磁盘空间不足，请更换目录。");
-        if (!CreateDirectory(stage, IntPtr.Zero))
-            throw new IOException("无法创建安装目录，请确认有写入权限。");
-        return stage;
+        return TemporaryFolder(parent);
     }
 
     static void ReadPayload(Stream stream, string stage, CancellationToken cancel, IProgress<int> progress)
@@ -108,14 +70,14 @@ internal static class Setup
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
         {
-            Require(zip.Entries.Count == Files.Count, "安装包文件数量不一致。");
+            Require(zip.Entries.Count == Files.Count - 1, "安装包文件数量不一致。");
             int last = -1;
             foreach (var entry in zip.Entries)
             {
                 cancel.ThrowIfCancellationRequested();
                 Require(entry.FullName.StartsWith(Prefix, StringComparison.Ordinal), "压缩包路径无效。");
                 string name = entry.FullName.Substring(Prefix.Length);
-                Require(Files.ContainsKey(name) && seen.Add(name), "安装清单不一致。");
+                Require(name != Helper && Files.ContainsKey(name) && seen.Add(name), "安装清单不一致。");
                 foreach (string part in name.Split('/')) CheckPart(part);
                 string actual;
                 using (Stream input = entry.Open())
@@ -136,48 +98,71 @@ internal static class Setup
                     }
                 }
                 Require(actual == Files[name], "文件校验失败：" + name);
-                int percent = seen.Count * 100 / Files.Count;
+                int percent = seen.Count * 95 / zip.Entries.Count;
                 if (progress != null && last != percent) progress.Report(last = percent);
             }
         }
     }
 
+    static void Uninstaller(string stage)
+    {
+        using (var input = Resource("uninstaller"))
+        {
+            Require(Hash(input) == Files[Helper], "卸载程序校验失败。");
+            if (stage == null) return;
+            input.Position = 0;
+            string path = Path.Combine(stage, Helper);
+            using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write)) input.CopyTo(output);
+            Require(Digest(path) == Files[Helper], "卸载程序写入失败。");
+        }
+    }
+
     internal static void Install(string dest, CancellationToken cancel, IProgress<int> progress)
     {
-        string stage = MakeStage(dest);
-        try
-        {
-            using (var payload = Resource("payload")) ReadPayload(payload, stage, cancel, progress);
-            cancel.ThrowIfCancellationRequested();
-            CheckParent(stage);
-            Directory.Move(stage, dest);
-            stage = null;
-        }
-        finally
-        {
-            if (stage != null && Directory.Exists(stage))
+        Exclusive(() => {
+            var location = Registered();
+            Require(location == null || String.Equals(location, dest, StringComparison.OrdinalIgnoreCase),
+                    "请在已登记的目录更新，或先卸载原版：" + location);
+            string stage = MakeStage(dest);
+            try
             {
+                using (var payload = Resource("payload")) ReadPayload(payload, stage, cancel, progress);
+                Uninstaller(stage);
                 CheckParent(stage);
-                Directory.Delete(stage, true);
+                Apply(dest, stage, Files, Version, total, cancel);
             }
-        }
+            finally
+            {
+                if (Directory.Exists(stage))
+                {
+                    CheckParent(stage);
+                    Directory.Delete(stage, true);
+                }
+            }
+        });
     }
 
     internal static void Shortcut(string dest, string folder)
     {
+        CheckTarget(folder);
         CheckParent(folder);
-        string link = Path.Combine(folder, "AxisMeld " + Version + ".lnk");
+        string link = Path.Combine(folder, "AxisMeld.lnk");
         string tmp = Path.Combine(folder, ".am-" + Guid.NewGuid().ToString("N") + ".lnk");
-        if (File.Exists(link)) throw new IOException("已保留现有同名快捷方式。");
+        if (File.Exists(link))
+        {
+            if (Registered("Shortcut") == link && Registered("ShortcutSha256") == Digest(link)) return;
+            throw new IOException("已保留现有同名快捷方式。");
+        }
         try
         {
             dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
             dynamic item = shell.CreateShortcut(tmp);
             item.TargetPath = Path.Combine(dest, "AxisMeld.exe");
             item.WorkingDirectory = dest;
-            item.Description = "AxisMeld " + Version;
+            item.Description = "AxisMeld";
             item.Save();
             File.Move(tmp, link);
+            RecordShortcut(dest, link);
         }
         finally
         {
@@ -194,10 +179,12 @@ internal static class Setup
             if (args.Length == 1 && args[0] == "--verify")
             {
                 using (var stream = Resource("payload")) ReadPayload(stream, null, CancellationToken.None, null);
+                Uninstaller(null);
                 return 0;
             }
             if ((args.Length == 2 || (args.Length == 4 && args[2] == "--shortcut-in")) && args[0] == "--install")
             {
+                if (args.Length == 4) CheckTarget(args[3]);
                 Install(args[1], CancellationToken.None, null);
                 if (args.Length == 4) Shortcut(args[1], args[3]);
                 return 0;
@@ -245,22 +232,28 @@ internal sealed class InstallerForm : Form
         Controls.Add(head);
         head.Controls.Add(new Label { Text = Setup.Version + "    /    Windows x64", Left = 245, Top = 22,
                                        Width = 330, Height = 30, Font = Font, TextAlign = ContentAlignment.MiddleRight });
-        Controls.Add(new Label { Text = "安装到新目录", AutoSize = true, Left = 26, Top = 96 });
+        string current = Registered();
+        Controls.Add(new Label { Text = current == null ? "安装目录" : "更新已安装的 AxisMeld", AutoSize = true, Left = 26, Top = 96 });
         target.SetBounds(28, 124, 449, 30);
         string home = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        target.Text = Path.Combine(home, Setup.Folder);
+        target.Text = current ?? Path.Combine(home, Setup.Folder);
+        target.ReadOnly = current != null;
+        choose.Enabled = current == null;
         target.Select(target.TextLength, 0);
         choose.SetBounds(486, 122, 90, 31);
         choose.Text = "浏览…";
         choose.Click += delegate {
-            using (var dialog = new FolderBrowserDialog { Description = "选择父目录，安装程序将在其中新建版本目录。", SelectedPath = home })
+            using (var dialog = new FolderBrowserDialog { Description = "选择安装位置，也可直接选择已有的 AxisMeld 目录。", SelectedPath = home })
                 if (dialog.ShowDialog(this) == DialogResult.OK)
-                    target.Text = Path.Combine(dialog.SelectedPath, Setup.Folder);
+                    target.Text = String.Equals(Path.GetFileName(dialog.SelectedPath), Setup.Folder,
+                                                StringComparison.OrdinalIgnoreCase) ||
+                                  File.Exists(Path.Combine(dialog.SelectedPath, "AxisMeld-build.json"))
+                                  ? dialog.SelectedPath : Path.Combine(dialog.SelectedPath, Setup.Folder);
         };
         link.SetBounds(29, 164, 450, 28);
         link.Text = "在桌面创建 AxisMeld 快捷方式";
         status.SetBounds(26, 205, 550, 44);
-        status.Text = "程序占用约 " + Setup.Megabytes + " MB。已有安装和个人设置将保留。";
+        status.Text = "程序占用约 " + Setup.Megabytes + " MB。更新会保留个人设置、插件和工程。";
         progress.SetBounds(28, 254, 548, 9);
         quit.SetBounds(345, 288, 99, 38);
         quit.Text = "取消";
@@ -269,7 +262,7 @@ internal sealed class InstallerForm : Form
         next.FlatStyle = FlatStyle.Flat;
         next.BackColor = Color.FromArgb(36, 80, 63);
         next.ForeColor = Color.White;
-        next.Text = "安装";
+        next.Text = current == null ? "安装" : "更新";
         next.Click += Run;
         Controls.AddRange(new Control[] { target, choose, link, status, progress, quit, next });
         AcceptButton = next;
@@ -306,7 +299,7 @@ internal sealed class InstallerForm : Form
             if (job != null && !job.IsCancellationRequested)
             {
                 progress.Value = p;
-                status.Text = "正在安装并校验文件    " + p + "%";
+                status.Text = p >= 95 ? "正在核对旧文件和登记卸载信息…" : "正在安装并校验文件    " + p + "%";
             }
         });
         try
@@ -332,7 +325,8 @@ internal sealed class InstallerForm : Form
             next.Enabled = true;
             if (installed == null)
             {
-                target.Enabled = choose.Enabled = link.Enabled = true;
+                target.Enabled = link.Enabled = true;
+                choose.Enabled = !target.ReadOnly;
                 progress.Value = 0;
             }
         }

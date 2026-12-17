@@ -90,11 +90,12 @@ bool button_is_interactive_ex(const Button *but, const bool labeledit, const boo
     }
   }
 
-  if (ELEM(but->type,
-           ButtonType::Roundbox,
-           ButtonType::Sepr,
-           ButtonType::SeprLine,
-           ButtonType::ListBox))
+  /* Only an explicitly indexed shelf divider has a context menu. Keep the normal
+   * button bounds and scrolling tests, and never make it editable as a button. */
+  if (ELEM(but->type, ButtonType::Roundbox, ButtonType::Sepr, ButtonType::ListBox) ||
+      (but->type == ButtonType::SeprLine &&
+       !(button_context_string_get(but, "axismeld_shelf_tab") &&
+         button_context_string_get(but, "axismeld_shelf_separator"))))
   {
     return false;
   }

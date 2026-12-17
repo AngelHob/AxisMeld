@@ -1,5 +1,17 @@
 # AxisMeld 修改日志
 
+## 2026-12-17 · Studio 生产试用
+
+- 原 Arnold 位置显示[当前渲染器](development/2026-12-17-render-engine-menu.md)。五套菜单和 F6 共用 Blender 原生列表。渲染、结果、设置之后依次提供场景导出、灯光、着色器、体积和实用工具。
+- [帮助](development/2026-12-17-help-feedback.md)移除六个 Maya 占位项。搜索支持[操作器 API](development/2026-12-17-operator-api-search.md)与中英文名称，反馈打开公开 GitHub Issue 编辑窗口，图片和正文由用户自行粘贴提交。
+- 修复[后台创建灯光](development/2026-12-17-background-undo-hud.md)等可撤销操作请求显示浮动面板时的崩溃。
+
+- [多切割](development/2026-12-17-knife-edge-snap.md)在第一刀前预览边和落点。从轮廓外或面内靠近边时使用同一套定位，保留中点、忽略吸附、自由切割和原生键位。按 Q 等工具键提交已放置的切口。
+- [热盒](development/2026-12-17-hotbox-footprint.md)收紧空格外围行和标记环。长列表可借用同一窗口内的时间线区域。[划过子列表](development/2026-12-17-hotbox-list-return.md)后仍能直接划向同环按钮，如 UV 转物体模式、法线转多切割。[工具架分隔符](development/2026-12-17-shelf-separator.md)右键可单独移除。
+- [动画与渲染](development/2026-12-16-animation-render-menus.md)增加分量关键帧、播放、渲染设置等入口，显示场景实际测试分辨率。[剪辑](development/2026-12-16-sequencer-workspace.md)新窗默认上方预览、下方时间线，个人工作区保留视图和预览高度。
+- [Maya 交换](development/2026-12-17-maya-exchange-timing-and-images.md)修正分数帧率的关键帧漂移及特殊路径中转时的相对贴图丢失。[插件验证](development/2026-12-16-tide07-plugins.md)补充 LoopTools 与 Extra Mesh Objects。
+- [安装器](development/2026-12-17-windows-upgrade.md)改为固定目录升级，登记当前用户卸载入口，保护个人设置、插件和本地改动。ZIP 仍可独立解压。公开验收目录沿用 572 个编号和已有状态。
+
 ## 2026-12-16 · Tide 07 制作流程
 
 从首选项的兼容界面返回时，每个主窗恢复自己原来的工作区。处理多个窗口同时请求同一工作区、快速回切、关闭窗口和重新打开工程。保留已选菜单集、工具架和从属浮窗。

@@ -129,7 +129,7 @@ def _import_fbx(context, fbx):
             raise RuntimeError(_t(context, 'No objects were imported', '没有导入任何对象'))
         actions = set(bpy.data.actions).difference(before['actions'])
         if keep_timing or not actions:
-            _retime(actions, (original_fps[0] / original_fps[1]) / render.fps)
+            _retime(actions, (original_fps[0] / original_fps[1]) / (render.fps / render.fps_base))
             render.fps, render.fps_base = original_fps
     except Exception:
         # The native importer may already have allocated data when it reports a failure.
@@ -209,12 +209,11 @@ class AXISMELD_OT_import_maya(bpy.types.Operator):
             with tempfile.TemporaryDirectory(prefix='axm-', ignore_cleanup_errors=True) as temp:
                 work = Path(temp)
                 fbx = work / 'converted.fbx'
-                if any(char in str(source) for char in ';$%'):
-                    private = work / ('input' + source.suffix.lower())
-                    shutil.copyfile(source, private)
-                    source = private
-                exchange.convert(source, fbx, work)
+                summary = exchange.convert(source, fbx, work)
                 _import_fbx(context, fbx)
+                if summary.get('unresolved_images'):
+                    self.report({'WARNING'}, _t(context, 'Check unresolved relative texture links',
+                                                '请检查未解析的相对贴图路径'))
         except (OSError, ValueError, RuntimeError, AttributeError) as exc:
             self.report({'WARNING'}, str(exc))
             return {'CANCELLED'}

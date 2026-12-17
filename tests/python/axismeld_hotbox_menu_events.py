@@ -94,48 +94,67 @@ def suite():
     event('SPACE')
     yield from settle(8)
     path = screenshot('menus-main.png')
-    # Common row is at center + 96 logical pixels. A broad strip must visibly change;
+    # Common row is at center + 76 logical pixels. A broad strip must visibly change;
     # the old fixed four labels never draw there. Compare real rendered pixels.
     before = bpy.data.images.load(str(before_path), check_existing=False)
     after = bpy.data.images.load(str(path), check_existing=False)
     scale = bpy.context.preferences.system.ui_scale
     a, b = list(before.pixels), list(after.pixels)
     width = after.size[0]
-    if primary_text_probe:
+    sys.path.insert(0, str(Path(__file__).parent))
+    from axismeld.hotbox_catalog import default_catalog
+    from axismeld_hotbox_geometry_fixture import primary_titles
+
+    def input_titles():
         blf.size(0, bpy.context.preferences.ui_styles[0].widget.points * scale)
+        return primary_titles(default_catalog(), (cx, cy), scale,
+                              lambda label: blf.dimensions(0, label)[0] / scale + 20)
+
+    if primary_text_probe:
+        titles = input_titles()
         labels = ['File', 'Edit', 'Create', 'Select', 'Modify', 'Display', 'Windows']
-        widths = [blf.dimensions(0, label)[0] + 60*scale for label in labels]
-        left = cx - (sum(widths) + 60*scale)/2
         def ink_range(index):
-            center = left + sum(widths[:index]) + 10*scale*index + widths[index]/2
+            left, bottom, w, h = titles[labels[index]]
+            center = left + w / 2
             # The centered icon+label group puts the text center 10px to the right.
             center += 10*scale
             half_text = blf.dimensions(0, labels[index])[0]/2
             rgb = [b[(yy*width+xx)*4:(yy*width+xx)*4+3]
-                   for yy in range(int(cy+90*scale), int(cy+102*scale))
+                   for yy in range(int(bottom+h/2-6*scale), int(bottom+h/2+6*scale))
                    for xx in range(int(center-half_text), int(center+half_text))]
             values = [sum(pixel)/3 for pixel in rgb]
             return min(values), max(values)
-        # Black strokes are below the backdrop; grey strokes are above it.
-        placeholder, normal = ink_range(0)[0], ink_range(3)[1]
+        file_ink, normal = ink_range(0)[1], ink_range(3)[1]
         # Sample idle File backdrop below its text, away from rounded edges.
-        xx, yy = int(left + widths[0]/2), int(cy + 86*scale)
+        left, bottom, w, h = titles['File']
+        xx, yy = int(left + w/2), int(bottom + h/2 - 10*scale)
         backdrop = sum(b[(yy*width+xx)*4:(yy*width+xx)*4+3])/3
         print('PRIMARY_IDLE_BACKDROP', backdrop, flush=True)
         check(.33 < backdrop < .37, 'primary idle backdrop must darken theme .4 by 13/255 by default')
-        print('PRIMARY_TEXT_INK', 'placeholder', placeholder, 'normal', normal, flush=True)
+        check(.60 < file_ink < .65, 'File is now an enabled directory with normal text')
         check(.60 < normal < .65, 'primary normal label must be visible medium grey, not theme white')
-        check(placeholder < .08, 'primary placeholder label must be opaque black')
         bpy.data.images.remove(before)
         bpy.data.images.remove(after)
         event('SPACE', 'RELEASE')
+        yield from settle()
+        from axismeld_hotbox_geometry_fixture import primary_placeholder
+        with primary_placeholder(hotbox_runtime):
+            event('SPACE')
+            yield from settle(8)
+            picture = bpy.data.images.load(str(screenshot('menus-disabled.png')), check_existing=False)
+            try:
+                b = list(picture.pixels)
+                placeholder = ink_range(0)[0]
+                print('PRIMARY_TEXT_INK', 'placeholder', placeholder, 'normal', normal, flush=True)
+                check(placeholder < .08, 'primary placeholder label must be opaque black')
+            finally:
+                bpy.data.images.remove(picture)
+            event('SPACE', 'RELEASE')
         yield from settle()
         print('AXISMELD_HOTBOX_MENU_EVENTS_PASS', flush=True)
         return
     if alpha_probe:
         blf.size(0, bpy.context.preferences.ui_styles[0].widget.points * scale)
-        common_labels = ['File', 'Edit', 'Create', 'Select', 'Modify', 'Display', 'Windows']
-        span = (sum(blf.dimensions(0, text)[0]/scale + 40 for text in common_labels) + 60) / .72
         center_width = blf.dimensions(0, 'AxisMeld')[0]/scale + 60
         side_width = blf.dimensions(0, 'Recent Commands')[0]/scale + 60
         recent_center = cx - (center_width/2 + 83.6 + side_width/2)*scale
@@ -186,7 +205,7 @@ def suite():
         print('AXISMELD_HOTBOX_MENU_EVENTS_PASS', flush=True)
         return
     changed = 0
-    for y in range(int(cy + 87 * scale), int(cy + 105 * scale)):
+    for y in range(int(cy + 67 * scale), int(cy + 85 * scale)):
         for x in range(int(cx - 170 * scale), int(cx + 170 * scale)):
             i = (y * width + x) * 4
             changed += sum(abs(a[i + k] - b[i + k]) for k in range(3)) > .08
@@ -209,9 +228,7 @@ def suite():
             event('SPACE')
             yield from settle(8)
             main = screenshot(f'overlay-{requested_scale}-main.png')
-            blf.size(0, bpy.context.preferences.ui_styles[0].widget.points * scale)
-            span = sum(blf.dimensions(0, label)[0]/scale + 40 for label in
-                       ('File', 'Edit', 'Create', 'Select', 'Modify', 'Display', 'Windows')) + 60
+            titles = input_titles()
             def difference(first, second, bounds):
                 images = [bpy.data.images.load(str(p), check_existing=False) for p in (first, second)]
                 pixels = [list(im.pixels) for im in images]
@@ -225,17 +242,18 @@ def suite():
                 return changed
             # A known, unoccluded portion of the first-level File title must not disappear
             # or move with an off-center RMB origin.
-            sample = (cx-span*scale/2+8*scale, cy+90*scale,
-                      cx-span*scale/2+24*scale, cy+102*scale)
+            left, bottom, w, h = titles['File']
+            row_y = bottom + h / 2
+            sample = (left+8*scale, row_y-6*scale, left+24*scale, row_y+6*scale)
             event('MOUSEMOVE', 'NOTHING', cx+12*scale, cy)
             event('RIGHTMOUSE')
             yield from settle()
             held = screenshot(f'overlay-{requested_scale}-held.png')
             check(difference(main, held, sample) == 0,
                   f'{requested_scale}x first-level File disappeared or shifted behind secondary')
-            edit_left = cx-span*scale/2 + blf.dimensions(0, 'File')[0] + 50*scale
-            check(difference(main, held, (edit_left+15*scale, cy+91*scale,
-                                          edit_left+35*scale, cy+101*scale)) == 0,
+            edit_left = titles['Edit'][0]
+            check(difference(main, held, (edit_left+15*scale, row_y-5*scale,
+                                          edit_left+35*scale, row_y+5*scale)) == 0,
                   'partial button overlap erased unoccluded first-level Edit text')
             event('LEFTMOUSE', 'RELEASE')
             yield from settle()
@@ -547,7 +565,6 @@ def suite():
     check(len(observed) == count + 1 and observed[-1][0] == 'view.left', 'owning mouse lost candidate')
 
     # Measured public labels provide input positions only; all effects below are literal.
-    sys.path.insert(0, str(Path(__file__).parent))
     from axismeld_hotbox_geometry_fixture import ellipse_page, native_list, native_page, native_fixture_surface, style_list
     blf.size(0, bpy.context.preferences.ui_styles[0].widget.points * scale)
     def label_width(label):
@@ -564,17 +581,6 @@ def suite():
     control_style_labels = ['Zones and Menu Rows', 'Zones Only', 'Center Zone Only',
                             '', 'Center Zone RMB Popups']
     modeling_control_labels = ['Modeling Only', 'Show/Hide Modeling']
-    common_labels = ['File', 'Edit', 'Create', 'Select', 'Modify', 'Display', 'Windows']
-    common_span = sum(label_width(label) + 40 for label in common_labels) + 60
-    center_span = common_span / .72
-    def row_title(labels, index, dy):
-        widths = [label_width(label) + 40 for label in labels]
-        if dy == 48:
-            extra = (common_span * (.92 / .72) - sum(widths) - 10*(len(widths)-1)) / len(widths)
-            widths = [width + extra for width in widths]
-        start = cx / scale - (sum(widths) + 10 * (len(widths)-1)) / 2
-        x = start + sum(widths[:index]) + 10 * index
-        return (x * scale, cy + (dy-19) * scale, widths[index] * scale, 38 * scale)
     def midpoint(rect):
         check(rect is not None, 'input attempted an off-page item')
         x, y, w, h = rect
@@ -839,9 +845,9 @@ def suite():
         print('PASS complete list retains all rows and dispatches its last leaf', flush=True)
         print('AXISMELD_HOTBOX_MENU_EVENTS_PASS', flush=True)
         return
-    pane_labels = ['View', 'Shading', 'Lighting', 'Show', 'Renderer', 'Panels']
+    titles = input_titles()
     if os.environ.get('AXISMELD_TEST_VIEWPORT_SHOW'):
-        show_anchor = row_title(pane_labels, 3, 48)
+        show_anchor = titles['Show']
         rows = catalog_page(show_anchor, 'pane.show')
         isolation = 'maya.pane.show.isolate_select'
         viewport = 'maya.pane.show.viewport'
@@ -888,7 +894,7 @@ def suite():
         print('AXISMELD_HOTBOX_MENU_EVENTS_PASS', flush=True)
         return
 
-    shading = row_title(pane_labels, 1, 48)
+    shading = titles['Shading']
     shading_items = shading_targets(shading)
     review_failures = []
     # Releasing anywhere except a title/parent must discard the old executable popup.
@@ -946,7 +952,7 @@ def suite():
     # The genuine File directory retains a disabled New Scene placeholder.
     yield from open_box()
     count = len(observed)
-    file_title = row_title(common_labels, 0, 96)
+    file_title = titles['File']
     yield from click(midpoint(file_title))
     file_rows = catalog_page(file_title, 'common.file')
     yield from click(midpoint(file_rows['maya.common.file.new_scene']))
@@ -956,7 +962,7 @@ def suite():
           'disabled File item executed or became tap')
 
     # Close-before mode command: no stale draw pointer and no residual Space playback.
-    select = row_title(common_labels, 3, 96)
+    select = titles['Select']
     select_items = catalog_page(select, 'common.select')
     yield from open_box()
     yield from move(midpoint(select))

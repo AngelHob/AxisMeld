@@ -4,10 +4,16 @@
 import json
 import os
 from pathlib import Path
+import sys
 import traceback
 
 import bpy
 import blf
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
+from axismeld_hotbox_image_fixture import observed_common_titles
+from axismeld_hotbox_geometry_fixture import primary_placeholder
 
 root = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
 assert Path(bpy.app.tempdir).resolve().is_relative_to(root)
@@ -68,6 +74,7 @@ def suite():
     # Session-only mode must still display and render edits but never write personal files.
     prefs.use_file_overrides = False
     before = (directory / 'hotbox_user.json').read_bytes()
+    prefs.hotbox_style = 'rows'
     prefs.hotbox_theme_background = False
     prefs.hotbox_background = (51/255, 102/255, 153/255)
     prefs.hotbox_text = (204/255, 230/255, 51/255)
@@ -104,11 +111,13 @@ def suite():
     pixels, width = capture('appearance-custom.png')
     blf.size(0, bpy.context.preferences.ui_styles[0].widget.points * scale)
     labels = ['File', 'Edit', 'Create', 'Select', 'Modify', 'Display', 'Windows']
-    widths = [blf.dimensions(0, label)[0] + 40*scale for label in labels]
-    left = cx - (sum(widths) + 60*scale)/2
+    rgb = np.asarray(pixels, dtype=np.float32).reshape(-1, width, 4)[:, :, :3]
+    mask = np.max(np.abs(rgb - np.array([38, 89, 140], dtype=np.float32) / 255), axis=2) < .025
+    titles = observed_common_titles(mask, (cx, cy), scale)
+    common_y = titles[0][1] + titles[0][3] / 2
 
     def center(index):
-        return left + sum(widths[:index]) + 10*scale*index + widths[index]/2
+        return titles[index][0] + titles[index][2] / 2
 
     def sample(x, y):
         start = (int(y)*width+int(x))*4
@@ -117,19 +126,29 @@ def suite():
     def has_ink(index, rgb):
         half = blf.dimensions(0, labels[index])[0]/2
         return any(max(abs(a-b/255) for a, b in zip(sample(x, y), rgb)) < .06
-                   for y in range(int(cy+90*scale), int(cy+102*scale))
-                   for x in range(int(center(index)-half), int(center(index)+half)))
+                   for y in range(int(common_y-6*scale), int(common_y+6*scale))
+                   for x in range(int(center(index)+10*scale-half), int(center(index)+10*scale+half)))
 
-    color = sample(center(0), cy+86*scale)
+    color = sample(center(0), common_y-10*scale)
     check(max(abs(a-b/255) for a, b in zip(color, [38, 89, 140])) < .025,
           f'custom background/brightness not rendered: {color}')
-    check(has_ink(0, [230, 51, 77]), 'placeholder RGB not rendered')
+    check(has_ink(0, [204, 230, 51]), 'enabled File directory did not render normal text')
     check(has_ink(3, [204, 230, 51]), 'normal text RGB not rendered')
-    event('MOUSEMOVE', 'NOTHING', (center(3), cy+96*scale))
+    event('MOUSEMOVE', 'NOTHING', (center(3), common_y))
     yield from settle()
     pixels, width = capture('appearance-hover.png')
     check(has_ink(3, [51, 230, 230]), 'custom hover text RGB not rendered')
     event('SPACE', 'RELEASE')
+    yield from settle()
+
+    event('MOUSEMOVE', 'NOTHING', (cx, cy))
+    yield from settle()
+    with primary_placeholder(hotbox_runtime):
+        event('SPACE')
+        yield from settle(8)
+        pixels, width = capture('appearance-placeholder.png')
+        check(has_ink(0, [230, 51, 77]), 'placeholder RGB not rendered')
+        event('SPACE', 'RELEASE')
     yield from settle()
 
     for channel, brightness, name in ((0, -128, 'black'), (1, 128, 'white')):
@@ -139,7 +158,7 @@ def suite():
         event('SPACE')
         yield from settle(8)
         pixels, width = capture(f'appearance-clamp-{name}.png')
-        check(max(abs(v-channel) for v in sample(center(0), cy+86*scale)) < .02,
+        check(max(abs(v-channel) for v in sample(center(0), common_y-10*scale)) < .02,
               f'brightness must clamp RGB at {name}, not wrap around')
         event('SPACE', 'RELEASE')
         yield from settle()

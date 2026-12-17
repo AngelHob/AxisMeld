@@ -75,7 +75,8 @@ def suite():
         finally:
             bpy.data.images.remove(image)
     captured = False
-    def gesture(delta, cancel=False, trigger='RIGHTMOUSE', during=None, companion_row=None):
+    def gesture(delta, cancel=False, trigger='RIGHTMOUSE', during=None, companion_row=None,
+                via_uv=False, release_only=False):
         nonlocal captured
         event('MOUSEMOVE', 'NOTHING', (0, 0))
         yield from settle()  # Scene setup must reach the GPU before the PRESS pick.
@@ -89,6 +90,16 @@ def suite():
         ring, columns = observe()
         if during is not None:
             during()
+        if via_uv:
+            left, bottom, right, top = ring['rects']['E']
+            pos[:] = (round((left + right) / 2), round((bottom + top) / 2))
+            event('MOUSEMOVE', 'NOTHING')
+            yield from settle()
+            artifacts = Path(os.environ.get('AXISMELD_TEST_ARTIFACTS', root))
+            if not (artifacts / 'component-uv-list.png').exists():
+                with override():
+                    bpy.ops.screen.screenshot(filepath=str(artifacts / 'component-uv-list.png'))
+            check(modals().count('VIEW3D_OT_axismeld_hotbox') == 1, 'UV must retain the same RMB session')
         # PRESS/GPU pick and physical-origin cancellation stay at (cx, cy).
         # Only visible target coordinates follow the actually rendered composition.
         if companion_row is not None:
@@ -112,13 +123,24 @@ def suite():
                 used += height
             else:
                 raise AssertionError('Missing companion row ' + companion_row)
-        elif delta == (0, 0):
-            pos[:] = (cx, cy)
+        elif isinstance(delta, str):
+            direction = delta.removesuffix('-outer')
+            # The missing NW slot shares its row with NE. Extend the observed
+            # row, not a nominal Y offset, across translations and scaling.
+            left, bottom, right, top = ring['rects']['NE' if direction == 'NW' else direction]
+            target_x, target_y = (left + right) / 2, (bottom + top) / 2
+            if delta.endswith('-outer'):
+                if direction == 'N':
+                    target_y = min(win.height - 2, ring['center'][1] + 260 * scale)
+                else:
+                    target_x = ring['center'][0] + (280 if 'E' in direction else -280) * scale
+            pos[:] = (round(target_x), round(target_y))
         else:
-            pos[:] = (int(ring['center'][0]+delta[0]*scale),
-                      min(win.height-2, int(ring['center'][1]+delta[1]*scale)))
-        event('MOUSEMOVE', 'NOTHING')
-        yield from settle()
+            check(delta == (0, 0), 'Expected a visible direction or the physical press origin')
+            pos[:] = (cx, cy)
+        if not release_only:
+            event('MOUSEMOVE', 'NOTHING')
+            yield from settle()
         if cancel:
             event('ESC')
             yield from settle()
@@ -132,21 +154,35 @@ def suite():
         check(adapter.run(bpy.context, 'mode.object', invoke=False) == {'FINISHED'}, 'Object Mode second call failed')
     event('MOUSEMOVE', 'NOTHING', (0, 0))
     yield from settle()
-    for delta, mask in [((0,64), (False,True,False)), ((-86,0), (True,False,False)),
-                        ((0,-64), (False,False,True)), ((0,64), (False,True,False))]:
+    for delta, mask in [('N', (False,True,False)), ('W', (True,False,False)),
+                        ('S', (False,False,True)), ('N', (False,True,False))]:
         yield from gesture(delta)
         check(bpy.context.mode == 'EDIT_MESH' and tuple(bpy.context.tool_settings.mesh_select_mode) == mask,
               'RMB direction must select the specified component mode')
-    yield from gesture((85,32))
+    yield from gesture('NE', via_uv=True)
+    check(bpy.context.mode == 'OBJECT', 'RMB via UV must still enter Object Mode on visible NE')
+    yield from gesture('W', via_uv=True)
+    check(bpy.context.mode == 'EDIT_MESH' and tuple(bpy.context.tool_settings.mesh_select_mode) == (True, False, False),
+          'RMB via UV must still select vertices on W')
+    for delta, cancel in [('SE', False), ((0, 0), False), ('NE', True)]:
+        yield from gesture(delta, via_uv=True, cancel=cancel)
+        check(bpy.context.mode == 'EDIT_MESH' and tuple(bpy.context.tool_settings.mesh_select_mode) == (True, False, False),
+              'Disabled, origin or Esc after UV must not change component mode')
+    yield from gesture('NE-outer', via_uv=True, release_only=True)
+    check(bpy.context.mode == 'OBJECT', 'RMB via UV to outer NE on release must enter Object Mode')
+    print('PASS UV list to visible and outer sibling, final release, origin, disabled and Esc', flush=True)
+    yield from gesture('N')
+    check(bpy.context.mode == 'EDIT_MESH', 'N must restore mesh edit mode')
+    yield from gesture('NE')
     check(bpy.context.mode == 'OBJECT', 'NE must enter Object Mode')
-    yield from gesture((85,32))
+    yield from gesture('NE')
     check(bpy.context.mode == 'OBJECT', 'NE must remain Object Mode on repeated gesture')
-    for delta, cancel in [((0,0),False), ((0,64),True), ((86,0),False), ((-86,-32),False), ((86,-32),False)]:
+    for delta, cancel in [((0,0),False), ('N',True), ('E',False), ('SW',False), ('SE',False)]:
         yield from gesture(delta,cancel)
         check(bpy.context.mode == 'OBJECT', 'center/Esc/disabled directions must not execute')
     print('PASS RMB component directions, consecutive gestures, Object Mode idempotence, center/Esc/placeholders', flush=True)
-    for delta, mask in [((-280,0), (True,False,False)), ((0,260), (False,True,False)),
-                        ((0,-64), (False,False,True))]:
+    for delta, mask in [('W-outer', (True,False,False)), ('N-outer', (False,True,False)),
+                        ('S', (False,False,True))]:
         def capture_outer():
             with override():bpy.ops.screen.screenshot(filepath=str(Path(os.environ.get('AXISMELD_TEST_ARTIFACTS',root))/('component-outer-'+str(delta)+'.png')))
         yield from gesture(delta,during=capture_outer)
@@ -160,19 +196,19 @@ def suite():
         return (bpy.context.mode,tuple(bpy.context.tool_settings.mesh_select_mode),
                 tuple(tuple(e.select for e in getattr(bm,key)) for key in ('verts','edges','faces')))
     before_occluded=occluded_state()
-    yield from gesture((0,-260), companion_row='invert_selection')
+    yield from gesture(None, companion_row='invert_selection')
     after_occluded=occluded_state()
     print('COMPANION_OCCLUDED_S',repr(before_occluded),repr(after_occluded),flush=True)
     check(after_occluded[:2]==before_occluded[:2] and
           after_occluded[2]==tuple(tuple(not flag for flag in flags) for flags in before_occluded[2]),
           'covered S extension must execute actual Invert Selection instead of Face')
     before_occluded=occluded_state()
-    yield from gesture((0,-265), companion_row='separator_selection')
+    yield from gesture(None, companion_row='separator_selection')
     check(occluded_state()==before_occluded,
           'companion separator must cancel instead of falling through to S')
-    yield from gesture((280,32))
+    yield from gesture('NE-outer')
     check(bpy.context.mode == 'OBJECT', 'RMB outer NE stroke must enter Object Mode')
-    for delta in [(-280,32), (280,0), (-280,-32), (280,-32)]:
+    for delta in ['NW-outer', 'E-outer', 'SW-outer', 'SE-outer']:
         yield from gesture(delta)
         check(bpy.context.mode == 'OBJECT', 'RMB missing/disabled outer direction must not select neighbour')
     print('PASS RMB unobstructed extended directions, S main-row release, companion separator cancellation and missing NW occlusion', flush=True)
@@ -188,12 +224,12 @@ def suite():
     before = (tuple(o.name for o in bpy.context.selected_objects), other.name)
     from axismeld import hotbox_runtime
     recent_before = hotbox_runtime.recent.items()
-    for delta, cancel in [((0,0),False), ((0,64),True), ((86,0),False)]:
+    for delta, cancel in [((0,0),False), ('N',True), ('E',False)]:
         yield from gesture(delta, cancel)
         check((tuple(o.name for o in bpy.context.selected_objects), bpy.context.active_object.name) == before,
               'pointer cancellation must preserve selection and active object')
         check(hotbox_runtime.recent.items() == recent_before, 'pointer cancellation polluted Recent')
-    yield from gesture((0,64))
+    yield from gesture('N')
     check(bpy.context.active_object == cube and bpy.context.mode == 'EDIT_MESH',
           'pointer commit must target the unselected mesh under RMB, not the active mesh')
     check(not other.select_get(), 'unselected pointer target must replace previous selection')
@@ -202,7 +238,7 @@ def suite():
         other.select_set(True)
         bpy.context.view_layer.objects.active = other
     yield from settle()
-    yield from gesture((85,32))
+    yield from gesture('NE')
     check(bpy.context.active_object == cube and other.select_get() and cube.select_get(),
           'selected pointer target must activate while preserving native selection set')
     with override():
@@ -213,7 +249,7 @@ def suite():
         cube.select_set(False)
         bpy.context.view_layer.objects.active = None
         check(not adapter.available(bpy.context, 'selection.edge_mode')[0], 'global capability weakened')
-    yield from gesture((0,64))
+    yield from gesture('N')
     check(bpy.context.mode == 'EDIT_MESH' and bpy.context.active_object == cube,
           'pointer target must work without an active object')
     with override():
@@ -225,7 +261,7 @@ def suite():
     def invalidate_target():
         cube.hide_select = True
     recent_before = hotbox_runtime.recent.items()
-    yield from gesture((0,64), during=invalidate_target)
+    yield from gesture('N', during=invalidate_target)
     check(bpy.context.mode == 'OBJECT' and bpy.context.active_object == other and not cube.select_get(),
           'invalid target fell back to another mesh or changed selection')
     check(hotbox_runtime.recent.items() == recent_before, 'invalid target polluted Recent')
@@ -240,7 +276,7 @@ def suite():
     def delete_target():
         bpy.data.objects.remove(cube, do_unlink=True)
     recent_before = hotbox_runtime.recent.items()
-    yield from gesture((0,64), during=delete_target)
+    yield from gesture('N', during=delete_target)
     check(bpy.context.mode == 'OBJECT' and bpy.context.active_object == other and other.select_get(),
           'deleted target fell back to the active mesh')
     check(hotbox_runtime.recent.items() == recent_before, 'deleted target polluted Recent')
@@ -253,7 +289,7 @@ def suite():
         bpy.ops.mesh.primitive_cube_add(location=(20, 0, 0))
         other = bpy.context.active_object
         bpy.ops.object.mode_set(mode='EDIT')
-    yield from gesture((0,64))
+    yield from gesture('N')
     check(bpy.context.mode == 'EDIT_MESH' and bpy.context.active_object == other and cube.mode == 'OBJECT',
           'Edit Mesh pointer crossed to another object')
     with override():
@@ -310,6 +346,8 @@ def suite():
     def selected():
         return {obj.name for obj in bpy.context.view_layer.objects if obj.select_get()}
 
+    empty_targets = {}
+
     def empty_rmb(action, *, capture=False, expect_all=None):
         before = len(native_draws)
         recent = hotbox_runtime.recent.items()
@@ -330,13 +368,14 @@ def suite():
         if capture:
             ring, _ = observe(empty=True)
             check(np.allclose(ring['center'], (cx, cy), atol=2*scale), 'Empty ring moved away from the press')
-            for direction, dy in (('N', 64), ('S', -64)):
+            for direction, dy in (('N', 56), ('S', -56)):
                 x0, y0, x1, y1 = ring['rects'][direction]
                 check(np.allclose(((x0+x1)/2, (y0+y1)/2), (cx, cy+dy*scale), atol=2*scale),
                       'Unexpected empty ring geometry: ' + str(ring))
+                empty_targets[direction] = (((x0+x1)/2-cx)/scale, ((y0+y1)/2-cy)/scale)
             print('EMPTY_RMB', bpy.app.translations.locale, ring, flush=True)
-        point = {'center': (0, 0), 'north': (0, 64), 'east': (110, 0), 'southwest': (-260, -32),
-                 'extended': (0, -180)}.get(action, (0, -64))
+        point = {'center': (0, 0), 'north': empty_targets['N'], 'east': (110, 0),
+                 'southwest': (-260, empty_targets['S'][1]/2), 'extended': (0, -180)}.get(action, empty_targets['S'])
         event('MOUSEMOVE', 'NOTHING', point)
         yield from settle()
         check(not selected(), 'Movement executed an empty-ring command before release')
@@ -452,7 +491,7 @@ def suite():
     with override():
         bpy.ops.mesh.primitive_cube_add(location=(20, 0, 0))
         keyboard_target = bpy.context.active_object
-    yield from gesture((0,64), trigger='F13')
+    yield from gesture('N', trigger='F13')
     check(bpy.context.mode == 'EDIT_MESH' and bpy.context.active_object == keyboard_target,
           'remapped keyboard trigger must keep the active target rather than pick the pointer cube')
     with override():

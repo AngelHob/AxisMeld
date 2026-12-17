@@ -33,3 +33,40 @@ EDITORS = {
     20: ('shader', 'Shader Editor', 'NODE_EDITOR', 'ShaderNodeTree', 'NODE_MATERIAL'),
     40: ('compositor', 'Compositor', 'NODE_EDITOR', 'CompositorNodeTree', 'NODE_COMPOSITING'),
 }
+
+# Retain the captured positions and menu class IDs. The runtime projection only
+# references native keys and actions that already have working Blender hosts.
+ENGINE_MENU = 'menubar.arnold'
+ENGINE_SELECTOR = 'maya.menubar.rendering.render.render_using'
+_LIGHTS = 'maya.menubar.arnold.lights'
+_UTILITIES = 'maya.menubar.arnold.utilities'
+ENGINE_SELECTOR_ROW = {'id': ENGINE_SELECTOR, 'kind': 'engine_selector', 'label': 'Render Using', 'icon': 'SCENE'}
+ENGINE_MENUS = {
+    ENGINE_MENU: (
+        ENGINE_SELECTOR_ROW,
+        {'kind': 'native', 'native_key': 'render.image', 'label': 'Render Current Frame', 'icon': 'RENDER_STILL'},
+        {'kind': 'native', 'native_key': 'render.animation', 'label': 'Render Animation', 'icon': 'RENDER_ANIMATION'},
+        {'kind': 'native', 'native_key': 'render.view_render', 'label': 'View Render', 'icon': 'IMAGE_DATA'},
+        {'id': 'maya.common.windows.rendering_editors.render_settings'},
+        {'kind': 'separator', 'label': ''},
+        {'kind': 'native', 'native_key': 'file.export', 'label': 'Scene Export', 'icon': 'EXPORT'},
+        {'id': _LIGHTS, 'icon': 'LIGHT'},
+        {'id': 'menubar.action.editor.shader'},
+        {'id': 'menubar.action.create.volume'},
+        {'id': _UTILITIES, 'icon': 'TOOL_SETTINGS'},
+        {'kind': 'separator', 'label': ''},
+        {'kind': 'native', 'native_key': 'help.manual', 'label': 'Blender Manual', 'icon': 'HELP'},
+        {'kind': 'native', 'native_key': 'help.about', 'label': 'About Blender', 'icon': 'INFO'},
+    ),
+    _LIGHTS: (
+        {'id': 'maya.common.create.lights.directional_light'},
+        {'id': 'maya.common.create.lights.point_light'},
+        {'id': 'maya.common.create.lights.spot_light'},
+        {'id': 'maya.common.create.lights.area_light'},
+    ),
+    _UTILITIES: (
+        {'id': 'menubar.action.editor.compositor'},
+        {'kind': 'native', 'native_key': 'render.play_animation', 'label': 'View Animation', 'icon': 'PLAY'},
+        {'kind': 'native', 'native_key': 'render.lock_interface', 'label': 'Lock Interface', 'icon': 'LOCKED'},
+    ),
+}

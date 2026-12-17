@@ -10,7 +10,7 @@ import blf
 import bpy
 import numpy as np
 sys.path.insert(0,str(Path(__file__).parent))
-from axismeld_hotbox_image_fixture import observed_radial_rectangles
+from axismeld_hotbox_image_fixture import observed_axis_rectangles, observed_radial_rectangles
 
 root = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
 assert Path(bpy.app.tempdir).resolve().is_relative_to(root)
@@ -72,7 +72,8 @@ def suite():
         print('SCREENSHOT', path, flush=True)
 
     def ring(tool_name, origin=None):
-        if showing and tool_name in {'select','select.select','select.symmetry','move','rotate','scale'}:
+        if showing and tool_name in {'select','select.select','select.symmetry','move','rotate','scale',
+                                     'move.axis','scale.axis','move.axis.custom','scale.axis.custom'}:
             key=(display_generation,tool_name)
             if key in observed_roots:
                 return observed_roots[key]
@@ -88,7 +89,11 @@ def suite():
                 directions = {'N', 'W', 'E', 'S'}
             elif tool_name == 'select.symmetry':
                 directions.remove('NW')
-            observed=observed_radial_rectangles(pixels,bpy.context.preferences.system.ui_scale,directions)
+            elif tool_name.endswith('.axis.custom'):
+                directions.remove('NE')
+            scale = bpy.context.preferences.system.ui_scale
+            observed = (observed_axis_rectangles(pixels, scale) if tool_name.endswith('.axis')
+                        else observed_radial_rectangles(pixels, scale, directions))
             observed_roots[key]={d:(r[0],r[1],r[2]-r[0],r[3]-r[1]) for d,r in observed['rects'].items()}
             return observed_roots[key]
         # Coordinates only; independent native tests assert direction, spacing and hit ownership.
@@ -101,7 +106,7 @@ def suite():
         scale = bpy.context.preferences.system.ui_scale
         blf.size(0, bpy.context.preferences.ui_styles[0].widget.points * scale)
         widths = {n['id']: max(84, blf.dimensions(0, n['label'])[0] / scale + 20 +
-                  (60 if n['kind'] == 'menu' else 16)) for n in nodes}
+                  (36 if n['kind'] == 'menu' else 16)) for n in nodes}
         # Views owns the spacing reference: title, icon, then primary-button padding.
         # Native tests compare inner edges against actual Views layouts independently.
         center_width = blf.dimensions(0, 'AxisMeld')[0] / scale + 20 + 40
@@ -116,11 +121,11 @@ def suite():
                 nx, ny = directions[n['direction']]
                 side = (w + center_width)/2 + 8
                 x = (0 if nx == 0 else math.copysign(side - (0 if ny == 0 else 16), nx)) - w/2
-                y = (0 if ny == 0 else math.copysign(32 * (2 if nx == 0 else 1), ny)) - 12
+                y = (0 if ny == 0 else math.copysign(28 * (2 if nx == 0 else 1), ny)) - 11
                 clear &= all(x+w+3.999 <= ox or ox+ow+3.999 <= x or
-                             y+24+3.999 <= oy or oy+oh+3.999 <= y
+                             y+22+3.999 <= oy or oy+oh+3.999 <= y
                              for ox, oy, ow, oh in rects)
-                rects.append((x, y, w, 24))
+                rects.append((x, y, w, 22))
             if clear:
                 left = min(r[0] for r in rects)
                 right = max(r[0]+r[2] for r in rects)
@@ -135,6 +140,11 @@ def suite():
 
     def middle(rect):
         return rect[0] + rect[2]/2, rect[1] + rect[3]/2
+
+    def child_center(rects):
+        # Sparse axis children have no South. North identifies the center
+        # column and West identifies the center row at any UI scale.
+        return middle(rects['N'])[0], middle(rects['W'])[1]
 
     def open_ring(key):
         event('MOUSEMOVE', 'NOTHING', (cx, cy))
@@ -471,7 +481,16 @@ def suite():
     yield from settle()
     check(not modals(), 'Space release barrier left ownership')
 
-    edge = (region.x + 30, cy)
+    # A WINDOW can overlap the native toolbar. Press at the first usable
+    # viewport edge, never inside a tool button such as Pose Breakdown.
+    left_edge = region.x
+    if area.spaces.active.show_region_toolbar:
+        left_edge = max((r.x + r.width for r in area.regions
+                         if r.type == 'TOOLS' and r.width > 1 and r.x <= region.x),
+                        default=region.x)
+    edge_x = left_edge + round(8 * bpy.context.preferences.system.ui_scale)
+    edge = (edge_x, cy)
+    print('TOOL_EDGE', edge, 'WINDOW', region.x, 'first visible X', left_edge, flush=True)
     slot = bpy.context.scene.transform_orientation_slots[1]
     for return_to_origin in (False, True):
         slot.type = 'LOCAL'
@@ -480,6 +499,8 @@ def suite():
         yield from settle()
         event('LEFTMOUSE')
         yield from settle()
+        check(modals().count('VIEW3D_OT_axismeld_hotbox') == 1,
+              'edge press did not start the tool ring: ' + repr((edge, modals())))
         if return_to_origin:
             yield from enter_radial_child(middle(ring('move', edge)['SW']))
             event('MOUSEMOVE', 'NOTHING', edge)
@@ -543,8 +564,7 @@ def suite():
     # return one level, then prove the root command really runs.
     event('MOUSEMOVE', 'NOTHING', middle(child['W']))
     yield from settle()
-    north = middle(child['N'])
-    event('MOUSEMOVE', 'NOTHING', (north[0], north[1] - 64*scale))
+    event('MOUSEMOVE', 'NOTHING', child_center(child))
     yield from settle(1)
     event('MOUSEMOVE', 'NOTHING', middle(ring('move')['W']))
     event('LEFTMOUSE', 'RELEASE')
@@ -565,15 +585,13 @@ def suite():
         event('MOUSEMOVE', 'NOTHING', middle(custom_ring['W']))
         yield from settle()
         # Return to the current visible child's blank center after an outward stroke.
-        north = middle(custom_ring['N'])
-        event('MOUSEMOVE', 'NOTHING', (north[0], north[1] - 64*scale))
+        event('MOUSEMOVE', 'NOTHING', child_center(custom_ring))
         yield from settle(1)
         # Axis itself is now Maya-only and all its leaves are unavailable.
         # A second one-level return must expose the real root World command.
         event('MOUSEMOVE', 'NOTHING', middle(axis_ring['W']))
         yield from settle()
-        north = middle(axis_ring['N'])
-        event('MOUSEMOVE', 'NOTHING', (north[0], north[1] - 64*scale))
+        event('MOUSEMOVE', 'NOTHING', child_center(axis_ring))
         yield from settle(1)
         event('MOUSEMOVE', 'NOTHING', middle(ring(name)['W']))
         event('LEFTMOUSE', 'RELEASE')
@@ -608,13 +626,11 @@ def suite():
         screenshot('hidden-root-corner-' + name + '.png')
         event('MOUSEMOVE', 'NOTHING', middle(custom_ring['W']))
         yield from settle()
-        north = middle(custom_ring['N'])
-        event('MOUSEMOVE', 'NOTHING', (north[0], north[1] - 64*scale))
+        event('MOUSEMOVE', 'NOTHING', child_center(custom_ring))
         yield from settle(1)
         event('MOUSEMOVE', 'NOTHING', middle(axis_ring['W']))
         yield from settle()
-        north = middle(axis_ring['N'])
-        event('MOUSEMOVE', 'NOTHING', (north[0], north[1] - 64*scale))
+        event('MOUSEMOVE', 'NOTHING', child_center(axis_ring))
         yield from settle(1)
         event('MOUSEMOVE', 'NOTHING', middle(ring(name)['NW']))
         event('LEFTMOUSE', 'RELEASE')
@@ -625,7 +641,7 @@ def suite():
         check(not modals(), 'hidden ancestor corner left modal')
     print('PASS hidden ancestor corners keep current third-level W/R ring', flush=True)
     # Child/root centers can coincide when both rings clamp inward at the corner.
-    edge_origin = (region.x + 10, region.y + 10)
+    edge_origin = (edge_x, region.y + round(10 * scale))
     bpy.context.scene.transform_orientation_slots[1].type = 'LOCAL'
     event('MOUSEMOVE', 'NOTHING', edge_origin)
     event('W')
@@ -638,8 +654,7 @@ def suite():
     edge_axis = ring('move.axis', edge_axis_entry)
     event('MOUSEMOVE', 'NOTHING', middle(edge_axis['W']))
     yield from settle()
-    north = middle(edge_axis['N'])
-    event('MOUSEMOVE', 'NOTHING', (north[0], north[1] - 64*scale))
+    event('MOUSEMOVE', 'NOTHING', child_center(edge_axis))
     yield from settle(1)
     event('MOUSEMOVE', 'NOTHING', middle(edge_ring['W']))
     event('LEFTMOUSE', 'RELEASE')
@@ -724,8 +739,7 @@ def suite():
     screenshot('compact-space-tool-child.png')
     event('MOUSEMOVE', 'NOTHING', middle(space_axis['W']))
     yield from settle()
-    north = middle(space_axis['N'])
-    event('MOUSEMOVE', 'NOTHING', (north[0], north[1] - 64*scale))
+    event('MOUSEMOVE', 'NOTHING', child_center(space_axis))
     yield from settle(1)
     event('MOUSEMOVE', 'NOTHING', middle(space_ring['NW']))
     event('LEFTMOUSE', 'RELEASE')

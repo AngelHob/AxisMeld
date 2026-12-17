@@ -56,6 +56,10 @@ def active(context):
     return tab if tab in pages() else 'Poly Modeling'
 
 
+def _revision_token():
+    return _revision.hex() if _revision is not None else 'defaults'
+
+
 def _redraw(context):
     # WorkSpace.tools is subscribed to by both the toolbox and the global headers.
     for window in context.window_manager.windows:
@@ -74,7 +78,7 @@ def _save(op, context, value, tab):
     except shelf_config.ShelfChangedError:
         op.report({'WARNING'}, _t(context, 'File changed. Reload shelves first.', '配置已变化，请先重新加载工具架'))
         return {'CANCELLED'}
-    except shelf_config.ShelfBusyError:
+    except (shelf_config.ShelfBusyError, PermissionError):
         op.report({'WARNING'}, _t(context, 'Shelf configuration is busy or read-only. Try again later.',
                                   '工具架配置正被占用或只读，请稍后重试'))
         return {'CANCELLED'}
@@ -144,6 +148,7 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
     index: IntProperty(default=-1, options=_hidden)
     tab: StringProperty(options=_hidden)
     expected: StringProperty(options=_hidden)
+    revision: StringProperty(options=_hidden)
 
     def invoke(self, context, event):
         if self.action in {'new', 'new_after', 'rename'}:
@@ -215,9 +220,13 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
             if tab != active(context) or not 0 <= i < len(items) or items[i] != self.expected:
                 return {'CANCELLED'}
             if self.action == 'remove':
+                # An adjacent separator can have exactly the same key and index
+                # after deletion. Never let an old menu remove its replacement.
+                if self.revision and self.revision != _revision_token():
+                    return {'CANCELLED'}
                 key = items.pop(i)
                 result = _save(self, context, value, tab)
-                if result == {'FINISHED'} and key != '|':
+                if result == {'FINISHED'}:
                     _removed[tab] = (i, key, items.copy())
                 return result
             elif self.action in {'left', 'right'}:
@@ -253,9 +262,11 @@ def _label(key, context):
 def _restore_option(layout, context, tab):
     if not _problem and tab in _removed:
         index, key, _ = _removed[tab]
-        label = _t(context, 'Restore Removed Button', '恢复刚移除的按钮')
-        op = layout.operator('axismeld.shelf_edit', text=label + ' · ' + _label(key, context),
-                             translate=False, icon='LOOP_BACK')
+        if key == '|':
+            label = _t(context, 'Restore Removed Separator', '恢复刚移除的分隔线')
+        else:
+            label = _t(context, 'Restore Removed Button', '恢复刚移除的按钮') + ' · ' + _label(key, context)
+        op = layout.operator('axismeld.shelf_edit', text=label, translate=False, icon='LOOP_BACK')
         op.action, op.tab, op.index, op.expected = 'restore', tab, index, key
 
 
@@ -269,15 +280,22 @@ class AXISMELD_MT_shelf_button(Menu):
         i = getattr(context, 'axismeld_shelf_index', -1)
         key = getattr(context, 'axismeld_shelf_key', None)
         items = pages()[tab]
-        if not 0 <= i < len(items) or items[i] != key or key == '|':
+        if not 0 <= i < len(items) or items[i] != key:
             return
 
         def option(action, en, zh, icon):
             op = self.layout.operator('axismeld.shelf_edit', text=_t(context, en, zh),
                                       translate=False, icon=icon)
             op.action, op.tab, op.index, op.expected = action, tab, i, key
+            if action == 'remove':
+                op.revision = _revision_token()
 
+        self.layout.enabled = not _problem
         option('remove', 'Remove from Shelf', '从工具架移除', 'X')
+        if key == '|':
+            _restore_option(self.layout, context, tab)
+            self.layout.separator()
+            return
         if i > 0 and items[i - 1] == '|':
             option('remove_before', 'Remove Separator Before', '移除前方分隔线', 'REMOVE')
         else:
@@ -323,6 +341,8 @@ class AXISMELD_MT_shelf_items(Menu):
                 cell.enabled = allowed
                 op = cell.operator('axismeld.shelf_edit', text='', icon=icon)
                 op.action, op.tab, op.index, op.expected = action, tab, i, key
+                if action == 'remove':
+                    op.revision = _revision_token()
         if not items:
             self.layout.label(text=_t(context, 'Empty shelf', '此工具架为空'))
 
@@ -468,7 +488,13 @@ def draw_items(layout, context, source):
     if not items:
         row.label(text=_t(context, 'Middle-drag tools here', '用鼠标中键将工具拖到这里'), icon='ADD')
     for index, key in enumerate(items):
-        if key.startswith('#'):
+        if key == '|':
+            # A separator has no operator. Scope the context to its own slot
+            # so other separators and the neighboring buttons keep their identity.
+            cell = row.row(align=True)
+            cell.context_string_set('axismeld_shelf_separator', str(index))
+            cell.separator(type='LINE')
+        elif key.startswith('#'):
             node = _COMMANDS[key]
             kind = node['kind']
             command = node.get('command') or node.get('action_key')

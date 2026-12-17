@@ -273,6 +273,8 @@ class AXISMELD_OT_open_editor(Operator):
                 else:
                     area.type = self.editor
                     assert area.type == self.editor
+                    if self.editor == 'SEQUENCE_EDITOR' and not context.preferences.view.use_axismeld_blender_ui:
+                        area.spaces.active.view_type = 'SEQUENCER_PREVIEW'
             return {'FINISHED'}
         except (AssertionError, ReferenceError, RuntimeError, TypeError, ValueError) as error:
             with context.temp_override(window=win):
@@ -937,7 +939,7 @@ def draw_topbar(layout, context):
             layout.menu('AXISMELD_MT_editors', text=_t(context, 'Editors', '编辑器'))
         else:
             for identifier in bar._CATALOG['sets'].get(style, bar._CATALOG['sets']['MODELING']):
-                bar._root_menu(layout, identifier)
+                bar._root_menu(layout, identifier, context=context)
         if context.screen.show_fullscreen:
             layout.operator('screen.back_to_previous', icon='SCREEN_BACK', text='Back to Previous')
     elif slot == 2:

@@ -16,7 +16,7 @@ import addon_utils
 
 out = Path(os.environ['TIDE_DIR']).resolve()
 stage = os.environ['TIDE_STAGE']
-asset = os.environ['TIDE_MODE'] == 'asset'
+asset = os.environ['TIDE_MODE'] in {'asset', 'reuse'}
 src = out / 'project' / 'assets' / 'Tide07.blend'
 C = bpy.context
 D = bpy.data
@@ -48,16 +48,16 @@ def active(ob):
     assert C.active_object == ob
 
 
-def load(name):
-    return json.loads((out / (name + '.json')).read_text('utf8'))
+def load(name, folder=out):
+    return json.loads((folder / (name + '.json')).read_text('utf8'))
 
 
-def saved(name):
-    op(bpy.ops.wm.save_as_mainfile(filepath=str(out / (name + '.blend')), check_existing=False))
+def saved(name, folder=out):
+    op(bpy.ops.wm.save_as_mainfile(filepath=str(folder / (name + '.blend')), check_existing=False))
 
 
-def opened(name):
-    op(bpy.ops.wm.open_mainfile(filepath=str(out / (name + '.blend')), load_ui=False, use_scripts=False))
+def opened(name, folder=out):
+    op(bpy.ops.wm.open_mainfile(filepath=str(folder / (name + '.blend')), load_ui=False, use_scripts=False))
 
 
 def linked():
@@ -222,9 +222,9 @@ def snapshot(obj):
     return flat
 
 
-def checkmesh(ob, ref):
+def checkmesh(ob, ref, folder=out):
     seen = snapshot(ob)
-    expected = load('coords')
+    expected = load('coords', folder)
     assert len(seen) == len(expected) == len(ob.data.polygons) * 3
     queue = list(seen)
     delta = 0
@@ -240,7 +240,7 @@ def checkmesh(ob, ref):
                 maxCornerError=delta, texture=image)
 
 
-def export():
+def export(folder=out):
     for name in ('io_mesh_uv_layout', 'io_scene_fbx', 'io_scene_gltf2'):
         enable(name)
     if asset:
@@ -266,9 +266,9 @@ def export():
     active(ob)
     assert len(C.selected_objects) == 1
     faces = len(ob.data.polygons)
-    op(bpy.ops.uv.export_layout(filepath=str(out / 'Layout.svg'), mode='SVG', size=(1024, 1024),
+    op(bpy.ops.uv.export_layout(filepath=str(folder / 'Layout.svg'), mode='SVG', size=(1024, 1024),
                                 export_all=True, modified=False))
-    root = ET.parse(out / 'Layout.svg').getroot()
+    root = ET.parse(folder / 'Layout.svg').getroot()
     polys = list(root.iter('{http://www.w3.org/2000/svg}polygon'))
     assert len(polys) == faces and root.get('width') == '1024'
     assert all(len(row.attrib['points'].split()) >= 3 for row in polys)
@@ -279,31 +279,31 @@ def export():
     bm.free()
     ob.data.update()
     coords = snapshot(ob)
-    (out / 'coords.json').write_text(json.dumps(coords), 'utf8')
-    op(bpy.ops.export_scene.fbx(filepath=str(out / 'Part.fbx'), use_selection=True, bake_anim=False,
+    (folder / 'coords.json').write_text(json.dumps(coords), 'utf8')
+    op(bpy.ops.export_scene.fbx(filepath=str(folder / 'Part.fbx'), use_selection=True, bake_anim=False,
                                 object_types={'MESH'}, use_mesh_modifiers=False, path_mode='COPY', embed_textures=True))
-    op(bpy.ops.export_scene.gltf(filepath=str(out / 'Part.glb'), export_format='GLB', use_selection=True,
+    op(bpy.ops.export_scene.gltf(filepath=str(folder / 'Part.glb'), export_format='GLB', use_selection=True,
                                  export_texcoords=True, export_animations=False, export_apply=False))
     for name in ('Part.fbx', 'Part.glb'):
-        assert (out / name).stat().st_size > 100
-    saved('handoff')
+        assert (folder / name).stat().st_size > 100
+    saved('handoff', folder)
     return dict(source='Decal_Port' if asset else 'cube', links=linked_count, faces=faces,
                 corners=len(coords), texture=texture, polygonSVG=len(polys))
 
 
-def exchange():
-    ref = load('export')
+def exchange(kind=stage, folder=out):
+    ref = load('export', folder)
     old = set(C.scene.objects)
-    if stage == 'glb':
+    if kind == 'glb':
         enable('io_scene_gltf2')
-        op(bpy.ops.import_scene.gltf(filepath=str(out / 'Part.glb'), merge_vertices=False))
+        op(bpy.ops.import_scene.gltf(filepath=str(folder / 'Part.glb'), merge_vertices=False))
     else:
         enable('io_scene_fbx')
-        op(bpy.ops.import_scene.fbx(filepath=str(out / 'Part.fbx'), use_image_search=False))
+        op(bpy.ops.import_scene.fbx(filepath=str(folder / 'Part.fbx'), use_image_search=False))
     items = [o for o in C.scene.objects if o not in old and o.type == 'MESH']
     assert len(items) == 1
     assert not any(o.library for o in D.objects)
-    return checkmesh(items[0], ref)
+    return checkmesh(items[0], ref, folder)
 
 
 def svg():
@@ -317,16 +317,16 @@ def svg():
     return dict(curves=len(curves), closedPaths=len(splines))
 
 
-def reopen():
-    ref = load('export')
-    opened('handoff')
+def reopen(folder=out):
+    ref = load('export', folder)
+    opened('handoff', folder)
     if asset:
         coll = D.collections['TIDE07']
         assert len(coll.all_objects) == ref['links']
         assert coll.library.filepath.startswith('//') and Path(bpy.path.abspath(coll.library.filepath)).resolve() == src
         assert all(Path(v).is_file() for v in bpy.utils.blend_paths(absolute=True, local=False, packed=False))
     ob = C.scene.objects['ExportPart']
-    return checkmesh(ob, ref)
+    return checkmesh(ob, ref, folder)
 
 
 def extrema(mesh, matrix):
@@ -521,11 +521,98 @@ def pose_read():
                 maxEulerError=error, addonRequired=False)
 
 
-report = {'pose_make': pose_make, 'pose_back': pose_read,
+def reset_exchange():
+    op(bpy.ops.wm.read_factory_settings(use_empty=True))
+    C.preferences.use_preferences_save = False
+    assert not bpy.app.online_access and not C.preferences.filepaths.use_scripts_auto_execute
+    assert not C.scene.objects and not D.libraries
+
+
+def import_order(index):
+    return ('glb', 'fbx') if index % 2 else ('fbx', 'glb')
+
+
+def reuse():
+    from statistics import median
+    from time import perf_counter
+
+    if sys.platform == 'win32':
+        sys.path.insert(0, os.environ['TIDE_TESTS'])
+        from axismeld_tool_endurance import resources
+
+    rounds = int(os.environ['TIDE_ROUNDS'])
+    samples = []
+    start = perf_counter()
+    with (out / 'samples.jsonl').open('x', encoding='utf8') as stream:
+        for index in range(1, rounds + 1):
+            now = perf_counter()
+            folder = out / f'cycle-{index:04d}'
+            folder.mkdir()
+            reset_exchange()
+            result = export(folder)
+            (folder / 'export.json').write_text(json.dumps(result), 'utf8')
+            if index == 1:
+                reference = result
+            assert result == reference and result['polygonSVG'] == 12 and result['corners'] == 72
+            errors = {}
+            for kind in import_order(index):
+                reset_exchange()
+                errors[kind] = exchange(kind, folder)['maxCornerError']
+            assert reopen(folder)['maxCornerError'] == 0
+            row = resources() if sys.platform == 'win32' else {}
+            row.update(round=index, seconds=round(perf_counter() - now, 3), elapsed=round(perf_counter() - start, 3),
+                       order=import_order(index), errors=errors)
+            stream.write(json.dumps(row) + '\n')
+            stream.flush()
+            samples.append(row)
+            print('TIDE_REUSE', index, row['elapsed'], flush=True)
+
+    # Keep all peaks. For trends, compare the second and final fifths after warm-up.
+    warmup = rounds // 5
+    size = max(1, warmup)
+    metrics = {}
+    for field in ('seconds', 'privateMiB', 'rssMiB', 'handles'):
+        if field not in samples[0]:
+            continue
+        values = [s[field] for s in samples]
+        metrics[field] = dict(first=values[0], peak=max(values), last=values[-1],
+                              earlyMedian=median(values[warmup:warmup + size]), lateMedian=median(values[-size:]))
+    return dict(rounds=len(samples), seconds=samples[-1]['elapsed'], metrics=metrics,
+                earlyRounds=[warmup + 1, warmup + size], lateRounds=[rounds - size + 1, rounds],
+                maxCornerError=max(max(s['errors'].values()) for s in samples), texture=reference['texture'])
+
+
+def reuse_back():
+    rounds = int(os.environ['TIDE_ROUNDS'])
+    ref = load('reuse')
+    data = (out / 'samples.jsonl').read_bytes()
+    samples = [json.loads(line) for line in data.splitlines()]
+    assert len(samples) == ref['rounds'] == rounds and samples[-1]['elapsed'] == ref['seconds']
+    assert max(max(row['errors'].values()) for row in samples) == ref['maxCornerError'] < .00002
+    for index, row in enumerate(samples, 1):
+        assert row['round'] == index and tuple(row['order']) == import_order(index)
+        assert set(row['errors']) == {'glb', 'fbx'}
+        folder = out / f'cycle-{index:04d}'
+        for name in ('Part.fbx', 'Part.glb', 'Layout.svg', 'handoff.blend'):
+            assert (folder / name).stat().st_size > 100
+        assert load('export', folder)['texture'] == ref['texture']
+    final = reopen(out / f'cycle-{rounds:04d}')
+    assert final['maxCornerError'] == 0 and final['texture'] == ref['texture']
+    return dict(rounds=rounds, samplesSha256=hashlib.sha256(data).hexdigest(), finalMesh=final)
+
+
+report = {'reuse': reuse, 'reuse_back': reuse_back,
+          'pose_make': pose_make, 'pose_back': pose_read,
           'gn_glb': gn_write, 'gn_glb_back': gn_read,
           'shot_glb': shot_write, 'shot_glb_back': shot_read, 'shot_fbx': shot_write, 'shot_fbx_back': shot_read,
           'rigify': rigify, 'rig_back': rig_back, 'bvh': bvh, 'bvh_back': bvh_back, 'export': export,
           'glb': exchange, 'fbx': exchange, 'svg': svg, 'open': reopen}[stage]()
 report['plugins'] = plugins
+# A script-only fix may ship with an unchanged executable and add-on version.
+if 'io_scene_fbx' in plugins:
+    report['fbxModulesSha256'] = {
+        name: hashlib.sha256(Path(sys.modules[name].__file__).read_bytes()).hexdigest()
+        for name in ('io_scene_fbx.export_fbx_bin', 'io_scene_fbx.import_fbx') if name in sys.modules
+    }
 (out / (stage + '.json')).write_text(json.dumps(report, indent=2, ensure_ascii=False), 'utf8')
 print('TIDE_STAGE_OK', stage, report, flush=True)

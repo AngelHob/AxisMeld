@@ -80,19 +80,11 @@ def suite():
                 tuple(sorted((o.name, o.type, o.select_get()) for o in bpy.context.scene.objects)),
                 tuple(bpy.context.scene.cursor.location))
 
-    # Public direction contract; these coordinates are comfortably inside the
-    # minimum-size buttons. Outcomes are asserted from actual scene geometry.
-    targets = {'N': (0, 64), 'NE': (46, 32), 'E': (62, 0), 'SE': (46, -32),
-               'S': (0, -64), 'SW': (-46, -32), 'W': (-62, 0), 'NW': (-46, 32)}
-    blf.size(0, bpy.context.preferences.ui_styles[0].widget.points * scale)
-    reference_expansion = (blf.dimensions(0, 'AxisMeld')[0]/scale + 20 + 40 - 24)/2
-    targets = {direction: (x + (reference_expansion if x > 0 else -reference_expansion if x < 0 else 0), y)
-               for direction, (x, y) in targets.items()}
-    outer = {'N': (0, 260), 'NE': (280, 32), 'E': (280, 0), 'SE': (280, -32),
-             'S': (0, -260), 'SW': (-280, -32), 'W': (-280, 0), 'NW': (-280, 32)}
+    directions = ('N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW')
+    targets, outer = {}, {}
 
     sys.path.insert(0, str(Path(__file__).parent))
-    from axismeld_hotbox_image_fixture import observed_radial_rectangles
+    from axismeld_hotbox_image_fixture import observed_radial_rectangles, observed_common_titles, menu_background_mask
     for colors in (bpy.context.preferences.themes[0].user_interface.wcol_menu,
                    bpy.context.preferences.themes[0].user_interface.wcol_menu_back,
                    bpy.context.preferences.themes[0].user_interface.wcol_menu_item):
@@ -100,7 +92,6 @@ def suite():
     with override():
         hotbox_runtime.reload_settings(bpy.context, session={'schema_version': 1, 'settings': {
             'transparency': 0, 'appearance': {'theme_background': True, 'brightness': 0}}})
-    outer_offsets = outer.copy()
     def observe_create():
         path = Path(os.environ.get('AXISMELD_TEST_ARTIFACTS', root)) / 'create-input.png'
         with override():
@@ -109,15 +100,18 @@ def suite():
         try:
             width, height = image.size
             pixels = np.asarray(image.pixels[:], dtype=np.float32).reshape(height, width, 4)
-            ring = observed_radial_rectangles(pixels, scale, targets)
+            ring = observed_radial_rectangles(pixels, scale, directions)
         finally:
             bpy.data.images.remove(image)
         for direction, rect in ring['rects'].items():
             targets[direction] = (((rect[0]+rect[2])/2-cx)/scale,
                                   ((rect[1]+rect[3])/2-cy)/scale)
-        for direction, (dx, dy) in outer_offsets.items():
-            outer[direction] = ((ring['center'][0]+dx*scale-cx)/scale,
-                                (min(win.height-2, ring['center'][1]+dy*scale)-cy)/scale)
+            if direction in {'N', 'S'}:
+                y = ring['center'][1] + (260 if direction == 'N' else -260) * scale
+                outer[direction] = (targets[direction][0], (min(win.height - 2, y) - cy) / scale)
+            else:
+                x = ring['center'][0] + (280 if 'E' in direction else -280) * scale
+                outer[direction] = ((x - cx) / scale, targets[direction][1])
         return ring
 
     def begin(trigger='RIGHTMOUSE', required_shift=True, required_ctrl=False):
@@ -336,13 +330,8 @@ def suite():
     from axismeld_hotbox_geometry_fixture import native_page, native_fixture_surface
     native_fixture_surface((0, 0, win.width, win.height))
     blf.size(0, bpy.context.preferences.ui_styles[0].widget.points * scale)
-    # Every Space title and the native Polygon Primitives entry now has one
-    # semantic icon. The central AxisMeld reference above already counted its icon.
+    # Native Polygon Primitives entries include a semantic icon.
     measure = lambda label: blf.dimensions(0, label)[0] / scale + 20
-    labels = ['File', 'Edit', 'Create', 'Select', 'Modify', 'Display', 'Windows']
-    widths = [measure(label) + 40 for label in labels]
-    left = cx - (sum(widths) + 60)*scale/2
-    create_rect = (left + (sum(widths[:2]) + 20)*scale, cy + 77*scale, widths[2]*scale, 38*scale)
     bounds = (region.x, region.y, region.width, region.height)
 
     def absolute_middle(rect):
@@ -358,6 +347,14 @@ def suite():
     yield from settle()
     screenshot('create-space-open.png')
     check('VIEW3D_OT_axismeld_hotbox' in modals(), 'Space press did not open its hotbox: ' + str(modals()))
+    path = Path(os.environ.get('AXISMELD_TEST_ARTIFACTS', root)) / 'create-space-open.png'
+    image = bpy.data.images.load(str(path), check_existing=False)
+    try:
+        width, height = image.size
+        pixels = np.asarray(image.pixels[:], dtype=np.float32).reshape(height, width, 4)
+        create_rect = observed_common_titles(menu_background_mask(pixels), (cx, cy), scale)[2]
+    finally:
+        bpy.data.images.remove(image)
     absolute_middle(create_rect)
     event('MOUSEMOVE', 'NOTHING')
     event('LEFTMOUSE')

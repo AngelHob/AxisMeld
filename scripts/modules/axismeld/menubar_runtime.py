@@ -152,7 +152,7 @@ def _prepare(context, kind, key, token):
     backend = _backend(kind, key)
     if backend is None:
         return None, None
-    needs_viewport = not (kind == 'action' and key.startswith('editor.'))
+    needs_viewport = not (kind == 'action' and (key.startswith('editor.') or key == 'properties.render'))
     captured = token if token else source_token(context)
     return backend, _from_token(context, captured, needs_viewport)
 

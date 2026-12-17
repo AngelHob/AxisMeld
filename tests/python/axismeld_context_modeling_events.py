@@ -182,7 +182,7 @@ def suite():
     from axismeld import hotbox_runtime, runtime
     check(not runtime.diagnostics, 'runtime diagnostics: ' + repr(runtime.diagnostics))
     sys.path.insert(0, str(Path(__file__).parent))
-    from axismeld_hotbox_image_fixture import (observed_radial_rectangles,
+    from axismeld_hotbox_image_fixture import (observed_radial_rectangles, observed_row_spans,
         observed_menu_rectangles, menu_background_mask)
     for colors in (bpy.context.preferences.themes[0].user_interface.wcol_menu,
                    bpy.context.preferences.themes[0].user_interface.wcol_menu_back,
@@ -252,12 +252,12 @@ def suite():
             sx, sy = vectors[item['direction']]
             options_width = 24 if item['kind'] != 'menu' and item['children'] else 0
             width = max(84, blf.dimensions(0, item['label'])[0] / scale + 20 +
-                        (60 if item['kind'] == 'menu' else 16) + options_width)
+                        (36 if item['kind'] == 'menu' else 16) + options_width)
             x = sx * ((width + center_width) / 2 + 8 - (16 if sy else 0)) if sx else 0
             # The observed main background excludes the independent 24px Options
             # box. Its center is 12px left of the complete radial slot center.
             x -= options_width / 2
-            y = sy * (32 if sx else 64)
+            y = sy * (28 if sx else 56)
             result[item['direction']] = (origin_x + x * scale, origin_y + y * scale)
         # A lower child can translate the complete parent/child composition again.
         # Match the entire child constellation to observed button centers, never
@@ -789,45 +789,19 @@ def suite():
         image = bpy.data.images.load(str(path), check_existing=False)
         try:
             width, height = image.size
-            pixels = list(image.pixels)
+            rgba = np.asarray(image.pixels[:], dtype=np.float32).reshape(height, width, 4)
             cx, cy = origin
+            ring = None
             if not reference:
                 directions = [item['direction'] for item in nodes()[root_id]['children']
                               if 'direction' in item]
-                rgba = np.asarray(pixels, dtype=np.float32).reshape(height, width, 4)
-                cx, cy = observed_radial_rectangles(rgba, scale, directions)['center']
+                ring = observed_radial_rectangles(rgba, scale, directions)
+                cx, cy = ring['center']
             results = []
             # Views and component roots may have different vertical row spacing.
             # Search a band around each row; inner x edges remain independently observed.
             for row in (1, 0, -1):
-                colored = set()
-                previous_y = {}
-                runs = {}
-                # Require a continuous vertical background run, then a continuous
-                # horizontal span. Single cursor/axis antialiasing pixels cannot
-                # masquerade as a button edge, while glyph holes do not shift it.
-                # Scan the full 24px background, including strips above/below
-                # 16px icons. The old 13px text band discarded the true NE edge
-                # in the captured FACE ring; keep all pixel/gap thresholds intact.
-                offsets = (-12, 12) if row == 0 else sorted((row*20, row*44))
-                for yy in range(int(cy + offsets[0]*scale), int(cy + offsets[1]*scale)+1):
-                    if not 0 <= yy < height:
-                        continue
-                    for xx in range(max(2, int(cx - 470 * scale)),
-                                    min(width - 2, int(cx + 470 * scale))):
-                        r, g, b = pixels[(yy*width + xx)*4:(yy*width + xx)*4+3]
-                        if r > .3 and b > .25 and min(r, b) > 2.2*g:
-                            runs[xx] = runs.get(xx, 0)+1 if previous_y.get(xx) == yy-1 else 1
-                            previous_y[xx] = yy
-                            if runs[xx] >= max(4, int(4*scale)):
-                                colored.add(xx)
-                spans = []
-                for xx in sorted(colored):
-                    if not spans or xx - spans[-1][1] > 3:
-                        spans.append([xx, xx])
-                    else:
-                        spans[-1][1] = xx
-                spans = [span for span in spans if span[1] - span[0] >= 18*scale]
+                spans = observed_row_spans(rgba, ring, cx, cy, row, scale)
                 left = [span for span in spans if span[1] < cx - 6*scale]
                 right = [span for span in spans if span[0] > cx + 6*scale]
                 if reference and row==1 and left and not right:

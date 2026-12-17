@@ -69,6 +69,10 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
      '在新窗口中打开 Blender UV 编辑器，保留当前布局',
  'Show Object Properties in this window without changing pins':
      '打开当前窗口的物体属性页，保留固定状态',
+ 'Open Render Properties for this scene without changing pins or searches':
+     '打开当前场景的渲染属性，保留固定状态和搜索条件',
+ 'Render Settings ({width}x{height})': '渲染设置（{width}×{height}）',
+ '{percent}% Settings ({width}x{height})': '{percent}% 分辨率设置（{width}×{height}）',
  'Show Modifiers in this window without changing pins':
      '打开当前窗口的修改器页，保留固定状态',
  'Show the active object or bone in the Properties editor in this window':

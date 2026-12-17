@@ -8,6 +8,7 @@
  * Generic context popup menus.
  */
 
+#include <charconv>
 #include <cstring>
 
 #include "MEM_guardedalloc.h"
@@ -599,16 +600,33 @@ bool popup_context_menu_for_button(bContext *C, Button *but, const wmEvent *even
 
   /* An unavailable command can still be removed from its shelf. Copy the slot and stable
    * key into the drawing context before the native disabled-button checks below. */
-  if (layout.context_string_get("axismeld_shelf_tab") && but->opptr &&
-      RNA_struct_find_property(but->opptr, "axismeld_shelf_index") &&
-      RNA_struct_find_property(but->opptr, "axismeld_shelf_key"))
-  {
-    if (MenuType *mt = WM_menutype_find("AXISMELD_MT_shelf_button", true)) {
-      Layout &shelf = layout.column(false);
-      shelf.context_int_set("axismeld_shelf_index", RNA_int_get(but->opptr, "axismeld_shelf_index"));
-      shelf.context_string_set("axismeld_shelf_key",
-                               RNA_string_get(but->opptr, "axismeld_shelf_key"));
-      menutype_draw(C, mt, &shelf);
+  if (layout.context_string_get("axismeld_shelf_tab")) {
+    int index = -1;
+    std::string key;
+    if (but->opptr && RNA_struct_find_property(but->opptr, "axismeld_shelf_index") &&
+        RNA_struct_find_property(but->opptr, "axismeld_shelf_key"))
+    {
+      index = RNA_int_get(but->opptr, "axismeld_shelf_index");
+      key = RNA_string_get(but->opptr, "axismeld_shelf_key");
+    }
+    else if (but->type == ButtonType::SeprLine) {
+      /* Separators have no operator. The Python layout stores the slot as a string. */
+      if (const auto slot = layout.context_string_get("axismeld_shelf_separator")) {
+        int value;
+        const auto result = std::from_chars(slot->begin(), slot->end(), value);
+        if (result.ec == std::errc() && result.ptr == slot->end()) {
+          index = value;
+          key = "|";
+        }
+      }
+    }
+    if (index >= 0) {
+      if (MenuType *mt = WM_menutype_find("AXISMELD_MT_shelf_button", true)) {
+        Layout &shelf = layout.column(false);
+        shelf.context_int_set("axismeld_shelf_index", index);
+        shelf.context_string_set("axismeld_shelf_key", key);
+        menutype_draw(C, mt, &shelf);
+      }
     }
   }
 

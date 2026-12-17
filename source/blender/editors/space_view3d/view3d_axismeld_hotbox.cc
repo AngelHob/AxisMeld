@@ -1559,7 +1559,9 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   return OPERATOR_RUNNING_MODAL;
 }
 
-static bool retract_at_center(HotboxData &data, const float x, const float y, const bool motion)
+/* A center return consumes this event. A sibling return keeps it for normal
+ * hover/release, including the last sample of a fast stroke. */
+static bool retract_menu(HotboxData &data, const float x, const float y, const bool motion)
 {
   if (data.return_path != data.open_path) {
     data.return_path = data.open_path;
@@ -1598,6 +1600,16 @@ static bool retract_at_center(HotboxData &data, const float x, const float y, co
     else if (data.marking) {
       target = "views";
     }
+  }
+  if (target.empty() && current_owner && current_owner->presentation == "list" &&
+      retract_marking_list(data.menu_layout, data.open_path, x, y))
+  {
+    data.dwell.clear();
+    data.return_path.clear();
+    data.center_return_armed = false;
+    data.pending_leaf.clear();
+    data.candidate = HotboxAction::None;
+    return false;
   }
   const auto begin = data.open_path.begin() +
                      (!data.open_path.empty() && data.open_path.front() == "center" ? 1 : 0);
@@ -1736,7 +1748,7 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
     const bool blocked = block_child_hit(data, *event, x, y);
     const float dx = x - data.origin[0], dy = y - data.origin[1];
     const bool at_origin = dx * dx + dy * dy <= 12 * 12;
-    const bool returned = !blocked && retract_at_center(data, x, y, ISMOUSE_MOTION(event->type));
+    const bool returned = !blocked && retract_menu(data, x, y, ISMOUSE_MOTION(event->type));
     // Edge clamping may move a button under the real press origin. The dead zone wins
     // over all menu hit testing, including reopening a child after returning to cancel it.
     const MenuRect *hover = blocked || at_origin || returned ?
@@ -1843,7 +1855,7 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
   const bool returned = data.active_mouse && !blocked &&
                         (ISMOUSE_MOTION(event->type) ||
                          (event->type == data.active_mouse && event->val == KM_RELEASE)) &&
-                        retract_at_center(data, x, y, ISMOUSE_MOTION(event->type));
+                        retract_menu(data, x, y, ISMOUSE_MOTION(event->type));
   const bool radial_origin = data.active_mouse && active_radial_menu(data) &&
                              (x - data.press_position[0]) * (x - data.press_position[0]) +
                                      (y - data.press_position[1]) * (y - data.press_position[1]) <=

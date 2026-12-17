@@ -45,6 +45,18 @@ def menu_background_mask(pixels):
             (np.minimum(rgb[:,:,0],rgb[:,:,2])>2.2*rgb[:,:,1]))
 
 
+def observed_common_titles(mask, center, scale):
+    """Read the seven Common buttons from a diagnostic primary background."""
+    cx, cy = center
+    expected_y = cy + 76 * scale
+    boxes = [r for r in observed_menu_rectangles(mask, 24 * scale, 25 * scale)
+             if abs((r[1] + r[3]) / 2 - expected_y) <= 2 * scale
+             and abs(r[3] - r[1] - 31 * scale) <= 3 * scale]
+    if len(boxes) != 7 or abs((boxes[0][0] + boxes[-1][2]) / 2 - cx) > 2 * scale:
+        raise AssertionError(f'Expected seven centered Common titles, got {boxes!r}')
+    return [(x, y, right - x, top - y) for x, y, right, top in boxes]
+
+
 def observed_radial_rectangles(pixels, scale, expected_directions):
     """Locate a direct Object/Create/component ring after its actual translation.
 
@@ -78,3 +90,77 @@ def observed_radial_rectangles(pixels, scale, expected_directions):
     if len(candidates)!=1:
         raise AssertionError(f'Expected one complete observed radial constellation, got {candidates!r}; boxes={boxes!r}')
     return candidates[0]
+
+
+def observed_axis_rectangles(pixels, scale):
+    """The sparse Move/Scale Axis child has a North and West but no South.
+
+    Recover its fitted center and row spacing from the visible buttons. The
+    diagonal inner edges are inset 16 px relative to West, independently of
+    label lengths, title width and a companion moving the entire composition.
+    """
+    boxes = [b for b in observed_menu_rectangles(menu_background_mask(pixels), 75*scale, 15*scale)
+             if b[3] - b[1] <= 25*scale]
+    candidates = []
+    for north in boxes:
+        cx = (north[0] + north[2]) / 2
+        ny = (north[1] + north[3]) / 2
+        for west in boxes:
+            cy = (west[1] + west[3]) / 2
+            step = (ny - cy) / 2
+            if not 25*scale <= step <= 31*scale or not 30*scale < cx - west[2] < 180*scale:
+                continue
+            left = west[2] + 16*scale
+            found = {'N': north, 'W': west}
+            for direction, edge, y in [('NW', left, cy+step), ('SW', left, cy-step), ('NE', 2*cx-left, cy+step)]:
+                matches = [b for b in boxes if abs((b[1]+b[3])/2-y) <= 2*scale
+                           and abs(b[0 if direction == 'NE' else 2]-edge) <= 3*scale]
+                if len(matches) == 1:
+                    found[direction] = matches[0]
+            if len(found) == 5:
+                candidates.append({'center': (cx, cy), 'rects': found})
+    if len(candidates) != 1:
+        raise AssertionError(f'Expected one complete visible Axis ring, got {candidates!r}; boxes={boxes!r}')
+    return candidates[0]
+
+
+def observed_row_scanlines(ring, cy, row, scale):
+    """Use measured Y extents only. Horizontal gap checks stay independent."""
+    if ring is None:
+        # The separate Views overlay retains 24 px buttons and its own step.
+        lo, hi = (-12, 12) if row == 0 else sorted((row*20, row*44))
+        return range(int(cy + lo*scale), int(cy + hi*scale)+1)
+    prefix = {1: 'N', 0: '', -1: 'S'}[row]
+    boxes = [ring['rects'][prefix + side] for side in ('W', 'E')]
+    return range(min(b[1] for b in boxes), max(b[3] for b in boxes))
+
+
+def observed_row_spans(pixels, ring, cx, cy, row, scale):
+    """Measure inner edges independently of button X coordinates.
+
+    Require a vertical 4px run at each edge, and an 18px horizontal extent.
+    A full-height icon can split that extent. Only bridge it if the captured
+    pixels show at least four complete horizontal lines of background across
+    the hole. This never bridges a real gap between adjacent buttons.
+    """
+    ys = observed_row_scanlines(ring, cy, row, scale)
+    x0 = max(2, int(cx - 470*scale))
+    x1 = min(pixels.shape[1] - 2, int(cx + 470*scale))
+    mask = menu_background_mask(pixels[max(0, ys.start):ys.stop, x0:x1])
+    runs = np.zeros(mask.shape[1], dtype=np.int32)
+    solid = np.zeros(mask.shape[1], dtype=bool)
+    minimum = max(4, int(4*scale))
+    for line in mask:
+        runs = (runs + 1) * line
+        solid |= runs >= minimum
+    spans = []
+    for x in np.flatnonzero(solid):
+        if not spans:
+            spans.append([x, x])
+            continue
+        last = spans[-1][1]
+        if x - last <= 3 or np.count_nonzero(mask[:, last:x+1].all(axis=1)) >= minimum:
+            spans[-1][1] = x
+        else:
+            spans.append([x, x])
+    return [[int(a+x0), int(b+x0)] for a, b in spans if b-a >= 18*scale]

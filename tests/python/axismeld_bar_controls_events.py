@@ -22,20 +22,21 @@ def main():
     root.mkdir(parents=True, exist_ok=False)
     env = isolated_environment(root)
     width, height = os.environ.get('AXISMELD_TEST_WINDOW_SIZE', '1920x1017').split('x')
-    startup = None
+    command = [str(args.blender.resolve()), '--offline-mode', '--disable-autoexec', '--factory-startup',
+               '--window-border', '--window-geometry', '20', '20', width, height,
+               '--enable-event-simulate', '--python-exit-code', '1', '--python', str(Path(__file__).resolve())]
+    path = root / 'run.log'
     if os.name == 'nt':
-        startup = subprocess.STARTUPINFO()
-        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        startup.wShowWindow = subprocess.SW_HIDE
-    result = subprocess.run(
-        [str(args.blender.resolve()), '--offline-mode', '--disable-autoexec', '--factory-startup',
-         '--window-border', '--window-geometry', '20', '20', width, height,
-         '--enable-event-simulate', '--python-exit-code', '1', '--python', str(Path(__file__).resolve())],
-        env=env, startupinfo=startup, capture_output=True, timeout=180)
-    log = result.stdout + result.stderr
-    (root / 'run.log').write_bytes(log)
+        from axismeld_monitor_runner import run_private
+        result = run_private(command, env, path, timeout=180)
+    else:
+        with path.open('xb') as stream:
+            job = subprocess.run(command, env=env, stdout=stream, stderr=subprocess.STDOUT, timeout=180)
+        result = {'returncode': job.returncode}
+    log = path.read_bytes()
     sys.stdout.buffer.write(log)
-    if result.returncode or b'AXISMELD_BAR_CONTROLS_PASS' not in log or b'Traceback' in log:
+    print(result)
+    if result['returncode'] or result.get('foreground') or b'AXISMELD_BAR_CONTROLS_PASS' not in log or b'Traceback' in log:
         raise SystemExit(1)
 
 
@@ -149,7 +150,7 @@ def suite():
         if group is not None:
             seen.append(group)
 
-    def menu(x, y, index, name, *, right=True):
+    def menu(x, y, index, name, *, right=True, expected_slot=None):
         seen.clear()
         yield from move(x, y)
         yield from tap('RIGHTMOUSE' if right else 'LEFTMOUSE')
@@ -166,6 +167,8 @@ def suite():
                 entries = shelf.pages()[shelf.active(C)]
                 assert page == shelf.active(C) and 0 <= slot < len(entries) and entries[slot] == key, (
                     seen, entries)
+                if expected_slot is not None:
+                    assert (slot, key) == expected_slot, (name, x, y, seen, expected_slot)
         if index is None:
             yield from tap('ESC')
         else:
@@ -278,8 +281,46 @@ def suite():
     assert edit(action='remove', tab=tab, index=1, expected='knife') == {'CANCELLED'}
     assert edit(action='remove', tab='Poly Modeling', index=0, expected='sphere') == {'CANCELLED'}
     verify(items)
-    prefs.view.language = 'en_US'
-    yield from wait(10)
+    # Measure the painted dividers instead of guessing their centers from button padding.
+    for language in ('zh_HANS', 'en_US'):
+        prefs.view.language = language
+        for _ in range(3):
+            assert bpy.ops.axismeld.shelf_drop(key='|', index=1) == {'FINISHED'}
+        yield from wait(10)
+        divided = items[:1] + ['|'] * 3 + items[1:]
+        verify(divided)
+        scale = prefs.system.ui_scale
+        image = shot('dividers-' + language, pixels=True)
+        start = round(71 * scale)
+        strip = image[round(84 * scale):round(106 * scale), start:round(109 * scale)]
+        ink = np.percentile(strip.mean(axis=2), 10, axis=0)
+        peaks = []
+        for column in np.argsort(ink)[::-1]:
+            if all(abs(column - other) >= 5 * scale for other in peaks):
+                peaks.append(int(column))
+                if len(peaks) == 3:
+                    break
+        centers = [(start + p) / scale for p in sorted(peaks)]
+        print('DIVIDERS', language, centers, ink[peaks], flush=True)
+        assert min(ink[peaks]) - np.median(ink) > 12 and min(np.diff(centers)) >= 6
+        first, middle, last = centers
+        yield from menu(56, 96, None, '', expected_slot=(0, 'move'))
+        yield from menu(last + 20, 96, None, '', expected_slot=(4, 'cube'))
+        yield from move(middle, 96)
+        yield from tap('LEFTMOUSE')
+        yield from menu(first + 2, 96, None, '', expected_slot=(1, '|'))
+        verify(divided)
+        yield from menu(middle - 2, 96, 0, 'remove-divider-' + language, expected_slot=(2, '|'))
+        verify(divided[:2] + divided[3:])
+        assert shelf._removed[tab][:2] == (2, '|')
+        yield from menu(first, 96, 1, 'restore-divider-' + language, expected_slot=(1, '|'))
+        verify(divided)
+        for index in (3, 2, 1):
+            yield from menu(centers[index - 1], 96, 0, '', expected_slot=(index, '|'))
+            verify(items[:1] + ['|'] * (index - 1) + items[1:])
+        assert edit(action='reload') == {'FINISHED'}
+        verify(items)
+        print('PASS shelf separator removal and restore', language, flush=True)
     yield from menu(124, 96, None, 'disabled-en')
     verify(items)
     bpy.types.AXISMELD_MT_shelf_button.remove(observe_shelf)

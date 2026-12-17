@@ -68,14 +68,30 @@ _URLS = {
 _DEVELOPER = frozenset({'edit.operator_search', 'help.developer_docs',
                         'help.developer_community', 'help.api', 'help.cheat_sheet'})
 _SAVES = frozenset({'file.save', 'file.save_as', 'file.save_copy', 'file.save_incremental'})
+_ANIMATION = {
+    'animation.set_key': ('anim.keyframe_insert', {}),
+    'animation.set_key_translate': ('anim.keyframe_insert_by_name', {'type': 'Location'}),
+    'animation.set_key_rotate': ('anim.keyframe_insert_by_name', {'type': 'Rotation'}),
+    'animation.set_key_scale': ('anim.keyframe_insert_by_name', {'type': 'Scaling'}),
+    'animation.play': ('screen.animation_play', {'reverse': False}),
+    'animation.reverse': ('screen.animation_play', {'reverse': True}),
+    'animation.stop': ('screen.animation_pause', {}),
+    'animation.next_key': ('screen.keyframe_jump', {'next': True}),
+    'animation.prev_key': ('screen.keyframe_jump', {'next': False}),
+    'animation.next_frame': ('screen.frame_offset', {'delta': 1}),
+    'animation.prev_frame': ('screen.frame_offset', {'delta': -1}),
+    'animation.start': ('screen.frame_jump', {'end': False}),
+    'animation.end': ('screen.frame_jump', {'end': True}),
+}
 _RENDERS = frozenset({'render.image', 'render.animation', 'render.sequence_image',
                       'render.sequence_animation'})
-NATIVE_KEYS = frozenset(_MENUS) | frozenset(_OPERATORS) | frozenset(_PRESETS) | frozenset(_URLS) | _SAVES | _RENDERS | frozenset({
+NATIVE_KEYS = frozenset({
+    *_MENUS, *_OPERATORS, *_PRESETS, *_URLS, *_SAVES, *_RENDERS, *_ANIMATION,
     'windows.lock_object_mode', 'windows.statusbar', 'render.lock_interface', 'render.native',
 })
 
 
-def draw_native(layout, context, key, *, text, icon):
+def draw_native(layout, context, key, *, text, icon, text_ctxt=None):
     """Draw one fixed native entry, preserving the caller's source context.
 
     Child layouts isolate per-entry invocation modes and enabled flags. Original
@@ -99,7 +115,22 @@ def draw_native(layout, context, key, *, text, icon):
     # its parent's alignment group with the independent Options cell.
     row = layout.column() if key == 'render.native' else layout.row(align=True)
     kwargs = {'text': text, 'icon': icon}
-    if key == 'render.native':
+    if key in _ANIMATION:
+        # The native Play operator toggles. A Play menu item must never stop
+        # the current playback; Pause stops at the current frame.
+        if key in {'animation.play', 'animation.reverse', 'animation.stop'}:
+            playing = context.screen.is_animation_playing
+            row.enabled = playing if key == 'animation.stop' else not playing
+            if (key == 'animation.reverse' and context.scene.sync_mode == 'AUDIO_SYNC' and
+                    context.preferences.system.audio_device == 'JACK'):
+                row.enabled = False
+        if text_ctxt:
+            kwargs['text_ctxt'] = text_ctxt
+        name, values = _ANIMATION[key]
+        props = row.operator(name, **kwargs)
+        for prop, value in values.items():
+            setattr(props, prop, value)
+    elif key == 'render.native':
         from bl_ui.space_topbar import TOPBAR_MT_render
         TOPBAR_MT_render.draw(SimpleNamespace(layout=row), context)
     elif key in _MENUS:

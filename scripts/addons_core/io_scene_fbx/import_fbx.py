@@ -1069,6 +1069,8 @@ def blen_read_animations(fbx_tmpl_astack, fbx_tmpl_alayer, stacks, scene, anim_o
     """
     from bpy.types import ShapeKey, Material, Camera
 
+    # FBX timestamps are in seconds, including for fractional frame rates.
+    fps = scene.render.fps / scene.render.fps_base
     shape_key_values = {}
     actions = {}
     for as_uuid, ((fbx_asdata, _blen_data), alayers) in stacks.items():
@@ -1120,7 +1122,7 @@ def blen_read_animations(fbx_tmpl_astack, fbx_tmpl_alayer, stacks, scene, anim_o
 
                 # And actually populate the action!
                 channelbag = anim_utils.action_ensure_channelbag_for_slot(action, action.slots[0])
-                blen_read_animations_action_item(channelbag, item, cnodes, scene.render.fps, anim_offset, global_scale,
+                blen_read_animations_action_item(channelbag, item, cnodes, fps, anim_offset, global_scale,
                                                  shape_key_values, fbx_ktime)
 
     # If the minimum/maximum animated value is outside the slider range of the shape key, attempt to expand the slider

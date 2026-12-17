@@ -140,6 +140,12 @@ std::optional<MenuBounds> tool_ring_marker(const MenuLayout &layout,
                                            bool mouse_held);
 /* Includes disabled/separator occlusion and preserves the exact visible occurrence/depth. */
 const MenuRect *hit_menu_rect(const MenuLayout &layout, float x, float y);
+/* A held pointer leaving a directional list for another direction resumes the same
+ * visible ring. On success, old rectangle pointers are invalid. Hit-test again. */
+bool retract_marking_list(MenuLayout &layout,
+                          std::vector<std::string> &open_path,
+                          float x,
+                          float y);
 /* Closest visible direction rectangle, including disabled occlusion; never native lists. */
 const MenuRect *nearest_marking_rect(const MenuLayout &layout, float x, float y,
                                     const std::array<float, 2> *gesture_origin = nullptr);

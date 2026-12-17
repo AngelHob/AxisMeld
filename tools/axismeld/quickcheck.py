@@ -12,6 +12,10 @@ ROOT = Path(__file__).resolve().parents[2]
 CHECKS = (
     ("tests/python/axismeld_workflows_test.py",),
     ("tests/python/axismeld_shelf_config_test.py",),
+    ("tests/python/axismeld_shelf_separator_test.py",),
+    ("tests/python/axismeld_animation_render_test.py",),
+    ("tests/python/axismeld_help_feedback_test.py",),
+    ("tests/python/axismeld_render_engine_test.py",),
     ("tests/python/axismeld_workspace_config_test.py",),
     ("tests/python/axismeld_workspace_presets_test.py",),
     ("tests/python/axismeld_menubar_integration_test.py",),

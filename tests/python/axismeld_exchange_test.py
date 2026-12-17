@@ -76,6 +76,34 @@ class SceneExchangeTest(unittest.TestCase):
         self.assertFalse(partial.exists())
         self.assertEqual(target.read_bytes(), b'protected')
 
+    def test_private_maya_input_and_cleanup(self):
+        source = self.root / 'test ; 中文.ma'
+        source.write_bytes(b'input')
+        protected = self.work / 'input.ma'
+        protected.write_bytes(b'protected')
+        with maya_worker._input_path(source, self.work) as private:
+            self.assertEqual(private.parent.parent, self.work)
+            self.assertEqual(private.read_bytes(), source.read_bytes())
+            self.assertEqual(private.suffix, '.ma')
+        self.assertFalse(private.parent.exists())
+        self.assertEqual(protected.read_bytes(), b'protected')
+        for original in (self.src, self.root / 'ordinary file.mb'):
+            with maya_worker._input_path(original, self.work) as unchanged:
+                self.assertEqual(unchanged, original)
+
+    def test_local_texture_boundary(self):
+        folder = self.root / 'images'
+        folder.mkdir()
+        image = folder / 'mark.png'
+        image.write_bytes(b'test')
+        self.assertEqual(maya_worker._local_image(self.root, 'images/mark.png'), image)
+        for rejected in ('', 'images', 'images/missing.png', '../images/mark.png',
+                         str(image), 'file:mark.png', 'images/<UDIM>.png', '$ROOT/mark.png'):
+            self.assertIsNone(maya_worker._local_image(self.root, rejected))
+        with patch.object(Path, 'stat', side_effect=AssertionError('unexpected filesystem access')):
+            for unsafe in ('//server/share/mark.png', 'C:/other/mark.png', 'images/../mark.png'):
+                self.assertIsNone(maya_worker._local_image(self.root, unsafe))
+
     def launch(self, *, result=None, code=0, log=b'', output=None):
         def run(command, directory, env):
             self.assertEqual(command[1:], ['maya_worker.py'])

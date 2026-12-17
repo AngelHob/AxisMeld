@@ -1,6 +1,10 @@
 # AxisMeld 整体规划与路线图
 
-## 当前进度与开发顺序 · 2026-12-16
+## 当前进度与开发顺序 · 2026-12-17
+
+[Studio 试用验收](compatibility/2026-12-17-studio-acceptance.md)覆盖渲染器、帮助、热盒、切割、剪辑、安装及工程交换。复测从[当前问题](CURRENT_ISSUES.md)开始，先核对固定目录升级、物理多屏与数位板、团队插件组合，再扩大工程复杂度与连续使用时间。保留原有验收编号和手工结果。
+
+## 上一批 · 2026-12-16
 
 [开发者上手](../CONTRIBUTING.md) · [Windows x64 预览](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-endurance-preview) · [验收与校验值](compatibility/2026-12-16-endurance-acceptance.md) · [上一版 Interaction](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.16-interaction-preview) · [按入口查测试](compatibility/2026-10-12-tests-by-entry.md)
 

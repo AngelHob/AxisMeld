@@ -49,7 +49,8 @@ class MenubarActionsTest(unittest.TestCase):
 
     def test_closed_keys_and_semantic_rtcs(self):
         mod,bpy,ctx=fixture()
-        self.assertEqual(len(mod.ACTIONS),25)
+        self.assertEqual(len(mod.ACTIONS),26)
+        self.assertEqual(mod.ACTIONS['properties.render']['maya_command'],'RenderGlobalsWindow')
         self.assertEqual(mod.ACTIONS['create.camera']['maya_command'],'CreateCameraOnly')
         self.assertNotIn('maya_command',mod.ACTIONS['create.armature'])
         self.assertFalse(mod.available(ctx,'object.delete')[0])

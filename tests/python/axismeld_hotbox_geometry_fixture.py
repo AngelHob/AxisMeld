@@ -6,6 +6,54 @@ No native state or private debug API is read. Callers independently assert real 
 pose and settings effects; native unit tests verify geometry separately.
 """
 import math
+import json
+from unittest.mock import patch
+
+
+def primary_placeholder(runtime):
+    """Fixture for the primary-only placeholder style, now that File is a live directory.
+
+    Keep the original caption, identifier, icon and position in a disposable
+    snapshot. Secondary rings use native theme colors and cannot test this style.
+    """
+    snapshot = runtime.snapshot
+
+    def disabled_file(*args, **kwargs):
+        value = json.loads(snapshot(*args, **kwargs))
+        common = next(menu for menu in value['menus'] if menu['id'] == 'common')
+        file = common['children'][0]
+        assert file['id'] == 'common.file' and file['kind'] == 'menu'
+        common['children'][0] = dict(id=file['id'], label=file['label'], kind='disabled',
+                                    enabled=False, reason='Primary placeholder color test', command='', children=[])
+        return json.dumps(value, ensure_ascii=False)
+
+    return patch.object(runtime, 'snapshot', disabled_file)
+
+
+def primary_titles(catalog, center, scale, measure):
+    """Input for the default full-size Space rows; measure includes each icon.
+
+    Use all four public rows and the preserved central controls to find which
+    band sets the width. The common row alone need not be the widest anymore.
+    """
+    groups = {n['id']: [item['label'] for item in n['children']] for n in catalog}
+    modeling = groups['modeling']
+    split = (len(modeling) + 1) // 2
+    rows = (groups['common'], groups['pane'], modeling[:split], modeling[split:])
+    left, middle, right = groups['center']
+    center_width = measure(middle) + 40 + 2 * (83.6 + 40 + max(measure(left), measure(right)))
+    factors = (.72, .92, .92, .64)
+    natural = [sum(measure(text) + 16 for text in row) + 5 * (len(row) - 1) for row in rows]
+    span = max((center_width + 10) / .92, *(n / f for n, f in zip(natural, factors)))
+    titles = {}
+    for row, factor, width, offset in zip(rows, factors, natural, (76, 38, -38, -76)):
+        extra = (span * factor - width) / len(row)
+        x = center[0] - span * factor * scale / 2
+        for label in row:
+            w = (measure(label) + 16 + extra) * scale
+            titles[label] = (x, center[1] + (offset - 15.5) * scale, w, 31 * scale)
+            x += w + 5 * scale
+    return titles
 
 
 def label_prefix_starts(columns, scale):

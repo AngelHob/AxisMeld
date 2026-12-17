@@ -108,7 +108,13 @@ def check_retention(shelf, tab):
         else:
             assert edit(action='delete') == ok
             assert edit(action='new', name=other) == ok
-        assert edit(action='restore') == cancelled
+        assert edit(action='restore', expected='@UV') == cancelled
+        if action == 'edited':
+            assert edit(action='restore', expected='|') == ok
+            assert shelf.pages()[other] == ['|']
+            assert edit(action='remove', index=0, expected='|') == ok
+        else:
+            assert edit(action='restore') == cancelled
         assert drop(key='@UV') == ok
 
     assert page(tab=tab) == ok
