@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 编辑网格与密集选择集 · 2026-12-18
+
+[Selection 验收](compatibility/2026-12-18-selection-acceptance.md)记录[编辑网格复制](development/2026-12-18-duplicate-command.md)、[组件识别](development/2026-12-18-edit-duplicate.md)、[集合页撤销](development/2026-12-18-set-focus.md)、[稀疏复制](development/2026-12-18-sparse-duplicate.md)、[密集快照](development/2026-12-18-compact-snapshot.md)与[集合写入复核](development/2026-12-18-set-publication.md)。按 M3-07、PR-04、PR-05、PR-08、PR-09、RET-17、MB-21 接续验收。下一步对照 Maya 保存的面书签，在独立工程中核验回写、视窗内过滤、拾取及多窗编辑。当前预览包仅支持对象书签。
+
 ## 复制、原生实例与外部引用 · 2026-12-18
 
 [Assembly 验收](compatibility/2026-12-18-assembly-acceptance.md)覆盖[复制身份](development/2026-12-18-duplicate-identity.md)、[多切割接点](development/2026-12-18-junctions.md)、[实例导入](development/2026-12-18-mesh-instances.md)与[共享网格回写](development/2026-12-18-instance-patch.md)、[外部依赖](development/2026-12-18-reference-protection.md)和[Max 整场景引用预览](development/2026-12-18-max-xref-view.md)。以 M3-07、MB-21、BAR-12、PR-09 接续验收。下一步优先对照编辑网格内复制时的成员追踪，核验混合拓扑、重复操作、插件兼容及大场景成本。保持本地独立工程、原件与发布文件分离。
@@ -32,7 +36,7 @@
 
 ## 当前进度与开发顺序 · 2026-12-18
 
-[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-assembly-preview) · [源码 264ed6813a1](https://github.com/AngelHob/AxisMeld/commit/264ed6813a12151fc3ff8fd1855118c77b3b1bae) · [开发者上手](../CONTRIBUTING.md)
+[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-selection-preview) · [源码 1842dd792f3](https://github.com/AngelHob/AxisMeld/commit/1842dd792f393fab45f0528762fa4c67974da763) · [开发者上手](../CONTRIBUTING.md)
 
 [原生直传和回写](development/2026-12-17-direct-scenes.md)覆盖 .max、.ma、.mb 独立工程，FBX 保留备用。视窗更新包括[底部读数](development/2026-12-17-viewport-feedback.md)、[单列工具箱](development/2026-12-17-single-toolbox.md)和[抬头显示](development/2026-12-17-hud.md)。后续优先验证带外部引用、骨骼和实例的复杂场景，继续缩短大网格交换耗时，分项检查插件着色与动画求值结果。
 
