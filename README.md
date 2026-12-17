@@ -10,13 +10,33 @@ AxisMeld 官方版本永久免费，不销售软件，不设置付费功能，�
 
 AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、赞助或官方背书关系。Blender、Autodesk 和 Maya 等名称仅用于事实性说明软件基础及兼容目标。
 
-## 当前版本与开发入口 · 2026-12-16
+## 当前版本与开发入口 · 2026-12-17
 
 **[从现有代码继续开发](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/CONTRIBUTING.md)** · [最新开发分支](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a) · [进度、可领取任务与验收标准](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/ROADMAP.md) · [六个专业的分工](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-15-team-modules.md)
 
 当前开发在 `axismeld/phase-2a`。请从该分支新建自己的工作分支，提交合并请求时也选择它作为目标。**当前页面位于默认分支 `axismeld/integration`，这里的代码早于 Controls。请从上方链接进入开发分支。** 普通 Python 3.11+ 即可在开发分支根目录运行 `python -B tools/axismeld/quickcheck.py`，先检查菜单分发、模块注册、工具架、场景交换边界、键位及测试目录。拉取和编译步骤见[开发者指南](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/CONTRIBUTING.md)。
 
-### Windows x64 预览 · Endurance
+## Studio · Windows x64 生产试用
+
+[安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.17-studio-preview/AxisMeld-2026.12.17-Studio-Setup.exe) · [便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.17-studio-preview/AxisMeld-2026.12.17-studio-preview-windows-x64.zip) · [发布页与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-studio-preview) · [对应源码](https://github.com/AngelHob/AxisMeld/commit/4b59bbc1b1fd0e620770ec3b10ee537b99320d4a) · [验收记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-17-studio-acceptance.md)
+
+**安装与升级**　基于 Blender 5.4 Alpha，未签名。请先核对校验值，用工程副本试用。安装器默认使用 `%LOCALAPPDATA%\AxisMeld`，记住自选路径。升级前关闭程序。旧版可手工选择原目录。Windows 应用列表可卸载，保留个人文件。便携版解压到空目录运行 `AxisMeld.exe`。[安装说明](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-17-windows-upgrade.md) · [此前长测中断记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-endurance-risk.md)
+
+- **渲染器**　帮助左侧显示当前引擎。点击菜单第一行“使用渲染器”切换引擎，F6 渲染菜单提供同一列表。接下来是当前帧、动画、查看结果、设置，再按场景导出、灯光、着色器、体积、实用工具排列。
+- **建模**　多切割预览边和落点，切换工具提交已放置的切口。右键菜单划过 UV 后可直接回划到物体模式。工具架分隔线支持右键移除。
+- **帮助**　在网格编辑模式搜索 `mesh.subdivide` 可找细分操作。反馈打开公开 GitHub Issue 编辑器。粘贴图片时即会上传，请勿粘贴私密内容。
+- **制作流程**　含剪辑工作区恢复、分量关键帧、分数帧率交换和特殊路径贴图修复。可从[自制示例](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a/tools/axismeld/examples/tide07)生成工程并独立验证。
+
+<details>
+<summary>Studio 下载和解包后的 SHA-256</summary>
+
+- `AxisMeld-2026.12.17-Studio-Setup.exe`　`82191a7b0195a92e997ed819f7147a16fdc44cf25da9e4eba05e67b23adf2b74`
+- `AxisMeld-2026.12.17-studio-preview-windows-x64.zip`　`67ed0a339d03d89f84f8c1b306cfacebd66077a1838e61b7ffcf3b6f2b077203`
+- `AxisMeld.exe`　`ef1ba69278dae153d2c5de08c5a5500a3ace8212a58284a9bbb51b3e8db1be46`
+
+</details>
+
+### 上一版 · Endurance
 
 **试用提醒**　一次并行图形测试期间 Windows 超时重启，原因尚未确定。随后两次独立的一小时复测通过。请先用完整的工程副本验证。[长测中断与复验边界](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-endurance-risk.md)
 
