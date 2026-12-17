@@ -15,7 +15,7 @@ from .tool_hotbox import TOOL_ROOTS
 from .modeling_registry import SPECS
 from .viewport_actions import COMMANDS as PANEL_ACTIONS
 from .viewport_hud import COMMANDS as HUD_COMMANDS
-from .modeling_common import ISOLATE_ACTIONS, ISOLATE_REASON, VIEWPORT_FILTERS, FILTER_REASON
+from .modeling_common import ISOLATE_ACTIONS, ISOLATE_REASON, ISOLATE_VIEW_REASON, VIEWPORT_FILTERS, FILTER_REASON
 
 
 # Reviewed explicitly; dictionary order is never a choice among different actions.
@@ -74,7 +74,7 @@ PATH_BINDINGS = {
     **{('common.display', ('Display', 'Heads Up Display', label)): (key, reason)
        for key, (label, _, reason) in HUD_COMMANDS.items()},
     ('pane.show', ('Show', 'Isolate Select', 'View Selected')):
-        ('display.isolate', 'Blender Local View isolation, not a saved Maya isolate-set network.'),
+        ('display.isolate', ISOLATE_VIEW_REASON),
     **{('pane.show', ('Show', 'Isolate Select', label)): (command, ISOLATE_REASON)
        for command, label in ISOLATE_ACTIONS.values()},
     **{('pane.show', ('Show', 'Viewport', label) if attribute else ('Show', label)):

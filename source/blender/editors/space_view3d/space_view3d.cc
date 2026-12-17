@@ -48,6 +48,7 @@
 #include "BKE_viewer_path.hh"
 
 #include "ED_asset_shelf.hh"
+#include "ED_axismeld_layout.hh"
 #include "ED_geometry.hh"
 #include "ED_info.hh"
 #include "ED_object.hh"
@@ -300,6 +301,9 @@ static void view3d_exit(wmWindowManager * /*wm*/, ScrArea *area)
   BLI_assert(area->spacetype == SPACE_VIEW3D);
   View3D *v3d = area->spacedata.first_as<View3D>();
   ED_view3d_local_stats_free(v3d);
+  if (v3d->localvd) {
+    ED_axismeld_isolate_session_reset(v3d);
+  }
 }
 
 static SpaceLink *view3d_duplicate(SpaceLink *sl)
@@ -1534,8 +1538,33 @@ static void space_view3d_listener(const wmSpaceTypeListenerParams *params)
 
   /* context changes */
   switch (wmn->category) {
+    case NC_WINDOW:
+      /* Window.scene can change without a selection notifier. */
+      ED_axismeld_isolate_tag(v3d, area, false);
+      break;
+    case NC_SCREEN:
+      if (wmn->data == ND_LAYER) {
+        ED_axismeld_isolate_tag(v3d, area, false);
+      }
+      break;
+    case NC_WM:
+      if (wmn->data == ND_UNDO && v3d->localvd) {
+        ED_axismeld_isolate_session_reset(v3d);
+      }
+      break;
     case NC_SCENE:
       switch (wmn->data) {
+        case ND_OB_SELECT:
+        case ND_OB_ACTIVE:
+          if (!wmn->reference || wmn->reference == params->scene) {
+            ED_axismeld_isolate_tag(v3d, area, true);
+          }
+          break;
+        case ND_SCENEBROWSE:
+        case ND_LAYER:
+        case ND_MODE:
+          ED_axismeld_isolate_tag(v3d, area, false);
+          break;
         case ND_WORLD: {
           const bool use_scene_world = V3D_USES_SCENE_WORLD(v3d);
           if (v3d->flag2 & V3D_HIDE_OVERLAYS || use_scene_world) {
@@ -1571,8 +1600,13 @@ static void space_view3d_refresh(const bContext *C, ScrArea *area)
 {
   View3D *v3d = area->spacedata.first_as<View3D>();
   ED_view3d_local_stats_free(v3d);
+  ED_axismeld_isolate_refresh(C, v3d, false);
 
-  if (v3d->localvd && v3d->localvd->runtime.flag & V3D_RUNTIME_LOCAL_MAYBE_EMPTY) {
+  /* Empty selection is a valid live local view, even after removing the last object. */
+  if (ED_axismeld_isolate_auto_selected_get(v3d)) {
+    v3d->localvd->runtime.flag &= ~V3D_RUNTIME_LOCAL_MAYBE_EMPTY;
+  }
+  else if (v3d->localvd && (v3d->localvd->runtime.flag & V3D_RUNTIME_LOCAL_MAYBE_EMPTY)) {
     ED_localview_exit_if_empty(CTX_data_ensure_evaluated_depsgraph(C),
                                CTX_data_scene(C),
                                CTX_data_view_layer(C),
@@ -1670,6 +1704,9 @@ static void view3d_space_blend_read_data(BlendDataReader *reader, SpaceLink *sl)
     BKE_annotations_blend_read_data(reader, v3d->gpd);
   }
   BLO_read_struct(reader, RegionView3D, &v3d->localvd);
+  if (v3d->localvd) {
+    ED_axismeld_isolate_session_reset(v3d);
+  }
 
   /* render can be quite heavy, set to solid on load */
   if (v3d->shading.type == OB_RENDER) {

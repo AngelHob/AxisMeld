@@ -87,6 +87,7 @@
 #endif
 
 #include "ED_anim_api.hh"
+#include "ED_axismeld_layout.hh"
 #include "ED_fileselect.hh"
 #include "ED_render.hh"
 #include "ED_scene.hh"
@@ -3538,6 +3539,29 @@ Scene *WM_window_get_active_scene(const wmWindow *win)
   return win->scene;
 }
 
+/* The screen notifier for Window.view_layer can be filtered by its owner ID.
+ * Invalidate pending UI choices at the switch, even if the user switches straight
+ * back before the next redraw. No changes to the view layer or its object bits. */
+static void axismeld_window_invalidate_isolation(const wmWindow &win)
+{
+  if (!win.workspace_hook) {
+    return;
+  }
+  bScreen *screen = WM_window_get_active_screen(&win);
+  if (!screen) {
+    return;
+  }
+  for (ScrArea &area : screen->areabase) {
+    if (area.spacetype == SPACE_VIEW3D) {
+      View3D *view = area.spacedata.first_as<View3D>();
+      if (view && ED_axismeld_isolate_session_get(view)) {
+        ED_axismeld_isolate_session_reset(view);
+        ED_area_tag_redraw(&area);
+      }
+    }
+  }
+}
+
 void WM_window_set_active_scene(Main *bmain, bContext *C, wmWindow *win, Scene *scene)
 {
   wmWindowManager *wm = CTX_wm_manager(C);
@@ -3546,12 +3570,14 @@ void WM_window_set_active_scene(Main *bmain, bContext *C, wmWindow *win, Scene *
 
   /* Set scene in parent and its child windows. */
   if (win_parent->scene != scene) {
+    axismeld_window_invalidate_isolation(*win_parent);
     ED_screen_scene_change(C, win_parent, scene, true);
     changed = true;
   }
 
   for (wmWindow &win_child : wm->windows) {
     if (win_child.parent == win_parent && win_child.scene != scene) {
+      axismeld_window_invalidate_isolation(win_child);
       ED_screen_scene_change(C, &win_child, scene, true);
       changed = true;
     }
@@ -3598,6 +3624,9 @@ void WM_window_set_active_view_layer(wmWindow *win, ViewLayer *view_layer)
   /* Set view layer in parent and child windows. */
   for (wmWindow &win_iter : wm->windows) {
     if ((&win_iter == win_parent) || (win_iter.parent == win_parent)) {
+      if (!STREQ(win_iter.view_layer_name, view_layer->name)) {
+        axismeld_window_invalidate_isolation(win_iter);
+      }
       STRNCPY_UTF8(win_iter.view_layer_name, view_layer->name);
       bScreen *screen = BKE_workspace_active_screen_get(win_iter.workspace_hook);
       ED_render_view_layer_changed(bmain, screen);
@@ -3612,6 +3641,7 @@ void WM_window_ensure_active_view_layer(wmWindow *win)
 
   if (scene && BKE_view_layer_find(scene, win->view_layer_name) == nullptr) {
     ViewLayer *view_layer = BKE_view_layer_default_view(scene);
+    axismeld_window_invalidate_isolation(*win);
     STRNCPY_UTF8(win->view_layer_name, view_layer->name);
   }
 }

@@ -2324,7 +2324,7 @@
       ],
       "reference_comparison": "same_event_definition",
       "interaction": "PRESS dispatches declared command; result/poll/Undo remain native or adapted; see M3 and input acceptance.",
-      "difference": "Blender Local View isolation, not a saved Maya isolate-set network.",
+      "difference": "Toggle isolation in this viewport. To save the group with the scene, choose Bookmark Current Objects.",
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     },
     {

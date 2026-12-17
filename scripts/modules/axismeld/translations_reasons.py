@@ -17,7 +17,7 @@ ZH_HANS = {
  'Show proportional editing and radius for object or edit mode.': '显示物体模式或编辑模式下的衰减编辑状态和半径。',
  'Show the symmetry axes of the active mesh.': '显示当前活动网格启用的对称轴。',
  'Show the renderer used by the current viewport shading mode.': '显示当前视窗着色模式所用的渲染器。',
- 'Save the isolated objects from this viewport in an editable scene.': '在可编辑场景中保存当前视窗的独立显示对象。',
+ 'Save the isolated objects from this viewport in an editable scene.': '将当前视窗的独立显示对象保存为场景书签。',
  'Save a new combination of visible object types in this viewport.': '将当前视窗可见的对象类型另存为新组合。',
  'Restore the last named preset after changing visible object types.': '更改可见对象类型后，恢复上次应用的命名预设。',
  'Select a named viewport preset to delete it with confirmation.': '选择已命名的视口预设，确认后删除。',
@@ -198,7 +198,10 @@ ZH_HANS = {
  'Blender Laplacian Smooth Vertices; native topology and parameters, without Maya construction history.': 'Blender '
                                                                                                           '拉普拉斯平滑顶点；使用原生拓扑与参数，不包含 '
                                                                                                           'Maya 构建历史。',
- 'Blender Local View isolation, not a saved Maya isolate-set network.': '使用 Blender 局部视图隔离，不建立已保存的 Maya 隔离集网络。',
+ 'Toggle isolation in this viewport. To save the group with the scene, choose Bookmark Current Objects.':
+     '切换当前视窗的独立显示。要把这组对象随场景保存，请选择“为当前对象建立书签”。',
+ 'Requires Isolate Select in Object Mode. Auto Load Selected Objects takes priority.':
+     '请先在物体模式下启用独立显示。自动加载选定对象优先。',
  'Blender Make Edge / Face; native topology and parameters, without Maya construction history.': 'Blender '
                                                                                                  '创建边/面；使用原生拓扑与参数，不包含 '
                                                                                                  'Maya 构建历史。',

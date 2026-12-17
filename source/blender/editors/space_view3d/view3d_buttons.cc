@@ -7,7 +7,10 @@
  */
 
 #include <algorithm>
+#include <atomic>
 #include <cfloat>
+#include <climits>
+#include <cstdint>
 #include <cmath>
 #include <cstring>
 #include <optional>
@@ -16,12 +19,14 @@
 #include "DNA_armature_types.h"
 #include "DNA_curve_types.h"
 #include "DNA_lattice_types.h"
+#include "DNA_layer_types.h"
 #include "DNA_mesh_types.h"
 #include "DNA_meshdata_types.h"
 #include "DNA_meta_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
+#include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
 #include "DNA_workspace_types.h"
 
@@ -52,6 +57,7 @@
 #include "BKE_customdata.hh"
 #include "BKE_deform.hh"
 #include "BKE_editmesh.hh"
+#include "BKE_global.hh"
 #include "BKE_idprop.hh"
 #include "BKE_layer.hh"
 #include "BKE_library.hh"
@@ -74,6 +80,7 @@
 #include "ED_axismeld_layout.hh"
 #include "ED_curves.hh"
 #include "ED_grease_pencil.hh"
+#include "ED_info.hh"
 #include "ED_mesh.hh"
 #include "ED_object.hh"
 #include "ED_object_vgroup.hh"
@@ -193,10 +200,26 @@ struct TransformCoordsOrig {
 
 static constexpr int dock_attribute_default_width = 481;
 
+/* Do not retain RNA, Object or Base references past a notification. */
+struct AxisMeldIsolation {
+  int session = 0;
+  bool selected = false;
+  int new_override = 0;
+  int request_selected = 0;
+  int request_new = 0;
+  bool dirty = false;
+  int window_id = 0;
+  unsigned int screen_uid = 0;
+  unsigned int scene_uid = 0;
+  uintptr_t area_key = 0;
+  uintptr_t layer_key = 0;
+};
+
 struct TransformProperties {
   /* This is per-SpaceView3D runtime storage, cleared on file load and area duplication. */
   axismeld::ToolSidebarState tool_sidebar;
   axismeld::ViewToolbarState toolbar;
+  AxisMeldIsolation isolation;
   int hud_readouts = 0;
   int dock_regular_width = 0;
   int dock_attribute_width = dock_attribute_default_width;
@@ -637,15 +660,270 @@ static void dock_page_observe(TransformProperties *state, wmWindow *window, cons
   }
 }
 
-static bool axismeld_dock_workspace(const bContext *C)
+static bool axismeld_workspace_tagged(const WorkSpace *workspace)
 {
-  const WorkSpace *workspace = CTX_wm_workspace(C);
   if (!workspace) {
     return false;
   }
   const IDProperty *tag = IDP_GetPropertyFromGroup_null(workspace->id.properties,
                                                        "axismeld_maya_layout");
   return tag && tag->type == IDP_INT && IDP_int_get(tag) == 1;
+}
+
+static bool axismeld_dock_workspace(const bContext *C)
+{
+  return axismeld_workspace_tagged(CTX_wm_workspace(C));
+}
+
+static bool axismeld_isolate_window(const wmWindow *win, const bScreen *screen)
+{
+  const bool maya = G.factory_startup ? STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") :
+                                        !(U.flag & USER_AXISMELD_BLENDER_UI);
+  if (!maya || !win || !win->winid || !win->workspace_hook || !screen || screen->temp ||
+      WM_window_get_active_screen(win) != screen)
+  {
+    return false;
+  }
+  const WorkSpace *workspace = WM_window_get_active_workspace(win);
+  return axismeld_workspace_tagged(workspace) &&
+         (!win->parent || WM_window_get_active_workspace(win->parent) == workspace);
+}
+
+static bool axismeld_isolate_source(const AxisMeldIsolation &state,
+                                    const wmWindow *win,
+                                    const bScreen *screen,
+                                    const Scene *scene,
+                                    const ViewLayer *layer,
+                                    const ScrArea *area)
+{
+  return state.window_id == win->winid && state.screen_uid == screen->id.session_uid &&
+         state.scene_uid == scene->id.session_uid &&
+         state.area_key == reinterpret_cast<uintptr_t>(area) &&
+         state.layer_key == reinterpret_cast<uintptr_t>(layer);
+}
+
+static int axismeld_isolate_next_session()
+{
+  /* A local view bit and a freed localvd address can both be reused immediately. */
+  static std::atomic<unsigned int> sequence{0};
+  return 1 + int(sequence.fetch_add(1, std::memory_order_relaxed) % INT_MAX);
+}
+
+int ED_axismeld_isolate_session_get(const View3D *view)
+{
+  const auto *props = static_cast<const TransformProperties *>(view->runtime.properties_storage);
+  return view->localvd && props ? props->isolation.session : 0;
+}
+
+void ED_axismeld_isolate_session_reset(View3D *view)
+{
+  if (!view->localvd) {
+    if (auto *props = static_cast<TransformProperties *>(view->runtime.properties_storage)) {
+      props->isolation = {};
+    }
+    return;
+  }
+  auto &state = v3d_transform_props_ensure(view)->isolation;
+  state = {};
+  state.session = axismeld_isolate_next_session();
+}
+
+bool ED_axismeld_isolate_auto_selected_get(const View3D *view)
+{
+  const auto *props = static_cast<const TransformProperties *>(view->runtime.properties_storage);
+  return view->localvd && props && props->isolation.selected;
+}
+
+void ED_axismeld_isolate_auto_selected_set(View3D *view, const bool value)
+{
+  /* The setter alone has no context. Commit only in the matching RNA update. */
+  if (view->localvd) {
+    auto &state = v3d_transform_props_ensure(view)->isolation;
+    state.request_new = 0;
+    state.request_selected = value == state.selected ? 0 : (value ? 1 : -1);
+  }
+}
+
+static int axismeld_isolate_new_override(const View3D *view)
+{
+  const auto *props = static_cast<const TransformProperties *>(view->runtime.properties_storage);
+  return view->localvd && props ? props->isolation.new_override : 0;
+}
+
+int ED_axismeld_isolate_new_override_get(const View3D *view,
+                                         const bScreen *screen,
+                                         const wmWindow *win)
+{
+  const int value = axismeld_isolate_new_override(view);
+  if (!value || !view->local_view_uid || !axismeld_isolate_window(win, screen)) {
+    return 0;
+  }
+  /* A read between a window switch and the next refresh must not inherit the old
+   * layer. WM_window_get_active_view_layer can repair a missing layer on lookup. */
+  const Scene *scene = WM_window_get_active_scene(win);
+  const ViewLayer *layer = scene ? BKE_view_layer_find(scene, win->view_layer_name) : nullptr;
+  const ScrArea *area = ED_screen_area_find_with_spacedata(
+      screen, reinterpret_cast<const SpaceLink *>(view), true);
+  const auto *props = static_cast<const TransformProperties *>(view->runtime.properties_storage);
+  if (!layer || !area || !BKE_view_layer_is_synced(*layer) ||
+      !axismeld_isolate_source(props->isolation, win, screen, scene, layer, area))
+  {
+    return 0;
+  }
+  const Object *active = BKE_view_layer_active_object_get(layer);
+  return (!active || active->mode == OB_MODE_OBJECT) ? value : 0;
+}
+
+void ED_axismeld_isolate_auto_new_set(View3D *view, const bool value)
+{
+  if (view->localvd) {
+    auto &state = v3d_transform_props_ensure(view)->isolation;
+    state.request_selected = 0;
+    state.request_new = value ? 1 : -1;
+  }
+}
+
+AxisMeldNewObjectMasks ED_axismeld_isolate_new_masks(const bContext *C)
+{
+  AxisMeldNewObjectMasks masks;
+  const wmWindowManager *wm = CTX_wm_manager(C);
+  Scene *scene = CTX_data_scene(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  if (!wm || !scene || !layer || CTX_data_mode_enum(C) != CTX_MODE_OBJECT) {
+    return masks;
+  }
+  for (const wmWindow &win : wm->windows) {
+    if (!win.workspace_hook || WM_window_get_active_scene(&win) != scene) {
+      continue;
+    }
+    const bScreen *screen = WM_window_get_active_screen(&win);
+    if (!screen) {
+      continue;
+    }
+    for (ScrArea &area : screen->areabase) {
+      if (area.spacetype != SPACE_VIEW3D) {
+        continue;
+      }
+      View3D *view = area.spacedata.first_as<View3D>();
+      if (!view || !view->localvd) {
+        continue;
+      }
+      const int override_value = axismeld_isolate_new_override(view);
+      if (!override_value) {
+        continue;
+      }
+      const auto &state = v3d_transform_props_ensure(view)->isolation;
+      ViewLayer *target = BKE_view_layer_find(scene, win.view_layer_name);
+      if (!target || !view->local_view_uid || !axismeld_isolate_window(&win, screen) ||
+          !axismeld_isolate_source(state, &win, screen, scene, target, &area))
+      {
+        ED_axismeld_isolate_session_reset(view);
+        continue;
+      }
+      /* Other layers have their own bases. Selection following wins over either preference. */
+      if (target != layer || state.selected) {
+        continue;
+      }
+      if (override_value > 0) {
+        masks.include |= view->local_view_uid;
+      }
+      else {
+        masks.exclude |= view->local_view_uid;
+      }
+    }
+  }
+  return masks;
+}
+
+void ED_axismeld_isolate_tag(View3D *view, ScrArea *area, const bool selection)
+{
+  if (ED_axismeld_isolate_auto_selected_get(view)) {
+    v3d_transform_props_ensure(view)->isolation.dirty |= selection;
+    ED_area_tag_refresh(area);
+  }
+  else if (!selection && axismeld_isolate_new_override(view)) {
+    ED_area_tag_refresh(area);
+  }
+}
+
+void ED_axismeld_isolate_refresh(const bContext *C, View3D *view, const bool activate)
+{
+  auto *props = static_cast<TransformProperties *>(view->runtime.properties_storage);
+  if (!view->localvd || !props) {
+    return;
+  }
+  AxisMeldIsolation &state = props->isolation;
+  if (activate ? !(state.request_selected || state.request_new) : !state.window_id) {
+    return;
+  }
+  const wmWindow *win = CTX_wm_window(C);
+  const bScreen *screen = CTX_wm_screen(C);
+  ScrArea *area = CTX_wm_area(C);
+  Scene *scene = CTX_data_scene(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  if (!axismeld_isolate_window(win, screen) || !area || !scene || !layer ||
+      !view->local_view_uid || CTX_wm_view3d(C) != view ||
+      WM_window_get_active_workspace(win) != CTX_wm_workspace(C) ||
+      ED_screen_area_find_with_spacedata(screen, reinterpret_cast<SpaceLink *>(view), true) != area ||
+      WM_window_get_active_scene(win) != scene || WM_window_get_active_view_layer(win) != layer)
+  {
+    ED_axismeld_isolate_session_reset(view);
+    return;
+  }
+  if (activate && !state.window_id) {
+    state.window_id = win->winid;
+    state.screen_uid = screen->id.session_uid;
+    state.scene_uid = scene->id.session_uid;
+    state.area_key = reinterpret_cast<uintptr_t>(area);
+    state.layer_key = reinterpret_cast<uintptr_t>(layer);
+  }
+  if (!axismeld_isolate_source(state, win, screen, scene, layer, area) ||
+      !BKE_view_layer_synced_ensure(*CTX_data_main(C), scene, layer) ||
+      CTX_data_mode_enum(C) != CTX_MODE_OBJECT)
+  {
+    ED_axismeld_isolate_session_reset(view);
+    return;
+  }
+  if (activate) {
+    if (state.request_new) {
+      /* This preference changes future additions only. Keep the session that protects
+       * checked bookmarks and their original manual set. Deferred additions separately
+       * validate the current policy. A newly duplicated view may have no session yet. */
+      if (!state.session) {
+        state.session = axismeld_isolate_next_session();
+      }
+      state.new_override = state.request_new;
+      state.request_new = 0;
+      return; /* Never change existing members or a pending selection refresh. */
+    }
+    const bool follow = state.request_selected > 0;
+    state.request_selected = 0;
+    if (follow == state.selected) {
+      return;
+    }
+    state.session = axismeld_isolate_next_session();
+    state.selected = follow;
+    state.dirty = follow;
+    if (!follow && !state.new_override) {
+      state.window_id = 0;
+    }
+  }
+  if (!state.selected || !state.dirty) {
+    return;
+  }
+  state.dirty = false;
+  bool changed = false;
+  for (Base &base : *BKE_view_layer_object_bases_get(layer)) {
+    /* BASE_SELECTED(view, ...) filters out Outliner selections outside Local View. */
+    const ushort before = base.local_view_bits;
+    SET_FLAG_FROM_TEST(base.local_view_bits, (base.flag & BASE_SELECTED) != 0, view->local_view_uid);
+    changed |= base.local_view_bits != before;
+  }
+  if (changed) {
+    ED_view3d_local_stats_free(view);
+    DEG_id_tag_update(&scene->id, ID_RECALC_BASE_FLAGS);
+    ED_area_tag_redraw(area);
+  }
 }
 
 void axismeld_toolbar_default(const bContext *C, ARegion *region)

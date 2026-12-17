@@ -2,6 +2,8 @@
 
 ## 2026-12-18 · Isolation
 
+见[双视窗交互](docs/development/2026-12-18-isolate-interaction.md)和[新对象边界](docs/development/2026-12-18-isolate-new-objects.md)。勾选仅属于当前会话。切换加载新对象不清空已有勾选。选择跟随会改变显示，有更高优先级。严禁按全场景 UID 差集识别新建。复制后等待父子重映射和母宏提交。
+
 按[独立显示与 Maya 原生副本验收](docs/compatibility/2026-12-18-isolation-acceptance.md)复跑。独立显示的视窗开关、场景对象组、相机书签与快速选择集分别处理。Maya 副本回写保留标准面板和时间线数据，禁止执行场景脚本或替用户接受安全校验。旧来源、同名冲突、标签被换、缺员和多批次按完整集合判断。先核对已有结果，图形与 Maya 进程串行，BAR-10 和 BAR-12 保留原编号及人工状态。
 
 ## 2026-12-17 · Relations

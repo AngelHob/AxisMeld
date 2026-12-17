@@ -30,6 +30,8 @@
 #include "DNA_scene_types.h"
 #include "DNA_speaker_types.h"
 #include "DNA_vfont_types.h"
+#include "DNA_view3d_types.h"
+#include "DNA_windowmanager_types.h"
 
 #include "BLI_array_utils.hh"
 #include "BLI_bounds.hh"
@@ -41,6 +43,7 @@
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector_types.hh"
 #include "BLI_rand.hh"
+#include "BLI_set.hh"
 #include "BLI_string.hh"
 #include "BLI_string_utf8.hh"
 #include "BLI_utildefines.hh"
@@ -120,10 +123,12 @@
 #include "ED_armature.hh"
 #include "ED_asset.hh"
 #include "ED_asset_menu_utils.hh"
+#include "ED_axismeld_layout.hh"
 #include "ED_curve.hh"
 #include "ED_curves.hh"
 #include "ED_gpencil_legacy.hh"
 #include "ED_grease_pencil.hh"
+#include "ED_info.hh"
 #include "ED_mball.hh"
 #include "ED_mesh.hh"
 #include "ED_node.hh"
@@ -637,6 +642,7 @@ Object *add_type_with_obdata(bContext *C,
   Scene *scene = CTX_data_scene(C);
   ViewLayer *view_layer = CTX_data_view_layer(C);
 
+  const bool object_mode_add = !enter_editmode && CTX_data_mode_enum(C) == CTX_MODE_OBJECT;
   /* Ensure we leave edit-mode for all objects (NOOP outside of edit-mode). */
   editmode_exit_multi_ex(bmain, scene, view_layer, EM_FREEDATA);
 
@@ -661,6 +667,10 @@ Object *add_type_with_obdata(bContext *C,
   BLI_assert(ob_base_act != nullptr);
   if (ob_base_act != nullptr) {
     ob_base_act->local_view_bits = local_view_bits;
+    if (object_mode_add && ob_base_act->object == ob) {
+      const AxisMeldNewObjectMasks masks = ED_axismeld_isolate_new_masks(C);
+      ob_base_act->local_view_bits = (local_view_bits | masks.include) & ~masks.exclude;
+    }
     /* editor level activate, notifiers */
     base_activate(C, ob_base_act);
   }
@@ -5061,6 +5071,51 @@ Base *add_duplicate(
   return basen;
 }
 
+/* A translate step consumes the visible duplicates. Only a committed macro can
+ * exclude them in the originating panel. Never retain object or Base pointers. */
+struct AxisMeldDuplicateCommit {
+  int session;
+  Set<uint> uids;
+};
+
+static void axismeld_duplicate_complete(bContext *C, void *userdata, const bool finished)
+{
+  if (!finished || !C) {
+    return;
+  }
+  const auto &commit = *static_cast<const AxisMeldDuplicateCommit *>(userdata);
+  View3D *view = CTX_wm_view3d(C);
+  const wmWindow *win = CTX_wm_window(C);
+  Scene *scene = CTX_data_scene(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  if (!view || !win || !scene || !layer || !commit.session ||
+      ED_axismeld_isolate_session_get(view) != commit.session ||
+      ED_axismeld_isolate_auto_selected_get(view) ||
+      ED_axismeld_isolate_new_override_get(view, CTX_wm_screen(C), win) != -1 ||
+      WM_window_get_active_scene(win) != scene ||
+      BKE_view_layer_find(scene, win->view_layer_name) != layer ||
+      CTX_data_mode_enum(C) != CTX_MODE_OBJECT)
+  {
+    return;
+  }
+  /* One pass only for the explicit exclusion case. Validate the entire batch first. */
+  Vector<Base *> targets;
+  for (Base &base : *BKE_view_layer_object_bases_get(layer)) {
+    if (commit.uids.contains(base.object->id.session_uid)) {
+      targets.append(&base);
+    }
+  }
+  if (targets.size() != commit.uids.size()) {
+    return;
+  }
+  for (Base *base : targets) {
+    base->local_view_bits &= ~view->local_view_uid;
+  }
+  ED_view3d_local_stats_free(view);
+  DEG_id_tag_update(&scene->id, ID_RECALC_BASE_FLAGS);
+  ED_area_tag_redraw(CTX_wm_area(C));
+}
+
 /* contextual operator dupli */
 static wmOperatorStatus duplicate_exec(bContext *C, wmOperator *op)
 {
@@ -5140,6 +5195,49 @@ static wmOperatorStatus duplicate_exec(bContext *C, wmOperator *op)
 
   /* Note that this will also clear newid pointers and tags. */
   copy_object_set_idnew(C);
+
+  /* Remapping above depends on selected_editable_objects. Apply overrides only
+   * afterwards and only to bases proven to belong to this duplication batch. */
+  AxisMeldNewObjectMasks masks = ED_axismeld_isolate_new_masks(C);
+  View3D *source = CTX_wm_view3d(C);
+  if (op->opm && source && source->localvd && (masks.exclude & source->local_view_uid)) {
+    /* Unknown macros and operators already observed retain their original source bit. */
+    masks.exclude &= ~source->local_view_uid;
+    if (STREQ(op->opm->idname, "OBJECT_OT_duplicate_move") ||
+        STREQ(op->opm->idname, "OBJECT_OT_duplicate_move_linked"))
+    {
+      auto *commit = MEM_new<AxisMeldDuplicateCommit>(__func__);
+      commit->session = ED_axismeld_isolate_session_get(source);
+      for (const DuplicateObjectLink &link : object_base_links) {
+        if (link.object_new) {
+          commit->uids.add(link.object_new->id.session_uid);
+        }
+      }
+      if (commit->uids.is_empty() || commit->uids.contains(0u) ||
+          !WM_operator_completion_callback_set(
+              op->opm, axismeld_duplicate_complete, commit, [](void *data) {
+                MEM_delete(static_cast<AxisMeldDuplicateCommit *>(data));
+              }))
+      {
+        MEM_delete(commit);
+      }
+    }
+  }
+  if ((masks.include || masks.exclude) && BKE_view_layer_synced_ensure(*bmain, scene, view_layer)) {
+    bool changed = false;
+    for (const DuplicateObjectLink &link : object_base_links) {
+      if (link.object_new) {
+        if (Base *base = BKE_view_layer_base_find(view_layer, link.object_new)) {
+          const ushort before = base->local_view_bits;
+          base->local_view_bits = (before | masks.include) & ~masks.exclude;
+          changed |= base->local_view_bits != before;
+        }
+      }
+    }
+    if (changed) {
+      DEG_id_tag_update(&scene->id, ID_RECALC_BASE_FLAGS);
+    }
+  }
 
   ED_outliner_select_sync_from_object_tag(C);
 

@@ -23,6 +23,27 @@
 
 Maya 后台常规保存可把窗口生成的布局数据从 58,633 字节改写为 69 字节。关闭写入会移除整个配置，导出全部会增写来源路径。现在只在现有文件的临时副本保存期间保护标准本地配置。保存后和重开后核对布局、时间线、属性与节点身份。真实菜单工程经回写后，布局摘要均为 `412ac8603443f461c880c9bf4ed490b16857104a99b70a234232882e0c981d7c`，未新增 exportedFrom 路径。另建 25 fps 的带引用工程，播放范围 11–47，动画范围 5–63。在两种格式中分别改本地物体名，核对引用路径、命名空间、成员、关键帧、插值和配置节点，均通过。[Maya 配置保护](../development/2026-12-18-maya-preserve-panel.md)。
 
+## 双视窗操作
+
+- 物体模式开启独立显示以后，进入视窗“显示 → 隔离选择 → 书签”。勾选 AB 和 BC 时显示 A、B、C。取消 AB 会留下 B、C。最后一项也取消后回到勾选前的手动显示，允许为空。旧的脚本调用仍单独载入一组。删除重建、同名替代、跨视窗弹窗和外部改组均核对身份。[临时状态及生命周期](../development/2026-12-18-isolate-interaction.md)。
+- 在 AxisMeld 中用 Ctrl+1 或“查看选定对象”进入，默认加载后续新对象。可在一个面板关闭。再次开启不会补加之前创建的对象。标准新建、普通和关联复制、AxisMeld 原生直传使用[各自已确认的新增成员](../development/2026-12-18-isolate-new-objects.md)。复制移动中保留源面板可见，母操作提交后复核。Esc 可以只取消移动而留下已复制的对象。
+- “自动加载选定对象”默认关闭，开启后该面板跟随当前选择，清空选择后仍处于独立显示。它优先于新对象开关。关闭跟随后保留当前显示。自动选项、勾选和手动返回记录均不代替持久的书签。切层、重开、撤销或相应会话失效时不套用旧请求。
+- 原生界面、普通 Local View 和未接入的第三方新建路径沿用 Blender 的行为。通用追加、FBX、直接操作数据、占用母宏完成回调的插件，以及任意外部引用工程不在自动加载的已验证范围内。各视层的可见性、集合归属和全局选择保持原逻辑。
+
+### 真实窗口记录
+
+Windows 私有桌面运行，有事件模拟，未抢前台。证据路径以 viewport-20261218 为根。每行按当时的二进制分开计入。所有通过的窗口进程均得到正常退出标记。
+
+| 批次 | 覆盖 | 结果 |
+|---|---|---|
+| 502709e2a4，selected01、bookmarks01、lifecycle01 | 双面板点击、加选、清空，菜单复选、空组和脚本兼容，退出重进、改组、同名替身 | 14、22、15 个状态核对通过 |
+| ownership01 → ownership02、ownership03 | 初版切层后旧开关仍打开。在窗口切层和切场景时过期旧请求 | 03 在 ac33b2319f 上覆盖切层与切回、编辑模式往返、原生界面、撤销、重做 |
+| ac33b2319f，new01、macro01 | 同视层不同面板的独立偏好、手动增补、改名移动、重进，父子普通复制和关联复制 | 24 个可见性状态核对通过，移动确认与 Esc 后父子和共享关系正确 |
+| ac33b2319f，menus01、transfer01 | Ctrl+1 开关、热盒分发和普通菜单、英文和简体中文窗口截屏，同一个 .ma 两次真实导入 | 两处列表均显示 AB 和 BC 被勾选。第一次左侧保持 D，只有右侧新增 D.001。第二次左侧跟随选中 D.002，右侧保留两次导入 |
+| policy01 → policy02，81946eb2a7 | 旧版切换新对象选项会抹掉勾选。修正后保留已有显示会话，复制和直传仍复核选项 | AB、BC 切开关后均保持勾选，逐组取消恢复 D，开启跟随后改为 A。原生热盒解析测试通过 |
+
+输入审计覆盖 67 个有默认键的命令、69 个含别名绑定与 183 个受保护键表。变更说明保留旧目录全树校验，只允许指定行提示及已核准选项改变。人工界面、外部插件和跨物理屏幕测试仍按原编号单独记录。
+
 ## 复跑
 
 - [原生往返及成员身份](../development/2026-12-17-isolate-exchange.md)和[验证分工](../development/2026-12-17-focused-checks.md)。核对对应提交及实际加载脚本。图形进程与 Maya 进程串行，使用全新的空输出目录，不打开工作中的工程。
@@ -47,4 +68,18 @@ python -B tools/axismeld/quickcheck.py --only axismeld_maya_config_test axismeld
 
 ~~~powershell
 python -B tests/python/axismeld_isolate_checkpoint.py --created $env:AXISMELD_PANEL_SAMPLE --mayapy $maya --blender $exe --output "$out/checkpoint"
+~~~
+
+双视窗使用同一安装件和新的测试目录。输入直传测试前需已安装并授权 Maya 2026。其余用例可以单独运行。
+
+~~~powershell
+foreach ($case in 'bookmarks','selected','lifecycle','ownership','menus','policy') {
+    python -B tests/python/axismeld_isolate_interaction.py --case $case --blender $exe --output "$out/$case"
+    if ($LASTEXITCODE) { throw $case }
+}
+python -B tests/python/axismeld_isolate_new_objects.py --blender $exe --output "$out/new"
+if ($LASTEXITCODE) { throw 'new objects' }
+python -B tests/python/axismeld_isolate_duplicate_move.py --blender $exe --output "$out/duplicate"
+if ($LASTEXITCODE) { throw 'duplicate move' }
+python -B tests/python/axismeld_isolate_interaction.py --case transfer --blender $exe --mayapy $maya --output "$out/transfer"
 ~~~

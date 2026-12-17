@@ -84,6 +84,86 @@ class Consistency(unittest.TestCase):
         iso.edit(self.data, self.scene, 'CREATE', name='Test', members=members)
         return iso.bookmarks(self.scene)[0][0]
 
+    def test_toggle_union_and_manual_recovery(self):
+        self.view.members.clear()
+        self.view.evaluated.clear()
+        ab = self.save(self.a, self.b)
+        bc = iso.edit(self.data, self.scene, 'CREATE', name='Other', members=[self.b, self.c])
+        for key, ids, tags in ((ab, '12', {ab}), (bc, '123', {ab, bc}), (ab, '23', {bc}),
+                               (bc, '', set())):
+            iso.change(self.ctx, 'BOOKMARK', key, toggle=True)
+            self.assertEqual(self.view.members, {o for o in self.layer.objects if str(o.session_uid) in ids})
+            self.assertEqual(iso.checked(self.ctx), tags)
+        self.assertTrue(iso.has_previous(self.ctx))
+        iso.change(self.ctx, 'PREVIOUS')
+        self.assertEqual(self.view.members, {self.b, self.c})
+
+    def test_toggle_failure_keeps_prior_checks_and_manual_display(self):
+        group = self.save(self.b)
+        extra = iso.edit(self.data, self.scene, 'CREATE', name='More', members=[self.c])
+        iso.change(self.ctx, 'BOOKMARK', group, toggle=True)
+        self.view.writes.clear()
+        self.view.fail_after = {1}
+        with self.assertRaisesRegex(RuntimeError, 'after write'):
+            iso.change(self.ctx, 'BOOKMARK', extra, toggle=True)
+        self.assertEqual(self.view.members, {self.b})
+        self.assertEqual(iso.checked(self.ctx), {group})
+        iso.change(self.ctx, 'BOOKMARK', group, toggle=True)
+        self.assertEqual(self.view.members, {self.a})
+
+    def test_auto_disables_toggle_only_and_does_not_write_on_draw(self):
+        tag = self.save(self.b)
+        self.view.axismeld_isolate_auto_selected = True
+        self.assertEqual(iso.menu_state(self.ctx, iso.bookmarks(self.scene)), (frozenset(), {}))
+        with self.assertRaisesRegex(iso.IsolationError, 'AUTO'):
+            iso.change(self.ctx, 'BOOKMARK', tag, toggle=True)
+        self.assertFalse(self.view.writes)
+        self.view.axismeld_isolate_auto_selected = False
+        iso.change(self.ctx, 'BOOKMARK', tag)
+        self.assertEqual(self.view.members, {self.b})
+        self.assertFalse(iso.checked(self.ctx))
+
+    def import_layout(self):
+        self.ctx.mode = 'OBJECT'
+        self.ctx.window_manager = SimpleNamespace(windows=[self.win])
+        self.view.axismeld_isolate_session = 2
+        self.view.axismeld_isolate_new_override = -1
+        self.view.axismeld_isolate_auto_selected = False
+        area = Item(80)
+        area.type = 'VIEW_3D'
+        area.spaces = SimpleNamespace(active=self.view)
+        self.win.screen.areas = [area]
+
+    def test_creation_policy_only_touches_new_objects(self):
+        self.import_layout()
+        self.view.members.update((self.b, self.c))
+        targets = iso.import_targets(self.ctx)
+        iso.apply_import(self.ctx, targets, [self.c])
+        self.assertEqual(self.view.members, {self.a, self.b})
+        self.assertEqual(self.view.writes, [(self.c, False)])
+        self.view.writes.clear()
+        self.view.axismeld_isolate_new_override = 1
+        iso.apply_import(self.ctx, targets, [self.c])
+        self.assertEqual(self.view.writes, [])
+        iso.apply_import(self.ctx, iso.import_targets(self.ctx), [self.c])
+        self.assertEqual(self.view.writes, [(self.c, True)])
+
+    def test_file_read_invalidates_pending_view(self):
+        self.import_layout()
+        targets = iso.import_targets(self.ctx)
+        self.assertEqual(len(targets), 1)
+        for owner, key, wrong in ((self.win, 'view_layer', Item(800)),
+                                  (self.win, 'scene', Item(801)),
+                                  (self.view, 'axismeld_isolate_session', 8),
+                                  (self.view, 'axismeld_isolate_auto_selected', True),
+                                  (self.view, 'axismeld_isolate_new_override', 0),
+                                  (self.ctx, 'mode', 'EDIT_MESH')):
+            good = getattr(owner, key)
+            setattr(owner, key, wrong)
+            iso.apply_import(self.ctx, targets, [self.a])
+            setattr(owner, key, good)
+            self.assertFalse(self.view.writes, key)
+
     def test_window_mismatch(self):
         self.b.selected = True
         for key in ('scene', 'view_layer', 'screen'):

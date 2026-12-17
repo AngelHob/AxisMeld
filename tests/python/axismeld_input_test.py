@@ -76,7 +76,8 @@ class ProfilesTest(unittest.TestCase):
         from axismeld.viewport_hud import COMMANDS as HUD_COMMANDS
         self.assertEqual(set(COMMANDS) - set(bindings) - set(MODELING_SPECS), {
             *HUD_COMMANDS,
-            'display.isolation_bookmark', 'display.preset_save', 'display.preset_reset', 'display.preset_delete',
+            'display.isolation_bookmark', 'display.isolate_auto_new', 'display.isolate_auto_selected',
+            'display.preset_save', 'display.preset_reset', 'display.preset_delete',
             'file.open', 'file.save_as',
             'tool.object_mesh_poly_build', 'tool.object_mesh_loopcut', 'tool.object_mesh_knife',
             'tool.object_mesh_offset_loop', 'object.modeling_smooth', 'object.modeling_smooth_options',

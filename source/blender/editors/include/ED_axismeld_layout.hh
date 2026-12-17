@@ -5,7 +5,9 @@
 #pragma once
 
 namespace blender {
+struct bContext;
 struct bScreen;
+struct ScrArea;
 struct Scene;
 struct wmOperatorType;
 struct wmWindow;
@@ -23,6 +25,25 @@ enum AxisMeldHudReadout {
 };
 int ED_axismeld_hud_readouts_get(const View3D *view);
 void ED_axismeld_hud_readouts_set(View3D *view, int flags);
+
+/* Runtime only. Session zero means the viewport is outside Local View. */
+int ED_axismeld_isolate_session_get(const View3D *view);
+void ED_axismeld_isolate_session_reset(View3D *view);
+bool ED_axismeld_isolate_auto_selected_get(const View3D *view);
+void ED_axismeld_isolate_auto_selected_set(View3D *view, bool value);
+void ED_axismeld_isolate_auto_new_set(View3D *view, bool value);
+int ED_axismeld_isolate_new_override_get(const View3D *view,
+                                         const bScreen *screen,
+                                         const wmWindow *win);
+
+/* Resolve once per creation batch. Both masks are zero for untouched panels. */
+struct AxisMeldNewObjectMasks {
+  unsigned short include = 0;
+  unsigned short exclude = 0;
+};
+AxisMeldNewObjectMasks ED_axismeld_isolate_new_masks(const bContext *C);
+void ED_axismeld_isolate_tag(View3D *view, ScrArea *area, bool selection);
+void ED_axismeld_isolate_refresh(const bContext *C, View3D *view, bool activate);
 
 void ED_axismeld_sidebar_widths(const View3D *view, int &regular, int &attribute);
 void ED_axismeld_sidebar_restore(View3D *view, int regular, int attribute);

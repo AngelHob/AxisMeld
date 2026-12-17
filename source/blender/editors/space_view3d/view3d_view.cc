@@ -39,6 +39,7 @@
 
 #include "WM_api.hh"
 
+#include "ED_axismeld_layout.hh"
 #include "ED_info.hh"
 #include "ED_object.hh"
 #include "ED_screen.hh"
@@ -973,6 +974,7 @@ static bool view3d_localview_init(const Depsgraph *depsgraph,
   v3d->localvd = MEM_new<View3D>("localview");
   *v3d->localvd = dna::shallow_copy(*v3d);
   v3d->local_view_uid = local_view_bit;
+  ED_axismeld_isolate_session_reset(v3d);
 
   for (ARegion &region : area->regionbase) {
     if (region.regiontype == RGN_TYPE_WINDOW) {
@@ -1079,6 +1081,7 @@ static bool view3d_localview_exit(const Depsgraph *depsgraph,
 
   MEM_delete(v3d->localvd);
   v3d->localvd = nullptr;
+  ED_axismeld_isolate_session_reset(v3d);
   ED_view3d_local_stats_free(v3d);
 
   for (ARegion &region : area->regionbase) {
@@ -1178,6 +1181,14 @@ static wmOperatorStatus localview_exec(bContext *C, wmOperator *op)
                                     RNA_boolean_get(op->ptr, "allow_empty"),
                                     smooth_viewtx,
                                     op->reports);
+    /* AxisMeld's View Selected (including Ctrl+1) keeps the current framing
+     * and allows an empty panel. Ordinary Local View keeps Blender's defaults. */
+    if (changed && !frame_selected && RNA_boolean_get(op->ptr, "allow_empty") &&
+        CTX_data_mode_enum(C) == CTX_MODE_OBJECT)
+    {
+      ED_axismeld_isolate_auto_new_set(v3d, true);
+      ED_axismeld_isolate_refresh(C, v3d, true);
+    }
   }
 
   if (changed) {

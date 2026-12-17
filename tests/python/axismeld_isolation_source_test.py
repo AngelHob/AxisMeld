@@ -147,12 +147,19 @@ class IsolationSource(unittest.TestCase):
         self.iso.edit(self.data, self.a, 'UPDATE', token=TOKEN)
         self.assert_stale(self.edit, self.recall)
 
+    def test_reused_local_view_and_undo(self):
+        # Object addresses and local bits may be reused after a rapid local-view toggle.
+        with patch.object(self.c.space_data, 'axismeld_isolate_session', 17, create=True):
+            self.assert_stale(self.edit, self.recall)
+        self.ui._reset_checks(self.a)
+        self.assert_stale(self.edit, self.recall)
+
     def test_same_panel_and_unrelated_row(self):
         self.c.region = Item()
         self.iso.edit(self.data, self.a, 'RENAME', token=OTHER, name='different')
         with patch.object(self.iso, 'change', return_value=0) as change:
             self.assertEqual(self.recall.execute(self.c), {'FINISHED'})
-            change.assert_called_once_with(self.c, 'BOOKMARK', TOKEN)
+            change.assert_called_once_with(self.c, 'BOOKMARK', TOKEN, toggle=True, proof=self.recall.proof)
         self.assertEqual(self.edit.invoke(self.c, None), {'RUNNING_MODAL'})
         self.assertEqual(self.edit.name, '书签:A')
         self.edit.name = 'new'
@@ -191,6 +198,8 @@ class IsolationSource(unittest.TestCase):
         layout = Layout(self.ui)
         draw(NS(layout=layout), self.c)
         self.assertEqual(layout.buttons[0].source, self.recall.source)
+        self.assertTrue(layout.buttons[0].toggle and self.recall.toggle)
+        self.assertEqual(layout.buttons[0].proof, self.recall.proof)
         self.switch('scene', self.b)
         self.assert_stale(*layout.buttons)
         late = Layout(self.ui)

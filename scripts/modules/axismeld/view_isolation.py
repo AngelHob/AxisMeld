@@ -3,6 +3,7 @@
 """Scene bookmarks and per-viewport history for native local view."""
 from array import array
 from functools import lru_cache
+from hashlib import sha256
 import json
 
 from . import set_origins
@@ -12,6 +13,8 @@ from .set_management import find, new_token, replace, unique_name, valid_token, 
 BOOKMARKS = 'axismeld_isolate_bookmarks'
 TAGS = 'axismeld_isolate_tags'
 _previous = {}
+_checks = {}
+_generation = 0
 
 
 class IsolationError(ValueError):
@@ -119,6 +122,46 @@ def edit(data, scene, action, *, token='', name='', members=()):
         return new_tag
 
 
+def _import_views(context):
+    """Yield only explicit Local View choices for this transaction's scene and layer."""
+    if getattr(context, 'mode', None) != 'OBJECT':
+        return
+    manager = getattr(context, 'window_manager', None)
+    for window in getattr(manager, 'windows', ()):
+        if window.scene != context.scene or window.view_layer != context.view_layer:
+            continue
+        screen = window.screen
+        for area in screen.areas:
+            if area.type != 'VIEW_3D':
+                continue
+            view = area.spaces.active
+            policy = getattr(view, 'axismeld_isolate_new_override', 0)
+            if (not policy or view.id_data != screen or not view.local_view or
+                    not view.axismeld_isolate_session or view.axismeld_isolate_auto_selected):
+                continue
+            key = (window.as_pointer(), screen.session_uid, area.as_pointer(), view.as_pointer(),
+                   window.scene.session_uid, window.view_layer.as_pointer(),
+                   view.axismeld_isolate_session, policy)
+            yield key, view
+
+
+def import_targets(context):
+    # Never keep a screen, area, layer or object reference across a host read.
+    return frozenset(key for key, _ in _import_views(context))
+
+
+def apply_import(context, targets, created):
+    """Called inside the import transaction, after all new objects are linked and selected."""
+    if not targets:
+        return
+    # The same object may have a Base in other view layers. The RNA setter uses
+    # the layer of the window owning this area, checked again in _import_views.
+    for key, view in _import_views(context):
+        if key in targets:
+            for obj in created:
+                obj.local_view_set(view, key[-1] > 0)
+
+
 def _panel(context):
     view = context.space_data
     window = getattr(context, 'window', None)
@@ -126,6 +169,8 @@ def _panel(context):
     # An overridden context can name another layer, for which a missing Base only warns.
     if window is not None and (window.scene != context.scene or window.view_layer != context.view_layer or
                                window.screen != view.id_data):
+        raise IsolationError('MISSING')
+    if getattr(getattr(context.area, 'spaces', None), 'active', view) != view:
         raise IsolationError('MISSING')
     if getattr(view, 'local_view', True) is None:
         raise IsolationError('MISSING')
@@ -160,21 +205,42 @@ def has_previous(context):
     return False
 
 
+def clear_checks():
+    global _generation
+    _checks.clear()
+    _generation += 1
+
+
 def clear_previous():
+    clear_checks()
     _previous.clear()
     _tags.cache_clear()
 
 
-def _check_panel(context, key):
+def session(context):
+    """Only an ephemeral menu/checkbox guard. Manual history has a separate lifetime."""
+    view = context.space_data
+    local = getattr(view, 'local_view', None)
+    pointer = local.as_pointer() if hasattr(local, 'as_pointer') else id(local)
+    area = context.area
+    return (_generation, area.as_pointer() if hasattr(area, 'as_pointer') else id(area),
+            pointer, getattr(view, 'axismeld_isolate_session', 0))
+
+
+def _check_panel(context, key, origin):
     if _panel(context) != key:
         raise IsolationError('MISSING')
+    if session(context) != origin:
+        _checks.pop(key, None)
+        raise IsolationError('CHANGED')
 
 
 def current(context):
     # local_view_set writes Base, but local_view_get reads evaluated flags on Object.
     key = _panel(context)
+    origin = session(context)
     context.view_layer.update()
-    _check_panel(context, key)
+    _check_panel(context, key, origin)
     view = context.space_data
     graph = getattr(context.view_layer, 'depsgraph', None)
     return tuple(ob for ob in context.view_layer.objects if _included(ob, view, graph))
@@ -182,36 +248,138 @@ def current(context):
 
 def _apply(context, key, before, target):
     view = context.space_data
+    origin = session(context)
     touched = []
     try:
-        _check_panel(context, key)
+        _check_panel(context, key, origin)
         for obj in before ^ target:
             touched.append(obj)
             obj.local_view_set(view, obj in target)
         if set(current(context)) != target:
             raise RuntimeError('Could not verify local view membership')
-        _check_panel(context, key)
+        _check_panel(context, key, origin)
     except (ReferenceError, RuntimeError, TypeError, ValueError):
         # A setter can fail after a write. Try every touched object even if one fails again.
         for obj in reversed(touched):
-            _check_panel(context, key)
+            _check_panel(context, key, origin)
             try:
                 obj.local_view_set(view, obj in before)
             except (ReferenceError, RuntimeError, TypeError, ValueError):
                 continue
-        _check_panel(context, key)
+        _check_panel(context, key, origin)
         if set(current(context)) != before:
             raise RuntimeError('Could not restore local view membership')
         raise
 
 
-def change(context, action, token=''):
+def _inspect(context, key, before, rows, *, drawing=False):
+    """One membership pass per opened list, never per button or ordinary viewport redraw."""
+    objects = context.view_layer.objects
+    groups = {token: array('q') for token, _, _ in rows}
+    layer = set()
+    for obj in objects:
+        uid = obj.session_uid
+        layer.add(uid)
+        for token in _tags(getattr(obj, TAGS)):
+            if token in groups:
+                groups[token].append(uid)
+    # A duplicate can offset a missing member. Check the scene separately.
+    excluded = set()
+    for obj in getattr(context.scene, 'objects', ()):
+        if obj.session_uid not in layer:
+            excluded.update(token for token in _tags(getattr(obj, TAGS)) if token in groups)
+    records = {row[0]: (row, groups[row[0]]) for row in rows
+               if row[0] not in excluded and len(groups[row[0]]) >= row[2]}
+    state = _checks.get(key)
+    if state and state[0] != session(context):
+        _checks.pop(key)
+        state = None
+    if state:
+        _, manual, active = state
+        if (not layer.issuperset(manual) or
+                any(records.get(token) != value for token, value in active.items()) or
+                {uid for _, ids in active.values() for uid in ids} != {obj.session_uid for obj in before}):
+            _checks.pop(key)
+            if not drawing:
+                raise IsolationError('CHANGED')
+            state = None
+    if not state:
+        manual, active = array('q', sorted(obj.session_uid for obj in before)), {}
+    # A visible menu button must still describe the same objects and checked groups at execution.
+    digest = sha256(manual)
+    for token in sorted(active):
+        digest.update(token.encode('ascii'))
+    return manual, active, records, digest
+
+
+def menu_state(context, rows):
+    """Return checked tokens and short-lived per-row evidence. Never refresh the depsgraph here."""
+    try:
+        key = _panel(context)
+        if getattr(context.space_data, 'axismeld_isolate_auto_selected', False):
+            _checks.pop(key, None)
+            return frozenset(), {}
+        graph = getattr(context.view_layer, 'depsgraph', None)
+        before = {obj for obj in context.view_layer.objects if _included(obj, context.space_data, graph)}
+        _, active, records, digest = _inspect(context, key, before, rows, drawing=True)
+        return frozenset(active), {tag: _proof(digest, record) for tag, record in records.items()}
+    except (AttributeError, ReferenceError, RuntimeError, TypeError, IsolationError):
+        return frozenset(), {}
+
+
+def _proof(digest, record):
+    row, members = record
+    proof = digest.copy()
+    proof.update(str(row).encode('utf8'))
+    proof.update(members)
+    return proof.hexdigest()
+
+
+def checked(context):
+    """Read current check marks without changing view membership."""
+    if not _checks:
+        return frozenset()
+    try:
+        if _panel(context) in _checks:
+            return menu_state(context, bookmarks(context.scene))[0]
+    except (AttributeError, ReferenceError, RuntimeError, TypeError, IsolationError):
+        pass
+    return frozenset()
+
+
+def _toggle(context, key, before, token, proof):
+    if getattr(context.space_data, 'axismeld_isolate_auto_selected', False):
+        _checks.pop(key, None)
+        raise IsolationError('AUTO')
+    rows = bookmarks(context.scene)
+    find(rows, token, error=IsolationError)
+    manual, active, records, digest = _inspect(context, key, before, rows)
+    if token not in records:
+        raise IsolationError('PARTIAL')
+    if proof and proof != _proof(digest, records[token]):
+        raise IsolationError('CHANGED')
+    selected = active.copy()
+    if token in selected:
+        del selected[token]
+    else:
+        selected[token] = records[token]
+    ids = {uid for _, members in selected.values() for uid in members} if selected else set(manual)
+    target = {obj for obj in context.view_layer.objects if obj.session_uid in ids}
+    return target, (session(context), manual, selected) if selected else None
+
+
+def change(context, action, token='', *, toggle=False, proof=''):
     """Return how many saved members could not be found in this view layer."""
     key = _panel(context)
     before = set(current(context))
     objects = context.view_layer.objects
     missing = 0
-    if action == 'BOOKMARK':
+    state = None
+    if toggle:
+        if action != 'BOOKMARK' or not token:
+            raise IsolationError('MISSING')
+        target, state = _toggle(context, key, before, token, proof)
+    elif action == 'BOOKMARK':
         row = find(bookmarks(context.scene), token, error=IsolationError)
         target = {obj for obj in objects if token in _tags(getattr(obj, TAGS))}
         # Copies inherit a tag. A copy in this layer can offset the saved count
@@ -252,5 +420,12 @@ def change(context, action, token=''):
             _previous.pop(next(iter(_previous)))
         # Compact per-panel storage. Build the lookup set only at recall time.
         _previous[key] = previous
+    # Manual commands, including no-op loads, take ownership of the current display.
+    old = _checks.pop(key, None)
+    if state:
+        if len(_checks) >= 32:
+            _checks.pop(next(iter(_checks)))
+        _checks[key] = state
+    if target != before or old or state:
         context.area.tag_redraw()
     return missing

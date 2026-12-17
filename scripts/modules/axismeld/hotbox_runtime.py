@@ -622,6 +622,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
                 state = None
                 if node['command'] in MODELING_SPECS:
                     state = adapter.modeling_adapter.command_state(context, node['command'])
+                elif node['command'] in viewport_actions.AUTO_LOAD:
+                    state = viewport_actions.command_state(context, node['command'])
                 elif node['command'] in viewport_hud.COMMANDS:
                     state = viewport_hud.command_state(context, node['command'])
                 elif node['command'] in {'view.wireframe', 'view.shaded'}:

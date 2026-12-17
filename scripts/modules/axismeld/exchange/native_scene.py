@@ -72,6 +72,7 @@ def _capture(context, objects, ids, binding):
 
 
 def load(context, path):
+    targets = view_isolation.import_targets(context)
     source, sha, data = direct.read(path)
     with _transaction(context):
         mapping = blender_scene.build(context, data)
@@ -95,6 +96,7 @@ def load(context, path):
         for obj in mapping.values():
             obj.select_set(True)
         context.view_layer.objects.active = next(iter(mapping.values()))
+        view_isolation.apply_import(context, targets, mapping.values())
     return dict(objects=len(mapping), quick_sets=count, isolate_sets=isolated,
                 warnings=data.get('warnings', []) + baseline.get('warnings', []) + warnings)
 

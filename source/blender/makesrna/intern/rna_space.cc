@@ -1256,6 +1256,44 @@ static void rna_SpaceView3D_camera_update(Main *bmain, Scene *scene, PointerRNA 
   }
 }
 
+static int rna_SpaceView3D_axismeld_isolate_session_get(PointerRNA *ptr)
+{
+  return ED_axismeld_isolate_session_get(static_cast<View3D *>(ptr->data));
+}
+
+static bool rna_SpaceView3D_axismeld_isolate_auto_selected_get(PointerRNA *ptr)
+{
+  return ED_axismeld_isolate_auto_selected_get(static_cast<View3D *>(ptr->data));
+}
+
+static void rna_SpaceView3D_axismeld_isolate_auto_selected_set(PointerRNA *ptr, bool value)
+{
+  ED_axismeld_isolate_auto_selected_set(static_cast<View3D *>(ptr->data), value);
+}
+
+static void rna_SpaceView3D_axismeld_isolate_update(bContext *C, PointerRNA *ptr)
+{
+  ED_axismeld_isolate_refresh(C, static_cast<View3D *>(ptr->data), true);
+}
+
+static int rna_SpaceView3D_axismeld_isolate_new_override_get(PointerRNA *ptr)
+{
+  const bScreen *screen = id_cast<bScreen *>(ptr->owner_id);
+  const wmWindowManager *wm = G_MAIN ? G_MAIN->wm.first() : nullptr;
+  const wmWindow *win = screen && wm ? ED_screen_window_find(screen, wm) : nullptr;
+  return ED_axismeld_isolate_new_override_get(static_cast<View3D *>(ptr->data), screen, win);
+}
+
+static bool rna_SpaceView3D_axismeld_isolate_auto_new_get(PointerRNA *ptr)
+{
+  return rna_SpaceView3D_axismeld_isolate_new_override_get(ptr) >= 0;
+}
+
+static void rna_SpaceView3D_axismeld_isolate_auto_new_set(PointerRNA *ptr, bool value)
+{
+  ED_axismeld_isolate_auto_new_set(static_cast<View3D *>(ptr->data), value);
+}
+
 static int rna_SpaceView3D_axismeld_hud_readouts_get(PointerRNA *ptr)
 {
   return ED_axismeld_hud_readouts_get(static_cast<View3D *>(ptr->data));
@@ -5893,6 +5931,42 @@ static void rna_def_space_view3d(BlenderRNA *brna)
       "Camera",
       "Active camera used in this view (when unlocked from the scene's active camera)");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, "rna_SpaceView3D_camera_update");
+
+  prop = RNA_def_property(srna, "axismeld_isolate_session", PROP_INT, PROP_NONE);
+  RNA_def_property_int_funcs(prop, "rna_SpaceView3D_axismeld_isolate_session_get", nullptr, nullptr);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE | PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Isolation Session", "Runtime local view generation, or zero");
+
+  prop = RNA_def_property(srna, "axismeld_isolate_auto_selected", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_isolate_auto_selected_get",
+                                 "rna_SpaceView3D_axismeld_isolate_auto_selected_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE | PROP_CONTEXT_UPDATE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(
+      prop, "Auto Load Selected Objects", "Follow object selection in this local view");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, "rna_SpaceView3D_axismeld_isolate_update");
+
+  prop = RNA_def_property(srna, "axismeld_isolate_auto_new", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_isolate_auto_new_get",
+                                 "rna_SpaceView3D_axismeld_isolate_auto_new_set");
+  RNA_def_property_boolean_default(prop, true);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE | PROP_CONTEXT_UPDATE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(
+      prop, "Auto Load New Objects", "Include newly created objects unless following selection");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, "rna_SpaceView3D_axismeld_isolate_update");
+
+  prop = RNA_def_property(srna, "axismeld_isolate_new_override", PROP_INT, PROP_NONE);
+  RNA_def_property_int_funcs(
+      prop, "rna_SpaceView3D_axismeld_isolate_new_override_get", nullptr, nullptr);
+  RNA_def_property_range(prop, -1, 1);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE | PROP_ANIMATABLE);
+  RNA_def_property_ui_text(
+      prop, "New Object Override", "Exclude (-1), preserve native behavior (0), or include (1)");
 
   prop = RNA_def_property(srna, "axismeld_hud_readouts", PROP_INT, PROP_NONE);
   RNA_def_property_int_funcs(prop,

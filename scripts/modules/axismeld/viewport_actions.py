@@ -5,7 +5,14 @@ from types import MappingProxyType
 
 
 BOOKMARK = 'display.isolation_bookmark'
+AUTO_LOAD = MappingProxyType({
+    'display.isolate_auto_new': ('axismeld_isolate_auto_new', 'Auto Load New Objects', '自动加载新对象'),
+    'display.isolate_auto_selected': ('axismeld_isolate_auto_selected', 'Auto Load Selected Objects', '自动加载选定对象'),
+})
 COMMANDS = MappingProxyType({
+    **{key: (key, ('Show', 'Isolate Select', name),
+             'Requires Isolate Select in Object Mode. Auto Load Selected Objects takes priority.')
+       for key, (_, name, _) in AUTO_LOAD.items()},
     BOOKMARK: ('BOOKMARK', ('Show', 'Isolate Select', 'Bookmarks', 'Bookmark Current Objects'),
                'Save the isolated objects from this viewport in an editable scene.'),
     'display.preset_save': ('SAVE', ('Show', 'Save Current Selection...'),
@@ -60,6 +67,14 @@ def _call(context, command, *, execute):
         return open_named_list(context, command)
     from bl_ui.space_axismeld_view import panel_action
     return panel_action(context, COMMANDS[command][0], execute=execute)
+
+
+def command_state(context, command):
+    if command not in AUTO_LOAD:
+        return None
+    view = getattr(context, 'space_data', None)
+    value = getattr(view, AUTO_LOAD[command][0], None)
+    return ('checkbox', value) if type(value) is bool else None
 
 
 def available(context, command):

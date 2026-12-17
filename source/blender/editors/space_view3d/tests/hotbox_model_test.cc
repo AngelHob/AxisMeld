@@ -114,6 +114,28 @@ TEST(hotbox_model, SetLaunchersAreExactAndCloseBeforeDispatch)
   }
 }
 
+TEST(hotbox_model, AutoLoadOptionsAcceptOnlyRegisteredViewportCommands)
+{
+  MenuSnapshot out{};
+  std::string error;
+  const auto leaf = [](const std::string &command) {
+    return R"({"id":"isolate.option","kind":"command","label":"Load","enabled":true,"reason":"","children":[],"indicator":"checkbox","checked":true,"command":")" +
+           command + R"("})";
+  };
+  for (const char *command : {"display.isolate_auto_new", "display.isolate_auto_selected"}) {
+    ASSERT_TRUE(parse_menu_snapshot(snapshot(leaf(command)), out, error)) << command << error;
+    EXPECT_TRUE(out.menus[0].children[0].checked);
+    EXPECT_EQ(out.menus[0].children[0].indicator, "checkbox");
+    EXPECT_EQ(out.menus[0].children[0].command, command);
+  }
+  for (const char *command : {"display.isolate_auto", "display.isolate_auto_new.all",
+                              "display.isolate_auto_selected.extra", "view3d.localview"}) {
+    out.generation = 99;
+    EXPECT_FALSE(parse_menu_snapshot(snapshot(leaf(command)), out, error)) << command;
+    EXPECT_EQ(out.generation, 99);
+  }
+}
+
 TEST(hotbox_model, OnlyReviewedFileSelectorsAreAdmittedAndCloseBeforeDispatch)
 {
   MenuSnapshot out{};

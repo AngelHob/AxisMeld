@@ -36,6 +36,8 @@ PANEL_ROWS = {
 }
 PANEL_ACTIONS = {
     'isolate_select.bookmarks.bookmark_current_objects': 'display.isolation_bookmark',
+    'isolate_select.auto_load_new_objects': 'display.isolate_auto_new',
+    'isolate_select.auto_load_selected_objects': 'display.isolate_auto_selected',
     'save_current_selection': 'display.preset_save',
     'reset_current_preset': 'display.preset_reset',
     'delete_current_preset': 'display.preset_delete',
@@ -119,6 +121,11 @@ class MenubarIsolationTests(unittest.TestCase):
                 if node['id'] in added_roots:
                     continue
                 node = dict(node, children=legacy_nodes(node['children']))
+                if node['id'] == 'm3.display.isolate':
+                    self.assertEqual(node['reason'],
+                                     'Toggle isolation in this viewport. To save the group with the scene, '
+                                     'choose Bookmark Current Objects.')
+                    node['reason'] = 'Blender Local View isolation, not a saved Maya isolate-set network.'
                 if node['id'] == 'maya.pane.show.isolate_select.bookmarks':
                     self.assertEqual(node['reason'], 'Manage named bookmarks in the viewport Show menu.')
                     node['reason'] = ('Dynamic Maya bookmark enumeration failed in the audited capture; '

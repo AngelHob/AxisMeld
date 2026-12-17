@@ -439,6 +439,8 @@ VIEWPORT_FILTERS = {
     'ALL': ('All', None),
     'NONE': ('None', None),
 }
+ISOLATE_VIEW_REASON = ('Toggle isolation in this viewport. To save the group with the scene, '
+                       'choose Bookmark Current Objects.')
 ISOLATE_REASON = 'Changes only the objects in this viewport’s Local View. Keeps selection and empty isolation.'
 FILTER_REASON = 'Changes visibility in this viewport only. All and None affect object types only.'
 for action, (identifier, label) in ISOLATE_ACTIONS.items():
@@ -454,7 +456,7 @@ _specs.extend((
     _entry('display.isolate', 'Toggle Local View', 'Display', 'view3d.localview', modes=ALL,
            invoke=True, undo=False, section=('Viewport',), key='ONE', ctrl=True,
            kwargs={'frame_selected': False, 'allow_empty': True},
-           difference='Blender Local View isolation, not a saved Maya isolate-set network.'),
+           difference=ISOLATE_VIEW_REASON),
     _entry('display.isolate_remove', 'Remove from Local View', 'Display', 'view3d.localview_remove_from',
            undo=False, requires='selection', section=('Viewport',)),
     _entry('display.frame_selected_all', 'Frame Selected in All Panes', 'Display', 'view3d.view_selected',
