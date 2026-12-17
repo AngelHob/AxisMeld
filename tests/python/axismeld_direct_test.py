@@ -31,6 +31,84 @@ class NativeTransfer(unittest.TestCase):
         self.materials = {'m': {'color': [1, 0, 0, 1]}}
         self.scene = dict(version=1, fps=25, start=0, end=25, nodes=[self.node], materials=self.materials)
 
+    def test_reference_dependencies(self):
+        from axismeld.exchange import native_references as refs
+        rows = [(str(self.source), True, {'name': 'Left', 'edited': 'x'}),
+                (str(self.source), False, {'name': 'Right', 'edited': 'z'})]
+        with patch.object(refs, '_digest_file', wraps=refs._digest_file) as digest:
+            stamp = refs.collect('MAYA', rows)
+            digest.assert_called_once_with(self.source)
+        self.assertTrue(stamp['verified'])
+        self.assertEqual((stamp['count'], stamp['loaded']), (2, 1))
+        self.assertNotIn('Left', json.dumps(stamp))
+        self.assertNotIn(self.source.name, json.dumps(stamp, ensure_ascii=False))
+        self.assertEqual(refs.collect('MAYA', rows[::-1]), stamp)
+        for other in (rows[:1], rows + [rows[0]], [rows[0], rows[0]],
+                      [rows[0], (str(self.source), False, {'name': 'Right', 'edited': 'x'})],
+                      [rows[0], (str(self.source), True, rows[1][2])]):
+            with self.assertRaises(ValueError):
+                refs.verify(stamp, refs.collect('MAYA', other))
+        data = self.source.read_bytes()
+        self.source.write_bytes(data[:-1] + b'1')
+        with self.assertRaises(ValueError):
+            refs.verify(stamp, refs.collect('MAYA', rows))
+        self.assertIsNone(refs.collect('MAX', []))
+        with self.assertRaises(ValueError):
+            refs.verify(None, stamp)
+        with self.assertRaises(ValueError):
+            refs.verify(stamp, None)
+
+    def test_reference_unresolved(self):
+        from axismeld.exchange import native_references as refs
+        for name in ('../not-local.ma', 'name.ma', str(self.root / 'missing.mb'), str(self.root / 'file.txt')):
+            with self.subTest(name=name):
+                stamp = refs.collect('MAYA', [(name, False, {'ns': 'A'})])
+                self.assertFalse(stamp['verified'])
+                with self.assertRaises(ValueError):
+                    refs.verify(stamp, stamp)
+        with patch.object(refs, '_digest_file', side_effect=AssertionError):
+            names = ('asset.ma', str(self.root / '$HOME.ma'), str(self.root / 'X.max'))
+            for name in names:
+                self.assertFalse(refs.collect('MAYA', [(name, True, {})])['verified'])
+
+    def test_reference_transfer(self):
+        stamp = dict(version=1, host='MAYA', count=2, loaded=1, verified=True, digest='a' * 64)
+        data = dict(self.scene, referenceStamp=stamp)
+        direct.validate(data)
+        for value in (None, [], {}, dict(stamp, count=0), dict(stamp, digest='?'), dict(stamp, host='x'),
+                      dict(stamp, verified=1), dict(stamp, loaded=3), dict(stamp, path='private')):
+            with self.subTest(record=value), self.assertRaises(ValueError):
+                direct.validate(dict(data, referenceStamp=value))
+        self.assertNotEqual(direct.mesh_members(['1'], []), direct.mesh_members(['1'], [], stamp))
+        with patch.object(direct, '_job', side_effect=AssertionError) as job:
+            with self.assertRaises(ValueError):
+                direct.write(self.output, data)  # Never make a flattened CREATE look referenced.
+            with self.assertRaises(ValueError):
+                direct.write(self.output, dict(data, referenceStamp=dict(stamp, host='MAX')),
+                             source=self.source, sha=self.sha)
+            with self.assertRaises(ValueError):
+                direct.write(self.output, dict(data, referenceStamp=dict(stamp, verified=False)),
+                             source=self.source, sha=self.sha)
+            self.assertFalse(self.output.exists())
+            report = direct.write(self.output, dict(data, nodes=[]), source=self.source, sha=self.sha)
+            self.assertTrue(report['copied'] and 'dependencies' in report['warnings'][0])
+            self.assertEqual(self.output.read_bytes(), self.source.read_bytes())
+            job.assert_not_called()
+
+    def test_reference_reopen_proof(self):
+        stamp = dict(version=1, host='MAYA', count=1, loaded=1, verified=True, digest='b' * 64)
+        data = dict(self.scene, referenceStamp=stamp)
+        self.node['changes'] = ['name']
+
+        def save(mode, source, target, work, payload):
+            self.assertEqual(mode, 'PATCH')
+            target.write_bytes(self.source.read_bytes())
+            return dict(objects=1, meshes=1, referenceStamp=dict(stamp, loaded=0))
+
+        with patch.object(direct, '_job', side_effect=save), self.assertRaises(ValueError):
+            direct.write(self.output, data, source=self.source, sha=self.sha)
+        self.assertFalse(self.output.exists())
+
     def test_mesh_patch_scope(self):
         data = dict(self.scene, meshEdits=[['2', '1']])
         self.node['changes'] = ['vertices', 'uvs']

@@ -184,7 +184,7 @@ def _plain_instances(group):
         return False
 
 
-def _read(nodes, payload, warnings, *, shared=()):
+def _read(nodes, payload, warnings, *, shared=(), reference_stamp=None):
     # Establish native ownership before the temporary normal-editing contexts.
     candidates = []
     if shared:
@@ -240,6 +240,8 @@ def _read(nodes, payload, warnings, *, shared=()):
                 warnings.add(_EXPANDED)
         if instances:
             scene['meshInstances'] = instances
+    if reference_stamp is not None:
+        scene['referenceStamp'] = reference_stamp
     with Path(payload).open('x', encoding='utf8') as stream:
         json.dump(scene, stream, allow_nan=False, ensure_ascii=False, separators=(',', ':'))
 
@@ -933,7 +935,111 @@ def _verify_instances(expected):
             raise RuntimeError('Max mesh instance verification failed / Max 网格实例校验失败')
 
 
+_REF_ERRORS = (AttributeError, ReferenceError, RuntimeError, ValueError, TypeError, IndexError, OverflowError)
+
+
+def _require_ref(valid):
+    if not valid:
+        raise ValueError('Unverified XRef')
+
+
+def _scene_evidence(ref):
+    # Scene tree handles change even on an immediate reload. Check structure
+    # and native ownership under this record, not the global name lookup.
+    _require_ref(rt.xrefs.getXRefFileCount(root=ref) == 0)
+    pending = [(node, ()) for node in ref.tree.children]
+    paths = {}
+    while pending:
+        node, parent = pending.pop()
+        path = (*parent, str(node.name))
+        _require_ref(path not in paths and len(path) <= 256 and rt.isSceneXrefNode(node))
+        paths[path] = _kind(node)
+        pending.extend((child, path) for child in node.children)
+    _require_ref(paths)
+    flags = ('hidden', 'autoUpdate', 'boxDisp', 'overlay', 'ignoreLights', 'ignoreCameras',
+             'ignoreShapes', 'ignoreHelpers', 'ignoreAnimation')
+    return dict(kind='SCENE', tree=sorted(paths.items()), flags=[bool(getattr(ref, k)) for k in flags],
+                parent=None if ref.parent is None else int(ref.parent.handle))
+
+
+def _object_evidence(record, owners):
+    # Join each native record item to its actual base object for this load.
+    # Only stable node handles and the record/item semantics enter the stamp.
+    _require_ref(record.nested is False and record.empty is False and record.uptodate is True)
+    options = sorted(str(option).lower().lstrip('#') for option in record.xrefOptions)
+    _require_ref('asproxy' not in options)
+    kind = rt.name('XRefObjectType')
+    rows = []
+    for i in range(1, int(record.itemCount(rt.Array(kind))) + 1):
+        item = record.getItem(i, kind)
+        _require_ref(item.unresolved is False and item.nested is False and item.xrefRecord.recordID == record.recordID
+                     and item.srcFileName == record.srcFileName and item.srcItemName)
+        source = item.getSrcItem(resolveNested=True)
+        nodes = owners.pop(int(rt.getHandleByAnim(item)), None)
+        _require_ref(nodes and source is not None)
+        for node in nodes:
+            binding = rt.objXRefMgr.isNodeXRefed(node)
+            _require_ref(binding is not None and binding.xrefRecord.recordID == record.recordID
+                         and binding.srcItemName == item.srcItemName and binding.srcFileName == item.srcFileName
+                         and binding.unresolved is False and binding.nested is False)
+            parent = int(node.parent.handle) if node.parent is not None else None
+            mat = node.material
+            rows.append((int(node.handle), parent, str(node.name), str(item.srcItemName), _kind(source),
+                         None if mat is None else (_kind(mat), str(mat.name))))
+    _require_ref(rows)
+    return dict(kind='OBJECT', items=sorted(rows), options=options, includeAll=bool(record.includeAll),
+                autoUpdate=bool(record.autoUpdate), count=int(record.itemCount(rt.Array(rt.name('XRefAllType')))))
+
+
+def _references(warnings):
+    # Unknown is distinct from an empty inventory. Never load missing or
+    # disabled references, search for files or repair a path while inspecting.
+    entries = []
+    try:
+        scenes = int(rt.xrefs.getXRefFileCount())
+        records = int(rt.objXRefMgr.recordCount)
+        if scenes:
+            warnings.add('XRef Scene nodes are not imported / XRef 场景节点不在导入对象中')
+            unresolved = len(rt.xrefs.findUnresolvedXRefs())
+            for i in range(1, scenes + 1):
+                ref = rt.xrefs.getXRefFile(i)
+                name = str(ref.filename)
+                active = ref.disabled is False and not unresolved
+                try:
+                    proof = _scene_evidence(ref) if active else None
+                except _REF_ERRORS:
+                    proof = None
+                entries.append((name, active, proof))
+        owners = {}
+        for node in rt.objects:
+            external = bool(rt.isKindOf(node, rt.XRefObject))
+            if records:
+                _require_ref(external == (rt.objXRefMgr.isNodeXRefed(node) is not None))
+            if external:
+                _require_ref(records)
+                owners.setdefault(int(rt.getHandleByAnim(node.baseObject)), []).append(node)
+        if records:
+            for i in range(1, records + 1):
+                record = rt.objXRefMgr.getRecord(i)
+                name = str(record.srcFileName)
+                active = record.enabled is True and record.unresolved is False
+                try:
+                    proof = _object_evidence(record, owners) if active else None
+                except _REF_ERRORS:
+                    proof = None
+                entries.append((name, active, proof))
+            if owners:
+                # Not all external nodes were accounted for by the enumerated items.
+                entries[scenes:] = [(name, active, None) for name, active, _ in entries[scenes:]]
+    except _REF_ERRORS:
+        entries.append(('', False, None))
+    return entries
+
+
 def run(job):
+    import native_references
+
+    stamp = None
     _progress('START')
     mode = job['mode']
     quiet = rt.name('noPrompt')
@@ -943,6 +1049,7 @@ def run(job):
         _progress('LOAD')
         if not rt.loadMaxFile(job['source'], useFileUnits=True, quiet=True, allowPrompts=False):
             raise RuntimeError('3ds Max could not open source / Max 无法打开源文件')
+        stamp = native_references.collect('MAX', _references(warnings))
     elif mode == 'CREATE':
         rt.units.SystemType = rt.name('centimeters')
         rt.units.SystemScale = 1.0
@@ -950,13 +1057,15 @@ def run(job):
         raise ValueError('Unexpected job mode')
     shared = _shared_nodes() if mode != 'CREATE' else []
     if mode == 'READ':
-        _read(list(rt.objects), job['payload'], warnings, shared=shared)
+        _read(list(rt.objects), job['payload'], warnings, shared=shared, reference_stamp=stamp)
     else:
         target = Path(job['target'])
         if os.path.lexists(target):
             raise FileExistsError('Output exists')
         _progress('TRANSFER')
         scene = json.loads(Path(job['payload']).read_text(encoding='utf8'))
+        if mode == 'PATCH':
+            native_references.verify(scene.get('referenceStamp'), stamp)
         _progress('SETS')
         native = named_sets.snapshot(rt)
         _progress('APPLY')
@@ -981,6 +1090,8 @@ def run(job):
         if mode == 'CREATE':
             _verify_instances(expected)
         if mode == 'PATCH':
+            stamp = native_references.collect('MAX', _references(warnings))
+            native_references.verify(scene.get('referenceStamp'), stamp)
             if _shared_nodes() != shared:
                 raise RuntimeError('Max instances changed after reopen / 重开后 Max 实例关系已变')
             mapping = {str(n.handle): n for n in rt.objects}
@@ -991,4 +1102,7 @@ def run(job):
                 if set(row['changes']) & {'vertices', 'uvs'}:
                     _verify_mesh(mapping[key], row, _scale())
     _progress('REPORT')
-    return dict(objects=len(rt.objects), meshes=len(rt.geometry), warnings=sorted(warnings))
+    report = dict(objects=len(rt.objects), meshes=len(rt.geometry), warnings=sorted(warnings))
+    if stamp is not None:
+        report['referenceStamp'] = stamp
+    return report

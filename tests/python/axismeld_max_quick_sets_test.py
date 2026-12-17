@@ -50,6 +50,23 @@ class MaxObjectSets(unittest.TestCase):
                                       self.source if source is None else source, objects_only=True)
         self.assertEqual(result, (len(rows), 0, []))
 
+    def test_reference_bound_without_quick_sets(self):
+        stamp = dict(version=1, host='MAX', count=2, loaded=2, verified=True, digest='a' * 64)
+        result = set_bindings.install(self.context, dict(referenceStamp=stamp),
+                                      self.mapping, self.source, objects_only=True)
+        self.assertEqual(result, (0, 0, []))
+        self.assertEqual(set_bindings.reference_stamp(self.mapping, self.source), stamp)
+        self.assertEqual(self.capture(), dict(nodes=[]))
+        self.assertIsNone(set_bindings.reference_stamp(self.mapping, dict(batch='old')))
+        anchor = self.mapping[min(self.mapping)]
+        raw = getattr(anchor, set_origins.MANIFEST)
+        setattr(anchor, set_origins.MANIFEST, raw.replace('a' * 64, 'b' * 64))
+        with self.assertRaises(ValueError):
+            set_bindings.reference_stamp(self.mapping, self.source)
+        setattr(anchor, set_origins.MANIFEST, '')
+        with self.assertRaises(ValueError):
+            set_bindings.reference_stamp(self.mapping, self.source)
+
     def capture(self, selected=None, *, whole=False, source=None, mapping=None):
         mapping = self.mapping if mapping is None else mapping
         data = dict(nodes=[])

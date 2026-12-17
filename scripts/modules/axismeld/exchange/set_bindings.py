@@ -35,7 +35,8 @@ def _warnings(rows):
 
 def install(context, data, mapping, common, *, objects_only=False):
     """Include the manifest hash in existing source tags. Keep all names in hidden RNA."""
-    if not any(k in data for k in ('quickSetsVersion', 'quickSets', 'isolateSetsVersion', 'isolateSets')):
+    if not any(k in data for k in ('quickSetsVersion', 'quickSets', 'isolateSetsVersion', 'isolateSets',
+                                   'referenceStamp')):
         return 0, 0, []
     bindings, problems = set_members.install(context, data, mapping, objects_only=objects_only)
     groups = {(key == 'isolateSets', group['id']): group for key in ('quickSets', 'isolateSets')
@@ -49,6 +50,8 @@ def install(context, data, mapping, common, *, objects_only=False):
                          sourceName=group['sourceName'], localName=binding['name'],
                          sourceHash=group['sourceHash'], owners=_owners(group)))
     manifest = dict(version=1, batch=common['batch'], sets=rows)
+    if 'referenceStamp' in data:
+        manifest['referenceStamp'] = data['referenceStamp']
     if objects_only:
         # Distinguish an explicitly empty Max catalog from a legacy import without a set inventory.
         manifest['maxSetsVersion'] = 1
@@ -65,7 +68,7 @@ def install(context, data, mapping, common, *, objects_only=False):
     return len(rows) - isolated, isolated, _warnings(problems)
 
 
-def _manifest(mapping, source, *, objects_only=False):
+def _read_manifest(mapping, source):
     raw = getattr(mapping[min(mapping)], set_origins.MANIFEST)
     _require(raw.startswith(set_origins.MANIFEST_PREFIX))
     try:
@@ -74,6 +77,18 @@ def _manifest(mapping, source, *, objects_only=False):
         raise ValueError('Damaged quick set binding / 快速选择集来源记录损坏') from exc
     _require(isinstance(value, dict) and value.get('batch') == source['batch'] and value.get('version') == 1
              and direct.fingerprint(value) == source['quickSetManifest'] and isinstance(value.get('sets'), list))
+    return value
+
+
+def reference_stamp(mapping, source):
+    """Separate dependency protection from optional recovery of damaged quick sets."""
+    if 'quickSetManifest' not in source:
+        return None
+    return _read_manifest(mapping, source).get('referenceStamp')
+
+
+def _manifest(mapping, source, *, objects_only=False):
+    value = _read_manifest(mapping, source)
     isolated = 'isolateSetsVersion' in value
     if objects_only:
         _require(not isolated and type(value.get('maxSetsVersion')) is int and value['maxSetsVersion'] == 1)

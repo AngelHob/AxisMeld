@@ -1025,7 +1025,73 @@ def _write_patch(c, om, path, records):
     _verify_configuration(c, om, records)
 
 
+_REFERENCE_ERRORS = (RuntimeError, ValueError, TypeError, AttributeError, LookupError, OSError)
+
+
+def _reference_entries(c, om):
+    """One private record per reference node, even for repeated loads of one file."""
+    try:
+        nodes = sorted(set(c.ls(type='reference') or ()) - {'sharedReferenceNode'})
+    except _REFERENCE_ERRORS:
+        return [('', False, None)]
+    entries = []
+    seen = set()
+    for node in nodes:
+        active = False
+        try:
+            state = c.referenceQuery(node, isLoaded=True)
+            if type(state) not in (bool, int) or state not in (0, 1):
+                raise ValueError
+            active = bool(state)
+            resolved = c.referenceQuery(node, filename=True, withoutCopyNumber=True)
+            raw = c.referenceQuery(node, filename=True, unresolvedName=True, withoutCopyNumber=True)
+            # A Maya search result alone does not prove what a Save As in another
+            # directory would load. Never expand variables or resolve a relative path.
+            if (not isinstance(raw, str) or not isinstance(resolved, str) or not Path(raw).is_absolute()
+                    or Path(raw) != Path(resolved) or '..' in Path(raw).parts):
+                raise ValueError
+            uid, = c.ls(node, uuid=True)
+            if not uid or uid in seen:
+                raise ValueError
+            seen.add(uid)
+            ref = om.MFnReference(om.MSelectionList().add(node).getDependNode(0))
+            try:
+                namespace = c.referenceQuery(node, namespace=True)
+            except RuntimeError:
+                if active:
+                    raise
+                # An unloaded reference may only expose its saved namespace via
+                # file -q. Keep the copy number and prove the reverse mapping.
+                copy = c.referenceQuery(node, filename=True)
+                if not copy or c.file(copy, query=True, referenceNode=True) != node:
+                    raise ValueError
+                namespace = c.file(copy, query=True, namespace=True)
+            if not namespace:
+                raise ValueError
+            parent = ref.parentReference()
+            parent_id = None if parent.isNull() else om.MFnDependencyNode(parent).uuid().asString()
+            # Query stored edits only. In particular, never load a deferred file
+            # to ask which nodes it would introduce or to replay its edits.
+            evidence = dict(node=node, uuid=uid, namespace=namespace, parent=parent_id, raw=raw,
+                            edits=c.referenceQuery(node, editStrings=True) or [])
+            if active:
+                if c.referenceQuery(node, editStrings=True, failedEdits=True, successfulEdits=False):
+                    raise ValueError
+                evidence['members'] = sorted(c.referenceQuery(node, nodes=True, dagPath=True) or [])
+                evidence['paths'] = sorted(path.fullPathName() for member in ref.nodes()
+                                           if member.hasFn(om.MFn.kDagNode)
+                                           for path in om.MDagPath.getAllPathsTo(member))
+            entries.append((resolved, active, evidence))
+        except _REFERENCE_ERRORS:
+            # Keep an unverified record. A query failure must not erase a
+            # dependency or start a search for a guessed replacement file.
+            entries.append(('', active, None))
+    return entries
+
+
 def run(job):
+    import native_references
+
     mode = job['mode']
     if mode not in {'CREATE', 'READ', 'PATCH'}:
         raise ValueError('Unknown Maya operation')
@@ -1063,13 +1129,17 @@ def run(job):
             else:
                 cmds.file(new=True, force=True, executeScriptNodes=False)
             scene = _Scene(cmds, om, source.parent if source else payload.parent)
+            stamp = native_references.collect('MAYA', _reference_entries(cmds, om)) if source else None
+            stamp_fields = {'referenceStamp': stamp} if stamp else {}
             if mode == 'READ':
                 obj = scene.read()
+                obj.update(stamp_fields)
                 with payload.open('x', encoding='utf-8') as stream:
                     json.dump(obj, stream, allow_nan=False, ensure_ascii=False, separators=(',', ':'))
                 return dict(objects=len(obj['nodes']), meshes=sum(n['type'] == 'MESH' for n in obj['nodes']),
-                            warnings=[])
+                            warnings=[], **stamp_fields)
             if mode == 'PATCH':
+                native_references.verify(data.get('referenceStamp'), stamp)
                 if any('samples' in node['changes'] for node in data['nodes']):
                     fps = om.MTime(1, om.MTime.kSeconds).asUnits(om.MTime.uiUnit())
                     if not math.isclose(data['fps'], fps, rel_tol=1e-6):
@@ -1087,6 +1157,8 @@ def run(job):
                 worker._read(cmds, None, staged)
                 if mode == 'PATCH':
                     _verify_configuration(cmds, om, records)
+                    reopened = native_references.collect('MAYA', _reference_entries(cmds, om))
+                    native_references.verify(data.get('referenceStamp'), reopened)
                 _, nodes = scene._objects()
                 if expected != {path: kind for path, kind, _ in nodes.values()}:
                     raise RuntimeError('Maya scene did not reopen correctly / Maya 场景重开后节点不符')
@@ -1104,6 +1176,6 @@ def run(job):
                     raise FileExistsError('Destination exists')
                 staged.rename(target)
             return dict(objects=len(expected), meshes=list(expected.values()).count('MESH'),
-                        warnings=sorted(scene.warnings))
+                        warnings=sorted(scene.warnings), **stamp_fields)
     finally:
         maya.standalone.uninitialize()

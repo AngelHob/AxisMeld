@@ -232,7 +232,7 @@ def launch(args):
     baseline = args.warning_only or args.patch_only
     root = args.output.resolve()
     assert not args.output.is_symlink() and not any(root.is_relative_to(p) for p in (binary.parent, folder, SCRIPT.parent))
-    files = ('__init__.py', 'direct.py', 'direct_worker.py', 'mesh_patches.py',
+    files = ('__init__.py', 'direct.py', 'direct_worker.py', 'mesh_patches.py', 'native_references.py',
              'maya_direct.py', 'maya_worker.py', 'maya_quick_sets.py')
     result = dict(fixture=FIXTURE, api=API, mode=mode, passed=False, existingPassed=None, warningPassed=None,
                   script=digest(SCRIPT), mayapy=digest(binary), modules={k: digest(folder / k) for k in files},

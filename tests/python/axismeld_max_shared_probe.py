@@ -219,7 +219,7 @@ def worker():
             Path(rt.getMAXIniFile()).resolve() != folder / '3dsmax.ini' or job['nonce'] != os.environ[NONCE]):
         raise RuntimeError('Expected dedicated test process with private INI')
     try:
-        for name in ('max_direct.py', 'max_named_sets.py'):
+        for name in ('max_direct.py', 'max_named_sets.py', 'native_references.py', 'mesh_patches.py'):
             assert digest(folder / name) == job['scripts'][name]
         measure(rt, folder, job)
     except Exception:
@@ -252,7 +252,7 @@ def launch():
     entry, job = folder / 'probe.py', folder / 'job.json'
     shutil.copyfile(SCRIPT, entry)
     scripts = {}
-    for name in ('max_direct.py', 'max_named_sets.py'):
+    for name in ('max_direct.py', 'max_named_sets.py', 'native_references.py', 'mesh_patches.py'):
         shutil.copyfile(source / name, folder / name)
         scripts[name] = digest(folder / name)
     nonce = secrets.token_hex(24)

@@ -103,7 +103,7 @@ def load(context, path):
             data.setdefault('warnings', []).insert(
                 0, 'Editing a linked mesh affects all its instances / 编辑关联网格会影响它的所有实例')
         common = dict(version=1, batch=uuid.uuid4().hex, source=str(source), sha=sha,
-                      members=direct.mesh_members(mapping, groups), fps=data['fps'],
+                      members=direct.mesh_members(mapping, groups, data.get('referenceStamp')), fps=data['fps'],
                       frames=[data['start'], data['end']])
         # Record what is actually editable after unit conversion, float storage,
         # name disambiguation, normal quantisation and host-to-host differences.
@@ -178,9 +178,15 @@ def _patch(context, objects, destination, *, full_scene=False):
     if not set(objects).issubset(ids):
         raise ValueError('Use a single imported scene / 只可回写同一批导入对象，请使用仅选中对象')
     groups = _mesh_groups(ids)
+    mapping = {key: obj for obj, key in ids.items()}
+    references = None
     if direct.mesh_members(bindings, groups) != first['members']:
-        raise ValueError('Mesh instance links changed or imported objects missing. Export a new scene / '
-                         '网格实例关系已改变或原批次有对象丢失，请新建导出')
+        # Legacy receipts and ordinary scenes need no lookup. A reference-aware
+        # receipt must also match the protected anchor before capturing edits.
+        references = set_bindings.reference_stamp(mapping, first)
+        if references is None or direct.mesh_members(bindings, groups, references) != first['members']:
+            raise ValueError('Mesh instance links changed or imported objects missing. Export a new scene / '
+                             '网格实例关系已改变或原批次有对象丢失，请新建导出')
     selected = {ids[obj] for obj in objects}
     for obj in objects:
         if (obj.modifiers or obj.constraints or obj.rigid_body or getattr(obj.data, 'shape_keys', None)
@@ -204,7 +210,8 @@ def _patch(context, objects, destination, *, full_scene=False):
     shared = mesh_patches.plan(groups, edits)
     if shared:
         data['meshEdits'] = shared
-    mapping = {key: obj for obj, key in ids.items()}
+    if references is not None:
+        data['referenceStamp'] = references
     count = set_bindings.capture(context, data, mapping, source=first, selected=selected,
                                  full_scene=full_scene, objects_only=source.suffix.lower() == '.max')
     data['nodes'] = edits

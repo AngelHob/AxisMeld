@@ -13,7 +13,7 @@ import re
 import shutil
 import tempfile
 
-from . import _FORMATS, _run_job, _valid_scene_file, mesh_patches
+from . import _FORMATS, _run_job, _valid_scene_file, mesh_patches, native_references
 
 
 TAG = '_axismeld_source_v1'
@@ -64,12 +64,15 @@ def fingerprint(value):
     return h.hexdigest()
 
 
-def mesh_members(ids, groups):
+def mesh_members(ids, groups, references=None):
     """Keep the v1 source schema readable by older FBX and glTF export filters."""
     members = sorted(ids)
-    if not groups:
+    if not groups and references is None:
         return fingerprint(members)
-    return fingerprint({'members': members, 'meshInstances': sorted(sorted(group) for group in groups)})
+    value = {'members': members, 'meshInstances': sorted(sorted(group) for group in groups)}
+    if references is not None:
+        value['referenceStamp'] = native_references.validate(references)
+    return fingerprint(value)
 
 
 def source_file(path, expected=None):
@@ -224,6 +227,8 @@ def validate(data, *, patch=False):
             raise ValueError('Invalid material indices / 材质索引数量不符')
     instance_roots(data, patch=patch)
     mesh_patches.validate(data, patch=patch)
+    if 'referenceStamp' in data:
+        native_references.validate(data['referenceStamp'])
     done = set()
     for uid in parents:
         chain = set()
@@ -291,6 +296,10 @@ def read(path):
         validate(data)
         if source.suffix.lower() == '.max':
             validate_max_sets(data, reading=True)
+        if 'referenceStamp' in data:
+            host = 'MAX' if source.suffix.lower() == '.max' else 'MAYA'
+            stamp = native_references.validate(data['referenceStamp'], host)
+            data.setdefault('warnings', []).insert(0, native_references.read_warning(stamp))
         if len(data['nodes']) != report['objects']:
             raise ValueError('Incomplete native scene / 对象数量不符')
         source_file(source, sha)
@@ -320,6 +329,11 @@ def write(destination, data, *, source=None, sha=None):
         raise ValueError('Invalid output path / 目标路径无效')
     if os.path.lexists(destination):
         raise FileExistsError('File exists. Choose a new name / 已有文件，请换一个名字')
+    references = None
+    if 'referenceStamp' in data:
+        if source is None:
+            raise ValueError('External references require a source scene / 外部引用需要原件')
+        references = native_references.validate(data['referenceStamp'], 'MAX' if suffix == '.max' else 'MAYA')
     changed_sets = _set_changes(data)
     if suffix == '.max':
         validate_max_sets(data, patch=source is not None)
@@ -336,7 +350,12 @@ def write(destination, data, *, source=None, sha=None):
             if 'meshEdits' in data:
                 raise ValueError(_INSTANCE_ERROR)
             publish(source, destination, expected=sha)
-            return dict(objects=0, meshes=0, copied=True)
+            report = dict(objects=0, meshes=0, copied=True)
+            if references:
+                report['warnings'] = [native_references.COPY_WARNING]
+            return report
+        if references:
+            native_references.require_verified(references)
     validate(data, patch=source is not None)
     with _work() as work:
         payload = work / 'transfer.json'
@@ -344,6 +363,7 @@ def write(destination, data, *, source=None, sha=None):
             json.dump(data, f, allow_nan=False, ensure_ascii=False, separators=(',', ':'))
         staged = work / ('result' + suffix)
         report = _job('PATCH' if source else 'CREATE', source, staged, work, payload)
+        native_references.verify(references, report.get('referenceStamp'))
         if not _valid_scene_file(staged):
             raise RuntimeError('Invalid host output / 原生输出文件无效')
         if source:

@@ -1,5 +1,9 @@
 # AxisMeld 开发接续
 
+## 2026-12-18 · 原生外部引用
+
+阅读[原生引用记录与复验](docs/development/2026-12-18-reference-protection.md)。测试只用自行生成的独立工程。不要执行 workspace.mel 或覆盖用户库。保留延迟加载，区分无引用和无法证实，检查显式回写与原样复制两条路径。来源标签的旧版导出过滤必须保持。沿用 BAR-12、PR-09。
+
 ## 2026-12-18 · 共享网格整组回写
 
 先读[回写约束与复跑](docs/development/2026-12-18-instance-patch.md)。meshEdits 只用于 PATCH，由已绑定且全部参与的组产生，两端均要查原生所有者全集。不可从相同几何、名称、选中数量或 CREATE 的 meshInstances 推断。保留单节点变换与改名。沿用 BAR-12。
