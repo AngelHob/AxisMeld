@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/modules'))
 from axismeld import quick_sets, set_management as sets, view_isolation
@@ -79,6 +80,140 @@ class TestManagement(unittest.TestCase):
             sets.replace([(a, 'tags', 'first'), (b, 'tags', ''), (a, 'tags', 'second'), (a, 'locked', 'new')])
         self.assertNotIn('tags', vars(a))
         self.assertEqual(b.tags, 'old')
+
+    def test_readback_and_late_exception(self):
+        original = sets._write
+        for mode in ('before', 'after', 'silent'):
+            obj = SimpleNamespace(a='old', b='old')
+            calls = []
+            failure = OverflowError('injected')
+
+            def write(owner, key, value):
+                calls.append((key, value))
+                if key == 'b' and value == 'new':
+                    if mode == 'silent':
+                        return
+                    if mode == 'after':
+                        original(owner, key, value)
+                    raise failure
+                original(owner, key, value)
+
+            with self.subTest(mode=mode), patch.object(sets, '_write', write):
+                with self.assertRaises(RuntimeError if mode == 'silent' else OverflowError) as caught:
+                    sets.replace((obj, key, 'new') for key in ('a', 'b'))
+                self.assertEqual((obj.a, obj.b), ('old', 'old'))
+                self.assertEqual(calls, [('a', 'new'), ('b', 'new')] +
+                                 ([('b', 'old')] if mode == 'after' else []) + [('a', 'old')])
+                if mode != 'silent':
+                    self.assertIs(caught.exception, failure)
+                self.assertFalse(getattr(caught.exception, 'rollback_incomplete', False))
+
+    def test_default_after_unset(self):
+        class Owner:
+            tags = 'default'
+
+            def property_unset(self, key):
+                delattr(self, key)
+
+        obj = Owner()
+        obj.tags = 'original'
+        with self.assertRaisesRegex(RuntimeError, 'write rejected') as caught:
+            sets.replace([(obj, 'tags', '')])
+        self.assertEqual(obj.tags, 'original')
+        self.assertFalse(getattr(caught.exception, 'rollback_incomplete', False))
+
+        # An explicit subsequent value is not an unset exposing the default.
+        obj.property_unset = lambda key: setattr(obj, key, 'third party')
+        with self.assertRaises(RuntimeError) as caught:
+            sets.replace([(obj, 'tags', '')])
+        self.assertTrue(caught.exception.rollback_incomplete)
+        self.assertEqual(obj.tags, 'third party')
+
+    def test_unset_then_raise_with_an_rna_default(self):
+        class Owner:
+            tags = 'default'
+
+            def is_property_set(self, key):
+                return key in vars(self)
+
+            def property_unset(self, key):
+                delattr(self, key)
+                raise ReferenceError('late unset')
+
+        obj = Owner()
+        obj.tags = 'original'
+        with self.assertRaisesRegex(ReferenceError, 'late unset') as caught:
+            sets.replace([(obj, 'tags', '')])
+        self.assertEqual(obj.tags, 'original')
+        self.assertFalse(getattr(caught.exception, 'rollback_incomplete', False))
+
+    def test_repeated_address_cannot_claim_an_independent_value(self):
+        obj = SimpleNamespace(tags='old', directory='old')
+
+        def write(owner, key, value):
+            setattr(owner, key, value)
+            if key == 'directory' and value == 'new':
+                owner.tags = 'first'
+
+        with patch.object(sets, '_write', write):
+            with self.assertRaisesRegex(RuntimeError, 'changed') as caught:
+                sets.replace([(obj, 'tags', 'first'), (obj, 'tags', 'second'),
+                              (obj, 'tags', 'third'), (obj, 'directory', 'new')])
+        self.assertTrue(caught.exception.rollback_incomplete)
+        self.assertEqual((obj.tags, obj.directory), ('first', 'old'))
+
+    def test_generator_and_repeated_address(self):
+        obj = SimpleNamespace(tags='old')
+        with patch.object(sets, '_write', wraps=sets._write) as write:
+            sets.replace((obj, 'tags', v) for v in ('old', 'first', 'first', 'last'))
+        self.assertEqual([c.args[2] for c in write.call_args_list], ['first', 'last'])
+        self.assertEqual(obj.tags, 'last')
+
+    def test_hook_conflict_does_not_overwrite(self):
+        for position in ('earlier', 'later'):
+            obj = SimpleNamespace(a='original', b='original')
+
+            def write(owner, key, value):
+                setattr(owner, key, value)
+                if key == 'b' and value == 'new':
+                    owner.a = 'third party'
+
+            steps = [(obj, 'a', 'first'), (obj, 'b', 'new')]
+            if position == 'later':
+                steps.reverse()
+            with self.subTest(position=position), patch.object(sets, '_write', write):
+                with self.assertRaisesRegex(RuntimeError, 'changed') as caught:
+                    sets.replace(steps)
+                self.assertTrue(caught.exception.rollback_incomplete)
+                self.assertEqual((obj.a, obj.b), ('third party', 'original'))
+
+    def test_incomplete_rollback_preserves_failure_and_continues(self):
+        for mode in ('ignore', 'before', 'after', 'disturb'):
+            obj = SimpleNamespace(a='old', b='old', c='old')
+            failure = AttributeError('locked')
+
+            def write(owner, key, value):
+                if key == 'c':
+                    raise failure
+                if key == 'b' and value == 'old':
+                    if mode == 'ignore':
+                        return
+                    if mode == 'after':
+                        owner.b = 'old'
+                    if mode != 'disturb':
+                        raise RuntimeError('rollback failed')
+                if key == 'a' and value == 'old' and mode == 'disturb':
+                    owner.b = 'third party'
+                setattr(owner, key, value)
+
+            with self.subTest(mode=mode), patch.object(sets, '_write', write):
+                with self.assertRaises(AttributeError) as caught:
+                    sets.replace((obj, key, 'new') for key in ('a', 'b', 'c'))
+                self.assertIs(caught.exception, failure)
+                self.assertEqual(obj.a, 'old')
+                self.assertEqual(obj.b, {'after': 'old', 'disturb': 'third party'}.get(mode, 'new'))
+                self.assertEqual(getattr(failure, 'rollback_incomplete', False), mode != 'after')
+                self.assertTrue(failure.__notes__)
 
     def test_existing_data_and_errors(self):
         token = '0' * 32

@@ -75,17 +75,83 @@ def _write(owner, key, value):
         owner.property_unset(key)
 
 
+def _unset(owner, key, current):
+    """An unset can expose a nonempty default. Do not undo a different explicit value."""
+    is_set = getattr(owner, 'is_property_set', None)
+    if is_set is not None:
+        return not is_set(key)
+    return key not in getattr(owner, '__dict__', {}) and getattr(type(owner), key, None) == current
+
+
+def _restore(fields, writes, pending, error):
+    failed = False
+    changed = set()
+    for step in reversed(writes):
+        address, old, value = step
+        if address in changed:
+            continue
+        owner, key, _ = fields[address]
+        try:
+            current = getattr(owner, key)
+            if current == old:
+                continue
+            if current == value or (step is pending and not value and _unset(owner, key, current)):
+                _write(owner, key, old)
+            else:
+                # An unrelated value may happen to match an even earlier step.
+                changed.add(address)
+        except Exception:
+            # A setter can raise after restoring, too. Check final state independently.
+            failed = True
+
+    for owner, key, old in fields.values():
+        try:
+            if getattr(owner, key) == old:
+                continue
+        except Exception:
+            pass
+        error.rollback_incomplete = True
+        error.add_note('Set rollback incomplete / 集合字段未能全部恢复')
+        return
+    if failed:
+        error.add_note('Set rollback raised but original values were verified / 集合恢复时出现异常，原值已核对')
+
+
 def replace(changes):
-    """Apply prevalidated RNA string changes, undoing completed writes on failure."""
-    done = []
-    try:
-        for owner, key, value in changes:
+    """Apply prevalidated RNA strings, including repeated changes to the same field."""
+    fields, expected, plan = {}, {}, []
+    for owner, key, value in changes:
+        # Different RNA wrappers may point at the same ID.
+        pointer = getattr(owner, 'as_pointer', None)
+        address = (pointer() if pointer else id(owner), key)
+        if address not in fields:
             old = getattr(owner, key)
+            fields[address] = owner, key, old
+            expected[address] = old
+        plan.append((address, value))
+
+    writes = []
+    pending = None
+    try:
+        for address, value in plan:
+            owner, key, _ = fields[address]
+            old = expected[address]
+            if getattr(owner, key) != old:
+                raise RuntimeError('Set field changed during update / 集合字段在更新期间已改变')
             if old == value:
                 continue
+            pending = address, old, value
+            writes.append(pending)
             _write(owner, key, value)
-            done.append((owner, key, old))
-    except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError, OverflowError):
-        for owner, key, old in reversed(done):
-            _write(owner, key, old)
+            if getattr(owner, key) != value:
+                raise RuntimeError('Set field write rejected / 集合字段写入未生效')
+            expected[address] = value
+            pending = None
+
+        # A later callback can invalidate an earlier successful write.
+        for address, (owner, key, _) in fields.items():
+            if getattr(owner, key) != expected[address]:
+                raise RuntimeError('Set field changed during update / 集合字段在更新期间已改变')
+    except Exception as error:
+        _restore(fields, writes, pending, error)
         raise
