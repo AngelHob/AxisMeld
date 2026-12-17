@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Read or write one trusted .max scene inside a dedicated Autodesk process."""
 import json
+import math
 import os
 from pathlib import Path
 
@@ -25,12 +26,23 @@ def _fbx_plugin(rt, importing):
     param = rt.FBXImporterSetParam if importing else rt.FBXExporterSetParam
     param('ResetImport' if importing else 'ResetExport')
     # With animation enabled Max can emit a constant take for a static file.
-    param('Animation', importing or any(getattr(node, 'isAnimated', True) for node in rt.objects))
+    animated = importing or any(getattr(node, 'isAnimated', True) for node in rt.objects)
+    param('Animation', animated)
     param('GenerateLog', False)
     if importing:
         param('Mode', rt.name('create'))
         param('FillTimeline', True)
     else:
+        if animated:
+            # Blender imports the FBX curves with linear interpolation. Sample the
+            # evaluated motion so sparse Bezier keys retain their in-between poses.
+            span = rt.animationRange
+            param('BakeAnimation', True)
+            param('BakeFrameStart', math.floor(span.start.frame))
+            param('BakeFrameEnd', math.ceil(span.end.frame))
+            param('BakeFrameStep', 1)
+            param('BakeResampleAnimation', True)
+            param('Resampling', float(rt.frameRate))
         param('ASCII', False)
         param('EmbedTextures', False)
         param('UpAxis', 'Z')

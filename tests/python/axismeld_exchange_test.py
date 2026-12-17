@@ -9,12 +9,13 @@ from pathlib import Path
 import struct
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts' / 'modules'))
 from axismeld import exchange
-from axismeld.exchange import maya_worker
+from axismeld.exchange import max_worker, maya_worker
 
 
 def _max_container(version=4):
@@ -73,6 +74,26 @@ class SceneExchangeTest(unittest.TestCase):
                 command.touch()
                 os.environ['AXISMELD_MAYAPY'] = str(command)
                 self.assertIsNone(exchange.find_program('.ma'))
+
+    def test_max_bake_follows_source_frames(self):
+        params = {}
+        node = SimpleNamespace(isAnimated=True)
+        rt = SimpleNamespace(FBXEXPORTER=object(), pluginManager=SimpleNamespace(loadClass=lambda _: None),
+                             FBXExporterSetParam=lambda key, value=True: params.update({key: value}),
+                             objects=[node], frameRate=25, animationRange=SimpleNamespace(
+                                 start=SimpleNamespace(frame=-1.25), end=SimpleNamespace(frame=23.5)))
+        max_worker._fbx_plugin(rt, False)
+        self.assertTrue(params['Animation'])
+        self.assertTrue(params['BakeAnimation'])
+        self.assertTrue(params['BakeResampleAnimation'])
+        self.assertEqual(params['Resampling'], 25.0)
+        self.assertEqual((params['BakeFrameStart'], params['BakeFrameEnd'], params['BakeFrameStep']), (-2, 24, 1))
+        params.clear()
+        node.isAnimated = False
+        max_worker._fbx_plugin(rt, False)
+        self.assertFalse(params['Animation'])
+        self.assertNotIn('BakeAnimation', params)
+        self.assertNotIn('Resampling', params)
 
     def test_max_program_lookup(self):
         default = self.root / 'Autodesk/3ds Max 2026/3dsmax.exe'
