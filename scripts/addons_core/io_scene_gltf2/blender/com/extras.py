@@ -71,6 +71,12 @@ def generate_extras(blender_element, blender_data_type, export_settings):
 
         value = __to_json_compatible(properties[sys_property])
 
+        # AxisMeld component directories cannot be used without the private mesh layers.
+        # Keep ordinary custom properties, even when they have the same name.
+        if (sys_property == 'axismeld_component_sets' and isinstance(blender_element_reference, bpy.types.Object)
+                and isinstance(value, str) and value.startswith('AMCS1:')):
+            continue
+
         if value is not None:
             if sys_property in extras.keys():
                 # If already present in extras, it means a custom property with the same name exists

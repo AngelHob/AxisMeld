@@ -1,5 +1,11 @@
 # AxisMeld 修改日志
 
+## 2026-12-17 · Sets
+
+- 集合管理抽为公共模块，复用名称、令牌和事务写入。原有对象集和独立显示数据沿用原格式，姿态模式继续使用原生骨骼集。
+- 新增顶点、边、面快速选择集。按原始拓扑证据追踪细分、环切与重排，支持多对象、保存重开、更新、撤销重做和异常记录解除。证据不足保留当前选择。
+- 修复复制成员导致多对象集串改，以及启用自定义属性的 GLB 输出内部目录。保留同名用户字段。[操作与验收](compatibility/2026-12-17-sets-acceptance.md)
+
 ## 2026-12-17 · Panels
 
 [Windows x64 试用版和校验文件](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-panels-preview) · [运行时源码](https://github.com/AngelHob/AxisMeld/commit/87749191424a31c61e7804a2e98546c947ab9c06) · [出包与补充回归](compatibility/2026-12-17-panels-acceptance.md#出包与补充回归)

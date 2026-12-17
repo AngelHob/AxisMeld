@@ -4,14 +4,13 @@
 from array import array
 from functools import lru_cache
 import json
-import re
-import uuid
+
+from .set_management import find, new_token, replace, unique_name, valid_token, writable
 
 
 BOOKMARKS = 'axismeld_isolate_bookmarks'
 TAGS = 'axismeld_isolate_tags'
 _previous = {}
-_valid_tag = re.compile('[0-9a-f]{32}').fullmatch
 
 
 class IsolationError(ValueError):
@@ -41,7 +40,7 @@ def bookmarks(scene):
             if not isinstance(row, list):
                 raise ValueError
             tag, name, count = row
-            if (not isinstance(tag, str) or not _valid_tag(tag) or tag in seen or _name(name) in names or
+            if (not valid_token(tag) or tag in seen or _name(name) in names or
                     type(count) is not int or count < 0):
                 raise ValueError
             seen.add(tag)
@@ -56,35 +55,9 @@ def bookmarks(scene):
 def _tags(raw):
     # Thousands of members in a production set typically carry identical tags.
     tags = tuple(raw.split())
-    if not all(map(_valid_tag, tags)):
+    if not all(map(valid_token, tags)):
         raise IsolationError('DATA')
     return tags
-
-
-def writable(owner):
-    return owner.is_editable and owner.library is None and owner.override_library is None
-
-
-def _replace(changes):
-    # A string property contains no ID users. Unset the final value to remove storage.
-    done = []
-    try:
-        for owner, key, value in changes:
-            old = getattr(owner, key)
-            if old == value:
-                continue
-            if value:
-                setattr(owner, key, value)
-            else:
-                owner.property_unset(key)
-            done.append((owner, key, old))
-    except (AttributeError, RuntimeError, TypeError, ValueError):
-        for owner, key, old in reversed(done):
-            if old:
-                setattr(owner, key, old)
-            else:
-                owner.property_unset(key)
-        raise
 
 
 def edit(data, scene, action, *, token='', name='', members=()):
@@ -96,9 +69,8 @@ def edit(data, scene, action, *, token='', name='', members=()):
     if (action == 'CREATE' and token) or (action != 'CREATE' and index is None):
         raise IsolationError('MISSING')
     if action in {'CREATE', 'RENAME'}:
-        name = _name(name.strip())
-        if any(row[1] == name and i != index for i, row in enumerate(rows)):
-            raise IsolationError('DUPLICATE')
+        name = unique_name(rows, name.strip(), exclude=rows[index] if index is not None else None,
+                           error=IsolationError)
     changes = []
     if action == 'RENAME':
         rows[index] = (token, name, rows[index][2])
@@ -107,7 +79,7 @@ def edit(data, scene, action, *, token='', name='', members=()):
         discard = action in {'UPDATE', 'DELETE'} and not any(
             other != scene and any(row[0] == token for row in bookmarks(other)) for other in data.scenes)
         if action in {'CREATE', 'UPDATE'}:
-            new_tag = uuid.uuid4().hex
+            new_tag = new_token()
             members = set(members)
             if not all(map(writable, members)):
                 raise IsolationError('READ_ONLY')
@@ -136,7 +108,7 @@ def edit(data, scene, action, *, token='', name='', members=()):
             changes.append((obj, TAGS, ' '.join(tags)))
     encoded = json.dumps({'version': 1, 'sets': rows}, ensure_ascii=False) if rows else ''
     changes.append((scene, BOOKMARKS, encoded))
-    _replace(changes)
+    replace(changes)
 
 
 def _panel(context):
@@ -167,9 +139,7 @@ def change(context, action, token=''):
     key = _panel(context)
     missing = 0
     if action == 'BOOKMARK':
-        row = next((row for row in bookmarks(context.scene) if row[0] == token), None)
-        if row is None:
-            raise IsolationError('MISSING')
+        row = find(bookmarks(context.scene), token, error=IsolationError)
         target = {obj for obj in objects if token in _tags(getattr(obj, TAGS))}
         missing = max(0, row[2] - len(target))
     elif action == 'PREVIOUS':

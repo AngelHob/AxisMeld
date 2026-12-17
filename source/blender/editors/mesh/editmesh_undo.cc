@@ -33,6 +33,7 @@
 #include "BKE_customdata.hh"
 #include "BKE_deform.hh"
 #include "BKE_editmesh.hh"
+#include "BKE_idprop.hh"
 #include "BKE_key.hh"
 #include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
@@ -1144,7 +1145,38 @@ static Object *editmesh_object_from_context(bContext *C)
 struct MeshUndoStep_Elem {
   UndoRefID_Object obedit_ref;
   UndoMesh data;
+  IDProperty *component_sets;
 };
+
+/* AxisMeld stores membership on the edit mesh but its directory on each object, including
+ * linked duplicates. Edit-mode undo does not snapshot Object properties with the BMesh. */
+static IDProperty *component_sets_property(ID &id)
+{
+  return IDP_GetPropertyFromGroup_null(IDP_ID_system_properties_get(&id),
+                                       "axismeld_component_sets");
+}
+
+static bool is_component_sets_property(const IDProperty *prop)
+{
+  return prop && prop->type == IDP_STRING && prop->subtype == IDP_STRING_SUB_UTF8 &&
+         StringRef(IDP_string_get(prop)).startswith("AMCS1:");
+}
+
+static void component_sets_restore(ID &id, const IDProperty *snapshot)
+{
+  IDProperty *current = component_sets_property(id);
+  if (current && !is_component_sets_property(current)) {
+    return;
+  }
+  if (snapshot) {
+    if (!current || !STREQ(IDP_string_get(current), IDP_string_get(snapshot))) {
+      IDP_ReplaceInGroup(IDP_ID_system_properties_ensure(&id), IDP_CopyProperty(snapshot));
+    }
+  }
+  else if (current) {
+    IDP_FreeFromGroup(IDP_ID_system_properties_get(&id), current);
+  }
+}
 
 /**
  * Scene & tool-setting data.
@@ -1206,6 +1238,12 @@ static bool mesh_undosys_step_encode(bContext *C, Main *bmain, UndoStep *us_p)
     MeshUndoStep_Elem *elem = &us->elems[i];
 
     elem->obedit_ref.ptr = obedit;
+    if (const IDProperty *prop = component_sets_property(obedit->id);
+        is_component_sets_property(prop))
+    {
+      elem->component_sets = IDP_CopyProperty(prop);
+      us->step.data_size += sizeof(IDProperty) + prop->len;
+    }
     Mesh *mesh = id_cast<Mesh *>(elem->obedit_ref.ptr->data);
     BMEditMesh *em = mesh->runtime->edit_mesh.get();
     undomesh_from_editmesh(&elem->data,
@@ -1264,6 +1302,7 @@ static void mesh_undosys_step_decode(
         &elem->data, em, &mesh->vertex_group_names, &mesh->vertex_group_active_index);
 
     obedit->shapenr = em->bm->shapenr;
+    component_sets_restore(obedit->id, elem->component_sets);
 
     em->needs_flush_to_id = 1;
     DEG_id_tag_update(&mesh->id, ID_RECALC_GEOMETRY);
@@ -1309,6 +1348,9 @@ static void mesh_undosys_step_free(UndoStep *us_p)
   for (uint i = 0; i < us->elems_len; i++) {
     MeshUndoStep_Elem *elem = &us->elems[i];
     undomesh_free_data(&elem->data);
+    if (elem->component_sets) {
+      IDP_FreeProperty(elem->component_sets);
+    }
   }
   MEM_delete(us->elems);
 }

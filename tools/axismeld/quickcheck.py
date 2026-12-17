@@ -29,6 +29,7 @@ CHECKS = (
     ("tests/python/axismeld_time_bookmarks_test.py",),
     ("tests/python/axismeld_hotbox_lists_test.py",),
     ("tests/python/axismeld_outliner_flow_test.py",),
+    ("tests/python/axismeld_set_management_test.py",),
     ("tests/python/axismeld_quick_sets_test.py",),
     ("tests/python/axismeld_graph_flow_test.py",),
     ("tests/python/axismeld_view_isolation_test.py",),

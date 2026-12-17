@@ -3,14 +3,12 @@
 """Scene selection sets without ID users, collection links or visibility changes."""
 import json
 import re
-import uuid
 
-from .view_isolation import _replace, writable
+from .set_management import SetError, find, new_token, replace, unique_name, valid_token, validate_name, writable
 
 
 SETS = 'axismeld_quick_sets'
 TAGS = 'axismeld_quick_members'
-_token = re.compile('[0-9a-f]{32}').fullmatch
 _tag = re.compile('[0-9a-f]{32}:[0-9]+').fullmatch
 # Session IDs survive undo. Never keep objects or use these numbers across loads.
 _known = {}
@@ -20,16 +18,6 @@ _seen_scenes = set()
 def clear_session(*_args):
     _known.clear()
     _seen_scenes.clear()
-
-
-class SetError(ValueError):
-    pass
-
-
-def _name(value):
-    if not isinstance(value, str) or not value.strip() or not value.isprintable() or len(value) > 80:
-        raise SetError('NAME')
-    return value.strip()
 
 
 def rows(scene):
@@ -42,7 +30,7 @@ def rows(scene):
             raise ValueError
         tokens, labels = set(), set()
         for token, label, names in records:
-            if (not _token(token) or token in tokens or _name(label) != label or label in labels or
+            if (not valid_token(token) or token in tokens or validate_name(label) != label or label in labels or
                     not isinstance(names, list) or not names or not all(
                         (n is None and version == 2) or (isinstance(n, str) and n) for n in names)):
                 raise ValueError
@@ -54,13 +42,6 @@ def rows(scene):
         return records
     except (ValueError, TypeError, RecursionError) as exc:
         raise SetError('DATA') from exc
-
-
-def find(records, token):
-    for record in records:
-        if record[0] == token:
-            return record
-    raise SetError('MISSING')
 
 
 def selected(context):
@@ -83,10 +64,7 @@ def edit(data, scene, action, *, token='', name='', members=()):
     else:
         record = find(records, token)
     if action in {'CREATE', 'RENAME'}:
-        name = _name(name)
-        if any(r is not record and r[1] == name for r in records):
-            raise SetError('DUPLICATE')
-        record[1] = name
+        record[1] = unique_name(records, name, exclude=record)
 
     changes = []
     if action in {'CREATE', 'UPDATE', 'DELETE'}:
@@ -99,7 +77,7 @@ def edit(data, scene, action, *, token='', name='', members=()):
                 raise SetError('EMPTY')
             if not all(map(writable, indices)):
                 raise SetError('READ_ONLY')
-            record[0] = uuid.uuid4().hex
+            record[0] = new_token()
             record[2] = [obj.name for obj in indices]
         # A scene copy may still reference the old tags, even on shared objects.
         discard = token and not any(other != scene and any(r[0] == token for r in rows(other))
@@ -121,7 +99,7 @@ def edit(data, scene, action, *, token='', name='', members=()):
     elif action != 'RENAME':
         raise SetError('MISSING')
     changes.append((scene, SETS, _encode(records)))
-    _replace(changes)
+    replace(changes)
     if action in {'CREATE', 'UPDATE'}:
         _known[scene.session_uid, record[0]] = {i: obj.session_uid for obj, i in indices.items()}
     return record[0]
