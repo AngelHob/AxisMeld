@@ -451,6 +451,8 @@ BUILD_FLAGS = {
     'WITH_TESTS_SINGLE_BINARY': 'OFF',
     'WITH_WINDOWS_BUNDLE_CRT': 'ON',
     'WITH_CYCLES_NATIVE_ONLY': 'OFF',
+    'WITH_ASSERT_RELEASE': 'OFF',
+    'WITH_PYTHON_SAFETY': 'ON',
     'WITH_BUILDINFO': 'OFF',
 }
 
@@ -475,12 +477,19 @@ def cache_values(build_dir):
     return entries
 
 
+def build_flags(args):
+    # The developer preset forces expensive assertions even for Release.
+    # Keep that diagnostic build available without changing future packages.
+    enabled = getattr(args, 'developer_asserts', False)
+    return {**BUILD_FLAGS, 'WITH_ASSERT_RELEASE': 'ON' if enabled else 'OFF'}
+
+
 def configure_command(args, build_dir, release):
     presets = args.repo / 'build_files/cmake/config'
     return [args.cmake, '-S', args.repo, '-B', build_dir, '-G', args.generator, '-A', 'x64',
             '-C', presets / 'blender_full.cmake', '-C', presets / 'blender_developer.cmake',
             '-DCMAKE_INSTALL_PREFIX:PATH=' + release.as_posix(),
-            *(f'-D{name}:BOOL={value}' for name, value in BUILD_FLAGS.items())]
+            *(f'-D{name}:BOOL={value}' for name, value in build_flags(args).items())]
 
 
 def build(args):
@@ -509,10 +518,11 @@ def build(args):
     candidate = args.work / 'candidate'
     steps = [command(args, 'configure', configure_command(args, build_dir, release))]
     cache = cache_values(build_dir)
+    flags = build_flags(args)
     need(cache['CMAKE_GENERATOR'] == args.generator and cache['CMAKE_GENERATOR_PLATFORM'] == 'x64' and
          Path(cache['CMAKE_HOME_DIRECTORY']) == args.repo and Path(cache['CMAKE_INSTALL_PREFIX']) == release and
-         all(cache[name] == val for name, val in BUILD_FLAGS.items()), 'Unexpected generated CMake cache')
-    identity.update(flags=BUILD_FLAGS, cacheSha256=digest(build_dir / 'CMakeCache.txt'))
+         all(cache[name] == val for name, val in flags.items()), 'Unexpected generated CMake cache')
+    identity.update(flags=flags, cacheSha256=digest(build_dir / 'CMakeCache.txt'))
     if args.stop_after == 'configure':
         return dict(status='CONFIGURE_PASS', steps=steps, **identity)
     # Install also needs independent targets such as blender-launcher and
@@ -553,6 +563,8 @@ def configure_parser():
             p.add_argument('--generator', choices=['Visual Studio 17 2022', 'Visual Studio 18 2026'],
                            default='Visual Studio 18 2026')
             p.add_argument('--jobs', type=int, default=2)
+            p.add_argument('--developer-asserts', action='store_true',
+                           help='Enable expensive native assertions in an independent diagnostic build')
             p.add_argument('--stop-after', choices=['preflight', 'configure'])
             continue
         p.add_argument('--binary-sha256', type=str.lower, required=True)

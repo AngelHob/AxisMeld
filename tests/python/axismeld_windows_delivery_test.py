@@ -86,8 +86,23 @@ class DeliveryTests(unittest.TestCase):
         argv = list(map(str, wd.configure_command(args, build, build / 'bin/Release')))
         developer = next(i for i, s in enumerate(argv) if s.endswith('blender_developer.cmake'))
         for flag in ('-DWITH_WINDOWS_BUNDLE_CRT:BOOL=ON', '-DWITH_CYCLES_NATIVE_ONLY:BOOL=OFF',
-                     '-DWITH_TESTS_SINGLE_BINARY:BOOL=OFF'):
+                     '-DWITH_TESTS_SINGLE_BINARY:BOOL=OFF', '-DWITH_ASSERT_RELEASE:BOOL=OFF',
+                     '-DWITH_PYTHON_SAFETY:BOOL=ON'):
             self.assertGreater(argv.index(flag), developer)
+
+    def test_developer_assertions_do_not_leak_into_distribution_builds(self):
+        parser = wd.configure_parser()
+        base = ['build', '--work', str(self.root), '--source', 'a' * 40]
+        developer = parser.parse_args([*base, '--developer-asserts'])
+        public = parser.parse_args(base)
+        expected = wd.build_flags(public)
+        self.assertEqual(expected['WITH_ASSERT_RELEASE'], 'OFF')
+        self.assertEqual(wd.build_flags(developer), {**expected, 'WITH_ASSERT_RELEASE': 'ON'})
+        for args in (developer, public):
+            argv = list(map(str, wd.configure_command(args, self.root, self.root / 'bin/Release')))
+            flag, = [s for s in argv if s.startswith('-DWITH_ASSERT_RELEASE:')]
+            self.assertEqual(flag, '-DWITH_ASSERT_RELEASE:BOOL=' + wd.build_flags(args)['WITH_ASSERT_RELEASE'])
+        self.assertEqual(wd.BUILD_FLAGS, expected)
 
     def test_release_tree_has_one_entry_and_preserves_native_install(self):
         runtime, stage = self.root / 'native', self.root / 'stage'

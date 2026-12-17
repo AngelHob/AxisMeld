@@ -1,5 +1,10 @@
 # AxisMeld 修改日志
 
+## 2026-12-18 · 分开 Windows 诊断与分发配置
+
+- [Windows 构建脚本](development/2026-12-18-windows-release-profile.md)在应用开发者预设后，显式恢复 Blender 默认 Release 断言设置。用 `--developer-asserts` 仍能生成原生诊断版本。两种构建保留 Python 安全检查、原生测试与跨 CPU 配置。
+- 将 Windows 构建和安装清单检查加入 quickcheck。已有历史包不重新标记。
+
 ## 2026-12-18 · 大网格复制与菜单响应
 
 - [小选区复制](development/2026-12-18-sparse-duplicate.md)在能验证原有拓扑和标记时只追加新成员。异常时复核目录后再恢复，防止已生效的标记被清除。保留完整重建路径和原生撤销。
