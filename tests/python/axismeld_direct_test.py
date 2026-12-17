@@ -31,6 +31,65 @@ class NativeTransfer(unittest.TestCase):
         self.materials = {'m': {'color': [1, 0, 0, 1]}}
         self.scene = dict(version=1, fps=25, start=0, end=25, nodes=[self.node], materials=self.materials)
 
+    def test_instance_partition(self):
+        self.scene['nodes'] += [dict(deepcopy(self.node), id=k) for k in ('2', '3', '4')]
+        self.scene['meshInstances'] = [['2', '1'], ['4', '3']]
+        direct.validate(self.scene)
+        for malformed in (None, {}, [], '12', ['12'], [['1']], [['1', '1']], [['1', '2'], ['2', '3']],
+                          [['1', '5']], [['1', 2]], [['2', []]]):
+            with self.subTest(groups=malformed), self.assertRaises(ValueError):
+                direct.validate(dict(self.scene, meshInstances=malformed))
+        with self.assertRaises(ValueError):
+            direct.validate(self.scene, patch=True)
+        with self.assertRaises(ValueError):
+            direct.write(self.output, dict(self.scene, nodes=[]), source=self.source, sha=self.sha)
+        self.assertFalse(self.output.exists())
+        self.scene['nodes'][1]['type'] = 'EMPTY'
+        with self.assertRaises(ValueError):
+            direct.validate(self.scene)
+
+    def test_instance_contents_and_fallback(self):
+        second = dict(deepcopy(self.node), id='2')
+        self.scene['nodes'].extend((second, dict(deepcopy(self.node), id='3')))
+        pair = [['2', '1']]
+        for key, change in (
+                ('vertices', [[0, 0, 0], [1, 0, 0], [1, 1, 0]]), ('faces', [[2, 1, 0]]),
+                ('normals', [[0, 0, 1]] * 3), ('material_indices', [1]), ('materials', ['m2']),
+                ('uvs', [dict(name='B', data=[[0, 0], [1, 0], [0, 1]])])):
+            second['mesh'] = dict(self.node['mesh'], **{key: change})
+            with self.subTest(field=key), self.assertRaises(ValueError):
+                direct.validate(dict(self.scene, meshInstances=pair))
+            data = dict(self.scene)
+            direct.retain_instances(data, pair)
+            self.assertNotIn('meshInstances', data)
+            self.assertIn('Instances expanded', data['warnings'][0])
+        second['mesh'] = deepcopy(self.node['mesh'])
+        for component, blocked in ((True, ()), (False, ('2',)), (False, ())):
+            member = dict(id='2', domain='FACE' if component else 'OBJECT')
+            data = dict(self.scene, quickSetsVersion=1, quickSets=[dict(members=[member])])
+            direct.retain_instances(data, pair, blocked)
+            if component or blocked:
+                self.assertNotIn('meshInstances', data)
+            else:
+                self.assertEqual(data['meshInstances'], pair)
+                direct.validate(data)
+            self.assertEqual(data['quickSets'][0]['members'], [member])
+
+    def test_source_instance_receipt(self):
+        row = dict(batch='b' * 32, source='object.ma', sha=self.sha, version=1, id='1',
+                   members='c' * 64, fps=25, frames=[0, 5], fields=direct.fields(self.node, self.materials))
+        self.assertTrue(direct.is_source_tag(json.dumps(row)))
+        ids = ['3', '1', '2']
+        legacy = direct.mesh_members(ids, [])
+        self.assertEqual(legacy, direct.fingerprint(sorted(ids)))
+        row['members'] = digest = direct.mesh_members(ids, [['1', '2']])
+        self.assertNotEqual(legacy, digest)
+        self.assertNotEqual(digest, direct.mesh_members(ids, [['1', '3']]))
+        self.assertEqual(digest, direct.mesh_members(ids[::-1], [['2', '1']]))
+        self.assertTrue(direct.is_source_tag(json.dumps(row)))
+        row['instanceManifest'] = digest  # Extra keys prevent old exporters recognizing the tag.
+        self.assertFalse(direct.is_source_tag(json.dumps(row)))
+
     def test_invalid_geometry_never_reaches_mesh_api(self):
         direct.validate(self.scene)
         for bad in [[0, 1, -1], [0, 1, 3], [0, 1, False], [1, 2]]:

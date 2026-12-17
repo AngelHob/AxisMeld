@@ -177,13 +177,16 @@ class _Graph:
             children = self.c.listRelatives(path, shapes=True, noIntermediate=True, fullPath=True) or []
             _require(self.c.nodeType(path) == 'transform' and children == ([shape] if shape else []),
                      'UNSUPPORTED_OBJECT')
+            # A whole-object entry binds to a unique transform, never its shape.
             _require(not self.scene._dag(path).isInstanced() and
-                     (not shape or not self.scene._dag(shape).isInstanced()), 'INSTANCE')
+                     (kind == 'MESH' or not shape or not self.scene._dag(shape).isInstanced()), 'INSTANCE')
             self.checked[uid] = _uuid(self.c, path)
         if component:
             _require(shape and kind == 'MESH', 'NOT_MESH')
             if uid not in self.meshes:
-                self.meshes[uid] = _Mesh(self.om.MFnMesh(self.scene._dag(shape)))
+                dag = self.scene._dag(shape)
+                _require(not dag.isInstanced(), 'INSTANCE')
+                self.meshes[uid] = _Mesh(self.om.MFnMesh(dag))
         return path, shape
 
     def members(self, node, role=_QUICK):

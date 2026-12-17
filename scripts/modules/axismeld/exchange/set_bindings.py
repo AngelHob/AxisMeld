@@ -182,7 +182,8 @@ def capture(context, data, mapping, *, source=None, selected=None, full_scene=Fa
             return 0
     captured = set_members.capture(context, data, mapping, warnings=problems,
                                    full_scene=full_scene and source is None,
-                                   report_unbound=full_scene and source is not None, objects_only=objects_only)
+                                   report_unbound=full_scene and source is not None, objects_only=objects_only,
+                                   expanding=source is None and not objects_only)
     if source is not None:
         captured = _changed(captured, originals, selected, problems, bookmarks=bookmarks,
                             full_scene=full_scene)

@@ -58,6 +58,11 @@ def main():
         warnings = report['readWarnings'] = scene.get('warnings', [])
         report['expansionWarning'] = any('Instances expanded' in msg and '实例已展开' in msg for msg in warnings)
         actual = {n['id']: n['name'] for n in scene['nodes']}
+        # An instance pair and two reference pairs all have the same
+        # base pattern. Only the true instance pair should stay linked.
+        if 'instance' in rows:
+            groups = report['meshInstances'] = scene.get('meshInstances', [])
+            assert len(groups) == 1 and sorted(groups[0]) == sorted(str(n['handle']) for n in rows['instance'])
         assert len(scene['nodes']) == len(expected) and actual == expected
         node, = [n for n in scene['nodes'] if n['id'] == str(a['handle'])]
         assert node['type'] == 'MESH' and node['name'] == 'bend_A'

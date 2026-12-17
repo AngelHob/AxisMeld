@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Probe Maya instance safety with generated scenes, the real exchange launcher and an independent reopen.
 
-The full run records existing protections separately from instance-expansion diagnostics.
+Expect precisely the linked pair by default. --legacy-expanded checks the old warning instead.
 Use --warning-only BASELINE or --patch-only BASELINE to reuse its verified inputs.
 """
 import argparse
@@ -164,6 +164,7 @@ def exchange(root, folder, mode):
         checksum = digest(source)
         report = reports[ext] = dict(source=checksum)
         cache = root / ('read-' + ext + '.json')
+        legacy = read(root / 'result.json')['legacyExpanded']
         if mode == 'patch':
             data = read(cache)
         else:
@@ -171,14 +172,25 @@ def exchange(root, folder, mode):
             assert path == source and measured == checksum
             dump(root / ('fresh-' + ext + '.json') if mode == 'warning' else cache, data)
             warnings = data.get('warnings', [])
-            report.update(warnings=warnings, expanded=any('Instances expanded' in w for w in warnings)
-                          and any('实例已展开' in w for w in warnings))
+            english = any('Instances expanded' in w for w in warnings)
+            chinese = any('实例已展开' in w for w in warnings)
+            report.update(warnings=warnings, expanded=english and chinese,
+                          warningOK=(english and chinese) if legacy else not (english or chinese))
             dump(root / 'exchange/results.json', reports)
             if mode == 'warning':
                 previous = read(cache)
-                assert dict(previous, warnings=[]) == dict(data, warnings=[])
-                assert set(previous.get('warnings', ())) <= set(warnings)
+                assert dict(previous, warnings=[], meshInstances=[]) == dict(data, warnings=[], meshInstances=[])
+                retained = {w for w in previous.get('warnings', ()) if
+                            'Instances expanded' not in w and '实例已展开' not in w}
+                assert retained <= set(warnings)
         rows = transferred(data, before)
+        if mode != 'patch':
+            wanted = sorted([rows[LEFT]['id'], rows[RIGHT]['id']])
+            groups = data.get('meshInstances', [])
+            linked = len(groups) == 1 and sorted(groups[0]) == wanted and rows[LEFT]['mesh'] == rows[RIGHT]['mesh']
+            report.update(meshInstances=groups, linked=linked,
+                          partitionOK='meshInstances' not in data if legacy else linked)
+            dump(root / 'exchange/results.json', reports)
         cases = {'full': ('shared', 'copy', 'rename'), 'patch': ('rename',), 'warning': ()}
         for case in cases[mode]:
             node = deepcopy(rows[COPY if case == 'copy' else RIGHT])
@@ -224,6 +236,7 @@ def launch(args):
     result = dict(fixture=FIXTURE, api=API, mode=mode, passed=False, existingPassed=None, warningPassed=None,
                   script=digest(SCRIPT), mayapy=digest(binary), modules={k: digest(folder / k) for k in files},
                   stages={}, hashes={})
+    result.update(legacyExpanded=args.legacy_expanded, partitionPassed=None)
     inputs = ['original.json', 'seed.ma', 'seed.mb']
     caches = ['read-ma.json', 'read-mb.json']
     hashes = result['hashes']
@@ -269,7 +282,8 @@ def launch(args):
                 if mode == 'full':
                     hashes.update({name: digest(root / name) for name in caches})
                 if mode != 'patch':
-                    result['warningPassed'] = all(row['expanded'] for row in cases.values())
+                    result['warningPassed'] = all(row['warningOK'] for row in cases.values())
+                    result['partitionPassed'] = all(row['partitionOK'] for row in cases.values())
                 for ext, row in cases.items():
                     assert row['source'] == hashes['seed.' + ext]
                     for key in ('copy', 'rename'):
@@ -282,7 +296,7 @@ def launch(args):
             result['existingPassed'] = True
         if mode == 'patch':
             result['renamePassed'] = True
-        result['passed'] = result['warningPassed'] is not False
+        result['passed'] = result['warningPassed'] is not False and result['partitionPassed'] is not False
     except Exception as exc:
         result.update(failedStage=stage, error=repr(exc))
         raise
@@ -317,6 +331,7 @@ if __name__ == '__main__':
         parser = argparse.ArgumentParser(description=__doc__)
         for arg in ('output', 'mayapy', 'exchange'):
             parser.add_argument('--' + arg, type=Path, required=True)
+        parser.add_argument('--legacy-expanded', action='store_true', help='Require the legacy expansion warning')
         extra = parser.add_mutually_exclusive_group()
         extra.add_argument('--warning-only', type=Path, metavar='BASELINE', help='Read only, compare with cached transfer')
         extra.add_argument('--patch-only', type=Path, metavar='BASELINE', help='Only rename, save and reopen')

@@ -163,7 +163,37 @@ def _read_node(node, scale, table, warnings, deferred):
     return obj
 
 
-def _read(nodes, payload, warnings):
+_EXPANDED = 'Instances expanded into separate objects / 实例已展开为独立对象'
+
+
+def _plain_instances(group):
+    # getInstances includes References, even when they have no visible modifiers.
+    # Check every sibling against one owner, without relying on private reference slots.
+    first = group[0]
+    try:
+        if _kind(first.baseObject) not in {'editable_poly', 'editable_mesh'}:
+            return False
+        for node in group:
+            if (len(node.modifiers) or rt.isSceneXrefNode(node) or rt.isKindOf(node, rt.XRefObject) or
+                    node.material != first.material):
+                return False
+            if node is not first and not (rt.areNodesInstances(first, node) and rt.areNodesInstances(node, first)):
+                return False
+        return True
+    except (RuntimeError, ValueError, TypeError, AttributeError, ReferenceError):
+        return False
+
+
+def _read(nodes, payload, warnings, *, shared=()):
+    # Establish native ownership before the temporary normal-editing contexts.
+    candidates = []
+    if shared:
+        owners = {int(node.handle): node for node in nodes}
+        for group in shared:
+            if _plain_instances([owners[h] for h in group]):
+                candidates.append([str(h) for h in group])
+            else:
+                warnings.add(_EXPANDED)
     start = math.floor(rt.animationRange.start.frame)
     end = math.ceil(rt.animationRange.end.frame)
     scale = _scale()
@@ -199,6 +229,17 @@ def _read(nodes, payload, warnings):
     scene = dict(version=1, start=start, end=end, fps=rt.frameRate, nodes=objects, materials=table,
                  quickSetsVersion=1, quickSets=groups)
     _progress('TRANSFER')
+    if candidates:
+        meshes = {row['id']: row['mesh'] for row in objects if row['type'] == 'MESH'}
+        instances = []
+        for group in candidates:
+            mesh = meshes.get(group[0])
+            if mesh and mesh.get('normals') and all(meshes.get(uid) == mesh for uid in group[1:]):
+                instances.append(group)
+            else:
+                warnings.add(_EXPANDED)
+        if instances:
+            scene['meshInstances'] = instances
     with Path(payload).open('x', encoding='utf8') as stream:
         json.dump(scene, stream, allow_nan=False, ensure_ascii=False, separators=(',', ':'))
 
@@ -707,6 +748,21 @@ def _verify_motion(mapping, records, tracks):
                 raise ValueError(f'{node.name}: frame {frame} mismatch / 重开后逐帧变换不一致')
 
 
+def _instance_rows(scene, records):
+    # Validate the whole plan before creating a node. Group order and record
+    # order are independent, and only an explicit row grants shared ownership.
+    groups = {}
+    for group in scene.get('meshInstances', ()):
+        if not isinstance(group, list) or len(group) < 2:
+            raise ValueError('Invalid instance group / 网格实例组无效')
+        for uid in group:
+            if (not isinstance(uid, str) or uid in groups or uid not in records or
+                    records[uid]['type'] != 'MESH' or records[uid]['mesh'] != records[group[0]]['mesh']):
+                raise ValueError('Inconsistent instance members / 网格实例成员不一致')
+            groups[uid] = group[0]
+    return groups
+
+
 def _apply(scene, patch, warnings):
     scale = _scale()
     table = scene.get('materials', {})
@@ -718,6 +774,8 @@ def _apply(scene, patch, warnings):
     if (not records and not (patch and scene.get('quickSets'))) or len(records) != len(scene['nodes']):
         raise ValueError('Empty or ambiguous scene')
     if patch:
+        if 'meshInstances' in scene:
+            raise ValueError('Cannot replace native instances / 回写不支持替换原生实例')
         # No controller is discarded or replaced when updating a source scene.
         valid_prs = rt.execute('(fn editablePRS n = (classof n.transform.controller == prs and '
                                'classof n.position.controller == Position_XYZ and '
@@ -742,6 +800,8 @@ def _apply(scene, patch, warnings):
             if changes & {'camera', 'light'} and n.isAnimated:
                 raise ValueError('Animated object parameters / 原生对象参数有动画')
     else:
+        groups = _instance_rows(scene, records)
+        prototypes = {}
         fps = max(1, round(scene['fps']))
         if abs(fps - scene['fps']) > 1e-4:
             warnings.add('Max timeline uses integer fps / Max 采用整数帧率')
@@ -750,7 +810,17 @@ def _apply(scene, patch, warnings):
         rt.animationRange = rt.interval(math.floor(scene['start'] * ratio), math.ceil(scene['end'] * ratio))
         for index, (key, row) in enumerate(records.items(), 1):
             _progress('OBJECTS', index, len(records))
-            mapping[key] = _create(row, scale, table, cache, warnings)
+            group = groups.get(key)
+            if group is not None and group in prototypes:
+                node = rt.instance(prototypes[group])
+                node.name = row['name']
+                if node.material != prototypes[group].material:
+                    node.material = prototypes[group].material
+                mapping[key] = node
+            else:
+                mapping[key] = _create(row, scale, table, cache, warnings)
+                if group is not None:
+                    prototypes[group] = mapping[key]
         for key, row in records.items():
             if row.get('parent') is not None:
                 mapping[key].parent = mapping[row['parent']]
@@ -807,6 +877,16 @@ def _shared_nodes():
     return sorted(tuple(sorted(group)) for group in owners.values() if len(group) > 1)
 
 
+def _verify_instances(expected):
+    # Compare persistent node handles, never the transient base handles.
+    if _shared_nodes() != expected:
+        raise RuntimeError('Max mesh sharing differs / Max 网格共享关系不符')
+    if expected:
+        owners = {int(n.handle): n for n in rt.objects}
+        if not all(_plain_instances([owners[h] for h in group]) for group in expected):
+            raise RuntimeError('Max mesh instance verification failed / Max 网格实例校验失败')
+
+
 def run(job):
     _progress('START')
     mode = job['mode']
@@ -824,9 +904,7 @@ def run(job):
         raise ValueError('Unexpected job mode')
     shared = _shared_nodes() if mode != 'CREATE' else []
     if mode == 'READ':
-        if shared:
-            warnings.add('Instances expanded into separate objects / 实例已展开为独立对象')
-        _read(list(rt.objects), job['payload'], warnings)
+        _read(list(rt.objects), job['payload'], warnings, shared=shared)
     else:
         target = Path(job['target'])
         if os.path.lexists(target):
@@ -839,6 +917,10 @@ def run(job):
         records, tracks, mapping = _apply(scene, mode == 'PATCH', warnings)
         _progress('SETS')
         groups = named_sets.apply(rt, scene, mapping, native, patch=mode == 'PATCH')
+        if mode == 'CREATE':
+            expected = sorted(tuple(sorted(int(mapping[k].handle) for k in group))
+                              for group in scene.get('meshInstances', ()))
+            _verify_instances(expected)
         del mapping
         check = sorted((int(n.handle), str(n.name), _kind(n)) for n in rt.objects)
         _progress('SAVE')
@@ -850,6 +932,8 @@ def run(job):
                 sorted((int(n.handle), str(n.name), _kind(n)) for n in rt.objects) != check):
             raise RuntimeError('Native reopen check failed / Max 重开校验失败')
         named_sets.verify(rt, groups)
+        if mode == 'CREATE':
+            _verify_instances(expected)
         if mode == 'PATCH':
             if _shared_nodes() != shared:
                 raise RuntimeError('Max instances changed after reopen / 重开后 Max 实例关系已变')

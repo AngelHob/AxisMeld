@@ -212,6 +212,21 @@ class Check(unittest.TestCase):
             self.write(old, dict(old, name='New'))
         self.assertFalse(self.writes)
 
+    def test_shared_shape_keeps_unique_transform_only(self):
+        self.scene._dag = lambda path: NS(isInstanced=lambda: path == '|X|Shape')
+        self.data['ShapeOnly'] = [('|X|Shape', None, [])]
+        data = self.read()
+        self.assertEqual([group['name'] for group in data['quickSets']], ['Obj'])
+        self.assertEqual(data['quickSets'][0]['members'], [dict(id='source', domain='OBJECT', items=[])])
+        self.assertEqual({w['name']: w['reason'] for w in data['quickSetWarnings']},
+                         {'Quick': 'INSTANCE', 'ShapeOnly': 'SHAPE_OBJECT'})
+        graph = q._Graph(self.scene, self.nodes)
+        self.assertEqual(graph.resolve(data['quickSets'][0]['members'], {}), ['|X'])
+        # Resolving the transform above must not cache permission to edit shared mesh data.
+        with self.assertRaisesRegex(q.Unsupported, 'INSTANCE'):
+            graph.resolve([self.row], {'source': self.proof})
+        self.assertFalse(self.writes)
+
     def test_instance(self):
         self.scene._dag = lambda name: NS(isInstanced=lambda: True)
         self.assertEqual(len(self.read()['quickSetWarnings']), 2)

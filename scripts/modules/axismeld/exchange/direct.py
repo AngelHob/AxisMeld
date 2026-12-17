@@ -64,6 +64,14 @@ def fingerprint(value):
     return h.hexdigest()
 
 
+def mesh_members(ids, groups):
+    """Keep the v1 source schema readable by older FBX and glTF export filters."""
+    members = sorted(ids)
+    if not groups:
+        return fingerprint(members)
+    return fingerprint({'members': members, 'meshInstances': sorted(sorted(group) for group in groups)})
+
+
 def source_file(path, expected=None):
     if not path.is_absolute() or path.suffix.lower() not in _FORMATS:
         raise ValueError('Invalid source path / 源路径不正确')
@@ -135,6 +143,50 @@ def validate_max_sets(data, *, reading=False, patch=False):
             require(not reading and group.keys() == {'id', 'name', 'members'})
 
 
+_INSTANCE_ERROR = 'Invalid mesh instance group / 网格实例组不完整或数据不一致'
+
+
+def _component_owners(data):
+    return {m['id'] for group in data.get('quickSets', ()) if isinstance(group, dict)
+            for m in group.get('members', ()) if isinstance(m, dict) and
+            m.get('domain') != 'OBJECT' and isinstance(m.get('id'), str)}
+
+
+def instance_roots(data, *, patch=False):
+    """Validate a complete partition before allocating or linking any Blender datablocks."""
+    if 'meshInstances' not in data:
+        return {}
+    groups = data['meshInstances']
+    if patch or not isinstance(groups, list) or not groups:
+        raise ValueError(_INSTANCE_ERROR)
+    meshes = {row['id']: row['mesh'] for row in data['nodes'] if row['type'] == 'MESH'}
+    roots = {}
+    reserved = _component_owners(data)
+    for group in groups:
+        if not isinstance(group, list) or len(group) < 2:
+            raise ValueError(_INSTANCE_ERROR)
+        for uid in group:
+            if (not isinstance(uid, str) or uid in roots or uid not in meshes or uid in reserved or
+                    meshes[uid] != meshes[group[0]]):
+                raise ValueError(_INSTANCE_ERROR)
+            roots[uid] = group[0]
+    return roots
+
+
+def retain_instances(data, groups, blocked=()):
+    """A source group must be linked in full or exported as its existing independent records."""
+    if not groups:
+        return
+    meshes = {row['id']: row['mesh'] for row in data['nodes'] if row['type'] == 'MESH'}
+    excluded = _component_owners(data).union(blocked)
+    linked = [group for group in groups if excluded.isdisjoint(group) and
+              all(meshes[uid] == meshes[group[0]] for uid in group[1:])]
+    if len(linked) != len(groups):
+        data.setdefault('warnings', []).insert(0, 'Instances expanded into separate objects / 实例已展开为独立对象')
+    if linked:
+        data['meshInstances'] = linked
+
+
 def validate(data, *, patch=False):
     changed_sets = _set_changes(data)
     sets_only = patch and data.get('nodes') == [] and changed_sets
@@ -170,6 +222,7 @@ def validate(data, *, patch=False):
             raise ValueError('Invalid normal count / 面角法线数量不符')
         if mesh.get('material_indices') and len(mesh['material_indices']) != len(faces):
             raise ValueError('Invalid material indices / 材质索引数量不符')
+    instance_roots(data, patch=patch)
     done = set()
     for uid in parents:
         chain = set()
@@ -272,6 +325,9 @@ def write(destination, data, *, source=None, sha=None):
     elif changed_sets and suffix not in {'.ma', '.mb'}:
         raise ValueError('Unsupported set format / 不支持此格式的集合')
     if source is not None:
+        if 'meshInstances' in data:
+            # Never let a requested link change pass through the verbatim copy shortcut.
+            raise ValueError(_INSTANCE_ERROR)
         if not sha or source.suffix.lower() != suffix:
             raise ValueError('Match the original file format / 回写须使用原件格式')
         source = source_file(source, sha)

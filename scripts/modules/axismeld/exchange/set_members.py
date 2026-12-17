@@ -109,13 +109,14 @@ def _endpoints(edge):
 class _Session:
     """One operation only. BMesh handles never outlive the surrounding ExitStack."""
 
-    def __init__(self, context, data, mapping, stack, *, writing=False, objects_only=False):
+    def __init__(self, context, data, mapping, stack, *, writing=False, objects_only=False, expanding=False):
         import bpy
 
         self.scene = context.scene
         self.mapping = mapping
         self.stack = stack
         self.writing = writing
+        self.expanding = expanding
         self.snapshots = {} if objects_only else _snapshots(data)
         self.extra = data.get('quickSetMeshes', {})
         _require(isinstance(self.extra, dict))
@@ -129,12 +130,14 @@ class _Session:
         _require(uid in self.mapping, 'MISSING_OBJECT')
         obj = self.mapping[uid]
         _require(obj and self.scene.objects.get(obj.name) == obj and sets.writable(obj), 'MISSING_OBJECT')
-        # Max object sets identify nodes, even when two objects share one Mesh.
+        # A unique transform can own an object set even if its mesh is shared.
         _require(self.refs[obj] == 1 and obj.instance_type == 'NONE' and not obj.is_from_instancer and
                  not obj.is_evaluated, 'INSTANCE')
         if self.instances is None:
             _require(not component, 'UNSUPPORTED_DOMAIN')
-        elif obj.type == 'MESH':
+        elif component and obj.type == 'MESH' and not self.expanding:
+            # A new export can expand this group to preserve component ownership.
+            # Native patches and imports must not write through shared layers.
             _require(self.instances[obj.data] == 1, 'INSTANCE')
         if not component:
             return
@@ -443,7 +446,7 @@ def max_omissions(scene, scope, *, full_scene, untracked):
 
 
 def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=False,
-            report_unbound=False, objects_only=False):
+            report_unbound=False, objects_only=False, expanding=False):
     """Return [(binding, wire_group)] for intersecting sets, with empty source IDs.
 
     Supplying warnings opts in to omitting *whole* unsupported groups. A token
@@ -511,7 +514,7 @@ def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=Fa
         return []
     names = Counter((key[0] == 'ISOLATE', entry[0]) for key, entry in candidates.items())
     with ExitStack() as stack:
-        session = _Session(context, data, mapping, stack, objects_only=objects_only)
+        session = _Session(context, data, mapping, stack, objects_only=objects_only, expanding=expanding)
         for (kind, token), (name, parts) in candidates.items():
             binding = dict(id='', name=name, kind=kind, token=token)
             try:

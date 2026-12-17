@@ -71,14 +71,39 @@ def _capture(context, objects, ids, binding):
     return blender_scene.capture(context, objects, ids, frame_range=bounds)
 
 
+def _mesh_groups(ids):
+    """Canonical source IDs per shared Mesh, scoped to the current transfer only."""
+    by_mesh = {}
+    for obj, uid in ids.items():
+        if obj.type == 'MESH':
+            by_mesh.setdefault(obj.data, []).append(uid)
+    return sorted(sorted(group) for group in by_mesh.values() if len(group) > 1)
+
+
+def _export_instances(data, ids):
+    groups = _mesh_groups(ids)
+    if not groups:
+        return
+    excluded = {uid for obj, uid in ids.items() if obj.type == 'MESH' and (
+        obj.library or obj.data.library or obj.modifiers or obj.data.shape_keys or obj.data.animation_data or
+        obj.override_library or obj.data.override_library)}
+    direct.retain_instances(data, groups, excluded)
+
+
 def load(context, path):
     targets = view_isolation.import_targets(context)
     source, sha, data = direct.read(path)
     with _transaction(context):
         mapping = blender_scene.build(context, data)
         ids = {obj: key for key, obj in mapping.items()}
+        groups = _mesh_groups(ids)
+        if groups != sorted(sorted(group) for group in data.get('meshInstances', ())):
+            raise ValueError('Mesh import links differ / 导入的网格实例关系不符')
+        if groups:
+            data.setdefault('warnings', []).insert(
+                0, 'Editing a linked mesh affects all its instances / 编辑关联网格会影响它的所有实例')
         common = dict(version=1, batch=uuid.uuid4().hex, source=str(source), sha=sha,
-                      members=direct.fingerprint(sorted(mapping)), fps=data['fps'],
+                      members=direct.mesh_members(mapping, groups), fps=data['fps'],
                       frames=[data['start'], data['end']])
         # Record what is actually editable after unit conversion, float storage,
         # name disambiguation, normal quantisation and host-to-host differences.
@@ -152,8 +177,9 @@ def _patch(context, objects, destination, *, full_scene=False):
         bindings[info['id']] = info
     if not set(objects).issubset(ids):
         raise ValueError('Use a single imported scene / 只可回写同一批导入对象，请使用仅选中对象')
-    if direct.fingerprint(sorted(bindings)) != first['members']:
-        raise ValueError('Imported objects missing / 原批次有对象丢失，请新建导出')
+    if direct.mesh_members(bindings, _mesh_groups(ids)) != first['members']:
+        raise ValueError('Mesh instance links changed or imported objects missing. Export a new scene / '
+                         '网格实例关系已改变或原批次有对象丢失，请新建导出')
     selected = {ids[obj] for obj in objects}
     for obj in objects:
         if (obj.modifiers or obj.constraints or obj.rigid_body or getattr(obj.data, 'shape_keys', None)
@@ -197,6 +223,7 @@ def save(context, destination, selected, patch):
     scene = blender_scene.capture(context, objects, ids)
     count = set_bindings.capture(context, scene, {key: obj for obj, key in ids.items()},
                                  full_scene=not selected, objects_only=destination.suffix.lower() == '.max')
+    _export_instances(scene, ids)
     result = direct.write(destination, scene)
     result['isolate_sets'] = len(scene.get('isolateSets', ()))
     result['quick_sets'] = count

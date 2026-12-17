@@ -111,8 +111,8 @@ class MaxObjectSets(unittest.TestCase):
         self.assertEqual(set_bindings.capture(self.context, data, self.mapping, objects_only=True), 1, data)
         self.assertEqual(data['quickSets'], [group('', 'One transform', '2')])
         maya = {}
-        self.assertEqual(set_bindings.capture(self.context, maya, self.mapping), 0)
-        self.skipped(maya, 'INSTANCE')
+        self.assertEqual(set_bindings.capture(self.context, maya, self.mapping), 1, maya)
+        self.assertEqual(maya['quickSets'], [group('', 'One transform', '2')])
 
     def test_distinct_handles_cannot_share_one_object(self):
         self.install()

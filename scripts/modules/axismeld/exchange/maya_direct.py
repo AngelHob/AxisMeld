@@ -91,6 +91,7 @@ class _Scene:
         self.quick_checks = {}
         self.rename_checks = {}
         self.material_checks = {}
+        self.instance_materials = {}
 
     def _dag(self, name):
         selection = self.om.MSelectionList()
@@ -140,6 +141,64 @@ class _Scene:
                 dag.pop()
             paths.append(tuple(chain))
         return sorted(paths)
+
+    def _shareable(self, nodes, ids, meshes):
+        # A UUID is only a bucket. Require the complete native path family and
+        # the same dependency object, not merely equal evaluated mesh values.
+        first = self._dag(nodes[ids[0]][2])
+        paths = self.om.MDagPath.getAllPathsTo(first.node())
+        if (len(ids) < 2 or len(paths) != len(ids) or
+                {p.fullPathName() for p in paths} != {nodes[uid][2] for uid in ids}):
+            return False
+        fn = self.om.MFnMesh(first)
+        if (fn.isFromReferencedFile or any(fn.isUVSetPerInstance(name) for name in fn.getUVSetNames()) or
+                any(fn.isColorSetPerInstance(name) for name in fn.getColorSetNames())):
+            return False
+        baseline = None
+        for uid in ids:
+            path, _, shape = nodes[uid]
+            dag = self._dag(shape)
+            if (dag.node() != first.node() or self._dag(path).isInstanced() or
+                    self.c.referenceQuery(path, isNodeReferenced=True) or
+                    self.c.listRelatives(path, shapes=True, noIntermediate=True, fullPath=True) != [shape] or
+                    self.c.listConnections(shape + '.inMesh', source=True, destination=False) or
+                    meshes[uid] != meshes[ids[0]]):
+                return False
+            # Shader display names are not identities. Check actual engines and
+            # the raw per-face indices, including unassigned faces before normalization.
+            shaders, indices = fn.getConnectedShaders(dag.instanceNumber())
+            signature = ([self.om.MFnDependencyNode(sg).uuid().asString() for sg in shaders], list(indices))
+            if baseline is not None and signature != baseline:
+                return False
+            baseline = signature
+        return True
+
+    def _read_instances(self, nodes, objects):
+        buckets = {}
+        expanded = False
+        for uid, (path, kind, shape) in nodes.items():
+            dag = self._dag(shape or path)
+            if not dag.isInstanced():
+                continue
+            if kind != 'MESH':
+                expanded = True
+                continue
+            key = self.om.MFnDependencyNode(dag.node()).uuid().asString()
+            buckets.setdefault(key, []).append(uid)
+        meshes = {row['id']: row['mesh'] for row in objects if row['type'] == 'MESH'}
+        linked = []
+        for ids in buckets.values():
+            try:
+                if self._shareable(nodes, ids, meshes):
+                    linked.append(sorted(ids))
+                    continue
+            except (RuntimeError, ValueError, TypeError, AttributeError):
+                # The complete per-path data is already available as a safe fallback.
+                pass
+            expanded = True
+        if expanded:
+            self.warnings.add('Instances expanded into separate objects / 实例已展开为独立对象')
+        return sorted(linked)
 
     def _axes(self, kind):
         # Maya and Blender cameras/lights both look down their own local -Z.
@@ -229,8 +288,6 @@ class _Scene:
             raise ValueError('Unsupported Maya playback range')
         materials = {}
         objects = []
-        if self._instances(nodes):
-            self.warnings.add('Instances expanded into separate objects / 实例已展开为独立对象')
         dynamic = []
         c.currentTime(start)
         for uid, (path, kind, shape) in nodes.items():
@@ -259,6 +316,9 @@ class _Scene:
             objects.append(node)
         quick_data = {}
         quick.read(self, nodes, quick_data)
+        linked = self._read_instances(nodes, objects)
+        if linked:
+            quick_data['meshInstances'] = linked
         if dynamic and start < end:
             self.warnings.add('Sampled transforms only / 变换按整帧采样，其他动画保留在源场景')
             for frame in range(start, end + 1):
@@ -632,6 +692,49 @@ class _Scene:
             else:
                 c.setAttr(plug, values[0])
 
+    def _instance_shape(self, source, path, mesh, materials):
+        # Create exactly one extra path. Assign its shaders explicitly rather
+        # than depending on the implicit instObjGroups connections of parent.
+        c = self.c
+        c.parent(source, path, add=True, shape=True, relative=True, noConnections=True)
+        shape, = c.listRelatives(path, shapes=True, noIntermediate=True, fullPath=True) or []
+        if shape.rpartition('|')[0] != path or self._dag(shape).node() != self._dag(source).node():
+            raise RuntimeError('Maya shape instance was not created / 未创建 Maya 形状实例')
+        self._assign(shape, mesh, materials)
+
+    def _check_created(self, nodes, records, rows, by_id):
+        # Check actual memberships against the requested groups before taking
+        # the UUID-chain snapshot used to verify the native save and reopen.
+        self.instance_checks = self._instances(nodes)
+        if len(self.instance_checks) != sum(map(len, rows)):
+            raise RuntimeError('Unexpected Maya instance count / Maya 实例数量不符')
+        for row in rows:
+            expected = {records[uid][0] for uid in row}
+            shape = nodes[row[0]][2]
+            paths = self.om.MDagPath.getAllPathsTo(self._dag(shape).node())
+            if {p.fullPathName().rpartition('|')[0] for p in paths} != expected:
+                raise RuntimeError('Maya instance parents differ / Maya 实例父级不符')
+            mesh = by_id[row[0]]['mesh']
+            names = mesh.get('materials') or ['']
+            groups = [self.shaders[n] if n else 'initialShadingGroup' for n in names]
+            indices = mesh.get('material_indices') if mesh.get('materials') else None
+            faces = [groups[i] for i in (indices or [0] * len(mesh['faces']))]
+            for path in expected:
+                self.instance_materials[path] = faces
+        self.verify_instance_materials(nodes)
+
+    def verify_instance_materials(self, nodes):
+        for path, _, shape in nodes.values():
+            if path not in self.instance_materials:
+                continue
+            expected = self.instance_materials[path]
+            dag = self._dag(shape)
+            shaders, indices = self.om.MFnMesh(dag).getConnectedShaders(dag.instanceNumber())
+            groups = [self.om.MFnDependencyNode(sg).name() for sg in shaders]
+            if len(indices) != len(expected) or any(
+                    not 0 <= i < len(groups) or groups[i] != name for i, name in zip(indices, expected)):
+                raise RuntimeError('Maya instance materials differ / Maya 实例面材质不符')
+
     def create(self, data):
         c = self.c
         fps = float(data['fps'])
@@ -650,6 +753,17 @@ class _Scene:
         records = {}
         if not pending or len(set(n['id'] for n in pending)) != len(pending):
             raise ValueError('Missing or duplicate object IDs')
+        by_id = {n['id']: n for n in pending}
+        rows = data.get('meshInstances', [])
+        membership, sources = {}, {}
+        for i, row in enumerate(rows):
+            if not isinstance(row, list) or len(row) < 2:
+                raise ValueError('Invalid Maya instance group')
+            for uid in row:
+                if (uid in membership or uid not in by_id or by_id[uid]['type'] != 'MESH' or
+                        by_id[uid]['mesh'] != by_id[row[0]]['mesh']):
+                    raise ValueError('Invalid shared Maya mesh / 无效的共享网格')
+                membership[uid] = i
         while pending:
             todo = []
             for node in pending:
@@ -666,7 +780,13 @@ class _Scene:
                 kind = node['type']
                 records[node['id']] = path, kind
                 if kind == 'MESH':
-                    self._mesh(path, node['mesh'], data.get('materials', {}))
+                    group = membership.get(node['id'])
+                    if group is not None and group in sources:
+                        self._instance_shape(sources[group], path, node['mesh'], data.get('materials', {}))
+                    else:
+                        shape = self._mesh(path, node['mesh'], data.get('materials', {}))
+                        if group is not None:
+                            sources[group] = shape
                 elif kind in {'CAMERA', 'LIGHT'}:
                     shape_type = ('camera' if kind == 'CAMERA' else
                                   {v: k for k, v in _LIGHTS.items()}[node['light']['kind']])
@@ -678,9 +798,12 @@ class _Scene:
             if len(pending) == len(todo):
                 raise ValueError('Missing parent or cyclic hierarchy')
             pending = todo
-        if 'quickSets' in data or 'isolateSets' in data:
+        if rows or 'quickSets' in data or 'isolateSets' in data:
             nodes = {uid: (path, kind, self._kind(path)[1]) for uid, (path, kind) in records.items()}
-            self.quick_checks = quick.write(self, nodes, data, patch=False)
+            if 'quickSets' in data or 'isolateSets' in data:
+                self.quick_checks = quick.write(self, nodes, data, patch=False)
+            if rows:
+                self._check_created(nodes, records, rows, by_id)
 
     def _editable(self, path):
         c = self.c
@@ -691,6 +814,8 @@ class _Scene:
     def patch(self, data):
         c = self.c
         paths, nodes = self._objects()
+        if 'meshInstances' in data:
+            raise ValueError('Maya patch cannot change mesh sharing')
         self.instance_checks = self._instances(nodes)
         pending = data['nodes']
         changed = pending or data.get('quickSets') or data.get('isolateSets')
@@ -905,8 +1030,10 @@ def run(job):
                 _, nodes = scene._objects()
                 if expected != {path: kind for path, kind, _ in nodes.values()}:
                     raise RuntimeError('Maya scene did not reopen correctly / Maya 场景重开后节点不符')
-                if mode == 'PATCH' and scene._instances(nodes) != scene.instance_checks:
+                if (mode == 'PATCH' or scene.instance_materials) and scene._instances(nodes) != scene.instance_checks:
                     raise RuntimeError('Maya instances changed after reopen / 重开后 Maya 实例关系已变')
+                if scene.instance_materials:
+                    scene.verify_instance_materials(nodes)
                 scene.verify_meshes(nodes)
                 scene.verify_renames()
                 if scene.quick_checks:

@@ -25,6 +25,7 @@ CHECKS = (
     ("tests/python/axismeld_exchange_ui_test.py",),
     ("tests/python/axismeld_direct_test.py",),
     ("tests/python/axismeld_max_read_test.py",),
+    ("tests/python/axismeld_max_instances_test.py",),
     ("tests/python/axismeld_max_named_sets_test.py",),
     ("tests/python/axismeld_max_quick_sets_test.py",),
     ("tests/python/axismeld_maya_quick_sets_test.py",),

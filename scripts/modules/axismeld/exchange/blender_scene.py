@@ -187,6 +187,10 @@ def _set_transform(obj, node, unit, ratio, warnings):
 
 def build(context, scene_dict):
     """Build a new hierarchy and return its source ID to Blender object mapping."""
+    from .direct import instance_roots
+
+    roots = instance_roots(scene_dict)
+    linked = {}
     scene = context.scene
     unit = _unit(scene)
     ratio = _timing(scene, scene_dict)
@@ -196,7 +200,16 @@ def build(context, scene_dict):
     for node in scene_dict['nodes']:
         if node['id'] in objects:
             raise ValueError('Duplicate object ID / 对象标识重复')
-        obj = bpy.data.objects.new(node['name'], _data(node, unit, materials))
+        root = roots.get(node['id'])
+        # The first node visited can be any member of the verified group.
+        # Never share datablocks between independent imports.
+        if root is not None and root in linked:
+            block = linked[root]
+        else:
+            block = _data(node, unit, materials)
+            if root is not None:
+                linked[root] = block
+        obj = bpy.data.objects.new(node['name'], block)
         scene.collection.objects.link(obj)
         objects[node['id']] = obj
     for node in scene_dict['nodes']:
