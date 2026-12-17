@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "projectName": "AxisMeld",
-  "buildId": "axismeld-2026.12.18-workshop-preview",
+  "buildId": "axismeld-2026.12.18-assembly-preview",
   "repoUrl": "https://github.com/AngelHob/AxisMeld",
-  "releaseUrl": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-workshop-preview",
+  "releaseUrl": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-assembly-preview",
   "windowsDownloads": {
-    "setup": "AxisMeld-2026.12.18-Workshop-Setup.exe",
-    "zip": "AxisMeld-2026.12.18-workshop-preview-windows-x64.zip"
+    "setup": "AxisMeld-2026.12.18-Assembly-Setup.exe",
+    "zip": "AxisMeld-2026.12.18-assembly-preview-windows-x64.zip"
   },
   "sourceBranch": "axismeld/phase-2a",
   "feedback": {

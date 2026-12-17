@@ -1,5 +1,11 @@
 # AxisMeld 当前问题与验收边界
 
+## 2026-12-18 · Assembly 边界
+
+- [原生场景与 Windows 验收](compatibility/2026-12-18-assembly-acceptance.md)。已有实例只在共享关系和面角、材质均可证明时共用网格。回写共享顶点或 UV 前选中整组。Max 的 XRef Scene 仅供起始帧预览，未验证的嵌套引用和复杂插件仍有风险。
+- 对象复制已与组件复制分开验收。此包中，编辑模式下复制网格元素可能使同网格上的组件集暂时无法回选。请保留旧工程副本，遇到提示先撤销并核实成员。多切割可处理已验证的三价和四价连接，未覆盖任意分叉。
+- [Windows 试用包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-assembly-preview)为未签名的 Blender 5.4 Alpha 构建，未启用 OptiX。升级验收使用一次性目录。保留用户安装与历史人工结果。
+
 ## 2026-12-18 · Workshop 边界
 
 - [原生与打包验收](compatibility/2026-12-18-workshop-acceptance.md)。Max 命名选择集按物体处理。只有重新导入的工程具备新清单，旧来源不会凭名称覆盖成员。Maya 与 Max 导入的共享对象仍会展开。回写保护共享几何。外部引用、复杂材料与插件节点需在可信工程副本中核对。

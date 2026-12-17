@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 复制、原生实例与外部引用 · 2026-12-18
+
+[Assembly 验收](compatibility/2026-12-18-assembly-acceptance.md)覆盖[复制身份](development/2026-12-18-duplicate-identity.md)、[多切割接点](development/2026-12-18-junctions.md)、[实例导入](development/2026-12-18-mesh-instances.md)与[共享网格回写](development/2026-12-18-instance-patch.md)、[外部依赖](development/2026-12-18-reference-protection.md)和[Max 整场景引用预览](development/2026-12-18-max-xref-view.md)。以 M3-07、MB-21、BAR-12、PR-09 接续验收。下一步优先对照编辑网格内复制时的成员追踪，核验混合拓扑、重复操作、插件兼容及大场景成本。保持本地独立工程、原件与发布文件分离。
+
 ## 原生选择集和多切割 · 2026-12-18
 
 [Workshop 验收](compatibility/2026-12-18-workshop-acceptance.md)新增[Max 命名选择集](development/2026-12-18-max-named-sets.md)、[连续及跨接缝折切](development/2026-12-18-consecutive-bends.md)、[直切与折切混用](development/2026-12-18-mixed-strokes.md)及[实例关系和面角法线](development/2026-12-18-shared-objects.md)。使用 MB-21、BAR-12 和 PR-09 接续验收。后续优先处理可校验的实例共享、外部引用和复杂编辑。保护用户原件及既有选择，保持原生场景、实验样本和正式发布包分离。
@@ -28,7 +32,7 @@
 
 ## 当前进度与开发顺序 · 2026-12-18
 
-[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-workshop-preview) · [源码 31f476543e5](https://github.com/AngelHob/AxisMeld/commit/31f476543e501b49ef2c63098944060abfad3596) · [开发者上手](../CONTRIBUTING.md)
+[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-assembly-preview) · [源码 264ed6813a1](https://github.com/AngelHob/AxisMeld/commit/264ed6813a12151fc3ff8fd1855118c77b3b1bae) · [开发者上手](../CONTRIBUTING.md)
 
 [原生直传和回写](development/2026-12-17-direct-scenes.md)覆盖 .max、.ma、.mb 独立工程，FBX 保留备用。视窗更新包括[底部读数](development/2026-12-17-viewport-feedback.md)、[单列工具箱](development/2026-12-17-single-toolbox.md)和[抬头显示](development/2026-12-17-hud.md)。后续优先验证带外部引用、骨骼和实例的复杂场景，继续缩短大网格交换耗时，分项检查插件着色与动画求值结果。
 
