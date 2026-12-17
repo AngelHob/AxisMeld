@@ -5,6 +5,7 @@ from array import array
 from functools import lru_cache
 import json
 
+from . import set_origins
 from .set_management import find, new_token, replace, unique_name, valid_token, writable
 
 
@@ -107,8 +108,15 @@ def edit(data, scene, action, *, token='', name='', members=()):
                 tags.append(new_tag)
             changes.append((obj, TAGS, ' '.join(tags)))
     encoded = json.dumps({'version': 1, 'sets': rows}, ensure_ascii=False) if rows else ''
+    if action in {'UPDATE', 'DELETE'}:
+        try:
+            changes.extend(set_origins.revise_object(scene, token, new_tag if action == 'UPDATE' else ''))
+        except ValueError as exc:
+            raise IsolationError('DATA') from exc
     changes.append((scene, BOOKMARKS, encoded))
     replace(changes)
+    if action in {'CREATE', 'UPDATE'}:
+        return new_tag
 
 
 def _panel(context):

@@ -79,9 +79,22 @@ def _matrix(values):
         raise ValueError('Invalid transform / 变换矩阵无效')
 
 
+def _set_changes(data):
+    """A bookmark-only patch still requires native save and reopen."""
+    changed = False
+    for key in ('quickSets', 'isolateSets'):
+        version = key + 'Version'
+        if key in data or version in data:
+            if (type(data.get(version)) is not int or data[version] != 1 or
+                    not isinstance(data.get(key), list)):
+                raise ValueError('Invalid Maya set data / Maya 集合数据或版本无效')
+            changed |= bool(data[key])
+    return changed
+
+
 def validate(data, *, patch=False):
-    sets_only = (patch and data.get('nodes') == [] and data.get('quickSetsVersion') == 1
-                 and isinstance(data.get('quickSets'), list) and data['quickSets'])
+    changed_sets = _set_changes(data)
+    sets_only = patch and data.get('nodes') == [] and changed_sets
     if data.get('version') != 1 or not (data.get('nodes') or sets_only) or not 0 < data['fps'] <= 1000:
         raise ValueError('Invalid scene data / 场景数据无效')
     if not math.isfinite(data['start']) or not math.isfinite(data['end']) or data['end'] < data['start']:
@@ -208,13 +221,14 @@ def write(destination, data, *, source=None, sha=None):
         raise ValueError('Invalid output path / 目标路径无效')
     if os.path.lexists(destination):
         raise FileExistsError('File exists. Choose a new name / 已有文件，请换一个名字')
-    if data.get('quickSets') and suffix not in {'.ma', '.mb'}:
-        raise ValueError('Maya quick sets require a Maya target')
+    changed_sets = _set_changes(data)
+    if changed_sets and suffix not in {'.ma', '.mb'}:
+        raise ValueError('Maya sets require a Maya target / Maya 集合仅限 .ma 或 .mb')
     if source is not None:
         if not sha or source.suffix.lower() != suffix:
             raise ValueError('Match the original file format / 回写须使用原件格式')
         source = source_file(source, sha)
-        if not data['nodes'] and not data.get('quickSets'):
+        if not data['nodes'] and not changed_sets:
             publish(source, destination, expected=sha)
             return dict(objects=0, meshes=0, copied=True)
     validate(data, patch=source is not None)

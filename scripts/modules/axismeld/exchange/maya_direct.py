@@ -5,6 +5,7 @@
 
 from array import array
 from contextlib import nullcontext
+import hashlib
 import json
 import math
 import os
@@ -29,18 +30,47 @@ def _safe_name(name, default):
     return name if re.fullmatch(r'[A-Za-z_]\w*', name, re.ASCII) else default
 
 
-def _remember(cmds, node, name):
-    if name != node.rsplit('|', 1)[-1]:
-        cmds.addAttr(node, longName='axismeldOriginalName', dataType='string')
-        cmds.setAttr(node + '.axismeldOriginalName', name, type='string')
+_ORIGINAL = 'axismeldOriginalName'
+_HINT = 'axismeldDisplayNameV1'
+
+
+def _string(cmds, node, attr):
+    plug = node + '.' + attr
+    if (cmds.attributeQuery(attr, node=node, exists=True) and
+            not cmds.attributeQuery(attr, node=node, multi=True) and cmds.getAttr(plug, type=True) == 'string'):
+        return cmds.getAttr(plug) or ''
+    return ''
+
+
+def _prefix(original):
+    return 'AMNAME1:' + hashlib.sha256(original.encode('utf8')).hexdigest() + ':'
 
 
 def _name(cmds, node):
-    if cmds.attributeQuery('axismeldOriginalName', node=node, exists=True):
-        original = cmds.getAttr(node + '.axismeldOriginalName')
-        if isinstance(original, str) and original:
-            return original
-    return node.rsplit('|', 1)[-1]
+    native = node.rsplit('|', 1)[-1]
+    original = _string(cmds, node, _ORIGINAL)
+    if not cmds.attributeQuery(_HINT, node=node, exists=True):
+        return original or native
+    hint = _string(cmds, node, _HINT)
+    prefix = _prefix(original)
+    return (hint[len(prefix):] or native) if hint.startswith(prefix) else (original or native)
+
+
+def _remember(cmds, node, name):
+    native = node.rsplit('|', 1)[-1]
+    if _name(cmds, node) == name:
+        return
+    if not cmds.attributeQuery(_ORIGINAL, node=node, exists=True):
+        cmds.addAttr(node, longName=_ORIGINAL, dataType='string')
+        cmds.setAttr(node + '.' + _ORIGINAL, name, type='string')
+        return
+    # Legacy aliases have no ownership marker. Never delete or rewrite an artist's
+    # plug, even if its spelling and string value happen to look like an alias.
+    if cmds.attributeQuery(_HINT, node=node, exists=True):
+        raise ValueError('Protected name attribute / 名称属性冲突，保留用户数据')
+    hint = _prefix(_string(cmds, node, _ORIGINAL)) + ('' if name == native else name)
+    cmds.addAttr(node, longName=_HINT, dataType='string', hidden=True)
+    cmds.setAttr(node + '.' + _HINT, hint, type='string')
 
 
 def _close(a, b):
@@ -59,6 +89,7 @@ class _Scene:
         self.shaders = {}
         self.mesh_checks = {}
         self.quick_checks = {}
+        self.rename_checks = {}
         self.material_checks = {}
 
     def _dag(self, name):
@@ -291,12 +322,12 @@ class _Scene:
                 raise ValueError('Cannot replace driven or tinted transparency / 透明度受驱动或含颜色')
         # Do not edit the source shader or its file node, even when they appear unshared.
         new = c.duplicate(shader, inputConnections=True)[0]
-        if c.attributeQuery('axismeldOriginalName', node=new, exists=True):
-            c.deleteAttr(new + '.axismeldOriginalName')
         members = c.listConnections(group + '.dagSetMembers', source=True, destination=False, shapes=True) or []
         if len(set(members)) <= 1 and len(c.listConnections(shader + '.outColor', source=False,
                                                            destination=True, plugs=True) or []) == 1:
             _remember(c, new, name)
+        else:
+            _remember(c, new, new.rsplit('|', 1)[-1])
         if os.path.normcase(before['image']) != os.path.normcase(image):
             if texture:
                 c.disconnectAttr(texture[0], new + '.color')
@@ -630,7 +661,7 @@ class _Scene:
             if len(pending) == len(todo):
                 raise ValueError('Missing parent or cyclic hierarchy')
             pending = todo
-        if 'quickSets' in data:
+        if 'quickSets' in data or 'isolateSets' in data:
             nodes = {uid: (path, kind, self._kind(path)[1]) for uid, (path, kind) in records.items()}
             self.quick_checks = quick.write(self, nodes, data, patch=False)
 
@@ -644,7 +675,8 @@ class _Scene:
         c = self.c
         paths, nodes = self._objects()
         pending = data['nodes']
-        if (not pending and not data.get('quickSets')) or len({row['id'] for row in pending}) != len(pending):
+        changed = pending or data.get('quickSets') or data.get('isolateSets')
+        if not changed or len({row['id'] for row in pending}) != len(pending):
             raise ValueError('Empty or duplicate Maya patch')
         # Validate all identities before any edit. Renames are deferred to the end.
         for node in pending:
@@ -694,17 +726,100 @@ class _Scene:
                 self._attributes(shape, node, True)
             if 'name' in changes:
                 renames.append((path, node['name']))
-        if 'quickSets' in data:
+        if 'quickSets' in data or 'isolateSets' in data:
             c.currentTime(math.floor(c.playbackOptions(query=True, minTime=True)))
             self.quick_checks = quick.write(self, nodes, data, patch=True)
         for path, name in sorted(renames, key=lambda pair: pair[0].count('|'), reverse=True):
             if ':' in path.rsplit('|', 1)[-1] or not _safe_name(name, ''):
                 raise ValueError('Invalid Maya rename or namespace / 命名空间或名称不支持')
-            if c.attributeQuery('axismeldOriginalName', node=path, exists=True):
-                c.deleteAttr(path + '.axismeldOriginalName')
+            uid, = c.ls(path, uuid=True)
             new_path = c.rename(path, name, ignoreShape=True)
             if new_path.rsplit('|', 1)[-1] != name:
                 raise ValueError('Maya name collision / 名称冲突')
+            # Keep the full DAG path when names in another branch match.
+            renamed = path.rpartition('|')[0] + '|' + name
+            if c.ls(renamed, uuid=True) != [uid]:
+                raise ValueError('Maya rename target changed / 改名对象身份变化')
+            _remember(c, renamed, name)
+            if _name(c, renamed) != name:
+                raise ValueError('Maya display name mismatch / 显示名称不符')
+            self.rename_checks[uid] = name
+
+    def verify_renames(self):
+        for uid, expected in self.rename_checks.items():
+            paths = self.c.ls(uid, long=True) or []
+            if (len(paths) != 1 or paths[0].rsplit('|', 1)[-1] != expected or
+                    _name(self.c, paths[0]) != expected):
+                raise RuntimeError('Maya rename changed on reopen / 重开后对象名称不符')
+
+
+# Native Save As regenerates these nodes from the *batch* session after kBeforeSave.
+# Retain only the two standard, local and unconnected records. Never evaluate MEL.
+_CONFIG = {'uiConfigurationScriptNode': 3, 'sceneConfigurationScriptNode': 6}
+
+
+def _configuration(c, om):
+    records = {}
+    for name, kind in _CONFIG.items():
+        if not c.objExists(name):
+            continue
+        node = om.MSelectionList().add(name).getDependNode(0)
+        fn = om.MFnDependencyNode(node)
+        if fn.typeName != 'script' or fn.isFromReferencedFile or fn.isLocked:
+            raise ValueError('Protected Maya configuration / Maya 配置节点受保护')
+        before, after, mode, lang = (fn.findPlug(attr, False)
+                                     for attr in ('before', 'after', 'scriptType', 'sourceType'))
+        if (any(plug.isConnected or plug.isLocked for plug in (before, after, mode, lang)) or
+                mode.asInt() != kind):
+            raise ValueError('Custom Maya configuration / Maya 配置已连接、锁定或类型不符')
+        records[name] = (fn.uuid().asString(), before.asString(), after.asString(), lang.asInt())
+    return records
+
+
+def _verify_configuration(c, om, expected):
+    current = _configuration(c, om)
+    if any(current.get(name) != values for name, values in expected.items()):
+        raise RuntimeError('Maya panel or timeline changed / Maya 面板或时间线配置不符')
+
+
+def _write_patch(c, om, path, records):
+    # A pre-save hook is too early and exportAll writes the full input path in
+    # fileInfo. Observe just the loaded configuration plugs during this one save.
+    _verify_configuration(c, om, records)
+    handles = []
+    restoring = False
+    failed = False
+
+    def preserve(message, plug, _other, data):
+        nonlocal restoring, failed
+        if restoring or failed or not message & om.MNodeMessage.kAttributeSet:
+            return
+        original, value = data
+        try:
+            if plug == original and plug.asString() != value:
+                if plug.isConnected or plug.isLocked:
+                    failed = True
+                    return
+                restoring = True
+                plug.setString(value)
+        except Exception:
+            # Exceptions in Maya callbacks need not propagate to the file command.
+            failed = True
+        finally:
+            restoring = False
+
+    try:
+        for name, (_, value, _, _) in records.items():
+            node = om.MSelectionList().add(name).getDependNode(0)
+            plug = om.MFnDependencyNode(node).findPlug('before', False)
+            handles.append(om.MNodeMessage.addAttributeChangedCallback(node, preserve, (plug, value)))
+        worker._write(c, None, path)
+    finally:
+        for handle in reversed(handles):
+            om.MMessage.removeCallback(handle)
+    if failed:
+        raise RuntimeError('Could not keep Maya configuration / 无法保留 Maya 配置')
+    _verify_configuration(c, om, records)
 
 
 def run(job):
@@ -739,6 +854,8 @@ def run(job):
         with worker._input_path(source, job_dir) if source else nullcontext() as read_path:
             if source:
                 worker._read(cmds, None, read_path)
+                if mode == 'PATCH':
+                    records = _configuration(cmds, om)
                 worker._restore_time_range(cmds)
             else:
                 cmds.file(new=True, force=True, executeScriptNodes=False)
@@ -760,12 +877,18 @@ def run(job):
             _, nodes = scene._objects()
             expected = {path: kind for path, kind, _ in nodes.values()}
             with worker._staged_path(target) as staged:
-                worker._write(cmds, None, staged)
+                if mode == 'PATCH':
+                    _write_patch(cmds, om, staged, records)
+                else:
+                    worker._write(cmds, None, staged)
                 worker._read(cmds, None, staged)
+                if mode == 'PATCH':
+                    _verify_configuration(cmds, om, records)
                 _, nodes = scene._objects()
                 if expected != {path: kind for path, kind, _ in nodes.values()}:
                     raise RuntimeError('Maya scene did not reopen correctly / Maya 场景重开后节点不符')
                 scene.verify_meshes(nodes)
+                scene.verify_renames()
                 if scene.quick_checks:
                     cmds.currentTime(math.floor(cmds.playbackOptions(query=True, minTime=True)))
                     quick.verify(scene, nodes, scene.quick_checks)

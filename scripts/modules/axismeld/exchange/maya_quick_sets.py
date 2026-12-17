@@ -1,14 +1,25 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Native Maya quick sets. Only use in the disposable direct-scene worker."""
+"""Native Maya quick sets and model-panel bookmarks. Only use in the disposable direct-scene worker."""
 
 from collections import Counter, defaultdict
 import hashlib
 import json
 import re
+from typing import NamedTuple
+
+
+class _Role(NamedTuple):
+    key: str
+    marker: str
+    prefix: str
+    attr: str
 
 
 _MARKER = 'gCharacterSet'
 _ATTR = 'axismeldQuickSetName'
+_QUICK = _Role('quickSets', _MARKER, 'AxisQuick_', _ATTR)
+_ISOLATE = _Role('isolateSets', 'bookmarkModelView', 'AxisIsolate_', 'axismeldIsolateSetName')
+_ROLES = (_QUICK, _ISOLATE)
 _SEGMENT = {'POINT': 'vtx', 'EDGE': 'e', 'FACE': 'f'}
 
 
@@ -32,35 +43,38 @@ def _name(value):
     return value
 
 
-def _native(name):
+def _native(name, role=_QUICK):
     if re.fullmatch('[a-zA-Z_][a-zA-Z_0-9]*', name):
         return name
-    return 'AxisQuick_' + _hash(name)[:32]
+    return role.prefix + _hash(name)[:32]
 
 
-def _aliases(name):
+def _aliases(name, role=_QUICK):
     # Keep the original spelling for pre-existing non-ASCII display names.
     for i in range(32):
-        yield 'AxisQuick_' + _hash(name if not i else (name, i))[:32]
+        yield role.prefix + _hash(name if not i else (name, i))[:32]
 
 
-def _destination(c, name, protected, reserved, destinations):
+def _destination(c, name, protected, reserved, destinations, role=_QUICK):
     # Keep real set-name conflicts distinct from physical DAG / default node collisions.
     _require(name not in protected, 'NAME_CONFLICT')
-    dest = _native(name)
+    dest = _native(name, role)
     if name == dest and dest not in reserved and dest not in destinations and not c.objExists(dest):
         return dest
-    for dest in _aliases(name):
+    for dest in _aliases(name, role):
         if dest not in reserved and dest not in destinations and not c.objExists(dest):
             return dest
     raise Unsupported('NAME_CONFLICT')
 
 
-def _display(c, node):
-    if node.startswith('AxisQuick_') and c.attributeQuery(_ATTR, node=node, exists=True):
-        name = _name(json.loads(c.getAttr(node + '.' + _ATTR)))
-        _require(name != node and node in _aliases(name), 'NAME_CONFLICT')
-        return name
+def _display(c, node, role=_QUICK):
+    # A display attribute can never assign a role or legitimize a renamed alias.
+    for candidate in _ROLES:
+        if node.startswith(candidate.prefix) and c.attributeQuery(candidate.attr, node=node, exists=True):
+            _require(candidate == role, 'ROLE_CONFLICT')
+            name = _name(json.loads(c.getAttr(node + '.' + candidate.attr)))
+            _require(name != node and node in _aliases(name, role), 'NAME_CONFLICT')
+            return name
     return _name(node)
 
 
@@ -73,16 +87,20 @@ def _uuid(c, node):
 def _catalog(c, protected=None):
     defaults = set(c.ls(defaultNodes=True, long=True) or ())
     groups = {}
+    markers = {role.marker: role for role in _ROLES}
     for node in c.ls(exactType='objectSet', long=True) or ():
         if node in defaults:
             continue
+        role = markers.get(c.sets(node, query=True, text=True))
         if protected is not None:
-            protected.add(node)
-        if c.sets(node, query=True, text=True) != _MARKER:
+            for candidate in _ROLES:
+                if role is None or candidate == role:
+                    protected[candidate].add(node)
+        if role is None:
             continue
         uid = _uuid(c, node)
         _require(uid not in groups, 'AMBIGUOUS_UUID')
-        groups[uid] = node
+        groups[uid] = role, node
     return groups
 
 
@@ -168,7 +186,7 @@ class _Graph:
                 self.meshes[uid] = _Mesh(self.om.MFnMesh(self.scene._dag(shape)))
         return path, shape
 
-    def members(self, node):
+    def members(self, node, role=_QUICK):
         om = self.om
         selection = om.MSelectionList()
         selection.add(node)
@@ -190,6 +208,9 @@ class _Graph:
             key = dag.fullPathName()
             uid = self.paths.get(key)
             whole = component.isNull()
+            if role == _ISOLATE:
+                _require(whole, 'OBJECT_ONLY')
+                _require((uid, 'OBJECT') not in results, 'DUPLICATE_MEMBER')
             path, shape = self.target(uid, not whole)
             if whole:
                 _require(path == key, 'SHAPE_OBJECT')
@@ -253,17 +274,28 @@ class _Graph:
 
 def read(scene, nodes, payload):
     graph = _Graph(scene, nodes)
+    catalog = _catalog(scene.c)
+    for role in _ROLES:
+        groups, warnings = _read_role(graph, catalog, role)
+        payload[role.key + 'Version'] = 1
+        payload[role.key] = groups
+        payload[role.key[:-1] + 'Warnings'] = warnings
+
+
+def _read_role(graph, catalog, role):
     groups = []
     skipped = []
 
     def warn(uid, name, code):
         skipped.append(dict(id=uid, name=name, reason=code))
-        scene.warnings.add(f'[quickSets:{code}] {name}')
+        graph.scene.warnings.add(f'[{role.key}:{code}] {name}')
 
-    for uid, node in _catalog(scene.c).items():
+    for uid, (kind, node) in catalog.items():
+        if kind != role:
+            continue
         try:
-            name = _display(scene.c, node)
-            rows = graph.members(node)
+            name = _display(graph.c, node, role)
+            rows = graph.members(node, role)
         except Unsupported as exc:
             warn(uid, node, str(exc))
         except (ValueError, TypeError, RuntimeError):
@@ -274,13 +306,14 @@ def read(scene, nodes, payload):
     for group in groups:
         if counts[group['name']] > 1:
             warn(group['id'], group['name'], 'NAME_CONFLICT')
-    payload.update(quickSetsVersion=1, quickSets=[g for g in groups if counts[g['name']] == 1],
-                   quickSetWarnings=skipped)
+    return [g for g in groups if counts[g['name']] == 1], skipped
 
 
 def _proofs(data, patch):
     needed = {row['id'] for group in data['quickSets'] for row in group['members']
               if row['domain'] != 'OBJECT'}
+    if not needed:
+        return {}
     if patch:
         return {uid: _topology(item['total'], item['faces'])
                 for uid, item in data.get('quickSetMeshes', {}).items() if uid in needed}
@@ -294,47 +327,66 @@ def _writable(c, node):
              not c.listConnections(node, type='partition'), 'PROTECTED_SET')
 
 
+def _alias_editable(c, node, role):
+    # A valid display alias can also feed a user-authored dependency graph.
+    # Removing the plug would silently sever those connections in the copy.
+    plug = node + '.' + role.attr
+    _require(c.getAttr(plug, type=True) == 'string' and not c.getAttr(plug, lock=True) and
+             not c.listConnections(plug, source=True, destination=True, plugs=True),
+             'PROTECTED_ALIAS')
+
+
 def write(scene, nodes, data, *, patch):
     """Preflight before editing. Worker discards the entire temp scene on any error."""
-    if 'quickSets' not in data and 'quickSetsVersion' not in data:
-        return {}
-    groups = data['quickSets']
-    _require(type(data['quickSetsVersion']) is int and data['quickSetsVersion'] == 1
-             and type(groups) is list, 'BAD_VERSION')
+    groups = []
+    for role in _ROLES:
+        version = role.key + 'Version'
+        if version not in data and role.key not in data:
+            continue
+        _require(type(data.get(version)) is int and data[version] == 1
+                 and type(data.get(role.key)) is list, 'BAD_VERSION')
+        for group in data[role.key]:
+            _require(isinstance(group, dict) and {'id', 'name', 'members'} <= group.keys(), 'BAD_GROUP')
+            groups.append((role, group))
     if not groups:
         return {}
     c = scene.c
     graph = _Graph(scene, nodes)
-    proofs = _proofs(data, patch)
-    protected = set()
+    proofs = _proofs(data, patch) if data.get('quickSets') else {}
+    protected = {role: set() for role in _ROLES}
     catalog = _catalog(c, protected)
     # maya_direct.patch applies object renames after resolving all old DAG paths.
     reserved = {n['name'] for n in data.get('nodes', ()) if patch and 'name' in n.get('changes', ())}
     existing = {}
-    for uid, node in catalog.items():
+    for uid, (role, node) in catalog.items():
         try:
-            existing[uid] = _display(c, node)
+            existing[uid] = _display(c, node, role)
         except (ValueError, TypeError, RuntimeError):
             # Preserve unrepresentable sets while barring updates to these IDs.
             continue
-    labels = Counter(existing.values())
+    labels = Counter((catalog[uid][0], name) for uid, name in existing.items())
     names, ids, destinations = set(), set(), set()
     plans = []
     origins = {}
-    for group in groups:
+    for role, group in groups:
         uid, name, rows = group['id'], _name(group['name']), group['members']
         _require(set(group) <= {'id', 'name', 'sourceName', 'sourceHash', 'members'}
-                 and type(uid) is str and name not in names, 'BAD_GROUP')
-        names.add(name)
+                 and type(uid) is str and (role, name) not in names, 'BAD_GROUP')
+        names.add((role, name))
+        if role == _ISOLATE:
+            _require(type(rows) is list and rows and all(
+                isinstance(row, dict) and row.get('domain') == 'OBJECT' and row.get('items') == []
+                and type(row.get('id')) is str and row['id'] for row in rows), 'OBJECT_ONLY')
         node = None
         previous = None
         if uid:
             _require(patch and uid in existing and uid not in ids, 'UNKNOWN_SET')
             ids.add(uid)
             origins[uid] = group.get('sourceHash')
-            node = catalog[uid]
+            kind, node = catalog[uid]
+            _require(kind == role, 'ROLE_CONFLICT')
             _writable(c, node)
-            previous = graph.members(node)
+            previous = graph.members(node, role)
             for item in previous:
                 path, _, shape = nodes[item['id']]
                 scene._editable(path)
@@ -343,40 +395,43 @@ def write(scene, nodes, data, *, patch):
             _require(existing[uid] == group.get('sourceName') and
                      _hash(previous) == group.get('sourceHash'), 'STALE_SET')
             if name != existing[uid]:
-                _require(':' not in node and (not c.attributeQuery(_ATTR, node=node, exists=True)
+                _require(':' not in node and (not c.attributeQuery(role.attr, node=node, exists=True)
                          or existing[uid] != node), 'NAME_CONFLICT')
+                if existing[uid] != node:
+                    _alias_editable(c, node, role)
         else:
             _require(group.get('sourceName', '') == '' and group.get('sourceHash', '') == '', 'BAD_ORIGIN')
-        _require(labels[name] == int(existing.get(uid) == name), 'NAME_CONFLICT')
+        _require(labels[role, name] == int(existing.get(uid) == name), 'NAME_CONFLICT')
         dest = node if node and existing[uid] == name else _destination(
-            c, name, protected, reserved, destinations)
+            c, name, protected[role], reserved, destinations, role)
         destinations.add(dest)
         targets = graph.resolve(rows, proofs)
-        plans.append((uid, node, name, dest, targets, previous != _ordered(rows), graph.snapshot(name, rows)))
+        plans.append((role, uid, node, name, dest, targets, previous != _ordered(rows), graph.snapshot(name, rows)))
 
     checks = {}
-    for uid, node, name, dest, targets, replace, expected in plans:
+    for role, uid, node, name, dest, targets, replace, expected in plans:
         if node:
-            _require(_uuid(c, node) == uid, 'STALE_SET')
+            _require(_uuid(c, node) == uid and c.sets(node, query=True, text=True) == role.marker, 'STALE_SET')
             _writable(c, node)
-            _require(_display(c, node) == existing[uid] and
-                     _hash(graph.members(node)) == origins[uid], 'STALE_SET')
+            _require(_display(c, node, role) == existing[uid] and
+                     _hash(graph.members(node, role)) == origins[uid], 'STALE_SET')
             if dest != node:
                 if existing[uid] != node:
-                    c.deleteAttr(node + '.' + _ATTR)
+                    _alias_editable(c, node, role)
+                    c.deleteAttr(node + '.' + role.attr)
                 _require(c.rename(node, dest) == dest, 'NAME_CONFLICT')
         else:
-            _require(c.sets(empty=True, name=dest, text=_MARKER) == dest, 'NAME_CONFLICT')
+            _require(c.sets(empty=True, name=dest, text=role.marker) == dest, 'NAME_CONFLICT')
             uid = _uuid(c, dest)
         if dest != node and dest != name:
-            c.addAttr(dest, longName=_ATTR, dataType='string')
-            c.setAttr(dest + '.' + _ATTR, json.dumps(name, ensure_ascii=True), type='string')
+            c.addAttr(dest, longName=role.attr, dataType='string')
+            c.setAttr(dest + '.' + role.attr, json.dumps(name, ensure_ascii=True), type='string')
         if replace:
             if node:
                 c.sets(clear=dest)
             c.sets(targets, addElement=dest)
         _require(uid not in checks, 'AMBIGUOUS_UUID')
-        checks[uid] = expected
+        checks[uid] = role.marker, expected
     verify(scene, nodes, checks)
     return checks
 
@@ -386,8 +441,9 @@ def verify(scene, nodes, checks):
         return
     graph = _Graph(scene, nodes)
     catalog = _catalog(scene.c)
-    for uid, expected in checks.items():
+    for uid, (marker, expected) in checks.items():
         _require(uid in catalog, 'SET_LOST')
-        node = catalog[uid]
-        rows = graph.members(node)
-        _require(graph.snapshot(_display(scene.c, node), rows) == expected, 'SET_CHANGED')
+        role, node = catalog[uid]
+        _require(role.marker == marker, 'ROLE_CONFLICT')
+        rows = graph.members(node, role)
+        _require(graph.snapshot(_display(scene.c, node, role), rows) == expected, 'SET_CHANGED')

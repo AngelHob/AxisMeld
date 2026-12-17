@@ -10,7 +10,7 @@ import uuid
 
 import bpy
 
-from .. import quick_sets, set_management, set_origins
+from .. import quick_sets, set_management, set_origins, view_isolation
 from . import blender_scene, direct, set_bindings
 
 
@@ -21,8 +21,9 @@ def _transaction(context):
     timing = (render.fps, render.fps_base, scene.frame_start, scene.frame_end,
               scene.frame_current, scene.frame_subframe)
     selected, active = list(context.selected_objects), context.view_layer.objects.active
-    # Imported objects are removed on failure. Roll back the two existing Scene properties too.
-    previous_sets = [(scene, name, getattr(scene, name)) for name in (quick_sets.SETS, set_origins.OBJECT_LINKS)]
+    # Imported objects are removed on failure. Also restore the original scene directories.
+    directories = (quick_sets.SETS, view_isolation.BOOKMARKS, set_origins.OBJECT_LINKS)
+    previous_sets = [(scene, name, getattr(scene, name)) for name in directories]
     known = {key for key in quick_sets._known if key[0] == scene.session_uid}
     groups = ('objects', 'meshes', 'cameras', 'lights', 'actions', 'materials', 'images', 'collections')
     before = {key: set(getattr(bpy.data, key)) for key in groups}
@@ -80,9 +81,9 @@ def load(context, path):
                       frames=[data['start'], data['end']])
         # Record what is actually editable after unit conversion, float storage,
         # name disambiguation, normal quantisation and host-to-host differences.
-        count, warnings = 0, []
+        count, isolated, warnings = 0, 0, []
         if source.suffix.lower() in {'.ma', '.mb'}:
-            count, warnings = set_bindings.install(context, data, mapping, common)
+            count, isolated, warnings = set_bindings.install(context, data, mapping, common)
         baseline = _capture(context, list(ids), ids, common)
         for node in baseline['nodes']:
             ref = direct.fields(node, baseline['materials'])
@@ -94,7 +95,7 @@ def load(context, path):
         for obj in mapping.values():
             obj.select_set(True)
         context.view_layer.objects.active = next(iter(mapping.values()))
-    return dict(objects=len(mapping), quick_sets=count,
+    return dict(objects=len(mapping), quick_sets=count, isolate_sets=isolated,
                 warnings=data.get('warnings', []) + baseline.get('warnings', []) + warnings)
 
 
@@ -129,7 +130,7 @@ def _check_keys(obj, render, binding):
                 raise ValueError('Keys outside source frames / 存在非原始整帧或超出原范围的键 (%s)' % obj.name)
 
 
-def _patch(context, objects, destination):
+def _patch(context, objects, destination, *, full_scene=False):
     # Selection limits edits, not which original objects survive in the new file.
     first = _binding(objects[0])
     if not first:
@@ -175,10 +176,12 @@ def _patch(context, objects, destination):
     count = 0
     if source.suffix.lower() in {'.ma', '.mb'}:
         mapping = {key: obj for obj, key in ids.items()}
-        count = set_bindings.capture(context, data, mapping, source=first, selected=selected)
+        count = set_bindings.capture(context, data, mapping, source=first, selected=selected,
+                                     full_scene=full_scene)
     data['nodes'] = edits
     result = direct.write(destination, data, source=source, sha=first['sha'])
     result['patched'] = len(edits)
+    result['isolate_sets'] = len(data.get('isolateSets', ()))
     result['quick_sets'] = count
     if result.get('copied'):
         result.setdefault('warnings', []).extend(data.get('warnings', ()))
@@ -190,12 +193,14 @@ def save(context, destination, selected, patch):
     if not objects:
         raise ValueError('No objects to export / 没有可导出的对象')
     if patch:
-        return _patch(context, objects, destination)
+        return _patch(context, objects, destination, full_scene=not selected)
     ids = {obj: str(i) for i, obj in enumerate(objects)}
     scene = blender_scene.capture(context, objects, ids)
     count = 0
     if destination.suffix.lower() in {'.ma', '.mb'}:
-        count = set_bindings.capture(context, scene, {key: obj for obj, key in ids.items()})
+        count = set_bindings.capture(context, scene, {key: obj for obj, key in ids.items()},
+                                     full_scene=not selected)
     result = direct.write(destination, scene)
+    result['isolate_sets'] = len(scene.get('isolateSets', ()))
     result['quick_sets'] = count
     return result

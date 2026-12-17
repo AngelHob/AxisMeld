@@ -67,7 +67,14 @@ def plain():
     c.rename.side_effect = rename
     c.objExists.side_effect = lambda name: name in nodes or name in occupied
     c.attributeQuery.side_effect = lambda attr, node, exists: node + '.' + attr in attrs
-    c.getAttr.side_effect = attrs.__getitem__
+    def get_attr(plug, **flags):
+        if flags.get('type'):
+            return 'string'
+        if flags.get('lock'):
+            return False
+        return attrs[plug]
+
+    c.getAttr.side_effect = get_attr
     c.setAttr.side_effect = lambda plug, text, **kw: attrs.__setitem__(plug, text)
     c.deleteAttr.side_effect = attrs.pop
     c.referenceQuery.return_value = False
@@ -132,6 +139,14 @@ def native(c, om, folder, ext):
                             [('EDGE', [[0, 1]]), ('FACE', [0]), ('POINT', [2])]]
     scene = direct._Scene(c, om, folder)
     scene.create(dict(fps=24, start=1, end=2, nodes=items, quickSetsVersion=1, quickSets=groups))
+    # A legacy transform alias can be consumed by an artist's node. Preserve
+    # the original plug verbatim, even after two consecutive object renames.
+    alias_attr = '.axismeldOriginalName'
+    legacy_uid, = c.ls('|AxisObject', uuid=True)
+    sink = c.createNode('network', name='NameSink')
+    c.addAttr(sink, longName='assetName', dataType='string')
+    c.connectAttr('|AxisObject' + alias_attr, sink + '.assetName')
+    c.setAttr('|AxisObject' + alias_attr, lock=True)
     user = c.sets(empty=True, name='User', text='gObjectSet')
     c.sets('|Cube.vtx[0]', addElement=user)
 
@@ -144,6 +159,13 @@ def native(c, om, folder, ext):
         worker._write(c, None, path)
         worker._read(c, None, path)
         paths, nodes = scene._objects()
+        scene.verify_renames()
+        alias_path, = c.ls(legacy_uid, long=True)
+        assert c.getAttr(alias_path + alias_attr, lock=True)
+        assert c.getAttr(sink + '.assetName') == c.getAttr(alias_path + alias_attr) == 'ns:Cube'
+        assert c.isConnected(alias_path + alias_attr, sink + '.assetName')
+        expected = {'created': 'ns:Cube', 'patched': 'Future', 'renamed': 'BodyFinal'}[name]
+        assert direct._name(c, alias_path) == expected
         quick.verify(scene, nodes, scene.quick_checks)
         payload = {}
         quick.read(scene, nodes, payload)
@@ -169,7 +191,8 @@ def native(c, om, folder, ext):
     assert set(changed) == (set(LABELS) - {'Original'}) | {'Future'}
     assert all(changed[n] == group for n, group in by_name.items() if n != 'Original')
     assert snapshot() == original_user
-    scene.patch(dict(nodes=[], quickSetsVersion=1, quickSets=[dict(changed['Future'], name='Free')]))
+    scene.patch(dict(nodes=[dict(id=paths['|Future'], type='EMPTY', changes=['name'], name='BodyFinal')],
+                     quickSetsVersion=1, quickSets=[dict(changed['Future'], name='Free')]))
     _, final = save_read('renamed')
     assert final['Free']['id'] == original['id'] and c.objExists('Free')
     assert snapshot() == original_user

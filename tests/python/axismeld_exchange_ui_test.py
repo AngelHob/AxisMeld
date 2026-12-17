@@ -52,6 +52,31 @@ class ExchangeUITest(unittest.TestCase):
         self.context = NS(scene=self.scene, mode='OBJECT', selected_objects=[], view_layer=NS(objects=NS(active=None)),
                           window_manager=Mock(), preferences=NS(view=NS(use_translate_interface=True, language='zh_HANS')))
 
+    def test_isolation_feedback_keeps_counts_roles_and_labels_distinct(self):
+        ui, ctx = self.ui, self.context
+        self.assertEqual(ui._set_count(ctx, {}), '')
+        counts = ui._set_count(ctx, {'quick_sets': 2, 'isolate_sets': 3})
+        self.assertIn('快速选择集  2', counts)
+        self.assertIn('独立显示书签  3', counts)
+        title = '壳体 (low)  (2) ] 板'
+        wire = 'Isolate Select bookmark skipped / 已跳过独立显示书签  ' + title + '  (PARTIAL_SELECTION)'
+        op = NS(report=Mock())
+        ui._warnings(op, ctx, {'warnings': [wire, wire]})
+        op.report.assert_called_once()
+        message = op.report.call_args.args[1]
+        self.assertIn('变更前后', message)
+        self.assertIn(title, message)
+        self.assertIn('连接', ui._set_message(ctx, 'PROTECTED_ALIAS'))
+        changed = wire.replace('PARTIAL_SELECTION', 'MEMBERS_CHANGED')
+        self.assertIn('核对并更新', ui._set_message(ctx, changed))
+        self.assertIn('空集', ui._set_message(ctx, '[isolateSets:EMPTY] ' + title))
+        ctx.preferences.view.language = 'en_US'
+        self.assertIn('Isolate Select bookmarks  1', ui._set_count(ctx, {'isolate_sets': 1}))
+        self.assertIn('former and current', ui._set_message(ctx, wire))
+        self.assertIn('explicitly update', ui._set_message(ctx, changed))
+        self.assertIn('Quick set skipped', ui._set_message(ctx, '[quickSets:UNKNOWN] X'))
+        self.assertEqual(ui._set_message(ctx, 'Asset [Rig] (0)'), 'Asset [Rig] (0)')
+
     def test_file_menus_register_once_without_losing_maya_or_external_entries(self):
         for entries in (self.menu.TOPBAR_MT_file_import, self.menu.TOPBAR_MT_file_export):
             entries.append('external')

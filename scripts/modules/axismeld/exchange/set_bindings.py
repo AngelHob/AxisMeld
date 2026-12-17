@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Bind complete quick sets to one native import batch. Never match a set by name."""
+"""Bind complete sets and isolation bookmarks to an import batch, never by display name."""
 
 from collections import Counter
 import json
@@ -20,33 +20,42 @@ def _owners(group):
 
 
 def _warnings(rows):
-    return ['Quick set skipped / 已跳过快速选择集  %s  (%s)' %
-            (str(item.get('name') or '…')[:80], item['reason']) for item in rows]
+    def label(item):
+        if item.get('kind') == 'ISOLATE':
+            return 'Isolate Select bookmark skipped / 已跳过独立显示书签'
+        return 'Quick set skipped / 已跳过快速选择集'
+
+    return ['%s  %s  (%s)' % (label(item), str(item.get('name') or '…')[:80], item['reason'])
+            for item in rows]
 
 
 def install(context, data, mapping, common):
     """Include the manifest hash in existing source tags. Keep all names in hidden RNA."""
-    if 'quickSetsVersion' not in data and 'quickSets' not in data:
-        return 0, []
+    if not any(k in data for k in ('quickSetsVersion', 'quickSets', 'isolateSetsVersion', 'isolateSets')):
+        return 0, 0, []
     bindings, problems = set_members.install(context, data, mapping)
-    groups = {group['id']: group for group in data.get('quickSets', [])
-              if isinstance(group, dict) and isinstance(group.get('id'), str)}
+    groups = {(key == 'isolateSets', group['id']): group for key in ('quickSets', 'isolateSets')
+              for group in data.get(key, ()) if isinstance(group, dict) and isinstance(group.get('id'), str)}
     rows = []
     for binding in bindings:
-        group = groups[binding['id']]
+        group = groups[binding['kind'] == 'ISOLATE', binding['id']]
         _require(group['name'] == group.get('sourceName') and
                  direct.fingerprint(group['members']) == group.get('sourceHash'))
         rows.append(dict(id=group['id'], kind=binding['kind'], origin=binding['origin'],
                          sourceName=group['sourceName'], localName=binding['name'],
                          sourceHash=group['sourceHash'], owners=_owners(group)))
     manifest = dict(version=1, batch=common['batch'], sets=rows)
+    if 'isolateSetsVersion' in data and 'isolateSets' in data:
+        # Even an empty list proves this source was checked for bookmarkModelView sets.
+        manifest['isolateSetsVersion'] = 1
     raw = set_origins.MANIFEST_PREFIX + json.dumps(manifest, ensure_ascii=False, separators=(',', ':'))
     anchor = mapping[min(mapping)]
     _require(not getattr(anchor, set_origins.MANIFEST))
     set_management.replace([(anchor, set_origins.MANIFEST, raw)])
     _require(getattr(anchor, set_origins.MANIFEST) == raw)
     common['quickSetManifest'] = direct.fingerprint(manifest)
-    return len(rows), _warnings(problems)
+    isolated = sum(row['kind'] == 'ISOLATE' for row in rows)
+    return len(rows) - isolated, isolated, _warnings(problems)
 
 
 def _manifest(mapping, source):
@@ -58,9 +67,13 @@ def _manifest(mapping, source):
         raise ValueError('Damaged quick set binding / 快速选择集来源记录损坏') from exc
     _require(isinstance(value, dict) and value.get('batch') == source['batch'] and value.get('version') == 1
              and direct.fingerprint(value) == source['quickSetManifest'] and isinstance(value.get('sets'), list))
+    isolated = 'isolateSetsVersion' in value
+    if isolated:
+        _require(type(value['isolateSetsVersion']) is int and value['isolateSetsVersion'] == 1)
+    kinds = ('OBJECT', 'COMPONENT', 'ISOLATE') if isolated else ('OBJECT', 'COMPONENT')
     result, ids = {}, set()
     for row in value['sets']:
-        _require(isinstance(row, dict) and row.get('kind') in {'OBJECT', 'COMPONENT'} and
+        _require(isinstance(row, dict) and row.get('kind') in kinds and
                  isinstance(row.get('id'), str) and row['id'] and row['id'] not in ids and
                  set_management.valid_token(row.get('origin')) and row['origin'] not in result and
                  set_management.validate_name(row.get('sourceName')) == row['sourceName'] and
@@ -70,20 +83,24 @@ def _manifest(mapping, source):
                  all(isinstance(uid, str) and uid in mapping for uid in row['owners']))
         ids.add(row['id'])
         result[row['origin']] = row
-    return result
+    return result, isolated
 
 
-def _changed(groups, originals, selected, problems):
+def _changed(groups, originals, selected, problems, *, bookmarks, full_scene):
     """Never modify an unselected owner, including one removed by an UPDATE."""
     counts = Counter(binding['origin'] for binding, _ in groups if binding['origin'])
-    reserved = {item['sourceName'] for item in originals.values()}
+    reserved = {(item['kind'] == 'ISOLATE', item['sourceName']) for item in originals.values()}
     for binding, group in groups:
         origin = binding['origin']
         before = originals.get(origin)
         involved = set(_owners(group))
         if before:
             involved.update(before['owners'])
-        if not involved.intersection(selected):
+        if not full_scene and not involved.intersection(selected):
+            continue
+        isolated = binding['kind'] == 'ISOLATE'
+        if isolated and not bookmarks:
+            problems.append(dict(binding, reason='SOURCE_UNTRACKED'))
             continue
         if origin:
             if not before or counts[origin] != 1 or before['kind'] != binding['kind']:
@@ -91,40 +108,61 @@ def _changed(groups, originals, selected, problems):
                 continue
             if group['name'] == before.get('localName'):
                 group = dict(group, name=before['sourceName'])
-            if (group['name'] == before['sourceName'] and
-                    direct.fingerprint(group['members']) == before['sourceHash']):
+            same_members = direct.fingerprint(group['members']) == before['sourceHash']
+            # Object and isolate edits replace the token on every membership
+            # change. An unchanged token and count do not prove object identity.
+            if (not same_members and binding['kind'] in {'OBJECT', 'ISOLATE'} and
+                    binding['token'] == origin):
+                problems.append(dict(binding, reason='MEMBERS_CHANGED'))
+                continue
+            if group['name'] == before['sourceName'] and same_members:
                 continue
         if not involved.issubset(selected):
             problems.append(dict(binding, reason='PARTIAL_SELECTION'))
             continue
-        if group['name'] in reserved and (not before or group['name'] != before['sourceName']):
+        if (isolated, group['name']) in reserved and (not before or group['name'] != before['sourceName']):
             problems.append(dict(binding, reason='SOURCE_NAME_CONFLICT'))
             continue
         if before:
             group.update(id=before['id'], sourceName=before['sourceName'], sourceHash=before['sourceHash'])
-        yield group
+        yield binding, group
     for origin, before in originals.items():
-        if origin not in counts and selected.intersection(before['owners']):
-            problems.append(dict(name=before['sourceName'], reason='SOURCE_SET_RETAINED'))
+        if origin not in counts and (full_scene or selected.intersection(before['owners'])):
+            problems.append(dict(name=before['sourceName'], kind=before['kind'], reason='SOURCE_SET_RETAINED'))
 
 
-def capture(context, data, mapping, *, source=None, selected=None):
+def capture(context, data, mapping, *, source=None, selected=None, full_scene=False):
     """Called before filtering the full geometry snapshot down to changed objects."""
-    if source is not None and 'quickSetManifest' not in source:
-        # Old imports did not record native set identities. Do not create a lookalike.
-        return 0
     problems = []
+    if source is not None and 'quickSetManifest' not in source:
+        # Old imports did not record native identities. Warn for relevant bookmarks
+        # without resolving unrelated mesh sets or assigning new IDs to old data.
+        scope = set(mapping.values()) if full_scene else {mapping[uid] for uid in selected}
+        try:
+            for _, name, _ in set_members._isolate_candidates(context.scene, scope, False, unowned=full_scene):
+                problems.append(dict(name=name, kind='ISOLATE', reason='SOURCE_UNTRACKED'))
+        except ValueError as exc:
+            problems.append(dict(name='', kind='ISOLATE', reason=str(exc)))
+        if problems:
+            data.setdefault('warnings', []).extend(_warnings(problems))
+        return 0
     if source is not None:
         try:
-            originals = _manifest(mapping, source)
+            originals, bookmarks = _manifest(mapping, source)
         except ValueError as exc:
             data.setdefault('warnings', []).append(str(exc))
             return 0
-    captured = set_members.capture(context, data, mapping, warnings=problems)
-    if source is None:
-        groups = [group for _, group in captured]
-    else:
-        groups = list(_changed(captured, originals, selected, problems))
+    captured = set_members.capture(context, data, mapping, warnings=problems,
+                                   full_scene=full_scene and source is None,
+                                   report_unbound=full_scene and source is not None)
+    if source is not None:
+        captured = _changed(captured, originals, selected, problems, bookmarks=bookmarks,
+                            full_scene=full_scene)
+    groups, isolated = [], []
+    for binding, group in captured:
+        target = isolated if binding['kind'] == 'ISOLATE' else groups
+        target.append(group)
+    if source is not None:
         component_ids = {row['id'] for group in groups for row in group['members'] if row['domain'] != 'OBJECT'}
         if component_ids:
             proofs = {node['id']: dict(total=len(node['mesh']['vertices']), faces=node['mesh']['faces'])
@@ -135,4 +173,6 @@ def capture(context, data, mapping, *, source=None, selected=None):
         data.setdefault('warnings', []).extend(_warnings(problems))
     if groups:
         data.update(quickSetsVersion=1, quickSets=groups)
+    if isolated:
+        data.update(isolateSetsVersion=1, isolateSets=isolated)
     return len(groups)

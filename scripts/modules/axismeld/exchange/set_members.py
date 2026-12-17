@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Translate complete quick sets between direct-scene indices and local set tokens."""
+"""Translate complete quick sets and isolation bookmarks between direct-scene indices and local set tokens."""
 from array import array
 from collections import Counter, defaultdict
 from contextlib import ExitStack
@@ -10,6 +10,7 @@ from .. import component_local
 from .. import component_sets as components
 from .. import quick_sets as objects
 from .. import set_management as sets, set_origins
+from .. import view_isolation as isolation
 
 
 def _require(ok, code='DATA'):
@@ -189,14 +190,17 @@ def _store(session, groups):
     scene = session.scene
     records, verify = defaultdict(list), defaultdict(list)
     bindings, added, previous = [], [], [(scene, objects.SETS, getattr(scene, objects.SETS))]
+    if any(kind == 'ISOLATE' for _, kind in groups):
+        previous.append((scene, isolation.BOOKMARKS, getattr(scene, isolation.BOOKMARKS)))
     active = {}
     try:
         for group, kind in groups:
             name = group['name']
-            if kind == 'OBJECT':
+            if kind in {'OBJECT', 'ISOLATE'}:
+                provider = isolation if kind == 'ISOLATE' else objects
                 owners = [session.mapping[m['id']] for m in group['members']]
-                previous.extend((obj, objects.TAGS, getattr(obj, objects.TAGS)) for obj in owners)
-                token = objects.edit(bpy.data, scene, 'CREATE', name=name, members=owners)
+                previous.extend((obj, provider.TAGS, getattr(obj, provider.TAGS)) for obj in owners)
+                token = provider.edit(bpy.data, scene, 'CREATE', name=name, members=owners)
             else:
                 token = sets.new_token()
                 selected = defaultdict(dict)
@@ -231,7 +235,8 @@ def _store(session, groups):
                 check.free()
         changes = [(session.mapping[uid], components.DIRECTORY, components._encode(rows))
                    for uid, rows in records.items()]
-        changes.extend(set_origins.link_objects(scene, (b['token'] for b in bindings if b['kind'] == 'OBJECT')))
+        linked = (b['token'] for b in bindings if b['kind'] in {'OBJECT', 'ISOLATE'})
+        changes.extend(set_origins.link_objects(scene, linked))
         sets.replace(changes)
         return bindings
     except Exception:
@@ -248,44 +253,97 @@ def _store(session, groups):
                 mesh.attributes.active = mesh.attributes[name]
 
 
-def install(context, data, mapping):
-    """Install sets on freshly built local objects. Return (bindings, warnings)."""
-    groups = data.get('quickSets', [])
-    if 'quickSetsVersion' not in data and 'quickSets' not in data:
-        return [], []
-    version = data.get('quickSetsVersion')
+def _groups(data, key):
+    version = data.get(key + 'Version')
+    if key not in data and key + 'Version' not in data:
+        return []
+    groups = data.get(key, [])
     _require(type(version) is int and version == 1 and isinstance(groups, list), 'VERSION')
+    return groups
+
+
+def _check_groups(session, groups, ids, valid, warnings, *, isolate):
     if not groups:
+        return
+    names = Counter(g['name'] for g in groups if isinstance(g, dict) and isinstance(g.get('name'), str))
+    rows = isolation.bookmarks(session.scene) if isolate else objects.rows(session.scene)
+    existing = {row[1] for row in rows}
+    reserved = existing | set(names)
+    for group in groups:
+        uid, name = ((group.get(k) if isinstance(group, dict) and isinstance(group.get(k), str) else '')
+                     for k in ('id', 'name'))
+        try:
+            _require(uid and ids[uid] == 1 and names[name] == 1, 'DUPLICATE')
+            if isolate:
+                members = group.get('members')
+                _require(isinstance(members, list) and all(isinstance(m, dict) and m.get('domain') == 'OBJECT'
+                                                          for m in members), 'ISOLATE_DOMAIN')
+            kind = _validate(group, session.topology)
+            if kind == 'OBJECT' and name in existing:
+                for number in range(1, len(reserved) + 2):
+                    suffix = f'.{number:03d}'
+                    label = name[:80 - len(suffix)] + suffix
+                    if label not in reserved:
+                        reserved.add(label)
+                        group = dict(group, name=label)
+                        break
+            valid.append((group, 'ISOLATE' if isolate else kind))
+        except ValueError as exc:
+            problem = dict(id=uid, name=name, reason=str(exc))
+            if isolate:
+                problem['kind'] = 'ISOLATE'
+            warnings.append(problem)
+
+
+def install(context, data, mapping):
+    """Install both kinds in one transaction. Return (bindings, warnings)."""
+    quick, isolated = _groups(data, 'quickSets'), _groups(data, 'isolateSets')
+    if not quick and not isolated:
         return [], []
     valid, warnings = [], []
-    names = Counter(g['name'] for g in groups if isinstance(g, dict) and isinstance(g.get('name'), str))
-    ids = Counter(g['id'] for g in groups if isinstance(g, dict) and isinstance(g.get('id'), str))
-    existing = {row[1] for row in objects.rows(context.scene)}
-    reserved = existing | set(names)
+    ids = Counter(g['id'] for groups in (quick, isolated) for g in groups
+                  if isinstance(g, dict) and isinstance(g.get('id'), str))
     with ExitStack() as stack:
         session = _Session(context, data, mapping, stack, writing=True)
-        for group in groups:
-            uid, name = ((group.get(k) if isinstance(group, dict) and isinstance(group.get(k), str) else '')
-                         for k in ('id', 'name'))
-            try:
-                _require(uid and ids[uid] == 1 and names[name] == 1, 'DUPLICATE')
-                kind = _validate(group, session.topology)
-                if kind == 'OBJECT' and name in existing:
-                    for number in range(1, len(reserved) + 2):
-                        suffix = f'.{number:03d}'
-                        label = name[:80 - len(suffix)] + suffix
-                        if label not in reserved:
-                            reserved.add(label)
-                            group = dict(group, name=label)
-                            break
-                valid.append((group, kind))
-            except ValueError as exc:
-                warnings.append(dict(id=uid, name=name, reason=str(exc)))
+        _check_groups(session, quick, ids, valid, warnings, isolate=False)
+        _check_groups(session, isolated, ids, valid, warnings, isolate=True)
         return _store(session, valid), warnings
+
+
+def _isolate_candidates(scene, reverse, full_scene, *, unowned=False):
+    import bpy
+
+    rows = isolation.bookmarks(scene)
+    if not rows:
+        return
+    owners = {token: [] for token, _, _ in rows}
+    # Include other scenes to detect copies beyond the write scope. Check
+    # the syntax of relevant tags per group so unrelated sets still export.
+    for obj in bpy.data.objects:
+        for tag in set(getattr(obj, isolation.TAGS).split()):
+            if tag in owners:
+                owners[tag].append(obj)
+    for token, name, count in rows:
+        members = owners[token]
+        if full_scene or (unowned and not members) or any(obj in reverse for obj in members):
+            yield token, name, (count, members)
 
 
 def _members(session, reverse, kind, token, parts):
     import bpy
+
+    if kind == 'ISOLATE':
+        # Scene tags are independent of Local View, visibility and layer exclusion.
+        count, owners = parts
+        # Duplicate transforms inherit a bookmark. The recorded count is a
+        # lower bound, never a reason to drop an extra member.
+        _require(owners or count, 'EMPTY')
+        _require(len(owners) >= count, 'INCOMPLETE')
+        for obj in owners:
+            _require(isolation._tags(getattr(obj, isolation.TAGS)).count(token) == 1, 'DATA')
+            _require(session.scene.objects.get(obj.name) == obj, 'PARTIAL_OR_COPY')
+            _require(obj in reverse, 'PARTIAL')
+        return [dict(id=reverse[obj], domain='OBJECT', items=[]) for obj in owners]
 
     if kind == 'OBJECT':
         owners = objects.members(session.scene, token)
@@ -351,11 +409,13 @@ def _external_claims(context, reverse, claims):
             damaged(raw)
 
 
-def capture(context, data, mapping, *, tokens=None, warnings=None):
+def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=False, report_unbound=False):
     """Return [(binding, wire_group)] for intersecting sets, with empty source IDs.
 
     Supplying warnings opts in to omitting *whole* unsupported groups. A token
     filter is an iterable of (kind, token) pairs, never a partial member mask.
+    Use full_scene only for whole-scene exports. A full patch can report
+    unowned local bookmarks without touching groups from another batch.
     """
     wanted = None if tokens is None else set(tokens)
     if wanted is not None and not wanted:
@@ -381,6 +441,19 @@ def capture(context, data, mapping, *, tokens=None, warnings=None):
                         claims[origin].add(token)
         except ValueError as exc:
             reject(dict(id='', name='', kind='OBJECT', token=''), exc)
+    if wanted is None or any(kind == 'ISOLATE' for kind, _ in wanted):
+        try:
+            links = set_origins.object_links(context.scene)
+            for token, name, parts in _isolate_candidates(
+                    context.scene, reverse, full_scene or wanted is not None, unowned=report_unbound):
+                if not parts[1] and report_unbound and token in links:
+                    # The manifest reports missing bound groups for its own batch.
+                    continue
+                candidates['ISOLATE', token] = (name, parts)
+                if origin := links.get(token):
+                    claims[origin].add(token)
+        except ValueError as exc:
+            reject(dict(id='', name='', kind='ISOLATE', token=''), exc)
     if wanted is None or any(kind == 'COMPONENT' for kind, _ in wanted):
         for obj in reverse:
             if obj.type != 'MESH':
@@ -400,20 +473,20 @@ def capture(context, data, mapping, *, tokens=None, warnings=None):
         candidates = {key: value for key, value in candidates.items() if key in wanted}
     if not candidates:
         return []
-    names = Counter(name for name, _ in candidates.values())
+    names = Counter((key[0] == 'ISOLATE', entry[0]) for key, entry in candidates.items())
     with ExitStack() as stack:
         session = _Session(context, data, mapping, stack)
         for (kind, token), (name, parts) in candidates.items():
             binding = dict(id='', name=name, kind=kind, token=token)
             try:
-                _require(names[name] == 1, 'DUPLICATE')
-                binding['origin'] = (links.get(token, '') if kind == 'OBJECT' else set_origins.component(parts))
+                _require(names[kind == 'ISOLATE', name] == 1, 'DUPLICATE')
+                binding['origin'] = set_origins.component(parts) if kind == 'COMPONENT' else links.get(token, '')
                 if binding['origin']:
                     _require(len(claims[binding['origin']]) == 1, 'AMBIGUOUS_ORIGIN')
                 members = _members(session, reverse, kind, token, parts)
                 members.sort(key=lambda m: (m['id'], m['domain']))
                 group = dict(id='', name=name, members=members)
-                _require(_validate(group, session.topology) == kind)
+                _require(_validate(group, session.topology) == ('OBJECT' if kind == 'ISOLATE' else kind))
                 result.append((binding, group))
             except ValueError as exc:
                 reject(binding, exc)

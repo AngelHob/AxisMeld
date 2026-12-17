@@ -165,13 +165,65 @@ _PATCH = ('PATCH', 'Update a copy', 'Reopen the original and update only edited 
 
 
 def _set_count(context, summary):
-    count = summary.get('quick_sets')
-    return ('  ·  ' + _t(context, 'Quick sets', '快速选择集') + f"  {count}") if count else ''
+    fields = (('quick_sets', 'Quick sets', '快速选择集'),
+              ('isolate_sets', 'Isolate Select bookmarks', '独立显示书签'))
+    return ''.join('  ·  ' + _t(context, en, zh) + f"  {summary[key]}"
+                   for key, en, zh in fields if summary.get(key))
 
 
-def _warnings(op, summary):
-    for message in list(dict.fromkeys(summary.get('warnings', [])))[:3]:
-        op.report({'WARNING'}, message)
+_SET_ERRORS = {
+    'PROTECTED_ALIAS': ('The name attribute is locked, connected or protected. No copy was written.',
+                        '名称属性已锁定、已连接或受保护，未写入副本'),
+    'PROTECTED_SET': ('The Maya set is locked, referenced or part of a partition.',
+                      'Maya 集已锁定、来自引用或属于分区'),
+    'ROLE_CONFLICT': ('The Maya set type changed. Reimport the original.',
+                      'Maya 集的用途已变更，请重新导入原件'),
+    'NAME_CONFLICT': ('The set name is in use. Choose another name.', '集合名称冲突，请换一个名称'),
+    'STALE_SET': ('The Maya set changed. Reimport the original.', 'Maya 集已变化，请重新导入原件'),
+    'EMPTY': ('Empty set', '空集'),
+    'PARTIAL': ('Some members are outside the export scope', '部分成员不在导出范围'),
+    'PARTIAL_SELECTION': ('Select all former and current members', '请选择变更前后的全部成员'),
+    'PARTIAL_OR_COPY': ('Members outside this scene or duplicate bindings', '成员跨场景或来源重复'),
+    'INCOMPLETE': ('Members are missing', '部分成员丢失'),
+    'MEMBERS_CHANGED': ('Check the members and explicitly update the set before writing back',
+                        '成员与原件不符，请核对并更新该组后再回写'),
+    'AMBIGUOUS_ORIGIN': ('Multiple groups claim one source', '无法唯一确定来源'),
+    'SOURCE_UNTRACKED': ('Reimport the original to track bookmarks', '请重新导入原件以跟踪书签来源'),
+    'SOURCE_SET_RETAINED': ('Original set kept in the copy', '副本中已保留原有集合'),
+    'SOURCE_NAME_CONFLICT': ('Name already used in the original', '原件中已有同名集合'),
+    'INSTANCE': ('Instances require manual review', '实例成员需要手动检查'),
+    'OBJECT_ONLY': ('Only complete objects can be bookmarked', '此版本的独立显示书签仅支持完整对象'),
+    'TOPOLOGY': ('Cannot verify the original mesh members', '无法核对原网格成员'),
+}
+
+
+def _set_message(context, message):
+    if message in _SET_ERRORS:
+        return _t(context, *_SET_ERRORS[message])
+    # Only parse the two formats emitted by the native adapters. Preserve other
+    # diagnostics verbatim, including names with parentheses and brackets.
+    for key, english, chinese in (('isolateSets', 'Isolate Select bookmark', '独立显示书签'),
+                                  ('quickSets', 'Quick set', '快速选择集')):
+        heading = f'[{key}:'
+        label = f'{english} skipped / 已跳过{chinese}  '
+        if message.startswith(heading) and '] ' in message:
+            code, _, name = message[len(heading):].partition('] ')
+        elif message.startswith(label) and message.endswith(')') and '  (' in message:
+            name, _, code = message[len(label):-1].rpartition('  (')
+        else:
+            continue
+        reason = _t(context, *_SET_ERRORS[code]) if code in _SET_ERRORS else code
+        return _t(context, f'{english} skipped  {name} · {reason}', f'已跳过{chinese}  {name} · {reason}')
+    return message
+
+
+def _warnings(op, context, summary):
+    warnings = list(dict.fromkeys(summary.get('warnings', [])))
+    for message in warnings[:3]:
+        op.report({'WARNING'}, _set_message(context, message))
+    if len(warnings) > 3:
+        more = len(warnings) - 3
+        op.report({'WARNING'}, _t(context, f'{more} more warnings', f'另有 {more} 条警告'))
 
 
 class _ExportScene:
@@ -221,9 +273,9 @@ class _ExportScene:
                     raise ValueError(_t(context, 'Confirm that you trust the original scene', '回写前请确认原件可信'))
                 from axismeld.exchange import native_scene
                 summary = native_scene.save(context, destination, self.use_selection, self.transfer == 'PATCH')
-                _warnings(self, summary)
+                _warnings(self, context, summary)
         except (OSError, ValueError, RuntimeError, AttributeError, TypeError, LookupError, ArithmeticError) as exc:
-            self.report({'WARNING'}, str(exc))
+            self.report({'WARNING'}, _set_message(context, str(exc)))
             return {'CANCELLED'}
         if self._scene_ext == '.max' and 'fps' in summary:
             render = context.scene.render
@@ -234,8 +286,12 @@ class _ExportScene:
             self.report({'INFO'}, _t(context, 'No mapped changes. Copied original.', '映射字段未变化，已原样复制原件'))
             return {'FINISHED'}
         if 'patched' in summary:
-            message = _t(context, 'Objects updated in copy', '已在副本中回写对象')
-            self.report({'INFO'}, message + f"  {summary['patched']}" + _set_count(context, summary))
+            counts = _set_count(context, summary)
+            if counts and not summary['patched']:
+                message = _t(context, 'Updated in copy', '已更新副本')
+            else:
+                message = _t(context, 'Objects updated in copy', '已在副本中回写对象') + f"  {summary['patched']}"
+            self.report({'INFO'}, message + counts)
             return {'FINISHED'}
         message = (_t(context, '3ds Max objects exported', '已导出 3ds Max 对象') if self._scene_ext == '.max'
                    else _t(context, 'Maya objects exported', '已导出 Maya 对象'))
@@ -297,8 +353,8 @@ class _ImportScene:
             if self.transfer == 'NATIVE':
                 from axismeld.exchange import native_scene
                 summary = native_scene.load(context, source)
-                _warnings(self, summary)
-                if summary.get('quick_sets'):
+                _warnings(self, context, summary)
+                if summary.get('quick_sets') or summary.get('isolate_sets'):
                     message = _t(context, 'Maya objects imported', '已导入 Maya 对象')
                     self.report({'INFO'}, message + f"  {summary['objects']}" + _set_count(context, summary))
                 return {'FINISHED'}
@@ -311,7 +367,7 @@ class _ImportScene:
                     self.report({'WARNING'}, _t(context, 'Check unresolved relative texture links',
                                                 '请检查未解析的相对贴图路径'))
         except (OSError, ValueError, RuntimeError, AttributeError, TypeError, LookupError, ArithmeticError) as exc:
-            self.report({'WARNING'}, str(exc))
+            self.report({'WARNING'}, _set_message(context, str(exc)))
             return {'CANCELLED'}
         return {'FINISHED'}
 
