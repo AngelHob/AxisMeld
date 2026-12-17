@@ -2,7 +2,19 @@
 
 从 [axismeld/phase-2a](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a) 建自己的分支。仓库首页所在的 `axismeld/integration` 保留较早的代码，`gh-pages` 只部署测试页。你可以先用普通 Python 检查菜单、工具架和输入逻辑。修改原生窗口或输入分发时再准备 Windows 编译环境。
 
-[当前进度与任务](docs/ROADMAP.md) · [已知限制](docs/CURRENT_ISSUES.md) · [六个专业的分工](docs/development/2026-12-15-team-modules.md) · [发布版验收](docs/compatibility/2026-12-17-studio-acceptance.md) · [上一版验收](docs/compatibility/2026-12-16-endurance-acceptance.md)
+[当前进度与任务](docs/ROADMAP.md) · [已知限制](docs/CURRENT_ISSUES.md) · [六个专业的分工](docs/development/2026-12-15-team-modules.md) · [工作流验收](docs/compatibility/2026-12-17-workflow-acceptance.md) · [Studio 验收](docs/compatibility/2026-12-17-studio-acceptance.md) · [长测验收](docs/compatibility/2026-12-16-endurance-acceptance.md)
+
+### 视窗、播放和绑定并行开发
+
+从同一提交分工。每个模块交付设计、实现、回归用例和实测范围。独立复核时覆盖一个正常场景和一个受保护场景。共用菜单和测试目录由集成人员统一更新，保留已有编号和人工结果。
+
+| 分工 | 主要实现 | 独立复测 |
+| --- | --- | --- |
+| [视图书签](docs/development/2026-12-17-view-bookmarks.md) | view_bookmarks.py、space_axismeld_view.py、space_view3d.py | axismeld_view_bookmarks.py。覆盖同名相机、视图锁与网格编辑模式撤销 |
+| [播放范围](docs/development/2026-12-17-time-slider-recall.md) | space_time.py | axismeld_time_slider_events.py。覆盖打开另一工程、跨窗口和自定义按键 |
+| [通道与绑定](docs/development/2026-12-17-rig-channels.md) | channel_actions.py、space_axismeld_dock.py | axismeld_rig_channel_roundtrip.py。比较同槽和异槽微调，保存后重新核对蒙皮 |
+
+按[联合镜头](docs/development/2026-12-17-workflow-integration.md)整合，先运行 quickcheck，再用合并后的同一份程序运行三个窗口模块、后台绑定工程及 axismeld_workflow_shot.py。图形测试在本机串行，普通 Python 测试可并行。出现分歧时保留首轮失败与修复后的结果。
 
 ## 1. 拉取开发分支
 

@@ -229,7 +229,7 @@ def suite():
         event(74, 'RIGHTMOUSE', 'PRESS')
         event(74, 'RIGHTMOUSE', 'RELEASE')
         yield from wait(8)
-        event(74, menu_y=320 if lang == 'zh_HANS' else 300)
+        event(74, menu_y=300)
         yield from wait(14)
         snapshot('menu-' + lang)
         event(74, 'ESC', 'PRESS')

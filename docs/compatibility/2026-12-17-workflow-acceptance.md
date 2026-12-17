@@ -63,6 +63,15 @@ python -B tests/python/axismeld_studio_workflow.py --blender $exe --output "$roo
 if ($LASTEXITCODE) { throw 'Tide07 workflow' }
 ```
 
+## 交付复查
+
+[Workflow 生产试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-workflow-preview) · [构建源码 710a6b51507](https://github.com/AngelHob/AxisMeld/commit/710a6b51507efb07028fc83f5a8666a6478cee03)
+
+- Windows x64 安装器与便携 ZIP 共用 6,559 个文件，含程序清单。解压后 Windows 标识、出厂启动和九组工具交接、连续输入及界面检查通过。生成安装器后测试损坏包、被占用文件、拒绝非目标目录、重复升级、自定义快捷方式、注册表及卸载。
+- 使用独立测试注册表和中文目录，把上一版 Direct 升级到 Workflow，核对安装清单，再卸载。工具架、工作区、个人插件和工程占位文件均与原始哈希一致。仅覆盖隔离安装，未替换已有生产安装。
+- [Tide07 插件流程](../development/2026-12-16-tide07-plugins.md)在本版验证 cpu、shot 和 extensions 三组，共 15 个阶段。涵盖 Rigify、FBX、glTF、SVG、几何节点实例，以及 LoopTools 和 Extra Mesh Objects 的修改与重开。验证限于生成场景和各脚本断言。FBX 和 glTF 回读各 170 个网格，164 个几何节点实例的世界矩阵最大偏差为 0。
+- 便携版再次检查七个工作区、抬头显示、联合镜头、32 个按键交接场景。三份原始输入文件的 SHA-256 未改变。最终程序单进程运行 181.7 秒，完成 145 轮、507 次交接、1014 次撤销、507 次重做、145 次取消，含 29 轮按键重叠。新进程重开 3 份副本核对通过。这是短时回归。
+
 ## 仍需实机验收
 
 使用自制工程和隔离配置，未接触使用者的生产文件。对照依据见分模块设计。当前没有逐项在 Maya 与 AxisMeld 同屏执行。物理数位板、多屏不同缩放、团队插件组合、复杂外部引用、音频同步和长时间高负载播放需在目标环境单独复核。自测不更改验收站的人工结论。安装包按 Windows x64 生产试用版交付，升级前备份工程和配置。
