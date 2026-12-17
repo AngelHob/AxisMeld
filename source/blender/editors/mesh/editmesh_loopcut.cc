@@ -259,8 +259,8 @@ static void ringsel_exit(bContext * /*C*/, wmOperator *op)
 {
   RingSelOpData *lcd = static_cast<RingSelOpData *>(op->customdata);
 
-  /* Type can be null in background mode. */
-  if (lcd->region->runtime->type) {
+  /* A script may run without a region, or with an uninitialized background region. */
+  if (lcd->region && lcd->region->runtime->type && lcd->draw_handle) {
     /* deactivate the extra drawing stuff in 3D-View */
     ED_region_draw_cb_exit(lcd->region->runtime->type, lcd->draw_handle);
   }
@@ -287,8 +287,8 @@ static int ringsel_init(bContext *C, wmOperator *op, bool do_cut)
 
   /* assign the drawing handle for drawing preview line... */
   lcd->region = CTX_wm_region(C);
-  /* Type can be null in background mode. */
-  if (lcd->region->runtime->type) {
+  /* Non-interactive execution needs no draw handler when there is no region. */
+  if (lcd->region && lcd->region->runtime->type) {
     lcd->draw_handle = ED_region_draw_cb_activate(
         lcd->region->runtime->type, ringsel_draw, lcd, REGION_DRAW_POST_VIEW);
   }
@@ -507,7 +507,7 @@ static wmOperatorStatus ringcut_invoke(bContext *C, wmOperator *op, const wmEven
   /* When accessed as a tool, get the active edge from the pre-selection gizmo. */
   {
     ARegion *region = CTX_wm_region(C);
-    wmGizmoMap *gzmap = region->runtime->gizmo_map;
+    wmGizmoMap *gzmap = region ? region->runtime->gizmo_map : nullptr;
     wmGizmoGroup *gzgroup = gzmap ? WM_gizmomap_group_find(gzmap,
                                                            "VIEW3D_GGT_mesh_preselect_edgering") :
                                     nullptr;

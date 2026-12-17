@@ -94,6 +94,26 @@ TEST(hotbox_model, IndependentOptionLeafHasOneExactParentAndNoGrandchildren)
   }
 }
 
+TEST(hotbox_model, SetLaunchersAreExactAndCloseBeforeDispatch)
+{
+  MenuSnapshot out{};
+  std::string error;
+  const auto leaf = [](const std::string &command) {
+    return R"({"id":"set.action","kind":"command","label":"Sets","enabled":true,"reason":"","children":[],"command":")" +
+           command + R"("})";
+  };
+  for (const char *command : {"sets.quick_create", "sets.quick_select", "sets.editor"}) {
+    ASSERT_TRUE(parse_menu_snapshot(snapshot(leaf(command)), out, error)) << command << error;
+    EXPECT_TRUE(hotbox_command_closes(command));
+  }
+  for (const char *command : {"sets", "sets.quick_select.group", "sets.quick_create.extra",
+                              "sets.editor.extra", "axismeld.set_editor", "pose.selection_set_select"}) {
+    out.generation = 99;
+    EXPECT_FALSE(parse_menu_snapshot(snapshot(leaf(command)), out, error)) << command;
+    EXPECT_EQ(out.generation, 99);
+  }
+}
+
 TEST(hotbox_model, OnlyReviewedFileSelectorsAreAdmittedAndCloseBeforeDispatch)
 {
   MenuSnapshot out{};

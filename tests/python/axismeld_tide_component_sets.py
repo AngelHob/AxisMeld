@@ -209,7 +209,8 @@ def exercise(obj, create):
             assert selection(domain, [1, 5, 9]) == [1, 5, 9]
             action('UPDATE', token)
             new, = [key for key, label, d in component_sets.rows(C) if label == name and d == domain]
-            assert new != token and token not in getattr(obj, component_sets.DIRECTORY)
+            # The old token can still name a shared point layer, but never a live set.
+            assert new != token and token not in {key for key, _, _ in component_sets.rows(C)}
             assert bpy.ops.mesh.select_all(action='DESELECT') == {'FINISHED'}
             action('SELECT', new)
             assert selection(domain) == [1, 5, 9]
@@ -217,7 +218,19 @@ def exercise(obj, create):
         assert not component_sets.rows(C)
     assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
     layers = {attr.name for attr in obj.data.attributes if attr.name.startswith('.axm_')}
-    expected = {layer for token, _, d in rows for layer in component_tracking.layer_names(token, d)}
+    expected = {component_tracking.layer_names(token, d)[-1] for token, _, d in rows}
+    assert len(expected) == 3
+    witness = f'.axm_{rows[0][0]}_w'
+    if create and len(obj.data.polygons) <= 65536:
+        probe = bmesh.new()
+        try:
+            probe.from_mesh(obj.data)
+            if (len(obj.data.loops) <= 262144 and
+                    any(all(e.is_manifold and e.is_contiguous for e in f.edges) for f in probe.faces)):
+                expected.add(witness)
+                assert sorted(v.value for v in obj.data.attributes[witness].data) == list(range(1, len(probe.faces) + 1))
+        finally:
+            probe.free()
     assert layers == (expected if create else set())
     return rows
 

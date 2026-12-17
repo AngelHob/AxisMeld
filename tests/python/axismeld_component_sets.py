@@ -609,7 +609,10 @@ def repair_dialog(override, key):
     with override():
         after = point_state()
         assert [row[0] for row in after[0]] == [first]
-        assert len(after[2]) == len(before[2]) - 1 and after[3] == before[3]
+        # Both point sets used the first set's identity layer. Detaching the
+        # second record must not free, rename, or rewrite that shared layer.
+        assert [name for name, _ in before[2]] == ['.axm_' + first + '_p']
+        assert after[2:] == before[2:]
         assert bpy.ops.ed.undo() == {'FINISHED'}
     yield from settle()
     with override():

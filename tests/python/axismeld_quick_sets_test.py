@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/modules'))
@@ -40,6 +41,88 @@ class Tests(unittest.TestCase):
                                        view_layer=self.layer, selected_objects=[self.a, self.b])
         self.a.selected = self.b.selected = True
         self.token = qs.edit(self.data, self.scene, 'CREATE', name=' 组 ', members=qs.selected(self.context))
+
+    def test_edit_hidden_member_and_order(self):
+        self.context.selectable_objects = [self.c]
+        self.c.selected = True
+        self.context.selected_objects = [self.c]
+        self.assertEqual(qs.members(self.scene, self.token), (self.b, self.a))
+        added = qs.edit(self.data, self.scene, 'ADD', token=self.token, members=qs.selected(self.context))
+        self.assertNotEqual(added, self.token)
+        self.assertEqual(qs.members(self.scene, added), (self.b, self.a, self.c))
+        with self.assertRaisesRegex(qs.SetError, 'MISSING'):
+            qs.members(self.scene, self.token)
+        removed = qs.edit(self.data, self.scene, 'REMOVE', token=added, members=iter((self.b, self.b)))
+        self.assertNotEqual(removed, added)
+        self.assertEqual(qs.members(self.scene, removed), (self.a, self.c))
+        self.assertIs(self.layer.objects.active, self.b)
+        self.assertTrue(all(obj.selected for obj in self.scene.objects))
+        qs.clear_session()
+        self.assertEqual(qs.members(self.scene, removed), (self.a, self.c))
+
+    def test_no_changes_do_not_rewrite(self):
+        with patch.object(qs, 'replace') as write, patch.object(qs, 'new_token') as allocate:
+            for verb, items in [('ADD', [self.a, self.b, self.a]), ('REMOVE', [self.c])]:
+                token = qs.edit(self.data, self.scene, verb, token=self.token, members=iter(items))
+                self.assertEqual(token, self.token)
+            for verb, items, error in [('ADD', [], 'EMPTY'), ('REMOVE', [], 'EMPTY'),
+                                       ('REMOVE', [self.a, self.c, self.b], 'LAST')]:
+                with self.assertRaisesRegex(qs.SetError, error):
+                    qs.edit(self.data, self.scene, verb, token=self.token, members=iter(items))
+            write.assert_not_called()
+            allocate.assert_not_called()
+
+    def test_incremental_edit_requires_complete_identity(self):
+        alias = Item('B')
+        setattr(alias, qs.TAGS, getattr(self.b, qs.TAGS))
+        with patch.object(qs, 'replace') as write:
+            for objects, error in [([self.a, self.b, self.c, alias], 'AMBIGUOUS'),
+                                   ([self.a, self.c], 'INCOMPLETE'),
+                                   ([self.a, self.c, alias], 'INCOMPLETE')]:
+                self.scene.objects = objects
+                with self.assertRaisesRegex(qs.SetError, error):
+                    qs.members(self.scene, self.token)
+                for verb in ('ADD', 'REMOVE'):
+                    with self.assertRaisesRegex(qs.SetError, error):
+                        qs.edit(self.data, self.scene, verb, token=self.token, members=[self.c])
+            write.assert_not_called()
+        qs.checkpoint([self.scene], saving=True)
+        qs.clear_session()
+        self.scene.objects = self.data.objects
+        with self.assertRaisesRegex(qs.SetError, 'INCOMPLETE'):
+            qs.members(self.scene, self.token)
+        token = qs.edit(self.data, self.scene, 'UPDATE', token=self.token, members=[self.b, self.b, self.a])
+        self.assertEqual(qs.members(self.scene, token), (self.b, self.a))
+
+    def test_shared_scene_membership_and_read_only(self):
+        other = Item('Copy')
+        other.objects = self.scene.objects
+        setattr(other, qs.SETS, getattr(self.scene, qs.SETS))
+        self.data.scenes.append(other)
+        self.c.override_library = 'linked'
+        with self.assertRaisesRegex(qs.SetError, 'READ_ONLY'):
+            qs.edit(self.data, self.scene, 'ADD', token=self.token, members=[self.c])
+        self.c.override_library = None
+        added = qs.edit(self.data, self.scene, 'ADD', token=self.token, members=[self.c])
+        self.assertEqual(qs.members(other, self.token), (self.b, self.a))
+        self.assertEqual(qs.members(self.scene, added), (self.b, self.a, self.c))
+
+    def test_incremental_write_rollback(self):
+        from axismeld import set_management
+        original = set_management._write
+        before = [getattr(obj, qs.TAGS) for obj in self.data.objects]
+
+        def reject_scene(owner, key, value):
+            if owner == self.scene:
+                raise RuntimeError('injected')
+            original(owner, key, value)
+
+        with patch.object(set_management, '_write', reject_scene):
+            for verb, obj in [('ADD', self.c), ('REMOVE', self.b)]:
+                with self.assertRaisesRegex(RuntimeError, 'injected'):
+                    qs.edit(self.data, self.scene, verb, token=self.token, members=[obj])
+                self.assertEqual([getattr(o, qs.TAGS) for o in self.data.objects], before)
+                self.assertEqual(qs.members(self.scene, self.token), (self.b, self.a))
 
     def test_pose_uses_native_entries(self):
         from axismeld_menubar_ui_test import Layout, load_ui

@@ -4,7 +4,9 @@
 import json
 import re
 
-from .set_management import SetError, find, new_token, replace, unique_name, valid_token, validate_name, writable
+from .set_management import (
+    SetError, combine, find, member_key, new_token, replace, unique_name, valid_token, validate_name, writable,
+)
 
 
 SETS = 'axismeld_quick_sets'
@@ -66,13 +68,25 @@ def edit(data, scene, action, *, token='', name='', members=()):
     if action in {'CREATE', 'RENAME'}:
         record[1] = unique_name(records, name, exclude=record)
 
+    if action in {'ADD', 'REMOVE'}:
+        selected_items = tuple(members)
+        if not selected_items:
+            raise SetError('EMPTY')
+        previous = _complete(scene, record)
+        members = combine(previous, selected_items, action)
+        if not members:
+            raise SetError('LAST')
+        if members == previous:
+            return token
+        action = 'UPDATE'
+
     changes = []
     if action in {'CREATE', 'UPDATE', 'DELETE'}:
         if action == 'DELETE':
             records.remove(record)
             indices = {}
         else:
-            indices = {obj: i for i, obj in enumerate(members)}
+            indices = {obj: i for i, obj in enumerate(dict.fromkeys(members))}
             if not indices:
                 raise SetError('EMPTY')
             if not all(map(writable, indices)):
@@ -134,6 +148,23 @@ def _resolve(scene, record, slots):
     return {i: obj for i, obj in enumerate(slots) if obj and names[i] is not None and known.get(i) == obj.session_uid}
 
 
+def _complete(scene, record):
+    slots = _candidates(scene, [record])[record[0]]
+    if any(obj is False for obj in slots):
+        raise SetError('AMBIGUOUS')
+    resolved = _resolve(scene, record, slots)
+    if len(resolved) != len(slots):
+        raise SetError('INCOMPLETE')
+    if len(set(resolved.values())) != len(slots):
+        raise SetError('AMBIGUOUS')
+    return tuple(resolved.values())
+
+
+def members(scene, token):
+    """Read the whole ordered membership, independently of the source viewport."""
+    return _complete(scene, find(rows(scene), token))
+
+
 def pin_new_scene(scene, *_args):
     # ED_scene_change_update evaluates the new frame before scene.new returns.
     # A depsgraph_update_post handler may first run after a subsequent deletion.
@@ -170,7 +201,7 @@ def _encode(records):
     return json.dumps([2, records], ensure_ascii=False, separators=(',', ':')) if records else ''
 
 
-def recall(context, token):
+def recall(context, token, *, member=''):
     scene = context.scene
     record = find(rows(scene), token)
     slots = _candidates(scene, [record])[token]
@@ -178,6 +209,12 @@ def recall(context, token):
         raise SetError('AMBIGUOUS')
     selectable = set(context.selectable_objects)
     resolved = _resolve(scene, record, slots)
+    if member:
+        if len(resolved) != len(slots) or len(set(resolved.values())) != len(slots):
+            raise SetError('INCOMPLETE')
+        resolved = {i: obj for i, obj in resolved.items() if member_key(obj, 'OBJECT') == member}
+        if not resolved:
+            raise SetError('MISSING')
     matched = {i: obj for i, obj in resolved.items() if obj in selectable}
     if not matched:
         raise SetError('UNAVAILABLE')
@@ -195,4 +232,4 @@ def recall(context, token):
             obj.select_set(obj in old, view_layer=layer)
         layer.objects.active = active
         raise
-    return len(slots) - len(target)
+    return 0 if member else len(slots) - len(target)

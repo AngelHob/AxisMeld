@@ -841,6 +841,15 @@ bool button_rna_equals_ex(const Button *but,
   return true;
 }
 
+bool button_is_axismeld_set_action(const Button *but)
+{
+  return but->optype && STR_ELEM(but->optype->idname,
+                                 "AXISMELD_OT_set_editor",
+                                 "AXISMELD_OT_quick_set",
+                                 "AXISMELD_OT_component_set",
+                                 "AXISMELD_OT_remove_set_member");
+}
+
 /* NOTE: if `but->poin` is allocated memory for every `uiDefBut*`, things fail. */
 static bool but_equals_old(const Button *but, const Button *oldbut)
 {
@@ -899,6 +908,16 @@ static bool but_equals_old(const Button *but, const Button *oldbut)
   }
   if (but->optype != oldbut->optype) {
     return false;
+  }
+  /* A row may change its source view, parent set, member or action while the
+   * mouse is stationary. Never retain the old command on a different row. */
+  if (button_is_axismeld_set_action(but)) {
+    const auto *props = but->opptr ? static_cast<const IDProperty *>(but->opptr->data) : nullptr;
+    const auto *old_props = oldbut->opptr ? static_cast<const IDProperty *>(oldbut->opptr->data) :
+                                           nullptr;
+    if (!IDP_EqualsProperties(props, old_props)) {
+      return false;
+    }
   }
   /* An active button retains its operator properties across redraws. A shelf edit
    * can put a different action (or a different copy of it) at the same position. */

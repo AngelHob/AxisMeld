@@ -1,0 +1,491 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""One generation of point identities may serve multiple sets on the same BMesh."""
+from array import array
+import base64
+import binascii
+from hashlib import sha256
+import re
+from struct import pack
+import sys
+import zlib
+
+from . import component_extrusion as extrusion
+from . import component_tracking as tracking
+from .component_tracking import TrackingError
+
+
+_DOMAINS = ('POINT', 'EDGE', 'FACE')
+_HASH = re.compile('[0-9a-f]{64}').fullmatch
+_LAYER = re.compile(r'\.axm_[0-9a-f]{32}_([pefw])').fullmatch
+
+
+def _check(value):
+    if not value:
+        raise TrackingError('DATA')
+
+
+def _digest(value):
+    _check(isinstance(value, str) and _HASH(value))
+
+
+def _capacity(total, count):
+    return (total + 7) // 8, min(count, total - count) * 3
+
+
+def _seal(token, record):
+    digest = sha256(f"2/{token}/{record['owner']}/{record['total']}/{record['topology']}".encode('ascii'))
+    if 'shape' in record:
+        edges, faces, closed = record['shape']
+        digest.update(f"/s/{edges}/{faces}/{int(closed)}".encode('ascii'))
+    if 'islands' in record:
+        digest.update(record['islands'].encode('ascii'))
+    if 'witness' in record:
+        digest.update(f"/w/{record['witness']}".encode('ascii'))
+    for domain in _DOMAINS:
+        part = record['parts'].get(domain)
+        if part is not None:
+            digest.update(f"/{domain}/{part['count']}/".encode('ascii'))
+            if domain == 'POINT':
+                digest.update(part['codec'].encode('ascii'))
+                digest.update(part['data'].encode('ascii'))
+            else:
+                digest.update(part['digest'].encode('ascii'))
+    return digest.hexdigest()
+
+
+def _validate_part(domain, total, part):
+    _check(isinstance(part, dict))
+    count = part.get('count')
+    _check(type(count) is int and 0 < count <= (total if domain == 'POINT' else 0x7fffffff))
+    if domain != 'POINT':
+        _digest(part.get('digest'))
+        return
+    codec, data = part.get('codec'), part.get('data')
+    size, sparse = _capacity(total, count)
+    _check(codec in ('ids', 'bits', 'zip') and isinstance(data, str))
+    if codec == 'ids':
+        _check(sparse <= size)
+        size = sparse
+    bound = 4 * ((size + 2) // 3)
+    _check((0 < len(data) <= bound if codec == 'zip' else len(data) == bound) and data.isascii())
+
+
+def validate(token, record):
+    """Check the directory without accessing BMesh or inflating a payload."""
+    tracking.layer_names(token, 'POINT')
+    _check(isinstance(record, dict) and type(record.get('version')) is int)
+    total, domain = record.get('total'), record.get('domain')
+    _check(type(total) is int and 0 < total <= tracking._LIMIT)
+    if 'topology' in record:
+        _digest(record['topology'])
+    if 'shape' in record:
+        shape = record['shape']
+        _check(isinstance(shape, list) and len(shape) == 3 and
+               all(type(n) is int and 0 <= n <= 0x7fffffff for n in shape[:2]) and type(shape[2]) is bool)
+    if 'islands' in record:
+        _digest(record['islands'])
+    if 'witness' in record:
+        _check('topology' in record and type(record['witness']) is int and 0 < record['witness'] <= 65536)
+    if record['version'] == 1:
+        _check(domain in _DOMAINS and 'owner' not in record and 'parts' not in record)
+        count = record.get('count')
+        _check(type(count) is int and 0 < count <= (total if domain == 'POINT' else 0x7fffffff))
+        _digest(record.get('digest'))
+        return
+    _check(record['version'] == 2 and 'topology' in record)
+    tracking.layer_names(record.get('owner'), 'POINT')
+    parts = record.get('parts')
+    _check(isinstance(parts, dict) and parts and parts.keys() <= set(_DOMAINS))
+    _check(domain == (next(iter(parts)) if len(parts) == 1 else 'MIXED'))
+    for kind, part in parts.items():
+        _validate_part(kind, total, part)
+    _check(record.get('digest') == _seal(token, record))
+
+
+def layers(token, record):
+    validate(token, record)
+    owner = record.get('owner', token)
+    names = {tracking.layer_names(owner, 'POINT')[0]}
+    if 'witness' in record:
+        names.add(extrusion.layer_name(owner))
+    for kind in record.get('parts', (record['domain'],)):
+        if kind != 'POINT':
+            names.add(tracking.layer_names(token, kind)[1])
+    return frozenset(names)
+
+
+def remove(bm, names):
+    targets = []
+    for name in names:
+        match = isinstance(name, str) and _LAYER(name)
+        _check(match)
+        domain = 'FACE' if match[1] == 'w' else _DOMAINS['pef'.index(match[1])]
+        targets.append((tracking._store(bm, domain)[1], name))
+    for store, name in targets:
+        layer = store.get(name)
+        if layer is not None:
+            store.remove(layer)
+
+
+def _encode(ids, selected):
+    total, count = len(ids), selected.count(1)
+    size, sparse = _capacity(total, count)
+    if sparse <= size:
+        want = int(count <= total // 2)
+        data = bytearray()
+        for i, flag in enumerate(selected):
+            if flag == want:
+                data.extend(ids[i].to_bytes(3, 'little'))
+        codec = 'ids'
+    else:
+        data = bytearray(size)
+        for i, flag in enumerate(selected):
+            if flag:
+                identity = ids[i]
+                data[identity >> 3] |= 1 << (identity & 7)
+        compressed = zlib.compress(data, level=1)
+        if len(compressed) < size:
+            codec, data = 'zip', compressed
+        else:
+            codec = 'bits'
+    return dict(count=count, codec=codec, data=base64.b64encode(data).decode('ascii'))
+
+
+def _decode(total, part):
+    _validate_part('POINT', total, part)
+    count, codec = part['count'], part['codec']
+    size, sparse = _capacity(total, count)
+    try:
+        data = base64.b64decode(part['data'], validate=True)
+        if codec == 'zip':
+            stream = zlib.decompressobj()
+            data = stream.decompress(data, size + 1)
+            _check(stream.eof and not stream.unused_data and not stream.unconsumed_tail)
+    except (binascii.Error, zlib.error) as exc:
+        raise TrackingError('DATA') from exc
+    if codec == 'ids':
+        _check(len(data) == sparse)
+        inverse = count > total // 2
+        bitmap = bytearray([255 if inverse else 0]) * size
+        for i in range(0, sparse, 3):
+            identity = int.from_bytes(data[i:i + 3], 'little')
+            _check(identity < total)
+            mask = 1 << (identity & 7)
+            _check(bool(bitmap[identity >> 3] & mask) == inverse)
+            bitmap[identity >> 3] ^= mask
+        return bitmap
+    _check(len(data) == size and (not total % 8 or not data[-1] >> (total % 8)))
+    _check(sum(map(int.bit_count, data)) == count)
+    return data
+
+
+def _bulk_identities(bm, layer, salt, total):
+    """Scan all originals in BMesh order. An interpolant here implies a missing ID."""
+    from itertools import chain
+    try:
+        import numpy as np
+    except ImportError:
+        return None
+
+    vectors = np.fromiter(chain.from_iterable(v[layer] for v in bm.verts), dtype=np.float32, count=3 * total)
+    x, y, z = vectors[::3], vectors[1::3], vectors[2::3]
+    if not np.isfinite(vectors).all() or not ((x >= -2048) & (x <= 2047) & (y >= -2048) & (y <= 2047)).all():
+        raise TrackingError('IDENTITY')
+    # After the integer check every intermediate is exact in float32 (max 8388609).
+    if not ((x == np.trunc(x)) & (y == np.trunc(y))).all() or not (z == x * x + y * y + 1).all():
+        raise TrackingError('IDENTITY')
+    codes = (x + 2048).astype(np.uint32) | ((y + 2048).astype(np.uint32) << 12)
+    values = ((codes * np.uint32(tracking._INVERSE)) & (tracking._LIMIT - 1)) ^ salt
+    if values.max() >= total:
+        raise TrackingError('IDENTITY')
+    seen = np.zeros(total, dtype=np.bool_)
+    seen[values] = True
+    if not seen.all():  # Exactly N values covering N IDs also proves uniqueness.
+        raise TrackingError('IDENTITY')
+    ids = array('I')
+    ids.frombytes(memoryview(values).cast('B'))
+    return ids
+
+
+def _identities(bm, owner, total, *, original):
+    """Use an impossible ID for descendants; a shared base cannot contain any."""
+    layer = bm.verts.layers.float_vector.get(tracking.layer_names(owner, 'POINT')[0])
+    if layer is None or total > len(bm.verts):
+        raise TrackingError('LAYER')
+    salt = int(owner[:6], 16)
+    if 100_000 <= total == len(bm.verts) <= 1_000_000 and array('I').itemsize == 4:
+        batch = _bulk_identities(bm, layer, salt, total)
+        if batch is not None:
+            return batch, layer
+    seen = bytearray(total)
+    ids = array('I')
+    for vert in bm.verts:
+        code = tracking._decode(vert[layer])
+        if code is None:
+            if original:
+                raise TrackingError('IDENTITY')
+            ids.append(tracking._LIMIT)
+            continue
+        identity = code ^ salt
+        if identity >= total or seen[identity]:
+            raise TrackingError('IDENTITY')
+        seen[identity] = 1
+        ids.append(identity)
+    if 0 in seen:
+        raise TrackingError('IDENTITY')
+    return ids, layer
+
+
+def _shape(bm):
+    return [len(bm.edges), len(bm.faces), bool(bm.faces) and all(e.is_manifold for e in bm.edges)]
+
+
+def _check_shape(bm, token, record):
+    """Every original point survived. Losing entire faces can still indicate a replacement."""
+    if 'shape' in record:
+        edges, faces, _ = record['shape']
+        if len(bm.edges) < edges or len(bm.faces) < faces:
+            raise TrackingError('ORIGINS')
+    if 'witness' not in record:
+        return
+    marker = bm.faces.layers.int.get(extrusion.layer_name(record.get('owner', token)))
+    if marker is None:
+        raise TrackingError('ORIGINS')
+    seen = bytearray(record['witness'] + 1)
+    seen[0] = 1  # New faces are allowed to have no source.
+    for face in bm.faces:
+        rank = face[marker]
+        if not 0 <= rank < len(seen):
+            raise TrackingError('ORIGINS')
+        seen[rank] = 1
+    if 0 in seen:
+        raise TrackingError('ORIGINS')
+
+
+def _islands(bm, ids):
+    """Hash the original ID partition. Indices, winding and edge order may change."""
+    bm.verts.index_update()
+    visited = bytearray(len(ids))
+    digest = sha256()
+    groups = []
+    for first in bm.verts:
+        if visited[first.index]:
+            continue
+        pending = [first]
+        visited[first.index] = 1
+        group = []
+        while pending:
+            v = pending.pop()
+            if ids[v.index] < tracking._LIMIT:
+                group.append(ids[v.index])
+            for edge in v.link_edges:
+                other = edge.other_vert(v)
+                if not visited[other.index]:
+                    pending.append(other)
+                    visited[other.index] = 1
+        if group:
+            groups.append(sorted(group))
+    for group in sorted(groups):
+        digest.update(pack(f'<{len(group) + 1}I', len(group), *group))
+    return digest.hexdigest()
+
+
+def _check_islands(bm, ids, record):
+    # Duplicate a patch, then delete the original: every old ID can be present
+    # exactly once but the remaining patch is no longer part of the same mesh island.
+    if 'islands' in record and _islands(bm, ids) != record['islands']:
+        raise TrackingError('ISLANDS')
+
+
+def _topology(bm, ids):
+    canonical = extrusion.signature(bm, ids)
+    if canonical:
+        return canonical
+    # Stream larger meshes with bounded memory. Be conservative on reordering.
+    digest = sha256(pack('<III', len(ids), len(bm.edges), len(bm.faces)))
+    if sys.byteorder != 'little':
+        ids.byteswap()
+    digest.update(ids)
+    if sys.byteorder != 'little':
+        ids.byteswap()
+    bm.verts.index_update()
+    for edge in bm.edges:
+        a, b = edge.verts
+        digest.update(pack('<II', a.index, b.index))
+    for face in bm.faces:
+        digest.update(pack(f'<{1 + len(face.verts)}I', len(face.verts), *(v.index for v in face.verts)))
+    return digest.hexdigest()
+
+
+def _share(bm, candidates):
+    checked = set()
+    for token, record in candidates:
+        validate(token, record)
+        owner = record.get('owner', token)
+        if owner in checked or 'topology' not in record or record['total'] != len(bm.verts):
+            continue
+        checked.add(owner)
+        try:
+            _check_shape(bm, token, record)
+            ids, points = _identities(bm, owner, record['total'], original=True)
+        except TrackingError:
+            continue
+        if _topology(bm, ids) == record['topology']:
+            return owner, ids, points, record['topology'], record.get('witness')
+    return None
+
+
+def _mask(elements, indices):
+    mask = bytearray(len(elements))
+    for i in indices:
+        if type(i) is not int or not 0 <= i < len(mask) or mask[i]:
+            raise TrackingError('INDICES')
+        mask[i] = 1
+    if 1 not in mask:
+        raise TrackingError('EMPTY')
+    return mask
+
+
+def _parents(bm, token, domain, selected, points, created):
+    elements, store = tracking._store(bm, domain)
+    layer = tracking._new(store, tracking.layer_names(token, domain)[1], created)
+    count = selected.count(1)
+    digest = tracking._signature(token, domain, len(bm.verts), count)
+    parent = 0
+    for i, element in enumerate(elements):
+        if selected[i]:
+            parent += 1
+            element[layer] = parent
+            tracking._boundary(digest, [tracking._decode(v[points]) for v in element.verts])
+    return dict(count=count, digest=digest.hexdigest())
+
+
+def capture(bm, token, selection, candidates=()):
+    """Candidates must exclude records being replaced on this mesh."""
+    _check(isinstance(selection, dict) and selection and selection.keys() <= set(_DOMAINS))
+    total = len(bm.verts)
+    if total > tracking._LIMIT:
+        raise TrackingError('LIMIT')
+    reserved = {tracking.layer_names(token, kind)[-1] for kind in _DOMAINS}
+    reserved.add(extrusion.layer_name(token))
+    for seq in (bm.verts, bm.edges, bm.faces, bm.loops):
+        for attr in dir(seq.layers):
+            if not attr.startswith('_') and reserved.intersection(getattr(seq.layers, attr).keys()):
+                raise TrackingError('CONFLICT')
+    candidates = tuple(candidates)
+    if any(key == token or record.get('owner') == token for key, record in candidates):
+        raise TrackingError('CONFLICT')
+    shared = _share(bm, candidates)
+    created = []
+    if shared is None and len(selection) == 1:
+        domain, indices = next(iter(selection.items()))
+        record = tracking.capture(bm, token, domain, indices)
+        try:
+            ids, _ = _identities(bm, token, total, original=True)
+            record['topology'] = _topology(bm, ids)
+            record['shape'] = _shape(bm)
+            if extrusion._bounded(bm):
+                record['islands'] = _islands(bm, ids)
+            witness = extrusion.capture(bm, ids, token, created)
+            if witness:
+                record['witness'] = witness
+            return record
+        except Exception:
+            for store, layer in reversed(created):
+                store.remove(layer)
+            tracking.remove(bm, token)
+            raise
+
+    masks = {d: _mask(tracking._store(bm, d)[0], indices) for d, indices in selection.items()}
+    try:
+        if shared is None:
+            owner = token
+            points = tracking._new(bm.verts.layers.float_vector, tracking.layer_names(token, 'POINT')[0], created)
+            ids = array('I', range(total))
+            salt = int(token[:6], 16)
+            for i, vert in enumerate(bm.verts):
+                vert[points] = tracking._encode(i ^ salt)
+            topology = _topology(bm, ids)
+            witness = extrusion.capture(bm, ids, owner, created)
+        else:
+            owner, ids, points, topology, witness = shared
+        parts = {}
+        for domain in _DOMAINS:
+            if domain in masks:
+                parts[domain] = (_encode(ids, masks[domain]) if domain == 'POINT' else
+                                 _parents(bm, token, domain, masks[domain], points, created))
+        record = dict(version=2, domain=next(iter(parts)) if len(parts) == 1 else 'MIXED',
+                      total=total, topology=topology, owner=owner, parts=parts, shape=_shape(bm))
+        if witness:
+            record['witness'] = witness
+        if extrusion._bounded(bm):
+            record['islands'] = _islands(bm, ids)
+        record['digest'] = _seal(token, record)
+        return record
+    except Exception:
+        for store, layer in reversed(created):
+            store.remove(layer)
+        raise
+
+
+def _children(bm, token, domain, part, total, points):
+    elements, store = tracking._store(bm, domain)
+    parent_layer = store.get(tracking.layer_names(token, domain)[1])
+    count = part['count']
+    if parent_layer is None or count > len(elements):
+        raise TrackingError('LAYER')
+    result = []
+    groups = [None] * count
+    for i, elem in enumerate(elements):
+        parent = elem[parent_layer]
+        if not 0 <= parent <= count:
+            raise TrackingError('PARENT')
+        if parent:
+            result.append(i)
+            slot = parent - 1
+            group = groups[slot]
+            if group is None:
+                groups[slot] = elem
+            elif isinstance(group, list):
+                group.append(elem)
+            else:
+                groups[slot] = [group, elem]
+    digest = tracking._signature(token, domain, total, count)
+    for group in groups:
+        if group is None:
+            raise TrackingError('PARENT')
+        if not isinstance(group, list):
+            ids = tracking._corners(group.verts, points, closed=domain == 'FACE')
+        elif domain == 'EDGE':
+            ids = tracking._corners(tracking._walk(group, closed=False), points, closed=False)
+        else:
+            ids = tracking._patch(group, points)
+        tracking._boundary(digest, ids)
+    if digest.hexdigest() != part['digest']:
+        raise TrackingError('DIGEST')
+    return tuple(result)
+
+
+def resolve(bm, token, record):
+    validate(token, record)
+    if record['version'] == 1:
+        result = tracking.resolve(bm, token, record)
+        _check_shape(bm, token, record)
+        if 'islands' in record:
+            ids, _ = _identities(bm, token, record['total'], original=False)
+            _check_islands(bm, ids, record)
+        return {record['domain']: result}
+    total = record['total']
+    ids, points = _identities(bm, record['owner'], total, original=False)
+    _check_shape(bm, token, record)
+    _check_islands(bm, ids, record)
+    result = {}
+    for domain, part in record['parts'].items():
+        if domain == 'POINT':
+            data = _decode(total, part)
+            result[domain] = tuple(i for i, x in enumerate(ids)
+                                   if x < total and data[x >> 3] & (1 << (x & 7)))
+        else:
+            result[domain] = _children(bm, token, domain, part, total, points)
+    return result

@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 
+import re
+
 import bpy
 from .json_util import is_json_convertible
 from .gltf2_blender_utils import find_unused_name
@@ -14,6 +16,21 @@ BLACK_LIST = [
     'cycles_visibility',
     'cycles_curves',
     'glTF2ExportSettings']
+
+
+def _is_axismeld_set_metadata(owner, key, value):
+    """Only match private system fields. User properties may have identical names and values."""
+    if not isinstance(value, str):
+        return False
+    if isinstance(owner, bpy.types.Object):
+        if key == 'axismeld_component_sets':
+            return value.startswith('AMCS1:')
+        if key == 'axismeld_quick_members':
+            return re.match(r'\s*[0-9a-f]{32}:[0-9]+(?:\s|$)', value) is not None
+    if isinstance(owner, bpy.types.Scene) and key == 'axismeld_quick_sets':
+        # v1/v2 scene directories can include hidden or unselected object names.
+        return re.match(r'\s*\[\s*[12]\s*,\s*\[\s*\[\s*"[0-9a-f]{32}"', value) is not None
+    return False
 
 
 def generate_extras(blender_element, blender_data_type, export_settings):
@@ -71,10 +88,7 @@ def generate_extras(blender_element, blender_data_type, export_settings):
 
         value = __to_json_compatible(properties[sys_property])
 
-        # AxisMeld component directories cannot be used without the private mesh layers.
-        # Keep ordinary custom properties, even when they have the same name.
-        if (sys_property == 'axismeld_component_sets' and isinstance(blender_element_reference, bpy.types.Object)
-                and isinstance(value, str) and value.startswith('AMCS1:')):
+        if _is_axismeld_set_metadata(blender_element_reference, sys_property, value):
             continue
 
         if value is not None:

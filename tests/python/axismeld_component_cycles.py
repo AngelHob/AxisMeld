@@ -160,7 +160,8 @@ def step(verb, token='', name=''):
 def record(state, name, domain):
     (token, label, kind), = state[2]
     assert (label, kind) == (name, domain)
-    suffixes = ['p'] if domain == 'POINT' else ['p', domain[0].lower()]
+    suffixes = ['p', 'w'] if domain == 'POINT' else ['p', 'w', domain[0].lower()]
+    assert sorted(state[3][f'.axm_{token}_w']) == list(range(1, 7))
     assert set(state[3]) == {f'.axm_{token}_{suffix}' for suffix in suffixes}
     return token
 

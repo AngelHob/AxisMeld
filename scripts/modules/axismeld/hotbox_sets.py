@@ -1,0 +1,72 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Fixed Space launchers for the existing selection set menus and dialogs."""
+from . import menubar_runtime, set_management
+
+
+CREATE = 'sets.quick_create'
+SELECT = 'sets.quick_select'
+EDITOR = 'sets.editor'
+COMMANDS = frozenset({CREATE, SELECT, EDITOR})
+_CREATE_ROW = 'maya.common.create.sets.quick_select_set'
+_SELECT_MENU = 'maya.common.select.quick_select_sets'
+_EDITOR_ROW = 'maya.common.windows.relationship_editors.sets'
+
+
+def insert(context, menus):
+    """Only adapt the fresh runtime tree. Preserve the menu ID for center mappings."""
+    route = set_management.route(getattr(context, 'mode', None))
+    if not route:
+        return
+    view = getattr(getattr(context, 'preferences', None), 'view', None)
+    chinese = getattr(view, 'use_translate_interface', False) and view.language.startswith('zh')
+    pending = [root for root in menus if root['id'] == 'common']
+    while pending:
+        node = pending.pop()
+        pending.extend(node['children'])
+        identifier = node['id']
+        if identifier == _CREATE_ROW:
+            node.update(kind='command', command=CREATE, enabled=True, reason='')
+        elif identifier == _EDITOR_ROW and route != 'POSE':
+            node.update(kind='command', command=EDITOR, enabled=True, reason='')
+        elif identifier == _SELECT_MENU:
+            node.update(enabled=True, reason='')
+            node['children'].append(dict(id='panel.' + SELECT, kind='command',
+                                         label='选择集成员…' if chinese else 'Select Set Members…',
+                                         command=SELECT, enabled=True, reason='', children=[]))
+
+
+def available(context, command):
+    if (getattr(getattr(context, 'area', None), 'type', None) != 'VIEW_3D' or
+            getattr(getattr(context, 'space_data', None), 'type', None) != 'VIEW_3D' or
+            getattr(getattr(context, 'region', None), 'type', None) != 'WINDOW'):
+        return False, 'Requires a 3D viewport'
+    route = set_management.route(getattr(context, 'mode', None))
+    if not route or command not in COMMANDS or (command == EDITOR and route == 'POSE'):
+        return False, 'Unavailable mode'
+    if command == CREATE and route != 'POSE' and not set_management.writable(context.scene):
+        return False, 'Scene is not editable'
+    return True, ''
+
+
+def run(context, command):
+    if not available(context, command)[0]:
+        return {'CANCELLED'}
+    import bpy
+    route = set_management.route(context.mode)
+    if route == 'POSE':
+        if command == CREATE:
+            return bpy.ops.pose.selection_set_add_and_assign('INVOKE_DEFAULT')
+        return bpy.ops.wm.call_menu('INVOKE_DEFAULT', name='POSE_MT_selection_sets_select')
+
+    if command == SELECT:
+        from bl_ui import space_axismeld_menubar as bar
+        return bpy.ops.wm.call_menu('INVOKE_DEFAULT', name=bar._MENU_NAMES[_SELECT_MENU])
+
+    source = menubar_runtime.source_token(context)
+    if not source:
+        return {'CANCELLED'}
+    if command == EDITOR:
+        return bpy.ops.axismeld.set_editor('INVOKE_DEFAULT', source=source)
+    create = bpy.ops.axismeld.component_set if route == 'COMPONENT' else bpy.ops.axismeld.quick_set
+    return create('INVOKE_DEFAULT', action='CREATE', source=source)

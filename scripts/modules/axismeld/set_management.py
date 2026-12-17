@@ -17,6 +17,25 @@ def route(mode):
     return {'OBJECT': 'OBJECT', 'EDIT_MESH': 'COMPONENT', 'POSE': 'POSE'}.get(mode)
 
 
+def member_key(obj, domain):
+    """Ephemeral UI address. Never persist this in a project or use a label as identity."""
+    return f'{obj.session_uid}/{domain}'
+
+
+def combine(previous, selected, action):
+    """Ordered union or difference. A domain may vanish within a larger set."""
+    members = dict.fromkeys(previous)
+    if action == 'ADD':
+        for item in selected:
+            members.setdefault(item)
+    elif action == 'REMOVE':
+        for item in selected:
+            members.pop(item, None)
+    else:
+        raise SetError('DATA')
+    return tuple(members)
+
+
 def validate_name(value, *, error=SetError):
     if not isinstance(value, str) or not value.strip() or not value.isprintable() or len(value) > 80:
         raise error('NAME')

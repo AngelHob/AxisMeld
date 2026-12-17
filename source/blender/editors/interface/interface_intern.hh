@@ -1411,6 +1411,7 @@ float block_calc_pie_segment(Block *block, const float event_xy[2]);
 void button_add_shortcut(Button *but, const char *shortcut_str, bool do_strip);
 void button_clipboard_free();
 bool button_rna_equals(const Button *a, const Button *b);
+bool button_is_axismeld_set_action(const Button *but);
 bool button_rna_equals_ex(const Button *but,
                           const PointerRNA *ptr,
                           const PropertyRNA *prop,

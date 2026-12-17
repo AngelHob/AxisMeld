@@ -1,5 +1,12 @@
 # AxisMeld 修改日志
 
+## 2026-12-17 · Groups
+
+- “窗口 → 关系编辑器 → 集合”提供对象与网格成员查看、筛选、逐行选择和行尾移除。保留齿轮、原生姿态选择集和关闭后的侧栏恢复。修复筛选换行时点击可能落在原成员的问题。
+- 快速选择集支持跨对象混合点、边、面，添加与移除当前选择。相同网格与拓扑共享身份层。补充连续挤出、局部合并、溶边、远端删除和限定平面二段倒角的核验。恢复活动属性，保护共享层和同名前缀的用户字段。
+- 修复 F8 后立即按空格误触播放、后台脚本无区域环切异常退出。保留 Blender 的原生网格运算、显示模式和非目标快捷键。
+- [测试与复跑](compatibility/2026-12-17-groups-acceptance.md)包含 Maya 2026.2 独立对照、四孔板 313 次精确与 11 次保护性拒绝、20 万点性能、旧文件升降级、GLB/FBX、窗口与连续切换。沿用 MB-21、PR-04，人工多屏、数位板、客户工程与商业插件验收保留。
+
 ## 2026-12-17 · Sets
 
 [Windows x64 试用版和校验文件](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-sets-preview) · [运行时源码](https://github.com/AngelHob/AxisMeld/commit/3ad9c5e4ebd3c44ec44f10e364c3dc6baaf3dbc6) · [出包与补充回归](compatibility/2026-12-17-sets-acceptance.md#出包与补充回归)

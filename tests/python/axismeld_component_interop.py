@@ -216,7 +216,11 @@ if STAGE == 'create':
     assert not tracking(mesh)
     export('plain', [])
     rows = exercise()
-    assert snapshot(mesh) == before and len(tracking(mesh)) == 5
+    assert snapshot(mesh) == before
+    expected_layers = {f'.axm_{key}_{domain[0].lower()}' for key, _, domain in rows}
+    witness = f'.axm_{rows[0][0]}_w'
+    assert set(tracking(mesh)) == expected_layers | {witness}
+    assert sorted(v.value for v in mesh.attributes[witness].data) == list(range(1, len(mesh.polygons) + 1))
     packet.write_text(json.dumps(dict(rows=rows, mesh=before, tracking=tracking(mesh))))
     assert bpy.ops.wm.save_as_mainfile(filepath=str(source)) == {'FINISHED'}
     export('marked', rows)

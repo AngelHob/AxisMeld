@@ -18,6 +18,7 @@ _BUTTONS = (
 )
 _PAGES = {name: text for name, _, text in _BUTTONS}
 _PAGES['Item'] = 'Show the native Item sidebar'
+_PAGES['Sets'] = 'Show selection sets in the source view'
 _pending = {}
 
 

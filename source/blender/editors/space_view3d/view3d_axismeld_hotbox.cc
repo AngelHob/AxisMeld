@@ -1281,14 +1281,20 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
       // The priority guard retains its old key; it does not own this trigger or the mouse.
       continue;
     }
-    if (from_key && tool && handler.type == WM_HANDLER_TYPE_UI) {
-      /* Confirming the previous edit can start an Adjust Last Operation panel animation.
-       * Its timer does not own the tool key. A drag, button, or popup still does. */
+    if ((from_key || direct) && handler.type == WM_HANDLER_TYPE_UI) {
+      /* A mode switch or completed edit can animate the sidebar, tool panels or HUD.
+       * Their animation timers do not own input. Keep checking all other handlers,
+       * including button edits, drags and popups. */
       const auto &ui_handler = reinterpret_cast<const wmEventHandler_UI &>(handler);
-      if (ui_handler.context.area == CTX_wm_area(C) && !ui_handler.context.region_popup &&
-          ui_handler.context.region &&
-          ui_handler.context.region == BKE_area_find_region_type(CTX_wm_area(C), RGN_TYPE_HUD) &&
-          ui::panel_handler_is_animating(ui_handler))
+      const auto &owner = ui_handler.context;
+      ScrArea *area = CTX_wm_area(C);
+      const ARegion *source = CTX_wm_region(C);
+      if (area && source && source->regiontype == RGN_TYPE_WINDOW && owner.area == area &&
+          !owner.region_popup && owner.region && ui::panel_handler_is_animating(ui_handler) &&
+          ELEM(owner.region,
+               BKE_area_find_region_type(area, RGN_TYPE_UI),
+               BKE_area_find_region_type(area, RGN_TYPE_TOOLS),
+               BKE_area_find_region_type(area, RGN_TYPE_HUD)))
       {
         continue;
       }

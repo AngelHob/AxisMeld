@@ -7,6 +7,7 @@
  */
 
 #include <algorithm>
+#include <string>
 
 #include "MEM_guardedalloc.h"
 
@@ -28,6 +29,7 @@
 #include "BLI_task.hh"
 #include "BLI_vector.hh"
 
+#include "BKE_attribute.h"
 #include "BKE_attribute_legacy_convert.hh"
 #include "BKE_context.hh"
 #include "BKE_customdata.hh"
@@ -1162,20 +1164,15 @@ static bool is_component_sets_property(const IDProperty *prop)
          StringRef(IDP_string_get(prop)).startswith("AMCS1:");
 }
 
-static void component_sets_restore(ID &id, const IDProperty *snapshot)
+static bool component_sets_changed(const IDProperty *current, const IDProperty *snapshot)
 {
-  IDProperty *current = component_sets_property(id);
   if (current && !is_component_sets_property(current)) {
-    return;
+    return false;
   }
-  if (snapshot) {
-    if (!current || !STREQ(IDP_string_get(current), IDP_string_get(snapshot))) {
-      IDP_ReplaceInGroup(IDP_ID_system_properties_ensure(&id), IDP_CopyProperty(snapshot));
-    }
+  if (!current || !snapshot) {
+    return current != snapshot;
   }
-  else if (current) {
-    IDP_FreeFromGroup(IDP_ID_system_properties_get(&id), current);
-  }
+  return !STREQ(IDP_string_get(current), IDP_string_get(snapshot));
 }
 
 /**
@@ -1298,11 +1295,38 @@ static void mesh_undosys_step_decode(
       continue;
     }
     BMEditMesh *em = mesh->runtime->edit_mesh.get();
+    /* The active index belongs to Mesh, but hidden set layers change the BMesh layer
+     * order. Keep the live name across a directory change, including the first/last set.
+     * Copy it before the old BMesh is freed. Leave unrelated undo steps alone. */
+    IDProperty *current = component_sets_property(obedit->id);
+    const bool sets_changed = component_sets_changed(current, elem->component_sets);
+    std::string active_name;
+    if (sets_changed) {
+      AttributeOwner owner = AttributeOwner::from_id(&mesh->id);
+      active_name = BKE_attributes_active_name_get(owner).value_or("");
+    }
+
     undomesh_to_editmesh(
         &elem->data, em, &mesh->vertex_group_names, &mesh->vertex_group_active_index);
 
     obedit->shapenr = em->bm->shapenr;
-    component_sets_restore(obedit->id, elem->component_sets);
+    if (sets_changed) {
+      if (elem->component_sets) {
+        IDP_ReplaceInGroup(IDP_ID_system_properties_ensure(&obedit->id),
+                           IDP_CopyProperty(elem->component_sets));
+      }
+      else {
+        IDP_FreeFromGroup(IDP_ID_system_properties_get(&obedit->id), current);
+      }
+      if (!active_name.empty()) {
+        AttributeOwner owner = AttributeOwner::from_id(&mesh->id);
+        const int index = BKE_attribute_to_index(
+            owner, active_name, ATTR_DOMAIN_MASK_ALL, CD_MASK_PROP_ALL);
+        if (index != -1) {
+          *BKE_attributes_active_index_p(owner) = index;
+        }
+      }
+    }
 
     em->needs_flush_to_id = 1;
     DEG_id_tag_update(&mesh->id, ID_RECALC_GEOMETRY);

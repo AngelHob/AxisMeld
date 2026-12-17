@@ -12,6 +12,18 @@ from axismeld import quick_sets, set_management as sets, view_isolation
 
 
 class TestManagement(unittest.TestCase):
+    def test_membership_order_and_deduplication(self):
+        previous = (3, 1, 3, 2)
+        selected = (2, 5, 1, 4, 5)
+        self.assertEqual(sets.combine(iter(previous), iter(selected), 'ADD'), (3, 1, 2, 5, 4))
+        self.assertEqual(sets.combine(iter(previous), iter(selected), 'REMOVE'), (3,))
+        self.assertEqual(sets.combine(previous, (), 'ADD'), (3, 1, 2))
+        self.assertEqual(sets.combine((), selected, 'ADD'), (2, 5, 1, 4))
+        self.assertEqual(sets.combine((), selected, 'REMOVE'), ())
+        self.assertEqual(sets.combine(previous, previous, 'REMOVE'), ())
+        with self.assertRaisesRegex(sets.SetError, 'DATA'):
+            sets.combine(previous, selected, 'UPDATE')
+
     def test_mode_routing(self):
         self.assertEqual(sets.route('OBJECT'), 'OBJECT')
         self.assertEqual(sets.route('EDIT_MESH'), 'COMPONENT')

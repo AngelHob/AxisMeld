@@ -1,8 +1,12 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Object-scoped component sets with mesh-local topology evidence."""
+from collections import Counter, OrderedDict
 import json
+import sys
 
+from . import component_evidence as evidence
+from . import component_bevel, component_cleanup, component_dissolve, component_extrusion, component_local, component_merge
 from . import component_tracking as tracking
 from . import set_management as sets
 
@@ -13,8 +17,18 @@ _DOMAINS = ('POINT', 'EDGE', 'FACE')
 _MODES = ('VERT', 'EDGE', 'FACE')
 
 
+_menu_cache = OrderedDict()
+
+
+def clear_session():
+    _menu_cache.clear()
+
+
 def _read(owner):
-    raw = getattr(owner, DIRECTORY)
+    return _decode(getattr(owner, DIRECTORY))
+
+
+def _decode(raw):
     if not raw:
         return []
     try:
@@ -29,9 +43,9 @@ def _read(owner):
             if (not isinstance(item, list) or not sets.valid_token(token) or token in tokens or
                     sets.validate_name(name) != name or name in labels or
                     type(slot) is not int or type(size) is not int or not 0 <= slot < size or
-                    not isinstance(record, dict) or record.get('domain') not in _DOMAINS or
-                    type(record.get('version')) is not int or record['version'] != 1):
+                    not isinstance(record, dict) or ('group' in record and record['group'] != 'MIXED')):
                 raise ValueError
+            evidence.validate(token, record)
             labels.add(name)
             tokens.add(token)
         return items
@@ -69,19 +83,51 @@ def _catalog(owners):
 def _rows(groups):
     for token, parts in groups.items():
         _, name, _, _, record = next(iter(parts.values()))
-        yield token, name, record['domain']
+        yield token, name, record.get('group', record['domain'])
+
+
+def _labels(owner):
+    """Keep immutable menu headers only. Mutations and recall always parse the live directory."""
+    raw = getattr(owner, DIRECTORY)
+    key = owner.session_uid
+    cached = _menu_cache.pop(key, None)
+    if not raw:
+        return ()
+    # Non-BMP characters can make the in-memory string four times wider.
+    key_text = raw if sys.getsizeof(raw) <= 16 * 1024 * 1024 else raw.encode('utf8')
+    if cached and cached[0] == key_text:
+        _menu_cache[key] = cached
+        return cached[1]
+    labels = tuple((token, name, record.get('group', record['domain']))
+                   for token, name, _, _, record in _decode(raw))
+    # A scene with many very large directories must not double its total storage.
+    size = sys.getsizeof(key_text)
+    if size <= 16 * 1024 * 1024 and len(labels) <= 8192:
+        _menu_cache[key] = (key_text, labels, size)
+        while (len(_menu_cache) > 32 or sum(len(v[1]) for v in _menu_cache.values()) > 8192 or
+               sum(v[2] for v in _menu_cache.values()) > 16 * 1024 * 1024):
+            _menu_cache.popitem(last=False)
+    return labels
+
+
+def _display(context):
+    records = {}
+    owners = {}
+    for obj in _owners(context):
+        for row in _labels(obj):
+            records.setdefault(row[0], row)
+            owners.setdefault(row[0], []).append(obj)
+    return list(records.values()), owners
 
 
 def rows(context):
     # Drawing a menu must never enumerate vertices or touch the mesh.
-    return list(_rows(_catalog(_owners(context))[1]))
+    return _display(context)[0]
 
 
 def menu_rows(context):
     """Only disambiguate labels that collide across different objects."""
-    from collections import Counter
-    groups = _catalog(_owners(context))[1]
-    records = list(_rows(groups))
+    records, groups = _display(context)
     counts = Counter(row[1] for row in records)
     for token, name, domain in records:
         if counts[name] > 1:
@@ -106,7 +152,8 @@ def _broken(parts, token):
         if item is None:
             continue
         _, name, slot, size, record = item
-        if name != label or size != total or record['domain'] != first['domain'] or slot in slots:
+        if (name != label or size != total or slot in slots or
+                record.get('group', record['domain']) != first.get('group', first['domain'])):
             return True
         slots.add(slot)
     return len(slots) != total
@@ -144,126 +191,293 @@ def _flush(mesh):
     bmesh.update_edit_mesh(mesh, loop_triangles=False, destructive=False)
 
 
-def recall(context, token):
+def _resolve(bm, token, record):
+    try:
+        return evidence.resolve(bm, token, record)
+    except tracking.TrackingError as exc:
+        if str(exc) == 'BOUNDARY' and len(bm.verts) == record.get('total', 0) + 6:
+            try:
+                return component_bevel.resolve(bm, token, record)
+            except tracking.TrackingError:
+                pass
+        if str(exc) == 'IDENTITY':
+            try:
+                return component_extrusion.resolve(bm, token, record)
+            except tracking.TrackingError:
+                pass
+        if str(exc) == 'ORIGINS' and 'witness' in record and len(bm.verts) == record.get('total'):
+            try:
+                return component_dissolve.resolve(bm, token, record)
+            except tracking.TrackingError:
+                pass
+        if str(exc) in {'IDENTITY', 'DATA', 'LAYER', 'ORIGINS'}:
+            if len(bm.verts) + 1 == record.get('total'):
+                try:
+                    return component_merge.resolve(bm, token, record)
+                except tracking.TrackingError:
+                    pass
+            try:
+                return component_local.resolve(bm, token, record)
+            except tracking.TrackingError:
+                pass
+        raise sets.SetError('TOPOLOGY') from None
+
+
+def _meshes(objects):
+    # Hold one Python wrapper per edit mesh only for the duration of this
+    # operation. Repeatedly freeing it rebuilds per-element Python mappings.
     import bmesh
+    return {obj.data: bmesh.from_edit_mesh(obj.data) for obj in objects}
+
+
+def _visible(bm, members):
+    visible = {}
+    missed = 0
+    for domain, indices in members.items():
+        elements = _elements(bm, domain)
+        elements.ensure_lookup_table()
+        selected = [i for i in indices if not elements[i].hide]
+        if selected:
+            visible[domain] = selected
+        missed += len(indices) - len(selected)
+    return visible, missed
+
+
+def _select(obj, bm, domains, members):
+    bm.select_mode = {_MODES[_DOMAINS.index(domain)] for domain in domains}
+    bm.select_history.clear()
+    bm.faces.active = None
+    # Vertex-mode flush derives every edge and face flag from the vertices.
+    # Touching the other domains here allocates their Python wrapper layers.
+    clear = (bm.verts,) if domains == {'POINT'} else (bm.faces, bm.edges, bm.verts)
+    for seq in clear:
+        for elem in seq:
+            if elem.select:
+                elem.select_set(False)
+    for domain in _DOMAINS:
+        if domain not in members:
+            continue
+        seq = _elements(bm, domain)
+        seq.ensure_lookup_table()
+        for i in members[domain]:
+            seq[i].select_set(True)
+        last = seq[members[domain][-1]]
+        bm.select_history.add(last)
+        if domain == 'FACE':
+            bm.faces.active = last
+    bm.select_flush_mode()
+    _flush(obj.data)
+
+
+def recall(context, token, *, member=''):
     owners = _owners(context)
     parts = _group(_catalog(owners)[1], token)
-    domain = next(iter(parts.values()))[4]['domain']
-    visible = {}
+    meshes = _meshes(owners)
+    visible, domains = {}, set()
     missed = 0
     # Verify every participant before changing selection mode, history, or any flags.
     for obj, item in parts.items():
-        bm = bmesh.from_edit_mesh(obj.data)
-        try:
-            indices = tracking.resolve(bm, token, item[4])
-        except tracking.TrackingError:
-            raise sets.SetError('TOPOLOGY') from None
-        elements = _elements(bm, domain)
-        elements.ensure_lookup_table()
-        visible[obj] = [i for i in indices if not elements[i].hide]
-        missed += len(indices) - len(visible[obj])
+        members = _resolve(meshes[obj.data], token, item[4])
+        if member:
+            members = {kind: indices for kind, indices in members.items() if sets.member_key(obj, kind) == member}
+        domains.update(members)
+        visible[obj], hidden = _visible(meshes[obj.data], members)
+        missed += hidden
+    if member and not domains:
+        raise sets.SetError('MISSING')
     if not any(visible.values()):
         raise sets.SetError('UNAVAILABLE')
 
-    context.tool_settings.mesh_select_mode = tuple(d == domain for d in _DOMAINS)
+    context.tool_settings.mesh_select_mode = tuple(d in domains for d in _DOMAINS)
     for obj in owners:
-        bm = bmesh.from_edit_mesh(obj.data)
-        bm.select_mode = {_MODES[_DOMAINS.index(domain)]}
-        bm.select_history.clear()
-        bm.faces.active = None
-        for seq in (bm.faces, bm.edges, bm.verts):
-            for elem in seq:
-                if elem.select:
-                    elem.select_set(False)
-        selected = visible.get(obj)
-        if selected:
-            elements = _elements(bm, domain)
-            elements.ensure_lookup_table()
-            for i in selected:
-                elements[i].select_set(True)
-            bm.select_history.add(elements[selected[-1]])
-            if domain == 'FACE':
-                bm.faces.active = elements[selected[-1]]
-        bm.select_flush_mode()
-        _flush(obj.data)
+        _select(obj, meshes[obj.data], domains, visible.get(obj, {}))
     return missed
 
 
-def _selection(context, owners):
-    import bmesh
+def _independent(bm, modes):
+    # A selected face selects its boundary in Blender. A selected edge also
+    # selects its two endpoints. Store these only in the highest enabled domain.
+    _, edges, faces = modes
+    result = {}
+    for enabled, domain in zip(modes, _DOMAINS):
+        if not enabled:
+            continue
+        indices = []
+        for i, elem in enumerate(_elements(bm, domain)):
+            if not elem.select or elem.hide:
+                continue
+            if domain != 'FACE' and faces and any(f.select and not f.hide for f in elem.link_faces):
+                continue
+            if domain == 'POINT' and edges and any(e.select and not e.hide for e in elem.link_edges):
+                continue
+            indices.append(i)
+        if indices:
+            result[domain] = indices
+    return result
+
+
+def _selection(context, owners, meshes):
     modes = tuple(context.tool_settings.mesh_select_mode)
-    if sum(modes) != 1:
-        raise sets.SetError('MODE')
-    domain = _DOMAINS[modes.index(True)]
     selected = {}
     for obj in owners:
-        bm = bmesh.from_edit_mesh(obj.data)
-        indices = [i for i, elem in enumerate(_elements(bm, domain)) if elem.select and not elem.hide]
-        if indices:
-            selected[obj] = indices
+        parts = _independent(meshes[obj.data], modes)
+        if parts:
+            selected[obj] = parts
     if not selected:
         raise sets.SetError('COMPONENT_EMPTY')
-    return domain, selected
+    return selected
 
 
-def _retained(parts, token):
-    """Linked copies inherit the directory. Keep layers while another copy refers to them."""
+def members(context, token):
+    """Read all verified members, including hidden ones, without changing selection."""
+    parts = _group(_catalog(_owners(context))[1], token)
+    return _members(parts, token, _meshes(parts))
+
+
+def details(context, token):
+    """Aggregate visibility while the same BMesh wrappers are still alive."""
+    parts = _group(_catalog(_owners(context))[1], token)
+    meshes = _meshes(parts)
+    return [(obj, domains, _visible(meshes[obj.data], domains)[0])
+            for obj, domains in _members(parts, token, meshes).items()]
+
+
+def _members(parts, token, meshes):
+    return {obj: _resolve(meshes[obj.data], token, item[4])
+            for obj, item in sorted(parts.items(), key=lambda pair: pair[1][2])}
+
+
+def _combine(previous, selected, action):
+    result = {}
+    changed = False
+    for obj in dict.fromkeys((*previous, *selected)):
+        domains = {}
+        for domain in _DOMAINS:
+            old = previous.get(obj, {}).get(domain, ())
+            delta = selected.get(obj, {}).get(domain, ())
+            indices = sets.combine(old, delta, action) if delta else old
+            if indices:
+                domains[domain] = indices
+            # Each operation only adds or only removes members.
+            changed |= len(old) != len(indices)
+        if domains:
+            result[obj] = domains
+    if not result:
+        raise sets.SetError('LAST')
+    return result if changed else None
+
+
+def _references(items):
+    return {name for token, _, _, _, record in items for name in evidence.layers(token, record)}
+
+
+def _discarded(parts, records, meshes):
+    """Remove unused layers, including an orphaned base owned by an older generation."""
     import bpy
-    shared = {obj.data for obj in parts if obj.data.users > 1}
-    if not shared:
-        return set()
-    return {obj.data for obj in bpy.data.objects if obj not in parts and
-            obj.type == 'MESH' and obj.data in shared and token in getattr(obj, DIRECTORY)}
+    discard = {}
+    for obj, item in parts.items():
+        names = evidence.layers(item[0], item[4]) - _references(records[obj])
+        if names:
+            keep = component_cleanup.protected(meshes[obj.data], names, [(item[0], item[4])])
+            discard[obj.data] = names - keep
+    shared = {mesh for mesh in discard if mesh.users > 1}
+    if shared:
+        # Local, linked, overridden, and off-scene users can still share mesh data.
+        for obj in bpy.data.objects:
+            if obj not in parts and obj.type == 'MESH' and obj.data in shared:
+                discard[obj.data] -= _references(_read(obj))
+    return {mesh: names for mesh, names in discard.items() if names}
+
+
+class CleanupWarning(RuntimeError):
+    """The directory was committed. A caller must still create an undo step."""
+    def __init__(self, token):
+        super().__init__('CLEANUP')
+        self.token = token
+
+
+def _finish(changes, active, meshes):
+    clean = True
+    for mesh, name in active.items():
+        try:
+            if changes.get(mesh):
+                evidence.remove(meshes[mesh], changes[mesh])
+        except (ReferenceError, RuntimeError, TypeError, ValueError):
+            clean = False
+        try:
+            if name:
+                # Adding a layer on an earlier domain shifts the active custom
+                # attribute index. The previously captured RNA pointer is stale.
+                attrs = mesh.attributes
+                target = attrs.get(name)
+                if target and attrs.active != target:
+                    attrs.active = target
+            _flush(mesh)
+        except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
+            clean = False
+    return clean
+
+
+def _commit(records, parts, selected, name, meshes):
+    token = sets.new_token()
+    if (any(token == item[0] for item in parts.values()) or
+            any(token == item[0] for items in records.values() for item in items)):
+        raise sets.SetError('DATA')
+    mixed = len({d for members in selected.values() for d in members}) > 1
+    staged = {}
+    active = {obj.data: getattr(obj.data.attributes.active, 'name', None)
+              for obj in parts.keys() | selected.keys()}
+    try:
+        for slot, (obj, members) in enumerate(selected.items()):
+            bm = meshes[obj.data]
+            candidates = ((item[0], item[4]) for item in records[obj])
+            record = evidence.capture(bm, token, members, candidates)
+            # A borrowed point layer was present before this operation. Only
+            # newly allocated layers can be rolled back here.
+            staged[obj.data] = evidence.layers(token, record) - _references(records[obj])
+            component_local.stamp(bm, token, record, members)
+            if mixed:
+                record['group'] = 'MIXED'
+            records[obj].append([token, name, slot, len(selected), record])
+        discard = _discarded(parts, records, meshes)
+        sets.replace((obj, DIRECTORY, _encode(records[obj])) for obj in parts.keys() | selected.keys())
+    except Exception:
+        _finish(staged, active, meshes)
+        raise
+    if not _finish(discard, active, meshes):
+        raise CleanupWarning(token)
+    return token
 
 
 def edit(context, action, *, name='', token=''):
-    import bmesh
-    if action not in {'CREATE', 'UPDATE', 'DELETE', 'RENAME', 'DETACH'}:
+    if action not in {'CREATE', 'UPDATE', 'DELETE', 'RENAME', 'DETACH', 'ADD', 'REMOVE'}:
         raise sets.SetError('DATA')
     owners = _owners(context)
     records, groups = _catalog(owners)
     parts = {} if action == 'CREATE' else _group(groups, token, detach=action == 'DETACH')
     if action in {'CREATE', 'RENAME'}:
         name = sets.unique_name((row for row in _rows(groups) if not parts or row[0] != token), name)
-    elif action == 'UPDATE':
+    elif action in {'UPDATE', 'ADD', 'REMOVE'}:
         name = next(iter(parts.values()))[1]
 
-    selected = {}
-    if action in {'CREATE', 'UPDATE'}:
-        domain, selected = _selection(context, owners)
-        new_token = sets.new_token()
-        for obj in selected:
-            if any((action == 'CREATE' or item[0] != token) and item[1] == name for item in records[obj]):
-                raise sets.SetError('DUPLICATE')
-    affected = set(parts) | set(selected)
-    if any(not sets.writable(obj) or not sets.writable(obj.data) for obj in affected):
+    saving = action in {'CREATE', 'UPDATE', 'ADD', 'REMOVE'}
+    meshes = _meshes(owners if saving else parts) if action != 'RENAME' else {}
+    selected = _selection(context, owners, meshes) if saving else {}
+    if action in {'ADD', 'REMOVE'}:
+        selected = _combine(_members(parts, token, meshes), selected, action)
+        if selected is None:
+            return token
+    for obj in selected:
+        if any((action == 'CREATE' or item[0] != token) and item[1] == name for item in records[obj]):
+            raise sets.SetError('DUPLICATE')
+    if any(not sets.writable(obj) or not sets.writable(obj.data) for obj in parts.keys() | selected.keys()):
         raise sets.SetError('READ_ONLY')
 
-    discard = set()
     if action == 'RENAME':
         for item in parts.values():
             item[1] = name
-    elif parts:
-        keep = _retained(parts, token)
-        for obj, item in parts.items():
-            records[obj].remove(item)
-            if obj.data not in keep:
-                discard.add(obj.data)
-
-    staged = []
-    try:
-        for slot, (obj, indices) in enumerate(selected.items()):
-            bm = bmesh.from_edit_mesh(obj.data)
-            record = tracking.capture(bm, new_token, domain, indices)
-            staged.append(obj.data)
-            records[obj].append([new_token, name, slot, len(selected), record])
-        sets.replace((obj, DIRECTORY, _encode(records[obj])) for obj in affected)
-    except Exception:
-        for mesh in staged:
-            tracking.remove(bmesh.from_edit_mesh(mesh), new_token)
-            _flush(mesh)
-        raise
-    for mesh in discard:
-        tracking.remove(bmesh.from_edit_mesh(mesh), token)
-    for mesh in discard.union(staged):
-        _flush(mesh)
+        sets.replace((obj, DIRECTORY, _encode(records[obj])) for obj in parts)
+        return
+    for obj, item in parts.items():
+        records[obj].remove(item)
+    return _commit(records, parts, selected, name, meshes)

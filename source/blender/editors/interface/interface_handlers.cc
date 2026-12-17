@@ -5340,7 +5340,11 @@ static int do_but_BUT(bContext *C, Button *but, HandleButtonData *data, const wm
   }
   else if (data->state == BUTTON_STATE_WAIT_RELEASE) {
     if (event->type == LEFTMOUSE && event->val == KM_RELEASE) {
-      if (!(but->flag & UI_SELECT)) {
+      /* A sidebar redraw can move the pressed row without any MOUSEMOVE event. */
+      if (!(but->flag & UI_SELECT) ||
+          (data->region->regiontype == RGN_TYPE_UI && button_is_axismeld_set_action(but) &&
+           ((but->flag & BUT_DISABLED) || !button_contains_point_px(but, data->region, event->xy))))
+      {
         data->cancel = true;
       }
       button_activate_state(C, but, BUTTON_STATE_EXIT);
@@ -13235,6 +13239,30 @@ static int region_handler(bContext *C, const wmEvent *event, void * /*userdata*/
   }
 
   if (retval == WM_UI_HANDLER_CONTINUE) {
+    /* On fast motion the previous row's hover may have just ended, with a press
+     * already queued before the next hover update. Hit-test the actual press,
+     * then let the normal handler take care of release, cancellation and undo. */
+    if (event->type == LEFTMOUSE && event->val == KM_PRESS && !event->modifier &&
+        !event->keymodifier && region->regiontype == RGN_TYPE_UI && CTX_wm_area(C) &&
+        CTX_wm_area(C)->spacetype == SPACE_VIEW3D &&
+        (!but || (but->active && but->active->state == BUTTON_STATE_HIGHLIGHT &&
+                  button_is_axismeld_set_action(but))))
+    {
+      if (but && !button_contains_point_px(but, region, event->xy)) {
+        /* Filtering may have moved a still-valid command away from a stationary pointer. */
+        but->active->cancel = true;
+        button_activate_exit(C, but, but->active, false, false);
+        but = nullptr;
+      }
+      Button *hit = but ? nullptr :
+                          button_find_mouse_over_ex(region, event->xy, false, false, nullptr, nullptr);
+      if (hit && !hit->active && !(hit->flag & BUT_DISABLED) && button_is_axismeld_set_action(hit)) {
+        button_activate_init(C, region, hit, BUTTON_ACTIVATE_OVER);
+        if (hit->active) {
+          but = hit;
+        }
+      }
+    }
     if (but) {
       retval = handle_button_event(C, event, but);
     }

@@ -351,9 +351,9 @@ class AXISMELD_OT_menubar_execute(Operator):
 
 _QUICK_CREATE = 'maya.common.create.sets.quick_select_set'
 _QUICK_SELECT = 'maya.common.select.quick_select_sets'
+_SET_EDITOR = 'maya.common.windows.relationship_editors.sets'
 _QUICK_ERRORS = {
     'COMPONENT_EMPTY': ('Select vertices, edges or faces first', '请先选择顶点、边或面'),
-    'MODE': ('Use one selection mode at a time', '请单独选择顶点、边或面模式'),
     'PARTIAL': ('Enter edit mode with all objects in the set', '请将集内所有对象一起进入编辑模式'),
     'BROKEN': ('Missing or duplicate owners. Manage the set to detach local entries',
                '成员对象缺失或重复，请在选择集管理中解除本地记录'),
@@ -362,6 +362,8 @@ _QUICK_ERRORS = {
     'LIMIT': ('Tracking supports up to 16,777,216 vertices per mesh', '每个网格最多可追踪 16,777,216 个顶点'),
     'NAME': ('Enter 1–80 printable characters', '请输入 1 至 80 个可显示的字符'),
     'DUPLICATE': ('Name already in use', '名称已使用'),
+    'LAST': ('Keep at least one member or delete the set', '请至少保留一个成员，或直接删除该集'),
+    'INCOMPLETE': ('Cannot verify all members. Update the set first', '无法确认全部成员，请先更新选择集'),
     'EMPTY': ('Select local objects in the source viewport first', '请先在来源视窗选择本地对象'),
     'UNAVAILABLE': ('No available members. Check visibility or update the set', '无可选成员，请检查可见性或更新选择集'),
     'AMBIGUOUS': ('Duplicate members. Select the intended objects and update the set',
@@ -379,6 +381,7 @@ def _quick_callbacks():
 
 
 def _quick_load(_file):
+    component_sets.clear_session()
     quick_sets.clear_session()
     quick_sets.checkpoint(bpy.data.scenes, saving=False)
 
@@ -395,6 +398,7 @@ def _set_rows(context):
 
 class _QuickSetBase:
     component = False
+    member: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     owners: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     bl_label = 'Quick Select Set...'
     bl_options = {'INTERNAL', 'UNDO'}
@@ -402,18 +406,26 @@ class _QuickSetBase:
     source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     name: StringProperty(options={'SKIP_SAVE'})
-    action: EnumProperty(items=[(key, key, '') for key in ('CREATE', 'SELECT', 'RENAME', 'UPDATE', 'DELETE', 'DETACH')],
+    action: EnumProperty(items=[(key, key, '') for key in ('CREATE', 'SELECT', 'RENAME', 'UPDATE', 'DELETE', 'DETACH',
+                                                                         'ADD', 'REMOVE')],
                          options={'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, properties):
         from .space_axismeld_layout import _t
+        if properties.action == 'ADD':
+            return _t(context, 'Add the current selection to this set', '将当前选择添加到此集')
+        if properties.action == 'REMOVE':
+            return _t(context, 'Remove the current selection from this set', '从此集中移除当前选择')
+        if properties.action == 'SELECT' and properties.member:
+            return _t(context, 'Select only this member row', '仅选择该行成员')
         if properties.action == 'SELECT':
             return _t(context, 'Select available members in this viewport', '选择此视窗中可选的成员')
         if properties.token:
-            return _t(context, 'Rename, update or delete the set', '重命名、更新或删除选择集')
+            return _t(context, 'Manage the set and its members', '管理选择集及其成员')
         if cls.component:
-            return _t(context, 'Save selected vertices, edges or faces', '保存选中的顶点、边或面')
+            return _t(context, 'Save selected components. Shift-click selection modes to combine them',
+                      '保存选中的组件。按住 Shift 点击各选择模式，可组合顶点、边和面')
         return _t(context, 'Save selected local objects as a set', '将选中的本地对象保存为选择集')
 
     def _error(self, context, error):
@@ -462,8 +474,15 @@ class _QuickSetBase:
             row = layout.row(align=True)
             for key, en, zh in (('RENAME', 'Rename', '重命名'), ('UPDATE', 'Update', '更新'), ('DELETE', 'Delete', '删除')):
                 row.prop_enum(self, 'action', key, text=_t(context, en, zh), translate=False)
+            row = layout.row(align=True)
+            for key, en, zh in (('ADD', 'Add Selection', '添加当前选择'), ('REMOVE', 'Remove Selection', '移除当前选择')):
+                row.prop_enum(self, 'action', key, text=_t(context, en, zh), translate=False)
         if self.action in {'CREATE', 'RENAME'}:
             layout.prop(self, 'name', text=_t(context, 'Name', '名称'), translate=False)
+        elif self.action == 'ADD':
+            layout.label(text=_t(context, 'Keep existing members and add the selection?', '保留原成员并加入当前选择？'), translate=False)
+        elif self.action == 'REMOVE':
+            layout.label(text=_t(context, 'Remove the selection from this set only?', '仅从此集中移除当前选择？'), translate=False)
         elif self.action == 'UPDATE':
             layout.label(text=_t(context, 'Replace members with current selection?', '用当前选择替换成员？'), translate=False)
         elif self.component:
@@ -482,20 +501,36 @@ class _QuickSetBase:
                     raise set_management.SetError('MISSING')
                 if self.component and self.owners and self.owners != component_sets.signature(bpy.context):
                     raise set_management.SetError('MISSING')
+                updated = None
                 if self.action == 'SELECT':
                     provider = component_sets if self.component else quick_sets
-                    missed = provider.recall(bpy.context, self.token)
+                    missed = provider.recall(bpy.context, self.token, member=self.member)
                     if missed:
                         self.report({'WARNING'}, _t(context, f'{missed} members unavailable. Check visibility or update the set',
                                                     f'{missed} 个成员不可用，请检查可见性或更新选择集'))
                 elif self.component:
-                    component_sets.edit(bpy.context, self.action, name=self.name, token=self.token)
+                    try:
+                        updated = component_sets.edit(bpy.context, self.action, name=self.name, token=self.token)
+                    except component_sets.CleanupWarning as warning:
+                        updated = warning.token
+                        self.report({'WARNING'}, _t(context, 'Set saved. Cleanup incomplete. Undo to restore',
+                                                    '选择集改动已保存，标记清理未完成，可撤销恢复'))
                 else:
                     if self.action == 'DETACH':
                         raise set_management.SetError('MISSING')
-                    save = self.action in {'CREATE', 'UPDATE'}
-                    quick_sets.edit(bpy.data, source.scene, self.action, name=self.name, token=self.token,
-                                    members=quick_sets.selected(bpy.context) if save else ())
+                    save = self.action in {'CREATE', 'UPDATE', 'ADD', 'REMOVE'}
+                    updated = quick_sets.edit(bpy.data, source.scene, self.action, name=self.name, token=self.token,
+                                              members=quick_sets.selected(bpy.context) if save else ())
+                if self.action in {'ADD', 'REMOVE'} and updated == self.token:
+                    self.report({'INFO'}, _t(context, 'Membership unchanged', '选择集成员未改变'))
+                    return {'CANCELLED'}
+                if self.action != 'SELECT':
+                    from . import space_axismeld_sets
+                    try:
+                        space_axismeld_sets.changed(bpy.context, self.action, self.token, updated)
+                    except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
+                        self.report({'WARNING'}, _t(context, 'Set saved. Refresh the member list',
+                                                    '选择集改动已保存，请刷新成员列表'))
         except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError) as error:
             return self._error(context, error)
         return {'FINISHED'}
@@ -535,6 +570,7 @@ class AXISMELD_OT_component_set(_QuickSetBase, Operator):
 
     @classmethod
     def unregister(cls):
+        component_sets.clear_session()
         delattr(bpy.types.Object, component_sets.DIRECTORY)
 
     @classmethod
@@ -560,7 +596,7 @@ def _draw_quick_sets(layout, context):
         return
     if not records:
         layout.label(text=_t(context, 'Create a set in Create → Sets', '请从创建 → 集新建选择集'), translate=False)
-    icons = {'POINT': 'VERTEXSEL', 'EDGE': 'EDGESEL', 'FACE': 'FACESEL'}
+    icons = {'POINT': 'VERTEXSEL', 'EDGE': 'EDGESEL', 'FACE': 'FACESEL', 'MIXED': 'MESH_DATA'}
     for token, name, kind in records:
         row = layout.row(align=True)
         row.operator_context = 'INVOKE_DEFAULT'
@@ -593,6 +629,14 @@ def _quick_entry(layout, context, node):
 
 
 def _draw_item(layout, context, node):
+    if (node.get('id') == _SET_EDITOR and enabled(context) and
+            getattr(context, 'mode', '') in {'OBJECT', 'EDIT_MESH'}):
+        row = layout.row(align=True)
+        row.enabled = bool(menubar_runtime.resolve_source(context))
+        op = row.operator('axismeld.set_editor', text=node['label'], text_ctxt=_caption_context(node),
+                          icon='GROUP')
+        op.source = menubar_runtime.source_token(context)
+        return
     if node.get('id') in {_QUICK_CREATE, _QUICK_SELECT} and enabled(context) and (
             set_management.route(getattr(context, 'mode', '')) is not None):
         _quick_entry(layout, context, node)

@@ -1,5 +1,9 @@
 # AxisMeld 开发接续
 
+## 2026-12-17 · Groups
+
+先读[集合与热盒验收](docs/compatibility/2026-12-17-groups-acceptance.md)。集操作共用 set_management 和 set_membership。跨操作不得缓存 BMesh、元素或 RNA 指针。旧文件读写、同名替身、多副本、来源不足、隐藏、原生撤销及用户活动属性都要覆盖。识别用户字段时不能只看前缀。修改侧栏请跑 editor_remove 的 --focus 和 --rapid --focus 两种真实窗口序列，分别验证光标悬停与按住期间的换行。保持 MB-21、PR-04 及手工历史。
+
 ## 2026-12-17 · Sets
 
 按[组件选择集验收](docs/compatibility/2026-12-17-sets-acceptance.md)复跑。公共操作放在 set_management，菜单保留对象、编辑网格、姿态三种分派。保持目录与编辑网格撤销同步。追踪版本、数据前缀和 glTF 的系统属性过滤需同时核对。勿按旧索引猜选，不得清除仍被共享副本引用的层。
