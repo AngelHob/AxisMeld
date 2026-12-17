@@ -164,6 +164,11 @@ _FBX = ('FBX', 'FBX compatibility', 'Use the previous FBX conversion route')
 _PATCH = ('PATCH', 'Update a copy', 'Reopen the original and update only edited objects in a new file')
 
 
+def _set_count(context, summary):
+    count = summary.get('quick_sets')
+    return ('  ·  ' + _t(context, 'Quick sets', '快速选择集') + f"  {count}") if count else ''
+
+
 def _warnings(op, summary):
     for message in list(dict.fromkeys(summary.get('warnings', [])))[:3]:
         op.report({'WARNING'}, message)
@@ -229,11 +234,12 @@ class _ExportScene:
             self.report({'INFO'}, _t(context, 'No mapped changes. Copied original.', '映射字段未变化，已原样复制原件'))
             return {'FINISHED'}
         if 'patched' in summary:
-            self.report({'INFO'}, _t(context, 'Objects updated in copy', '已在副本中回写对象') + f"  {summary['patched']}")
+            message = _t(context, 'Objects updated in copy', '已在副本中回写对象')
+            self.report({'INFO'}, message + f"  {summary['patched']}" + _set_count(context, summary))
             return {'FINISHED'}
         message = (_t(context, '3ds Max objects exported', '已导出 3ds Max 对象') if self._scene_ext == '.max'
                    else _t(context, 'Maya objects exported', '已导出 Maya 对象'))
-        self.report({'INFO'}, message + f"  {summary['objects']}")
+        self.report({'INFO'}, message + f"  {summary['objects']}" + _set_count(context, summary))
         return {'FINISHED'}
 
 
@@ -292,6 +298,9 @@ class _ImportScene:
                 from axismeld.exchange import native_scene
                 summary = native_scene.load(context, source)
                 _warnings(self, summary)
+                if summary.get('quick_sets'):
+                    message = _t(context, 'Maya objects imported', '已导入 Maya 对象')
+                    self.report({'INFO'}, message + f"  {summary['objects']}" + _set_count(context, summary))
                 return {'FINISHED'}
             with tempfile.TemporaryDirectory(prefix='axm-', ignore_cleanup_errors=True) as temp:
                 work = Path(temp)

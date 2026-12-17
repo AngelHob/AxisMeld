@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Fixed Space launchers for the existing selection set menus and dialogs."""
-from . import menubar_runtime, set_management
+from . import menubar_runtime, pose_sets, set_management
 
 
 CREATE = 'sets.quick_create'
@@ -27,7 +27,7 @@ def insert(context, menus):
         identifier = node['id']
         if identifier == _CREATE_ROW:
             node.update(kind='command', command=CREATE, enabled=True, reason='')
-        elif identifier == _EDITOR_ROW and route != 'POSE':
+        elif identifier == _EDITOR_ROW:
             node.update(kind='command', command=EDITOR, enabled=True, reason='')
         elif identifier == _SELECT_MENU:
             node.update(enabled=True, reason='')
@@ -42,7 +42,7 @@ def available(context, command):
             getattr(getattr(context, 'region', None), 'type', None) != 'WINDOW'):
         return False, 'Requires a 3D viewport'
     route = set_management.route(getattr(context, 'mode', None))
-    if not route or command not in COMMANDS or (command == EDITOR and route == 'POSE'):
+    if not route or command not in COMMANDS:
         return False, 'Unavailable mode'
     if command == CREATE and route != 'POSE' and not set_management.writable(context.scene):
         return False, 'Scene is not editable'
@@ -54,9 +54,9 @@ def run(context, command):
         return {'CANCELLED'}
     import bpy
     route = set_management.route(context.mode)
-    if route == 'POSE':
+    if route == 'POSE' and command != EDITOR and pose_sets.native_quick(context, create=command == CREATE):
         if command == CREATE:
-            return bpy.ops.pose.selection_set_add_and_assign('INVOKE_DEFAULT')
+            return bpy.ops.pose.selection_set_add_and_assign('INVOKE_DEFAULT', True)
         return bpy.ops.wm.call_menu('INVOKE_DEFAULT', name='POSE_MT_selection_sets_select')
 
     if command == SELECT:
@@ -68,5 +68,11 @@ def run(context, command):
         return {'CANCELLED'}
     if command == EDITOR:
         return bpy.ops.axismeld.set_editor('INVOKE_DEFAULT', source=source)
+    if route == 'POSE':
+        try:
+            owners = pose_sets.signature(context)
+        except set_management.SetError:
+            return {'CANCELLED'}
+        return bpy.ops.axismeld.pose_set('EXEC_DEFAULT', True, action='CREATE', source=source, owners=owners)
     create = bpy.ops.axismeld.component_set if route == 'COMPONENT' else bpy.ops.axismeld.quick_set
     return create('INVOKE_DEFAULT', action='CREATE', source=source)

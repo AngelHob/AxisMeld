@@ -6,12 +6,16 @@
  * \ingroup pybmesh
  */
 
+#include <cstdint>
+#include <cstring>
+
 #include "BLI_array_utils.hh"
 #include "BLI_math_geom_c.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_sort.hh"
 #include "BLI_string_utils.hh"
+#include "BLI_threads.hh"
 
 #include "DNA_material_types.h"
 #include "DNA_mesh_types.h"
@@ -1277,6 +1281,137 @@ static PyGetSetDef bpy_bmloopseq_getseters[] = {
 
 /* Mesh
  * ---- */
+
+/* Read-only AxisMeld transfer. Python still validates every identity, topology and
+ * member. No element wrappers, index updates, geometry copies or retained pointers. */
+static PyObject *bpy_bmesh_axm_read_v1(BPy_BMesh *self, PyObject *arg)
+{
+  BPY_BM_CHECK_OBJ(self);
+  if (!BLI_thread_is_main() || !(self->flag & BPY_BMFLAG_IS_WRAPPED)) {
+    Py_RETURN_NONE;
+  }
+
+  BMesh *bm = self->bm;
+  if (bm->totvert < 100000 || bm->totvert > 1000000 || bm->totedge < 0 || bm->totface < 0 ||
+      bm->totloop < 0)
+  {
+    Py_RETURN_NONE;
+  }
+
+  static_assert(sizeof(float) == 4);
+  const bool topology = arg == Py_None;
+  int offset = -1;
+  if (!topology) {
+    if (!PyUnicode_CheckExact(arg) || PyUnicode_GET_LENGTH(arg) != 39 || !PyUnicode_IS_ASCII(arg)) {
+      Py_RETURN_NONE;
+    }
+    Py_ssize_t length;
+    const char *name = PyUnicode_AsUTF8AndSize(arg, &length);
+    if (!name) {
+      return nullptr;
+    }
+    if (length != 39 || !StringRef(name, length).startswith(".axm_") ||
+        !StringRef(name, length).endswith("_p"))
+    {
+      Py_RETURN_NONE;
+    }
+    for (int i = 5; i < 37; i++) {
+      if (!(('0' <= name[i] && name[i] <= '9') || ('a' <= name[i] && name[i] <= 'f'))) {
+        Py_RETURN_NONE;
+      }
+    }
+    offset = CustomData_get_offset_named(&bm->vdata, CD_PROP_FLOAT3, StringRef(name, length));
+    if (offset < 0) {
+      Py_RETURN_NONE;
+    }
+  }
+
+  const uint64_t size = topology ?
+                            1 + 8 * uint64_t(bm->totedge) +
+                                4 * (uint64_t(bm->totface) + uint64_t(bm->totloop)) :
+                            12 * uint64_t(bm->totvert);
+  if (size > (64ull << 20)) {
+    Py_RETURN_NONE;
+  }
+  PyObject *result = PyBytes_FromStringAndSize(nullptr, Py_ssize_t(size));
+  if (!result) {
+    return nullptr;
+  }
+  char *data = PyBytes_AS_STRING(result);
+  const auto unavailable = [&]() -> PyObject * {
+    Py_DECREF(result);
+    Py_RETURN_NONE;
+  };
+
+  BMIter iter;
+  BMVert *vert;
+  int index = 0;
+  BM_ITER_MESH (vert, &iter, bm, BM_VERTS_OF_MESH) {
+    if (index >= bm->totvert || (topology && BM_elem_index_get(vert) != index)) {
+      return unavailable();
+    }
+    if (!topology) {
+      std::memcpy(data + 12 * index, BM_ELEM_CD_GET_VOID_P(vert, offset), 12);
+    }
+    ++index;
+  }
+  if (index != bm->totvert) {
+    return unavailable();
+  }
+  if (!topology) {
+    return result;
+  }
+
+  /* Match BM_VERTS_OF_EDGE and BM_VERTS_OF_FACE, including loop start and winding. */
+  char *cursor = data + 1;
+  const auto write_u32 = [&](uint32_t word) {
+    for (int byte = 0; byte < 4; ++byte) {
+      *cursor++ = char((word >> (byte * 8)) & 255);
+    }
+  };
+  bool closed = bm->totface != 0;
+  BMEdge *edge;
+  index = 0;
+  BM_ITER_MESH (edge, &iter, bm, BM_EDGES_OF_MESH) {
+    if (++index > bm->totedge) {
+      return unavailable();
+    }
+    write_u32(BM_elem_index_get(edge->v1));
+    write_u32(BM_elem_index_get(edge->v2));
+    closed = closed && BM_edge_is_manifold(edge);
+  }
+  if (index != bm->totedge) {
+    return unavailable();
+  }
+
+  BMFace *face;
+  index = 0;
+  int loops = 0;
+  BM_ITER_MESH (face, &iter, bm, BM_FACES_OF_MESH) {
+    if (++index > bm->totface || face->len < 3 || face->len > bm->totloop - loops) {
+      return unavailable();
+    }
+    write_u32(face->len);
+    const BMLoop *first = BM_FACE_FIRST_LOOP(face);
+    const BMLoop *loop = first;
+    for (int i = 0; i < face->len; ++i) {
+      if (!loop || (i && loop == first)) {
+        return unavailable();
+      }
+      write_u32(BM_elem_index_get(loop->v));
+      loop = loop->next;
+    }
+    if (loop != first) {
+      return unavailable();
+    }
+    loops += face->len;
+  }
+  if (index != bm->totface || loops != bm->totloop || cursor != data + size) {
+    return unavailable();
+  }
+  data[0] = char(closed);
+  return result;
+}
 
 PyDoc_STRVAR(
     /* Wrap. */
@@ -4031,6 +4166,7 @@ static PyObject *bpy_bmelemseq_sort(BPy_BMElemSeq *self, PyObject *args, PyObjec
 #endif
 
 static PyMethodDef bpy_bmesh_methods[] = {
+    {"_axm_read_v1", reinterpret_cast<PyCFunction>(bpy_bmesh_axm_read_v1), METH_O, nullptr},
     /* utility */
     {"copy", reinterpret_cast<PyCFunction>(bpy_bmesh_copy), METH_NOARGS, bpy_bmesh_copy_doc},
     {"clear", reinterpret_cast<PyCFunction>(bpy_bmesh_clear), METH_NOARGS, bpy_bmesh_clear_doc},

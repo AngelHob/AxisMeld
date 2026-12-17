@@ -37,6 +37,7 @@
 #include "BLO_blend_validate.hh"
 
 #include "ED_asset.hh"
+#include "ED_axismeld_sets.hh"
 #include "ED_gpencil_legacy.hh"
 #include "ED_object.hh"
 #include "ED_outliner.hh"
@@ -257,6 +258,7 @@ static wmOperatorStatus ed_undo_step_direction(bContext *C,
   wmWindowManager *wm = CTX_wm_manager(C);
 
   ed_undo_step_pre(C, wm, step, reports);
+  const ed::mesh::set_data::ActiveAttributes active_attributes(C);
 
   if (step == STEP_UNDO) {
     BKE_undosys_step_undo(wm->runtime->undo_stack, C);
@@ -265,6 +267,7 @@ static wmOperatorStatus ed_undo_step_direction(bContext *C,
     BKE_undosys_step_redo(wm->runtime->undo_stack, C);
   }
 
+  active_attributes.restore(C);
   ed_undo_step_post(C, wm, step, reports);
 
   return OPERATOR_FINISHED;
@@ -307,7 +310,9 @@ static int ed_undo_step_by_name(bContext *C, const char *undo_name, ReportList *
 
   ed_undo_step_pre(C, wm, undo_dir, reports);
 
+  const ed::mesh::set_data::ActiveAttributes active_attributes(C);
   BKE_undosys_step_load_data_ex(wm->runtime->undo_stack, C, undo_step_target, nullptr, true);
+  active_attributes.restore(C);
 
   ed_undo_step_post(C, wm, undo_dir, reports);
 
@@ -338,7 +343,9 @@ static int ed_undo_step_by_index(bContext *C, const int undo_index, ReportList *
 
   ed_undo_step_pre(C, wm, undo_dir, reports);
 
+  const ed::mesh::set_data::ActiveAttributes active_attributes(C);
   BKE_undosys_step_load_from_index(wm->runtime->undo_stack, C, undo_index);
+  active_attributes.restore(C);
 
   ed_undo_step_post(C, wm, undo_dir, reports);
 

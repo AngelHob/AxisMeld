@@ -3483,7 +3483,8 @@ static wmOperatorStatus edbm_merge_exec(bContext *C, wmOperator *op)
     bool ok = false;
     switch (type) {
       case MESH_MERGE_CENTER:
-        ok = merge_target(bm, scene, obedit, false, uvs, op);
+        ok = ed::mesh::axismeld_merge_center(
+            *obedit, *bm, [&]() { return merge_target(bm, scene, obedit, false, uvs, op); });
         break;
       case MESH_MERGE_CURSOR:
         ok = merge_target(bm, scene, obedit, true, uvs, op);

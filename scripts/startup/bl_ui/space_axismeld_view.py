@@ -63,7 +63,52 @@ def _can_isolate(context):
             and context.space_data.local_view is not None)
 
 
+def _isolation_panel(context):
+    # A header and its WINDOW region share one SpaceView3D and one Local View.
+    from .space_axismeld_dock import _panel_token
+    try:
+        window, area, view = context.window, context.area, context.space_data
+        if (window.screen != context.screen or window.scene != context.scene or
+                window.view_layer != context.view_layer or area.type != 'VIEW_3D' or
+                area.spaces.active != view or context.mode != 'OBJECT'):
+            return ''
+        local = view.local_view
+        return (f'{_panel_token(context, area)}:{context.screen.session_uid}:{context.scene.session_uid}:'
+                f'{context.view_layer.as_pointer()}:{local.as_pointer() if local else 0}')
+    except (AttributeError, ReferenceError, RuntimeError):
+        return ''
+
+
+def _isolation_source(panel, token='', name=''):
+    # Never turn an invalid button source into the unbound script-call default.
+    return f'{panel}:{token}:{name}' if panel else 'INVALID'
+
+
+def _check_isolation(operator, context, rows=None):
+    # Unbound EXEC_DEFAULT scripts still act on the current context. A dialog
+    # must pin its source before yielding, even when opened directly by script.
+    if not operator.source and rows is None:
+        return
+    panel = _isolation_panel(context)
+    if not panel:
+        raise isolation.IsolationError('CHANGED')
+    token = getattr(operator, 'token', '')
+    name = ''
+    if token:
+        entries = isolation.bookmarks(context.scene) if rows is None else rows
+        name = next((label for key, label, _ in entries if key == token), '')
+        if not name:
+            raise isolation.IsolationError('MISSING')
+    current = _isolation_source(panel, token, name)
+    if operator.source and operator.source != current:
+        raise isolation.IsolationError('CHANGED')
+    if rows is not None:
+        operator.source = current
+    return name
+
+
 _ISOLATE_ERRORS = {
+    'CHANGED': ('View or bookmark changed. Reopen the menu', '视窗或书签已更改，请重新打开菜单'),
     'NAME': ('Enter a name of 1–80 printable characters', '请输入 1 至 80 个可显示的字符'),
     'DUPLICATE': ('A bookmark with this name already exists', '已存在同名书签'),
     'DATA': ('Cannot read the isolation bookmarks', '无法读取独立显示书签'),
@@ -84,6 +129,7 @@ def _isolation_error(operator, context, error):
 
 def _change_isolation(operator, context, action, token=''):
     try:
+        _check_isolation(operator, context)
         missing = isolation.change(context, action, token)
     except (ReferenceError, RuntimeError, ValueError, TypeError) as error:
         return _isolation_error(operator, context, error)
@@ -97,6 +143,7 @@ class AXISMELD_OT_isolate_members(Operator):
     bl_idname = 'axismeld.isolate_members'
     bl_label = 'Isolate Select'
     bl_options = {'INTERNAL'}
+    source: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     action: bpy.props.EnumProperty(items=[(name, name, '') for name in ('LOAD', 'ADD', 'REMOVE')])
 
     @classmethod
@@ -112,6 +159,7 @@ class AXISMELD_OT_isolation_recall(Operator):
     bl_idname = 'axismeld.isolation_recall'
     bl_label = 'Recall Isolated Objects'
     bl_options = {'INTERNAL'}
+    source: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     token: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
@@ -139,6 +187,7 @@ class AXISMELD_OT_isolation_bookmark(Operator):
     bl_idname = 'axismeld.isolation_bookmark'
     bl_label = 'Isolate Select Bookmark'
     bl_options = {'INTERNAL', 'UNDO'}
+    source: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     token: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     name: bpy.props.StringProperty(name='Name', options={'SKIP_SAVE'})
@@ -160,10 +209,9 @@ class AXISMELD_OT_isolation_bookmark(Operator):
     def invoke(self, context, _event):
         try:
             rows = isolation.bookmarks(context.scene)
+            original = _check_isolation(self, context, rows)
             if self.token:
-                self.name = next((name for tag, name, _ in rows if tag == self.token), '')
-                if not self.name:
-                    raise isolation.IsolationError('MISSING')
+                self.name = original
                 self.action = 'RENAME'
                 title = _t(context, 'Edit Bookmark', '编辑书签')
             else:
@@ -200,6 +248,7 @@ class AXISMELD_OT_isolation_bookmark(Operator):
         if save and not _can_isolate(context):
             return {'CANCELLED'}
         try:
+            _check_isolation(self, context)
             isolation.edit(bpy.data, context.scene, self.action, token=self.token, name=self.name,
                            members=isolation.current(context) if save else ())
         except (ReferenceError, RuntimeError, AttributeError, TypeError, ValueError) as error:
@@ -390,16 +439,19 @@ class VIEW3D_MT_axismeld_isolation_bookmarks(Menu):
         except isolation.IsolationError:
             layout.label(text=_t(context, *_ISOLATE_ERRORS['DATA']), icon='ERROR', translate=False)
             return
+        panel = _isolation_panel(context)
         add = layout.row()
         add.enabled = _can_isolate(context) and isolation.writable(context.scene)
         add.operator('axismeld.isolation_bookmark', text=_t(context, 'Bookmark Current Objects',
-                     '为当前对象建立书签'), translate=False, icon='ADD')
+                     '为当前对象建立书签'), translate=False, icon='ADD').source = _isolation_source(panel)
         if rows:
             layout.separator()
         for tag, name, _ in rows:
             row = layout.row(align=True)
-            row.operator('axismeld.isolation_recall', text=name, translate=False).token = tag
-            row.operator('axismeld.isolation_bookmark', text='', icon='PREFERENCES').token = tag
+            recall = row.operator('axismeld.isolation_recall', text=name, translate=False)
+            manage = row.operator('axismeld.isolation_bookmark', text='', icon='PREFERENCES')
+            recall.token = manage.token = tag
+            recall.source = manage.source = _isolation_source(panel, tag, name)
 
 
 def isolate(layout, context, *, icon_only=False):
@@ -419,13 +471,15 @@ class VIEW3D_MT_axismeld_isolate(Menu):
         self.layout.operator_context = 'INVOKE_REGION_WIN'
         isolate(self.layout, context)
         self.layout.separator()
+        source = _isolation_source(_isolation_panel(context))
         for action, (_, label) in ISOLATE_ACTIONS.items():
-            self.layout.operator('axismeld.isolate_members', text=label).action = action
+            op = self.layout.operator('axismeld.isolate_members', text=label)
+            op.action, op.source = action, source
         self.layout.separator()
         previous = self.layout.row()
         previous.enabled = isolation.has_previous(context)
         previous.operator('axismeld.isolation_recall', text=_t(context, 'Previous Isolated Objects',
-                          '上一组隔离对象'), icon='LOOP_BACK', translate=False)
+                          '上一组隔离对象'), icon='LOOP_BACK', translate=False).source = source
         self.layout.menu('VIEW3D_MT_axismeld_isolation_bookmarks', text=_t(context, 'Bookmarks', '书签'),
                          translate=False)
 
@@ -496,7 +550,8 @@ def panel_action(context, action, *, execute=False):
             isolation.bookmarks(context.scene)
             if not execute:
                 return True
-            return bpy.ops.axismeld.isolation_bookmark('INVOKE_DEFAULT', True, action='CREATE')
+            return bpy.ops.axismeld.isolation_bookmark('INVOKE_DEFAULT', True, action='CREATE',
+                                                       source=_isolation_source(_isolation_panel(context)))
         if action not in {'SAVE', 'RESET', 'DELETE'}:
             return unavailable
         view = context.space_data
@@ -598,6 +653,7 @@ class AXISMELD_OT_viewport_preset(Operator):
 def open_named_list(context, command):
     """Read names after the Space overlay closes. Native operators own recall."""
     _, english, chinese = viewport_actions.LISTS[command]
+    panel = _isolation_panel(context) if command == 'display.isolation_list' else None
 
     def draw(menu, context):
         layout = menu.layout
@@ -611,6 +667,9 @@ def open_named_list(context, command):
             rows = [(item.token, item.title) for item in getattr(context.scene, views.BOOKMARKS)]
             operator = 'axismeld.view_recall'
         else:
+            if not panel or panel != _isolation_panel(context):
+                layout.label(text=_t(context, *_ISOLATE_ERRORS['CHANGED']), translate=False, icon='INFO')
+                return
             if not _can_isolate(context):
                 layout.label(text=_t(context, 'Enable Isolate Select in Object Mode first',
                                      '请先在对象模式下启用独立显示'), translate=False, icon='INFO')
@@ -623,7 +682,10 @@ def open_named_list(context, command):
         if not rows:
             layout.label(text=_t(context, 'No saved bookmarks', '暂无已保存的书签'), translate=False, icon='INFO')
         for token, name in rows:
-            layout.operator(operator, text=name, translate=False).token = token
+            op = layout.operator(operator, text=name, translate=False)
+            op.token = token
+            if panel is not None:
+                op.source = _isolation_source(panel, token, name)
 
     context.window_manager.popup_menu(draw, title=_t(context, english, chinese))
     return {'FINISHED'}

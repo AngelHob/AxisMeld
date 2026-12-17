@@ -3616,6 +3616,80 @@ static PointerRNA wm_axismeld_bone_tool_properties(const bContext *C,
   return props;
 }
 
+/* Native Pose has a playback shortcut after Pose/third-party handlers but before the
+ * general 3D View map. Only defer this particular hit, never replay the event. */
+static bool wm_axismeld_pose_space(bContext *C, const wmKeyMapItem &item, const wmEvent &event)
+{
+  if (event.type != EVT_SPACEKEY || event.val != KM_PRESS || event.modifier || event.keymodifier ||
+      (event.flag & WM_EVENT_IS_REPEAT) || !STREQ(item.idname, "SCREEN_OT_animation_play") ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
+      (!G.factory_startup && (U.flag & USER_AXISMELD_BLENDER_UI)) ||
+      CTX_data_mode_enum(C) != CTX_MODE_POSE)
+  {
+    return false;
+  }
+
+  ScrArea *area = CTX_wm_area(C);
+  const WorkSpace *workspace = CTX_wm_workspace(C);
+  wmWindowManager *wm = CTX_wm_manager(C);
+  const IDProperty *tag = workspace ?
+                              IDP_GetPropertyFromGroup_null(workspace->id.properties,
+                                                            "axismeld_maya_layout") :
+                              nullptr;
+  if (!tag || tag->type != IDP_INT || IDP_int_get(tag) != 1 || !wm ||
+      !wm->runtime->drags.is_empty() || !CTX_wm_screen(C) || CTX_wm_screen(C)->temp ||
+      !area || area->spacetype != SPACE_VIEW3D || !CTX_wm_region(C) ||
+      CTX_wm_region(C)->regiontype != RGN_TYPE_WINDOW ||
+      ED_area_find_region_xy_visual(area, RGN_TYPE_ANY, event.xy) != CTX_wm_region(C))
+  {
+    return false;
+  }
+
+  /* Compare both maps against the unmerged preset. An add-on can have positive IDs
+   * too. Nested property changes (e.g. reverse playback) need not set USER_MODIFIED. */
+  wmKeyMap *frames = WM_keymap_find_all(wm, "Frames", SPACE_EMPTY, RGN_TYPE_WINDOW);
+  wmKeyMap *hotbox = WM_keymap_find_all(wm, "AxisMeld Hotbox", SPACE_VIEW3D, RGN_TYPE_WINDOW);
+  if (!frames || !hotbox || WM_keymap_item_find_id(frames, item.id) != &item ||
+      !WM_keymap_poll(C, hotbox))
+  {
+    return false;
+  }
+  for (wmKeyConfig &preset : wm->runtime->keyconfigs) {
+    if (!STREQ(preset.idname, U.keyconfigstr)) {
+      continue;
+    }
+    auto unchanged = [&](const wmKeyMap &km, const wmKeyMapItem &live) {
+      wmKeyMap *base = WM_keymap_list_find(
+          &preset.keymaps, km.idname, km.spaceid, km.regionid);
+      const wmKeyMapItem *original = base ? WM_keymap_item_find_id(base, live.id) : nullptr;
+      auto bare = [](const wmKeyMapItem &k) {
+        return k.type == EVT_SPACEKEY && k.val == KM_PRESS && !k.keymodifier && !k.shift &&
+               !k.ctrl && !k.alt && !k.oskey && !k.hyper && !(k.flag & KMI_INACTIVE);
+      };
+      return original && live.id > 0 && !(live.flag & KMI_USER_MODIFIED) && live.ptr &&
+             original->ptr && STREQ(live.idname, original->idname) && bare(live) &&
+             bare(*original) && live.maptype == original->maptype &&
+             (live.flag & KMI_REPEAT_IGNORE) == (original->flag & KMI_REPEAT_IGNORE) &&
+             IDP_EqualsProperties_ex(live.properties, original->properties, true);
+    };
+    if (!unchanged(*frames, item) || RNA_struct_property_is_set(item.ptr, "reverse") ||
+        RNA_struct_property_is_set(item.ptr, "sync"))
+    {
+      return false;
+    }
+    for (wmKeyMapItem &key : hotbox->items) {
+      if (wm_eventmatch(&event, &key)) {
+        return STREQ(key.idname, "AXISMELD_OT_command") && unchanged(*hotbox, key) &&
+               RNA_string_get(key.ptr, "command") == "hotbox.open" &&
+               WM_operator_name_poll(C, "SCREEN_OT_animation_play") &&
+               WM_operator_name_poll(C, "VIEW3D_OT_axismeld_hotbox");
+      }
+    }
+    break;
+  }
+  return false;
+}
+
 static eHandlerActionFlag wm_handlers_do_keymap_with_keymap_handler(
     /* From 'wm_handlers_do_intern'. */
     bContext *C,
@@ -3643,14 +3717,40 @@ static eHandlerActionFlag wm_handlers_do_keymap_with_keymap_handler(
         if (wm_eventmatch(event, &kmi)) {
           wmEventHandler_KeymapPost keymap_post = handler->post;
 
-          PointerRNA bone_tool = {};
-          if (STR_ELEM(keymap->idname, "Pose", "Armature")) {
-            bone_tool = wm_axismeld_bone_tool_properties(C, kmi, *event);
+          eHandlerActionFlag deferred = WM_HANDLER_CONTINUE;
+          if (event->type == EVT_SPACEKEY && STREQ(keymap->idname, "Frames") &&
+              wm_axismeld_pose_space(C, kmi, *event))
+          {
+            const char *idname = "VIEW3D_OT_axismeld_hotbox";
+            PointerRNA props = WM_operator_properties_create(idname);
+            RNA_boolean_set(&props, "pose_playback", true);
+            RNA_boolean_set(&props, "use_trigger_event", true);
+            for (const wmKeyConfigPref &prefs : U.user_keyconfig_prefs) {
+              if (STREQ(prefs.idname, U.keyconfigstr)) {
+                const IDProperty *tap = IDP_GetPropertyFromGroup_null(prefs.prop,
+                                                                     "hotbox_tap_seconds");
+                if (tap && tap->type == IDP_FLOAT) {
+                  RNA_float_set(&props, "tap_seconds", IDP_float_get(tap));
+                }
+                break;
+              }
+            }
+            deferred = wm_handler_operator_call(C, handlers, &handler->head, event, &props, idname);
+            WM_operator_properties_free(&props);
           }
-          action |= wm_handler_operator_call(
-              C, handlers, &handler->head, event, bone_tool.data ? &bone_tool : kmi.ptr, kmi.idname);
-          if (bone_tool.data) {
-            WM_operator_properties_free(&bone_tool);
+          if (deferred != WM_HANDLER_CONTINUE) {
+            action |= deferred;
+          }
+          else {
+            PointerRNA bone_tool = {};
+            if (STR_ELEM(keymap->idname, "Pose", "Armature")) {
+              bone_tool = wm_axismeld_bone_tool_properties(C, kmi, *event);
+            }
+            action |= wm_handler_operator_call(
+                C, handlers, &handler->head, event, bone_tool.data ? &bone_tool : kmi.ptr, kmi.idname);
+            if (bone_tool.data) {
+              WM_operator_properties_free(&bone_tool);
+            }
           }
 
           CLOG_DEBUG(WM_LOG_EVENTS,

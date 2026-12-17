@@ -62,7 +62,7 @@ def _prove(bm, ids, center, missing, marker, record):
     # collapsed one. Assign two complementary arcs of spokes to the endpoints.
     size = len(fan)
     a, b = missing
-    matches = 0
+    solution = None
     for start in range(size):
         for length in range(2, size - 1):
             labels = [a if (i - start) % size < length else b for i in range(size)]
@@ -74,16 +74,21 @@ def _prove(bm, ids, center, missing, marker, record):
                 continue
             spokes = [tuple(sorted((labels[i], path[0]))) for i, (path, _) in enumerate(fan)]
             if extrusion._digest(record['total'], fixed + spokes, rings) == record['topology']:
-                matches += 1
-    _require(matches == 1)
+                _require(solution is None)
+                solution = tuple(rings), {path[0]: labels[i] for i, (path, _) in enumerate(fan)}
+    _require(solution is not None)
+    return solution
 
 
-def resolve(bm, token, record):
-    """Accept only unaffected members after a fully reversible center merge."""
+def resolve(bm, token, record, *, inherit=False):
+    """Accept unaffected members or explicitly requested, proven survivors of a center merge."""
     evidence.validate(token, record)
     total = record['total']
     _require(record.get('group', 'MIXED') == 'MIXED')
-    _require(record.get('witness') == len(bm.faces) and total == len(bm.verts) + 1)
+    _require(total == len(bm.verts) + 1 and 'witness' in record)
+    lost = record['witness'] - len(bm.faces)
+    if lost:
+        _require(inherit and lost in (1, 2) and 'mergeTriangle' in record and 'mergeCenter' not in record)
     _require(total <= 8192 and local._bounded(bm) and sum(len(f.verts) for f in bm.faces) <= 32768)
     owner = record.get('owner', token)
     points = bm.verts.layers.float_vector.get(tracking.layer_names(owner, 'POINT')[0])
@@ -97,9 +102,26 @@ def resolve(bm, token, record):
     a, b = (tracking._encode(i ^ salt) for i in missing)
     _require(tuple(center[points]) == tuple((x + y) / 2 for x, y in zip(a, b)))
 
-    members = local._members(bm, token, record, ids, points)
-    parts = {record['domain']: record} if record['version'] == 1 else record['parts']
-    _require(all(len(indices) == parts[domain]['count'] for domain, indices in members.items()))
-    _require(all(v != center for v in local._affected(bm, members)))
+    if lost:
+        from . import component_triangle, component_collapse
+        rings, spokes, shared = component_triangle.prove(bm, ids, center, missing, marker, record)
+        winner = component_collapse._winner(token, record, missing, triangle=True)
+        spokes.update(dict.fromkeys(shared, winner))
+        return component_collapse.survivors(
+            bm, token, record, ids, center, missing, marker, rings, spokes, winner=winner, shared=shared)
+
+    try:
+        members = local._members(bm, token, record, ids, points)
+        parts = {record['domain']: record} if record['version'] == 1 else record['parts']
+        _require(all(len(indices) == parts[domain]['count'] for domain, indices in members.items()))
+        _require(all(v != center for v in local._affected(bm, members)))
+    except tracking.TrackingError:
+        if (not inherit or 'shape' not in record or
+                (record['domain'] == 'POINT' and 'mergeCenter' not in record)):
+            raise
+        _require(record['shape'][:2] == [len(bm.edges) + 1, len(bm.faces)])
+        from . import component_collapse
+        rings, spokes = _prove(bm, ids, center, missing, marker, record)
+        return component_collapse.survivors(bm, token, record, ids, center, missing, marker, rings, spokes)
     _prove(bm, ids, center, missing, marker, record)
     return members

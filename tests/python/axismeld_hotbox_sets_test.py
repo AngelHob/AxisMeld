@@ -53,7 +53,7 @@ class Tests(unittest.TestCase):
             if mode == 'EDIT_CURVE':
                 self.assertEqual(menus, original)
                 continue
-            self.assertCountEqual(commands, [sets.CREATE, sets.SELECT] if mode == 'POSE' else sets.COMMANDS)
+            self.assertCountEqual(commands, sets.COMMANDS)
             anchor = 'maya.common.select.quick_select_sets'
             self.assertEqual(rows[anchor]['kind'], 'menu')
             self.assertEqual(rows[anchor]['children'][0]['label'], '选择集成员…')
@@ -91,10 +91,20 @@ class Tests(unittest.TestCase):
             self.ops.axismeld.set_editor.assert_called_with('INVOKE_DEFAULT', source='source-handle')
         self.context.mode = 'POSE'
         self.assertEqual(runtime.dispatch(self.context, sets.CREATE), {'FINISHED'})
-        self.ops.pose.selection_set_add_and_assign.assert_called_once_with('INVOKE_DEFAULT')
+        self.ops.pose.selection_set_add_and_assign.assert_called_once_with('INVOKE_DEFAULT', True)
         self.assertEqual(runtime.dispatch(self.context, sets.SELECT), {'INTERFACE'})
         self.ops.wm.call_menu.assert_called_with('INVOKE_DEFAULT', name='POSE_MT_selection_sets_select')
-        self.assertEqual(runtime.dispatch(self.context, sets.EDITOR), {'CANCELLED'})
+        self.assertEqual(runtime.dispatch(self.context, sets.EDITOR), {'FINISHED'})
+        self.ops.axismeld.set_editor.assert_called_with('INVOKE_DEFAULT', source='source-handle')
+        self.context.objects_in_mode = (object(), object())
+        self.ops.axismeld.pose_set.return_value = {'FINISHED'}
+        with patch.object(sets.pose_sets, 'signature', return_value='active-rig'):
+            self.assertEqual(runtime.dispatch(self.context, sets.CREATE), {'FINISHED'})
+        self.ops.axismeld.pose_set.assert_called_once_with(
+            'EXEC_DEFAULT', True, action='CREATE', source='source-handle', owners='active-rig')
+        self.assertEqual(runtime.dispatch(self.context, sets.SELECT), {'INTERFACE'})
+        self.ops.wm.call_menu.assert_called_with('INVOKE_DEFAULT', name='AXISMELD_MT_native')
+        self.ops.pose.selection_set_add_and_assign.assert_called_once()
         self.assertFalse(runtime.recent.items())
 
     def test_recheck_context_and_exact_commands(self):

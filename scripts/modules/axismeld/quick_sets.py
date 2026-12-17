@@ -4,6 +4,7 @@
 import json
 import re
 
+from . import set_origins
 from .set_management import (
     SetError, combine, find, member_key, new_token, replace, unique_name, valid_token, validate_name, writable,
 )
@@ -112,6 +113,8 @@ def edit(data, scene, action, *, token='', name='', members=()):
             changes.append((obj, TAGS, ' '.join(tags)))
     elif action != 'RENAME':
         raise SetError('MISSING')
+    if action in {'UPDATE', 'DELETE'}:
+        changes.extend(set_origins.revise_object(scene, token, record[0] if action == 'UPDATE' else ''))
     changes.append((scene, SETS, _encode(records)))
     replace(changes)
     if action in {'CREATE', 'UPDATE'}:

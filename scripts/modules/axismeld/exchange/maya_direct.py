@@ -13,6 +13,7 @@ import re
 import tempfile
 
 import maya_worker as worker
+import maya_quick_sets as quick
 
 
 _LIGHTS = {'pointLight': 'POINT', 'directionalLight': 'SUN', 'spotLight': 'SPOT', 'areaLight': 'AREA'}
@@ -57,6 +58,7 @@ class _Scene:
         self.warnings = set()
         self.shaders = {}
         self.mesh_checks = {}
+        self.quick_checks = {}
         self.material_checks = {}
 
     def _dag(self, name):
@@ -207,6 +209,8 @@ class _Scene:
                     not c.getAttr(path + '.inheritsTransform')):
                 dynamic.append((node, position))
             objects.append(node)
+        quick_data = {}
+        quick.read(self, nodes, quick_data)
         if dynamic and start < end:
             self.warnings.add('Sampled transforms only / 变换按整帧采样，其他动画保留在源场景')
             for frame in range(start, end + 1):
@@ -217,7 +221,7 @@ class _Scene:
                 if all(_close(node['matrix'], m) for _, m in node['samples']):
                     del node['samples']
         return dict(version=1, fps=fps, start=start, end=end, nodes=objects,
-                    materials=materials, warnings=sorted(self.warnings))
+                    materials=materials, warnings=sorted(self.warnings), **quick_data)
 
     def _shader(self, name, materials):
         if name in self.shaders:
@@ -626,6 +630,9 @@ class _Scene:
             if len(pending) == len(todo):
                 raise ValueError('Missing parent or cyclic hierarchy')
             pending = todo
+        if 'quickSets' in data:
+            nodes = {uid: (path, kind, self._kind(path)[1]) for uid, (path, kind) in records.items()}
+            self.quick_checks = quick.write(self, nodes, data, patch=False)
 
     def _editable(self, path):
         c = self.c
@@ -637,7 +644,7 @@ class _Scene:
         c = self.c
         paths, nodes = self._objects()
         pending = data['nodes']
-        if not pending or len({row['id'] for row in pending}) != len(pending):
+        if (not pending and not data.get('quickSets')) or len({row['id'] for row in pending}) != len(pending):
             raise ValueError('Empty or duplicate Maya patch')
         # Validate all identities before any edit. Renames are deferred to the end.
         for node in pending:
@@ -687,6 +694,9 @@ class _Scene:
                 self._attributes(shape, node, True)
             if 'name' in changes:
                 renames.append((path, node['name']))
+        if 'quickSets' in data:
+            c.currentTime(math.floor(c.playbackOptions(query=True, minTime=True)))
+            self.quick_checks = quick.write(self, nodes, data, patch=True)
         for path, name in sorted(renames, key=lambda pair: pair[0].count('|'), reverse=True):
             if ':' in path.rsplit('|', 1)[-1] or not _safe_name(name, ''):
                 raise ValueError('Invalid Maya rename or namespace / 命名空间或名称不支持')
@@ -756,6 +766,9 @@ def run(job):
                 if expected != {path: kind for path, kind, _ in nodes.values()}:
                     raise RuntimeError('Maya scene did not reopen correctly / Maya 场景重开后节点不符')
                 scene.verify_meshes(nodes)
+                if scene.quick_checks:
+                    cmds.currentTime(math.floor(cmds.playbackOptions(query=True, minTime=True)))
+                    quick.verify(scene, nodes, scene.quick_checks)
                 cmds.file(new=True, force=True, executeScriptNodes=False)
                 if os.path.lexists(target):
                     raise FileExistsError('Destination exists')

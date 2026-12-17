@@ -180,6 +180,15 @@ def _decode(total, part):
     return data
 
 
+def _native_read(bm, name):
+    """Optional read-only BMesh binding. None requests the complete topology stream."""
+    if sys.byteorder == 'little' and 100_000 <= len(bm.verts) <= 1_000_000:
+        read = getattr(bm, '_axm_read_v1', None)
+        if read is not None:
+            return read(name)
+    return None
+
+
 def _bulk_identities(bm, layer, salt, total):
     """Scan all originals in BMesh order. An interpolant here implies a missing ID."""
     from itertools import chain
@@ -188,7 +197,11 @@ def _bulk_identities(bm, layer, salt, total):
     except ImportError:
         return None
 
-    vectors = np.fromiter(chain.from_iterable(v[layer] for v in bm.verts), dtype=np.float32, count=3 * total)
+    raw = _native_read(bm, layer.name)
+    if isinstance(raw, bytes) and len(raw) == 12 * total:
+        vectors = np.frombuffer(raw, dtype=np.float32)
+    else:
+        vectors = np.fromiter(chain.from_iterable(v[layer] for v in bm.verts), dtype=np.float32, count=3 * total)
     x, y, z = vectors[::3], vectors[1::3], vectors[2::3]
     if not np.isfinite(vectors).all() or not ((x >= -2048) & (x <= 2047) & (y >= -2048) & (y <= 2047)).all():
         raise TrackingError('IDENTITY')
@@ -299,9 +312,13 @@ def _check_islands(bm, ids, record):
 
 
 def _topology(bm, ids):
+    return _topology_shape(bm, ids)[0]
+
+
+def _topology_shape(bm, ids):
     canonical = extrusion.signature(bm, ids)
     if canonical:
-        return canonical
+        return canonical, None
     # Stream larger meshes with bounded memory. Be conservative on reordering.
     digest = sha256(pack('<III', len(ids), len(bm.edges), len(bm.faces)))
     if sys.byteorder != 'little':
@@ -309,13 +326,20 @@ def _topology(bm, ids):
     digest.update(ids)
     if sys.byteorder != 'little':
         ids.byteswap()
+    # The native stream is available only after checking every vertex index.
+    # Reuse the manifold check from that same traversal for this capture only.
+    raw = _native_read(bm, None)
+    if (isinstance(raw, bytes) and len(raw) >= 1 + 8 * len(bm.edges) + 16 * len(bm.faces)
+            and len(raw) % 4 == 1 and raw[0] in (0, 1)):
+        digest.update(memoryview(raw)[1:])
+        return digest.hexdigest(), [len(bm.edges), len(bm.faces), bool(raw[0])]
     bm.verts.index_update()
     for edge in bm.edges:
         a, b = edge.verts
         digest.update(pack('<II', a.index, b.index))
     for face in bm.faces:
         digest.update(pack(f'<{1 + len(face.verts)}I', len(face.verts), *(v.index for v in face.verts)))
-    return digest.hexdigest()
+    return digest.hexdigest(), None
 
 
 def _share(bm, candidates):
@@ -331,8 +355,9 @@ def _share(bm, candidates):
             ids, points = _identities(bm, owner, record['total'], original=True)
         except TrackingError:
             continue
-        if _topology(bm, ids) == record['topology']:
-            return owner, ids, points, record['topology'], record.get('witness')
+        topology, shape = _topology_shape(bm, ids)
+        if topology == record['topology']:
+            return owner, ids, points, topology, record.get('witness'), shape
     return None
 
 
@@ -383,8 +408,8 @@ def capture(bm, token, selection, candidates=()):
         record = tracking.capture(bm, token, domain, indices)
         try:
             ids, _ = _identities(bm, token, total, original=True)
-            record['topology'] = _topology(bm, ids)
-            record['shape'] = _shape(bm)
+            record['topology'], shape = _topology_shape(bm, ids)
+            record['shape'] = shape or _shape(bm)
             if extrusion._bounded(bm):
                 record['islands'] = _islands(bm, ids)
             witness = extrusion.capture(bm, ids, token, created)
@@ -406,17 +431,17 @@ def capture(bm, token, selection, candidates=()):
             salt = int(token[:6], 16)
             for i, vert in enumerate(bm.verts):
                 vert[points] = tracking._encode(i ^ salt)
-            topology = _topology(bm, ids)
+            topology, shape = _topology_shape(bm, ids)
             witness = extrusion.capture(bm, ids, owner, created)
         else:
-            owner, ids, points, topology, witness = shared
+            owner, ids, points, topology, witness, shape = shared
         parts = {}
         for domain in _DOMAINS:
             if domain in masks:
                 parts[domain] = (_encode(ids, masks[domain]) if domain == 'POINT' else
                                  _parents(bm, token, domain, masks[domain], points, created))
         record = dict(version=2, domain=next(iter(parts)) if len(parts) == 1 else 'MIXED',
-                      total=total, topology=topology, owner=owner, parts=parts, shape=_shape(bm))
+                      total=total, topology=topology, owner=owner, parts=parts, shape=shape or _shape(bm))
         if witness:
             record['witness'] = witness
         if extrusion._bounded(bm):

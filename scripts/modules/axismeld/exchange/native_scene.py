@@ -10,7 +10,8 @@ import uuid
 
 import bpy
 
-from . import blender_scene, direct
+from .. import quick_sets, set_management, set_origins
+from . import blender_scene, direct, set_bindings
 
 
 @contextmanager
@@ -20,6 +21,9 @@ def _transaction(context):
     timing = (render.fps, render.fps_base, scene.frame_start, scene.frame_end,
               scene.frame_current, scene.frame_subframe)
     selected, active = list(context.selected_objects), context.view_layer.objects.active
+    # Imported objects are removed on failure. Roll back the two existing Scene properties too.
+    previous_sets = [(scene, name, getattr(scene, name)) for name in (quick_sets.SETS, set_origins.OBJECT_LINKS)]
+    known = {key for key in quick_sets._known if key[0] == scene.session_uid}
     groups = ('objects', 'meshes', 'cameras', 'lights', 'actions', 'materials', 'images', 'collections')
     before = {key: set(getattr(bpy.data, key)) for key in groups}
     try:
@@ -28,6 +32,10 @@ def _transaction(context):
         added = [block for key in groups for block in getattr(bpy.data, key) if block not in before[key]]
         if added:
             bpy.data.batch_remove(ids=added)
+        set_management.replace(previous_sets)
+        for key in tuple(quick_sets._known):
+            if key[0] == scene.session_uid and key not in known:
+                quick_sets._known.pop(key, None)
         render.fps, render.fps_base, scene.frame_start, scene.frame_end = timing[:4]
         scene.frame_set(timing[4], subframe=timing[5])
         for obj in selected:
@@ -72,6 +80,9 @@ def load(context, path):
                       frames=[data['start'], data['end']])
         # Record what is actually editable after unit conversion, float storage,
         # name disambiguation, normal quantisation and host-to-host differences.
+        count, warnings = 0, []
+        if source.suffix.lower() in {'.ma', '.mb'}:
+            count, warnings = set_bindings.install(context, data, mapping, common)
         baseline = _capture(context, list(ids), ids, common)
         for node in baseline['nodes']:
             ref = direct.fields(node, baseline['materials'])
@@ -83,7 +94,8 @@ def load(context, path):
         for obj in mapping.values():
             obj.select_set(True)
         context.view_layer.objects.active = next(iter(mapping.values()))
-    return dict(objects=len(mapping), warnings=data.get('warnings', []) + baseline.get('warnings', []))
+    return dict(objects=len(mapping), quick_sets=count,
+                warnings=data.get('warnings', []) + baseline.get('warnings', []) + warnings)
 
 
 def _check_keys(obj, render, binding):
@@ -132,7 +144,7 @@ def _patch(context, objects, destination):
         if not info or info.get('batch') != first['batch']:
             continue
         if (any(info.get(k) != first[k] for k in ('source', 'sha', 'members', 'frames', 'fps'))
-                or info['id'] in bindings):
+                or info.get('quickSetManifest') != first.get('quickSetManifest') or info['id'] in bindings):
             raise ValueError('Duplicated or ambiguous ID / 回写对象有重复或冲突的标识')
         ids[obj] = info['id']
         bindings[info['id']] = info
@@ -160,9 +172,16 @@ def _patch(context, objects, destination):
                 raise ValueError('Match source FPS before animation edits / 动画回写需使用原始帧率')
             node['changes'] = fields
             edits.append(node)
+    count = 0
+    if source.suffix.lower() in {'.ma', '.mb'}:
+        mapping = {key: obj for obj, key in ids.items()}
+        count = set_bindings.capture(context, data, mapping, source=first, selected=selected)
     data['nodes'] = edits
     result = direct.write(destination, data, source=source, sha=first['sha'])
     result['patched'] = len(edits)
+    result['quick_sets'] = count
+    if result.get('copied'):
+        result.setdefault('warnings', []).extend(data.get('warnings', ()))
     return result
 
 
@@ -172,5 +191,11 @@ def save(context, destination, selected, patch):
         raise ValueError('No objects to export / 没有可导出的对象')
     if patch:
         return _patch(context, objects, destination)
-    scene = blender_scene.capture(context, objects, {obj: str(i) for i, obj in enumerate(objects)})
-    return direct.write(destination, scene)
+    ids = {obj: str(i) for i, obj in enumerate(objects)}
+    scene = blender_scene.capture(context, objects, ids)
+    count = 0
+    if destination.suffix.lower() in {'.ma', '.mb'}:
+        count = set_bindings.capture(context, scene, {key: obj for obj, key in ids.items()})
+    result = direct.write(destination, scene)
+    result['quick_sets'] = count
+    return result

@@ -270,11 +270,11 @@ def _map_modes(keymap):
     return frozenset({name}) if name in _VIEW_MODES else frozenset()
 
 
-def _command_modes(command):
+def _command_modes(command, *, pose_space=False):
     if command in MENU_SET_COMMANDS or command in PANEL_DISPLAY_COMMANDS:
         return _VIEW_MODES
     if command == 'hotbox.open':
-        return _MODEL_MODES
+        return _MODEL_MODES.union({'Pose'}) if pose_space else _MODEL_MODES
     targets = command_targets(command)
     return frozenset({'Object Mode', 'Mesh'}) if '3D View' in targets else frozenset(targets)
 
@@ -287,7 +287,10 @@ def addon_conflicts(keyconfig, bindings):
     by_key = {}
     for command, event in binding_events(bindings):
         if event:
-            by_key.setdefault(event['type'], []).append((command, event, _command_modes(command)))
+            # This profile-only check assumes the preset Frames fallback is still intact.
+            pose_space = command == 'hotbox.open' and event == baseline_bindings()[command]
+            modes = _command_modes(command, pose_space=pose_space)
+            by_key.setdefault(event['type'], []).append((command, event, modes))
     for keymap in keyconfig.keymaps:
         modes = _map_modes(keymap)
         if not modes:
@@ -304,6 +307,44 @@ def addon_conflicts(keyconfig, bindings):
                 if not modes.isdisjoint(targets) and overlaps(event, owned):
                     conflicts.append(f'Addon {keymap.name}: {item.idname} overlaps {command}')
     return conflicts
+
+
+def _pose_space_owner(keyconfigs):
+    """Mirror the two native Space hits in wm_axismeld_pose_space, without polling."""
+    def mapping(config, name):
+        return next((km for km in config.keymaps if km.name == name and _map_modes(km)), None)
+
+    def bare(item):
+        return (item.active and item.type == 'SPACE' and item.value == 'PRESS' and not item.any
+                and item.key_modifier == 'NONE' and not item.hyper
+                and not any(getattr(item, mod) for mod in MODIFIERS))
+
+    def original(name, operator, properties):
+        base = mapping(keyconfigs.active, name)
+        live = mapping(keyconfigs.user, name)
+        if not base or not live:
+            return None
+        for item in live.keymap_items:
+            if name == 'AxisMeld Hotbox':
+                # Only the first matching entry is inspected by the WM hotbox gate.
+                if (not item.active or item.type != 'SPACE' or item.value not in {'PRESS', 'ANY'}
+                        or item.key_modifier != 'NONE' or (not item.any and item.hyper == 1)
+                        or not (item.any or all(getattr(item, mod) != 1 for mod in MODIFIERS))):
+                    continue
+            if (item.id > 0 and not item.is_user_defined and not item.is_user_modified
+                    and item.idname == operator and bare(item) and dict(item.properties.items()) == properties):
+                preset = next((k for k in base.keymap_items if k.id == item.id), None)
+                if (preset and preset.idname == operator and bare(preset)
+                        and item.map_type == preset.map_type and item.repeat == preset.repeat
+                        and dict(preset.properties.items()) == properties):
+                    return item.id
+            if name == 'AxisMeld Hotbox':
+                break
+        return None
+
+    if original('Frames', 'screen.animation_play', {}) is not None:
+        return original('AxisMeld Hotbox', 'axismeld.command', {'command': 'hotbox.open'})
+    return None
 
 
 def live_conflicts(keyconfigs):
@@ -326,6 +367,7 @@ def live_conflicts(keyconfigs):
         return []
 
     addon_keys = {key for _, _, key in addons}
+    pose_id = _pose_space_owner(keyconfigs) if user_changes or 'SPACE' in addon_keys else None
     owners = []
     by_key = {}
     for km, modes in maps:
@@ -342,7 +384,8 @@ def live_conflicts(keyconfigs):
             candidates = addons.get((km.name, item.idname, item.type))
             addon = bool(candidates and any(item.compare(raw) for raw in candidates))
             if command:
-                scope = modes.intersection(_command_modes(command))
+                pose_space = (pose_id is not None and km.name == 'AxisMeld Hotbox' and item.id == pose_id)
+                scope = modes.intersection(_command_modes(command, pose_space=pose_space))
                 if scope:
                     owners.append((item, command, scope, changed or addon))
             by_key.setdefault(item.type, []).append((km.name, modes, item, command, changed, addon))

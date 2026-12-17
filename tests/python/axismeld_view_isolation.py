@@ -114,7 +114,7 @@ def recall(token=''):
     assert tags == {o.session_uid: getattr(o, iso.TAGS) for o in C.view_layer.objects}
 
 
-def popup(window, area, shot, token='', *, hotbox=False):
+def popup(window, area, shot, token='', *, hotbox=False, confirm=False):
     region = next(r for r in area.regions if r.type == 'WINDOW')
     x, y = region.x + region.width // 2, region.y + region.height // 2
     window.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
@@ -133,9 +133,13 @@ def popup(window, area, shot, token='', *, hotbox=False):
     yield from settle()
     with C.temp_override(window=window):
         assert bpy.ops.screen.screenshot(filepath=str(ROOT / (shot + '.png'))) == {'FINISHED'}
+    if confirm and token:
+        with override(window, area):
+            iso.edit(bpy.data, C.scene, 'RENAME', token=token, name='Newer edit')
     for value in ('PRESS', 'RELEASE'):
-        window.event_simulate(type='ESC', value=value, x=x, y=y)
+        window.event_simulate(type='RET' if confirm else 'ESC', value=value, x=x, y=y)
         yield from settle(3)
+    yield from settle()
 
 
 def suite():
@@ -290,9 +294,15 @@ def suite():
         assert temporary not in getattr(cube, iso.TAGS)
         recall(body)
         check_members(cube)
+        from bl_ui.space_axismeld_view import _isolation_panel, _isolation_source
+        source = _isolation_source(_isolation_panel(C), body, '外壳组')
+        assert source != 'INVALID'
     with override(window, right):
         check_members(light)
+        assert bpy.ops.axismeld.isolation_recall(token=body, source=source) == {'CANCELLED'}
+        check_members(light)
         toggle()
+    print('ISOLATION_PANEL_PIN_PASS', flush=True)
 
     before = getattr(C.scene, iso.BOOKMARKS)
     yield from popup(window, left, 'hotbox-bookmark', hotbox=True)
@@ -300,6 +310,18 @@ def suite():
         check_members(cube)
         assert before == getattr(C.scene, iso.BOOKMARKS)
         print('HOTBOX_BOOKMARK_CANCEL_PASS', flush=True)
+    yield from popup(window, left, 'confirm-bookmark', hotbox=True, confirm=True)
+    with override(window, left):
+        rows = iso.bookmarks(C.scene)
+        assert len(rows) == 4 and rows[-1][2] == 1
+        pinned = rows[-1][0]
+    yield from popup(window, left, 'concurrent-edit', pinned, confirm=True)
+    with override(window, left):
+        assert iso.bookmarks(C.scene) == [*rows[:-1], (pinned, 'Newer edit', 1)]
+        assert bpy.ops.axismeld.isolation_bookmark(action='DELETE', token=pinned) == {'FINISHED'}
+        assert before == getattr(C.scene, iso.BOOKMARKS)
+        check_members(cube)
+        print('ISOLATION_DIALOG_PIN_PASS', flush=True)
     for language in ('en_US', 'zh_HANS'):
         C.preferences.view.language = language
         C.preferences.view.use_translate_interface = True

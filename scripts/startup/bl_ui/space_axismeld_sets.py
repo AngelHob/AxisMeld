@@ -5,7 +5,7 @@ import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, IntProperty, StringProperty
 from bpy.types import Operator, Panel, PropertyGroup
 
-from axismeld import component_sets, menubar_runtime, quick_sets, set_management, set_membership
+from axismeld import component_sets, menubar_runtime, pose_sets, quick_sets, set_management, set_membership
 from . import space_axismeld_dock as dock, space_axismeld_menubar as bar
 from .space_axismeld_layout import _t
 
@@ -13,7 +13,7 @@ from .space_axismeld_layout import _t
 _PAGE = 'Sets'
 _LIMIT = 6
 _ICONS = {'POINT': 'VERTEXSEL', 'EDGE': 'EDGESEL', 'FACE': 'FACESEL', 'MIXED': 'MESH_DATA',
-          'OBJECT': 'OBJECT_DATA'}
+          'OBJECT': 'OBJECT_DATA', 'BONE': 'BONE_DATA'}
 _snapshots = {}
 
 
@@ -44,6 +44,8 @@ def state(context):
 def page_rows(context, browser):
     if context.mode == 'EDIT_MESH':
         rows = component_sets.menu_rows(context)
+    elif context.mode == 'POSE':
+        rows = pose_sets.rows(context)
     elif context.mode == 'OBJECT':
         rows = ((token, label, 'OBJECT') for token, label, _ in quick_sets.rows(context.scene))
     else:
@@ -55,11 +57,11 @@ def page_rows(context, browser):
 
 
 def _scope(context):
-    owners = component_sets.signature(context) if context.mode == 'EDIT_MESH' else ''
+    owners = bar._set_owners(context)
     return (context.scene.session_uid, context.view_layer.as_pointer(), context.mode, owners)
 
 
-def _inspect(context, browser, token):
+def _read_snapshot(context, token):
     """Take a text-only snapshot. Every write still resolves the live set."""
     entries = []
     scope = _scope(context)
@@ -69,6 +71,8 @@ def _inspect(context, browser, token):
             for kind, indices in domains.items():
                 entries.append((obj.name, kind, len(indices), len(indices) - len(visible.get(kind, ())),
                                 set_management.member_key(obj, kind)))
+    elif context.mode == 'POSE':
+        entries.extend(pose_sets.details(context, token))
     elif context.mode == 'OBJECT':
         selectable = set(context.selectable_objects)
         for obj in quick_sets.members(context.scene, token):
@@ -80,8 +84,13 @@ def _inspect(context, browser, token):
     text = _t(context, f'{total} member' if total == 1 else f'{total} members', f'{total} 个成员')
     if missed:
         text += _t(context, f' · {missed} unavailable', f' · {missed} 个不可用')
+    return text, (scope, token, label, entries)
+
+
+def _inspect(context, browser, token):
+    text, snapshot = _read_snapshot(context, token)
     browser.summary, browser.token, browser.detail_page = text, token, 0
-    _snapshots[browser.name] = (scope, token, label, entries)
+    _snapshots[browser.name] = snapshot
 
 
 def _clear(browser):
@@ -179,13 +188,13 @@ class AXISMELD_OT_set_editor(Operator):
                 browser = state(view)
                 if self.action == 'CLOSE' and browser is not None:
                     _close(view, browser)
-                elif view.mode not in {'OBJECT', 'EDIT_MESH'}:
+                elif view.mode not in {'OBJECT', 'EDIT_MESH', 'POSE'}:
                     return {'CANCELLED'}
                 elif self.action == 'OPEN':
                     _open(view)
                 elif browser is None:
                     return {'CANCELLED'}
-                elif self.owners and self.owners != component_sets.signature(view):
+                elif self.owners and self.owners != bar._set_owners(view):
                     raise set_management.SetError('MISSING')
                 elif self.action == 'INSPECT':
                     _inspect(view, browser, self.token)
@@ -235,7 +244,14 @@ def _checked_row(view, token, member):
         raise set_management.SetError('MISSING')
     first = browser.detail_page * _LIMIT
     current = entries[first:first + _LIMIT]
-    if all(_row_owner(view.scene, item) for item in current):
+    if view.mode == 'POSE':
+        # Keep invalid bone entries inspectable, but never rebind a stale row.
+        if not member or tuple(entries) != pose_sets.details(view, token):
+            raise set_management.SetError('MISSING')
+        for entry in current:
+            if entry[4] == member:
+                return view.object, (entry, label, browser.detail_page, page, browser.query)
+    elif all(_row_owner(view.scene, item) for item in current):
         for entry in current:
             if entry[4] == member:
                 return _row_owner(view.scene, entry), (entry, label, browser.detail_page, page, browser.query)
@@ -254,6 +270,8 @@ class AXISMELD_OT_remove_set_member(Operator):
 
     @classmethod
     def description(cls, context, properties):
+        if context.mode == 'POSE':
+            return _t(context, 'Remove the bone from this set only', '只从此集中移除该骨骼')
         return _t(context, 'Remove this row from this set only. Keep the objects and geometry',
                   '只从此集中移除这一行，保留场景对象与几何体')
 
@@ -270,7 +288,10 @@ class AXISMELD_OT_remove_set_member(Operator):
             with menubar_runtime._override(source):
                 obj, self._row = _checked_row(bpy.context, self.token, self.member)
                 _, kind, total, _, _ = self._row[0]
-                self._plan = set_membership.prepare(bpy.context, self.token, obj, kind)
+                if kind == 'BONE':
+                    self._plan = pose_sets.prepare(bpy.context, self.token, self.member)
+                else:
+                    self._plan = set_membership.prepare(bpy.context, self.token, obj, kind)
                 if self._plan.count != total:
                     raise set_management.SetError('MISSING')
         except _FAILURES as exc:
@@ -284,13 +305,15 @@ class AXISMELD_OT_remove_set_member(Operator):
         name, kind, total, missed, _ = entry
         col = self.layout.column(align=True)
         col.label(text=parent, translate=False, icon='GROUP')
-        col.label(text=name, translate=False, icon='OBJECT_DATA')
-        if kind != 'OBJECT':
+        col.label(text=name, translate=False, icon='BONE_DATA' if kind == 'BONE' else 'OBJECT_DATA')
+        if kind in _DOMAINS:
             col.label(text=f'{_t(context, *_DOMAINS[kind])} × {total}', translate=False, icon=_ICONS[kind])
         if missed:
             col.label(text=_t(context, f'Includes {missed} unavailable', f'包含 {missed} 个不可用成员'),
                       translate=False, icon='HIDE_ON')
-        col.label(text=_t(context, 'Keeps the objects and geometry', '保留场景对象与几何体'), translate=False)
+        message = (('Keeps the bone and animation', '保留骨骼与动画') if kind == 'BONE' else
+                   ('Keeps the objects and geometry', '保留场景对象与几何体'))
+        col.label(text=_t(context, *message), translate=False)
 
     def execute(self, context):
         plan = getattr(self, '_plan', None)
@@ -304,7 +327,10 @@ class AXISMELD_OT_remove_set_member(Operator):
                 _, row = _checked_row(view, self.token, self.member)
                 if row != self._row:
                     raise set_management.SetError('MISSING')
-                result = set_membership.apply(view, plan)
+                if view.mode == 'POSE':
+                    result = pose_sets.apply(view, self.token, self.member, plan)
+                else:
+                    result = set_membership.apply(view, plan)
                 try:
                     changed(view, 'REMOVE', self.token, result.token)
                     browser = state(view)
@@ -328,10 +354,10 @@ def _button(row, source, action, icon, *, token='', owners='', text='', **kwargs
     op.source, op.action, op.token, op.owners = source, action, token, owners
 
 
-def _target(row, source, owners, token, action, icon, text='', member=''):
+def _target(row, mode, source, owners, token, action, icon, text='', member=''):
     item = row.row(align=True)
     item.operator_context = 'EXEC_DEFAULT' if action in {'ADD', 'REMOVE', 'SELECT'} else 'INVOKE_DEFAULT'
-    op = bar._set_operator(item, owners, text=text, icon=icon, translate=False)
+    op = bar._set_operator(item, owners, pose=mode == 'POSE', text=text, icon=icon, translate=False)
     op.action, op.token, op.source, op.member = action, token, source, member
 
 
@@ -352,12 +378,14 @@ def _pages(layout, source, page, count, *, prefix=''):
 
 def _draw(layout, context, browser, source):
     owners = _scope(context)[3]
+    mode = context.mode
+    writable = pose_sets.writable(context) if mode == 'POSE' else quick_sets.writable(context.scene)
     col = layout.column(align=True)
     row = col.row(align=True)
     row.prop(browser, 'query', text='', icon='VIEWZOOM', placeholder=_t(context, 'Filter sets', '筛选选择集'))
     new = row.row(align=True)
-    new.enabled = quick_sets.writable(context.scene)
-    _target(new, source, owners, '', 'CREATE', 'ADD')
+    new.enabled = writable
+    _target(new, mode, source, owners, '', 'CREATE', 'ADD')
     rows, count, page = page_rows(context, browser)
     if not count:
         col.label(text=(_t(context, 'No matching sets', '没有匹配的选择集') if browser.query.strip() else
@@ -369,10 +397,10 @@ def _draw(layout, context, browser, source):
         row = col.row(align=True)
         _button(row, source, 'INSPECT', _ICONS[kind], text=label, token=token, owners=owners,
                 depress=bool(snapshot and token == browser.token))
-        _target(row, source, owners, token, 'SELECT', 'RESTRICT_SELECT_OFF')
+        _target(row, mode, source, owners, token, 'SELECT', 'RESTRICT_SELECT_OFF')
         manage = row.row(align=True)
-        manage.enabled = quick_sets.writable(context.scene)
-        _target(manage, source, owners, token, 'RENAME', 'PREFERENCES')
+        manage.enabled = writable
+        _target(manage, mode, source, owners, token, 'RENAME', 'PREFERENCES')
     _pages(col, source, page, count)
     if not snapshot:
         return
@@ -385,34 +413,40 @@ def _draw(layout, context, browser, source):
     _button(title, source, 'INSPECT', 'FILE_REFRESH', token=token, owners=owners)
     first = browser.detail_page * _LIMIT
     entries_on_page = entries[first:first + _LIMIT]
-    if not all(_row_owner(context.scene, item) for item in entries_on_page):
+    if mode == 'POSE':
+        live = pose_sets.details(context, token)
+        current = tuple(entries) == live
+    else:
+        current = all(_row_owner(context.scene, item) for item in entries_on_page)
+    if not current:
         box.label(text=_t(context, 'Refresh members', '请刷新成员列表'), translate=False, icon='INFO')
         return
     box.label(text=browser.summary, translate=False)
     controls = box.row(align=True)
-    controls.enabled = quick_sets.writable(context.scene)
-    _target(controls, source, owners, token, 'ADD', 'ADD', _t(context, 'Add', '添加'))
-    _target(controls, source, owners, token, 'REMOVE', 'REMOVE', _t(context, 'Remove', '移除'))
+    editable = writable and (mode != 'POSE' or pose_sets.editable(context, token))
+    controls.enabled = editable
+    _target(controls, mode, source, owners, token, 'ADD', 'ADD', _t(context, 'Add', '添加'))
+    _target(controls, mode, source, owners, token, 'REMOVE', 'REMOVE', _t(context, 'Remove', '移除'))
     col = box.column(align=True)
     prior = None
     for name, kind, total, missed, key in entries_on_page:
-        if kind != 'OBJECT' and name != prior:
+        if kind in _DOMAINS and name != prior:
             col.label(text=name, icon='OBJECT_DATA', translate=False)
             prior = name
         row = col.row(align=True)
-        text = name if kind == 'OBJECT' else _t(context, *_DOMAINS[kind])
+        text = _t(context, *_DOMAINS[kind]) if kind in _DOMAINS else name
         row.label(text=text, icon=_ICONS[kind], translate=False)
-        if kind != 'OBJECT' or missed:
+        if kind in _DOMAINS or missed:
             end = row.row(align=True)
             end.alignment = 'RIGHT'
             count = (str(total) if not missed else
-                     ('' if kind == 'OBJECT' else f'{total - missed}/{total}'))
+                     (f'{total - missed}/{total}' if kind in _DOMAINS else ''))
             end.label(text=count, icon='HIDE_ON' if missed else 'NONE', translate=False)
         pick = row.row(align=True)
-        pick.enabled = total > missed
-        _target(pick, source, owners, token, 'SELECT', 'RESTRICT_SELECT_OFF', member=key)
+        pick.enabled = total > missed and bool(key)
+        _target(pick, mode, source, owners, token, 'SELECT', 'RESTRICT_SELECT_OFF', member=key)
         remove = row.row(align=True)
-        remove.enabled = len(entries) > 1 and quick_sets.writable(context.scene)
+        remove.enabled = len(entries) > 1 and editable and bool(key)
         remove.operator_context = 'INVOKE_DEFAULT'
         op = remove.operator('axismeld.remove_set_member', text='', icon='X')
         op.source, op.token, op.member = source, token, key
@@ -436,8 +470,8 @@ class VIEW3D_PT_axismeld_sets(Panel):
         title = layout.row(align=True)
         title.label(text=_t(context, 'Quick Select Sets', '快速选择集'), translate=False)
         _button(title, source, 'CLOSE', 'X')
-        if context.mode not in {'OBJECT', 'EDIT_MESH'}:
-            layout.label(text=_t(context, 'Use Object or Mesh Edit Mode', '请切换到对象或网格编辑模式'), translate=False)
+        if context.mode not in {'OBJECT', 'EDIT_MESH', 'POSE'}:
+            layout.label(text=_t(context, 'Use Object, Pose or Mesh Edit Mode', '请切换到对象、姿态或网格编辑模式'), translate=False)
             return
         try:
             _draw(layout, context, state(context), source)
@@ -450,6 +484,7 @@ class VIEW3D_PT_axismeld_sets(Panel):
 def _invalidate(*_args):
     _snapshots.clear()
     set_membership.invalidate()
+    pose_sets.invalidate()
 
 
 @bpy.app.handlers.persistent

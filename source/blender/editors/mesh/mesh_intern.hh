@@ -13,6 +13,7 @@
 #include <cstdarg>
 
 #include "BLI_array.hh"
+#include "BLI_function_ref.hh"
 #include "BLI_math_vector_types.hh"
 #include "BLI_span.hh"
 #include "BLI_sys_types.hh"
@@ -298,6 +299,8 @@ void MESH_OT_edge_collapse(wmOperatorType *ot);
 void MESH_OT_faces_shade_smooth(wmOperatorType *ot);
 void MESH_OT_faces_shade_flat(wmOperatorType *ot);
 namespace ed::mesh {
+bool axismeld_merge_center(Object &object, BMesh &bm, FunctionRef<bool()> merge);
+
 void MESH_OT_set_sharpness_by_angle(wmOperatorType *ot);
 }
 void MESH_OT_split(wmOperatorType *ot);

@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+from unittest.mock import patch
 
 
 def digest(path):
@@ -25,11 +26,13 @@ def read(path):
 
 
 def launch():
-    from axismeld_test_environment import isolated_environment
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--blender', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--fixtures', type=Path, default=Path(__file__).resolve().parent)
     args = parser.parse_args()
+    sys.path.insert(0, str(args.fixtures.resolve(strict=True)))
+    from axismeld_test_environment import isolated_environment
     binary = args.blender.resolve(strict=True)
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=False)
@@ -68,8 +71,9 @@ if 'bpy' not in sys.modules:
 
 import bmesh
 import bpy
-from axismeld import (component_cleanup, component_evidence, component_extrusion, component_local, component_sets,
-                      component_tracking, menubar_runtime, set_management)
+from axismeld import (component_cleanup, component_collapse, component_evidence, component_extrusion,
+                      component_local, component_merge, component_sets, component_tracking, menubar_runtime,
+                      set_management)
 from bl_ui import space_axismeld_menubar
 
 C = bpy.context
@@ -79,8 +83,9 @@ STAGE = sys.argv[-1]
 assert __debug__ and bpy.app.background and not bpy.app.online_access and not bpy.data.filepath
 assert Path(bpy.utils.user_resource('CONFIG')).resolve().is_relative_to(WORK)
 C.preferences.use_preferences_save = False
-MODULES = (component_cleanup, component_evidence, component_extrusion, component_local, component_sets,
-           component_tracking, menubar_runtime, set_management, space_axismeld_menubar)
+MODULES = (component_cleanup, component_collapse, component_evidence, component_extrusion, component_local,
+           component_merge, component_sets, component_tracking, menubar_runtime, set_management,
+           space_axismeld_menubar)
 INFO = dict(modules={m.__name__: digest(Path(m.__file__)) for m in MODULES})
 DOMAINS = ('POINT', 'EDGE', 'FACE')
 START = time.perf_counter()
@@ -465,8 +470,9 @@ def reference():
 
 def flags():
     bm = mesh()
-    return (tuple(C.tool_settings.mesh_select_mode), [e.index for e in bm.select_history],
-            *(tuple(e.select for e in seq) for seq in (bm.verts, bm.edges, bm.faces)))
+    return (tuple(C.tool_settings.mesh_select_mode), [(type(e).__name__, e.index) for e in bm.select_history],
+            bm.faces.active.index if bm.faces.active else None,
+            *(tuple((e.select, e.hide) for e in seq) for seq in (bm.verts, bm.edges, bm.faces)))
 
 
 def cut_trial(case):
@@ -523,18 +529,202 @@ def cut_trial(case):
     return summary
 
 
+def _ordered(domain, coordinates):
+    # Keep face winding. A different starting loop is harmless.
+    points = tuple(coordinates)
+    if domain != 'FACE':
+        return tuple(sorted(points))
+    start = points.index(min(points))
+    return points[start:] + points[:start]
+
+
+def _boundary(domain, item):
+    verts = (item,) if domain == 'POINT' else item.verts
+    return _ordered(domain, (tuple(v.co) for v in verts))
+
+
+def _project_merge(ordered):
+    # Only the unmarked mesh is open. The asset has exact integer coordinates in this patch.
+    endpoints = {(12, 5, 1), (13, 5, 1)}
+    sequence = [tuple(v.co) for v in mesh().verts if tuple(v.co) in endpoints]
+    assert sequence == [(12, 5, 1), (13, 5, 1)]
+    answers = {}
+    for name, domain, corners in groups():
+        item, = [e for e in elements(domain) if key(e) == corners]
+        original = _boundary(domain, item)
+        projected = []
+        for point in original:
+            current = (12.5, 5, 1) if point in endpoints else point
+            if not projected or projected[-1] != current:
+                projected.append(current)
+        if len(projected) > 1 and projected[0] == projected[-1]:
+            projected.pop()
+        lost_point = domain == 'POINT' and original[0] in endpoints and not (ordered and original[0] == sequence[0])
+        if lost_point or (domain == 'EDGE' and len(projected) == 1):
+            projected = []
+        assert domain != 'FACE' or len(projected) in (3, 4)
+        assert len(projected) == len(set(projected))
+        answers[name] = (original, _ordered(domain, projected))
+    return answers
+
+
+def _check_unmarked(answers):
+    for domain in DOMAINS:
+        boundaries = [_boundary(domain, elem) for elem in elements(domain)]
+        for name, kind, _ in groups():
+            if kind == domain:
+                original, projected = answers[name]
+                if original != projected:
+                    assert original not in boundaries, name
+                if projected:
+                    assert boundaries.count(projected) == 1, name
+
+
+def center_evidence():
+    """Compute the independent ordered check before MESH_OT_merge mutates the edit mesh."""
+    obj = C.edit_object
+    before = obj.axismeld_component_sets
+    assert before.startswith('AMCS1:')
+    bm = mesh()
+    ends = [v for v in bm.verts if tuple(v.co) in ((12, 5, 1), (13, 5, 1))]
+    assert [tuple(v.co) for v in ends] == [(12, 5, 1), (13, 5, 1)]
+    expected = {}
+    for token, label, _, _, record in json.loads(before[6:]):
+        assert 'mergeCenter' not in record
+        if label not in {'POINT-12-5', 'POINT-13-5'}:
+            continue
+        assert record['shape'][:2] == [len(bm.edges), len(bm.faces)]
+        owner = record.get('owner', token)
+        layer = bm.verts.layers.float_vector['.axm_' + owner + '_p']
+        codes = []
+        for v in ends:
+            x, y, z = v[layer]
+            assert x.is_integer() and y.is_integer() and z == x * x + y * y + 1
+            codes.append((int(x) + 2048) | ((int(y) + 2048) << 12))
+        assert codes[0] != codes[1]
+        fields = ('AMMC1', token, owner, record['total'], record['topology'], record['digest'], *codes)
+        checksum = hashlib.md5('/'.join(map(str, fields)).encode('ascii'), usedforsecurity=False).hexdigest()
+        expected[label] = ['AMMC1', *codes, checksum]
+    assert len(expected) == 2
+    return before, expected
+
+
+def check_directory(before, expected, *, ordered):
+    """Only the legacy replay restores the original, directionless directory."""
+    obj = C.edit_object
+    raw = obj.axismeld_component_sets
+    assert raw.startswith('AMCS1:')
+    data = json.loads(raw[6:])
+    additions = {}
+    for _, label, _, _, record in data:
+        if 'mergeCenter' in record:
+            additions[label] = record.pop('mergeCenter')
+    assert data == json.loads(before[6:])
+    if ordered:
+        for label, value in expected.items():
+            assert additions.get(label) == value, (label, additions.get(label), value)
+    else:
+        obj.axismeld_component_sets = before
+        assert obj.axismeld_component_sets == before
+    return additions
+
+
+def product_merge(*, ordered):
+    # Fresh files, no resolver patch. This is separate from the legacy geometric oracle.
+    load(CONTROL)
+    mode('EDIT')
+    answers = _project_merge(ordered)
+    apply('merge')
+    _check_unmarked(answers)
+    assert bpy.ops.mesh.select_all(action='DESELECT') == {'FINISHED'}
+    mode('OBJECT')
+    control = asset()
+    load(MARKED)
+    mode('EDIT')
+    directory, proof = center_evidence()
+    apply('merge')
+    additions = check_directory(directory, proof, ordered=ordered)
+    current_directory = C.edit_object.axismeld_component_sets
+    lookup = tokens()
+    assert set(lookup) == set(answers)
+    rows = {}
+    for name, domain, _ in groups():
+        original, projected = answers[name]
+        pick('POINT', target('POINT', 18, 6))
+        before = flags()
+        status = act('SELECT', lookup[name])
+        if projected:
+            assert status == {'FINISHED'}, name
+            assert_selection(domain, [tuple(sorted(projected))])
+            actual = [_boundary(domain, elem) for elem in elements(domain) if elem.select]
+            assert actual == [projected], (name, actual, projected)
+            result = 'unchanged' if original == projected else 'inherited'
+        else:
+            assert status == {'CANCELLED'} and flags() == before, name
+            actual = None
+            result = 'rejected'
+        rows[name] = dict(original=original, projected=projected, actual=actual, result=result)
+    assert bpy.ops.mesh.select_all(action='DESELECT') == {'FINISHED'}
+    mode('OBJECT')
+    marked = asset()
+    assert C.active_object.axismeld_component_sets == current_directory
+    changes = diff(control, marked)
+    inherited = {k for k, row in rows.items() if row['result'] == 'inherited'}
+    rejected = {k for k, row in rows.items() if row['result'] == 'rejected'}
+    unchanged = sum(row['result'] == 'unchanged' for row in rows.values())
+    summary = dict(unchanged=unchanged, inherited=len(inherited), rejected=len(rejected), changes=changes)
+    file = 'merge-product.json' if ordered else 'merge-legacy.json'
+    write(WORK / file, dict(**summary, results=rows, control=control, marked=marked,
+                            ordered=ordered, observedBeforeReplay=additions))
+    assert not changes and unchanged == 25, summary
+    edge_faces = {'EDGE-11-5', 'EDGE-13-5'} | {f'FACE-{x}-{y}' for x in (11, 12, 13) for y in (4, 5)}
+    if ordered:
+        assert rejected == {'POINT-13-5', 'EDGE-12-5'}
+        assert inherited == edge_faces | {'POINT-12-5'}
+        assert rows['POINT-12-5']['actual'] == [((12.5, 5, 1),)]
+    else:
+        assert rejected == {'POINT-12-5', 'POINT-13-5', 'EDGE-12-5'}
+        assert inherited == edge_faces
+    assert {k for k in inherited if len(rows[k]['projected']) == 3} == {'FACE-12-4', 'FACE-12-5'}
+    strict = read(WORK / 'merge.json')
+    assert strict['control'] == control and strict['marked'] == marked
+    assert strict['results'] == {name: ('rejected' if name in inherited | rejected else 'exact') for name in rows}
+    print('PRODUCT_MERGE' if ordered else 'LEGACY_MERGE', summary, flush=True)
+    return summary
+
+
 def cuts():
     results = {}
+    resolve = component_merge.resolve
+    strict_tokens = set()
+
+    def strict(bm, token, record, *, inherit=False):
+        strict_tokens.add(token)
+        return resolve(bm, token, record, inherit=False)
+
     for case in ('loop1', 'loop3', 'connect', 'multi', 'bisect', 'bevel', 'bevel_far', 'merge', 'merge_far'):
-        results[case] = cut_trial(case)
+        if case == 'merge':
+            # Preserve the historical geometry-only baseline in this replay alone.
+            with patch.object(component_merge, 'resolve', strict):
+                results[case] = cut_trial(case)
+            assert len(strict_tokens) == 36 and component_merge.resolve is resolve
+        else:
+            results[case] = cut_trial(case)
         write(WORK / 'cuts.json', results)
     INFO['cuts'] = results
     assert all(not r['incorrect'] and not r['changes'] for r in results.values()), results
-    # The reference has 36 sets. No proof exists for 11 members of the
-    # central merge whose original geometry has disappeared.
+    # Eleven originals no longer have their original extent or area.
     for case, result in results.items():
         assert result['exact'] == (25 if case == 'merge' else 36), (case, result)
         assert result['rejected'] == (11 if case == 'merge' else 0), (case, result)
 
+    INFO['geometryBaseline'] = dict(exact=sum(r['exact'] for r in results.values()),
+                                    rejected=sum(r['rejected'] for r in results.values()))
+    assert INFO['geometryBaseline'] == dict(exact=313, rejected=11)
+    assert component_merge.resolve is resolve
+    INFO['legacyMerge'] = product_merge(ordered=False)
+    INFO['productMerge'] = product_merge(ordered=True)
 
-run()
+
+if __name__ == '__main__':
+    run()

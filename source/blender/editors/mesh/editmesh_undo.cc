@@ -46,6 +46,7 @@
 
 #include "DEG_depsgraph.hh"
 
+#include "ED_axismeld_sets.hh"
 #include "ED_mesh.hh"
 #include "ED_object.hh"
 #include "ED_undo.hh"
@@ -1148,31 +1149,89 @@ struct MeshUndoStep_Elem {
   UndoRefID_Object obedit_ref;
   UndoMesh data;
   IDProperty *component_sets;
+  IDProperty *merge_proof;
 };
 
-/* AxisMeld stores membership on the edit mesh but its directory on each object, including
- * linked duplicates. Edit-mode undo does not snapshot Object properties with the BMesh. */
-static IDProperty *component_sets_property(ID &id)
+/* The BMesh handles the actual attributes. Capture only the two private string fields
+ * which live outside it. Never erase an unrelated or unrecognized system property. */
+namespace set_data = ed::mesh::set_data;
+
+static Vector<Object *> edited_meshes(bContext *C)
 {
-  return IDP_GetPropertyFromGroup_null(IDP_ID_system_properties_get(&id),
-                                       "axismeld_component_sets");
+  const Object *active = CTX_data_edit_object(C);
+  if (!active || active->type != OB_MESH) {
+    return {};
+  }
+  return ED_undo_editmode_objects_from_view_layer(
+      *CTX_data_main(C), CTX_data_scene(C), CTX_data_view_layer(C));
 }
 
-static bool is_component_sets_property(const IDProperty *prop)
+set_data::ActiveAttributes::ActiveAttributes(bContext *C)
 {
-  return prop && prop->type == IDP_STRING && prop->subtype == IDP_STRING_SUB_UTF8 &&
-         StringRef(IDP_string_get(prop)).startswith("AMCS1:");
+  for (Object *ob : edited_meshes(C)) {
+    if (!directory.matches(directory.get(ob->id))) {
+      continue;
+    }
+    Mesh &mesh = *id_cast<Mesh *>(ob->data);
+    if (!mesh.runtime->edit_mesh) {
+      continue;
+    }
+    AttributeOwner owner = AttributeOwner::from_id(&mesh.id);
+    if (const auto name = BKE_attributes_active_name_get(owner)) {
+      names.add(mesh.id.session_uid, std::string(*name));
+    }
+    else if (mesh.attributes_active_index == -1) {
+      names.add(mesh.id.session_uid, "");
+    }
+  }
 }
 
-static bool component_sets_changed(const IDProperty *current, const IDProperty *snapshot)
+void set_data::ActiveAttributes::restore(bContext *C) const
 {
-  if (current && !is_component_sets_property(current)) {
+  if (names.is_empty()) {
+    return;
+  }
+  for (Object *ob : edited_meshes(C)) {
+    Mesh &mesh = *id_cast<Mesh *>(ob->data);
+    const std::string *name = names.lookup_ptr(mesh.id.session_uid);
+    if (!name || !mesh.runtime->edit_mesh) {
+      continue;
+    }
+    AttributeOwner owner = AttributeOwner::from_id(&mesh.id);
+    if (name->empty()) {
+      BKE_attributes_active_clear(owner);
+      continue;
+    }
+    const int index = BKE_attribute_to_index(
+        owner, *name, ATTR_DOMAIN_MASK_ALL, CD_MASK_PROP_ALL);
+    if (index != -1) {
+      mesh.attributes_active_index = index;
+    }
+  }
+}
+
+static bool set_field_changed(const IDProperty *current,
+                              const IDProperty *snapshot,
+                              const bool recognized)
+{
+  if (current && !recognized) {
     return false;
   }
   if (!current || !snapshot) {
     return current != snapshot;
   }
-  return !STREQ(IDP_string_get(current), IDP_string_get(snapshot));
+  return current->len != snapshot->len ||
+         std::memcmp(IDP_string_get(current), IDP_string_get(snapshot), current->len) != 0;
+}
+
+static void restore_set_field(ID &id, IDProperty *current, const IDProperty *snapshot)
+{
+  if (snapshot) {
+    IDP_ReplaceInGroup(IDP_ID_system_properties_ensure(&id), IDP_CopyProperty(snapshot));
+  }
+  else {
+    IDP_FreeFromGroup(IDP_ID_system_properties_get(&id), current);
+  }
 }
 
 /**
@@ -1235,13 +1294,17 @@ static bool mesh_undosys_step_encode(bContext *C, Main *bmain, UndoStep *us_p)
     MeshUndoStep_Elem *elem = &us->elems[i];
 
     elem->obedit_ref.ptr = obedit;
-    if (const IDProperty *prop = component_sets_property(obedit->id);
-        is_component_sets_property(prop))
+    if (const IDProperty *prop = set_data::directory.get(obedit->id);
+        set_data::directory.matches(prop))
     {
       elem->component_sets = IDP_CopyProperty(prop);
       us->step.data_size += sizeof(IDProperty) + prop->len;
     }
     Mesh *mesh = id_cast<Mesh *>(elem->obedit_ref.ptr->data);
+    if (const IDProperty *prop = set_data::order.get(mesh->id); set_data::order_matches(prop)) {
+      elem->merge_proof = IDP_CopyProperty(prop);
+      us->step.data_size += sizeof(IDProperty) + prop->len;
+    }
     BMEditMesh *em = mesh->runtime->edit_mesh.get();
     undomesh_from_editmesh(&elem->data,
                            em,
@@ -1298,8 +1361,9 @@ static void mesh_undosys_step_decode(
     /* The active index belongs to Mesh, but hidden set layers change the BMesh layer
      * order. Keep the live name across a directory change, including the first/last set.
      * Copy it before the old BMesh is freed. Leave unrelated undo steps alone. */
-    IDProperty *current = component_sets_property(obedit->id);
-    const bool sets_changed = component_sets_changed(current, elem->component_sets);
+    IDProperty *current = set_data::directory.get(obedit->id);
+    const bool sets_changed = set_field_changed(
+        current, elem->component_sets, set_data::directory.matches(current));
     std::string active_name;
     if (sets_changed) {
       AttributeOwner owner = AttributeOwner::from_id(&mesh->id);
@@ -1310,14 +1374,12 @@ static void mesh_undosys_step_decode(
         &elem->data, em, &mesh->vertex_group_names, &mesh->vertex_group_active_index);
 
     obedit->shapenr = em->bm->shapenr;
+    IDProperty *proof = set_data::order.get(mesh->id);
+    if (set_field_changed(proof, elem->merge_proof, set_data::order_matches(proof))) {
+      restore_set_field(mesh->id, proof, elem->merge_proof);
+    }
     if (sets_changed) {
-      if (elem->component_sets) {
-        IDP_ReplaceInGroup(IDP_ID_system_properties_ensure(&obedit->id),
-                           IDP_CopyProperty(elem->component_sets));
-      }
-      else {
-        IDP_FreeFromGroup(IDP_ID_system_properties_get(&obedit->id), current);
-      }
+      restore_set_field(obedit->id, current, elem->component_sets);
       if (!active_name.empty()) {
         AttributeOwner owner = AttributeOwner::from_id(&mesh->id);
         const int index = BKE_attribute_to_index(
@@ -1374,6 +1436,9 @@ static void mesh_undosys_step_free(UndoStep *us_p)
     undomesh_free_data(&elem->data);
     if (elem->component_sets) {
       IDP_FreeProperty(elem->component_sets);
+    }
+    if (elem->merge_proof) {
+      IDP_FreeProperty(elem->merge_proof);
     }
   }
   MEM_delete(us->elems);

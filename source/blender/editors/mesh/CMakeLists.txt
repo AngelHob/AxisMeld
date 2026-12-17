@@ -19,6 +19,7 @@ set(SRC
   editmesh_add_gizmo.cc
   editmesh_attribute.cc
   editmesh_automerge.cc
+  editmesh_axismeld_merge.cc
   editmesh_bevel.cc
   editmesh_bisect.cc
   editmesh_circularize.cc

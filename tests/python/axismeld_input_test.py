@@ -13,7 +13,7 @@ from axismeld.commands import baseline_bindings, COMMANDS
 from axismeld.profiles import resolve_profiles, load_profiles
 from axismeld.keymap import generate_keymaps
 from axismeld.keymap import validate_global_bindings
-from axismeld.keymap import addon_conflicts
+from axismeld.keymap import addon_conflicts, live_conflicts
 from axismeld.modeling_registry import SPECS as MODELING_SPECS
 
 
@@ -399,6 +399,18 @@ class AddonConflictTest(unittest.TestCase):
         return SimpleNamespace(keymaps=[SimpleNamespace(name=name, is_modal=False,
                                                        keymap_items=[item])])
 
+    def test_pose_space_only_for_original_hotbox_profile(self):
+        bindings = baseline_bindings()
+        for name in ('Pose', '3D View Tool: Pose, Breakdowner'):
+            addon = self.addon(name, {'type': 'SPACE'})
+            self.assertEqual(addon_conflicts(addon, bindings),
+                             [f'Addon {name}: addon.example overlaps hotbox.open'])
+            for key in (None, {'type': 'F20', 'value': 'PRESS'}):
+                changed = {**bindings, 'hotbox.open': key}
+                self.assertFalse(addon_conflicts(addon, changed))
+                self.assertFalse(addon_conflicts(self.addon(name, {'type': 'F20'}), changed))
+        self.assertFalse(addon_conflicts(self.addon('Armature', {'type': 'SPACE'}), bindings))
+
     def test_component_conversion_does_not_conflict_in_object_mode(self):
         event = {'type': 'F9', 'ctrl': True}
         self.assertEqual(addon_conflicts(self.addon('Object Mode', event), baseline_bindings()), [])
@@ -424,6 +436,91 @@ class AddonConflictTest(unittest.TestCase):
         bindings = dict(baseline_bindings(), **{'edit.redo': {'type': 'F20', 'value': 'PRESS'}})
         self.assertEqual(addon_conflicts(addon, bindings), [])
         self.assertEqual(addon, before)
+
+
+class PoseSpaceDiagnosticsTest(unittest.TestCase):
+    class Props(SimpleNamespace):
+        def items(self):
+            return vars(self).items()
+
+    class Key(SimpleNamespace):
+        def compare(self, other):
+            return self.type == other.type and self.value == other.value and self.ctrl == other.ctrl
+
+        def to_string(self):
+            return self.type
+
+    def setUp(self):
+        def item(number, operator, **properties):
+            return self.Key(id=number, idname=operator, properties=self.Props(**properties),
+                            type='SPACE', value='PRESS', map_type='KEYBOARD', key_modifier='NONE',
+                            any=False, ctrl=False, alt=False, shift=False, oskey=False, hyper=False,
+                            active=True, repeat=False, is_user_defined=False, is_user_modified=False)
+
+        def mapping(name, entry):
+            return SimpleNamespace(name=name, keymap_items=[entry], is_modal=False,
+                                   space_type='VIEW_3D' if name == 'AxisMeld Hotbox' else 'EMPTY',
+                                   region_type='WINDOW', is_user_modified=False)
+
+        self.play = item(17, 'screen.animation_play')
+        self.hotbox = item(6, 'axismeld.command', command='hotbox.open')
+        self.peer = item(42, 'wm.search_menu')
+        self.frames = mapping('Frames', self.play)
+        self.hotkeys = mapping('AxisMeld Hotbox', self.hotbox)
+        self.pose = mapping('Pose', self.peer)
+        self.configs = SimpleNamespace(
+            active=SimpleNamespace(name='AxisMeld_Maya_2026', keymaps=copy.deepcopy([self.frames, self.hotkeys])),
+            user=SimpleNamespace(keymaps=[self.frames, self.hotkeys, self.pose]),
+            addon=SimpleNamespace(keymaps=[copy.deepcopy(self.pose)]))
+
+    def conflicts(self):
+        return [row for row in live_conflicts(self.configs) if row[2] == 'Pose']
+
+    def test_live_pose_plugin_and_user_priority(self):
+        original = copy.deepcopy(self.configs)
+        for _ in range(2):
+            self.assertEqual(self.conflicts(), [('SPACE', 'hotbox.open', 'Pose', 'wm.search_menu', True, False)])
+        self.assertEqual(self.configs, original)
+        self.configs.addon.keymaps.clear()
+        self.assertEqual(self.conflicts(), [])
+        self.pose.is_user_modified = self.peer.is_user_defined = True
+        self.assertEqual(self.conflicts(), [('SPACE', 'hotbox.open', 'Pose', 'wm.search_menu', False, False)])
+        self.peer.active = False
+        self.assertEqual(self.conflicts(), [])
+
+    def test_modified_or_missing_native_route(self):
+        for index in (0, 1):
+            for side in ('active', 'user'):
+                for field, value in (('id', 93), ('active', False), ('value', 'ANY'),
+                                     ('ctrl', True), ('hyper', True), ('any', True),
+                                     ('key_modifier', 'A'), ('repeat', True), ('type', 'F20')):
+                    with self.subTest(index=index, side=side, field=field):
+                        configs = copy.deepcopy(self.configs)
+                        setattr(getattr(configs, side).keymaps[index].keymap_items[0], field, value)
+                        self.assertFalse([row for row in live_conflicts(configs) if row[2] == 'Pose'])
+            configs = copy.deepcopy(self.configs)
+            configs.active.keymaps.pop(index)
+            self.assertFalse(live_conflicts(configs))
+        self.play.is_user_modified = True
+        self.assertFalse(self.conflicts())
+        self.play.is_user_modified = False
+        self.hotbox.type = self.peer.type = self.configs.addon.keymaps[0].keymap_items[0].type = 'F20'
+        self.assertFalse(self.conflicts())
+
+    def test_nested_playback_properties_and_earlier_hotbox_match(self):
+        for attr in ('reverse', 'sync'):
+            for value in (True, False):
+                setattr(self.play.properties, attr, value)
+                self.assertFalse(self.conflicts())
+                delattr(self.play.properties, attr)
+                self.assertTrue(self.conflicts())
+        other = copy.deepcopy(self.peer)
+        self.hotkeys.keymap_items.insert(0, other)
+        self.assertFalse(self.conflicts())
+        other.ctrl = True
+        self.assertTrue(self.conflicts())
+        self.frames.region_type = 'HEADER'
+        self.assertFalse(self.conflicts())
 
 
 if __name__ == '__main__':

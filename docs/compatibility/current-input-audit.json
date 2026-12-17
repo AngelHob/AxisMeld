@@ -6066,7 +6066,7 @@
       ],
       "reference_comparison": "same_event_definition",
       "interaction": "Tap toggles quad; hold opens main menu; center mouse dispatches Views; Space/owned release/cancel: G/MT groups.",
-      "difference": "Hold opens the main hotbox with configurable center mouse menus (Views by default); tap toggles single/quad view.",
+      "difference": "Hold for the hotbox and configurable center menus (Views by default). Tap for single or quad view. In Pose Mode, use the default Space key to play or stop animation.",
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     },
     {

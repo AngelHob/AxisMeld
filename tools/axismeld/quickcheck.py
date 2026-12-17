@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Run the standalone onboarding checks without a Blender installation."""
 
+import argparse
 from pathlib import Path
 import subprocess
 import sys
@@ -23,16 +24,21 @@ CHECKS = (
     ("tests/python/axismeld_exchange_test.py",),
     ("tests/python/axismeld_exchange_ui_test.py",),
     ("tests/python/axismeld_direct_test.py",),
+    ("tests/python/axismeld_maya_quick_sets_test.py",),
+    ("tests/python/axismeld_maya_name_conflict.py",),
     ("tests/python/axismeld_hud_test.py",),
     ("tests/python/axismeld_channel_actions_test.py",),
     ("tests/python/axismeld_time_slider_test.py",),
     ("tests/python/axismeld_time_bookmarks_test.py",),
     ("tests/python/axismeld_hotbox_lists_test.py",),
+    ("tests/python/axismeld_hotbox_sets_test.py",),
     ("tests/python/axismeld_outliner_flow_test.py",),
     ("tests/python/axismeld_set_management_test.py",),
     ("tests/python/axismeld_quick_sets_test.py",),
     ("tests/python/axismeld_graph_flow_test.py",),
     ("tests/python/axismeld_view_isolation_test.py",),
+    ("tests/python/axismeld_isolation_source_test.py",),
+    ("tests/python/axismeld_isolation_consistency.py",),
     ("tests/python/axismeld_view_bookmarks_test.py",),
     ("tests/python/axismeld_viewport_presets_test.py",),
     ("tests/python/axismeld_input_audit_test.py",),
@@ -42,15 +48,30 @@ CHECKS = (
 
 
 def main():
+    catalog = {Path(args[0]).stem: args for args in CHECKS}
+    if len(catalog) != len(CHECKS):
+        raise ValueError("Each standalone check must have a distinct script name")
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--list", action="store_true", help="List check names and exit")
+    group.add_argument("--only", nargs="+", action="extend", choices=tuple(catalog), metavar="NAME",
+                       help="Run named checks once in catalog order. Use --list for names.")
+    options = parser.parse_args()
+    if options.list:
+        print(*catalog, sep="\n")
+        return 0
+    selected = set(options.only or catalog)
+    checks = [args for name, args in catalog.items() if name in selected]
     # Fresh interpreters prevent the Blender API mocks from leaking across tests.
-    for index, args in enumerate(CHECKS, 1):
+    for index, args in enumerate(checks, 1):
         cmd = [sys.executable, "-I", "-B", "-X", "utf8", *args]
-        print(f"[{index}/{len(CHECKS)}] python -I -B -X utf8 {' '.join(args)}", flush=True)
+        print(f"[{index}/{len(checks)}] python -I -B -X utf8 {' '.join(args)}", flush=True)
         result = subprocess.run(cmd, cwd=ROOT)
         if result.returncode:
             print(f"Failed: {args[0]} (exit {result.returncode})", file=sys.stderr)
             return result.returncode
-    print(f"PASS: {len(CHECKS)} standalone checks. GUI and native builds were not tested.")
+    coverage = f"{len(checks)}/{len(CHECKS)} selected" if options.only else str(len(CHECKS))
+    print(f"PASS: {coverage} standalone checks. GUI and native builds were not tested.")
     return 0
 
 

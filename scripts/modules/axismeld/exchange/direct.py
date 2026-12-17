@@ -18,6 +18,38 @@ from . import _FORMATS, _run_job, _valid_scene_file
 TAG = '_axismeld_source_v1'
 
 
+def is_source_tag(raw):
+    """Only an intact native import receipt is private. Do not touch its source path."""
+    if not isinstance(raw, str) or not raw.startswith('{'):
+        return False
+
+    def hex_id(value, size=64):
+        return isinstance(value, str) and len(value) == size and all(c in '0123456789abcdef' for c in value)
+
+    def number(value):
+        return type(value) in (int, float) and math.isfinite(value)
+
+    try:
+        row = json.loads(raw)
+        expected = {'version', 'batch', 'source', 'sha', 'members', 'fps', 'frames', 'id', 'fields'}
+        fields = {'name', 'structure', 'vertices', 'uvs', 'normals', 'materials', 'camera', 'light',
+                  'matrix', 'samples'}
+        if 'quickSetManifest' in row:
+            expected.add('quickSetManifest')
+            if not hex_id(row['quickSetManifest']):
+                return False
+        return (row.keys() == expected and type(row['version']) is int and row['version'] == 1 and
+                isinstance(row['id'], str) and bool(row['id']) and isinstance(row['source'], str) and
+                row['source'].lower().endswith(('.ma', '.mb', '.max')) and
+                hex_id(row['batch'], 32) and hex_id(row['sha']) and hex_id(row['members']) and
+                number(row['fps']) and 0 < row['fps'] <= 1000 and isinstance(row['frames'], list) and
+                len(row['frames']) == 2 and all(map(number, row['frames'])) and row['frames'][0] <= row['frames'][1]
+                and isinstance(row['fields'], dict) and row['fields'].keys() == fields and
+                all(map(hex_id, row['fields'].values())))
+    except (ValueError, RecursionError, TypeError, OverflowError):
+        return False
+
+
 def digest(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -48,7 +80,9 @@ def _matrix(values):
 
 
 def validate(data, *, patch=False):
-    if data.get('version') != 1 or not data.get('nodes') or not 0 < data['fps'] <= 1000:
+    sets_only = (patch and data.get('nodes') == [] and data.get('quickSetsVersion') == 1
+                 and isinstance(data.get('quickSets'), list) and data['quickSets'])
+    if data.get('version') != 1 or not (data.get('nodes') or sets_only) or not 0 < data['fps'] <= 1000:
         raise ValueError('Invalid scene data / 场景数据无效')
     if not math.isfinite(data['start']) or not math.isfinite(data['end']) or data['end'] < data['start']:
         raise ValueError('Invalid time span / 时间范围无效')
@@ -174,11 +208,13 @@ def write(destination, data, *, source=None, sha=None):
         raise ValueError('Invalid output path / 目标路径无效')
     if os.path.lexists(destination):
         raise FileExistsError('File exists. Choose a new name / 已有文件，请换一个名字')
+    if data.get('quickSets') and suffix not in {'.ma', '.mb'}:
+        raise ValueError('Maya quick sets require a Maya target')
     if source is not None:
         if not sha or source.suffix.lower() != suffix:
             raise ValueError('Match the original file format / 回写须使用原件格式')
         source = source_file(source, sha)
-        if not data['nodes']:
+        if not data['nodes'] and not data.get('quickSets'):
             publish(source, destination, expected=sha)
             return dict(objects=0, meshes=0, copied=True)
     validate(data, patch=source is not None)

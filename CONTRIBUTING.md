@@ -1,6 +1,8 @@
 # 在现有 AxisMeld 上继续开发
 
-本轮入口见[面板与动画验收](docs/compatibility/2026-12-17-panels-acceptance.md)。输入改动用上一版保存的首选项再启动新版实测。时间书签除了窗口回放，还要检查存盘数据、跨场景复制、转为姿态标记和退出释放。各组使用单独的输出目录，同机图形回放按顺序执行。
+当前入口是 [Relations](docs/compatibility/2026-12-17-relations-acceptance.md)。组件集、姿态集、独立显示、外部宿主分开验收。运行 `python -B tools/axismeld/quickcheck.py --list` 查看独立检查，按[改动范围](docs/development/2026-12-17-focused-checks.md)使用 `--only`。团队共用已验结果，真实窗口和外部图形宿主在同一台机器串行运行。
+
+面板与动画参见[面板与动画验收](docs/compatibility/2026-12-17-panels-acceptance.md)。输入改动用上一版保存的首选项再启动新版实测。时间书签除了窗口回放，还要检查存盘数据、跨场景复制、转为姿态标记和退出释放。各组使用单独的输出目录，同机图形回放按顺序执行。
 
 从 [axismeld/phase-2a](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a) 建自己的分支。仓库首页所在的 `axismeld/integration` 保留较早的代码，`gh-pages` 只部署测试页。你可以先用普通 Python 检查菜单、工具架和输入逻辑。修改原生窗口或输入分发时再准备 Windows 编译环境。
 

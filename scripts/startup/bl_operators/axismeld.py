@@ -348,7 +348,7 @@ class AXISMELD_Preferences(KeyConfigPreferences):
 
     hotbox_tap_seconds: FloatProperty(
         name='Hotbox Tap Threshold', default=0.4, min=0.1, max=1.0,
-        description='Maximum trigger-key tap duration for single/quad view switching')
+        description='Maximum tap duration to toggle a view or play and stop animation in Pose Mode')
 
     hotbox_style: EnumProperty(
         name='Hotbox Style', items=(('rows', 'Zones and Menu Rows', ''),

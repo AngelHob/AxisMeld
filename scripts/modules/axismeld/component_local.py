@@ -14,14 +14,17 @@ def _require(ok):
         raise TrackingError('IDENTITY')
 
 
-def _scan(bm, points, salt, total):
+def _scan(bm, points, salt, total, *, cuts=None):
     counts = bytearray(total)
     ids = array('I')
     interpolated = None
     for vert in bm.verts:
         code = tracking._decode(vert[points])
         if code is None:
-            _require(interpolated is None)
+            if cuts is None:
+                _require(interpolated is None)
+            else:
+                cuts.add(vert)
             interpolated = vert
             ids.append(tracking._LIMIT)
             continue
@@ -30,6 +33,49 @@ def _scan(bm, points, salt, total):
         counts[identity] += 1
         ids.append(identity)
     return counts, ids, interpolated
+
+
+def _interior(start, end, value):
+    # Intersect the same float32 uncertainty intervals as tracking._corners.
+    low, high = 0.0, 1.0
+    for a, b, x, error in zip(start, end, value, (0.001, 0.001, 2.0)):
+        if a == b:
+            if abs(x - a) > error:
+                return False
+            continue
+        fraction = (x - a) / (b - a)
+        radius = error / abs(b - a)
+        low, high = max(low, fraction - radius), min(high, fraction + radius)
+        if low > high:
+            return False
+    return 0.0 < low <= high < 1.0
+
+
+def _trim(bm, result, cuts, points, counts, salt):
+    """Only a separate open cut with a unique surviving-to-lost edge per new vertex."""
+    _require(2 not in counts)
+    missing = [tracking._encode(i ^ salt) for i, n in enumerate(counts) if not n]
+    used = set()
+    budget = 65536
+    for v in cuts:
+        boundary = [edge for edge in v.link_edges if edge.is_boundary]
+        _require(len(boundary) == 2 and any(edge.other_vert(v) in cuts for edge in boundary))
+        value = tuple(v[points])
+        match = None
+        for edge in v.link_edges:
+            other = edge.other_vert(v)
+            if other in cuts or edge.is_wire:
+                continue
+            budget -= len(missing)
+            _require(budget >= 0)
+            start = tuple(other[points])
+            for end in missing:
+                if _interior(start, end, value):
+                    _require(match is None and end not in used)
+                    match = end
+        _require(match is not None)
+        used.add(match)
+    _separate(bm, result, cuts)
 
 
 def _members(bm, token, record, ids, points):
@@ -165,7 +211,9 @@ def resolve(bm, token, record):
     if points is None:
         raise TrackingError('LAYER')
     salt = int(owner[:6], 16)
-    counts, ids, derived = _scan(bm, points, salt, total)
+    # Never relax the one-center rule used by component_merge or unwitnessed meshes.
+    cuts = set() if 'local' in record and delta < -1 and total <= 8192 and _bounded(bm) else None
+    counts, ids, derived = _scan(bm, points, salt, total, cuts=cuts)
     result = _members(bm, token, record, ids, points)
     if 'local' in record:
         _require(_bounded(bm))
@@ -199,6 +247,8 @@ def resolve(bm, token, record):
                 _require(len(changed) < 8192)
                 changed.add(vert)
         _separate(bm, result, changed)
+    elif cuts and len(cuts) >= 2:
+        _trim(bm, result, cuts, points, counts, salt)
     elif derived is not None:
         _require(delta == -1 and 2 not in counts)
         a, b = (tracking._encode(i ^ salt) for i, n in enumerate(counts) if not n)

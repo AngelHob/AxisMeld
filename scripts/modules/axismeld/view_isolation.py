@@ -14,11 +14,11 @@ _previous = {}
 
 
 class IsolationError(ValueError):
-    """An operation rejected before changing the view or scene."""
+    """An invalid bookmark or unavailable view."""
 
 
 def _name(name):
-    if not isinstance(name, str) or not name or len(name) > 80 or not name.isprintable():
+    if not isinstance(name, str) or not name or name != name.strip() or len(name) > 80 or not name.isprintable():
         raise IsolationError('NAME')
     return name
 
@@ -55,7 +55,7 @@ def bookmarks(scene):
 def _tags(raw):
     # Thousands of members in a production set typically carry identical tags.
     tags = tuple(raw.split())
-    if not all(map(valid_token, tags)):
+    if len(set(tags)) != len(tags) or not all(map(valid_token, tags)):
         raise IsolationError('DATA')
     return tags
 
@@ -113,11 +113,43 @@ def edit(data, scene, action, *, token='', name='', members=()):
 
 def _panel(context):
     view = context.space_data
-    return (context.scene.session_uid, context.view_layer.as_pointer(), view.id_data.session_uid, view.as_pointer())
+    window = getattr(context, 'window', None)
+    # Object.local_view_set uses the active view layer of the window owning this screen.
+    # An overridden context can name another layer, for which a missing Base only warns.
+    if window is not None and (window.scene != context.scene or window.view_layer != context.view_layer or
+                               window.screen != view.id_data):
+        raise IsolationError('MISSING')
+    if getattr(view, 'local_view', True) is None:
+        raise IsolationError('MISSING')
+    return (window.as_pointer() if window is not None else 0, context.scene.session_uid,
+            context.view_layer.as_pointer(), view.id_data.session_uid, view.as_pointer())
+
+
+def _included(obj, view, graph):
+    # An original Object caches the flags from the last evaluated view layer.
+    # Read the evaluated copy for this layer only, never retain it across updates.
+    return (obj.evaluated_get(graph) if graph is not None else obj).local_view_get(view)
 
 
 def has_previous(context):
-    return _panel(context) in _previous
+    # Menu draw must not update the dependency graph or discard temporarily excluded IDs.
+    try:
+        saved = _previous.get(_panel(context))
+        if saved is None:
+            return False
+        ids = set(saved)
+        found = changed = False
+        view = context.space_data
+        graph = getattr(context.view_layer, 'depsgraph', None)
+        for obj in context.view_layer.objects:
+            included = obj.session_uid in ids
+            found = found or included
+            changed = changed or included != _included(obj, view, graph)
+            if changed and (found or not ids):
+                return True
+    except (ReferenceError, RuntimeError, TypeError, IsolationError):
+        pass
+    return False
 
 
 def clear_previous():
@@ -125,23 +157,64 @@ def clear_previous():
     _tags.cache_clear()
 
 
+def _check_panel(context, key):
+    if _panel(context) != key:
+        raise IsolationError('MISSING')
+
+
 def current(context):
     # local_view_set writes Base, but local_view_get reads evaluated flags on Object.
+    key = _panel(context)
     context.view_layer.update()
+    _check_panel(context, key)
     view = context.space_data
-    return tuple(ob for ob in context.view_layer.objects if ob.local_view_get(view))
+    graph = getattr(context.view_layer, 'depsgraph', None)
+    return tuple(ob for ob in context.view_layer.objects if _included(ob, view, graph))
+
+
+def _apply(context, key, before, target):
+    view = context.space_data
+    touched = []
+    try:
+        _check_panel(context, key)
+        for obj in before ^ target:
+            touched.append(obj)
+            obj.local_view_set(view, obj in target)
+        if set(current(context)) != target:
+            raise RuntimeError('Could not verify local view membership')
+        _check_panel(context, key)
+    except (ReferenceError, RuntimeError, TypeError, ValueError):
+        # A setter can fail after a write. Try every touched object even if one fails again.
+        for obj in reversed(touched):
+            _check_panel(context, key)
+            try:
+                obj.local_view_set(view, obj in before)
+            except (ReferenceError, RuntimeError, TypeError, ValueError):
+                continue
+        _check_panel(context, key)
+        if set(current(context)) != before:
+            raise RuntimeError('Could not restore local view membership')
+        raise
 
 
 def change(context, action, token=''):
     """Return how many saved members could not be found in this view layer."""
+    key = _panel(context)
     before = set(current(context))
     objects = context.view_layer.objects
-    key = _panel(context)
     missing = 0
     if action == 'BOOKMARK':
         row = find(bookmarks(context.scene), token, error=IsolationError)
         target = {obj for obj in objects if token in _tags(getattr(obj, TAGS))}
-        missing = max(0, row[2] - len(target))
+        # Copies inherit a tag. A copy in this layer can offset the saved count
+        # of an original object that is still in the scene but outside the layer.
+        excluded = 0
+        for obj in getattr(context.scene, 'objects', ()):
+            if obj not in target:
+                raw = getattr(obj, TAGS)
+                if token in raw and token in _tags(raw):
+                    excluded += 1
+        missing = max(excluded, row[2] - len(target))
     elif action == 'PREVIOUS':
         if key not in _previous:
             raise IsolationError('MISSING')
@@ -164,20 +237,12 @@ def change(context, action, token=''):
     if missing and not target:
         raise IsolationError('EMPTY')
     if target != before:
-        view = context.space_data
-        done = []
-        try:
-            for obj in before ^ target:
-                obj.local_view_set(view, obj in target)
-                done.append(obj)
-        except (ReferenceError, RuntimeError, TypeError):
-            for obj in reversed(done):
-                obj.local_view_set(view, obj in before)
-            raise
+        previous = array('q', (obj.session_uid for obj in before))
+        _apply(context, key, before, target)
         _previous.pop(key, None)
         if len(_previous) >= 32:
             _previous.pop(next(iter(_previous)))
         # Compact per-panel storage. Build the lookup set only at recall time.
-        _previous[key] = array('q', (obj.session_uid for obj in before))
+        _previous[key] = previous
         context.area.tag_redraw()
     return missing

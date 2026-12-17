@@ -530,9 +530,22 @@ def fbx_data_element_custom_properties(props, bid):
 
     rna_properties = {prop.identifier for prop in bid.bl_rna.properties if prop.is_runtime}
 
+    # In Blender 5.4 items() returns user values, separately from system RNA.
+    # A user can legally have a string with the same name as a private set field.
+    if isinstance(bid, bpy.types.Object):
+        private = {"axismeld_quick_manifest", "axismeld_component_sets", "axismeld_quick_members",
+                   "axismeld_isolate_tags"}
+    elif isinstance(bid, bpy.types.Mesh):
+        private = {"axismeld_merge_proof"}
+    else:
+        private = set()
     for k, v in items:
-        if k in rna_properties:
+        if k in rna_properties and not (k in private and hasattr(bid, "bl_system_properties_get")):
             continue
+        if k == "_axismeld_source_v1" and isinstance(bid, bpy.types.Object):
+            from axismeld.exchange.direct import is_source_tag
+            if is_source_tag(v):
+                continue
 
         list_val = getattr(v, "to_list", lambda: None)()
 

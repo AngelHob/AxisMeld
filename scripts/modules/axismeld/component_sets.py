@@ -8,10 +8,11 @@ import sys
 from . import component_evidence as evidence
 from . import component_bevel, component_cleanup, component_dissolve, component_extrusion, component_local, component_merge
 from . import component_tracking as tracking
-from . import set_management as sets
+from . import set_management as sets, set_origins
 
 
 DIRECTORY = 'axismeld_component_sets'
+MERGE_PROOF = 'axismeld_merge_proof'
 _PREFIX = 'AMCS1:'  # Also checked by editmesh_undo.cc.
 _DOMAINS = ('POINT', 'EDGE', 'FACE')
 _MODES = ('VERT', 'EDGE', 'FACE')
@@ -43,7 +44,8 @@ def _decode(raw):
             if (not isinstance(item, list) or not sets.valid_token(token) or token in tokens or
                     sets.validate_name(name) != name or name in labels or
                     type(slot) is not int or type(size) is not int or not 0 <= slot < size or
-                    not isinstance(record, dict) or ('group' in record and record['group'] != 'MIXED')):
+                    not isinstance(record, dict) or ('origin' in record and not sets.valid_token(record['origin'])) or
+                    ('group' in record and record['group'] != 'MIXED')):
                 raise ValueError
             evidence.validate(token, record)
             labels.add(name)
@@ -191,7 +193,49 @@ def _flush(mesh):
     bmesh.update_edit_mesh(mesh, loop_triangles=False, destructive=False)
 
 
-def _resolve(bm, token, record):
+def _proof(mesh):
+    """Read the most recent operation from Mesh, separately from any Object's directory."""
+    text = getattr(mesh, MERGE_PROOF, '')
+    if not text.startswith('AMMP1:') or len(text) > 4095:
+        return None
+    loss, sep, values = text[6:].partition(':')
+    entries = values.split(',')
+    if not sep or loss not in ('0', '1', '2') or not 1 <= len(entries) <= 64:
+        return None
+    previous, codes = '', {}
+    for entry in entries:
+        fields = entry.split('/')
+        if len(fields) != 3:
+            return None
+        owner, a, b = fields
+        if (not sets.valid_token(owner) or owner <= previous or a == b or
+                any(not (s.isascii() and s.isdecimal() and len(s) <= 8 and str(int(s)) == s and
+                         int(s) < 1 << 24) for s in (a, b))):
+            return None
+        codes[owner] = (int(a), int(b))
+        previous = owner
+    return int(loss), codes
+
+
+def _bound_record(mesh, bm, token, record):
+    # A mesh can be linked to another object after two identical-looking merges in opposite
+    # orders. The object's note alone cannot say which edit actually produced this mesh.
+    if 'mergeCenter' not in record and 'mergeTriangle' not in record:
+        return record
+    proof = _proof(mesh)
+    if proof is not None:
+        lost, codes = proof
+        key = 'mergeTriangle' if lost else 'mergeCenter'
+        note = record.get(key)
+        if (('mergeTriangle' in record) != ('mergeCenter' in record) and
+                record.get('witness') == len(bm.faces) + lost and isinstance(note, list) and
+                len(note) == 4 and codes.get(record.get('owner', token)) == tuple(note[1:3])):
+            return record
+    # Keep independent evidence usable, e.g. a distant edge with intact parents.
+    return {k: v for k, v in record.items() if k not in {'mergeCenter', 'mergeTriangle'}}
+
+
+def _resolve(bm, token, record, *, mesh=None):
     try:
         return evidence.resolve(bm, token, record)
     except tracking.TrackingError as exc:
@@ -213,7 +257,8 @@ def _resolve(bm, token, record):
         if str(exc) in {'IDENTITY', 'DATA', 'LAYER', 'ORIGINS'}:
             if len(bm.verts) + 1 == record.get('total'):
                 try:
-                    return component_merge.resolve(bm, token, record)
+                    bound = _bound_record(mesh, bm, token, record)
+                    return component_merge.resolve(bm, token, bound, inherit=True)
                 except tracking.TrackingError:
                     pass
             try:
@@ -277,7 +322,7 @@ def recall(context, token, *, member=''):
     missed = 0
     # Verify every participant before changing selection mode, history, or any flags.
     for obj, item in parts.items():
-        members = _resolve(meshes[obj.data], token, item[4])
+        members = _resolve(meshes[obj.data], token, item[4], mesh=obj.data)
         if member:
             members = {kind: indices for kind, indices in members.items() if sets.member_key(obj, kind) == member}
         domains.update(members)
@@ -343,7 +388,7 @@ def details(context, token):
 
 
 def _members(parts, token, meshes):
-    return {obj: _resolve(meshes[obj.data], token, item[4])
+    return {obj: _resolve(meshes[obj.data], token, item[4], mesh=obj.data)
             for obj, item in sorted(parts.items(), key=lambda pair: pair[1][2])}
 
 
@@ -423,6 +468,7 @@ def _commit(records, parts, selected, name, meshes):
     if (any(token == item[0] for item in parts.values()) or
             any(token == item[0] for items in records.values() for item in items)):
         raise sets.SetError('DATA')
+    origin = set_origins.component(parts) if selected else ''
     mixed = len({d for members in selected.values() for d in members}) > 1
     staged = {}
     active = {obj.data: getattr(obj.data.attributes.active, 'name', None)
@@ -436,11 +482,19 @@ def _commit(records, parts, selected, name, meshes):
             # newly allocated layers can be rolled back here.
             staged[obj.data] = evidence.layers(token, record) - _references(records[obj])
             component_local.stamp(bm, token, record, members)
+            if origin:
+                record['origin'] = origin
             if mixed:
                 record['group'] = 'MIXED'
             records[obj].append([token, name, slot, len(selected), record])
         discard = _discarded(parts, records, meshes)
-        sets.replace((obj, DIRECTORY, _encode(records[obj])) for obj in parts.keys() | selected.keys())
+        changes = [(obj, DIRECTORY, _encode(records[obj])) for obj in parts.keys() | selected.keys()]
+        for obj, old in parts.items():
+            if (obj.data.users == 1 and ('mergeCenter' in old[4] or 'mergeTriangle' in old[4]) and
+                    not any('mergeCenter' in r[4] or 'mergeTriangle' in r[4] for r in records[obj]) and
+                    _proof(obj.data) is not None):
+                changes.append((obj.data, MERGE_PROOF, ''))
+        sets.replace(changes)
     except Exception:
         _finish(staged, active, meshes)
         raise

@@ -1,5 +1,9 @@
 # AxisMeld 开发接续
 
+## 2026-12-17 · Relations
+
+先读[集合与独立显示验收](docs/compatibility/2026-12-17-relations-acceptance.md)。组件目录归对象，最近一次合并方向要与实际 Mesh 的凭据匹配。跨撤销只保留会话标识和名称，不能跨多个中间快照保留指针。独立显示的成员从当前视层求值结果读取，写入前后均须核对实际面板。Maya 快速集按 UUID 和成员证明回写，原件只读。保持 MB-21、PR-04、BAR-10 和 BAR-12 及手工记录。按[改动分配验证](docs/development/2026-12-17-focused-checks.md)，每个相同用例只有一位执行者。
+
 ## 2026-12-17 · Groups
 
 先读[集合与热盒验收](docs/compatibility/2026-12-17-groups-acceptance.md)。集操作共用 set_management 和 set_membership。跨操作不得缓存 BMesh、元素或 RNA 指针。旧文件读写、同名替身、多副本、来源不足、隐藏、原生撤销及用户活动属性都要覆盖。识别用户字段时不能只看前缀。修改侧栏请跑 editor_remove 的 --focus 和 --rapid --focus 两种真实窗口序列，分别验证光标悬停与按住期间的换行。保持 MB-21、PR-04 及手工历史。

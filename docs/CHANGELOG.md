@@ -1,5 +1,12 @@
 # AxisMeld 修改日志
 
+## 2026-12-17 · Relations
+
+- 大纲对象行增加所属快速选择集查询。姿态骨骼使用原生选择集，支持热盒、关系编辑器和按行移除。修复姿态模式的默认空格键冲突。
+- 相邻两点合并到中心后，根据操作顺序、网格来源与原图核对可继承的成员。修复改绑网格后可能认错端点，以及连续撤销后用户活动属性跳到隐藏层。大网格读取增加只读快速路径。
+- .ma 与 .mb 原生直传可载入和回写已验证的对象与组件快速选择集。修复同一物体多个组件域漏读、重复导入、同名物体与组冲突。保留未改的原有组和显式 FBX 备用。
+- 独立显示书签按实际视层读取成员，防止旧弹窗覆盖新改名。保护 GLB、FBX 中的内部字段与同名用户属性。详见[使用与验收](compatibility/2026-12-17-relations-acceptance.md)。
+
 ## 2026-12-17 · Groups
 
 [Windows x64 试用版和校验文件](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-groups-preview) · [运行时源码](https://github.com/AngelHob/AxisMeld/commit/488cca6c3491a30f711bd330160b7b982364b1db) · [出包与补充回归](compatibility/2026-12-17-groups-acceptance.md#出包与补充回归)

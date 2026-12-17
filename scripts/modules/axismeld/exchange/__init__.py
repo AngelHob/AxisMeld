@@ -225,7 +225,7 @@ def _run_job(ext, work, payload, *, direct=False):
     with local.open('xb') as script:
         script.write(worker.read_bytes())
     if direct:
-        modules = ('max_direct.py',) if max_scene else ('maya_direct.py', 'maya_worker.py')
+        modules = ('max_direct.py',) if max_scene else ('maya_direct.py', 'maya_worker.py', 'maya_quick_sets.py')
         for name in modules:
             with (directory / name).open('xb') as stream:
                 stream.write(worker.with_name(name).read_bytes())

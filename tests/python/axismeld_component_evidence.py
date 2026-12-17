@@ -131,16 +131,20 @@ def generations(bm):
 
 
 def failures(bm):
-    for func in ('_topology', '_seal'):
-        with patch.object(ev, func, side_effect=tr.TrackingError('TEST')):
+    topology = '_topology_shape' if hasattr(ev, '_topology_shape') else '_topology'
+    for func in (topology, '_seal'):
+        with patch.object(ev, func, side_effect=tr.TrackingError('TEST')) as failure:
             reject(ev.capture, bm, token(1), MIXED)
+            failure.assert_called_once()
             assert not owned(bm)
-    with patch.object(ev, '_topology', side_effect=tr.TrackingError('TEST')):
+    with patch.object(ev, topology, side_effect=tr.TrackingError('TEST')) as failure:
         reject(ev.capture, bm, token(1), dict(EDGE=[3]))
+        failure.assert_called_once()
     assert not owned(bm)
     base = ev.capture(bm, token(1), dict(POINT=[2]))
-    with patch.object(ev, '_seal', side_effect=tr.TrackingError('TEST')):
+    with patch.object(ev, '_seal', side_effect=tr.TrackingError('TEST')) as failure:
         reject(ev.capture, bm, token(2), MIXED, [(token(1), base)])
+        failure.assert_called_once()
     assert owned(bm) == ev.layers(token(1), base)
     wrong = tr.layer_names(token(2), 'EDGE')[1]
     bm.faces.layers.float.new(wrong)

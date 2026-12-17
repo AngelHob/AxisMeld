@@ -11,7 +11,8 @@ from axismeld.workflows import SET_LABELS as _SET_LABELS, SET_HINTS as _SET_HINT
 from axismeld.workflows.animation import NATIVE_MENUS as _ANIMATION_MENUS
 from axismeld.workflows import rendering as _rendering
 from axismeld.workspace_menu_catalog import build_workspace_menubar
-from axismeld import component_sets, menubar_native, menubar_runtime, quick_sets, set_management, viewport_hud
+from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets, quick_sets, set_management, set_origins
+from axismeld import viewport_hud
 from axismeld.translations import iface, tip
 from axismeld.translations_maya import MENU_CONTEXT, MENU_LABELS, WORKSPACE_CONTEXT, WORKSPACE_LABELS
 
@@ -390,7 +391,15 @@ def _quick_save(_file):
     quick_sets.checkpoint(bpy.data.scenes, saving=True)
 
 
+def _set_owners(context):
+    if context.mode == 'POSE':
+        return pose_sets.signature(context)
+    return component_sets.signature(context) if context.mode == 'EDIT_MESH' else ''
+
+
 def _set_rows(context):
+    if context.mode == 'POSE':
+        return pose_sets.rows(context)
     if set_management.route(context.mode) == 'COMPONENT':
         return component_sets.rows(context)
     return quick_sets.rows(context.scene)
@@ -398,6 +407,7 @@ def _set_rows(context):
 
 class _QuickSetBase:
     component = False
+    pose = False
     member: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     owners: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     bl_label = 'Quick Select Set...'
@@ -413,6 +423,10 @@ class _QuickSetBase:
     @classmethod
     def description(cls, context, properties):
         from .space_axismeld_layout import _t
+        if cls.pose and properties.action == 'SELECT':
+            return _t(context, 'Add visible bones on the active rig to the selection', '追加选择活动骨架中的可见骨骼')
+        if cls.pose and properties.action == 'CREATE':
+            return _t(context, 'Save selected bones on the active rig as a pose set', '将活动骨架中选中的骨骼保存为姿态选择集')
         if properties.action == 'ADD':
             return _t(context, 'Add the current selection to this set', '将当前选择添加到此集')
         if properties.action == 'REMOVE':
@@ -430,7 +444,10 @@ class _QuickSetBase:
 
     def _error(self, context, error):
         from .space_axismeld_layout import _t
-        self.report({'WARNING'}, _t(context, *_QUICK_ERRORS.get(str(error), _QUICK_ERRORS['DATA'])))
+        if self.pose and str(error) == 'EMPTY':
+            self.report({'WARNING'}, _t(context, 'Select bones on the active rig', '请先在活动骨架中选择骨骼'))
+        else:
+            self.report({'WARNING'}, _t(context, *_QUICK_ERRORS.get(str(error), _QUICK_ERRORS['DATA'])))
         return {'CANCELLED'}
 
     def invoke(self, context, _event):
@@ -440,11 +457,14 @@ class _QuickSetBase:
         try:
             if not menubar_runtime._from_token(context, self.source, True):
                 raise set_management.SetError('MISSING')
-            if self.component and not self.owners:
-                self.owners = component_sets.signature(context)
+            if (self.component or self.pose) and not self.owners:
+                self.owners = _set_owners(context)
+            if self.pose and self.owners != pose_sets.signature(context):
+                raise set_management.SetError('MISSING')
             records = _set_rows(context)
             if self.token:
-                self.name = set_management.find(records, self.token)[1]
+                self.name = (pose_sets.raw_name(context, self.token) if self.pose
+                             else set_management.find(records, self.token)[1])
                 if self.component and component_sets.needs_repair(context, self.token):
                     self.action = 'DETACH'
             else:
@@ -473,7 +493,8 @@ class _QuickSetBase:
                 return
             row = layout.row(align=True)
             for key, en, zh in (('RENAME', 'Rename', '重命名'), ('UPDATE', 'Update', '更新'), ('DELETE', 'Delete', '删除')):
-                row.prop_enum(self, 'action', key, text=_t(context, en, zh), translate=False)
+                if key != 'UPDATE' or not self.pose:
+                    row.prop_enum(self, 'action', key, text=_t(context, en, zh), translate=False)
             row = layout.row(align=True)
             for key, en, zh in (('ADD', 'Add Selection', '添加当前选择'), ('REMOVE', 'Remove Selection', '移除当前选择')):
                 row.prop_enum(self, 'action', key, text=_t(context, en, zh), translate=False)
@@ -485,6 +506,8 @@ class _QuickSetBase:
             layout.label(text=_t(context, 'Remove the selection from this set only?', '仅从此集中移除当前选择？'), translate=False)
         elif self.action == 'UPDATE':
             layout.label(text=_t(context, 'Replace members with current selection?', '用当前选择替换成员？'), translate=False)
+        elif self.pose:
+            layout.label(text=_t(context, 'Delete this set and keep the bones?', '删除此集并保留骨骼？'), translate=False)
         elif self.component:
             layout.label(text=_t(context, 'Delete this set and keep the geometry?', '删除此集并保留几何体？'), translate=False)
         else:
@@ -501,13 +524,19 @@ class _QuickSetBase:
                     raise set_management.SetError('MISSING')
                 if self.component and self.owners and self.owners != component_sets.signature(bpy.context):
                     raise set_management.SetError('MISSING')
+                if self.pose and self.owners != pose_sets.signature(bpy.context):
+                    raise set_management.SetError('MISSING')
                 updated = None
                 if self.action == 'SELECT':
-                    provider = component_sets if self.component else quick_sets
+                    provider = pose_sets if self.pose else (component_sets if self.component else quick_sets)
                     missed = provider.recall(bpy.context, self.token, member=self.member)
                     if missed:
                         self.report({'WARNING'}, _t(context, f'{missed} members unavailable. Check visibility or update the set',
                                                     f'{missed} 个成员不可用，请检查可见性或更新选择集'))
+                elif self.pose:
+                    updated = pose_sets.edit(bpy.context, self.action, token=self.token, name=self.name)
+                    if self.action == 'RENAME' and updated == self.token:
+                        return {'CANCELLED'}
                 elif self.component:
                     try:
                         updated = component_sets.edit(bpy.context, self.action, name=self.name, token=self.token)
@@ -543,6 +572,8 @@ class AXISMELD_OT_quick_set(_QuickSetBase, Operator):
     def register(cls):
         setattr(bpy.types.Scene, quick_sets.SETS, StringProperty(options={'HIDDEN'}))
         setattr(bpy.types.Object, quick_sets.TAGS, StringProperty(options={'HIDDEN'}))
+        setattr(bpy.types.Scene, set_origins.OBJECT_LINKS, StringProperty(options={'HIDDEN'}))
+        setattr(bpy.types.Object, set_origins.MANIFEST, StringProperty(options={'HIDDEN'}))
         for callbacks, func in _quick_callbacks():
             if func not in callbacks:
                 callbacks.append(bpy.app.handlers.persistent(func))
@@ -553,6 +584,8 @@ class AXISMELD_OT_quick_set(_QuickSetBase, Operator):
             if func in callbacks:
                 callbacks.remove(func)
         quick_sets.clear_session()
+        delattr(bpy.types.Object, set_origins.MANIFEST)
+        delattr(bpy.types.Scene, set_origins.OBJECT_LINKS)
         delattr(bpy.types.Object, quick_sets.TAGS)
         delattr(bpy.types.Scene, quick_sets.SETS)
 
@@ -567,10 +600,12 @@ class AXISMELD_OT_component_set(_QuickSetBase, Operator):
     @classmethod
     def register(cls):
         setattr(bpy.types.Object, component_sets.DIRECTORY, StringProperty(options={'HIDDEN'}))
+        setattr(bpy.types.Mesh, component_sets.MERGE_PROOF, StringProperty(options={'HIDDEN'}))
 
     @classmethod
     def unregister(cls):
         component_sets.clear_session()
+        delattr(bpy.types.Mesh, component_sets.MERGE_PROOF)
         delattr(bpy.types.Object, component_sets.DIRECTORY)
 
     @classmethod
@@ -578,8 +613,18 @@ class AXISMELD_OT_component_set(_QuickSetBase, Operator):
         return enabled(context) and set_management.route(context.mode) == 'COMPONENT'
 
 
-def _set_operator(row, owners, **kwargs):
-    op = row.operator('axismeld.component_set' if owners else 'axismeld.quick_set', **kwargs)
+class AXISMELD_OT_pose_set(_QuickSetBase, Operator):
+    bl_idname = 'axismeld.pose_set'
+    pose = True
+
+    @classmethod
+    def poll(cls, context):
+        return enabled(context) and context.mode == 'POSE' and context.object and context.object.type == 'ARMATURE'
+
+
+def _set_operator(row, owners, *, pose=False, **kwargs):
+    command = 'axismeld.pose_set' if pose else ('axismeld.component_set' if owners else 'axismeld.quick_set')
+    op = row.operator(command, **kwargs)
     if owners:
         op.owners = owners
     return op
@@ -588,24 +633,26 @@ def _set_operator(row, owners, **kwargs):
 def _draw_quick_sets(layout, context):
     from .space_axismeld_layout import _t
     source = menubar_runtime.source_token(context)
+    pose = context.mode == 'POSE'
     try:
-        owners = component_sets.signature(context) if context.mode == 'EDIT_MESH' else ''
-        records = list(component_sets.menu_rows(context)) if owners else quick_sets.rows(context.scene)
+        owners = _set_owners(context)
+        records = list(component_sets.menu_rows(context)) if context.mode == 'EDIT_MESH' else _set_rows(context)
+        writable = pose_sets.writable(context) if pose else quick_sets.writable(context.scene)
     except set_management.SetError:
         layout.label(text=_t(context, *_QUICK_ERRORS['DATA']), translate=False, icon='ERROR')
         return
     if not records:
-        layout.label(text=_t(context, 'Create a set in Create → Sets', '请从创建 → 集新建选择集'), translate=False)
-    icons = {'POINT': 'VERTEXSEL', 'EDGE': 'EDGESEL', 'FACE': 'FACESEL', 'MIXED': 'MESH_DATA'}
+        layout.label(text=_t(context, 'Create a set in Create → Sets', '请从创建 → 集合新建选择集'), translate=False)
+    icons = {'POINT': 'VERTEXSEL', 'EDGE': 'EDGESEL', 'FACE': 'FACESEL', 'MIXED': 'MESH_DATA', 'BONE': 'BONE_DATA'}
     for token, name, kind in records:
         row = layout.row(align=True)
         row.operator_context = 'INVOKE_DEFAULT'
-        op = _set_operator(row, owners, text=name, translate=False,
+        op = _set_operator(row, owners, pose=pose, text=name, translate=False,
                            icon=icons[kind] if owners else 'RESTRICT_SELECT_OFF')
         op.action, op.token, op.source = 'SELECT', token, source
         cell = row.row(align=True)
-        cell.enabled = quick_sets.writable(context.scene)
-        op = _set_operator(cell, owners, text='', icon='PREFERENCES')
+        cell.enabled = writable
+        op = _set_operator(cell, owners, pose=pose, text='', icon='PREFERENCES')
         op.action, op.token, op.source = 'RENAME', token, source
 
 
@@ -614,15 +661,18 @@ def _quick_entry(layout, context, node):
     row.operator_context = 'INVOKE_DEFAULT'
     create = node['id'] == _QUICK_CREATE
     caption = dict(text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
-    if context.mode == 'POSE':
+    pose = context.mode == 'POSE'
+    if pose and pose_sets.native_quick(context, create=create):
         if create:
             row.operator('pose.selection_set_add_and_assign', **caption)
         else:
             row.menu('POSE_MT_selection_sets_select', **caption)
     elif create:
-        row.enabled = quick_sets.writable(context.scene) and bool(menubar_runtime.resolve_source(context))
-        owners = component_sets.signature(context) if context.mode == 'EDIT_MESH' else ''
-        op = _set_operator(row, owners, **caption)
+        writable = pose_sets.writable(context) if pose else quick_sets.writable(context.scene)
+        row.enabled = writable and bool(menubar_runtime.resolve_source(context))
+        if pose:
+            row.operator_context = 'EXEC_DEFAULT'
+        op = _set_operator(row, _set_owners(context), pose=pose, **caption)
         op.source, op.action = menubar_runtime.source_token(context), 'CREATE'
     else:
         row.menu(_MENU_NAMES[_QUICK_SELECT], **caption)
@@ -630,7 +680,7 @@ def _quick_entry(layout, context, node):
 
 def _draw_item(layout, context, node):
     if (node.get('id') == _SET_EDITOR and enabled(context) and
-            getattr(context, 'mode', '') in {'OBJECT', 'EDIT_MESH'}):
+            getattr(context, 'mode', '') in {'OBJECT', 'EDIT_MESH', 'POSE'}):
         row = layout.row(align=True)
         row.enabled = bool(menubar_runtime.resolve_source(context))
         op = row.operator('axismeld.set_editor', text=node['label'], text_ctxt=_caption_context(node),
@@ -818,7 +868,7 @@ def _menu_nodes(context, identifier):
 
 
 def draw_menu(layout, context, identifier):
-    if identifier == _QUICK_SELECT and context.mode in {'OBJECT', 'EDIT_MESH'} and enabled(context):
+    if identifier == _QUICK_SELECT and context.mode in {'OBJECT', 'EDIT_MESH', 'POSE'} and enabled(context):
         _draw_quick_sets(layout, context)
         return
     if identifier == _rendering.ENGINE_SELECTOR:
@@ -947,7 +997,7 @@ def unregister_props():
         del bpy.types.WindowManager.axismeld_menubar_set
 
 
-classes = ((AXISMELD_OT_quick_set, AXISMELD_OT_component_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,
+classes = ((AXISMELD_OT_quick_set, AXISMELD_OT_component_set, AXISMELD_OT_pose_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,
             AXISMELD_OT_menubar_execute, AXISMELD_MT_workspace_menu_sets) +
            tuple(_menu_class(key) for key in _MENU_NAMES) +
            tuple(_set_menu_class(key) for key in _SET_LABELS))

@@ -22,11 +22,17 @@ def _is_axismeld_set_metadata(owner, key, value):
     """Only match private system fields. User properties may have identical names and values."""
     if not isinstance(value, str):
         return False
+    if isinstance(owner, bpy.types.Mesh) and key == 'axismeld_merge_proof':
+        return value.startswith('AMMP1:')
     if isinstance(owner, bpy.types.Object):
+        if key == 'axismeld_quick_manifest':
+            return value.startswith('AMQM1:')
         if key == 'axismeld_component_sets':
             return value.startswith('AMCS1:')
         if key == 'axismeld_quick_members':
             return re.match(r'\s*[0-9a-f]{32}:[0-9]+(?:\s|$)', value) is not None
+    if isinstance(owner, bpy.types.Scene) and key == 'axismeld_quick_origins':
+        return value.startswith('AMQO1:')
     if isinstance(owner, bpy.types.Scene) and key == 'axismeld_quick_sets':
         # v1/v2 scene directories can include hidden or unselected object names.
         return re.match(r'\s*\[\s*[12]\s*,\s*\[\s*\[\s*"[0-9a-f]{32}"', value) is not None
@@ -60,6 +66,11 @@ def generate_extras(blender_element, blender_data_type, export_settings):
         if custom_property in BLACK_LIST or custom_property.startswith("gltf"):
             continue
 
+        if custom_property == '_axismeld_source_v1' and isinstance(blender_element, bpy.types.Object):
+            from axismeld.exchange.direct import is_source_tag
+            if is_source_tag(blender_element[custom_property]):
+                continue
+
         value = __to_json_compatible(blender_element[custom_property])
 
         if value is not None:
@@ -84,6 +95,13 @@ def generate_extras(blender_element, blender_data_type, export_settings):
     properties = blender_element_reference.bl_system_properties_get() or {}
     for sys_property in properties.keys():
         if sys_property in BLACK_LIST or sys_property.startswith("gltf"):
+            continue
+
+        # Private viewport state can include hidden members and camera pointers.
+        # This loop contains only system properties. Keep same-name user extras above.
+        if ((isinstance(blender_element_reference, bpy.types.Scene) and
+             sys_property in {'axismeld_isolate_bookmarks', 'axismeld_view_bookmarks'}) or
+                (isinstance(blender_element_reference, bpy.types.Object) and sys_property == 'axismeld_isolate_tags')):
             continue
 
         value = __to_json_compatible(properties[sys_property])

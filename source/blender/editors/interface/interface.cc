@@ -847,6 +847,7 @@ bool button_is_axismeld_set_action(const Button *but)
                                  "AXISMELD_OT_set_editor",
                                  "AXISMELD_OT_quick_set",
                                  "AXISMELD_OT_component_set",
+                                 "AXISMELD_OT_pose_set",
                                  "AXISMELD_OT_remove_set_member");
 }
 
