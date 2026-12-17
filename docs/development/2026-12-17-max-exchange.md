@@ -50,6 +50,13 @@
 
 在 Windows 开发目录运行 `python -B tests/python/axismeld_max_native_animation.py --blender <AxisMeld.exe> --output <全新目录>`。脚本在独立 Max 进程创建并重开英寸制父子动画，再通过指定的 AxisMeld 导入。检查实际坐标和源文件哈希，保留 native.json 和 errors.json。上一轮尚未发布的候选包只验过稠密动画与静态网格，不能用来核验此修复。
 
+## 发行包复验
+
+- 逐帧比较的英寸制场景中，偏差最大的是第 21 帧的 Rail。在中转文件中直接按 UnitScaleFactor 读取三个平移通道并与 Max 原生值比较，误差为 0.10265 毫米。导入后为 0.10272 毫米。这一偏差在 Max 生成 FBX 时已经出现，尚不能进一步确定导出器内部原因。
+- [构建源码](https://github.com/AngelHob/AxisMeld/commit/9fbdafa344f314bfb2f4f0de06edf144685835ef) · [Windows 安装包、ZIP 和校验值](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-max2-preview)。独立检查 13 组，解包后工具和交互检查 9 组。
+- 在已有时间线标记的 25 fps 空工程中导入上述匀速动画。原时间线、当前帧及标记保持不变，动画结束于约 834.167 帧。六个采样位置的最大误差约 0.0098 毫米。
+- 用上一版 Studio 做独立升级，逐文件校验 6547 个发行文件。卸载后工作区、工具架、测试插件及工程副本均保留。安装版复查两种语言下文件选择器的打开与取消，真实 .max、.ma 和 .mb 收发。
+
 ## 适用范围
 
 本轮用于可经 FBX 表达的场景数据。独立工程中的动画和大批静态网格已分开检查，未验证完整动画镜头、复杂绑定、第三方插件、外部引用、其他 Max 版本或整体渲染外观。修改器堆栈和程序化材质不能保证保留。外部贴图未嵌入，搬运工程时需一同带走并复查路径。请保留原工程。

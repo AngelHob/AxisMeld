@@ -79,6 +79,10 @@ python -B tests/python/axismeld_viewport_strip_events.py --blender $exe --output
 
 通过时可在输出中找到 `MESH_NATIVE_MODIFIERS_PASS` 和 `AXISMELD_VIEWPORT_STRIP_PASS`。核对目录中的截图和 `run.log`。使用普通键位及其他编辑器检查是否误拦输入。实体鼠标、多显示器、第三方插件和真实资产的结果分别记录。
 
+### 3ds Max
+
+[发行源码](https://github.com/AngelHob/AxisMeld/commit/9fbdafa344f314bfb2f4f0de06edf144685835ef) · [独立工程与复跑方法](docs/development/2026-12-17-max-exchange.md) · [实机往返测试](tests/python/axismeld_max_exchange_blender.py)。文件选择器复用 Maya 的入口，进程启动和原生读取分别见 [max_process.py](scripts/modules/axismeld/exchange/max_process.py) 和 [max_worker.py](scripts/modules/axismeld/exchange/max_worker.py)。普通检查无需 Max 许可。实机测试先确认本机安装与授权，使用全新的输出目录，按顺序运行图形测试。
+
 ### Studio
 
 [发行源码](https://github.com/AngelHob/AxisMeld/commit/4b59bbc1b1fd0e620770ec3b10ee537b99320d4a)与[复跑清单](docs/compatibility/2026-12-17-studio-acceptance.md)配套使用。主菜单的渲染器定义在 [rendering.py](scripts/modules/axismeld/workflows/rendering.py)。菜单采集树的 Arnold ID 仅用于兼容，不要据此判断当前引擎。调试时先用 [菜单回放](tests/python/axismeld_render_engine_events.py)检查语言和可用项，再用 [实际出图](tests/python/axismeld_render_output_events.py)验证静帧与动画。两个测试须依次运行。
