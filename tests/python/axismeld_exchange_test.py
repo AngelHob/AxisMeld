@@ -6,6 +6,7 @@
 import json
 import os
 from pathlib import Path
+import struct
 import sys
 import tempfile
 import unittest
@@ -14,6 +15,15 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts' / 'modules'))
 from axismeld import exchange
 from axismeld.exchange import maya_worker
+
+
+def _max_container(version=4):
+    """Synthetic CFB header plus two sectors. Only Max validates scene contents."""
+    shift = 9 if version == 3 else 12
+    data = bytearray(3 * (1 << shift))
+    data[:8] = bytes.fromhex('D0CF11E0A1B11AE1')
+    struct.pack_into('<5H', data, 24, 0x3e, version, 0xfffe, shift, 6)
+    return bytes(data)
 
 
 class SceneExchangeTest(unittest.TestCase):
@@ -28,6 +38,21 @@ class SceneExchangeTest(unittest.TestCase):
         self.dest = self.work / 'new.mb'
         self.header = b'FOR8' + bytes(64)
         self.ok = dict(ok=True, objects=2, meshes=1)
+
+    def test_scene_alias_cannot_switch_host(self):
+        # Simulate a file symlink even where creating one requires elevated privileges.
+        alias = self.root / 'scene.max'
+        actual = self.root / 'other.ma'
+        actual.write_bytes(b'//Maya ASCII' + bytes(64))
+        resolve = Path.resolve
+
+        def resolve_alias(path, *args, **kwargs):
+            return actual if path == alias else resolve(path, *args, **kwargs)
+
+        with patch.object(Path, 'resolve', resolve_alias), patch.object(exchange, 'find_program') as find:
+            with self.assertRaisesRegex(RuntimeError, 'extension'):
+                exchange.convert(alias, self.work / 'output.fbx', self.work)
+            find.assert_not_called()
 
     def test_program_lookup(self):
         with patch.dict(os.environ, {'ProgramFiles': str(self.root)}, clear=True):
@@ -48,6 +73,163 @@ class SceneExchangeTest(unittest.TestCase):
                 command.touch()
                 os.environ['AXISMELD_MAYAPY'] = str(command)
                 self.assertIsNone(exchange.find_program('.ma'))
+
+    def test_max_program_lookup(self):
+        default = self.root / 'Autodesk/3ds Max 2026/3dsmax.exe'
+        registered = self.root / 'installed/3dsmax.exe'
+        override = self.root / '指定版本/3dsmax.exe'
+        batch = self.root / '指定版本/3dsmaxbatch.exe'
+        for program in (default, registered, override, batch):
+            program.parent.mkdir(parents=True, exist_ok=True)
+            program.touch()
+        with patch.dict(os.environ, {'ProgramFiles': str(self.root)}, clear=True), \
+                patch.object(exchange, '_max_installation', return_value=registered.parent) as lookup:
+            self.assertEqual(exchange.find_program('.max'), registered)
+            lookup.return_value = None
+            self.assertEqual(exchange.find_program('.max'), default)
+            os.environ['AXISMELD_3DSMAXBATCH'] = str(batch)
+            self.assertEqual(exchange.find_program('.max'), batch)
+            os.environ['AXISMELD_3DSMAX'] = str(override)
+            self.assertEqual(exchange.find_program('.max'), override)
+            self.assertIsNone(exchange.find_program('.mb'))
+            script = self.root / '3dsmax.cmd'
+            script.touch()
+            for key, other in (('AXISMELD_3DSMAX', batch), ('AXISMELD_3DSMAXBATCH', override)):
+                for invalid in (override.name, other, script, self.root / 'missing/3dsmax.exe'):
+                    os.environ[key] = str(invalid)
+                    self.assertIsNone(exchange.find_program('.max'))
+                del os.environ[key]
+
+    def launch_max(self, source, target, output, *, standalone=True, max_fps=None, code=0, log=None):
+        program = self.root / '3ds Max 2026' / ('3dsmax.exe' if standalone else '3dsmaxbatch.exe')
+        worker = self.root / 'max_worker.py'
+        worker.write_bytes(b'# isolated worker')
+        inherited = dict.fromkeys(('PYTHONPATH', 'PYTHONHOME', 'PYTHONUSERBASE', 'PYTHONSTARTUP',
+                                   'ADSK_3DSMAX_STARTUPSCRIPTS_ADDON_DIR', 'ADSK_3DSMAX_PLUGINS_ADDON_DIR'), 'bad')
+
+        def run(command, directory, env):
+            self.assertEqual(directory.parent, self.work)
+            script = str(directory / worker.name)
+            options = ['-i', str(directory / '3dsmax.ini'), '-p', str(directory / 'plugin.ini'),
+                       '-log', str(directory / 'max.log')]
+            if standalone:
+                self.assertEqual(command, [str(program), '-silent', '-safescene', 'on', *options,
+                                           '-U', 'PythonHost', script])
+                self.assertEqual(env['AXISMELD_MAX_STANDALONE'], '1')
+            else:
+                self.assertEqual(command, [str(program), script, '-safescene', 'on', '-dm', 'on', *options,
+                                           '-listenerlog', str(directory / 'listener.log')])
+                self.assertNotIn('AXISMELD_MAX_STANDALONE', env)
+            self.assertEqual((directory / worker.name).read_bytes(), worker.read_bytes())
+            for name in ('3dsmax.ini', 'plugin.ini'):
+                self.assertTrue((directory / name).is_file())
+            self.assertTrue(inherited.keys().isdisjoint(env))
+            for key, name in (('TEMP', 'temp'), ('TMP', 'temp'), ('TMPDIR', 'temp'),
+                              ('ADSK_3DSMAX_APPDATA_DIR', 'appdata'), ('ADSK_3DSMAX_AUTOBACKUP_DIR', 'autobackup')):
+                self.assertEqual(Path(env[key]), directory / name)
+                self.assertTrue(Path(env[key]).is_dir())
+            self.assertEqual(Path(env['AXISMELD_EXCHANGE_JOB']), directory / 'job.json')
+            job = json.loads((directory / 'job.json').read_text(encoding='utf-8'))
+            report = directory / 'report.json'
+            payload = dict(source=str(source), target=str(target), report=str(report))
+            if target.suffix.lower() == '.max' and max_fps is not None:
+                payload['fps'] = max_fps
+            self.assertEqual(job, payload)
+            if log is not None:
+                (directory / ('max.log' if standalone else 'process.log')).write_bytes(log)
+            report.write_text(json.dumps(self.ok), encoding='utf-8')
+            target.write_bytes(output)
+            return code
+
+        with patch.dict(os.environ, inherited, AXISMELD_MAX_STANDALONE='1'), \
+                patch.object(exchange, '__file__', str(self.root / '__init__.py')), \
+                patch.object(exchange, 'find_program', return_value=program), patch.object(exchange, '_run', run):
+            return exchange.convert(source, target, self.work, max_fps=max_fps)
+
+    def test_max_job_and_isolation(self):
+        scene = self.work / '场景 & (1);.MAX'
+        ole = _max_container()
+        fbx = b'Kaydara FBX Binary' + bytes(64)
+        self.assertEqual(self.launch_max(self.src, scene, ole, max_fps=24), self.ok)
+        self.assertEqual(self.launch_max(scene, self.work / '返回.fbx', fbx, max_fps=30), self.ok)
+        self.assertEqual(self.launch_max(self.src, self.work / 'batch.max', ole, standalone=False), self.ok)
+        self.assertEqual(len(list(self.work.glob('worker-*'))), 3)
+        self.assertEqual(self.src.read_bytes(), b'test input')
+        self.assertEqual(scene.read_bytes(), ole)
+        with self.assertRaisesRegex(RuntimeError, 'Invalid or empty 3ds Max'):
+            self.launch_max(self.src, self.work / 'renamed.max', fbx)
+        with self.assertRaisesRegex(RuntimeError, 'Invalid or empty 3ds Max'):
+            self.launch_max(self.src, self.work / 'truncated.max', ole[:-1])
+
+    def test_max_container_before_launch(self):
+        scene = self.work / 'input.max'
+        for version, size in ((3, 512), (4, 4096)):
+            original = _max_container(version)
+            scene.write_bytes(original)
+            self.assertTrue(exchange._valid_scene_file(scene))
+            damaged = [original[:33], original[:size], original[:-1], original[:-size]]
+            for offset in (0, 26, 28, 30, 32):
+                changed = bytearray(original)
+                changed[offset] ^= 0xff
+                damaged.append(changed)
+            with patch.object(exchange, 'find_program', return_value=None) as lookup:
+                for index, content in enumerate(damaged):
+                    with self.subTest(version=version, case=index):
+                        scene.write_bytes(content)
+                        with self.assertRaisesRegex(RuntimeError, 'Invalid 3ds Max'):
+                            exchange.convert(scene, self.work / 'unused.fbx', self.work)
+                        self.assertEqual(scene.read_bytes(), content)
+                lookup.assert_not_called()
+
+    def test_max_license_diagnostics(self):
+        ole = _max_container()
+        for standalone, message in ((True, '许可证错误'), (False, 'ADLSDK_STATUS_LICENSE_NOT_CHECKED_OUT')):
+            with self.assertRaisesRegex(RuntimeError, '3ds Max license.*授权'):
+                self.launch_max(self.src, self.work / f'failed{standalone}.max', ole, code=1,
+                                standalone=standalone, log=message.encode('utf-16-le'))
+        log = 'License Startup Success\r\nLicense tampering checks passed\r\nScene load failed'.encode('utf-16-le')
+        for i, data in enumerate((log, None)):
+            with self.assertRaisesRegex(RuntimeError, '3ds Max conversion failed'):
+                self.launch_max(self.src, self.work / f'unrelated{i}.max', ole, code=1, log=data)
+
+    def test_max_invalid_paths_before_launch(self):
+        scene = self.work / 'existing.max'
+        scene.write_bytes(b'protected')
+        with patch.object(exchange, 'find_program') as lookup:
+            for source, target in ((self.src, scene), (self.src, self.root / 'outside.max'),
+                                   (scene, self.dest), (scene, self.work / 'other.max')):
+                with self.assertRaises(RuntimeError):
+                    exchange.convert(source, target, self.work)
+            with self.assertRaisesRegex(RuntimeError, 'Invalid 3ds Max'):
+                exchange.convert(scene, self.work / 'rejected.fbx', self.work)
+            for fps in (False, True, 0, 1001, 23.976, '24'):
+                with self.assertRaisesRegex(RuntimeError, 'frame rate'):
+                    exchange.convert(self.src, self.work / 'rate.max', self.work, max_fps=fps)
+            lookup.assert_not_called()
+        self.assertEqual(scene.read_bytes(), b'protected')
+
+    @unittest.skipUnless(sys.platform == 'win32' and 'bpy' not in sys.modules, 'Requires standalone Windows Python')
+    def test_private_max_process(self):
+        # Query the child desktop from console Python. Do not start Max or create a window.
+        env = dict(os.environ, AXISMELD_MAX_STANDALONE='1', AXISMELD_EXCHANGE_JOB=str(self.src))
+        child = [sys.executable, '-I', '-B', '-c']
+        probe = (
+            "import ctypes as c,os,sys\n"
+            "from pathlib import Path\n"
+            "user = c.windll.user32\n"
+            "user.GetThreadDesktop.restype = c.c_void_p\n"
+            "desktop = c.c_void_p(user.GetThreadDesktop(c.windll.kernel32.GetCurrentThreadId()))\n"
+            "name = c.create_unicode_buffer(128)\n"
+            "assert user.GetUserObjectInformationW(desktop, 2, name, c.sizeof(name), c.byref(c.c_ulong()))\n"
+            "assert os.environ['AXISMELD_EXCHANGE_JOB'] == sys.argv[1]\n"
+            "Path('probe.txt').write_text(name.value, encoding='utf-8')\n"
+            "sys.exit(13)\n")
+        self.assertEqual(exchange._run([*child, probe, str(self.src)], self.work, env), 13)
+        self.assertRegex((self.work / 'probe.txt').read_text(encoding='utf-8'), r'^AxisMeldMax_[0-9a-f]{32}$')
+        with self.assertRaises(OSError):
+            exchange._run([str(self.work / 'missing.exe')], self.work, env)
+        with patch.object(exchange, '_TIMEOUT', 0.15), self.assertRaisesRegex(RuntimeError, 'timed out'):
+            exchange._run([*child, 'import time; time.sleep(30)'], self.work, env)
 
     def test_reject_invalid_paths_before_launch(self):
         self.dest.write_bytes(b'existing')

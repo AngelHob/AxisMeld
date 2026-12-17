@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Maya scene import/export through local mayapy and Blender's FBX operators."""
+"""Scene exchange through local Autodesk batch programs and Blender's FBX operators."""
 
 import os
 from pathlib import Path
@@ -18,10 +18,14 @@ def _t(context, english, chinese):
     return chinese if view.use_translate_interface and view.language.startswith('zh') else english
 
 
-def _path(filepath, context):
+def _path(filepath, context, scene_ext='.ma'):
     path = Path(bpy.path.abspath(filepath))
-    if (not filepath or not path.is_absolute() or path.suffix.lower() not in {'.ma', '.mb'} or
+    formats = {'.max'} if scene_ext == '.max' else {'.ma', '.mb'}
+    if (not filepath or not path.is_absolute() or path.suffix.lower() not in formats or
             ':' in path.name or not path.parent.is_dir()):
+        if scene_ext == '.max':
+            raise ValueError(_t(context, 'Choose a .max file in an existing folder',
+                                '请在已有文件夹中选择 .max 文件'))
         raise ValueError(_t(context, 'Choose a .ma or .mb file in an existing folder',
                             '请在已有文件夹中选择 .ma 或 .mb 文件'))
     return path
@@ -31,9 +35,13 @@ def _poll(cls, context):
     if not context.scene or context.mode != 'OBJECT':
         cls.poll_message_set(_t(context, 'Switch to Object Mode first', '请先切换到对象模式'))
         return False
-    if not exchange.find_program('.ma'):
-        cls.poll_message_set(_t(context, 'Install Maya or configure AXISMELD_MAYAPY',
-                                '请安装 Maya 或设置 AXISMELD_MAYAPY'))
+    if not exchange.find_program(cls._scene_ext):
+        if cls._scene_ext == '.max':
+            cls.poll_message_set(_t(context, 'Install 3ds Max or configure AXISMELD_3DSMAX',
+                                    '请安装 3ds Max 或设置 AXISMELD_3DSMAX'))
+        else:
+            cls.poll_message_set(_t(context, 'Install Maya or configure AXISMELD_MAYAPY',
+                                    '请安装 Maya 或设置 AXISMELD_MAYAPY'))
         return False
     return True
 
@@ -54,6 +62,8 @@ def _animated(objects):
             return True
         if obj.parent:
             pending.append(obj.parent)
+        if obj.instance_collection:
+            pending.extend(obj.instance_collection.all_objects)
     return False
 
 
@@ -83,7 +93,11 @@ def _export(context, destination, selected):
         if 'FINISHED' not in status:
             raise RuntimeError(_t(context, 'FBX export failed', 'FBX 导出失败'))
         staged = work / ('converted' + destination.suffix.lower())
-        summary = exchange.convert(fbx, staged, work)
+        if staged.suffix == '.max':
+            fps = scene.render.fps / scene.render.fps_base
+            summary = exchange.convert(fbx, staged, work, max_fps=round(fps))
+        else:
+            summary = exchange.convert(fbx, staged, work)
         # The complete, verified copy and final rename must be on one volume.
         with tempfile.TemporaryDirectory(dir=destination.parent, prefix='axm-', ignore_cleanup_errors=True) as publish:
             copy = Path(publish) / staged.name
@@ -116,7 +130,9 @@ def _import_fbx(context, fbx):
     scene = context.scene
     render = scene.render
     original_fps = render.fps, render.fps_base
-    keep_timing = bool(scene.objects)
+    # A sequencer-only edit or a marked timeline can have no 3D objects.
+    keep_timing = bool(scene.objects or scene.animation_data or scene.timeline_markers or
+                       (scene.sequence_editor and scene.sequence_editor.strips_all))
     selected, active = list(context.selected_objects), context.view_layer.objects.active
     collections = ('objects', 'meshes', 'curves', 'armatures', 'cameras', 'lights',
                    'actions', 'materials', 'images', 'collections')
@@ -143,22 +159,18 @@ def _import_fbx(context, fbx):
         raise
 
 
-class AXISMELD_OT_export_maya(bpy.types.Operator):
-    bl_idname = 'axismeld.export_maya'
-    bl_label = 'Export Maya Scene'
-    bl_description = 'Export through the local Maya installation without replacing existing files'
-
+class _ExportScene:
     filepath: StringProperty(subtype='FILE_PATH', maxlen=1024, options={'SKIP_SAVE'})
-    filter_glob: StringProperty(default='*.ma;*.mb', options={'HIDDEN'})
-    format: EnumProperty(items=(('MA', 'Maya ASCII', ''), ('MB', 'Maya Binary', '')),
-                         options={'HIDDEN', 'SKIP_SAVE'})
     use_selection: BoolProperty(name='Selected Objects', default=False)
 
     poll = classmethod(_poll)
 
+    def _extension(self):
+        return self._scene_ext
+
     def invoke(self, context, event):
         if not self.filepath:
-            self.filepath = str(Path(bpy.data.filepath or 'Untitled').with_suffix('.' + self.format.lower()))
+            self.filepath = str(Path(bpy.data.filepath or 'Untitled').with_suffix(self._extension()))
         context.window_manager.fileselect_add(self)
         return {'RUNNING_MODAL'}
 
@@ -170,23 +182,47 @@ class AXISMELD_OT_export_maya(bpy.types.Operator):
         try:
             path = self.filepath
             if path and not Path(path).suffix:
-                path += '.' + self.format.lower()
-            summary = _export(context, _path(path, context), self.use_selection)
+                path += self._extension()
+            summary = _export(context, _path(path, context, self._scene_ext), self.use_selection)
         except (OSError, ValueError, RuntimeError, AttributeError) as exc:
             self.report({'WARNING'}, str(exc))
             return {'CANCELLED'}
-        self.report({'INFO'}, _t(context, 'Maya objects exported', '已导出 Maya 对象') + f"  {summary['objects']}")
+        if self._scene_ext == '.max' and 'fps' in summary:
+            render = context.scene.render
+            if abs(render.fps / render.fps_base - summary['fps']) > 0.0001:
+                self.report({'WARNING'}, _t(context, 'Check animation timing in 3ds Max',
+                                            'Max 的时间线帧率不同，请检查动画时间') + f" ({summary['fps']} fps)")
+        message = (_t(context, '3ds Max objects exported', '已导出 3ds Max 对象') if self._scene_ext == '.max'
+                   else _t(context, 'Maya objects exported', '已导出 Maya 对象'))
+        self.report({'INFO'}, message + f"  {summary['objects']}")
         return {'FINISHED'}
 
 
-class AXISMELD_OT_import_maya(bpy.types.Operator):
-    bl_idname = 'axismeld.import_maya'
-    bl_label = 'Import Maya Scene'
-    bl_description = 'Import only trusted Maya scenes. External references may be loaded'
-    bl_options = {'UNDO'}
+class AXISMELD_OT_export_maya(_ExportScene, bpy.types.Operator):
+    bl_idname = 'axismeld.export_maya'
+    bl_label = 'Export Maya Scene'
+    bl_description = 'Export through the local Maya installation without replacing existing files'
+    _scene_ext = '.ma'
 
-    filepath: StringProperty(subtype='FILE_PATH', maxlen=1024, options={'SKIP_SAVE'})
     filter_glob: StringProperty(default='*.ma;*.mb', options={'HIDDEN'})
+    format: EnumProperty(items=(('MA', 'Maya ASCII', ''), ('MB', 'Maya Binary', '')),
+                         options={'HIDDEN', 'SKIP_SAVE'})
+
+    def _extension(self):
+        return '.' + self.format.lower()
+
+
+class AXISMELD_OT_export_max(_ExportScene, bpy.types.Operator):
+    bl_idname = 'axismeld.export_max'
+    bl_label = 'Export 3ds Max Scene'
+    bl_description = 'Export through local 3ds Max without replacing existing files'
+    _scene_ext = '.max'
+
+    filter_glob: StringProperty(default='*.max', options={'HIDDEN'})
+
+
+class _ImportScene:
+    filepath: StringProperty(subtype='FILE_PATH', maxlen=1024, options={'SKIP_SAVE'})
     trusted: BoolProperty(name='I trust this scene', options={'SKIP_SAVE'}, default=False)
 
     poll = classmethod(_poll)
@@ -202,10 +238,15 @@ class AXISMELD_OT_import_maya(bpy.types.Operator):
 
     def execute(self, context):
         if not self.trusted:
-            self.report({'WARNING'}, _t(context, 'Only import trusted Maya scenes', '仅导入可信的 Maya 场景，请先确认来源'))
+            message = (_t(context, 'Only import trusted 3ds Max scenes', '仅导入可信的 3ds Max 场景，请先确认来源')
+                       if self._scene_ext == '.max' else
+                       _t(context, 'Only import trusted Maya scenes', '仅导入可信的 Maya 场景，请先确认来源'))
+            self.report({'WARNING'}, message)
             return {'CANCELLED'}
         try:
-            source = _path(self.filepath, context)
+            source = _path(self.filepath, context, self._scene_ext)
+            if not source.is_file() or not source.stat().st_size:
+                raise ValueError(_t(context, 'Missing or empty scene file', '场景文件不存在或为空'))
             with tempfile.TemporaryDirectory(prefix='axm-', ignore_cleanup_errors=True) as temp:
                 work = Path(temp)
                 fbx = work / 'converted.fbx'
@@ -220,14 +261,38 @@ class AXISMELD_OT_import_maya(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class AXISMELD_OT_import_maya(_ImportScene, bpy.types.Operator):
+    bl_idname = 'axismeld.import_maya'
+    bl_label = 'Import Maya Scene'
+    bl_description = 'Import only trusted Maya scenes. External references may be loaded'
+    bl_options = {'UNDO'}
+    _scene_ext = '.ma'
+
+    filter_glob: StringProperty(default='*.ma;*.mb', options={'HIDDEN'})
+
+
+class AXISMELD_OT_import_max(_ImportScene, bpy.types.Operator):
+    bl_idname = 'axismeld.import_max'
+    bl_label = 'Import 3ds Max Scene'
+    bl_description = 'Import only trusted 3ds Max scenes. External references may be loaded'
+    bl_options = {'UNDO'}
+    _scene_ext = '.max'
+
+    filter_glob: StringProperty(default='*.max', options={'HIDDEN'})
+
+
 def _import_menu(self, context):
     self.layout.operator('axismeld.import_maya', text=_t(context, 'Maya Scene (.ma, .mb)', 'Maya 场景 (.ma, .mb)'),
+                         translate=False)
+    self.layout.operator('axismeld.import_max', text=_t(context, '3ds Max Scene (.max)', '3ds Max 场景 (.max)'),
                          translate=False)
 
 
 def _export_menu(self, context):
     for kind, label in (('MA', 'Maya ASCII (.ma)'), ('MB', 'Maya Binary (.mb)')):
         self.layout.operator('axismeld.export_maya', text=label, translate=False).format = kind
+    self.layout.operator('axismeld.export_max', text=_t(context, '3ds Max Scene (.max)', '3ds Max 场景 (.max)'),
+                         translate=False)
 
 
 def register_props():
@@ -237,6 +302,10 @@ def register_props():
         (operator, 'Import Maya Scene'): '导入 Maya 场景',
         ('*', AXISMELD_OT_export_maya.bl_description): '通过本机 Maya 导出，不覆盖已有文件',
         ('*', AXISMELD_OT_import_maya.bl_description): '只导入可信的 Maya 场景，可能加载外部引用',
+        (operator, 'Export 3ds Max Scene'): '导出 3ds Max 场景',
+        (operator, 'Import 3ds Max Scene'): '导入 3ds Max 场景',
+        ('*', AXISMELD_OT_export_max.bl_description): '通过本机 3ds Max 导出，不覆盖已有文件',
+        ('*', AXISMELD_OT_import_max.bl_description): '只导入可信的 3ds Max 场景，可能加载外部引用',
     }})
     bpy.types.TOPBAR_MT_file_import.append(_import_menu)
     bpy.types.TOPBAR_MT_file_export.append(_export_menu)
@@ -248,4 +317,4 @@ def unregister_props():
     bpy.app.translations.unregister(__name__)
 
 
-classes = (AXISMELD_OT_import_maya, AXISMELD_OT_export_maya)
+classes = (AXISMELD_OT_import_maya, AXISMELD_OT_export_maya, AXISMELD_OT_import_max, AXISMELD_OT_export_max)

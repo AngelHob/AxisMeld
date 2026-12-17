@@ -1,0 +1,279 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Exercise the real exchange operator methods with in-memory Blender and converter doubles."""
+
+import importlib.util
+from pathlib import Path
+import sys
+import tempfile
+from types import SimpleNamespace as NS
+import unittest
+from unittest.mock import Mock, patch
+
+
+MODULE = Path(__file__).resolve().parents[2] / 'scripts/startup/bl_ui/space_axismeld_exchange.py'
+
+
+class Operator:
+    poll_message_set = Mock()
+
+    def __init__(self, **properties):
+        self.report = Mock()
+        self.filepath = ''
+        self.__dict__.update(properties)
+
+
+class ExchangeUITest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name).resolve()
+        self.converter = Mock()
+        self.operators = NS(export_scene=Mock(), import_scene=Mock())
+        self.data = NS(filepath=str(self.folder / '原件.blend'), batch_remove=Mock())
+        for name in ('objects', 'meshes', 'curves', 'armatures', 'cameras', 'lights',
+                     'actions', 'materials', 'images', 'collections'):
+            setattr(self.data, name, [])
+        self.menu = NS(Operator=Operator, TOPBAR_MT_file_import=[], TOPBAR_MT_file_export=[])
+        props = NS(BoolProperty=dict, EnumProperty=dict, StringProperty=dict)
+        translations = NS(contexts=NS(operator_default='Operator'), register=Mock(), unregister=Mock())
+        bpy = NS(path=NS(abspath=lambda p: p), types=self.menu, ops=self.operators, data=self.data,
+                 app=NS(translations=translations), props=props)
+        spec = importlib.util.spec_from_file_location('exchange_ui', MODULE)
+        self.ui = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, {'bpy': bpy, 'bpy.props': props, 'axismeld': NS(exchange=self.converter)}):
+            spec.loader.exec_module(self.ui)
+        self.scene = NS(objects=self.data.objects, frame_current=9, frame_subframe=.5, frame_set=Mock(),
+                        sequence_editor=None, animation_data=None, timeline_markers=[],
+                        render=NS(fps=24, fps_base=1.0))
+        self.context = NS(scene=self.scene, mode='OBJECT', selected_objects=[], view_layer=NS(objects=NS(active=None)),
+                          window_manager=Mock(), preferences=NS(view=NS(use_translate_interface=True, language='zh_HANS')))
+
+    def test_file_menus_register_once_without_losing_maya_or_external_entries(self):
+        for entries in (self.menu.TOPBAR_MT_file_import, self.menu.TOPBAR_MT_file_export):
+            entries.append('external')
+        for _ in range(2):
+            self.ui.register_props()
+            for callbacks, action in ((self.menu.TOPBAR_MT_file_import, 'import'),
+                                      (self.menu.TOPBAR_MT_file_export, 'export')):
+                self.assertEqual(len(callbacks), 2)
+                for language, label in [('en_US', '3ds Max Scene (.max)'), ('zh_HANS', '3ds Max 场景 (.max)')]:
+                    self.context.preferences.view.language = language
+                    entries = []
+
+                    def add(name, **props):
+                        entries.append(NS(name=name, **props))
+                        return entries[-1]
+
+                    callbacks[-1](NS(layout=NS(operator=add)), self.context)
+                    self.assertEqual((entries[-1].name, entries[-1].text), ('axismeld.' + action + '_max', label))
+                    self.assertEqual([e.name for e in entries[:-1]],
+                                     ['axismeld.' + action + '_maya'] * (2 if action == 'export' else 1))
+                    if action == 'export':
+                        self.assertEqual([e.format for e in entries[:-1]], ['MA', 'MB'])
+            self.ui.unregister_props()
+            self.assertEqual(self.menu.TOPBAR_MT_file_import, ['external'])
+            self.assertEqual(self.menu.TOPBAR_MT_file_export, ['external'])
+
+    def test_poll_checks_only_the_selected_application_and_mode(self):
+        for cls in self.ui.classes:
+            self.context.mode = 'EDIT_MESH'
+            self.converter.find_program.reset_mock()
+            self.assertFalse(cls.poll(self.context))
+            self.converter.find_program.assert_not_called()
+            self.context.mode = 'OBJECT'
+            self.converter.find_program.return_value = None
+            self.assertFalse(cls.poll(self.context))
+            is_max = cls.bl_idname.endswith('_max')
+            self.converter.find_program.assert_called_once_with('.max' if is_max else '.ma')
+            self.assertIn('AXISMELD_3DSMAX' if is_max else 'AXISMELD_MAYAPY',
+                          cls.poll_message_set.call_args.args[0])
+            self.converter.find_program.return_value = True
+            self.assertTrue(cls.poll(self.context))
+
+    def test_selector_extension_and_per_invocation_trust(self):
+        for op, ext in ((self.ui.AXISMELD_OT_export_max(), '.max'),
+                        (self.ui.AXISMELD_OT_export_maya(format='MB'), '.mb')):
+            self.assertEqual(op.invoke(self.context, None), {'RUNNING_MODAL'})
+            self.assertEqual(Path(op.filepath), self.folder / ('原件' + ext))
+            self.context.window_manager.fileselect_add.assert_called_with(op)
+        for cls, ext in ((self.ui.AXISMELD_OT_import_max, '.max'), (self.ui.AXISMELD_OT_import_maya, '.ma')):
+            source = self.folder / ('可信' + ext)
+            source.write_bytes(b'existing')
+            op = cls(filepath=str(source), trusted=True)
+            self.assertEqual(op.invoke(self.context, None), {'RUNNING_MODAL'})
+            self.assertFalse(op.trusted)
+            self.assertEqual(op.execute(self.context), {'CANCELLED'})
+            self.assertIn('可信', op.report.call_args.args[1])
+        self.converter.convert.assert_not_called()
+
+    def test_cross_format_missing_and_existing_paths_do_not_convert(self):
+        for kind, suffix in [('max', '.mb'), ('max', '.ma'), ('max', '.fbx'), ('maya', '.max'), ('max', '.max')]:
+            source = self.folder / ('文件' + suffix)
+            source.write_bytes(b'protected' if suffix != '.max' or kind == 'maya' else b'')
+            before = source.read_bytes()
+            op = getattr(self.ui, 'AXISMELD_OT_import_' + kind)(filepath=str(source), trusted=True)
+            self.assertEqual(op.execute(self.context), {'CANCELLED'})
+            op = getattr(self.ui, 'AXISMELD_OT_export_' + kind)(filepath=str(source), use_selection=True)
+            self.assertEqual(op.execute(self.context), {'CANCELLED'})
+            self.assertEqual(source.read_bytes(), before)
+        op = self.ui.AXISMELD_OT_import_max(filepath=str(self.folder / 'missing.max'), trusted=True)
+        self.assertEqual(op.execute(self.context), {'CANCELLED'})
+        op = self.ui.AXISMELD_OT_export_max(filepath=str(self.folder / 'empty.max'), use_selection=True)
+        self.assertEqual(op.execute(self.context), {'CANCELLED'})
+        self.assertFalse((self.folder / 'empty.max').exists())
+        self.converter.convert.assert_not_called()
+        self.operators.export_scene.fbx.assert_not_called()
+
+    @staticmethod
+    def static_object():
+        obj = Mock(data=None, animation_data=None, pose=None, constraints=[], instance_collection=None)
+        obj.parent = None
+        return obj
+
+    def test_animated_selection_visits_shared_nested_collection_instances(self):
+        selected, nested, child = (self.static_object() for _ in range(3))
+        selected.instance_collection = NS(all_objects=[nested, nested])
+        nested.instance_collection = NS(all_objects=[child])
+        self.assertFalse(self.ui._animated([selected]))
+        child.animation_data = object()
+        self.assertTrue(self.ui._animated([selected]))
+        child.animation_data = None
+        child.parent = selected
+        self.assertFalse(self.ui._animated([selected]))
+
+    def test_export_selection_and_all_share_verified_transfer_and_restore_frame(self):
+        obj = self.static_object()
+        self.context.selected_objects = [obj]
+        self.context.view_layer.objects = [obj, Mock(data=None, animation_data=True)]
+
+        def export(*args, **kwargs):
+            self.scene.frame_current = 30
+            Path(kwargs['filepath']).write_bytes(b'transfer')
+            return {'FINISHED'}
+
+        def convert(source, target, work, **kwargs):
+            self.assertEqual(kwargs, {'max_fps': 24} if target.suffix == '.max' else {})
+            self.assertEqual((source.name, target.parent), ('transfer.fbx', work))
+            self.assertEqual(source.read_bytes(), b'transfer')
+            target.write_bytes(b'converted')
+            return {'objects': 1}
+
+        self.operators.export_scene.fbx.side_effect = export
+        self.converter.convert.side_effect = convert
+        for kind, name, selected in [('max', '仅选中', True), ('max', '全部.MAX', False), ('maya', '全部.mb', False)]:
+            self.scene.frame_current = 9
+            op = getattr(self.ui, 'AXISMELD_OT_export_' + kind)(filepath=str(self.folder / name), use_selection=selected)
+            self.assertEqual(op.execute(self.context), {'FINISHED'})
+            options = self.operators.export_scene.fbx.call_args.kwargs
+            self.assertEqual((options['use_selection'], options['bake_anim']), (selected, not selected))
+            destination = self.folder / (name if '.' in name else name + '.max')
+            self.assertEqual(destination.read_bytes(), b'converted')
+            self.assertEqual(self.converter.convert.call_args.args[1].suffix, destination.suffix.lower())
+            self.scene.frame_set.assert_called_with(9, subframe=.5)
+            self.assertFalse(list(self.folder.glob('axm-*')))
+        self.converter.convert.side_effect = RuntimeError('Conversion failed')
+        failure = self.folder / 'failed.max'
+        op = self.ui.AXISMELD_OT_export_max(filepath=str(failure), use_selection=True)
+        self.assertEqual(op.execute(self.context), {'CANCELLED'})
+        self.assertFalse(failure.exists())
+
+    def test_trusted_import_merges_into_existing_scene_and_preserves_fps(self):
+        source = self.folder / '可信.max'
+        source.write_bytes(b'source')
+        old, new = object(), object()
+        self.data.objects.append(old)
+
+        def convert(path, target, work):
+            self.assertEqual((path, target.parent, target.suffix), (source, work, '.fbx'))
+            target.write_bytes(b'transfer')
+            return {'objects': 1, 'unresolved_images': 1}
+
+        def import_fbx(*args, **kwargs):
+            self.assertEqual(Path(kwargs['filepath']).read_bytes(), b'transfer')
+            self.assertTrue(kwargs['use_anim'])
+            self.assertFalse(kwargs['use_image_search'])
+            self.scene.render.fps = 30
+            self.data.objects.append(new)
+            return {'FINISHED'}
+
+        self.converter.convert.side_effect = convert
+        self.operators.import_scene.fbx.side_effect = import_fbx
+        op = self.ui.AXISMELD_OT_import_max(filepath=str(source), trusted=True)
+        self.assertEqual(op.execute(self.context), {'FINISHED'})
+        self.assertEqual(self.data.objects, [old, new])
+        self.assertEqual(self.scene.render.fps, 24)
+        self.assertIn('贴图', op.report.call_args.args[1])
+        self.assertFalse(self.converter.convert.call_args.args[2].exists())
+
+    def test_import_animation_retimes_only_new_actions_when_project_already_has_timing(self):
+        def action():
+            key = NS(co=NS(x=30), handle_left=NS(x=29), handle_right=NS(x=31))
+            curve = NS(keyframe_points=[key], update=Mock())
+            bag = NS(fcurves=[curve])
+            return Mock(layers=[NS(strips=[NS(channelbags=[bag])])]), key
+
+        for case in ('objects', 'strips', 'scene_animation', 'markers', 'empty_editor', 'new'):
+            with self.subTest(case=case):
+                self.data.objects[:] = [object()] if case == 'objects' else []
+                previous, old_key = action()
+                self.data.actions[:] = [previous]
+                self.scene.animation_data = NS(action=previous) if case == 'scene_animation' else None
+                self.scene.sequence_editor = NS(strips_all=[object()]) if case == 'strips' else None
+                if case == 'empty_editor':
+                    self.scene.sequence_editor = NS(strips_all=[])
+                self.scene.timeline_markers = [object()] if case == 'markers' else []
+                render = self.scene.render
+                render.fps, render.fps_base = 24, 1.001
+                incoming, key = action()
+
+                def import_fbx(*args, **kwargs):
+                    render.fps, render.fps_base = 30, 1.0
+                    self.data.objects.append(object())
+                    self.data.actions.append(incoming)
+                    return {'FINISHED'}
+
+                self.operators.import_scene.fbx.side_effect = import_fbx
+                self.ui._import_fbx(self.context, self.folder / 'transfer.fbx')
+                preserve = case not in {'empty_editor', 'new'}
+                self.assertEqual((render.fps, render.fps_base), (24, 1.001) if preserve else (30, 1.0))
+                ratio = (24 / 1.001) / 30 if preserve else 1
+                self.assertAlmostEqual(key.co.x, 30 * ratio)
+                self.assertAlmostEqual(key.handle_left.x, 29 * ratio)
+                self.assertAlmostEqual(key.handle_right.x, 31 * ratio)
+                self.assertEqual(old_key.co.x, 30)
+
+    def test_failed_import_restores_active_selection_and_timing(self):
+        source = self.folder / '模型 ; 01.MAX'
+        source.write_bytes(b'model')
+        current, added = Mock(), Mock()
+        self.context.view_layer.objects.active = current
+        self.context.selected_objects = [current]
+        self.data.objects.append(current)
+        op = self.ui.AXISMELD_OT_import_max(filepath=str(source), trusted=True)
+        self.converter.convert.side_effect = RuntimeError('Conversion failed')
+        self.assertEqual(op.execute(self.context), {'CANCELLED'})
+        self.operators.import_scene.fbx.assert_not_called()
+
+        def import_fbx(*args, **kwargs):
+            self.assertEqual(Path(kwargs['filepath']).name, 'converted.fbx')
+            self.scene.render.fps = 60
+            self.data.objects.append(added)
+            self.context.view_layer.objects.active = added
+            return {'CANCELLED'}
+
+        self.converter.convert.side_effect = None
+        self.converter.convert.return_value = {'objects': 1}
+        self.operators.import_scene.fbx.side_effect = import_fbx
+        self.assertEqual(op.execute(self.context), {'CANCELLED'})
+        self.assertEqual(self.converter.convert.call_args.args[0], source)
+        self.data.batch_remove.assert_called_once_with(ids=[added])
+        current.select_set.assert_called_once_with(True)
+        self.assertIs(self.context.view_layer.objects.active, current)
+        self.assertEqual(self.scene.render.fps, 24)
+        self.assertEqual(source.read_bytes(), b'model')
+
+
+if __name__ == '__main__':
+    unittest.main()

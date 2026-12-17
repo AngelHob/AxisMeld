@@ -1,6 +1,6 @@
 # Maya 场景交换
 
-在 Windows 对象模式下，从 Maya 菜单集“文件 → 导出全部…”或 Blender 原生“文件 → 导出”选择 Maya ASCII（.ma）或 Maya Binary（.mb）。导出当前视图层或仅选中的对象，使用新的文件名。通过“文件 → 导入”将可信的 Maya 文件合并到当前工程。工程仍以 .blend 保存，保留原件。3ds Max 本轮搁置。
+在 Windows 对象模式下，从 Maya 菜单集“文件 → 导出全部…”或 Blender 原生“文件 → 导出”选择 Maya ASCII（.ma）或 Maya Binary（.mb）。导出当前视图层或仅选中的对象，使用新的文件名。通过“文件 → 导入”将可信的 Maya 文件合并到当前工程。工程仍以 .blend 保存，保留原件。3ds Max 后续已恢复，参见 [Max 独立工程验证与使用限制](2026-12-17-max-exchange.md)。
 
 ## 安装与边界
 
