@@ -30,16 +30,23 @@ def _read(owner):
     return _decode(getattr(owner, DIRECTORY))
 
 
+def _unique(pairs):
+    row = dict(pairs)
+    if len(row) != len(pairs):
+        raise ValueError
+    return row
+
+
 def _decode(raw):
     if not raw:
         return []
     try:
         if not raw.startswith(_PREFIX):
             raise ValueError
-        items = json.loads(raw[len(_PREFIX):])
+        items = json.loads(raw[len(_PREFIX):], object_pairs_hook=_unique)
         if not isinstance(items, list):
             raise ValueError
-        tokens, labels = set(), set()
+        tokens, labels, keys = set(), set(), set()
         for item in items:
             token, name, slot, size, record = item
             if (not isinstance(item, list) or not sets.valid_token(token) or token in tokens or
@@ -50,6 +57,10 @@ def _decode(raw):
                     ('group' in record and record['group'] != 'MIXED')):
                 raise ValueError
             evidence.validate(token, record)
+            key = evidence.storage(token, record)
+            if key in keys or key in tokens or token in keys:
+                raise ValueError
+            keys.add(key)
             labels.add(name)
             tokens.add(token)
         return items
@@ -254,10 +265,16 @@ def _bound_record(mesh, bm, token, record):
     return {k: v for k, v in record.items() if k not in {'mergeCenter', 'mergeTriangle'}}
 
 
-def _resolve(bm, token, record, *, mesh=None):
+def _resolve(bm, token, record, *, mesh=None, batch=None):
     try:
-        return evidence.resolve(bm, token, record)
+        return evidence.resolve(bm, token, record, batch=batch)
     except tracking.TrackingError as exc:
+        # A bad binding must never enter the ancestry fallbacks. Those
+        # resolvers expect an ordinary physical record and validate it again.
+        if 'storage' in record or 'binding' in record:
+            evidence.validate(token, record)
+            token = record['storage']
+            record = {k: v for k, v in record.items() if k not in {'storage', 'binding'}}
         if str(exc) == 'BOUNDARY' and len(bm.verts) == record.get('total', 0) + 6:
             try:
                 return component_bevel.resolve(bm, token, record)
@@ -499,7 +516,14 @@ def _discarded(parts, records, meshes):
     for mesh, item in removed.items():
         names = evidence.layers(item[0], item[4]) - retained[mesh]
         if names:
-            keep = component_cleanup.protected(meshes[mesh], names, [(item[0], item[4])])
+            if 'storage' in item[4]:
+                # UPDATE and DELETE can replace even a broken group. Its old
+                # layer names alone do not prove ownership of today's data.
+                try:
+                    _resolve(meshes[mesh], item[0], item[4], mesh=mesh)
+                except ValueError:
+                    continue
+            keep = component_cleanup.protected(meshes[mesh], names, [(item[0], item[4])], verified=True)
             discard[mesh] = names - keep
     shared = {mesh for mesh in discard if mesh.users > 1}
     if shared:

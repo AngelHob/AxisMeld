@@ -6,6 +6,7 @@ set(INC
   ../include
   ../uvedit
   ../../makesrna
+  ../../python
   # RNA_prototypes.hh
   ${CMAKE_BINARY_DIR}/source/blender/makesrna
 )
@@ -83,6 +84,10 @@ endif()
 
 if(WITH_BULLET)
   add_definitions(-DWITH_BULLET)
+endif()
+
+if(WITH_PYTHON)
+  add_definitions(-DWITH_PYTHON)
 endif()
 
 if(WITH_GMP)

@@ -75,6 +75,19 @@
 #include "UI_interface_layout.hh"
 #include "UI_resources.hh"
 
+#ifdef WITH_PYTHON
+#  include <algorithm>
+#  include <climits>
+#  include <memory>
+#  include <optional>
+
+#  include "BKE_idprop.hh"
+#  include "BLI_map.hh"
+#  include "BLI_vector.hh"
+#  include "BPY_extern_run.hh"
+#  include "ED_axismeld_sets.hh"
+#endif
+
 #include "mesh_intern.hh" /* own include */
 
 #include "bmesh_tools.hh"
@@ -2057,6 +2070,182 @@ void MESH_OT_edge_split(wmOperatorType *ot)
 /** \name Duplicate Operator
  * \{ */
 
+#ifdef WITH_PYTHON
+namespace {
+
+/* Positions here are iteration indices, as used by bmesh.from_edit_mesh(). Neither
+ * BM_elem_index_get nor the order of geom.out identifies the original element. */
+struct AxisMeldDuplicateDomain {
+  Vector<BMElem *> originals;
+  char iterator;
+  const char *slot;
+  const char *argument;
+
+  void capture(BMesh *bm)
+  {
+    originals.reserve(BM_iter_mesh_count(iterator, bm));
+    BMIter iter;
+    BMElem *elem;
+    BM_ITER_MESH (elem, &iter, bm, iterator) {
+      originals.append(elem);
+    }
+  }
+
+  bool map(BMesh *bm, BMOperator &op, IDProperty *locals) const
+  {
+    const int count = BM_iter_mesh_count(iterator, bm);
+    const int64_t added = count - originals.size();
+    if (added < 0 || BMO_slot_map_len(op.slots_out, slot) != 2 * added) {
+      return false;
+    }
+
+    /* Consume every current address exactly once in its own domain. In particular a
+     * duplicate cannot alias another original, even when old indices have shifted. */
+    Map<BMElem *, int> remaining;
+    remaining.reserve(count);
+    BMIter iter;
+    BMElem *elem;
+    int index;
+    BM_ITER_MESH_INDEX (elem, &iter, bm, iterator, index) {
+      if (!remaining.add(elem, index)) {
+        return false;
+      }
+    }
+    if (remaining.size() != count) {
+      return false;
+    }
+    BMOpSlot *pairs = BMO_slot_get(op.slots_out, slot);
+    Vector<int32_t> values;
+    for (const int64_t i : originals.index_range()) {
+      BMElem *src = originals[i];
+      const std::optional<int> current = remaining.pop_try(src);
+      if (!current) {
+        return false;
+      }
+      int copy = -1;
+      if (auto *dst = static_cast<BMElem *>(BMO_slot_map_elem_get(pairs, src))) {
+        const std::optional<int> other = remaining.pop_try(dst);
+        if (!other || BMO_slot_map_elem_get(pairs, dst) != src) {
+          return false;
+        }
+        copy = *other;
+      }
+      if (copy != -1 || *current != i) {
+        values.append(int(i));
+        values.append(*current);
+        values.append(copy);
+      }
+    }
+    if (!remaining.is_empty() || values.size() > INT_MAX) {
+      return false;
+    }
+    /* idprop::create(Span) requires non-empty arrays. A point-only duplicate
+     * still needs explicit empty lists for the unchanged edge and face domains. */
+    IDPropertyTemplate data{};
+    data.array.type = IDP_INT;
+    data.array.len = int(values.size());
+    IDProperty *array = IDP_New(IDP_ARRAY, &data, argument);
+    if (!values.is_empty()) {
+      std::copy(values.begin(), values.end(), IDP_array_int_get(array));
+    }
+    IDP_AddToGroup(locals, array);
+    return true;
+  }
+};
+
+struct AxisMeldDuplicate {
+  std::unique_ptr<IDProperty, bke::idprop::IDPropertyDeleter> locals;
+  AxisMeldDuplicateDomain domains[3] = {{{}, BM_VERTS_OF_MESH, "vert_map.out", "points"},
+                                        {{}, BM_EDGES_OF_MESH, "edge_map.out", "edges"},
+                                        {{}, BM_FACES_OF_MESH, "face_map.out", "faces"}};
+
+  bool prepare(bContext *C, Object &object, BMesh *bm)
+  {
+    const auto &directory = ed::mesh::set_data::directory;
+    /* Another user of this mesh may own the only directory. Python checks
+     * whether all required owners can actually participate in this edit. */
+    if (object.data->us <= 1 && !directory.matches(directory.get(object.id))) {
+      return true;
+    }
+    /* The ID is borrowed only for these synchronous calls. Never increment users
+     * or mark a linked ID as external. */
+    locals = bke::idprop::create_group("duplicate");
+    auto obj = bke::idprop::create("obj", static_cast<ID *>(nullptr));
+    obj->data.pointer = &object.id;
+    IDP_AddToGroup(locals.get(), obj.release());
+    const auto result = BPY_run_string_exec_with_locals_return_idprop(
+        C,
+        "from axismeld import component_duplicate\n"
+        "snapshot = component_duplicate.prepare(obj)",
+        *locals,
+        "snapshot");
+    if (!result) {
+      return false;
+    }
+    if (!*result) {
+      IDP_FreeProperty_ex(locals.release(), false);
+      return true;
+    }
+    IDProperty *snapshot = *result;
+    IDP_AddToGroup(locals.get(), snapshot);
+    if (snapshot->type != IDP_STRING || snapshot->subtype != IDP_STRING_SUB_UTF8 ||
+        snapshot->len <= 1)
+    {
+      return false;
+    }
+    for (AxisMeldDuplicateDomain &domain : domains) {
+      domain.capture(bm);
+    }
+    return true;
+  }
+
+  bool collect(BMesh *bm, BMOperator &op)
+  {
+    if (!locals) {
+      return true;
+    }
+    if (BMO_error_get(bm, nullptr, nullptr, nullptr)) {
+      return false;
+    }
+    for (AxisMeldDuplicateDomain &domain : domains) {
+      if (!domain.map(bm, op, locals.get())) {
+        return false;
+      }
+      domain.originals.clear_and_shrink();
+    }
+    return true;
+  }
+
+  bool finish(bContext *C)
+  {
+    if (!locals) {
+      return true;
+    }
+    const auto result = BPY_run_string_exec_with_locals_return_idprop(
+        C,
+        "from axismeld import component_duplicate\n"
+        "ok = component_duplicate.finish(obj, snapshot, points, edges, faces)",
+        *locals,
+        "ok");
+    if (!result || !*result) {
+      return false;
+    }
+    const bool ok = (*result)->type == IDP_BOOLEAN && IDP_bool_get(*result);
+    IDP_FreeProperty(*result);
+    return ok;
+  }
+
+  ~AxisMeldDuplicate()
+  {
+    if (locals) {
+      IDP_FreeProperty_ex(locals.release(), false);
+    }
+  }
+};
+
+}  // namespace
+#endif
+
 static wmOperatorStatus edbm_duplicate_exec(bContext *C, wmOperator *op)
 {
   const Main *bmain = CTX_data_main(C);
@@ -2071,6 +2260,11 @@ static wmOperatorStatus edbm_duplicate_exec(bContext *C, wmOperator *op)
     if (bm->totvertsel == 0) {
       continue;
     }
+
+#ifdef WITH_PYTHON
+    AxisMeldDuplicate sets;
+    const bool prepared = sets.prepare(C, *obedit, bm);
+#endif
 
     BMOperator bmop;
     changed = true;
@@ -2096,9 +2290,22 @@ static wmOperatorStatus edbm_duplicate_exec(bContext *C, wmOperator *op)
     /* Rebuild edit-selection. */
     BM_SELECT_HISTORY_RESTORE(bm);
 
+#ifdef WITH_PYTHON
+    /* EDBM_op_finish frees the slots. Copy only indices out before that, and never
+     * enter Python with a live BMOperator or on an unsuccessful duplicate. */
+    const bool mapped = prepared && sets.collect(bm, bmop);
+#endif
     if (!EDBM_op_finish(bm, &bmop, op, true)) {
       continue;
     }
+#ifdef WITH_PYTHON
+    if (!mapped || !sets.finish(C)) {
+      BKE_report(op->reports,
+                 RPT_WARNING,
+                 "Geometry duplicated, component sets could not be updated / "
+                 "几何已复制，组件选择集未能更新");
+    }
+#endif
     EDBMUpdate_Params params{};
     params.calc_looptris = true;
     params.calc_normals = false;
@@ -2132,6 +2339,10 @@ void MESH_OT_duplicate(wmOperatorType *ot)
   ot->exec = edbm_duplicate_exec;
 
   ot->poll = ED_operator_editmesh;
+
+  /* Standalone duplicate needs its own step. Duplicate Move owns the undo step
+   * when this operator runs as part of the macro. */
+  ot->flag = OPTYPE_UNDO;
 
   /* to give to transform */
   PropertyRNA *prop = RNA_def_int(

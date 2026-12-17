@@ -168,10 +168,25 @@ static bool valid_note(const ArrayValue *note, const char *tag)
 
 static bool valid_record(const DictionaryValue &record)
 {
-  static const std::set<std::string> known = {"version", "domain", "total", "count", "digest",
-                                              "topology", "owner", "parts", "shape", "islands",
-                                              "witness", "local", "group", "origin", "copy",
-                                              "mergeCenter", "mergeTriangle"};
+  static const std::set<std::string> known = {"version",
+                                              "domain",
+                                              "total",
+                                              "count",
+                                              "digest",
+                                              "topology",
+                                              "owner",
+                                              "parts",
+                                              "shape",
+                                              "islands",
+                                              "witness",
+                                              "local",
+                                              "group",
+                                              "origin",
+                                              "copy",
+                                              "storage",
+                                              "binding",
+                                              "mergeCenter",
+                                              "mergeTriangle"};
   for (const auto &item : record.elements()) {
     if (!known.contains(item.first)) {
       return false;
@@ -184,10 +199,14 @@ static bool valid_record(const DictionaryValue &record)
       !hex(record.lookup_str("digest").value_or(""), 64) ||
       (record.lookup("origin") && !hex(record.lookup_str("origin").value_or(""), 32)) ||
       (record.lookup("copy") && !hex(record.lookup_str("copy").value_or(""), 32)) ||
+      (bool(record.lookup("storage")) != bool(record.lookup("binding"))) ||
+      (record.lookup("storage") && !hex(record.lookup_str("storage").value_or(""), 32)) ||
+      (record.lookup("binding") && !hex(record.lookup_str("binding").value_or(""), 64)) ||
       (record.lookup("group") && record.lookup_str("group") != "MIXED") ||
       (record.lookup("mergeCenter") && !valid_note(record.lookup_array("mergeCenter"), "AMMC1")) ||
       (record.lookup("mergeTriangle") &&
-       (record.lookup("mergeCenter") || !valid_note(record.lookup_array("mergeTriangle"), "AMMT1"))))
+       (record.lookup("mergeCenter") ||
+        !valid_note(record.lookup_array("mergeTriangle"), "AMMT1"))))
   {
     return false;
   }
@@ -397,7 +416,7 @@ struct Pending {
       {
         continue;
       }
-      const std::string &token = key->value();
+      const std::string token = record.lookup_str("storage").value_or(key->value());
       const std::string owner = record.lookup_str("owner").value_or(token);
       const std::string graph = record.lookup_str("topology").value_or("");
       const std::string digest = record.lookup_str("digest").value_or("");

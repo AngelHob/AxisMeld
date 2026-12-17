@@ -70,12 +70,16 @@ def _foreign_labels(bm, seq, layer, limit, owner, record):
     return bool(constant and first and len(seq) > 1 and _original(bm, owner, record))
 
 
-def protected(bm, names, records):
+def protected(bm, names, records, *, verified=False):
     """Return names to leave untouched. Only inspect old, already unreferenced layers."""
     keep = set(names)
     checked = set()
     for token, record in records:
-        owner = token if record['version'] == 1 else record['owner']
+        # A relocated layer may have been replaced since the last capture.
+        # Without live member verification, no heuristic may release it.
+        if 'storage' in record and not verified:
+            return set(names)
+        owner = evidence.storage(token, record) if record['version'] == 1 else record['owner']
         parts = {record['domain']: record} if record['version'] == 1 else record['parts']
         for name in evidence.layers(token, record):
             if name not in keep or name in checked:

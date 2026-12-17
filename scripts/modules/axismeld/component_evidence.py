@@ -4,6 +4,7 @@
 from array import array
 import base64
 import binascii
+import json
 from hashlib import sha256
 import re
 from struct import pack
@@ -71,10 +72,33 @@ def _validate_part(domain, total, part):
     _check((0 < len(data) <= bound if codec == 'zip' else len(data) == bound) and data.isascii())
 
 
+def binding(token, record):
+    """Tie a relocated generation to its logical key, independent of mutable copy/merge notes."""
+    # The v2 digest already seals the potentially large parts. V1 has no
+    # comparable directory checksum, so also cover its domain, count and base.
+    fields = ('storage', 'version', 'domain', 'total', 'count', 'owner', 'digest', 'witness',
+              'topology', 'shape', 'islands', 'local')
+    payload = ['AMCS1/storage', token, [(key, record[key]) for key in fields if key in record]]
+    return sha256(json.dumps(payload, separators=(',', ':'), allow_nan=False).encode('ascii')).hexdigest()
+
+
+def storage(token, record):
+    """The catalog key survives edits, even when the original layer ids must change."""
+    if 'storage' not in record:
+        _check('binding' not in record)
+        return token
+    physical = record['storage']
+    tracking.layer_names(physical, 'POINT')
+    _digest(record.get('binding'))
+    _check(physical != token and record['binding'] == binding(token, record))
+    return physical
+
+
 def validate(token, record):
     """Check the directory without accessing BMesh or inflating a payload."""
     tracking.layer_names(token, 'POINT')
     _check(isinstance(record, dict) and type(record.get('version')) is int)
+    token = storage(token, record)
     total, domain = record.get('total'), record.get('domain')
     _check(type(total) is int and 0 < total <= tracking._LIMIT)
     if 'topology' in record:
@@ -92,6 +116,8 @@ def validate(token, record):
         count = record.get('count')
         _check(type(count) is int and 0 < count <= (total if domain == 'POINT' else 0x7fffffff))
         _digest(record.get('digest'))
+        if 'storage' in record and domain == 'POINT':
+            _check(record['digest'] == tracking._signature(token, domain, total, count).hexdigest())
         return
     _check(record['version'] == 2 and 'topology' in record)
     tracking.layer_names(record.get('owner'), 'POINT')
@@ -105,6 +131,7 @@ def validate(token, record):
 
 def layers(token, record):
     validate(token, record)
+    token = storage(token, record)
     owner = record.get('owner', token)
     names = {tracking.layer_names(owner, 'POINT')[0]}
     if 'witness' in record:
@@ -346,6 +373,7 @@ def _share(bm, candidates):
     checked = set()
     for token, record in candidates:
         validate(token, record)
+        token = storage(token, record)
         owner = record.get('owner', token)
         if owner in checked or 'topology' not in record or record['total'] != len(bm.verts):
             continue
@@ -386,7 +414,33 @@ def _parents(bm, token, domain, selected, points, created):
     return dict(count=count, digest=digest.hexdigest())
 
 
-def capture(bm, token, selection, candidates=()):
+class FreshBase:
+    """One mesh, new layers only. Discard before validating the completed records."""
+
+    def __init__(self, bm):
+        self.bm = bm
+        self.base = None
+
+    def remember(self, owner, record, ids):
+        if self.base is None:
+            _check(len(ids) == record['total'] and owner == record.get('owner', owner))
+            self.base = (owner, record, ids)
+
+    def share(self, bm, token):
+        _check(self.bm is bm)
+        if self.base is None:
+            return None
+        owner, record, ids = self.base
+        _check(owner != token and len(ids) == len(bm.verts))
+        # Adding layers can invalidate handles. Only the scalar record and ID
+        # array can be reused. The geometry has not changed during staging.
+        layer = bm.verts.layers.float_vector.get(tracking.layer_names(owner, 'POINT')[0])
+        if layer is None:
+            raise TrackingError('LAYER')
+        return owner, ids, layer, record['topology'], record.get('witness'), record['shape']
+
+
+def capture(bm, token, selection, candidates=(), *, fresh=None):
     """Candidates must exclude records being replaced on this mesh."""
     _check(isinstance(selection, dict) and selection and selection.keys() <= set(_DOMAINS))
     total = len(bm.verts)
@@ -399,9 +453,10 @@ def capture(bm, token, selection, candidates=()):
             if not attr.startswith('_') and reserved.intersection(getattr(seq.layers, attr).keys()):
                 raise TrackingError('CONFLICT')
     candidates = tuple(candidates)
-    if any(key == token or record.get('owner') == token for key, record in candidates):
+    if any(token in (key, record.get('owner'), record.get('storage')) for key, record in candidates):
         raise TrackingError('CONFLICT')
-    shared = _share(bm, candidates)
+    _check(fresh is None or not candidates)
+    shared = fresh.share(bm, token) if fresh is not None else _share(bm, candidates)
     created = []
     if shared is None and len(selection) == 1:
         domain, indices = next(iter(selection.items()))
@@ -415,6 +470,8 @@ def capture(bm, token, selection, candidates=()):
             witness = extrusion.capture(bm, ids, token, created)
             if witness:
                 record['witness'] = witness
+            if fresh is not None:
+                fresh.remember(token, record, ids)
             return record
         except Exception:
             for store, layer in reversed(created):
@@ -444,9 +501,15 @@ def capture(bm, token, selection, candidates=()):
                       total=total, topology=topology, owner=owner, parts=parts, shape=shape or _shape(bm))
         if witness:
             record['witness'] = witness
-        if extrusion._bounded(bm):
+        if fresh is not None and shared is not None:
+            base_record = fresh.base[1]
+            if 'islands' in base_record:
+                record['islands'] = base_record['islands']
+        elif extrusion._bounded(bm):
             record['islands'] = _islands(bm, ids)
         record['digest'] = _seal(token, record)
+        if fresh is not None:
+            fresh.remember(token, record, ids)
         return record
     except Exception:
         for store, layer in reversed(created):
@@ -492,19 +555,41 @@ def _children(bm, token, domain, part, total, points, *, interior=()):
     return tuple(result)
 
 
-def resolve(bm, token, record):
+class ReadBatch:
+    """Check the shared base once per uninterrupted read of the same edit mesh."""
+
+    def __init__(self, bm):
+        self.bm = bm
+        self.key = None
+
+    def read(self, bm, token, record):
+        _check(self.bm is bm)
+        owner = record.get('owner', token)
+        key = (owner, record['total'], record.get('shape'), record.get('witness'), record.get('islands'))
+        if self.key != key:
+            ids, layer = _identities(bm, owner, record['total'], original=False)
+            _check_shape(bm, token, record)
+            _check_islands(bm, ids, record)
+            self.ids, self.key = ids, key
+        else:
+            layer = bm.verts.layers.float_vector.get(tracking.layer_names(owner, 'POINT')[0])
+            if layer is None:
+                raise TrackingError('LAYER')
+        return self.ids, layer
+
+
+def resolve(bm, token, record, *, batch=None):
     validate(token, record)
+    token = storage(token, record)
     if record['version'] == 1:
         result = tracking.resolve(bm, token, record)
-        _check_shape(bm, token, record)
         if 'islands' in record:
-            ids, _ = _identities(bm, token, record['total'], original=False)
-            _check_islands(bm, ids, record)
+            (batch if batch is not None else ReadBatch(bm)).read(bm, token, record)
+        else:
+            _check_shape(bm, token, record)
         return {record['domain']: result}
     total = record['total']
-    ids, points = _identities(bm, record['owner'], total, original=False)
-    _check_shape(bm, token, record)
-    _check_islands(bm, ids, record)
+    ids, points = (batch if batch is not None else ReadBatch(bm)).read(bm, token, record)
     result = {}
     for domain, part in record['parts'].items():
         if domain == 'POINT':
