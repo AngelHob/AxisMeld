@@ -2,6 +2,21 @@
 
 接续 [Relations 的组件、姿态与大纲](2026-12-17-relations-acceptance.md)。本次使用新建临时工程，非客户项目。核验工具栏、交换和保存时保留 Blender 原有入口。下列验证各自只覆盖列出的场景，保留 BAR-10、BAR-12、MB-21、PR-04 和历史人工状态。
 
+## 安装件与交付核验
+
+[Isolation Windows x64](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-isolation-preview)对应 [源码 9344405008a](https://github.com/AngelHob/AxisMeld/commit/9344405008abbd7ec5fdbb866112a9e6c38b2be6)。安装与便携包各有独立的 SHA-256 文件。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| AxisMeld-2026.12.18-Isolation-Setup.exe | `d0491625462bd6b6b27c9c0a61c53ec06d3376f9b17c2c582e9d4d17b1627159` |
+| AxisMeld-2026.12.18-isolation-preview-windows-x64.zip | `a89be77ca00dfb625aec48afd221b6a98b981a5001c7027e9df6fda9c2b5ee2c` |
+| 包内 AxisMeld.exe | `81946eb2a7b2a231724c9f7d759e196f138bc0d51fbae3324cedcb1b8607833b` |
+
+- 安装包和便携版使用同一份含 6,584 个文件的程序清单。Windows 入口和工厂启动验证及 9 项交付窗口测试通过。解压包重开旧版单面折线工程，7 组均按原成员回选。
+- 在专用用户注册项、单独中文路径下执行 Groups → Isolation，从 6,575 个程序文件升级到 6,584 个。用户工具架、工作区、插件、工程四个占位样本均保留原哈希。卸载清除对应注册项并保留样本。另测重复安装、旧布局升级、锁定、损坏包拒绝及自定义快捷方式。
+- 第一次用运行过的解压目录作基准时，测量工具将 483 个 Python 缓存文件误计为安装内容。改用发布 ZIP 与清单逐一比对，重做上述升级检查。未在用户的真实安装上测试卸载。
+- 匿名下载两个安装件和两个校验文件，核对全部哈希和 ZIP 完整性。测试页 572 项保留原 ID、既有手工结果和待测项。未签名，未启用 OptiX，未完成专用插件、多屏与数位板验收。
+
 ## 书签保存什么
 
 [Maya 2026 中文帮助 · 面板菜单“显示”](https://help.autodesk.com/cloudhelp/2026/CHS/Maya-Basics/files/GUID-A15B3808-D3C4-482F-98DD-BC7F45E13A36.htm) 的“隔离选择 → 书签”写明“书签将与场景作为一个集共同保存”。[操作表格末行](https://help.autodesk.com/cloudhelp/2026/CHS/Maya-Basics/files/GUID-C885C0EA-A412-4528-B387-11BF093A45CC.htm)给出保存、加载对象组的路径。Ctrl+1 切换当前视窗的独立显示。“为当前对象建立书签”将当前显示的对象保存为可复用的一组。相机、取景和时间书签各用自己的入口。

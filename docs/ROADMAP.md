@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 集合与独立显示 · 2026-12-18
+
+[本版验收记录](compatibility/2026-12-18-isolation-acceptance.md)覆盖大纲反查、姿态集合、中心合并及双视窗独立显示。Maya 原生直传按快速选择集、独立显示书签和面板配置分别核对。按 BAR-10、BAR-12、MB-21、PR-04 继续回归。[多切割经过已入集的边和面](development/2026-12-18-cut-members.md)已核对单面折线、两次直线与原生格式。下一步扩大对象命名集交换、复杂连续切割和插件验证。保留 [Relations 详细记录](compatibility/2026-12-17-relations-acceptance.md)。
+
 ## 集合与热盒 · 2026-12-17
 
 [集合关系编辑器](development/2026-12-17-set-editor.md)和[验收记录](compatibility/2026-12-17-groups-acceptance.md)覆盖成员维护、跨对象组合、拓扑追踪、模式切换与后台环切。继续按 MB-21、PR-04 回归。后续从更复杂的生产网格和实机输入扩大范围。
@@ -18,9 +22,9 @@
 
 [联合验收](development/2026-12-17-workflow-integration.md)把[视图书签](development/2026-12-17-view-bookmarks.md)、[播放范围恢复](development/2026-12-17-time-slider-recall.md)和[绑定通道保护](development/2026-12-17-rig-channels.md)接到同一套测试工程。后续优先在真实项目复核外部引用和插件，评估姿态骨骼通道选择、动态热盒目录和数位板跨屏。保留原有多格式交换计划。
 
-## 当前进度与开发顺序 · 2026-12-17
+## 当前进度与开发顺序 · 2026-12-18
 
-[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-groups-preview) · [源码 488cca6c349](https://github.com/AngelHob/AxisMeld/commit/488cca6c3491a30f711bd330160b7b982364b1db) · [开发者上手](../CONTRIBUTING.md)
+[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-isolation-preview) · [源码 9344405008a](https://github.com/AngelHob/AxisMeld/commit/9344405008abbd7ec5fdbb866112a9e6c38b2be6) · [开发者上手](../CONTRIBUTING.md)
 
 [原生直传和回写](development/2026-12-17-direct-scenes.md)覆盖 .max、.ma、.mb 独立工程，FBX 保留备用。视窗更新包括[底部读数](development/2026-12-17-viewport-feedback.md)、[单列工具箱](development/2026-12-17-single-toolbox.md)和[抬头显示](development/2026-12-17-hud.md)。后续优先验证带外部引用、骨骼和实例的复杂场景，继续缩短大网格交换耗时，分项检查插件着色与动画求值结果。
 
