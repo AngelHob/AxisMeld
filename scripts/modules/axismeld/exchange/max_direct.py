@@ -93,10 +93,25 @@ def _materials(node, table, warnings, *, preview=False):
         tex = getattr(slot, 'base_color_map', None) or getattr(slot, 'diffuseMap', None)
         image = str(getattr(tex, 'filename', '') or '')
         if image and not Path(image).is_absolute():
-            # Never resolve an XRef library's relative link against the master.
-            image = '' if preview else str(Path(rt.maxFilePath) / image)
-            if not image or not Path(image).is_file():
-                warnings.add('Check relative texture links / 请检查相对贴图路径')
+            if preview or rt.isKindOf(node, rt.XRefObject):
+                # A global filename search cannot identify the bitmap loaded by this slot.
+                # Keep the established master-relative hit for Object XRefs only.
+                relative = Path(image)
+                image = ''
+                if not preview and not relative.anchor:
+                    master = Path(rt.maxFilePath)
+                    candidate = master / relative
+                    try:
+                        if master.is_absolute() and candidate.is_file():
+                            image = str(candidate)
+                    except (OSError, ValueError):
+                        pass
+                if not image:
+                    warnings.add('Relative XRef bitmap omitted / 外部引用的相对贴图路径无法确认，已省略')
+            else:
+                image = str(Path(rt.maxFilePath) / image)
+                if not Path(image).is_file():
+                    warnings.add('Check relative texture links / 请检查相对贴图路径')
         opacity = getattr(slot, 'opacity', 100.0)
         alpha = max(0.0, min(1.0, opacity / 100.0)) if isinstance(opacity, (int, float)) else 1.0
         props = dict(color=(_color(col) if col is not None else [0.8] * 3) + [alpha], image=image)
