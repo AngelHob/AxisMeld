@@ -229,6 +229,12 @@ def _bulk_identities(bm, layer, salt, total):
         vectors = np.frombuffer(raw, dtype=np.float32)
     else:
         vectors = np.fromiter(chain.from_iterable(v[layer] for v in bm.verts), dtype=np.float32, count=3 * total)
+    return _vector_ids(vectors, salt, total)
+
+
+def _vector_ids(vectors, salt, total):
+    import numpy as np
+    _check(len(vectors) == 3 * total)
     x, y, z = vectors[::3], vectors[1::3], vectors[2::3]
     if not np.isfinite(vectors).all() or not ((x >= -2048) & (x <= 2047) & (y >= -2048) & (y <= 2047)).all():
         raise TrackingError('IDENTITY')
@@ -289,9 +295,20 @@ def _check_shape(bm, token, record):
             raise TrackingError('ORIGINS')
     if 'witness' not in record:
         return
-    marker = bm.faces.layers.int.get(extrusion.layer_name(record.get('owner', token)))
+    name = extrusion.layer_name(record.get('owner', token))
+    marker = bm.faces.layers.int.get(name)
     if marker is None:
         raise TrackingError('ORIGINS')
+    labels = tracking._labels(bm, name, len(bm.faces))
+    if labels is not None:
+        import numpy as np
+        if labels.min() < 0 or labels.max() > record['witness']:
+            raise TrackingError('ORIGINS')
+        found = np.zeros(record['witness'] + 1, dtype=np.bool_)
+        found[labels] = True
+        if not found[1:].all():
+            raise TrackingError('ORIGINS')
+        return
     seen = bytearray(record['witness'] + 1)
     seen[0] = 1  # New faces are allowed to have no source.
     for face in bm.faces:
@@ -342,17 +359,23 @@ def _topology(bm, ids):
     return _topology_shape(bm, ids)[0]
 
 
+def _topology_digest(ids, edges, faces):
+    digest = sha256(pack('<III', len(ids), edges, faces))
+    if sys.byteorder == 'little':
+        digest.update(ids)
+    else:
+        values = array('I', ids)
+        values.byteswap()
+        digest.update(values)
+    return digest
+
+
 def _topology_shape(bm, ids):
     canonical = extrusion.signature(bm, ids)
     if canonical:
         return canonical, None
     # Stream larger meshes with bounded memory. Be conservative on reordering.
-    digest = sha256(pack('<III', len(ids), len(bm.edges), len(bm.faces)))
-    if sys.byteorder != 'little':
-        ids.byteswap()
-    digest.update(ids)
-    if sys.byteorder != 'little':
-        ids.byteswap()
+    digest = _topology_digest(ids, len(bm.edges), len(bm.faces))
     # The native stream is available only after checking every vertex index.
     # Reuse the manifold check from that same traversal for this capture only.
     raw = _native_read(bm, None)
@@ -517,42 +540,56 @@ def capture(bm, token, selection, candidates=(), *, fresh=None):
         raise
 
 
-def _children(bm, token, domain, part, total, points, *, interior=()):
-    elements, store = tracking._store(bm, domain)
-    parent_layer = store.get(tracking.layer_names(token, domain)[1])
-    count = part['count']
-    if parent_layer is None or count > len(elements):
-        raise TrackingError('LAYER')
-    result = []
-    groups = [None] * count
-    for i, elem in enumerate(elements):
-        parent = elem[parent_layer]
-        if not 0 <= parent <= count:
-            raise TrackingError('PARENT')
-        if parent:
-            result.append(i)
-            slot = parent - 1
-            group = groups[slot]
-            if group is None:
-                groups[slot] = elem
-            elif isinstance(group, list):
-                group.append(elem)
-            else:
-                groups[slot] = [group, elem]
-    digest = tracking._signature(token, domain, total, count)
-    for group in groups:
-        if group is None:
-            raise TrackingError('PARENT')
-        if not isinstance(group, list):
-            ids = tracking._corners(group.verts, points, closed=domain == 'FACE')
-        elif domain == 'EDGE':
-            ids = tracking._corners(tracking._walk(group, closed=False), points, closed=False)
+_children = tracking._children
+
+
+class _Stream:
+    """Read integer corner indices from one immutable native topology stream."""
+
+    def __init__(self, bm):
+        self.edges, self.faces = len(bm.edges), len(bm.faces)
+        self.raw = _native_read(bm, None)
+        _check(isinstance(self.raw, bytes) and len(self.raw) % 4 == 1 and
+               len(self.raw) >= 1 + 8 * self.edges + 16 * self.faces and self.raw[0] in (0, 1))
+        self.words = memoryview(self.raw)[1:].cast('I')
+        self.offsets = None
+
+    def _face_offsets(self):
+        start = 2 * self.edges
+        # Uniform triangle or quad meshes are common. Validate every length
+        # before deriving offsets by stride. Mixed polygons retain their rings.
+        if self.faces:
+            stride, rem = divmod(len(self.words) - start, self.faces)
+            if not rem and stride >= 4:
+                try:
+                    import numpy as np
+                except ImportError:
+                    pass
+                else:
+                    lengths = np.frombuffer(self.words, dtype=np.uint32)[start::stride]
+                    if (lengths == stride - 1).all():
+                        return range(start, len(self.words) + 1, stride)
+        offsets = array('I', [start])
+        for _ in range(self.faces):
+            _check(start < len(self.words) and self.words[start] >= 3)
+            start += 1 + self.words[start]
+            _check(start <= len(self.words))
+            offsets.append(start)
+        _check(start == len(self.words))
+        return offsets
+
+    def face_start(self, index):
+        if self.offsets is None:
+            self.offsets = self._face_offsets()
+        return self.offsets[index]
+
+    def codes(self, kind, index, ids, salt):
+        if kind == 'EDGE':
+            start = 2 * index
+            ring = self.words[start:start + 2]
         else:
-            ids = tracking._patch(group, points, interior=interior)
-        tracking._boundary(digest, ids)
-    if digest.hexdigest() != part['digest']:
-        raise TrackingError('DIGEST')
-    return tuple(result)
+            ring = self.words[self.face_start(index) + 1:self.face_start(index + 1)]
+        return [ids[v] ^ salt for v in ring]
 
 
 class ReadBatch:
@@ -562,26 +599,120 @@ class ReadBatch:
         self.bm = bm
         self.key = None
 
-    def read(self, bm, token, record):
+    def _base(self, bm, token, record):
         _check(self.bm is bm)
         owner = record.get('owner', token)
         key = (owner, record['total'], record.get('shape'), record.get('witness'), record.get('islands'))
         if self.key != key:
             ids, layer = _identities(bm, owner, record['total'], original=False)
-            _check_shape(bm, token, record)
-            _check_islands(bm, ids, record)
-            self.ids, self.key = ids, key
         else:
+            ids = self.ids
             layer = bm.verts.layers.float_vector.get(tracking.layer_names(owner, 'POINT')[0])
             if layer is None:
                 raise TrackingError('LAYER')
-        return self.ids, layer
+        return key, ids, layer
+
+    def _approve(self, bm, token, record, key, ids):
+        if self.key != key:
+            _check_shape(bm, token, record)
+            _check_islands(bm, ids, record)
+            self.ids, self.key = ids, key
+
+    def read(self, bm, token, record):
+        key, ids, layer = self._base(bm, token, record)
+        self._approve(bm, token, record, key, ids)
+        return ids, layer
+
+    def children(self, bm, token, kind, part, total, points, ids, owner):
+        if (100_000 <= total == len(bm.verts) <= 1_000_000 and part['count'] <= 65536 and
+                array('I').itemsize == 4 and getattr(bm, '_axm_labels_v1', None) is not None):
+            if not hasattr(self, '_stream'):
+                try:
+                    self._stream = _Stream(bm)
+                except TrackingError:
+                    self._stream = None
+            if self._stream is not None:
+                direct = self._intact(bm, token, kind, part, total, ids, owner)
+                if direct is not None:
+                    return direct
+        return _children(bm, token, kind, part, total, points)
+
+    def _intact(self, bm, token, kind, part, total, ids, owner):
+        # An exact permutation contains no interpolated points. For one
+        # element per label the old boundary test reduces to a ring of IDs.
+        elements, store = tracking._store(bm, kind)
+        name = tracking.layer_names(token, kind)[1]
+        count = part['count']
+        if store.get(name) is None or count > len(elements):
+            raise TrackingError('LAYER')
+        labels = tracking._labels(bm, name, len(elements))
+        if labels is None:
+            return None
+        import numpy as np
+        if labels.min() < 0 or labels.max() > count:
+            raise TrackingError('PARENT')
+        if np.count_nonzero(labels) != count:
+            return None
+        indices = np.flatnonzero(labels)
+        ordered = indices[np.argsort(labels[indices])]
+        if not (labels[ordered] == np.arange(1, count + 1)).all():
+            raise TrackingError('PARENT')
+        digest = tracking._signature(token, kind, total, count)
+        salt = int(owner[:6], 16)
+        for i in ordered.tolist():
+            tracking._boundary(digest, self._stream.codes(kind, i, ids, salt))
+        if digest.hexdigest() != part['digest']:
+            raise TrackingError('DIGEST')
+        return tuple(indices.tolist())
+
+    def _single(self, bm, token, record):
+        # Match V1 error precedence. In particular, a broken parent or boundary
+        # must not be masked by an ORIGINS error eligible for a topology fallback.
+        domain, total, count, _ = tracking._inputs(bm, token, record)
+        key, ids, points = self._base(bm, token, record)
+        if domain == 'POINT':
+            digest = tracking._signature(token, domain, total, count)
+            if digest.hexdigest() != record['digest']:
+                raise TrackingError('DIGEST')
+            try:
+                import numpy as np
+            except ImportError:
+                result = tuple(i for i, value in enumerate(ids) if value < count)
+            else:
+                result = tuple(np.flatnonzero(np.frombuffer(ids, dtype=np.uint32) < count).tolist())
+            if len(result) != count:
+                raise TrackingError('DIGEST')
+        else:
+            result = self.children(bm, token, domain, record, total, points, ids, token)
+        self._approve(bm, token, record, key, ids)
+        return {domain: result}
+
+
+def _point_members(ids, total, part):
+    data = _decode(total, part)
+    # Only a fully verified permutation can be used for direct array lookup.
+    # Interpolated vertices can have an out-of-range sentinel on other paths.
+    if (100_000 <= total == len(ids) <= 1_000_000 and array('I').itemsize == 4 and
+            isinstance(ids, array) and ids.typecode == 'I'):
+        try:
+            import numpy as np
+        except ImportError:
+            pass
+        else:
+            keys = np.frombuffer(ids, dtype=np.uint32)
+            if keys.max() < total:
+                mask = np.unpackbits(np.frombuffer(data, dtype=np.uint8), bitorder='little', count=total)
+                return tuple(np.flatnonzero(mask[keys]).tolist())
+    return tuple(i for i, x in enumerate(ids) if x < total and data[x >> 3] & (1 << (x & 7)))
 
 
 def resolve(bm, token, record, *, batch=None):
     validate(token, record)
     token = storage(token, record)
     if record['version'] == 1:
+        if (100_000 <= record['total'] == len(bm.verts) <= 1_000_000 and array('I').itemsize == 4 and
+                getattr(bm, 'is_wrapped', False) and getattr(bm, '_axm_read_v1', None) is not None):
+            return (batch if batch is not None else ReadBatch(bm))._single(bm, token, record)
         result = tracking.resolve(bm, token, record)
         if 'islands' in record:
             (batch if batch is not None else ReadBatch(bm)).read(bm, token, record)
@@ -589,13 +720,12 @@ def resolve(bm, token, record, *, batch=None):
             _check_shape(bm, token, record)
         return {record['domain']: result}
     total = record['total']
-    ids, points = (batch if batch is not None else ReadBatch(bm)).read(bm, token, record)
+    batch = batch if batch is not None else ReadBatch(bm)
+    ids, points = batch.read(bm, token, record)
     result = {}
     for domain, part in record['parts'].items():
         if domain == 'POINT':
-            data = _decode(total, part)
-            result[domain] = tuple(i for i, x in enumerate(ids)
-                                   if x < total and data[x >> 3] & (1 << (x & 7)))
+            result[domain] = _point_members(ids, total, part)
         else:
-            result[domain] = _children(bm, token, domain, part, total, points)
+            result[domain] = batch.children(bm, token, domain, part, total, points, ids, record['owner'])
     return result

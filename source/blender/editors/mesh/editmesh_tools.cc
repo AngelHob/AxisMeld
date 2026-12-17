@@ -77,12 +77,18 @@
 
 #ifdef WITH_PYTHON
 #  include <algorithm>
+#  include <charconv>
 #  include <climits>
 #  include <memory>
 #  include <optional>
+#  include <string>
+#  include <string_view>
 
 #  include "BKE_idprop.hh"
+#  include "BLI_hash.hh"
 #  include "BLI_map.hh"
+#  include "BLI_set.hh"
+#  include "BLI_threads.hh"
 #  include "BLI_vector.hh"
 #  include "BPY_extern_run.hh"
 #  include "ED_axismeld_sets.hh"
@@ -2080,6 +2086,8 @@ struct AxisMeldDuplicateDomain {
   char iterator;
   const char *slot;
   const char *argument;
+  int before = 0;
+  uint64_t stamp = 0;
 
   void capture(BMesh *bm)
   {
@@ -2091,8 +2099,9 @@ struct AxisMeldDuplicateDomain {
     }
   }
 
-  bool map(BMesh *bm, BMOperator &op, IDProperty *locals) const
+  bool map(BMesh *bm, BMOperator &op, IDProperty *locals)
   {
+    before = int(originals.size());
     const int count = BM_iter_mesh_count(iterator, bm);
     const int64_t added = count - originals.size();
     if (added < 0 || BMO_slot_map_len(op.slots_out, slot) != 2 * added) {
@@ -2129,6 +2138,9 @@ struct AxisMeldDuplicateDomain {
           return false;
         }
         copy = *other;
+        /* A guard against reordering or replacing the mesh during the request. Only the
+         * native bidirectional map above establishes provenance. Never cache its elements. */
+        stamp = get_default_hash(src, dst, stamp);
       }
       if (copy != -1 || *current != i) {
         values.append(int(i));
@@ -2151,7 +2163,157 @@ struct AxisMeldDuplicateDomain {
     IDP_AddToGroup(locals, array);
     return true;
   }
+
+  BMElem *element(BMesh *bm, int index) const
+  {
+    if (iterator == BM_VERTS_OF_MESH) {
+      return reinterpret_cast<BMElem *>(BM_vert_at_index(bm, index));
+    }
+    if (iterator == BM_EDGES_OF_MESH) {
+      return reinterpret_cast<BMElem *>(BM_edge_at_index(bm, index));
+    }
+    return reinterpret_cast<BMElem *>(BM_face_at_index(bm, index));
+  }
+
+  bool suffix(BMesh *bm, const IDProperty &locals, Vector<int> &sources) const
+  {
+    const int added = BM_iter_mesh_count(iterator, bm) - before;
+    const IDProperty *pairs = IDP_GetPropertyTypeFromGroup(&locals, argument, IDP_ARRAY);
+    if (added < 0 || added > 8192 || !pairs || pairs->subtype != IDP_INT ||
+        pairs->len != added * 3)
+    {
+      return false;
+    }
+    sources.resize(added, -1);
+    const int *p = IDP_array_int_get(pairs);
+    int last = -1;
+    uint64_t current = 0;
+    for (int i = 0; i < added; ++i, p += 3) {
+      if (p[0] <= last || p[0] >= before || p[1] != p[0] || p[2] < before ||
+          p[2] >= before + added || sources[p[2] - before] != -1)
+      {
+        return false;
+      }
+      last = p[0];
+      sources[p[2] - before] = last;
+      current = get_default_hash(element(bm, last), element(bm, p[2]), current);
+    }
+    return current == stamp;
+  }
 };
+
+/* A batch exists only within apply(). Resolve the offsets, sources and targets again on
+ * rollback, since confirmation may have invalidated all previously borrowed addresses. */
+struct AxisMeldDuplicateWrite {
+  BMElem *target;
+  int offset;
+  const int *value;
+  bool point;
+
+  void store() const
+  {
+    if (point) {
+      float *xyz = *BM_ELEM_CD_GET_FLOAT3_P(target, offset);
+      for (int i = 0; i < 3; ++i) {
+        xyz[i] = float(value[i]);
+      }
+    }
+    else {
+      BM_ELEM_CD_SET_INT(target, offset, *value);
+    }
+  }
+};
+
+/* Match component_tracking._encode/_decode without converting arbitrary floats to integers. */
+static bool duplicate_point_code(const int *xyz,
+                                 const uint32_t salt,
+                                 const int index,
+                                 const int before)
+{
+  const int x = xyz[0], y = xyz[1];
+  if (x < -2048 || x > 2047 || y < -2048 || y > 2047 || xyz[2] != x * x + y * y + 1) {
+    return false;
+  }
+  const uint32_t word = uint32_t(x + 2048) | (uint32_t(y + 2048) << 12);
+  const int id = int(((word * 0xb382c9u) & 0xffffffu) ^ salt);
+  return index < 0 ? id < before : id == index;
+}
+
+static bool duplicate_layer_writes(BMesh *bm,
+                                   const AxisMeldDuplicateDomain &domain,
+                                   const Span<int> sources,
+                                   const IDProperty &layer,
+                                   const bool restore,
+                                   Vector<AxisMeldDuplicateWrite> &writes)
+{
+  const bool point = domain.iterator == BM_VERTS_OF_MESH;
+  const int stride = point ? 7 : 3;
+  if (layer.type != IDP_ARRAY || layer.subtype != IDP_INT || layer.len <= 0 ||
+      layer.len % stride || layer.len / stride > sources.size() ||
+      (point && layer.len / stride != sources.size()))
+  {
+    return false;
+  }
+  const CustomData *data = point                               ? &bm->vdata :
+                           domain.iterator == BM_EDGES_OF_MESH ? &bm->edata :
+                                                                 &bm->pdata;
+  const int offset = CustomData_get_offset_named(
+      data, point ? CD_PROP_FLOAT3 : CD_PROP_INT32, layer.name);
+  if (offset < 0) {
+    return false;
+  }
+  uint32_t salt = 0;
+  std::from_chars(layer.name + 5, layer.name + 11, salt, 16);
+  const int *rows = IDP_array_int_get(&layer);
+  const int count = point ? 0 : rows[2] > 0 ? rows[2] - 1 : -1;
+  if (!point && (count < 1 || count > domain.before)) {
+    return false;
+  }
+  Set<int> touched;
+  Set<int> labels;
+  for (int i = 0; i < layer.len; i += stride) {
+    const int *row = rows + i;
+    const int index = row[0];
+    if (index < domain.before || index - domain.before >= sources.size() || !touched.add(index)) {
+      return false;
+    }
+    BMElem *source = domain.element(bm, sources[index - domain.before]);
+    BMElem *target = domain.element(bm, index);
+    const int *old = row + 1;
+    const int *next = row + (point ? 4 : 2);
+    const int *expected = restore ? next : old;
+    if (point) {
+      if (index != domain.before + i / stride ||
+          !duplicate_point_code(old, salt, -1, domain.before) ||
+          !duplicate_point_code(next, salt, index, domain.before) ||
+          !std::equal(old, old + 3, *BM_ELEM_CD_GET_FLOAT3_P(source, offset)) ||
+          !std::equal(expected, expected + 3, *BM_ELEM_CD_GET_FLOAT3_P(target, offset)))
+      {
+        return false;
+      }
+    }
+    else if (*old < 1 || *old > count || !labels.add(*old) || *next != count + i / stride + 1 ||
+             BM_ELEM_CD_GET_INT(source, offset) != *old ||
+             BM_ELEM_CD_GET_INT(target, offset) != *expected)
+    {
+      return false;
+    }
+    writes.append({target, offset, restore ? old : next, point});
+  }
+  /* Every other appended element on this layer must inherit zero. */
+  if (!point) {
+    for (const int64_t i : sources.index_range()) {
+      const int index = domain.before + int(i);
+      if (!touched.contains(index) &&
+          (BM_ELEM_CD_GET_INT(domain.element(bm, sources[i]), offset) != 0 ||
+           BM_ELEM_CD_GET_INT(domain.element(bm, index), offset) != 0))
+      {
+        return false;
+      }
+    }
+  }
+  return true;
+}
 
 struct AxisMeldDuplicate {
   std::unique_ptr<IDProperty, bke::idprop::IDPropertyDeleter> locals;
@@ -2216,23 +2378,125 @@ struct AxisMeldDuplicate {
     return true;
   }
 
-  bool finish(bContext *C)
+  bool apply(Object &object, const IDProperty &updates, const bool restore) const
+  {
+    if (!BLI_thread_is_main() || object.type != OB_MESH || !object.data || object.data->us != 1 ||
+        object.mode != OB_MODE_EDIT)
+    {
+      return false;
+    }
+    BMesh *bm = BKE_editmesh_bmesh_get_for_write(&object);
+    if (!bm || domains[0].before < 100000 || bm->totvert > 1000000 ||
+        (int64_t(bm->totvert) + bm->totedge + bm->totface) * sizeof(void *) > (64ull << 20))
+    {
+      return false;
+    }
+    BM_mesh_elem_table_ensure(bm, BM_ALL_NOLOOP);
+    Vector<int> sources[3];
+    for (int d = 0; d < 3; ++d) {
+      if (!domains[d].suffix(bm, *locals, sources[d])) {
+        return false;
+      }
+    }
+
+    bool points = false;
+    int64_t budget = 16384;
+    Vector<AxisMeldDuplicateWrite> writes;
+    for (const IDProperty &layer : updates.data.group) {
+      const std::string_view key(layer.name);
+      if (key.size() != 39 || !key.starts_with(".axm_") || key[37] != '_' ||
+          key.substr(5, 32).find_first_not_of("0123456789abcdef") != std::string_view::npos ||
+          !ELEM(key[38], 'p', 'e', 'f'))
+      {
+        return false;
+      }
+      const int d = key[38] == 'p' ? 0 : key[38] == 'e' ? 1 : 2;
+      budget -= sources[d].size();
+      if (budget < 0 || (d == 0 && points) ||
+          !duplicate_layer_writes(bm, domains[d], sources[d], layer, restore, writes))
+      {
+        return false;
+      }
+      points |= d == 0;
+    }
+    if (!points) {
+      return false;
+    }
+    for (const AxisMeldDuplicateWrite &write : writes) {
+      write.store();
+    }
+    return true;
+  }
+
+  using Result = std::unique_ptr<IDProperty, bke::idprop::IDPropertyDeleter>;
+
+  Result run(bContext *C, const char *script)
+  {
+    return Result(
+        BPY_run_string_exec_with_locals_return_idprop(C, script, *locals, "ok").value_or(nullptr));
+  }
+
+  bool finish(bContext *C, Object &object)
   {
     if (!locals) {
       return true;
     }
-    const auto result = BPY_run_string_exec_with_locals_return_idprop(
+    /* Only a plan can be retried. A Boolean means the ordinary transaction has already
+     * run, including with an older script bundle. Never retry a failed publication. */
+    const Result result = run(
         C,
         "from axismeld import component_duplicate\n"
-        "ok = component_duplicate.finish(obj, snapshot, points, edges, faces)",
-        *locals,
-        "ok");
-    if (!result || !*result) {
+        "if hasattr(component_duplicate, 'confirm'):\n"
+        "    ok = component_duplicate.finish(obj, snapshot, points, edges, faces, native=True)\n"
+        "    if isinstance(ok, dict):\n"
+        "        from axismeld import component_sets\n"
+        "        updates = ok.get('updates')\n"
+        "        if type(updates) is not dict or not updates.keys() <= "
+        "component_sets._references(component_sets._read(obj)):\n"
+        "            ok = {}\n"
+        "else:\n"
+        "    ok = component_duplicate.finish(obj, snapshot, points, edges, faces)");
+    if (!result) {
       return false;
     }
-    const bool ok = (*result)->type == IDP_BOOLEAN && IDP_bool_get(*result);
-    IDP_FreeProperty(*result);
-    return ok;
+    if (result->type != IDP_GROUP) {
+      return result->type == IDP_BOOLEAN && IDP_bool_get(result.get());
+    }
+    const IDProperty *updates = IDP_GetPropertyTypeFromGroup(result.get(), "updates", IDP_GROUP);
+    const IDProperty *proposal = IDP_GetPropertyTypeFromGroup(
+        result.get(), "proposal", IDP_STRING);
+    /* An RNA callback or the return channel can fail after publishing the directory. Only
+     * restore inherited values if no new directory can be referencing the new suffix. */
+    const auto directory_value = [&object]() -> std::string_view {
+      const auto &field = ed::mesh::set_data::directory;
+      const IDProperty *prop = field.get(object.id);
+      if (!field.matches(prop)) {
+        return {};
+      }
+      return {IDP_string_get(prop), size_t(prop->len - 1)};
+    };
+    const std::string original(directory_value());
+    if (result->len == 2 && updates && proposal && proposal->subtype == IDP_STRING_SUB_UTF8 &&
+        proposal->len > 1 && !original.empty() && apply(object, *updates, false))
+    {
+      IDP_AddToGroup(locals.get(), IDP_CopyProperty(proposal));
+      const Result status = run(C,
+                                "from axismeld import component_duplicate\n"
+                                "ok = component_duplicate.confirm(obj, snapshot, proposal, "
+                                "points, edges, faces)");
+      const int confirmed = status && status->type == IDP_INT ? IDP_int_get(status.get()) : -1;
+      if (confirmed == 1) {
+        return true;
+      }
+      if (directory_value() != original || !apply(object, *updates, true) || confirmed != 0) {
+        return false;
+      }
+    }
+    const Result fallback = run(
+        C,
+        "from axismeld import component_duplicate\n"
+        "ok = component_duplicate.finish(obj, snapshot, points, edges, faces)");
+    return fallback && fallback->type == IDP_BOOLEAN && IDP_bool_get(fallback.get());
   }
 
   ~AxisMeldDuplicate()
@@ -2299,7 +2563,7 @@ static wmOperatorStatus edbm_duplicate_exec(bContext *C, wmOperator *op)
       continue;
     }
 #ifdef WITH_PYTHON
-    if (!mapped || !sets.finish(C)) {
+    if (!mapped || !sets.finish(C, *obedit)) {
       BKE_report(op->reports,
                  RPT_WARNING,
                  "Geometry duplicated, component sets could not be updated / "

@@ -1413,6 +1413,108 @@ static PyObject *bpy_bmesh_axm_read_v1(BPy_BMesh *self, PyObject *arg)
   return result;
 }
 
+/* Drawing modeling menus must not allocate temporary Python element layers.
+ * Mesh selection totals alone include flags left on hidden elements by scripts. */
+static PyObject *bpy_bmesh_axm_selection_v1(BPy_BMesh *self, PyObject * /*args*/)
+{
+  if (!BLI_thread_is_main()) {
+    Py_RETURN_NONE;
+  }
+  BPY_BM_CHECK_OBJ(self);
+  if (!(self->flag & BPY_BMFLAG_IS_WRAPPED)) {
+    Py_RETURN_NONE;
+  }
+  BMesh *bm = self->bm;
+  const auto visible_selected = [](const BMElem *element) {
+    return BM_elem_flag_test(element, BM_ELEM_SELECT | BM_ELEM_HIDDEN) == BM_ELEM_SELECT;
+  };
+  const auto count = [&](const char iterator) {
+    int total = 0;
+    BMIter iter;
+    BMElem *elem;
+    BM_ITER_MESH (elem, &iter, bm, iterator) {
+      total += int(visible_selected(elem));
+    }
+    return total;
+  };
+  const BMEditSelection *last = bm->selected.last();
+  const bool active = last && last->ele->head.htype == BM_VERT && visible_selected(last->ele);
+  return Py_BuildValue("(iiiO)",
+                       count(BM_VERTS_OF_MESH),
+                       count(BM_EDGES_OF_MESH),
+                       count(BM_FACES_OF_MESH),
+                       active ? Py_True : Py_False);
+}
+
+/* Transfer only reserved edge, face and witness labels, in BMesh iteration order.
+ * The consumer validates membership and provenance before using these signed values. */
+static PyObject *bpy_bmesh_axm_labels_v1(BPy_BMesh *self, PyObject *arg)
+{
+  if (!BLI_thread_is_main()) {
+    Py_RETURN_NONE;
+  }
+  BPY_BM_CHECK_OBJ(self);
+  if (!(self->flag & BPY_BMFLAG_IS_WRAPPED) || !PyUnicode_CheckExact(arg) ||
+      PyUnicode_GET_LENGTH(arg) != 39 || !PyUnicode_IS_ASCII(arg))
+  {
+    Py_RETURN_NONE;
+  }
+  Py_ssize_t length;
+  const char *name = PyUnicode_AsUTF8AndSize(arg, &length);
+  if (!name) {
+    return nullptr;
+  }
+  const StringRef key(name, length);
+  if (length != 39 || !key.startswith(".axm_") || name[37] != '_' ||
+      !ELEM(name[38], 'e', 'f', 'w'))
+  {
+    Py_RETURN_NONE;
+  }
+  for (int i = 5; i < 37; ++i) {
+    if (!(('0' <= name[i] && name[i] <= '9') || ('a' <= name[i] && name[i] <= 'f'))) {
+      Py_RETURN_NONE;
+    }
+  }
+
+  BMesh *bm = self->bm;
+  const bool edges = name[38] == 'e';
+  const int count = edges ? bm->totedge : bm->totface;
+  if (bm->totvert < 0 || bm->totvert > 1000000 || count < 0 || uint64_t(count) * 4 > (64ull << 20))
+  {
+    Py_RETURN_NONE;
+  }
+  const int offset = CustomData_get_offset_named(
+      edges ? &bm->edata : &bm->pdata, CD_PROP_INT32, key);
+  if (offset < 0) {
+    Py_RETURN_NONE;
+  }
+
+  static_assert(sizeof(int) == 4);
+  PyObject *result = PyBytes_FromStringAndSize(nullptr, Py_ssize_t(count) * 4);
+  if (!result) {
+    return nullptr;
+  }
+  char *cursor = PyBytes_AS_STRING(result);
+  BMIter iter;
+  BMElem *elem;
+  int index;
+  BM_ITER_MESH_INDEX (elem, &iter, bm, edges ? BM_EDGES_OF_MESH : BM_FACES_OF_MESH, index) {
+    if (index >= count) {
+      Py_DECREF(result);
+      Py_RETURN_NONE;
+    }
+    const uint32_t word = uint32_t(BM_ELEM_CD_GET_INT(elem, offset));
+    for (int byte = 0; byte < 4; ++byte) {
+      *cursor++ = char((word >> (byte * 8)) & 255);
+    }
+  }
+  if (index != count) {
+    Py_DECREF(result);
+    Py_RETURN_NONE;
+  }
+  return result;
+}
+
 PyDoc_STRVAR(
     /* Wrap. */
     bpy_bmesh_copy_doc,
@@ -4166,7 +4268,12 @@ static PyObject *bpy_bmelemseq_sort(BPy_BMElemSeq *self, PyObject *args, PyObjec
 #endif
 
 static PyMethodDef bpy_bmesh_methods[] = {
+    {"_axm_selection_v1",
+     reinterpret_cast<PyCFunction>(bpy_bmesh_axm_selection_v1),
+     METH_NOARGS,
+     nullptr},
     {"_axm_read_v1", reinterpret_cast<PyCFunction>(bpy_bmesh_axm_read_v1), METH_O, nullptr},
+    {"_axm_labels_v1", reinterpret_cast<PyCFunction>(bpy_bmesh_axm_labels_v1), METH_O, nullptr},
     /* utility */
     {"copy", reinterpret_cast<PyCFunction>(bpy_bmesh_copy), METH_NOARGS, bpy_bmesh_copy_doc},
     {"clear", reinterpret_cast<PyCFunction>(bpy_bmesh_clear), METH_NOARGS, bpy_bmesh_clear_doc},

@@ -29,6 +29,18 @@ def _mapping(before, after, flat):
         _require(before == after)
         return None
     _require(after - before <= len(flat) // 3 <= before)
+    # A short append-only map can be proved without allocating an array
+    # for every original. Check the complete suffix as well as both endpoints.
+    if (len(flat) == 3 * (after - before) and after - before <= 8192 and
+            all(flat[i] == flat[i + 1] for i in range(0, len(flat), 3))):
+        appended = {}
+        for start in range(0, len(flat), 3):
+            old, current, copy = flat[start:start + 3]
+            _require(type(old) is int and type(current) is int and type(copy) is int)
+            _require(0 <= old < before and old not in appended and before <= copy < after)
+            appended[old] = copy
+        _require(len(set(appended.values())) == after - before)
+        return appended
     # Dense typed buffers bound peak memory for whole-mesh duplicates.
     moved = array('i', [-1]) * before
     copies = array('i', [-1]) * before
@@ -60,6 +72,10 @@ def _remap(indices, before, mapping):
         last = i
         if mapping is None:
             result.append(i)
+        elif isinstance(mapping, dict):
+            result.append(i)
+            if i in mapping:
+                result.append(mapping[i])
         else:
             moved, copies = mapping
             result.append(moved[i])
@@ -153,6 +169,34 @@ def prepare(obj):
         return ''
 
 
+def _changes(mesh, bm, rows, members, rebuilt, *, intact=False):
+    """Read back the finished layers. Do not mutate the source rows on failure."""
+    batch = evidence.ReadBatch(bm)
+    for token, selection in members.items():
+        if intact:
+            checked = evidence.resolve(bm, token, rebuilt[token], batch=batch)
+        else:
+            checked = groups._resolve(bm, token, rebuilt[token], mesh=mesh, batch=batch)
+        _require({d: sorted(v) for d, v in checked.items()} == selection)
+    if intact:
+        stream = getattr(batch, '_stream', None) or evidence._Stream(bm)
+        digest = evidence._topology_digest(batch.ids, stream.edges, stream.faces)
+        digest.update(stream.words)
+        topology = digest.hexdigest()
+        shape = [stream.edges, stream.faces, bool(stream.raw[0])]
+        _require(all(row['topology'] == topology and row['shape'] == shape for row in rebuilt.values()))
+    changes = []
+    for owner, items in rows.items():
+        updated = []
+        for item in items:
+            metadata = {field: item[4][field] for field in _KEEP if field in item[4]}
+            updated.append([*item[:4], dict(rebuilt[item[0]], **metadata)])
+        raw = groups._encode(updated)
+        _require(groups._decode(raw) == updated)
+        changes.append((owner, groups.DIRECTORY, raw))
+    return changes
+
+
 def _commit(mesh, bm, rows, primary, members):
     """Stage all new records before changing any owner. Never borrow old layers."""
     previous = [(token, item[4]) for token, item in primary.items()]
@@ -177,26 +221,26 @@ def _commit(mesh, bm, rows, primary, members):
         # Validate only after all new layers exist. Re-read their data through
         # a fresh view of the final BMesh, without using the builder's arrays.
         del fresh
-        batch = evidence.ReadBatch(bm)
-        for token, selection in members.items():
-            checked = groups._resolve(bm, token, rebuilt[token], mesh=mesh, batch=batch)
-            _require({d: sorted(v) for d, v in checked.items()} == selection)
-
-        changes = []
-        for owner, items in rows.items():
-            for item in items:
-                metadata = {field: item[4][field] for field in _KEEP if field in item[4]}
-                item[4] = dict(rebuilt[item[0]], **metadata)
-            raw = groups._encode(items)
-            _require(groups._decode(raw) == items)
-            changes.append((owner, groups.DIRECTORY, raw))
+        changes = _changes(mesh, bm, rows, members, rebuilt)
         if (any('mergeCenter' in r or 'mergeTriangle' in r for _, r in previous)
                 and groups._proof(mesh) is not None):
             changes.append((mesh, groups.MERGE_PROOF, ''))
         discard = old - staged
         # prepare already resolved each old record on the pre-duplicate mesh.
         discard -= component_cleanup.protected(bm, discard, previous, verified=True)
-        sets.replace(changes)
+        originals = [(owner, key, getattr(owner, key)) for owner, key, _value in changes]
+        try:
+            sets.replace(changes)
+        except Exception:
+            # A late exception may leave one or more owners using the new layers.
+            # Never delete either generation unless rollback can be verified.
+            try:
+                restored = all(getattr(owner, key) == old for owner, key, old in originals)
+            except Exception:
+                restored = False
+            if not restored:
+                staged.clear()
+            raise
         committed = True
     finally:
         try:
@@ -208,23 +252,59 @@ def _commit(mesh, bm, rows, primary, members):
                     mesh.attributes.active = target
 
 
-def finish(obj, snapshot, points, edges, faces):
+def _mapped(obj, snapshot, points, edges, faces):
+    import bmesh
+    rows, primary, current = _participants(obj)
+    stamp, before, selected = json.loads(snapshot)
+    _require(current == stamp and selected.keys() == primary.keys())
+    bm = bmesh.from_edit_mesh(obj.data)
+    after = _sizes(bm)
+    _require(before['POINT'] < after['POINT'])
+    maps = {d: _mapping(before[d], after[d], values)
+            for d, values in zip(_DOMAINS, (points, edges, faces))}
+    for selection in selected.values():
+        _require(selection and selection.keys() <= maps.keys())
+        for domain, indices in selection.items():
+            selection[domain] = _remap(indices, before[domain], maps[domain])
+    return rows, primary, before, bm, after, maps, selected
+
+
+def finish(obj, snapshot, points, edges, faces, *, native=False):
     """Accept only a complete one-to-one original map plus proven offspring."""
     try:
-        import bmesh
-        rows, primary, current = _participants(obj)
-        stamp, before, selected = json.loads(snapshot)
-        _require(current == stamp and selected.keys() == primary.keys())
-        bm = bmesh.from_edit_mesh(obj.data)
-        after = _sizes(bm)
-        _require(before['POINT'] < after['POINT'])
-        maps = {d: _mapping(before[d], after[d], values)
-                for d, values in zip(_DOMAINS, (points, edges, faces))}
-        for selection in selected.values():
-            _require(selection and selection.keys() <= maps.keys())
-            for domain, indices in selection.items():
-                selection[domain] = _remap(indices, before[domain], maps[domain])
+        rows, primary, before, bm, after, maps, selected = _mapped(obj, snapshot, points, edges, faces)
+        if (native and obj.data.users == 1 and 100_000 <= before['POINT'] < after['POINT'] <= 1_000_000 and
+                all(value is None or isinstance(value, dict) for value in maps.values())):
+            from . import component_sparse
+            try:
+                plan = component_sparse.propose(bm, primary, selected, before, maps)
+            except (ImportError, ValueError, IndexError, KeyError, OverflowError):
+                plan = None
+            if plan is not None:
+                return plan
         _commit(obj.data, bm, rows, primary, selected)
         return True
     except Exception:
         return False
+
+
+def confirm(obj, snapshot, proposal, points, edges, faces):
+    """Derive the expected selection again from the editor, independently of the plan."""
+    try:
+        from . import component_sparse
+        rows, primary, before, bm, after, maps, selected = _mapped(obj, snapshot, points, edges, faces)
+        _require(obj.data.users == 1 and 100_000 <= before['POINT'] < after['POINT'] <= 1_000_000)
+        _require(all(value is None or isinstance(value, dict) for value in maps.values()))
+        rebuilt = json.loads(proposal, object_pairs_hook=groups._unique)
+        _require(primary.keys() == rebuilt.keys())
+        for record in rebuilt.values():
+            _known(record)
+        component_sparse.check_bindings(primary, rebuilt, after)
+        changes = _changes(obj.data, bm, rows, selected, rebuilt, intact=True)
+    except Exception:
+        return 0
+    try:
+        sets.replace(changes)
+    except Exception:
+        return -1
+    return 1

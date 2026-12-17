@@ -6,15 +6,21 @@
 Sizes count vertices, not cells. Override either side with --width or --height.
 Default: plain then tracked in one process. Use --only plain or --only tracked
 in separate runs if peak process memory needs to be compared independently.
+
+--only tracked --width 400 --height 250 --sparse --rounds 3 checks append-only
+evidence, real members and a single final save/reopen. Use --groups 12 to vary
+the directory size. Without --sparse, --size 100 still requires a full rebuild.
 """
 import argparse
 from array import array
 import ctypes
 import gc
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
 from statistics import median
+from struct import iter_unpack
 import sys
 from time import perf_counter_ns
 from unittest.mock import patch
@@ -35,12 +41,16 @@ parser.add_argument('--width', type=int)
 parser.add_argument('--height', type=int)
 parser.add_argument('--rounds', type=int, default=3)
 parser.add_argument('--only', choices=('plain', 'tracked'))
+parser.add_argument('--groups', type=int, default=6, choices=range(1, 33))
+parser.add_argument('--sparse', action='store_true', help='Require reuse of the initial tracking layers')
 args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
 W = args.size if args.width is None else args.width
 H = args.size if args.height is None else args.height
 if min(W, H) < 5 or args.rounds < 1 or W * H + 6 * args.rounds > 1 << 24:
     parser.error('Each grid dimension must be >=5. Use positive rounds within the component identity limit.')
 V, E, F = W * H, (W - 1) * H + (H - 1) * W, (W - 1) * (H - 1)
+if args.sparse and (args.only == 'plain' or V < 100_000 or V + 6 * args.rounds > 1_000_000):
+    parser.error('--sparse requires a tracked case and 100,000 to 1,000,000 vertices throughout.')
 DOMAINS = ('POINT', 'EDGE', 'FACE')
 UV = array('f', (0, 0, 1, 0, 1, 1, 0, 1))
 LOG = ROOT / 'samples.jsonl'
@@ -115,6 +125,7 @@ def setup(tracked):
     data.uv_layers.active = layer
     data.attributes.new('ArtistID', 'INT', 'POINT').data.foreach_set('value', array('i', range(V)))
     data.attributes.active = data.attributes['ArtistID']
+    base = base_uv(data) if tracked and args.sparse else None
     obj = bpy.data.objects.new('Grid', data)
     C.scene.collection.objects.link(obj)
     C.view_layer.update()
@@ -138,16 +149,37 @@ def setup(tracked):
     groups = {}
     started = perf_counter_ns()
     if tracked:
-        for label, domain, index, shape in targets:
+        for i in range(args.groups):
+            label, domain, index, shape = targets[i % len(targets)]
+            if i >= len(targets):
+                label += str(i // len(targets) + 1)
             pick(domain, [index])
             token = sets.edit(C, 'CREATE', name=label)
             groups[token] = (label, domain, shape)
     create_ms = ms(started)
     pick('FACE', faces)
-    return groups, create_ms if tracked else 0, footprint, ids
+    return groups, create_ms if tracked else 0, footprint, ids, base
 
 
-def inspect(groups, footprint, ids, step):
+def check_prefixes(bm, layers, previous):
+    """Check every prior byte, including earlier offspring. Keep only bounded hashes across edits."""
+    if previous:
+        assert previous.keys() == layers.keys()
+    for name, size in layers.items():
+        points = name.endswith('_p')
+        raw = bm._axm_read_v1(name) if points else bm._axm_labels_v1(name)
+        assert isinstance(raw, bytes) and len(raw) == size, name
+        if name in previous:
+            length, digest = previous[name]
+            assert length <= size and sha256(memoryview(raw)[:length]).digest() == digest, name
+            if points and length < size:
+                salt = int(name[5:11], 16)
+                added = sorted(evidence.tracking._decode(v) ^ salt for v in iter_unpack('<3f', raw[length:]))
+                assert added == list(range(length // 12, size // 12)), added
+        previous[name] = size, sha256(raw).digest()
+
+
+def inspect(groups, footprint, ids, step, prefixes):
     data = C.edit_object.data
     bm = mesh()
     counts = [len(bm.verts), len(bm.edges), len(bm.faces)]
@@ -170,13 +202,21 @@ def inspect(groups, footprint, ids, step):
     assert len(rows) == len(groups)
     for token, label, _, _, record in rows:
         assert (label, record['domain']) == groups[token][:2]
-        assert ('storage' in record) == bool(step)
+        assert ('storage' in record) == (bool(step) and not args.sparse)
+        if args.sparse:
+            assert record['total'] == counts[0] and 'witness' not in record
+            assert record.get('owner', token) == next(iter(groups))
+            if step and record['domain'] == 'POINT':
+                assert record['version'] == 2
         expected.update(evidence.layers(token, record))
     assert layers.keys() == expected, layers.keys() ^ expected
     if groups:
         assert sum(n.endswith('_p') for n in layers) == 1
         assert sum(n.endswith('_w') for n in layers) <= 1
-        assert sum(n.endswith('_e') for n in layers) == sum(n.endswith('_f') for n in layers) == 2
+        for suffix, domain in (('_e', 'EDGE'), ('_f', 'FACE')):
+            assert sum(n.endswith(suffix) for n in layers) == sum(d == domain for _, d, _ in groups.values())
+        if args.sparse:
+            check_prefixes(bm, layers, prefixes)
     # All full resolutions are intentionally outside the timed operator.
     for token, (label, domain, shape) in groups.items():
         owners = sets.members(C, token)
@@ -201,13 +241,50 @@ def timed(fn, row):
     return wrapped
 
 
+def base_uv(data):
+    values = array('f', [0]) * (2 * len(data.loops))
+    data.uv_layers['Base'].uv.foreach_get('vector', values)
+    return sha256(memoryview(values)[:8 * F]).digest()
+
+
+def check_object(names, base):
+    data = C.object.data
+    assert data.uv_layers.active.name == 'Detail' and data.attributes.active.name == 'ArtistID'
+    values = array('f', [0]) * (2 * len(data.loops))
+    data.uv_layers.active.uv.foreach_get('vector', values)
+    assert values == UV * len(data.polygons)
+    if base is not None:
+        assert base_uv(data) == base
+    numbers = array('i', [0]) * len(data.vertices)
+    data.attributes['ArtistID'].data.foreach_get('value', numbers)
+    assert numbers[:V] == array('i', range(V))
+    assert {k for k in data.attributes.keys() if k.startswith('.axm_')} == names
+
+
+def reopen(groups, footprint, ids, prefixes, names, base):
+    path = ROOT / 'sparse.blend'
+    assert not path.exists() and not path.is_symlink()
+    raw = getattr(C.object, sets.DIRECTORY)
+    assert bpy.ops.wm.save_as_mainfile(filepath=str(path)) == {'FINISHED'}
+    assert bpy.ops.wm.open_mainfile(filepath=str(path), load_ui=False) == {'FINISHED'}
+    assert Path(bpy.data.filepath).resolve() == path and getattr(C.object, sets.DIRECTORY) == raw
+    check_object(names, base)
+    assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+    info, restored = inspect(groups, footprint, ids, args.rounds, prefixes)
+    assert restored == names
+    assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
+    return dict(file=path.name, groups=len(groups), **info)
+
+
 def measure(name):
     tracked = name == 'tracked'
+    sparse = args.sparse and tracked
+    prefixes = {}
     gc.collect()
     start = perf_counter_ns()
-    groups, create, footprint, ids = setup(tracked)
+    groups, create, footprint, ids, base = setup(tracked)
     setup_time = ms(start)
-    meta, old = inspect(groups, footprint, ids, 0)
+    meta, old = inspect(groups, footprint, ids, 0, prefixes)
     gc.collect()
     initial = dict(case=name, step=0, setupMs=setup_time, createSetsMs=create, groups=len(groups),
                    memoryBytes=memory(), **meta)
@@ -223,12 +300,16 @@ def measure(name):
         assert status == {'FINISHED'}
         assert {k: len(v) for k, v in parts.items()} == ({'prepare': 1, 'finish': 1} if tracked else {}), parts
         start = perf_counter_ns()
-        assert bpy.ops.transform.translate('EXEC_DEFAULT', False, value=(0, 0, 1)) == {'FINISHED'}
+        moved = bpy.ops.transform.translate('EXEC_DEFAULT', False, value=(0, 0, 1))
         move = ms(start)
+        assert moved == {'FINISHED'}
         usage = memory()
         start = perf_counter_ns()
-        info, names = inspect(groups, footprint, ids, number)
-        assert old.isdisjoint(names)
+        info, names = inspect(groups, footprint, ids, number, prefixes)
+        if sparse:
+            assert old == names
+        else:
+            assert old.isdisjoint(names)
         old = names
         stage = {k: v[0] for k, v in parts.items()}
         row = dict(case=name, step=number, duplicateMs=total, prepareMs=stage.get('prepare', 0),
@@ -236,21 +317,17 @@ def measure(name):
                    moveMs=move, verifyMs=ms(start), memoryBytes=usage, **info)
         log(row)
         samples.append(row)
+    assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
+    check_object(old, base)
+    result = dict(initial=initial, samples=samples, medianMs={
+        k: median(s[k] for s in samples) for k in ('duplicateMs', 'prepareMs', 'finishMs', 'otherMs', 'moveMs')})
+    if sparse:
+        result['reopened'] = reopen(groups, footprint, ids, prefixes, old, base)
     obj = C.object
     data = obj.data
-    assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
-    assert data.uv_layers.active.name == 'Detail' and data.attributes.active.name == 'ArtistID'
-    values = array('f', [0]) * (2 * len(data.loops))
-    data.uv_layers.active.uv.foreach_get('vector', values)
-    assert values == UV * len(data.polygons)
-    numbers = array('i', [0]) * len(data.vertices)
-    data.attributes['ArtistID'].data.foreach_get('value', numbers)
-    assert numbers[:V] == array('i', range(V))
-    assert {k for k in data.attributes.keys() if k.startswith('.axm_')} == old
     bpy.data.objects.remove(obj, do_unlink=True)
     bpy.data.meshes.remove(data)
-    return dict(initial=initial, samples=samples, medianMs={
-        k: median(s[k] for s in samples) for k in ('duplicateMs', 'prepareMs', 'finishMs', 'otherMs', 'moveMs')})
+    return result
 
 
 for obj in list(C.scene.objects):
@@ -259,6 +336,8 @@ cases = {name: measure(name) for name in ([args.only] if args.only else ['plain'
 result = dict(passed=True, width=W, height=H, rounds=args.rounds, cases=cases,
               timing='Wall time, no undo. Prepare and finish included in duplicate. Verification excluded.',
               memory='Process bytes, peak since startup. Layer bytes count payload only.')
+if args.sparse:
+    result['sparse'] = True
 if len(cases) == 2:
     result['medianDeltaMs'] = round(cases['tracked']['medianMs']['duplicateMs'] -
                                     cases['plain']['medianMs']['duplicateMs'], 4)

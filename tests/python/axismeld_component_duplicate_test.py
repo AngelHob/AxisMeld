@@ -29,6 +29,18 @@ class SparseMap(unittest.TestCase):
         self.assertEqual(duplicate._remap([0, 3], 5, data), [3, 4])
         self.assertIsNone(duplicate._mapping(0, 0, []))
 
+    def test_sparse_append_in_arbitrary_order_and_shifted_fallback(self):
+        mapping = duplicate._mapping(100_000, 100_002, [8, 8, 100001, 3, 3, 100000])
+        self.assertIsInstance(mapping, dict)
+        self.assertEqual(duplicate._remap([2, 3, 7, 8], 100_000, mapping), [2, 3, 7, 8, 100000, 100001])
+        moved = duplicate._mapping(100_000, 100_001, [3, 100000, 3])
+        self.assertNotIsInstance(moved, dict)
+        self.assertEqual(duplicate._remap([2, 3], 100_000, moved), [2, 3, 100000])
+        for flat in ([7, 7, 100000, 4, 4, 100000], [7, 7, 100000, 7, 7, 100001],
+                     [0, False, 100000, 4, 4, 100001], [1, 1, 100001, 2, 2, 3]):
+            with self.subTest(flat=flat):
+                self.assertRaises(ValueError, duplicate._mapping, 100_000, 100_002, flat)
+
     def test_invalid_maps(self):
         for flat in ([], [0, 0], [1, 1, 3, 1, 1, -1], [0, 0, 1], [0, 0, 0],
                      [0, 0, 4], [3, 0, 3], [1, 3, -2], [True, 1, 3], [0, 0, 3, 1, 3, -1]):

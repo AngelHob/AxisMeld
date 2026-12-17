@@ -223,8 +223,82 @@ def _patch(faces, points, *, interior=()):
     return _corners(ring, points, closed=True)
 
 
-def resolve(bm, token, record):
-    """Validate all originals before returning current indices. Never select here."""
+def _labels(bm, name, size):
+    """Optional signed, little-endian labels in BMesh iteration order."""
+    if not 100_000 <= len(bm.verts) <= 1_000_000 or not 0 < size <= (1 << 24):
+        return None
+    read = getattr(bm, '_axm_labels_v1', None)
+    if read is None:
+        return None
+    try:
+        import numpy as np
+    except ImportError:
+        return None
+    raw = read(name)
+    if isinstance(raw, bytes) and len(raw) == 4 * size:
+        return np.frombuffer(raw, dtype='<i4')
+    return None
+
+
+def _marked(bm, elements, layer, name, count):
+    labels = _labels(bm, name, len(elements))
+    if labels is not None:
+        import numpy as np
+        if labels.min() < 0 or labels.max() > count:
+            raise TrackingError('PARENT')
+        # Bound the extra index array. Equal labels must remain separate children.
+        marked = np.count_nonzero(labels)
+        if marked <= 1_000_000:
+            elements.ensure_lookup_table()
+            for index in np.flatnonzero(labels):
+                i = int(index)
+                yield i, int(labels[i]), elements[i]
+            return
+        del labels
+    for i, elem in enumerate(elements):
+        parent = elem[layer]
+        if not 0 <= parent <= count:
+            raise TrackingError('PARENT')
+        if parent:
+            yield i, parent, elem
+
+
+def _children(bm, token, domain, part, total, points, *, interior=()):
+    elements, store = _store(bm, domain)
+    name = layer_names(token, domain)[1]
+    parent_layer = store.get(name)
+    count = part['count']
+    if parent_layer is None or count > len(elements):
+        raise TrackingError('LAYER')
+    result = []
+    groups = [None] * count
+    for i, parent, elem in _marked(bm, elements, parent_layer, name, count):
+        result.append(i)
+        slot = parent - 1
+        group = groups[slot]
+        if group is None:
+            groups[slot] = elem
+        elif isinstance(group, list):
+            group.append(elem)
+        else:
+            groups[slot] = [group, elem]
+    digest = _signature(token, domain, total, count)
+    for group in groups:
+        if group is None:
+            raise TrackingError('PARENT')
+        if not isinstance(group, list):
+            ids = _corners(group.verts, points, closed=domain == 'FACE')
+        elif domain == 'EDGE':
+            ids = _corners(_walk(group, closed=False), points, closed=False)
+        else:
+            ids = _patch(group, points, interior=interior)
+        _boundary(digest, ids)
+    if digest.hexdigest() != part.get('digest') or len(result) < count:
+        raise TrackingError('DIGEST')
+    return tuple(result)
+
+
+def _inputs(bm, token, record):
     if not isinstance(record, dict) or type(record.get('version')) is not int or record['version'] != 1:
         raise TrackingError('DATA')
     domain, total, count = (record.get(key) for key in ('domain', 'total', 'count'))
@@ -237,9 +311,13 @@ def resolve(bm, token, record):
     parents = layers.get(names[-1])
     if points is None or parents is None:
         raise TrackingError('LAYER')
+    return domain, total, count, points
 
+
+def resolve(bm, token, record):
+    """Validate all originals before returning current indices. Never select here."""
+    domain, total, count, points = _inputs(bm, token, record)
     salt = int(token[:6], 16)
-    digest = _signature(token, domain, total, count)
     seen = bytearray(total)
     result = []
     for i, vert in enumerate(bm.verts):
@@ -256,32 +334,8 @@ def resolve(bm, token, record):
         raise TrackingError('IDENTITY')
 
     if domain != 'POINT':
-        groups = [None] * count
-        for i, elem in enumerate(elements):
-            parent = elem[parents]
-            if not 0 <= parent <= count:
-                raise TrackingError('PARENT')
-            if parent:
-                # Most parents are unchanged. Only allocate a child list for actual splits.
-                slot = parent - 1
-                group = groups[slot]
-                if group is None:
-                    groups[slot] = elem
-                elif isinstance(group, list):
-                    group.append(elem)
-                else:
-                    groups[slot] = [group, elem]
-                result.append(i)
-        for group in groups:
-            if group is None:
-                raise TrackingError('PARENT')
-            if not isinstance(group, list):
-                ids = _corners(group.verts, points, closed=domain == 'FACE')
-            elif domain == 'EDGE':
-                ids = _corners(_walk(group, closed=False), points, closed=False)
-            else:
-                ids = _patch(group, points)
-            _boundary(digest, ids)
+        return _children(bm, token, domain, record, total, points)
+    digest = _signature(token, domain, total, count)
     if digest.hexdigest() != record.get('digest') or len(result) < count:
         raise TrackingError('DIGEST')
     return tuple(result)

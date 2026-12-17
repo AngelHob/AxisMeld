@@ -36,12 +36,22 @@ def _cached(cache, key, factory):
     return cache[key]
 
 
-def _mesh_selection(context):
+def _mesh_selection(context, cache=None):
     import bmesh
-    meshes = [bmesh.from_edit_mesh(obj.data) for obj in context.objects_in_mode_unique_data
-              if obj.type == 'MESH' and obj.is_editable and obj.data.is_editable]
-    per_mesh = [tuple(sum(item.select and not item.hide for item in getattr(bm, domain))
-                      for domain in ('verts', 'edges', 'faces')) for bm in meshes]
+    per_mesh = []
+    for obj in context.objects_in_mode_unique_data:
+        if obj.type != 'MESH' or not obj.is_editable or not obj.data.is_editable:
+            continue
+        bm = bmesh.from_edit_mesh(obj.data)
+        read = getattr(bm, '_axm_selection_v1', None)
+        snapshot = read() if read is not None else None
+        if snapshot is not None:
+            per_mesh.append(snapshot[:3])
+            if cache is not None and obj.data == context.active_object.data:
+                cache['active_vertex_merge'] = snapshot[0] >= 2 and snapshot[3]
+        else:
+            per_mesh.append(tuple(sum(item.select and not item.hide for item in getattr(bm, domain))
+                                  for domain in ('verts', 'edges', 'faces')))
     return per_mesh
 
 
@@ -60,7 +70,9 @@ def _requirement(context, requirement, cache=None):
         return active in selected and active.type == 'MESH' and sum(o.type == 'MESH' for o in selected) >= 2
     if context.mode == 'EDIT_MESH':
         import bmesh
-        per_mesh = _cached(cache, 'mesh_selection', lambda: _mesh_selection(context))
+        if cache is None:
+            cache = {}
+        per_mesh = _cached(cache, 'mesh_selection', lambda: _mesh_selection(context, cache))
         counts = tuple(sum(values[index] for values in per_mesh) for index in range(3))
         if requirement == 'selection':
             return any(counts)
@@ -70,6 +82,8 @@ def _requirement(context, requirement, cache=None):
             minimum = 2 if requirement.startswith('two_') else 1
             return any(values[domain] >= minimum for values in per_mesh)
         if requirement == 'merge_history':
+            if 'active_vertex_merge' in cache:
+                return cache['active_vertex_merge']
             bm = bmesh.from_edit_mesh(active.data)
             vertex = bm.select_history.active
             return (sum(v.select and not v.hide for v in bm.verts) >= 2 and
