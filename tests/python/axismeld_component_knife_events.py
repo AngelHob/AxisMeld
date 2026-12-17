@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Two actual Knife strokes with Q, undo and redo, then reopen the saved sets offline."""
+"""Two straight Knife strokes or one bent stroke with Q, undo and redo, then reopen the saved sets offline."""
 import argparse
 import hashlib
 import json
@@ -18,23 +18,45 @@ def launch():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--blender', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--members', action='store_true', help='Also test the cut island and persist per-set evidence')
+    parser.add_argument('--bend', action='store_true', help='Use one three-click stroke, including member checks')
+    parser.add_argument('--reopen-from', type=Path,
+                        help='Read a copy of an existing trusted fixture in a fresh process without repeating input')
     args = parser.parse_args()
+    args.members = args.members or args.bend
     if sys.platform != 'win32':
         parser.error('Requires the Windows private desktop runner')
     exe = args.blender.resolve(strict=True)
     root = args.output.resolve()
     root.mkdir(parents=True)
     flags = ['--offline-mode', '--disable-autoexec', '--python-exit-code', '1', '--python', str(Path(__file__).resolve())]
-    cmd = [str(exe), '--enable-event-simulate', '--window-geometry', '80', '80', '1680', '980', *flags]
-    log = root / 'events.log'
-    result = run_private(cmd, isolated_environment(root), log)
-    data = log.read_bytes()
-    sys.stdout.buffer.write(data)
+    if args.members:
+        flags.extend(['--', '--bend' if args.bend else '--members'])
+    result = dict(passed=False, scriptSha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
+    if args.reopen_from:
+        # Keep the original failed sample and its evidence intact. A read-only
+        # verification is never reported as a new GUI run.
+        original = args.reopen_from.resolve(strict=True)
+        required = ['knife.blend', 'protected.json'] + (['user.json'] if args.members else [])
+        prior = {}
+        for name in required:
+            content = (original / name).read_bytes()
+            prior[name] = hashlib.sha256(content).hexdigest()
+            (root / name).write_bytes(content)
+        result['prior'] = prior
+        ready = True
+    else:
+        cmd = [str(exe), '--enable-event-simulate', '--window-geometry', '80', '80', '1680', '980', *flags]
+        log = root / 'events.log'
+        result.update(run_private(cmd, isolated_environment(root), log))
+        data = log.read_bytes()
+        sys.stdout.buffer.write(data)
+        marker = b'KNIFE_WINDOW_RECORDED' if args.members else b'KNIFE_WINDOW_OK'
+        ready = (result['returncode'] == 0 and not result['foreground'] and b'Traceback' not in data and
+                 marker in data and (root / 'knife.blend').is_file())
     with exe.open('rb') as stream:
         result['binarySha256'] = hashlib.file_digest(stream, 'sha256').hexdigest()
-    result['passed'] = False
-    if (result['returncode'] == 0 and not result['foreground'] and b'Traceback' not in data and
-            b'KNIFE_WINDOW_OK' in data and (root / 'knife.blend').is_file()):
+    if ready:
         check = root / 'reopen'
         check.mkdir()
         env = isolated_environment(check)
@@ -45,7 +67,17 @@ def launch():
         data = (check / 'events.log').read_bytes()
         sys.stdout.buffer.write(data)
         result['reopenCode'] = proc.returncode
-        result['passed'] = proc.returncode == 0 and b'KNIFE_REOPEN_OK' in data and b'Traceback' not in data
+        marker = b'KNIFE_REOPEN_RECORDED' if args.members else b'KNIFE_REOPEN_OK'
+        result['passed'] = proc.returncode == 0 and marker in data and b'Traceback' not in data
+        if args.members and result['passed']:
+            folders = [check] if args.reopen_from else [root, check]
+            result['differences'] = [entry for folder in folders
+                                     for entry in json.loads((folder / 'differences.json').read_text('utf8'))]
+            result['passed'] = not result['differences']
+    if args.reopen_from:
+        result['unchanged'] = all(hashlib.sha256((folder / name).read_bytes()).hexdigest() == expected
+                                  for name, expected in prior.items() for folder in (root, original))
+        result['passed'] &= result['unchanged']
     (root / 'result.json').write_text(json.dumps(result, indent=2), encoding='utf8')
     if not result['passed']:
         raise SystemExit(1)
@@ -62,6 +94,8 @@ from axismeld import component_sets, menubar_runtime
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Quaternion, Vector
 
+BEND = sys.argv[-2:] == ['--', '--bend']
+MEMBERS = BEND or sys.argv[-2:] == ['--', '--members']
 C = bpy.context
 ROOT = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
 assert __debug__ and not bpy.app.online_access and not bpy.data.filepath
@@ -74,7 +108,9 @@ C.preferences.edit.use_global_undo = True
 MAYA = 'AxisMeld_Maya_2026'
 KNIFE = 'MESH_OT_knife_tool'
 DOMAINS = ('POINT', 'EDGE', 'FACE')
-HEIGHTS = (-.47, .38)
+BEND_PATH = ((-3, -.47, 0), (-1.9, .24, 0), (-.5, -.47, 0))
+HEIGHTS = (-.47,) if BEND else (-.47, .38)
+STROKES = len(HEIGHTS)
 LEFT = ((-3, -1.25, 0), (-.5, -1.25, 0), (-.5, 1.25, 0), (-3, 1.25, 0))
 RIGHT = ((.5, -1.25, 0), (3, -1.25, 0), (3, 1.25, 0), (.5, 1.25, 0))
 
@@ -136,6 +172,223 @@ def recall(saved):
     print('RECALLED', DOMAINS, flush=True)
 
 
+# This optional oracle describes geometric descendants, not Maya behavior.
+# Coordinates identify expected answers in this synthetic asset only.
+CUT = {'Left corners': 'POINT', 'Left side': 'EDGE', 'Bottom': 'EDGE', 'Left plate': 'FACE'}
+SETS = {**{'Island ' + d: d for d in DOMAINS}, **CUT}
+ART = ('ArtistPoint', 'ArtistEdge', 'ArtistFace')
+MISMATCH = []
+
+
+def ring(face):
+    coords = [key(v)[0] for v in face.verts]
+    return min(tuple(coords[i:] + coords[:i]) for i in range(len(coords)))
+
+
+def faces_and_edges(coords):
+    return [tuple(sorted(pair)) for pair in zip(coords, coords[1:] + coords[:1])]
+
+
+def user_fields():
+    bm = mesh()
+    data = C.edit_object.data
+    fields = {}
+    for name, seq in zip(ART, (bm.verts, bm.edges, bm.faces)):
+        layer = seq.layers.int[name]
+        fields[name] = sorted((key(e), e[layer]) for e in seq)
+    fields['active'] = getattr(data.attributes.active, 'name', None)
+    return fields
+
+
+def cursor():
+    bm = mesh()
+    return dict(object=C.view_layer.objects.active.name, mode=tuple(C.tool_settings.mesh_select_mode),
+                history=[key(e) for e in bm.select_history], face=key(bm.faces.active) if bm.faces.active else None,
+                selected={d: sorted(key(e) for e in seq if e.select)
+                          for d, seq in zip(DOMAINS, (bm.verts, bm.edges, bm.faces))})
+
+
+def signed_area(loop):
+    return .5 * sum(a[0]*b[1] - b[0]*a[1] for a, b in zip(loop, loop[1:] + loop[:1]))
+
+
+def bend_evidence(bm):
+    # Observe all actual system layers, including values on the interior
+    # vertex and both face descendants. Never infer membership from these.
+    layers = {}
+    for seq, fields, vector in ((bm.verts, bm.verts.layers.float_vector, True),
+                                (bm.edges, bm.edges.layers.int, False), (bm.faces, bm.faces.layers.int, False)):
+        for name in sorted(fields.keys()):
+            if name.startswith('.axm_'):
+                layer = fields[name]
+                layers[name] = sorted((key(e), tuple(e[layer]) if vector else e[layer]) for e in seq)
+    interior = [dict(point=key(v)[0], adjacent=sorted(key(e.other_vert(v))[0] for e in v.link_edges),
+                     faces=sorted(ring(f) for f in v.link_faces)) for v in bm.verts if not v.is_boundary]
+    return dict(interior=interior, layers=layers, signedAreas=sorted((ring(f), signed_area(ring(f))) for f in bm.faces))
+
+
+def bent_plates(bm):
+    inner, = [v for v in bm.verts if not v.is_boundary]
+    assert len(inner.link_edges) == len(inner.link_faces) == 2
+    assert all(len(e.link_faces) == 2 and e.other_vert(inner).is_boundary for e in inner.link_edges)
+    start, end = sorted(key(e.other_vert(inner))[0] for e in inner.link_edges)
+    middle = key(inner)[0]
+    for actual, target in zip((start, middle, end), BEND_PATH):
+        assert (Vector(actual) - Vector(target)).length < .025, (actual, target)
+    assert abs(start[0] + 3) < 1e-5 and abs(end[0] + .5) < 1e-5
+    assert all(abs(v.co.z) < 1e-5 for v in bm.verts)
+    bottom = (LEFT[0], LEFT[1], end, middle, start)
+    top = (start, middle, end, LEFT[2], LEFT[3])
+    # The lower plate is convex and the upper one has a reflex angle at
+    # the bend. Check signed area independently of native triangulation.
+    for loop, wanted, reflex in ((bottom, 2.8375, 0), (top, 3.4125, 1)):
+        face, = [f for f in bm.faces if ring(f) == loop]
+        turns = [signed_area((loop[i-1], loop[i], loop[(i+1) % 5])) for i in range(5)]
+        assert sum(t < 0 for t in turns) == reflex and all(abs(t) > 1e-4 for t in turns)
+        area = signed_area(loop)
+        assert abs(area - wanted) < .09 and abs(face.calc_area() - area) < 1e-4, (area, wanted)
+    return [bottom, top]
+
+
+def oracle(count):
+    bm = mesh()
+    spans = sorted((key(e) for e in bm.edges if len(e.link_faces) == 2), key=lambda pair: pair[0][1])
+    if BEND and count:
+        assert len(spans) == 2
+        plates = bent_plates(bm)
+    else:
+        assert len(spans) == count
+        levels = [LEFT[:2], *spans, (LEFT[3], LEFT[2])]
+        plates = [(a, b, d, c) for (a, b), (c, d) in zip(levels, levels[1:])]
+    loops = [*plates, RIGHT]
+    assert sorted(ring(f) for f in bm.faces) == sorted(loops)
+    assert sorted(key(e) for e in bm.edges) == sorted({pair for loop in loops for pair in faces_and_edges(loop)})
+    assert sorted(key(v)[0] for v in bm.verts) == sorted({v for loop in loops for v in loop})
+    assert all(f.normal.z > .999 and f.calc_area() > 0 for f in bm.faces)
+    return {
+        'Island POINT': [(RIGHT[0],)], 'Island EDGE': [RIGHT[:2]], 'Island FACE': [tuple(sorted(RIGHT))],
+        'Left corners': sorted((v,) for v in LEFT),
+        'Left side': sorted((loop[0], loop[-1]) for loop in plates),
+        'Bottom': [LEFT[:2]], 'Left plate': sorted(tuple(sorted(loop)) for loop in plates),
+    }
+
+
+def closure(domain, expected):
+    # Blender flushes edges between selected points, and fully bounded faces.
+    bm = mesh()
+    points = {(v,) for item in expected for v in item}
+    edges = set(expected) if domain == 'EDGE' else set()
+    if domain == 'POINT':
+        edges = {key(e) for e in bm.edges if all(key(v) in points for v in e.verts)}
+    if domain == 'FACE':
+        edges = {key(e) for f in bm.faces if key(f) in expected for e in f.edges}
+    faces = {key(f) for f in bm.faces if all(key(e) in edges for e in f.edges)}
+    return dict(POINT=sorted(points), EDGE=sorted(edges), FACE=sorted(faces))
+
+
+def record(stage, entry):
+    with (ROOT / 'members.jsonl').open('a', encoding='utf8') as log:
+        log.write(json.dumps(dict(stage=stage, **entry), ensure_ascii=False) + '\n')
+
+
+def audit(stage, count, saved, *, invoke=False):
+    bm = mesh()
+    fields = user_fields()
+    before = cursor()
+    state = snapshot()
+    record(stage, dict(count=count, user=fields, selection=before, geometry=state,
+                       faces=sorted((ring(f), f.calc_area()) for f in bm.faces),
+                       cuts=sorted(key(e) for e in bm.edges if len(e.link_faces) == 2)))
+    if BEND:
+        record(stage, bend_evidence(bm))
+    expected = oracle(count)
+    rows = component_sets.rows(C)
+    assert len(rows) == len(SETS) and {n: d for _, n, d in rows} == SETS, rows
+    assert fields['active'] == ART[0] and before['object'] == 'TwoPlates'
+    assert protected() == saved
+    for token, name, domain in rows:
+        wanted = expected[name]
+        item = dict(token=token, name=name, domain=domain, expected=wanted)
+        try:
+            parts = component_sets.members(C, token)
+            actual = {}
+            for d, indices in parts[C.edit_object].items():
+                seq = (bm.verts, bm.edges, bm.faces)[DOMAINS.index(d)]
+                seq.ensure_lookup_table()
+                actual[d] = sorted(key(seq[i]) for i in indices)
+            item['resolved'] = actual
+            correct = len(parts) == 1 and actual == {domain: wanted}
+        except ValueError as exc:
+            item['rejected'] = str(exc)
+            correct = False
+        assert cursor() == before and snapshot() == state and user_fields() == fields and protected() == saved
+        if BEND:
+            item['outcome'] = 'exact' if correct else ('rejected' if 'rejected' in item else 'wrong-members')
+        record(stage, dict(**item, correct=correct))
+        if not correct:
+            MISMATCH.append((stage, name, item.get('outcome', 'resolve')))
+    if not invoke:
+        return
+    for token, name, domain in rows:
+        previous = cursor()
+        status = bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action='SELECT', token=token,
+                                                source=menubar_runtime.source_token(C))
+        after = cursor()
+        wanted = closure(domain, expected[name])
+        correct = (status == {'FINISHED'} and after['selected'] == wanted and
+                   after['mode'] == tuple(d == domain for d in DOMAINS) and
+                   after['history'] and after['history'][-1] in expected[name] and
+                   after['face'] == (after['history'][-1] if domain == 'FACE' else None))
+        report = dict(name=name, status=sorted(status), selection=after, expectedClosure=wanted,
+                      correct=bool(correct))
+        if BEND:
+            if status == {'CANCELLED'}:
+                outcome = 'safe-rejection' if previous == after else 'rejection-changed-selection'
+            elif after['selected'] != wanted:
+                outcome = 'wrong-selection'
+            else:
+                outcome = 'exact' if correct else 'wrong-mode-or-active'
+            report.update(outcome=outcome, before=previous)
+        record(stage, report)
+        if not BEND and status == {'CANCELLED'}:
+            assert after == previous, (stage, name, 'rejection changed selection')
+        assert protected() == saved and user_fields() == fields
+        if not correct:
+            MISMATCH.append((stage, name, report.get('outcome', 'select')))
+
+
+def create_cut_sets():
+    for name, domain in CUT.items():
+        C.tool_settings.mesh_select_mode = tuple(d == domain for d in DOMAINS)
+        bpy.ops.mesh.select_all(action='DESELECT')
+        bm = mesh()
+        seq = (bm.verts, bm.edges, bm.faces)[DOMAINS.index(domain)]
+        wanted = oracle(0)[name]
+        for elem in seq:
+            if key(elem) in wanted:
+                elem.select_set(True)
+        bm.select_flush_mode()
+        bmesh.update_edit_mesh(C.edit_object.data, destructive=False)
+        assert cursor()['selected'][domain] == wanted
+        assert bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action='CREATE', name=name,
+                                              source=menubar_runtime.source_token(C)) == {'FINISHED'}
+
+
+def compare_fields(current, baseline):
+    for name in ART:
+        source = dict(baseline[name])
+        retained = {k: v for k, v in current[name] if k in source}
+        assert retained and all(source[k] == v for k, v in retained.items()), name
+        if name == ART[0]:
+            assert retained == source
+        assert all(k in retained for k in source if all(p[0] > 0 for p in k))
+
+
+def outcome():
+    (ROOT / 'differences.json').write_text(json.dumps(MISMATCH, indent=2), encoding='utf8')
+    print('MEMBER_DIFFERENCES', MISMATCH, flush=True)
+
+
 def prepare():
     obj = C.object
     assert obj.type == 'MESH' and C.mode == 'OBJECT'
@@ -143,7 +396,15 @@ def prepare():
     obj.data.clear_geometry()
     obj.data.from_pydata(LEFT + RIGHT, [], [(0, 1, 2, 3), (4, 5, 6, 7)])
     obj.data.update()
+    if MEMBERS:
+        for offset, (domain, name) in enumerate(zip(DOMAINS, ART), 1):
+            layer = obj.data.attributes.new(name, 'INT', domain)
+            for index, item in enumerate(layer.data):
+                item.value = 100 * offset + index
+        obj.data.attributes.active = obj.data.attributes[ART[0]]
     assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+    if MEMBERS:
+        original = user_fields()
     for d, domain in enumerate(DOMAINS):
         C.tool_settings.mesh_select_mode = tuple(i == d for i in range(3))
         bpy.ops.mesh.select_all(action='DESELECT')
@@ -153,8 +414,15 @@ def prepare():
         bm.select_flush_mode()
         bmesh.update_edit_mesh(obj.data, destructive=False)
         act('CREATE', domain)
+    if MEMBERS:
+        create_cut_sets()
+        assert user_fields() == original
     saved = protected()
-    recall(saved)
+    if MEMBERS:
+        audit('before', 0, saved, invoke=True)
+        C.tool_settings.mesh_select_mode = (False, False, True)
+    else:
+        recall(saved)
     bpy.ops.mesh.select_all(action='SELECT')
     return saved
 
@@ -163,6 +431,13 @@ def check(count, saved):
     bm = mesh()
     size = (len(bm.verts), len(bm.edges), len(bm.faces))
     print('GEOMETRY', count, size, [key(e) for e in bm.edges if len(e.link_faces) == 2], flush=True)
+    if BEND and count:
+        record('geometry', dict(size=size, **bend_evidence(bm)))
+        assert count == 1 and size == (11, 12, 3)
+        assert sorted(len(f.verts) for f in bm.faces) == [4, 5, 5]
+        assert abs(sum(f.calc_area() for f in bm.faces) - 12.5) < 1e-4
+        assert protected() == saved
+        return
     assert size == (8 + 2*count, 8 + 3*count, 2 + count)
     assert all(len(f.verts) == 4 for f in bm.faces)
     assert abs(sum(f.calc_area() for f in bm.faces) - 12.5) < 1e-4
@@ -185,9 +460,15 @@ def reopen():
     region = next(r for r in area.regions if r.type == 'WINDOW')
     with C.temp_override(window=win, area=area, region=region):
         assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
-        check(2, saved)
-        recall(saved)
-    print('KNIFE_REOPEN_OK', flush=True)
+        check(STROKES, saved)
+        if MEMBERS:
+            audit('reopen', STROKES, saved, invoke=True)
+            fields = json.loads((root / 'user.json').read_text('utf8'))
+            assert json.loads(json.dumps(user_fields())) == fields
+            outcome()
+        else:
+            recall(saved)
+    print('KNIFE_REOPEN_RECORDED' if MEMBERS else 'KNIFE_REOPEN_OK', flush=True)
 
 
 def settle(count=6):
@@ -261,6 +542,10 @@ def suite():
     expect('select_box')
     check(0, saved)
     states = [snapshot()]
+    if MEMBERS:
+        fields = [user_fields()]
+        with override():
+            audit('ready', 0, saved)
     with override():
         assert bpy.ops.ed.undo_push(message='Before Knife strokes') == {'FINISHED'}
     for index, y in enumerate(HEIGHTS, start=1):
@@ -268,8 +553,9 @@ def suite():
         yield from move(-1.75, y)
         yield from tap('X', ctrl=True, shift=True)
         expect('knife')
-        for x in (-3, -.5):
-            yield from move(x, y)
+        points = BEND_PATH if BEND else ((-3, y, 0), (-.5, y, 0))
+        for x, height, _ in points:
+            yield from move(x, height)
             event('LEFTMOUSE')
             yield from settle(2)
             event('LEFTMOUSE', 'RELEASE')
@@ -277,28 +563,47 @@ def suite():
             expect('knife', True)
         yield from move(-1.75, y+.3)
         assert snapshot() == states[-1], 'Preview changed geometry'
+        if MEMBERS:
+            assert user_fields() == fields[-1] and protected() == saved
         with override():
             assert bpy.ops.screen.screenshot(filepath=str(ROOT / f'preview-{index}.png')) == {'FINISHED'}
         yield from tap('Q')
         expect('select_box')
         check(index, saved)
         states.append(snapshot())
-    for index in (1, 0):
+        if MEMBERS:
+            with override():
+                audit(f'cut-{index}', index, saved)
+            fields.append(user_fields())
+            compare_fields(fields[-1], fields[0])
+    for index in reversed(range(STROKES)):
         yield from tap('Z', ctrl=True)
         assert not win.modal_operators
         check(index, saved)
         assert snapshot() == states[index], ('Undo', index)
-    for index in (1, 2):
+        if MEMBERS:
+            with override():
+                audit(f'undo-{index}', index, saved)
+            assert user_fields() == fields[index]
+    for index in range(1, STROKES + 1):
         with override():
             assert bpy.ops.ed.redo() == {'FINISHED'}
         yield from settle()
         check(index, saved)
         assert snapshot() == states[index], ('Redo', index)
+        if MEMBERS:
+            with override():
+                audit(f'redo-{index}', index, saved, invoke=index == STROKES)
+            assert user_fields() == fields[index]
     with override():
-        recall(saved)
+        if MEMBERS:
+            (ROOT / 'user.json').write_text(json.dumps(user_fields()), encoding='utf8')
+            outcome()
+        else:
+            recall(saved)
         assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
         assert bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / 'knife.blend')) == {'FINISHED'}
-    print('KNIFE_WINDOW_OK', flush=True)
+    print('KNIFE_WINDOW_RECORDED' if MEMBERS else 'KNIFE_WINDOW_OK', flush=True)
 
 
 def run():

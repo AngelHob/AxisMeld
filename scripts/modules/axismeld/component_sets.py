@@ -6,7 +6,8 @@ import json
 import sys
 
 from . import component_evidence as evidence
-from . import component_bevel, component_cleanup, component_dissolve, component_extrusion, component_local, component_merge
+from . import component_bend, component_bevel, component_cleanup, component_dissolve
+from . import component_extrusion, component_local, component_merge
 from . import component_tracking as tracking
 from . import set_management as sets, set_origins
 
@@ -245,6 +246,16 @@ def _resolve(bm, token, record, *, mesh=None):
             except tracking.TrackingError:
                 pass
         if str(exc) == 'IDENTITY':
+            # A Knife stroke with an interior turn adds two split points, a
+            # continuous chain of new interior vertices and one extra face.
+            shape = record.get('shape')
+            added = len(bm.verts) - record.get('total', 0)
+            if (shape and added >= 3 and len(bm.faces) == shape[1] + 1 and
+                    len(bm.edges) == shape[0] + added + 1):
+                try:
+                    return component_bend.resolve(bm, token, record)
+                except tracking.TrackingError:
+                    pass
             try:
                 return component_extrusion.resolve(bm, token, record)
             except tracking.TrackingError:

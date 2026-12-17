@@ -78,13 +78,13 @@ def _trim(bm, result, cuts, points, counts, salt):
     _separate(bm, result, cuts)
 
 
-def _members(bm, token, record, ids, points):
+def _members(bm, token, record, ids, points, *, interior=()):
     total = record['total']
     result = {}
     parts = {record['domain']: record} if record['version'] == 1 else record['parts']
     for domain, part in parts.items():
         if domain != 'POINT':
-            result[domain] = evidence._children(bm, token, domain, part, total, points)
+            result[domain] = evidence._children(bm, token, domain, part, total, points, interior=interior)
             continue
         count = part['count']
         if record['version'] == 1:

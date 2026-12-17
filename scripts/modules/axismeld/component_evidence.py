@@ -454,7 +454,7 @@ def capture(bm, token, selection, candidates=()):
         raise
 
 
-def _children(bm, token, domain, part, total, points):
+def _children(bm, token, domain, part, total, points, *, interior=()):
     elements, store = tracking._store(bm, domain)
     parent_layer = store.get(tracking.layer_names(token, domain)[1])
     count = part['count']
@@ -485,7 +485,7 @@ def _children(bm, token, domain, part, total, points):
         elif domain == 'EDGE':
             ids = tracking._corners(tracking._walk(group, closed=False), points, closed=False)
         else:
-            ids = tracking._patch(group, points)
+            ids = tracking._patch(group, points, interior=interior)
         tracking._boundary(digest, ids)
     if digest.hexdigest() != part['digest']:
         raise TrackingError('DIGEST')

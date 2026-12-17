@@ -192,7 +192,7 @@ def _corners(path, points, *, closed):
     return [code for _, code in corners]
 
 
-def _patch(faces, points):
+def _patch(faces, points, *, interior=()):
     # A subdivided face must be a disk with one outer cycle and no old interior vertices.
     incident = {}
     vertices = set()
@@ -213,8 +213,13 @@ def _patch(faces, points):
     if len(seen) != len(faces):
         raise TrackingError('PATCH')
     ring = _walk((e for e, fs in incident.items() if len(fs) == 1), closed=True)
-    if any(_decode(v[points]) is not None for v in vertices.difference(ring)):
-        raise TrackingError('PATCH')
+    # Only the caller that reconstructed and verified the complete original
+    # graph may identify untouched zero vectors on the internal Knife chain.
+    for v in vertices.difference(ring):
+        if v in interior and tuple(v[points]) == (0, 0, 0):
+            continue
+        if _decode(v[points]) is not None:
+            raise TrackingError('PATCH')
     return _corners(ring, points, closed=True)
 
 
