@@ -59,6 +59,7 @@ set(SRC
   intern/mesh_extractors/extract_mesh_vbo_vnor.cc
   intern/mesh_extractors/extract_mesh_vbo_weights.cc
   intern/draw_attributes.cc
+  intern/draw_axismeld_isolate.cc
   intern/draw_cache_impl_curve.cc
   intern/draw_cache_impl_curves.cc
   intern/draw_cache_impl_grease_pencil.cc
@@ -161,6 +162,7 @@ set(SRC
   intern/DRW_render.hh
   intern/attribute_convert.hh
   intern/draw_attributes.hh
+  intern/draw_axismeld_isolate.hh
   intern/draw_cache.hh
   intern/draw_cache_extract.hh
   intern/draw_cache_impl.hh

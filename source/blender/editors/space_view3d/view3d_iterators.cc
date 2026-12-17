@@ -37,6 +37,7 @@
 #include "bmesh.hh"
 
 #include "ED_armature.hh"
+#include "ED_axismeld_isolate.hh"
 #include "ED_view3d.hh"
 
 namespace blender {
@@ -214,11 +215,30 @@ struct foreachScreenObjectVert_userData {
   eV3DProjTest clip_flag;
 };
 
+/* Borrow the current view's mask only during this synchronous mapped traversal. The
+ * runtime checks the original topology. Ordinary BM-to-array conversion keeps edit_mesh
+ * and original indices even when the evaluated cage no longer has edit_data. */
+static bool mesh_screen_mask_init(const ViewContext &vc,
+                                  const Mesh &cage,
+                                  const BMesh &bm,
+                                  const ed::mesh::isolate::Mask *&r_mask)
+{
+  r_mask = ed::mesh::isolate::visible_mask(vc.v3d, vc.obedit, &bm);
+  return !r_mask || (BKE_editmesh_bmesh_get(&cage) == &bm && r_mask->verts.size() == bm.totvert &&
+                     r_mask->edges.size() == bm.totedge && r_mask->faces.size() == bm.totface);
+}
+
+static bool mesh_screen_visible(const BitVector<> &bits, const int index)
+{
+  return index >= 0 && index < bits.size() && bits[index];
+}
+
 struct foreachScreenVert_userData {
   void (*func)(void *user_data, BMVert *eve, const float screen_co[2], int index);
   void *user_data;
   ViewContext vc;
   BMesh *bm;
+  const ed::mesh::isolate::Mask *mask;
   eV3DProjTest clip_flag;
 };
 
@@ -232,6 +252,7 @@ struct foreachScreenEdge_userData {
   void *user_data;
   ViewContext vc;
   BMesh *bm;
+  const ed::mesh::isolate::Mask *mask;
   eV3DProjTest clip_flag;
 
   rctf win_rect; /* copy of: vc.region->winx/winy, use for faster tests, minx/y will always be 0 */
@@ -249,6 +270,7 @@ struct foreachScreenFace_userData {
   void *user_data;
   ViewContext vc;
   BMesh *bm;
+  const ed::mesh::isolate::Mask *mask;
   eV3DProjTest clip_flag;
 };
 
@@ -323,6 +345,9 @@ static void mesh_foreachScreenVert__mapFunc(void *user_data,
                                             const float /*no*/[3])
 {
   foreachScreenVert_userData *data = static_cast<foreachScreenVert_userData *>(user_data);
+  if (data->mask && !mesh_screen_visible(data->mask->verts, index)) {
+    return;
+  }
   BMVert *eve = BM_vert_at_index(data->bm, index);
   if (BM_elem_flag_test(eve, BM_ELEM_HIDDEN)) [[unlikely]] {
     return;
@@ -364,6 +389,9 @@ void mesh_foreachScreenVert(
   }
 
   BM_mesh_elem_table_ensure(data.bm, BM_VERT);
+  if (!mesh_screen_mask_init(*vc, *mesh, *data.bm, data.mask)) {
+    return;
+  }
   BKE_mesh_foreach_mapped_vert(mesh, mesh_foreachScreenVert__mapFunc, &data, MESH_FOREACH_NOP);
 }
 
@@ -379,6 +407,9 @@ static void mesh_foreachScreenEdge__mapFunc(void *user_data,
                                             const float v_b[3])
 {
   foreachScreenEdge_userData *data = static_cast<foreachScreenEdge_userData *>(user_data);
+  if (data->mask && !mesh_screen_visible(data->mask->edges, index)) {
+    return;
+  }
   BMEdge *eed = BM_edge_at_index(data->bm, index);
   if (BM_elem_flag_test(eed, BM_ELEM_HIDDEN)) [[unlikely]] {
     return;
@@ -444,6 +475,9 @@ void mesh_foreachScreenEdge(const ViewContext *vc,
   }
 
   BM_mesh_elem_table_ensure(data.bm, BM_EDGE);
+  if (!mesh_screen_mask_init(*vc, *mesh, *data.bm, data.mask)) {
+    return;
+  }
   BKE_mesh_foreach_mapped_edge(mesh, data.bm->totedge, mesh_foreachScreenEdge__mapFunc, &data);
 }
 
@@ -463,6 +497,9 @@ static void mesh_foreachScreenEdge_clip_bb_segment__mapFunc(void *user_data,
                                                             const float v_b[3])
 {
   foreachScreenEdge_userData *data = static_cast<foreachScreenEdge_userData *>(user_data);
+  if (data->mask && !mesh_screen_visible(data->mask->edges, index)) {
+    return;
+  }
   BMEdge *eed = BM_edge_at_index(data->bm, index);
   if (BM_elem_flag_test(eed, BM_ELEM_HIDDEN)) [[unlikely]] {
     return;
@@ -530,6 +567,9 @@ void mesh_foreachScreenEdge_clip_bb_segment(const ViewContext *vc,
   }
 
   BM_mesh_elem_table_ensure(data.bm, BM_EDGE);
+  if (!mesh_screen_mask_init(*vc, *mesh, *data.bm, data.mask)) {
+    return;
+  }
 
   if ((clip_flag & V3D_PROJ_TEST_CLIP_BB) && (vc->rv3d->clipbb != nullptr)) {
     ED_view3d_clipping_local(
@@ -554,6 +594,9 @@ static void mesh_foreachScreenFace__mapFunc(void *user_data,
                                             const float /*no*/[3])
 {
   foreachScreenFace_userData *data = static_cast<foreachScreenFace_userData *>(user_data);
+  if (data->mask && !mesh_screen_visible(data->mask->faces, index)) {
+    return;
+  }
   BMFace *efa = BM_face_at_index(data->bm, index);
   if (BM_elem_flag_test(efa, BM_ELEM_HIDDEN)) [[unlikely]] {
     return;
@@ -590,6 +633,9 @@ void mesh_foreachScreenFace(
   data.clip_flag = clip_flag;
 
   BM_mesh_elem_table_ensure(data.bm, BM_FACE);
+  if (!mesh_screen_mask_init(*vc, *mesh, *data.bm, data.mask)) {
+    return;
+  }
 
   const int face_dot_tags_num = mesh->runtime->subsurf_face_dot_tags.size();
   if (face_dot_tags_num && (face_dot_tags_num != mesh->verts_num)) {

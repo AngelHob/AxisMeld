@@ -5131,7 +5131,8 @@ static bool axismeld_duplicate_has_data(const Object &object)
   return IDP_GetPropertyFromGroup_null(id.properties, "_axismeld_source_v1") ||
          IDP_GetPropertyFromGroup_null(id.system_properties, "axismeld_quick_members") ||
          IDP_GetPropertyFromGroup_null(id.system_properties, "axismeld_isolate_tags") ||
-         IDP_GetPropertyFromGroup_null(id.system_properties, "axismeld_component_sets");
+         IDP_GetPropertyFromGroup_null(id.system_properties, "axismeld_component_sets") ||
+         IDP_GetPropertyFromGroup_null(id.system_properties, "axismeld_face_bookmarks");
 }
 
 static bool axismeld_duplicate_identity(bContext *C,

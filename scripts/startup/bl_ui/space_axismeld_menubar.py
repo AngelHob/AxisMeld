@@ -632,12 +632,14 @@ class AXISMELD_OT_component_set(_QuickSetBase, Operator):
     @classmethod
     def register(cls):
         setattr(bpy.types.Object, component_sets.DIRECTORY, StringProperty(options={'HIDDEN'}))
+        setattr(bpy.types.Object, component_sets.FACE_DIRECTORY, StringProperty(options={'HIDDEN'}))
         setattr(bpy.types.Mesh, component_sets.MERGE_PROOF, StringProperty(options={'HIDDEN'}))
 
     @classmethod
     def unregister(cls):
         component_sets.clear_session()
         delattr(bpy.types.Mesh, component_sets.MERGE_PROOF)
+        delattr(bpy.types.Object, component_sets.FACE_DIRECTORY)
         delattr(bpy.types.Object, component_sets.DIRECTORY)
 
     @classmethod

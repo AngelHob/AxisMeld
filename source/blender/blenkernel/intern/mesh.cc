@@ -43,6 +43,7 @@
 
 #include "BKE_anim_data.hh"
 #include "BKE_anonymous_attribute_id.hh"
+#include "BKE_attribute.h"
 #include "BKE_attribute.hh"
 #include "BKE_attribute_legacy_convert.hh"
 #include "BKE_attribute_storage.hh"
@@ -369,6 +370,10 @@ static void mesh_blend_write(BlendWriter *writer, ID *id, const void *id_address
     mesh->face_offset_indices = nullptr;
   }
   else {
+    /* This is the writer's shallow ID copy. Never serialize an edit-mode index
+     * into a Mesh that will be read back before its BMesh is restored. */
+    mesh->attributes_active_index = BKE_mesh_active_attribute_storage_index(*mesh);
+
     /* No need to store data in 5.0 data format, because it uses #CustomData at runtime anyway. */
     attribute_storage_blend_write_prepare(
         mesh->attribute_storage.wrap(),

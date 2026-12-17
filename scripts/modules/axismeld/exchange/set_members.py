@@ -4,10 +4,12 @@
 from array import array
 from collections import Counter, defaultdict
 from contextlib import ExitStack
+import json
 
 from .. import component_evidence as evidence
 from .. import component_local
 from .. import component_sets as components
+from .. import face_bookmarks as faces
 from .. import quick_sets as objects
 from .. import set_management as sets, set_origins
 from .. import view_isolation as isolation
@@ -106,6 +108,11 @@ def _endpoints(edge):
     return tuple(sorted(v.index for v in edge.verts))
 
 
+def _empty_directories(obj):
+    _require(not getattr(obj, components.DIRECTORY, '') and not getattr(obj, faces.DIRECTORY, ''),
+             'DIRECTORY_EXISTS')
+
+
 class _Session:
     """One operation only. BMesh handles never outlive the surrounding ExitStack."""
 
@@ -146,7 +153,7 @@ class _Session:
         _require(obj.type == 'MESH' and obj.mode == 'OBJECT' and not obj.modifiers and
                  sets.writable(obj.data), 'UNSUPPORTED_MESH')
         if self.writing:
-            _require(not getattr(obj, components.DIRECTORY), 'DIRECTORY_EXISTS')
+            _empty_directories(obj)
         expected = _topology(self.extra.get(uid, self.snapshots.get(uid)))
         if uid in self.extra and uid in self.snapshots and self.snapshots[uid] is not None:
             _require(expected == _topology(self.snapshots[uid]), 'TOPOLOGY')
@@ -190,25 +197,62 @@ def _copy_layers(mesh, bm, edges, names, added):
         attr.data.foreach_set('vector' if point else 'value', values)
 
 
-def _store(session, groups):
-    import bpy
+def _object_changes(scene, plans):
+    """Batch CREATE for object slots and non-indexed bookmark tags without early RNA writes."""
+    changes, pins = [], {}
+    if not plans:
+        return changes, pins
+    _require(sets.writable(scene), 'READ_ONLY')
+    for kind, provider in (('OBJECT', objects), ('ISOLATE', isolation)):
+        rows = None
+        tags = {}
+        for role, token, name, owners in plans:
+            if role != kind:
+                continue
+            if rows is None:
+                rows = objects.rows(scene) if kind == 'OBJECT' else isolation.bookmarks(scene)
+            _require(owners and len(set(owners)) == len(owners), 'DUPLICATE_MEMBER')
+            for index, owner in enumerate(owners):
+                if owner not in tags:
+                    raw = getattr(owner, provider.TAGS)
+                    if kind == 'OBJECT':
+                        tags[owner] = raw.split()
+                        _require(all(map(objects._tag, tags[owner])))
+                    else:
+                        tags[owner] = list(isolation._tags(raw))
+                tags[owner].append(f'{token}:{index}' if kind == 'OBJECT' else token)
+            if kind == 'OBJECT':
+                rows.append([token, name, [obj.name for obj in owners]])
+                pins[scene.session_uid, token] = {i: obj.session_uid for i, obj in enumerate(owners)}
+            else:
+                rows.append((token, name, len(owners)))
+        if rows is None:
+            continue
+        _require(len({row[0] for row in rows}) == len(rows), 'CONFLICT')
+        changes.extend((obj, provider.TAGS, ' '.join(values)) for obj, values in tags.items())
+        if kind == 'OBJECT':
+            changes.append((scene, objects.SETS, objects._encode(rows)))
+        else:
+            raw = json.dumps(dict(version=1, sets=rows), ensure_ascii=False, separators=(',', ':'))
+            changes.append((scene, isolation.BOOKMARKS, raw))
+    changes.extend(set_origins.link_objects(scene, (token for _, token, _, _ in plans)))
+    return changes, pins
 
-    scene = session.scene
-    records, verify = defaultdict(list), defaultdict(list)
-    bindings, added, previous = [], [], [(scene, objects.SETS, getattr(scene, objects.SETS))]
-    if any(kind == 'ISOLATE' for _, kind in groups):
-        previous.append((scene, isolation.BOOKMARKS, getattr(scene, isolation.BOOKMARKS)))
-    active = {}
+
+def _store(session, groups):
+    records = defaultdict(lambda: ([], []))
+    verify = defaultdict(list)
+    bindings, plans, added, active = [], [], [], {}
+    tokens = set()
     try:
         for group, kind in groups:
-            name = group['name']
+            name, token = group['name'], sets.new_token()
+            _require(sets.valid_token(token) and token not in tokens, 'CONFLICT')
+            tokens.add(token)
             if kind in {'OBJECT', 'ISOLATE'}:
-                provider = isolation if kind == 'ISOLATE' else objects
                 owners = [session.mapping[m['id']] for m in group['members']]
-                previous.extend((obj, provider.TAGS, getattr(obj, provider.TAGS)) for obj in owners)
-                token = provider.edit(bpy.data, scene, 'CREATE', name=name, members=owners)
+                plans.append((kind, token, name, owners))
             else:
-                token = sets.new_token()
                 selected = defaultdict(dict)
                 for m in group['members']:
                     uid, domain, items = m['id'], m['domain'], m['items']
@@ -217,19 +261,33 @@ def _store(session, groups):
                 mixed = len({domain for part in selected.values() for domain in part}) > 1
                 for slot, (uid, part) in enumerate(selected.items()):
                     bm = session.meshes[uid]
-                    candidates = ((row[0], row[4]) for row in records[uid])
-                    record = evidence.capture(bm, token, part, candidates)
-                    component_local.stamp(bm, token, record, part)
-                    record['origin'] = token
-                    if mixed:
-                        record['group'] = 'MIXED'
-                    records[uid].append([token, name, slot, len(selected), record])
+                    quick, bookmarks = records[uid]
+                    if kind == 'FACE_BOOKMARK':
+                        _require(part.keys() == {'FACE'}, 'FACE_BOOKMARK_DOMAIN')
+                        record = faces.capture(bm, token, part['FACE'], bookmarks, origin=token)
+                        rows = bookmarks
+                    else:
+                        candidates = ((row[0], row[4]) for row in quick)
+                        record = evidence.capture(bm, token, part, candidates)
+                        component_local.stamp(bm, token, record, part)
+                        record['origin'] = token
+                        if mixed:
+                            record['group'] = 'MIXED'
+                        rows = quick
+                    rows.append([token, name, slot, len(selected), record])
                     verify[uid].append((token, record, part))
             bindings.append(dict(id=group['id'], name=name, kind=kind, token=token, origin=token))
-        for uid, rows in records.items():
-            mesh = session.mapping[uid].data
+        changes, pins = _object_changes(session.scene, plans)
+        for uid, (quick, bookmarks) in records.items():
+            obj = session.mapping[uid]
+            mesh = obj.data
+            faces.validate_pair(quick, bookmarks)
+            if quick:
+                changes.append((obj, components.DIRECTORY, components._encode(quick)))
+            if bookmarks:
+                changes.append((obj, faces.DIRECTORY, faces.encode(bookmarks)))
             active[mesh] = getattr(mesh.attributes.active, 'name', None)
-            names = set().union(*(evidence.layers(row[0], row[4]) for row in rows))
+            names = {name for token, record, _ in verify[uid] for name in evidence.layers(token, record)}
             _copy_layers(mesh, session.meshes[uid], session.edges[uid], names, added)
             import bmesh
             check = bmesh.new()
@@ -240,54 +298,65 @@ def _store(session, groups):
                     _require({d: tuple(sorted(v)) for d, v in result.items()} == part, 'READBACK')
             finally:
                 check.free()
-        changes = [(session.mapping[uid], components.DIRECTORY, components._encode(rows))
-                   for uid, rows in records.items()]
-        linked = (b['token'] for b in bindings if b['kind'] in {'OBJECT', 'ISOLATE'})
-        changes.extend(set_origins.link_objects(scene, linked))
-        sets.replace(changes)
-        return bindings
+        for uid in records:
+            _empty_directories(session.mapping[uid])
+        if changes:
+            sets.publish(changes, staged=added)
     except Exception:
+        # publish() relinquishes the cleanup list if rollback is not proven.
         for mesh, name in reversed(added):
             mesh.attributes.remove(mesh.attributes[name])
-        sets.replace(reversed(previous))
-        for item in bindings:
-            if item['kind'] == 'OBJECT':
-                objects._known.pop((scene.session_uid, item['token']), None)
         raise
     finally:
         for mesh, name in active.items():
             if name and name in mesh.attributes and mesh.attributes.active != mesh.attributes[name]:
                 mesh.attributes.active = mesh.attributes[name]
+    objects._known.update(pins)
+    return bindings
 
 
 def _groups(data, key):
     version = data.get(key + 'Version')
     if key not in data and key + 'Version' not in data:
         return []
-    groups = data.get(key, [])
+    groups = data.get(key) if key == 'faceBookmarks' else data.get(key, [])
     _require(type(version) is int and version == 1 and isinstance(groups, list), 'VERSION')
     return groups
 
 
-def _check_groups(session, groups, ids, valid, warnings, *, isolate):
+def _bookmark_names(scene):
+    # Preserve existing padded labels verbatim but reserve their trimmed spelling.
+    names = {row[1].strip() for row in isolation.bookmarks(scene)}
+    for obj in scene.objects:
+        if obj.type == 'MESH' and getattr(obj, faces.DIRECTORY, '').startswith('AMFB1:'):
+            names.update(row[1] for row in faces.read(obj))
+    return names
+
+
+def _check_groups(session, groups, ids, valid, warnings, *, isolate, face=False, space=None):
     if not groups:
         return
-    names = Counter(g['name'] for g in groups if isinstance(g, dict) and isinstance(g.get('name'), str))
-    rows = isolation.bookmarks(session.scene) if isolate else objects.rows(session.scene)
-    # Legacy bookmarks keep their padding but reserve the same local name as a new edit.
-    existing = {row[1].strip() if isolate else row[1] for row in rows}
-    reserved = existing | set(names)
+    role = 'FACE_BOOKMARK' if face else 'ISOLATE' if isolate else None
+    if space is None:
+        names = Counter(g['name'] for g in groups if isinstance(g, dict) and isinstance(g.get('name'), str))
+        existing = _bookmark_names(session.scene) if role else {row[1] for row in objects.rows(session.scene)}
+        reserved = existing | set(names)
+    else:
+        names, existing, reserved = space
     for group in groups:
         uid, name = ((group.get(k) if isinstance(group, dict) and isinstance(group.get(k), str) else '')
                      for k in ('id', 'name'))
         try:
             _require(uid and ids[uid] == 1 and names[name] == 1, 'DUPLICATE')
-            if isolate:
+            if role:
                 members = group.get('members')
-                _require(isinstance(members, list) and all(isinstance(m, dict) and m.get('domain') == 'OBJECT'
-                                                          for m in members), 'ISOLATE_DOMAIN')
+                domain = 'FACE' if face else 'OBJECT'
+                _require(isinstance(members, list) and all(isinstance(m, dict) and m.get('domain') == domain
+                                                          for m in members), role + '_DOMAIN')
+                if face:
+                    _require(faces.available(), 'FACE_BOOKMARK_UNSUPPORTED')
             kind = _validate(group, session.topology)
-            if kind == 'OBJECT' and name in existing:
+            if (kind == 'OBJECT' or face) and name in existing:
                 for number in range(1, len(reserved) + 2):
                     suffix = f'.{number:03d}'
                     label = name[:80 - len(suffix)] + suffix
@@ -295,29 +364,37 @@ def _check_groups(session, groups, ids, valid, warnings, *, isolate):
                         reserved.add(label)
                         group = dict(group, name=label)
                         break
-            valid.append((group, 'ISOLATE' if isolate else kind))
+            valid.append((group, role or kind))
         except ValueError as exc:
             problem = dict(id=uid, name=name, reason=str(exc))
-            if isolate:
-                problem['kind'] = 'ISOLATE'
+            if role:
+                problem['kind'] = role
             warnings.append(problem)
 
 
 def install(context, data, mapping, *, objects_only=False):
-    """Install both kinds in one transaction. Return (bindings, warnings)."""
+    """Install complete sets and bookmarks in one transaction. Return (bindings, warnings)."""
     if objects_only:
         from .direct import validate_max_sets
+        _require('faceBookmarks' not in data and 'faceBookmarksVersion' not in data, 'MAX_OBJECT_ONLY')
         validate_max_sets(data, reading=True)
     quick, isolated = _groups(data, 'quickSets'), _groups(data, 'isolateSets')
-    if not quick and not isolated:
+    bookmarks = _groups(data, 'faceBookmarks')
+    if not quick and not isolated and not bookmarks:
         return [], []
     valid, warnings = [], []
-    ids = Counter(g['id'] for groups in (quick, isolated) for g in groups
+    ids = Counter(g['id'] for groups in (quick, isolated, bookmarks) for g in groups
                   if isinstance(g, dict) and isinstance(g.get('id'), str))
     with ExitStack() as stack:
         session = _Session(context, data, mapping, stack, writing=True, objects_only=objects_only)
         _check_groups(session, quick, ids, valid, warnings, isolate=False)
-        _check_groups(session, isolated, ids, valid, warnings, isolate=True)
+        if isolated or bookmarks:
+            names = Counter(g['name'] for group in (isolated, bookmarks) for g in group
+                            if isinstance(g, dict) and isinstance(g.get('name'), str))
+            existing = _bookmark_names(session.scene)
+            space = names, existing, existing | set(names)
+            _check_groups(session, isolated, ids, valid, warnings, isolate=True, space=space)
+            _check_groups(session, bookmarks, ids, valid, warnings, isolate=False, face=True, space=space)
         return _store(session, valid), warnings
 
 
@@ -367,15 +444,19 @@ def _members(session, reverse, kind, token, parts):
 
     # The UI intentionally allows single-object copies in isolation. A file
     # binding cannot disambiguate those copies, even outside the export scope.
+    directory = faces.DIRECTORY if kind == 'FACE_BOOKMARK' else components.DIRECTORY
     for obj in bpy.data.objects:
-        if obj.type == 'MESH' and obj not in parts and token in getattr(obj, components.DIRECTORY):
-            _require(not any(row[0] == token for row in components._read(obj)), 'PARTIAL_OR_COPY')
-    components._group({token: parts}, token)
+        if obj.type == 'MESH' and obj not in parts and token in getattr(obj, directory, ''):
+            _require(not any(row[0] == token for row in components._read(obj, directory=directory)),
+                     'PARTIAL_OR_COPY')
+    components._group({token: parts}, token, directory=directory)
     members = []
     for obj, (_, _, _, _, record) in parts.items():
         uid = reverse[obj]
         session.topology(uid, True)
         result = components._resolve(session.meshes[uid], token, record, mesh=obj.data)
+        if kind == 'FACE_BOOKMARK':
+            _require(result.keys() == {'FACE'}, 'FACE_BOOKMARK_DOMAIN')
         pairs = list(session.edges[uid]) if 'EDGE' in result else ()
         for domain, indices in result.items():
             items = sorted(list(pairs[i]) for i in indices) if domain == 'EDGE' else sorted(indices)
@@ -410,16 +491,17 @@ def _external_claims(context, reverse, claims, *, objects_only=False):
     for obj in bpy.data.objects:
         if obj.type != 'MESH' or obj in reverse:
             continue
-        raw = getattr(obj, components.DIRECTORY)
-        if '"origin"' not in raw:
-            continue
-        try:
-            for token, _, _, _, record in components._read(obj):
-                origin = record.get('origin')
-                if origin in claims:
-                    claims[origin].add(token)
-        except ValueError:
-            damaged(raw)
+        for directory in (components.DIRECTORY, faces.DIRECTORY):
+            raw = getattr(obj, directory, '')
+            if not raw or '"origin"' not in raw:
+                continue
+            try:
+                for token, _, _, _, record in components._read(obj, directory=directory):
+                    origin = record.get('origin')
+                    if origin in claims:
+                        claims[origin].add((directory, token))
+            except ValueError:
+                damaged(raw)
 
 
 def max_omissions(scene, scope, *, full_scene, untracked):
@@ -427,6 +509,8 @@ def max_omissions(scene, scope, *, full_scene, untracked):
     for obj in sorted(scope, key=lambda item: item.name):
         if obj.type == 'MESH' and getattr(obj, components.DIRECTORY, ''):
             yield dict(name=obj.name, kind='COMPONENT', reason='MAX_COMPONENT_UNSUPPORTED')
+        if obj.type == 'MESH' and getattr(obj, faces.DIRECTORY, '').startswith('AMFB1:'):
+            yield dict(name=obj.name, kind='FACE_BOOKMARK', reason='MAX_FACE_BOOKMARK_UNSUPPORTED')
         if obj.type == 'ARMATURE' and getattr(obj, 'selection_sets', ()):
             yield dict(name=obj.name, kind='POSE', reason='MAX_POSE_UNSUPPORTED')
     try:
@@ -447,7 +531,7 @@ def max_omissions(scene, scope, *, full_scene, untracked):
 
 
 def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=False,
-            report_unbound=False, objects_only=False, expanding=False):
+            report_unbound=False, objects_only=False, expanding=False, face_bookmarks=False):
     """Return [(binding, wire_group)] for intersecting sets, with empty source IDs.
 
     Supplying warnings opts in to omitting *whole* unsupported groups. A token
@@ -455,6 +539,7 @@ def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=Fa
     Use full_scene only for whole-scene exports. A full patch can report
     unowned local bookmarks without touching groups from another batch.
     """
+    _require(type(face_bookmarks) is bool and not (face_bookmarks and objects_only), 'FACE_BOOKMARK_MODE')
     wanted = None if tokens is None else set(tokens)
     if wanted is not None and not wanted:
         return []
@@ -481,7 +566,9 @@ def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=Fa
                         claims[origin].add(token)
         except ValueError as exc:
             reject(dict(id='', name='', kind='OBJECT', token=''), exc)
-    if not objects_only and (wanted is None or any(kind == 'ISOLATE' for kind, _ in wanted)):
+    if not objects_only and (wanted is None or any(kind == 'ISOLATE' or
+                                                   (face_bookmarks and kind == 'FACE_BOOKMARK')
+                                                   for kind, _ in wanted)):
         try:
             links = set_origins.object_links(context.scene)
             for token, name, parts in _isolate_candidates(
@@ -494,39 +581,63 @@ def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=Fa
                     claims[origin].add(token)
         except ValueError as exc:
             reject(dict(id='', name='', kind='ISOLATE', token=''), exc)
-    if not objects_only and (wanted is None or any(kind == 'COMPONENT' for kind, _ in wanted)):
+    mesh_requested = wanted is None or any(k == 'COMPONENT' or (face_bookmarks and k == 'FACE_BOOKMARK')
+                                           for k, _ in wanted)
+    if not objects_only and mesh_requested:
         for obj in reverse:
             if obj.type != 'MESH':
                 continue
+            quick = bookmarks = ()
+            kind = 'COMPONENT'
             try:
-                for row in components._read(obj):
-                    candidates.setdefault(('COMPONENT', row[0]), (row[1], {}))[1][obj] = row
-                    # Count before filtering invalid groups or requested tokens.
-                    if origin := row[4].get('origin'):
-                        claims[origin].add(row[0])
+                if getattr(obj, components.DIRECTORY, ''):
+                    quick = components._read(obj)
+                raw = getattr(obj, faces.DIRECTORY, '')
+                if raw.startswith('AMFB1:') and (face_bookmarks or quick or '"origin"' in raw):
+                    kind = 'FACE_BOOKMARK'
+                    bookmarks = faces.read(obj)
+                    faces.validate_pair(quick, bookmarks)
+                for kind, directory, rows in (('COMPONENT', components.DIRECTORY, quick),
+                                              ('FACE_BOOKMARK', faces.DIRECTORY, bookmarks)):
+                    for row in rows:
+                        # Even a filtered-out role can fork a source identity.
+                        if origin := row[4].get('origin'):
+                            claims[origin].add((directory, row[0]))
+                        if kind == 'COMPONENT' or face_bookmarks:
+                            candidates.setdefault((kind, row[0]), (row[1], {}))[1][obj] = row
             except ValueError as exc:
-                reject(dict(id='', name=obj.name, kind='COMPONENT', token=''), exc)
+                reject(dict(id='', name=obj.name, kind=kind, token=''), exc)
     _external_claims(context, reverse, claims, objects_only=objects_only)
+    bookmark_roles = {'ISOLATE', 'FACE_BOOKMARK'}
+    # Filtered export must not disguise a face/object bookmark conflict.
+    bookmark_names = Counter(entry[0].strip() for key, entry in candidates.items() if key[0] in bookmark_roles)
+    repeated = {token for token, n in Counter(t for _, t in candidates).items() if n > 1}
     if wanted is not None:
         for kind, token in wanted - candidates.keys():
             reject(dict(id='', name='', kind=kind, token=token), ValueError('MISSING'))
         candidates = {key: value for key, value in candidates.items() if key in wanted}
     if not candidates:
         return []
-    names = Counter((key[0] == 'ISOLATE', entry[0]) for key, entry in candidates.items())
+    names = Counter(entry[0] for key, entry in candidates.items() if key[0] not in bookmark_roles)
     with ExitStack() as stack:
         session = _Session(context, data, mapping, stack, objects_only=objects_only, expanding=expanding)
         for (kind, token), (name, parts) in candidates.items():
             binding = dict(id='', name=name, kind=kind, token=token)
             try:
-                _require(names[kind == 'ISOLATE', name] == 1, 'DUPLICATE')
-                binding['origin'] = set_origins.component(parts) if kind == 'COMPONENT' else links.get(token, '')
+                _require(token not in repeated, 'CONFLICT')
+                _require((bookmark_names[name.strip()] if kind in bookmark_roles else names[name]) == 1,
+                         'DUPLICATE')
+                if kind in {'COMPONENT', 'FACE_BOOKMARK'}:
+                    binding['origin'] = set_origins.component(parts)
+                else:
+                    binding['origin'] = links.get(token, '')
                 if binding['origin']:
                     _require(len(claims[binding['origin']]) == 1, 'AMBIGUOUS_ORIGIN')
                 members = _members(session, reverse, kind, token, parts)
                 members.sort(key=lambda m: (m['id'], m['domain']))
                 group = dict(id='', name=name, members=members)
-                _require(_validate(group, session.topology) == ('OBJECT' if kind == 'ISOLATE' else kind))
+                expected = {'ISOLATE': 'OBJECT', 'FACE_BOOKMARK': 'COMPONENT'}.get(kind, kind)
+                _require(_validate(group, session.topology) == expected)
                 result.append((binding, group))
             except ValueError as exc:
                 reject(binding, exc)

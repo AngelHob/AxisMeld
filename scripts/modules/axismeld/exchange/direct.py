@@ -106,7 +106,7 @@ def _matrix(values):
 def _set_changes(data):
     """A bookmark-only patch still requires native save and reopen."""
     changed = False
-    for key in ('quickSets', 'isolateSets'):
+    for key in ('quickSets', 'isolateSets', 'faceBookmarks'):
         version = key + 'Version'
         if key in data or version in data:
             if (type(data.get(version)) is not int or data[version] != 1 or
@@ -134,7 +134,8 @@ def validate_max_sets(data, *, reading=False, patch=False):
         if not ok:
             raise ValueError('Invalid 3ds Max named object set / 3ds Max 命名物体集数据无效')
 
-    require(not {'isolateSets', 'isolateSetsVersion', 'quickSetMeshes'}.intersection(data))
+    require(not {'isolateSets', 'isolateSetsVersion', 'quickSetMeshes',
+                 'faceBookmarks', 'faceBookmarksVersion'}.intersection(data))
     for node in data.get('nodes', ()):
         uid = node['id']
         if _preview_id(uid):
@@ -183,7 +184,8 @@ _INSTANCE_ERROR = 'Invalid mesh instance group / 网格实例组不完整或数�
 
 
 def _component_owners(data):
-    return {m['id'] for group in data.get('quickSets', ()) if isinstance(group, dict)
+    return {m['id'] for key in ('quickSets', 'faceBookmarks') for group in data.get(key, ())
+            if isinstance(group, dict)
             for m in group.get('members', ()) if isinstance(m, dict) and
             m.get('domain') != 'OBJECT' and isinstance(m.get('id'), str)}
 

@@ -149,6 +149,7 @@ class MayaReferences(unittest.TestCase):
         modules = {'maya': maya, 'maya.cmds': g, 'maya.standalone': standalone,
                    'maya.api': api, 'maya.api.OpenMaya': g.om}
         scene = self.scene = Mock(instance_materials={}, quick_checks={}, instance_checks=[], warnings=set())
+        scene.c.ls.return_value = []  # No native bookmark nodes in this reference-only fixture.
         scene.read.return_value = dict(nodes=[dict(type='MESH')])
         scene._objects.return_value = {}, {}
         scene._instances.return_value = []

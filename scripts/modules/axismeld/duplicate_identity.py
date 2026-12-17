@@ -37,6 +37,22 @@ def _detach(original, copy):
     return True
 
 
+def _detach_all(pairs):
+    """An unavailable or rejected receipt must not authorize any later copy."""
+    error, detached = None, 0
+    for old, new in pairs:
+        try:
+            if not sets.writable(new):
+                raise RuntimeError('Read-only copy')
+            detached += _detach(old, new)
+        except Exception as exc:
+            if error is None:
+                error = exc
+    if error is not None:
+        raise error
+    return detached
+
+
 def _copied(old, new, key):
     raw = getattr(new, key, '')
     return raw if isinstance(raw, str) and raw and raw == getattr(old, key, '') else ''
@@ -48,17 +64,25 @@ def _components(copies):
     for old, new in copies.items():
         if getattr(new, 'type', None) != 'MESH':
             continue
-        raw = _copied(old, new, components.DIRECTORY)
-        if not raw:
+        quick_raw = _copied(old, new, components.DIRECTORY)
+        face_raw = _copied(old, new, components.FACE_DIRECTORY)
+        if not quick_raw and not face_raw:
             continue
         try:
-            rows = components._decode(raw)
+            normal = components._decode(quick_raw)
+            faces = components._decode(face_raw, directory=components.FACE_DIRECTORY)
+            components._validate_pair(normal, faces)
         except sets.SetError:
             continue
-        if rows:
-            for *_, record in rows:
-                record['copy'] = sets.new_token()
-            changes.append((new, components.DIRECTORY, components._encode(rows)))
+        if faces:
+            from . import face_bookmarks
+            if not face_bookmarks.available():
+                continue
+        for directory, rows in ((components.DIRECTORY, normal), (components.FACE_DIRECTORY, faces)):
+            if rows:
+                for *_, record in rows:
+                    record['copy'] = sets.new_token()
+                changes.append((new, directory, components._encode(rows, directory=directory)))
     return changes
 
 
@@ -98,10 +122,11 @@ def _conflicts(data, scene, tokens, copies):
     return conflicts
 
 
-def _memberships(data, scene, copies, inherit):
-    remove, dropped = ([], 0) if inherit else _bookmarks(scene, copies)
+def _memberships(data, scene, pairs, inherit):
+    # Separate can produce several new objects from the same source in one operation.
+    remove, dropped = ([], 0) if inherit else _bookmarks(scene, dict(pairs))
     pending, tags = defaultdict(list), {}
-    for old, new in copies.items():
+    for old, new in pairs:
         parts = _copied(old, new, quick.TAGS).split()
         if not parts or not all(len(p) <= 45 and quick._tag(p) for p in parts):
             continue
@@ -174,7 +199,7 @@ def apply(data, scene, pairs, *, linked, maya):
     if len(copies) != len(pairs) or len(outputs) != len(pairs) or not outputs.isdisjoint(copies):
         raise ValueError('Invalid duplicate pairs')
     copies = {old: new for old, new in pairs if sets.writable(new)}
-    detached = sum(_detach(old, new) for old, new in copies.items())
+    detached = _detach_all(copies.items())
     sets.replace(_components(copies))
     inherit = not (maya and linked)
     copies = {old: new for old, new in copies.items()
@@ -183,7 +208,7 @@ def apply(data, scene, pairs, *, linked, maya):
         return detached, 0, 0
     present = (set(copies) | set(copies.values())).intersection(scene.objects)
     copies = {old: new for old, new in copies.items() if old in present and new in present}
-    changes, dropped, pins = _memberships(data, scene, copies, inherit)
+    changes, dropped, pins = _memberships(data, scene, copies.items(), inherit)
     sets.replace(changes)
     quick._known.update(pins)
     new_ids = {obj.session_uid for obj in copies.values()}

@@ -31,11 +31,13 @@ def launch():
     parser.add_argument('--fixtures', type=Path, default=Path(__file__).resolve().parent)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--timeout', type=int, default=240)
-    parser.add_argument('--case', choices=('controls', 'persist', 'duplicate'), default='controls')
+    parser.add_argument('--case', choices=('controls', 'persist', 'duplicate', 'components', 'selection'), default='controls')
     parser.add_argument('--kinds', nargs='+', choices=('point', 'edge', 'face', 'object'))
     args = parser.parse_args()
-    if args.kinds and (args.case != 'duplicate' or len(args.kinds) != len(set(args.kinds))):
-        parser.error('Use distinct component cases with --case duplicate')
+    if args.kinds and (args.case not in ('duplicate', 'components', 'selection') or len(args.kinds) != len(set(args.kinds))):
+        parser.error('Use distinct kinds with --case duplicate, components or selection')
+    if args.case == 'selection' and 'object' in (args.kinds or ()):
+        parser.error('Use point, edge or face for --case selection')
     sys.path.insert(0, str(args.fixtures.resolve(strict=True)))
     from axismeld_monitor_runner import run_private
 
@@ -107,6 +109,13 @@ def start():
         sys.path.append(os.environ['AXISMELD_PANEL_FIXTURES'])
         from axismeld_maya_duplicate_panel import DuplicatePanel
         probe = DuplicatePanel(root)
+    elif os.environ.get('AXISMELD_PANEL_CASE') == 'components':
+        from axismeld_maya_components_panel import ComponentPanel
+        probe = ComponentPanel(root)
+    elif os.environ.get('AXISMELD_PANEL_CASE') == 'selection':
+        sys.path.append(os.environ['AXISMELD_PANEL_FIXTURES'])
+        from axismeld_maya_isolate_selection import SelectionPanel
+        probe = SelectionPanel(root)
     else:
         probe = Observation(root)
     steps = probe.run()

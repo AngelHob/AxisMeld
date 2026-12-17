@@ -38,8 +38,10 @@
 
 #include "bmesh.hh"
 
+#include "ED_axismeld_isolate.hh"
 #include "ED_gizmo_library.hh"
 #include "ED_mesh.hh"
+#include "ED_mesh_loopcut_isolate.hh"
 #include "ED_screen.hh"
 #include "ED_view3d.hh"
 
@@ -327,6 +329,7 @@ struct MeshEdgeRingGizmo3D {
   Vector<Base *> bases;
   int base_index;
   int edge_index;
+  int isolate_session;
   EditMesh_PreSelEdgeRing *psel;
 };
 
@@ -337,7 +340,9 @@ static void gizmo_preselect_edgering_draw(const bContext *C, wmGizmo *gz)
   }
 
   MeshEdgeRingGizmo3D *gz_ring = reinterpret_cast<MeshEdgeRingGizmo3D *>(gz);
-  if (gz_ring->base_index != -1) {
+  if (gz_ring->base_index != -1 &&
+      gz_ring->isolate_session == ed::mesh::isolate::active_session(CTX_wm_view3d(C)))
+  {
     Object *ob = gz_ring->bases[gz_ring->base_index]->object;
     EDBM_preselect_edgering_draw(gz_ring->psel, ob->object_to_world().ptr());
   }
@@ -373,6 +378,11 @@ static int loopcut_tool_preview_cuts_from_toolsettings(const bContext *C)
 static int gizmo_preselect_edgering_test_select(bContext *C, wmGizmo *gz, const int mval[2])
 {
   MeshEdgeRingGizmo3D *gz_ring = reinterpret_cast<MeshEdgeRingGizmo3D *>(gz);
+  const int session = ed::mesh::isolate::active_session(CTX_wm_view3d(C));
+  const bool scope_changed = session != gz_ring->isolate_session;
+  if (scope_changed) {
+    gz_ring->bases.clear();
+  }
   struct Best {
     Object *ob;
     BMEdge *eed;
@@ -427,11 +437,28 @@ static int gizmo_preselect_edgering_test_select(bContext *C, wmGizmo *gz, const 
     gz_ring->edge_index = -1;
   }
 
-  if ((prev.base_index == gz_ring->base_index) && (prev.edge_index == gz_ring->edge_index)) {
+  if (!scope_changed && (prev.base_index == gz_ring->base_index) &&
+      (prev.edge_index == gz_ring->edge_index))
+  {
     /* pass (only recalculate on change) */
   }
   else {
-    if (best.eed) {
+    if (session && best.eed) {
+      namespace scoped_ring = ed::mesh::isolate::loopcut;
+      const auto *mask = best.ob == vc.obedit && gz_ring->bases.size() == 1 ?
+                             ed::mesh::isolate::drawing_mask(
+                                 vc.v3d, DEG_get_evaluated(vc.depsgraph, best.ob), vc.depsgraph) :
+                             nullptr;
+      const int cuts = loopcut_tool_preview_cuts_from_toolsettings(C);
+      const auto result = mask ? scoped_ring::preview(gz_ring->psel, bm, best.eed, *mask, cuts) :
+                                 scoped_ring::Result::Invalid;
+      if (result == scoped_ring::Result::Invalid) {
+        EDBM_preselect_edgering_clear(gz_ring->psel);
+        gz_ring->base_index = gz_ring->edge_index = -1;
+        best.eed = nullptr;
+      }
+    }
+    else if (best.eed) {
       Object *ob = gz_ring->bases[gz_ring->base_index]->object;
       Scene *scene_eval = DEG_get_evaluated(vc.depsgraph, vc.scene);
       Object *ob_eval = DEG_get_evaluated(vc.depsgraph, ob);
@@ -448,6 +475,8 @@ static int gizmo_preselect_edgering_test_select(bContext *C, wmGizmo *gz, const 
       EDBM_preselect_edgering_clear(gz_ring->psel);
     }
 
+    gz_ring->isolate_session = session;
+    RNA_int_set(gz->ptr, "isolate_session", session);
     RNA_int_set(gz->ptr, "object_index", gz_ring->base_index);
     RNA_int_set(gz->ptr, "edge_index", gz_ring->edge_index);
 
@@ -469,6 +498,7 @@ static void gizmo_preselect_edgering_setup(wmGizmo *gz)
     gz_ring->psel = EDBM_preselect_edgering_create();
   }
   gz_ring->base_index = -1;
+  gz_ring->isolate_session = 0;
   new (&gz_ring->bases) Vector<Base *>();
 }
 
@@ -500,6 +530,7 @@ static void GIZMO_GT_mesh_preselect_edgering_3d(wmGizmoType *gzt)
   gzt->free = gizmo_preselect_edgering_free;
 
   gzt->struct_size = sizeof(MeshEdgeRingGizmo3D);
+  RNA_def_int(gzt->srna, "isolate_session", 0, 0, INT_MAX, "", "", 0, INT_MAX);
 
   RNA_def_int(gzt->srna, "object_index", -1, -1, INT_MAX, "Object Index", "", -1, INT_MAX);
   RNA_def_int(gzt->srna, "edge_index", -1, -1, INT_MAX, "Edge Index", "", -1, INT_MAX);

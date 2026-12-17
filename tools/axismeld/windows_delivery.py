@@ -449,6 +449,7 @@ def deliver(args):
 NATIVE_TESTS = (
     'editor_hotbox_icons_hotbox_icons', 'editor_hotbox_hotbox_model',
     'axismeld_hotbox_menu', 'axismeld_hotbox_state',
+    'editor_isolate_axismeld_isolate',
 )
 BUILD_FLAGS = {
     'WITH_GTESTS': 'ON',

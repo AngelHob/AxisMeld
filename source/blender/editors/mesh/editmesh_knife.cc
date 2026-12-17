@@ -8,6 +8,7 @@
  * Interactive editmesh knife tool.
  */
 
+#include <memory>
 #include <optional>
 
 #include <fmt/format.h>
@@ -53,6 +54,7 @@
 #include "GPU_matrix.hh"
 #include "GPU_state.hh"
 
+#include "ED_axismeld_isolate.hh"
 #include "ED_gizmo_utils.hh"
 #include "ED_mesh.hh"
 #include "ED_numinput.hh"
@@ -235,6 +237,48 @@ struct KnifeObjectInfo {
 
 enum KnifeMode { MODE_IDLE, MODE_DRAGGING, MODE_CONNECT, MODE_PANNING };
 
+/* Only numeric data may survive in the hover cache. A component session has one
+ * immutable face domain on one edit mesh. Zero keeps the native multi-object path. */
+struct KnifeIsolation {
+  int session = 0;
+  uint64_t update_count = 0;
+  std::shared_ptr<const BitVector<>> faces;
+
+  bool contains(const BMFace *face) const
+  {
+    if (!faces) {
+      return true;
+    }
+    const int index = BM_elem_index_get(face);
+    return index >= 0 && index < faces->size() && (*faces)[index];
+  }
+
+  bool capture(const ViewContext &vc, const Span<Object *> objects)
+  {
+    session = ed::mesh::isolate::active_session(vc.v3d);
+    if (!session) {
+      return true;
+    }
+    if (!vc.obedit || objects.size() != 1 || objects[0] != vc.obedit) {
+      return false;
+    }
+    const auto *mask = ed::mesh::isolate::drawing_mask(
+        vc.v3d, DEG_get_evaluated(vc.depsgraph, vc.obedit), vc.depsgraph);
+    if (!mask) {
+      return false;
+    }
+    const BMEditMesh *em = BKE_editmesh_from_object(vc.obedit);
+    BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc.obedit);
+    if (!em || !bm || em->looptris.size() != bm->totloop - 2 * bm->totface) {
+      return false;
+    }
+    BM_mesh_elem_index_ensure(bm, BM_FACE);
+    faces = std::make_shared<BitVector<>>(mask->faces);
+    update_count = DEG_get_update_count(vc.depsgraph);
+    return true;
+  }
+};
+
 /* struct for properties used while drawing */
 struct KnifeTool_OpData {
   ARegion *region;   /* Region that knifetool was activated in. */
@@ -266,6 +310,7 @@ struct KnifeTool_OpData {
   Map<BMFace *, int> *facetrimap;
 
   KnifeBVH bvh;
+  KnifeIsolation isolation;
 
   BLI_mempool *kverts;
   BLI_mempool *kedges;
@@ -1219,7 +1264,7 @@ static void knife_bvh_init(KnifeTool_OpData *kcd)
     for (int i = 0; i < em->looptris.size(); i++) {
       f_test = em->looptris[i][0]->f;
       if (f_test != f_test_prev) {
-        test_fn_ret = test_fn(f_test);
+        test_fn_ret = test_fn(f_test) && kcd->isolation.contains(f_test);
         f_test_prev = f_test;
       }
 
@@ -1251,7 +1296,7 @@ static void knife_bvh_init(KnifeTool_OpData *kcd)
 
       f_test = looptris[i][0]->f;
       if (f_test != f_test_prev) {
-        test_fn_ret = test_fn(f_test);
+        test_fn_ret = test_fn(f_test) && kcd->isolation.contains(f_test);
         f_test_prev = f_test;
       }
 
@@ -1611,7 +1656,9 @@ static void knife_add_edge_faces_to_vert(KnifeTool_OpData *kcd, KnifeVert *kfv, 
   BMFace *f;
 
   BM_ITER_ELEM (f, &bmiter, e, BM_FACES_OF_EDGE) {
-    knife_append_list(kcd, &kfv->faces, f);
+    if (kcd->isolation.contains(f)) {
+      knife_append_list(kcd, &kfv->faces, f);
+    }
   }
 }
 
@@ -1681,7 +1728,9 @@ static KnifeVert *get_bm_knife_vert(KnifeTool_OpData *kcd, BMVert *v, int ob_ind
 
     kcd->origvertmap->add(v, kfv);
     BM_ITER_ELEM (f, &bmiter, v, BM_FACES_OF_VERT) {
-      knife_append_list(kcd, &kfv->faces, f);
+      if (kcd->isolation.contains(f)) {
+        knife_append_list(kcd, &kfv->faces, f);
+      }
     }
   }
 
@@ -1706,7 +1755,9 @@ static KnifeEdge *get_bm_knife_edge(KnifeTool_OpData *kcd, BMEdge *e, int ob_ind
     kcd->origedgemap->add(e, kfe);
 
     BM_ITER_ELEM (f, &bmiter, e, BM_FACES_OF_EDGE) {
-      knife_append_list(kcd, &kfe->faces, f);
+      if (kcd->isolation.contains(f)) {
+        knife_append_list(kcd, &kfe->faces, f);
+      }
     }
   }
 
@@ -1966,6 +2017,11 @@ static void add_hit_to_facehits(KnifeTool_OpData *kcd,
                                 BMFace *f,
                                 KnifeLineHit *hit)
 {
+  /* Two hits on shared boundary elements must not bridge an excluded face.
+   * BM_edge_split still updates every radial loop of each necessary split. */
+  if (!kcd->isolation.contains(f)) {
+    return;
+  }
   ListBaseT<LinkData> *list = facehits.lookup_or_add_cb(f,
                                                         [&]() { return knife_empty_list(kcd); });
   knife_append_list_no_dup(kcd, list, hit);
@@ -2549,6 +2605,14 @@ static void calc_ortho_extent(KnifeTool_OpData *kcd)
   float ws[3];
   INIT_MINMAX(min, max);
 
+  if (kcd->isolation.session) {
+    /* Distant excluded vertices must not enlarge the orthographic ray segment. */
+    BLI_bvhtree_get_bounding_box(kcd->bvh.tree, min, max);
+    kcd->ortho_extent = len_v3v3(min, max) / 2;
+    mid_v3_v3v3(kcd->ortho_extent_center, min, max);
+    return;
+  }
+
   for (int ob_index = 0; ob_index < kcd->objects.size(); ob_index++) {
     ob = kcd->objects[ob_index];
     BMesh *bm = BKE_editmesh_bmesh_get_for_write(ob);
@@ -3121,7 +3185,9 @@ static bool knife_find_closest_face(KnifeTool_OpData *kcd,
   }
 
   if (f == nullptr) {
-    if (kcd->is_interactive &&
+    /* Keep isolated misses in the same BVH, including Maya's silhouette probes.
+     * The native back-buffer fallback would revalidate the full mesh per miss. */
+    if (kcd->is_interactive && !kcd->isolation.session &&
         (!kcd->axismeld_edge_snap || kcd->is_angle_snapping || kcd->axis_constrained ||
          kcd->ignore_edge_snapping))
     {
@@ -4336,9 +4402,57 @@ static bool knife_has_cut_segment(KnifeTool_OpData *kcd)
   return false;
 }
 
+static bool knife_isolation_current(bContext *C, KnifeTool_OpData &data, const bool committing)
+{
+  KnifeIsolation &scope = data.isolation;
+  View3D *view = CTX_wm_view3d(C);
+  if (scope.session != ed::mesh::isolate::active_session(view)) {
+    return false;
+  }
+  if (!scope.session) {
+    return true;
+  }
+  Object *object = CTX_data_edit_object(C);
+  if (view != data.vc.v3d || !object || object != data.vc.obedit || object->type != OB_MESH ||
+      CTX_data_scene(C) != data.vc.scene || CTX_data_view_layer(C) != data.vc.view_layer ||
+      BKE_editmesh_bmesh_get(object) != data.objects_info[0].bm)
+  {
+    return false;
+  }
+  const Depsgraph *depsgraph = data.vc.depsgraph;
+  const uint64_t version = DEG_get_update_count(depsgraph);
+  if (committing || version != scope.update_count) {
+    if (!ed::mesh::isolate::drawing_mask(view, DEG_get_evaluated(depsgraph, object), depsgraph)) {
+      return false;
+    }
+    scope.update_count = version;
+  }
+  BMesh *bm = data.objects_info[0].bm;
+  if (bm->totface != scope.faces->size() ||
+      bm->totvert != data.objects_info[0].positions_cage.size())
+  {
+    return false;
+  }
+  if (bm->elem_index_dirty & (BM_FACE | BM_VERT)) {
+    BM_mesh_elem_index_ensure(bm, BM_FACE | BM_VERT);
+  }
+  return true;
+}
+
+static wmOperatorStatus knife_cancel_changed_isolation(bContext *C, wmOperator *op)
+{
+  BKE_report(op->reports, RPT_WARNING, "Isolated geometry changed, restart the cut");
+  knifetool_exit(op);
+  ED_workspace_status_text(C, nullptr);
+  return OPERATOR_CANCELLED;
+}
+
 static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   KnifeTool_OpData *kcd = static_cast<KnifeTool_OpData *>(op->customdata);
+  if (!knife_isolation_current(C, *kcd, false)) {
+    return knife_cancel_changed_isolation(C, op);
+  }
   bool do_refresh = false;
 
   Object *ob = (kcd->curr.ob_index != -1) ? kcd->objects[kcd->curr.ob_index] : kcd->vc.obedit;
@@ -4411,6 +4525,9 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
 
         return OPERATOR_CANCELLED;
       case KNF_MODAL_CONFIRM: {
+        if (!knife_isolation_current(C, *kcd, true)) {
+          return knife_cancel_changed_isolation(C, op);
+        }
         const bool changed = (kcd->totkvert != 0);
         /* finish */
         ED_region_tag_redraw(kcd->region);
@@ -4734,6 +4851,7 @@ struct KnifePreviewObject {
  * Never keep BMesh elements (including the BVH callback's looptris) across undo. */
 struct KnifePreviewGeometry {
   Vector<KnifePreviewObject> objects;
+  KnifeIsolation isolation;
   Array<Array<float3>> positions;
   BVHTree *tree = nullptr;
   uint64_t update_count;
@@ -4780,10 +4898,17 @@ static bool knife_preview_geometry_prepare(KnifePreview &preview, KnifeTool_OpDa
 
   const uint64_t version = DEG_get_update_count(vc.depsgraph);
   data.objects_info.reinitialize(data.objects.size());
+  const int session = ed::mesh::isolate::active_session(vc.v3d);
   if (!preview.geometry || preview.geometry->update_count != version ||
+      preview.geometry->isolation.session != session ||
       preview.geometry->objects != keys)
   {
+    if (!data.isolation.capture(vc, data.objects)) {
+      preview.geometry.reset();
+      return false;
+    }
     KnifePreviewGeometry &cache = preview.geometry.emplace();
+    cache.isolation = data.isolation;
     cache.update_count = version;
     cache.objects = std::move(keys);
     cache.positions.reinitialize(data.objects.size());
@@ -4795,11 +4920,12 @@ static bool knife_preview_geometry_prepare(KnifePreview &preview, KnifeTool_OpDa
   }
   else {
     data.bvh.tree = preview.geometry->tree;
+    data.isolation = preview.geometry->isolation;
     for (const int i : data.objects.index_range()) {
       KnifeObjectInfo &info = data.objects_info[i];
       info.em = BKE_editmesh_from_object(data.objects[i]);
       info.bm = BKE_editmesh_bmesh_get_for_write(data.objects[i]);
-      BM_mesh_elem_index_ensure(info.bm, BM_VERT);
+      BM_mesh_elem_index_ensure(info.bm, data.isolation.session ? BM_VERT | BM_FACE : BM_VERT);
       info.positions_cage = std::move(preview.geometry->positions[i]);
     }
   }
@@ -4977,13 +5103,21 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
     }
   }
 
+  Vector<Object *> objects = BKE_view_layer_array_from_objects_in_edit_mode_unique_data(
+      *vc.bmain, vc.scene, vc.view_layer, vc.v3d);
+  KnifeIsolation isolation;
+  if (!isolation.capture(vc, objects)) {
+    BKE_report(op->reports, RPT_WARNING, "Isolated geometry changed, restart the cut");
+    return OPERATOR_CANCELLED;
+  }
+
   /* alloc new customdata */
   KnifeTool_OpData *kcd = MEM_new<KnifeTool_OpData>(__func__);
   op->customdata = kcd;
+  kcd->isolation = std::move(isolation);
   knifetool_init(&vc,
                  kcd,
-                 BKE_view_layer_array_from_objects_in_edit_mode_unique_data(
-                     *vc.bmain, vc.scene, vc.view_layer, vc.v3d),
+                 std::move(objects),
                  only_select,
                  cut_through,
                  xray,
@@ -5036,8 +5170,9 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
 
     wmOperatorStatus retval = knifetool_modal(C, op, &event_modal);
     OPERATOR_RETVAL_CHECK(retval);
-    BLI_assert(retval == OPERATOR_RUNNING_MODAL);
-    UNUSED_VARS_NDEBUG(retval);
+    if (retval != OPERATOR_RUNNING_MODAL) {
+      return retval;
+    }
   }
 
   knife_update_header(C, op, kcd);

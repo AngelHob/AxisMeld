@@ -13,12 +13,17 @@ from . import set_management as sets, set_origins
 
 
 DIRECTORY = 'axismeld_component_sets'
+FACE_DIRECTORY = 'axismeld_face_bookmarks'
 MERGE_PROOF = 'axismeld_merge_proof'
 _PREFIX = 'AMCS1:'  # Also checked by editmesh_undo.cc.
+_PREFIXES = {DIRECTORY: _PREFIX, FACE_DIRECTORY: 'AMFB1:'}
 _DOMAINS = ('POINT', 'EDGE', 'FACE')
 _MODES = ('VERT', 'EDGE', 'FACE')
 
 
+_KEEP = ('origin', 'group', 'copy')
+_KNOWN = frozenset((*_KEEP, 'version', 'domain', 'total', 'count', 'digest', 'topology', 'owner', 'parts',
+                    'shape', 'islands', 'witness', 'local', 'mergeCenter', 'mergeTriangle', 'storage', 'binding'))
 _menu_cache = OrderedDict()
 
 
@@ -26,8 +31,8 @@ def clear_session():
     _menu_cache.clear()
 
 
-def _read(owner):
-    return _decode(getattr(owner, DIRECTORY))
+def _read(owner, *, directory=DIRECTORY):
+    return _decode(getattr(owner, directory, ''), directory=directory)
 
 
 def _unique(pairs):
@@ -37,14 +42,39 @@ def _unique(pairs):
     return row
 
 
-def _decode(raw):
-    if not raw:
+def _known(record):
+    # Never normalize a newer or foreign payload by dropping unfamiliar data.
+    def _require(ok):
+        if not ok:
+            raise sets.SetError('DATA')
+
+    _require(record.keys() <= _KNOWN)
+    _require(('count' in record) == (record['version'] == 1))
+    for kind, part in record.get('parts', {}).items():
+        _require(part.keys() == ({'count', 'codec', 'data'} if kind == 'POINT' else {'count', 'digest'}))
+    if 'local' in record:
+        evidence._digest(record['local'])
+    _require('storage' not in record or sets.valid_token(record['storage']))
+    _require('mergeCenter' not in record or 'mergeTriangle' not in record)
+    for field, tag in (('mergeCenter', 'AMMC1'), ('mergeTriangle', 'AMMT1')):
+        if field in record:
+            version, a, b, digest = record[field]
+            _require(version == tag and type(a) is int and type(b) is int and a != b and
+                     0 <= a < 1 << 24 and 0 <= b < 1 << 24 and sets.valid_token(digest))
+
+
+def _decode(raw, *, directory=DIRECTORY):
+    if raw == '':
         return []
     try:
-        if not raw.startswith(_PREFIX):
+        prefix = _PREFIXES[directory]
+        if not isinstance(raw, str) or not raw.startswith(prefix):
             raise ValueError
-        items = json.loads(raw[len(_PREFIX):], object_pairs_hook=_unique)
-        if not isinstance(items, list):
+        face = directory == FACE_DIRECTORY
+        if face and len(raw.encode('utf8')) >= 4 * 1024 * 1024:
+            raise ValueError
+        items = json.loads(raw[len(prefix):], object_pairs_hook=_unique)
+        if not isinstance(items, list) or (face and not 1 <= len(items) <= 8192):
             raise ValueError
         tokens, labels, keys = set(), set(), set()
         for item in items:
@@ -57,6 +87,10 @@ def _decode(raw):
                     ('group' in record and record['group'] != 'MIXED')):
                 raise ValueError
             evidence.validate(token, record)
+            if face:
+                if record['domain'] != 'FACE' or 'group' in record:
+                    raise ValueError
+                _known(record)
             key = evidence.storage(token, record)
             if key in keys or key in tokens or token in keys:
                 raise ValueError
@@ -68,8 +102,45 @@ def _decode(raw):
         raise sets.SetError('DATA') from None
 
 
-def _encode(items):
-    return _PREFIX + json.dumps(items, ensure_ascii=False, separators=(',', ':')) if items else ''
+def _encode(items, *, directory=DIRECTORY):
+    if not items:
+        return ''
+    raw = _PREFIXES[directory] + json.dumps(items, ensure_ascii=False, separators=(',', ':'))
+    if directory == FACE_DIRECTORY:
+        _decode(raw, directory=directory)
+    return raw
+
+
+def _identifiers(rows):
+    # A relocated group may still borrow a point layer from an earlier group.
+    for token, _, _, _, record in rows:
+        yield token
+        for key in ('storage', 'owner', 'origin', 'copy'):
+            if key in record:
+                yield record[key]
+
+
+def _validate_pair(quick, faces):
+    if quick and faces and not set(_identifiers(quick)).isdisjoint(_identifiers(faces)):
+        raise sets.SetError('CONFLICT')
+
+
+def _other_directory(owners, directory):
+    # Shared users may be outside the active scene. Check before allocating
+    # or discarding layers, including calls made by the relationship editor.
+    users = set(owners)
+    shared = {obj.data for obj in users if getattr(obj.data, 'users', 1) > 1}
+    if shared:
+        import bpy
+        users.update(obj for obj in bpy.data.objects if obj.type == 'MESH' and obj.data in shared)
+    if directory == DIRECTORY and not any(getattr(obj, FACE_DIRECTORY, '') for obj in users):
+        return []
+    peer = DIRECTORY if directory == FACE_DIRECTORY else FACE_DIRECTORY
+    other = [item for obj in users for item in _read(obj, directory=peer)]
+    if other:
+        current = [item for obj in users for item in _read(obj, directory=directory)]
+        _validate_pair(current, other)
+    return other
 
 
 def _owners(context):
@@ -86,10 +157,10 @@ def signature(context):
     return ','.join(sorted(f'{obj.session_uid}/{obj.data.session_uid}' for obj in _owners(context)))
 
 
-def _catalog(owners):
+def _catalog(owners, *, directory=DIRECTORY):
     records, groups = {}, {}
     for owner in owners:
-        records[owner] = _read(owner)
+        records[owner] = _read(owner, directory=directory)
         for item in records[owner]:
             groups.setdefault(item[0], {})[owner] = item
     return records, groups
@@ -101,10 +172,10 @@ def _rows(groups):
         yield token, name, record.get('group', record['domain'])
 
 
-def _labels(owner):
+def _labels(owner, *, directory=DIRECTORY):
     """Keep immutable menu headers only. Mutations and recall always parse the live directory."""
-    raw = getattr(owner, DIRECTORY)
-    key = owner.session_uid
+    raw = getattr(owner, directory, '')
+    key = (directory, owner.session_uid)
     cached = _menu_cache.pop(key, None)
     if not raw:
         return ()
@@ -114,7 +185,7 @@ def _labels(owner):
         _menu_cache[key] = cached
         return cached[1]
     labels = tuple((token, name, record.get('group', record['domain']))
-                   for token, name, _, _, record in _decode(raw))
+                   for token, name, _, _, record in _decode(raw, directory=directory))
     # A scene with many very large directories must not double its total storage.
     size = sys.getsizeof(key_text)
     if size <= 16 * 1024 * 1024 and len(labels) <= 8192:
@@ -125,11 +196,11 @@ def _labels(owner):
     return labels
 
 
-def _display(context):
+def _display(context, *, directory=DIRECTORY):
     records = {}
     owners = {}
     for obj in _owners(context):
-        for row in _labels(obj):
+        for row in _labels(obj, directory=directory):
             records.setdefault(row[0], row)
             owners.setdefault(row[0], []).append(obj)
     return list(records.values()), owners
@@ -150,26 +221,28 @@ def menu_rows(context):
         yield token, name, domain
 
 
-def _membership_size(parts, token, *, reading=False):
+def _membership_size(parts, token, *, reading=False, directory=DIRECTORY):
     """Count validated participants. A slot can have explicit editor-made copies."""
     import bpy
     _, label, _, total, first = next(iter(parts.values()))
-    if total == 1 and reading and len(parts) == 1 and 'copy' not in first:
+    if directory == DIRECTORY and total == 1 and reading and len(parts) == 1 and 'copy' not in first:
         return 1, False  # Common case. A single legacy record stands on its own.
     slots, seen, copies = set(), set(), set()
     damaged = False
     count = 0
     for obj in bpy.data.objects:
-        if obj.library is not None or obj.type != 'MESH' or token not in getattr(obj, DIRECTORY):
+        if ((directory == DIRECTORY and obj.library is not None) or obj.type != 'MESH' or
+                token not in getattr(obj, directory, '')):
             continue
         item = parts.get(obj)
         if item is None:
-            item = next((row for row in _read(obj) if row[0] == token), None)
+            item = next((row for row in _read(obj, directory=directory) if row[0] == token), None)
         if item is None:
             continue
         _, name, slot, size, record = item
         occurrence = record.get('copy')
         if (name != label or size != total or (slot, occurrence) in seen or occurrence in copies or
+                (directory == FACE_DIRECTORY and record.get('origin') != first.get('origin')) or
                 record.get('group', record['domain']) != first.get('group', first['domain'])):
             damaged = True
         if occurrence:
@@ -177,7 +250,7 @@ def _membership_size(parts, token, *, reading=False):
         slots.add(slot)
         seen.add((slot, occurrence))
         count += 1
-    if total == 1 and not copies:
+    if directory == DIRECTORY and total == 1 and not copies:
         # Preserve native data API copies: usable separately, ambiguous together.
         return 1, False
     if damaged or len(slots) != total:
@@ -194,11 +267,11 @@ def needs_repair(context, token):
     return bool(parts and _broken(parts, token))
 
 
-def _group(groups, token, *, detach=False, reading=False):
+def _group(groups, token, *, detach=False, reading=False, directory=DIRECTORY):
     if token not in groups:
         raise sets.SetError('MISSING')
     parts = groups[token]
-    total, copied = _membership_size(parts, token, reading=reading)
+    total, copied = _membership_size(parts, token, reading=reading, directory=directory)
     if not total:
         if detach:
             return parts
@@ -461,7 +534,7 @@ def _references(items):
     return {name for token, _, _, _, record in items for name in evidence.layers(token, record)}
 
 
-def _edit_aliases(context, records, parts, token):
+def _edit_aliases(context, records, parts, token, *, directory=DIRECTORY):
     """Include proven selected copies sharing one edit-mode representative.
 
     Only expand an existing editable group. The global membership check still
@@ -476,9 +549,9 @@ def _edit_aliases(context, records, parts, token):
         if obj.type != 'MESH' or obj in records:
             continue
         owner = by_mesh.get(obj.data)
-        if owner is None or token not in getattr(obj, DIRECTORY):
+        if owner is None or token not in getattr(obj, directory, ''):
             continue
-        rows = _read(obj)
+        rows = _read(obj, directory=directory)
         item = next((row for row in rows if row[0] == token), None)
         if item is None:
             continue
@@ -503,7 +576,7 @@ def _edit_aliases(context, records, parts, token):
     return aliases
 
 
-def _discarded(parts, records, meshes):
+def _discarded(parts, records, meshes, *, directory=DIRECTORY):
     """Remove unused layers, including an orphaned base owned by an older generation."""
     import bpy
     discard = {}
@@ -516,7 +589,7 @@ def _discarded(parts, records, meshes):
     for mesh, item in removed.items():
         names = evidence.layers(item[0], item[4]) - retained[mesh]
         if names:
-            if 'storage' in item[4]:
+            if directory == FACE_DIRECTORY or 'storage' in item[4]:
                 # UPDATE and DELETE can replace even a broken group. Its old
                 # layer names alone do not prove ownership of today's data.
                 try:
@@ -530,7 +603,7 @@ def _discarded(parts, records, meshes):
         # Local, linked, overridden, and off-scene users can still share mesh data.
         for obj in bpy.data.objects:
             if obj not in parts and obj.type == 'MESH' and obj.data in shared:
-                discard[obj.data] -= _references(_read(obj))
+                discard[obj.data] -= _references(_read(obj, directory=directory))
     return {mesh: names for mesh, names in discard.items() if names}
 
 
@@ -563,8 +636,11 @@ def _finish(changes, active, meshes):
     return clean
 
 
-def _commit(records, parts, selected, name, meshes):
+def _commit(records, parts, selected, name, meshes, *, directory=DIRECTORY):
+    other = _other_directory(parts.keys() | selected.keys(), directory)
     token = sets.new_token()
+    if token in _identifiers(other):
+        raise sets.SetError('CONFLICT')
     if (any(token == item[0] for item in parts.values()) or
             any(token == item[0] for items in records.values() for item in items)):
         raise sets.SetError('DATA')
@@ -596,6 +672,10 @@ def _commit(records, parts, selected, name, meshes):
                 record['origin'] = origin
             if mixed:
                 record['group'] = 'MIXED'
+            if directory == FACE_DIRECTORY:
+                expected = {kind: tuple(sorted(indices)) for kind, indices in members.items()}
+                if _resolve(bm, token, record, mesh=obj.data) != expected:
+                    raise sets.SetError('DATA')
             captured[obj.data] = members, record
         for obj in selected:
             role = parts[obj][2] if obj in parts else obj
@@ -603,11 +683,13 @@ def _commit(records, parts, selected, name, meshes):
             if obj in parts and 'copy' in parts[obj][4]:
                 record['copy'] = parts[obj][4]['copy']
             records[obj].append([token, name, slots[role], len(slots), record])
-        discard = _discarded(parts, records, meshes)
-        changes = [(obj, DIRECTORY, _encode(records[obj])) for obj in parts.keys() | selected.keys()]
+        discard = _discarded(parts, records, meshes, directory=directory)
+        changes = [(obj, directory, _encode(records[obj], directory=directory))
+                   for obj in parts.keys() | selected.keys()]
         for obj, old in parts.items():
             if (obj.data.users == 1 and ('mergeCenter' in old[4] or 'mergeTriangle' in old[4]) and
                     not any('mergeCenter' in r[4] or 'mergeTriangle' in r[4] for r in records[obj]) and
+                    not any('mergeCenter' in r[4] or 'mergeTriangle' in r[4] for r in other) and
                     _proof(obj.data) is not None):
                 changes.append((obj.data, MERGE_PROOF, ''))
         sets.publish(changes, staged=staged)
@@ -620,14 +702,44 @@ def _commit(records, parts, selected, name, meshes):
 
 
 def edit(context, action, *, name='', token=''):
+    return _edit(context, action, name=name, token=token, directory=DIRECTORY)
+
+
+def _mask_selection(owner, bm, indices):
+    if type(indices) is not tuple:
+        raise sets.SetError('DATA')
+    if not indices:
+        raise sets.SetError('COMPONENT_EMPTY')
+    faces = bm.faces
+    if (len(indices) > len(faces) or any(type(i) is not int or not 0 <= i < len(faces) for i in indices)
+            or len(set(indices)) != len(indices)):
+        raise sets.SetError('DATA')
+    faces.ensure_lookup_table()
+    if any(faces[i].hide for i in indices):
+        raise sets.SetError('UNAVAILABLE')
+    return {owner: {'FACE': tuple(sorted(indices))}}
+
+
+def _edit(context, action, *, name, token, directory, visible_faces=None):
     if action not in {'CREATE', 'UPDATE', 'DELETE', 'RENAME', 'DETACH', 'ADD', 'REMOVE'}:
         raise sets.SetError('DATA')
     owners = _owners(context)
-    records, groups = _catalog(owners)
+    if visible_faces is not None:
+        if directory != FACE_DIRECTORY or action not in {'CREATE', 'UPDATE'}:
+            raise sets.SetError('DATA')
+        owner = owners[0]
+        mesh = owner.data
+        if (len(owners) != 1 or owner != context.active_object or owner != context.edit_object or
+                owner.mode != 'EDIT' or not mesh.is_editmode or owner.is_evaluated or mesh.is_evaluated or
+                mesh.users != 1):
+            raise sets.SetError('AMBIGUOUS')
+        if not sets.writable(owner) or not sets.writable(mesh):
+            raise sets.SetError('READ_ONLY')
+    records, groups = _catalog(owners, directory=directory)
     aliases = {}
     if action not in {'CREATE', 'DETACH'} and token in groups:
-        aliases = _edit_aliases(context, records, groups[token], token)
-    parts = {} if action == 'CREATE' else _group(groups, token, detach=action == 'DETACH')
+        aliases = _edit_aliases(context, records, groups[token], token, directory=directory)
+    parts = {} if action == 'CREATE' else _group(groups, token, detach=action == 'DETACH', directory=directory)
     if action in {'CREATE', 'RENAME'}:
         name = sets.unique_name((row for row in _rows(groups) if not parts or row[0] != token), name)
     elif action in {'UPDATE', 'ADD', 'REMOVE'}:
@@ -635,7 +747,10 @@ def edit(context, action, *, name='', token=''):
 
     saving = action in {'CREATE', 'UPDATE', 'ADD', 'REMOVE'}
     meshes = _meshes(owners if saving else parts.keys() - aliases.keys()) if action != 'RENAME' else {}
-    selected = _selection(context, owners, meshes) if saving else {}
+    if visible_faces is not None:
+        selected = _mask_selection(owner, meshes[mesh], visible_faces)
+    else:
+        selected = _selection(context, owners, meshes) if saving else {}
     if action in {'ADD', 'REMOVE'}:
         primary = {obj: item for obj, item in parts.items() if obj not in aliases}
         selected = _combine(_members(primary, token, meshes), selected, action)
@@ -650,11 +765,16 @@ def edit(context, action, *, name='', token=''):
     if any(not sets.writable(obj) or not sets.writable(obj.data) for obj in parts.keys() | selected.keys()):
         raise sets.SetError('READ_ONLY')
 
+    if directory == FACE_DIRECTORY and action in {'ADD', 'UPDATE'}:
+        from . import face_bookmarks
+        face_bookmarks._check_new_scenes(parts, selected, name)
+
     if action == 'RENAME':
+        _other_directory(parts, directory)
         for item in parts.values():
             item[1] = name
-        sets.replace((obj, DIRECTORY, _encode(records[obj])) for obj in parts)
+        sets.replace((obj, directory, _encode(records[obj], directory=directory)) for obj in parts)
         return
     for obj, item in parts.items():
         records[obj].remove(item)
-    return _commit(records, parts, selected, name, meshes)
+    return _commit(records, parts, selected, name, meshes, directory=directory)

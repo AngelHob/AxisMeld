@@ -253,8 +253,11 @@ static bool valid_record(const DictionaryValue &record)
   return *domain == (parts->elements().size() == 1 ? parts->elements()[0].first : "MIXED");
 }
 
-static bool valid_directory(const ArrayValue &list)
+static bool valid_directory(const ArrayValue &list, const bool faces_only)
 {
+  if (faces_only && list.elements().is_empty()) {
+    return false;
+  }
   std::set<std::string> tokens, labels;
   for (const auto &item : list.elements()) {
     const ArrayValue *row = item->as_array_value();
@@ -270,6 +273,14 @@ static bool valid_directory(const ArrayValue &list)
         slot->value() < 0 || slot->value() >= size->value() || !record || !valid_record(*record))
     {
       return false;
+    }
+    if (faces_only) {
+      const auto storage = record->lookup_str("storage");
+      if (record->lookup_str("domain") != "FACE" || record->lookup("group") ||
+          (storage && !tokens.insert(std::string(*storage)).second))
+      {
+        return false;
+      }
     }
   }
   return true;
@@ -373,6 +384,21 @@ static std::string encoded(const Value &root)
   return stream.str();
 }
 
+static std::unique_ptr<Value> read_directory(const std::string &original, const bool faces_only)
+{
+  if (!bounded(original)) {
+    return nullptr;
+  }
+  const char *prefix = faces_only ? set_data::face_bookmarks.prefix : set_data::directory.prefix;
+  std::istringstream stream(original.substr(std::strlen(prefix)));
+  std::unique_ptr<Value> root = JsonFormatter().deserialize(stream);
+  const ArrayValue *list = root ? root->as_array_value() : nullptr;
+  if (!list || !valid_directory(*list, faces_only) || original != prefix + encoded(*root)) {
+    return nullptr;
+  }
+  return root;
+}
+
 struct Target {
   DictionaryValue *record;
   std::string owner;
@@ -389,15 +415,11 @@ struct Pending {
   void prepare(BMesh &bm, const IDProperty &prop)
   {
     original.assign(IDP_string_get(&prop), prop.len - 1);
-    if (!bounded(original)) {
+    root = read_directory(original, false);
+    if (!root) {
       return;
     }
-    std::istringstream stream(original.substr(6));
-    root = JsonFormatter().deserialize(stream);
-    const ArrayValue *list = root ? root->as_array_value() : nullptr;
-    if (!list || !valid_directory(*list) || original != "AMCS1:" + encoded(*root)) {
-      return;
-    }
+    const ArrayValue *list = root->as_array_value();
     for (const auto &item : list->elements()) {
       const auto fields = item->as_array_value()->elements();
       const StringValue *key = fields[0]->as_string_value();
@@ -537,6 +559,14 @@ struct Pending {
   }
 };
 }  // namespace
+
+bool set_data::face_bookmarks_valid(const IDProperty *prop)
+{
+  if (!prop || prop->len <= 8 || prop->len > max_bytes || !face_bookmarks.matches(prop)) {
+    return false;
+  }
+  return read_directory(std::string(IDP_string_get(prop), prop->len - 1), true) != nullptr;
+}
 
 bool axismeld_merge_center(Object &object, BMesh &bm, const FunctionRef<bool()> merge)
 {

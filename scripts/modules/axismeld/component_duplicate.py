@@ -9,12 +9,10 @@ import json
 
 from . import component_cleanup, component_evidence as evidence, component_local
 from . import component_sets as groups, component_snapshot as compact, set_management as sets
+from .component_sets import _known
 
 
 _DOMAINS = ('POINT', 'EDGE', 'FACE')
-_KEEP = ('origin', 'group', 'copy')
-_KNOWN = frozenset((*_KEEP, 'version', 'domain', 'total', 'count', 'digest', 'topology', 'owner', 'parts',
-                    'shape', 'islands', 'witness', 'local', 'mergeCenter', 'mergeTriangle', 'storage', 'binding'))
 
 
 def _require(ok):
@@ -85,63 +83,68 @@ def _remap(indices, before, mapping):
     return sorted(result)
 
 
-def _known(record):
-    # Never normalize a newer or foreign payload by dropping unfamiliar data.
-    _require(record.keys() <= _KNOWN)
-    _require(('count' in record) == (record['version'] == 1))
-    for kind, part in record.get('parts', {}).items():
-        _require(part.keys() == ({'count', 'codec', 'data'} if kind == 'POINT' else {'count', 'digest'}))
-    if 'local' in record:
-        evidence._digest(record['local'])
-    _require('storage' not in record or sets.valid_token(record['storage']))
-    _require('mergeCenter' not in record or 'mergeTriangle' not in record)
-    for field, tag in (('mergeCenter', 'AMMC1'), ('mergeTriangle', 'AMMT1')):
-        if field in record:
-            version, a, b, digest = record[field]
-            _require(version == tag and type(a) is int and type(b) is int and a != b and
-                     0 <= a < 1 << 24 and 0 <= b < 1 << 24 and sets.valid_token(digest))
-
-
-def _participants(obj):
+def _participants(obj, *, partition=False):
     """Only directories on the edited datablock can share its physical layers."""
     import bpy
     mesh = obj.data
+
+    def has_data(owner):
+        return getattr(owner, groups.DIRECTORY, '') or getattr(owner, groups.FACE_DIRECTORY, '')
+
     owners = [obj]
     if mesh.users > 1:
         owners.extend(o for o in bpy.data.objects if o != obj and o.type == 'MESH' and
-                      o.data == mesh and getattr(o, groups.DIRECTORY))
-    if len(owners) == 1 and not getattr(obj, groups.DIRECTORY):
+                      o.data == mesh and has_data(o))
+    if len(owners) == 1 and not has_data(obj):
         return None
-    _require(sets.writable(mesh) and obj.mode == 'EDIT')
+    _require(sets.writable(mesh) and (partition or obj.mode == 'EDIT'))
     rows, stamps, primary, keys, roles = {}, {}, {}, {}, {}
     for owner in owners:
         _require(sets.writable(owner))
-        if len(owners) > 1:
+        if len(owners) > 1 and not partition:
             _require(owner.select_get(view_layer=bpy.context.view_layer) and
                      owner.visible_get(view_layer=bpy.context.view_layer))
-        raw = getattr(owner, groups.DIRECTORY)
-        stamps[str(owner.session_uid)] = sha256(raw.encode('utf8')).hexdigest()
-        if not raw:
-            # The edit representative can have no sets of its own.
-            continue
-        rows[owner] = groups._decode(raw)
-        _require(rows[owner])
-        for item in rows[owner]:
-            token, _, _, _, record = item
-            _known(record)
-            key = evidence.storage(token, record)
-            _require(keys.setdefault(key, token) == token)
-            first = primary.setdefault(token, item)
-            identity = record.get('copy')
-            occurrences = roles.setdefault(token, set())
-            _require(identity not in occurrences)
-            if item is not first:
-                _require(item[:4] == first[:4] and
-                         {k: v for k, v in record.items() if k != 'copy'} ==
-                         {k: v for k, v in first[4].items() if k != 'copy'})
-            occurrences.add(identity)
+        for directory in (groups.DIRECTORY, groups.FACE_DIRECTORY):
+            raw = getattr(owner, directory, '')
+            stamp = str(owner.session_uid)
+            if directory == groups.FACE_DIRECTORY:
+                if not raw:
+                    continue
+                from . import face_bookmarks
+                _require(face_bookmarks.available())
+                stamp += '/faces'
+            stamps[stamp] = sha256(raw.encode('utf8')).hexdigest()
+            if not raw:
+                continue
+            items = groups._decode(raw, directory=directory)
+            _require(items)
+            rows[owner, directory] = items
+            for item in items:
+                token, _, _, _, record = item
+                if directory == groups.DIRECTORY:
+                    _known(record)
+                key = evidence.storage(token, record)
+                _require(keys.setdefault(key, token) == token)
+                first = primary.setdefault(token, item)
+                identity = record.get('copy')
+                occurrences = roles.setdefault(token, set())
+                _require(identity not in occurrences)
+                if item is not first:
+                    _require(item[:4] == first[:4] and
+                             {k: v for k, v in record.items() if k != 'copy'} ==
+                             {k: v for k, v in first[4].items() if k != 'copy'})
+                occurrences.add(identity)
+    if _has_faces(rows):
+        quick, faces = [], []
+        for (_, directory), items in rows.items():
+            (faces if directory == groups.FACE_DIRECTORY else quick).extend(items)
+        groups._validate_pair(quick, faces)
     _require(primary)
     return rows, primary, [obj.session_uid, mesh.session_uid, stamps]
+
+
+def _has_faces(rows):
+    return any(directory == groups.FACE_DIRECTORY for _, directory in rows)
 
 
 def _sizes(bm):
@@ -198,15 +201,36 @@ def _changes(mesh, bm, rows, members, rebuilt, *, intact=False):
         shape = [stream.edges, stream.faces, bool(stream.raw[0])]
         _require(all(row['topology'] == topology and row['shape'] == shape for row in rebuilt.values()))
     changes = []
-    for owner, items in rows.items():
+    for (owner, directory), items in rows.items():
         updated = []
         for item in items:
-            metadata = {field: item[4][field] for field in _KEEP if field in item[4]}
+            metadata = {field: item[4][field] for field in groups._KEEP if field in item[4]}
             updated.append([*item[:4], dict(rebuilt[item[0]], **metadata)])
-        raw = groups._encode(updated)
-        _require(groups._decode(raw) == updated)
-        changes.append((owner, groups.DIRECTORY, raw))
+        raw = groups._encode(updated, directory=directory)
+        _require(groups._decode(raw, directory=directory) == updated)
+        changes.append((owner, directory, raw))
     return changes
+
+
+def _stage(bm, rows, primary, members, staged):
+    """Build independent proofs for one mesh without publishing any directory."""
+    rebuilt = {}
+    # A bookmark must remain independently removable, even across a downgrade.
+    directories = {item[0]: key for (_, key), items in rows.items() for item in items}
+    fresh = {key: evidence.FreshBase(bm) for key in set(directories.values())}
+    reserved = set(groups._identifiers(primary.values()))
+    for token, selection in members.items():
+        key = sets.new_token()
+        _require(sets.valid_token(key) and key not in reserved)
+        reserved.add(key)
+        record = evidence.capture(bm, key, selection, fresh=fresh[directories[token]])
+        # capture checked these four names across every layer store before
+        # allocation. Register them before any fallible validation or stamp.
+        staged.update('.axm_' + key + '_' + kind for kind in 'pefw')
+        component_local.stamp(bm, key, record, selection)
+        rebuilt[token] = dict(record, storage=key)
+        rebuilt[token]['binding'] = evidence.binding(token, rebuilt[token])
+    return rebuilt
 
 
 def _commit(mesh, bm, rows, primary, members):
@@ -214,25 +238,11 @@ def _commit(mesh, bm, rows, primary, members):
     previous = [(token, item[4]) for token, item in primary.items()]
     old = groups._references(primary.values())
     active = getattr(mesh.attributes.active, 'name', None)
-    staged, rebuilt = set(), {}
-    fresh = evidence.FreshBase(bm)
-    reserved = set(primary) | {record.get('storage') for _, record in previous}
+    staged = set()
     committed = False
     try:
-        for token, selection in members.items():
-            key = sets.new_token()
-            _require(sets.valid_token(key) and key not in reserved)
-            reserved.add(key)
-            record = evidence.capture(bm, key, selection, fresh=fresh)
-            # capture checked these four names across every layer store before
-            # allocation. Register them before any fallible validation or stamp.
-            staged.update('.axm_' + key + '_' + kind for kind in 'pefw')
-            component_local.stamp(bm, key, record, selection)
-            rebuilt[token] = dict(record, storage=key)
-            rebuilt[token]['binding'] = evidence.binding(token, rebuilt[token])
-        # Validate only after all new layers exist. Re-read their data through
-        # a fresh view of the final BMesh, without using the builder's arrays.
-        del fresh
+        rebuilt = _stage(bm, rows, primary, members, staged)
+        # Validate only after all new layers exist, without the builder's arrays.
         changes = _changes(mesh, bm, rows, members, rebuilt)
         if (any('mergeCenter' in r or 'mergeTriangle' in r for _, r in previous)
                 and groups._proof(mesh) is not None):
@@ -284,7 +294,8 @@ def finish(obj, snapshot, points, edges, faces, *, native=False):
     """Accept only a complete one-to-one original map plus proven offspring."""
     try:
         rows, primary, before, bm, after, maps, selected = _mapped(obj, snapshot, points, edges, faces)
-        if (native and obj.data.users == 1 and 100_000 <= before['POINT'] < after['POINT'] <= 1_000_000 and
+        if (native and not _has_faces(rows) and obj.data.users == 1 and
+                100_000 <= before['POINT'] < after['POINT'] <= 1_000_000 and
                 all(value is None or isinstance(value, dict) for value in maps.values()) and
                 not _has_bitmap(selected)):
             from . import component_sparse
@@ -305,7 +316,8 @@ def confirm(obj, snapshot, proposal, points, edges, faces):
     try:
         from . import component_sparse
         rows, primary, before, bm, after, maps, selected = _mapped(obj, snapshot, points, edges, faces)
-        _require(obj.data.users == 1 and 100_000 <= before['POINT'] < after['POINT'] <= 1_000_000)
+        _require(not _has_faces(rows) and obj.data.users == 1 and
+                 100_000 <= before['POINT'] < after['POINT'] <= 1_000_000)
         _require(all(value is None or isinstance(value, dict) for value in maps.values()))
         _require(not _has_bitmap(selected))
         rebuilt = json.loads(proposal, object_pairs_hook=groups._unique)

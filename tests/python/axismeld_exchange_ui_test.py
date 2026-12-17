@@ -109,6 +109,94 @@ class ExchangeUITest(unittest.TestCase):
             op.report.assert_called_once_with(
                 {'INFO'}, 'Maya objects imported  4  ·  Quick sets  2  ·  Isolate Select bookmarks  1')
 
+    def test_maya_face_reports(self):
+        ui, ctx = self.ui, self.context
+        ui.bpy.app.background = True
+        ctx.window_manager = None
+        source = self.folder / 'A.mb'
+        source.write_bytes(b'mb')
+        native = Mock()
+        summary = dict(objects=5, quick_sets=3, isolate_sets=1, face_bookmarks=2)
+        self.assertIn('UNDO', ui.AXISMELD_OT_import_maya.bl_options)
+        self.assertIn('UNDO', ui.AXISMELD_OT_import_max.bl_options)
+        with patch.dict(sys.modules, {'axismeld.exchange': NS(native_scene=native)}):
+            for language, counts, updated, copied in (
+                    ('zh_HANS', '快速选择集  3  ·  物体书签  1  ·  面书签  2', '已更新副本', '已原样复制原件'),
+                    ('en_US', 'Quick sets  3  ·  Object bookmarks  1  ·  Face bookmarks  2',
+                     'Updated in copy', 'Copied original.')):
+                ctx.preferences.view.language = language
+                native.load.return_value = summary
+                op = ui.AXISMELD_OT_import_maya(filepath=str(source), transfer='NATIVE', trusted=True)
+                self.assertEqual(op.execute(ctx), {'FINISHED'})
+                self.assertTrue(op.report.call_args.args[1].endswith('  5  ·  ' + counts))
+                label = counts.split('  ·  ')[-1]
+                for mode, value, suffix in (
+                        ('NATIVE', summary, '  5  ·  ' + counts),
+                        ('PATCH', dict(summary, patched=4), '  4  ·  ' + counts),
+                        ('PATCH', dict(patched=0, face_bookmarks=2), updated + '  ·  ' + label),
+                        ('PATCH', dict(copied=True, patched=0, face_bookmarks=2), copied)):
+                    native.save.return_value = value
+                    op = ui.AXISMELD_OT_export_maya(filepath=str(self.folder / 'B.ma'), transfer=mode,
+                                                    trusted=True, use_selection=True)
+                    self.assertEqual(op.execute(ctx), {'FINISHED'})
+                    op.report.assert_called_once()
+                    level, text = op.report.call_args.args
+                    self.assertEqual(level, {'INFO'})
+                    self.assertTrue(text.endswith(suffix), text)
+                self.assertEqual(ui._set_count(ctx, dict(face_bookmarks=1), '.max'), '')
+                for bad in (0, -1, True, None):
+                    self.assertEqual(ui._set_count(ctx, dict(face_bookmarks=bad)), '')
+        self.converter.convert.assert_not_called()
+
+    def test_unmapped_copies_can_be_in_the_same_scene(self):
+        for language, export_range, duplicate in (
+                ('zh_HANS', '本次导出范围', '重复绑定'),
+                ('en_US', 'outside this export', 'duplicate bindings')):
+            self.context.preferences.view.language = language
+            for role in ('faceBookmarks', 'quickSets'):
+                message = self.ui._set_message(self.context, '[' + role + ':PARTIAL_OR_COPY] A+B', '.mb')
+                self.assertIn('A+B', message)
+                self.assertIn(export_range, message)
+                self.assertIn(duplicate, message)
+
+    def test_face_bookmark_skips_and_rejected_copy(self):
+        ui, ctx = self.ui, self.context
+        title = 'Rig ] 一  (low)  (2)'
+        owner = 'Skipped face bookmarks on object / 已跳过下列物体上的面书签  ' + title
+        face = 'Face bookmark skipped / 已跳过面书签  ' + title
+        native = Mock()
+        with patch.dict(sys.modules, {'axismeld.exchange': NS(native_scene=native)}):
+            for language, label, mixed, retained, track, max_skip in (
+                    ('zh_HANS', '面书签', '分别保存', '已保留原书签', '重新导入', 'Max 直传不支持'),
+                    ('en_US', 'Face bookmark', 'separate bookmarks', 'Original bookmark kept',
+                     'Reimport', 'transfer to Max')):
+                ctx.preferences.view.language = language
+                for wire, text, ext in (
+                        ('[isolateSets:MIXED_DOMAINS] ' + title, mixed, '.ma'),
+                        (face + '  (SOURCE_SET_RETAINED)', retained, '.ma'),
+                        (owner + '  (SOURCE_UNTRACKED)', track, '.ma'),
+                        (owner + '  (MAX_FACE_BOOKMARK_UNSUPPORTED)', max_skip, '.max'),
+                        (face + '  (FUTURE_CODE)', 'FUTURE_CODE', '.ma')):
+                    message = ui._set_message(ctx, wire, ext)
+                    self.assertIn(text, message)
+                    self.assertIn(title, message)
+                wire = face + '  (FACE_BOOKMARK_DOMAIN)'
+                native.save.return_value = dict(copied=True, warnings=[wire, wire])
+                op = ui.AXISMELD_OT_export_maya(filepath=str(self.folder / 'C.mb'), transfer='PATCH',
+                                                trusted=True, use_selection=False)
+                self.assertEqual(op.execute(ctx), {'FINISHED'})
+                self.assertEqual(op.report.call_count, 2)
+                first = op.report.call_args_list[0].args
+                self.assertEqual(first[0], {'WARNING'})
+                self.assertIn(label, first[1])
+                self.assertIn(title, first[1])
+                self.assertNotIn('FACE_BOOKMARK_DOMAIN', first[1])
+            diagnostic = 'BOOKMARK_MEMBERS: ' + title + ' (uuid) / Maya 组件书签重开后不符，未发布'
+            native.save.side_effect = ValueError(diagnostic)
+            op.report.reset_mock()
+            self.assertEqual(op.execute(ctx), {'CANCELLED'})
+            op.report.assert_called_once_with({'WARNING'}, diagnostic)
+
     def test_max_warning_formats_retain_names_and_translate_reasons(self):
         ui, ctx = self.ui, self.context
         title = '面板 "low"  (2) ] Plate (A)'

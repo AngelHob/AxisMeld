@@ -6,6 +6,8 @@
  * \ingroup edmesh
  */
 
+#include <optional>
+
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
 
@@ -26,7 +28,9 @@
 
 #include "UI_interface.hh"
 
+#include "ED_axismeld_isolate.hh"
 #include "ED_mesh.hh"
+#include "ED_mesh_loopcut_isolate.hh"
 #include "ED_numinput.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
@@ -46,6 +50,8 @@
 #include "mesh_intern.hh" /* own include */
 
 namespace blender {
+
+namespace scoped_ring = ed::mesh::isolate::loopcut;
 
 #define SUBD_SMOOTH_MAX 4.0f
 #define SUBD_CUTS_MAX 500
@@ -73,6 +79,10 @@ struct RingSelOpData {
 
   Array<MeshCoordsCache> geom_cache;
 
+  int session = 0;
+  uint64_t validated_update = 0;
+  std::optional<ed::mesh::isolate::Mask> scope;
+
   /* These values switch objects based on the object under the cursor. */
   uint base_index;
   Object *ob;
@@ -89,15 +99,50 @@ struct RingSelOpData {
 };
 
 /* modal loop selection drawing callback */
-static void ringsel_draw(const bContext * /*C*/, ARegion * /*region*/, void *arg)
+static void ringsel_draw(const bContext *C, ARegion *region, void *arg)
 {
   RingSelOpData *lcd = static_cast<RingSelOpData *>(arg);
+  if (lcd->session != ed::mesh::isolate::active_session(CTX_wm_view3d(C)) ||
+      (lcd->session && lcd->region != region))
+  {
+    return;
+  }
   if (lcd->ob != nullptr) {
     EDBM_preselect_edgering_draw(lcd->presel_edgering, lcd->ob->object_to_world().ptr());
   }
 }
 
-static void edgering_select(RingSelOpData *lcd)
+static bool ringsel_scope_valid(RingSelOpData *lcd, const bool force)
+{
+  const ViewContext &vc = lcd->vc;
+  if (lcd->session != ed::mesh::isolate::active_session(vc.v3d)) {
+    return false;
+  }
+  if (!lcd->session) {
+    return true;
+  }
+  if (!vc.obedit || lcd->bases.size() != 1 || vc.obedit != lcd->bases[0]->object ||
+      (lcd->ob && lcd->ob != vc.obedit))
+  {
+    return false;
+  }
+  const uint64_t update = DEG_get_update_count(vc.depsgraph);
+  if (!force && lcd->scope && lcd->validated_update == update) {
+    return true;
+  }
+  const auto *mask = ed::mesh::isolate::drawing_mask(
+      vc.v3d, DEG_get_evaluated(vc.depsgraph, vc.obedit), vc.depsgraph);
+  if (!mask) {
+    return false;
+  }
+  if (!lcd->scope) {
+    lcd->scope.emplace(*mask);
+  }
+  lcd->validated_update = update;
+  return true;
+}
+
+static void edgering_select(RingSelOpData *lcd, const scoped_ring::Ring &ring)
 {
   if (!lcd->eed) {
     return;
@@ -114,6 +159,12 @@ static void edgering_select(RingSelOpData *lcd)
   }
 
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(lcd->ob);
+  if (lcd->session) {
+    for (BMEdge *edge : ring.edges) {
+      BM_edge_select_set(bm, edge, true);
+    }
+    return;
+  }
   BMEdge *eed_start = lcd->eed;
   BMWalker walker;
   BMEdge *eed;
@@ -137,6 +188,18 @@ static void edgering_select(RingSelOpData *lcd)
 
 static void ringsel_find_edge(RingSelOpData *lcd, const int previewlines)
 {
+  if (lcd->scope) {
+    if (!lcd->eed || !previewlines || !ringsel_scope_valid(lcd, false)) {
+      EDBM_preselect_edgering_clear(lcd->presel_edgering);
+      return;
+    }
+    scoped_ring::preview(lcd->presel_edgering,
+                         BKE_editmesh_bmesh_get_for_write(lcd->ob),
+                         lcd->eed,
+                         *lcd->scope,
+                         previewlines);
+    return;
+  }
   if (lcd->eed) {
     MeshCoordsCache *gcache = &lcd->geom_cache[lcd->base_index];
     if (gcache->is_init == false) {
@@ -155,7 +218,7 @@ static void ringsel_find_edge(RingSelOpData *lcd, const int previewlines)
   }
 }
 
-static void ringsel_finish(bContext *C, wmOperator *op)
+static bool ringsel_finish(bContext *C, wmOperator *op)
 {
   RingSelOpData *lcd = static_cast<RingSelOpData *>(op->customdata);
   const int cuts = RNA_int_get(op->ptr, "number_cuts");
@@ -172,13 +235,21 @@ static void ringsel_finish(bContext *C, wmOperator *op)
     BMesh *bm = BKE_editmesh_bmesh_get_for_write(lcd->ob);
     BMVert *v_eed_orig[2] = {lcd->eed->v1, lcd->eed->v2};
 
-    edgering_select(lcd);
+    scoped_ring::Ring ring;
+    if (lcd->scope) {
+      const auto result = scoped_ring::gather(bm, lcd->eed, *lcd->scope, ring);
+      if (result != scoped_ring::Result::Ready) {
+        return false;
+      }
+    }
+    edgering_select(lcd, ring);
 
     if (lcd->do_cut) {
       const bool is_macro = (op->opm != nullptr);
       /* a single edge (rare, but better support) */
       const bool is_edge_wire = BM_edge_is_wire(lcd->eed);
-      const bool is_single = is_edge_wire || !BM_edge_is_any_face_len_test(lcd->eed, 4);
+      const bool is_single = lcd->scope ? ring.edges.size() == 1 :
+                                         is_edge_wire || !BM_edge_is_any_face_len_test(lcd->eed, 4);
       const int seltype = is_edge_wire ? SUBDIV_SELECT_INNER :
                           is_single    ? SUBDIV_SELECT_NONE :
                                          SUBDIV_SELECT_LOOPCUT;
@@ -199,7 +270,8 @@ static void ringsel_finish(bContext *C, wmOperator *op)
                          0,
                          true,
                          use_only_quads,
-                         0);
+                         0,
+                         ring.boundary_only_faces);
 
       /* When used in a macro the tessellation will be recalculated anyway,
        * this is needed here because modifiers depend on updated tessellation, see #45920 */
@@ -252,6 +324,7 @@ static void ringsel_finish(bContext *C, wmOperator *op)
 
     EDBM_uvselect_clear(bm);
   }
+  return true;
 }
 
 /* called when modal loop selection is done... */
@@ -426,6 +499,20 @@ static wmOperatorStatus loopcut_init(bContext *C, wmOperator *op, const wmEvent 
     return OPERATOR_CANCELLED;
   }
 
+  RingSelOpData *lcd = static_cast<RingSelOpData *>(op->customdata);
+  lcd->bases = std::move(bases);
+  lcd->session = ed::mesh::isolate::active_session(CTX_wm_view3d(C));
+  /* Undo may have replaced the BMesh and invalidated the component session. Never
+   * replay an isolated cut as an unrestricted cut using only its saved edge index. */
+  const int previous = RNA_int_get(op->ptr, "isolate_session");
+  if ((!is_interactive && previous && previous != lcd->session) || !ringsel_scope_valid(lcd, true))
+  {
+    BKE_report(op->reports, RPT_WARNING, "Loop cut isolation changed, choose the ring again");
+    ringsel_exit(C, op);
+    return OPERATOR_CANCELLED;
+  }
+  RNA_int_set(op->ptr, "isolate_session", lcd->session);
+
   /* add a modal handler for this operator - handles loop selection */
   if (is_interactive) {
     op->flag |= OP_IS_MODAL_CURSOR_REGION;
@@ -438,9 +525,6 @@ static wmOperatorStatus loopcut_init(bContext *C, wmOperator *op, const wmEvent 
         });
   }
 
-  RingSelOpData *lcd = static_cast<RingSelOpData *>(op->customdata);
-
-  lcd->bases = std::move(bases);
   lcd->geom_cache.reinitialize(lcd->bases.size());
 
   if (is_interactive) {
@@ -497,9 +581,9 @@ static wmOperatorStatus loopcut_init(bContext *C, wmOperator *op, const wmEvent 
     return OPERATOR_RUNNING_MODAL;
   }
 
-  ringsel_finish(C, op);
+  const bool finished = ringsel_finish(C, op);
   ringsel_exit(C, op);
-  return OPERATOR_FINISHED;
+  return finished ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
 }
 
 static wmOperatorStatus ringcut_invoke(bContext *C, wmOperator *op, const wmEvent *event)
@@ -515,6 +599,11 @@ static wmOperatorStatus ringcut_invoke(bContext *C, wmOperator *op, const wmEven
       wmGizmo *gz = gzgroup->gizmos.first();
       const int object_index = RNA_int_get(gz->ptr, "object_index");
       const int edge_index = RNA_int_get(gz->ptr, "edge_index");
+      if (RNA_int_get(gz->ptr, "isolate_session") !=
+          ed::mesh::isolate::active_session(CTX_wm_view3d(C)))
+      {
+        return OPERATOR_CANCELLED;
+      }
 
       if (object_index != -1 && edge_index != -1) {
         RNA_int_set(op->ptr, "object_index", object_index);
@@ -540,7 +629,7 @@ static wmOperatorStatus loopcut_finish(RingSelOpData *lcd, bContext *C, wmOperat
   ED_workspace_status_text(C, nullptr);
   ED_area_status_text(CTX_wm_area(C), nullptr);
 
-  if (lcd->eed) {
+  if (lcd->eed && ringsel_scope_valid(lcd, true)) {
     /* set for redo */
     BMesh *bm = BKE_editmesh_bmesh_get_for_write(lcd->ob);
     BM_mesh_elem_index_ensure(bm, BM_EDGE);
@@ -548,15 +637,12 @@ static wmOperatorStatus loopcut_finish(RingSelOpData *lcd, bContext *C, wmOperat
     RNA_int_set(op->ptr, "edge_index", BM_elem_index_get(lcd->eed));
 
     /* execute */
-    ringsel_finish(C, op);
+    const bool finished = ringsel_finish(C, op);
     ringsel_exit(C, op);
+    return finished ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
   }
-  else {
-    ringcut_cancel(C, op);
-    return OPERATOR_CANCELLED;
-  }
-
-  return OPERATOR_FINISHED;
+  ringcut_cancel(C, op);
+  return OPERATOR_CANCELLED;
 }
 
 static wmOperatorStatus loopcut_modal(bContext *C, wmOperator *op, const wmEvent *event)
@@ -576,7 +662,9 @@ static wmOperatorStatus loopcut_modal(bContext *C, wmOperator *op, const wmEvent
 
   view3d_operator_needs_gpu(C);
 
-  if (event->type == EVT_MODAL_MAP && event->val == WM_TOOL_DISCARD) {
+  if ((event->type == EVT_MODAL_MAP && event->val == WM_TOOL_DISCARD) ||
+      !ringsel_scope_valid(lcd, false))
+  {
     ED_region_tag_redraw(lcd->region);
     ED_workspace_status_text(C, nullptr);
     ED_area_status_text(CTX_wm_area(C), nullptr);
@@ -783,6 +871,8 @@ void MESH_OT_loopcut(wmOperatorType *ot)
                                        BLT_I18NCONTEXT_ID_CURVE_LEGACY); /* Abusing id_curve :/ */
 
   /* For redo only. */
+  prop = RNA_def_int(ot->srna, "isolate_session", 0, 0, INT_MAX, "", "", 0, INT_MAX);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_int(ot->srna, "object_index", -1, -1, INT_MAX, "Object Index", "", 0, INT_MAX);
   RNA_def_property_translation_context(prop, BLT_I18NCONTEXT_ID_MESH);
   RNA_def_property_flag(prop, PROP_HIDDEN);

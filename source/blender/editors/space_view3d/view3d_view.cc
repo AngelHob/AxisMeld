@@ -39,6 +39,7 @@
 
 #include "WM_api.hh"
 
+#include "ED_axismeld_isolate.hh"
 #include "ED_axismeld_layout.hh"
 #include "ED_info.hh"
 #include "ED_object.hh"
@@ -1151,6 +1152,44 @@ bool ED_localview_exit_if_empty(const Depsgraph *depsgraph,
       depsgraph, wm, win, scene, view_layer, area, frame_selected, smooth_viewtx);
 }
 
+bool ed::mesh::isolate::restore_faces(bContext *C, View3D *view, const Span<int> faces)
+{
+  ScrArea *area = CTX_wm_area(C);
+  if (!area || area->spacetype != SPACE_VIEW3D || !view || CTX_wm_view3d(C) != view ||
+      area->spacedata.first_as<View3D>() != view || !CTX_wm_window(C) || faces.is_empty())
+  {
+    return false;
+  }
+  const Depsgraph *depsgraph = CTX_data_ensure_evaluated_depsgraph(C);
+  auto state = prepare(C, depsgraph, faces);
+  if (!state) {
+    return false;
+  }
+  if (!view->localvd) {
+    Main *bmain = CTX_data_main(C);
+    Scene *scene = CTX_data_scene(C);
+    if (!view3d_localview_init(depsgraph,
+                               CTX_wm_manager(C),
+                               CTX_wm_window(C),
+                               bmain,
+                               scene,
+                               CTX_data_view_layer(C),
+                               area,
+                               false,
+                               false,
+                               0,
+                               nullptr))
+    {
+      return false;
+    }
+    DEG_id_type_tag(bmain, ID_OB);
+    DEG_id_tag_update(&scene->id, ID_RECALC_BASE_FLAGS);
+  }
+  session_set(view, std::move(state));
+  ED_area_tag_redraw(area);
+  return true;
+}
+
 static wmOperatorStatus localview_exec(bContext *C, wmOperator *op)
 {
   const Depsgraph *depsgraph = CTX_data_ensure_evaluated_depsgraph(C);
@@ -1188,6 +1227,11 @@ static wmOperatorStatus localview_exec(bContext *C, wmOperator *op)
     {
       ED_axismeld_isolate_auto_new_set(v3d, true);
       ED_axismeld_isolate_refresh(C, v3d, true);
+    }
+    else if (changed && !frame_selected && RNA_boolean_get(op->ptr, "allow_empty") &&
+             CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH)
+    {
+      ed::mesh::isolate::begin(C, depsgraph);
     }
   }
 

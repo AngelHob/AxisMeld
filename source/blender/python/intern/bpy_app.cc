@@ -585,7 +585,17 @@ static int bpy_app_binary_path_set(PyObject * /*self*/, PyObject *value, void * 
   return 0;
 }
 
+static PyObject *bpy_app_axismeld_face_bookmarks_get(PyObject * /*self*/, void * /*closure*/)
+{
+  Py_RETURN_TRUE;
+}
+
 static PyGetSetDef bpy_app_getsets[] = {
+    {"axismeld_face_bookmarks",
+     bpy_app_axismeld_face_bookmarks_get,
+     nullptr,
+     "Native edit undo and duplicate hooks for AxisMeld face bookmarks (read-only).",
+     nullptr},
     {"debug",
      bpy_app_debug_get,
      bpy_app_debug_set,

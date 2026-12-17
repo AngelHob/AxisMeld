@@ -12,6 +12,7 @@
 #include "BKE_bvhutils.hh"
 #include "BKE_editmesh.hh"
 #include "BKE_global.hh"
+#include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
 #include "BKE_mesh.hh"
 #include "BKE_object.hh"
@@ -19,8 +20,10 @@
 
 #include "GEO_mesh_selection.hh"
 
+#include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_query.hh"
 
+#include "ED_axismeld_isolate.hh"
 #include "ED_transform_snap_object_context.hh"
 
 #include "transform_snap_object.hh"
@@ -53,6 +56,7 @@ struct SnapTargetElems {
 
 static void calc_target_elems(const Mesh &mesh,
                               const SnapEditMeshTarget target,
+                              const ed::mesh::isolate::Mask *scope,
                               SnapTargetElems &r_elems)
 {
   const bke::AttributeAccessor attributes = mesh.attributes();
@@ -92,6 +96,14 @@ static void calc_target_elems(const Mesh &mesh,
     });
   }
 
+  /* Limit the occlusion ray and the projected candidates together. Restrict all three domains
+   * before deriving loose elements, or edges of excluded faces would become snap targets. */
+  if (scope) {
+    target_verts = IndexMask::from_bits(target_verts, scope->verts, memory);
+    target_edges = IndexMask::from_bits(target_edges, scope->edges, memory);
+    target_faces = IndexMask::from_bits(target_faces, scope->faces, memory);
+  }
+
   r_elems.faces = target_faces;
 
   /* Vertices and edges are only snapped to on their own when nothing of a higher dimension that
@@ -114,6 +126,8 @@ static void calc_target_elems(const Mesh &mesh,
 class SnapTargetTreesEditMesh : public SnapTargetTrees {
   const Mesh *mesh_ = nullptr;
   SnapEditMeshTarget target_ = SnapEditMeshTarget::Visible;
+  int isolate_session_ = 0;
+  uint64_t validated_update_ = 0;
 
   std::optional<SnapTargetElems> elems_;
   std::optional<bke::BVHTreeFromMesh> corner_tris_;
@@ -122,14 +136,43 @@ class SnapTargetTreesEditMesh : public SnapTargetTrees {
 
  public:
   /** Discard what was built before when the mesh or the set of snappable elements changed. */
-  void set_source(const Mesh &mesh, const SnapEditMeshTarget target)
+  bool set_source(const Mesh &mesh, const SnapObjectContext &sctx, const Object *ob_eval)
   {
-    if (mesh_ == &mesh && target_ == target) {
-      return;
+    const View3D *view = sctx.runtime.v3d;
+    const int session = ed::mesh::isolate::active_session(view);
+    const bool reuse = mesh_ == &mesh && target_ == sctx.editmesh_target &&
+                       isolate_session_ == session;
+    const ed::mesh::isolate::Mask *scope = nullptr;
+    if (session) {
+      const Depsgraph *depsgraph = sctx.runtime.depsgraph;
+      if (ob_eval != BKE_view_layer_active_object_get(DEG_get_evaluated_view_layer(depsgraph))) {
+        return false;
+      }
+      const uint64_t update = DEG_get_update_count(depsgraph);
+      if (!reuse || validated_update_ != update) {
+        scope = ed::mesh::isolate::drawing_mask(view, ob_eval, depsgraph);
+        if (!scope || scope->verts.size() != mesh.verts_num ||
+            scope->edges.size() != mesh.edges_num || scope->faces.size() != mesh.faces_num)
+        {
+          this->clear();
+          return false;
+        }
+        validated_update_ = update;
+      }
     }
+    if (reuse) {
+      return true;
+    }
+    /* A previous hit may still reference the converted mesh. Only replace the target trees. */
     this->clear();
     mesh_ = &mesh;
-    target_ = target;
+    target_ = sctx.editmesh_target;
+    isolate_session_ = session;
+    if (scope) {
+      /* Materialize the intersection now. Never retain a pointer into a viewport session. */
+      calc_target_elems(mesh, target_, scope, elems_.emplace());
+    }
+    return true;
   }
 
   /**
@@ -179,7 +222,7 @@ class SnapTargetTreesEditMesh : public SnapTargetTrees {
   const SnapTargetElems &selection()
   {
     if (!elems_) {
-      calc_target_elems(*mesh_, target_, elems_.emplace());
+      calc_target_elems(*mesh_, target_, nullptr, elems_.emplace());
     }
     return *elems_;
   }
@@ -295,10 +338,6 @@ static SnapCache_EditMesh *snap_object_data_editmesh_get(SnapObjectContext *sctx
     }
   }
 
-  if (em_cache && em_cache->mesh) {
-    em_cache->trees.set_source(*em_cache->mesh, sctx->editmesh_target);
-  }
-
   return em_cache;
 }
 
@@ -364,7 +403,7 @@ eSnapMode snap_object_editmesh(SnapObjectContext *sctx,
                                bool /*use_hide*/)
 {
   SnapCache_EditMesh *em_cache = editmesh_snapdata_init(sctx, ob_eval, snap_to_flag);
-  if (em_cache && em_cache->mesh) {
+  if (em_cache && em_cache->mesh && em_cache->trees.set_source(*em_cache->mesh, *sctx, ob_eval)) {
     return snap_object_mesh(
         sctx, ob_eval, &em_cache->mesh->id, obmat, snap_to_flag, em_cache->trees, true);
   }

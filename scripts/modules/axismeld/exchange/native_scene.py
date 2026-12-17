@@ -103,8 +103,9 @@ def load(context, path):
                       frames=[data['start'], data['end']])
         # Record what is actually editable after unit conversion, float storage,
         # name disambiguation, normal quantisation and host-to-host differences.
+        stats = {}
         count, isolated, warnings = set_bindings.install(
-            context, data, mapping, common, objects_only=source.suffix.lower() == '.max')
+            context, data, mapping, common, objects_only=source.suffix.lower() == '.max', stats=stats)
         baseline = _capture(context, list(ids), ids, common)
         for node in baseline['nodes']:
             ref = direct.fields(node, baseline['materials'])
@@ -118,7 +119,7 @@ def load(context, path):
         context.view_layer.objects.active = next(iter(mapping.values()))
         view_isolation.apply_import(context, targets, mapping.values())
     return dict(objects=len(mapping), quick_sets=count, isolate_sets=isolated,
-                warnings=data.get('warnings', []) + baseline.get('warnings', []) + warnings)
+                warnings=data.get('warnings', []) + baseline.get('warnings', []) + warnings, **stats)
 
 
 def _check_keys(obj, render, binding):
@@ -214,6 +215,8 @@ def _patch(context, objects, destination, *, full_scene=False):
     result = direct.write(destination, data, source=source, sha=first['sha'])
     result['patched'] = len(edits)
     result['isolate_sets'] = len(data.get('isolateSets', ()))
+    if data.get('faceBookmarks'):
+        result['face_bookmarks'] = len(data['faceBookmarks'])
     result['quick_sets'] = count
     if result.get('copied'):
         result.setdefault('warnings', []).extend(data.get('warnings', ()))
@@ -233,5 +236,7 @@ def save(context, destination, selected, patch):
     _export_instances(scene, ids)
     result = direct.write(destination, scene)
     result['isolate_sets'] = len(scene.get('isolateSets', ()))
+    if scene.get('faceBookmarks'):
+        result['face_bookmarks'] = len(scene['faceBookmarks'])
     result['quick_sets'] = count
     return result

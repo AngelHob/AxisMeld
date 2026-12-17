@@ -30,6 +30,8 @@
 #include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_query.hh"
 
+#include "ED_axismeld_isolate.hh"
+
 #include "DRW_engine.hh"
 #include "DRW_render.hh"
 #include "DRW_select_buffer.hh"
@@ -86,7 +88,9 @@ uint *DRW_select_buffer_read(
 
     DRW_gpu_context_enable();
 
-    if (select_ctx->is_dirty(depsgraph, rv3d)) {
+    const int session = ed::mesh::isolate::selection_cache_key(v3d, depsgraph);
+    if (select_ctx->is_dirty(depsgraph, rv3d) || select_ctx->axismeld_component_session != session) {
+      select_ctx->axismeld_component_session = session;
       /* Update drawing. */
       DRW_draw_select_id(depsgraph, region, v3d);
     }

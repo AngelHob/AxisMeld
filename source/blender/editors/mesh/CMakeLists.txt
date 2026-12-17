@@ -15,12 +15,14 @@ set(INC_SYS
 )
 
 set(SRC
+  axismeld_isolate.cc
   editface.cc
   editmesh_add.cc
   editmesh_add_gizmo.cc
   editmesh_attribute.cc
   editmesh_automerge.cc
   editmesh_axismeld_merge.cc
+  editmesh_axismeld_partition.cc
   editmesh_bevel.cc
   editmesh_bisect.cc
   editmesh_circularize.cc
@@ -56,6 +58,7 @@ set(SRC
   mesh_ops.cc
   meshtools.cc
 
+  editmesh_axismeld_partition.hh
   mesh_intern.hh
 )
 
@@ -98,3 +101,8 @@ blender_add_lib(bf_editor_mesh "${SRC}" "${INC}" "${INC_SYS}" "${LIB}")
 
 # RNA_prototypes.hh
 add_dependencies(bf_editor_mesh bf_rna)
+
+if(WITH_GTESTS)
+  blender_add_test_suite_lib(editor_isolate
+    "tests/axismeld_isolate_test.cc" "${INC}" "${INC_SYS}" "${LIB};bf_editor_mesh")
+endif()

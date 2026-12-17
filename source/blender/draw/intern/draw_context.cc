@@ -83,6 +83,7 @@
 #include "WM_toolsystem.hh"
 
 #include "DRW_render.hh"
+#include "draw_axismeld_isolate.hh"
 #include "draw_cache.hh"
 #include "draw_color_management.hh"
 #include "draw_common_c.hh"
@@ -504,6 +505,7 @@ void DRWContext::release_data()
 {
   BLI_assert(GPU_context_active_get() != nullptr);
 
+  draw::axismeld_isolate_release(*this);
   this->data->modules_exit();
 
   /* Reset drawing state to avoid to side-effects. */
@@ -1179,6 +1181,10 @@ void DRWContext::sync(iter_callback_t iter_callback)
   DupliCacheManager dupli_handler;
   ExtractionGraph extraction;
 
+  if (mode != VIEWPORT) {
+    draw::axismeld_isolate_begin(*this);
+  }
+
   /* Custom callback defines the set of object to sync. */
   iter_callback(dupli_handler, extraction);
 
@@ -1189,6 +1195,7 @@ void DRWContext::sync(iter_callback_t iter_callback)
   this->delayed_extraction.clear();
 
   extraction.work_and_wait();
+  draw::axismeld_isolate_finish(*this);
 
   DRW_curves_update(*view_data_active->manager);
 }
@@ -1197,6 +1204,10 @@ void DRWContext::engines_init_and_sync(iter_callback_t iter_callback)
 {
   double start_time = BLI_time_now_seconds();
 
+  /* Decide the actual face range before Workbench can reuse a converged frame. */
+  if (mode == VIEWPORT) {
+    draw::axismeld_isolate_begin(*this);
+  }
   view_data_active->foreach_enabled_engine([&](DrawEngine &instance) { instance.init(); });
 
   view_data_active->manager->begin_sync(this->obact);

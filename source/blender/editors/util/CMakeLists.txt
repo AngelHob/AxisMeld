@@ -32,6 +32,7 @@ set(SRC
   ../include/ED_armature.hh
   ../include/ED_asset.hh
   ../include/ED_asset_menu_utils.hh
+  ../include/ED_axismeld_isolate.hh
   ../include/ED_axismeld_sets.hh
   ../include/ED_buttons.hh
   ../include/ED_clip.hh
@@ -59,6 +60,7 @@ set(SRC
   ../include/ED_mask.hh
   ../include/ED_mball.hh
   ../include/ED_mesh.hh
+  ../include/ED_mesh_loopcut_isolate.hh
   ../include/ED_node.hh
   ../include/ED_node_c.hh
   ../include/ED_node_preview.hh

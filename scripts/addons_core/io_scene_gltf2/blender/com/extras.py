@@ -27,6 +27,8 @@ def _is_axismeld_set_metadata(owner, key, value):
     if isinstance(owner, bpy.types.Object):
         if key == 'axismeld_quick_manifest':
             return value.startswith('AMQM1:')
+        if key == 'axismeld_face_bookmarks':
+            return value.startswith('AMFB1:')
         if key == 'axismeld_component_sets':
             return value.startswith('AMCS1:')
         if key == 'axismeld_quick_members':

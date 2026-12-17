@@ -114,6 +114,8 @@ int BKE_attributes_length(const AttributeOwner &owner,
                           bool include_anonymous = true);
 
 std::optional<StringRefNull> BKE_attributes_active_name_get(AttributeOwner &owner);
+/** Resolve the live edit-mode attribute in the Mesh storage that survives without the BMesh. */
+int BKE_mesh_active_attribute_storage_index(Mesh &mesh);
 void BKE_attributes_active_set(AttributeOwner &owner, StringRef name);
 void BKE_attributes_active_clear(AttributeOwner &owner);
 int *BKE_attributes_active_index_p(AttributeOwner &owner);

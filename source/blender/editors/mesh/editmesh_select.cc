@@ -43,6 +43,7 @@
 #include "RNA_define.hh"
 #include "RNA_enum_types.hh"
 
+#include "ED_axismeld_isolate.hh"
 #include "ED_mesh.hh"
 #include "ED_object.hh"
 #include "ED_screen.hh"
@@ -1655,7 +1656,8 @@ static void walker_select_count(BMesh *bm,
                                 void *start,
                                 int r_count_by_select[2],
                                 BMWFlag flags,
-                                BMWDelimitFlag delimit)
+                                BMWDelimitFlag delimit,
+                                const BMWalkFilter *filter)
 {
   BMElem *ele;
   BMWalker walker;
@@ -1671,6 +1673,7 @@ static void walker_select_count(BMesh *bm,
            flags,
            BMW_NIL_LAY,
            delimit);
+  walker.loop_filter = filter;
 
   for (ele = static_cast<BMElem *>(BMW_begin(&walker, start)); ele;
        ele = static_cast<BMElem *>(BMW_step(&walker)))
@@ -1693,7 +1696,8 @@ static bool walker_select(BMesh *bm,
                           const bool select,
                           BMWFlag flags,
                           BMWDelimitFlag delimit,
-                          FunctionRef<void(BMElem *)> foreach_elem_fn)
+                          FunctionRef<void(BMElem *)> foreach_elem_fn,
+                          const BMWalkFilter *filter = nullptr)
 {
   BMElem *ele;
   BMWalker walker;
@@ -1708,6 +1712,7 @@ static bool walker_select(BMesh *bm,
            flags,
            BMW_NIL_LAY,
            delimit);
+  walker.loop_filter = filter;
 
   for (ele = static_cast<BMElem *>(BMW_begin(&walker, start)); ele;
        ele = static_cast<BMElem *>(BMW_step(&walker)))
@@ -2028,16 +2033,26 @@ void MESH_OT_select_boundary_loop_multi(wmOperatorType *ot)
  * \{ */
 
 static void mouse_mesh_loop_face(
-    BMesh *bm, BMEdge *eed, bool select, bool select_clear, BMWDelimitFlag delimit)
+    BMesh *bm,
+    BMEdge *eed,
+    bool select,
+    bool select_clear,
+    BMWDelimitFlag delimit,
+    const BMWalkFilter *filter)
 {
   if (select_clear) {
     EDBM_flag_disable_all(bm, BM_ELEM_SELECT);
   }
-  walker_select(bm, BMW_FACELOOP, eed, select, BMW_FLAG_TEST_HIDDEN, delimit, nullptr);
+  walker_select(bm, BMW_FACELOOP, eed, select, BMW_FLAG_TEST_HIDDEN, delimit, nullptr, filter);
 }
 
 static void mouse_mesh_loop_edge_ring(
-    BMesh *bm, BMEdge *eed, bool select, bool select_clear, BMWDelimitFlag delimit)
+    BMesh *bm,
+    BMEdge *eed,
+    bool select,
+    bool select_clear,
+    BMWDelimitFlag delimit,
+    const BMWalkFilter *filter)
 {
   bool full_loop = false;
 
@@ -2046,13 +2061,14 @@ static void mouse_mesh_loop_edge_ring(
     int count_by_select[2];
 
     /* If up to the delimits is selected toggle the whole loop. */
-    walker_select_count(bm, BMW_EDGERING, eed, count_by_select, BMW_FLAG_TEST_HIDDEN, delimit);
+    walker_select_count(
+        bm, BMW_EDGERING, eed, count_by_select, BMW_FLAG_TEST_HIDDEN, delimit, filter);
     if (count_by_select[!select] == 0) {
       full_loop = true;
 
       /* If the whole loop is selected, toggle back to delimits. */
       walker_select_count(
-          bm, BMW_EDGERING, eed, count_by_select, BMW_FLAG_TEST_HIDDEN, BMW_DELIMIT_NONE);
+          bm, BMW_EDGERING, eed, count_by_select, BMW_FLAG_TEST_HIDDEN, BMW_DELIMIT_NONE, filter);
       if (count_by_select[!select] == 0) {
         full_loop = false;
       }
@@ -2062,10 +2078,11 @@ static void mouse_mesh_loop_edge_ring(
     EDBM_flag_disable_all(bm, BM_ELEM_SELECT);
   }
   if (full_loop) {
-    walker_select(bm, BMW_EDGERING, eed, select, BMW_FLAG_TEST_HIDDEN, BMW_DELIMIT_NONE, nullptr);
+    walker_select(
+        bm, BMW_EDGERING, eed, select, BMW_FLAG_TEST_HIDDEN, BMW_DELIMIT_NONE, nullptr, filter);
   }
   else {
-    walker_select(bm, BMW_EDGERING, eed, select, BMW_FLAG_TEST_HIDDEN, delimit, nullptr);
+    walker_select(bm, BMW_EDGERING, eed, select, BMW_FLAG_TEST_HIDDEN, delimit, nullptr, filter);
   }
 }
 
@@ -2074,7 +2091,8 @@ static void mouse_mesh_loop_edge(BMesh *bm,
                                  bool select,
                                  bool select_clear,
                                  bool select_cycle,
-                                 BMWDelimitFlag delimit)
+                                 BMWDelimitFlag delimit,
+                                 const BMWalkFilter *filter)
 {
   bool full_boundary = false;
   bool full_loop = false;
@@ -2085,13 +2103,15 @@ static void mouse_mesh_loop_edge(BMesh *bm,
     int count_by_select[2];
 
     /* If the loops selected toggle the boundaries. */
-    walker_select_count(bm, BMW_EDGELOOP, eed, count_by_select, BMW_FLAG_TEST_HIDDEN, delimit);
+    walker_select_count(
+        bm, BMW_EDGELOOP, eed, count_by_select, BMW_FLAG_TEST_HIDDEN, delimit, filter);
     if (count_by_select[!select] == 0) {
       full_boundary = true;
 
       /* If the boundaries selected, toggle back to the loop. */
       walker_select_count(
-          bm, BMW_EDGEBOUNDARY, eed, count_by_select, BMW_FLAG_TEST_HIDDEN, BMW_DELIMIT_NONE);
+          bm, BMW_EDGEBOUNDARY, eed, count_by_select, BMW_FLAG_TEST_HIDDEN, BMW_DELIMIT_NONE,
+          filter);
       if (count_by_select[!select] == 0) {
         full_boundary = false;
       }
@@ -2104,13 +2124,14 @@ static void mouse_mesh_loop_edge(BMesh *bm,
     int count_by_select[2];
 
     /* If up to the delimits is selected toggle the whole loop. */
-    walker_select_count(bm, BMW_EDGELOOP, eed, count_by_select, BMW_FLAG_TEST_HIDDEN, delimit);
+    walker_select_count(
+        bm, BMW_EDGELOOP, eed, count_by_select, BMW_FLAG_TEST_HIDDEN, delimit, filter);
     if (count_by_select[!select] == 0) {
       full_loop = true;
 
       /* If the whole loop is selected, toggle back to delimits. */
       walker_select_count(
-          bm, BMW_EDGELOOP, eed, count_by_select, BMW_FLAG_TEST_HIDDEN, BMW_DELIMIT_NONE);
+          bm, BMW_EDGELOOP, eed, count_by_select, BMW_FLAG_TEST_HIDDEN, BMW_DELIMIT_NONE, filter);
       if (count_by_select[!select] == 0) {
         full_loop = false;
       }
@@ -2123,7 +2144,7 @@ static void mouse_mesh_loop_edge(BMesh *bm,
 
   if (full_boundary) {
     walker_select(
-        bm, BMW_EDGEBOUNDARY, eed, select, BMW_FLAG_TEST_HIDDEN, BMW_DELIMIT_NONE, nullptr);
+        bm, BMW_EDGEBOUNDARY, eed, select, BMW_FLAG_TEST_HIDDEN, BMW_DELIMIT_NONE, nullptr, filter);
   }
   else if (non_manifold) {
     walker_select(bm,
@@ -2132,14 +2153,57 @@ static void mouse_mesh_loop_edge(BMesh *bm,
                   select,
                   BMW_FLAG_TEST_HIDDEN,
                   BMW_DELIMIT_NONE,
-                  nullptr);
+                  nullptr,
+                  filter);
   }
   else if (full_loop) {
-    walker_select(bm, BMW_EDGELOOP, eed, select, BMW_FLAG_TEST_HIDDEN, BMW_DELIMIT_NONE, nullptr);
+    walker_select(
+        bm, BMW_EDGELOOP, eed, select, BMW_FLAG_TEST_HIDDEN, BMW_DELIMIT_NONE, nullptr, filter);
   }
   else {
-    walker_select(bm, BMW_EDGELOOP, eed, select, BMW_FLAG_TEST_HIDDEN, delimit, nullptr);
+    walker_select(bm, BMW_EDGELOOP, eed, select, BMW_FLAG_TEST_HIDDEN, delimit, nullptr, filter);
   }
+}
+
+/* The ordinary flush promotes two selected vertices to an edge and a closed set of
+ * selected edges to a face. Prevent new selections across gaps or holes in the mask.
+ * Retain already selected exterior elements on extend if their support still exists. */
+static void loop_flush_selection(BMesh *bm, const short mode, const BMWalkFilter &filter)
+{
+  const bool from_verts = mode & SCE_SELECT_VERTEX;
+  BitVector<> edges(from_verts ? bm->totedge : 0);
+  BitVector<> faces(bm->totface);
+  BMIter iter;
+  BMEdge *e;
+  BMFace *f;
+  int i;
+  if (from_verts) {
+    BM_ITER_MESH_INDEX (e, &iter, bm, BM_EDGES_OF_MESH, i) {
+      if (BM_elem_flag_test(e, BM_ELEM_SELECT)) {
+        edges[i].set();
+      }
+    }
+  }
+  BM_ITER_MESH_INDEX (f, &iter, bm, BM_FACES_OF_MESH, i) {
+    if (BM_elem_flag_test(f, BM_ELEM_SELECT)) {
+      faces[i].set();
+    }
+  }
+
+  EDBM_selectmode_flush(bm, mode);
+  if (from_verts) {
+    BM_ITER_MESH_INDEX (e, &iter, bm, BM_EDGES_OF_MESH, i) {
+      if (BM_elem_flag_test(e, BM_ELEM_SELECT) && !edges[i] && !filter.edge(filter.data, e)) {
+        BM_edge_select_set_noflush(bm, e, false);
+      }
+    }
+  }
+  BM_ITER_MESH_INDEX (f, &iter, bm, BM_FACES_OF_MESH, i) {
+    if (BM_elem_flag_test(f, BM_ELEM_SELECT) && !faces[i] && !filter.face(filter.data, f)) {
+      BM_face_select_set_noflush(bm, f, false);
+    }
+  }
+  BM_select_history_validate(bm);
 }
 
 /**
@@ -2152,22 +2216,28 @@ static void edbm_select_loop_or_ring_by_edge(BMEditMesh *em,
                                              bool select_clear,
                                              bool select_cycle,
                                              bool ring,
-                                             BMWDelimitFlag delimit)
+                                             BMWDelimitFlag delimit,
+                                             const BMWalkFilter *filter)
 {
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(obedit);
   if (em->selectmode & SCE_SELECT_FACE) {
-    mouse_mesh_loop_face(bm, eed, select, select_clear, delimit);
+    mouse_mesh_loop_face(bm, eed, select, select_clear, delimit, filter);
   }
   else {
     if (ring) {
-      mouse_mesh_loop_edge_ring(bm, eed, select, select_clear, delimit);
+      mouse_mesh_loop_edge_ring(bm, eed, select, select_clear, delimit, filter);
     }
     else {
-      mouse_mesh_loop_edge(bm, eed, select, select_clear, select_cycle, delimit);
+      mouse_mesh_loop_edge(bm, eed, select, select_clear, select_cycle, delimit, filter);
     }
   }
 
-  EDBM_selectmode_flush(bm, em->selectmode);
+  if (filter && (em->selectmode & (SCE_SELECT_VERTEX | SCE_SELECT_EDGE))) {
+    loop_flush_selection(bm, em->selectmode, *filter);
+  }
+  else {
+    EDBM_selectmode_flush(bm, em->selectmode);
+  }
   EDBM_uvselect_clear(bm);
 
   /* Sets as active, useful for other tools. */
@@ -2283,6 +2353,22 @@ static wmOperatorStatus edbm_select_loop_or_ring_exec_impl(bContext *C,
     return OPERATOR_CANCELLED;
   }
 
+  const View3D *view = CTX_wm_view3d(C);
+  const bool isolated = ed::mesh::isolate::active_session(view) != 0;
+  const auto *mask = isolated ? ed::mesh::isolate::current_mask(C, view) : nullptr;
+  const BMWalkFilter filter = ed::mesh::isolate::walk_filter(mask);
+  if (isolated) {
+    if (!mask || obedit != CTX_data_edit_object(C) || bm != BKE_editmesh_bmesh_get(obedit) ||
+        int64_t(edge_index) >= mask->edges.size() || !mask->edges[edge_index])
+    {
+      return OPERATOR_CANCELLED;
+    }
+    BM_mesh_elem_index_ensure(bm, BM_EDGE | BM_FACE);
+    if (BM_elem_index_get(eed) != int(edge_index)) {
+      return OPERATOR_CANCELLED;
+    }
+  }
+
   const bool extend = RNA_boolean_get(op->ptr, "extend");
   const bool deselect = RNA_boolean_get(op->ptr, "deselect");
   const bool toggle = RNA_boolean_get(op->ptr, "toggle");
@@ -2330,7 +2416,7 @@ static wmOperatorStatus edbm_select_loop_or_ring_exec_impl(bContext *C,
   }
 
   edbm_select_loop_or_ring_by_edge(
-      em, obedit, eed, select, select_clear, select_cycle, ring, delimit);
+      em, obedit, eed, select, select_clear, select_cycle, ring, delimit, mask ? &filter : nullptr);
 
   /* Set active element from stored indices (for redo support).
    * These indices should only be set when "select" is true,
@@ -2339,7 +2425,7 @@ static wmOperatorStatus edbm_select_loop_or_ring_exec_impl(bContext *C,
     const uint vert_index = uint(RNA_int_get(op->ptr, "vert_index"));
     const uint face_index = uint(RNA_int_get(op->ptr, "face_index"));
 
-    if (vert_index < uint(bm->totvert)) {
+    if (vert_index < uint(bm->totvert) && (!mask || mask->verts[vert_index])) {
       BMVert *v = BM_vert_at_index_find_or_table(bm, vert_index);
       if (!BM_elem_flag_test(v, BM_ELEM_HIDDEN) && BM_elem_flag_test(v, BM_ELEM_SELECT)) {
         BM_select_history_store(bm, v);
@@ -2347,7 +2433,19 @@ static wmOperatorStatus edbm_select_loop_or_ring_exec_impl(bContext *C,
     }
     else if (face_index < uint(bm->totface)) {
       BMFace *f = BM_face_at_index_find_or_table(bm, face_index);
-      if (!BM_elem_flag_test(f, BM_ELEM_HIDDEN) && BM_elem_flag_test(f, BM_ELEM_SELECT)) {
+      /* A projected center on the excluded side can be closer to the cursor. */
+      if (mask && !mask->faces[face_index]) {
+        BMIter iter;
+        BMFace *side;
+        f = nullptr;
+        BM_ITER_ELEM (side, &iter, eed, BM_FACES_OF_EDGE) {
+          if (filter.face(mask, side) && BM_elem_flag_test(side, BM_ELEM_SELECT)) {
+            f = side;
+            break;
+          }
+        }
+      }
+      if (f && !BM_elem_flag_test(f, BM_ELEM_HIDDEN) && BM_elem_flag_test(f, BM_ELEM_SELECT)) {
         BM_mesh_active_face_set(bm, f);
         BM_select_history_store(bm, f);
       }

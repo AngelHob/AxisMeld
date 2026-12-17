@@ -156,6 +156,25 @@ class MenubarIsolationTests(unittest.TestCase):
                 result.append(node)
             return result
         before = default_catalog()
+        # The separate whole-object action has no new default key. Check the complete
+        # leaf and placement before excluding this sole addition from the old hashes.
+        additions = [(owner['id'], i, owner['children']) for owner in walk(before)
+                     for i, child in enumerate(owner.get('children', ()))
+                     if child['id'] == 'm3.mesh.duplicate_whole']
+        self.assertEqual(len(additions), 1)
+        owner, index, siblings = additions[0]
+        self.assertEqual(owner, 'internal.blender.edit_mesh.section.72eac5f99dc5dc6b')
+        self.assertEqual(index, len(siblings) - 1)
+        self.assertEqual(siblings[index - 1]['id'], 'm3.mesh.edge_split')
+        self.assertEqual(siblings[index], {
+            'id': 'm3.mesh.duplicate_whole', 'label': 'Duplicate Whole Objects', 'kind': 'command',
+            'command': 'mesh.duplicate_whole', 'enabled': True, 'children': [],
+            'reason': ('Duplicate the entire object for each edited mesh with selected components. '
+                       'Keep editing the original selection.'),
+        })
+        self.assertIsNone(COMMANDS['mesh.duplicate_whole'].key)
+        added_roots.add('m3.mesh.duplicate_whole')
+        added_commands.add('mesh.duplicate_whole')
         # These keys switch UI state through dedicated operators. Keep the original
         # command fingerprint and ensure none leaked into the hotbox dispatch list.
         sets = {'view.menu_set_' + name for name in ('modeling', 'rigging', 'animation', 'fx', 'rendering')}

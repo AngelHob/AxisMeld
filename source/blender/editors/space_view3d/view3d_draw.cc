@@ -43,6 +43,7 @@
 
 #include "BLF_api.hh"
 
+#include "BLT_lang.hh"
 #include "BLT_translation.hh"
 
 #include "DNA_armature_types.h"
@@ -57,6 +58,7 @@
 #include "DRW_engine.hh"
 #include "DRW_select_buffer.hh"
 
+#include "ED_axismeld_isolate.hh"
 #include "ED_axismeld_layout.hh"
 #include "ED_gpencil_legacy.hh"
 #include "ED_info.hh"
@@ -1148,7 +1150,40 @@ static const char *view3d_get_name(View3D *v3d, RegionView3D *rv3d)
   return name;
 }
 
-static void draw_viewport_name(ARegion *region, View3D *v3d, int xoffset, int *yoffset)
+static void append_local_scope(const bContext *C, View3D *v3d, fmt::memory_buffer &name)
+{
+  namespace isolate = ed::mesh::isolate;
+  const isolate::Counts *counts = isolate::counts(v3d);
+  if (CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH || (!counts && !isolate::window_enabled(C))) {
+    name.append(StringRef(IFACE_(" (Local)")));
+    return;
+  }
+  const bool chinese = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
+  if (!counts) {
+    name.append(StringRef(chinese ? "（独立显示物体）" : IFACE_(" (Isolate Objects)")));
+    return;
+  }
+  name.append(StringRef(chinese ? "（独立显示 " : IFACE_(" (Isolate Faces ")));
+  fmt::format_to(std::back_inserter(name), "{}/{}", counts->visible_faces, counts->total_faces);
+  if (chinese) {
+    name.append(StringRef(" 面"));
+  }
+  if (counts->outside_verts || counts->outside_edges || counts->outside_faces) {
+    name.append(StringRef(chinese ? " · 范围外选中" : IFACE_(" · Selected outside")));
+    const auto append_count = [&](const int count, const char *unit) {
+      if (count) {
+        fmt::format_to(std::back_inserter(name), " {}{}", count, unit);
+      }
+    };
+    append_count(counts->outside_verts, chinese ? " 点" : "V");
+    append_count(counts->outside_edges, chinese ? " 边" : "E");
+    append_count(counts->outside_faces, chinese ? " 面" : "F");
+  }
+  name.append(StringRef(chinese ? "）" : ")"));
+}
+
+static void draw_viewport_name(
+    const bContext *C, ARegion *region, View3D *v3d, int xoffset, int *yoffset)
 {
   RegionView3D *rv3d = static_cast<RegionView3D *>(region->regiondata);
   /* Append text directly, the inline buffer avoids allocating in practice. */
@@ -1172,7 +1207,7 @@ static void draw_viewport_name(ARegion *region, View3D *v3d, int xoffset, int *y
   }
 
   if (v3d->localvd) {
-    name.append(StringRef(IFACE_(" (Local)")));
+    append_local_scope(C, v3d, name);
   }
 
   /* Indicate that clipping region is enabled. */
@@ -1716,7 +1751,7 @@ void view3d_draw_region_info(const bContext *C, ARegion *region)
 
     if ((v3d->overlay.flag & V3D_OVERLAY_HIDE_TEXT) == 0) {
       if (U.uiflag & USER_SHOW_VIEWPORTNAME) {
-        draw_viewport_name(region, v3d, xoffset, &yoffset);
+        draw_viewport_name(C, region, v3d, xoffset, &yoffset);
       }
 
       if (v3d->gridflag & (V3D_SHOW_FLOOR | V3D_SHOW_X | V3D_SHOW_Y | V3D_SHOW_Z) && region_ok) {

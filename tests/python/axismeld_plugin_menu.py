@@ -23,7 +23,7 @@ def launch():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--looptools', type=Path, required=True)
     parser.add_argument('--fixtures', type=Path, default=Path(__file__).resolve().parent)
-    parser.add_argument('--only', choices=('maya', 'blender', 'both', 'mouse', 'mouse-zh', 'mouse-en', 'split'),
+    parser.add_argument('--only', choices=('maya', 'blender', 'both', 'mouse', 'mouse-zh', 'mouse-en', 'split', 'history-zh'),
                         default='both')
     args = parser.parse_args()
     if not __debug__ or sys.platform != 'win32':
@@ -55,6 +55,10 @@ def launch():
     steps = [json.loads(s)['stage'] for s in trace.read_text('utf8').splitlines()] if trace.exists() else []
     expected = (['split-enabled-source', 'split-disabled-source', 'split-compat-hidden', 'split-complete']
                 if args.only == 'split' else [key + '-undo' for key in routes(args.only)])
+    if args.only == 'history-zh':
+        expected = ['history-zh-' + step for step in (
+            'initial', 'copy', 'source', 'applied', 'flat', 'undo-plugin', 'undo-copy', 'redo-copy', 'redo-plugin')]
+        expected.append('disabled')
     status.update(script=hashlib.sha256(script.read_bytes()).hexdigest(),
                   archive=hashlib.sha256(package).hexdigest(), steps=steps, only=args.only,
                   passed=(status['returncode'] == status['foreground'] == 0 and status['samples'] > 0
@@ -239,7 +243,95 @@ class Observer:
         return ((l+r)/2, (b+t)/2)
 
 
-def seed():
+def seed_history(mesh):
+    from axismeld import component_sets as sets
+
+    bm = bmesh.from_edit_mesh(mesh)
+    bpy.ops.mesh.select_all(action='DESELECT')
+    for v in bm.verts:
+        if tuple(v.co) in {(1, 1, 1.125), (-1, -1, -1)}:
+            v.select_set(True)
+    bm.select_flush_mode()
+    bmesh.update_edit_mesh(mesh, destructive=False)
+    sets.edit(C, 'CREATE', name='Corners')
+    bpy.ops.mesh.select_all(action='DESELECT')
+    bm = bmesh.from_edit_mesh(mesh)
+    for v in bm.verts:
+        if v.co.z > 0:
+            v.select_set(True)
+    bm.select_flush_mode()
+    bmesh.update_edit_mesh(mesh, destructive=False)
+
+
+def history_state(stage, *, copied, flat=False):
+    from axismeld import component_evidence as evidence, component_sets as sets
+
+    C.view_layer.update()
+    obj = C.edit_object
+    assert obj == C.active_object and tuple(C.tool_settings.mesh_select_mode) == (True, False, False)
+    (token, name, _, _, entry), = sets._read(obj)
+    members = sets.members(C, token)
+    assert set(members) == {obj} and name == 'Corners'
+    bm = bmesh.from_edit_mesh(obj.data)
+    bm.verts.index_update()
+    state = snapshot()
+    layers = {}
+    for seq, store, vector in ((bm.verts, bm.verts.layers.float_vector, True),
+                               (bm.edges, bm.edges.layers.int, False), (bm.faces, bm.faces.layers.int, False)):
+        for key in store.keys():
+            if key.startswith('.axm_'):
+                layer = store[key]
+                layers[key] = [tuple(e[layer]) if vector else e[layer] for e in seq]
+    # The original upper corners each have a direct edge down to the bottom.
+    # The duplicated face is disconnected, even when coordinates coincide.
+    bottom = {v for v in bm.verts if v.co.z < 0}
+    upper = {e.other_vert(v) for v in bottom for e in v.link_edges} - bottom
+    island = set(bm.verts) - bottom - upper
+    selected = {v for v in bm.verts if v.select}
+    coords = [tuple(round(x, 5) for x in v.co) for v in bm.verts]
+    state.update(objects=sorted(o.name for o in bpy.data.objects), coords=coords, token=token,
+                 directory=getattr(obj, sets.DIRECTORY), layers=layers, members=members[obj],
+                 island=sorted(v.index for v in island), selected=sorted(v.index for v in selected),
+                 edge_selection=sorted(tuple(sorted(v.index for v in e.verts)) for e in bm.edges if e.select),
+                 face_selection=sorted(tuple(sorted(v.index for v in f.verts)) for f in bm.faces if f.select))
+    record('history-zh-' + stage, state=state)
+    assert state['size'] == ([12, 16, 7] if copied else [8, 12, 6])
+    assert set(layers) == evidence.layers(token, entry) and layers
+    assert selected == (island if copied else upper)
+    assert not any(v.hide for v in bm.verts)
+    assert len(state['edge_selection']) == 4 and state['face_selection'] == [tuple(state['selected'])]
+    assert all((e.verts[0] in island) == (e.verts[1] in island) for e in bm.edges)
+    corners = {(x, y) for x in (-1, 1) for y in (-1, 1)}
+    expected = []
+    for group, xy in ((bottom, (-1, -1)), (upper, (1, 1)), (island, (1, 1))):
+        if group is island and not copied:
+            assert not group
+            continue
+        by_xy = {coords[v.index][:2]: v.index for v in group}
+        assert len(group) == 4 and by_xy.keys() == corners
+        for (x, y), index in by_xy.items():
+            z = -1 if group is bottom else 1 if group is island and flat else 1 + .125 * x * y
+            assert coords[index][2] == z, (index, coords[index], z)
+        expected.append(by_xy[xy])
+    assert members[obj] == {'POINT': tuple(sorted(expected))}, (members[obj], expected)
+    return state
+
+
+def history_key(ui, key, *, redo=False):
+    ui.refresh()
+    ui.event('MOUSEMOVE', 'NOTHING', ui.origin())
+    yield from settle(4)
+    modifier, flags = ('LEFT_SHIFT', dict(shift=True)) if redo else ('LEFT_CTRL', dict(ctrl=True))
+    record('history-zh-key', key=key, modifier=modifier, area=ui.area.type, region=ui.region.type,
+           bounds=ui.rect(), position=tuple(ui.position))
+    ui.event(modifier, **flags)
+    ui.event(key, **flags)
+    ui.event(key, 'RELEASE', **flags)
+    ui.event(modifier, 'RELEASE')
+    yield from settle(12)
+
+
+def seed(*, history=False):
     cube = bpy.data.objects['Cube']
     assert C.mode == 'OBJECT' and C.active_object == cube
     assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
@@ -253,6 +345,8 @@ def seed():
     bm.select_flush_mode()
     bm.normal_update()
     bmesh.update_edit_mesh(cube.data, destructive=False)
+    if history:
+        seed_history(cube.data)
     assert bpy.ops.ed.undo_push(message='Before LoopTools menu') == {'FINISHED'}
     before = snapshot()
     assert before['size'] == [8, 12, 6]
@@ -295,7 +389,8 @@ def open_view_menu(ui, name, *, compatibility=False):
 def exercise(ui, name, before):
     win = ui.win
     native = name == 'blender'
-    mouse = name.startswith('mouse-')
+    history = name == 'history-zh'
+    mouse = history or name.startswith('mouse-')
     language = 'en_US' if name == 'mouse-en' else 'zh_HANS'
     if C.preferences.view.language != language:
         C.preferences.view.language = language
@@ -335,6 +430,14 @@ def exercise(ui, name, before):
         assert not list(win.modal_operators)
         with ui.override():
             assert snapshot() == before
+    if history:
+        with ui.override():
+            initial = history_state('initial', copied=False)
+        yield from history_key(ui, 'D')
+        with ui.override():
+            duplicate = history_state('copy', copied=True)
+            assert duplicate['token'] == initial['token'] and duplicate['objects'] == initial['objects']
+            before = snapshot()
     DRAWS.clear()
     SOURCES.clear()
     if mouse:
@@ -370,6 +473,17 @@ def exercise(ui, name, before):
         expected = dict(before, points=sorted((x, y, 1.0 if s else z, s, h)
                                               for x, y, z, s, h in before['points']))
         assert after == expected, (after, expected)
+    if history:
+        with ui.override():
+            flat = history_state('flat', copied=True, flat=True)
+            assert all(flat[k] == duplicate[k] for k in duplicate if k not in {'points', 'coords'})
+        for step, target, redo in (('undo-plugin', duplicate, False), ('undo-copy', initial, False),
+                                   ('redo-copy', duplicate, True), ('redo-plugin', flat, True)):
+            yield from history_key(ui, 'Z', redo=redo)
+            with ui.override():
+                actual = history_state(step, copied=target is not initial, flat=target is flat)
+                assert actual == target, (step, [k for k in target if actual[k] != target[k]])
+        return
     ui.event('MOUSEMOVE', 'NOTHING', ui.origin())
     yield from settle(3)
     ui.event('LEFT_CTRL', ctrl=True)
@@ -525,7 +639,7 @@ def suite():
     yield from settle(15)
     ui = Observer(win)
     with ui.override():
-        before = seed()
+        before = seed(history=os.environ['MENU_ONLY'] == 'history-zh')
     yield from settle()
     cases = routes(os.environ['MENU_ONLY'])
     if cases == ('split',):

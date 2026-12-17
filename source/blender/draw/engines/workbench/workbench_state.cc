@@ -28,6 +28,8 @@
 
 #include "GPU_capabilities.hh"
 
+#include "draw_axismeld_isolate.hh"
+
 namespace blender::workbench {
 
 /* Used for update detection on the render settings. */
@@ -104,6 +106,9 @@ void SceneState::init(const DRWContext *context,
   updated = scene_updated;
   bool reset_taa = reset_taa_next_sample || scene_updated;
   reset_taa_next_sample = false;
+  if (assign_if_different(isolated_face_session, draw::axismeld_isolate_session(*context))) {
+    reset_taa = true;
+  }
 
   View3D *v3d = context->v3d;
   RegionView3D *rv3d = context->rv3d;

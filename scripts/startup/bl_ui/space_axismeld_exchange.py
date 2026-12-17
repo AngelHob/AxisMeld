@@ -168,8 +168,12 @@ def _set_count(context, summary, scene_ext='.ma'):
     if scene_ext == '.max':
         count = summary.get('quick_sets')
         return '  ·  ' + _t(context, 'Named Selection Sets', '命名选择集') + f'  {count}' if count else ''
+    faces = summary.get('face_bookmarks')
     fields = (('quick_sets', 'Quick sets', '快速选择集'),
               ('isolate_sets', 'Isolate Select bookmarks', '独立显示书签'))
+    if type(faces) is int and faces > 0:
+        fields = (fields[0], ('isolate_sets', 'Object bookmarks', '物体书签'),
+                  ('face_bookmarks', 'Face bookmarks', '面书签'))
     return ''.join('  ·  ' + _t(context, en, zh) + f"  {summary[key]}"
                    for key, en, zh in fields if summary.get(key))
 
@@ -186,7 +190,7 @@ _SET_ERRORS = {
     'EMPTY': ('Empty set', '空集'),
     'PARTIAL': ('Some members are outside the export scope', '部分成员不在导出范围'),
     'PARTIAL_SELECTION': ('Select all former and current members', '请选择变更前后的全部成员'),
-    'PARTIAL_OR_COPY': ('Members outside this scene or duplicate bindings', '成员跨场景或来源重复'),
+    'PARTIAL_OR_COPY': ('Members outside this export or duplicate bindings', '部分成员不在本次导出范围内或存在重复绑定'),
     'INCOMPLETE': ('Members are missing', '部分成员丢失'),
     'MEMBERS_CHANGED': ('Check the members and explicitly update the set before writing back',
                         '成员与原件不符，请核对并更新该组后再回写'),
@@ -198,6 +202,38 @@ _SET_ERRORS = {
     'OBJECT_ONLY': ('Only complete objects can be bookmarked', '此版本的独立显示书签仅支持完整对象'),
     'TOPOLOGY': ('Cannot verify the original mesh members', '无法核对原网格成员'),
 }
+
+
+_BOOKMARK_ERRORS = {
+    'FACE_BOOKMARK_UNSUPPORTED': ('This build cannot track face bookmarks', '当前版本无法跟踪面书签'),
+    'MAX_FACE_BOOKMARK_UNSUPPORTED': ('This transfer to Max skips face bookmarks', 'Max 直传不支持面书签'),
+    'FACE_ONLY': ('Only polygon faces are supported as bookmark components', '组件书签仅支持多边形面'),
+    'ISOLATE_DOMAIN': ('Object bookmarks require whole objects', '物体书签只能包含完整物体'),
+    'MIXED_DOMAINS': ('Save objects and components in separate bookmarks', '请将物体和组件分别保存为书签'),
+    'RESTRICTED_SET': ('Restricted Maya set', 'Maya 集有成员限制'),
+    'UNSUPPORTED_COMPONENT': ('Unsupported component type', '不支持此组件类型'),
+    'UNSUPPORTED_MEMBER': ('Cannot verify the members', '无法核验成员'),
+    'NON_DAG_OR_PLUG': ('Contains an attribute or non-scene node', '含属性或非场景节点'),
+    'SHAPE_OBJECT': ('Contains a shape instead of a whole object', '成员是形状节点，未包含完整物体'),
+    'UNKNOWN_NODE': ('Cannot identify the member node', '无法识别成员节点'),
+    'UNSUPPORTED_OBJECT': ('Unsupported object type or shape hierarchy', '不支持该物体类型或形状层级'),
+    'INCOMPLETE_DOMAIN': ('Component count does not match the mesh', '组件数量与网格不符'),
+    'DUPLICATE_MEMBER': ('Repeated member', '成员重复'),
+    'DUPLICATE': ('Duplicate name or identity', '名称或标识重复'),
+    'CONFLICT': ('Conflicting identities', '成员或目录标识冲突'),
+    'BROKEN': ('Incomplete or inconsistent membership', '成员缺失或记录不一致'),
+    'DATA': ('Invalid bookmark data', '书签数据无效'),
+    'MISSING': ('Bookmark not found', '找不到书签'),
+    'MISSING_OBJECT': ('Missing object', '物体缺失'),
+    'MISSING_MESH': ('Missing mesh', '网格缺失'),
+    'UNSUPPORTED_MESH': ('Cannot verify the mesh', '无法核验网格'),
+    'SOURCE_SET_RETAINED': ('Original bookmark kept in the copy', '副本中已保留原书签'),
+    'SOURCE_NAME_CONFLICT': ('Bookmark name already in use in the original', '原件中已有同名书签'),
+}
+_BOOKMARK_ERRORS['FACE_BOOKMARK_DOMAIN'] = _BOOKMARK_ERRORS['FACE_ONLY']
+_BOOKMARK_ERRORS['MIXED_OBJECT_COMPONENT'] = _BOOKMARK_ERRORS['MIXED_DOMAINS']
+_BOOKMARK_ERRORS['NOT_MESH'] = _BOOKMARK_ERRORS['UNSUPPORTED_MESH']
+_BOOKMARK_ERRORS['INDEX'] = _BOOKMARK_ERRORS['OUT_OF_RANGE'] = ('Invalid component index', '组件序号越界')
 
 
 _MAX_SET_ERRORS = {
@@ -268,6 +304,15 @@ def _max_set_message(context, message):
 
 
 def _set_message(context, message, scene_ext='.ma'):
+    # Binding diagnostics may identify an object, not an individual bookmark.
+    owner = 'Skipped face bookmarks on object / 已跳过下列物体上的面书签  '
+    if message.startswith(owner) and message.endswith(')'):
+        name, sep, code = message[len(owner):-1].rpartition('  (')
+        if sep:
+            reason = _BOOKMARK_ERRORS.get(code) or _SET_ERRORS.get(code)
+            detail = _t(context, *reason) if reason else code
+            return _t(context, f'Skipped face bookmarks on object {name} · {detail}',
+                      f'已跳过物体“{name}”上的面书签 · {detail}')
     if scene_ext == '.max':
         return _max_set_message(context, message)
     if message in _SET_ERRORS:
@@ -275,16 +320,19 @@ def _set_message(context, message, scene_ext='.ma'):
     # Only parse the two formats emitted by the native adapters. Preserve other
     # diagnostics verbatim, including names with parentheses and brackets.
     for key, english, chinese in (('isolateSets', 'Isolate Select bookmark', '独立显示书签'),
+                                  ('faceBookmarks', 'Face bookmark', '面书签'),
                                   ('quickSets', 'Quick set', '快速选择集')):
         heading = f'[{key}:'
         label = f'{english} skipped / 已跳过{chinese}  '
         if message.startswith(heading) and '] ' in message:
             code, _, name = message[len(heading):].partition('] ')
-        elif message.startswith(label) and message.endswith(')') and '  (' in message:
+        elif message.startswith(label) and message.endswith(')') and '  (' in message[len(label):]:
             name, _, code = message[len(label):-1].rpartition('  (')
         else:
             continue
-        reason = _t(context, *_SET_ERRORS[code]) if code in _SET_ERRORS else code
+        label_pair = _BOOKMARK_ERRORS.get(code) if key != 'quickSets' else None
+        label_pair = label_pair or _SET_ERRORS.get(code)
+        reason = _t(context, *label_pair) if label_pair else code
         return _t(context, f'{english} skipped  {name} · {reason}', f'已跳过{chinese}  {name} · {reason}')
     return message
 

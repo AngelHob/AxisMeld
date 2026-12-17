@@ -8,6 +8,8 @@
  * \ingroup bmesh
  */
 
+#include "BLI_span.hh"
+
 #include "intern/bmesh_operator_api.hh"
 
 namespace blender {
@@ -221,6 +223,8 @@ extern const int bmo_opdefines_total;
 
 /*------specific operator helper functions-------*/
 
+/* Faces in boundary_only_faces still receive split edge vertices, but no internal cuts.
+ * Pass unique faces of bm. The span is borrowed only for the duration of this operation. */
 void BM_mesh_esubdivide(BMesh *bm,
                         char edge_hflag,
                         float smooth,
@@ -234,7 +238,8 @@ void BM_mesh_esubdivide(BMesh *bm,
                         short use_single_edge,
                         short use_grid_fill,
                         short use_only_quads,
-                        int seed);
+                        int seed,
+                        Span<BMFace *> boundary_only_faces = {});
 
 /**
  * Fills first available UV-map with grid-like UVs for all faces with `oflag` set.

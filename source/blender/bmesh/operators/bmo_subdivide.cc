@@ -83,6 +83,9 @@ struct SubDPattern {
   int len; /* total number of verts, before any subdivision */
 };
 
+/* An explicit instruction for the internal custom_patterns map, never a fill callback. */
+static const SubDPattern boundary_only_pattern{};
+
 /* generic subdivision rules:
  *
  * - two selected edges in a face should make a link
@@ -1062,6 +1065,11 @@ void bmo_subdivide_edges_exec(BMesh *bm, BMOperator *op)
     if (BMO_face_flag_test(bm, face, FACE_CUSTOMFILL)) {
       pat = static_cast<const SubDPattern *>(
           *BMO_slot_map_data_get(params.slot_custom_patterns, face));
+      if (pat == &boundary_only_pattern) {
+        /* Do not queue a pattern or the implicit two-edge connection. The separate edge
+         * split pass still inserts the shared boundary vertices into this face. */
+        continue;
+      }
       for (i = 0; i < pat->len; i++) {
         matched = true;
         for (j = 0; j < pat->len; j++) {
@@ -1334,7 +1342,8 @@ void BM_mesh_esubdivide(BMesh *bm,
                         const short use_single_edge,
                         const short use_grid_fill,
                         const short use_only_quads,
-                        const int seed)
+                        const int seed,
+                        const Span<BMFace *> boundary_only_faces)
 {
   BMOperator op;
 
@@ -1363,6 +1372,12 @@ void BM_mesh_esubdivide(BMesh *bm,
                use_only_quads,
                seed);
 
+  if (!boundary_only_faces.is_empty()) {
+    BMOpSlot *patterns_slot = BMO_slot_get(op.slots_in, "custom_patterns");
+    for (const BMFace *face : boundary_only_faces) {
+      BMO_slot_map_insert(&op, patterns_slot, face, &boundary_only_pattern);
+    }
+  }
   BMO_op_exec(bm, &op);
 
   switch (seltype) {

@@ -33,6 +33,7 @@ struct DupliObject;
 struct Object;
 struct Mesh;
 namespace draw {
+struct AxisMeldIsolateDraw;
 struct CurvesModule;
 struct VolumeModule;
 struct PointCloudModule;
@@ -56,6 +57,8 @@ struct DRWData {
   /** Per stereo view data. Contains engine data and default frame-buffers. */
   DRWViewData *view_data[2];
   /** Module storage. */
+  /** Only exists while collecting/submitting filtered edit geometry for this viewport. */
+  draw::AxisMeldIsolateDraw *axismeld_isolate;
   draw::CurvesModule *curves_module;
   draw::VolumeModule *volume_module;
   draw::PointCloudModule *pointcloud_module;

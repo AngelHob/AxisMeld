@@ -20,12 +20,14 @@
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 
+#include "BLI_array.hh"
 #include "BLI_array_utils_c.hh"
 #include "BLI_implicit_sharing.hh"
 #include "BLI_listbase.hh"
 #include "BLI_map.hh"
 #include "BLI_math_base_c.hh"
 #include "BLI_multi_value_map.hh"
+#include "BLI_set.hh"
 #include "BLI_string.hh"
 #include "BLI_task.hh"
 #include "BLI_vector.hh"
@@ -1146,16 +1148,56 @@ static Object *editmesh_object_from_context(bContext *C)
  * \note This is similar for all edit-mode types.
  * \{ */
 
+namespace set_data = ed::mesh::set_data;
+
+/* Missing is a real undo state. Never encode unrecognized data as a missing field. */
+struct SetDirectories {
+  IDProperty *quick;
+  IDProperty *bookmarks;
+  bool blocked;
+};
+
+static SetDirectories set_directories_get(ID &id)
+{
+  IDProperty *quick = set_data::directory.get(id);
+  IDProperty *bookmarks = set_data::face_bookmarks.get(id);
+  const bool blocked = (quick && !set_data::directory.matches(quick)) ||
+                       (bookmarks && !set_data::face_bookmarks_valid(bookmarks));
+  return {quick, bookmarks, blocked};
+}
+
+static SetDirectories set_directories_encode(ID &id, UndoStep &step)
+{
+  SetDirectories fields = set_directories_get(id);
+  if (fields.blocked) {
+    return {nullptr, nullptr, true};
+  }
+  for (IDProperty **prop : {&fields.quick, &fields.bookmarks}) {
+    if (*prop) {
+      *prop = IDP_CopyProperty(*prop);
+      step.data_size += sizeof(IDProperty) + (*prop)->len;
+    }
+  }
+  return fields;
+}
+
+static void set_directories_free(const SetDirectories &fields)
+{
+  for (IDProperty *prop : {fields.quick, fields.bookmarks}) {
+    if (prop) {
+      IDP_FreeProperty(prop);
+    }
+  }
+}
+
 struct MeshUndoStep_Elem {
   UndoRefID_Object obedit_ref;
   UndoMesh data;
-  IDProperty *component_sets;
+  SetDirectories directories;
   IDProperty *merge_proof;
+  /** A pre-edit MemFile cannot represent a layer that exists only in the edit mesh. */
+  char edit_only_active[MAX_CUSTOMDATA_LAYER_NAME];
 };
-
-/* The BMesh handles the actual attributes. Capture only the two private string fields
- * which live outside it. Never erase an unrelated or unrecognized system property. */
-namespace set_data = ed::mesh::set_data;
 
 static Vector<Object *> edited_meshes(bContext *C)
 {
@@ -1169,9 +1211,31 @@ static Vector<Object *> edited_meshes(bContext *C)
 
 set_data::ActiveAttributes::ActiveAttributes(bContext *C)
 {
+  const auto has_directory = [](ID &id) {
+    return directory.matches(directory.get(id)) || face_bookmarks.matches(face_bookmarks.get(id));
+  };
+  Set<const ID *> aliases;
+  bool checked_aliases = false;
   for (Object *ob : edited_meshes(C)) {
-    if (!directory.matches(directory.get(ob->id))) {
-      continue;
+    if (!has_directory(ob->id)) {
+      if (ob->data->us <= 1) {
+        continue;
+      }
+      /* The active edit representative need not own the only directory on this mesh. */
+      if (!checked_aliases) {
+        for (const Base &base : *BKE_view_layer_object_bases_get(CTX_data_view_layer(C))) {
+          Object *other = base.object;
+          if ((base.flag & BASE_SELECTED) && other->type == OB_MESH && other->data->us > 1 &&
+              has_directory(other->id))
+          {
+            aliases.add(other->data);
+          }
+        }
+        checked_aliases = true;
+      }
+      if (!aliases.contains(ob->data)) {
+        continue;
+      }
     }
     Mesh &mesh = *id_cast<Mesh *>(ob->data);
     if (!mesh.runtime->edit_mesh) {
@@ -1252,7 +1316,7 @@ struct MeshUndoStep_SceneData {
 struct MeshUndoStep_SetParticipant {
   UndoRefID_Object object_ref;
   uint edit_index;
-  IDProperty *directory;
+  SetDirectories directories;
 };
 
 struct MeshUndoStep {
@@ -1294,17 +1358,10 @@ static void mesh_undo_encode_participants(MeshUndoStep &us, ViewLayer *view_laye
     if (!index || object == us.elems[*index].obedit_ref.ptr) {
       continue;
     }
-    const IDProperty *prop = set_data::directory.get(object->id);
-    if (prop && !set_data::directory.matches(prop)) {
-      continue;
-    }
     MeshUndoStep_SetParticipant item{};
     item.object_ref.ptr = object;
     item.edit_index = *index;
-    if (prop) {
-      item.directory = IDP_CopyProperty(prop);
-      us.step.data_size += sizeof(IDProperty) + prop->len;
-    }
+    item.directories = set_directories_encode(object->id, us.step);
     members.append(item);
   }
   if (!members.is_empty()) {
@@ -1315,7 +1372,49 @@ static void mesh_undo_encode_participants(MeshUndoStep &us, ViewLayer *view_laye
   }
 }
 
-static void mesh_undo_restore_participants(MeshUndoStep &us)
+/* Both directories refer to the same BMesh as the linked participants. Preflight the
+ * entire cohort before modifying the first Object. Keep no live property pointers. */
+struct SetRestore {
+  bool blocked = false;
+  bool changed = false;
+
+  void check(ID &id, const SetDirectories &snapshot)
+  {
+    if (blocked || snapshot.blocked) {
+      blocked = true;
+      return;
+    }
+    const SetDirectories current = set_directories_get(id);
+    if (current.blocked) {
+      blocked = true;
+      return;
+    }
+    changed |= set_field_changed(current.quick, snapshot.quick, true) ||
+               set_field_changed(current.bookmarks, snapshot.bookmarks, true);
+  }
+
+  void apply(ID &id, const SetDirectories &snapshot) const
+  {
+    if (blocked || !changed) {
+      return;
+    }
+    bool updated = false;
+    const auto restore = [&](const set_data::Field &field, const IDProperty *target) {
+      IDProperty *current = field.get(id);
+      if (set_field_changed(current, target, true)) {
+        restore_set_field(id, current, target);
+        updated = true;
+      }
+    };
+    restore(set_data::directory, snapshot.quick);
+    restore(set_data::face_bookmarks, snapshot.bookmarks);
+    if (updated) {
+      DEG_id_tag_update(&id, ID_RECALC_SYNC_TO_EVAL);
+    }
+  }
+};
+
+static void mesh_undo_check_participants(MeshUndoStep &us, MutableSpan<SetRestore> states)
 {
   for (uint i = 0; i < us.participants_len; i++) {
     MeshUndoStep_SetParticipant &item = us.participants[i];
@@ -1324,13 +1423,10 @@ static void mesh_undo_restore_participants(MeshUndoStep &us)
     if (!object || !editor || object == editor || object->type != OB_MESH || object->id.lib ||
         object->id.override_library || object->data != editor->data)
     {
+      states[item.edit_index].blocked = true;
       continue;
     }
-    IDProperty *current = set_data::directory.get(object->id);
-    if (set_field_changed(current, item.directory, set_data::directory.matches(current))) {
-      restore_set_field(object->id, current, item.directory);
-      DEG_id_tag_update(&object->id, ID_RECALC_SYNC_TO_EVAL);
-    }
+    states[item.edit_index].check(object->id, item.directories);
   }
 }
 
@@ -1375,13 +1471,15 @@ static bool mesh_undosys_step_encode(bContext *C, Main *bmain, UndoStep *us_p)
     MeshUndoStep_Elem *elem = &us->elems[i];
 
     elem->obedit_ref.ptr = obedit;
-    if (const IDProperty *prop = set_data::directory.get(obedit->id);
-        set_data::directory.matches(prop))
-    {
-      elem->component_sets = IDP_CopyProperty(prop);
-      us->step.data_size += sizeof(IDProperty) + prop->len;
-    }
+    elem->directories = set_directories_encode(obedit->id, us->step);
     Mesh *mesh = id_cast<Mesh *>(elem->obedit_ref.ptr->data);
+    if (mesh->attributes_active_index >= 0) {
+      AttributeOwner owner = AttributeOwner::from_id(&mesh->id);
+      const auto name = BKE_attributes_active_name_get(owner);
+      if (name && mesh->attribute_storage.wrap().index_of(*name) == -1) {
+        BLI_strncpy(elem->edit_only_active, name->c_str(), sizeof(elem->edit_only_active));
+      }
+    }
     if (const IDProperty *prop = set_data::order.get(mesh->id); set_data::order_matches(prop)) {
       elem->merge_proof = IDP_CopyProperty(prop);
       us->step.data_size += sizeof(IDProperty) + prop->len;
@@ -1428,8 +1526,11 @@ static void mesh_undosys_step_decode(
 
   BLI_assert(BKE_object_is_in_editmode(us->elems[0].obedit_ref.ptr));
 
+  Array<SetRestore> states(us->elems_len);
+  mesh_undo_check_participants(*us, states);
   for (uint i = 0; i < us->elems_len; i++) {
     MeshUndoStep_Elem *elem = &us->elems[i];
+    SetRestore &state = states[i];
     Object *obedit = elem->obedit_ref.ptr;
     Mesh *mesh = id_cast<Mesh *>(obedit->data);
     if (mesh->runtime->edit_mesh == nullptr) {
@@ -1438,19 +1539,24 @@ static void mesh_undosys_step_decode(
                  "name='%s', failed to enter edit-mode for object '%s', undo state invalid",
                  us_p->name,
                  obedit->id.name);
+      state.blocked = true;
       continue;
     }
     BMEditMesh *em = mesh->runtime->edit_mesh.get();
-    /* The active index belongs to Mesh, but hidden set layers change the BMesh layer
-     * order. Keep the live name across a directory change, including the first/last set.
-     * Copy it before the old BMesh is freed. Leave unrelated undo steps alone. */
-    IDProperty *current = set_data::directory.get(obedit->id);
-    const bool sets_changed = set_field_changed(
-        current, elem->component_sets, set_data::directory.matches(current));
-    std::string active_name;
-    if (sets_changed) {
-      AttributeOwner owner = AttributeOwner::from_id(&mesh->id);
-      active_name = BKE_attributes_active_name_get(owner).value_or("");
+    state.check(obedit->id, elem->directories);
+
+    /* The live attribute belongs to Mesh, but its index refers to the current BMesh.
+     * A MemFile restore can bring back an earlier layer order even without any sets.
+     * Keep the live choice, including a user's switch after the last undo push. */
+    AttributeOwner owner = AttributeOwner::from_id(&mesh->id);
+    std::string active_name = BKE_attributes_active_name_get(owner).value_or("");
+    if (active_name.empty() && elem->edit_only_active[0] &&
+        BKE_attribute_to_index(
+            owner, elem->edit_only_active, ATTR_DOMAIN_MASK_ALL, CD_MASK_PROP_ALL) == -1)
+    {
+      /* The old layer table has no such attribute. Never override an explicit deselection
+       * when the same attribute was present before this undo. */
+      active_name = elem->edit_only_active;
     }
 
     undomesh_to_editmesh(
@@ -1461,23 +1567,22 @@ static void mesh_undosys_step_decode(
     if (set_field_changed(proof, elem->merge_proof, set_data::order_matches(proof))) {
       restore_set_field(mesh->id, proof, elem->merge_proof);
     }
-    if (sets_changed) {
-      restore_set_field(obedit->id, current, elem->component_sets);
-      if (!active_name.empty()) {
-        AttributeOwner owner = AttributeOwner::from_id(&mesh->id);
-        const int index = BKE_attribute_to_index(
-            owner, active_name, ATTR_DOMAIN_MASK_ALL, CD_MASK_PROP_ALL);
-        if (index != -1) {
-          *BKE_attributes_active_index_p(owner) = index;
-        }
-      }
-    }
+    state.apply(obedit->id, elem->directories);
+    mesh->attributes_active_index =
+        active_name.empty() ?
+            -1 :
+            BKE_attribute_to_index(owner, active_name, ATTR_DOMAIN_MASK_ALL, CD_MASK_PROP_ALL);
 
     em->needs_flush_to_id = 1;
     DEG_id_tag_update(&mesh->id, ID_RECALC_GEOMETRY);
   }
 
-  mesh_undo_restore_participants(*us);
+  for (uint i = 0; i < us->participants_len; i++) {
+    MeshUndoStep_SetParticipant &item = us->participants[i];
+    if (Object *object = item.object_ref.ptr) {
+      states[item.edit_index].apply(object->id, item.directories);
+    }
+  }
 
   /* The first element is always active */
   ED_undo_object_set_active_or_warn(
@@ -1519,9 +1624,7 @@ static void mesh_undosys_step_free(UndoStep *us_p)
   for (uint i = 0; i < us->elems_len; i++) {
     MeshUndoStep_Elem *elem = &us->elems[i];
     undomesh_free_data(&elem->data);
-    if (elem->component_sets) {
-      IDP_FreeProperty(elem->component_sets);
-    }
+    set_directories_free(elem->directories);
     if (elem->merge_proof) {
       IDP_FreeProperty(elem->merge_proof);
     }
@@ -1529,9 +1632,7 @@ static void mesh_undosys_step_free(UndoStep *us_p)
   MEM_delete(us->elems);
   if (us->participants) {
     for (uint i = 0; i < us->participants_len; i++) {
-      if (IDProperty *directory = us->participants[i].directory) {
-        IDP_FreeProperty(directory);
-      }
+      set_directories_free(us->participants[i].directories);
     }
     MEM_delete(us->participants);
   }

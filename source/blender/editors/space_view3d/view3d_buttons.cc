@@ -77,6 +77,7 @@
 #include "RNA_access.hh"
 #include "RNA_prototypes.hh"
 
+#include "ED_axismeld_isolate.hh"
 #include "ED_axismeld_layout.hh"
 #include "ED_curves.hh"
 #include "ED_grease_pencil.hh"
@@ -202,6 +203,7 @@ static constexpr int dock_attribute_default_width = 481;
 
 /* Do not retain RNA, Object or Base references past a notification. */
 struct AxisMeldIsolation {
+  std::shared_ptr<ed::mesh::isolate::Session> components;
   int session = 0;
   bool selected = false;
   int new_override = 0;
@@ -599,6 +601,15 @@ static TransformProperties *v3d_transform_props_ensure(View3D *v3d)
   return static_cast<TransformProperties *>(v3d->runtime.properties_storage);
 }
 
+ed::mesh::isolate::Session *ed::mesh::isolate::session_get(const View3D *view)
+{
+  if (view && view->localvd) {
+    const auto *props = static_cast<const TransformProperties *>(view->runtime.properties_storage);
+    return props ? props->isolation.components.get() : nullptr;
+  }
+  return nullptr;
+}
+
 int ED_axismeld_hud_readouts_get(const View3D *view)
 {
   const auto *state = static_cast<const TransformProperties *>(view->runtime.properties_storage);
@@ -689,6 +700,11 @@ static bool axismeld_isolate_window(const wmWindow *win, const bScreen *screen)
          (!win->parent || WM_window_get_active_workspace(win->parent) == workspace);
 }
 
+bool ed::mesh::isolate::window_enabled(const bContext *C)
+{
+  return axismeld_isolate_window(CTX_wm_window(C), CTX_wm_screen(C));
+}
+
 static bool axismeld_isolate_source(const AxisMeldIsolation &state,
                                     const wmWindow *win,
                                     const bScreen *screen,
@@ -707,6 +723,15 @@ static int axismeld_isolate_next_session()
   /* A local view bit and a freed localvd address can both be reused immediately. */
   static std::atomic<unsigned int> sequence{0};
   return 1 + int(sequence.fetch_add(1, std::memory_order_relaxed) % INT_MAX);
+}
+
+void ed::mesh::isolate::session_set(View3D *view, std::shared_ptr<Session> session)
+{
+  BLI_assert(view->localvd);
+  auto &state = v3d_transform_props_ensure(view)->isolation;
+  state.session = axismeld_isolate_next_session();
+  state.components = std::move(session);
+  view->runtime.flag &= ~V3D_RUNTIME_DEPTHBUF_OVERRIDDEN;
 }
 
 int ED_axismeld_isolate_session_get(const View3D *view)
@@ -878,9 +903,23 @@ void ED_axismeld_isolate_refresh(const bContext *C, View3D *view, const bool act
     state.layer_key = reinterpret_cast<uintptr_t>(layer);
   }
   if (!axismeld_isolate_source(state, win, screen, scene, layer, area) ||
-      !BKE_view_layer_synced_ensure(*CTX_data_main(C), scene, layer) ||
-      CTX_data_mode_enum(C) != CTX_MODE_OBJECT)
+      !BKE_view_layer_synced_ensure(*CTX_data_main(C), scene, layer))
   {
+    ED_axismeld_isolate_session_reset(view);
+    return;
+  }
+  const auto mode = CTX_data_mode_enum(C);
+  if (mode != CTX_MODE_OBJECT) {
+    if (!activate && mode == CTX_MODE_EDIT_MESH && state.new_override && !state.selected &&
+        !state.components)
+    {
+      /* Entering edit mode ends the policy for new objects, but it did not change
+       * the Base set. Preserve a manual bookmark until a real scope change. */
+      const int session = state.session;
+      state = {};
+      state.session = session;
+      return;
+    }
     ED_axismeld_isolate_session_reset(view);
     return;
   }

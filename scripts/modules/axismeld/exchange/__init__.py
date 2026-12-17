@@ -280,6 +280,11 @@ def _run_job(ext, work, payload, *, direct=False):
     directory = Path(tempfile.mkdtemp(dir=work, prefix='worker-'))
     job = directory / 'job.json'
     report = directory / 'report.json'
+    if direct and not max_scene and payload.get('mode') == 'READ':
+        # A Python-only upgrade may lack native undo for the face directory.
+        from .. import face_bookmarks
+        if face_bookmarks.available():
+            payload['faceBookmarksVersion'] = 1
     payload['report'] = str(report)
     job.write_text(json.dumps(payload, ensure_ascii=False), encoding='utf-8')
     # mayapy decodes non-ASCII script arguments incorrectly on some Windows systems.

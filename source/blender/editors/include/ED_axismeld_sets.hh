@@ -52,7 +52,11 @@ struct Field {
 };
 
 inline constexpr Field directory = {"axismeld_component_sets", "AMCS1:"};
+inline constexpr Field face_bookmarks = {"axismeld_face_bookmarks", "AMFB1:"};
 inline constexpr Field order = {"axismeld_merge_proof", "AMMP1:"};
+
+/* Validate ownership before saving or replacing a face bookmark undo snapshot. */
+bool face_bookmarks_valid(const IDProperty *prop);
 
 inline bool order_matches(const IDProperty *prop)
 {

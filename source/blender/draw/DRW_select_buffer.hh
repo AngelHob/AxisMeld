@@ -56,6 +56,8 @@ struct SELECTID_Context {
   /** To check for updates. */
   float4x4 persmat;
   uint64_t depsgraph_last_update = 0;
+  /** Two aligned views can show different subsets of the same edit mesh. */
+  int axismeld_component_session = 0;
 
   bool is_dirty(Depsgraph *depsgraph, RegionView3D *rv3d);
 };

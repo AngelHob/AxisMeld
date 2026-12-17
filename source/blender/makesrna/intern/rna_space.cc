@@ -764,6 +764,7 @@ static const EnumPropertyItem spreadsheet_table_id_type_items[] = {
 #  include "ED_spreadsheet.hh"
 #  include "ED_text.hh"
 #  include "ED_transform.hh"
+#  include "ED_axismeld_isolate.hh"
 #  include "ED_axismeld_layout.hh"
 #  include "ED_view3d.hh"
 
@@ -1254,6 +1255,80 @@ static void rna_SpaceView3D_camera_update(Main *bmain, Scene *scene, PointerRNA 
     scene->camera = v3d->camera;
     WM_windows_scene_data_sync(&wm->windows, scene);
   }
+}
+
+static bool rna_SpaceView3D_axismeld_component_isolation_supported(View3D *view, bContext *C)
+{
+  return ed::mesh::isolate::supported(C, view);
+}
+
+static void rna_SpaceView3D_axismeld_isolate_faces(View3D *view,
+                                                   bContext *C,
+                                                   int **r_faces,
+                                                   int *r_faces_num)
+{
+  *r_faces = nullptr;
+  *r_faces_num = 0;
+  const auto *mask = ed::mesh::isolate::current_mask(C, view);
+  if (!mask) {
+    return;
+  }
+  int total = 0;
+  for (const BitRef included : mask->faces) {
+    total += int(bool(included));
+  }
+  if (total) {
+    *r_faces = MEM_new_array_uninitialized<int>(total, "Visible isolated faces");
+    for (const int i : mask->faces.index_range()) {
+      if (mask->faces[i]) {
+        (*r_faces)[(*r_faces_num)++] = i;
+      }
+    }
+  }
+}
+
+static void rna_SpaceView3D_axismeld_isolate_counts(View3D *view,
+                                                    bContext *C,
+                                                    int **r_counts,
+                                                    int *r_counts_num)
+{
+  *r_counts = nullptr;
+  *r_counts_num = 0;
+  if (!ed::mesh::isolate::current_mask(C, view)) {
+    return;
+  }
+  if (const auto *counts = ed::mesh::isolate::counts(view)) {
+    int *values = MEM_new_array_uninitialized<int>(5, "Isolated face counts");
+    values[0] = counts->visible_faces;
+    values[1] = counts->total_faces;
+    values[2] = counts->outside_verts;
+    values[3] = counts->outside_edges;
+    values[4] = counts->outside_faces;
+    *r_counts = values;
+    *r_counts_num = 5;
+  }
+}
+
+static bool rna_SpaceView3D_axismeld_restore_faces(View3D *view,
+                                                  bContext *C,
+                                                  const int *faces,
+                                                  const int faces_num)
+{
+  return ed::mesh::isolate::restore_faces(C, view, {faces, faces_num});
+}
+
+static bool rna_SpaceView3D_axismeld_clear_isolated_faces(View3D *view, bContext *C)
+{
+  ScrArea *area = CTX_wm_area(C);
+  if (!area || area->spacetype != SPACE_VIEW3D || area->spacedata.first_as<View3D>() != view ||
+      !view->localvd || !ed::mesh::isolate::current_mask(C, view))
+  {
+    return false;
+  }
+  /* Return to the same whole-object local view without closing it or changing its bases. */
+  ed::mesh::isolate::session_set(view, nullptr);
+  ED_area_tag_redraw(area);
+  return true;
 }
 
 static int rna_SpaceView3D_axismeld_isolate_session_get(PointerRNA *ptr)
@@ -5931,6 +6006,47 @@ static void rna_def_space_view3d(BlenderRNA *brna)
       "Camera",
       "Active camera used in this view (when unlocked from the scene's active camera)");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, "rna_SpaceView3D_camera_update");
+
+  FunctionRNA *func = RNA_def_function(srna,
+                                       "axismeld_component_isolation_supported",
+                                       "rna_SpaceView3D_axismeld_component_isolation_supported");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func,
+                                  "Check the active editor and original mesh for face isolation");
+  prop = RNA_def_boolean(func, "supported", false, "", "Face isolation is available here");
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(
+      srna, "axismeld_isolate_faces", "rna_SpaceView3D_axismeld_isolate_faces");
+  RNA_def_function_ui_description(func, "Face indices isolated in this active edit viewport");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  prop = RNA_def_int_array(func, "faces", 1, nullptr, 0, INT_MAX, "", "Face indices", 0, INT_MAX);
+  RNA_def_parameter_flags(prop, PROP_DYNAMIC, PARM_OUTPUT);
+
+  func = RNA_def_function(
+      srna, "axismeld_isolate_counts", "rna_SpaceView3D_axismeld_isolate_counts");
+  RNA_def_function_ui_description(
+      func,
+      "Visible and total faces, then selected vertices, edges and faces outside the active "
+      "isolation in the current selection modes, or an empty result without face isolation");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  prop = RNA_def_int_array(func, "counts", 1, nullptr, 0, INT_MAX, "", "Scope counts", 0, INT_MAX);
+  RNA_def_parameter_flags(prop, PROP_DYNAMIC, PARM_OUTPUT);
+
+  func = RNA_def_function(srna, "axismeld_restore_faces", "rna_SpaceView3D_axismeld_restore_faces");
+  RNA_def_function_ui_description(func, "Isolate all listed faces without changing mesh selection");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  prop = RNA_def_int_array(func, "faces", 1, nullptr, INT_MIN, INT_MAX, "", "Face indices", 0, INT_MAX);
+  RNA_def_parameter_flags(prop, PROP_DYNAMIC, PARM_REQUIRED);
+  prop = RNA_def_boolean(func, "success", false, "", "All faces could be displayed");
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(
+      srna, "axismeld_clear_isolated_faces", "rna_SpaceView3D_axismeld_clear_isolated_faces");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Return to the current whole-object local view");
+  prop = RNA_def_boolean(func, "success", false, "", "Removed the active face filter");
+  RNA_def_function_return(func, prop);
 
   prop = RNA_def_property(srna, "axismeld_isolate_session", PROP_INT, PROP_NONE);
   RNA_def_property_int_funcs(prop, "rna_SpaceView3D_axismeld_isolate_session_get", nullptr, nullptr);

@@ -20,6 +20,9 @@ _ATTR = 'axismeldQuickSetName'
 _QUICK = _Role('quickSets', _MARKER, 'AxisQuick_', _ATTR)
 _ISOLATE = _Role('isolateSets', 'bookmarkModelView', 'AxisIsolate_', 'axismeldIsolateSetName')
 _ROLES = (_QUICK, _ISOLATE)
+# Both bookmark types have exactly the same marker in Maya. Keep this
+# discriminator private to verified plans, never write it onto the node.
+_FACE_CHECK = (_ISOLATE.marker, 'FACE')
 _SEGMENT = {'POINT': 'vtx', 'EDGE': 'e', 'FACE': 'f'}
 
 
@@ -112,6 +115,130 @@ def _ring(face, total):
     return tuple(face[i:] + face[:i])
 
 
+def _component_digest(om, dag, component):
+    """Bind component numbers to mesh connectivity, never to editable coordinates."""
+    mesh = om.MFnMesh(dag)
+    domains = {om.MFn.kMeshVertComponent: ('POINT', mesh.numVertices),
+               om.MFn.kMeshEdgeComponent: ('EDGE', mesh.numEdges),
+               om.MFn.kMeshPolygonComponent: ('FACE', mesh.numPolygons)}
+    kind = component.apiType()
+    _require(kind in domains, 'UNSUPPORTED_COMPONENT')
+    domain, limit = domains[kind]
+    part = om.MFnSingleIndexedComponent(component)
+    if part.isComplete:
+        _require(part.getCompleteData() == limit, 'INCOMPLETE_DOMAIN')
+        indices = range(limit)
+    else:
+        indices = sorted(part.getElements())
+    _require(len(indices) and 0 <= indices[0] <= indices[-1] < limit, 'OUT_OF_RANGE')
+    digest = hashlib.sha256()
+    previous = -1
+    for index in indices:
+        _require(index > previous, 'DUPLICATE_MEMBER')
+        previous = index
+        digest.update(f'{index}:'.encode('ascii'))
+        if domain == 'EDGE':
+            a, b = sorted(mesh.getEdgeVertices(index))
+            _require(0 <= a < b < mesh.numVertices, 'INVALID_EDGE')
+            digest.update(f'{a},{b}'.encode('ascii'))
+        elif domain == 'FACE':
+            ring = _ring(list(mesh.getPolygonVertices(index)), mesh.numVertices)
+            digest.update(str(ring).encode('ascii'))
+        digest.update(b';')
+    return domain, bool(part.isComplete), len(indices), digest.hexdigest()
+
+
+def _bookmark_members(om, node):
+    selection = om.MSelectionList()
+    selection.add(node)
+    members = om.MFnSet(selection.getDependNode(0)).getMembers(False)
+    iterator = om.MItSelectionList(members)
+    rows = []
+    non_dag = False
+    components = False
+    while not iterator.isDone():
+        if iterator.itemType() != om.MItSelectionList.kDagSelectionItem:
+            non_dag = True
+        else:
+            dag, part = iterator.getComponent()
+            rows.append((dag, part))
+            components |= not part.isNull()
+        iterator.next()
+    if not components:
+        return None
+    _require(not non_dag, 'NON_DAG_OR_PLUG')
+    result = []
+    for dag, part in rows:
+        # Full UUID chain, including the shape itself, survives a transform
+        # rename and distinguishes two DAG paths sharing the same shape.
+        path = om.MDagPath(dag)
+        chain = []
+        while path.length():
+            uid = om.MFnDependencyNode(path.node()).uuid().asString()
+            _require(uid, 'AMBIGUOUS_UUID')
+            chain.append(uid)
+            path.pop()
+        _require(chain, 'UNKNOWN_NODE')
+        value = ('WHOLE',) if part.isNull() else _component_digest(om, dag, part)
+        result.append((tuple(chain), value))
+    return _hash(sorted(result))
+
+
+def component_bookmarks(scene, *, stage):
+    """Private PATCH evidence. Never infer exclusions from a caller-supplied set ID."""
+    c = scene.c
+    result = {}
+    node = ''
+    try:
+        defaults = set(c.ls(defaultNodes=True, long=True) or ())
+        for node in c.ls(exactType='objectSet', long=True) or ():
+            if node in defaults:
+                continue
+            marker = c.sets(node, query=True, text=True)
+            if marker != _ISOLATE.marker:
+                continue
+            members = _bookmark_members(scene.om, node)
+            if members is None:
+                continue
+            uid = _uuid(c, node)
+            _require(uid not in result, 'AMBIGUOUS_UUID')
+            label = node
+            if node.startswith(_ISOLATE.prefix) and c.attributeQuery(_ISOLATE.attr, node=node, exists=True):
+                label = _display(c, node, _ISOLATE)
+            result[uid] = (marker, node, label, members)
+    except Exception as exc:
+        reason = str(exc) if isinstance(exc, Unsupported) else type(exc).__name__
+        raise Unsupported(f'BOOKMARK_READ_{stage}: {node} ({reason}) / 无法核验 Maya 组件书签，请检查原生成员') from exc
+    return result
+
+
+def staged_component_bookmarks(scene, expected, checks):
+    """Substitute only groups whose face write was verified against the native scene."""
+    written = {uid for uid, (marker, _) in checks.items() if marker == _FACE_CHECK}
+    if not written:
+        return expected
+    current = component_bookmarks(scene, stage='STAGED')
+    _require(written <= current.keys(), 'BOOKMARK_MISSING_OR_ROLE')
+    planned = dict(expected)
+    planned.update((uid, current[uid]) for uid in written)
+    _compare_bookmarks(planned, current)
+    return planned
+
+
+def verify_component_bookmarks(scene, expected):
+    _compare_bookmarks(expected, component_bookmarks(scene, stage='REOPEN'))
+
+
+def _compare_bookmarks(expected, current):
+    for uid, before in expected.items():
+        after = current.get(uid)
+        if after != before:
+            reason = 'MISSING_OR_ROLE' if after is None else 'NAME' if after[:3] != before[:3] else 'MEMBERS'
+            raise Unsupported(f'BOOKMARK_{reason}: {before[1]} ({uid}) / Maya 组件书签重开后不符，未发布')
+    for uid in current.keys() - expected.keys():
+        raise Unsupported(f'BOOKMARK_ADDED: {current[uid][1]} ({uid}) / Maya 重开后出现额外组件书签，未发布')
+
+
 def _topology(total, faces):
     _require(type(total) is int and total > 0 and type(faces) is list and faces, 'BAD_TOPOLOGY')
     digest = hashlib.sha256(str(total).encode('ascii'))
@@ -189,7 +316,7 @@ class _Graph:
                 self.meshes[uid] = _Mesh(self.om.MFnMesh(dag))
         return path, shape
 
-    def members(self, node, role=_QUICK):
+    def members(self, node, role=_QUICK, *, face_bookmarks=False):
         om = self.om
         selection = om.MSelectionList()
         selection.add(node)
@@ -212,8 +339,9 @@ class _Graph:
             uid = self.paths.get(key)
             whole = component.isNull()
             if role == _ISOLATE:
-                _require(whole, 'OBJECT_ONLY')
-                _require((uid, 'OBJECT') not in results, 'DUPLICATE_MEMBER')
+                _require(whole or face_bookmarks, 'OBJECT_ONLY')
+                if whole:
+                    _require((uid, 'OBJECT') not in results, 'DUPLICATE_MEMBER')
             path, shape = self.target(uid, not whole)
             if whole:
                 _require(path == key, 'SHAPE_OBJECT')
@@ -221,15 +349,23 @@ class _Graph:
                 continue
             domain = domains.get(component.apiType())
             _require(shape == key and domain, 'UNSUPPORTED_COMPONENT')
+            if role == _ISOLATE:
+                _require(domain == 'FACE', 'FACE_ONLY')
             mesh = self.meshes[uid]
             part = om.MFnSingleIndexedComponent(component)
             limit = mesh.limits[domain]
+            if role == _ISOLATE and part.isComplete:
+                _require(part.getCompleteData() == limit, 'INCOMPLETE_DOMAIN')
             indices = range(limit) if part.isComplete else part.getElements()
             _require(len(indices) and all(0 <= j < limit for j in indices), 'OUT_OF_RANGE')
             if domain == 'EDGE':
                 mesh.edge_map()
                 indices = (tuple(sorted(mesh.fn.getEdgeVertices(j))) for j in indices)
-            results[uid, domain].update(indices)
+            bucket = results[uid, domain]
+            size = len(bucket)
+            bucket.update(indices)
+            if role == _ISOLATE:
+                _require(len(bucket) == size + len(indices), 'DUPLICATE_MEMBER')
         rows = [dict(id=uid, domain=d, items=[list(x) if d == 'EDGE' else x for x in sorted(values)])
                 for (uid, d), values in sorted(results.items())]
         _check_domains(rows)
@@ -275,17 +411,22 @@ class _Graph:
         return name, _hash(_ordered(stable))
 
 
-def read(scene, nodes, payload):
+def read(scene, nodes, payload, *, face_bookmarks=False):
     graph = _Graph(scene, nodes)
     catalog = _catalog(scene.c)
     for role in _ROLES:
-        groups, warnings = _read_role(graph, catalog, role)
+        groups, warnings = _read_role(graph, catalog, role, face_bookmarks=face_bookmarks)
+        if role == _ISOLATE and face_bookmarks:
+            # Validate aliases across the single native namespace before splitting.
+            payload['faceBookmarksVersion'] = 1
+            payload['faceBookmarks'] = [g for g in groups if g['members'][0]['domain'] == 'FACE']
+            groups = [g for g in groups if g['members'][0]['domain'] == 'OBJECT']
         payload[role.key + 'Version'] = 1
         payload[role.key] = groups
         payload[role.key[:-1] + 'Warnings'] = warnings
 
 
-def _read_role(graph, catalog, role):
+def _read_role(graph, catalog, role, *, face_bookmarks=False):
     groups = []
     skipped = []
 
@@ -298,7 +439,7 @@ def _read_role(graph, catalog, role):
             continue
         try:
             name = _display(graph.c, node, role)
-            rows = graph.members(node, role)
+            rows = graph.members(node, role, face_bookmarks=face_bookmarks)
         except Unsupported as exc:
             warn(uid, node, str(exc))
         except (ValueError, TypeError, RuntimeError):
@@ -313,8 +454,8 @@ def _read_role(graph, catalog, role):
 
 
 def _proofs(data, patch):
-    needed = {row['id'] for group in data['quickSets'] for row in group['members']
-              if row['domain'] != 'OBJECT'}
+    needed = {row['id'] for key in ('quickSets', 'faceBookmarks') for group in data.get(key, ())
+              for row in group['members'] if row['domain'] != 'OBJECT'}
     if not needed:
         return {}
     if patch:
@@ -339,23 +480,32 @@ def _alias_editable(c, node, role):
              'PROTECTED_ALIAS')
 
 
+def has_groups(data):
+    return any(key in data or key + 'Version' in data for key in ('quickSets', 'isolateSets', 'faceBookmarks'))
+
+
 def write(scene, nodes, data, *, patch):
     """Preflight before editing. Worker discards the entire temp scene on any error."""
     groups = []
-    for role in _ROLES:
-        version = role.key + 'Version'
-        if version not in data and role.key not in data:
+    for role, key in ((_QUICK, _QUICK.key), (_ISOLATE, _ISOLATE.key), (_ISOLATE, 'faceBookmarks')):
+        version = key + 'Version'
+        if version not in data and key not in data:
             continue
         _require(type(data.get(version)) is int and data[version] == 1
-                 and type(data.get(role.key)) is list, 'BAD_VERSION')
-        for group in data[role.key]:
+                 and type(data.get(key)) is list, 'BAD_VERSION')
+        for group in data[key]:
             _require(isinstance(group, dict) and {'id', 'name', 'members'} <= group.keys(), 'BAD_GROUP')
-            groups.append((role, group))
+            rows = group['members']
+            _require(type(rows) is list and all(
+                isinstance(row, dict) and set(row) == {'id', 'domain', 'items'} and
+                type(row['id']) is str and row['id'] and type(row['domain']) is str and
+                type(row['items']) is list for row in rows), 'BAD_ROW')
+            groups.append((role, key == 'faceBookmarks', group))
     if not groups:
         return {}
     c = scene.c
     graph = _Graph(scene, nodes)
-    proofs = _proofs(data, patch) if data.get('quickSets') else {}
+    proofs = _proofs(data, patch)
     protected = {role: set() for role in _ROLES}
     catalog = _catalog(c, protected)
     # maya_direct.patch applies object renames after resolving all old DAG paths.
@@ -371,12 +521,16 @@ def write(scene, nodes, data, *, patch):
     names, ids, destinations = set(), set(), set()
     plans = []
     origins = {}
-    for role, group in groups:
+    for role, faces, group in groups:
         uid, name, rows = group['id'], _name(group['name']), group['members']
         _require(set(group) <= {'id', 'name', 'sourceName', 'sourceHash', 'members'}
                  and type(uid) is str and (role, name) not in names, 'BAD_GROUP')
         names.add((role, name))
-        if role == _ISOLATE:
+        if faces:
+            _require(type(rows) is list and rows and all(
+                isinstance(row, dict) and row.get('domain') == 'FACE' and row.get('items')
+                and type(row.get('id')) is str and row['id'] for row in rows), 'FACE_ONLY')
+        elif role == _ISOLATE:
             _require(type(rows) is list and rows and all(
                 isinstance(row, dict) and row.get('domain') == 'OBJECT' and row.get('items') == []
                 and type(row.get('id')) is str and row['id'] for row in rows), 'OBJECT_ONLY')
@@ -389,7 +543,9 @@ def write(scene, nodes, data, *, patch):
             kind, node = catalog[uid]
             _require(kind == role, 'ROLE_CONFLICT')
             _writable(c, node)
-            previous = graph.members(node, role)
+            previous = graph.members(node, role, face_bookmarks=faces)
+            if faces:
+                _require(previous[0]['domain'] == 'FACE', 'ROLE_CONFLICT')
             for item in previous:
                 path, _, shape = nodes[item['id']]
                 scene._editable(path)
@@ -409,15 +565,16 @@ def write(scene, nodes, data, *, patch):
             c, name, protected[role], reserved, destinations, role)
         destinations.add(dest)
         targets = graph.resolve(rows, proofs)
-        plans.append((role, uid, node, name, dest, targets, previous != _ordered(rows), graph.snapshot(name, rows)))
+        plans.append((role, faces, uid, node, name, dest, targets,
+                      previous != _ordered(rows), graph.snapshot(name, rows)))
 
     checks = {}
-    for role, uid, node, name, dest, targets, replace, expected in plans:
+    for role, faces, uid, node, name, dest, targets, replace, expected in plans:
         if node:
             _require(_uuid(c, node) == uid and c.sets(node, query=True, text=True) == role.marker, 'STALE_SET')
             _writable(c, node)
             _require(_display(c, node, role) == existing[uid] and
-                     _hash(graph.members(node, role)) == origins[uid], 'STALE_SET')
+                     _hash(graph.members(node, role, face_bookmarks=faces)) == origins[uid], 'STALE_SET')
             if dest != node:
                 if existing[uid] != node:
                     _alias_editable(c, node, role)
@@ -434,7 +591,7 @@ def write(scene, nodes, data, *, patch):
                 c.sets(clear=dest)
             c.sets(targets, addElement=dest)
         _require(uid not in checks, 'AMBIGUOUS_UUID')
-        checks[uid] = role.marker, expected
+        checks[uid] = (_FACE_CHECK if faces else role.marker), expected
     verify(scene, nodes, checks)
     return checks
 
@@ -447,6 +604,9 @@ def verify(scene, nodes, checks):
     for uid, (marker, expected) in checks.items():
         _require(uid in catalog, 'SET_LOST')
         role, node = catalog[uid]
-        _require(role.marker == marker, 'ROLE_CONFLICT')
-        rows = graph.members(node, role)
+        faces = marker == _FACE_CHECK
+        _require(role == _ISOLATE if faces else role.marker == marker, 'ROLE_CONFLICT')
+        rows = graph.members(node, role, face_bookmarks=faces)
+        if faces:
+            _require(rows[0]['domain'] == 'FACE', 'ROLE_CONFLICT')
         _require(graph.snapshot(_display(scene.c, node, role), rows) == expected, 'SET_CHANGED')

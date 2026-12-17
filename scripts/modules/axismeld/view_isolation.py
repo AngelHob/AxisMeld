@@ -2,9 +2,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Scene bookmarks and per-viewport history for native local view."""
 from array import array
+from collections import Counter
+from contextlib import contextmanager
 from functools import lru_cache
 from hashlib import sha256
 import json
+from typing import NamedTuple
 
 from . import set_origins
 from .set_management import find, new_token, replace, unique_name, valid_token, validate_name, writable
@@ -51,6 +54,77 @@ def bookmarks(scene):
         raise IsolationError('DATA') from exc
 
 
+class BookmarkEntry(NamedTuple):
+    kind: str
+    token: str
+    name: str  # Original text for editing and menu source checks.
+    label: str  # Display only, with translate=False.
+    editable: bool
+    enabled: bool  # Identity only. The caller must still check viewport membership.
+
+
+def _face_entries(scene, *, strict):
+    # Imported lazily so opening an old scene does not register any new data.
+    from . import face_bookmarks
+    try:
+        yield from face_bookmarks._scene_entries(scene, strict=strict)
+    except ValueError as exc:
+        raise IsolationError('DATA') from exc
+
+
+def _names(scene, *, exclude=None, rows=None):
+    for token, name, _ in bookmarks(scene) if rows is None else rows:
+        if exclude != ('ISOLATE', token):
+            yield token, name.strip()
+    for token, name, library, _, _ in _face_entries(scene, strict=True):
+        if library is not None or exclude != ('FACE_BOOKMARK', token):
+            yield token, name
+
+
+def suggested_name(scene, base):
+    """Use the already-localized prefix supplied by the dialog."""
+    base = validate_name(base, error=IsolationError)
+    names = {label for _, label in _names(scene)}
+    for index in range(1, len(names) + 2):
+        suffix = f' {index}'
+        label = base[:80 - len(suffix)].rstrip() + suffix
+        if label not in names:
+            return label
+
+
+def menu_entries(scene, *, chinese=False, reserved=()):
+    """List both catalogs without translating, modifying or matching user names."""
+    commands = {'Bookmark Current Objects', '为当前对象建立书签', 'Bookmark Current Faces',
+                '为当前面建立书签', 'Bookmarks', '书签'}
+    commands.update(label.strip() for label in reserved)
+    rows = [('ISOLATE', token, name, scene.library, writable(scene), True)
+            for token, name, _ in bookmarks(scene)]
+    for token, name, library, editable, enabled in _face_entries(scene, strict=False):
+        rows.append(('FACE_BOOKMARK', token, name, library or scene.library, editable and writable(scene), enabled))
+    names = Counter(row[2].strip() for row in rows)
+    addresses = Counter((kind, token) for kind, token, *_ in rows)
+    taken = commands | set(names)
+    titles = {'ISOLATE': '物体' if chinese else 'Objects', 'FACE_BOOKMARK': '面' if chinese else 'Faces'}
+    result = []
+    for kind, token, name, library, editable, valid in rows:
+        enabled = valid and addresses[kind, token] == 1
+        key = name.strip()
+        label = name
+        if library is not None or key in commands or names[key] > 1:
+            label = titles[kind] + ' · ' + name
+            if library is not None:
+                source = library.name.replace('\\', '/').rsplit('/', 1)[-1]
+                label += (' · 链接库 ' if chinese else ' · Library ') + source
+            base = label
+            index = 1
+            while label.strip() in taken:
+                index += 1
+                label = f'{base} ({index})'
+            taken.add(label.strip())
+        result.append(BookmarkEntry(kind, token, name, label, editable and enabled and library is None, enabled))
+    return tuple(result)
+
+
 @lru_cache(maxsize=128)
 def _tags(raw):
     # Thousands of members in a production set typically carry identical tags.
@@ -69,7 +143,7 @@ def edit(data, scene, action, *, token='', name='', members=()):
     if (action == 'CREATE' and token) or (action != 'CREATE' and index is None):
         raise IsolationError('MISSING')
     if action in {'CREATE', 'RENAME'}:
-        others = ((tag, label.strip()) for tag, label, _ in rows if tag != token)
+        others = _names(scene, exclude=('ISOLATE', token), rows=rows)
         name = unique_name(others, name.strip() if isinstance(name, str) else name, error=IsolationError)
     changes = []
     if action == 'RENAME':
@@ -221,6 +295,27 @@ def session(context):
     area = context.area
     return (_generation, area.as_pointer() if hasattr(area, 'as_pointer') else id(area),
             pointer, getattr(view, 'axismeld_isolate_session', 0))
+
+
+@contextmanager
+def changing_faces(context):
+    """Keep the object's checks only for a successful face-only edit of this same local view."""
+    if not _checks or context.space_data.local_view is None:
+        yield
+        return
+    key = _panel(context)
+    previous = _checks.get(key)
+    if not previous or previous[0] != session(context):
+        yield
+        return
+    yield
+    if _checks.get(key) is not previous or context.space_data.local_view is None:
+        return
+    current = session(context)
+    # A new mask gets a fresh serial, but it must not cross a reset, area or localvd.
+    # _inspect still validates live Base membership and the directory at the next use.
+    if current[:-1] == previous[0][:-1] and _panel(context) == key:
+        _checks[key] = (current, *previous[1:])
 
 
 def _check_panel(context, key, origin):

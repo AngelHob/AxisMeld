@@ -39,6 +39,7 @@
 
 #include "DRW_render.hh"
 
+#include "draw_axismeld_isolate.hh"
 #include "draw_cache_extract.hh"
 #include "draw_cache_inline.hh"
 #include "draw_subdivision.hh"
@@ -678,7 +679,7 @@ gpu::Batch *DRW_mesh_batch_cache_get_all_verts(Mesh &mesh)
 {
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   cache.batch_requested |= MBC_ALL_VERTS;
-  return DRW_batch_request(&cache.batch.all_verts);
+  return axismeld_isolate_batch(mesh, DRW_batch_request(&cache.batch.all_verts), IsolateElements::Vertices);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_paint_overlay_verts(Mesh &mesh)
@@ -692,7 +693,7 @@ gpu::Batch *DRW_mesh_batch_cache_get_all_edges(Mesh &mesh)
 {
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   cache.batch_requested |= MBC_ALL_EDGES;
-  return DRW_batch_request(&cache.batch.all_edges);
+  return axismeld_isolate_batch(mesh, DRW_batch_request(&cache.batch.all_edges), IsolateElements::Edges);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_surface(Mesh &mesh)
@@ -700,7 +701,7 @@ gpu::Batch *DRW_mesh_batch_cache_get_surface(Mesh &mesh)
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   mesh_batch_cache_request_surface_batches(mesh, cache);
 
-  return cache.batch.surface;
+  return axismeld_isolate_batch(mesh, cache.batch.surface, IsolateElements::Triangles);
 }
 
 gpu::BottomLevelAS *DRW_mesh_batch_cache_get_surface_blas(Mesh &mesh)
@@ -725,14 +726,14 @@ gpu::Batch *DRW_mesh_batch_cache_get_loose_edges(Mesh &mesh)
     return nullptr;
   }
   cache.batch_requested |= MBC_LOOSE_EDGES;
-  return DRW_batch_request(&cache.batch.loose_edges);
+  return axismeld_isolate_batch(mesh, DRW_batch_request(&cache.batch.loose_edges), IsolateElements::Loose);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_surface_weights(Mesh &mesh)
 {
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   cache.batch_requested |= MBC_SURFACE_WEIGHTS;
-  return DRW_batch_request(&cache.batch.surface_weights);
+  return axismeld_isolate_batch(mesh, DRW_batch_request(&cache.batch.surface_weights), IsolateElements::Triangles);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_edge_detection(Mesh &mesh, bool *r_is_manifold)
@@ -751,14 +752,14 @@ gpu::Batch *DRW_mesh_batch_cache_get_wireframes_face(Mesh &mesh)
 {
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   cache.batch_requested |= (MBC_WIRE_EDGES);
-  return DRW_batch_request(&cache.batch.wire_edges);
+  return axismeld_isolate_batch(mesh, DRW_batch_request(&cache.batch.wire_edges), IsolateElements::Edges);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_edit_mesh_analysis(Mesh &mesh)
 {
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   cache.batch_requested |= MBC_EDIT_MESH_ANALYSIS;
-  return DRW_batch_request(&cache.batch.edit_mesh_analysis);
+  return axismeld_isolate_batch(mesh, DRW_batch_request(&cache.batch.edit_mesh_analysis), IsolateElements::Triangles);
 }
 
 void DRW_mesh_get_attributes(const Object &object,
@@ -779,7 +780,7 @@ Span<gpu::Batch *> DRW_mesh_batch_cache_get_surface_shaded(
   BLI_assert(materials.size() == cache.mat_len);
 
   mesh_batch_cache_request_surface_batches(mesh, cache);
-  return cache.surface_per_mat;
+  return axismeld_isolate_materials(mesh, cache.surface_per_mat);
 }
 
 Span<gpu::Batch *> DRW_mesh_batch_cache_get_surface_texpaint(Object &object, Mesh &mesh)
@@ -787,7 +788,7 @@ Span<gpu::Batch *> DRW_mesh_batch_cache_get_surface_texpaint(Object &object, Mes
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   texpaint_request_active_uv(cache, object, mesh);
   mesh_batch_cache_request_surface_batches(mesh, cache);
-  return cache.surface_per_mat;
+  return axismeld_isolate_materials(mesh, cache.surface_per_mat);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_surface_texpaint_single(Object &object, Mesh &mesh)
@@ -795,7 +796,7 @@ gpu::Batch *DRW_mesh_batch_cache_get_surface_texpaint_single(Object &object, Mes
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   texpaint_request_active_uv(cache, object, mesh);
   mesh_batch_cache_request_surface_batches(mesh, cache);
-  return cache.batch.surface;
+  return axismeld_isolate_batch(mesh, cache.batch.surface, IsolateElements::Triangles);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_surface_vertpaint(Object &object, Mesh &mesh)
@@ -808,7 +809,7 @@ gpu::Batch *DRW_mesh_batch_cache_get_surface_vertpaint(Object &object, Mesh &mes
   drw_attributes_merge(&cache.attr_needed, &attrs_needed);
 
   mesh_batch_cache_request_surface_batches(mesh, cache);
-  return cache.batch.surface;
+  return axismeld_isolate_batch(mesh, cache.batch.surface, IsolateElements::Triangles);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_surface_sculpt(Object &object, Mesh &mesh)
@@ -821,7 +822,7 @@ gpu::Batch *DRW_mesh_batch_cache_get_surface_sculpt(Object &object, Mesh &mesh)
   drw_attributes_merge(&cache.attr_needed, &attrs_needed);
 
   mesh_batch_cache_request_surface_batches(mesh, cache);
-  return cache.batch.surface;
+  return axismeld_isolate_batch(mesh, cache.batch.surface, IsolateElements::Triangles);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_sculpt_overlays(Mesh &mesh)
@@ -842,7 +843,7 @@ gpu::Batch *DRW_mesh_batch_cache_get_surface_viewer_attribute(Mesh &mesh)
   cache.batch_requested |= (MBC_VIEWER_ATTRIBUTE_OVERLAY);
   DRW_batch_request(&cache.batch.surface_viewer_attribute);
 
-  return cache.batch.surface_viewer_attribute;
+  return axismeld_isolate_batch(mesh, cache.batch.surface_viewer_attribute, IsolateElements::Triangles);
 }
 
 /** \} */
@@ -855,42 +856,42 @@ gpu::Batch *DRW_mesh_batch_cache_get_edit_triangles(Mesh &mesh)
 {
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   cache.batch_requested |= MBC_EDIT_TRIANGLES;
-  return DRW_batch_request(&cache.batch.edit_triangles);
+  return axismeld_isolate_batch(mesh, DRW_batch_request(&cache.batch.edit_triangles), IsolateElements::Triangles);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_edit_edges(Mesh &mesh)
 {
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   cache.batch_requested |= MBC_EDIT_EDGES;
-  return DRW_batch_request(&cache.batch.edit_edges);
+  return axismeld_isolate_batch(mesh, DRW_batch_request(&cache.batch.edit_edges), IsolateElements::Edges);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_edit_vertices(Mesh &mesh)
 {
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   cache.batch_requested |= MBC_EDIT_VERTICES;
-  return DRW_batch_request(&cache.batch.edit_vertices);
+  return axismeld_isolate_batch(mesh, DRW_batch_request(&cache.batch.edit_vertices), IsolateElements::Vertices);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_edit_vert_normals(Mesh &mesh)
 {
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   cache.batch_requested |= MBC_EDIT_VNOR;
-  return DRW_batch_request(&cache.batch.edit_vnor);
+  return axismeld_isolate_batch(mesh, DRW_batch_request(&cache.batch.edit_vnor), IsolateElements::Vertices);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_edit_loop_normals(Mesh &mesh)
 {
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   cache.batch_requested |= MBC_EDIT_LNOR;
-  return DRW_batch_request(&cache.batch.edit_lnor);
+  return axismeld_isolate_batch(mesh, DRW_batch_request(&cache.batch.edit_lnor), IsolateElements::Triangles);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_edit_facedots(Mesh &mesh)
 {
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   cache.batch_requested |= MBC_EDIT_FACEDOTS;
-  return DRW_batch_request(&cache.batch.edit_fdots);
+  return axismeld_isolate_batch(mesh, DRW_batch_request(&cache.batch.edit_fdots), IsolateElements::FaceDots);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_edit_skin_roots(Mesh &mesh)
@@ -910,28 +911,28 @@ gpu::Batch *DRW_mesh_batch_cache_get_triangles_with_select_id(Mesh &mesh)
 {
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   cache.batch_requested |= MBC_EDIT_SELECTION_FACES;
-  return DRW_batch_request(&cache.batch.edit_selection_faces);
+  return axismeld_isolate_batch(mesh, DRW_batch_request(&cache.batch.edit_selection_faces), IsolateElements::Triangles);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_facedots_with_select_id(Mesh &mesh)
 {
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   cache.batch_requested |= MBC_EDIT_SELECTION_FACEDOTS;
-  return DRW_batch_request(&cache.batch.edit_selection_fdots);
+  return axismeld_isolate_batch(mesh, DRW_batch_request(&cache.batch.edit_selection_fdots), IsolateElements::FaceDots);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_edges_with_select_id(Mesh &mesh)
 {
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   cache.batch_requested |= MBC_EDIT_SELECTION_EDGES;
-  return DRW_batch_request(&cache.batch.edit_selection_edges);
+  return axismeld_isolate_batch(mesh, DRW_batch_request(&cache.batch.edit_selection_edges), IsolateElements::Edges);
 }
 
 gpu::Batch *DRW_mesh_batch_cache_get_verts_with_select_id(Mesh &mesh)
 {
   MeshBatchCache &cache = *mesh_batch_cache_get(mesh);
   cache.batch_requested |= MBC_EDIT_SELECTION_VERTS;
-  return DRW_batch_request(&cache.batch.edit_selection_verts);
+  return axismeld_isolate_batch(mesh, DRW_batch_request(&cache.batch.edit_selection_verts), IsolateElements::Vertices);
 }
 
 /** \} */

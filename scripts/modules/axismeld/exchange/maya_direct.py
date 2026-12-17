@@ -282,7 +282,7 @@ class _Scene:
         return dict(vertices=[self._point(p, 0.01) for p in fn.getPoints()], faces=faces, uvs=uvs,
                     normals=normals, materials=names, material_indices=[max(0, idx) for idx in slots])
 
-    def read(self):
+    def read(self, *, face_bookmarks=False):
         c, om = self.c, self.om
         paths, nodes = self._objects()
         fps = om.MTime(1, om.MTime.kSeconds).asUnits(om.MTime.uiUnit())
@@ -319,7 +319,7 @@ class _Scene:
                 dynamic.append((node, position))
             objects.append(node)
         quick_data = {}
-        quick.read(self, nodes, quick_data)
+        quick.read(self, nodes, quick_data, face_bookmarks=face_bookmarks)
         linked = self._read_instances(nodes, objects)
         if linked:
             quick_data['meshInstances'] = linked
@@ -818,9 +818,9 @@ class _Scene:
             if len(pending) == len(todo):
                 raise ValueError('Missing parent or cyclic hierarchy')
             pending = todo
-        if rows or 'quickSets' in data or 'isolateSets' in data:
+        if rows or quick.has_groups(data):
             nodes = {uid: (path, kind, self._kind(path)[1]) for uid, (path, kind) in records.items()}
-            if 'quickSets' in data or 'isolateSets' in data:
+            if quick.has_groups(data):
                 self.quick_checks = quick.write(self, nodes, data, patch=False)
             if rows:
                 self._check_created(nodes, records, rows, by_id)
@@ -878,7 +878,7 @@ class _Scene:
             raise ValueError('Maya patch cannot change mesh sharing')
         self.instance_checks = self._instances(nodes)
         pending = data['nodes']
-        changed = pending or data.get('quickSets') or data.get('isolateSets')
+        changed = pending or data.get('quickSets') or data.get('isolateSets') or data.get('faceBookmarks')
         if not changed or len({row['id'] for row in pending}) != len(pending):
             raise ValueError('Empty or duplicate Maya patch')
         leaders = self._shared_edits(data, nodes)
@@ -929,7 +929,7 @@ class _Scene:
                 self._attributes(shape, node, True)
             if 'name' in changes:
                 renames.append((path, node['name']))
-        if 'quickSets' in data or 'isolateSets' in data:
+        if quick.has_groups(data):
             c.currentTime(math.floor(c.playbackOptions(query=True, minTime=True)))
             self.quick_checks = quick.write(self, nodes, data, patch=True)
         for path, name in sorted(renames, key=lambda pair: pair[0].count('|'), reverse=True):
@@ -1132,7 +1132,10 @@ def run(job):
             stamp = native_references.collect('MAYA', _reference_entries(cmds, om)) if source else None
             stamp_fields = {'referenceStamp': stamp} if stamp else {}
             if mode == 'READ':
-                obj = scene.read()
+                version = job.get('faceBookmarksVersion', 0)
+                if type(version) is not int or version not in (0, 1):
+                    raise ValueError('Unsupported face bookmark version')
+                obj = scene.read(face_bookmarks=version == 1)
                 obj.update(stamp_fields)
                 with payload.open('x', encoding='utf-8') as stream:
                     json.dump(obj, stream, allow_nan=False, ensure_ascii=False, separators=(',', ':'))
@@ -1144,7 +1147,9 @@ def run(job):
                     fps = om.MTime(1, om.MTime.kSeconds).asUnits(om.MTime.uiUnit())
                     if not math.isclose(data['fps'], fps, rel_tol=1e-6):
                         raise ValueError('Animated edits require matching frame rates / 动画回写要求原始帧率')
+                bookmarks = quick.component_bookmarks(scene, stage='SOURCE')
                 scene.patch(data)
+                bookmarks = quick.staged_component_bookmarks(scene, bookmarks, scene.quick_checks)
             else:
                 scene.create(data)
             _, nodes = scene._objects()
@@ -1171,6 +1176,8 @@ def run(job):
                 if scene.quick_checks:
                     cmds.currentTime(math.floor(cmds.playbackOptions(query=True, minTime=True)))
                     quick.verify(scene, nodes, scene.quick_checks)
+                if mode == 'PATCH':
+                    quick.verify_component_bookmarks(scene, bookmarks)
                 cmds.file(new=True, force=True, executeScriptNodes=False)
                 if os.path.lexists(target):
                     raise FileExistsError('Destination exists')

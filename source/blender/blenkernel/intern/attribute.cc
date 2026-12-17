@@ -724,6 +724,24 @@ std::optional<StringRefNull> BKE_attributes_active_name_get(AttributeOwner &owne
   return storage.at_index(active_index).name();
 }
 
+int BKE_mesh_active_attribute_storage_index(Mesh &mesh)
+{
+  const int index = mesh.attributes_active_index;
+  if (index < 0 || !BKE_editmesh_bmesh_get(&mesh)) {
+    return index;
+  }
+
+  /* A MemFile can keep older Mesh geometry alongside a newer edit-mode snapshot.
+   * Only the name identifies the same attribute in both storage orders. */
+  AttributeOwner owner = AttributeOwner::from_id(&mesh.id);
+  const std::optional<StringRef> name = BKE_attribute_from_index(
+      owner, index, ATTR_DOMAIN_MASK_ALL, CD_MASK_PROP_ALL);
+  if (!name || !bke::allow_procedural_attribute_access(*name)) {
+    return -1;
+  }
+  return mesh.attribute_storage.wrap().index_of(*name);
+}
+
 void BKE_attributes_active_set(AttributeOwner &owner, const StringRef name)
 {
   BLI_assert(bke::allow_procedural_attribute_access(name));

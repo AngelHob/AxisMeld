@@ -42,6 +42,15 @@ enum BMWDelimitFlag {
 };
 ENUM_OPERATORS(BMWDelimitFlag)
 
+/** Optional borrowed predicates for edge loops, boundary loops, face loops and edge rings.
+ * Install after BMW_init and before BMW_begin. Both predicates must be provided.
+ * The caller owns the data and must keep it stable until BMW_end. */
+struct BMWalkFilter {
+  const void *data;
+  bool (*edge)(const void *data, const BMEdge *edge);
+  bool (*face)(const void *data, const BMFace *face);
+};
+
 /*Walkers*/
 struct BMWalker {
   char begin_htype; /* only for validating input */
@@ -72,6 +81,7 @@ struct BMWalker {
   Set<const void *> *visit_set;
   Set<const void *> *visit_set_alt;
   int depth;
+  const BMWalkFilter *loop_filter;
 };
 
 /* define to make BMW_init more clear */

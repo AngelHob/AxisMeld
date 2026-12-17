@@ -534,7 +534,7 @@ def fbx_data_element_custom_properties(props, bid):
     # A user can legally have a string with the same name as a private set field.
     if isinstance(bid, bpy.types.Object):
         private = {"axismeld_quick_manifest", "axismeld_component_sets", "axismeld_quick_members",
-                   "axismeld_isolate_tags"}
+                   "axismeld_isolate_tags", "axismeld_face_bookmarks"}
     elif isinstance(bid, bpy.types.Mesh):
         private = {"axismeld_merge_proof"}
     else:

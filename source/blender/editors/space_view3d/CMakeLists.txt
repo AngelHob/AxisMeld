@@ -19,6 +19,7 @@ set(INC_SYS
 set(SRC
   drawobject.cc
   space_view3d.cc
+  view3d_axismeld_components.cc
   view3d_axismeld_hotbox.cc
   view3d_axismeld_hotbox_draw.cc
   view3d_axismeld_hotbox_icons.cc

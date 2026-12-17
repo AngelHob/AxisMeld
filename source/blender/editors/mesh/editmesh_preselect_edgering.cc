@@ -11,13 +11,16 @@
 #include "DNA_userdef_types.h"
 
 #include "BLI_math_vector_c.hh"
+#include "BLI_set.hh"
 #include "BLI_stack_c.hh"
 
 #include "GPU_immediate.hh"
 #include "GPU_matrix.hh"
 #include "GPU_state.hh"
 
+#include "ED_axismeld_isolate.hh"
 #include "ED_mesh.hh"
+#include "ED_mesh_loopcut_isolate.hh"
 
 #include "UI_resources.hh"
 
@@ -343,6 +346,102 @@ static void view3d_preselect_mesh_edgering_update_edges_from_edge(
   psel->edges = edges;
   psel->edges_len = tot;
 }
+
+namespace ed::mesh::isolate::loopcut {
+
+Result gather(BMesh *bm, BMEdge *seed, const Mask &mask, Ring &ring)
+{
+  if (!seed || bm->totedge != mask.edges.size() || bm->totface != mask.faces.size()) {
+    return Result::Invalid;
+  }
+  BM_mesh_elem_index_ensure(bm, BM_EDGE | BM_FACE);
+  const BMWalkFilter filter = walk_filter(&mask);
+  if (!filter.edge(&mask, seed)) {
+    return Result::Invalid;
+  }
+
+  BMWalker walker;
+  BMW_init(&walker,
+           bm,
+           BMW_EDGERING,
+           BMW_MASK_NOP,
+           BMW_MASK_NOP,
+           BMW_MASK_NOP,
+           BMW_FLAG_TEST_HIDDEN,
+           BMW_NIL_LAY,
+           BMW_DELIMIT_EDGE_RING_NGONS);
+  walker.loop_filter = &filter;
+  Set<BMEdge *> members;
+  for (BMEdge *e = static_cast<BMEdge *>(BMW_begin(&walker, seed)); e;
+       e = static_cast<BMEdge *>(BMW_step(&walker)))
+  {
+    if (members.add(e)) {
+      ring.edges.append(e);
+    }
+  }
+  BMW_end(&walker);
+  if (!members.contains(seed)) {
+    return Result::Invalid;
+  }
+
+  /* A single excluded face can touch both ends of the ring. Keep its boundary
+   * conforming without letting subdivision connect those ends through it. */
+  Set<BMFace *> exterior;
+  for (BMEdge *e : ring.edges) {
+    BMIter iter;
+    BMLoop *l;
+    BM_ITER_ELEM (l, &iter, e, BM_LOOPS_OF_EDGE) {
+      if (!filter.face(&mask, l->f)) {
+        if (exterior.add(l->f)) {
+          ring.boundary_only_faces.append(l->f);
+        }
+        continue;
+      }
+      if (l->f->len == 4) {
+        BMEdge *opposite = l->next->next->e;
+        if (BM_elem_index_get(e) < BM_elem_index_get(opposite) && members.contains(opposite)) {
+          ring.pairs.append(l);
+        }
+      }
+    }
+  }
+  return Result::Ready;
+}
+
+Result preview(EditMesh_PreSelEdgeRing *psel,
+               BMesh *bm,
+               BMEdge *seed,
+               const Mask &mask,
+               const int cuts)
+{
+  EDBM_preselect_edgering_clear(psel);
+  Ring ring;
+  const Result result = gather(bm, seed, mask, ring);
+  if (result != Result::Ready || cuts <= 0) {
+    return result;
+  }
+  if (ring.edges.size() == 1) {
+    view3d_preselect_mesh_edgering_update_verts_from_edge(psel, bm, seed, cuts, {});
+    return result;
+  }
+  /* Interpolate directly in each admitted quad. Never infer closure from arbitrary
+   * shared faces at the ends of the walk. Only original BMesh coordinates are supported. */
+  if (ring.pairs.size() > INT_MAX / 2 / cuts) {
+    return Result::Invalid;
+  }
+  psel->edges = MEM_new_array_uninitialized<float[2][3]>(ring.pairs.size() * cuts, __func__);
+  for (const BMLoop *l : ring.pairs) {
+    for (int i = 0; i < cuts; i++) {
+      const float fac = float(i + 1) / (float(cuts) + 1);
+      auto &line = psel->edges[psel->edges_len++];
+      interp_v3_v3v3(line[0], l->v->co, l->next->v->co, fac);
+      interp_v3_v3v3(line[1], l->prev->v->co, l->next->next->v->co, fac);
+    }
+  }
+  return result;
+}
+
+}  // namespace ed::mesh::isolate::loopcut
 
 void EDBM_preselect_edgering_update_from_edge(EditMesh_PreSelEdgeRing *psel,
                                               BMesh *bm,

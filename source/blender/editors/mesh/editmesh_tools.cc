@@ -94,6 +94,7 @@
 #  include "ED_axismeld_sets.hh"
 #endif
 
+#include "editmesh_axismeld_partition.hh"
 #include "mesh_intern.hh" /* own include */
 
 #include "bmesh_tools.hh"
@@ -2326,7 +2327,10 @@ struct AxisMeldDuplicate {
     const auto &directory = ed::mesh::set_data::directory;
     /* Another user of this mesh may own the only directory. Python checks
      * whether all required owners can actually participate in this edit. */
-    if (object.data->us <= 1 && !directory.matches(directory.get(object.id))) {
+    const auto &bookmarks = ed::mesh::set_data::face_bookmarks;
+    if (object.data->us <= 1 && !directory.matches(directory.get(object.id)) &&
+        !bookmarks.matches(bookmarks.get(object.id)))
+    {
       return true;
     }
     /* The ID is borrowed only for these synchronous calls. Never increment users
@@ -2380,8 +2384,10 @@ struct AxisMeldDuplicate {
 
   bool apply(Object &object, const IDProperty &updates, const bool restore) const
   {
+    /* A sparse plan and its rollback guard cover only AMCS1. Never write or roll back a
+     * suffix if a second directory may reference it, including after a Python callback. */
     if (!BLI_thread_is_main() || object.type != OB_MESH || !object.data || object.data->us != 1 ||
-        object.mode != OB_MODE_EDIT)
+        object.mode != OB_MODE_EDIT || ed::mesh::set_data::face_bookmarks.get(object.id))
     {
       return false;
     }
@@ -4645,8 +4651,12 @@ enum {
 };
 
 /** TODO: Use #mesh_separate_arrays since it's more efficient. */
-static Base *mesh_separate_tagged(
-    Main *bmain, Scene *scene, ViewLayer *view_layer, Base *base_old, BMesh *bm_old)
+static Base *mesh_separate_tagged(Main *bmain,
+                                  Scene *scene,
+                                  ViewLayer *view_layer,
+                                  Base *base_old,
+                                  BMesh *bm_old,
+                                  ed::mesh::set_data::Partition &partition)
 {
   Object *obedit = base_old->object;
   BMeshCreateParams create_params{};
@@ -4679,11 +4689,7 @@ static Base *mesh_separate_tagged(
 
   ed::object::base_select(base_new, ed::object::BA_SELECT);
 
-  BMO_op_callf(bm_old,
-               (BMO_FLAG_DEFAULTS & ~BMO_FLAG_RESPECT_HIDE),
-               "duplicate geom=%hvef dest=%p",
-               BM_ELEM_TAG,
-               bm_new);
+  partition.copy_tagged(bm_old, bm_new, base_new->object);
   BMO_op_callf(bm_old,
                (BMO_FLAG_DEFAULTS & ~BMO_FLAG_RESPECT_HIDE),
                "delete geom=%hvef context=%i",
@@ -4721,7 +4727,8 @@ static Base *mesh_separate_arrays(Main *bmain,
                                   BMEdge **edges,
                                   uint edges_len,
                                   BMFace **faces,
-                                  uint faces_len)
+                                  uint faces_len,
+                                  ed::mesh::set_data::Partition &partition)
 {
   BMAllocTemplate bm_new_allocsize{};
   bm_new_allocsize.totvert = verts_len;
@@ -4761,6 +4768,8 @@ static Base *mesh_separate_arrays(Main *bmain,
   ed::object::base_select(base_new, ed::object::BA_SELECT);
 
   BM_mesh_copy_arrays(bm_old, bm_new, verts, verts_len, edges, edges_len, faces, faces_len);
+  partition.copied_arrays(
+      base_new->object, {verts, verts_len}, {edges, edges_len}, {faces, faces_len});
 
   if (use_custom_normals) {
     BM_custom_loop_normals_from_vector_layer(bm_new, false);
@@ -4778,8 +4787,12 @@ static Base *mesh_separate_arrays(Main *bmain,
   return base_new;
 }
 
-static bool mesh_separate_selected(
-    Main *bmain, Scene *scene, ViewLayer *view_layer, Base *base_old, BMesh *bm_old)
+static bool mesh_separate_selected(Main *bmain,
+                                   Scene *scene,
+                                   ViewLayer *view_layer,
+                                   Base *base_old,
+                                   BMesh *bm_old,
+                                   ed::mesh::set_data::Partition &partition)
 {
   BM_custom_loop_normals_to_vector_layer(bm_old);
 
@@ -4790,7 +4803,7 @@ static bool mesh_separate_selected(
   BM_mesh_elem_hflag_enable_test(
       bm_old, BM_FACE | BM_EDGE | BM_VERT, BM_ELEM_TAG, true, false, BM_ELEM_SELECT);
 
-  Base *base_new = mesh_separate_tagged(bmain, scene, view_layer, base_old, bm_old);
+  Base *base_new = mesh_separate_tagged(bmain, scene, view_layer, base_old, bm_old, partition);
 
   BM_custom_loop_normals_from_vector_layer(bm_old, false);
 
@@ -4851,8 +4864,12 @@ static void mesh_separate_material_assign_mat_nr(Main *bmain, Object *ob, const 
   }
 }
 
-static bool mesh_separate_material(
-    Main *bmain, Scene *scene, ViewLayer *view_layer, Base *base_old, BMesh *bm_old)
+static bool mesh_separate_material(Main *bmain,
+                                   Scene *scene,
+                                   ViewLayer *view_layer,
+                                   Base *base_old,
+                                   BMesh *bm_old,
+                                   ed::mesh::set_data::Partition &partition)
 {
   BMFace *f_cmp, *f;
   BMIter iter;
@@ -4895,7 +4912,7 @@ static bool mesh_separate_material(
     }
 
     /* Move selection into a separate object */
-    base_new = mesh_separate_tagged(bmain, scene, view_layer, base_old, bm_old);
+    base_new = mesh_separate_tagged(bmain, scene, view_layer, base_old, bm_old, partition);
     if (base_new) {
       mesh_separate_material_assign_mat_nr(bmain, base_new->object, mat_nr);
     }
@@ -4908,8 +4925,12 @@ static bool mesh_separate_material(
   return result;
 }
 
-static bool mesh_separate_loose(
-    Main *bmain, Scene *scene, ViewLayer *view_layer, Base *base_old, BMesh *bm_old)
+static bool mesh_separate_loose(Main *bmain,
+                                Scene *scene,
+                                ViewLayer *view_layer,
+                                Base *base_old,
+                                BMesh *bm_old,
+                                ed::mesh::set_data::Partition &partition)
 {
   /* Without this, we duplicate the object mode mesh for each loose part.
    * This can get very slow especially for large meshes with many parts
@@ -4949,7 +4970,8 @@ static bool mesh_separate_loose(
                                           edge_groups.data() + group_ofs[1],
                                           groups[i][1],
                                           face_groups.data() + group_ofs[2],
-                                          groups[i][2]);
+                                          groups[i][2],
+                                          partition);
     result |= (base_new != nullptr);
 
     group_ofs[0] += groups[i][0];
@@ -4996,17 +5018,18 @@ static wmOperatorStatus edbm_separate_exec(bContext *C, wmOperator *op)
         }
       }
 
+      ed::mesh::set_data::Partition partition(C, base->object, bm);
       /* editmode separate */
       bool changed = false;
       switch (type) {
         case MESH_SEPARATE_SELECTED:
-          changed = mesh_separate_selected(bmain, scene, view_layer, base, bm);
+          changed = mesh_separate_selected(bmain, scene, view_layer, base, bm, partition);
           break;
         case MESH_SEPARATE_MATERIAL:
-          changed = mesh_separate_material(bmain, scene, view_layer, base, bm);
+          changed = mesh_separate_material(bmain, scene, view_layer, base, bm, partition);
           break;
         case MESH_SEPARATE_LOOSE:
-          changed = mesh_separate_loose(bmain, scene, view_layer, base, bm);
+          changed = mesh_separate_loose(bmain, scene, view_layer, base, bm, partition);
           break;
         default:
           BLI_assert(0);
@@ -5019,6 +5042,7 @@ static wmOperatorStatus edbm_separate_exec(bContext *C, wmOperator *op)
         params.calc_normals = false;
         params.is_destructive = true;
         EDBM_update(id_cast<Mesh *>(base->object->data), &params);
+        partition.finish(C, bm, op->reports);
       }
       changed_multi |= changed;
     }
@@ -5048,14 +5072,15 @@ static wmOperatorStatus edbm_separate_exec(bContext *C, wmOperator *op)
       from_mesh_params.calc_face_normal = true;
       from_mesh_params.calc_vert_normal = true;
       BM_mesh_bm_from_me(bm_old, mesh, &from_mesh_params);
+      ed::mesh::set_data::Partition partition(C, ob, bm_old);
 
       bool changed = false;
       switch (type) {
         case MESH_SEPARATE_MATERIAL:
-          changed = mesh_separate_material(bmain, scene, view_layer, base_iter, bm_old);
+          changed = mesh_separate_material(bmain, scene, view_layer, base_iter, bm_old, partition);
           break;
         case MESH_SEPARATE_LOOSE:
-          changed = mesh_separate_loose(bmain, scene, view_layer, base_iter, bm_old);
+          changed = mesh_separate_loose(bmain, scene, view_layer, base_iter, bm_old, partition);
           break;
         default:
           BLI_assert(0);
@@ -5069,6 +5094,7 @@ static wmOperatorStatus edbm_separate_exec(bContext *C, wmOperator *op)
         BKE_sculptsession_free_pbvh(*ob);
         DEG_id_tag_update(&mesh->id, ID_RECALC_GEOMETRY_ALL_MODES);
         WM_event_add_notifier(C, NC_GEOM | ND_DATA, mesh);
+        partition.finish(C, bm_old, op->reports);
       }
 
       BM_mesh_free(bm_old);

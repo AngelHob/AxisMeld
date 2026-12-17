@@ -38,6 +38,7 @@
 
 #include "BKE_anim_visualization.h"
 #include "BKE_armature.hh"
+#include "BKE_attribute.h"
 #include "BKE_collection.hh"
 #include "BKE_constraint.h"
 #include "BKE_context.hh"
@@ -656,8 +657,11 @@ static bool editmode_load_free_ex(Main *bmain,
     }
 
     if (free_data) {
+      /* Undo can reuse an existing Mesh after discarding the edit data without a flush. */
+      const int active_index = BKE_mesh_active_attribute_storage_index(*mesh);
       EDBM_mesh_free_data(mesh->runtime->edit_mesh.get());
       mesh->runtime->edit_mesh.reset();
+      mesh->attributes_active_index = active_index;
     }
     /* will be recalculated as needed. */
     {
