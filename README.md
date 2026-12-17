@@ -16,9 +16,11 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 当前开发在 `axismeld/phase-2a`。请从该分支新建自己的工作分支，提交合并请求时也选择它作为目标。**当前页面位于默认分支 `axismeld/integration`，这里的代码早于 Controls。请从上方链接进入开发分支。** 普通 Python 3.11+ 即可在开发分支根目录运行 `python -B tools/axismeld/quickcheck.py`，先检查菜单分发、模块注册、工具架、场景交换边界、键位及测试目录。拉取和编译步骤见[开发者指南](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/CONTRIBUTING.md)。
 
-## Studio · Windows x64 生产试用
+## Max2 · Windows x64 生产试用
 
-[安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.17-studio-preview/AxisMeld-2026.12.17-Studio-Setup.exe) · [便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.17-studio-preview/AxisMeld-2026.12.17-studio-preview-windows-x64.zip) · [发布页与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-studio-preview) · [对应源码](https://github.com/AngelHob/AxisMeld/commit/4b59bbc1b1fd0e620770ec3b10ee537b99320d4a) · [验收记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-17-studio-acceptance.md)
+[安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.17-max2-preview/AxisMeld-2026.12.17-Max2-Setup.exe) · [便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.17-max2-preview/AxisMeld-2026.12.17-max2-preview-windows-x64.zip) · [发布页与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-max2-preview) · [对应源码](https://github.com/AngelHob/AxisMeld/commit/9fbdafa344f314bfb2f4f0de06edf144685835ef) · [验收记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-17-max-exchange.md)
+
+**3ds Max 场景**　在对象模式下，进入“文件 → 导入”或“文件 → 导出全部”，选择“3ds Max 场景 (.max)”。支持仅选中对象。使用本机授权的独立 Max 进程，首次测试请保留原件。已实测 2026.3 的缓入缓出动画、静态选择及 170 个网格。动画按场景帧率采样。经 FBX 中转，复杂绑定、修改器和插件材质可能丢失。
 
 **安装与升级**　基于 Blender 5.4 Alpha，未签名。请先核对校验值，用工程副本试用。安装器默认使用 `%LOCALAPPDATA%\AxisMeld`，记住自选路径。升级前关闭程序。旧版可手工选择原目录。Windows 应用列表可卸载，保留个人文件。便携版解压到空目录运行 `AxisMeld.exe`。[安装说明](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/development/2026-12-17-windows-upgrade.md) · [此前长测中断记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-endurance-risk.md)
 
@@ -28,15 +30,19 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 - **制作流程**　含剪辑工作区恢复、分量关键帧、分数帧率交换和特殊路径贴图修复。可从[自制示例](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a/tools/axismeld/examples/tide07)生成工程并独立验证。
 
 <details>
-<summary>Studio 下载和解包后的 SHA-256</summary>
+<summary>Max2 下载和解包后的 SHA-256</summary>
 
-- `AxisMeld-2026.12.17-Studio-Setup.exe`　`82191a7b0195a92e997ed819f7147a16fdc44cf25da9e4eba05e67b23adf2b74`
-- `AxisMeld-2026.12.17-studio-preview-windows-x64.zip`　`67ed0a339d03d89f84f8c1b306cfacebd66077a1838e61b7ffcf3b6f2b077203`
+- `AxisMeld-2026.12.17-Max2-Setup.exe`　`864834b211aad3cc49eb375fdd9a28975955c3fe141ea7a788fc91a7b96e6e88`
+- `AxisMeld-2026.12.17-max2-preview-windows-x64.zip`　`e8c24fe20a3b2133dd5061e0d6717c5f41e76eca4fd6878a0df30f41136335ec`
 - `AxisMeld.exe`　`ef1ba69278dae153d2c5de08c5a5500a3ace8212a58284a9bbb51b3e8db1be46`
 
 </details>
 
-### 上一版 · Endurance
+### 上一版 · Studio
+
+[安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.17-studio-preview/AxisMeld-2026.12.17-Studio-Setup.exe) · [便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.17-studio-preview/AxisMeld-2026.12.17-studio-preview-windows-x64.zip) · [发布页与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-studio-preview) · [对应源码](https://github.com/AngelHob/AxisMeld/commit/4b59bbc1b1fd0e620770ec3b10ee537b99320d4a) · [验收记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-17-studio-acceptance.md)
+
+### Endurance
 
 **试用提醒**　一次并行图形测试期间 Windows 超时重启，原因尚未确定。随后两次独立的一小时复测通过。请先用完整的工程副本验证。[长测中断与复验边界](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-16-endurance-risk.md)
 
@@ -137,7 +143,7 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 - **窗口与工具架**　拖动页签或整组，支持边缘停靠、浮窗和回并。每个页签保留自己的视角。工具架可中键拖入、右键移除、插入分隔线，齿轮按页恢复最后一次移除。
 - **视图与操作**　上排菜单、下排按钮。方向、轴心、吸附和衰减使用原生控件，保留当前名称和下拉菜单。模式菜单和编辑器在“面板”中，常用界面开关在左上角菜单。Ctrl+1 在当前视图独立显示物体，编辑模式暂不能单独隔离选中的面。
 - **工具切换**　已落段的多切割可按 Q 确认并切回选择，Esc 取消预览。拖动操纵器时先松鼠标。3D 视窗轻按空格切四视图，长按打开热盒，F2～F6 切换菜单集。
-- **场景交换**　有本机授权 Maya 和 FBX 插件时可导入、导出 .ma 和 .mb。仅导入可信文件，复杂节点和材质可能无法完整往返。3ds Max 暂缓。
+- **场景交换**　本机授权 Maya 用于 .ma 和 .mb，授权 3ds Max 用于 .max，均需要相应的 FBX 插件。仅导入可信文件，复杂节点和材质可能无法完整往返。
 
 [工作交接](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/HANDOFF.md) · [构建与交付](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/BUILD_AND_DELIVERY.md) · [已知问题](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/CURRENT_ISSUES.md) · [修改日志](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/CHANGELOG.md) · [公开测试页](https://angelhob.github.io/AxisMeld/)
 
