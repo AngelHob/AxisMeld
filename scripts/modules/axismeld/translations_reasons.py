@@ -7,6 +7,34 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+ 'Show the camera name inside its view. This edits camera data shared by its users.':
+     '在摄影机视图内显示名称。修改摄影机数据，使用同一份数据的摄影机一起生效。',
+ 'Global preference for the current frame and active object name. Requires text overlays.':
+     '修改全局首选项，同时显示当前帧和活动物体名称。需要启用文本叠加。',
+ 'Show evaluation, synchronization and total times in this viewport.':
+     '在当前视图显示求值、同步和总耗时。',
+ 'Global preference for measured playback FPS on the current frame line. Visible during playback.':
+     '修改全局首选项。在播放时将实际帧率显示在当前帧一行。',
+ 'Toggle general text in this viewport, including object details, frame and view information.':
+     '切换当前视图的常规文本，包括物体信息、帧号和视图信息。',
+ 'Toggle the world axes in this viewport. Restore its previous axis combination when available.':
+     '切换当前视图的世界坐标轴。重新打开时优先恢复此视图上次的轴组合。',
+ 'Show Blender statistics in this viewport, including selected and total mesh counts.':
+     '显示当前视图的 Blender 统计，包括网格选中数量和总数。',
+ 'Global preference for simple viewport axes. Replaces interactive navigation when enabled.':
+     '修改全局首选项。启用简易视图轴时会关闭交互式导航器。',
+ 'Global preference for the Blender navigation gizmo. Replaces simple axes when enabled.':
+     '修改全局首选项。启用 Blender 交互式导航器时会关闭简易视图轴。',
+ 'Allow the Adjust Last Operation panel in this viewport after supported operations.':
+     '允许在当前视图完成支持的操作后显示“调整上一步操作”面板。',
+ 'An active camera is required': '需要活动摄影机',
+ 'This HUD setting requires a supported 3D viewport': '此项抬头显示需要可用的 3D 视图',
+ 'Enable gizmos and navigation in this viewport first': '请先启用此视图的 gizmo 和导航控件',
+ 'Enable overlays in this viewport first': '请先启用此视图的叠加显示',
+ 'Enable general text in this viewport first': '请先启用此视图的文本叠加',
+ 'Enable Current Frame + Object first': '请先启用“当前帧和物体名”',
+ 'Camera data is read-only': '摄影机数据为只读',
+ 'Run an adjustable operation in this viewport first': '请先在此视图执行可调整参数的操作',
  'Changes only the objects in this viewport’s Local View. Keeps selection and empty isolation.':
      '只更改当前视口的隔离成员。保留选择，移除最后一个对象后仍处于隔离状态。',
  'Changes visibility in this viewport only. All and None affect object types only.':

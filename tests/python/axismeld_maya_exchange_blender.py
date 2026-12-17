@@ -22,7 +22,8 @@ view.language='zh_HANS'
 view.use_translate_interface=True
 print('LABEL',bpy.app.translations.pgettext_iface('Export Maya Scene',bpy.app.translations.contexts.operator_default))
 def call(op,path,expect="FINISHED",**kw):
-    result=op("EXEC_DEFAULT",filepath=str(path),**kw)
+    # Exercise the original intermediate-file route even when direct transfer is the default.
+    result=op("EXEC_DEFAULT",filepath=str(path),transfer='FBX',**kw)
     print("RESULT",path.name,result,kw,flush=True)
     assert result=={expect},(result,expect)
 def new():

@@ -34,12 +34,19 @@ PANEL_ROWS = {
     'viewport_all': 'all',
     'viewport_none': 'none',
 }
+HUD_ROWS = ('camera_names', 'current_frame', 'evaluation', 'frame_rate', 'object_details',
+            'origin_axis', 'poly_count', 'view_axis', 'viewcube', 'in_view_editors')
 
 
 class MenubarIsolationTests(unittest.TestCase):
     def _restore_legacy_isolate_rows(self, tree):
         # Recreate only the verified earlier positions and disabled bodies.
         nodes = {node['id']: node for node in walk(tree)}
+        for name in HUD_ROWS:
+            row = nodes['maya.common.display.heads_up_display.' + name]
+            self.assertEqual((row['command'], row['enabled'], row['kind'], row['indicator']),
+                             ('display.hud_' + name, True, 'command', 'checkbox'))
+            row.update(kind='disabled', enabled=False, command='', reason='Maya command adapter not implemented')
         native = nodes['internal.blender.display.section.cae567d51593732b']['children']
         self.assertEqual([n['command'] for n in native], ['display.isolate_remove'])
         view = nodes['maya.pane.show.isolate_select']['children'][0]
@@ -125,6 +132,7 @@ class MenubarIsolationTests(unittest.TestCase):
         self.assertTrue(sets.isdisjoint(node.get('command') for node in walk(before)))
         added_commands.update(sets)
         added_commands.update('display.' + key for key in PANEL_ROWS)
+        added_commands.update('display.hud_' + name for name in HUD_ROWS)
         command_ids = set(COMMANDS)
         self.assertTrue(added_commands <= command_ids)
         for _ in range(2):

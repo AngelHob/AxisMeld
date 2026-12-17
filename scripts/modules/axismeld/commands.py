@@ -9,6 +9,7 @@ from .creation_hotbox import CREATE_HOTBOX, PRIMITIVES
 from .context_modeling_hotbox import MODEL_HOTBOX
 from .object_modeling_hotbox import OBJECT_TOOLS, OBJECT_ACTION_COMMANDS
 from .modeling_registry import SPECS as MODELING_SPECS
+from .viewport_hud import COMMANDS as HUD_COMMANDS
 
 PRESET_NAME = 'AxisMeld_Maya_2026'
 _MENU_SET_KEYS = {'MODELING': 'F2', 'RIGGING': 'F3', 'ANIMATION': 'F4', 'FX': 'F5', 'RENDERING': 'F6'}
@@ -32,6 +33,7 @@ class Command:
 
 
 COMMANDS = MappingProxyType({command.id: command for command in (
+    *(Command(key, label, difference=reason) for key, (_, label, reason) in HUD_COMMANDS.items()),
     Command('file.open', 'Open Scene',
             difference='Open Blender native file selection; no file is loaded before explicit confirmation.'),
     Command('file.save_as', 'Save Scene As',

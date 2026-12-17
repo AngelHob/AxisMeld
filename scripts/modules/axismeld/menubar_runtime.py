@@ -6,6 +6,7 @@ Native File/Window/Render draw entries deliberately do not use this module.
 """
 from dataclasses import dataclass, replace
 import json
+from . import viewport_hud
 
 # Exact non-SPECS CORE_BINDINGS used by the reviewed Maya menu catalog.
 # Do not replace this with all commands.COMMANDS: hotbox triggers and other
@@ -135,6 +136,8 @@ def _from_token(context, token, needs_viewport):
 
 def _backend(kind, key):
     if kind == 'command':
+        if key in viewport_hud.COMMANDS:
+            return viewport_hud
         if key in CORE_COMMANDS:
             from . import adapter
             return adapter

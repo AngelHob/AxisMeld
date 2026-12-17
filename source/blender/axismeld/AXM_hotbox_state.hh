@@ -32,6 +32,32 @@ struct SidebarTarget {
   bool operator==(const SidebarTarget &) const = default;
 };
 
+/* Apply the workspace default once per visible toolbox, never on every redraw.
+ * An explicit toolbar toggle takes precedence until the toolbox goes away. */
+class ViewToolbarState {
+ private:
+  enum class State { Inactive, AutoHidden, Manual };
+  State state_ = State::Inactive;
+
+ public:
+  constexpr bool visible(const bool toolbox, const bool toolbar)
+  {
+    if (!toolbox) {
+      const bool restore = state_ == State::AutoHidden;
+      state_ = State::Inactive;
+      return restore || toolbar;
+    }
+    if (state_ == State::Inactive) {
+      state_ = toolbar ? State::AutoHidden : State::Manual;
+      return false;
+    }
+    if (toolbar) {
+      state_ = State::Manual;
+    }
+    return toolbar;
+  }
+};
+
 /* The return target belongs to one View3D. Keep no panel or region pointers. */
 class ToolSidebarState {
  private:

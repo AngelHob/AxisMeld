@@ -269,6 +269,20 @@ void uiTemplateInputStatus(Layout *layout, bContext *C)
   wmWindow *win = CTX_wm_window(C);
   WorkSpace *workspace = CTX_wm_workspace(C);
 
+  /* A view-local measurement precedes the usual modal shortcuts. Look only in this
+   * window, including when the cursor leaves the originating view during a drag. */
+  for (ScrArea &view : CTX_wm_screen(C)->areabase) {
+    if (view.spacetype != SPACE_VIEW3D) {
+      continue;
+    }
+    const ARegion *window = BKE_area_find_region_active_win(&view);
+    if (window && window->runtime->headerstr) {
+      layout->label(window->runtime->headerstr, ICON_NONE);
+      layout->separator(0.6f);
+      break;
+    }
+  }
+
   /* Workspace status text has priority. */
   if (!workspace->runtime->status.is_empty()) {
     Layout &row = layout->row(true);

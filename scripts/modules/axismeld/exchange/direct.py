@@ -1,0 +1,197 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Native interchange boundary. No Blender or Autodesk imports in this module."""
+
+from contextlib import contextmanager
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import tempfile
+
+from . import _FORMATS, _run_job, _valid_scene_file
+
+
+TAG = '_axismeld_source_v1'
+
+
+def digest(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def fingerprint(value):
+    # Streaming hashes avoid retaining additional copies of dense geometry in .blend.
+    h = hashlib.sha256()
+    for part in json.JSONEncoder(sort_keys=True, separators=(',', ':'), allow_nan=False).iterencode(value):
+        h.update(part.encode('utf-8'))
+    return h.hexdigest()
+
+
+def source_file(path, expected=None):
+    if not path.is_absolute() or path.suffix.lower() not in _FORMATS:
+        raise ValueError('Invalid source path / 源路径不正确')
+    resolved = path.resolve(strict=True)
+    if resolved.suffix.lower() != path.suffix.lower() or not _valid_scene_file(resolved):
+        raise ValueError('Invalid native scene / 原生文件格式不正确')
+    if expected is not None and digest(resolved) != expected:
+        raise ValueError('Source changed. Reimport before writing / 原件已变化，请重新导入')
+    return resolved
+
+
+def _matrix(values):
+    if len(values) != 16 or not all(math.isfinite(x) for x in values):
+        raise ValueError('Invalid transform / 变换矩阵无效')
+
+
+def validate(data, *, patch=False):
+    if data.get('version') != 1 or not data.get('nodes') or not 0 < data['fps'] <= 1000:
+        raise ValueError('Invalid scene data / 场景数据无效')
+    if not math.isfinite(data['start']) or not math.isfinite(data['end']) or data['end'] < data['start']:
+        raise ValueError('Invalid time span / 时间范围无效')
+    parents = {}
+    for n in data['nodes']:
+        uid = n['id']
+        if not isinstance(uid, str) or not uid or uid in parents or n['type'] not in {'MESH','EMPTY','CAMERA','LIGHT'}:
+            raise ValueError('Invalid or duplicate node / 对象类型或身份无效')
+        parents[uid] = n['parent']
+        _matrix(n['matrix'])
+        last = -math.inf
+        for frame, matrix in n.get('samples', ()):
+            if not math.isfinite(frame) or frame <= last:
+                raise ValueError('Invalid sample time')
+            last = frame
+            _matrix(matrix)
+        if n['type'] != 'MESH':
+            continue
+        mesh = n['mesh']
+        points, faces = mesh['vertices'], mesh['faces']
+        if not points or any(len(p) != 3 or not all(math.isfinite(x) for x in p) for p in points):
+            raise ValueError('Missing or invalid vertices / 顶点数据无效')
+        if any(len(f) < 3 or any(type(i) is not int or not 0 <= i < len(points) for i in f) for f in faces):
+            raise ValueError('Invalid face indices / 面索引无效')
+        corners = sum(map(len, faces))
+        if any(len(layer['data']) != corners for layer in mesh.get('uvs', ())):
+            raise ValueError('Invalid UV count / 面角 UV 数量不符')
+        if mesh.get('normals') and len(mesh['normals']) != corners:
+            raise ValueError('Invalid normal count / 面角法线数量不符')
+        if mesh.get('material_indices') and len(mesh['material_indices']) != len(faces):
+            raise ValueError('Invalid material indices / 材质索引数量不符')
+    done = set()
+    for uid in parents:
+        chain = set()
+        while uid is not None and uid not in done:
+            if uid in chain or (uid not in parents and not patch):
+                raise ValueError('Invalid hierarchy / 父子层级无效')
+            chain.add(uid)
+            uid = parents.get(uid)
+        done.update(chain)
+
+
+def fields(node, materials):
+    """Track what Blender actually built, not a lossy projection of the source object."""
+    mesh = node.get('mesh') or {}
+    slots = mesh.get('materials', [])
+    values = {
+        'name': node['name'],
+        'structure': [node['type'], node['parent'], len(mesh.get('vertices', [])), mesh.get('faces', [])],
+        'vertices': mesh.get('vertices'),
+        'uvs': mesh.get('uvs'),
+        'normals': mesh.get('normal_signature', mesh.get('normals')),
+        'materials': [slots, mesh.get('material_indices'), [materials.get(k) for k in slots]],
+        'camera': node.get('camera'),
+        'light': node.get('light'),
+        'matrix': None if node.get('samples') else node['matrix'],
+        'samples': node.get('samples') or [],
+    }
+    return {key: fingerprint(value) for key, value in values.items()}
+
+
+def changes(node, materials, reference):
+    current = fields(node, materials)
+    if current.keys() != reference.keys() or current['structure'] != reference['structure']:
+        raise ValueError('Topology, type or hierarchy changed. Export a new scene / 拓扑、类型或层级已改变，请新建导出')
+    changed = [key for key, value in current.items() if reference[key] != value]
+    if 'normals' in changed:
+        raise ValueError('Custom normals changed. Export a new scene / 自定义法线或软硬边已改变，请新建导出')
+    if 'samples' in changed and 'matrix' in changed:
+        changed.remove('matrix')
+    return changed
+
+
+@contextmanager
+def _work():
+    with tempfile.TemporaryDirectory(prefix='axm-', ignore_cleanup_errors=True) as name:
+        yield Path(name).resolve(strict=True)
+
+
+def _job(mode, source, target, work, payload):
+    ext = (target or source).suffix.lower()
+    return _run_job(ext, work, dict(mode=mode, source=str(source) if source else None,
+                                  target=str(target) if target else None, payload=str(payload)), direct=True)
+
+
+def read(path):
+    source = source_file(path)
+    sha = digest(source)
+    with _work() as work:
+        payload = work / 'transfer.json'
+        report = _job('READ', source, None, work, payload)
+        if payload.is_symlink() or not payload.is_file():
+            raise RuntimeError('Missing native scene data')
+        with payload.open(encoding='utf-8-sig') as stream:
+            data = json.load(stream)
+        validate(data)
+        if len(data['nodes']) != report['objects']:
+            raise ValueError('Incomplete native scene / 对象数量不符')
+        source_file(source, sha)
+        data.setdefault('warnings', []).extend(report.get('warnings', []))
+        return source, sha, data
+
+
+def publish(staged, destination, *, expected=None):
+    """Copy to the destination volume and install exclusively. Never replace an existing file."""
+    with tempfile.TemporaryDirectory(dir=destination.parent, prefix='axm-', ignore_cleanup_errors=True) as temp:
+        copied = Path(temp) / staged.name
+        shutil.copyfile(staged, copied)
+        checksum = digest(copied)
+        if expected is not None and checksum != expected:
+            raise ValueError('Source changed during copy / 复制时原件已变化，请重新导入')
+        if checksum != digest(staged):
+            raise OSError('Scene copy failed verification / 场景复制校验失败')
+        if os.name == 'nt':
+            copied.rename(destination)
+        else:
+            os.link(copied, destination)
+
+
+def write(destination, data, *, source=None, sha=None):
+    suffix = destination.suffix.lower()
+    if suffix not in _FORMATS or not destination.is_absolute() or not destination.parent.is_dir():
+        raise ValueError('Invalid output path / 目标路径无效')
+    if os.path.lexists(destination):
+        raise FileExistsError('File exists. Choose a new name / 已有文件，请换一个名字')
+    if source is not None:
+        if not sha or source.suffix.lower() != suffix:
+            raise ValueError('Match the original file format / 回写须使用原件格式')
+        source = source_file(source, sha)
+        if not data['nodes']:
+            publish(source, destination, expected=sha)
+            return dict(objects=0, meshes=0, copied=True)
+    validate(data, patch=source is not None)
+    with _work() as work:
+        payload = work / 'transfer.json'
+        with payload.open('x', encoding='utf-8') as f:
+            json.dump(data, f, allow_nan=False, ensure_ascii=False, separators=(',', ':'))
+        staged = work / ('result' + suffix)
+        report = _job('PATCH' if source else 'CREATE', source, staged, work, payload)
+        if not _valid_scene_file(staged):
+            raise RuntimeError('Invalid host output / 原生输出文件无效')
+        if source:
+            source_file(source, sha)
+        publish(staged, destination)
+        report.setdefault('warnings', []).extend(data.get('warnings', []))
+        return report

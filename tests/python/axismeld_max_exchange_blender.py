@@ -68,7 +68,8 @@ def state():
 def call(op, path, *, reject=False, **options):
     before = state()
     print("MAX_EXCHANGE", op.idname(), path.name, options, flush=True)
-    result = op('EXEC_DEFAULT', filepath=str(path), **options)
+    # Keep legacy FBX regression coverage independent of the new default.
+    result = op('EXEC_DEFAULT', filepath=str(path), transfer='FBX', **options)
     expected = {'CANCELLED'} if reject else {'FINISHED'}
     assert result == expected, (path, result, expected)
     if reject or op.idname() == 'AXISMELD_OT_export_max':

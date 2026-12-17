@@ -13,6 +13,7 @@ from .creation_hotbox import CREATE_ROOT
 from .object_modeling_hotbox import OBJECT_ROOT
 from .tool_hotbox import TOOL_ROOTS
 from .modeling_registry import SPECS
+from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .modeling_common import ISOLATE_ACTIONS, ISOLATE_REASON, VIEWPORT_FILTERS, FILTER_REASON
 
 
@@ -68,6 +69,8 @@ CORE_BINDINGS = {
        for name in ('sphere', 'cube', 'cylinder', 'cone', 'torus', 'plane', 'disc')},
 }
 PATH_BINDINGS = {
+    **{('common.display', ('Display', 'Heads Up Display', label)): (key, reason)
+       for key, (label, _, reason) in HUD_COMMANDS.items()},
     ('pane.show', ('Show', 'Isolate Select', 'View Selected')):
         ('display.isolate', 'Blender Local View isolation, not a saved Maya isolate-set network.'),
     **{('pane.show', ('Show', 'Isolate Select', label)): (command, ISOLATE_REASON)

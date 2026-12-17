@@ -1773,6 +1773,7 @@ void ED_spacetype_view3d()
   art->listener = view3d_buttons_region_listener;
   art->message_subscribe = ED_region_generic_tools_region_message_subscribe;
   art->snap_size = ED_region_generic_tools_region_snap_size;
+  art->on_poll_success = axismeld_toolbar_default;
   art->init = view3d_tools_region_init;
   art->draw = view3d_tools_region_draw;
   BLI_addhead(&st->regiontypes, art);

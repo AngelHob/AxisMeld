@@ -11,7 +11,7 @@ from axismeld.workflows import SET_LABELS as _SET_LABELS, SET_HINTS as _SET_HINT
 from axismeld.workflows.animation import NATIVE_MENUS as _ANIMATION_MENUS
 from axismeld.workflows import rendering as _rendering
 from axismeld.workspace_menu_catalog import build_workspace_menubar
-from axismeld import menubar_native, menubar_runtime
+from axismeld import menubar_native, menubar_runtime, viewport_hud
 from axismeld.translations import iface, tip
 from axismeld.translations_maya import MENU_CONTEXT, MENU_LABELS, WORKSPACE_CONTEXT, WORKSPACE_LABELS
 
@@ -444,7 +444,8 @@ def _draw_item(layout, context, node):
             # UI validates all owners and list membership before using them.
             for name in ('window', 'screen', 'scene', 'view_layer', 'area', 'region'):
                 body.context_pointer_set('axismeld_shortcut_' + name, getattr(source, name))
-        op = body.operator(AXISMELD_OT_menubar_execute.bl_idname, text=node['label'],
+        caption = viewport_hud.COMMANDS[key][1] if key in viewport_hud.COMMANDS else node['label']
+        op = body.operator(AXISMELD_OT_menubar_execute.bl_idname, text=caption,
                            text_ctxt=_caption_context(node), icon=_icon(node))
         op.kind, op.key, op.token, op.reason = kind, key, token, reason or node.get('reason', '')
         if kind in {'command', 'action'} and key and node.get('id'):

@@ -16,6 +16,8 @@ MODULE = Path(__file__).resolve().parents[2] / 'scripts/startup/bl_ui/space_axis
 
 
 class Operator:
+    # Legacy cases exercise the explicitly selected compatibility route.
+    transfer = 'FBX'
     poll_message_set = Mock()
 
     def __init__(self, **properties):

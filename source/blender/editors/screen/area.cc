@@ -347,6 +347,34 @@ static void region_draw_azones(ScrArea *area, ARegion *region)
   GPU_blend(GPU_BLEND_NONE);
 }
 
+/* In a full-screen or detached view there may be no window status bar. */
+static void view3d_draw_bottom_status(ARegion *region)
+{
+  const rcti &bounds = *ED_region_visible_rect(region);
+  const float pad = 6.0f * UI_SCALE_FAC;
+  const float available = BLI_rcti_size_x(&bounds) - 4.0f * pad;
+  if (available < UI_UNIT_X || BLI_rcti_size_y(&bounds) < UI_UNIT_Y + pad) {
+    return;
+  }
+  const int fontid = BLF_set_default();
+  const char *text = region->runtime->headerstr;
+  float width = 0.0f;
+  const size_t bytes = BLF_width_to_strlen(fontid, text, strlen(text), available, &width);
+  const float x = (bounds.xmin + bounds.xmax - width) * 0.5f;
+  const float y = bounds.ymin + pad;
+  const rctf rect = {x - pad, x + width + pad, y, y + UI_UNIT_Y};
+  float background[4];
+  ui::theme::get_color_4fv(TH_HEADER, background);
+  background[3] = 0.94f;
+  GPU_blend(GPU_BLEND_ALPHA);
+  draw_roundbox_corner_set(ui::CNR_ALL);
+  ui::draw_roundbox_4fv(&rect, true, 4.0f * UI_SCALE_FAC, background);
+  ui::theme::font_theme_color_set(fontid, TH_TEXT);
+  BLF_position(fontid, x, y + 0.32f * UI_UNIT_Y, 0.0f);
+  BLF_draw(fontid, text, bytes);
+  GPU_blend(GPU_BLEND_NONE);
+}
+
 static void region_draw_status_text(ScrArea * /*area*/, ARegion *region)
 {
   float header_color[4];
@@ -539,8 +567,10 @@ void ED_region_do_draw(bContext *C, ARegion *region)
     ui::theme::frame_buffer_clear(TH_EDITOR_BORDER);
     return;
   }
-  /* optional header info instead? */
-  if (region->runtime->headerstr) {
+  /* Window-region status belongs at the bottom. Never clear the viewport for a label. */
+  const bool view_status = region->runtime->headerstr && region->regiontype == RGN_TYPE_WINDOW &&
+                           area && area->spacetype == SPACE_VIEW3D;
+  if (region->runtime->headerstr && !view_status) {
     region_draw_status_text(area, region);
   }
   else if (at->draw) {
@@ -581,6 +611,16 @@ void ED_region_do_draw(bContext *C, ARegion *region)
 #endif
 
   ED_region_draw_cb_draw(C, region, REGION_DRAW_POST_PIXEL);
+
+  if (view_status) {
+    bScreen *screen = WM_window_get_active_screen(win);
+    const ScrArea *bar = WM_window_status_area_find(win, screen);
+    if (!bar || (screen->flag & SCREEN_COLLAPSE_STATUSBAR) ||
+        (bar->global->flag & GLOBAL_AREA_IS_HIDDEN))
+    {
+      view3d_draw_bottom_status(region);
+    }
+  }
 
   region_draw_azones(area, region);
 
@@ -982,16 +1022,31 @@ void ED_area_status_text(ScrArea *area, const char *str)
     return;
   }
 
-  ARegion *ar = nullptr;
-
-  for (ARegion &region : area->regionbase) {
-    if (region.regiontype == RGN_TYPE_HEADER && region.runtime->visible) {
-      ar = &region;
+  const bool bottom = area->spacetype == SPACE_VIEW3D &&
+                      (G.factory_startup ? STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") :
+                                           !(U.flag & USER_AXISMELD_BLENDER_UI));
+  ARegion *ar = bottom ? BKE_area_find_region_active_win(area) : nullptr;
+  if (area->spacetype == SPACE_VIEW3D) {
+    /* A different quadrant can be active by the time the operator finishes. */
+    for (ARegion &region : area->regionbase) {
+      if (region.regiontype == RGN_TYPE_WINDOW && region.runtime->headerstr && &region != ar) {
+        MEM_SAFE_DELETE(region.runtime->headerstr);
+        ED_region_tag_redraw(&region);
+        WM_main_add_notifier(NC_SPACE | ND_SPACE_INFO, nullptr);
+      }
     }
-    else if (region.regiontype == RGN_TYPE_TOOL_HEADER && region.runtime->visible) {
-      /* Prefer tool header when we also have a header. */
-      ar = &region;
-      break;
+  }
+
+  if (!bottom) {
+    for (ARegion &region : area->regionbase) {
+      if (region.regiontype == RGN_TYPE_HEADER && region.runtime->visible) {
+        ar = &region;
+      }
+      else if (region.regiontype == RGN_TYPE_TOOL_HEADER && region.runtime->visible) {
+        /* Prefer tool header when we also have a header. */
+        ar = &region;
+        break;
+      }
     }
   }
 
@@ -1007,6 +1062,9 @@ void ED_area_status_text(ScrArea *area, const char *str)
       MEM_SAFE_DELETE(ar->runtime->headerstr);
     }
     ED_region_tag_redraw(ar);
+    if (bottom) {
+      WM_main_add_notifier(NC_SPACE | ND_SPACE_INFO, nullptr);
+    }
   }
 }
 

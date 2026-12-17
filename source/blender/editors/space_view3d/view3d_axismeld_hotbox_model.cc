@@ -117,6 +117,16 @@ bool appearance(const DictionaryValue &dict, MenuAppearance &out)
 }
 
 const std::unordered_set<std::string> commands = {"tool.select",
+                                                  "display.hud_camera_names",
+                                                  "display.hud_current_frame",
+                                                  "display.hud_evaluation",
+                                                  "display.hud_frame_rate",
+                                                  "display.hud_object_details",
+                                                  "display.hud_origin_axis",
+                                                  "display.hud_poly_count",
+                                                  "display.hud_view_axis",
+                                                  "display.hud_viewcube",
+                                                  "display.hud_in_view_editors",
                                                   "file.open",
                                                   "file.save_as",
                                                   "mesh.create_disc",

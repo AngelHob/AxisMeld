@@ -7,6 +7,7 @@ import logging
 from threading import Lock
 
 from .commands import COMMANDS, PRESET_NAME
+from . import viewport_hud
 from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
                          TOOL_SETTINGS, TOOL_SETTINGS_ITEMS,
                          COMPANION_ROOTS as TOOL_COMPANION_ROOTS,
@@ -61,6 +62,7 @@ _session_document = {'schema_version': 1, 'settings': {}}
 # Deliberately independent of the general adapter registry. Only the reviewed
 # Open/Save As file selectors are callable; other window/file actions stay excluded.
 SUPPORTED_COMMANDS = frozenset({
+    *viewport_hud.COMMANDS,
     'file.open', 'file.save_as',
     *OBJECT_TOOLS,
     *OBJECT_ACTION_COMMANDS,
@@ -556,6 +558,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
                 node['label'] = iface(node['label'])
         if node['kind'] != 'command' or not node['enabled']:
             continue
+        if node['command'] in viewport_hud.COMMANDS:
+            node['label'] = viewport_hud.COMMANDS[node['command']][1]
         if node['command'] in MODELING_SPECS:
             enabled, reason = adapter.modeling_adapter.available(
                 context, node['command'], cache=capability_cache)
@@ -606,6 +610,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
                 state = None
                 if node['command'] in MODELING_SPECS:
                     state = adapter.modeling_adapter.command_state(context, node['command'])
+                elif node['command'] in viewport_hud.COMMANDS:
+                    state = viewport_hud.command_state(context, node['command'])
                 elif node['command'] in {'view.wireframe', 'view.shaded'}:
                     space = getattr(context, 'space_data', None)
                     shading = getattr(space, 'shading', None)
@@ -614,7 +620,7 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
                         state = (indicator, shading.type == expected)
                 node['indicator'] = indicator
                 node['checked'] = bool(state[1]) if state is not None else False
-                if state is None:
+                if state is None and node['enabled']:
                     node['enabled'] = False
                     node['reason'] = 'Maya state adapter not implemented; current state is unavailable'
             if node['enabled']:

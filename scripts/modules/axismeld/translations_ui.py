@@ -6,6 +6,14 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ 'Camera Names (Camera Data)': '摄影机名称（摄影机数据）',
+ 'Current Frame + Object (Global)': '当前帧和物体名（全局）',
+ 'Evaluation Timings': '求值耗时',
+ 'Playback FPS (Global)': '播放帧率（全局）',
+ 'Object Details (Text Overlay)': '物体详细信息（文本叠加）',
+ 'View Axis (Global)': '视图轴（全局）',
+ 'ViewCube Navigation (Global)': 'ViewCube 导航（全局）',
+ 'In-View Editors (Last Operation)': '视图内编辑器（上一步操作）',
  'Maya Shelf': 'Maya 工具架',
  'Edit Shelf': '编辑工具架',
  'Add to Shelf': '添加到工具架',

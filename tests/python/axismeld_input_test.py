@@ -73,7 +73,9 @@ class ProfilesTest(unittest.TestCase):
         bindings = baseline_bindings()
         self.assertEqual(bindings['hotbox.open']['type'], 'SPACE')
         self.assertEqual(bindings['hotbox.open']['value'], 'PRESS')
+        from axismeld.viewport_hud import COMMANDS as HUD_COMMANDS
         self.assertEqual(set(COMMANDS) - set(bindings) - set(MODELING_SPECS), {
+            *HUD_COMMANDS,
             'file.open', 'file.save_as',
             'tool.object_mesh_poly_build', 'tool.object_mesh_loopcut', 'tool.object_mesh_knife',
             'tool.object_mesh_offset_loop', 'object.modeling_smooth', 'object.modeling_smooth_options',

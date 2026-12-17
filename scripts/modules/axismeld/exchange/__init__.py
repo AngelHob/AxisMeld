@@ -196,14 +196,24 @@ def _exchange(source, target, work, *, max_fps=None):
         if type(max_fps) is not int or not 1 <= max_fps <= 1000:
             raise RuntimeError('Expected an integer 3ds Max frame rate between 1 and 1000')
         payload['fps'] = max_fps
+    target.parent.mkdir(parents=True, exist_ok=True)
+    result = _run_job(ext, work, payload)
+    if not _valid_scene_file(target):
+        product = '3ds Max' if ext == '.max' else 'Maya'
+        raise RuntimeError(f'Invalid or empty {product} conversion output')
+    return result
+
+
+def _run_job(ext, work, payload, *, direct=False):
+    """Execute bundled code in a new host process, independent of the transfer format."""
     program = find_program(ext)
     max_scene = ext == '.max'
     product = '3ds Max' if max_scene else 'Maya'
-    worker = Path(__file__).with_name('max_worker.py' if max_scene else 'maya_worker.py')
+    host_worker = 'max_worker.py' if max_scene else 'maya_worker.py'
+    worker = Path(__file__).with_name('direct_worker.py' if direct else host_worker)
     if not program or not worker.is_file():
         raise RuntimeError(f'{product} converter not found / 未找到 {product} 转换程序')
 
-    target.parent.mkdir(parents=True, exist_ok=True)
     directory = Path(tempfile.mkdtemp(dir=work, prefix='worker-'))
     job = directory / 'job.json'
     report = directory / 'report.json'
@@ -214,6 +224,11 @@ def _exchange(source, target, work, *, max_fps=None):
     local = directory / worker.name
     with local.open('xb') as script:
         script.write(worker.read_bytes())
+    if direct:
+        modules = ('max_direct.py',) if max_scene else ('maya_direct.py', 'maya_worker.py')
+        for name in modules:
+            with (directory / name).open('xb') as stream:
+                stream.write(worker.with_name(name).read_bytes())
     standalone = max_scene and program.name.lower() == '3dsmax.exe'
     command = _max_command(program, local, standalone) if max_scene else [str(program), local.name]
     env = _environment(directory, job, max_scene=max_scene)
@@ -237,7 +252,7 @@ def _exchange(source, target, work, *, max_fps=None):
         raise RuntimeError(str(error or f'Invalid {product} report')[:300])
     if any(type(result.get(k)) is not int or result[k] < 0 for k in ('objects', 'meshes')):
         raise RuntimeError(f'Invalid {product} object counts')
-    if not result['objects'] or not _valid_scene_file(target):
+    if not result['objects']:
         raise RuntimeError(f'Invalid or empty {product} conversion output')
     return result
 

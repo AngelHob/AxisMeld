@@ -8,8 +8,10 @@ namespace blender {
 struct bScreen;
 struct Scene;
 struct wmOperatorType;
+struct wmWindow;
 struct View3D;
 
+bool ED_axismeld_toolbox_visible(const wmWindow *win);
 void ED_axismeld_sidebar_widths(const View3D *view, int &regular, int &attribute);
 void ED_axismeld_sidebar_restore(View3D *view, int regular, int attribute);
 

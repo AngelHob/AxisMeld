@@ -1,0 +1,176 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Blender transaction and source binding for direct scene exchange."""
+
+from contextlib import contextmanager
+import json
+from pathlib import Path
+import uuid
+
+import bpy
+
+from . import blender_scene, direct
+
+
+@contextmanager
+def _transaction(context):
+    scene = context.scene
+    render = scene.render
+    timing = (render.fps, render.fps_base, scene.frame_start, scene.frame_end,
+              scene.frame_current, scene.frame_subframe)
+    selected, active = list(context.selected_objects), context.view_layer.objects.active
+    groups = ('objects', 'meshes', 'cameras', 'lights', 'actions', 'materials', 'images', 'collections')
+    before = {key: set(getattr(bpy.data, key)) for key in groups}
+    try:
+        yield
+    except Exception:
+        added = [block for key in groups for block in getattr(bpy.data, key) if block not in before[key]]
+        if added:
+            bpy.data.batch_remove(ids=added)
+        render.fps, render.fps_base, scene.frame_start, scene.frame_end = timing[:4]
+        scene.frame_set(timing[4], subframe=timing[5])
+        for obj in selected:
+            obj.select_set(True)
+        context.view_layer.objects.active = active
+        raise
+
+
+def _binding(obj):
+    try:
+        data = json.loads(obj.get(direct.TAG, 'null'))
+    except (ValueError, TypeError):
+        return None
+    return data if isinstance(data, dict) and data.get('version') == 1 else None
+
+
+def source_name(context, selected):
+    """Display the document to be reopened without accessing its contents."""
+    objects = context.selected_objects if selected else context.view_layer.objects
+    first = next(iter(objects), None)
+    return (_binding(first) or {}).get('source', '') if first else ''
+
+
+def _capture(context, objects, ids, binding):
+    render = context.scene.render
+    ratio = render.fps / render.fps_base / binding['fps']
+    if abs(ratio - 1.0) < 1e-7:
+        ratio = 1
+    bounds = [f * ratio for f in binding['frames']]
+    if not -1048574 <= bounds[0] <= bounds[1] <= 1048574:
+        raise ValueError('Invalid source frame range / 原场景帧范围无效')
+    return blender_scene.capture(context, objects, ids, frame_range=bounds)
+
+
+def load(context, path):
+    source, sha, data = direct.read(path)
+    with _transaction(context):
+        mapping = blender_scene.build(context, data)
+        ids = {obj: key for key, obj in mapping.items()}
+        common = dict(version=1, batch=uuid.uuid4().hex, source=str(source), sha=sha,
+                      members=direct.fingerprint(sorted(mapping)), fps=data['fps'],
+                      frames=[data['start'], data['end']])
+        # Record what is actually editable after unit conversion, float storage,
+        # name disambiguation, normal quantisation and host-to-host differences.
+        baseline = _capture(context, list(ids), ids, common)
+        for node in baseline['nodes']:
+            ref = direct.fields(node, baseline['materials'])
+            obj = mapping[node['id']]
+            obj[direct.TAG] = json.dumps(dict(common, id=node['id'], fields=ref),
+                                        ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+        for obj in list(context.selected_objects):
+            obj.select_set(False)
+        for obj in mapping.values():
+            obj.select_set(True)
+        context.view_layer.objects.active = next(iter(mapping.values()))
+    return dict(objects=len(mapping), warnings=data.get('warnings', []) + baseline.get('warnings', []))
+
+
+def _check_keys(obj, render, binding):
+    """Refuse edits outside the source sampling grid before comparing mapped fields."""
+    anim = obj.animation_data
+    if anim is None:
+        return
+    error = 'Unsupported animation. Export a new scene / 此动画不能回写，请新建导出 (%s)' % obj.name
+    if anim.drivers or anim.nla_tracks:
+        raise ValueError(error)
+    action = anim.action
+    if action is None:
+        return
+    if not anim.action_slot or len(action.layers) != 1 or len(action.layers[0].strips) != 1:
+        raise ValueError(error)
+    strip = action.layers[0].strips[0]
+    bag = strip.channelbag(anim.action_slot)
+    if not bag:
+        raise ValueError(error)
+    first, last = binding['frames']
+    ratio = render.fps / render.fps_base / binding['fps']
+    for curve in bag.fcurves:
+        if (curve.modifiers or curve.sampled_points or
+                curve.data_path not in {'location', 'rotation_quaternion', 'rotation_euler', 'scale'}):
+            raise ValueError(error)
+        for point in curve.keyframe_points:
+            frame = point.co.x / ratio
+            # Blender stores key times as single precision, including after an FPS conversion.
+            tolerance = max(1e-5, abs(frame) * 1e-7)
+            if abs(frame - round(frame)) > tolerance or not first <= round(frame) <= last:
+                raise ValueError('Keys outside source frames / 存在非原始整帧或超出原范围的键 (%s)' % obj.name)
+
+
+def _patch(context, objects, destination):
+    # Selection limits edits, not which original objects survive in the new file.
+    first = _binding(objects[0])
+    if not first:
+        raise ValueError('Select native imports / 回写请选原生直传导入的对象')
+    source = Path(first['source'])
+    if source.suffix.lower() != destination.suffix.lower():
+        raise ValueError('Match the original file format / 回写须使用原件格式')
+    direct.source_file(source, first['sha'])
+    ids, bindings = {}, {}
+    for obj in context.scene.objects:
+        info = _binding(obj)
+        if not info or info.get('batch') != first['batch']:
+            continue
+        if (any(info.get(k) != first[k] for k in ('source', 'sha', 'members', 'frames', 'fps'))
+                or info['id'] in bindings):
+            raise ValueError('Duplicated or ambiguous ID / 回写对象有重复或冲突的标识')
+        ids[obj] = info['id']
+        bindings[info['id']] = info
+    if not set(objects).issubset(ids):
+        raise ValueError('Use a single imported scene / 只可回写同一批导入对象，请使用仅选中对象')
+    if direct.fingerprint(sorted(bindings)) != first['members']:
+        raise ValueError('Imported objects missing / 原批次有对象丢失，请新建导出')
+    selected = {ids[obj] for obj in objects}
+    for obj in objects:
+        if (obj.modifiers or obj.constraints or obj.rigid_body or getattr(obj.data, 'shape_keys', None)
+                or getattr(obj.data, 'animation_data', None) or obj.instance_type != 'NONE'):
+            raise ValueError('Cannot patch evaluated data / 不支持回写求值数据 (%s)' % obj.name)
+        _check_keys(obj, context.scene.render, first)
+        if obj.parent and obj.parent not in ids:
+            raise ValueError('Parent changed / 父级已变更')
+    data = _capture(context, list(ids), ids, first)
+    edits = []
+    for node in data['nodes']:
+        key = node['id']
+        if key not in selected:
+            continue
+        fields = direct.changes(node, data['materials'], bindings[key]['fields'])
+        if fields:
+            if 'samples' in fields and abs(data['fps'] - first['fps']) > 1e-4:
+                raise ValueError('Match source FPS before animation edits / 动画回写需使用原始帧率')
+            node['changes'] = fields
+            edits.append(node)
+    data['nodes'] = edits
+    result = direct.write(destination, data, source=source, sha=first['sha'])
+    result['patched'] = len(edits)
+    return result
+
+
+def save(context, destination, selected, patch):
+    objects = list(context.selected_objects if selected else context.view_layer.objects)
+    if not objects:
+        raise ValueError('No objects to export / 没有可导出的对象')
+    if patch:
+        return _patch(context, objects, destination)
+    scene = blender_scene.capture(context, objects, {obj: str(i) for i, obj in enumerate(objects)})
+    return direct.write(destination, scene)

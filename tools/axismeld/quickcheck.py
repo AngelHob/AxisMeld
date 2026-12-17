@@ -21,6 +21,8 @@ CHECKS = (
     ("tests/python/axismeld_menubar_integration_test.py",),
     ("tests/python/axismeld_exchange_test.py",),
     ("tests/python/axismeld_exchange_ui_test.py",),
+    ("tests/python/axismeld_direct_test.py",),
+    ("tests/python/axismeld_hud_test.py",),
     ("tools/utils/axismeld_input_audit.py", "--check"),
     ("tools/testing_site/tests/validate_site.py",),
 )

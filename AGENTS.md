@@ -1,5 +1,9 @@
 # AxisMeld 开发接续
 
+## 2026-12-17 · Direct
+
+先读[原生场景直传与回写](docs/development/2026-12-17-direct-scenes.md)。Max 现已恢复，三种格式的 FBX 备用都须显式选择。用独立工程和隔离配置串行测试，分别验证不变副本与只改选中项。不能把回写误作覆盖原件，也不能用模拟检查替代授权宿主重开。视窗测试见[底部反馈](docs/development/2026-12-17-viewport-feedback.md)、[单列工具箱](docs/development/2026-12-17-single-toolbox.md)与[抬头显示](docs/development/2026-12-17-hud.md)。
+
 ## 2026-12-17 · Studio
 
 先读[工作流与复测](docs/compatibility/2026-12-17-studio-acceptance.md)。热盒把绘制、命中和退回作为同一路径验证。多切割使用同一查询做悬停和第一次点击，改动后需重复检查同拓扑几何更新、撤销、跨编辑器和原生键位。安装测试仅用 verify.py 分配的隔离键和新目录，保留已有安装和用户工程。

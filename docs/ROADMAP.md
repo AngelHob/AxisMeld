@@ -4,7 +4,7 @@
 
 [Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-max2-preview) · [源码 9fbdafa344f](https://github.com/AngelHob/AxisMeld/commit/9fbdafa344f314bfb2f4f0de06edf144685835ef) · [开发者上手](../CONTRIBUTING.md)
 
-[3ds Max 双向交换](development/2026-12-17-max-exchange.md)已验证 2026.3 的原生输入、静态子集和动画。接下来测试带骨骼和外部引用的独立场景，按秒核对合并进已有时间线的动作。
+[原生直传和回写](development/2026-12-17-direct-scenes.md)覆盖 .max、.ma、.mb 独立工程，FBX 保留备用。视窗更新包括[底部读数](development/2026-12-17-viewport-feedback.md)、[单列工具箱](development/2026-12-17-single-toolbox.md)和[抬头显示](development/2026-12-17-hud.md)。后续优先验证带外部引用、骨骼和实例的复杂场景，继续缩短大网格交换耗时，分项检查插件着色与动画求值结果。
 
 [Studio 试用验收](compatibility/2026-12-17-studio-acceptance.md)覆盖渲染器、帮助、热盒、切割、剪辑、安装及工程交换。复测从[当前问题](CURRENT_ISSUES.md)开始，先核对固定目录升级、物理多屏与数位板、团队插件组合，再扩大工程复杂度与连续使用时间。保留原有验收编号和手工结果。
 

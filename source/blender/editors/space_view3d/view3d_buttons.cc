@@ -196,6 +196,7 @@ static constexpr int dock_attribute_default_width = 481;
 struct TransformProperties {
   /* This is per-SpaceView3D runtime storage, cleared on file load and area duplication. */
   axismeld::ToolSidebarState tool_sidebar;
+  axismeld::ViewToolbarState toolbar;
   int dock_regular_width = 0;
   int dock_attribute_width = dock_attribute_default_width;
   int dock_applied_width = 0;
@@ -633,6 +634,23 @@ static bool axismeld_dock_workspace(const bContext *C)
   const IDProperty *tag = IDP_GetPropertyFromGroup_null(workspace->id.properties,
                                                        "axismeld_maya_layout");
   return tag && tag->type == IDP_INT && IDP_int_get(tag) == 1;
+}
+
+void axismeld_toolbar_default(const bContext *C, ARegion *region)
+{
+  View3D *view = CTX_wm_view3d(C);
+  const wmWindow *win = CTX_wm_window(C);
+  if (!view || !win || CTX_wm_screen(C) != WM_window_get_active_screen(win)) {
+    return;
+  }
+  const bool toolbox = ED_axismeld_toolbox_visible(win);
+  if (!toolbox && !view->runtime.properties_storage) {
+    return;
+  }
+  axismeld::ViewToolbarState &state = v3d_transform_props_ensure(view)->toolbar;
+  /* area_regions_poll detects flag changes and handles region sizing and event handlers. */
+  const bool visible = state.visible(toolbox, !(region->flag & RGN_FLAG_HIDDEN));
+  SET_FLAG_FROM_TEST(region->flag, !visible, RGN_FLAG_HIDDEN);
 }
 
 void axismeld_dock_default(const bContext *C, ARegion *region)

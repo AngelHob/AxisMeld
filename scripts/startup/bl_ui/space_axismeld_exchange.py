@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Scene exchange through local Autodesk batch programs and Blender's FBX operators."""
+"""Direct host exchange, source-preserving edits and an explicit FBX compatibility path."""
 
 import os
 from pathlib import Path
@@ -159,7 +159,19 @@ def _import_fbx(context, fbx):
         raise
 
 
+_DIRECT = ('NATIVE', 'Native transfer', 'Exchange scene data directly through the local application')
+_FBX = ('FBX', 'FBX compatibility', 'Use the previous FBX conversion route')
+_PATCH = ('PATCH', 'Update a copy', 'Reopen the original and update only edited objects in a new file')
+
+
+def _warnings(op, summary):
+    for message in list(dict.fromkeys(summary.get('warnings', [])))[:3]:
+        op.report({'WARNING'}, message)
+
+
 class _ExportScene:
+    transfer: EnumProperty(name='Transfer', items=(_DIRECT, _PATCH, _FBX), default='NATIVE', options={'SKIP_SAVE'})
+    trusted: BoolProperty(name='I trust the original scene', default=False, options={'SKIP_SAVE'})
     filepath: StringProperty(subtype='FILE_PATH', maxlen=1024, options={'SKIP_SAVE'})
     use_selection: BoolProperty(name='Selected Objects', default=False)
 
@@ -169,13 +181,24 @@ class _ExportScene:
         return self._scene_ext
 
     def invoke(self, context, event):
+        self.trusted = False
         if not self.filepath:
             self.filepath = str(Path(bpy.data.filepath or 'Untitled').with_suffix(self._extension()))
         context.window_manager.fileselect_add(self)
         return {'RUNNING_MODAL'}
 
     def draw(self, context):
+        self.layout.prop(self, 'transfer', text=_t(context, 'Method', '方式'))
         self.layout.prop(self, 'use_selection', text=_t(context, 'Selected Objects Only', '仅选中对象'))
+        if self.transfer == 'PATCH':
+            from axismeld.exchange.native_scene import source_name
+            path = source_name(context, self.use_selection)
+            self.layout.label(text=_t(context, 'Reopen original scene', '将重新读取原件'), icon='ERROR')
+            if path:
+                self.layout.label(text=str(path), translate=False)
+            else:
+                self.layout.label(text=_t(context, 'Select imported objects', '请选择原生导入的对象'))
+            self.layout.prop(self, 'trusted', text=_t(context, 'I trust the original scene', '我信任此原件'))
         self.layout.label(text=_t(context, 'Existing files are kept', '不会覆盖已有文件'), icon='INFO')
 
     def execute(self, context):
@@ -183,8 +206,18 @@ class _ExportScene:
             path = self.filepath
             if path and not Path(path).suffix:
                 path += self._extension()
-            summary = _export(context, _path(path, context, self._scene_ext), self.use_selection)
-        except (OSError, ValueError, RuntimeError, AttributeError) as exc:
+            destination = _path(path, context, self._scene_ext)
+            if os.path.lexists(destination):
+                raise FileExistsError(_t(context, 'File already exists. Choose a new name.', '文件已存在，请换一个文件名'))
+            if self.transfer == 'FBX':
+                summary = _export(context, destination, self.use_selection)
+            else:
+                if self.transfer == 'PATCH' and not self.trusted:
+                    raise ValueError(_t(context, 'Confirm that you trust the original scene', '回写前请确认原件可信'))
+                from axismeld.exchange import native_scene
+                summary = native_scene.save(context, destination, self.use_selection, self.transfer == 'PATCH')
+                _warnings(self, summary)
+        except (OSError, ValueError, RuntimeError, AttributeError, TypeError, LookupError, ArithmeticError) as exc:
             self.report({'WARNING'}, str(exc))
             return {'CANCELLED'}
         if self._scene_ext == '.max' and 'fps' in summary:
@@ -192,6 +225,12 @@ class _ExportScene:
             if abs(render.fps / render.fps_base - summary['fps']) > 0.0001:
                 self.report({'WARNING'}, _t(context, 'Check animation timing in 3ds Max',
                                             'Max 的时间线帧率不同，请检查动画时间') + f" ({summary['fps']} fps)")
+        if summary.get('copied'):
+            self.report({'INFO'}, _t(context, 'No mapped changes. Copied original.', '映射字段未变化，已原样复制原件'))
+            return {'FINISHED'}
+        if 'patched' in summary:
+            self.report({'INFO'}, _t(context, 'Objects updated in copy', '已在副本中回写对象') + f"  {summary['patched']}")
+            return {'FINISHED'}
         message = (_t(context, '3ds Max objects exported', '已导出 3ds Max 对象') if self._scene_ext == '.max'
                    else _t(context, 'Maya objects exported', '已导出 Maya 对象'))
         self.report({'INFO'}, message + f"  {summary['objects']}")
@@ -222,6 +261,7 @@ class AXISMELD_OT_export_max(_ExportScene, bpy.types.Operator):
 
 
 class _ImportScene:
+    transfer: EnumProperty(name='Transfer', items=(_DIRECT, _FBX), default='NATIVE', options={'SKIP_SAVE'})
     filepath: StringProperty(subtype='FILE_PATH', maxlen=1024, options={'SKIP_SAVE'})
     trusted: BoolProperty(name='I trust this scene', options={'SKIP_SAVE'}, default=False)
 
@@ -233,6 +273,7 @@ class _ImportScene:
         return {'RUNNING_MODAL'}
 
     def draw(self, context):
+        self.layout.prop(self, 'transfer', text=_t(context, 'Method', '方式'))
         self.layout.label(text=_t(context, 'External files may load', '场景可能引用外部文件'), icon='ERROR')
         self.layout.prop(self, 'trusted', text=_t(context, 'I trust this scene', '我信任此场景'))
 
@@ -247,6 +288,11 @@ class _ImportScene:
             source = _path(self.filepath, context, self._scene_ext)
             if not source.is_file() or not source.stat().st_size:
                 raise ValueError(_t(context, 'Missing or empty scene file', '场景文件不存在或为空'))
+            if self.transfer == 'NATIVE':
+                from axismeld.exchange import native_scene
+                summary = native_scene.load(context, source)
+                _warnings(self, summary)
+                return {'FINISHED'}
             with tempfile.TemporaryDirectory(prefix='axm-', ignore_cleanup_errors=True) as temp:
                 work = Path(temp)
                 fbx = work / 'converted.fbx'
@@ -255,7 +301,7 @@ class _ImportScene:
                 if summary.get('unresolved_images'):
                     self.report({'WARNING'}, _t(context, 'Check unresolved relative texture links',
                                                 '请检查未解析的相对贴图路径'))
-        except (OSError, ValueError, RuntimeError, AttributeError) as exc:
+        except (OSError, ValueError, RuntimeError, AttributeError, TypeError, LookupError, ArithmeticError) as exc:
             self.report({'WARNING'}, str(exc))
             return {'CANCELLED'}
         return {'FINISHED'}
@@ -298,6 +344,12 @@ def _export_menu(self, context):
 def register_props():
     operator = bpy.app.translations.contexts.operator_default
     bpy.app.translations.register(__name__, {'zh_HANS': {
+        ('*', _DIRECT[1]): '原生直传',
+        ('*', _DIRECT[2]): '由本机程序直接交换场景数据',
+        ('*', _FBX[1]): 'FBX 备用',
+        ('*', _FBX[2]): '使用原有 FBX 中转方式',
+        ('*', _PATCH[1]): '回写到副本',
+        ('*', _PATCH[2]): '重开可信原件，仅将修改过的对象写入新文件',
         (operator, 'Export Maya Scene'): '导出 Maya 场景',
         (operator, 'Import Maya Scene'): '导入 Maya 场景',
         ('*', AXISMELD_OT_export_maya.bl_description): '通过本机 Maya 导出，不覆盖已有文件',

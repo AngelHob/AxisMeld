@@ -1,0 +1,689 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+#
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Native scene transfer in the dedicated 3ds Max process. No FBX plug-in required."""
+
+import json
+import math
+import os
+from pathlib import Path
+
+from pymxs import animate, attime, byref, runtime as rt
+
+
+_STANDARD = {'standard', 'standardmaterial', 'standard__legacy'}
+
+
+def _kind(item):
+    return str(rt.classOf(item)).lower()
+
+
+def _scale():
+    units = {'inches': 0.0254, 'feet': 0.3048, 'miles': 1609.344, 'millimeters': 0.001,
+             'centimeters': 0.01, 'meters': 1.0, 'kilometers': 1000.0}
+    return units[str(rt.units.SystemType).lower().strip('#')] * float(rt.units.SystemScale)
+
+
+def _point(v, factor=1.0):
+    return [float(v.x) * factor, float(v.y) * factor, float(v.z) * factor]
+
+
+def _local(node):
+    if node.parent is None:
+        return node.transform
+    return node.transform * rt.inverse(node.parent.transform)
+
+
+def _matrix(m, scale):
+    return [*_point(m.row1), 0.0, *_point(m.row2), 0.0, *_point(m.row3), 0.0, *_point(m.row4, scale), 1.0]
+
+
+def _max_matrix(values, scale):
+    return rt.matrix3(*(rt.point3(*values[i:i+3]) for i in (0, 4, 8)),
+                      rt.point3(*(v / scale for v in values[12:15])))
+
+
+def _color(value):
+    return [float(x) / 255 for x in (value.r, value.g, value.b)]
+
+
+def _max_color(rgb):
+    return rt.color(*(v * 255.0 for v in rgb[:3]))
+
+
+def _materials(node, table, warnings):
+    mat = node.material
+    if mat is None:
+        return [], {}
+    slots = [(1, mat)]
+    if _kind(mat) == 'multimaterial':
+        slots = zip(mat.materialIDList, mat.materialList)
+    names, indices = [], {}
+    for mid, slot in slots:
+        if slot is None:
+            continue
+        col = getattr(slot, 'base_color', None) or getattr(slot, 'diffuse', None)
+        tex = getattr(slot, 'base_color_map', None) or getattr(slot, 'diffuseMap', None)
+        image = str(getattr(tex, 'filename', '') or '')
+        if image and not Path(image).is_absolute():
+            image = str(Path(rt.maxFilePath) / image)
+            if not Path(image).is_file():
+                warnings.add('Check relative texture links / 请检查相对贴图路径')
+        opacity = getattr(slot, 'opacity', 100.0)
+        alpha = max(0.0, min(1.0, opacity / 100.0)) if isinstance(opacity, (int, float)) else 1.0
+        props = dict(color=(_color(col) if col is not None else [0.8] * 3) + [alpha], image=image)
+        name = str(slot.name)
+        if name in table and table[name] != props:
+            name = f'{name}.{rt.getHandleByAnim(slot)}'
+        table[name] = props
+        indices[int(mid)] = len(names)
+        names.append(name)
+        if _kind(slot) not in _STANDARD or (tex and not image):
+            warnings.add('Only base colors and bitmap paths transfer / 复杂材质仅传递基础色与位图路径')
+    return names, indices
+
+
+def _geometry(node, scale, table, warnings):
+    # Use object-space vertices. Preserve editable polygon corner ordering. Evaluated
+    # primitives and modifier results use the native triangle mesh, never the FBX path.
+    poly = not len(node.modifiers) and _kind(node.baseObject) == 'editable_poly'
+    source = node.baseObject if poly else node.mesh
+    op = rt.polyOp if poly else rt.meshOp
+    get = rt.polyOp if poly else rt
+    count = int(get.getNumFaces(source))
+    vcount = int(get.getNumVerts(source))
+    offset = node.objectTransform * rt.inverse(node.transform)
+    verts = [_point(get.getVert(source, i) * offset, scale) for i in range(1, vcount + 1)]
+    face_nums = range(1, count + 1)
+    faces = [[int(v) - 1 for v in (op.getFaceVerts(source, i) if poly else rt.getFace(source, i))]
+             for i in face_nums]
+    if any(not f for f in faces):
+        raise ValueError(f'{node.name}: dead polygons / 包含失效多边形')
+    uvs = []
+    for channel in range(1, int(op.getNumMaps(source))):
+        if not op.getMapSupport(source, channel) or not op.getNumMapVerts(source, channel):
+            continue
+        data = [_point(op.getMapVert(source, channel, int(v)))[:2] for i in face_nums
+                for v in op.getMapFace(source, channel, i)]
+        uvs.append(dict(name=f'UVMap{channel}', data=data))
+    slots, indices = _materials(node, table, warnings)
+    ids = [indices.get(int(get.getFaceMatID(source, i)), 0) for i in face_nums]
+    if not poly:
+        warnings.add('Evaluated Max geometry uses triangles / 求值网格按三角形传递，回写保留原生对象')
+    return dict(vertices=verts, faces=faces, uvs=uvs, materials=slots, material_indices=ids,
+                normals=_normals(node, source, poly, faces, offset, warnings))
+
+
+def _read_node(node, scale, table, warnings):
+    kind = str(rt.superClassOf(node)).lower()
+    type_name = {'geometryclass': 'MESH', 'camera': 'CAMERA', 'light': 'LIGHT'}.get(kind, 'EMPTY')
+    obj = dict(id=str(node.handle), name=str(node.name), type=type_name,
+               parent=str(node.parent.handle) if node.parent is not None else None,
+               matrix=_matrix(_local(node), scale), samples=[])
+    if type_name == 'MESH':
+        obj['mesh'] = _geometry(node, scale, table, warnings)
+    elif type_name == 'CAMERA':
+        obj['camera'] = dict(lens=18 / math.tan(math.radians(node.fov) / 2))
+    elif type_name == 'LIGHT':
+        light = _kind(node)
+        obj['light'] = dict(kind='SUN' if 'direct' in light else 'SPOT' if 'spot' in light else 'POINT',
+                            color=_color(node.color), energy=float(getattr(node, 'multiplier', 1.0)))
+    elif _kind(node) != 'dummy':
+        warnings.add('Other node types are transform proxies / 其他节点以变换代理显示')
+    return obj
+
+
+def _read(nodes, payload, warnings):
+    start = math.floor(rt.animationRange.start.frame)
+    end = math.ceil(rt.animationRange.end.frame)
+    scale = _scale()
+    table = {}
+    with attime(start):
+        objects = [_read_node(n, scale, table, warnings) for n in nodes]
+    animated = [(n, record) for n, record in zip(nodes, objects) if n.isAnimated]
+    if animated:
+        if (end - start + 1) * len(animated) > 1000000:
+            raise ValueError('Too many animation samples / 动画采样量过大')
+        for frame in range(start, end + 1):
+            with attime(frame):
+                for n, record in animated:
+                    record['samples'].append([frame, _matrix(_local(n), scale)])
+        for _, record in animated:
+            if all(m == record['matrix'] for _, m in record['samples']):
+                record['samples'] = []
+        warnings.add('Integer frame transforms only / 仅采样整帧变换，网格使用起始帧形状')
+    scene = dict(version=1, start=start, end=end, fps=rt.frameRate, nodes=objects, materials=table,
+                 warnings=sorted(warnings))
+    with Path(payload).open('x', encoding='utf8') as stream:
+        json.dump(scene, stream, allow_nan=False, ensure_ascii=False, separators=(',', ':'))
+
+
+def _updated_slot(slot, name, old, key, props):
+    before = old['color']
+    color = props['color']
+    tint = any(not math.isclose(a, b, rel_tol=2e-6, abs_tol=1e-7) for a, b in zip(before[:3], color[:3]))
+    alpha = not math.isclose(before[3], color[3], abs_tol=1e-7)
+    path = props.get('image') or ''
+    texture = os.path.normcase(os.path.normpath(path)) != os.path.normcase(os.path.normpath(old['image']))
+    if texture and old['image'] and not Path(old['image']).is_file():
+        # Missing bitmaps have no image node in Blender. An empty slot is not a deletion.
+        if path:
+            raise ValueError('Original image missing / 原贴图失联，无法安全替换')
+        texture = False
+    if texture and path and not Path(path).is_file():
+        raise ValueError('Replacement image missing / 新贴图失联，无法安全写入')
+    if name == key and not (tint or alpha or texture):
+        return slot
+    if _kind(slot) not in _STANDARD or getattr(slot, 'isAnimated', False):
+        raise ValueError('Complex material change / 复杂材质仅支持面分配，请新建导出')
+    bitmap = slot.diffuseMap
+    maps = [tex for tex in slot.maps if tex is not None]
+    if ((bitmap is not None and (_kind(bitmap) != 'bitmaptexture' or (texture and not old['image']))) or
+            maps != ([bitmap] if bitmap is not None else [])):
+        raise ValueError('Complex texture change / 复杂贴图仅支持面分配，请新建导出')
+    # Copy only the edited leaf. Shared originals and unrepresented native settings survive.
+    result = rt.copy(slot)
+    result.name = key
+    if tint:
+        result.diffuse = _max_color(color)
+    if alpha:
+        result.opacity = color[3] * 100
+    if texture:
+        if not path:
+            result.diffuseMap = None
+        elif bitmap is None:
+            result.diffuseMap = rt.bitmapTexture(filename=path)
+        else:
+            new_bitmap = rt.copy(bitmap)
+            new_bitmap.filename = path
+            result.diffuseMap = new_bitmap
+        result.diffuseMapEnable = bool(path)
+    return result
+
+
+def _existing_slots(node, mesh, table):
+    material = node.material
+    if material is None:
+        return [], False
+    multi = _kind(material) == 'multimaterial'
+    slots = list(material.materialList) if multi else [material]
+    source = {}
+    names, mapping = _materials(node, source, set())
+    keys = mesh['materials']
+    if (not slots or len(slots) != len(names) or len(set(names)) != len(names) or
+            list(mapping) != list(range(1, len(slots) + 1)) or
+            any(rt.polyOp.getFaceMatID(node.baseObject, i) not in mapping
+                for i in range(1, len(mesh['faces']) + 1))):
+        raise ValueError('Nonstandard material IDs / 材质槽为空、重复或面 ID 非标准，请新建导出')
+    if (len(keys) < len(slots) or (multi and len(keys) != len(slots)) or
+            any(not key or (key in names and key != name) for name, key in zip(names, keys))):
+        raise ValueError('Material slots changed / 原有材质槽被移除或重排，请新建导出')
+    updated = [_updated_slot(slot, name, source[name], key, table[key])
+               for slot, name, key in zip(slots, names, keys)]
+    return updated, len(keys) == len(slots) and all(a is b for a, b in zip(updated, slots))
+
+
+def _assign(node, mesh, table, cache, *, patch=False):
+    keys = mesh['materials']
+    if any(i < 0 or i >= max(1, len(keys)) for i in mesh['material_indices']):
+        raise ValueError('Invalid material index / 面材质索引超出范围')
+    slots, unchanged = _existing_slots(node, mesh, table) if patch else ([], False)
+    for key in keys[len(slots):]:
+        if key not in cache:
+            props = table[key] if key else {}
+            color = props.get('color', [0.8, 0.8, 0.8, 1.0])
+            mat = rt.standardMaterial(name=key or 'Default', diffuse=_max_color(color), opacity=color[3] * 100)
+            if props.get('image'):
+                mat.diffuseMap = rt.bitmapTexture(filename=props['image'])
+                mat.diffuseMapEnable = True
+            cache[key] = mat
+        slots.append(cache[key])
+    if not unchanged:
+        if patch and node.material is not None and _kind(node.material) == 'multimaterial':
+            multi = rt.copy(node.material)
+        elif len(slots) > 1:
+            multi = rt.multiMaterial(numsubs=len(slots))
+        else:
+            multi = None
+        if multi is not None:
+            for i, mat in enumerate(slots):
+                multi.materialList[i] = mat
+            node.material = multi
+        else:
+            node.material = slots[0] if slots else None
+    for face, index in enumerate(mesh['material_indices'], 1):
+        if not patch or rt.polyOp.getFaceMatID(node.baseObject, face) != index + 1:
+            rt.polyOp.setFaceMatID(node.baseObject, face, index + 1)
+
+
+def _uv_channels(base, layers):
+    op = rt.polyOp
+    channels = [i for i in range(1, int(op.getNumMaps(base)))
+                if op.getMapSupport(base, i) and op.getNumMapVerts(base, i)]
+    if [layer['name'] for layer in layers] != [f'UVMap{i}' for i in channels]:
+        raise ValueError('UV channels changed / UV 通道数量、名称或顺序变化，请新建导出')
+    return channels
+
+
+def _patch_uv_layer(base, channel, faces, data):
+    op = rt.polyOp
+    count = op.getNumMapVerts(base, channel)
+    # Group corners by their original shared ID, never by coordinates alone.
+    old, variants, rows = {}, {}, []
+    cursor = 0
+    for index, face in enumerate(faces, 1):
+        row = list(map(int, op.getMapFace(base, channel, index)))
+        if len(row) != len(face):
+            raise ValueError('UV topology mismatch / UV 面角不匹配')
+        rows.append(row)
+        for uid in row:
+            if uid not in old:
+                old[uid] = tuple(_point(op.getMapVert(base, channel, uid)))
+                variants[uid] = {}
+            uv = tuple(data[cursor])
+            groups = variants[uid]
+            groups[uv] = groups.get(uv, 0) + 1
+            cursor += 1
+    edits, splits = {}, {}
+    for uid, groups in variants.items():
+        before, w = old[uid][:2], old[uid][2]
+        # Retain the old ID on untouched corners, otherwise on the largest group.
+        keep = before if before in groups else max(groups, key=groups.get)
+        if keep != before:
+            edits[uid] = (*keep, w)
+        for uv in groups:
+            if uv != keep:
+                new_id = count + len(splits) + 1
+                splits[uid, uv] = new_id
+                edits[new_id] = (*uv, w)
+    if splits:
+        op.setNumMapVerts(base, channel, count + len(splits), keep=True)
+    for uid, point in edits.items():
+        op.setMapVert(base, channel, uid, rt.point3(*point))
+    if not splits:
+        return
+    cursor = 0
+    for index, row in enumerate(rows, 1):
+        result = [splits.get((uid, tuple(data[cursor + i])), uid) for i, uid in enumerate(row)]
+        if result != row:
+            op.setMapFace(base, channel, index, result)
+        cursor += len(row)
+
+
+def _write_uvs(base, mesh, patch):
+    op = rt.polyOp
+    layers = mesh['uvs']
+    if patch:
+        for channel, layer in zip(_uv_channels(base, layers), layers):
+            _patch_uv_layer(base, channel, mesh['faces'], layer['data'])
+        return
+    op.setNumMaps(base, len(layers) + 1)
+    for channel, layer in enumerate(layers, 1):
+        data = layer['data']
+        op.setMapSupport(base, channel, True)
+        op.setNumMapVerts(base, channel, len(data))
+        op.setNumMapFaces(base, channel, len(mesh['faces']))
+        for i, (u, v) in enumerate(data, 1):
+            op.setMapVert(base, channel, i, rt.point3(u, v, 0))
+        cursor = 1
+        for f, face in enumerate(mesh['faces'], 1):
+            op.setMapFace(base, channel, f, list(range(cursor, cursor + len(face))))
+            cursor += len(face)
+
+
+def _normal_modifier(node):
+    # Max creates a normal editing context only when the modify panel is current.
+    # This runs exclusively in the private host, never the interactive user scene.
+    rt.select(node)
+    rt.execute('max modify mode')
+    mod = rt.Edit_Normals()
+    rt.addModifier(node, mod)
+    try:
+        rt.modPanel.setCurrentObject(mod)
+    except Exception:
+        rt.deleteModifier(node, mod)
+        raise
+    return mod
+
+
+def _normals(node, source, poly, faces, offset, warnings):
+    try:
+        if poly:
+            mod = _normal_modifier(node)
+            try:
+                if mod.getNumFaces(node=node) != len(faces):
+                    raise ValueError('No normal context')
+                values = [mod.getNormal(mod.getNormalID(i, j, node=node), node=node)
+                          for i, f in enumerate(faces, 1) for j in range(1, len(f) + 1)]
+            finally:
+                rt.deleteModifier(node, mod)
+        else:
+            values = [v for i in range(1, len(faces) + 1) for v in rt.meshOp.getFaceRNormals(source, i)]
+        inv = rt.inverse(offset)
+        return [_point(rt.normalize(rt.point3(*(rt.dot(v, r) for r in (inv.row1, inv.row2, inv.row3)))))
+                for v in values]
+    except (RuntimeError, ValueError, TypeError, AttributeError):
+        warnings.add('Some normals recalculated / 部分法线需重新计算')
+        return []
+
+
+def _write_normals(node, mesh, warnings):
+    normals = mesh.get('normals', [])
+    if not normals:
+        return
+    try:
+        mod = _normal_modifier(node)
+    except RuntimeError:
+        warnings.add('Max normal editor unavailable / Max 法线编辑器不可用')
+        return
+    try:
+        if mod.getNumFaces(node=node) != len(mesh['faces']):
+            raise ValueError('No normal context')
+        rt.execute('(fn splitNormals m obj = (local ids = #{1..(m.GetNumNormals node:obj)}; '
+                   'm.Break selection:ids node:obj))')(mod, node)
+        cursor = 0
+        for i, face in enumerate(mesh['faces'], 1):
+            for j in range(1, len(face) + 1):
+                index = mod.getNormalID(i, j, node=node)
+                mod.setNormal(index, rt.point3(*normals[cursor]), node=node)
+                mod.setNormalExplicit(index, explicit=True, node=node)
+                cursor += 1
+        rt.collapseStack(node)
+    except (RuntimeError, ValueError, TypeError, AttributeError):
+        rt.deleteModifier(node, mod)
+        warnings.add('Some normals recalculated / 部分法线需重新计算')
+
+
+def _create(record, scale, table, cache, warnings):
+    kind = record['type']
+    if kind == 'MESH':
+        mesh = record['mesh']
+        verts = [rt.point3(*(v / scale for v in xyz)) for xyz in mesh['vertices']]
+        node = rt.mesh(vertices=verts, faces=[])
+        rt.update(node)
+        rt.convertToPoly(node)
+        base = node.baseObject
+        for i, face in enumerate(mesh['faces'], 1):
+            if rt.polyOp.createPolygon(base, [v + 1 for v in face]) != i:
+                raise ValueError('Cannot create polygon / 多边形拓扑无法传递')
+        _write_uvs(base, mesh, False)
+        _assign(node, mesh, table, cache)
+        rt.update(node)
+        _write_normals(node, mesh, warnings)
+    elif kind == 'CAMERA':
+        node = rt.freecamera()
+    elif kind == 'LIGHT':
+        light = record.get('light', {}).get('kind', 'POINT')
+        if light == 'AREA':
+            warnings.add('Area light represented as point / 区域光近似为点光源')
+        node = {'SUN': rt.directionalLight, 'SPOT': rt.freeSpot}.get(light, rt.omniLight)()
+    elif kind == 'EMPTY':
+        node = rt.dummy()
+    else:
+        raise ValueError('Unsupported object type')
+    node.name = record['name']
+    return node
+
+
+def _patch_mesh(node, mesh, scale, changes, table, cache):
+    base = node.baseObject
+    if len(node.modifiers) or _kind(base) != 'editable_poly' or node.isAnimated:
+        raise ValueError('Only unmodified editable poly meshes can be patched / 仅支持无修改器的静态可编辑多边形')
+    if rt.polyOp.getNumVerts(base) != len(mesh['vertices']) or rt.polyOp.getNumFaces(base) != len(mesh['faces']):
+        raise ValueError('Topology changed / 网格拓扑已变化')
+    for i, face in enumerate(mesh['faces'], 1):
+        if [int(v) - 1 for v in rt.polyOp.getFaceVerts(base, i)] != list(face):
+            raise ValueError('Polygon order changed / 面角顺序已变化')
+    if 'vertices' in changes:
+        offset = rt.inverse(node.objectTransform * rt.inverse(node.transform))
+        for i, xyz in enumerate(mesh['vertices'], 1):
+            rt.polyOp.setVert(base, i, rt.point3(*(v / scale for v in xyz)) * offset)
+    if 'uvs' in changes:
+        _write_uvs(base, mesh, True)
+    if 'materials' in changes:
+        _assign(node, mesh, table, cache, patch=True)
+    rt.update(node)
+
+
+def _verify_mesh(node, row, scale):
+    changes = set(row['changes'])
+    mesh = row['mesh']
+    base = node.baseObject
+    op = rt.polyOp
+    if 'vertices' in changes:
+        if op.getNumVerts(base) != len(mesh['vertices']):
+            raise ValueError('Reopened vertices missing / 重开后顶点数量不符')
+        offset = node.objectTransform * rt.inverse(node.transform)
+        for index, expected in enumerate(mesh['vertices'], 1):
+            actual = _point(op.getVert(base, index) * offset, scale)
+            if any(not math.isclose(a, b, rel_tol=2e-6, abs_tol=1e-6) for a, b in zip(actual, expected)):
+                raise ValueError(f'{node.name}: vertex {index} mismatch / 重开后顶点不符')
+    if 'uvs' in changes:
+        for channel, layer in zip(_uv_channels(base, mesh['uvs']), mesh['uvs']):
+            cursor = 0
+            for index, face in enumerate(mesh['faces'], 1):
+                ids = op.getMapFace(base, channel, index)
+                if len(ids) != len(face):
+                    raise ValueError('Reopened UV corners missing / 重开后 UV 面角数量不符')
+                for uid in ids:
+                    point = _point(op.getMapVert(base, channel, int(uid)))
+                    if any(not math.isclose(a, b, rel_tol=2e-7, abs_tol=1e-7)
+                           for a, b in zip(point[:2], layer['data'][cursor])):
+                        raise ValueError(f'{node.name}: UV {channel} mismatch / 重开后 UV 不符')
+                    cursor += 1
+
+
+def _set_matrix(node, values, scale):
+    local = _max_matrix(values, scale)
+    node.transform = local if node.parent is None else local * node.parent.transform
+    if any(not math.isclose(a, b, rel_tol=2e-5, abs_tol=1e-5)
+           for a, b in zip(_matrix(_local(node), scale), values)):
+        raise ValueError(f'{node.name}: Max rejected transform / Max 无法应用变换')
+
+
+def _position_axes(node):
+    # Only native PRS with independent controllers is safe to patch. A static
+    # matrix assignment can otherwise move unrelated nodes via a shared axis.
+    controls = list(rt.execute(
+        '(fn axmPRSControllers n = #(n.transform.controller, n.position.controller, '
+        'n.rotation.controller, n.scale.controller, n.position.x_position.controller, '
+        'n.position.y_position.controller, n.position.z_position.controller, '
+        'n.rotation.x_rotation.controller, n.rotation.y_rotation.controller, '
+        'n.rotation.z_rotation.controller))')(node))
+    if len(controls) != 10 or any(_kind(c) != 'bezier_float' for c in controls[4:]):
+        raise ValueError('Driven PRS / 仅支持独立贝塞尔变换通道')
+    if (len({rt.getHandleByAnim(c) for c in controls}) != len(controls) or
+            any({int(n.handle) for n in rt.refs.dependentNodes(c)} != {int(node.handle)} for c in controls)):
+        raise ValueError('Shared PRS / 变换通道存在其他依赖，请新建导出')
+    return controls[4:7]
+
+
+def _track(controller):
+    return [(float(k.time.frame), float(k.value), str(k.inTangentType), str(k.outTangentType))
+            for k in controller.keys]
+
+
+def _motion(node, row, scene, scale, warnings):
+    start, end = int(scene['start']), int(scene['end'])
+    samples = row.get('samples', [])
+    span = rt.animationRange
+    if (abs(scene['fps'] - rt.frameRate) > 1e-6 or span.start.frame != start or span.end.frame != end or
+            not samples or len(samples) != end - start + 1 or
+            any(t != start + i for i, (t, _) in enumerate(samples))):
+        raise ValueError('Animation requires the original rate and full range / 动画回写须保留原帧率与完整帧范围')
+
+    axes = _position_axes(node)
+    source = []
+    for frame, dst in samples:
+        with attime(frame):
+            src = _matrix(_local(node), scale)
+        if any(not math.isclose(src[i], dst[i], rel_tol=2e-6, abs_tol=2e-6) for i in range(12)):
+            raise ValueError('Only position animation can be patched / 旋转、缩放动画请新建导出')
+        source.append(src)
+    snapshots = {}
+    for axis, controller in enumerate(axes):
+        values = [dst[12 + axis] for _, dst in samples]
+        delta = [v - src[12 + axis] for v, src in zip(values, source)]
+        keys = _track(controller)
+        if max(abs(d) for d in delta) <= 1e-6:
+            continue
+        if any(t < start or t > end for t, *_ in keys):
+            raise ValueError('Keys outside playback range / 位置通道含播放范围外关键点')
+        if max(delta) - min(delta) <= 2e-6:
+            # Translating all keys equally retains sparse keys and their tangents.
+            shift = math.fsum(delta) / len(delta) / scale
+            if keys:
+                for key in controller.keys:
+                    key.value += shift
+            else:
+                with animate(False):
+                    controller.value += shift
+        else:
+            if any(t != int(t) for t, *_ in keys):
+                raise ValueError('Subframe keys cannot be rebaked / 子帧关键点不可重新采样')
+            rt.deleteKeys(controller, rt.name('allKeys'))
+            for frame, value in enumerate(values, start):
+                key = rt.addNewKey(controller, frame)
+                key.value = value / scale
+                key.inTangentType = rt.name('linear')
+                key.outTangentType = rt.name('linear')
+            warnings.add('Changed translation tracks sampled every frame / 已逐帧采样改动的位移通道')
+        snapshots[axis] = _track(controller)
+    if not snapshots:
+        raise ValueError('No reliable motion change / 无法区分位移改动，拒绝覆盖')
+    return [_track(c) for c in axes]
+
+
+def _verify_motion(mapping, records, tracks):
+    scale = _scale()
+    for key, expected in tracks.items():
+        node = mapping[key]
+        if [_track(c) for c in _position_axes(node)] != expected:
+            raise ValueError('Reopened keys differ / 原生重开后关键帧不符')
+        for frame, dst in records[key]['samples']:
+            with attime(frame):
+                src = _matrix(_local(node), scale)
+            if any(not math.isclose(x, y, abs_tol=1e-5, rel_tol=2e-5) for x, y in zip(src, dst)):
+                raise ValueError(f'{node.name}: frame {frame} mismatch / 重开后逐帧变换不一致')
+
+
+def _apply(scene, patch, warnings):
+    scale = _scale()
+    table = scene.get('materials', {})
+    cache = {}
+    mapping = {str(n.handle): n for n in rt.objects} if patch else {}
+    ratio = 1
+    tracks = {}
+    records = {r['id']: r for r in scene['nodes']}
+    if not records or len(records) != len(scene['nodes']):
+        raise ValueError('Empty or ambiguous scene')
+    if patch:
+        # No controller is discarded or replaced when updating a source scene.
+        valid_prs = rt.execute('(fn editablePRS n = (classof n.transform.controller == prs and '
+                               'classof n.position.controller == Position_XYZ and '
+                               'classof n.rotation.controller == Euler_XYZ and '
+                               'classof n.scale.controller == bezier_scale))')
+        for key, row in records.items():
+            n = mapping.get(key)
+            if n is None or row.get('parent') != (None if n.parent is None else str(n.parent.handle)):
+                raise ValueError('Node or parent no longer matches / 对象或父级身份不符')
+            changes = set(row['changes'])
+            if not changes or changes - {'matrix', 'samples', 'vertices', 'uvs', 'materials', 'name', 'camera', 'light'}:
+                raise ValueError('Unsupported native patch / 无法回写原生属性')
+            if rt.isSceneXrefNode(n) or rt.isKindOf(n, rt.XRefObject):
+                raise ValueError('Cannot overwrite a reference / 引用对象不可回写')
+            if changes - {'matrix', 'name'} and rt.instanceMgr.getInstances(n, byref(None))[0] != 1:
+                raise ValueError('Cannot edit shared instances / 不可回写共享实例')
+            if (('matrix' in changes and n.isAnimated) or
+                    (changes & {'matrix', 'samples'} and (rt.getTransformLockFlags(n).numberSet or not valid_prs(n)))):
+                raise ValueError('Animated, locked or driven transform / 变换有动画、被锁定或受驱动')
+            if 'matrix' in changes:
+                _position_axes(n)
+            if changes & {'camera', 'light'} and n.isAnimated:
+                raise ValueError('Animated object parameters / 原生对象参数有动画')
+    else:
+        fps = max(1, round(scene['fps']))
+        if abs(fps - scene['fps']) > 1e-4:
+            warnings.add('Max timeline uses integer fps / Max 采用整数帧率')
+        rt.frameRate = fps
+        ratio = fps / scene['fps'] if fps != scene['fps'] else 1
+        rt.animationRange = rt.interval(math.floor(scene['start'] * ratio), math.ceil(scene['end'] * ratio))
+        for key, row in records.items():
+            mapping[key] = _create(row, scale, table, cache, warnings)
+        for key, row in records.items():
+            if row.get('parent') is not None:
+                mapping[key].parent = mapping[row['parent']]
+    # A child's local transform is relative to its evaluated parent at that time.
+    pending = dict(records)
+    ordered = []
+    while pending:
+        ready = [key for key, row in pending.items() if row.get('parent') not in pending]
+        if not ready:
+            raise ValueError('Invalid hierarchy / 无效层级')
+        for key in ready:
+            ordered.append((key, pending.pop(key)))
+    for key, row in ordered:
+        node = mapping[key]
+        changes = set(row['changes']) if patch else {'matrix', 'samples', 'camera', 'light'}
+        if 'name' in changes:
+            node.name = row['name']
+            if str(node.name) != row['name']:
+                raise ValueError('Invalid name / 无法应用名称')
+        if 'camera' in changes and row.get('camera'):
+            node.fov = math.degrees(2 * math.atan(18 / row['camera']['lens']))
+        if 'light' in changes and row.get('light'):
+            light = row['light']
+            if patch and _kind(node) != {'POINT': 'omnilight', 'SUN': 'directionallight',
+                                         'SPOT': 'freespot'}.get(light['kind']):
+                raise ValueError('Cannot change light type / 灯光类型不可回写')
+            node.color = _max_color(light['color'])
+            node.multiplier = light['energy']
+        if changes & {'vertices', 'uvs', 'materials'}:
+            _patch_mesh(node, row['mesh'], scale, changes, table, cache)
+        if 'matrix' in changes:
+            _set_matrix(node, row['matrix'], scale)
+        if patch and 'samples' in changes:
+            tracks[key] = _motion(node, row, scene, scale, warnings)
+        elif 'samples' in changes and row.get('samples'):
+            with animate(True):
+                for frame, values in row['samples']:
+                    with attime(frame * ratio):
+                        _set_matrix(node, values, scale)
+    return records, tracks
+
+
+def run(job):
+    mode = job['mode']
+    quiet = rt.name('noPrompt')
+    warnings = set()
+    rt.resetMaxFile(quiet)
+    if mode in {'READ', 'PATCH'}:
+        if not rt.loadMaxFile(job['source'], useFileUnits=True, quiet=True, allowPrompts=False):
+            raise RuntimeError('3ds Max could not open source / Max 无法打开源文件')
+    elif mode == 'CREATE':
+        rt.units.SystemType = rt.name('centimeters')
+        rt.units.SystemScale = 1.0
+    else:
+        raise ValueError('Unexpected job mode')
+    if mode == 'READ':
+        _read(list(rt.objects), job['payload'], warnings)
+    else:
+        target = Path(job['target'])
+        if os.path.lexists(target):
+            raise FileExistsError('Output exists')
+        scene = json.loads(Path(job['payload']).read_text(encoding='utf8'))
+        records, tracks = _apply(scene, mode == 'PATCH', warnings)
+        check = sorted((int(n.handle), str(n.name), _kind(n)) for n in rt.objects)
+        if not rt.saveMaxFile(str(target), quiet=True, useNewFile=False):
+            raise RuntimeError('Max failed to save scene / Max 无法保存场景')
+        rt.resetMaxFile(quiet)
+        if (not rt.loadMaxFile(str(target), useFileUnits=True, quiet=True, allowPrompts=False) or
+                sorted((int(n.handle), str(n.name), _kind(n)) for n in rt.objects) != check):
+            raise RuntimeError('Native reopen check failed / Max 重开校验失败')
+        if mode == 'PATCH':
+            mapping = {str(n.handle): n for n in rt.objects}
+            _verify_motion(mapping, records, tracks)
+            for key, row in records.items():
+                if set(row['changes']) & {'vertices', 'uvs'}:
+                    _verify_mesh(mapping[key], row, _scale())
+    return dict(objects=len(rt.objects), meshes=len(rt.geometry), warnings=sorted(warnings))

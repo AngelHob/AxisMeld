@@ -34,6 +34,7 @@
 #include "ED_view3d.hh"
 #include "RNA_access.hh"
 #include "RNA_define.hh"
+#include "UI_axismeld_dock.hh"
 #include "WM_api.hh"
 #include "WM_types.hh"
 #include "screen_dock_state.hh"
@@ -657,6 +658,32 @@ static wmOperatorStatus layout_exec(bContext *C, wmOperator *op)
   return OPERATOR_FINISHED;
 }
 }  // namespace
+
+bool ED_axismeld_toolbox_visible(const wmWindow *win)
+{
+  if (!win || !screen_maya_layout(win)) {
+    return false;
+  }
+  const bScreen *screen = WM_window_get_active_screen(win);
+  rcti bounds;
+  WM_window_screen_rect_calc(win, &bounds);
+  for (const ScrArea &area : screen->areabase) {
+    /* Only the active editor owns area.regionbase. Other dock tabs are not visible. */
+    if (area.spacetype != SPACE_OUTLINER || area.v1->vec.x != bounds.xmin ||
+        screen_dock_collapsed(&area))
+    {
+      continue;
+    }
+    const ARegion *tools = BKE_area_find_region_type(&area, RGN_TYPE_TOOLS);
+    if (tools && RGN_ALIGN_ENUM_FROM_MASK(tools->alignment) == RGN_ALIGN_LEFT &&
+        !(tools->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL | RGN_FLAG_POLL_FAILED)) &&
+        tools->runtime->visible && tools->winx > 1 && tools->winy > 1)
+    {
+      return true;
+    }
+  }
+  return false;
+}
 
 bool ED_screen_axismeld_layout_validate(const char *layout)
 {

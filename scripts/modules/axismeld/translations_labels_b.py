@@ -118,7 +118,7 @@ ZH_HANS: dict[str, str] = {
     "Harden Edge": "硬化边",
     "Hardware Fog": "硬件雾",
     "Hardware Texturing": "硬件纹理显示",
-    "Heads Up Display": "平视显示",
+    "Heads Up Display": "抬头显示",
     "Helix": "螺旋线",
     "Help Line": "帮助行",
     "Hidden From Camera": "在相机中隐藏",
