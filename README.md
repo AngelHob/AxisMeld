@@ -16,13 +16,13 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 当前开发在 `axismeld/phase-2a`。请从该分支新建自己的工作分支，提交合并请求时也选择它作为目标。**当前页面位于默认分支 `axismeld/integration`，这里的代码早于 Controls。请从上方链接进入开发分支。** 普通 Python 3.11+ 即可在开发分支根目录运行 `python -B tools/axismeld/quickcheck.py`，先检查菜单分发、模块注册、工具架、场景交换边界、键位及测试目录。拉取和编译步骤见[开发者指南](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/CONTRIBUTING.md)。
 
-## Sets · Windows x64 生产试用
+## Groups · Windows x64 生产试用
 
-[安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.17-sets-preview/AxisMeld-2026.12.17-Sets-Setup.exe) · [便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.17-sets-preview/AxisMeld-2026.12.17-sets-preview-windows-x64.zip) · [发布页与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-sets-preview) · [对应源码](https://github.com/AngelHob/AxisMeld/commit/3ad9c5e4ebd3c44ec44f10e364c3dc6baaf3dbc6) · [验收记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-17-sets-acceptance.md)
+[安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.17-groups-preview/AxisMeld-2026.12.17-Groups-Setup.exe) · [便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.17-groups-preview/AxisMeld-2026.12.17-groups-preview-windows-x64.zip) · [发布页与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-groups-preview) · [对应源码](https://github.com/AngelHob/AxisMeld/commit/488cca6c3491a30f711bd330160b7b982364b1db) · [验收记录](https://github.com/AngelHob/AxisMeld/blob/axismeld/phase-2a/docs/compatibility/2026-12-17-groups-acceptance.md)
 
 **原生场景交换**　在对象模式使用「文件 → 导入」和「文件 → 导出全部」。.max、.ma、.mb 由本机授权的 3ds Max 或 Maya 在独立进程内读写，默认原生直传，保留 FBX 备用。只打开可信工程。导入后保留原件，选择「回写到副本」并使用新文件名，可限定只回写选中对象。原生插件、复杂着色和变形动画仍需逐工程核对。
 
-**组件选择集**　网格编辑中单独选择顶点、边或面，从“创建 → 集 → 快速选择集”保存，在“选择 → 快速选择集”找回或点齿轮管理。细分后原顶点保持不变，边和面可以跟随拆分。挤出、减面等操作导致身份无法确认时，请重新选定并更新。大网格请留意每组的额外内存，使用 .blend 保存。
+**集合与热盒**　快速选择集可以跨对象组合点、边、面。在“窗口 → 关系编辑器 → 集合”查看、单独选择或增删成员，也可以从空格热盒进入。原选择集仍可使用。支持细分、环切和经过验证的连续挤出。无法确认身份时保留当前选择。使用 .blend 保存。修复切换模式后空格误播放、无视窗后台环切崩溃。
 
 **面板与动画**　姿态和编辑骨架支持持键开环与切换工具，姿态通道名支持多选、复制和打帧。大纲右键切换对象层级和筛选。“创建 → 集”建立快速选择集，“选择”菜单找回。曲线编辑器按变换轴筛选并框显。时间轴 Shift 拖选后右键创建时间书签，标记名中的 `[AM+12f]` 表示 12 帧。热盒可直接打开视图书签、独立显示书签和视口预设列表。
 
@@ -36,15 +36,17 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 - **制作流程**　含剪辑工作区恢复、分量关键帧、分数帧率交换和特殊路径贴图修复。可从[自制示例](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a/tools/axismeld/examples/tide07)生成工程并独立验证。
 
 <details>
-<summary>Sets 下载和解包后的 SHA-256</summary>
+<summary>Groups 下载和解包后的 SHA-256</summary>
 
-- `AxisMeld-2026.12.17-Sets-Setup.exe`　`8fe8a843677372cf2246b0f0e140b1e651e4848811617b27e2525f0447ed2ab0`
-- `AxisMeld-2026.12.17-sets-preview-windows-x64.zip`　`2e4a60d09d4e79bbf48bfc9ff38e72acb998c97f4ffe922adf85947e14791bdd`
-- `AxisMeld.exe`　`10184a1e479e15afe0e658074177d2cda1592b62fdf8f2682e7965ae941d41e5`
+- `AxisMeld-2026.12.17-Groups-Setup.exe`　`5abcd7a867bfe8cc19c7c0f4b4f44026b99ba4dcae542f737b6f7e05766bbb35`
+- `AxisMeld-2026.12.17-groups-preview-windows-x64.zip`　`6ce8c822f017db40e59e5ce5ba7918b79e0baead8808e8a02345dff119d3498e`
+- `AxisMeld.exe`　`cb0d9982e2035dff084e9dc450facaa96e3e7f23c1b8456a41e9324cd6a620a6`
 
 </details>
 
-[上一版 Panels](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-panels-preview) · [面板与动画说明](https://github.com/AngelHob/AxisMeld/blob/87749191424a31c61e7804a2e98546c947ab9c06/docs/compatibility/2026-12-17-panels-acceptance.md)
+[上一版 Sets](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-sets-preview) · [组件选择集说明](https://github.com/AngelHob/AxisMeld/blob/3ad9c5e4ebd3c44ec44f10e364c3dc6baaf3dbc6/docs/compatibility/2026-12-17-sets-acceptance.md)
+
+[历史版 Panels](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-panels-preview) · [面板与动画说明](https://github.com/AngelHob/AxisMeld/blob/87749191424a31c61e7804a2e98546c947ab9c06/docs/compatibility/2026-12-17-panels-acceptance.md)
 
 [历史版 Workflow](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-workflow-preview) · [工作流说明](https://github.com/AngelHob/AxisMeld/blob/710a6b51507efb07028fc83f5a8666a6478cee03/docs/compatibility/2026-12-17-workflow-acceptance.md)
 
