@@ -164,7 +164,10 @@ _FBX = ('FBX', 'FBX compatibility', 'Use the previous FBX conversion route')
 _PATCH = ('PATCH', 'Update a copy', 'Reopen the original and update only edited objects in a new file')
 
 
-def _set_count(context, summary):
+def _set_count(context, summary, scene_ext='.ma'):
+    if scene_ext == '.max':
+        count = summary.get('quick_sets')
+        return '  ·  ' + _t(context, 'Named Selection Sets', '命名选择集') + f'  {count}' if count else ''
     fields = (('quick_sets', 'Quick sets', '快速选择集'),
               ('isolate_sets', 'Isolate Select bookmarks', '独立显示书签'))
     return ''.join('  ·  ' + _t(context, en, zh) + f"  {summary[key]}"
@@ -197,7 +200,76 @@ _SET_ERRORS = {
 }
 
 
-def _set_message(context, message):
+_MAX_SET_ERRORS = {
+    'NAME': ('Invalid or duplicate name', '名称无效或重名'),
+    'MEMBERS': ('Missing or duplicate members', '成员丢失或重复'),
+    'REFERENCE': ('Check references and missing or duplicate members', '请检查外部引用、缺失或重复的成员'),
+    'SOURCE_UNTRACKED': ('Reimport the original to track named sets', '请重新导入原件以跟踪命名选择集来源'),
+    'MAX_COMPONENT_UNSUPPORTED': ('Only whole objects transfer to Max', '本次 Max 直传仅包含完整对象'),
+    'MAX_POSE_UNSUPPORTED': ('This transfer skips pose sets', '本次直传跳过姿态集'),
+    'MAX_ISOLATE_UNSUPPORTED': ('This transfer skips Isolate Select bookmarks', '本次直传跳过独立显示书签'),
+    'SOURCE': ('Cannot verify the original set', '无法核对原始集合'),
+    'SOURCE_CHANGED': ('The original sets changed. Reimport the scene.', '原始集合已变更，请重新导入'),
+    'DUPLICATE': ('Duplicate name or identity', '名称或身份重复'),
+    'AMBIGUOUS': ('Ambiguous membership', '无法唯一确定成员'),
+    'MISSING': ('Set not found', '找不到集合'),
+    'DATA': ('Invalid set data', '集合数据无效'),
+    'READ_ONLY': ('Read-only set or member', '集合或成员为只读'),
+    'MISSING_OBJECT': ('Missing object', '对象缺失'),
+    'AMBIGUOUS_NODE': ('Multiple objects map to one node', '多个对象对应同一节点'),
+    'INVALID_NODE': ('Invalid member node', '成员节点无效'),
+    'NODE': ('Unknown or unsupported member', '成员未知或不受支持'),
+    'GROUP': ('Invalid group', '集合无效'),
+    'DOMAIN': ('Only object sets are supported', '仅支持对象集'),
+    'VERSION': ('Unsupported set format', '不支持此集合格式'),
+    'RENAME': ('Could not rename the set', '集合改名失败'),
+    'UPDATE': ('Could not update members', '更新成员失败'),
+    'SELECTION_CHANGED': ('The current selection changed', '当前选择已变化'),
+    'WRITE': ('Set verification failed after writing', '写入后集合校验失败'),
+    'REOPEN': ('Set verification failed after reopening', '重开后集合校验失败'),
+}
+
+
+def _max_set_message(context, message):
+    # The shared binding layer calls object groups quick sets. The Max worker
+    # reports its own native label. Only split the final reason after a known prefix.
+    labels = (
+        ('Named selection set skipped / 已跳过命名选择集', 'Named Selection Set', '命名选择集'),
+        ('Quick set skipped / 已跳过快速选择集', 'Named Selection Set', '命名选择集'),
+        ('Isolate Select bookmark skipped / 已跳过独立显示书签', 'Isolate Select bookmark', '独立显示书签'),
+        ('3ds Max skips component sets on / 3ds Max 不传递此物体上的组件集', 'Component sets', '组件集'),
+        ('3ds Max skips pose sets on / 3ds Max 不传递此物体上的姿态集', 'Pose sets', '姿态集'),
+    )
+    if message == 'Invalid quick set binding / 快速选择集来源不符，请重新导入':
+        return _t(context, 'Reimport the original to verify Named Selection Sets', '命名选择集来源不符，请重新导入原件')
+    prefix = 'Max named selection set / Max 命名选择集  '
+    raw = message.removeprefix('3ds Max: ')
+    if raw.startswith(prefix):
+        code = raw[len(prefix):]
+        reason = _MAX_SET_ERRORS.get(code) or _SET_ERRORS.get(code)
+        if reason:
+            return _t(context, 'Max Named Selection Sets', 'Max 命名选择集') + ' · ' + _t(context, *reason)
+        return message
+    if message.startswith('[quickSets:') and '] ' in message:
+        code, _, name = message[len('[quickSets:'):].partition('] ')
+        en, zh = 'Named Selection Set', '命名选择集'
+    else:
+        for label, en, zh in labels:
+            if message.startswith(label + '  ') and message.endswith(')'):
+                name, separator, code = message[len(label) + 2:-1].rpartition('  (')
+                if not separator:
+                    return message
+                break
+        else:
+            return message
+    reason = _MAX_SET_ERRORS.get(code) or _SET_ERRORS.get(code)
+    detail = _t(context, *reason) if reason else code
+    return _t(context, f'{en} skipped  {name} · {detail}', f'已跳过{zh}  {name} · {detail}')
+
+
+def _set_message(context, message, scene_ext='.ma'):
+    if scene_ext == '.max':
+        return _max_set_message(context, message)
     if message in _SET_ERRORS:
         return _t(context, *_SET_ERRORS[message])
     # Only parse the two formats emitted by the native adapters. Preserve other
@@ -220,7 +292,7 @@ def _set_message(context, message):
 def _warnings(op, context, summary):
     warnings = list(dict.fromkeys(summary.get('warnings', [])))
     for message in warnings[:3]:
-        op.report({'WARNING'}, _set_message(context, message))
+        op.report({'WARNING'}, _set_message(context, message, getattr(op, '_scene_ext', '.ma')))
     if len(warnings) > 3:
         more = len(warnings) - 3
         op.report({'WARNING'}, _t(context, f'{more} more warnings', f'另有 {more} 条警告'))
@@ -275,7 +347,7 @@ class _ExportScene:
                 summary = native_scene.save(context, destination, self.use_selection, self.transfer == 'PATCH')
                 _warnings(self, context, summary)
         except (OSError, ValueError, RuntimeError, AttributeError, TypeError, LookupError, ArithmeticError) as exc:
-            self.report({'WARNING'}, _set_message(context, str(exc)))
+            self.report({'WARNING'}, _set_message(context, str(exc), self._scene_ext))
             return {'CANCELLED'}
         if self._scene_ext == '.max' and 'fps' in summary:
             render = context.scene.render
@@ -286,7 +358,7 @@ class _ExportScene:
             self.report({'INFO'}, _t(context, 'No mapped changes. Copied original.', '映射字段未变化，已原样复制原件'))
             return {'FINISHED'}
         if 'patched' in summary:
-            counts = _set_count(context, summary)
+            counts = _set_count(context, summary, self._scene_ext)
             if counts and not summary['patched']:
                 message = _t(context, 'Updated in copy', '已更新副本')
             else:
@@ -295,7 +367,7 @@ class _ExportScene:
             return {'FINISHED'}
         message = (_t(context, '3ds Max objects exported', '已导出 3ds Max 对象') if self._scene_ext == '.max'
                    else _t(context, 'Maya objects exported', '已导出 Maya 对象'))
-        self.report({'INFO'}, message + f"  {summary['objects']}" + _set_count(context, summary))
+        self.report({'INFO'}, message + f"  {summary['objects']}" + _set_count(context, summary, self._scene_ext))
         return {'FINISHED'}
 
 
@@ -354,9 +426,11 @@ class _ImportScene:
                 from axismeld.exchange import native_scene
                 summary = native_scene.load(context, source)
                 _warnings(self, context, summary)
-                if summary.get('quick_sets') or summary.get('isolate_sets'):
-                    message = _t(context, 'Maya objects imported', '已导入 Maya 对象')
-                    self.report({'INFO'}, message + f"  {summary['objects']}" + _set_count(context, summary))
+                counts = _set_count(context, summary, self._scene_ext)
+                if counts:
+                    message = (_t(context, '3ds Max objects imported', '已导入 3ds Max 对象') if self._scene_ext == '.max'
+                               else _t(context, 'Maya objects imported', '已导入 Maya 对象'))
+                    self.report({'INFO'}, message + f"  {summary['objects']}" + counts)
                 return {'FINISHED'}
             with tempfile.TemporaryDirectory(prefix='axm-', ignore_cleanup_errors=True) as temp:
                 work = Path(temp)
@@ -367,7 +441,7 @@ class _ImportScene:
                     self.report({'WARNING'}, _t(context, 'Check unresolved relative texture links',
                                                 '请检查未解析的相对贴图路径'))
         except (OSError, ValueError, RuntimeError, AttributeError, TypeError, LookupError, ArithmeticError) as exc:
-            self.report({'WARNING'}, _set_message(context, str(exc)))
+            self.report({'WARNING'}, _set_message(context, str(exc), self._scene_ext))
             return {'CANCELLED'}
         return {'FINISHED'}
 

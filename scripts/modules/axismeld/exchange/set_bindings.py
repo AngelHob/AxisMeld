@@ -23,17 +23,21 @@ def _warnings(rows):
     def label(item):
         if item.get('kind') == 'ISOLATE':
             return 'Isolate Select bookmark skipped / 已跳过独立显示书签'
+        if item.get('kind') == 'COMPONENT' and item['reason'] == 'MAX_COMPONENT_UNSUPPORTED':
+            return '3ds Max skips component sets on / 3ds Max 不传递此物体上的组件集'
+        if item.get('kind') == 'POSE':
+            return '3ds Max skips pose sets on / 3ds Max 不传递此物体上的姿态集'
         return 'Quick set skipped / 已跳过快速选择集'
 
     return ['%s  %s  (%s)' % (label(item), str(item.get('name') or '…')[:80], item['reason'])
             for item in rows]
 
 
-def install(context, data, mapping, common):
+def install(context, data, mapping, common, *, objects_only=False):
     """Include the manifest hash in existing source tags. Keep all names in hidden RNA."""
     if not any(k in data for k in ('quickSetsVersion', 'quickSets', 'isolateSetsVersion', 'isolateSets')):
         return 0, 0, []
-    bindings, problems = set_members.install(context, data, mapping)
+    bindings, problems = set_members.install(context, data, mapping, objects_only=objects_only)
     groups = {(key == 'isolateSets', group['id']): group for key in ('quickSets', 'isolateSets')
               for group in data.get(key, ()) if isinstance(group, dict) and isinstance(group.get('id'), str)}
     rows = []
@@ -45,7 +49,10 @@ def install(context, data, mapping, common):
                          sourceName=group['sourceName'], localName=binding['name'],
                          sourceHash=group['sourceHash'], owners=_owners(group)))
     manifest = dict(version=1, batch=common['batch'], sets=rows)
-    if 'isolateSetsVersion' in data and 'isolateSets' in data:
+    if objects_only:
+        # Distinguish an explicitly empty Max catalog from a legacy import without a set inventory.
+        manifest['maxSetsVersion'] = 1
+    elif 'isolateSetsVersion' in data and 'isolateSets' in data:
         # Even an empty list proves this source was checked for bookmarkModelView sets.
         manifest['isolateSetsVersion'] = 1
     raw = set_origins.MANIFEST_PREFIX + json.dumps(manifest, ensure_ascii=False, separators=(',', ':'))
@@ -58,7 +65,7 @@ def install(context, data, mapping, common):
     return len(rows) - isolated, isolated, _warnings(problems)
 
 
-def _manifest(mapping, source):
+def _manifest(mapping, source, *, objects_only=False):
     raw = getattr(mapping[min(mapping)], set_origins.MANIFEST)
     _require(raw.startswith(set_origins.MANIFEST_PREFIX))
     try:
@@ -68,6 +75,10 @@ def _manifest(mapping, source):
     _require(isinstance(value, dict) and value.get('batch') == source['batch'] and value.get('version') == 1
              and direct.fingerprint(value) == source['quickSetManifest'] and isinstance(value.get('sets'), list))
     isolated = 'isolateSetsVersion' in value
+    if objects_only:
+        _require(not isolated and type(value.get('maxSetsVersion')) is int and value['maxSetsVersion'] == 1)
+    else:
+        _require('maxSetsVersion' not in value)
     if isolated:
         _require(type(value['isolateSetsVersion']) is int and value['isolateSetsVersion'] == 1)
     kinds = ('OBJECT', 'COMPONENT', 'ISOLATE') if isolated else ('OBJECT', 'COMPONENT')
@@ -81,6 +92,11 @@ def _manifest(mapping, source):
                  isinstance(row.get('sourceHash'), str) and len(row['sourceHash']) == 64 and
                  isinstance(row.get('owners'), list) and row['owners'] and
                  all(isinstance(uid, str) and uid in mapping for uid in row['owners']))
+        if objects_only:
+            _require(row['kind'] == 'OBJECT' and direct.max_set_id(row['id']) and
+                     row['owners'] == sorted(set(row['owners'])) and
+                     direct.fingerprint([dict(id=uid, domain='OBJECT', items=[]) for uid in row['owners']])
+                     == row['sourceHash'])
         ids.add(row['id'])
         result[row['origin']] = row
     return result, isolated
@@ -101,6 +117,9 @@ def _changed(groups, originals, selected, problems, *, bookmarks, full_scene):
         isolated = binding['kind'] == 'ISOLATE'
         if isolated and not bookmarks:
             problems.append(dict(binding, reason='SOURCE_UNTRACKED'))
+            continue
+        if binding['token'] in originals and binding['token'] != origin:
+            problems.append(dict(binding, reason='AMBIGUOUS_ORIGIN'))
             continue
         if origin:
             if not before or counts[origin] != 1 or before['kind'] != binding['kind']:
@@ -131,10 +150,19 @@ def _changed(groups, originals, selected, problems, *, bookmarks, full_scene):
             problems.append(dict(name=before['sourceName'], kind=before['kind'], reason='SOURCE_SET_RETAINED'))
 
 
-def capture(context, data, mapping, *, source=None, selected=None, full_scene=False):
+def capture(context, data, mapping, *, source=None, selected=None, full_scene=False, objects_only=False):
     """Called before filtering the full geometry snapshot down to changed objects."""
     problems = []
-    if source is not None and 'quickSetManifest' not in source:
+    untracked = source is not None and 'quickSetManifest' not in source
+    if objects_only:
+        scope = set(mapping.values()) if source is None or full_scene else {mapping[uid] for uid in selected}
+        skipped = list(set_members.max_omissions(context.scene, scope, full_scene=full_scene and source is None,
+                                                 untracked=untracked))
+        if skipped:
+            data.setdefault('warnings', []).extend(_warnings(skipped))
+        if untracked:
+            return 0
+    elif untracked:
         # Old imports did not record native identities. Warn for relevant bookmarks
         # without resolving unrelated mesh sets or assigning new IDs to old data.
         scope = set(mapping.values()) if full_scene else {mapping[uid] for uid in selected}
@@ -148,13 +176,13 @@ def capture(context, data, mapping, *, source=None, selected=None, full_scene=Fa
         return 0
     if source is not None:
         try:
-            originals, bookmarks = _manifest(mapping, source)
+            originals, bookmarks = _manifest(mapping, source, objects_only=objects_only)
         except ValueError as exc:
             data.setdefault('warnings', []).append(str(exc))
             return 0
     captured = set_members.capture(context, data, mapping, warnings=problems,
                                    full_scene=full_scene and source is None,
-                                   report_unbound=full_scene and source is not None)
+                                   report_unbound=full_scene and source is not None, objects_only=objects_only)
     if source is not None:
         captured = _changed(captured, originals, selected, problems, bookmarks=bookmarks,
                             full_scene=full_scene)
@@ -162,7 +190,7 @@ def capture(context, data, mapping, *, source=None, selected=None, full_scene=Fa
     for binding, group in captured:
         target = isolated if binding['kind'] == 'ISOLATE' else groups
         target.append(group)
-    if source is not None:
+    if source is not None and not objects_only:
         component_ids = {row['id'] for group in groups for row in group['members'] if row['domain'] != 'OBJECT'}
         if component_ids:
             proofs = {node['id']: dict(total=len(node['mesh']['vertices']), faces=node['mesh']['faces'])

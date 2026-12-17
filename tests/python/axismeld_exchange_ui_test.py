@@ -77,6 +77,80 @@ class ExchangeUITest(unittest.TestCase):
         self.assertIn('Quick set skipped', ui._set_message(ctx, '[quickSets:UNKNOWN] X'))
         self.assertEqual(ui._set_message(ctx, 'Asset [Rig] (0)'), 'Asset [Rig] (0)')
 
+    def test_native_set_reports_by_host(self):
+        ui, ctx = self.ui, self.context
+        native = Mock()
+        source = self.folder / '原件.MAX'
+        source.write_bytes(b'max')
+        summary = dict(objects=4, quick_sets=2, isolate_sets=0)
+        with patch.dict(sys.modules, {'axismeld.exchange': NS(native_scene=native)}):
+            for language, label, imported, exported, updated in (
+                    ('zh_HANS', '命名选择集  2', '已导入 3ds Max 对象', '已导出 3ds Max 对象', '已更新副本'),
+                    ('en_US', 'Named Selection Sets  2', '3ds Max objects imported', '3ds Max objects exported',
+                     'Updated in copy')):
+                ctx.preferences.view.language = language
+                native.load.return_value = summary
+                op = ui.AXISMELD_OT_import_max(filepath=str(source), transfer='NATIVE', trusted=True)
+                self.assertEqual(op.execute(ctx), {'FINISHED'})
+                op.report.assert_called_once_with({'INFO'}, imported + '  4  ·  ' + label)
+                for method, data, expected in [('NATIVE', summary, exported + '  4'),
+                                               ('PATCH', dict(summary, patched=0), updated)]:
+                    native.save.return_value = data
+                    op = ui.AXISMELD_OT_export_max(filepath=str(self.folder / '副本.max'), transfer=method,
+                                                   trusted=True, use_selection=True)
+                    self.assertEqual(op.execute(ctx), {'FINISHED'})
+                    op.report.assert_called_once_with({'INFO'}, expected + '  ·  ' + label)
+                self.assertEqual(ui._set_count(ctx, {'quick_sets': 0}, '.max'), '')
+            native.load.return_value = dict(summary, isolate_sets=1)
+            maya = self.folder / '原件.mb'
+            maya.write_bytes(b'mb')
+            op = ui.AXISMELD_OT_import_maya(filepath=str(maya), transfer='NATIVE', trusted=True)
+            self.assertEqual(op.execute(ctx), {'FINISHED'})
+            op.report.assert_called_once_with(
+                {'INFO'}, 'Maya objects imported  4  ·  Quick sets  2  ·  Isolate Select bookmarks  1')
+
+    def test_max_warning_formats_retain_names_and_translate_reasons(self):
+        ui, ctx = self.ui, self.context
+        title = '面板 "low"  (2) ] Plate (A)'
+        named = 'Named selection set skipped / 已跳过命名选择集'
+        quick = 'Quick set skipped / 已跳过快速选择集'
+        cases = [
+            (named, 'NAME', '重名', 'duplicate name'),
+            (named, 'EMPTY', '空集', 'Empty set'),
+            (named, 'MEMBERS', '成员丢失', 'Missing or duplicate'),
+            (named, 'REFERENCE', '引用', 'references'),
+            (quick, 'SOURCE_NAME_CONFLICT', '同名', 'already used'),
+            (quick, 'SOURCE_UNTRACKED', '命名选择集来源', 'track named sets'),
+            (quick, 'PARTIAL_SELECTION', '变更前后', 'former and current'),
+            (quick, 'INCOMPLETE', '成员丢失', 'Members are missing'),
+            ('Isolate Select bookmark skipped / 已跳过独立显示书签', 'MAX_ISOLATE_UNSUPPORTED',
+             '独立显示书签', 'Isolate Select'),
+            ('3ds Max skips component sets on / 3ds Max 不传递此物体上的组件集', 'MAX_COMPONENT_UNSUPPORTED',
+             '组件集', 'Component sets'),
+            ('3ds Max skips pose sets on / 3ds Max 不传递此物体上的姿态集', 'MAX_POSE_UNSUPPORTED',
+             '姿态集', 'Pose sets'),
+        ]
+        for lang in ('zh_HANS', 'en_US'):
+            ctx.preferences.view.language = lang
+            for label, code, zh, en in cases:
+                with self.subTest(language=lang, code=code):
+                    op = ui.AXISMELD_OT_export_max()
+                    wire = f'{label}  {title}  ({code})'
+                    ui._warnings(op, ctx, {'warnings': [wire, wire]})
+                    op.report.assert_called_once()
+                    message = op.report.call_args.args[1]
+                    self.assertIn(title, message)
+                    self.assertNotIn(code, message)
+                    self.assertIn((zh if lang == 'zh_HANS' else en).lower(), message.lower())
+                    if label in (named, quick):
+                        self.assertIn('命名选择集' if lang == 'zh_HANS' else 'Named Selection Set', message)
+        ctx.preferences.view.language = 'zh_HANS'
+        for prefix in ('', '3ds Max: '):
+            wire = prefix + 'Max named selection set / Max 命名选择集  NAME_CONFLICT'
+            self.assertIn('名称冲突', ui._set_message(ctx, wire, '.max'))
+        self.assertIn(title, ui._set_message(ctx, '[quickSets:EMPTY] ' + title, '.max'))
+        self.assertEqual(ui._set_message(ctx, title + '  (NAME)', '.max'), title + '  (NAME)')
+
     def test_file_menus_register_once_without_losing_maya_or_external_entries(self):
         for entries in (self.menu.TOPBAR_MT_file_import, self.menu.TOPBAR_MT_file_export):
             entries.append('external')

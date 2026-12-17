@@ -1,5 +1,11 @@
 # AxisMeld 修改日志
 
+## 2026-12-18 · Max 命名选择集
+
+- 原生 .max 直传和回写副本支持物体级命名选择集。可保留中文名称、成员顺序、同名物体和多次导入批次。回写时校验新旧成员的导出范围，仅改组也会重开核对。保留旧 FBX 和原生无组路径。
+- 修复原始标记仍在但来源链接丢失时，误把改名后的原组另建成一组的风险。Max 和 Maya 按原始来源保护。Max 中两个不同节点共享网格仍可分别加入物体组。
+- 加快普通可编辑多边形的法线读取。Tide07 的 170 个网格逐个读取和分批读取的数据一致。Max 直传超时能显示最后阶段。初次超时原因未定。[实测与复跑](development/2026-12-18-max-named-sets.md)。沿用 BAR-12 与 PR-09。
+
 ## 2026-12-18 · Isolation
 
 - [Windows 安装与便携版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-isolation-preview)对应 [9344405008a](https://github.com/AngelHob/AxisMeld/commit/9344405008abbd7ec5fdbb866112a9e6c38b2be6)。通过 9 项交付窗口检查、上版原位升级、卸载和公开文件回读。测试页保留 572 项与历史结果。

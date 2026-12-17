@@ -202,6 +202,81 @@ class SceneExchangeTest(unittest.TestCase):
                         self.assertEqual(scene.read_bytes(), content)
                 lookup.assert_not_called()
 
+    def test_max_direct_timeout_progress(self):
+        from axismeld.exchange import max_process
+
+        def timeout(command, directory, env, seconds):
+            self.assertEqual(seconds, 180)
+            (directory / 'progress.json').write_text(
+                '{"stage":"NORMALS","current":42,"total":170}', encoding='utf-8')
+            raise exchange.subprocess.TimeoutExpired(command, seconds)
+
+        with patch.object(exchange, 'find_program', return_value=self.root / '3dsmax.exe'), \
+                patch.object(max_process, 'run_private', side_effect=timeout):
+            with self.assertRaises(RuntimeError) as caught:
+                exchange._run_job('.max', self.work, {}, direct=True)
+            message = str(caught.exception)
+            self.assertIn('Processing normals', message)
+            self.assertIn('处理法线', message)
+            self.assertIn('42/170', message)
+            self.assertNotIn('licensing', message)
+            with self.assertRaises(RuntimeError) as caught:
+                exchange._run_job('.max', self.work, {})
+            self.assertEqual(str(caught.exception), exchange._TIMEOUT_ERROR)
+
+        def spawn(command, *, cwd, **kwargs):
+            (cwd / 'progress.json').write_text('{"stage":"SETS","current":0,"total":0}', encoding='utf-8')
+            return SimpleNamespace(wait=wait)
+
+        def wait(timeout):
+            self.assertEqual(timeout, 180)
+            raise exchange.subprocess.TimeoutExpired([], timeout)
+
+        with patch.object(exchange.subprocess, 'Popen', side_effect=spawn), patch.object(exchange, '_stop_tree') as stop:
+            for ext, program in (('.max', '3dsmaxbatch.exe'), ('.ma', 'mayapy.exe')):
+                with patch.object(exchange, 'find_program', return_value=self.root / program), \
+                        self.assertRaises(RuntimeError) as caught:
+                    exchange._run_job(ext, self.work, {}, direct=True)
+                if ext == '.max':
+                    self.assertIn('命名选择集', str(caught.exception))
+                    self.assertNotIn('0/0', str(caught.exception))
+                else:
+                    self.assertEqual(str(caught.exception), exchange._TIMEOUT_ERROR)
+            self.assertEqual(stop.call_count, 2)
+
+    def test_max_progress_file_boundary(self):
+        path = self.work / 'progress.json'
+        fallback = exchange._MAX_TIMEOUT
+        self.assertIn('启动', fallback)
+        self.assertIn('licensing', fallback)
+        self.assertEqual(exchange._max_timeout(self.work), fallback)
+        maximum = 2147483647
+        for stage in 'START LOAD OBJECTS NORMALS ANIMATION SETS TRANSFER APPLY SAVE REOPEN REPORT'.split():
+            row = dict(stage=stage, current=maximum, total=maximum)
+            path.write_text(json.dumps(row), encoding='utf-8')
+            self.assertIn(f'{maximum}/{maximum}', exchange._max_timeout(self.work), stage)
+        invalid = [b'', b'{', b'[]', b'null', bytes([255]), b'{"stage":"SAVE","stage":"LOAD","current":0,"total":1}',
+                   json.dumps(row).encode() + b' ' * 256]
+        invalid.extend(json.dumps(obj).encode() for obj in (
+            dict(row, extra='secret'), dict(row, stage='private path'), dict(row, stage=[]), dict(stage='NORMALS'),
+            dict(row, current=True), dict(row, total=False, current=0), dict(row, current=1.0),
+            dict(row, current='1'), dict(row, current=-1), dict(row, total=maximum + 1), dict(row, total=2)))
+        for raw in invalid:
+            with self.subTest(raw=raw):
+                path.write_bytes(raw)
+                self.assertEqual(exchange._max_timeout(self.work), fallback)
+        path.write_text(json.dumps(row), encoding='utf-8')
+        # Simulate links even on accounts without permission to create symlinks.
+        original = Path.lstat
+        for field in (dict(st_mode=0o120777), dict(st_nlink=2), dict(st_file_attributes=0x400)):
+            attrs = dict(st_mode=0o100600, st_nlink=1, st_size=path.stat().st_size, st_file_attributes=0)
+            linked = SimpleNamespace(**{**attrs, **field})
+            with patch.object(Path, 'lstat', lambda p: linked if p == path else original(p)), \
+                    patch.object(Path, 'open', side_effect=AssertionError('link was opened')):
+                self.assertEqual(exchange._max_timeout(self.work), fallback)
+        with patch.object(Path, 'open', side_effect=PermissionError('private path')):
+            self.assertEqual(exchange._max_timeout(self.work), fallback)
+
     def test_max_license_diagnostics(self):
         ole = _max_container()
         for standalone, message in ((True, '许可证错误'), (False, 'ADLSDK_STATUS_LICENSE_NOT_CHECKED_OUT')):

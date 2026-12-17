@@ -9,6 +9,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import shutil
 import tempfile
 
@@ -87,9 +88,51 @@ def _set_changes(data):
         if key in data or version in data:
             if (type(data.get(version)) is not int or data[version] != 1 or
                     not isinstance(data.get(key), list)):
-                raise ValueError('Invalid Maya set data / Maya 集合数据或版本无效')
+                raise ValueError('Invalid native set data / 原生集合数据或版本无效')
             changed |= bool(data[key])
     return changed
+
+
+def max_set_id(value):
+    return isinstance(value, str) and re.fullmatch(r'max-set:[0-9a-f]{64}', value) is not None
+
+
+def validate_max_sets(data, *, reading=False, patch=False):
+    """Check the object-only wire format before any host write or Blender data creation."""
+    def require(ok):
+        if not ok:
+            raise ValueError('Invalid 3ds Max named object set / 3ds Max 命名物体集数据无效')
+
+    require(not {'isolateSets', 'isolateSetsVersion', 'quickSetMeshes'}.intersection(data))
+    if not _set_changes(data):
+        return
+    from ..set_management import validate_name
+
+    owners = {node['id'] for node in data['nodes']} if not patch and 'nodes' in data else None
+    names, ids = set(), set()
+    for group in data['quickSets']:
+        require(isinstance(group, dict) and isinstance(group.get('id'), str))
+        uid, name, members = group['id'], group.get('name'), group.get('members')
+        require(validate_name(name) == name and name not in names)
+        names.add(name)
+        require(isinstance(members, list) and members)
+        previous = ''
+        for row in members:
+            require(isinstance(row, dict) and row.keys() == {'id', 'domain', 'items'} and
+                    row['domain'] == 'OBJECT' and row['items'] == [] and isinstance(row['id'], str) and
+                    row['id'].isprintable() and row['id'].strip() == row['id'] and row['id'] > previous)
+            require(owners is None or row['id'] in owners)
+            previous = row['id']
+        if uid:
+            require((reading or patch) and max_set_id(uid) and uid not in ids)
+            ids.add(uid)
+            require(group.keys() == {'id', 'name', 'members', 'sourceName', 'sourceHash'} and
+                    validate_name(group['sourceName']) == group['sourceName'] and
+                    isinstance(group['sourceHash'], str) and re.fullmatch(r'[0-9a-f]{64}', group['sourceHash']))
+            if reading:
+                require(group['sourceName'] == name and group['sourceHash'] == fingerprint(members))
+        else:
+            require(not reading and group.keys() == {'id', 'name', 'members'})
 
 
 def validate(data, *, patch=False):
@@ -192,6 +235,8 @@ def read(path):
         with payload.open(encoding='utf-8-sig') as stream:
             data = json.load(stream)
         validate(data)
+        if source.suffix.lower() == '.max':
+            validate_max_sets(data, reading=True)
         if len(data['nodes']) != report['objects']:
             raise ValueError('Incomplete native scene / 对象数量不符')
         source_file(source, sha)
@@ -222,8 +267,10 @@ def write(destination, data, *, source=None, sha=None):
     if os.path.lexists(destination):
         raise FileExistsError('File exists. Choose a new name / 已有文件，请换一个名字')
     changed_sets = _set_changes(data)
-    if changed_sets and suffix not in {'.ma', '.mb'}:
-        raise ValueError('Maya sets require a Maya target / Maya 集合仅限 .ma 或 .mb')
+    if suffix == '.max':
+        validate_max_sets(data, patch=source is not None)
+    elif changed_sets and suffix not in {'.ma', '.mb'}:
+        raise ValueError('Unsupported set format / 不支持此格式的集合')
     if source is not None:
         if not sha or source.suffix.lower() != suffix:
             raise ValueError('Match the original file format / 回写须使用原件格式')

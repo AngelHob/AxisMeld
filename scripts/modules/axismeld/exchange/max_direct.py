@@ -6,12 +6,38 @@
 import json
 import math
 import os
+import time
 from pathlib import Path
 
-from pymxs import animate, attime, byref, runtime as rt
+from pymxs import animate, attime, byref, redraw, runtime as rt
+
+import max_named_sets as named_sets
 
 
 _STANDARD = {'standard', 'standardmaterial', 'standard__legacy'}
+
+
+_last_progress = ('', 0.0)
+
+
+def _progress(stage, current=0, total=0):
+    """A bounded, local checkpoint for the launcher. Never export a name or a file path."""
+    global _last_progress
+    now = time.monotonic()
+    if stage == _last_progress[0] and now - _last_progress[1] < 1.0 and current != total:
+        return
+    _last_progress = stage, now
+    folder = Path(__file__).parent
+    if Path(os.environ.get('AXISMELD_EXCHANGE_JOB', '')) != folder / 'job.json':
+        return
+    try:
+        checkpoint = folder / 'progress.tmp'
+        with checkpoint.open('x', encoding='ascii') as stream:
+            json.dump(dict(stage=stage, current=current, total=total), stream)
+        checkpoint.replace(folder / 'progress.json')
+    except OSError:
+        # A diagnostic failure must not prevent an otherwise valid transfer.
+        pass
 
 
 def _kind(item):
@@ -83,7 +109,7 @@ def _materials(node, table, warnings):
     return names, indices
 
 
-def _geometry(node, scale, table, warnings):
+def _geometry(node, scale, table, warnings, deferred):
     # Use object-space vertices. Preserve editable polygon corner ordering. Evaluated
     # primitives and modifier results use the native triangle mesh, never the FBX path.
     poly = not len(node.modifiers) and _kind(node.baseObject) == 'editable_poly'
@@ -110,18 +136,22 @@ def _geometry(node, scale, table, warnings):
     ids = [indices.get(int(get.getFaceMatID(source, i)), 0) for i in face_nums]
     if not poly:
         warnings.add('Evaluated Max geometry uses triangles / 求值网格按三角形传递，回写保留原生对象')
-    return dict(vertices=verts, faces=faces, uvs=uvs, materials=slots, material_indices=ids,
-                normals=_normals(node, source, poly, faces, offset, warnings))
+    mesh = dict(vertices=verts, faces=faces, uvs=uvs, materials=slots, material_indices=ids)
+    if poly and _eligible(node):
+        deferred.append((node, mesh, offset))
+    else:
+        mesh['normals'] = _normals(node, source, poly, faces, offset, warnings)
+    return mesh
 
 
-def _read_node(node, scale, table, warnings):
+def _read_node(node, scale, table, warnings, deferred):
     kind = str(rt.superClassOf(node)).lower()
     type_name = {'geometryclass': 'MESH', 'camera': 'CAMERA', 'light': 'LIGHT'}.get(kind, 'EMPTY')
     obj = dict(id=str(node.handle), name=str(node.name), type=type_name,
                parent=str(node.parent.handle) if node.parent is not None else None,
                matrix=_matrix(_local(node), scale), samples=[])
     if type_name == 'MESH':
-        obj['mesh'] = _geometry(node, scale, table, warnings)
+        obj['mesh'] = _geometry(node, scale, table, warnings, deferred)
     elif type_name == 'CAMERA':
         obj['camera'] = dict(lens=18 / math.tan(math.radians(node.fov) / 2))
     elif type_name == 'LIGHT':
@@ -138,13 +168,24 @@ def _read(nodes, payload, warnings):
     end = math.ceil(rt.animationRange.end.frame)
     scale = _scale()
     table = {}
-    with attime(start):
-        objects = [_read_node(n, scale, table, warnings) for n in nodes]
+    with attime(start), redraw(False):
+        deferred, objects = [], []
+        for index, node in enumerate(nodes, 1):
+            _progress('OBJECTS', index, len(nodes))
+            objects.append(_read_node(node, scale, table, warnings, deferred))
+        for index in range(0, len(deferred), _NORM_BATCH):
+            batch = deferred[index:index + _NORM_BATCH]
+            _progress('NORMALS', index + 1, len(deferred))
+            if not _read_normal_batch(batch):
+                for current, (node, mesh, offset) in enumerate(batch, index + 1):
+                    _progress('NORMALS', current, len(deferred))
+                    mesh['normals'] = _normals(node, node.baseObject, True, mesh['faces'], offset, warnings)
     animated = [(n, record) for n, record in zip(nodes, objects) if n.isAnimated]
     if animated:
         if (end - start + 1) * len(animated) > 1000000:
             raise ValueError('Too many animation samples / 动画采样量过大')
         for frame in range(start, end + 1):
+            _progress('ANIMATION', frame - start + 1, end - start + 1)
             with attime(frame):
                 for n, record in animated:
                     record['samples'].append([frame, _matrix(_local(n), scale)])
@@ -152,8 +193,12 @@ def _read(nodes, payload, warnings):
             if all(m == record['matrix'] for _, m in record['samples']):
                 record['samples'] = []
         warnings.add('Integer frame transforms only / 仅采样整帧变换，网格使用起始帧形状')
+    # Warnings travel once in the host report.
+    _progress('SETS')
+    groups = named_sets.read(rt, nodes, warnings)
     scene = dict(version=1, start=start, end=end, fps=rt.frameRate, nodes=objects, materials=table,
-                 warnings=sorted(warnings))
+                 quickSetsVersion=1, quickSets=groups)
+    _progress('TRANSFER')
     with Path(payload).open('x', encoding='utf8') as stream:
         json.dump(scene, stream, allow_nan=False, ensure_ascii=False, separators=(',', ':'))
 
@@ -331,6 +376,73 @@ def _write_uvs(base, mesh, patch):
             cursor += len(face)
 
 
+_NORM_BATCH = 32
+_NORMAL_ERRORS = (RuntimeError, ValueError, TypeError, AttributeError, IndexError)
+
+
+def _eligible(node):
+    try:
+        return not (node.isAnimated or node.isHidden or node.isFrozen or rt.isSceneXrefNode(node) or
+                    rt.isKindOf(node, rt.XRefObject) or rt.instanceMgr.getInstances(node, byref(None))[0] != 1)
+    except _NORMAL_ERRORS:
+        return False
+
+
+def _mesh_normals(values, offset):
+    inv = rt.inverse(offset)
+    return [_point(rt.normalize(rt.point3(*(rt.dot(v, r) for r in (inv.row1, inv.row2, inv.row3)))))
+            for v in values]
+
+
+def _corner_values(mod, node, faces):
+    if mod.getNumFaces(node=node) != len(faces):
+        raise ValueError('No normal context')
+    return [mod.getNormal(mod.getNormalID(i, j, node=node), node=node)
+            for i, f in enumerate(faces, 1) for j in range(1, len(f) + 1)]
+
+
+def _read_normal_batch(batch):
+    """Read-only in a private process. Return False only if single-node retry is safe."""
+    nodes = [item[0] for item in batch]
+    if len(nodes) < 2 or any(len(node.modifiers) for node in nodes):
+        return False
+    mod = None
+    try:
+        rt.clearSelection()
+        rt.execute('max create mode')
+        mapped = rt.Array(*nodes)
+        mod = rt.Edit_Normals()
+        rt.addModifier(mapped, mod)
+        rt.select(mapped)
+        rt.execute('max modify mode')
+        # setCurrentObject(mod) collapses this selection to the first node on
+        # Max 2026. Keep the shared context, specifying node on every query.
+        if (rt.modPanel.getCurrentObject() != mod or
+                {node.handle for node in rt.selection} != {node.handle for node in nodes} or
+                any(len(n.modifiers) != 1 or n.modifiers[0] != mod for n in nodes)):
+            return False
+        for node, mesh, offset in batch:
+            mesh['normals'] = _mesh_normals(_corner_values(mod, node, mesh['faces']), offset)
+        return True
+    except _NORMAL_ERRORS:
+        return False
+    finally:
+        if mod is not None:
+            rt.clearSelection()
+            rt.execute('max create mode')
+            failed = False
+            for node in nodes:
+                try:
+                    if len(node.modifiers) == 1 and node.modifiers[0] == mod:
+                        rt.deleteModifier(node, mod)
+                    if len(node.modifiers):
+                        failed = True
+                except _NORMAL_ERRORS:
+                    failed = True
+            if failed:
+                raise RuntimeError('Cannot restore temporary normal stack / 无法恢复临时法线修改器栈')
+
+
 def _normal_modifier(node):
     # Max creates a normal editing context only when the modify panel is current.
     # This runs exclusively in the private host, never the interactive user scene.
@@ -351,18 +463,13 @@ def _normals(node, source, poly, faces, offset, warnings):
         if poly:
             mod = _normal_modifier(node)
             try:
-                if mod.getNumFaces(node=node) != len(faces):
-                    raise ValueError('No normal context')
-                values = [mod.getNormal(mod.getNormalID(i, j, node=node), node=node)
-                          for i, f in enumerate(faces, 1) for j in range(1, len(f) + 1)]
+                values = _corner_values(mod, node, faces)
             finally:
                 rt.deleteModifier(node, mod)
         else:
             values = [v for i in range(1, len(faces) + 1) for v in rt.meshOp.getFaceRNormals(source, i)]
-        inv = rt.inverse(offset)
-        return [_point(rt.normalize(rt.point3(*(rt.dot(v, r) for r in (inv.row1, inv.row2, inv.row3)))))
-                for v in values]
-    except (RuntimeError, ValueError, TypeError, AttributeError):
+        return _mesh_normals(values, offset)
+    except _NORMAL_ERRORS:
         warnings.add('Some normals recalculated / 部分法线需重新计算')
         return []
 
@@ -575,7 +682,7 @@ def _apply(scene, patch, warnings):
     ratio = 1
     tracks = {}
     records = {r['id']: r for r in scene['nodes']}
-    if not records or len(records) != len(scene['nodes']):
+    if (not records and not (patch and scene.get('quickSets'))) or len(records) != len(scene['nodes']):
         raise ValueError('Empty or ambiguous scene')
     if patch:
         # No controller is discarded or replaced when updating a source scene.
@@ -608,7 +715,8 @@ def _apply(scene, patch, warnings):
         rt.frameRate = fps
         ratio = fps / scene['fps'] if fps != scene['fps'] else 1
         rt.animationRange = rt.interval(math.floor(scene['start'] * ratio), math.ceil(scene['end'] * ratio))
-        for key, row in records.items():
+        for index, (key, row) in enumerate(records.items(), 1):
+            _progress('OBJECTS', index, len(records))
             mapping[key] = _create(row, scale, table, cache, warnings)
         for key, row in records.items():
             if row.get('parent') is not None:
@@ -622,7 +730,8 @@ def _apply(scene, patch, warnings):
             raise ValueError('Invalid hierarchy / 无效层级')
         for key in ready:
             ordered.append((key, pending.pop(key)))
-    for key, row in ordered:
+    for index, (key, row) in enumerate(ordered, 1):
+        _progress('APPLY', index, len(ordered))
         node = mapping[key]
         changes = set(row['changes']) if patch else {'matrix', 'samples', 'camera', 'light'}
         if 'name' in changes:
@@ -649,15 +758,17 @@ def _apply(scene, patch, warnings):
                 for frame, values in row['samples']:
                     with attime(frame * ratio):
                         _set_matrix(node, values, scale)
-    return records, tracks
+    return records, tracks, mapping
 
 
 def run(job):
+    _progress('START')
     mode = job['mode']
     quiet = rt.name('noPrompt')
     warnings = set()
     rt.resetMaxFile(quiet)
     if mode in {'READ', 'PATCH'}:
+        _progress('LOAD')
         if not rt.loadMaxFile(job['source'], useFileUnits=True, quiet=True, allowPrompts=False):
             raise RuntimeError('3ds Max could not open source / Max 无法打开源文件')
     elif mode == 'CREATE':
@@ -671,19 +782,30 @@ def run(job):
         target = Path(job['target'])
         if os.path.lexists(target):
             raise FileExistsError('Output exists')
+        _progress('TRANSFER')
         scene = json.loads(Path(job['payload']).read_text(encoding='utf8'))
-        records, tracks = _apply(scene, mode == 'PATCH', warnings)
+        _progress('SETS')
+        native = named_sets.snapshot(rt)
+        _progress('APPLY')
+        records, tracks, mapping = _apply(scene, mode == 'PATCH', warnings)
+        _progress('SETS')
+        groups = named_sets.apply(rt, scene, mapping, native, patch=mode == 'PATCH')
+        del mapping
         check = sorted((int(n.handle), str(n.name), _kind(n)) for n in rt.objects)
+        _progress('SAVE')
         if not rt.saveMaxFile(str(target), quiet=True, useNewFile=False):
             raise RuntimeError('Max failed to save scene / Max 无法保存场景')
+        _progress('REOPEN')
         rt.resetMaxFile(quiet)
         if (not rt.loadMaxFile(str(target), useFileUnits=True, quiet=True, allowPrompts=False) or
                 sorted((int(n.handle), str(n.name), _kind(n)) for n in rt.objects) != check):
             raise RuntimeError('Native reopen check failed / Max 重开校验失败')
+        named_sets.verify(rt, groups)
         if mode == 'PATCH':
             mapping = {str(n.handle): n for n in rt.objects}
             _verify_motion(mapping, records, tracks)
             for key, row in records.items():
                 if set(row['changes']) & {'vertices', 'uvs'}:
                     _verify_mesh(mapping[key], row, _scale())
+    _progress('REPORT')
     return dict(objects=len(rt.objects), meshes=len(rt.geometry), warnings=sorted(warnings))

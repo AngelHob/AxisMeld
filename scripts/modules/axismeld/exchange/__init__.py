@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import stat
 import struct
 import subprocess
 import tempfile
@@ -24,6 +25,68 @@ _LICENSE_FAILURE = re.compile(
     r'|\b(?:failed|unable) to (?:obtain|acquire|check out|initialize)\b.{0,40}\blicens(?:e|ing)\b'
     r'|(?:授权|许可证).{0,20}(?:错误|失败|过期|无效|不可用)|(?:缺少|无法获取|未找到|未)(?:授权|许可证)',
     re.IGNORECASE)
+
+
+_MAX_STAGES = {
+    'START': ('Starting worker', '启动转换程序'),
+    'LOAD': ('Loading scene', '加载场景'),
+    'OBJECTS': ('Processing objects', '处理对象'),
+    'NORMALS': ('Processing normals', '处理法线'),
+    'ANIMATION': ('Processing animation', '处理动画'),
+    'SETS': ('Processing named selection sets', '处理命名选择集'),
+    'TRANSFER': ('Transferring scene data', '传输场景数据'),
+    'APPLY': ('Applying changes', '应用更改'),
+    'SAVE': ('Saving scene', '保存场景'),
+    'REOPEN': ('Reopening scene', '重新打开场景'),
+    'REPORT': ('Writing report', '写入报告'),
+}
+_MAX_TIMEOUT = ('3ds Max conversion timed out. Check startup or Autodesk licensing / '
+                '3ds Max 转换超时，请检查程序启动或 Autodesk 授权')
+
+
+class _ConversionTimeout(RuntimeError):
+    pass
+
+
+def _max_timeout(directory):
+    """Only inspect the private worker's last checkpoint after a native Max timeout."""
+    def checkpoint(pairs):
+        fields = dict(pairs)
+        if len(pairs) != 3 or fields.keys() != {'stage', 'current', 'total'}:
+            raise ValueError
+        return fields
+
+    try:
+        path = directory / 'progress.json'
+        parent = directory.lstat()
+        if (not stat.S_ISDIR(parent.st_mode) or
+                getattr(parent, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+            return _MAX_TIMEOUT
+        item = path.lstat()
+        if (not stat.S_ISREG(item.st_mode) or item.st_nlink != 1 or not 0 < item.st_size <= 256 or
+                getattr(item, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+            return _MAX_TIMEOUT
+        with path.open('rb') as stream:
+            opened = os.fstat(stream.fileno())
+            if not os.path.samestat(item, opened) or opened.st_nlink != 1:
+                return _MAX_TIMEOUT
+            raw = stream.read(257)
+        if len(raw) != item.st_size:
+            return _MAX_TIMEOUT
+        data = json.loads(raw.decode('utf-8'), object_pairs_hook=checkpoint)
+        if not isinstance(data, dict) or type(data['stage']) is not str or data['stage'] not in _MAX_STAGES:
+            return _MAX_TIMEOUT
+        current, total = data['current'], data['total']
+        if type(current) is not int or type(total) is not int or not 0 <= current <= total <= 2147483647:
+            return _MAX_TIMEOUT
+        english, chinese = _MAX_STAGES[data['stage']]
+        if total:
+            english += f' ({current}/{total})'
+            chinese += f'（{current}/{total}）'
+        return (f'3ds Max conversion timed out. Last recorded stage was {english} / '
+                f'3ds Max 转换超时，最后记录的阶段为{chinese}')
+    except (OSError, ValueError):
+        return _MAX_TIMEOUT
 
 
 def _max_installation():
@@ -144,7 +207,7 @@ def _run(command, directory, env):
         try:
             return run_private(command, directory, env, _TIMEOUT)
         except subprocess.TimeoutExpired as exc:
-            raise RuntimeError(_TIMEOUT_ERROR) from exc
+            raise _ConversionTimeout(_TIMEOUT_ERROR) from exc
     with (directory / 'process.log').open('xb') as log:
         process = subprocess.Popen(command, cwd=directory, env=env, stdin=subprocess.DEVNULL,
                                    stdout=log, stderr=subprocess.STDOUT, creationflags=_HIDDEN,
@@ -153,7 +216,7 @@ def _run(command, directory, env):
             return process.wait(timeout=_TIMEOUT)
         except subprocess.TimeoutExpired as exc:
             _stop_tree(process)
-            raise RuntimeError(_TIMEOUT_ERROR) from exc
+            raise _ConversionTimeout(_TIMEOUT_ERROR) from exc
         except BaseException:
             _stop_tree(process)
             raise
@@ -225,7 +288,8 @@ def _run_job(ext, work, payload, *, direct=False):
     with local.open('xb') as script:
         script.write(worker.read_bytes())
     if direct:
-        modules = ('max_direct.py',) if max_scene else ('maya_direct.py', 'maya_worker.py', 'maya_quick_sets.py')
+        modules = (('max_direct.py', 'max_named_sets.py') if max_scene else
+                   ('maya_direct.py', 'maya_worker.py', 'maya_quick_sets.py'))
         for name in modules:
             with (directory / name).open('xb') as stream:
                 stream.write(worker.with_name(name).read_bytes())
@@ -234,7 +298,12 @@ def _run_job(ext, work, payload, *, direct=False):
     env = _environment(directory, job, max_scene=max_scene)
     if standalone:
         env['AXISMELD_MAX_STANDALONE'] = '1'
-    code = _run(command, directory, env)
+    try:
+        code = _run(command, directory, env)
+    except _ConversionTimeout as exc:
+        if max_scene and direct:
+            raise RuntimeError(_max_timeout(directory)) from exc.__cause__
+        raise
     if code or not report.is_file():
         log = directory / ('max.log' if standalone else 'process.log')
         data = b''

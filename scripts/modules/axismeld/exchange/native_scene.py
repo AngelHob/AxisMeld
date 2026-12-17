@@ -82,9 +82,8 @@ def load(context, path):
                       frames=[data['start'], data['end']])
         # Record what is actually editable after unit conversion, float storage,
         # name disambiguation, normal quantisation and host-to-host differences.
-        count, isolated, warnings = 0, 0, []
-        if source.suffix.lower() in {'.ma', '.mb'}:
-            count, isolated, warnings = set_bindings.install(context, data, mapping, common)
+        count, isolated, warnings = set_bindings.install(
+            context, data, mapping, common, objects_only=source.suffix.lower() == '.max')
         baseline = _capture(context, list(ids), ids, common)
         for node in baseline['nodes']:
             ref = direct.fields(node, baseline['materials'])
@@ -175,11 +174,9 @@ def _patch(context, objects, destination, *, full_scene=False):
                 raise ValueError('Match source FPS before animation edits / 动画回写需使用原始帧率')
             node['changes'] = fields
             edits.append(node)
-    count = 0
-    if source.suffix.lower() in {'.ma', '.mb'}:
-        mapping = {key: obj for obj, key in ids.items()}
-        count = set_bindings.capture(context, data, mapping, source=first, selected=selected,
-                                     full_scene=full_scene)
+    mapping = {key: obj for obj, key in ids.items()}
+    count = set_bindings.capture(context, data, mapping, source=first, selected=selected,
+                                 full_scene=full_scene, objects_only=source.suffix.lower() == '.max')
     data['nodes'] = edits
     result = direct.write(destination, data, source=source, sha=first['sha'])
     result['patched'] = len(edits)
@@ -198,10 +195,8 @@ def save(context, destination, selected, patch):
         return _patch(context, objects, destination, full_scene=not selected)
     ids = {obj: str(i) for i, obj in enumerate(objects)}
     scene = blender_scene.capture(context, objects, ids)
-    count = 0
-    if destination.suffix.lower() in {'.ma', '.mb'}:
-        count = set_bindings.capture(context, scene, {key: obj for obj, key in ids.items()},
-                                     full_scene=not selected)
+    count = set_bindings.capture(context, scene, {key: obj for obj, key in ids.items()},
+                                 full_scene=not selected, objects_only=destination.suffix.lower() == '.max')
     result = direct.write(destination, scene)
     result['isolate_sets'] = len(scene.get('isolateSets', ()))
     result['quick_sets'] = count

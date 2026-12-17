@@ -109,30 +109,33 @@ def _endpoints(edge):
 class _Session:
     """One operation only. BMesh handles never outlive the surrounding ExitStack."""
 
-    def __init__(self, context, data, mapping, stack, *, writing=False):
+    def __init__(self, context, data, mapping, stack, *, writing=False, objects_only=False):
         import bpy
 
         self.scene = context.scene
         self.mapping = mapping
         self.stack = stack
         self.writing = writing
-        self.snapshots = _snapshots(data)
+        self.snapshots = {} if objects_only else _snapshots(data)
         self.extra = data.get('quickSetMeshes', {})
         _require(isinstance(self.extra, dict))
-        self.instances = Counter(o.data for o in bpy.data.objects if o.type == 'MESH')
+        self.instances = None if objects_only else Counter(o.data for o in bpy.data.objects if o.type == 'MESH')
         self.refs = Counter(mapping.values())
         self.cache = {}
         self.meshes = {}
         self.edges = {}
 
     def topology(self, uid, component):
-        import bmesh
-
         _require(uid in self.mapping, 'MISSING_OBJECT')
         obj = self.mapping[uid]
         _require(obj and self.scene.objects.get(obj.name) == obj and sets.writable(obj), 'MISSING_OBJECT')
+        # Max object sets identify nodes, even when two objects share one Mesh.
         _require(self.refs[obj] == 1 and obj.instance_type == 'NONE' and not obj.is_from_instancer and
-                 not obj.is_evaluated and (obj.type != 'MESH' or self.instances[obj.data] == 1), 'INSTANCE')
+                 not obj.is_evaluated, 'INSTANCE')
+        if self.instances is None:
+            _require(not component, 'UNSUPPORTED_DOMAIN')
+        elif obj.type == 'MESH':
+            _require(self.instances[obj.data] == 1, 'INSTANCE')
         if not component:
             return
         if uid in self.cache:
@@ -149,6 +152,7 @@ class _Session:
         mesh = obj.data
         _require(len(mesh.vertices) == total and len(mesh.polygons) == len(rings) and
                  len(mesh.edges) == len(pairs), 'TOPOLOGY')
+        import bmesh
         bm = bmesh.new()
         self.stack.callback(bm.free)
         bm.from_mesh(mesh)
@@ -184,7 +188,6 @@ def _copy_layers(mesh, bm, edges, names, added):
 
 
 def _store(session, groups):
-    import bmesh
     import bpy
 
     scene = session.scene
@@ -225,6 +228,7 @@ def _store(session, groups):
             active[mesh] = getattr(mesh.attributes.active, 'name', None)
             names = set().union(*(evidence.layers(row[0], row[4]) for row in rows))
             _copy_layers(mesh, session.meshes[uid], session.edges[uid], names, added)
+            import bmesh
             check = bmesh.new()
             try:
                 check.from_mesh(mesh)
@@ -295,8 +299,11 @@ def _check_groups(session, groups, ids, valid, warnings, *, isolate):
             warnings.append(problem)
 
 
-def install(context, data, mapping):
+def install(context, data, mapping, *, objects_only=False):
     """Install both kinds in one transaction. Return (bindings, warnings)."""
+    if objects_only:
+        from .direct import validate_max_sets
+        validate_max_sets(data, reading=True)
     quick, isolated = _groups(data, 'quickSets'), _groups(data, 'isolateSets')
     if not quick and not isolated:
         return [], []
@@ -304,7 +311,7 @@ def install(context, data, mapping):
     ids = Counter(g['id'] for groups in (quick, isolated) for g in groups
                   if isinstance(g, dict) and isinstance(g.get('id'), str))
     with ExitStack() as stack:
-        session = _Session(context, data, mapping, stack, writing=True)
+        session = _Session(context, data, mapping, stack, writing=True, objects_only=objects_only)
         _check_groups(session, quick, ids, valid, warnings, isolate=False)
         _check_groups(session, isolated, ids, valid, warnings, isolate=True)
         return _store(session, valid), warnings
@@ -372,7 +379,7 @@ def _members(session, reverse, kind, token, parts):
     return members
 
 
-def _external_claims(context, reverse, claims):
+def _external_claims(context, reverse, claims, *, objects_only=False):
     """An update on a copy in another scene can fork a source without copying its token."""
     if not claims:
         return
@@ -394,6 +401,8 @@ def _external_claims(context, reverse, claims):
                         claims[origin].add(token)
             except ValueError:
                 damaged(raw)
+    if objects_only:
+        return
     for obj in bpy.data.objects:
         if obj.type != 'MESH' or obj in reverse:
             continue
@@ -409,7 +418,32 @@ def _external_claims(context, reverse, claims):
             damaged(raw)
 
 
-def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=False, report_unbound=False):
+def max_omissions(scene, scope, *, full_scene, untracked):
+    """Report unsupported directories without decoding or evaluating component geometry."""
+    for obj in sorted(scope, key=lambda item: item.name):
+        if obj.type == 'MESH' and getattr(obj, components.DIRECTORY, ''):
+            yield dict(name=obj.name, kind='COMPONENT', reason='MAX_COMPONENT_UNSUPPORTED')
+        if obj.type == 'ARMATURE' and getattr(obj, 'selection_sets', ()):
+            yield dict(name=obj.name, kind='POSE', reason='MAX_POSE_UNSUPPORTED')
+    try:
+        tagged = {token for obj in scope for token in getattr(obj, isolation.TAGS, '').split()}
+        for token, name, _ in isolation.bookmarks(scene) if tagged or full_scene else ():
+            if full_scene or token in tagged:
+                yield dict(name=name, kind='ISOLATE', reason='MAX_ISOLATE_UNSUPPORTED')
+    except ValueError as exc:
+        yield dict(name='', kind='ISOLATE', reason=str(exc))
+    if untracked:
+        try:
+            tagged = {tag.partition(':')[0] for obj in scope for tag in getattr(obj, objects.TAGS).split()}
+            for token, name, _ in objects.rows(scene) if tagged or full_scene else ():
+                if full_scene or token in tagged:
+                    yield dict(name=name, kind='OBJECT', reason='SOURCE_UNTRACKED')
+        except ValueError as exc:
+            yield dict(name='', kind='OBJECT', reason=str(exc))
+
+
+def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=False,
+            report_unbound=False, objects_only=False):
     """Return [(binding, wire_group)] for intersecting sets, with empty source IDs.
 
     Supplying warnings opts in to omitting *whole* unsupported groups. A token
@@ -420,6 +454,8 @@ def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=Fa
     wanted = None if tokens is None else set(tokens)
     if wanted is not None and not wanted:
         return []
+    if objects_only and wanted is not None:
+        _require(all(kind == 'OBJECT' for kind, _ in wanted), 'MAX_OBJECT_ONLY')
     reverse = {obj: uid for uid, obj in mapping.items()}
     candidates, result = {}, []
     links = {}
@@ -435,13 +471,13 @@ def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=Fa
         try:
             links = set_origins.object_links(context.scene)
             for token, name, _ in objects.rows(context.scene):
-                if token in tagged:
+                if token in tagged or (objects_only and full_scene):
                     candidates['OBJECT', token] = (name, None)
                     if origin := links.get(token):
                         claims[origin].add(token)
         except ValueError as exc:
             reject(dict(id='', name='', kind='OBJECT', token=''), exc)
-    if wanted is None or any(kind == 'ISOLATE' for kind, _ in wanted):
+    if not objects_only and (wanted is None or any(kind == 'ISOLATE' for kind, _ in wanted)):
         try:
             links = set_origins.object_links(context.scene)
             for token, name, parts in _isolate_candidates(
@@ -454,7 +490,7 @@ def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=Fa
                     claims[origin].add(token)
         except ValueError as exc:
             reject(dict(id='', name='', kind='ISOLATE', token=''), exc)
-    if wanted is None or any(kind == 'COMPONENT' for kind, _ in wanted):
+    if not objects_only and (wanted is None or any(kind == 'COMPONENT' for kind, _ in wanted)):
         for obj in reverse:
             if obj.type != 'MESH':
                 continue
@@ -466,7 +502,7 @@ def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=Fa
                         claims[origin].add(row[0])
             except ValueError as exc:
                 reject(dict(id='', name=obj.name, kind='COMPONENT', token=''), exc)
-    _external_claims(context, reverse, claims)
+    _external_claims(context, reverse, claims, objects_only=objects_only)
     if wanted is not None:
         for kind, token in wanted - candidates.keys():
             reject(dict(id='', name='', kind=kind, token=token), ValueError('MISSING'))
@@ -475,7 +511,7 @@ def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=Fa
         return []
     names = Counter((key[0] == 'ISOLATE', entry[0]) for key, entry in candidates.items())
     with ExitStack() as stack:
-        session = _Session(context, data, mapping, stack)
+        session = _Session(context, data, mapping, stack, objects_only=objects_only)
         for (kind, token), (name, parts) in candidates.items():
             binding = dict(id='', name=name, kind=kind, token=token)
             try:
