@@ -9,6 +9,7 @@ from bpy.types import Menu, Operator
 from axismeld import view_bookmarks as views
 from axismeld import view_isolation as isolation
 from axismeld import viewport_presets as presets
+from axismeld import viewport_actions
 from axismeld.modeling_common import ISOLATE_ACTIONS, VIEWPORT_FILTERS
 from axismeld.translations_maya import MENU_CONTEXT
 from axismeld.modeling_common_ops import viewport_filter_checked, viewport_grid_property
@@ -594,7 +595,41 @@ class AXISMELD_OT_viewport_preset(Operator):
         return {'FINISHED'}
 
 
-def _draw_presets(layout, context):
+def open_named_list(context, command):
+    """Read names after the Space overlay closes. Native operators own recall."""
+    _, english, chinese = viewport_actions.LISTS[command]
+
+    def draw(menu, context):
+        layout = menu.layout
+        layout.operator_context = 'INVOKE_REGION_WIN'
+        if command == 'display.preset_list':
+            _draw_presets(layout, context, recall_only=True)
+            return
+        if command == 'view.bookmark_list':
+            if not views.available(context.space_data):
+                layout.label(text=_t(context, *_VIEW_ERRORS['LOCK']), translate=False, icon='INFO')
+            rows = [(item.token, item.title) for item in getattr(context.scene, views.BOOKMARKS)]
+            operator = 'axismeld.view_recall'
+        else:
+            if not _can_isolate(context):
+                layout.label(text=_t(context, 'Enable Isolate Select in Object Mode first',
+                                     '请先在对象模式下启用独立显示'), translate=False, icon='INFO')
+            try:
+                rows = [(tag, name) for tag, name, _ in isolation.bookmarks(context.scene)]
+            except isolation.IsolationError:
+                layout.label(text=_t(context, *_ISOLATE_ERRORS['DATA']), icon='ERROR', translate=False)
+                return
+            operator = 'axismeld.isolation_recall'
+        if not rows:
+            layout.label(text=_t(context, 'No saved bookmarks', '暂无已保存的书签'), translate=False, icon='INFO')
+        for token, name in rows:
+            layout.operator(operator, text=name, translate=False).token = token
+
+    context.window_manager.popup_menu(draw, title=_t(context, english, chinese))
+    return {'FINISHED'}
+
+
+def _draw_presets(layout, context, *, recall_only=False):
     view = context.space_data
     flags = presets.snapshot(view)
     try:
@@ -608,6 +643,10 @@ def _draw_presets(layout, context):
         icon = 'RADIOBUT_ON' if flags == saved else 'RADIOBUT_OFF'
         op = layout.operator('axismeld.viewport_preset', text=name, icon=icon, translate=False)
         op.action, op.name, op.revision = 'APPLY', name, revision
+    if recall_only:
+        if not profiles:
+            layout.label(text=_t(context, 'No saved presets', '暂无已保存的预设'), translate=False, icon='INFO')
+        return
     layout.separator()
     if active in profiles:
         for action, en, zh in (('RESET', 'Reset Current Preset', '重置当前预设'),

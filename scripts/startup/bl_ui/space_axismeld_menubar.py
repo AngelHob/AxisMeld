@@ -11,7 +11,7 @@ from axismeld.workflows import SET_LABELS as _SET_LABELS, SET_HINTS as _SET_HINT
 from axismeld.workflows.animation import NATIVE_MENUS as _ANIMATION_MENUS
 from axismeld.workflows import rendering as _rendering
 from axismeld.workspace_menu_catalog import build_workspace_menubar
-from axismeld import menubar_native, menubar_runtime, viewport_hud
+from axismeld import menubar_native, menubar_runtime, quick_sets, viewport_hud
 from axismeld.translations import iface, tip
 from axismeld.translations_maya import MENU_CONTEXT, MENU_LABELS, WORKSPACE_CONTEXT, WORKSPACE_LABELS
 
@@ -349,7 +349,187 @@ class AXISMELD_OT_menubar_execute(Operator):
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
 
+_QUICK_CREATE = 'maya.common.create.sets.quick_select_set'
+_QUICK_SELECT = 'maya.common.select.quick_select_sets'
+_QUICK_ERRORS = {
+    'NAME': ('Enter 1–80 printable characters', '请输入 1 至 80 个可显示的字符'),
+    'DUPLICATE': ('Name already in use', '名称已使用'),
+    'EMPTY': ('Select local objects in the source viewport first', '请先在来源视窗选择本地对象'),
+    'UNAVAILABLE': ('No available members. Check visibility or update the set', '无可选成员，请检查可见性或更新选择集'),
+    'AMBIGUOUS': ('Duplicate members. Select the intended objects and update the set',
+                  '存在重复成员标记，请选中目标对象并更新选择集'),
+    'MISSING': ('The set or source view has changed', '选择集或来源视窗已改变'),
+    'READ_ONLY': ('Use a local scene and local objects without overrides', '请使用本地场景与未被库覆盖的本地对象'),
+    'DATA': ('Invalid selection set data', '选择集数据无效'),
+}
+
+
+def _quick_callbacks():
+    handlers = bpy.app.handlers
+    return ((handlers.load_post, _quick_load), (handlers.save_pre, _quick_save),
+            (handlers.frame_change_post, quick_sets.pin_new_scene))
+
+
+def _quick_load(_file):
+    quick_sets.clear_session()
+    quick_sets.checkpoint(bpy.data.scenes, saving=False)
+
+
+def _quick_save(_file):
+    quick_sets.checkpoint(bpy.data.scenes, saving=True)
+
+
+class AXISMELD_OT_quick_set(Operator):
+    bl_idname = 'axismeld.quick_set'
+    bl_label = 'Quick Select Set...'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    name: StringProperty(options={'SKIP_SAVE'})
+    action: EnumProperty(items=[(key, key, '') for key in ('CREATE', 'SELECT', 'RENAME', 'UPDATE', 'DELETE')],
+                         options={'SKIP_SAVE'})
+
+    @classmethod
+    def register(cls):
+        setattr(bpy.types.Scene, quick_sets.SETS, StringProperty(options={'HIDDEN'}))
+        setattr(bpy.types.Object, quick_sets.TAGS, StringProperty(options={'HIDDEN'}))
+        for callbacks, func in _quick_callbacks():
+            if func not in callbacks:
+                callbacks.append(bpy.app.handlers.persistent(func))
+
+    @classmethod
+    def unregister(cls):
+        for callbacks, func in _quick_callbacks():
+            if func in callbacks:
+                callbacks.remove(func)
+        quick_sets.clear_session()
+        delattr(bpy.types.Object, quick_sets.TAGS)
+        delattr(bpy.types.Scene, quick_sets.SETS)
+
+    @classmethod
+    def poll(cls, context):
+        return enabled(context) and context.mode == 'OBJECT'
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        if properties.action == 'SELECT':
+            return _t(context, 'Select available members in this viewport', '选择此视窗中可选的成员')
+        if properties.token:
+            return _t(context, 'Rename, update or delete the set', '重命名、更新或删除选择集')
+        return _t(context, 'Save selected local objects as a set', '将选中的本地对象保存为选择集')
+
+    def _error(self, context, error):
+        from .space_axismeld_layout import _t
+        self.report({'WARNING'}, _t(context, *_QUICK_ERRORS.get(str(error), _QUICK_ERRORS['DATA'])))
+        return {'CANCELLED'}
+
+    def invoke(self, context, _event):
+        from .space_axismeld_layout import _t
+        if self.action == 'SELECT':
+            return self.execute(context)
+        try:
+            if not menubar_runtime._from_token(context, self.source, True):
+                raise quick_sets.SetError('MISSING')
+            records = quick_sets.rows(context.scene)
+            if self.token:
+                self.name = quick_sets.find(records, self.token)[1]
+            else:
+                names = {row[1] for row in records}
+                self.name = next(f'Set {i}' for i in range(1, len(names) + 2) if f'Set {i}' not in names)
+        except quick_sets.SetError as error:
+            return self._error(context, error)
+        title = _t(context, 'Quick Select Set', '快速选择集')
+        return context.window_manager.invoke_props_dialog(self, title=title, width=340, translate=False)
+
+    def draw(self, context):
+        from .space_axismeld_layout import _t
+        layout = self.layout
+        if self.token:
+            try:
+                title = quick_sets.find(quick_sets.rows(context.scene), self.token)[1]
+            except quick_sets.SetError:
+                layout.label(text=_t(context, *_QUICK_ERRORS['MISSING']), translate=False, icon='ERROR')
+                return
+            layout.label(text=title, translate=False)
+            row = layout.row(align=True)
+            for key, en, zh in (('RENAME', 'Rename', '重命名'), ('UPDATE', 'Update', '更新'), ('DELETE', 'Delete', '删除')):
+                row.prop_enum(self, 'action', key, text=_t(context, en, zh), translate=False)
+        if self.action in {'CREATE', 'RENAME'}:
+            layout.prop(self, 'name', text=_t(context, 'Name', '名称'), translate=False)
+        elif self.action == 'UPDATE':
+            layout.label(text=_t(context, 'Replace members with current selection?', '用当前选择替换成员？'), translate=False)
+        else:
+            layout.label(text=_t(context, 'Delete this set and keep the objects?', '删除此集并保留对象？'), translate=False)
+
+    def execute(self, context):
+        from .space_axismeld_layout import _t
+        source = menubar_runtime._from_token(context, self.source, True)
+        if not source:
+            return self._error(context, 'MISSING')
+        try:
+            with menubar_runtime._override(source):
+                if not self.poll(bpy.context):
+                    raise quick_sets.SetError('MISSING')
+                if self.action == 'SELECT':
+                    missed = quick_sets.recall(bpy.context, self.token)
+                    if missed:
+                        self.report({'WARNING'}, _t(context, f'{missed} members unavailable. Check visibility or update the set',
+                                                    f'{missed} 个成员不可用，请检查可见性或更新选择集'))
+                else:
+                    save = self.action in {'CREATE', 'UPDATE'}
+                    quick_sets.edit(bpy.data, source.scene, self.action, name=self.name, token=self.token,
+                                    members=quick_sets.selected(bpy.context) if save else ())
+        except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError) as error:
+            return self._error(context, error)
+        return {'FINISHED'}
+
+
+def _draw_quick_sets(layout, context):
+    from .space_axismeld_layout import _t
+    source = menubar_runtime.source_token(context)
+    try:
+        records = quick_sets.rows(context.scene)
+    except quick_sets.SetError:
+        layout.label(text=_t(context, *_QUICK_ERRORS['DATA']), translate=False, icon='ERROR')
+        return
+    if not records:
+        layout.label(text=_t(context, 'Create a set in Create → Sets', '请从创建 → 集新建选择集'), translate=False)
+    for token, name, _ in records:
+        row = layout.row(align=True)
+        row.operator_context = 'INVOKE_DEFAULT'
+        op = row.operator('axismeld.quick_set', text=name, translate=False, icon='RESTRICT_SELECT_OFF')
+        op.action, op.token, op.source = 'SELECT', token, source
+        cell = row.row(align=True)
+        cell.enabled = quick_sets.writable(context.scene)
+        op = cell.operator('axismeld.quick_set', text='', icon='PREFERENCES')
+        op.action, op.token, op.source = 'RENAME', token, source
+
+
+def _quick_entry(layout, context, node):
+    row = layout.row(align=True)
+    row.operator_context = 'INVOKE_DEFAULT'
+    create = node['id'] == _QUICK_CREATE
+    caption = dict(text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
+    if context.mode == 'POSE':
+        if create:
+            row.operator('pose.selection_set_add_and_assign', **caption)
+        else:
+            row.menu('POSE_MT_selection_sets_select', **caption)
+    elif create:
+        row.enabled = quick_sets.writable(context.scene) and bool(menubar_runtime.resolve_source(context))
+        op = row.operator('axismeld.quick_set', **caption)
+        op.source, op.action = menubar_runtime.source_token(context), 'CREATE'
+    else:
+        row.menu(_MENU_NAMES[_QUICK_SELECT], **caption)
+
+
 def _draw_item(layout, context, node):
+    if node.get('id') in {_QUICK_CREATE, _QUICK_SELECT} and enabled(context) and (
+            getattr(context, 'mode', '') in {'OBJECT', 'POSE'}):
+        _quick_entry(layout, context, node)
+        return
     kind = node['kind']
     if kind == 'engine_selector':
         layout.prop_menu_enum(context.scene.render, 'engine', text=node['label'], icon=_icon(node))
@@ -527,6 +707,9 @@ def _menu_nodes(context, identifier):
 
 
 def draw_menu(layout, context, identifier):
+    if identifier == _QUICK_SELECT and context.mode == 'OBJECT' and enabled(context):
+        _draw_quick_sets(layout, context)
+        return
     if identifier == _rendering.ENGINE_SELECTOR:
         # Direct calls to the original F6 submenu use the live list too.
         layout.prop(context.scene.render, 'engine', expand=True)
@@ -653,6 +836,7 @@ def unregister_props():
         del bpy.types.WindowManager.axismeld_menubar_set
 
 
-classes = ((AXISMELD_OT_feedback, AXISMELD_OT_menu_set, AXISMELD_OT_menubar_execute, AXISMELD_MT_workspace_menu_sets) +
+classes = ((AXISMELD_OT_quick_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,
+            AXISMELD_OT_menubar_execute, AXISMELD_MT_workspace_menu_sets) +
            tuple(_menu_class(key) for key in _MENU_NAMES) +
            tuple(_set_menu_class(key) for key in _SET_LABELS))

@@ -180,15 +180,18 @@ _channel_clipboard = {}
 
 
 def _channel_token(context):
-    if not (context.area and context.area.type == 'VIEW_3D' and context.mode == 'OBJECT' and is_maya(context)):
+    if not (context.area and context.area.type == 'VIEW_3D' and context.mode in {'OBJECT', 'POSE'} and is_maya(context)):
         return ''
     obj = _target(context)
     if not obj:
         return ''
+    if context.mode == 'POSE' and obj not in (context.selected_pose_bones_from_active_object or ()):
+        return ''
     # Undo rebuilds ViewLayer pointers. Layer names are unique within a scene,
     # while the scene and object session IDs survive a native undo/redo.
     return ':'.join(map(str, (context.window.as_pointer(), context.screen.session_uid, context.area.as_pointer(),
-                              context.scene.session_uid, context.view_layer.name, obj.session_uid, obj.rotation_mode)))
+                              context.scene.session_uid, context.view_layer.name, context.active_object.session_uid,
+                              context.mode, obj.name if context.mode == 'POSE' else '', obj.rotation_mode)))
 
 
 class AXISMELD_OT_select_channel(Operator):
@@ -209,7 +212,7 @@ class AXISMELD_OT_select_channel(Operator):
     def invoke(self, context, event):
         if not self.token or self.token != _channel_token(context):
             return {'CANCELLED'}
-        count = len(channel_actions.rows(context.active_object))
+        count = len(channel_actions.rows(_target(context)))
         if self.row >= count:
             return {'CANCELLED'}
         if self.row == -2:
@@ -236,12 +239,14 @@ class AXISMELD_OT_copy_channels(Operator):
     @classmethod
     def description(cls, context, properties):
         from .space_axismeld_layout import _t
+        if context.mode == 'POSE':
+            return _t(context, 'Copy values from the active bone by channel name', '按通道名复制活动骨骼的属性值')
         return _t(context, 'Copy values from the active object by channel name', '按通道名复制活动物体的属性值')
 
     def execute(self, context):
         if not self.token or self.token != _channel_token(context):
             return {'CANCELLED'}
-        values = channel_actions.snapshot(context.active_object, self.mask)
+        values = channel_actions.snapshot(_target(context), self.mask)
         if not values:
             return {'CANCELLED'}
         _channel_clipboard.clear()
@@ -269,6 +274,8 @@ class AXISMELD_OT_channel_action(Operator):
     @classmethod
     def description(cls, context, properties):
         from .space_axismeld_layout import _t
+        if context.mode == 'POSE':
+            return _t(context, 'Apply to selected bones of the active armature', '应用到活动骨架中选中的骨骼')
         if properties.operation == 'PASTE':
             return _t(context, 'Paste matching channels to selected objects. Skip locks and drivers',
                       '按复制时的通道名粘贴到选中物体，跳过锁定和驱动的通道')
@@ -279,7 +286,7 @@ class AXISMELD_OT_channel_action(Operator):
         if not self.token or self.token != _channel_token(context) or self.operation not in _CHANNEL_ACTIONS:
             return {'CANCELLED'}
         channels = (_channel_clipboard if self.operation == 'PASTE' else
-                    channel_actions.fields(context.active_object, self.mask))
+                    channel_actions.fields(_target(context), self.mask))
         if not channels:
             return {'CANCELLED'}
         result = channel_actions.apply_selected(context, self.operation, channels)
@@ -298,6 +305,10 @@ class AXISMELD_OT_channel_action(Operator):
             count = result.shared_nla
             self.report({'WARNING'}, _t(context, f'Skipped {count} channels sharing an action slot with an NLA strip',
                                         f'已跳过 {count} 个与 NLA 条带共用动作槽位的通道'))
+        if result.shared_constraint:
+            count = result.shared_constraint
+            self.report({'WARNING'}, _t(context, f'Skipped {count} channels sharing an action slot with a constraint',
+                                        f'已跳过 {count} 个与约束共用动作槽位的通道'))
         if result.unsupported_locks:
             self.report({'WARNING'}, _t(context, 'Skipped individual rotation locks where 4D locking is off',
                                         '已跳过未启用 4D 锁定的旋转分量'))
@@ -338,9 +349,12 @@ def _channel_menu(layout, context, clicked=None):
             op = row.operator('axismeld.channel_action', text=_t(context, en, zh), icon=icon, translate=False)
             op.operation = action
         op.token, op.mask = token, mask
-    if context.active_object.rotation_mode in {'QUATERNION', 'AXIS_ANGLE'}:
-        layout.prop(context.active_object, 'lock_rotations_4d', translate=False,
-                    text=_t(context, '4D Rotation Locks (Active Object)', '4D 旋转锁定（活动物体）'))
+    target = _target(context)
+    if target.rotation_mode in {'QUATERNION', 'AXIS_ANGLE'}:
+        label = (_t(context, '4D Rotation Locks (Active Bone)', '4D 旋转锁定（活动骨骼）')
+                 if context.mode == 'POSE' else
+                 _t(context, '4D Rotation Locks (Active Object)', '4D 旋转锁定（活动物体）'))
+        layout.prop(target, 'lock_rotations_4d', translate=False, text=label)
     layout.separator()
     for index, en, zh in ((-1, 'Select All Channels', '选择全部通道'), (-2, 'Clear Channel Selection', '清除通道选择')):
         row = layout.row()
@@ -414,7 +428,8 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
                                         emboss=selected, depress=selected)
                     op.token, op.row = token, number
                     value = split.row(align=True)
-                    value.context_string_set('axismeld_channel', prop)
+                    if context.mode == 'OBJECT':
+                        value.context_string_set('axismeld_channel', prop)
                     value.prop(target, prop, index=index, text='')
                     value.prop_decorator(target, prop, index=index)
                     number += 1

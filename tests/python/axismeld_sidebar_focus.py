@@ -505,16 +505,16 @@ def mode_suite():
             for kind in 'QWER':
                 yield from key(w, point, kind, kind.lower())
                 data[kind] = snapshot(w)
-                # Only the existing mode-specific tool binding can be forwarded. A native
-                # select tool uses builtin.select here; Object mode instead uses select_box.
+                # The saved Blender tool mappings must survive upgrade unchanged.
                 targets = [(value, cycle) for km, op, value, cycle in keys[kind]
                            if km == name and op == 'wm.tool_set_by_id']
                 assert len(targets) == 1 and targets[0][0] in {
                     'builtin.select_box', 'builtin.move', 'builtin.rotate', 'builtin.scale'
                 }, keys[kind]
                 tool, cycle = targets[0]
-                # Start on box select, so a cycling Q moves to the next native selection tool.
-                expected['tool'] = 'builtin.select' if kind == 'Q' and cycle else tool
+                # Q stays on box select for bones. Curve and lattice still cycle from box select.
+                native_cycle = cycle and name in {'Curve', 'Lattice'}
+                expected['tool'] = 'builtin.select' if kind == 'Q' and native_cycle else tool
                 passed = passed and data[kind] == expected
                 if area_name == 'viewport':
                     other = records[mode + '-sidebar'][kind]

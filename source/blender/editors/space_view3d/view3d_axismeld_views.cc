@@ -370,23 +370,30 @@ bool axismeld_boxview_clip_preserve(const ScrArea *area)
   return !has_xy_bounds || !has_z_bounds;
 }
 
-bool axismeld_view_context_poll(bContext *C)
+static bool view_operator_poll(bContext *C)
 {
   return STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_wm_area(C) &&
          CTX_wm_area(C)->spacetype == SPACE_VIEW3D && CTX_wm_region(C) &&
          CTX_wm_region(C)->regiontype == RGN_TYPE_WINDOW && CTX_wm_region_view3d(C) &&
+         ELEM(CTX_data_mode_enum(C),
+              CTX_MODE_OBJECT,
+              CTX_MODE_EDIT_MESH,
+              CTX_MODE_EDIT_ARMATURE,
+              CTX_MODE_POSE);
+}
+
+bool axismeld_view_context_poll(bContext *C)
+{
+  return view_operator_poll(C) &&
          ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH);
 }
 
 bool axismeld_view_action(bContext *C, wmOperator *op, const HotboxAction action)
 {
-  if (!axismeld_view_context_poll(C)) {
-    return false;
-  }
   if (action == HotboxAction::ToolSettings) {
-    return axismeld_tool_sidebar_toggle(C);
+    return view_operator_poll(C) && axismeld_tool_sidebar_toggle(C);
   }
-  if (!supported(C, op)) {
+  if (!axismeld_view_context_poll(C) || !supported(C, op)) {
     return false;
   }
   View3D *v3d = CTX_wm_view3d(C);
@@ -449,7 +456,11 @@ bool axismeld_view_action(bContext *C, wmOperator *op, const HotboxAction action
 
 static wmOperatorStatus axismeld_view_exec(bContext *C, wmOperator *op)
 {
-  return axismeld_view_action(C, op, HotboxAction(RNA_enum_get(op->ptr, "action"))) ?
+  const HotboxAction action = HotboxAction(RNA_enum_get(op->ptr, "action"));
+  if (action != HotboxAction::ToolSettings && !axismeld_view_context_poll(C)) {
+    return OPERATOR_PASS_THROUGH;
+  }
+  return axismeld_view_action(C, op, action) ?
              OPERATOR_FINISHED :
              OPERATOR_CANCELLED;
 }
@@ -479,7 +490,7 @@ void VIEW3D_OT_axismeld_view(wmOperatorType *ot)
   ot->name = "AxisMeld View";
   ot->idname = "VIEW3D_OT_axismeld_view";
   ot->description = "Change the initiating AxisMeld view without changing scene geometry";
-  ot->poll = axismeld_view_context_poll;
+  ot->poll = view_operator_poll;
   ot->exec = axismeld_view_exec;
   RNA_def_enum(
       ot->srna, "action", actions, int(HotboxAction::ToggleQuad), "Action", "View action");

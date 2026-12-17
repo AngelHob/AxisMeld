@@ -321,15 +321,15 @@ static void draw(const wmWindow *window, void *customdata)
   CTX_free(draw_context);
 }
 
-/* Only the main modeling menu expands modes; QWER and component mouse sessions retain
- * their existing mesh boundary at invoke. View actions still use their own narrow poll. */
+/* Invoke narrows this shared operator to the exact root and trigger allowed in each mode. */
 static bool modeling_menu_poll(bContext *C)
 {
   return STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_wm_area(C) &&
          CTX_wm_area(C)->spacetype == SPACE_VIEW3D && CTX_wm_region(C) &&
          CTX_wm_region(C)->regiontype == RGN_TYPE_WINDOW && CTX_wm_region_view3d(C) &&
          ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH,
-              CTX_MODE_EDIT_CURVE, CTX_MODE_EDIT_SURFACE, CTX_MODE_EDIT_LATTICE);
+              CTX_MODE_EDIT_CURVE, CTX_MODE_EDIT_SURFACE, CTX_MODE_EDIT_LATTICE,
+              CTX_MODE_EDIT_ARMATURE, CTX_MODE_POSE);
 }
 
 static bool selected_modeling_context(bContext *C, const std::string_view root)
@@ -1220,9 +1220,6 @@ static std::string direction_id(const HotboxAction action)
 static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   std::string tool_root = RNA_string_get(op->ptr, "tool_menu");
-  if (!tool_root.empty() && !axismeld_view_context_poll(C)) {
-    return OPERATOR_PASS_THROUGH;
-  }
   const bool component = tool_root == "context.components";
   const bool creation = tool_root == "context.create";
   const bool object_modeling = tool_root == object_modeling_root;
@@ -1233,6 +1230,16 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
                     tool_root == "tools.rotate" || tool_root == "tools.scale";
   const bool direct_context = RNA_boolean_get(op->ptr, "direct_context");
   const bool from_key = RNA_boolean_get(op->ptr, "use_trigger_event");
+  if (ELEM(CTX_data_mode_enum(C), CTX_MODE_EDIT_ARMATURE, CTX_MODE_POSE)) {
+    /* Pose and Edit Armature only own held tool keys. In particular, leave Space and
+     * component, history, creation and modeling sessions with their original handlers. */
+    if (!tool || !from_key || direct_context) {
+      return OPERATOR_PASS_THROUGH;
+    }
+  }
+  else if (!tool_root.empty() && !axismeld_view_context_poll(C)) {
+    return OPERATOR_PASS_THROUGH;
+  }
   if (from_key) {
     /* A nested Python invoke reads the latest window state, which can already hold the
      * release or a later key. The dispatcher keeps the current press at the queue head. */
@@ -1726,6 +1733,13 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
         return OPERATOR_RUNNING_MODAL;
       }
       return OPERATOR_RUNNING_MODAL | OPERATOR_PASS_THROUGH;
+    }
+    /* Modal dispatch restores the original region even over a different editor or sidebar.
+     * Check the visible target only when posting, never while dragging a posted menu. */
+    if (!direct &&
+        ED_area_find_region_xy_visual(data.area, RGN_TYPE_ANY, event->xy) != data.region)
+    {
+      return close_guard(C, op, true) | OPERATOR_PASS_THROUGH;
     }
     data.tool_shown = true;
     if (data.history_session) { data.history.post(history_context(C)); }

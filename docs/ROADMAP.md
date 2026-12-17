@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 面板与动画 · 2026-12-17
+
+[验收与复跑](compatibility/2026-12-17-panels-acceptance.md)覆盖骨骼工具交接、动态热盒列表、姿态通道、曲线筛选、大纲、快速选择集与时间书签。保留原有绑定、快捷键入口和 Blender 兼容布局。后续从独立工程继续核验客户绑定插件和多屏输入，评估组件级快速选择集的拓扑变化及撤销规则。格式交换与窗口停靠按原路线继续。
+
 ## 工作流批次 · 2026-12-17
 
 [工作流验收与复测](compatibility/2026-12-17-workflow-acceptance.md)涵盖[通道盒](development/2026-12-17-channel-actions.md)、[时间滑块](development/2026-12-17-time-slider.md)、[隔离书签](development/2026-12-17-view-isolation.md)、[视口预设](development/2026-12-17-viewport-presets.md)及[抬头读数](development/2026-12-17-hud-readouts.md)。沿用 Blender 的变换、撤销、渲染及动画系统。手工复测从 RET-14、RET-16、BAR-10、RET-08、MT-23 开始。

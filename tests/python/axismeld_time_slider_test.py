@@ -83,7 +83,7 @@ class TimeSliderTest(unittest.TestCase):
                       app=NS(handlers=NS(load_pre=[], load_post=[], persistent=lambda f: f)))
         layout = NS(is_maya=lambda c: c.maya, _t=lambda c, en, zh: zh if c.chinese else en)
         modules = patch.dict(sys.modules, {
-            'bpy': self.bpy, 'bpy.props': NS(IntProperty=Mock(), EnumProperty=Mock()),
+            'bpy': self.bpy, 'bpy.props': NS(IntProperty=Mock(), EnumProperty=Mock(), StringProperty=Mock()),
             'bpy.types': NS(Menu=object, Operator=object, Panel=object),
             'bpy.app.translations': NS(pgettext_n=Mock(), contexts=Mock()),
             'bl_ui.space_axismeld_layout': layout,
@@ -309,7 +309,8 @@ class TimeSliderTest(unittest.TestCase):
             self.ctx.chinese = chinese
             layout = Mock()
             self.ui.maya_timeline_context_menu(layout, self.ctx)
-            self.assertEqual(layout.menu.call_args_list[0].kwargs['text'], title)
+            self.assertEqual([call.kwargs['text'] for call in layout.menu.call_args_list], [
+                '时间书签' if chinese else 'Time Bookmarks', title, '将范围设为' if chinese else 'Set Range To'])
             self.ui.TIME_MT_axismeld_loop.draw(NS(layout=layout), self.ctx)
             self.assertEqual(layout.operator.call_count, 5)
             self.assertEqual([call.kwargs['text'] for call in layout.operator.call_args_list

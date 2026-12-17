@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Object transform rows for the AxisMeld Channel Box. No scene state is cached."""
+"""Object and pose transform rows for the AxisMeld Channel Box. No scene state is cached."""
 
 from dataclasses import dataclass
 
@@ -14,6 +14,7 @@ class Result:
     grouped_rotation: int = 0
     unkeyable: int = 0
     shared_nla: int = 0
+    shared_constraint: int = 0
 
 
 def rotation_path(obj):
@@ -60,11 +61,28 @@ def lock_field(path, index):
     return 'lock_rotation', index
 
 
+def _owner(obj):
+    return obj.id_data if hasattr(obj, 'bone') else obj
+
+
 def _readonly(obj, path, index):
     # Check drivers directly. An Action can hide a driver in a regular F-curve lookup.
-    data = obj.animation_data
+    data = _owner(obj).animation_data
+    if data and hasattr(obj, 'bone'):
+        return obj.is_property_readonly(path) or bool(data.drivers.find(obj.path_from_id(path), index=index or 0))
     return (obj.is_property_readonly(path) or
             bool(data and data.drivers.find(path, index=index or 0)))
+
+
+def _shared_constraint_slot(owner, data):
+    # Slot.users() counts an armature only once, even if its unselected bones
+    # also reference this slot. Muting a constraint does not drop the reference.
+    def references_slot(target):
+        return any(c.type == 'ACTION' and c.action == data.action and c.action_slot == data.action_slot
+                   for c in getattr(target, 'constraints', ()))
+
+    pose = getattr(owner, 'pose', None)
+    return references_slot(owner) or bool(pose and any(references_slot(b) for b in pose.bones))
 
 
 def _shared_nla_slot(data):
@@ -94,9 +112,9 @@ def _shared_nla_slot(data):
     return False
 
 
-def _protected_curves(obj, keying):
+def _protected_curves(obj, keying, pose_curves):
     """Return protected channels and additional channels that cannot accept keys."""
-    data = obj.animation_data
+    data = _owner(obj).animation_data
     if not data or not data.action:
         return set(), set()
     if not data.action.is_editable or (data.action_slot and len(data.action_slot.users()) > 1):
@@ -109,10 +127,23 @@ def _protected_curves(obj, keying):
     unkeyable = set()
     # default_channel_group_for_path() assigns new object transforms to this group.
     # A failed insert can otherwise leave an empty curve inside the locked group.
-    group = bag.groups.get('Object Transforms') if keying else None
+    pose = hasattr(obj, 'bone')
+    group = bag.groups.get(obj.name if pose else 'Object Transforms') if keying else None
     missing = set(rows(obj)) if group and group.lock else set()
-    for fc in bag.fcurves:
-        field = fc.data_path, fc.array_index
+    if pose:
+        # All selected bones share an action slot. Index once per command, splitting
+        # at the final dot so quoted names containing dots remain intact.
+        owner = obj.id_data
+        if owner not in pose_curves:
+            by_path = pose_curves[owner] = {}
+            for fc in bag.fcurves:
+                prefix, _, path = fc.data_path.rpartition('.')
+                by_path.setdefault(prefix, []).append((path, fc))
+        curves = pose_curves[owner].get(obj.path_from_id(), ())
+    else:
+        curves = ((fc.data_path, fc) for fc in bag.fcurves)
+    for path, fc in curves:
+        field = path, fc.array_index
         missing.discard(field)
         if fc.lock or (fc.group and fc.group.lock):
             protected.add(field)
@@ -125,7 +156,7 @@ def _protected_curves(obj, keying):
 def _partial_nla_rotation(obj, channels, protected):
     # BKE_animsys_nla_remap_keyframe_values can expand a single quaternion key
     # into four keys in tweak mode, Combine, and partial-influence Replace.
-    data = obj.animation_data
+    data = _owner(obj).animation_data
     if not (obj.rotation_mode == 'QUATERNION' and data and data.use_nla and data.nla_tracks):
         return False
     if not (data.use_tweak_mode or data.action_blend_type == 'COMBINE' or
@@ -137,9 +168,15 @@ def _partial_nla_rotation(obj, channels, protected):
 
 
 def apply_selected(context, operation, channels):
-    """Apply the object menu's keying policy. None means an incompatible active keying set."""
+    """Apply the channel menu's keying policy. None means an incompatible active keying set."""
     from bpy_extras.anim_utils import AutoKeying
-    if context.mode != 'OBJECT':
+    if context.mode == 'POSE':
+        targets = context.selected_pose_bones_from_active_object or ()
+        if context.active_pose_bone not in targets:
+            return Result()
+    elif context.mode == 'OBJECT':
+        targets = context.selected_editable_objects
+    else:
         return Result()
     options = None
     if operation == 'KEY':
@@ -149,7 +186,7 @@ def apply_selected(context, operation, channels):
             options = AutoKeying.autokeying_options(context)
         except RuntimeError:
             return None
-    return apply(context.selected_editable_objects, operation, channels, options=options,
+    return apply(targets, operation, channels, options=options,
                  frame=context.scene.frame_current + context.scene.frame_subframe)
 
 
@@ -163,22 +200,36 @@ def apply(objects, operation, channels, *, frame=0, options=None):
         raise ValueError(operation)
     result = Result()
     locking = operation in {'LOCK', 'UNLOCK'}
+    pose_curves = {}
+    constraint_slots = {}
     for obj in objects:
-        if not obj.is_editable:
+        owner = _owner(obj)
+        pose = hasattr(obj, 'bone')
+        data = owner.animation_data
+        if not owner.is_editable or (pose and (
+                owner.library or owner.override_library or owner.data.library or owner.data.override_library or
+                (data and (data.use_tweak_mode or data.nla_tracks)))):
             result.skipped += len(channels)
             continue
         available = rows(obj)
         keying = not locking and (operation == 'KEY' or options is not None)
-        if keying and _shared_nla_slot(obj.animation_data):
+        if keying and _shared_nla_slot(data):
             result.shared_nla += len(channels)
             continue
-        protected, unkeyable = (set(), set()) if locking else _protected_curves(obj, keying)
+        if keying and data and data.action and data.action_slot:
+            if owner not in constraint_slots:
+                constraint_slots[owner] = _shared_constraint_slot(owner, data)
+            if constraint_slots[owner]:
+                result.shared_constraint += len(channels)
+                continue
+        protected, unkeyable = (set(), set()) if locking else _protected_curves(obj, keying, pose_curves)
         if protected is None:
             result.skipped += len(channels)
             continue
         partial_rotation = keying and _partial_nla_rotation(obj, channels, protected | unkeyable)
         for path, index in channels:
-            if (path, index) not in available or (path, index) in protected:
+            if ((path, index) not in available or (path, index) in protected or
+                    (pose and path == 'location' and obj.bone.use_connect)):
                 result.skipped += 1
                 continue
             if (path, index) in unkeyable:

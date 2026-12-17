@@ -2378,8 +2378,22 @@ class WM_OT_tool_set_by_id(Operator):
     )
 
     axismeld_tool_target: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'}, get=_primary_view3d_tool)
+    axismeld_bone_key: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     space_type: rna_space_type_prop
+
+    def invoke(self, context, event):
+        if self.axismeld_bone_key and self.properties.axismeld_tool_target:
+            from axismeld import adapter
+            if adapter.bone_tool_context(context):
+                if event.is_repeat:
+                    return {'CANCELLED'}
+                for command in adapter.TOOL_ROOTS:
+                    if adapter.TOOLS[command] == self.name:
+                        result = adapter.run(context, command, keyboard_tool_session=True)
+                        # The native child alone owns the modal handler.
+                        return {'FINISHED'} if 'RUNNING_MODAL' in result else result
+        return self.execute(context)
 
     @staticmethod
     def space_type_from_operator(op, context):

@@ -39,10 +39,17 @@ def modeling_context(context):
                 context.mode in {'OBJECT', 'EDIT_MESH'})
 
 
+def bone_tool_context(context):
+    return bool(context.mode in {'EDIT_ARMATURE', 'POSE'} and
+                context.area and context.area.type == 'VIEW_3D' and
+                context.region and context.region.type == 'WINDOW' and
+                getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME)
+
+
 def _selection_operation(context, command):
-    if command == 'selection.select_all' and context.mode in {'EDIT_ARMATURE', 'POSE'}:
+    if command in {'selection.select_all', 'selection.clear'} and context.mode in {'EDIT_ARMATURE', 'POSE'}:
         operation = bpy.ops.armature.select_all if context.mode == 'EDIT_ARMATURE' else bpy.ops.pose.select_all
-        return operation, {'action': 'SELECT'}
+        return operation, {'action': 'DESELECT' if command == 'selection.clear' else 'SELECT'}
     if command in {'selection.select_all', 'selection.clear'}:
         operation = bpy.ops.mesh.select_all if context.mode == 'EDIT_MESH' else bpy.ops.object.select_all
         return operation, {'action': 'DESELECT' if command == 'selection.clear' else 'SELECT'}
@@ -66,10 +73,9 @@ def available(context, command, *, source_id=None):
         return (True, '') if (modeling_adapter.menu_context(context) and
                              bpy.ops.view3d.axismeld_hotbox.poll()) else (
             False, 'Requires a supported modeling 3D View window')
-    bone_selection = (command == 'selection.select_all' and context.mode in {'EDIT_ARMATURE', 'POSE'} and
-                      context.area and context.area.type == 'VIEW_3D' and context.region and context.region.type == 'WINDOW' and
-                      getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME)
-    if not bone_selection and not modeling_context(context):
+    bone_command = (command in TOOLS or command in ORIENTATIONS or
+                    command in {'selection.select_all', 'selection.clear', TOOL_SETTINGS})
+    if not modeling_context(context) and not (bone_command and bone_tool_context(context)):
         return False, 'Requires a 3D View window in Object or mesh Edit Mode'
     if command in FILE_SELECTORS:
         operation = getattr(bpy.ops.wm, FILE_SELECTORS[command])

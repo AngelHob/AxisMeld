@@ -3559,6 +3559,63 @@ static std::string keymap_handler_log_kmi_op_str(bContext *C, const wmKeyMapItem
   if (do_debug_handler) \
   printf
 
+/* Never annotate the stored keymap. Extra properties on its default entries invalidate
+ * saved user differences on upgrade. Only adapt a matching, unmodified bone tool call. */
+static PointerRNA wm_axismeld_bone_tool_properties(const bContext *C,
+                                                    const wmKeyMapItem &item,
+                                                    const wmEvent &event)
+{
+  if (!ELEM(event.type, EVT_QKEY, EVT_WKEY, EVT_EKEY, EVT_RKEY) || event.val != KM_PRESS ||
+      event.modifier || item.keymodifier || item.id < 0 || (item.flag & KMI_USER_MODIFIED) ||
+      !item.ptr || !STREQ(item.idname, "WM_OT_tool_set_by_id") ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
+      (!G.factory_startup && (U.flag & USER_AXISMELD_BLENDER_UI)) ||
+      !ELEM(CTX_data_mode_enum(C), CTX_MODE_EDIT_ARMATURE, CTX_MODE_POSE) ||
+      !RNA_boolean_get(item.ptr, "cycle") || RNA_boolean_get(item.ptr, "as_fallback") ||
+      RNA_struct_property_is_set(item.ptr, "space_type"))
+  {
+    return {};
+  }
+  const char *tool = (event.type == EVT_QKEY ? "builtin.select_box" :
+                      event.type == EVT_WKEY ? "builtin.move" :
+                      event.type == EVT_EKEY ? "builtin.rotate" :
+                                               "builtin.scale");
+  if (RNA_string_get(item.ptr, "name") != tool || !CTX_wm_view3d(C) || !CTX_wm_region(C) ||
+      CTX_wm_region(C)->regiontype != RGN_TYPE_WINDOW)
+  {
+    return {};
+  }
+
+  /* Add-ons can insert identical, positive-ID items ahead of the preset's entries. Verify
+   * both the live item's owner and its ID in the preset, before add-ons were merged. */
+  wmWindowManager *wm = CTX_wm_manager(C);
+  const char *map = CTX_data_mode_enum(C) == CTX_MODE_POSE ? "Pose" : "Armature";
+  wmKeyMap *active = WM_keymap_find_all(wm, map, SPACE_EMPTY, RGN_TYPE_WINDOW);
+  if (!active || WM_keymap_item_find_id(active, item.id) != &item) {
+    return {};
+  }
+  wmKeyMapItem *original = nullptr;
+  for (wmKeyConfig &preset : wm->runtime->keyconfigs) {
+    if (STREQ(preset.idname, U.keyconfigstr)) {
+      wmKeyMap *km = WM_keymap_list_find(&preset.keymaps, map, SPACE_EMPTY, RGN_TYPE_WINDOW);
+      original = km ? WM_keymap_item_find_id(km, item.id) : nullptr;
+      break;
+    }
+  }
+  if (!original || !original->ptr || !STREQ(original->idname, item.idname) ||
+      !WM_keymap_item_compare(original, &item) || RNA_string_get(original->ptr, "name") != tool ||
+      !RNA_boolean_get(item.ptr, "axismeld_tool_target"))
+  {
+    return {};
+  }
+
+  PointerRNA props = WM_operator_properties_create(item.idname);
+  RNA_string_set(&props, "name", tool);
+  RNA_boolean_set(&props, "cycle", true);
+  RNA_boolean_set(&props, "axismeld_bone_key", true);
+  return props;
+}
+
 static eHandlerActionFlag wm_handlers_do_keymap_with_keymap_handler(
     /* From 'wm_handlers_do_intern'. */
     bContext *C,
@@ -3586,8 +3643,15 @@ static eHandlerActionFlag wm_handlers_do_keymap_with_keymap_handler(
         if (wm_eventmatch(event, &kmi)) {
           wmEventHandler_KeymapPost keymap_post = handler->post;
 
+          PointerRNA bone_tool = {};
+          if (STR_ELEM(keymap->idname, "Pose", "Armature")) {
+            bone_tool = wm_axismeld_bone_tool_properties(C, kmi, *event);
+          }
           action |= wm_handler_operator_call(
-              C, handlers, &handler->head, event, kmi.ptr, kmi.idname);
+              C, handlers, &handler->head, event, bone_tool.data ? &bone_tool : kmi.ptr, kmi.idname);
+          if (bone_tool.data) {
+            WM_operator_properties_free(&bone_tool);
+          }
 
           CLOG_DEBUG(WM_LOG_EVENTS,
                      "Keymap '%s', %s, %s, event: %s",
@@ -4743,8 +4807,18 @@ static bool wm_axismeld_sidebar_key(bContext *C, wmEvent *event)
   bool handled = false;
   if (wm_axismeld_sidebar_binding(C, item)) {
     /* Execute a tool tap. A held mouse menu only belongs to the viewport itself. */
-    const wmOperatorStatus result = WM_operator_name_call(
-        C, item->idname, wm::OpCallContext::ExecDefault, item->ptr, nullptr);
+    PointerRNA bone_tool = wm_axismeld_bone_tool_properties(C, *item, *event);
+    if (bone_tool.data) {
+      RNA_boolean_set(&bone_tool, "cycle", false);
+    }
+    const wmOperatorStatus result = WM_operator_name_call(C,
+                                                          item->idname,
+                                                          wm::OpCallContext::ExecDefault,
+                                                          bone_tool.data ? &bone_tool : item->ptr,
+                                                          nullptr);
+    if (bone_tool.data) {
+      WM_operator_properties_free(&bone_tool);
+    }
     handled = (result & OPERATOR_FINISHED) != 0;
   }
   if (CTX_wm_window(C) == win && CTX_wm_area(C) == area) {

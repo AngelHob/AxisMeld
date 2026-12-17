@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import bpy
-from bpy.props import EnumProperty, IntProperty
+from bpy.props import EnumProperty, IntProperty, StringProperty
+from axismeld import time_bookmarks
 from bpy.types import Menu, Operator, Panel
 from bpy.app.translations import (
     pgettext_n as n_,
@@ -548,10 +549,139 @@ class TIME_MT_axismeld_range(Menu):
             layout.operator(op.bl_idname, text=label, translate=False)
 
 
+def _bookmark_context(context):
+    return (_maya_timeline(context) and context.scene.is_editable and
+            not context.screen.is_animation_playing)
+
+
+class ACTION_OT_axismeld_add_bookmark(Operator):
+    bl_idname = 'action.axismeld_add_bookmark'
+    bl_label = 'Create Time Bookmark'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    name: StringProperty(name='Name', maxlen=63, options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return (_bookmark_context(context) and not context.scene.tool_settings.lock_markers and
+                _time_owner(context) in _time_ranges)
+
+    def invoke(self, context, event):
+        from bl_ui.space_axismeld_layout import _t
+        self._owner = _time_owner(context)
+        self._selected = _time_ranges[self._owner]
+        self.name = _t(context, 'Bookmark', '书签') + ' {}–{}'.format(*self._selected)
+        return context.window_manager.invoke_props_dialog(
+            self, title=_t(context, 'Create Time Bookmark', '创建时间书签'))
+
+    def execute(self, context):
+        from bl_ui.space_axismeld_layout import _t
+        if not self.poll(context):
+            return {'CANCELLED'}
+        owner = _time_owner(context)
+        start, end = _time_ranges[owner]
+        if hasattr(self, '_owner') and (self._owner != owner or self._selected != (start, end)):
+            return {'CANCELLED'}
+        try:
+            name = time_bookmarks.encode(self.name.strip(), end - start + 1)
+        except ValueError:
+            self.report({'WARNING'}, _t(context, 'Use a shorter nonempty name (63 bytes including duration)',
+                                        '请填写较短的有效名称，含时长前缀最多 63 字节'))
+            return {'CANCELLED'}
+        marker = context.scene.timeline_markers.new(name, frame=start)
+        marker.select = False
+        return {'FINISHED'}
+
+
+class ACTION_OT_axismeld_jump_bookmark(Operator):
+    bl_idname = 'action.axismeld_jump_bookmark'
+    bl_label = 'Jump to Time Bookmark'
+    bl_options = {'INTERNAL'}
+
+    direction: EnumProperty(items=(('NEXT', 'Next', ''), ('PREVIOUS', 'Previous', '')), options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return _bookmark_context(context)
+
+    def execute(self, context):
+        scene = context.scene
+        target = time_bookmarks.jump(scene, time_bookmarks.intervals(scene), self.direction == 'NEXT')
+        if target is None or target == scene.frame_current + scene.frame_subframe:
+            return {'CANCELLED'}
+        scene.frame_set(target)
+        return {'FINISHED'}
+
+
+class ACTION_OT_axismeld_frame_bookmark(Operator):
+    bl_idname = 'action.axismeld_frame_bookmark'
+    bl_label = 'Set Playback to Time Bookmark'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    start: IntProperty(options={'SKIP_SAVE'})
+    end: IntProperty(options={'SKIP_SAVE'})
+    name: StringProperty(options={'SKIP_SAVE'})
+    owner: StringProperty(options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return _bookmark_context(context)
+
+    def execute(self, context):
+        scene = context.scene
+        entry = (self.start, self.end, self.name)
+        if self.owner != str(scene.session_uid) or entry not in time_bookmarks.intervals(scene):
+            return {'CANCELLED'}
+        previous = ACTION_OT_axismeld_preview_range._state(scene)
+        target = (True, self.start, self.end)
+        outside = not self.start <= scene.frame_current + scene.frame_subframe <= self.end
+        if target != previous:
+            ACTION_OT_axismeld_preview_range._write(scene, target)
+            _before_selection[scene.session_uid] = previous
+        elif not outside:
+            return {'CANCELLED'}
+        if outside:
+            scene.frame_set(self.start)
+        return {'FINISHED'}
+
+
+class TIME_MT_axismeld_bookmarks(Menu):
+    bl_label = 'Time Bookmarks'
+
+    def draw(self, context):
+        from bl_ui.space_axismeld_layout import _t
+        layout = self.layout
+        layout.operator_context = 'INVOKE_REGION_WIN'
+        scene = context.scene
+        selected = _time_ranges.get(_time_owner(context))
+        text = _t(context, 'Create from Selection', '从选段创建')
+        if selected:
+            text += '  {}–{}'.format(*selected)
+        layout.operator('action.axismeld_add_bookmark', text=text, icon='ADD', translate=False)
+        entries = time_bookmarks.intervals(scene)
+        if not entries:
+            return
+        layout.operator_context = 'EXEC_REGION_WIN'
+        layout.separator()
+        for direction, en, zh in (('PREVIOUS', 'Previous Bookmark', '上一书签'), ('NEXT', 'Next Bookmark', '下一书签')):
+            row = layout.row()
+            row.enabled = time_bookmarks.jump(scene, entries, direction == 'NEXT') is not None
+            row.operator('action.axismeld_jump_bookmark', text=_t(context, en, zh), translate=False).direction = direction
+        layout.separator()
+        layout.label(text=_t(context, 'Set Playback Range', '设置播放范围'), translate=False)
+        active = time_bookmarks.current(entries, scene.frame_current + scene.frame_subframe)
+        for entry in sorted(entries):
+            start, end, name = entry
+            op = layout.operator('action.axismeld_frame_bookmark', text=f'{start}–{end}  {name}',
+                                 icon='TIME' if active == entry else 'NONE', translate=False)
+            op.start, op.end, op.name, op.owner = start, end, name, str(scene.session_uid)
+
+
 def maya_timeline_context_menu(layout, context):
     if not _maya_timeline(context):
         return
     from bl_ui.space_axismeld_layout import _t
+    layout.menu("TIME_MT_axismeld_bookmarks", text=_t(context, "Time Bookmarks", "时间书签"), translate=False)
     layout.menu("TIME_MT_axismeld_loop", text=_t(context, "Playback Looping", "循环播放"), translate=False)
     layout.menu("TIME_MT_axismeld_range", text=_t(context, "Set Range To", "将范围设为"), translate=False)
     layout.separator()
@@ -957,6 +1087,10 @@ classes = (
     ACTION_OT_axismeld_loaded_preview,
     ACTION_OT_axismeld_reset_playback_range,
     ACTION_OT_axismeld_time_navigation,
+    ACTION_OT_axismeld_add_bookmark,
+    ACTION_OT_axismeld_jump_bookmark,
+    ACTION_OT_axismeld_frame_bookmark,
+    TIME_MT_axismeld_bookmarks,
     TIME_MT_axismeld_loop,
     TIME_MT_axismeld_range,
     TIME_MT_view,

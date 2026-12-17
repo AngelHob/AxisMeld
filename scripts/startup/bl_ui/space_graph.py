@@ -2,7 +2,10 @@
 #
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-from bpy.types import Header, Menu, Panel
+import bpy
+from bpy.props import StringProperty
+from bpy.types import Header, Menu, Operator, Panel
+from axismeld import graph_flow
 from bpy.app.translations import (
     pgettext_iface as iface_,
     contexts as i18n_contexts,
@@ -140,6 +143,117 @@ class GRAPH_PT_proportional_edit(Panel):
         col.prop(tool_settings, "proportional_size")
 
 
+_previous_search = {}
+
+
+@bpy.app.handlers.persistent
+def _clear_search(_unused):
+    _previous_search.clear()
+
+
+def _search_owner(context):
+    return (context.window.as_pointer(), context.screen.session_uid,
+            context.area.as_pointer(), context.space_data.as_pointer())
+
+
+def _search_record(context):
+    owner = _search_owner(context)
+    record = _previous_search.get(owner)
+    if record and graph_flow.search(context.space_data.dopesheet) != record[1]:
+        # Once a manual change has been observed, matching text cannot revive an old restore.
+        del _previous_search[owner]
+        return None
+    return record
+
+
+class GRAPH_OT_axismeld_transform_filter(Operator):
+    bl_idname = 'graph.axismeld_transform_filter'
+    bl_label = 'Filter and Frame Transform Curves'
+    bl_options = {'INTERNAL'}
+
+    prop: StringProperty(options={'SKIP_SAVE'})
+    axis: StringProperty(options={'SKIP_SAVE'})
+
+    @classmethod
+    def register(cls):
+        if _clear_search not in bpy.app.handlers.load_pre:
+            bpy.app.handlers.load_pre.append(_clear_search)
+
+    @classmethod
+    def unregister(cls):
+        if _clear_search in bpy.app.handlers.load_pre:
+            bpy.app.handlers.load_pre.remove(_clear_search)
+        _previous_search.clear()
+
+    @classmethod
+    def poll(cls, context):
+        from .space_axismeld_layout import is_maya_panel
+        return (context.area and context.area.type == 'GRAPH_EDITOR' and
+                context.space_data.mode == 'FCURVES' and is_maya_panel(context))
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        if properties.prop == 'RESTORE':
+            return _t(context, 'Restore the previous curve search and frame its results', '恢复之前的曲线搜索并框显结果')
+        return _t(context, 'Filter and frame matching curves in this editor', '筛选并框显当前编辑器中的匹配曲线')
+
+    def execute(self, context):
+        from .space_axismeld_layout import _t
+        if not bpy.ops.graph.view_all.poll():
+            return {'CANCELLED'}
+        sheet = context.space_data.dopesheet
+        owner = _search_owner(context)
+        record = _search_record(context)
+
+        def visible():
+            return context.visible_fcurves
+
+        def frame():
+            return bpy.ops.graph.view_all('EXEC_DEFAULT') == {'FINISHED'}
+
+        if self.prop == 'RESTORE':
+            if not record:
+                return {'CANCELLED'}
+            graph_flow.restore(sheet, record[0], visible, frame)
+            del _previous_search[owner]
+        else:
+            if self.prop not in graph_flow.AXES:
+                return {'CANCELLED'}
+            original = record[0] if record else graph_flow.search(sheet)
+            prop = bpy.types.Object.bl_rna.properties[self.prop]
+            label = iface_(prop.name, prop.translation_context)
+            if not graph_flow.apply(sheet, self.prop, self.axis, label, visible, frame):
+                self.report({'INFO'}, _t(context, 'No unambiguous matching curves', '未找到匹配曲线，或存在同名干扰'))
+                return {'CANCELLED'}
+            if len(_previous_search) >= 64 and owner not in _previous_search:
+                _previous_search.pop(next(iter(_previous_search)))
+            _previous_search[owner] = original, graph_flow.search(sheet), self.prop, self.axis
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
+def _draw_transform_filters(context, layout):
+    from .space_axismeld_layout import _t
+    record = _search_record(context)
+    col = layout.column(align=True)
+    col.operator_context = 'EXEC_REGION_WIN'
+    col.label(text=_t(context, 'Filter and Frame', '筛选并框显'), translate=False)
+    for prop, en, zh in (('location', 'Translate', '位移'), ('rotation_euler', 'Euler', '欧拉旋转'),
+                         ('rotation_quaternion', 'Quaternion', '四元数'), ('scale', 'Scale', '缩放')):
+        row = col.row(align=True)
+        for axis in ('', *graph_flow.AXES[prop]):
+            cell = row.row(align=True)
+            if axis:
+                cell.ui_units_x = 1.4
+            op = cell.operator('graph.axismeld_transform_filter', text=axis or _t(context, en, zh),
+                               translate=False, depress=bool(record and record[2:] == (prop, axis)))
+            op.prop, op.axis = prop, axis
+    if record:
+        col.operator('graph.axismeld_transform_filter', text=_t(context, 'Restore Search', '恢复搜索'),
+                     icon='LOOP_BACK', translate=False).prop = 'RESTORE'
+
+
 class GRAPH_PT_filters(DopesheetFilterPopoverBase, Panel):
     bl_space_type = 'GRAPH_EDITOR'
     bl_region_type = 'HEADER'
@@ -152,6 +266,9 @@ class GRAPH_PT_filters(DopesheetFilterPopoverBase, Panel):
         DopesheetFilterPopoverBase.draw_generic_filters(context, layout)
         layout.separator()
         DopesheetFilterPopoverBase.draw_search_filters(context, layout)
+        if GRAPH_OT_axismeld_transform_filter.poll(context):
+            layout.separator()
+            _draw_transform_filters(context, layout)
         layout.separator()
         DopesheetFilterPopoverBase.draw_standard_filters(context, layout)
 
@@ -610,6 +727,7 @@ classes = (
     GRAPH_MT_pivot_pie,
     GRAPH_MT_snap_pie,
     GRAPH_MT_view_pie,
+    GRAPH_OT_axismeld_transform_filter,
     GRAPH_PT_filters,
     GRAPH_PT_snapping,
     GRAPH_PT_driver_snapping,

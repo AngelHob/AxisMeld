@@ -64,6 +64,7 @@ _session_document = {'schema_version': 1, 'settings': {}}
 SUPPORTED_COMMANDS = frozenset({
     *viewport_hud.COMMANDS,
     *viewport_actions.COMMANDS,
+    *viewport_actions.LISTS,
     'file.open', 'file.save_as',
     *OBJECT_TOOLS,
     *OBJECT_ACTION_COMMANDS,
@@ -105,6 +106,8 @@ def dispatch(context, command, *, file_release_token=0):
     if config is None or config.name != PRESET_NAME:
         return {'CANCELLED'}
     try:
+        if command in viewport_actions.LISTS:
+            return viewport_actions.run(context, command)
         available, _reason = adapter.available(context, command)
         if not available:
             return {'CANCELLED'}
@@ -418,7 +421,7 @@ def validate_snapshot(value):
                 raise ValueError('menu nodes cannot carry command or value')
             menu_ids.add(identifier)
         elif kind == 'command':
-            if node['command'] not in COMMANDS:
+            if node['command'] not in COMMANDS and node['command'] not in viewport_actions.LISTS:
                 raise ValueError(f'unknown command ID: {node["command"]}')
             if node['command'] == TOOL_SETTINGS:
                 if identifier not in TOOL_SETTINGS_ITEMS or children:
@@ -564,6 +567,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
         if node['command'] in MODELING_SPECS:
             enabled, reason = adapter.modeling_adapter.available(
                 context, node['command'], cache=capability_cache)
+        elif node['command'] in viewport_actions.LISTS:
+            enabled, reason = viewport_actions.available(context, node['command'])
         elif node['command'] == TOOL_SETTINGS:
             enabled, reason = adapter.available(context, TOOL_SETTINGS, source_id=identifier)
         else:
@@ -632,5 +637,6 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
 def snapshot(context, *, preselection=None, include_empty_rmb=False):
     """Return a capability-resolved snapshot for a live Blender context."""
     catalog = _catalog_with_recent(include_empty_rmb=include_empty_rmb)
+    viewport_actions.insert_lists(context, catalog)
     menus = _apply_runtime_capabilities(context, catalog, preselection=preselection)
     return serialize_snapshot(make_snapshot(generation=_next_generation(), settings=_settings, menus=menus))

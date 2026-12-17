@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import bpy
-from bpy.types import Header, Menu, Panel
+from bpy.props import EnumProperty
+from bpy.types import Header, Menu, Operator, Panel
 
 from bpy.app.translations import (
     contexts as i18n_contexts,
@@ -149,10 +150,87 @@ class OUTLINER_MT_context_menu(Menu):
         OUTLINER_MT_context_menu.draw_common_operators(space, layout)
 
 
+def _maya_outliner(context):
+    from .space_axismeld_layout import is_maya_panel
+    space = context.space_data
+    return bool(space and space.type == 'OUTLINER' and space.display_mode == 'VIEW_LAYER' and
+                is_maya_panel(context))
+
+
+# These are independent display presets. The native filter popover remains the
+# source of truth, including any changes made between menu invocations.
+_DISPLAY_PRESETS = {
+    'HIERARCHY': ("Object Hierarchy Only", "仅对象层级", {
+        "use_filter_object": True, "use_filter_children": True,
+        "use_filter_collection": False, "use_filter_object_content": False,
+    }),
+    'COLLECTIONS': ("Collections and Objects", "集合和对象", {
+        "use_filter_object": True, "use_filter_children": True,
+        "use_filter_collection": True, "use_filter_object_content": True,
+    }),
+    'SELECTED': ("Selected Objects Only", "仅选中对象", {
+        "use_filter_object": True, "filter_invert": False, "filter_state": 'SELECTED',
+    }),
+    'ALL': ("Clear Object State Filter", "清除对象状态筛选", {
+        "filter_invert": False, "filter_state": 'ALL',
+    }),
+}
+
+
+class OUTLINER_OT_axismeld_display(Operator):
+    bl_idname = "outliner.axismeld_display"
+    bl_label = "Outliner Display"
+    bl_options = {'INTERNAL'}
+
+    preset: EnumProperty(
+        items=tuple((key, label, "") for key, (label, _, _) in _DISPLAY_PRESETS.items()),
+        options={'SKIP_SAVE'},
+    )
+
+    @classmethod
+    def poll(cls, context):
+        return _maya_outliner(context)
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        return _t(context, *_DISPLAY_PRESETS[properties.preset][:2])
+
+    def execute(self, context):
+        space = context.space_data
+        for prop, value in _DISPLAY_PRESETS[self.preset][2].items():
+            if getattr(space, prop) != value:
+                setattr(space, prop, value)
+        return {'FINISHED'}
+
+
+def _draw_maya_display(layout, context):
+    from .space_axismeld_layout import _t
+    space = context.space_data
+    layout.separator()
+    for key, (label, chinese, changes) in _DISPLAY_PRESETS.items():
+        if key == 'SELECTED':
+            layout.separator()
+        row = layout.row()
+        row.enabled = any(getattr(space, prop) != value for prop, value in changes.items())
+        row.operator("outliner.axismeld_display", text=_t(context, label, chinese), translate=False).preset = key
+
+    layout.separator()
+    for prop, label, chinese in (
+            ("use_filter_object_content", "Object Contents", "对象内容"),
+            ("use_filter_object_data", "Object Data", "对象数据"),
+            ("use_filter_object_materials", "Assigned Materials", "已分配材质"),
+    ):
+        row = layout.row()
+        row.enabled = space.use_filter_object and (
+            prop == "use_filter_object_content" or space.use_filter_object_content)
+        row.prop(space, prop, text=_t(context, label, chinese), translate=False)
+
+
 class OUTLINER_MT_context_menu_view(Menu):
     bl_label = "View"
 
-    def draw(self, _context):
+    def draw(self, context):
         layout = self.layout
 
         layout.operator("outliner.show_active")
@@ -163,6 +241,9 @@ class OUTLINER_MT_context_menu_view(Menu):
         layout.operator("outliner.show_hierarchy", text="Show Object Hierarchy")
         layout.operator("outliner.show_one_level", text="Show One Level")
         layout.operator("outliner.show_one_level", text="Hide One Level").open = False
+
+        if _maya_outliner(context):
+            _draw_maya_display(layout, context)
 
 
 class OUTLINER_MT_view_pie(Menu):
@@ -647,6 +728,7 @@ class OUTLINER_PT_options_object_data(Panel):
 
 
 classes = (
+    OUTLINER_OT_axismeld_display,
     OUTLINER_HT_header,
     OUTLINER_MT_editor_menus,
     OUTLINER_MT_edit_datablocks,
