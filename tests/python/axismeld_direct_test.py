@@ -220,6 +220,12 @@ class NativeTransfer(unittest.TestCase):
         row = dict(batch='b' * 32, source='object.ma', sha=self.sha, version=1, id='1',
                    members='c' * 64, fps=25, frames=[0, 5], fields=direct.fields(self.node, self.materials))
         self.assertTrue(direct.is_source_tag(json.dumps(row)))
+        raw = json.dumps(row)
+        self.assertEqual(direct.source_tag(raw), row)
+        for damaged in ('{"version":1}', '{"version":1,' + raw[1:],
+                        raw.replace('"fields": {', '"fields": {"name": "unknown", '), raw[:-1]):
+            self.assertIsNone(direct.source_tag(damaged))
+            self.assertFalse(direct.is_source_tag(damaged))
         ids = ['3', '1', '2']
         legacy = direct.mesh_members(ids, [])
         self.assertEqual(legacy, direct.fingerprint(sorted(ids)))

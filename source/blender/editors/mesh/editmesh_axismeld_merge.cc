@@ -170,8 +170,8 @@ static bool valid_record(const DictionaryValue &record)
 {
   static const std::set<std::string> known = {"version", "domain", "total", "count", "digest",
                                               "topology", "owner", "parts", "shape", "islands",
-                                              "witness", "local", "group", "origin", "mergeCenter",
-                                              "mergeTriangle"};
+                                              "witness", "local", "group", "origin", "copy",
+                                              "mergeCenter", "mergeTriangle"};
   for (const auto &item : record.elements()) {
     if (!known.contains(item.first)) {
       return false;
@@ -183,6 +183,7 @@ static bool valid_record(const DictionaryValue &record)
   if (total <= 0 || total > (1 << 24) || !domain ||
       !hex(record.lookup_str("digest").value_or(""), 64) ||
       (record.lookup("origin") && !hex(record.lookup_str("origin").value_or(""), 32)) ||
+      (record.lookup("copy") && !hex(record.lookup_str("copy").value_or(""), 32)) ||
       (record.lookup("group") && record.lookup_str("group") != "MIXED") ||
       (record.lookup("mergeCenter") && !valid_note(record.lookup_array("mergeCenter"), "AMMC1")) ||
       (record.lookup("mergeTriangle") &&

@@ -46,11 +46,7 @@ def _transaction(context):
 
 
 def _binding(obj):
-    try:
-        data = json.loads(obj.get(direct.TAG, 'null'))
-    except (ValueError, TypeError):
-        return None
-    return data if isinstance(data, dict) and data.get('version') == 1 else None
+    return direct.source_tag(obj.get(direct.TAG))
 
 
 def source_name(context, selected):

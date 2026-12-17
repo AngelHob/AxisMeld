@@ -76,6 +76,7 @@
 #include "BKE_grease_pencil.hh"
 #include "BKE_key.hh"
 #include "BKE_lattice.hh"
+#include "BKE_idprop.hh"
 #include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
 #include "BKE_lib_override.hh"
@@ -149,6 +150,10 @@
 #include "ANIM_bone_collections.hh"
 
 #include "UI_resources.hh"
+
+#ifdef WITH_PYTHON
+#  include "BPY_extern_run.hh"
+#endif
 
 #include "object_intern.hh"
 
@@ -5116,6 +5121,44 @@ static void axismeld_duplicate_complete(bContext *C, void *userdata, const bool 
   ED_area_tag_redraw(CTX_wm_area(C));
 }
 
+#ifdef WITH_PYTHON
+/* Only IDs carrying AxisMeld data need the identity rules. Dynamic RNA properties
+ * use system_properties, while direct transfer receipts use custom properties. */
+static bool axismeld_duplicate_has_data(const Object &object)
+{
+  const ID &id = object.id;
+  return IDP_GetPropertyFromGroup_null(id.properties, "_axismeld_source_v1") ||
+         IDP_GetPropertyFromGroup_null(id.system_properties, "axismeld_quick_members") ||
+         IDP_GetPropertyFromGroup_null(id.system_properties, "axismeld_isolate_tags") ||
+         IDP_GetPropertyFromGroup_null(id.system_properties, "axismeld_component_sets");
+}
+
+static void axismeld_duplicate_identity(bContext *C, const Span<Object *> objects, const bool linked)
+{
+  if (objects.is_empty()) {
+    return;
+  }
+
+  /* Pass exact pairs by reference. No names, searches for new IDs, operator calls or
+   * deferred state. Synchronous borrowed references must not affect ID users. */
+  auto locals = bke::idprop::create_group("duplicate");
+  IDProperty *items = IDP_NewIDPArray("objects");
+  IDP_ResizeIDPArray(items, int(objects.size()));
+  for (const int64_t i : objects.index_range()) {
+    IDProperty *item = IDP_GetIndexArray(items, int(i));
+    item->type = IDP_ID;
+    item->data.pointer = &objects[i]->id;
+  }
+  IDP_AddToGroup(locals.get(), items);
+  IDP_AddToGroup(locals.get(), bke::idprop::create_bool("linked", linked).release());
+  BPY_run_string_exec_with_locals(C,
+                                  "from axismeld import duplicate_identity\n"
+                                  "duplicate_identity.from_editor(objects, linked)",
+                                  *locals);
+  IDP_FreeProperty_ex(locals.release(), false);
+}
+#endif
+
 /* contextual operator dupli */
 static wmOperatorStatus duplicate_exec(bContext *C, wmOperator *op)
 {
@@ -5195,6 +5238,17 @@ static wmOperatorStatus duplicate_exec(bContext *C, wmOperator *op)
 
   /* Note that this will also clear newid pointers and tags. */
   copy_object_set_idnew(C);
+
+#ifdef WITH_PYTHON
+  Vector<Object *> identity_pairs;
+  for (const DuplicateObjectLink &link : object_base_links) {
+    if (link.object_new && axismeld_duplicate_has_data(*link.object_new)) {
+      identity_pairs.append(link.base_src->object);
+      identity_pairs.append(link.object_new);
+    }
+  }
+  axismeld_duplicate_identity(C, identity_pairs, linked);
+#endif
 
   /* Remapping above depends on selected_editable_objects. Apply overrides only
    * afterwards and only to bases proven to belong to this duplication batch. */

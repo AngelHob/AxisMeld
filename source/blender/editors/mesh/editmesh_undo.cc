@@ -23,6 +23,7 @@
 #include "BLI_array_utils_c.hh"
 #include "BLI_implicit_sharing.hh"
 #include "BLI_listbase.hh"
+#include "BLI_map.hh"
 #include "BLI_math_base_c.hh"
 #include "BLI_multi_value_map.hh"
 #include "BLI_string.hh"
@@ -1245,6 +1246,15 @@ struct MeshUndoStep_SceneData {
   eTool_UvFlag uv_flag;
 };
 
+/* Edit mode has one representative per mesh. A selected linked duplicate
+ * can also participate in an AxisMeld set edit, but must not acquire a
+ * second BMesh, an extra edit-mode entry or a second undo step. */
+struct MeshUndoStep_SetParticipant {
+  UndoRefID_Object object_ref;
+  uint edit_index;
+  IDProperty *directory;
+};
+
 struct MeshUndoStep {
   UndoStep step;
   /** See #ED_undo_object_editmode_validate_scene_from_windows code comment for details. */
@@ -1253,7 +1263,76 @@ struct MeshUndoStep {
   MeshUndoStep_SceneData scene_data;
   MeshUndoStep_Elem *elems;
   uint elems_len;
+  MeshUndoStep_SetParticipant *participants;
+  uint participants_len;
 };
+
+static void mesh_undo_encode_participants(MeshUndoStep &us, ViewLayer *view_layer)
+{
+  Map<const ID *, uint> editing;
+  for (uint i = 0; i < us.elems_len; i++) {
+    Object *object = us.elems[i].obedit_ref.ptr;
+    if (object->data->us > 1) {
+      editing.add(object->data, i);
+    }
+  }
+  if (editing.is_empty()) {
+    return;
+  }
+
+  /* Remember empty slots, too. Redoing the deletion of the final set has
+   * to clear the same participant, even if its directory is now absent. */
+  Vector<MeshUndoStep_SetParticipant> members;
+  for (Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
+    Object *object = base.object;
+    if (!(base.flag & BASE_SELECTED) || object->type != OB_MESH || object->id.lib ||
+        object->id.override_library || (object->mode & OB_MODE_EDIT))
+    {
+      continue;
+    }
+    const uint *index = editing.lookup_ptr(object->data);
+    if (!index || object == us.elems[*index].obedit_ref.ptr) {
+      continue;
+    }
+    const IDProperty *prop = set_data::directory.get(object->id);
+    if (prop && !set_data::directory.matches(prop)) {
+      continue;
+    }
+    MeshUndoStep_SetParticipant item{};
+    item.object_ref.ptr = object;
+    item.edit_index = *index;
+    if (prop) {
+      item.directory = IDP_CopyProperty(prop);
+      us.step.data_size += sizeof(IDProperty) + prop->len;
+    }
+    members.append(item);
+  }
+  if (!members.is_empty()) {
+    us.participants_len = uint(members.size());
+    us.participants = MEM_new_array_zeroed<MeshUndoStep_SetParticipant>(members.size(), __func__);
+    std::copy(members.begin(), members.end(), us.participants);
+    us.step.data_size += sizeof(MeshUndoStep_SetParticipant) * members.size();
+  }
+}
+
+static void mesh_undo_restore_participants(MeshUndoStep &us)
+{
+  for (uint i = 0; i < us.participants_len; i++) {
+    MeshUndoStep_SetParticipant &item = us.participants[i];
+    Object *object = item.object_ref.ptr;
+    const Object *editor = us.elems[item.edit_index].obedit_ref.ptr;
+    if (!object || !editor || object == editor || object->type != OB_MESH || object->id.lib ||
+        object->id.override_library || object->data != editor->data)
+    {
+      continue;
+    }
+    IDProperty *current = set_data::directory.get(object->id);
+    if (set_field_changed(current, item.directory, set_data::directory.matches(current))) {
+      restore_set_field(object->id, current, item.directory);
+      DEG_id_tag_update(&object->id, ID_RECALC_SYNC_TO_EVAL);
+    }
+  }
+}
 
 static bool mesh_undosys_poll(bContext *C)
 {
@@ -1274,6 +1353,8 @@ static bool mesh_undosys_step_encode(bContext *C, Main *bmain, UndoStep *us_p)
   us->scene_ref.ptr = scene;
   us->elems = MEM_new_array_zeroed<MeshUndoStep_Elem>(objects.size(), __func__);
   us->elems_len = objects.size();
+  us->participants = nullptr;
+  us->participants_len = 0;
 
   UndoMesh **um_references = nullptr;
 
@@ -1321,6 +1402,8 @@ static bool mesh_undosys_step_encode(bContext *C, Main *bmain, UndoStep *us_p)
     elem->data.mesh->id.session_uid = mesh->id.session_uid;
 #endif
   }
+
+  mesh_undo_encode_participants(*us, view_layer);
 
   if (um_references != nullptr) {
     MEM_delete(um_references);
@@ -1394,6 +1477,8 @@ static void mesh_undosys_step_decode(
     DEG_id_tag_update(&mesh->id, ID_RECALC_GEOMETRY);
   }
 
+  mesh_undo_restore_participants(*us);
+
   /* The first element is always active */
   ED_undo_object_set_active_or_warn(
       *bmain, scene, view_layer, us->elems[0].obedit_ref.ptr, us_p->name, &LOG);
@@ -1442,6 +1527,14 @@ static void mesh_undosys_step_free(UndoStep *us_p)
     }
   }
   MEM_delete(us->elems);
+  if (us->participants) {
+    for (uint i = 0; i < us->participants_len; i++) {
+      if (IDProperty *directory = us->participants[i].directory) {
+        IDP_FreeProperty(directory);
+      }
+    }
+    MEM_delete(us->participants);
+  }
 }
 
 static void mesh_undosys_foreach_ID_ref(UndoStep *us_p,
@@ -1451,6 +1544,9 @@ static void mesh_undosys_foreach_ID_ref(UndoStep *us_p,
   MeshUndoStep *us = reinterpret_cast<MeshUndoStep *>(us_p);
 
   foreach_ID_ref_fn(user_data, (reinterpret_cast<UndoRefID *>(&us->scene_ref)));
+  for (uint i = 0; i < us->participants_len; i++) {
+    foreach_ID_ref_fn(user_data, reinterpret_cast<UndoRefID *>(&us->participants[i].object_ref));
+  }
   for (uint i = 0; i < us->elems_len; i++) {
     MeshUndoStep_Elem *elem = &us->elems[i];
     foreach_ID_ref_fn(user_data, (reinterpret_cast<UndoRefID *>(&elem->obedit_ref)));

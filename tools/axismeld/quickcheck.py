@@ -49,6 +49,7 @@ CHECKS = (
     ("tests/python/axismeld_outliner_flow_test.py",),
     ("tests/python/axismeld_set_management_test.py",),
     ("tests/python/axismeld_quick_sets_test.py",),
+    ("tests/python/axismeld_duplicate_identity_test.py",),
     ("tests/python/axismeld_graph_flow_test.py",),
     ("tests/python/axismeld_view_isolation_test.py",),
     ("tests/python/axismeld_isolation_source_test.py",),

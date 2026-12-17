@@ -19,10 +19,17 @@ from . import _FORMATS, _run_job, _valid_scene_file, mesh_patches, native_refere
 TAG = '_axismeld_source_v1'
 
 
-def is_source_tag(raw):
-    """Only an intact native import receipt is private. Do not touch its source path."""
+def unique_mapping(items):
+    row = dict(items)
+    if len(row) != len(items):
+        raise ValueError('Duplicate JSON key')
+    return row
+
+
+def source_tag(raw):
+    """Read the complete receipt, including pre-manifest V1 files, without touching its path."""
     if not isinstance(raw, str) or not raw.startswith('{'):
-        return False
+        return None
 
     def hex_id(value, size=64):
         return isinstance(value, str) and len(value) == size and all(c in '0123456789abcdef' for c in value)
@@ -31,24 +38,29 @@ def is_source_tag(raw):
         return type(value) in (int, float) and math.isfinite(value)
 
     try:
-        row = json.loads(raw)
+        row = json.loads(raw, object_pairs_hook=unique_mapping)
         expected = {'version', 'batch', 'source', 'sha', 'members', 'fps', 'frames', 'id', 'fields'}
         fields = {'name', 'structure', 'vertices', 'uvs', 'normals', 'materials', 'camera', 'light',
                   'matrix', 'samples'}
         if 'quickSetManifest' in row:
             expected.add('quickSetManifest')
             if not hex_id(row['quickSetManifest']):
-                return False
-        return (row.keys() == expected and type(row['version']) is int and row['version'] == 1 and
-                isinstance(row['id'], str) and bool(row['id']) and isinstance(row['source'], str) and
-                row['source'].lower().endswith(('.ma', '.mb', '.max')) and
-                hex_id(row['batch'], 32) and hex_id(row['sha']) and hex_id(row['members']) and
-                number(row['fps']) and 0 < row['fps'] <= 1000 and isinstance(row['frames'], list) and
-                len(row['frames']) == 2 and all(map(number, row['frames'])) and row['frames'][0] <= row['frames'][1]
-                and isinstance(row['fields'], dict) and row['fields'].keys() == fields and
-                all(map(hex_id, row['fields'].values())))
+                return None
+        valid = (row.keys() == expected and type(row['version']) is int and row['version'] == 1 and
+                 isinstance(row['id'], str) and bool(row['id']) and isinstance(row['source'], str) and
+                 row['source'].lower().endswith(('.ma', '.mb', '.max')) and
+                 hex_id(row['batch'], 32) and hex_id(row['sha']) and hex_id(row['members']) and
+                 number(row['fps']) and 0 < row['fps'] <= 1000 and isinstance(row['frames'], list) and
+                 len(row['frames']) == 2 and all(map(number, row['frames'])) and row['frames'][0] <= row['frames'][1]
+                 and isinstance(row['fields'], dict) and row['fields'].keys() == fields and
+                 all(map(hex_id, row['fields'].values())))
+        return row if valid else None
     except (ValueError, RecursionError, TypeError, OverflowError):
-        return False
+        return None
+
+
+def is_source_tag(raw):
+    return source_tag(raw) is not None
 
 
 def digest(path):

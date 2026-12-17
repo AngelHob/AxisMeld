@@ -45,7 +45,8 @@ def _decode(raw):
             if (not isinstance(item, list) or not sets.valid_token(token) or token in tokens or
                     sets.validate_name(name) != name or name in labels or
                     type(slot) is not int or type(size) is not int or not 0 <= slot < size or
-                    not isinstance(record, dict) or ('origin' in record and not sets.valid_token(record['origin'])) or
+                    not isinstance(record, dict) or ('copy' in record and not sets.valid_token(record['copy'])) or
+                    ('origin' in record and not sets.valid_token(record['origin'])) or
                     ('group' in record and record['group'] != 'MIXED')):
                 raise ValueError
             evidence.validate(token, record)
@@ -138,14 +139,15 @@ def menu_rows(context):
         yield token, name, domain
 
 
-def _broken(parts, token):
-    # A multi-object set can outlive one of its objects. Conversely a copy may
-    # introduce two plausible owners for a slot. Never substitute either copy.
+def _membership_size(parts, token, *, reading=False):
+    """Count validated participants. A slot can have explicit editor-made copies."""
     import bpy
     _, label, _, total, first = next(iter(parts.values()))
-    if total == 1:
-        return False
-    slots = set()
+    if total == 1 and reading and len(parts) == 1 and 'copy' not in first:
+        return 1, False  # Common case. A single legacy record stands on its own.
+    slots, seen, copies = set(), set(), set()
+    damaged = False
+    count = 0
     for obj in bpy.data.objects:
         if obj.library is not None or obj.type != 'MESH' or token not in getattr(obj, DIRECTORY):
             continue
@@ -155,11 +157,25 @@ def _broken(parts, token):
         if item is None:
             continue
         _, name, slot, size, record = item
-        if (name != label or size != total or slot in slots or
+        occurrence = record.get('copy')
+        if (name != label or size != total or (slot, occurrence) in seen or occurrence in copies or
                 record.get('group', record['domain']) != first.get('group', first['domain'])):
-            return True
+            damaged = True
+        if occurrence:
+            copies.add(occurrence)
         slots.add(slot)
-    return len(slots) != total
+        seen.add((slot, occurrence))
+        count += 1
+    if total == 1 and not copies:
+        # Preserve native data API copies: usable separately, ambiguous together.
+        return 1, False
+    if damaged or len(slots) != total:
+        return 0, False
+    return count, bool(copies)
+
+
+def _broken(parts, token):
+    return not _membership_size(parts, token)[0]
 
 
 def needs_repair(context, token):
@@ -167,20 +183,22 @@ def needs_repair(context, token):
     return bool(parts and _broken(parts, token))
 
 
-def _group(groups, token, *, detach=False):
+def _group(groups, token, *, detach=False, reading=False):
     if token not in groups:
         raise sets.SetError('MISSING')
     parts = groups[token]
-    if _broken(parts, token):
+    total, copied = _membership_size(parts, token, reading=reading)
+    if not total:
         if detach:
             return parts
         raise sets.SetError('BROKEN')
     if detach:
         raise sets.SetError('MISSING')
-    total = next(iter(parts.values()))[3]
     if len(parts) > total:
         raise sets.SetError('COPIES')
-    if len(parts) < total:
+    # Read only the objects currently in edit mode. Mutations and exports
+    # must still account for every participant, including hidden copies.
+    if len(parts) < total and not (reading and copied):
         raise sets.SetError('PARTIAL')
     return parts
 
@@ -326,7 +344,7 @@ def _select(obj, bm, domains, members):
 
 def recall(context, token, *, member=''):
     owners = _owners(context)
-    parts = _group(_catalog(owners)[1], token)
+    parts = _group(_catalog(owners)[1], token, reading=True)
     meshes = _meshes(owners)
     visible, domains = {}, set()
     missed = 0
@@ -385,13 +403,13 @@ def _selection(context, owners, meshes):
 
 def members(context, token):
     """Read all verified members, including hidden ones, without changing selection."""
-    parts = _group(_catalog(_owners(context))[1], token)
+    parts = _group(_catalog(_owners(context))[1], token, reading=True)
     return _members(parts, token, _meshes(parts))
 
 
 def details(context, token):
     """Aggregate visibility while the same BMesh wrappers are still alive."""
-    parts = _group(_catalog(_owners(context))[1], token)
+    parts = _group(_catalog(_owners(context))[1], token, reading=True)
     meshes = _meshes(parts)
     return [(obj, domains, _visible(meshes[obj.data], domains)[0])
             for obj, domains in _members(parts, token, meshes).items()]
@@ -426,15 +444,63 @@ def _references(items):
     return {name for token, _, _, _, record in items for name in evidence.layers(token, record)}
 
 
+def _edit_aliases(context, records, parts, token):
+    """Include proven selected copies sharing one edit-mode representative.
+
+    Only expand an existing editable group. The global membership check still
+    rejects hidden or missing participants, duplicate IDs and damaged groups.
+    """
+    by_mesh = {obj.data: obj for obj in parts if obj.data.users > 1}
+    aliases = {}
+    if not by_mesh:
+        return aliases
+    selected = set(context.selected_objects)
+    for obj in selected:
+        if obj.type != 'MESH' or obj in records:
+            continue
+        owner = by_mesh.get(obj.data)
+        if owner is None or token not in getattr(obj, DIRECTORY):
+            continue
+        rows = _read(obj)
+        item = next((row for row in rows if row[0] == token), None)
+        if item is None:
+            continue
+        source = parts[owner]
+        if 'copy' not in item[4] and 'copy' not in source[4]:
+            raise sets.SetError('COPIES')
+        if (item[:4] != source[:4] or
+                {k: v for k, v in item[4].items() if k != 'copy'} !=
+                {k: v for k, v in source[4].items() if k != 'copy'}):
+            raise sets.SetError('BROKEN')
+        if owner not in selected or obj.mode != 'OBJECT':
+            raise sets.SetError('PARTIAL')
+        for participant in (owner, obj):
+            if (not participant.select_get(view_layer=context.view_layer) or
+                    not participant.visible_get(view_layer=context.view_layer)):
+                raise sets.SetError('PARTIAL')
+            if not sets.writable(participant) or not sets.writable(participant.data):
+                raise sets.SetError('READ_ONLY')
+        records[obj] = rows
+        parts[obj] = item
+        aliases[obj] = owner
+    return aliases
+
+
 def _discarded(parts, records, meshes):
     """Remove unused layers, including an orphaned base owned by an older generation."""
     import bpy
     discard = {}
+    # The removed group has identical evidence on its selected aliases,
+    # but other groups on the same mesh may differ between directories.
+    removed, retained = {}, {}
     for obj, item in parts.items():
-        names = evidence.layers(item[0], item[4]) - _references(records[obj])
+        removed.setdefault(obj.data, item)
+        retained.setdefault(obj.data, set()).update(_references(records[obj]))
+    for mesh, item in removed.items():
+        names = evidence.layers(item[0], item[4]) - retained[mesh]
         if names:
-            keep = component_cleanup.protected(meshes[obj.data], names, [(item[0], item[4])])
-            discard[obj.data] = names - keep
+            keep = component_cleanup.protected(meshes[mesh], names, [(item[0], item[4])])
+            discard[mesh] = names - keep
     shared = {mesh for mesh in discard if mesh.users > 1}
     if shared:
         # Local, linked, overridden, and off-scene users can still share mesh data.
@@ -480,11 +546,21 @@ def _commit(records, parts, selected, name, meshes):
         raise sets.SetError('DATA')
     origin = set_origins.component(parts) if selected else ''
     mixed = len({d for members in selected.values() for d in members}) > 1
-    staged = {}
-    active = {obj.data: getattr(obj.data.attributes.active, 'name', None)
-              for obj in parts.keys() | selected.keys()}
+    # Compact surviving roles, not individual occurrences. New owners
+    # introduced by an explicit ADD/UPDATE start distinct roles.
+    slots = {}
+    for obj in selected:
+        role = parts[obj][2] if obj in parts else obj
+        slots.setdefault(role, len(slots))
+    staged, captured = {}, {}
+    active = {mesh: getattr(mesh.attributes.active, 'name', None)
+              for mesh in {obj.data for obj in parts.keys() | selected.keys()}}
     try:
-        for slot, (obj, members) in enumerate(selected.items()):
+        for obj, members in selected.items():
+            if obj.data in captured:
+                if captured[obj.data][0] != members:
+                    raise sets.SetError('AMBIGUOUS')
+                continue
             bm = meshes[obj.data]
             candidates = ((item[0], item[4]) for item in records[obj])
             record = evidence.capture(bm, token, members, candidates)
@@ -496,7 +572,13 @@ def _commit(records, parts, selected, name, meshes):
                 record['origin'] = origin
             if mixed:
                 record['group'] = 'MIXED'
-            records[obj].append([token, name, slot, len(selected), record])
+            captured[obj.data] = members, record
+        for obj in selected:
+            role = parts[obj][2] if obj in parts else obj
+            record = captured[obj.data][1].copy()
+            if obj in parts and 'copy' in parts[obj][4]:
+                record['copy'] = parts[obj][4]['copy']
+            records[obj].append([token, name, slots[role], len(slots), record])
         discard = _discarded(parts, records, meshes)
         changes = [(obj, DIRECTORY, _encode(records[obj])) for obj in parts.keys() | selected.keys()]
         for obj, old in parts.items():
@@ -518,6 +600,9 @@ def edit(context, action, *, name='', token=''):
         raise sets.SetError('DATA')
     owners = _owners(context)
     records, groups = _catalog(owners)
+    aliases = {}
+    if action not in {'CREATE', 'DETACH'} and token in groups:
+        aliases = _edit_aliases(context, records, groups[token], token)
     parts = {} if action == 'CREATE' else _group(groups, token, detach=action == 'DETACH')
     if action in {'CREATE', 'RENAME'}:
         name = sets.unique_name((row for row in _rows(groups) if not parts or row[0] != token), name)
@@ -525,12 +610,16 @@ def edit(context, action, *, name='', token=''):
         name = next(iter(parts.values()))[1]
 
     saving = action in {'CREATE', 'UPDATE', 'ADD', 'REMOVE'}
-    meshes = _meshes(owners if saving else parts) if action != 'RENAME' else {}
+    meshes = _meshes(owners if saving else parts.keys() - aliases.keys()) if action != 'RENAME' else {}
     selected = _selection(context, owners, meshes) if saving else {}
     if action in {'ADD', 'REMOVE'}:
-        selected = _combine(_members(parts, token, meshes), selected, action)
+        primary = {obj: item for obj, item in parts.items() if obj not in aliases}
+        selected = _combine(_members(primary, token, meshes), selected, action)
         if selected is None:
             return token
+    for obj, owner in aliases.items():
+        if owner in selected:
+            selected[obj] = selected[owner]
     for obj in selected:
         if any((action == 'CREATE' or item[0] != token) and item[1] == name for item in records[obj]):
             raise sets.SetError('DUPLICATE')
