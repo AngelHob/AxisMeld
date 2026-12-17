@@ -2,6 +2,10 @@
 
 ## 2026-12-17 · Sets
 
+[Windows x64 试用版和校验文件](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-sets-preview) · [运行时源码](https://github.com/AngelHob/AxisMeld/commit/3ad9c5e4ebd3c44ec44f10e364c3dc6baaf3dbc6) · [出包与补充回归](compatibility/2026-12-17-sets-acceptance.md#出包与补充回归)
+
+- 增加接缝、展开、材质和连续操作复测。发布包在单一窗口完成 1,200 轮，逐项核对回选、撤销重做与删除清理。保留 MB-21 编号及已有手工结果。
+
 - 集合管理抽为公共模块，复用名称、令牌和事务写入。原有对象集和独立显示数据沿用原格式，姿态模式继续使用原生骨骼集。
 - 新增顶点、边、面快速选择集。按原始拓扑证据追踪细分、环切与重排，支持多对象、保存重开、更新、撤销重做和异常记录解除。证据不足保留当前选择。
 - 修复复制成员导致多对象集串改，以及启用自定义属性的 GLB 输出内部目录。保留同名用户字段。[操作与验收](compatibility/2026-12-17-sets-acceptance.md)

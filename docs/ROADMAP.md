@@ -1,8 +1,12 @@
 # AxisMeld 整体规划与路线图
 
+## 组件选择集 · 2026-12-17
+
+[共享集合操作](development/2026-12-17-set-management.md)与[拓扑追踪验收](compatibility/2026-12-17-sets-acceptance.md)覆盖网格编辑、回选、撤销、多对象、原生文件互通与用户字段。保留对象和骨骼的既有路径。下一步优先验证多域组合、更多真实制作资产、复杂切割与大量集合的内存开销，继续按 MB-21 回归。
+
 ## 面板与动画 · 2026-12-17
 
-[验收与复跑](compatibility/2026-12-17-panels-acceptance.md)覆盖骨骼工具交接、动态热盒列表、姿态通道、曲线筛选、大纲、快速选择集与时间书签。保留原有绑定、快捷键入口和 Blender 兼容布局。后续从独立工程继续核验客户绑定插件和多屏输入，评估组件级快速选择集的拓扑变化及撤销规则。格式交换与窗口停靠按原路线继续。
+[验收与复跑](compatibility/2026-12-17-panels-acceptance.md)覆盖骨骼工具交接、动态热盒列表、姿态通道、曲线筛选、大纲、快速选择集与时间书签。保留原有绑定、快捷键入口和 Blender 兼容布局。后续从独立工程继续核验客户绑定插件和多屏输入。组件级快速选择集的拓扑和撤销规则见上方验收。格式交换与窗口停靠按原路线继续。
 
 ## 工作流批次 · 2026-12-17
 
@@ -12,7 +16,7 @@
 
 ## 当前进度与开发顺序 · 2026-12-17
 
-[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-panels-preview) · [源码 87749191424](https://github.com/AngelHob/AxisMeld/commit/87749191424a31c61e7804a2e98546c947ab9c06) · [开发者上手](../CONTRIBUTING.md)
+[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-sets-preview) · [源码 3ad9c5e4ebd](https://github.com/AngelHob/AxisMeld/commit/3ad9c5e4ebd3c44ec44f10e364c3dc6baaf3dbc6) · [开发者上手](../CONTRIBUTING.md)
 
 [原生直传和回写](development/2026-12-17-direct-scenes.md)覆盖 .max、.ma、.mb 独立工程，FBX 保留备用。视窗更新包括[底部读数](development/2026-12-17-viewport-feedback.md)、[单列工具箱](development/2026-12-17-single-toolbox.md)和[抬头显示](development/2026-12-17-hud.md)。后续优先验证带外部引用、骨骼和实例的复杂场景，继续缩短大网格交换耗时，分项检查插件着色与动画求值结果。
 

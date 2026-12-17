@@ -31,3 +31,28 @@ python -B tests/python/axismeld_view_isolation.py --blender $exe --output "$out/
 python -B tests/python/axismeld_panels_addons.py --blender $exe --output "$out/addons"
 python -B tests/python/axismeld_tide_panels.py --blender $exe --project $tide --output "$out/tide"
 ```
+
+## 出包与补充回归
+
+[Sets 发布页](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-sets-preview) · [运行时提交](https://github.com/AngelHob/AxisMeld/commit/3ad9c5e4ebd3c44ec44f10e364c3dc6baaf3dbc6)
+
+| Windows x64 | SHA-256 |
+| --- | --- |
+| 安装器 | `8fe8a843677372cf2246b0f0e140b1e651e4848811617b27e2525f0447ed2ab0` |
+| 便携 ZIP | `2e4a60d09d4e79bbf48bfc9ff38e72acb998c97f4ffe922adf85947e14791bdd` |
+| 清单 | `69654c39062240a1687912c9ec33d8da92f159a2ea96e2d573e05d799853964a` |
+
+- 便携包 6,565 文件逐项校验。Windows 身份、工厂配置及九项真实窗口检查通过，涵盖多切割、35 个连续切换用例、手势交接、工具入口和输入界面。独立测试注册表核对安装、重复升级、旧版升级、拒绝损坏或占用的文件、卸载及注册项移除。从 Panels 正式归档的 6,562 文件升级，个人工具架、工作区、插件及工程四个独立样本在升级和卸载后均未改变。
+- 从 ZIP 解压的独立副本复跑 16 组后台与 9 组隔离窗口组件测试、Tide07、5.3 互通及拓扑追踪。另以[UV 与材质](../development/2026-12-17-component-uv.md)验证回选边环标缝、指定面材质、展开和缩小 UV 岛。原生细分、重开后回选八条接缝及四个顶面，全部 96 个面角 UV 符合预期。删集后再次重开，独立快照一致。
+- [重复操作](../development/2026-12-17-component-cycles.md)在同一个窗口轮换点、边、面。每轮创建、回选、改名、更新、再回选、删除，逐项实际撤销并重做。先完成 120 轮，再独立完成 1,200 轮。后一次耗时 315.51 秒，共 7,200 次操作、7,200 次撤销、7,200 次重做。第 20 至 1,184 轮间的 62 次采样中，工作集为 525.4 至 533.4 MiB，进程私有内存为 814.7 至 823.6 MiB，句柄数为 1,303 至 1,325。采样期间未记录新增的显卡驱动异常。这是单立方体重复编辑，不能推断数小时的真实工作负载或所有插件的稳定性。
+
+### 与 Maya 实测的交集
+
+发布包验证后，用独立 Maya 2026.2 进程新建场景，再另起进程重开 23 个集合。整体细分单点、单边、单面分别得到 1、2、4 个成员。另测细分单边的端点和全体顶点集，仍为原来的 2 个、8 个顶点。AxisMeld 复测了相同的成员数量及位置。Maya 还可在一个集合内混合不同对象的点、边、面，以及按实例创建顺序继承部分成员。本版每组采用一个域，多个物体实例遵循 Blender 实际进入编辑模式的对象，保留各自目录。对照限于上述指定操作，不覆盖任意历史节点。
+
+六孔法兰额外样例使用闭合四边网格。原件内孔口沿、外肩接缝、铜色倒角各 72 个成员，原生细分一次后为 72 点、144 边、288 面。两个文件已分别在独立窗口通过菜单回选 72 个顶点。样例保留在本地。
+
+```powershell
+python -I -B -X utf8 tests/python/axismeld_component_uv.py --blender $exe --output "$out/uv-material"
+python -B tests/python/axismeld_component_cycles.py --blender $exe --output "$out/cycles" --rounds 1200
+```

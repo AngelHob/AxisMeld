@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "projectName": "AxisMeld",
-  "buildId": "axismeld-2026.12.17-panels-preview",
+  "buildId": "axismeld-2026.12.17-sets-preview",
   "repoUrl": "https://github.com/AngelHob/AxisMeld",
-  "releaseUrl": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-panels-preview",
+  "releaseUrl": "https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-sets-preview",
   "windowsDownloads": {
-    "setup": "AxisMeld-2026.12.17-Panels-Setup.exe",
-    "zip": "AxisMeld-2026.12.17-panels-preview-windows-x64.zip"
+    "setup": "AxisMeld-2026.12.17-Sets-Setup.exe",
+    "zip": "AxisMeld-2026.12.17-sets-preview-windows-x64.zip"
   },
   "sourceBranch": "axismeld/phase-2a",
   "feedback": {
