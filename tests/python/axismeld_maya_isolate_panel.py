@@ -31,8 +31,11 @@ def launch():
     parser.add_argument('--fixtures', type=Path, default=Path(__file__).resolve().parent)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--timeout', type=int, default=240)
-    parser.add_argument('--case', choices=('controls', 'persist'), default='controls')
+    parser.add_argument('--case', choices=('controls', 'persist', 'duplicate'), default='controls')
+    parser.add_argument('--kinds', nargs='+', choices=('point', 'edge', 'face', 'object'))
     args = parser.parse_args()
+    if args.kinds and (args.case != 'duplicate' or len(args.kinds) != len(set(args.kinds))):
+        parser.error('Use distinct component cases with --case duplicate')
     sys.path.insert(0, str(args.fixtures.resolve(strict=True)))
     from axismeld_monitor_runner import run_private
 
@@ -52,7 +55,9 @@ def launch():
                MAYA_NO_INITIAL_AUTOLOAD_MT='1', MAYA_DISABLE_CIP='1', MAYA_DISABLE_ADP='1',
                MAYA_NO_HOME='1', MAYA_UI_LANGUAGE='en_US', PYTHONDONTWRITEBYTECODE='1',
                PYTHONNOUSERSITE='1', PYTHONUTF8='1', OMP_NUM_THREADS='1',
-               AXISMELD_PANEL_CASE=args.case, AXISMELD_PANEL_DIR=str(Path(__file__).resolve().parent))
+               AXISMELD_PANEL_CASE=args.case, AXISMELD_PANEL_DIR=str(Path(__file__).resolve().parent),
+               AXISMELD_PANEL_KINDS=','.join(args.kinds or ()),
+               AXISMELD_PANEL_FIXTURES=str(args.fixtures.resolve(strict=True)))
     command = """python("import os,sys;sys.path.insert(0,os.environ['AXISMELD_PANEL_DIR']);import axismeld_maya_isolate_panel as probe;probe.start()")"""
     argv = [str(maya), '-noAutoloadPlugins', '-proj', env['MAYA_PROJECT'],
             '-log', str(root / 'maya.log'), '-command', command]
@@ -68,7 +73,7 @@ def launch():
     save(root / 'launcher.json', status)
     require(status['returncode'] == 0 and status['samples'] > 0 and not status['foreground'], str(status))
     result = json.loads((root / 'result.json').read_text(encoding='utf8'))
-    keys = ('persist',) if args.case == 'persist' else ('main', 'auto')
+    keys = ('main', 'auto') if args.case == 'controls' else (args.case,)
     require(all(result[key] == 'observed' for key in keys) and 'failure' not in result, str(result))
     print('MAYA_ISOLATE_PANEL_OBSERVED', root)
 
@@ -98,7 +103,12 @@ def start():
     from PySide6.QtTest import QTest as Test
     from shiboken6 import wrapInstance as wrap
 
-    probe = Observation(root)
+    if os.environ.get('AXISMELD_PANEL_CASE') == 'duplicate':
+        sys.path.append(os.environ['AXISMELD_PANEL_FIXTURES'])
+        from axismeld_maya_duplicate_panel import DuplicatePanel
+        probe = DuplicatePanel(root)
+    else:
+        probe = Observation(root)
     steps = probe.run()
 
     def windows():

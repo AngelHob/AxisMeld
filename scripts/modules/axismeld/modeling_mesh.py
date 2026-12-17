@@ -149,6 +149,10 @@ for name, label, operator, requires, props, identity in (
         ('merge_distance', 'Merge by Distance', 'mesh.remove_doubles', 'two_vertices', {'threshold': .0001}, 'PolyMerge')):
     _edit('mesh.' + name, label, operator, section=('Components',), requires=requires,
           kwargs=props, maya=(identity,))
+_edit('mesh.duplicate_whole', 'Duplicate Whole Objects', 'object.axismeld_duplicate_from_edit',
+      section=('Components',), source='source/blender/editors/object/object_add.cc',
+      difference='Duplicate the entire object for each edited mesh with selected components. '
+                 'Keep editing the original selection.')
 for name, value in (('center', 'CENTER'), ('cursor', 'CURSOR'), ('first', 'FIRST'),
                      ('last', 'LAST'), ('collapse', 'COLLAPSE')):
     _edit('mesh.merge_' + name, 'Merge at ' + name.title(), 'mesh.merge', section=('Merge',),

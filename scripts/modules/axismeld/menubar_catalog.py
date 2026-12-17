@@ -221,6 +221,7 @@ KEY_ICONS = {
     'file.import': 'IMPORT', 'file.export': 'EXPORT', 'file.quit': 'QUIT',
     'edit.undo': 'LOOP_BACK', 'edit.redo': 'LOOP_FORWARDS', 'edit.undo_history': 'LOOP_BACK',
     'edit.repeat_last': 'FILE_REFRESH', 'edit.search': 'VIEWZOOM',
+    'mesh.duplicate_whole': 'DUPLICATE', 'mesh.duplicate_faces': 'FACESEL',
     'windows.preferences': 'PREFERENCES', 'windows.console': 'CONSOLE',
     'render.image': 'RENDER_STILL', 'render.animation': 'RENDER_ANIMATION',
     'animation.set_key': 'KEY_HLT', 'animation.play': 'PLAY',

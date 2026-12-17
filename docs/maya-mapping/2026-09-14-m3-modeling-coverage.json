@@ -9,7 +9,7 @@
     "planned": 197,
     "dynamic_dependency": 3
   },
-  "command_count": 575,
+  "command_count": 576,
   "category_commands": {
     "Select": 94,
     "Modify": 89,
@@ -17,7 +17,7 @@
     "Edit": 25,
     "Create": 31,
     "Mesh": 44,
-    "Edit Mesh": 54,
+    "Edit Mesh": 55,
     "Mesh Tools": 23,
     "Mesh Display": 54,
     "Curves": 33,
@@ -2034,7 +2034,7 @@
       "requires": "mesh",
       "replayable": true,
       "classification": "adapted",
-      "difference": "Uses Blender selection expansion when changing domain; contained/perimeter rules differ.",
+      "difference": "Higher domains select incident components; lower domains retain the source components' vertices or edges.",
       "source": "scripts/startup/bl_ui/space_view3d.py; native mesh.select_mode; Maya ConvertSelectionToVertices",
       "maya": [
         "ConvertSelectionToVertices"
@@ -2086,7 +2086,7 @@
       "requires": "mesh",
       "replayable": true,
       "classification": "adapted",
-      "difference": "Uses Blender selection expansion when changing domain; contained/perimeter rules differ.",
+      "difference": "Higher domains select incident components; lower domains retain the source components' vertices or edges.",
       "source": "scripts/startup/bl_ui/space_view3d.py; native mesh.select_mode; Maya ConvertSelectionToEdges",
       "maya": [
         "ConvertSelectionToEdges"
@@ -2138,7 +2138,7 @@
       "requires": "mesh",
       "replayable": true,
       "classification": "adapted",
-      "difference": "Uses Blender selection expansion when changing domain; contained/perimeter rules differ.",
+      "difference": "Higher domains select incident components; lower domains retain the source components' vertices or edges.",
       "source": "scripts/startup/bl_ui/space_view3d.py; native mesh.select_mode; Maya ConvertSelectionToFaces",
       "maya": [
         "ConvertSelectionToFaces"
@@ -6815,12 +6815,10 @@
       ],
       "requires": "object",
       "replayable": true,
-      "classification": "adapted",
+      "classification": "blender",
       "difference": "Uses Blender native selection, geometry and parameter semantics.",
-      "source": "scripts/startup/bl_ui/space_view3d.py:1473; native view3d.snap_selected_to_active; Maya SnapPointToPoint",
-      "maya": [
-        "SnapPointToPoint"
-      ],
+      "source": "scripts/startup/bl_ui/space_view3d.py:1473; native view3d.snap_selected_to_active; Blender extension",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -8217,12 +8215,10 @@
       ],
       "requires": "selection",
       "replayable": true,
-      "classification": "adapted",
+      "classification": "blender",
       "difference": "Blender linked object data instance; arbitrary Maya Duplicate Special arrays/history are not implied.",
-      "source": "scripts/startup/bl_ui/space_view3d.py; native object.duplicate; Maya DuplicateSpecial",
-      "maya": [
-        "DuplicateSpecial"
-      ],
+      "source": "scripts/startup/bl_ui/space_view3d.py; native object.duplicate; Blender extension",
+      "maya": [],
       "key": "D",
       "ctrl": true,
       "shift": true,
@@ -10552,7 +10548,16 @@
             "EDIT_SURFACE",
             "EDIT_LATTICE"
           ],
-          "kwargs": [],
+          "kwargs": [
+            [
+              "frame_selected",
+              false
+            ],
+            [
+              "allow_empty",
+              true
+            ]
+          ],
           "invoke": true,
           "undo": false
         }
@@ -10563,15 +10568,24 @@
       "requires": "",
       "replayable": false,
       "classification": "blender",
-      "difference": "Blender Local View isolation, not a saved Maya isolate-set network.",
+      "difference": "Toggle isolation in this viewport. To save the group with the scene, choose Bookmark Current Objects.",
       "source": "scripts/startup/bl_ui/space_view3d.py; native view3d.localview; Blender extension",
       "maya": [],
-      "key": null,
-      "ctrl": false,
+      "key": "ONE",
+      "ctrl": true,
       "shift": false,
       "alt": false,
       "manual_status": "待人工测试",
-      "default_bindings": [],
+      "default_bindings": [
+        {
+          "type": "ONE",
+          "value": "PRESS",
+          "alt": false,
+          "ctrl": true,
+          "shift": false,
+          "oskey": false
+        }
+      ],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -10975,7 +10989,7 @@
       "section": [
         "Mesh Components"
       ],
-      "requires": "mesh",
+      "requires": "two_faces",
       "replayable": true,
       "classification": "adapted",
       "difference": "Uses two preselected Blender faces, not an interactive Maya path-picking context.",
@@ -14926,6 +14940,38 @@
       "maya": [
         "PolyMerge"
       ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.duplicate_whole",
+      "label": "Duplicate Whole Objects",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "object.axismeld_duplicate_from_edit",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "vertices",
+      "replayable": true,
+      "classification": "blender",
+      "difference": "Duplicate the entire object for each edited mesh with selected components. Keep editing the original selection.",
+      "source": "source/blender/editors/object/object_add.cc",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,

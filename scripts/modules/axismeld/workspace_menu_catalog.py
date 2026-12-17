@@ -54,13 +54,15 @@ _EDIT_EXTENSION_GROUPS = {
         'Face Boolean': ('boolean_faces_union', 'boolean_faces_difference', 'boolean_faces_intersection'),
     },
     'modeling.edit_mesh': {
+        # The workspace has no other entries under Components. Avoid a one-row submenu.
+        None: ('duplicate_whole',),
         'Split': ('detach_selection',),
         'Merge': ('merge_cursor', 'merge_first', 'merge_last', 'merge_collapse'),
         'Transform': ('flatten',),
     },
 }
 EDIT_MESH_EXTENSION_ROUTES = {
-    'menubar.command.mesh.' + suffix: (root_id, (purpose,))
+    'menubar.command.mesh.' + suffix: (root_id, (purpose,) if purpose else ())
     for root_id, groups in _EDIT_EXTENSION_GROUPS.items()
     for purpose, suffixes in groups.items() for suffix in suffixes
 }

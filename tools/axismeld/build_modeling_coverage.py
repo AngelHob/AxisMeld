@@ -18,9 +18,101 @@ from axismeld.keymap import binding_events
 from axismeld.modeling_registry import SPECS, CATEGORIES
 from axismeld.hotbox_catalog import default_catalog
 
-parser = argparse.ArgumentParser()
-parser.add_argument('--source-dir', type=Path, required=True)
+
+out = ROOT / 'docs/maya-mapping/2026-09-14-m3-modeling-coverage.json'
+DEFAULT_PARAMETER = 'Edit > Adjust Last Operation / native tool or modifier properties'
+
+
+def native_inventory(previous=()):
+    old = {row['id']: row for row in previous}
+    if len(old) != len(previous) or old.keys() - SPECS.keys():
+        raise ValueError('Duplicate or removed IDs require a manual coverage review')
+    events = {}
+    for identifier, event in binding_events(baseline_bindings()):
+        if event is not None:
+            events.setdefault(identifier, []).append(event)
+    records = []
+    for identifier, spec in SPECS.items():
+        row = dict(old.get(identifier, {}))
+        row.update(asdict(spec))
+        row.setdefault('manual_status', '待人工测试')
+        row['default_bindings'] = events.get(identifier, [])
+        row.setdefault('parameter_entry', DEFAULT_PARAMETER)
+        records.append(row)
+    return {'command_count': len(records),
+            'category_commands': dict(Counter(spec.category for spec in SPECS.values())),
+            'native_commands': records}
+
+
+def encode(document):
+    return json.dumps(document, ensure_ascii=False, indent=2,
+                      default=lambda value: sorted(value) if isinstance(value, (set, frozenset)) else str(value)) + '\n'
+
+
+def cell(value):
+    return str(value).replace('|', '/').replace('\n', ' ')
+
+
+def native_table(records):
+    lines = []
+    by_id = {row['id']: row for row in records}
+    for identifier, spec in SPECS.items():
+        events = by_id[identifier]['default_bindings']
+        key = ' / '.join('+'.join([*(name for name in ('ctrl', 'shift', 'alt') if event.get(name)), event['type']])
+                         for event in events) or '无AxisMeld专用绑定'
+        if identifier == 'edit.repeat_native':
+            key += '；G沿用原生Screen绑定'
+        calls = '; '.join(','.join(call.modes) + ' / ' + call.operator +
+                          (' INVOKE' if call.invoke else ' EXEC') for call in spec.calls)
+        parameter = by_id[identifier]['parameter_entry']
+        if parameter == DEFAULT_PARAMETER:
+            parameter = 'Edit > Adjust Last Operation 或原生属性'
+        lines.append('| ' + ' | '.join(map(cell, (identifier + ' / ' + ' > '.join((spec.category, *spec.section)),
+                        spec.label + ' / ' + spec.classification, calls, key + ' / ' + parameter,
+                        spec.difference))) + ' |')
+    return lines
+
+
+def sync_native(check):
+    # Re-render only the runtime registry. Never reclassify the audited Maya inputs or generated gaps.
+    original = out.read_text(encoding='utf8')
+    document = json.loads(original)
+    document.update(native_inventory(document['native_commands']))
+    markdown = out.with_suffix('.md')
+    text = markdown.read_text(encoding='utf8')
+    header, tail = text.split('## 已接入命令\n', 1)
+    commands, audit = tail.split('\n## Maya 身份覆盖\n', 1)
+    header, replaced = re.subn(r'新增 [0-9]+ 个语义命令', f'新增 {len(SPECS)} 个语义命令', header)
+    if replaced != 1:
+        raise ValueError('Unexpected coverage heading')
+    table_header, rows = commands.split('|---|---|---|---|---|\n', 1)
+    if any(line and not line.startswith('| ') for line in rows.splitlines()):
+        raise ValueError('Unexpected notes inside native command table')
+    table = '\n'.join(native_table(document['native_commands']))
+    rendered = (header + '## 已接入命令\n' + table_header + '|---|---|---|---|---|\n' +
+                table + '\n\n## Maya 身份覆盖\n' + audit)
+    updated = encode(document)
+    if check:
+        if updated != original or rendered != text:
+            raise SystemExit('Stale command table. Run build_modeling_coverage.py --refresh-native')
+    else:
+        if updated != original:
+            out.write_text(updated, encoding='utf8', newline='\n')
+        if rendered != text:
+            markdown.write_text(rendered, encoding='utf8', newline='\n')
+    print('Native commands:', len(SPECS))
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+mode = parser.add_mutually_exclusive_group(required=True)
+mode.add_argument('--source-dir', type=Path, help='Full rebuild using the independent Maya audit')
+mode.add_argument('--refresh-native', action='store_true', help='Refresh the native commands only')
+mode.add_argument('--check-native', action='store_true', help='Verify the native commands without writing')
 args = parser.parse_args()
+if args.refresh_native or args.check_native:
+    sync_native(args.check_native)
+    raise SystemExit(0)
+
 actions = json.loads((args.source_dir / 'm3-maya-actions.json').read_text(encoding='utf8'))
 catalog = {}
 pending = list(default_catalog())
@@ -149,29 +241,17 @@ document = {
     'schema_version': 1, 'date': '2026-09-14',
     'scope': 'M3 modeling menus; UV and independent animation/rigging/painting workflows deferred',
     'verification': 'Developer tests are recorded separately; every new manual scenario remains pending.',
-    'counts': dict(counts), 'command_count': len(SPECS),
-    'category_commands': dict(Counter(spec.category for spec in SPECS.values())),
-    'native_commands': [{**asdict(spec), 'manual_status': '待人工测试',
-                         'default_bindings': [event for command, event in binding_events(baseline_bindings())
-                                              if command == spec.id and event is not None],
-                         'parameter_entry': 'Edit > Adjust Last Operation / native tool or modifier properties'}
-                        for spec in SPECS.values()],
+    'counts': dict(counts), **native_inventory(),
     'cross_category_entries': aliases,
     'maya_actions': rows,
 }
-out = ROOT / 'docs/maya-mapping/2026-09-14-m3-modeling-coverage.json'
-out.write_text(json.dumps(document, ensure_ascii=False, indent=2,
-                          default=lambda value: sorted(value) if isinstance(value, (set, frozenset)) else str(value))
-               + '\n', encoding='utf8')
+out.write_text(encode(document), encoding='utf8')
 runtime = ROOT / 'scripts/modules/axismeld/modeling_gaps.py'
 runtime.write_text('# SPDX-FileCopyrightText: 2026 AxisMeld Authors\n'
                    '# SPDX-License-Identifier: GPL-2.0-or-later\n'
                    '"""Audited, non-executable Maya capability plans. Generated by build_modeling_coverage.py."""\n'
                    'GAPS = ' + pformat(tuple(gaps), width=110, sort_dicts=False) + '\n\n'
                    'ALIASES = ' + pformat(tuple(aliases), width=110, sort_dicts=False) + '\n', encoding='utf8')
-
-def cell(value):
-    return str(value).replace('|', '/').replace('\n', ' ')
 
 lines = [
     '# M3 建模功能逐项对照与能力计划', '',
@@ -183,18 +263,7 @@ lines = [
     '| ID / 菜单 | 标签 / 类型 | 模式 / 原生入口 | 默认输入 / 参数 | 差异 |',
     '|---|---|---|---|---|',
 ]
-bindings = baseline_bindings()
-for identifier, spec in SPECS.items():
-    events = [event for command, event in binding_events(bindings) if command == identifier and event is not None]
-    key = ' / '.join('+'.join([*(name for name in ('ctrl', 'shift', 'alt') if event.get(name)), event['type']])
-                     for event in events) or '无AxisMeld专用绑定'
-    if identifier == 'edit.repeat_native':
-        key += '；G沿用原生Screen绑定'
-    calls = '; '.join(','.join(call.modes) + ' / ' + call.operator +
-                      (' INVOKE' if call.invoke else ' EXEC') for call in spec.calls)
-    lines.append('| ' + ' | '.join(map(cell, (identifier + ' / ' + ' > '.join((spec.category, *spec.section)),
-                    spec.label + ' / ' + spec.classification, calls, key + ' / Edit > Adjust Last Operation 或原生属性',
-                    spec.difference))) + ' |')
+lines.extend(native_table(document['native_commands']))
 lines.extend(['', '## Maya 身份覆盖', '', '| 菜单路径 | Maya 动作 | 默认输入 / 释放 | 分类 / 命令或计划 | 差异或边界 | 来源 |', '|---|---|---|---|---|---|'])
 for row in rows:
     target = ', '.join(row.get('commands', [])) or row.get('plan', row.get('scope_reason', ''))

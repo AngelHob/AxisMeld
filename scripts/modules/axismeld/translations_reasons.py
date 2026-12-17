@@ -160,6 +160,8 @@ ZH_HANS = {
  'Blender Dissolve Vertices; native topology and parameters, without Maya construction history.': 'Blender '
                                                                                                   '融并顶点；使用原生拓扑与参数，不包含 '
                                                                                                   'Maya 构建历史。',
+ 'Duplicate the entire object for each edited mesh with selected components. Keep editing the original selection.':
+     '复制有选中组件的整个物体，继续编辑原来的选区。',
  'Blender Duplicate Faces in Place; native topology and parameters, without Maya construction history.': 'Blender '
                                                                                                          '原位复制面；使用原生拓扑与参数，不包含 '
                                                                                                          'Maya 构建历史。',

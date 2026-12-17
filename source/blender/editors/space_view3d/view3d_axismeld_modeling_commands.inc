@@ -243,6 +243,7 @@
 "mesh.dissolve_faces",
 "mesh.dissolve_vertices",
 "mesh.duplicate_faces",
+"mesh.duplicate_whole",
 "mesh.edge_flow",
 "mesh.edge_rotate_ccw",
 "mesh.edge_rotate_cw",

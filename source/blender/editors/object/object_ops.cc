@@ -111,6 +111,7 @@ void operatortypes_object()
   WM_operatortype_append(OBJECT_OT_metaball_add);
   WM_operatortype_append(OBJECT_OT_duplicates_make_real);
   WM_operatortype_append(OBJECT_OT_duplicate);
+  WM_operatortype_append(OBJECT_OT_axismeld_duplicate_from_edit);
   WM_operatortype_append(OBJECT_OT_join);
   WM_operatortype_append(OBJECT_OT_join_shapes);
   WM_operatortype_append(OBJECT_OT_update_shapes);

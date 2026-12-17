@@ -48,6 +48,20 @@ class ModelingRegistryTest(unittest.TestCase):
                 self.assertRegex(call.operator, r'^[a-z_][a-z_0-9]*\.[a-z_][a-z_0-9]*$')
                 self.assertTrue(call.modes)
 
+    def test_duplicate_whole_leaves_component_and_modal_commands_available(self):
+        whole = SPECS['mesh.duplicate_whole']
+        self.assertEqual(whole.section, ('Components',))
+        self.assertEqual(whole.category, 'Edit Mesh')
+        self.assertEqual(whole.requires, 'vertices')
+        self.assertIsNone(whole.key)
+        self.assertEqual(len(whole.calls), 1)
+        self.assertEqual(whole.calls[0].modes, ('EDIT_MESH',))
+        self.assertEqual(whole.calls[0].operator, 'object.axismeld_duplicate_from_edit')
+        self.assertTrue(whole.calls[0].undo)
+        self.assertIn('mesh.duplicate', {call.operator for call in SPECS['edit.duplicate'].calls})
+        self.assertEqual(SPECS['mesh.duplicate_faces'].calls[0].operator, 'mesh.duplicate')
+        self.assertIn('mesh.duplicate_move', {call.operator for call in SPECS['edit.duplicate_move'].calls})
+
     def test_native_allowlist_exactly_matches_registry(self):
         text = (ROOT / 'source/blender/editors/space_view3d/view3d_axismeld_modeling_commands.inc').read_text()
         self.assertEqual(set(re.findall(r'"([a-z0-9_.]+)"', text)), set(SPECS))

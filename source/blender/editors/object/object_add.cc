@@ -69,6 +69,7 @@
 #include "BKE_deform.hh"
 #include "BKE_displist.h"
 #include "BKE_duplilist.hh"
+#include "BKE_editmesh.hh"
 #include "BKE_effect.h"
 #include "BKE_geometry_set.hh"
 #include "BKE_geometry_set_instances.hh"
@@ -5133,10 +5134,12 @@ static bool axismeld_duplicate_has_data(const Object &object)
          IDP_GetPropertyFromGroup_null(id.system_properties, "axismeld_component_sets");
 }
 
-static void axismeld_duplicate_identity(bContext *C, const Span<Object *> objects, const bool linked)
+static bool axismeld_duplicate_identity(bContext *C,
+                                        const Span<Object *> objects,
+                                        const bool linked)
 {
   if (objects.is_empty()) {
-    return;
+    return true;
   }
 
   /* Pass exact pairs by reference. No names, searches for new IDs, operator calls or
@@ -5151,26 +5154,40 @@ static void axismeld_duplicate_identity(bContext *C, const Span<Object *> object
   }
   IDP_AddToGroup(locals.get(), items);
   IDP_AddToGroup(locals.get(), bke::idprop::create_bool("linked", linked).release());
-  BPY_run_string_exec_with_locals(C,
-                                  "from axismeld import duplicate_identity\n"
-                                  "duplicate_identity.from_editor(objects, linked)",
-                                  *locals);
+  const bool ok = BPY_run_string_exec_with_locals(
+      C,
+      "from axismeld import duplicate_identity\n"
+      "duplicate_identity.from_editor(objects, linked)",
+      *locals);
   IDP_FreeProperty_ex(locals.release(), false);
+  return ok;
 }
 #endif
 
 /* contextual operator dupli */
-static wmOperatorStatus duplicate_exec(bContext *C, wmOperator *op)
+static bool axismeld_has_selected_component(BMesh *bm)
+{
+  if (bm->totvertsel == 0) {
+    return false;
+  }
+  /* Scripts can set hide without clearing select. Match the visible selection in the menu. */
+  BMIter iter;
+  BMVert *vert;
+  BM_ITER_MESH (vert, &iter, bm, BM_VERTS_OF_MESH) {
+    if (BM_elem_flag_test(vert, BM_ELEM_SELECT | BM_ELEM_HIDDEN) == BM_ELEM_SELECT) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static wmOperatorStatus duplicate_exec_impl(bContext *C, wmOperator *op, const bool from_edit)
 {
   Main *bmain = CTX_data_main(C);
   Scene *scene = CTX_data_scene(C);
   ViewLayer *view_layer = CTX_data_view_layer(C);
-  const bool linked = RNA_boolean_get(op->ptr, "linked");
-  const eDupli_ID_Flags dupflag = (linked) ? eDupli_ID_Flags{} : eDupli_ID_Flags(U.dupflag);
-
-  /* We need to handle that here ourselves, because we may duplicate several objects, in which case
-   * we also want to remap pointers between those... */
-  BKE_main_id_newptr_and_tag_clear(bmain);
+  const bool linked = !from_edit && RNA_boolean_get(op->ptr, "linked");
+  eDupli_ID_Flags dupflag = linked ? eDupli_ID_Flags{} : eDupli_ID_Flags(U.dupflag);
 
   /* Duplicate the selected objects, remember data needed to process
    * after the sync. */
@@ -5182,11 +5199,53 @@ static wmOperatorStatus duplicate_exec(bContext *C, wmOperator *op)
   };
 
   Vector<DuplicateObjectLink> object_base_links;
-  CTX_DATA_BEGIN (C, Base *, base, selected_bases) {
-    object_base_links.append(DuplicateObjectLink(base));
+  if (from_edit) {
+    if (!ID_IS_EDITABLE(scene) || ID_IS_OVERRIDE_LIBRARY(scene)) {
+      return OPERATOR_CANCELLED;
+    }
+    /* Never expose a live edit mesh on the new object, even when Duplicate Mesh is off. */
+    dupflag |= USER_DUP_MESH;
+    const Vector<Base *> bases = BKE_view_layer_array_from_bases_in_edit_mode_unique_data(
+        *bmain, scene, view_layer, CTX_wm_view3d(C));
+    for (Base *base : bases) {
+      Object *ob = base->object;
+      if (ob->type != OB_MESH || !ob->data || ob->mode != OB_MODE_EDIT) {
+        return OPERATOR_CANCELLED;
+      }
+      BMesh *bm = BKE_editmesh_bmesh_get_for_write(ob);
+      if (!bm || bm->totvert > MESH_MAX_VERTS) {
+        return OPERATOR_CANCELLED;
+      }
+      if (!axismeld_has_selected_component(bm)) {
+        continue;
+      }
+      if (!ID_IS_EDITABLE(ob) || !ID_IS_EDITABLE(ob->data) || ID_IS_OVERRIDE_LIBRARY(ob) ||
+          ID_IS_OVERRIDE_LIBRARY(ob->data))
+      {
+        BKE_report(op->reports, RPT_WARNING, "Cannot duplicate linked or overridden edit meshes");
+        return OPERATOR_CANCELLED;
+      }
+      object_base_links.append(DuplicateObjectLink(base));
+    }
+    if (object_base_links.is_empty()) {
+      return OPERATOR_CANCELLED;
+    }
+    /* Flush current geometry and shape keys without leaving edit mode or freeing any BMesh. */
+    for (const DuplicateObjectLink &link : object_base_links) {
+      if (!editmode_load(bmain, link.base_src->object)) {
+        return OPERATOR_CANCELLED;
+      }
+    }
   }
-  CTX_DATA_END;
+  else {
+    CTX_DATA_BEGIN (C, Base *, base, selected_bases) {
+      object_base_links.append(DuplicateObjectLink(base));
+    }
+    CTX_DATA_END;
+  }
 
+  /* Duplicate the entire batch before remapping references between its members. */
+  BKE_main_id_newptr_and_tag_clear(bmain);
   bool new_objects_created = false;
   for (DuplicateObjectLink &link : object_base_links) {
     object_add_duplicate_internal(bmain,
@@ -5207,7 +5266,9 @@ static wmOperatorStatus duplicate_exec(bContext *C, wmOperator *op)
   for (DuplicateObjectLink &link : object_base_links) {
     /* note that this is safe to do with this context iterator,
      * the list is made in advance */
-    base_select(link.base_src, BA_DESELECT);
+    if (!from_edit) {
+      base_select(link.base_src, BA_DESELECT);
+    }
     if (link.object_new) {
       object_add_sync_base_collection(bmain, scene, view_layer, link.base_src, link.object_new);
       object_add_sync_rigid_body(bmain, link.base_src->object, link.object_new);
@@ -5223,21 +5284,40 @@ static wmOperatorStatus duplicate_exec(bContext *C, wmOperator *op)
     }
 
     Base *base_new = BKE_view_layer_base_find(view_layer, link.object_new);
+    if (from_edit && !base_new) {
+      BKE_report(op->reports, RPT_WARNING, "Duplicate is outside the current view layer");
+      continue;
+    }
     BLI_assert(base_new);
-    base_select(base_new, BA_SELECT);
-    if (active_base == link.base_src) {
+    base_select(base_new, from_edit ? BA_DESELECT : BA_SELECT);
+    if (!from_edit && active_base == link.base_src) {
       base_activate(C, base_new);
     }
 
-    if (link.object_new->data) {
+    if (!from_edit && link.object_new->data) {
       DEG_id_tag_update(link.object_new->data, 0);
     }
 
     object_add_sync_local_view(link.base_src, base_new);
   }
 
-  /* Note that this will also clear newid pointers and tags. */
-  copy_object_set_idnew(C);
+  if (from_edit) {
+    /* The selection still identifies the originals. Remap only the copies, whose temporary
+     * references to the source mesh would otherwise look like edit mode (see #139715). */
+    for (const DuplicateObjectLink &link : object_base_links) {
+      if (link.object_new) {
+        BKE_libblock_relink_to_newid(bmain,
+                                     &link.object_new->id,
+                                     ID_REMAP_FORCE_OBDATA_IN_EDITMODE | ID_REMAP_SKIP_USER_CLEAR);
+        BLI_assert(link.object_new->data != link.base_src->object->data);
+        DEG_id_tag_update(link.object_new->data, 0);
+      }
+    }
+    BKE_main_id_newptr_and_tag_clear(bmain);
+  }
+  else {
+    copy_object_set_idnew(C);
+  }
 
 #ifdef WITH_PYTHON
   Vector<Object *> identity_pairs;
@@ -5247,10 +5327,14 @@ static wmOperatorStatus duplicate_exec(bContext *C, wmOperator *op)
       identity_pairs.append(link.object_new);
     }
   }
-  axismeld_duplicate_identity(C, identity_pairs, linked);
+  if (!axismeld_duplicate_identity(C, identity_pairs, linked) && from_edit) {
+    /* Objects are already linked. Finish the operation so the whole batch remains undoable. */
+    BKE_report(
+        op->reports, RPT_WARNING, "Objects duplicated, but set identities could not be updated");
+  }
 #endif
 
-  /* Remapping above depends on selected_editable_objects. Apply overrides only
+  /* Object-mode remapping depends on selected_editable_objects. Apply overrides only
    * afterwards and only to bases proven to belong to this duplication batch. */
   AxisMeldNewObjectMasks masks = ED_axismeld_isolate_new_masks(C);
   View3D *source = CTX_wm_view3d(C);
@@ -5302,6 +5386,29 @@ static wmOperatorStatus duplicate_exec(bContext *C, wmOperator *op)
   WM_event_add_notifier(C, NC_SCENE | ND_LAYER_CONTENT, scene);
 
   return OPERATOR_FINISHED;
+}
+
+static wmOperatorStatus duplicate_exec(bContext *C, wmOperator *op)
+{
+  return duplicate_exec_impl(C, op, false);
+}
+
+static wmOperatorStatus axismeld_duplicate_from_edit_exec(bContext *C, wmOperator *op)
+{
+  return duplicate_exec_impl(C, op, true);
+}
+
+void OBJECT_OT_axismeld_duplicate_from_edit(wmOperatorType *ot)
+{
+  ot->name = "Duplicate Whole Objects";
+  ot->description =
+      "Duplicate objects with selected mesh components and keep editing the originals";
+  ot->idname = "OBJECT_OT_axismeld_duplicate_from_edit";
+  ot->exec = axismeld_duplicate_from_edit_exec;
+  ot->poll = [](bContext *C) {
+    return ED_operator_editmesh(C) && (G.background || ED_operator_view3d_active(C));
+  };
+  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
 }
 
 void OBJECT_OT_duplicate(wmOperatorType *ot)
