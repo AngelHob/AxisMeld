@@ -69,7 +69,9 @@ class HistoryHotboxTest(unittest.TestCase):
         def call(name):
             def op(*args,**kwargs):calls.append((name,args,kwargs));return {'RUNNING_MODAL'}
             return op
+        from axismeld import viewport_actions, viewport_hud
         namespace=dict(available=lambda *args:(True,''), MODELING_SPECS={},
+            viewport_actions=viewport_actions, viewport_hud=viewport_hud,
             FILE_SELECTORS=ast.literal_eval(file_selectors.value),
             HISTORY_ROOT='context.history', HISTORY_TRIGGER='view.frame_all',
             CONVERSION_HOTBOX='context.convert_hotbox',CURRENT_TOOL_HOTBOX='context.tool_hotbox',

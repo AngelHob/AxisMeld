@@ -30,6 +30,108 @@ def launch():
         raise SystemExit(1)
 
 
+def readout_checks(bpy, view, execute):
+    """Check pixels in the overlay corner, independent of toolbar and status text."""
+    from array import array
+    import hashlib
+
+    ctx = bpy.context
+    root = Path(os.environ['AXISMELD_TEST_ROOT'])
+    prefs = ctx.preferences.view
+    prefs.show_tooltips = False
+    prefs.use_translate_interface = True
+    prefs.language = 'en_US'
+    with view():
+        region = ctx.region
+        space = ctx.space_data
+        scene = ctx.scene
+        scene.frame_set(49)
+        scene.render.fps = 24
+        scene.render.fps_base = 1.0
+        scene.use_preview_range = True
+        scene.frame_preview_end = 97
+        scene.frame_preview_start = 13
+        assert (scene.frame_preview_start, scene.frame_preview_end) == (13, 97)
+        space.lens = 63.0
+        scene.camera.data.lens = 87.5
+        scene.tool_settings.use_proportional_edit_objects = True
+        scene.tool_settings.proportional_size = 2.25
+        mesh = ctx.active_object.data
+        mesh.use_mirror_x = mesh.use_mirror_z = True
+        assert not space.axismeld_hud_readouts
+        original = (scene.render.engine, scene.camera.data.lens, scene.frame_current)
+        space.overlay.show_stats = False
+        space.overlay.show_performance = False
+        space.region_3d.view_perspective = 'PERSP'
+    yield .5
+
+    def capture(name):
+        path = root / (name + '.png')
+        assert bpy.ops.screen.screenshot(filepath=str(path)) == {'FINISHED'}
+        img = bpy.data.images.load(str(path), check_existing=False)
+        try:
+            w, h = img.size
+            pixels = array('f', [0]) * (w * h * 4)
+            img.pixels.foreach_get(pixels)
+            digest = hashlib.sha256()
+            for y in range(max(0, region.y + region.height - 300), min(h, region.y + region.height)):
+                start = (y * w + region.x) * 4
+                digest.update(pixels[start:start + 340 * 4])
+            return digest.hexdigest()
+        finally:
+            bpy.data.images.remove(img)
+
+    baseline = capture('off')
+    hashes = {baseline}
+    for key in ('animation_details', 'focal_length', 'scene_timecode', 'select_details',
+                'symmetry', 'viewport_renderer'):
+        with view():
+            execute('display.hud_' + key)
+        yield .3
+        result = capture(key)
+        assert result not in hashes, ('Missing readout', key)
+        hashes.add(result)
+    assert space.axismeld_hud_readouts == 63
+    space.overlay.show_text = False
+    yield .3
+    hidden = capture('text-off')
+    space.axismeld_hud_readouts = 0
+    yield .3
+    assert capture('text-off-baseline') == hidden
+    space.overlay.show_text = True
+    yield .35
+    assert capture('restored') == baseline
+    space.axismeld_hud_readouts = 63
+    space.region_3d.view_perspective = 'CAMERA'
+    prefs.language = 'zh_HANS'
+    yield .7
+    camera = capture('camera-zh')
+    scene.camera.data.lens = 42.0
+    yield .4
+    assert capture('camera-42') != camera
+    scene.camera.data.lens = original[1]
+    space.region_3d.view_perspective = 'ORTHO'
+    space.overlay.show_stats = True
+    scene.render.fps = 30
+    scene.render.fps_base = 1.001
+    scene.use_preview_range = False
+    yield .5
+    capture('ortho-zh')
+    assert (scene.render.engine, scene.camera.data.lens, scene.frame_current) == original
+    assert scene.tool_settings.proportional_size == 2.25 and mesh.use_mirror_x and mesh.use_mirror_z
+    with view():
+        assert bpy.ops.screen.area_split(direction='VERTICAL', factor=.5) == {'FINISHED'}
+    yield .5
+    spaces = [a.spaces.active for a in ctx.window_manager.windows[0].screen.areas if a.type == 'VIEW_3D']
+    assert len(spaces) == 2
+    spaces[0].axismeld_hud_readouts = 2
+    spaces[1].axismeld_hud_readouts = 4
+    assert [s.axismeld_hud_readouts for s in spaces] == [2, 4]
+    yield .4
+    assert bpy.ops.screen.screenshot(filepath=str(root / 'split-zh.png')) == {'FINISHED'}
+    print('PASS six readouts, hidden text, camera, original values, independent views', flush=True)
+
+
 def checks():
     import bpy
     from axismeld import hotbox_runtime as hotbox, menubar_runtime as bar, viewport_hud as hud
@@ -40,7 +142,7 @@ def checks():
     assert not bpy.app.online_access and not bpy.data.filepath and not bpy.app.background
     assert Path(bpy.utils.user_resource('CONFIG')).resolve() == Path(os.environ['BLENDER_USER_CONFIG'])
     assert ctx.window_manager.keyconfigs.active.name == 'AxisMeld_Maya_2026'
-    assert len(hud.COMMANDS) == 10
+    assert len(hud.COMMANDS) == 16
     for key in hud.COMMANDS:
         node = ui._NODES['maya.common.display.heads_up_display.' + key.removeprefix('display.hud_')]
         assert node['kind'] == 'command' and node['command'] == key and node['indicator'] == 'checkbox'
@@ -137,6 +239,7 @@ def checks():
     yield .3
     assert not win.modal_operators
     print('PASS native hotbox invocation', flush=True)
+    yield from readout_checks(bpy, view, execute)
 
 
 def installed():

@@ -20,13 +20,14 @@ from axismeld.workspace_menu_catalog import build_workspace_menubar
 
 PREFIX = 'maya.common.display.heads_up_display.'
 IDS = ('camera_names', 'current_frame', 'evaluation', 'frame_rate', 'object_details',
-       'origin_axis', 'poly_count', 'view_axis', 'viewcube', 'in_view_editors')
+       'origin_axis', 'poly_count', 'view_axis', 'viewcube', 'in_view_editors',
+       'animation_details', 'focal_length', 'scene_timecode', 'select_details', 'symmetry', 'viewport_renderer')
 
 
 def context():
     overlay = NS(show_overlays=True, show_text=True, show_performance=False, show_stats=False,
                  show_axis_x=True, show_axis_y=False, show_axis_z=True)
-    view = NS(type='VIEW_3D', overlay=overlay, show_region_hud=True,
+    view = NS(type='VIEW_3D', overlay=overlay, show_region_hud=True, axismeld_hud_readouts=0,
               show_gizmo=True, show_gizmo_navigate=True, use_local_camera=False, camera=None,
               id_data=NS(session_uid=25), as_pointer=lambda: id(overlay))
     camera = NS(type='CAMERA', data=NS(show_name=False, is_editable=True, is_property_readonly=lambda prop: False))
@@ -38,6 +39,27 @@ def context():
 class HudTests(unittest.TestCase):
     def setUp(self):
         self.ctx = context()
+
+    def test_independent_readouts_and_parent_switches(self):
+        other = context()
+        view = self.ctx.space_data
+        for bit, suffix in enumerate(IDS[-6:]):
+            key = 'display.hud_' + suffix
+            self.assertEqual(hud.run(self.ctx, key), {'FINISHED'})
+            self.assertEqual(view.axismeld_hud_readouts, (2 << bit) - 1)
+            self.assertEqual(hud.command_state(other, key), ('checkbox', False))
+        view.overlay.show_text = False
+        for suffix in IDS[-6:]:
+            key = 'display.hud_' + suffix
+            self.assertEqual(hud.command_state(self.ctx, key), ('checkbox', True))
+            self.assertEqual(hud.run(self.ctx, key), {'FINISHED'})
+            self.assertEqual(hud.run(self.ctx, key), {'CANCELLED'})
+        self.assertEqual(view.axismeld_hud_readouts, 0)
+        view.overlay.show_text = True
+        view.overlay.show_overlays = False
+        self.assertEqual(hud.run(self.ctx, key), {'CANCELLED'})
+        del view.axismeld_hud_readouts
+        self.assertIsNone(hud.command_state(self.ctx, key))
 
     def test_fixed_ids_and_native_whitelist(self):
         source = (ROOT / 'source/blender/editors/space_view3d/view3d_axismeld_hotbox_model.cc').read_text()
@@ -59,7 +81,7 @@ class HudTests(unittest.TestCase):
                 if uid in ('frame_rate', 'current_frame', 'view_axis', 'viewcube'):
                     self.assertIn('Global', label)
                     self.assertIn('全局', translations.ZH_HANS[label])
-            for uid in ('hik_details', 'focal_length', 'viewport_renderer', 'scene_timecode'):
+            for uid in ('hik_details', 'cache', 'particle_count'):
                 self.assertEqual(nodes[PREFIX + uid]['kind'], 'disabled')
             if PREFIX + 'xgen_info' in nodes:
                 self.assertEqual(nodes[PREFIX + 'xgen_info']['kind'], 'disabled')

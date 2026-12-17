@@ -13,7 +13,7 @@ from .tool_hotbox import (TOOL_ROOTS, ORIENTATIONS, SELECTION_TOOLS, CURRENT_TOO
                           TOOL_SETTINGS, TOOL_SETTINGS_ITEMS, current_tool_root)
 from .history_hotbox import HISTORY_ROOT, HISTORY_TRIGGER
 from . import modeling_adapter
-from . import viewport_hud
+from . import viewport_actions, viewport_hud
 from .modeling_registry import SPECS as MODELING_SPECS
 
 TOOLS = {'tool.select': 'builtin.select_box', 'transform.move': 'builtin.move',
@@ -55,6 +55,8 @@ def _selection_operation(context, command):
 def available(context, command, *, source_id=None):
     if command in viewport_hud.COMMANDS:
         return viewport_hud.available(context, command)
+    if command in viewport_actions.COMMANDS:
+        return viewport_actions.available(context, command)
     if (command not in COMMANDS or command in MENU_SET_COMMANDS or command in PANEL_DISPLAY_COMMANDS or
             command == 'view.swap_attribute_channel'):
         return False, 'Unknown AxisMeld command'
@@ -171,6 +173,8 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         raise ValueError(reason)
     if command in viewport_hud.COMMANDS:
         return viewport_hud.run(context, command)
+    if command in viewport_actions.COMMANDS:
+        return viewport_actions.run(context, command)
     if command in FILE_SELECTORS:
         if not invoke:
             raise ValueError('File selectors require explicit invoke and user confirmation')

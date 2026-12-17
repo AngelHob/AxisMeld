@@ -16,7 +16,7 @@ from bl_ui.properties_data_grease_pencil import (
     GreasePencil_LayerAdjustmentsPanel,
     GreasePencil_LayerDisplayPanel,
 )
-from bl_ui.space_time import playback_controls
+from bl_ui.space_time import maya_timeline_context_menu, playback_controls
 from bl_ui.properties_data_mesh import draw_shape_key_properties
 
 from rna_prop_ui import PropertyPanel
@@ -850,6 +850,7 @@ class DOPESHEET_MT_context_menu(Menu):
 
         layout.operator_context = 'INVOKE_DEFAULT'
 
+        maya_timeline_context_menu(layout, context)
         layout.operator("action.copy", text="Copy", icon='COPYDOWN')
         layout.operator("action.paste", text="Paste", icon='PASTEDOWN')
         layout.operator("action.paste", text="Paste Flipped", icon='PASTEFLIPDOWN').flipped = True

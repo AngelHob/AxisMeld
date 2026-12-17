@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ 'Playback Range + Target FPS': '播放范围与目标帧率',
+ 'Select Details (Proportional Editing)': '选择详细信息（衰减编辑）',
+ 'Symmetry (Mesh Axes)': '对称（网格轴）',
  'Camera Names (Camera Data)': '摄影机名称（摄影机数据）',
  'Current Frame + Object (Global)': '当前帧和物体名（全局）',
  'Evaluation Timings': '求值耗时',

@@ -852,7 +852,7 @@ def suite():
         isolation = 'maya.pane.show.isolate_select'
         viewport = 'maya.pane.show.viewport'
 
-        def send_show(command, group=None):
+        def send_show(command, *groups, fixed_row=None):
             start = len(observed)
             yield from open_box()
             yield from settle(8)
@@ -860,16 +860,26 @@ def suite():
             event('LEFTMOUSE')
             yield from settle(6)
             items = rows
-            if group:
-                yield from move(midpoint(rows[group]))
+            for group in groups:
+                parent = items[group]
+                yield from move(midpoint(parent))
                 yield from settle(15)
-                items = catalog_page(rows[group], group)
-            yield from move(midpoint(items['m3.' + command]))
+                items = catalog_page(parent, group)
+            yield from move(midpoint(items[fixed_row or 'm3.' + command]))
             screenshot(command + '.png')
             event('LEFTMOUSE', 'RELEASE')
             yield from settle(6)
             yield from close_box()
-            check(observed[start:] == [(command, {'FINISHED'})], f'Expected {command}, received {observed[start:]}')
+            if fixed_row:
+                check(observed[start:] == [(command, {'RUNNING_MODAL'})],
+                      f'Expected a confirmation dialog from {command}, got {observed[start:]}')
+                screenshot(command + '-dialog.png')
+                event('ESC')
+                event('ESC', 'RELEASE')
+                yield from settle(8)
+                check(not win.modal_operators, 'Dialog or hotbox remained after cancelling')
+            else:
+                check(observed[start:] == [(command, {'FINISHED'})], f'Expected {command}, received {observed[start:]}')
 
         view = area.spaces.active
         cube = bpy.data.objects['Cube']
@@ -877,6 +887,8 @@ def suite():
         check(not view.show_object_viewport_mesh, 'Mesh still shown')
         yield from send_show('display.viewport_mesh', viewport)
         check(view.show_object_viewport_mesh and not view.show_object_viewport_light, 'Wrong type filter')
+        yield from send_show('display.preset_save', fixed_row='maya.pane.show.save_current_selection')
+        check(view.show_object_viewport_mesh and not view.show_object_viewport_light, 'Save changed visibility')
         yield from send_show('display.viewport_all')
         check(view.show_object_viewport_light, 'Light still missing')
         yield from send_show('display.isolate', isolation)
@@ -888,6 +900,11 @@ def suite():
         check(cube.local_view_get(view), 'Add missing')
         yield from send_show('display.isolate_load', isolation)
         check(cube.local_view_get(view), 'Load missing')
+        group = isolation + '.bookmarks'
+        yield from send_show('display.isolation_bookmark', isolation, group,
+                             fixed_row=group + '.bookmark_current_objects')
+        from axismeld.view_isolation import bookmarks
+        check(not bookmarks(bpy.context.scene), 'Cancelled bookmark must not be persisted')
         hotbox_runtime.dispatch = real_dispatch
         hotbox_runtime.apply_setting = real_apply_setting
         print('AXISMELD_PANEL_SHOW_INPUT_PASS', flush=True)

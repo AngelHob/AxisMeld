@@ -1,5 +1,11 @@
 # AxisMeld 整体规划与路线图
 
+## 工作流批次 · 2026-12-17
+
+[工作流验收与复测](compatibility/2026-12-17-workflow-acceptance.md)涵盖[通道盒](development/2026-12-17-channel-actions.md)、[时间滑块](development/2026-12-17-time-slider.md)、[隔离书签](development/2026-12-17-view-isolation.md)、[视口预设](development/2026-12-17-viewport-presets.md)及[抬头读数](development/2026-12-17-hud-readouts.md)。沿用 Blender 的变换、撤销、渲染及动画系统。手工复测从 RET-14、RET-16、BAR-10、RET-08、MT-23 开始。
+
+后续优先在真实绑定项目中复核 NLA、受保护通道和自定义关键帧集，再评估姿态骨骼通道选择、相机书签、动态热盒目录和数位板跨屏。保留原有多格式交换及插件验收计划。
+
 ## 当前进度与开发顺序 · 2026-12-17
 
 [Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-direct-preview) · [源码 9bbc330f78f](https://github.com/AngelHob/AxisMeld/commit/9bbc330f78f96734975b8ae97c39b30e94956427) · [开发者上手](../CONTRIBUTING.md)

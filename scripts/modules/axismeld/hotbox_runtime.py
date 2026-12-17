@@ -7,7 +7,7 @@ import logging
 from threading import Lock
 
 from .commands import COMMANDS, PRESET_NAME
-from . import viewport_hud
+from . import viewport_actions, viewport_hud
 from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
                          TOOL_SETTINGS, TOOL_SETTINGS_ITEMS,
                          COMPANION_ROOTS as TOOL_COMPANION_ROOTS,
@@ -63,6 +63,7 @@ _session_document = {'schema_version': 1, 'settings': {}}
 # Open/Save As file selectors are callable; other window/file actions stay excluded.
 SUPPORTED_COMMANDS = frozenset({
     *viewport_hud.COMMANDS,
+    *viewport_actions.COMMANDS,
     'file.open', 'file.save_as',
     *OBJECT_TOOLS,
     *OBJECT_ACTION_COMMANDS,

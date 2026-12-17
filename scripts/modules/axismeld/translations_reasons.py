@@ -11,6 +11,17 @@ ZH_HANS = {
      '在摄影机视图内显示名称。修改摄影机数据，使用同一份数据的摄影机一起生效。',
  'Global preference for the current frame and active object name. Requires text overlays.':
      '修改全局首选项，同时显示当前帧和活动物体名称。需要启用文本叠加。',
+ 'Show the effective playback range and scene frame rate in this viewport.': '在此视窗显示有效播放范围和场景设定帧率。',
+ 'Show the viewport or camera lens, or indicate an orthographic projection.': '显示视窗或相机的焦距，正交视图显示投影类型。',
+ 'Show Blender timecode for the current scene frame.': '按当前场景帧和帧率显示 Blender 时间码。',
+ 'Show proportional editing and radius for object or edit mode.': '显示物体模式或编辑模式下的衰减编辑状态和半径。',
+ 'Show the symmetry axes of the active mesh.': '显示当前活动网格启用的对称轴。',
+ 'Show the renderer used by the current viewport shading mode.': '显示当前视窗着色模式所用的渲染器。',
+ 'Save the isolated objects from this viewport in an editable scene.': '在可编辑场景中保存当前视窗的独立显示对象。',
+ 'Save a new combination of visible object types in this viewport.': '将当前视窗可见的对象类型另存为新组合。',
+ 'Restore the last named preset after changing visible object types.': '更改可见对象类型后，恢复上次应用的命名预设。',
+ 'Select a named viewport preset to delete it with confirmation.': '选择已命名的视口预设，确认后删除。',
+ 'Manage named bookmarks in the viewport Show menu.': '在视窗的显示菜单管理命名书签。',
  'Show evaluation, synchronization and total times in this viewport.':
      '在当前视图显示求值、同步和总耗时。',
  'Global preference for measured playback FPS on the current frame line. Visible during playback.':

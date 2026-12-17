@@ -13,6 +13,7 @@ from .creation_hotbox import CREATE_ROOT
 from .object_modeling_hotbox import OBJECT_ROOT
 from .tool_hotbox import TOOL_ROOTS
 from .modeling_registry import SPECS
+from .viewport_actions import COMMANDS as PANEL_ACTIONS
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .modeling_common import ISOLATE_ACTIONS, ISOLATE_REASON, VIEWPORT_FILTERS, FILTER_REASON
 
@@ -69,6 +70,7 @@ CORE_BINDINGS = {
        for name in ('sphere', 'cube', 'cylinder', 'cone', 'torus', 'plane', 'disc')},
 }
 PATH_BINDINGS = {
+    **{('pane.show', path): (key, reason) for key, (_, path, reason) in PANEL_ACTIONS.items()},
     **{('common.display', ('Display', 'Heads Up Display', label)): (key, reason)
        for key, (label, _, reason) in HUD_COMMANDS.items()},
     ('pane.show', ('Show', 'Isolate Select', 'View Selected')):
@@ -136,6 +138,8 @@ def rebuild_maya_menus(roots, node):
         identifier = reference['id']
         label = reference['label']
         reason = reference.get('dynamic', '')
+        if identifier == 'maya.pane.show.isolate_select.bookmarks':
+            reason = 'Manage named bookmarks in the viewport Show menu.'
         if not isinstance(reason, str):
             reason = 'Dynamic Maya members are not connected to Blender'
         if kind == 'menu':

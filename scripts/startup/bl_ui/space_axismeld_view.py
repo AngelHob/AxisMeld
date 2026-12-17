@@ -1,8 +1,13 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Two viewport rows, backed by the active area's native SpaceView3D."""
+from functools import lru_cache
+from pathlib import Path
+
 import bpy
 from bpy.types import Menu, Operator
+from axismeld import view_isolation as isolation
+from axismeld import viewport_presets as presets
 from axismeld.modeling_common import ISOLATE_ACTIONS, VIEWPORT_FILTERS
 from axismeld.translations_maya import MENU_CONTEXT
 from axismeld.modeling_common_ops import viewport_filter_checked, viewport_grid_property
@@ -51,6 +56,41 @@ def header_choice(layout, context):
                             translate=False).token = _panel_token(context, source.area)
 
 
+def _can_isolate(context):
+    return (context.area is not None and context.area.type == 'VIEW_3D' and context.mode == 'OBJECT'
+            and context.space_data.local_view is not None)
+
+
+_ISOLATE_ERRORS = {
+    'NAME': ('Enter a name of 1–80 printable characters', '请输入 1 至 80 个可显示的字符'),
+    'DUPLICATE': ('A bookmark with this name already exists', '已存在同名书签'),
+    'DATA': ('Cannot read the isolation bookmarks', '无法读取独立显示书签'),
+    'READ_ONLY': ('Cannot save bookmarks on linked or read-only data', '无法在链接、库覆盖或只读数据上保存书签'),
+    'MISSING': ('The isolation set is no longer available', '该组隔离对象已不可用'),
+    'EMPTY': ('No saved objects remain in this view layer', '当前视图层中已没有该组对象'),
+    'SELECTION': ('Select at least one object', '请先选择对象'),
+}
+
+
+def _isolation_error(operator, context, error):
+    if isinstance(error, isolation.IsolationError):
+        operator.report({'WARNING'}, _t(context, *_ISOLATE_ERRORS[str(error)]))
+    else:
+        operator.report({'WARNING'}, _t(context, 'Cannot change isolation', '无法更改独立显示') + ' — ' + str(error))
+    return {'CANCELLED'}
+
+
+def _change_isolation(operator, context, action, token=''):
+    try:
+        missing = isolation.change(context, action, token)
+    except (ReferenceError, RuntimeError, ValueError, TypeError) as error:
+        return _isolation_error(operator, context, error)
+    if missing:
+        operator.report({'WARNING'}, _t(context, 'Some objects are missing from this view layer',
+                                       '部分对象不在当前视图层中'))
+    return {'FINISHED'}
+
+
 class AXISMELD_OT_isolate_members(Operator):
     bl_idname = 'axismeld.isolate_members'
     bl_label = 'Isolate Select'
@@ -59,26 +99,154 @@ class AXISMELD_OT_isolate_members(Operator):
 
     @classmethod
     def poll(cls, context):
-        return (context.area and context.area.type == 'VIEW_3D' and context.mode == 'OBJECT'
-                and context.space_data.local_view is not None
+        return (_can_isolate(context)
                 and any(ob.select_get(view_layer=context.view_layer) for ob in context.view_layer.objects))
 
     def execute(self, context):
-        view = context.space_data
-        # Outliner selections may be outside this panel. Do not change their scene visibility.
-        objects = context.view_layer.objects
-        selected = [ob for ob in objects if ob.select_get(view_layer=context.view_layer)]
-        if not selected:
-            return {'CANCELLED'}
-        if self.action == 'LOAD':
-            members = set(selected)
-            for ob in objects:
-                ob.local_view_set(view, ob in members)
+        return _change_isolation(self, context, self.action)
+
+
+class AXISMELD_OT_isolation_recall(Operator):
+    bl_idname = 'axismeld.isolation_recall'
+    bl_label = 'Recall Isolated Objects'
+    bl_options = {'INTERNAL'}
+
+    token: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        if not _can_isolate(context):
+            cls.poll_message_set(_t(context, 'Enable Isolate Select in Object Mode first',
+                                   '请先在对象模式下启用独立显示'))
+            return False
+        return True
+
+    @classmethod
+    def description(cls, context, properties):
+        if not properties.token:
+            return _t(context, 'Swap the current and previous isolated objects in this view',
+                      '在当前视窗的两组隔离对象间切换')
+        return _t(context, 'Recall this bookmark in this view and keep the current selection',
+                  '在当前视窗中载入书签，保留当前选择')
+
+    def execute(self, context):
+        return _change_isolation(self, context, 'BOOKMARK' if self.token else 'PREVIOUS', self.token)
+
+
+class AXISMELD_OT_isolation_bookmark(Operator):
+    bl_idname = 'axismeld.isolation_bookmark'
+    bl_label = 'Isolate Select Bookmark'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    token: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    name: bpy.props.StringProperty(name='Name', options={'SKIP_SAVE'})
+    action: bpy.props.EnumProperty(items=[(key, key, '') for key in ('CREATE', 'RENAME', 'UPDATE', 'DELETE')],
+                                   options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return (context.area is not None and context.area.type == 'VIEW_3D'
+                and context.mode == 'OBJECT' and isolation.writable(context.scene))
+
+    @classmethod
+    def description(cls, context, properties):
+        if properties.token:
+            return _t(context, 'Rename, update or delete this bookmark', '重命名、更新或删除此书签')
+        return _t(context, 'Save the objects isolated in this viewport as a scene bookmark',
+                  '将此视窗当前隔离的对象存为场景书签')
+
+    def invoke(self, context, _event):
+        try:
+            rows = isolation.bookmarks(context.scene)
+            if self.token:
+                self.name = next((name for tag, name, _ in rows if tag == self.token), '')
+                if not self.name:
+                    raise isolation.IsolationError('MISSING')
+                self.action = 'RENAME'
+                title = _t(context, 'Edit Bookmark', '编辑书签')
+            else:
+                names = {row[1] for row in rows}
+                base = _t(context, 'Bookmark', '书签')
+                n = 1
+                while f"{base} {n}" in names:
+                    n += 1
+                self.name = f"{base} {n}"
+                title = _t(context, 'Bookmark Current Objects', '为当前对象建立书签')
+        except isolation.IsolationError as error:
+            return _isolation_error(self, context, error)
+        return context.window_manager.invoke_props_dialog(self, title=title, width=320, translate=False)
+
+    def draw(self, context):
+        layout = self.layout
+        if self.token:
+            buttons = layout.row(align=True)
+            for key, en, zh in (('RENAME', 'Rename', '重命名'), ('UPDATE', 'Update', '更新'),
+                                ('DELETE', 'Delete', '删除')):
+                button = buttons.row(align=True)
+                button.enabled = key != 'UPDATE' or _can_isolate(context)
+                button.prop_enum(self, 'action', key, text=_t(context, en, zh), translate=False)
+        if self.action in {'CREATE', 'RENAME'}:
+            layout.prop(self, 'name', text=_t(context, 'Name', '名称'), translate=False)
+        elif self.action == 'UPDATE':
+            layout.label(text=_t(context, 'Replace with currently isolated objects?', '用当前隔离对象替换书签内容？'),
+                         icon='QUESTION', translate=False)
         else:
-            for ob in selected:
-                ob.local_view_set(view, self.action == 'ADD')
-        context.area.tag_redraw()
+            layout.label(text=_t(context, 'Delete this bookmark?', '删除此书签？'), icon='QUESTION', translate=False)
+
+    def execute(self, context):
+        save = self.action in {'CREATE', 'UPDATE'}
+        if save and not _can_isolate(context):
+            return {'CANCELLED'}
+        try:
+            isolation.edit(bpy.data, context.scene, self.action, token=self.token, name=self.name,
+                           members=isolation.current(context) if save else ())
+        except (ReferenceError, RuntimeError, AttributeError, TypeError, ValueError) as error:
+            return _isolation_error(self, context, error)
         return {'FINISHED'}
+
+
+@bpy.app.handlers.persistent
+def _reset_isolation(_file):
+    isolation.clear_previous()
+    presets.forget()
+    _menu_profiles.cache_clear()
+
+
+def register_props():
+    setattr(bpy.types.Scene, isolation.BOOKMARKS, bpy.props.StringProperty(options={'HIDDEN'}))
+    setattr(bpy.types.Object, isolation.TAGS, bpy.props.StringProperty(options={'HIDDEN'}))
+    bpy.app.handlers.load_pre.append(_reset_isolation)
+
+
+def unregister_props():
+    if _reset_isolation in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.remove(_reset_isolation)
+    _reset_isolation(None)
+    delattr(bpy.types.Object, isolation.TAGS)
+    delattr(bpy.types.Scene, isolation.BOOKMARKS)
+
+
+class VIEW3D_MT_axismeld_isolation_bookmarks(Menu):
+    bl_label = 'Bookmarks'
+
+    def draw(self, context):
+        layout = self.layout
+        layout.operator_context = 'INVOKE_REGION_WIN'
+        try:
+            rows = isolation.bookmarks(context.scene)
+        except isolation.IsolationError:
+            layout.label(text=_t(context, *_ISOLATE_ERRORS['DATA']), icon='ERROR', translate=False)
+            return
+        add = layout.row()
+        add.enabled = _can_isolate(context) and isolation.writable(context.scene)
+        add.operator('axismeld.isolation_bookmark', text=_t(context, 'Bookmark Current Objects',
+                     '为当前对象建立书签'), translate=False, icon='ADD')
+        if rows:
+            layout.separator()
+        for tag, name, _ in rows:
+            row = layout.row(align=True)
+            row.operator('axismeld.isolation_recall', text=name, translate=False).token = tag
+            row.operator('axismeld.isolation_bookmark', text='', icon='PREFERENCES').token = tag
 
 
 def isolate(layout, context, *, icon_only=False):
@@ -100,6 +268,13 @@ class VIEW3D_MT_axismeld_isolate(Menu):
         self.layout.separator()
         for action, (_, label) in ISOLATE_ACTIONS.items():
             self.layout.operator('axismeld.isolate_members', text=label).action = action
+        self.layout.separator()
+        previous = self.layout.row()
+        previous.enabled = isolation.has_previous(context)
+        previous.operator('axismeld.isolation_recall', text=_t(context, 'Previous Isolated Objects',
+                          '上一组隔离对象'), icon='LOOP_BACK', translate=False)
+        self.layout.menu('VIEW3D_MT_axismeld_isolation_bookmarks', text=_t(context, 'Bookmarks', '书签'),
+                         translate=False)
 
 
 def _filter_item(layout, context, action):
@@ -127,6 +302,176 @@ class VIEW3D_MT_axismeld_viewport(Menu):
         layout.popover(panel='VIEW3D_PT_object_type_visibility', text=_t(context, 'Object Types', '对象类型'))
 
 
+def _preset_file():
+    folder = bpy.utils.user_resource('CONFIG')
+    if not folder:
+        raise OSError('Missing user configuration directory')
+    return Path(folder) / 'axismeld' / 'viewport_presets.json'
+
+
+@lru_cache(maxsize=1)
+def _menu_profiles(path, _stamp, fields):
+    # Hotbox hover asks about three commands. Cache only the display snapshot.
+    return presets.load(path, dict.fromkeys(fields))
+
+
+def _read_profiles(flags):
+    path = _preset_file()
+    try:
+        info = path.stat()
+        stamp = (info.st_ino, info.st_mtime_ns, info.st_size)
+    except FileNotFoundError:
+        stamp = None
+    return _menu_profiles(path, stamp, tuple(flags))
+
+
+def _preset_enabled(action, flags, profiles, active):
+    if action == 'SAVE':
+        return any(flags.values()) and not all(flags.values()) and flags not in profiles.values()
+    return active in profiles and (action == 'DELETE' or (action == 'RESET' and flags != profiles[active]))
+
+
+def panel_action(context, action, *, execute=False):
+    """Shared fixed hotbox commands. Always invoke the native confirmation dialogs."""
+    unavailable = {'CANCELLED'} if execute else False
+    if not context.area or context.area.type != 'VIEW_3D':
+        return unavailable
+    try:
+        if action == 'BOOKMARK':
+            if not _can_isolate(context) or not isolation.writable(context.scene):
+                return unavailable
+            isolation.bookmarks(context.scene)
+            if not execute:
+                return True
+            return bpy.ops.axismeld.isolation_bookmark('INVOKE_DEFAULT', True, action='CREATE')
+        if action not in {'SAVE', 'RESET', 'DELETE'}:
+            return unavailable
+        view = context.space_data
+        active = presets.current(view)
+        if action != 'SAVE' and not active:
+            return unavailable
+        flags = presets.snapshot(view)
+        if action == 'SAVE' and (all(flags.values()) or not any(flags.values())):
+            return unavailable
+        profiles, revision = _read_profiles(flags)
+        if not _preset_enabled(action, flags, profiles, active):
+            return unavailable
+        if not execute:
+            return True
+        return bpy.ops.axismeld.viewport_preset('INVOKE_DEFAULT', action=action,
+                                                name='' if action == 'SAVE' else active, revision=revision)
+    except (OSError, ReferenceError, RuntimeError, AttributeError, TypeError, ValueError):
+        return unavailable
+
+
+_PRESET_ERRORS = {
+    'NAME': ('Choose a non-reserved name of 1–64 characters', '请输入 1 至 64 个字符，避开内建预设名称'),
+    'EXISTS': ('This preset name already exists', '已存在同名预设'),
+    'DUPLICATE': ('A preset already matches these object types', '已有预设使用相同的对象类型组合'),
+    'DATA': ('Cannot read viewport presets', '无法读取视口预设'),
+    'BUSY': ('Viewport presets are busy or read-only', '视口预设正被占用或为只读'),
+    'CHANGED': ('Presets changed on disk. Reopen the menu', '预设文件已变更，请重新打开菜单'),
+}
+
+
+class AXISMELD_OT_viewport_preset(Operator):
+    bl_idname = 'axismeld.viewport_preset'
+    bl_label = 'Viewport Presets'
+    bl_options = {'INTERNAL'}
+
+    action: bpy.props.EnumProperty(items=[(key, key, '') for key in ('APPLY', 'RESET', 'SAVE', 'DELETE')],
+                                   options={'SKIP_SAVE'})
+    name: bpy.props.StringProperty(options={'SKIP_SAVE'})
+    revision: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return context.area is not None and context.area.type == 'VIEW_3D'
+
+    @classmethod
+    def description(cls, context, properties):
+        if properties.action == 'DELETE':
+            return _t(context, 'Delete the personal preset. Keep the current view', '仅删除个人预设，保留当前视图')
+        if properties.action == 'SAVE':
+            return _t(context, 'Save the visible object types for reuse across projects',
+                      '保存当前可见的对象类型，供其他工程使用')
+        return _t(context, 'Apply object type visibility in this view only. Keep selection locks',
+                  '仅更改此视窗的对象类型可见性，保留选择锁')
+
+    def draw(self, context):
+        self.layout.label(text=_t(context, 'Save visible object types', '保存当前可见的对象类型'), translate=False)
+        self.layout.prop(self, 'name', text=_t(context, 'Name', '名称'), translate=False)
+
+    def invoke(self, context, event):
+        wm = context.window_manager
+        if self.action == 'SAVE':
+            title = _t(context, 'Save Current Selection', '保存当前选区')
+            return wm.invoke_props_dialog(self, title=title, width=310, translate=False)
+        if self.action == 'DELETE':
+            title = _t(context, 'Delete Current Preset', '删除当前预设')
+            return wm.invoke_confirm(self, event, title=title, message=self.name, translate=False)
+        return self.execute(context)
+
+    def execute(self, context):
+        view = context.space_data
+        try:
+            if self.action in {'RESET', 'DELETE'} and self.name != presets.current(view):
+                raise presets.PresetError('CHANGED')
+            path = _preset_file()
+            flags = presets.snapshot(view)
+            if self.action in {'SAVE', 'DELETE'}:
+                name = presets.edit(path, flags, self.name, self.revision, delete=self.action == 'DELETE')
+                if self.action == 'DELETE':
+                    presets.forget(name)
+                else:
+                    presets.remember(view, name)
+                _menu_profiles.cache_clear()
+            else:
+                profiles, revision = presets.load(path, flags)
+                if revision != self.revision or self.name not in profiles:
+                    raise presets.PresetError('CHANGED')
+                presets.apply(view, profiles[self.name])
+                presets.remember(view, self.name)
+        except presets.PresetError as error:
+            self.report({'WARNING'}, _t(context, *_PRESET_ERRORS[str(error)]))
+            return {'CANCELLED'}
+        except (OSError, AttributeError, RuntimeError, TypeError, ValueError):
+            self.report({'WARNING'}, _t(context, 'Cannot change viewport presets', '无法更改视口预设'))
+            return {'CANCELLED'}
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
+def _draw_presets(layout, context):
+    view = context.space_data
+    flags = presets.snapshot(view)
+    try:
+        profiles, revision = _read_profiles(flags)
+    except (OSError, presets.PresetError):
+        layout.label(text=_t(context, *_PRESET_ERRORS['DATA']), icon='ERROR', translate=False)
+        return
+    active = presets.current(view)
+    layout.operator_context = 'INVOKE_REGION_WIN'
+    for name, saved in profiles.items():
+        icon = 'RADIOBUT_ON' if flags == saved else 'RADIOBUT_OFF'
+        op = layout.operator('axismeld.viewport_preset', text=name, icon=icon, translate=False)
+        op.action, op.name, op.revision = 'APPLY', name, revision
+    layout.separator()
+    if active in profiles:
+        for action, en, zh in (('RESET', 'Reset Current Preset', '重置当前预设'),
+                               ('DELETE', 'Delete Current Preset', '删除当前预设')):
+            row = layout.row()
+            row.enabled = _preset_enabled(action, flags, profiles, active)
+            text = _t(context, en, zh) + ' · ' + active
+            op = row.operator('axismeld.viewport_preset', text=text, translate=False)
+            op.action, op.name, op.revision = action, active, revision
+    row = layout.row()
+    row.enabled = _preset_enabled('SAVE', flags, profiles, active)
+    op = row.operator('axismeld.viewport_preset', text=_t(context, 'Save Current Selection…', '保存当前选区…'),
+                      icon='ADD', translate=False)
+    op.action, op.revision = 'SAVE', revision
+
+
 class VIEW3D_MT_axismeld_show(Menu):
     bl_label = 'Show'
 
@@ -140,6 +485,7 @@ class VIEW3D_MT_axismeld_show(Menu):
         layout.label(text=_t(context, 'Viewport Presets', '视口预设'), translate=False)
         _filter_item(layout, context, 'ALL')
         _filter_item(layout, context, 'NONE')
+        _draw_presets(layout, context)
         layout.separator()
         layout.popover(panel='VIEW3D_PT_overlay', text=_t(context, 'Overlays', '叠加层'))
         view = context.space_data
@@ -231,5 +577,7 @@ def draw_buttons(layout, context):
     layout.template_header()
 
 
-classes = (AXISMELD_OT_view_header, AXISMELD_OT_isolate_members, VIEW3D_MT_axismeld_isolate,
-           VIEW3D_MT_axismeld_viewport, VIEW3D_MT_axismeld_show, VIEW3D_MT_axismeld_shading, VIEW3D_MT_axismeld_lighting)
+classes = (AXISMELD_OT_view_header, AXISMELD_OT_isolate_members, AXISMELD_OT_isolation_recall,
+           AXISMELD_OT_isolation_bookmark, VIEW3D_MT_axismeld_isolation_bookmarks, VIEW3D_MT_axismeld_isolate,
+           AXISMELD_OT_viewport_preset, VIEW3D_MT_axismeld_viewport, VIEW3D_MT_axismeld_show,
+           VIEW3D_MT_axismeld_shading, VIEW3D_MT_axismeld_lighting)

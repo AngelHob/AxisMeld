@@ -1,5 +1,9 @@
 # AxisMeld 开发接续
 
+## 2026-12-17 · Workflow
+
+先读[工作流验收](docs/compatibility/2026-12-17-workflow-acceptance.md)，按模块运行对应的脚本。交互层使用 Blender 原生命令、RNA 和编辑器状态，禁止在菜单、热盒或时间轴另建一套几何、动画求值、渲染或撤销实现。保留 Blender 兼容界面。视窗书签归场景，过滤预设归用户，新增抬头读数及通道选择归当前会话。普通 Python 检查与真实窗口证据分别记录。
+
 ## 2026-12-17 · Direct
 
 先读[原生场景直传与回写](docs/development/2026-12-17-direct-scenes.md)。Max 现已恢复，三种格式的 FBX 备用都须显式选择。用独立工程和隔离配置串行测试，分别验证不变副本与只改选中项。不能把回写误作覆盖原件，也不能用模拟检查替代授权宿主重开。视窗测试见[底部反馈](docs/development/2026-12-17-viewport-feedback.md)、[单列工具箱](docs/development/2026-12-17-single-toolbox.md)与[抬头显示](docs/development/2026-12-17-hud.md)。

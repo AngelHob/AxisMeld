@@ -12,10 +12,10 @@
     "bindings_including_aliases": 69,
     "base_maps": 281,
     "generated_maps": 282,
-    "protected_maps_checked": 185,
+    "protected_maps_checked": 183,
     "inherited_items": 563,
     "removed_items": 62,
-    "owned_auxiliary_items": 7
+    "owned_auxiliary_items": 17
   },
   "bindings": [
     {
@@ -18606,6 +18606,163 @@
   ],
   "owned_auxiliary": [
     {
+      "map": "Dopesheet",
+      "context": {
+        "space_type": "DOPESHEET_EDITOR",
+        "region_type": "WINDOW"
+      },
+      "index": 57,
+      "operator": "action.axismeld_reset_playback_range",
+      "event": {
+        "type": "BACK_SLASH",
+        "value": "PRESS",
+        "alt": true
+      },
+      "properties": null,
+      "status": "axismeld_owned_auxiliary"
+    },
+    {
+      "map": "Dopesheet",
+      "context": {
+        "space_type": "DOPESHEET_EDITOR",
+        "region_type": "WINDOW"
+      },
+      "index": 58,
+      "operator": "action.axismeld_time_navigation",
+      "event": {
+        "type": "COMMA",
+        "value": "PRESS",
+        "repeat": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "command",
+            "PREV_KEY"
+          ]
+        ]
+      },
+      "status": "axismeld_owned_auxiliary"
+    },
+    {
+      "map": "Dopesheet",
+      "context": {
+        "space_type": "DOPESHEET_EDITOR",
+        "region_type": "WINDOW"
+      },
+      "index": 59,
+      "operator": "action.axismeld_time_navigation",
+      "event": {
+        "type": "PERIOD",
+        "value": "PRESS",
+        "repeat": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "command",
+            "NEXT_KEY"
+          ]
+        ]
+      },
+      "status": "axismeld_owned_auxiliary"
+    },
+    {
+      "map": "Dopesheet",
+      "context": {
+        "space_type": "DOPESHEET_EDITOR",
+        "region_type": "WINDOW"
+      },
+      "index": 60,
+      "operator": "action.axismeld_time_navigation",
+      "event": {
+        "type": "COMMA",
+        "value": "PRESS",
+        "alt": true,
+        "repeat": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "command",
+            "PREV_FRAME"
+          ]
+        ]
+      },
+      "status": "axismeld_owned_auxiliary"
+    },
+    {
+      "map": "Dopesheet",
+      "context": {
+        "space_type": "DOPESHEET_EDITOR",
+        "region_type": "WINDOW"
+      },
+      "index": 61,
+      "operator": "action.axismeld_time_navigation",
+      "event": {
+        "type": "PERIOD",
+        "value": "PRESS",
+        "alt": true,
+        "repeat": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "command",
+            "NEXT_FRAME"
+          ]
+        ]
+      },
+      "status": "axismeld_owned_auxiliary"
+    },
+    {
+      "map": "Dopesheet",
+      "context": {
+        "space_type": "DOPESHEET_EDITOR",
+        "region_type": "WINDOW"
+      },
+      "index": 62,
+      "operator": "action.axismeld_time_navigation",
+      "event": {
+        "type": "V",
+        "value": "PRESS",
+        "alt": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "command",
+            "PLAY"
+          ]
+        ]
+      },
+      "status": "axismeld_owned_auxiliary"
+    },
+    {
+      "map": "Dopesheet",
+      "context": {
+        "space_type": "DOPESHEET_EDITOR",
+        "region_type": "WINDOW"
+      },
+      "index": 63,
+      "operator": "action.axismeld_time_navigation",
+      "event": {
+        "type": "V",
+        "value": "PRESS",
+        "alt": true,
+        "shift": true
+      },
+      "properties": {
+        "properties": [
+          [
+            "command",
+            "START"
+          ]
+        ]
+      },
+      "status": "axismeld_owned_auxiliary"
+    },
+    {
       "map": "Generic Gizmo Maybe Drag",
       "context": {
         "space_type": "EMPTY",
@@ -18616,6 +18773,54 @@
       "event": {
         "type": "LEFTMOUSE",
         "value": "CLICK"
+      },
+      "properties": null,
+      "status": "axismeld_owned_auxiliary"
+    },
+    {
+      "map": "Time Scrub",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 0,
+      "operator": "action.axismeld_clear_time_selection",
+      "event": {
+        "type": "LEFTMOUSE",
+        "value": "PRESS"
+      },
+      "properties": null,
+      "status": "axismeld_owned_auxiliary"
+    },
+    {
+      "map": "Time Scrub",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 2,
+      "operator": "action.axismeld_select_time",
+      "event": {
+        "type": "LEFTMOUSE",
+        "value": "PRESS",
+        "shift": true
+      },
+      "properties": null,
+      "status": "axismeld_owned_auxiliary"
+    },
+    {
+      "map": "Time Scrub",
+      "context": {
+        "space_type": "EMPTY",
+        "region_type": "WINDOW"
+      },
+      "index": 3,
+      "operator": "action.axismeld_select_time",
+      "event": {
+        "type": "LEFTMOUSE",
+        "value": "PRESS",
+        "shift": true,
+        "alt": true
       },
       "properties": null,
       "status": "axismeld_owned_auxiliary"

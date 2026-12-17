@@ -2033,7 +2033,13 @@ static bool axismeld_channel_writable(PointerRNA &ptr, PropertyRNA *prop, const 
       /* The Channel Box shows these locks even when native 4D locking is disabled. */
       bool locked[3];
       RNA_boolean_get_array(&ptr, "lock_rotation", locked);
-      if (index == 0 ? RNA_boolean_get(&ptr, "lock_rotation_w") : locked[index - 1]) {
+      /* With 4D locking off, Blender treats three locked axes as a locked orientation.
+       * Protect W / angle in that case as well as the explicit Channel Box locks. */
+      if (index == 0 ? (RNA_boolean_get(&ptr, "lock_rotation_w") ||
+                        (locked[0] && locked[1] && locked[2] &&
+                         !RNA_boolean_get(&ptr, "lock_rotations_4d"))) :
+                       locked[index - 1])
+      {
         return false;
       }
     }

@@ -34,14 +34,25 @@ PANEL_ROWS = {
     'viewport_all': 'all',
     'viewport_none': 'none',
 }
+PANEL_ACTIONS = {
+    'isolate_select.bookmarks.bookmark_current_objects': 'display.isolation_bookmark',
+    'save_current_selection': 'display.preset_save',
+    'reset_current_preset': 'display.preset_reset',
+    'delete_current_preset': 'display.preset_delete',
+}
 HUD_ROWS = ('camera_names', 'current_frame', 'evaluation', 'frame_rate', 'object_details',
-            'origin_axis', 'poly_count', 'view_axis', 'viewcube', 'in_view_editors')
+            'origin_axis', 'poly_count', 'view_axis', 'viewcube', 'in_view_editors',
+            'animation_details', 'focal_length', 'scene_timecode', 'select_details', 'symmetry', 'viewport_renderer')
 
 
 class MenubarIsolationTests(unittest.TestCase):
     def _restore_legacy_isolate_rows(self, tree):
         # Recreate only the verified earlier positions and disabled bodies.
         nodes = {node['id']: node for node in walk(tree)}
+        for key, command in PANEL_ACTIONS.items():
+            row = nodes['maya.pane.show.' + key]
+            self.assertEqual((row['kind'], row['enabled'], row['command']), ('command', True, command))
+            row.update(kind='disabled', enabled=False, command='', reason='Maya command adapter not implemented')
         for name in HUD_ROWS:
             row = nodes['maya.common.display.heads_up_display.' + name]
             self.assertEqual((row['command'], row['enabled'], row['kind'], row['indicator']),
@@ -63,6 +74,24 @@ class MenubarIsolationTests(unittest.TestCase):
                 row['children'][0]['id'] = 'maya.pane.show.viewport.grid.options'
             row.update(id='maya.pane.show.' + suffix, kind='disabled', enabled=False,
                        command='', reason='Maya command adapter not implemented')
+
+    def test_fixed_viewport_actions_reject_non_viewports_and_dynamic_names(self):
+        from types import SimpleNamespace
+        from axismeld import hotbox_runtime, viewport_actions
+        from axismeld.commands import COMMANDS
+        source = (ROOT / 'source/blender/editors/space_view3d/view3d_axismeld_hotbox_model.cc').read_text()
+        self.assertEqual(set(PANEL_ACTIONS.values()), set(viewport_actions.COMMANDS))
+        context = SimpleNamespace(area=SimpleNamespace(type='VIEW_3D'), region=SimpleNamespace(type='HEADER'),
+                                  space_data=SimpleNamespace(type='VIEW_3D'))
+        for key in PANEL_ACTIONS.values():
+            self.assertIsNone(COMMANDS[key].key)
+            self.assertEqual(source.count('"' + key + '"'), 1)
+            self.assertIn(key, hotbox_runtime.SUPPORTED_COMMANDS)
+            self.assertFalse(viewport_actions.available(context, key)[0])
+            self.assertEqual(viewport_actions.run(context, key), {'CANCELLED'})
+            self.assertNotIn(key + '.custom', hotbox_runtime.SUPPORTED_COMMANDS)
+        context.region.type = 'WINDOW'
+        self.assertEqual(viewport_actions.run(context, 'display.preset_delete.custom'), {'CANCELLED'})
 
     def test_new_catalog_keeps_the_verified_hotbox_tree_and_command_boundary(self):
         from axismeld.commands import COMMANDS
@@ -91,10 +120,7 @@ class MenubarIsolationTests(unittest.TestCase):
                     continue
                 node = dict(node, children=legacy_nodes(node['children']))
                 if node['id'] == 'maya.pane.show.isolate_select.bookmarks':
-                    # Capture now contains two real scene sets. Only the prior
-                    # diagnostic changed, never the command or dynamic children.
-                    self.assertEqual(node['reason'], 'Maya isolate bookmarks use scene sets shared by all panels. '
-                                     'Blender has no matching bookmark source.')
+                    self.assertEqual(node['reason'], 'Manage named bookmarks in the viewport Show menu.')
                     node['reason'] = ('Dynamic Maya bookmark enumeration failed in the audited capture; '
                                       'fixed actions retained')
                 if node['id'] in tool_settings:
@@ -132,6 +158,7 @@ class MenubarIsolationTests(unittest.TestCase):
         self.assertTrue(sets.isdisjoint(node.get('command') for node in walk(before)))
         added_commands.update(sets)
         added_commands.update('display.' + key for key in PANEL_ROWS)
+        added_commands.update(PANEL_ACTIONS.values())
         added_commands.update('display.hud_' + name for name in HUD_ROWS)
         command_ids = set(COMMANDS)
         self.assertTrue(added_commands <= command_ids)

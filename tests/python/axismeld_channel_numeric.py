@@ -113,7 +113,7 @@ def use_native_interface(window):
     yield from settle()
 
 
-def reset_scene(*, locks=(), empty=False, driven=None, autokey=False, mixed=False):
+def reset_scene(*, locks=(), empty=False, driven=None, autokey=False, mixed=False, quaternion_4d=None):
     C.scene.tool_settings.use_keyframe_insert_auto = False
     for name in NAMES:
         bpy.data.objects[name].animation_data_clear()
@@ -124,11 +124,14 @@ def reset_scene(*, locks=(), empty=False, driven=None, autokey=False, mixed=Fals
     for name, value in zip(NAMES, (1.0, 4.0)):
         ob = bpy.data.objects[name]
         ob.location = (value, 0.0, 0.0)
-        ob.rotation_mode = 'QUATERNION' if mixed and name == 'Other' else 'XYZ'
+        ob.rotation_mode = 'QUATERNION' if quaternion_4d is not None or (mixed and name == 'Other') else 'XYZ'
         ob.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
         ob.rotation_euler = (0.0, 0.0, 0.0)
         ob.scale = (1.0, 1.0, 1.0)
         ob.lock_location = (name in locks, False, False)
+        ob.lock_rotation = (quaternion_4d is not None,) * 3
+        ob.lock_rotation_w = False
+        ob.lock_rotations_4d = name in (quaternion_4d or ())
     if autokey:
         for name in NAMES:
             assert bpy.data.objects[name].keyframe_insert(data_path='location', index=0, frame=1)
@@ -165,6 +168,8 @@ def state():
         'selected': sorted(o.name for o in C.selected_objects),
         'frame': C.scene.frame_current,
         'rotation_mode': {name: bpy.data.objects[name].rotation_mode for name in NAMES},
+        'lock_rotations_4d': {name: bpy.data.objects[name].lock_rotations_4d for name in NAMES},
+        'lock_rotation_w': {name: bpy.data.objects[name].lock_rotation_w for name in NAMES},
         'auto': C.scene.tool_settings.use_keyframe_insert_auto,
         'animation': {name: animation(bpy.data.objects[name]) for name in NAMES},
         'values': {name: {p: list(getattr(bpy.data.objects[name], p)) for p in properties} for name in NAMES},
@@ -229,7 +234,7 @@ def operate(window, point, label, *, click_alt=False, content='7', finish='RET',
         yield from key(window, point, 'RIGHT_ARROW')
     else:
         for char in content:
-            kind = {'7': 'SEVEN', '1': 'ONE', '/': 'SLASH', 'c': 'C', 'm': 'M'}[char]
+            kind = {'7': 'SEVEN', '1': 'ONE', '-': 'MINUS', '/': 'SLASH', 'c': 'C', 'm': 'M'}[char]
             yield from key(window, point, kind, char)
     if text_history:
         yield from key(window, point, 'Z', ctrl=True)
@@ -252,14 +257,19 @@ def operate(window, point, label, *, click_alt=False, content='7', finish='RET',
 
 
 def run_case(window, label, expected, *, row=0, locks=(), autokey=False, driven=None, empty=False,
-             native=False, mixed=False, redo=False, **operation):
-    reset_scene(locks=locks, autokey=autokey, driven=driven, empty=empty, mixed=mixed)
+             native=False, mixed=False, quaternion_4d=None, redo=False, **operation):
+    reset_scene(locks=locks, autokey=autokey, driven=driven, empty=empty, mixed=mixed, quaternion_4d=quaternion_4d)
     yield from settle()
     assert bpy.ops.ed.undo_push(message='Channel fixture ' + label) == {'FINISHED'}
     before = state()
     assert before['active'] == 'Active' and before['selected'] == ([] if empty else list(NAMES))
     for name, value in zip(NAMES, (1.0, 4.0)):
         assert before['values'][name]['location'] == [value, 0.0, 0.0]
+        if quaternion_4d is not None:
+            assert row == 3 and before['rotation_mode'][name] == 'QUATERNION'
+            assert before['values'][name]['rotation_quaternion'] == [1, 0, 0, 0]
+            assert all(before['values'][name]['lock_rotation']) and not before['lock_rotation_w'][name]
+            assert before['lock_rotations_4d'][name] == (name in quaternion_4d)
         if autokey:
             assert before['frame'] == 10 and before['auto']
             assert before['animation'][name]['curves'] == {'location[0]': [[1.0, value]]}
@@ -281,7 +291,7 @@ def run_case(window, label, expected, *, row=0, locks=(), autokey=False, driven=
     yield from settle(8)
     after = state()
     screenshot(window, label + '-after')
-    prop = ('location', 'rotation_euler', 'scale')[row // 3]
+    prop = 'rotation_quaternion' if quaternion_4d is not None else ('location', 'rotation_euler', 'scale')[row // 3]
     axis = row % 3
     observed = [after['values'][name][prop][axis] for name in NAMES]
     drag = operation.get('drag', False)
@@ -361,6 +371,12 @@ def suite():
     yield from run_case(window, 'all-locked', (1, 4), locks=NAMES)
     yield from run_case(window, 'rotate-z', (math.radians(7),) * 2, row=5)
     yield from run_case(window, 'rotate-mixed', (math.radians(7), 0), row=5, mixed=True)
+    # Same visible locks (XYZ on, W off), opposite 4D modes. Test both the active field
+    # and its selected peer. W = -1 keeps the quaternion normalized with XYZ unchanged.
+    yield from run_case(window, 'rotate-w-active-xyz-locked', (1, -1), row=3, quaternion_4d=('Other',),
+                        content='-1', redo=True)
+    yield from run_case(window, 'rotate-w-other-xyz-locked', (-1, 1), row=3, quaternion_4d=('Active',),
+                        content='-1', redo=True)
     yield from run_case(window, 'scale-y', (7, 7), row=7)
     yield from run_case(window, 'autokey', (7, 7), autokey=True, redo=True)
     yield from run_case(window, 'autokey-other-locked', (7, 4), autokey=True, locks=('Other',))

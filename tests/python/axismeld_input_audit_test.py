@@ -12,6 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / 'tools/utils/axismeld_input_audit.py'
+sys.path.insert(0, str(ROOT / 'tests/python'))
 
 
 class InputAuditTest(unittest.TestCase):
@@ -223,11 +224,26 @@ class InputAuditTest(unittest.TestCase):
         report = self.report()
         self.assertFalse(any(r['operator'].startswith('axismeld.') for r in report['inherited']))
         self.assertIn('owned_auxiliary', report)
-        items = report['owned_auxiliary']
+        items = [row for row in report['owned_auxiliary'] if not row['operator'].startswith('action.axismeld_')]
         self.assertEqual(len(items), 7)
         self.assertEqual({r['operator'] for r in items},
                          {'axismeld.axis_select', 'axismeld.axis_drag', 'axismeld.axis_clear'})
         self.assertTrue(any(r['map'] == 'Generic Gizmo Maybe Drag' for r in items))
+
+    def test_timeline_native_order_and_all_operator_parameters_are_protected(self):
+        report = self.report()
+        self.assertEqual(report['errors'], [])
+        rows = [row for row in report['owned_auxiliary'] if row['operator'].startswith('action.axismeld_')]
+        self.assertEqual([row['map'] for row in rows].count('Time Scrub'), 3)
+        self.assertEqual([row['map'] for row in rows].count('Dopesheet'), 7)
+        scrub = next(km[2]['items'] for km in self.generated if km[0] == 'Time Scrub')
+        self.assertEqual(scrub[1][0], 'anim.change_frame')
+        scrub[1], scrub[0] = scrub[0], scrub[1]
+        sheet = next(km[2]['items'] for km in self.generated if km[0] == 'Dopesheet')
+        sheet[-1][2]['properties'] = [('command', 'PLAY')]
+        errors = self.report()['errors']
+        for name in ('Time Scrub', 'Dopesheet'):
+            self.assertTrue(any('timeline map' in e and name in e for e in errors))
 
     def test_wrong_region_changes_report_and_is_an_error(self):
         before = self.report()

@@ -197,6 +197,7 @@ struct TransformProperties {
   /* This is per-SpaceView3D runtime storage, cleared on file load and area duplication. */
   axismeld::ToolSidebarState tool_sidebar;
   axismeld::ViewToolbarState toolbar;
+  int hud_readouts = 0;
   int dock_regular_width = 0;
   int dock_attribute_width = dock_attribute_default_width;
   int dock_applied_width = 0;
@@ -573,6 +574,17 @@ static TransformProperties *v3d_transform_props_ensure(View3D *v3d)
     };
   }
   return static_cast<TransformProperties *>(v3d->runtime.properties_storage);
+}
+
+int ED_axismeld_hud_readouts_get(const View3D *view)
+{
+  const auto *state = static_cast<const TransformProperties *>(view->runtime.properties_storage);
+  return state ? state->hud_readouts : 0;
+}
+
+void ED_axismeld_hud_readouts_set(View3D *view, const int flags)
+{
+  v3d_transform_props_ensure(view)->hud_readouts = flags;
 }
 
 void ED_axismeld_sidebar_widths(const View3D *view, int &regular, int &attribute)

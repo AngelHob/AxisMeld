@@ -104,6 +104,40 @@ def validate_global_bindings(base, bindings):
                     raise ValueError(f'global input conflict: {command} with {name}/{operator}')
 
 
+def _timeline_bindings(name, args, items):
+    if args.get('modal') or args.get('region_type') != 'WINDOW':
+        return
+    if name == 'Time Scrub' and args.get('space_type') == 'EMPTY':
+        # Blender polls this map only on the ruler, before Dopesheet click-select.
+        # The plain-click observer always passes the event on to native scrubbing.
+        plain = {'type': 'LEFTMOUSE', 'value': 'PRESS'}
+        for index, (operator, event, _) in enumerate(items):
+            if (operator == 'anim.change_frame' and event == plain and
+                    not any(op == 'action.axismeld_clear_time_selection' for op, _, _ in items)):
+                items.insert(index, ('action.axismeld_clear_time_selection', plain, None))
+                break
+        for alt in (False, True):
+            gesture = dict(plain, shift=True)
+            if alt:
+                gesture['alt'] = True
+            if not any(overlaps(event, gesture) for _, event, _ in items):
+                items.append(('action.axismeld_select_time', gesture, None))
+    elif name == 'Dopesheet' and args.get('space_type') == 'DOPESHEET_EDITOR':
+        reset = {'type': 'BACK_SLASH', 'value': 'PRESS', 'alt': True}
+        if not any(overlaps(event, reset) for _, event, _ in items):
+            items.append(('action.axismeld_reset_playback_range', reset, None))
+        for command, key, modifiers in (
+                ('PREV_KEY', 'COMMA', {'repeat': True}),
+                ('NEXT_KEY', 'PERIOD', {'repeat': True}),
+                ('PREV_FRAME', 'COMMA', {'alt': True, 'repeat': True}),
+                ('NEXT_FRAME', 'PERIOD', {'alt': True, 'repeat': True}),
+                ('PLAY', 'V', {'alt': True}),
+                ('START', 'V', {'alt': True, 'shift': True})):
+            gesture = {'type': key, 'value': 'PRESS', **modifiers}
+            if not any(overlaps(event, gesture) for _, event, _ in items):
+                items.append(('action.axismeld_time_navigation', gesture, {'properties': [('command', command)]}))
+
+
 def generate_keymaps(base, bindings):
     result = deepcopy(base)
     # Context sessions must retain the native fallback for rejected contexts and rebinds.
@@ -113,6 +147,8 @@ def generate_keymaps(base, bindings):
              if event and key not in scoped]
     owned.extend({'type': key} for key in RESERVED_KEYS)
     for name, args, content in result:
+        if name in {'Time Scrub', 'Dopesheet'}:
+            _timeline_bindings(name, args, content['items'])
         select_operator = DRAG_SELECTION_OPERATORS.get(name)
         if (select_operator and not args.get('modal') and
                 args.get('space_type') == 'VIEW_3D' and args.get('region_type', 'WINDOW') == 'WINDOW'):

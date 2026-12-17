@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Maya workspace pages in the standard 3D View sidebar."""
 import bpy
-from bpy.props import StringProperty
+from bpy.props import IntProperty, StringProperty
 from bpy.types import Menu, Operator, Panel
-from axismeld import menubar_runtime
+from axismeld import channel_actions, menubar_runtime
 from axismeld.translations import tip
 
 _CHANNEL = 'Channel Box'
@@ -175,9 +175,206 @@ def _target(context):
     return obj
 
 
+_channel_selection = {}
+_channel_clipboard = {}
+
+
+def _channel_token(context):
+    if not (context.area and context.area.type == 'VIEW_3D' and context.mode == 'OBJECT' and is_maya(context)):
+        return ''
+    obj = _target(context)
+    if not obj:
+        return ''
+    # Undo rebuilds ViewLayer pointers. Layer names are unique within a scene,
+    # while the scene and object session IDs survive a native undo/redo.
+    return ':'.join(map(str, (context.window.as_pointer(), context.screen.session_uid, context.area.as_pointer(),
+                              context.scene.session_uid, context.view_layer.name, obj.session_uid, obj.rotation_mode)))
+
+
+class AXISMELD_OT_select_channel(Operator):
+    bl_idname = 'axismeld.select_channel'
+    bl_label = 'Select Channels'
+    bl_options = {'INTERNAL'}
+    token: StringProperty(options={'SKIP_SAVE'})
+    row: IntProperty(min=-2, max=9, options={'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        if properties.row < 0:
+            return _t(context, 'Change the channel selection only', '仅更改通道选择')
+        return _t(context, 'Select channel. Ctrl toggles, Shift selects a range. Right-click to edit',
+                  '单击选择通道，Ctrl 增减，Shift 连选，右键编辑')
+
+    def invoke(self, context, event):
+        if not self.token or self.token != _channel_token(context):
+            return {'CANCELLED'}
+        count = len(channel_actions.rows(context.active_object))
+        if self.row >= count:
+            return {'CANCELLED'}
+        if self.row == -2:
+            selection = (0, -1)
+        elif self.row == -1:
+            selection = ((1 << count) - 1, 0)
+        else:
+            mask, anchor = _channel_selection.get(self.token, (0, -1))
+            selection = channel_actions.select(mask, anchor, self.row, shift=event.shift, ctrl=event.ctrl)
+        if len(_channel_selection) >= 64 and self.token not in _channel_selection:
+            _channel_selection.pop(next(iter(_channel_selection)))
+        _channel_selection[self.token] = selection
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
+class AXISMELD_OT_copy_channels(Operator):
+    bl_idname = 'axismeld.copy_channels'
+    bl_label = 'Copy Selected Attribute Values'
+    bl_options = {'INTERNAL'}
+    token: StringProperty(options={'SKIP_SAVE'})
+    mask: IntProperty(min=0, max=1023, options={'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        return _t(context, 'Copy values from the active object by channel name', '按通道名复制活动物体的属性值')
+
+    def execute(self, context):
+        if not self.token or self.token != _channel_token(context):
+            return {'CANCELLED'}
+        values = channel_actions.snapshot(context.active_object, self.mask)
+        if not values:
+            return {'CANCELLED'}
+        _channel_clipboard.clear()
+        _channel_clipboard.update(values)
+        return {'FINISHED'}
+
+
+_CHANNEL_ACTIONS = {
+    'KEY': ('Key Selected', '为所选通道设置关键帧', 'KEY_HLT'),
+    'PASTE': ('Paste Selected Attribute Values', '粘贴所选属性值', 'PASTEDOWN'),
+    'RESET': ('Reset Selected to Default', '重置所选通道为默认值', 'LOOP_BACK'),
+    'LOCK': ('Lock Selected', '锁定所选通道', 'LOCKED'),
+    'UNLOCK': ('Unlock Selected', '解锁所选通道', 'UNLOCKED'),
+}
+
+
+class AXISMELD_OT_channel_action(Operator):
+    bl_idname = 'axismeld.channel_action'
+    bl_label = 'Edit Channels'
+    bl_options = {'INTERNAL', 'UNDO'}
+    token: StringProperty(options={'SKIP_SAVE'})
+    operation: StringProperty(options={'SKIP_SAVE'})
+    mask: IntProperty(min=0, max=1023, options={'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        if properties.operation == 'PASTE':
+            return _t(context, 'Paste matching channels to selected objects. Skip locks and drivers',
+                      '按复制时的通道名粘贴到选中物体，跳过锁定和驱动的通道')
+        return _t(context, 'Apply to selected editable objects', '应用到选中且可编辑的物体')
+
+    def execute(self, context):
+        from bpy_extras.anim_utils import AutoKeying
+        from .space_axismeld_layout import _t
+        if not self.token or self.token != _channel_token(context) or self.operation not in _CHANNEL_ACTIONS:
+            return {'CANCELLED'}
+        channels = (_channel_clipboard if self.operation == 'PASTE' else
+                    channel_actions.fields(context.active_object, self.mask))
+        if not channels:
+            return {'CANCELLED'}
+        options = None
+        if self.operation == 'KEY':
+            options = AutoKeying.keying_options(context)
+        elif self.operation in {'PASTE', 'RESET'}:
+            try:
+                options = AutoKeying.autokeying_options(context)
+            except RuntimeError:
+                self.report({'WARNING'}, _t(context, 'Active keying set prevents channel editing',
+                                            '当前自动关键帧集不支持单独编辑通道'))
+                return {'CANCELLED'}
+        result = channel_actions.apply(
+            context.selected_editable_objects, self.operation, channels, options=options,
+            frame=context.scene.frame_current + context.scene.frame_subframe)
+        if result.skipped:
+            self.report({'INFO'}, _t(context, f'Skipped {result.skipped} protected or incompatible channels',
+                                    f'已跳过 {result.skipped} 个受保护或不兼容的通道'))
+        if result.unsupported_locks:
+            self.report({'WARNING'}, _t(context, 'Skipped individual rotation locks where 4D locking is off',
+                                        '已跳过未启用 4D 锁定的旋转分量'))
+        if result.grouped_rotation:
+            self.report({'WARNING'}, _t(context, 'NLA blending requires all four editable quaternion channels',
+                                        'NLA 混合设帧需要同时选择四个可编辑的四元数分量'))
+        if result.failed_keys:
+            count = result.failed_keys
+            if self.operation == 'KEY':
+                message = _t(context, f'No key inserted for {count} channels', f'{count} 个通道未插入关键帧')
+            else:
+                message = _t(context, f'Values changed without automatic keys on {count} channels',
+                             f'{count} 个通道的值已更改，但未自动插入关键帧')
+            self.report({'WARNING'}, message)
+        return {'FINISHED'} if result.changed else {'CANCELLED'}
+
+
+def _channel_menu(layout, context, clicked=None):
+    from .space_axismeld_layout import _t
+    token = _channel_token(context)
+    if not token:
+        return
+    selected = _channel_selection.get(token, (0, -1))[0]
+    mask = selected
+    if clicked is not None and not selected & (1 << clicked):
+        mask = 1 << clicked
+    layout.operator_context = 'INVOKE_REGION_WIN'
+    for action in ('KEY', 'COPY', 'PASTE', 'RESET', 'LOCK', 'UNLOCK'):
+        if action in {'COPY', 'LOCK'}:
+            layout.separator()
+        row = layout.row()
+        row.enabled = bool(_channel_clipboard if action == 'PASTE' else mask)
+        if action == 'COPY':
+            op = row.operator('axismeld.copy_channels', icon='COPYDOWN', translate=False,
+                              text=_t(context, 'Copy Selected Attribute Values', '复制所选属性值'))
+        else:
+            en, zh, icon = _CHANNEL_ACTIONS[action]
+            op = row.operator('axismeld.channel_action', text=_t(context, en, zh), icon=icon, translate=False)
+            op.operation = action
+        op.token, op.mask = token, mask
+    if context.active_object.rotation_mode in {'QUATERNION', 'AXIS_ANGLE'}:
+        layout.prop(context.active_object, 'lock_rotations_4d', translate=False,
+                    text=_t(context, '4D Rotation Locks (Active Object)', '4D 旋转锁定（活动物体）'))
+    layout.separator()
+    for index, en, zh in ((-1, 'Select All Channels', '选择全部通道'), (-2, 'Clear Channel Selection', '清除通道选择')):
+        row = layout.row()
+        row.enabled = index == -1 or bool(selected)
+        op = row.operator('axismeld.select_channel', text=_t(context, en, zh), translate=False)
+        op.token, op.row = token, index
+
+
+class VIEW3D_MT_axismeld_channel_actions(Menu):
+    bl_label = 'Edit Channels'
+
+    def draw(self, context):
+        _channel_menu(self.layout, context)
+
+
+def _channel_context(self, context):
+    row = getattr(context, 'axismeld_channel_row', None)
+    if isinstance(row, str) and len(row) == 1 and row in '0123456789':
+        self.layout.separator()
+        _channel_menu(self.layout, context, int(row))
+
+
 class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
     bl_category = _CHANNEL
     bl_label = 'Channels'
+
+    def draw_header_preset(self, context):
+        from .space_axismeld_layout import _t
+        token = _channel_token(context)
+        if token:
+            count = _channel_selection.get(token, (0, -1))[0].bit_count()
+            label = _t(context, 'Edit', '编辑') + (f' ({count})' if count else '')
+            self.layout.menu('VIEW3D_MT_axismeld_channel_actions', text=label, translate=False)
 
     def draw(self, context):
         layout = self.layout
@@ -195,8 +392,10 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
             for prop in ('head', 'tail', 'roll'):
                 layout.prop(target, prop)
             return
-        rotation = {'QUATERNION': 'rotation_quaternion', 'AXIS_ANGLE': 'rotation_axis_angle'}.get(
-            target.rotation_mode, 'rotation_euler')
+        rotation = channel_actions.rotation_path(target)
+        token = _channel_token(context)
+        mask = _channel_selection.get(token, (0, -1))[0]
+        number = 0
         col = layout.column(align=True)
         col.use_property_split = True
         for name, prop, locks in (('Translate', 'location', 'lock_location'),
@@ -205,9 +404,23 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
             axes = {'rotation_quaternion': 'WXYZ', 'rotation_axis_angle': 'AXYZ'}.get(prop, 'XYZ')
             for index, axis in enumerate(axes):
                 row = col.row(align=True)
-                if context.mode == 'OBJECT':
-                    row.context_string_set('axismeld_channel', prop)
-                row.prop(target, prop, index=index, text=name + ' ' + axis, text_ctxt='AxisMeld')
+                if token:
+                    row.use_property_split = False
+                    row.use_property_decorate = False
+                    split = row.split(factor=.40, align=True)
+                    label = split.row(align=True)
+                    label.context_string_set('axismeld_channel_row', str(number))
+                    selected = bool(mask & (1 << number))
+                    op = label.operator('axismeld.select_channel', text=name + ' ' + axis, text_ctxt='AxisMeld',
+                                        emboss=selected, depress=selected)
+                    op.token, op.row = token, number
+                    value = split.row(align=True)
+                    value.context_string_set('axismeld_channel', prop)
+                    value.prop(target, prop, index=index, text='')
+                    value.prop_decorator(target, prop, index=index)
+                    number += 1
+                else:
+                    row.prop(target, prop, index=index, text=name + ' ' + axis, text_ctxt='AxisMeld')
                 lock = row.row(align=True)
                 lock.use_property_decorate = False
                 if len(axes) == 4 and index == 0:
@@ -682,9 +895,12 @@ def _return_hooks():
 def _reset(_unused):
     _pending.clear()
     _attribute_tabs.clear()
+    _channel_selection.clear()
+    _channel_clipboard.clear()
 
 
 def register_props():
+    bpy.types.UI_MT_button_context_menu.append(_channel_context)
     for host, draw in _return_hooks():
         host.prepend(draw)
     if _reset not in bpy.app.handlers.load_pre:
@@ -692,10 +908,10 @@ def register_props():
 
 
 def unregister_props():
+    bpy.types.UI_MT_button_context_menu.remove(_channel_context)
     for host, draw in _return_hooks():
         host.remove(draw)
-    _pending.clear()
-    _attribute_tabs.clear()
+    _reset(None)
     if _reset in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(_reset)
 
@@ -708,6 +924,10 @@ classes = (
     AXISMELD_OT_properties_window,
     AXISMELD_OT_attribute_tab,
     AXISMELD_OT_layer_members,
+    AXISMELD_OT_select_channel,
+    AXISMELD_OT_copy_channels,
+    AXISMELD_OT_channel_action,
+    VIEW3D_MT_axismeld_channel_actions,
     VIEW3D_PT_axismeld_channels,
     VIEW3D_PT_axismeld_layers,
     VIEW3D_PT_axismeld_attributes,

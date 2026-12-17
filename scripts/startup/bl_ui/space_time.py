@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import bpy
-from bpy.props import IntProperty
+from bpy.props import EnumProperty, IntProperty
 from bpy.types import Menu, Operator, Panel
 from bpy.app.translations import (
     pgettext_n as n_,
@@ -145,6 +145,337 @@ class ACTION_OT_axismeld_preview_range(Operator):
             context.window.cursor_modal_restore()
             return {'FINISHED'} if self._state(scene) != self._initial else {'CANCELLED'}
         return {'RUNNING_MODAL'}
+
+
+# A time selection can include frames with no keys. Keep only numeric identities
+# and frame pairs here, never RNA references or custom properties in the .blend.
+_time_ranges = {}
+_range_draw_handle = None
+
+
+def _time_owner(context):
+    return (context.window.as_pointer(), context.screen.session_uid,
+            context.area.as_pointer(), context.scene.session_uid)
+
+
+def _time_key_reserved(context, event, operator):
+    # User and add-on shortcuts can be installed after the preset was built.
+    # Check only on press, never during a drag or while drawing a frame.
+    configs = context.window_manager.keyconfigs
+    modifiers = ('ctrl', 'shift', 'alt', 'oskey')
+    for config in (configs.user, configs.addon):
+        if not config:
+            continue
+        for name in ('Time Scrub', 'Dopesheet', 'Dopesheet Generic', 'Animation', 'Frames',
+                     'Markers', 'View2D', 'Screen', 'Screen Editing', 'Window'):
+            keymap = config.keymaps.get(name)
+            if not keymap or (config == configs.user and not keymap.is_user_modified):
+                continue
+            for item in keymap.keymap_items:
+                if (not item.active or item.type != event.type or item.idname == operator or
+                        item.key_modifier != 'NONE' or
+                        (config == configs.user and not (item.is_user_defined or item.is_user_modified))):
+                    continue
+                if item.any or all(getattr(item, key) in {-1, getattr(event, key)} for key in modifiers):
+                    return True
+    return False
+
+
+def _frame_at(scene, view, x):
+    frame = round(view.region_to_view(x, 0)[0])
+    prop = scene.bl_rna.properties['frame_current']
+    low, high = prop.hard_min, prop.hard_max
+    if scene.lock_frame_selection_to_range:
+        if scene.use_preview_range:
+            low, high = scene.frame_preview_start, scene.frame_preview_end
+        else:
+            low, high = scene.frame_start, scene.frame_end
+    return max(low, min(high, frame))
+
+
+def _range_pixels(view, selection):
+    # The border covers both end-frame cells, even for a single frame.
+    a, b = selection
+    left = view.view_to_region(a - .5, 0, clip=False)[0]
+    right = view.view_to_region(b + .5, 0, clip=False)[0]
+    return left, max(left + 1, right)
+
+
+def _draw_time_selection():
+    context = bpy.context
+    if not _maya_timeline(context):
+        return
+    selection = _time_ranges.get(_time_owner(context))
+    if not selection:
+        return
+    region = context.region
+    left, right = _range_pixels(region.view2d, selection)
+    left, right = max(0, left), min(region.width, right)
+    if left >= right:
+        return
+
+    import gpu
+    from gpu_extras.batch import batch_for_shader
+    shader = gpu.shader.from_builtin('UNIFORM_COLOR')
+    vertices = ((left, 0), (right, 0), (left, region.height), (right, region.height))
+    batch = batch_for_shader(shader, 'TRI_STRIP', {"pos": vertices})
+    blend = gpu.state.blend_get()
+    try:
+        gpu.state.blend_set('ALPHA')
+        shader.bind()
+        shader.uniform_float("color", (0.94, 0.18, 0.12, 0.30))
+        batch.draw(shader)
+    finally:
+        gpu.state.blend_set(blend)
+
+
+def _clear_time_ranges(_dummy=None):
+    global _range_draw_handle
+    _time_ranges.clear()
+    if _range_draw_handle is not None:
+        bpy.types.SpaceDopeSheetEditor.draw_handler_remove(_range_draw_handle, 'WINDOW')
+        _range_draw_handle = None
+    if _clear_time_ranges in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.remove(_clear_time_ranges)
+
+
+def _set_time_selection(owner, selection):
+    global _range_draw_handle
+    if len(_time_ranges) > 1 or (owner not in _time_ranges and _time_ranges):
+        windows = {w.as_pointer() for w in bpy.context.window_manager.windows}
+        for previous in tuple(_time_ranges):
+            if previous[0] not in windows:
+                del _time_ranges[previous]
+    if selection is None:
+        _time_ranges.pop(owner, None)
+        if not _time_ranges:
+            _clear_time_ranges()
+        return
+    if _range_draw_handle is None:
+        _range_draw_handle = bpy.types.SpaceDopeSheetEditor.draw_handler_add(
+            _draw_time_selection, (), 'WINDOW', 'POST_PIXEL')
+        bpy.app.handlers.load_pre.append(_clear_time_ranges)
+    # Closed editors do not keep an unbounded selection history.
+    if owner not in _time_ranges and len(_time_ranges) >= 64:
+        del _time_ranges[next(iter(_time_ranges))]
+    _time_ranges[owner] = selection
+
+
+class ACTION_OT_axismeld_clear_time_selection(Operator):
+    """Clear a time highlight before passing the click to Blender"""
+    bl_idname = "action.axismeld_clear_time_selection"
+    bl_label = "Clear Time Selection"
+    bl_options = {'INTERNAL'}
+
+    @classmethod
+    def poll(cls, context):
+        return bool(_time_ranges and _maya_timeline(context) and _time_owner(context) in _time_ranges)
+
+    def invoke(self, context, event):
+        _set_time_selection(_time_owner(context), None)
+        context.region.tag_redraw()
+        return {'PASS_THROUGH'}
+
+
+class ACTION_OT_axismeld_select_time(Operator):
+    """Drag across the time ruler to select keys. Hold Alt to keep the current time"""
+    bl_idname = "action.axismeld_select_time"
+    bl_label = "Select Time Range"
+    bl_options = {'INTERNAL', 'BLOCKING', 'UNDO'}
+
+    @classmethod
+    def unregister(cls):
+        _clear_time_ranges()
+
+    @classmethod
+    def poll(cls, context):
+        return (_maya_timeline(context) and context.region and context.region.type == 'WINDOW' and
+                not context.screen.is_animation_playing and bpy.ops.anim.change_frame.poll() and
+                bpy.ops.action.select_box.poll())
+
+    def invoke(self, context, event):
+        if _time_key_reserved(context, event, "action.axismeld_select_time"):
+            return {'PASS_THROUGH'}
+        self._owner = _time_owner(context)
+        self._region = context.region.as_pointer()
+        self._previous = _time_ranges.get(self._owner)
+        self._initial = context.scene.frame_current, context.scene.frame_subframe
+        self._xy = event.mouse_region_x, event.mouse_region_y
+        self._anchor = _frame_at(context.scene, context.region.view2d, self._xy[0])
+        self._keep_time = event.alt
+        self._dragging = False
+        context.window_manager.modal_handler_add(self)
+        return {'RUNNING_MODAL'}
+
+    def cancel(self, context):
+        if not self._dragging:
+            return
+        _set_time_selection(self._owner, self._previous)
+        if not self._keep_time:
+            scene = next((s for s in bpy.data.scenes if s.session_uid == self._owner[-1]), None)
+            if scene and (scene.frame_current, scene.frame_subframe) != self._initial:
+                scene.frame_set(self._initial[0], subframe=self._initial[1])
+        if context.region:
+            context.region.tag_redraw()
+
+    def modal(self, context, event):
+        if (event.type in {'ESC', 'RIGHTMOUSE', 'WINDOW_DEACTIVATE'} or
+                not context.region or context.region.as_pointer() != self._region or
+                not _maya_timeline(context) or _time_owner(context) != self._owner or
+                context.screen.is_animation_playing):
+            self.cancel(context)
+            return {'CANCELLED'}
+        release = event.type == 'LEFTMOUSE' and event.value == 'RELEASE'
+        if event.type != 'MOUSEMOVE' and not release:
+            return {'RUNNING_MODAL'}
+        x = event.mouse_region_x
+        if not self._dragging and abs(x - self._xy[0]) <= context.preferences.inputs.drag_threshold_mouse:
+            if not release:
+                return {'RUNNING_MODAL'}
+            # Preserve Shift-click and Shift-Alt-click when the gesture is not a drag.
+            return bpy.ops.action.clickselect('EXEC_DEFAULT', extend=True, column=self._keep_time,
+                                              mouse_x=self._xy[0], mouse_y=self._xy[1])
+        self._dragging = True
+        scene, view = context.scene, context.region.view2d
+        frame = _frame_at(scene, view, x)
+        selection = min(self._anchor, frame), max(self._anchor, frame)
+        _set_time_selection(self._owner, selection)
+        if not self._keep_time and (frame != scene.frame_current or scene.frame_subframe):
+            scene.frame_set(frame)
+        context.region.tag_redraw()
+        if not release:
+            return {'RUNNING_MODAL'}
+        left, right = _range_pixels(view, selection)
+        # A zero-height box makes the native axis-range select operate on time,
+        # across all visible channels, including NLA-remapped keys.
+        result = bpy.ops.action.select_box('EXEC_DEFAULT', mode='SET', axis_range=True,
+                                           xmin=left, xmax=right, ymin=0, ymax=0)
+        if 'FINISHED' not in result:
+            self.cancel(context)
+        return result
+
+
+class ACTION_OT_axismeld_use_time_selection(Operator):
+    """Use the highlighted frames for playback without changing animation start or end"""
+    bl_idname = "action.axismeld_use_time_selection"
+    bl_label = "Set Playback Range to Selection"
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return (_maya_timeline(context) and context.scene.is_editable and
+                _time_owner(context) in _time_ranges)
+
+    def execute(self, context):
+        selection = _time_ranges[_time_owner(context)]
+        ACTION_OT_axismeld_preview_range._write(context.scene, (True, *selection))
+        return {'FINISHED'}
+
+
+class ACTION_OT_axismeld_reset_playback_range(Operator):
+    """Play the full animation range and retain the last preview for reuse"""
+    bl_idname = "action.axismeld_reset_playback_range"
+    bl_label = "Restore Animation Range"
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return _maya_timeline(context) and context.scene.is_editable and context.scene.use_preview_range
+
+    def invoke(self, context, event):
+        if _time_key_reserved(context, event, "action.axismeld_reset_playback_range"):
+            return {'PASS_THROUGH'}
+        return self.execute(context)
+
+    def execute(self, context):
+        context.scene.use_preview_range = False
+        return {'FINISHED'}
+
+
+class ACTION_OT_axismeld_time_navigation(Operator):
+    """Navigate or play the timeline using the current Blender playback range"""
+    bl_idname = "action.axismeld_time_navigation"
+    bl_label = "Time Slider Navigation"
+    bl_options = {'INTERNAL'}
+
+    command: EnumProperty(items=(
+        ('PREV_KEY', "Previous Keyframe", ""),
+        ('NEXT_KEY', "Next Keyframe", ""),
+        ('PREV_FRAME', "Previous Frame", ""),
+        ('NEXT_FRAME', "Next Frame", ""),
+        ('PLAY', "Play or Pause", ""),
+        ('START', "Jump to Start", ""),
+    ), options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return _maya_timeline(context) and context.region and context.region.type == 'WINDOW'
+
+    def invoke(self, context, event):
+        if _time_key_reserved(context, event, "action.axismeld_time_navigation"):
+            return {'PASS_THROUGH'}
+        return self.execute(context)
+
+    def execute(self, context):
+        screen = bpy.ops.screen
+        if self.command == 'PLAY':
+            op = screen.animation_pause if context.screen.is_animation_playing else screen.animation_play
+            return op() if op.poll() else {'CANCELLED'}
+        if self.command == 'START':
+            return screen.frame_jump(end=False) if screen.frame_jump.poll() else {'CANCELLED'}
+        if self.command in {'PREV_KEY', 'NEXT_KEY'}:
+            if screen.keyframe_jump.poll():
+                return screen.keyframe_jump(next=self.command == 'NEXT_KEY')
+        elif screen.frame_offset.poll():
+            return screen.frame_offset(delta=1 if self.command == 'NEXT_FRAME' else -1)
+        return {'CANCELLED'}
+
+
+class TIME_MT_axismeld_loop(Menu):
+    bl_label = "Playback Looping"
+
+    def draw(self, context):
+        from bl_ui.space_axismeld_layout import _t
+        layout = self.layout
+        for mode, label, zh in (
+                ('STOP_END_FRAME', "Once", "单次"),
+                ('BOUNCE', "Oscillate", "往复"),
+                ('INFINITE', "Continuous", "连续"),
+                ('STOP_START_FRAME', "Stop at Start Frame", "停在起始帧"),
+                ('RESTORE', "Restore Frame", "恢复播放前的帧")):
+            if mode == 'STOP_START_FRAME':
+                layout.separator()
+            icon = 'RADIOBUT_ON' if context.scene.playback_loop_mode == mode else 'RADIOBUT_OFF'
+            op = layout.operator("wm.context_set_enum", text=_t(context, label, zh), translate=False, icon=icon)
+            op.data_path = 'scene.playback_loop_mode'
+            op.value = mode
+
+
+class TIME_MT_axismeld_range(Menu):
+    bl_label = "Set Range To"
+
+    def draw(self, context):
+        from bl_ui.space_axismeld_layout import _t
+        layout = self.layout
+        layout.operator_context = 'EXEC_REGION_WIN'
+        layout.operator("action.axismeld_reset_playback_range", translate=False,
+                        text=_t(context, "Animation Start/End", "动画起止帧"))
+        selection = _time_ranges.get(_time_owner(context))
+        label = _t(context, "Selected Time Range", "选中的时间范围")
+        if selection:
+            label += "  {} – {}".format(*selection)
+        layout.operator("action.axismeld_use_time_selection", text=label, translate=False)
+        layout.operator("action.previewrange_set", translate=False,
+                        text=_t(context, "Selected Keys", "选中的关键帧"))
+
+
+def maya_timeline_context_menu(layout, context):
+    if not _maya_timeline(context):
+        return
+    from bl_ui.space_axismeld_layout import _t
+    layout.menu("TIME_MT_axismeld_loop", text=_t(context, "Playback Looping", "循环播放"), translate=False)
+    layout.menu("TIME_MT_axismeld_range", text=_t(context, "Set Range To", "将范围设为"), translate=False)
+    layout.separator()
 
 
 def _maya_ranges(layout, context):
@@ -540,6 +871,13 @@ class TIME_PT_playback_options(TimelinePanelButtons, Panel):
 
 classes = (
     ACTION_OT_axismeld_preview_range,
+    ACTION_OT_axismeld_select_time,
+    ACTION_OT_axismeld_clear_time_selection,
+    ACTION_OT_axismeld_use_time_selection,
+    ACTION_OT_axismeld_reset_playback_range,
+    ACTION_OT_axismeld_time_navigation,
+    TIME_MT_axismeld_loop,
+    TIME_MT_axismeld_range,
     TIME_MT_view,
     TIME_PT_axismeld_framerate,
     TIME_PT_playback,

@@ -20,6 +20,7 @@
 #include "BLI_string_utils.hh"
 #include "BLI_threads.hh"
 #include "BLI_time.hh"
+#include "BLI_timecode.hh"
 
 #include "BKE_armature.hh"
 #include "BKE_camera.h"
@@ -47,18 +48,22 @@
 #include "DNA_armature_types.h"
 #include "DNA_camera_types.h"
 #include "DNA_key_types.h"
+#include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
+#include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
 
 #include "DRW_engine.hh"
 #include "DRW_select_buffer.hh"
 
+#include "ED_axismeld_layout.hh"
 #include "ED_gpencil_legacy.hh"
 #include "ED_info.hh"
 #include "ED_scene.hh"
 #include "ED_screen.hh"
 #include "ED_util.hh"
+#include "ED_view3d.hh"
 #include "ED_view3d_offscreen.hh"
 #include "ED_viewer_path.hh"
 
@@ -1523,6 +1528,105 @@ static void draw_performance_stats(Depsgraph *depsgraph,
   draw_time_stat(labels[TOTAL], total_time);
 }
 
+static void draw_axismeld_readouts(const bContext *C,
+                                   const View3D *v3d,
+                                   const RegionView3D *rv3d,
+                                   const int flags,
+                                   const int x,
+                                   int y,
+                                   const rcti &rect)
+{
+  const Scene *scene = CTX_data_scene(C);
+  const int width = rect.xmax - x - int(4 * U.widget_unit);
+  if (width <= 0) {
+    return;
+  }
+  const auto line = [&](const std::string &text) {
+    y -= VIEW3D_OVERLAY_LINEHEIGHT;
+    if (y < rect.ymin + 2 * U.widget_unit) {
+      return;
+    }
+    const size_t len = BLF_width_to_strlen(
+        BLF_default(), text.c_str(), text.size(), float(width), nullptr);
+    BLF_draw_default(x, y, 0.0f, text.c_str(), len);
+  };
+  const RenderData &r = scene->r;
+  const double fps = r.frs_sec_base > 0.0f ? r.frs_sec / double(r.frs_sec_base) : 0.0;
+  if (flags & HUD_PLAYBACK) {
+    const bool preview = r.flag & SCER_PRV_RANGE;
+    line(fmt::format("{} {} – {}  {:.5g} fps",
+                     IFACE_("Playback Range"),
+                     preview ? r.psfra : r.sfra,
+                     preview ? r.pefra : r.efra,
+                     fps));
+  }
+  if (flags & HUD_LENS) {
+    float lens = rv3d->persp == RV3D_PERSP ? v3d->lens : 0.0f;
+    const char *projection = rv3d->persp == RV3D_ORTHO ? IFACE_("Orthographic") : "—";
+    if (rv3d->persp == RV3D_CAMOB && v3d->camera && v3d->camera->type == OB_CAMERA) {
+      const Camera *camera = DEG_get_evaluated(CTX_data_depsgraph_pointer(C),
+                                               id_cast<Camera *>(v3d->camera->data));
+      if (camera) {
+        if (camera->type == CAM_PERSP) {
+          lens = camera->lens;
+        }
+        else if (camera->type == CAM_ORTHO) {
+          projection = IFACE_("Orthographic");
+        }
+      }
+    }
+    line(lens > 0.0f ? fmt::format("{} {:.2f} mm", IFACE_("Focal Length"), lens) :
+                       fmt::format("{} {}", IFACE_("Focal Length"), projection));
+  }
+  if ((flags & HUD_TIMECODE) && fps > 0.0) {
+    char timecode[64];
+    BLI_timecode_string_from_time(
+        timecode, sizeof(timecode), 0, float(FRA2TIME(r.cfra)), fps, USER_TIMECODE_SMPTE_FULL);
+    line(fmt::format("{} {}", IFACE_("Scene Timecode"), timecode));
+  }
+  if (flags & (HUD_SELECTION | HUD_SYMMETRY)) {
+    const Object *active = CTX_data_active_object(C);
+    if (flags & HUD_SELECTION) {
+      const ToolSettings *tools = scene->toolsettings;
+      const bool edit = active && (active->mode & OB_MODE_EDIT);
+      const bool supported = edit || !active || active->mode == OB_MODE_OBJECT;
+      const bool enabled = edit ? (tools->proportional_edit & PROP_EDIT_USE) != 0 :
+                                  tools->proportional_objects != 0;
+      const std::string value = !supported ? "—" :
+                                enabled ? fmt::format("{} {:.4g}", IFACE_("Radius"), tools->proportional_size) :
+                                          IFACE_("Off");
+      line(fmt::format("{} {}", IFACE_("Proportional Editing"), value));
+    }
+    if (flags & HUD_SYMMETRY) {
+      std::string axes;
+      if (active && active->type == OB_MESH) {
+        const Mesh *mesh = id_cast<const Mesh *>(active->data);
+        if (mesh->symmetry & ME_SYMMETRY_X) {
+          axes += "X";
+        }
+        if (mesh->symmetry & ME_SYMMETRY_Y) {
+          axes += "Y";
+        }
+        if (mesh->symmetry & ME_SYMMETRY_Z) {
+          axes += "Z";
+        }
+        if (axes.empty()) {
+          axes = IFACE_("Off");
+        }
+      }
+      line(fmt::format("{} {}", IFACE_("Symmetry"), axes.empty() ? "—" : axes));
+    }
+  }
+  if (flags & HUD_RENDERER) {
+    const char *name = "Workbench";
+    if (ELEM(v3d->shading.type, OB_MATERIAL, OB_RENDER)) {
+      const RenderEngineType *engine = ED_view3d_engine_type(scene, v3d->shading.type);
+      name = engine ? engine->name : "—";
+    }
+    line(fmt::format("{} {}", IFACE_("Viewport Renderer"), name));
+  }
+}
+
 void view3d_draw_region_info(const bContext *C, ARegion *region)
 {
   RegionView3D *rv3d = static_cast<RegionView3D *>(region->regiondata);
@@ -1645,6 +1749,16 @@ void view3d_draw_region_info(const bContext *C, ARegion *region)
       View3D *v3d_local = v3d->localvd ? v3d : nullptr;
       ED_info_draw_stats(
           bmain, scene, view_layer, v3d_local, xoffset, &yoffset, VIEW3D_OVERLAY_LINEHEIGHT);
+    }
+
+    if (region_ok && (v3d->overlay.flag & V3D_OVERLAY_HIDE_TEXT) == 0) {
+      const int flags = ED_axismeld_hud_readouts_get(v3d);
+      if (flags && (G.factory_startup ? STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") :
+                                       !(U.flag & USER_AXISMELD_BLENDER_UI)))
+      {
+        BLF_color4fv(font_id, text_color);
+        draw_axismeld_readouts(C, v3d, rv3d, flags, xoffset, yoffset, *rect);
+      }
     }
 
     /* Set the size back to the default hard-coded size. Otherwise anyone drawing after this,

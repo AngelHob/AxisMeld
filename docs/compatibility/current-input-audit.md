@@ -6,7 +6,7 @@
 
 JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、来源、差异以及原生继承/移除项完整清单。个人配置不读取。
 
-默认命令 67；含别名输入 69；生成 keymap 282；检查未改动的受保护 keymap 185。
+默认命令 67；含别名输入 69；生成 keymap 282；检查未改动的受保护 keymap 183。
 
 | 输入 | 命令 | 生成到的 keymap | 已存参考身份/输入 | 参考比较 |
 |---|---|---|---|---|
@@ -82,13 +82,23 @@ JSON 同名文件保留事件值、实际 keymap/区域/顺序/操作属性、�
 
 `same_event_definition` 仅表示与已核实的按键/修饰键/事件值相同；松键说明单独保留。`same_notation` 仅表示与已存输入文本相同；`review_notation_or_difference` 需要核对写法或差异；`prose_reference_review` 需要读取所指文档。均不等于功能通过。
 
-## 直接注入的操纵器输入
+## 操纵器和时间轴的附加输入
 
-这些输入由 AxisMeld 注入，不属于原生继承：
+时间轴输入仅在对应区域生效。普通左键清除高亮后继续原生拖帧。键位依据见[时间滑块](../development/2026-12-17-time-slider.md)。
 
 | 输入 | 操作 | keymap |
 |---|---|---|
+| Alt+BACK_SLASH / PRESS | action.axismeld_reset_playback_range | Dopesheet |
+| , / PRESS | action.axismeld_time_navigation PREV_KEY | Dopesheet |
+| . / PRESS | action.axismeld_time_navigation NEXT_KEY | Dopesheet |
+| Alt+, / PRESS | action.axismeld_time_navigation PREV_FRAME | Dopesheet |
+| Alt+. / PRESS | action.axismeld_time_navigation NEXT_FRAME | Dopesheet |
+| Alt+V / PRESS | action.axismeld_time_navigation PLAY | Dopesheet |
+| Alt+Shift+V / PRESS | action.axismeld_time_navigation START | Dopesheet |
 | LMB / CLICK | axismeld.axis_select | Generic Gizmo Maybe Drag |
+| LMB / PRESS | action.axismeld_clear_time_selection | Time Scrub |
+| Shift+LMB / PRESS | action.axismeld_select_time | Time Scrub |
+| Alt+Shift+LMB / PRESS | action.axismeld_select_time | Time Scrub |
 | MMB / PRESS | axismeld.axis_drag | 3D View Tool: Move |
 | ESC / PRESS | axismeld.axis_clear | 3D View Tool: Move |
 | MMB / PRESS | axismeld.axis_drag | 3D View Tool: Rotate |

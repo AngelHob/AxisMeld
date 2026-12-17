@@ -92,6 +92,37 @@ def load_input_reference():
     return json.loads((ROOT / INPUT_REFERENCE).read_text(encoding='utf-8'))
 
 
+# Independent specification of the public preset. Compare all inherited events,
+# properties, map metadata and ordering, including the fall-through scrub binding.
+TIMELINE_MAPS = {'Time Scrub': 'EMPTY', 'Dopesheet': 'DOPESHEET_EDITOR'}
+
+
+def timeline_items(name, native):
+    def press(key, **modifiers):
+        return {'type': key, 'value': 'PRESS', **modifiers}
+
+    def nav(command, key, **modifiers):
+        return ('action.axismeld_time_navigation', press(key, **modifiers), {'properties': [('command', command)]})
+
+    if name == 'Time Scrub':
+        return [
+            ('action.axismeld_clear_time_selection', press('LEFTMOUSE'), None),
+            *native,
+            ('action.axismeld_select_time', press('LEFTMOUSE', shift=True), None),
+            ('action.axismeld_select_time', press('LEFTMOUSE', shift=True, alt=True), None),
+        ]
+    return [
+        *native,
+        ('action.axismeld_reset_playback_range', press('BACK_SLASH', alt=True), None),
+        nav('PREV_KEY', 'COMMA', repeat=True),
+        nav('NEXT_KEY', 'PERIOD', repeat=True),
+        nav('PREV_FRAME', 'COMMA', alt=True, repeat=True),
+        nav('NEXT_FRAME', 'PERIOD', alt=True, repeat=True),
+        nav('PLAY', 'V', alt=True),
+        nav('START', 'V', alt=True, shift=True),
+    ]
+
+
 def command_id(item):
     operator, _event, properties = item
     if operator in SEMANTIC_OPERATORS:
@@ -214,7 +245,10 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
                     errors.append(f'context mismatch: {identifier} / {name}')
                 if item[2] != {'properties': [('command', identifier)]}:
                     errors.append(f'properties mismatch: {identifier} / {name}')
-            elif item[0].startswith('axismeld.'):
+            elif item[0].startswith(('axismeld.', 'action.axismeld_')):
+                if item[0].startswith('action.axismeld_') and (
+                        name not in TIMELINE_MAPS or args != expected_contexts.get(name)):
+                    errors.append(f'wrong timeline context: {name}')
                 auxiliary.append(record | {'status': 'axismeld_owned_auxiliary'})
                 if item[0] in SEMANTIC_OPERATORS:
                     errors.append(f'missing command property: {name}')
@@ -276,6 +310,11 @@ def build_report(*, base=None, generated=None, reference=None, input_reference=N
                     overlaps(item[1], bindings[key]) for key in FOUR_MODE_INPUTS)]
                 if [item for item in items if command_id(item) not in FOUR_MODE_INPUTS] != native:
                     errors.append('Armature map changed outside the two supported inputs')
+        elif name in TIMELINE_MAPS and args == {'space_type': TIMELINE_MAPS[name], 'region_type': 'WINDOW'}:
+            if current != dict(content, items=timeline_items(name, content['items'])):
+                errors.append(f'timeline map changed outside the reviewed additions: {name}')
+            if sum(n == name and a == args for n, a, _ in generated) != 1:
+                errors.append(f'missing or duplicated timeline map: {name}')
         elif not allowed:
             protected += 1
             if current != content:
@@ -341,12 +380,14 @@ def render_markdown(report):
     lines += ['', '`same_event_definition` 仅表示与已核实的按键/修饰键/事件值相同；松键说明单独保留。'
               '`same_notation` 仅表示与已存输入文本相同；`review_notation_or_difference` 需要核对写法或差异；'
               '`prose_reference_review` 需要读取所指文档。均不等于功能通过。', '',
-              '## 直接注入的操纵器输入', '',
-              '这些输入由 AxisMeld 注入，不属于原生继承：', '',
+              '## 操纵器和时间轴的附加输入', '',
+              '时间轴输入仅在对应区域生效。普通左键清除高亮后继续原生拖帧。键位依据见[时间滑块](../development/2026-12-17-time-slider.md)。', '',
               '| 输入 | 操作 | keymap |', '|---|---|---|']
     lines += ['| ' + ' | '.join(map(cell, (input_label(row['event']) + ' / ' + row['event']['value'],
-                                         row['operator'], row['map']))) + ' |'
-              for row in report['owned_auxiliary']]
+                                         row['operator'] + ' ' + str(command) if command else row['operator'],
+                                         row['map']))) + ' |'
+              for row in report['owned_auxiliary']
+              for command in [dict((row['properties'] or {}).get('properties', ())).get('command')]]
     lines += ['', '## 原生变换中的持键输入', '',
               '这些按键没有全局 PRESS 命令；仅由原生变换会话拥有，单独按键不修改场景设置。', '',
               '| 持键 | 原生吸附 | 生效范围 |', '|---|---|---|']

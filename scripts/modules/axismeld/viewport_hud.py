@@ -7,6 +7,24 @@ from types import MappingProxyType
 # Captured label, visible scope, native semantics. Neither the captured Maya
 # script nor a user-defined RNA path is an executable part of this mapping.
 COMMANDS = MappingProxyType({
+    'display.hud_animation_details': (
+        'Animation Details', 'Playback Range + Target FPS',
+        'Show the effective playback range and scene frame rate in this viewport.'),
+    'display.hud_focal_length': (
+        'Focal Length', 'Focal Length',
+        'Show the viewport or camera lens, or indicate an orthographic projection.'),
+    'display.hud_scene_timecode': (
+        'Scene Timecode', 'Scene Timecode',
+        'Show Blender timecode for the current scene frame.'),
+    'display.hud_select_details': (
+        'Select Details', 'Select Details (Proportional Editing)',
+        'Show proportional editing and radius for object or edit mode.'),
+    'display.hud_symmetry': (
+        'Symmetry', 'Symmetry (Mesh Axes)',
+        'Show the symmetry axes of the active mesh.'),
+    'display.hud_viewport_renderer': (
+        'Viewport Renderer', 'Viewport Renderer',
+        'Show the renderer used by the current viewport shading mode.'),
     'display.hud_camera_names': (
         'Camera Names', 'Camera Names (Camera Data)',
         'Show the camera name inside its view. This edits camera data shared by its users.'),
@@ -39,6 +57,15 @@ COMMANDS = MappingProxyType({
         'Allow the Adjust Last Operation panel in this viewport after supported operations.'),
 })
 
+# Editor runtime bits from ED_axismeld_layout.hh, never data-block properties.
+_READOUTS = {
+    'display.hud_animation_details': 1 << 0,
+    'display.hud_focal_length': 1 << 1,
+    'display.hud_scene_timecode': 1 << 2,
+    'display.hud_select_details': 1 << 3,
+    'display.hud_symmetry': 1 << 4,
+    'display.hud_viewport_renderer': 1 << 5,
+}
 _OVERLAYS = {
     'display.hud_evaluation': 'show_performance',
     'display.hud_object_details': 'show_text',
@@ -63,6 +90,8 @@ def _target(context, command):
             getattr(getattr(context, 'area', None), 'type', None) != 'VIEW_3D' or
             getattr(getattr(context, 'region', None), 'type', None) != 'WINDOW'):
         return None, ()
+    if command in _READOUTS:
+        return view, ('axismeld_hud_readouts',)
     if command in _OVERLAYS:
         return view.overlay, (_OVERLAYS[command],)
     if command in _PREFERENCES:
@@ -83,6 +112,8 @@ def command_state(context, command):
     owner, props = _target(context, command)
     if owner is None or not all(hasattr(owner, p) for p in props):
         return None
+    if command in _READOUTS:
+        return 'checkbox', bool(owner.axismeld_hud_readouts & _READOUTS[command])
     if command in _NAVIGATION:
         return 'checkbox', owner.mini_axis_type == _NAVIGATION[command]
     return 'checkbox', any(getattr(owner, p) for p in props)
@@ -106,9 +137,11 @@ def available(context, command):
                 context.preferences.view.mini_axis_type != _NAVIGATION[command]):
             return False, 'Enable gizmos and navigation in this viewport first'
         return True, ''
+    if command in _READOUTS and view.axismeld_hud_readouts & _READOUTS[command]:
+        return True, ''
     if not view.overlay.show_overlays:
         return False, 'Enable overlays in this viewport first'
-    if command in _PREFERENCES or command == 'display.hud_camera_names':
+    if command in _READOUTS or command in _PREFERENCES or command == 'display.hud_camera_names':
         if not view.overlay.show_text:
             return False, 'Enable general text in this viewport first'
     if command == 'display.hud_frame_rate' and not context.preferences.view.show_object_info:
@@ -147,6 +180,8 @@ def run(context, command):
         return bpy.ops.wm.context_toggle('EXEC_DEFAULT', True, data_path=_camera_path(view) + '.data.show_name')
     if command == 'display.hud_origin_axis':
         _toggle_axes(view)
+    elif command in _READOUTS:
+        view.axismeld_hud_readouts ^= _READOUTS[command]
     elif command in _NAVIGATION:
         mode = _NAVIGATION[command]
         owner.mini_axis_type = 'NONE' if owner.mini_axis_type == mode else mode

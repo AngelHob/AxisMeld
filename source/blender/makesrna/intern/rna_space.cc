@@ -764,6 +764,7 @@ static const EnumPropertyItem spreadsheet_table_id_type_items[] = {
 #  include "ED_spreadsheet.hh"
 #  include "ED_text.hh"
 #  include "ED_transform.hh"
+#  include "ED_axismeld_layout.hh"
 #  include "ED_view3d.hh"
 
 #  include "GPU_material.hh"
@@ -1253,6 +1254,16 @@ static void rna_SpaceView3D_camera_update(Main *bmain, Scene *scene, PointerRNA 
     scene->camera = v3d->camera;
     WM_windows_scene_data_sync(&wm->windows, scene);
   }
+}
+
+static int rna_SpaceView3D_axismeld_hud_readouts_get(PointerRNA *ptr)
+{
+  return ED_axismeld_hud_readouts_get(static_cast<View3D *>(ptr->data));
+}
+
+static void rna_SpaceView3D_axismeld_hud_readouts_set(PointerRNA *ptr, int flags)
+{
+  ED_axismeld_hud_readouts_set(static_cast<View3D *>(ptr->data), flags);
 }
 
 static void rna_SpaceView3D_use_local_camera_set(PointerRNA *ptr, bool value)
@@ -5882,6 +5893,17 @@ static void rna_def_space_view3d(BlenderRNA *brna)
       "Camera",
       "Active camera used in this view (when unlocked from the scene's active camera)");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, "rna_SpaceView3D_camera_update");
+
+  prop = RNA_def_property(srna, "axismeld_hud_readouts", PROP_INT, PROP_NONE);
+  RNA_def_property_int_funcs(prop,
+                             "rna_SpaceView3D_axismeld_hud_readouts_get",
+                             "rna_SpaceView3D_axismeld_hud_readouts_set",
+                             nullptr);
+  RNA_def_property_range(prop, 0, 63);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "AxisMeld HUD", "Session readouts for this viewport");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   /* render border */
   prop = RNA_def_property(srna, "use_render_border", PROP_BOOLEAN, PROP_NONE);
