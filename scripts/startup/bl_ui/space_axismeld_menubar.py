@@ -124,6 +124,38 @@ def draw_viewport_menu_choice(layout, context):
     if _viewport_role(context) or (_style(context) != 'MAYA' and enabled(context) and
                                    getattr(getattr(context, 'area', None), 'type', '') == 'VIEW_3D'):
         layout.prop_menu_enum(context.window_manager, 'axismeld_viewport_menus')
+    if AXISMELD_OT_mesh_context_menu.poll(context):
+        from .space_axismeld_layout import _t
+        row = layout.row()
+        row.operator_context = 'INVOKE_REGION_WIN'
+        row.operator(AXISMELD_OT_mesh_context_menu.bl_idname,
+                     text=_t(context, 'Mesh Context Menu', '网格上下文菜单'),
+                     translate=False, icon='MENU_PANEL')
+
+
+class AXISMELD_OT_mesh_context_menu(Operator):
+    # Direct wm.call_menu rows advertise the fallback RMB binding, which
+    # the component marking menu consumes in this layout.
+    bl_idname = 'axismeld.mesh_context_menu'
+    bl_label = 'Mesh Context Menu'
+    bl_options = {'INTERNAL'}
+
+    @classmethod
+    def poll(cls, context):
+        if (getattr(context, 'mode', '') != 'EDIT_MESH' or not enabled(context) or
+                not context.area or context.area.type != 'VIEW_3D'):
+            return False
+        from .space_axismeld_layout import is_maya_panel
+        return is_maya_panel(context)
+
+    @classmethod
+    def description(cls, context, properties):
+        from .space_axismeld_layout import _t
+        return _t(context, 'Open the native mesh menu including add-on commands',
+                  '打开原生网格菜单，包含插件在右键菜单中添加的命令')
+
+    def execute(self, context):
+        return bpy.ops.wm.call_menu('INVOKE_REGION_WIN', name='VIEW3D_MT_edit_mesh_context_menu')
 
 
 def _active_role(context):
@@ -998,6 +1030,6 @@ def unregister_props():
 
 
 classes = ((AXISMELD_OT_quick_set, AXISMELD_OT_component_set, AXISMELD_OT_pose_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,
-            AXISMELD_OT_menubar_execute, AXISMELD_MT_workspace_menu_sets) +
+            AXISMELD_OT_mesh_context_menu, AXISMELD_OT_menubar_execute, AXISMELD_MT_workspace_menu_sets) +
            tuple(_menu_class(key) for key in _MENU_NAMES) +
            tuple(_set_menu_class(key) for key in _SET_LABELS))
