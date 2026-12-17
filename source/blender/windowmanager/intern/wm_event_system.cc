@@ -4890,7 +4890,7 @@ static bool wm_axismeld_sidebar_key(bContext *C, wmEvent *event)
                                                             "axismeld_maya_layout") :
                               nullptr;
   if (!tag || tag->type != IDP_INT || IDP_int_get(tag) != 1 || !page ||
-      !ELEM(std::string_view(page), "Channel Box", "Attribute Editor", "Modeling Toolkit"))
+      !ELEM(std::string_view(page), "Channel Box", "Attribute Editor", "Modeling Toolkit", "Sets"))
   {
     return false;
   }

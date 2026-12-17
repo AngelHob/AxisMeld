@@ -382,6 +382,7 @@ def _draw(layout, context, browser, source):
     writable = pose_sets.writable(context) if mode == 'POSE' else quick_sets.writable(context.scene)
     col = layout.column(align=True)
     row = col.row(align=True)
+    row.context_string_set('axismeld_sidebar', _PAGE)
     row.prop(browser, 'query', text='', icon='VIEWZOOM', placeholder=_t(context, 'Filter sets', '筛选选择集'))
     new = row.row(align=True)
     new.enabled = writable
