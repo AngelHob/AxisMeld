@@ -13,7 +13,7 @@ import re
 import shutil
 import tempfile
 
-from . import _FORMATS, _run_job, _valid_scene_file
+from . import _FORMATS, _run_job, _valid_scene_file, mesh_patches
 
 
 TAG = '_axismeld_source_v1'
@@ -223,6 +223,7 @@ def validate(data, *, patch=False):
         if mesh.get('material_indices') and len(mesh['material_indices']) != len(faces):
             raise ValueError('Invalid material indices / 材质索引数量不符')
     instance_roots(data, patch=patch)
+    mesh_patches.validate(data, patch=patch)
     done = set()
     for uid in parents:
         chain = set()
@@ -332,6 +333,8 @@ def write(destination, data, *, source=None, sha=None):
             raise ValueError('Match the original file format / 回写须使用原件格式')
         source = source_file(source, sha)
         if not data['nodes'] and not changed_sets:
+            if 'meshEdits' in data:
+                raise ValueError(_INSTANCE_ERROR)
             publish(source, destination, expected=sha)
             return dict(objects=0, meshes=0, copied=True)
     validate(data, patch=source is not None)

@@ -31,6 +31,47 @@ class NativeTransfer(unittest.TestCase):
         self.materials = {'m': {'color': [1, 0, 0, 1]}}
         self.scene = dict(version=1, fps=25, start=0, end=25, nodes=[self.node], materials=self.materials)
 
+    def test_mesh_patch_scope(self):
+        data = dict(self.scene, meshEdits=[['2', '1']])
+        self.node['changes'] = ['vertices', 'uvs']
+        other = dict(deepcopy(self.node), id='2', changes=['name', 'uvs', 'vertices'])
+        data['nodes'].append(other)
+        with self.assertRaises(ValueError):
+            direct.validate(data)
+        direct.validate(data, patch=True)
+        for malformed in (None, {}, [], '12', ['12'], [['1']], [['1', '1']], [['1', '2'], ['2', '1']],
+                          [['1', '5']], [['1', 2]], [['2', []]]):
+            with self.subTest(groups=malformed), self.assertRaises(ValueError):
+                direct.validate(dict(data, meshEdits=malformed), patch=True)
+        with self.assertRaises(ValueError):
+            direct.write(self.output, dict(data, nodes=[]), source=self.source, sha=self.sha)
+        self.assertFalse(self.output.exists())
+        for changes in (None, [], ['vertices'], ['vertices', 'uvs', 'materials'], ['name'],
+                        ['vertices', 'uvs', 'samples'], ['vertices', 'uvs', 'uvs']):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                direct.validate(dict(data, nodes=[self.node, dict(other, changes=changes)]), patch=True)
+        with self.assertRaises(ValueError):
+            direct.validate(dict(data, nodes=[self.node, dict(other, type='EMPTY')]), patch=True)
+        other['mesh']['vertices'][0][2] = 0.125
+        with self.assertRaises(ValueError):
+            direct.validate(data, patch=True)
+
+    def test_select_whole_edited_group(self):
+        from axismeld.exchange import mesh_patches
+        groups = [['1', '2'], ['3', '4']]
+        single = dict(self.node, changes=['name'])
+        self.assertEqual(mesh_patches.plan(groups, [single]), [])
+        extra = dict(self.node, id='5', changes=['vertices'])
+        self.assertEqual(mesh_patches.plan(groups, [extra]), [])
+        for geometry in ('vertices', 'uvs'):
+            first = dict(self.node, changes=[geometry, 'matrix'])
+            second = dict(self.node, id='2', changes=[geometry])
+            with self.assertRaisesRegex(ValueError, 'Select all mesh instances'):
+                mesh_patches.plan(groups, [first, extra])
+            self.assertEqual(mesh_patches.plan(groups, [second, extra, first]), [['1', '2']])
+        with self.assertRaises(ValueError):
+            mesh_patches.plan(groups, [dict(self.node, changes=['materials'])])
+
     def test_instance_partition(self):
         self.scene['nodes'] += [dict(deepcopy(self.node), id=k) for k in ('2', '3', '4')]
         self.scene['meshInstances'] = [['2', '1'], ['4', '3']]

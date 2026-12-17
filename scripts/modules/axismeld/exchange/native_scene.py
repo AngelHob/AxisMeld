@@ -11,7 +11,7 @@ import uuid
 import bpy
 
 from .. import quick_sets, set_management, set_origins, view_isolation
-from . import blender_scene, direct, set_bindings
+from . import blender_scene, direct, mesh_patches, set_bindings
 
 
 @contextmanager
@@ -177,7 +177,8 @@ def _patch(context, objects, destination, *, full_scene=False):
         bindings[info['id']] = info
     if not set(objects).issubset(ids):
         raise ValueError('Use a single imported scene / 只可回写同一批导入对象，请使用仅选中对象')
-    if direct.mesh_members(bindings, _mesh_groups(ids)) != first['members']:
+    groups = _mesh_groups(ids)
+    if direct.mesh_members(bindings, groups) != first['members']:
         raise ValueError('Mesh instance links changed or imported objects missing. Export a new scene / '
                          '网格实例关系已改变或原批次有对象丢失，请新建导出')
     selected = {ids[obj] for obj in objects}
@@ -200,6 +201,9 @@ def _patch(context, objects, destination, *, full_scene=False):
                 raise ValueError('Match source FPS before animation edits / 动画回写需使用原始帧率')
             node['changes'] = fields
             edits.append(node)
+    shared = mesh_patches.plan(groups, edits)
+    if shared:
+        data['meshEdits'] = shared
     mapping = {key: obj for obj, key in ids.items()}
     count = set_bindings.capture(context, data, mapping, source=first, selected=selected,
                                  full_scene=full_scene, objects_only=source.suffix.lower() == '.max')

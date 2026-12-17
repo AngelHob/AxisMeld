@@ -290,7 +290,7 @@ def _run_job(ext, work, payload, *, direct=False):
     if direct:
         modules = (('max_direct.py', 'max_named_sets.py') if max_scene else
                    ('maya_direct.py', 'maya_worker.py', 'maya_quick_sets.py'))
-        for name in modules:
+        for name in (*modules, 'mesh_patches.py'):
             with (directory / name).open('xb') as stream:
                 stream.write(worker.with_name(name).read_bytes())
     standalone = max_scene and program.name.lower() == '3dsmax.exe'

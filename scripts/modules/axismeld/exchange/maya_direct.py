@@ -88,6 +88,7 @@ class _Scene:
         self.warnings = set()
         self.shaders = {}
         self.mesh_checks = {}
+        self.shared_checks = {}
         self.quick_checks = {}
         self.rename_checks = {}
         self.material_checks = {}
@@ -142,6 +143,10 @@ class _Scene:
             paths.append(tuple(chain))
         return sorted(paths)
 
+    def _shader_assignment(self, dag):
+        shaders, indices = self.om.MFnMesh(dag).getConnectedShaders(dag.instanceNumber())
+        return ([self.om.MFnDependencyNode(sg).uuid().asString() for sg in shaders], list(indices))
+
     def _shareable(self, nodes, ids, meshes):
         # A UUID is only a bucket. Require the complete native path family and
         # the same dependency object, not merely equal evaluated mesh values.
@@ -166,8 +171,7 @@ class _Scene:
                 return False
             # Shader display names are not identities. Check actual engines and
             # the raw per-face indices, including unassigned faces before normalization.
-            shaders, indices = fn.getConnectedShaders(dag.instanceNumber())
-            signature = ([self.om.MFnDependencyNode(sg).uuid().asString() for sg in shaders], list(indices))
+            signature = self._shader_assignment(dag)
             if baseline is not None and signature != baseline:
                 return False
             baseline = signature
@@ -523,7 +527,18 @@ class _Scene:
     def verify_meshes(self, nodes):
         if not self.mesh_checks and not self.material_checks:
             return
-        targets = {self.c.ls(shape, uuid=True)[0]: shape for _, kind, shape in nodes.values() if kind == 'MESH'}
+        targets = {}
+        for _, kind, shape in nodes.values():
+            if kind != 'MESH':
+                continue
+            uid, = self.c.ls(shape, uuid=True)
+            if uid in self.shared_checks:
+                # Transform names may have changed. The UUID-chain partition is
+                # checked separately, but assignments are specific to each path.
+                dag = self._dag(shape)
+                if self._shader_assignment(dag) != self.shared_checks[uid]:
+                    raise RuntimeError('Maya shared face materials changed / Maya 共享面材质已变化')
+            targets[uid] = shape
         for uid, (expected, indices) in self.material_checks.items():
             dag = self._dag(targets[uid])
             shaders, assigned = self.om.MFnMesh(dag).getConnectedShaders(dag.instanceNumber())
@@ -535,6 +550,8 @@ class _Scene:
             if uid not in targets:
                 raise RuntimeError('Maya mesh identity lost on reopen / 重开后找不到回写的网格')
             fn = self.om.MFnMesh(self._dag(targets[uid]))
+            if uid in self.shared_checks:
+                self._check_topology(fn, mesh)
             points = fn.getPoints()
             if (len(points) != len(mesh['vertices']) or
                     any(not _close(self._point(p, 0.01), v) for p, v in zip(points, mesh['vertices']))):
@@ -736,6 +753,9 @@ class _Scene:
                 raise RuntimeError('Maya instance materials differ / Maya 实例面材质不符')
 
     def create(self, data):
+        if 'meshEdits' in data:
+            import mesh_patches
+            mesh_patches.validate(data, patch=False)
         c = self.c
         fps = float(data['fps'])
         unit = _FPS.get(fps)
@@ -811,6 +831,46 @@ class _Scene:
                 c.lockNode(path, query=True, lock=True)[0]):
             raise ValueError('Instanced, referenced or locked object / 实例、引用或锁定对象不支持回写')
 
+    @staticmethod
+    def _check_topology(fn, mesh):
+        counts, ids = fn.getVertices()
+        if (fn.numVertices != len(mesh['vertices']) or list(counts) != [len(f) for f in mesh['faces']] or
+                list(ids) != [v for f in mesh['faces'] for v in f]):
+            raise ValueError('Maya mesh topology changed / 网格拓扑已变化')
+
+    def _shared_edits(self, data, nodes):
+        if 'meshEdits' not in data:
+            return {}
+        import mesh_patches
+        leaders = mesh_patches.validate(data, patch=True)
+        c = self.c
+        meshes = {row['id']: row['mesh'] for row in data['nodes'] if row['id'] in leaders}
+        for group in data['meshEdits']:
+            if (any(uid not in nodes or nodes[uid][1] != 'MESH' for uid in group) or
+                    not self._shareable(nodes, group, meshes)):
+                raise ValueError('Maya shared mesh owners or data differ / Maya 共享网格成员或数据不符')
+            # Only an entire proven family may bypass the normal instanced-shape
+            # rejection. Each transform still passes _editable independently.
+            for uid in group:
+                path, _, shape = nodes[uid]
+                if (c.nodeType(path) != 'transform' or
+                        c.listRelatives(path, shapes=True, fullPath=True) != [shape] or
+                        c.referenceQuery(shape, isNodeReferenced=True) or c.lockNode(shape, query=True, lock=True)[0]):
+                    raise ValueError('Protected Maya instance / Maya 实例形状受保护')
+            shape = nodes[group[0]][2]
+            dag = self._dag(shape)
+            fn = self.om.MFnMesh(dag)
+            if (not dag.isInstanced() or any(c.getAttr(shape + attr, lock=True) or
+                    c.listConnections(shape + attr, source=True, destination=False)
+                    for attr in ('.inMesh', '.pnts', '.uvSet'))):
+                raise ValueError('Locked or driven Maya mesh / Maya 网格已锁定或受驱动')
+            self._check_topology(fn, meshes[group[0]])
+            key, = c.ls(shape, uuid=True)
+            if key in self.shared_checks:
+                raise ValueError('Ambiguous Maya shape UUID / Maya 形状身份不明确')
+            self.shared_checks[key] = self._shader_assignment(dag)
+        return leaders
+
     def patch(self, data):
         c = self.c
         paths, nodes = self._objects()
@@ -821,6 +881,7 @@ class _Scene:
         changed = pending or data.get('quickSets') or data.get('isolateSets')
         if not changed or len({row['id'] for row in pending}) != len(pending):
             raise ValueError('Empty or duplicate Maya patch')
+        leaders = self._shared_edits(data, nodes)
         # Validate all identities before any edit. Renames are deferred to the end.
         for node in pending:
             path, kind, shape = nodes[node['id']]
@@ -835,7 +896,8 @@ class _Scene:
             if not changes or changes - allowed:
                 raise ValueError('Unsupported Maya edit / 不支持此回写操作')
             if shape and changes - {'matrix', 'samples', 'name'}:
-                self._editable(shape)
+                if node['id'] not in leaders:
+                    self._editable(shape)
                 if len(c.listRelatives(path, shapes=True, noIntermediate=True) or []) > 1:
                     raise ValueError('Ambiguous shape target / 同一物体有多个形状')
         renames = []
@@ -845,13 +907,11 @@ class _Scene:
             parent = paths.get(path.rpartition('|')[0])
             if changes.intersection({'matrix', 'samples'}):
                 self._transform(path, node, nodes[parent][1] if parent else None, patch=True)
-            if changes.intersection({'vertices', 'uvs', 'materials'}):
+            write_mesh = leaders.get(node['id'], node['id']) == node['id']
+            if write_mesh and changes.intersection({'vertices', 'uvs', 'materials'}):
                 mesh = node['mesh']
                 fn = self.om.MFnMesh(self._dag(shape))
-                counts, ids = fn.getVertices()
-                if (fn.numVertices != len(mesh['vertices']) or list(counts) != [len(f) for f in mesh['faces']] or
-                        list(ids) != [v for f in mesh['faces'] for v in f]):
-                    raise ValueError('Maya mesh topology changed / 网格拓扑已变化')
+                self._check_topology(fn, mesh)
                 if changes.intersection({'vertices', 'uvs'}):
                     if c.getAttr(shape + '.inMesh', lock=True) or c.listConnections(
                             shape + '.inMesh', source=True, destination=False):

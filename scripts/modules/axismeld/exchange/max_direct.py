@@ -606,7 +606,7 @@ def _create(record, scale, table, cache, warnings):
     return node
 
 
-def _patch_mesh(node, mesh, scale, changes, table, cache):
+def _check_poly(node, mesh):
     base = node.baseObject
     if len(node.modifiers) or _kind(base) != 'editable_poly' or node.isAnimated:
         raise ValueError('Only unmodified editable poly meshes can be patched / 仅支持无修改器的静态可编辑多边形')
@@ -615,6 +615,11 @@ def _patch_mesh(node, mesh, scale, changes, table, cache):
     for i, face in enumerate(mesh['faces'], 1):
         if [int(v) - 1 for v in rt.polyOp.getFaceVerts(base, i)] != list(face):
             raise ValueError('Polygon order changed / 面角顺序已变化')
+
+
+def _patch_mesh(node, mesh, scale, changes, table, cache):
+    _check_poly(node, mesh)
+    base = node.baseObject
     if 'vertices' in changes:
         offset = rt.inverse(node.objectTransform * rt.inverse(node.transform))
         for i, xyz in enumerate(mesh['vertices'], 1):
@@ -763,6 +768,38 @@ def _instance_rows(scene, records):
     return groups
 
 
+def _object_offset(node):
+    # Compare native components, not world matrices. Two instances may have
+    # different parents and PRS, which do not change the shared object space.
+    rot = node.objectOffsetRot
+    values = (*_point(node.objectOffsetPos), rot.x, rot.y, rot.z, rot.w, *_point(node.objectOffsetScale))
+    if not all(map(math.isfinite, values)) or not all(values[-3:]):
+        raise ValueError('Invalid Max object offset / Max 物体偏移无效')
+    return values
+
+
+def _check_mesh_edits(scene, mapping, records, shared):
+    # Never accept a subset of a native base, including a Reference on a
+    # separate modifier stack. Rebuild this evidence after reopening the copy.
+    owners = {frozenset(map(str, group)) for group in shared}
+    for group in scene['meshEdits']:
+        if frozenset(group) not in owners:
+            raise ValueError('Select all original instances / 请选择全部原始实例')
+        nodes = [mapping[uid] for uid in group]
+        first = nodes[0]
+        count, instances = rt.instanceMgr.getInstances(first, byref(None))
+        if (count != len(group) or {str(n.handle) for n in instances} != set(group)
+                or not _plain_instances(nodes) or any(n.isAnimated for n in nodes)):
+            raise ValueError('Cannot edit this shared base / 仅可整组回写普通静态实例')
+        offset = _object_offset(first)
+        if any(_object_offset(n) != offset for n in nodes[1:]):
+            raise ValueError('Incompatible Max object offsets / Max 实例的物体偏移不一致')
+        row = records[group[0]]
+        _check_poly(first, row['mesh'])
+        if 'uvs' in row['changes']:
+            _uv_channels(first.baseObject, row['mesh']['uvs'])
+
+
 def _apply(scene, patch, warnings):
     scale = _scale()
     table = scene.get('materials', {})
@@ -773,9 +810,17 @@ def _apply(scene, patch, warnings):
     records = {r['id']: r for r in scene['nodes']}
     if (not records and not (patch and scene.get('quickSets'))) or len(records) != len(scene['nodes']):
         raise ValueError('Empty or ambiguous scene')
+    approvals = {}
+    if 'meshEdits' in scene:
+        import mesh_patches
+        approvals = mesh_patches.validate(scene, patch=patch)
     if patch:
         if 'meshInstances' in scene:
             raise ValueError('Cannot replace native instances / 回写不支持替换原生实例')
+        shared = _shared_nodes() if any(set(r['changes']) - {'matrix', 'name'} for r in records.values()) else []
+        if approvals:
+            _check_mesh_edits(scene, mapping, records, shared)
+        shared_ids = {str(h) for group in shared for h in group}
         # No controller is discarded or replaced when updating a source scene.
         valid_prs = rt.execute('(fn editablePRS n = (classof n.transform.controller == prs and '
                                'classof n.position.controller == Position_XYZ and '
@@ -790,7 +835,8 @@ def _apply(scene, patch, warnings):
                 raise ValueError('Unsupported native patch / 无法回写原生属性')
             if rt.isSceneXrefNode(n) or rt.isKindOf(n, rt.XRefObject):
                 raise ValueError('Cannot overwrite a reference / 引用对象不可回写')
-            if changes - {'matrix', 'name'} and rt.instanceMgr.getInstances(n, byref(None))[0] != 1:
+            if (changes - {'matrix', 'name'} and key not in approvals and
+                    (key in shared_ids or rt.instanceMgr.getInstances(n, byref(None))[0] != 1)):
                 raise ValueError('Cannot edit shared instances / 不可回写共享实例')
             if (('matrix' in changes and n.isAnimated) or
                     (changes & {'matrix', 'samples'} and (rt.getTransformLockFlags(n).numberSet or not valid_prs(n)))):
@@ -850,7 +896,7 @@ def _apply(scene, patch, warnings):
                 raise ValueError('Cannot change light type / 灯光类型不可回写')
             node.color = _max_color(light['color'])
             node.multiplier = light['energy']
-        if changes & {'vertices', 'uvs', 'materials'}:
+        if changes & {'vertices', 'uvs', 'materials'} and approvals.get(key, key) == key:
             _patch_mesh(node, row['mesh'], scale, changes, table, cache)
         if 'matrix' in changes:
             _set_matrix(node, row['matrix'], scale)
@@ -938,6 +984,8 @@ def run(job):
             if _shared_nodes() != shared:
                 raise RuntimeError('Max instances changed after reopen / 重开后 Max 实例关系已变')
             mapping = {str(n.handle): n for n in rt.objects}
+            if 'meshEdits' in scene:
+                _check_mesh_edits(scene, mapping, records, shared)
             _verify_motion(mapping, records, tracks)
             for key, row in records.items():
                 if set(row['changes']) & {'vertices', 'uvs'}:
