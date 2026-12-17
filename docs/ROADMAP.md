@@ -2,6 +2,8 @@
 
 ## 当前进度与开发顺序 · 2026-12-17
 
+[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-studio-preview) · [源码 4b59bbc1b1f](https://github.com/AngelHob/AxisMeld/commit/4b59bbc1b1fd0e620770ec3b10ee537b99320d4a) · [开发者上手](../CONTRIBUTING.md)
+
 [Studio 试用验收](compatibility/2026-12-17-studio-acceptance.md)覆盖渲染器、帮助、热盒、切割、剪辑、安装及工程交换。复测从[当前问题](CURRENT_ISSUES.md)开始，先核对固定目录升级、物理多屏与数位板、团队插件组合，再扩大工程复杂度与连续使用时间。保留原有验收编号和手工结果。
 
 ## 上一批 · 2026-12-16

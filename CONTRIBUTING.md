@@ -2,7 +2,7 @@
 
 从 [axismeld/phase-2a](https://github.com/AngelHob/AxisMeld/tree/axismeld/phase-2a) 建自己的分支。仓库首页所在的 `axismeld/integration` 保留较早的代码，`gh-pages` 只部署测试页。你可以先用普通 Python 检查菜单、工具架和输入逻辑。修改原生窗口或输入分发时再准备 Windows 编译环境。
 
-[当前进度与任务](docs/ROADMAP.md) · [已知限制](docs/CURRENT_ISSUES.md) · [六个专业的分工](docs/development/2026-12-15-team-modules.md) · [发布版验收](docs/compatibility/2026-12-16-endurance-acceptance.md) · [上一版验收](docs/compatibility/2026-12-16-interaction-acceptance.md)
+[当前进度与任务](docs/ROADMAP.md) · [已知限制](docs/CURRENT_ISSUES.md) · [六个专业的分工](docs/development/2026-12-15-team-modules.md) · [发布版验收](docs/compatibility/2026-12-17-studio-acceptance.md) · [上一版验收](docs/compatibility/2026-12-16-endurance-acceptance.md)
 
 ## 1. 拉取开发分支
 
@@ -78,6 +78,10 @@ python -B tests/python/axismeld_viewport_strip_events.py --blender $exe --output
 ```
 
 通过时可在输出中找到 `MESH_NATIVE_MODIFIERS_PASS` 和 `AXISMELD_VIEWPORT_STRIP_PASS`。核对目录中的截图和 `run.log`。使用普通键位及其他编辑器检查是否误拦输入。实体鼠标、多显示器、第三方插件和真实资产的结果分别记录。
+
+### Studio
+
+[发行源码](https://github.com/AngelHob/AxisMeld/commit/4b59bbc1b1fd0e620770ec3b10ee537b99320d4a)与[复跑清单](docs/compatibility/2026-12-17-studio-acceptance.md)配套使用。主菜单的渲染器定义在 [rendering.py](scripts/modules/axismeld/workflows/rendering.py)。菜单采集树的 Arnold ID 仅用于兼容，不要据此判断当前引擎。调试时先用 [菜单回放](tests/python/axismeld_render_engine_events.py)检查语言和可用项，再用 [实际出图](tests/python/axismeld_render_output_events.py)验证静帧与动画。两个测试须依次运行。
 
 ### Endurance
 
