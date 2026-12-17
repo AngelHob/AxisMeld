@@ -155,3 +155,25 @@ def replace(changes):
     except Exception as error:
         _restore(fields, writes, pending, error)
         raise
+
+
+def publish(changes, *, staged):
+    """Only release staged layers on failure if all referring fields are unchanged.
+
+    The caller owns the cleanup list (per-mesh dict or layer-name set). Clearing
+    that list retains both generations without touching the mesh or retrying RNA.
+    """
+    originals = None
+    try:
+        changes = list(changes)
+        originals = [(owner, key, getattr(owner, key)) for owner, key, _ in changes]
+        replace(changes)
+    except Exception:
+        # A caller wrapping replace may raise even after a successful commit.
+        try:
+            restored = originals is not None and all(getattr(owner, key) == old for owner, key, old in originals)
+        except Exception:
+            restored = False
+        if not restored:
+            staged.clear()
+        raise

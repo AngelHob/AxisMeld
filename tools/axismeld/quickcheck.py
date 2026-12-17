@@ -58,6 +58,7 @@ CHECKS = (
     ("tests/python/axismeld_duplicate_identity_test.py",),
     ("tests/python/axismeld_component_duplicate_test.py",),
     ("tests/python/axismeld_component_labels_test.py",),
+    ("tests/python/axismeld_component_snapshot_test.py",),
     ("tests/python/axismeld_graph_flow_test.py",),
     ("tests/python/axismeld_view_isolation_test.py",),
     ("tests/python/axismeld_isolation_source_test.py",),

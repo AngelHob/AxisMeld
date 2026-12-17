@@ -231,5 +231,103 @@ class TestManagement(unittest.TestCase):
         self.assertEqual(scene.axismeld_isolate_bookmarks, raw)
 
 
+class TestPublication(unittest.TestCase):
+    def test_commit_cleans_only_the_proven_generation(self):
+        from axismeld import component_sets as groups
+
+        class Mesh:
+            attributes = SimpleNamespace(active=None)
+
+        class Owner:
+            data = Mesh()
+
+        for mode in ('success', 'restored', 'incomplete', 'late'):
+            obj = Owner()
+            setattr(obj, groups.DIRECTORY, 'original')
+            bm = object()
+            original_write, original_replace = sets._write, sets.replace
+            failure = ValueError('injected after write')
+
+            def write(owner, key, value):
+                if mode == 'incomplete' and value == 'original':
+                    return
+                original_write(owner, key, value)
+                if mode in ('incomplete', 'restored') and value != 'original':
+                    raise failure
+
+            def replace(changes):
+                original_replace(changes)
+                if mode == 'late':
+                    raise failure
+
+            def commit():
+                return groups._commit({obj: []}, {}, {obj: {'POINT': (0,)}}, 'Example', {obj.data: bm})
+
+            with (
+                    self.subTest(mode=mode),
+                    patch.object(groups.evidence, 'capture', return_value={'domain': 'POINT'}),
+                    patch.object(groups.evidence, 'layers', return_value={'new'}),
+                    patch.object(groups.component_local, 'stamp'),
+                    patch.object(groups, '_discarded', return_value={obj.data: {'old'}}),
+                    patch.object(groups, '_flush') as flush,
+                    patch.object(groups.evidence, 'remove') as remove,
+                    patch.object(sets, '_write', side_effect=write),
+                    patch.object(sets, 'replace', side_effect=replace) as publish_fields):
+                if mode == 'success':
+                    self.assertTrue(sets.valid_token(commit()))
+                    remove.assert_called_once_with(bm, {'old'})
+                else:
+                    with self.assertRaises(ValueError) as caught:
+                        commit()
+                    self.assertIs(caught.exception, failure)
+                    self.assertEqual(getattr(failure, 'rollback_incomplete', False), mode == 'incomplete')
+                    if mode == 'restored':
+                        remove.assert_called_once_with(bm, {'new'})
+                    else:
+                        remove.assert_not_called()
+                self.assertEqual(getattr(obj, groups.DIRECTORY) == 'original', mode == 'restored')
+                publish_fields.assert_called_once()
+                flush.assert_called_once_with(obj.data)
+
+    def test_changed_proof_retains_layers_and_external_value(self):
+        obj = SimpleNamespace(directory='old', proof='old')
+        staged = {'new'}
+        failure = RuntimeError('third party')
+
+        def change_proof(changes):
+            obj.proof = 'external'
+            raise failure
+
+        with patch.object(sets, 'replace', change_proof):
+            with self.assertRaises(RuntimeError) as caught:
+                sets.publish([(obj, 'directory', 'new'), (obj, 'proof', '')], staged=staged)
+        self.assertIs(caught.exception, failure)
+        self.assertEqual((obj.directory, obj.proof), ('old', 'external'))
+        self.assertEqual(staged, set())
+
+    def test_unreadable_owner_cannot_authorize_cleanup(self):
+        class Owner:
+            @property
+            def tags(self):
+                if not self.readable:
+                    raise ReferenceError('unavailable')
+                return 'old'
+
+        obj = Owner()
+        obj.readable = True
+        staged = {'new'}
+        failure = RuntimeError('late')
+
+        def unavailable(changes):
+            obj.readable = False
+            raise failure
+
+        with patch.object(sets, 'replace', unavailable):
+            with self.assertRaises(RuntimeError) as caught:
+                sets.publish([(obj, 'tags', 'new')], staged=staged)
+        self.assertIs(caught.exception, failure)
+        self.assertEqual(staged, set())
+
+
 if __name__ == '__main__':
     unittest.main()

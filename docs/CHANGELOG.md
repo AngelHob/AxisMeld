@@ -1,5 +1,10 @@
 # AxisMeld 修改日志
 
+## 2026-12-18 · 密集选择集复制内存与失败恢复
+
+- 在网格复制期间使用[临时点组位图](development/2026-12-18-compact-snapshot.md)，保留持久目录、普通小组和边面路径。百万点六组的实测快照为原先约 1/35，另验证共享副本、只复制非成员和窗口撤销分支。
+- 常规组编辑与复制共用[发布前后检查](development/2026-12-18-set-publication.md)。若写入后报错且未能核实完全恢复，不删除仍可能被引用的图层。跨对象残缺组拒绝回选。
+
 ## 2026-12-18 · 分开 Windows 诊断与分发配置
 
 - [Windows 构建脚本](development/2026-12-18-windows-release-profile.md)在应用开发者预设后，显式恢复 Blender 默认 Release 断言设置。用 `--developer-asserts` 仍能生成原生诊断版本。两种构建保留 Python 安全检查、原生测试与跨 CPU 配置。

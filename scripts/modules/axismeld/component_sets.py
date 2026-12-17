@@ -610,7 +610,7 @@ def _commit(records, parts, selected, name, meshes):
                     not any('mergeCenter' in r[4] or 'mergeTriangle' in r[4] for r in records[obj]) and
                     _proof(obj.data) is not None):
                 changes.append((obj.data, MERGE_PROOF, ''))
-        sets.replace(changes)
+        sets.publish(changes, staged=staged)
     except Exception:
         _finish(staged, active, meshes)
         raise

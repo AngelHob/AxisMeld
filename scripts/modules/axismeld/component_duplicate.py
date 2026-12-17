@@ -8,7 +8,7 @@ from hashlib import sha256
 import json
 
 from . import component_cleanup, component_evidence as evidence, component_local
-from . import component_sets as groups, set_management as sets
+from . import component_sets as groups, component_snapshot as compact, set_management as sets
 
 
 _DOMAINS = ('POINT', 'EDGE', 'FACE')
@@ -157,13 +157,19 @@ def prepare(obj):
         import bmesh
         _, primary, stamp = participants
         bm = bmesh.from_edit_mesh(obj.data)
+        before = _sizes(bm)
         selected = {}
         batch = evidence.ReadBatch(bm)
         for token, item in primary.items():
             members = groups._resolve(bm, token, item[4], mesh=obj.data, batch=batch)
             _require(members and members.keys() <= set(_DOMAINS) and all(members.values()))
-            selected[token] = {d: sorted(indices) for d, indices in members.items()}
-        return json.dumps([stamp, _sizes(bm), selected], separators=(',', ':'))
+            selected[token] = {
+                d: compact.pack(indices, before[d])
+                if d == 'POINT' and compact.eligible(before[d], len(indices)) else sorted(indices)
+                for d, indices in members.items()
+            }
+            del members  # Release the current tuple before resolving the next group.
+        return json.dumps([stamp, before, selected], separators=(',', ':'))
     except Exception:
         # The geometry tool remains available even for unsupported directories.
         return ''
@@ -177,7 +183,13 @@ def _changes(mesh, bm, rows, members, rebuilt, *, intact=False):
             checked = evidence.resolve(bm, token, rebuilt[token], batch=batch)
         else:
             checked = groups._resolve(bm, token, rebuilt[token], mesh=mesh, batch=batch)
-        _require({d: sorted(v) for d, v in checked.items()} == selection)
+        _require(checked.keys() == selection.keys())
+        for domain, expected in selection.items():
+            if isinstance(expected, compact.Points):
+                _require(domain == 'POINT' and expected.matches(len(bm.verts), checked[domain]))
+            else:
+                _require(sorted(checked[domain]) == expected)
+        del checked
     if intact:
         stream = getattr(batch, '_stream', None) or evidence._Stream(bm)
         digest = evidence._topology_digest(batch.ids, stream.edges, stream.faces)
@@ -228,19 +240,7 @@ def _commit(mesh, bm, rows, primary, members):
         discard = old - staged
         # prepare already resolved each old record on the pre-duplicate mesh.
         discard -= component_cleanup.protected(bm, discard, previous, verified=True)
-        originals = [(owner, key, getattr(owner, key)) for owner, key, _value in changes]
-        try:
-            sets.replace(changes)
-        except Exception:
-            # A late exception may leave one or more owners using the new layers.
-            # Never delete either generation unless rollback can be verified.
-            try:
-                restored = all(getattr(owner, key) == old for owner, key, old in originals)
-            except Exception:
-                restored = False
-            if not restored:
-                staged.clear()
-            raise
+        sets.publish(changes, staged=staged)
         committed = True
     finally:
         try:
@@ -255,18 +255,29 @@ def _commit(mesh, bm, rows, primary, members):
 def _mapped(obj, snapshot, points, edges, faces):
     import bmesh
     rows, primary, current = _participants(obj)
-    stamp, before, selected = json.loads(snapshot)
+    stamp, before, selected = json.loads(snapshot, object_pairs_hook=groups._unique)
     _require(current == stamp and selected.keys() == primary.keys())
+    _require(before.keys() == set(_DOMAINS))
     bm = bmesh.from_edit_mesh(obj.data)
     after = _sizes(bm)
     _require(before['POINT'] < after['POINT'])
     maps = {d: _mapping(before[d], after[d], values)
             for d, values in zip(_DOMAINS, (points, edges, faces))}
-    for selection in selected.values():
-        _require(selection and selection.keys() <= maps.keys())
+    for token, selection in selected.items():
+        record = primary[token][4]
+        domains = record['parts'].keys() if record['version'] == 2 else {record['domain']}
+        _require(selection and selection.keys() == domains and domains <= maps.keys())
         for domain, indices in selection.items():
-            selection[domain] = _remap(indices, before[domain], maps[domain])
+            if isinstance(indices, list):
+                selection[domain] = _remap(indices, before[domain], maps[domain])
+            else:
+                _require(domain == 'POINT')
+                selection[domain] = compact.remap(indices, before[domain], after[domain], maps[domain])
     return rows, primary, before, bm, after, maps, selected
+
+
+def _has_bitmap(selected):
+    return any(isinstance(part.get('POINT'), compact.Points) for part in selected.values())
 
 
 def finish(obj, snapshot, points, edges, faces, *, native=False):
@@ -274,7 +285,8 @@ def finish(obj, snapshot, points, edges, faces, *, native=False):
     try:
         rows, primary, before, bm, after, maps, selected = _mapped(obj, snapshot, points, edges, faces)
         if (native and obj.data.users == 1 and 100_000 <= before['POINT'] < after['POINT'] <= 1_000_000 and
-                all(value is None or isinstance(value, dict) for value in maps.values())):
+                all(value is None or isinstance(value, dict) for value in maps.values()) and
+                not _has_bitmap(selected)):
             from . import component_sparse
             try:
                 plan = component_sparse.propose(bm, primary, selected, before, maps)
@@ -295,6 +307,7 @@ def confirm(obj, snapshot, proposal, points, edges, faces):
         rows, primary, before, bm, after, maps, selected = _mapped(obj, snapshot, points, edges, faces)
         _require(obj.data.users == 1 and 100_000 <= before['POINT'] < after['POINT'] <= 1_000_000)
         _require(all(value is None or isinstance(value, dict) for value in maps.values()))
+        _require(not _has_bitmap(selected))
         rebuilt = json.loads(proposal, object_pairs_hook=groups._unique)
         _require(primary.keys() == rebuilt.keys())
         for record in rebuilt.values():

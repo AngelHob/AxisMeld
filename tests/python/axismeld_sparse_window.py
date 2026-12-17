@@ -15,6 +15,7 @@ def launch():
     p.add_argument('--blender', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--fixtures', type=Path, default=Path(__file__).resolve().parent)
+    p.add_argument('--dense', action='store_true', help='Also track a dense point group and force a rebuild')
     args = p.parse_args()
     if sys.platform != 'win32':
         p.error('Requires the Windows private desktop runner')
@@ -30,7 +31,9 @@ def launch():
     cmd = [str(program), '--offline-mode', '--disable-autoexec', '--window-geometry', '40', '40', '1280', '800',
            '--python-exit-code', '1', '--python', str(script)]
     log = root / 'events.log'
-    result = run_private(cmd, isolated_environment(root), log, timeout=180)
+    env = isolated_environment(root)
+    env['AXISMELD_DENSE_GROUP'] = str(int(args.dense))
+    result = run_private(cmd, env, log, timeout=180)
     text = log.read_bytes()
     with program.open('rb') as stream:
         binary = file_digest(stream, 'sha256').hexdigest()
@@ -39,7 +42,7 @@ def launch():
     passed = (result['returncode'] == result['foreground'] == 0 and result['samples'] > 0
               and len(stages) == 9 and b'SPARSE_WINDOW_OK' in text and b'Traceback' not in text
               and text.rstrip().endswith(b'Blender quit') and b'Not freed memory blocks' not in text)
-    result.update(binary=binary, script=sha256(script.read_bytes()).hexdigest(), stages=stages, passed=passed)
+    result.update(dense=args.dense, binary=binary, script=sha256(script.read_bytes()).hexdigest(), stages=stages, passed=passed)
     (root / 'result.json').write_text(json.dumps(result, indent=2), encoding='utf8')
     sys.stdout.buffer.write(text[-3500:])
     if not passed:
@@ -52,7 +55,7 @@ if 'bpy' not in sys.modules:
 
 import bpy
 import bmesh
-from axismeld import component_sets as sets, component_tracking as tracking
+from axismeld import component_evidence as evidence, component_sets as sets, component_tracking as tracking
 
 C = bpy.context
 ROOT = Path(os.environ['AXISMELD_TEST_ROOT']).resolve(strict=True)
@@ -62,6 +65,7 @@ assert Path(bpy.utils.user_resource('CONFIG')).resolve().is_relative_to(ROOT)
 assert Path(bpy.app.tempdir).resolve().is_relative_to(ROOT)
 C.preferences.use_preferences_save = C.preferences.view.show_splash = False
 C.preferences.edit.use_global_undo = True
+DENSE = os.environ['AXISMELD_DENSE_GROUP'] == '1'
 DOMAINS = ('POINT', 'EDGE', 'FACE')
 BASE = (100000, 399 * 250 + 249 * 400, 399 * 249)
 
@@ -127,8 +131,13 @@ def setup():
     for domain, index, expected in targets:
         select(domain, [index])
         groups[domain] = (sets.edit(C, 'CREATE', name=domain), index, expected)
+    if DENSE:
+        selected = [i for i, v in enumerate(mesh().verts) if v.co.x < 5]
+        assert len(selected) == 75_000
+        select('POINT', selected)
+        groups['Dense'] = (sets.edit(C, 'CREATE', name='Dense'),)
     select('FACE', faces)
-    assert bpy.ops.ed.undo_push(message='Three sets on adjacent faces') == {'FINISHED'}
+    assert bpy.ops.ed.undo_push(message='Sets on adjacent faces') == {'FINISHED'}
     return groups, faces, footprint
 
 
@@ -141,8 +150,15 @@ def inspect(stage, groups, footprint, copies, width, previous=None):
     stride = (6, 7, 2) if width == 2 else (4, 4, 1)
     counts = (len(bm.verts), len(bm.edges), len(bm.faces))
     assert counts == tuple(n + copies * delta for n, delta in zip(BASE, stride)), counts
-    owner = groups['POINT'][0]
+    rows = sets._read(C.object)
+    assert len(rows) == len(groups)
+    owner = evidence.storage(rows[0][0], rows[0][-1])
     expected = {tracking.layer_names(groups[d][0], d)[-1] for d in DOMAINS}
+    if DENSE:
+        expected = sets._references(rows)
+        assert len(expected) == 3
+        if previous:
+            assert expected.isdisjoint(previous['layers'])
     names = {name for store in (bm.verts.layers.float_vector, bm.edges.layers.int, bm.faces.layers.int)
              for name in store.keys() if name.startswith('.axm_')}
     assert names == expected, (stage, names)
@@ -150,15 +166,15 @@ def inspect(stage, groups, footprint, copies, width, previous=None):
     for name in sorted(names):
         raw = bm._axm_read_v1(name) if name.endswith('_p') else bm._axm_labels_v1(name)
         assert type(raw) is bytes
-        if previous:
+        if previous and not DENSE:
             size, digest = previous['layers'][name]
             assert sha256(memoryview(raw)[:size]).hexdigest() == digest, (stage, name)
         hashes[name] = (len(raw), sha256(raw).hexdigest())
-    rows = sets._read(C.object)
-    assert len(rows) == 3
-    for token, domain, _, _, record in rows:
-        assert token == groups[domain][0] and record['domain'] == domain
-        assert 'storage' not in record and record.get('owner', token) == owner and record['total'] == counts[0]
+    for token, label, _, _, record in rows:
+        assert token == groups[label][0]
+        assert record['domain'] == ('POINT' if label == 'Dense' else label)
+        assert ('storage' in record) == bool(DENSE and copies)
+        assert record.get('owner', evidence.storage(token, record)) == owner and record['total'] == counts[0]
     points = bm.verts.layers.float_vector[tracking.layer_names(owner, 'POINT')[0]]
     salt = int(owner[:6], 16)
     members = {}
@@ -169,19 +185,37 @@ def inspect(stage, groups, footprint, copies, width, previous=None):
         indices = sorted(resolved[C.object][domain])
         assert len(indices) == copies + 1 and indices[0] == original, (stage, domain, indices)
         items = seq(bm, domain)
+        if DENSE and domain == 'POINT':
+            # Complete rebuilds assign low IDs to members, including new
+            # copies. Verify the whole generation, independently of its order.
+            bm.verts.index_update()
+            group = set(indices)
+            seen = 0
+            for i, v in enumerate(bm.verts):
+                expected_id = seen if i in group else len(group) + i - seen
+                assert tracking._decode(v[points]) ^ salt == expected_id
+                seen += i in group
         members[domain] = []
         for generation, index in enumerate(indices):
             item = items[index]
             ids = sorted(tracking._decode(v[points]) ^ salt for v in verts(item))
             assert shape(item) == wanted
+            slots = [v.index for v in verts(item)] if DENSE else ids
             if generation:
                 start = BASE[k] + (generation - 1) * stride[k]
                 assert start <= index < start + stride[k]
                 low = BASE[0] + (generation - 1) * stride[0]
-                assert all(low <= i < low + stride[0] for i in ids)
+                assert all(low <= i < low + stride[0] for i in slots)
             else:
-                assert all(i < BASE[0] for i in ids)
+                assert all(0 <= i < BASE[0] for i in slots)
             members[domain].append((index, ids, shape(item)))
+    if DENSE:
+        expected_indices = tuple(i for i, v in enumerate(bm.verts) if v.co.x < 5)
+        resolved = sets.members(C, groups['Dense'][0])
+        assert set(resolved) == {C.object} and set(resolved[C.object]) == {'POINT'}
+        assert tuple(resolved[C.object]['POINT']) == expected_indices
+        assert len(expected_indices) == 75_000 + copies * stride[0]
+        members['Dense'] = len(expected_indices)
     selected = [(i, shape(f)) for i, f in enumerate(bm.faces) if f.select]
     assert sorted(s for _, s in selected) == sorted(footprint[:width])
     if copies:
