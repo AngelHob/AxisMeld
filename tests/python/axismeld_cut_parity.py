@@ -32,6 +32,7 @@ MODES = {
     'cross-bend': ('EFEFE',),
     'mixed-bends': ('EE', 'EFE', 'EE'),
     'mixed-seam': ('EFEE',),
+    'junction': ('EFE', 'EE', 'EE'),
 }
 
 
@@ -230,14 +231,25 @@ def compare(maya, knife, report, requested=None):
                     len(command[flag]) == len(stroke) == len(pattern) and
                     len(command['hits']) == pattern.count('E'), 'unexpected polySplit input')
             hits = iter(command['hits'])
-            for kind, entry, target in zip(pattern, command[flag], stroke):
+            for slot, (kind, entry, target) in enumerate(zip(pattern, command[flag], stroke)):
                 if kind == 'F':
                     require(entry[1:] == target, 'incorrect polySplit face point')
                     continue
                 hit = next(hits)
                 fraction = hit['fraction']
-                require(entry == [hit['edge'], fraction] and target == hit['requested'] and
-                        0 < fraction < 1, 'incorrect polySplit edge hit')
+                require(entry == [hit['edge'], fraction] and target == hit['requested'],
+                        'incorrect polySplit edge hit')
+                if mode == 'junction' and (i, slot) in ((2, 1), (3, 0)):
+                    before = load(maya, f'seed/step{i-1}.json')['mesh']
+                    reused = hit['reuseVertex']
+                    require(fraction in (0, 1) and type(reused) is int and 0 <= reused < len(before['points']) and
+                            hit['vertices'] == before['edges'][hit['edge']] and
+                            hit['vertices'][int(fraction)] == reused and
+                            target == m['strokes'][0][1] and
+                            dist(point(before['points'][reused]), point(target)) <= 1e-5,
+                            'cut must reuse the original bend vertex')
+                else:
+                    require(0 < fraction < 1 and 'reuseVertex' not in hit, 'expected an interior edge hit')
                 interpolated = [a + fraction * (b - a) for a, b in zip(hit['start'], hit['end'])]
                 require(dist(point(interpolated), point(target)) <= 1e-5, 'incorrect polySplit edge direction')
     require(set(m['files']) == {f'step{i}.{ext}' for i in range(1, n+1) for ext in ('ma', 'mb')}, 'Maya files')

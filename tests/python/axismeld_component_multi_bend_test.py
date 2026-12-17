@@ -295,14 +295,15 @@ def mixed_seam(bm):
             clone.free()
 
 
-args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-if args not in ([], ['--mixed-only']):
-    raise SystemExit('Expected -- --mixed-only or no script arguments')
-exercises = () if args else (parallel, seam, ambiguous)
-for exercise in (*exercises, mixed_bends, mixed_seam):
-    mesh = bmesh.new()
-    try:
-        exercise(mesh)
-    finally:
-        mesh.free()
-print('MULTI_BEND_CHECKS_OK', flush=True)
+if __name__ == '__main__':
+    args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    if args not in ([], ['--mixed-only']):
+        raise SystemExit('Expected -- --mixed-only or no script arguments')
+    exercises = () if args else (parallel, seam, ambiguous)
+    for exercise in (*exercises, mixed_bends, mixed_seam):
+        mesh = bmesh.new()
+        try:
+            exercise(mesh)
+        finally:
+            mesh.free()
+    print('MULTI_BEND_CHECKS_OK', flush=True)

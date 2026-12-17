@@ -29,6 +29,8 @@ def launch():
                       help='Straight, bent and straight strokes on the same original face')
     path.add_argument('--mixed-seam', dest='mode', action='store_const', const='mixed-seam',
                       help='One four-click stroke with a straight segment beyond the seam')
+    path.add_argument('--junction', dest='mode', action='store_const', const='junction',
+                      help='Reuse the first interior bend as the end and start of two more strokes')
     parser.add_argument('--reopen-from', type=Path,
                         help='Read a copy of an existing trusted fixture in a fresh process without repeating input')
     args = parser.parse_args()
@@ -42,13 +44,15 @@ def launch():
     if args.members:
         flags.extend(['--', '--' + args.mode if args.mode else '--members'])
     result = dict(passed=False, scriptSha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
-    if args.mode in {'parallel-bends', 'cross-bend', 'mixed-bends', 'mixed-seam'}:
+    if args.mode in {'parallel-bends', 'cross-bend', 'mixed-bends', 'mixed-seam', 'junction'}:
         result['mode'] = args.mode
     if args.reopen_from:
         # Keep the original failed sample and its evidence intact. A read-only
         # verification is never reported as a new GUI run.
         original = args.reopen_from.resolve(strict=True)
         required = ['knife.blend', 'protected.json'] + (['user.json'] if args.members else [])
+        if args.mode == 'junction':
+            required.append('junction.json')
         prior = {}
         for name in required:
             content = (original / name).read_bytes()
@@ -107,7 +111,7 @@ from mathutils import Quaternion, Vector
 
 MODE = sys.argv[-1][2:] if sys.argv[-2:-1] == ['--'] else ''
 CROSS = MODE in {'cross-bend', 'mixed-seam'}
-MULTI = CROSS or MODE in {'parallel-bends', 'mixed-bends'}
+MULTI = CROSS or MODE in {'parallel-bends', 'mixed-bends', 'junction'}
 BEND = MULTI or MODE == 'bend'
 MEMBERS = BEND or sys.argv[-2:] == ['--', '--members']
 C = bpy.context
@@ -123,7 +127,9 @@ MAYA = 'AxisMeld_Maya_2026'
 KNIFE = 'MESH_OT_knife_tool'
 DOMAINS = ('POINT', 'EDGE', 'FACE')
 BEND_PATH = ((-3, -.47, 0), (-1.9, .24, 0), (-.5, -.47, 0))
-if MODE == 'mixed-bends':
+if MODE == 'junction':
+    PATHS = (BEND_PATH, ((-1.9, -1.25, 0), BEND_PATH[1]), (BEND_PATH[1], (-1.9, 1.25, 0)))
+elif MODE == 'mixed-bends':
     PATHS = (((-3, -.78, 0), (-.5, -.78, 0)),
              ((-3, -.12, 0), (-1.9, .27, 0), (-.5, -.12, 0)),
              ((-3, .79, 0), (-.5, .79, 0)))
@@ -291,6 +297,10 @@ def stroke_members(bm, count):
     for path in PATHS[:count]:
         hits = []
         for target in path:
+            if MODE == 'junction' and paths and target == BEND_PATH[1]:
+                # The first click at I already consumed its unique matching vertex.
+                hits.append(paths[0][1])
+                continue
             hit, = [v for v in new if (v.co - Vector(target)).length < .025]
             new.remove(hit)
             hits.append(key(hit)[0])
@@ -325,6 +335,20 @@ def stroke_members(bm, count):
             assert len(middle.link_edges) == len(middle.link_faces) == 4
         plates = panel_a + panel_b
         extra = {'Seam ends': [(e,), (f,)], 'Seam': seam, 'Panel A': faces(panel_a), 'Panel B': faces(panel_b)}
+    elif MODE == 'junction' and count:
+        p, i, q = paths[0]
+        assert p[0] == a[0] and q[0] == b[0]
+        side = edges((a, p), (p, d))
+        plates = [(a, b, q, i, p), (p, i, q, c, d)]
+        if count >= 2:
+            low, _ = paths[1]
+            assert low[1] == a[1]
+            bottom = edges((a, low), (low, b))
+            plates[:1] = [(a, low, i, p), (low, b, q, i)]
+        if count == 3:
+            _, high = paths[2]
+            assert high[1] == c[1]
+            plates[2:] = [(p, i, high, d), (i, q, c, high)]
     elif MODE == 'mixed-bends':
         # The first cut still uses the original straight-stroke checks.
         assert count in (2, 3)
@@ -571,6 +595,22 @@ def prepare():
     return saved
 
 
+def junction_point(bm, count):
+    # Retain only the exact float coordinates across edit operations and undo.
+    # A second nearby vertex or two disconnected cuts cannot satisfy the fan.
+    center, = [v for v in bm.verts if not v.is_boundary]
+    assert (center.co - Vector(BEND_PATH[1])).length < .025
+    assert len(center.link_edges) == len(center.link_faces) == count + 1
+    assert all(e.is_manifold and e.is_contiguous and e.other_vert(center).is_boundary
+               for e in center.link_edges)
+    point = tuple(center.co)
+    path = (ROOT.parent if bpy.app.background else ROOT) / 'junction.json'
+    if not bpy.app.background and count == 1 and not path.exists():
+        path.write_text(json.dumps(point), encoding='utf8')
+    assert point == tuple(json.loads(path.read_text('utf8'))), ('Moved junction', point)
+    return point
+
+
 def check(count, saved):
     bm = mesh()
     size = (len(bm.verts), len(bm.edges), len(bm.faces))
@@ -579,12 +619,15 @@ def check(count, saved):
         record('geometry', dict(size=size, count=count, paths=PATHS[:count], **bend_evidence(bm)))
     if multi_stage(count):
         sizes = {
+            'junction': ((8, 8, 2), (11, 12, 3), (12, 14, 4), (13, 16, 5)),
             'parallel-bends': ((8, 8, 2), (11, 12, 3), (14, 16, 4)),
             'cross-bend': ((10, 11, 3), (15, 18, 5)),
             'mixed-bends': ((8, 8, 2), (10, 11, 3), (13, 15, 4), (15, 18, 5)),
             'mixed-seam': ((10, 11, 3), (14, 17, 5)),
         }[MODE]
         assert size == sizes[count], (size, sizes[count])
+        if MODE == 'junction' and count:
+            junction_point(bm, count)
         assert abs(sum(f.calc_area() for f in bm.faces) - 12.5) < 1e-4
         assert protected() == saved
         return
@@ -711,6 +754,11 @@ def suite():
         yield from tap('X', ctrl=True, shift=True)
         expect('knife')
         points = PATHS[index-1]
+        if MODE == 'junction' and index > 1:
+            # Project the actual previous hit, not the idealized first cursor target.
+            center = junction_point(mesh(), index - 1)
+            points = tuple(center if point == BEND_PATH[1] else point for point in points)
+            print('JUNCTION_SNAP', index, center, flush=True)
         for x, height, _ in points:
             yield from move(x, height)
             event('LEFTMOUSE')

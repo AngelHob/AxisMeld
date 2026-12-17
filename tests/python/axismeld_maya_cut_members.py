@@ -24,6 +24,7 @@ E, F = (-1.75, -1.25, 0), (-1.75, 1.25, 0)
 P, Q = (-3, HEIGHTS[0], 0), (-.5, HEIGHTS[0], 0)
 R, J, S = (-3, .68, 0), (-1.45, .87, 0), (-.5, .68, 0)
 CROSS_I, M, CROSS_J = (-2.43, .19, 0), (-1.75, -.16, 0), (-1.08, .37, 0)
+LOWER, UPPER = (BEND[0], -1.25, 0), (BEND[0], 1.25, 0)
 PANEL_A, PANEL_B = (A, E, F, D), (E, B, C, F)
 STROKES = {
     'straight': tuple(((-3, h, 0), (-.5, h, 0)) for h in HEIGHTS),
@@ -34,9 +35,10 @@ STROKES = {
                     ((-3, -.12, 0), (-1.9, .27, 0), (-.5, -.12, 0)),
                     ((-3, .79, 0), (-.5, .79, 0))),
     'mixed-seam': ((P, CROSS_I, M, Q),),
+    'junction': ((P, BEND, Q), (LOWER, BEND), (BEND, UPPER)),
 }
 SEAM_MODES = ('cross-bend', 'mixed-seam')
-RECORDED_MODES = ('parallel-bends', 'mixed-bends', *SEAM_MODES)
+RECORDED_MODES = ('parallel-bends', 'mixed-bends', 'junction', *SEAM_MODES)
 # Indices of edge hits, with zero or one interior point between each pair.
 EDGE_SLOTS = {2: (0, 1), 3: (0, 2), 4: (0, 2, 3), 5: (0, 2, 4)}
 GROUPS = {
@@ -72,6 +74,10 @@ def expected_faces(mode, step):
         right = STROKES[mode][0][2:]  # M to Q, with or without an interior bend.
         return [(A, E, M, CROSS_I, P), (P, CROSS_I, M, F, D),
                 (E, B, *reversed(right)), (*right, C, F), RIGHT]
+    if mode == 'junction' and step >= 2:
+        bottom = [(A, LOWER, BEND, P), (LOWER, B, Q, BEND)]
+        top = [(P, BEND, Q, C, D)] if step == 2 else [(P, BEND, UPPER, D), (BEND, Q, C, UPPER)]
+        return bottom + top + [RIGHT]
     # Each left-to-right path closes the preceding strip in reverse order.
     paths = [(A, B), *STROKES[mode][:step], (D, C)]
     return [(*lower, *reversed(upper)) for lower, upper in zip(paths, paths[1:])] + [RIGHT]
@@ -163,6 +169,34 @@ def targets(mesh, stroke):
     return result
 
 
+def junction_targets(mesh, step):
+    # Choose an original spoke of the face being split, not the newly added L-I edge.
+    # The edge ID and its direction may change after every polySplit.
+    assert step in (2, 3)
+    stroke = STROKES['junction'][step - 1]
+    edges = ((A, B), (Q, BEND)) if step == 2 else ((P, BEND), (C, D))
+    points = mesh['points']
+    center, = [i for i, p in enumerate(points) if canonical([p]) == (BEND,)]
+    hits = []
+    for requested, endpoints in zip(stroke, edges):
+        index, = [k for k, (i, j) in enumerate(mesh['edges'])
+                  if canonical([points[i], points[j]]) == canonical(endpoints)]
+        i, j = mesh['edges'][index]
+        a, b = points[i], points[j]
+        hit = dict(edge=index, vertices=[i, j], start=a, end=b, requested=requested)
+        if requested == BEND:
+            assert center in (i, j)
+            hit.update(reuseVertex=center, fraction=0.0 if i == center else 1.0)
+        else:
+            fraction = (requested[0] - a[0]) / (b[0] - a[0])
+            assert 0 < fraction < 1
+            hit['fraction'] = fraction
+        actual = [x + hit['fraction'] * (y - x) for x, y in zip(a, b)]
+        assert canonical([actual]) == (requested,), (step, hit)
+        hits.append(hit)
+    return hits
+
+
 def capture(cmds, om, profile, step, mode):
     mesh = topology(cmds, om)
     actual = geometry(mesh)
@@ -214,6 +248,8 @@ def check(data, step, mode):
             wanted = [stroke[i - 1], stroke[i + 1]]
             if stroke[i] == M:
                 wanted.extend((E, F))
+            if mode == 'junction':
+                wanted.extend((LOWER, UPPER)[:step - 1])
             neighbors = [canonical([edge[1 - j]]) for edge in actual['EDGE'] for j in range(2)
                          if canonical([edge[j]]) == (stroke[i],)]
             assert sorted(neighbors) == sorted((p,) for p in wanted), (step, stroke[i], neighbors)
@@ -254,7 +290,7 @@ def seed(cmds, om, profile, mode):
         if mode in RECORDED_MODES:
             invocation.update(mode=mode, stroke=stroke)
         write(path, invocation)
-        hits = targets(mesh, stroke)
+        hits = junction_targets(mesh, step) if mode == 'junction' and step > 1 else targets(mesh, stroke)
         invocation['hits'] = hits
         write(path, invocation)
         pairs = [(hit['edge'], hit['fraction']) for hit in hits]
@@ -263,10 +299,19 @@ def seed(cmds, om, profile, mode):
         slots = EDGE_SLOTS[len(stroke)]
         points = [pairs[0]]
         before = expected_faces(mode, step - 1)
+        if mode == 'junction':
+            invocation['faces'] = []
         for i, (left, right) in enumerate(zip(slots, slots[1:])):
             face, = [j for j, loop in enumerate(mesh['faces'])
                      if all(set(hit['vertices']).issubset(loop) for hit in hits[i:i+2])]
-            expected = before[i if mode in SEAM_MODES else step - 1]
+            if mode == 'junction':
+                invocation['faces'].append(face)
+                write(path, invocation)
+                # Before the second cut the lower face is first. Before the third
+                # cut it has two children, followed by the still-intact upper face.
+                expected = before[2 if step == 3 else 0]
+            else:
+                expected = before[i if mode in SEAM_MODES else step - 1]
             assert canonical(geometry(mesh)['FACE'][face]) == canonical(expected)
             if right - left == 2:
                 points.append((face, *stroke[left + 1]))
@@ -275,7 +320,12 @@ def seed(cmds, om, profile, mode):
         if mode != 'straight':
             invocation.update(options)
         write(path, invocation)
-        invocation['returned'] = cmds.polySplit(OBJECT, subdivision=1, constructionHistory=True, **options)
+        try:
+            invocation['returned'] = cmds.polySplit(OBJECT, subdivision=1, constructionHistory=True, **options)
+        except RuntimeError as exc:
+            invocation['error'] = str(exc)
+            write(path, invocation)
+            raise
         write(path, invocation)
         data = capture(cmds, om, profile, step, mode)
         check(data, step, mode)

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Read-only proof for non-branching Knife paths between verified original edges."""
+"""Read-only proofs for Knife paths and single interior junctions between original edges."""
 from collections import defaultdict
 from hashlib import sha256
 from struct import pack
@@ -94,6 +94,27 @@ def _straight(chains, ends, cuts):
         pending.append(other)
     # Unresolved loops and branches have no unique proof.
     _require(len(chains) == cuts)
+
+
+def _junction(ends, hub, cuts):
+    # A later stroke can end exactly on the earlier bend. The radial edges
+    # form a cycle in the dual graph, unlike the tree of disjoint cuts.
+    spokes = set(hub.link_edges)
+    children = set(hub.link_faces)
+    _require(len(spokes) == len(children) == len(ends) == cuts + 1)
+    _require({e.other_vert(hub) for e in spokes} == ends)
+    incident = {}
+    pairs = set()
+    for edge in spokes:
+        pair = frozenset(edge.link_faces)
+        _require(edge.is_manifold and edge.is_contiguous and len(pair) == 2)
+        _require(pair <= children and pair not in pairs)
+        pairs.add(pair)
+        incident[edge.other_vert(hub)] = pair
+    _require(all(sum(edge in spokes for edge in face.edges) == 2 for face in children))
+    # _split_edges still proves every outer interval. _restore checks the
+    # entire disk, including connectivity, ordered boundary and original IDs.
+    return spokes, incident, [list(children)], dict.fromkeys(children, 0)
 
 
 def _paths(ends, interior, cuts):
@@ -263,8 +284,11 @@ def resolve(bm, token, record):
     points = bm.verts.layers.float_vector.get(tracking.layer_names(owner, 'POINT')[0])
     _require(points is not None)
     ids, ends, interior = _identities(bm, points, int(owner[:6], 16), total, cuts)
-    chain, incident, neighbors = _paths(ends, interior, cuts)
-    families, parent = _families(neighbors)
+    if len(interior) == 1 and len((hub := next(iter(interior))).link_edges) in {3, 4}:
+        chain, incident, families, parent = _junction(ends, hub, cuts)
+    else:
+        chain, incident, neighbors = _paths(ends, interior, cuts)
+        families, parent = _families(neighbors)
     splits = _split_edges(incident, chain, parent, ids, points)
     _restore(bm, record, ids, interior, chain, families, parent, splits, owner, points)
     _parents(bm, token, record, chain, families, splits)
