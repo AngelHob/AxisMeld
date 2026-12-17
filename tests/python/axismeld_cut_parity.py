@@ -26,7 +26,13 @@ SEAM_GROUPS = {
     'Panel A': ('PanelA', 'FACE'),
     'Panel B': ('PanelB', 'FACE'),
 }
-MODES = ('parallel-bends', 'cross-bend')
+# E = edge with a directed fraction, F = point on a face. Each string is one command.
+MODES = {
+    'parallel-bends': ('EFE', 'EFE'),
+    'cross-bend': ('EFEFE',),
+    'mixed-bends': ('EE', 'EFE', 'EE'),
+    'mixed-seam': ('EFEE',),
+}
 
 
 def require(condition, message):
@@ -211,18 +217,29 @@ def compare(maya, knife, report, requested=None):
     report.update(mode=mode, knifePassed=k['passed'], differences=k['differences'])
     require(mode in (*MODES, 'bend', 'straight') and requested in (None, mode), 'unexpected Maya mode')
     require(k.get('mode') == m.get('mode'), 'Knife mode differs from Maya')
-    n = 1 if mode in ('bend', 'cross-bend') else 2
-    catalog = {**GROUPS, **SEAM_GROUPS} if mode == 'cross-bend' else GROUPS
+    n = len(MODES[mode]) if mode in MODES else (1 if mode == 'bend' else 2)
+    catalog = {**GROUPS, **SEAM_GROUPS} if mode in ('cross-bend', 'mixed-seam') else GROUPS
     if mode in MODES:
         require(len(m['strokes']) == n and 'bend' not in m, 'Maya stroke count')
         for i, stroke in enumerate(m['strokes'], 1):
             command = load(maya, f'seed/cut{i}.json')
+            pattern = MODES[mode][i - 1]
+            flag = 'ep' if pattern == 'EE' else 'insertpoint'
             require(command['mode'] == mode and command['stroke'] == stroke and
-                    len(stroke) == (5 if mode == 'cross-bend' else 3) and
-                    command['insertpoint'][::2] == [[hit['edge'], hit['fraction']] for hit in command['hits']] and
-                    [hit['requested'] for hit in command['hits']] == stroke[::2] and
-                    [entry[1:] for entry in command['insertpoint'][1::2]] == stroke[1::2],
-                    'unexpected polySplit input')
+                    set(command).intersection({'ep', 'insertpoint'}) == {flag} and
+                    len(command[flag]) == len(stroke) == len(pattern) and
+                    len(command['hits']) == pattern.count('E'), 'unexpected polySplit input')
+            hits = iter(command['hits'])
+            for kind, entry, target in zip(pattern, command[flag], stroke):
+                if kind == 'F':
+                    require(entry[1:] == target, 'incorrect polySplit face point')
+                    continue
+                hit = next(hits)
+                fraction = hit['fraction']
+                require(entry == [hit['edge'], fraction] and target == hit['requested'] and
+                        0 < fraction < 1, 'incorrect polySplit edge hit')
+                interpolated = [a + fraction * (b - a) for a, b in zip(hit['start'], hit['end'])]
+                require(dist(point(interpolated), point(target)) <= 1e-5, 'incorrect polySplit edge direction')
     require(set(m['files']) == {f'step{i}.{ext}' for i in range(1, n+1) for ext in ('ma', 'mb')}, 'Maya files')
     for name, digest in m['files'].items():
         require(sha256((maya / name).read_bytes()).hexdigest() == digest, 'changed ' + name)

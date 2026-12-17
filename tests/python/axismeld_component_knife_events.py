@@ -25,6 +25,10 @@ def launch():
                       help='Two bent strokes on the same original face')
     path.add_argument('--cross-bend', dest='mode', action='store_const', const='cross-bend',
                       help='One five-click stroke crossing the original seam')
+    path.add_argument('--mixed-bends', dest='mode', action='store_const', const='mixed-bends',
+                      help='Straight, bent and straight strokes on the same original face')
+    path.add_argument('--mixed-seam', dest='mode', action='store_const', const='mixed-seam',
+                      help='One four-click stroke with a straight segment beyond the seam')
     parser.add_argument('--reopen-from', type=Path,
                         help='Read a copy of an existing trusted fixture in a fresh process without repeating input')
     args = parser.parse_args()
@@ -38,7 +42,7 @@ def launch():
     if args.members:
         flags.extend(['--', '--' + args.mode if args.mode else '--members'])
     result = dict(passed=False, scriptSha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
-    if args.mode in {'parallel-bends', 'cross-bend'}:
+    if args.mode in {'parallel-bends', 'cross-bend', 'mixed-bends', 'mixed-seam'}:
         result['mode'] = args.mode
     if args.reopen_from:
         # Keep the original failed sample and its evidence intact. A read-only
@@ -102,8 +106,8 @@ from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Quaternion, Vector
 
 MODE = sys.argv[-1][2:] if sys.argv[-2:-1] == ['--'] else ''
-CROSS = MODE == 'cross-bend'
-MULTI = CROSS or MODE == 'parallel-bends'
+CROSS = MODE in {'cross-bend', 'mixed-seam'}
+MULTI = CROSS or MODE in {'parallel-bends', 'mixed-bends'}
 BEND = MULTI or MODE == 'bend'
 MEMBERS = BEND or sys.argv[-2:] == ['--', '--members']
 C = bpy.context
@@ -119,7 +123,13 @@ MAYA = 'AxisMeld_Maya_2026'
 KNIFE = 'MESH_OT_knife_tool'
 DOMAINS = ('POINT', 'EDGE', 'FACE')
 BEND_PATH = ((-3, -.47, 0), (-1.9, .24, 0), (-.5, -.47, 0))
-if CROSS:
+if MODE == 'mixed-bends':
+    PATHS = (((-3, -.78, 0), (-.5, -.78, 0)),
+             ((-3, -.12, 0), (-1.9, .27, 0), (-.5, -.12, 0)),
+             ((-3, .79, 0), (-.5, .79, 0)))
+elif MODE == 'mixed-seam':
+    PATHS = (((-3, -.47, 0), (-2.43, .19, 0), (-1.75, -.16, 0), (-.5, -.47, 0)),)
+elif CROSS:
     PATHS = (((-3, -.47, 0), (-2.43, .19, 0), (-1.75, -.16, 0), (-1.08, .37, 0), (-.5, -.47, 0)),)
 elif MULTI:
     PATHS = (BEND_PATH, ((-3, .68, 0), (-1.45, .87, 0), (-.5, .68, 0)))
@@ -302,15 +312,30 @@ def stroke_members(bm, count):
         panel_a, panel_b = [(a, e, f, d)], [(e, b, c, f)]
         seam = [SEAM]
         if count:
-            (p, i, m, j, q), = paths
+            if MODE == 'mixed-seam':
+                (p, i, m, q), = paths
+                panel_b = [(e, b, q, m), (m, q, c, f)]
+            else:
+                (p, i, m, j, q), = paths
+                panel_b = [(e, b, q, j, m), (m, j, q, c, f)]
             panel_a = [(a, e, m, i, p), (p, i, m, f, d)]
-            panel_b = [(e, b, q, j, m), (m, j, q, c, f)]
             seam = edges((e, m), (m, f))
             side = edges((a, p), (p, d))
             middle, = [v for v in bm.verts if key(v)[0] == m]
             assert len(middle.link_edges) == len(middle.link_faces) == 4
         plates = panel_a + panel_b
         extra = {'Seam ends': [(e,), (f,)], 'Seam': seam, 'Panel A': faces(panel_a), 'Panel B': faces(panel_b)}
+    elif MODE == 'mixed-bends':
+        # The first cut still uses the original straight-stroke checks.
+        assert count in (2, 3)
+        p, q = paths[0]
+        r, i, s = paths[1]
+        plates = [(a, b, q, p), (p, q, s, i, r), (r, i, s, c, d)]
+        side = edges((a, p), (p, r), (r, d))
+        if count == 3:
+            t, u = paths[2]
+            plates[2:] = [(r, i, s, u, t), (t, u, c, d)]
+            side = edges((a, p), (p, r), (r, t), (t, d))
     else:
         plates = [LEFT]
         if count:
@@ -336,12 +361,16 @@ def stroke_members(bm, count):
     }
 
 
+def multi_stage(count):
+    return MULTI and (MODE != 'mixed-bends' or count >= 2)
+
+
 def oracle(count):
     bm = mesh()
-    if MULTI:
+    if multi_stage(count):
         return stroke_members(bm, count)
     spans = sorted((key(e) for e in bm.edges if len(e.link_faces) == 2), key=lambda pair: pair[0][1])
-    if BEND and count:
+    if MODE == 'bend' and count:
         assert len(spans) == 2
         plates = bent_plates(bm)
     else:
@@ -548,12 +577,18 @@ def check(count, saved):
     print('GEOMETRY', count, size, [key(e) for e in bm.edges if len(e.link_faces) == 2], flush=True)
     if MULTI:
         record('geometry', dict(size=size, count=count, paths=PATHS[:count], **bend_evidence(bm)))
-        sizes = ((10, 11, 3), (15, 18, 5)) if CROSS else ((8, 8, 2), (11, 12, 3), (14, 16, 4))
+    if multi_stage(count):
+        sizes = {
+            'parallel-bends': ((8, 8, 2), (11, 12, 3), (14, 16, 4)),
+            'cross-bend': ((10, 11, 3), (15, 18, 5)),
+            'mixed-bends': ((8, 8, 2), (10, 11, 3), (13, 15, 4), (15, 18, 5)),
+            'mixed-seam': ((10, 11, 3), (14, 17, 5)),
+        }[MODE]
         assert size == sizes[count], (size, sizes[count])
         assert abs(sum(f.calc_area() for f in bm.faces) - 12.5) < 1e-4
         assert protected() == saved
         return
-    if BEND and count:
+    if MODE == 'bend' and count:
         record('geometry', dict(size=size, **bend_evidence(bm)))
         assert count == 1 and size == (11, 12, 3)
         assert sorted(len(f.verts) for f in bm.faces) == [4, 5, 5]

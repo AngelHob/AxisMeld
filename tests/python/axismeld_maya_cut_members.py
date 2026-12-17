@@ -30,7 +30,15 @@ STROKES = {
     'bend': ((P, BEND, Q),),
     'parallel-bends': ((P, BEND, Q), (R, J, S)),
     'cross-bend': ((P, CROSS_I, M, CROSS_J, Q),),
+    'mixed-bends': (((-3, -.78, 0), (-.5, -.78, 0)),
+                    ((-3, -.12, 0), (-1.9, .27, 0), (-.5, -.12, 0)),
+                    ((-3, .79, 0), (-.5, .79, 0))),
+    'mixed-seam': ((P, CROSS_I, M, Q),),
 }
+SEAM_MODES = ('cross-bend', 'mixed-seam')
+RECORDED_MODES = ('parallel-bends', 'mixed-bends', *SEAM_MODES)
+# Indices of edge hits, with zero or one interior point between each pair.
+EDGE_SLOTS = {2: (0, 1), 3: (0, 2), 4: (0, 2, 3), 5: (0, 2, 4)}
 GROUPS = {
     'LeftCorners': ('POINT', [(p,) for p in LEFT]),
     'LeftBoundary': ('EDGE', [(LEFT[3], LEFT[0])]),
@@ -54,25 +62,19 @@ CROSS_GROUPS = {
 
 
 def groups(mode):
-    return CROSS_GROUPS if mode == 'cross-bend' else GROUPS
+    return CROSS_GROUPS if mode in SEAM_MODES else GROUPS
 
 
 def expected_faces(mode, step):
-    if mode == 'cross-bend':
+    if mode in SEAM_MODES:
         if not step:
             return [PANEL_A, PANEL_B, RIGHT]
+        right = STROKES[mode][0][2:]  # M to Q, with or without an interior bend.
         return [(A, E, M, CROSS_I, P), (P, CROSS_I, M, F, D),
-                (E, B, Q, CROSS_J, M), (M, CROSS_J, Q, C, F), RIGHT]
-    if mode == 'straight':
-        levels = [-1.25, *HEIGHTS[:step], 1.25]
-        return [((-3, a, 0), (-.5, a, 0), (-.5, b, 0), (-3, b, 0))
-                for a, b in zip(levels, levels[1:])] + [RIGHT]
-    if not step:
-        return [LEFT, RIGHT]
-    lower = (A, B, Q, BEND, P)
-    if step == 1:
-        return [lower, (P, BEND, Q, C, D), RIGHT]
-    return [lower, (P, BEND, Q, S, J, R), (R, J, S, C, D), RIGHT]
+                (E, B, *reversed(right)), (*right, C, F), RIGHT]
+    # Each left-to-right path closes the preceding strip in reverse order.
+    paths = [(A, B), *STROKES[mode][:step], (D, C)]
+    return [(*lower, *reversed(upper)) for lower, upper in zip(paths, paths[1:])] + [RIGHT]
 
 
 def write(path, data):
@@ -126,7 +128,7 @@ def create(cmds, om, mode):
     parent = transform.create()
     transform.setName(OBJECT)
     fn = om.MFnMesh()
-    points = LEFT + ((E, F) if mode == 'cross-bend' else ()) + RIGHT
+    points = LEFT + ((E, F) if mode in SEAM_MODES else ()) + RIGHT
     faces = expected_faces(mode, 0)
     fn.create([om.MPoint(*p) for p in points], list(map(len, faces)),
               [points.index(p) for loop in faces for p in loop], parent=parent)
@@ -145,7 +147,7 @@ def create(cmds, om, mode):
 def targets(mesh, stroke):
     # Query fresh IDs and actual endpoint order for each cut, including the shortened upper spans.
     result = []
-    edge_points = stroke if len(stroke) == 2 else stroke[::2]
+    edge_points = [stroke[i] for i in EDGE_SLOTS[len(stroke)]]
     for x, height, _ in edge_points:
         hits = []
         for index, (i, j) in enumerate(mesh['edges']):
@@ -167,7 +169,7 @@ def capture(cmds, om, profile, step, mode):
     history = dict.fromkeys(cmds.listHistory(mesh['shape']) or [])
     data = dict(mesh=mesh, objectUUID=cmds.ls(OBJECT, uuid=True),
                 history=[[n, cmds.nodeType(n)] for n in history], sets={})
-    if mode in ('parallel-bends', 'cross-bend'):
+    if mode in RECORDED_MODES:
         data['mode'] = mode
     path = profile / f'step{step}.json'
     write(path, data)
@@ -249,27 +251,29 @@ def seed(cmds, om, profile, mode):
         mesh = topology(cmds, om)
         path = profile / f'cut{step}.json'
         invocation = dict(height=stroke[0][1])
-        if mode in ('parallel-bends', 'cross-bend'):
+        if mode in RECORDED_MODES:
             invocation.update(mode=mode, stroke=stroke)
         write(path, invocation)
         hits = targets(mesh, stroke)
         invocation['hits'] = hits
         write(path, invocation)
         pairs = [(hit['edge'], hit['fraction']) for hit in hits]
-        if mode == 'straight':
-            options = dict(ep=pairs)
-        else:
-            # Resolve each face between consecutive hits on the live mesh. One command
-            # per stroke, including the shared seam hit. The transform is identity.
-            points = [pairs[0]]
-            for i, interior in enumerate(stroke[1::2]):
-                face, = [j for j, loop in enumerate(mesh['faces'])
-                         if all(set(hit['vertices']).issubset(loop) for hit in hits[i:i+2])]
-                expected = expected_faces(mode, step - 1)[i if mode == 'cross-bend' else step - 1]
-                assert canonical(geometry(mesh)['FACE'][face]) == canonical(expected)
-                points.extend(((face, *interior), pairs[i + 1]))
-            invocation['insertpoint'] = points
-            options = dict(insertpoint=points)
+        # Resolve every span on the live mesh, including the straight half after M.
+        # A seam hit is inserted once even when it belongs to both panels.
+        slots = EDGE_SLOTS[len(stroke)]
+        points = [pairs[0]]
+        before = expected_faces(mode, step - 1)
+        for i, (left, right) in enumerate(zip(slots, slots[1:])):
+            face, = [j for j, loop in enumerate(mesh['faces'])
+                     if all(set(hit['vertices']).issubset(loop) for hit in hits[i:i+2])]
+            expected = before[i if mode in SEAM_MODES else step - 1]
+            assert canonical(geometry(mesh)['FACE'][face]) == canonical(expected)
+            if right - left == 2:
+                points.append((face, *stroke[left + 1]))
+            points.append(pairs[i + 1])
+        options = dict(ep=points) if len(points) == 2 else dict(insertpoint=points)
+        if mode != 'straight':
+            invocation.update(options)
         write(path, invocation)
         invocation['returned'] = cmds.polySplit(OBJECT, subdivision=1, constructionHistory=True, **options)
         write(path, invocation)
@@ -319,7 +323,7 @@ def launch():
     parser.add_argument('--output', type=Path, required=True)
     modes = parser.add_mutually_exclusive_group()
     parser.set_defaults(mode='straight')
-    for mode in ('bend', 'parallel-bends', 'cross-bend'):
+    for mode in ('bend', *RECORDED_MODES):
         modes.add_argument('--' + mode, dest='mode', action='store_const', const=mode)
     args = parser.parse_args()
     binary = args.mayapy.resolve(strict=True)
@@ -332,7 +336,7 @@ def launch():
     root.mkdir(parents=True, exist_ok=False)
     result = dict(passed=False, api=API, script=digest(script), stages={}, files={}, observations={})
     steps = range(1, len(STROKES[args.mode]) + 1)
-    if args.mode in ('parallel-bends', 'cross-bend'):
+    if args.mode in RECORDED_MODES:
         result.update(mode=args.mode, strokes=STROKES[args.mode])
     if args.mode == 'bend':
         result['bend'] = BEND

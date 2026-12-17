@@ -3,10 +3,12 @@
 """Run with AxisMeld --background --factory-startup --offline-mode --disable-autoexec
 --python-exit-code 1 --python axismeld_component_multi_bend_test.py.
 
+Append -- --mixed-only for just the mixed straight/bent cases.
 Construct the cuts with native edge interpolation and face splitting. Only the
 negative cases edit evidence. No scene object, view or external file is needed.
 """
 from copy import deepcopy
+import sys
 
 import bmesh
 import bpy
@@ -205,7 +207,99 @@ def ambiguous(bm):
     verify(bm, POINT, record, 'three-path-trade-reassigned-strip')
 
 
-for exercise in (parallel, seam, ambiguous):
+def straight(bm, corner, left, right):
+    face, = vertex(bm, corner).link_faces
+    assert left in face.verts and right in face.verts
+    line = bm.edges.new((left, right))
+    bmesh.utils.face_split_edgenet(face, [line])
+    bm.normal_update()
+    assert line.is_manifold and line.is_contiguous
+    assert all(f.normal.z > .999 for f in line.link_faces)
+
+
+def shared(bm, record, start, end, corner):
+    for seq in elements(bm).values():
+        seq.index_update()
+    face, = vertex(bm, corner).link_faces
+    part = {'POINT': [vertex(bm, start).index], 'EDGE': [edge(bm, start, end).index], 'FACE': [face.index]}
+    mixed = evidence.capture(bm, MIX, part, [(POINT, record)])
+    assert mixed['version'] == 2 and mixed['owner'] == POINT
+    return mixed
+
+
+def mixed_bends(bm):
+    # The four segments along AD include TWO edges between interpolated
+    # points. Both belong to the selected original edge, unlike PQ and TU.
+    k, t, u = (0, 1.5, 0), (-4, 2.5, 0), (4, 2.5, 0)
+    record = build(bm, [(A, B, C, D)], A)
+    mixed = shared(bm, record, A, D, A)
+    straight(bm, A, split(bm, A, D, .25), split(bm, B, C, .25))
+    cut(bm, D, split(bm, P, D, .5), k, split(bm, Q, C, .5))
+    sentinel(bm, A)
+    lower = [(A, B, Q, P), (P, Q, S, k, R)]
+    verify(bm, MIX, mixed, 'mixed-second', {'POINT': [(A,)], 'EDGE': [(A, P), (P, R), (R, D)],
+                                           'FACE': lower + [(R, k, S, C, D)]})
+    straight(bm, D, split(bm, R, D, .5), split(bm, S, C, .5))
+    assert len(bm.faces) == 10
+    expected = {'POINT': [(A,)], 'EDGE': [(A, P), (P, R), (R, t), (t, D)],
+                'FACE': lower + [(R, k, S, u, t), (t, u, C, D)]}
+    verify(bm, MIX, mixed, 'mixed-third', expected)
+    verify(bm, POINT, record, 'mixed-original', {'POINT': [(A,)]})
+    # The two ends still have valid interpolants in a valid inventory.
+    # Neither geometric alignment nor a valid boundary digest alone suffices.
+    for case, a, b in (('opposite-side', P, Q), ('reversed-runs', P, t)):
+        clone = bm.copy()
+        try:
+            trade(clone, a, b)
+            verify(clone, POINT, record, 'mixed-' + case)
+        finally:
+            clone.free()
+
+
+def mixed_seam(bm):
+    record = build(bm, [(A, E, F, D), (E, B, C, F)], E)
+    # Select the right parent alone. Neither child of that parent has a bend.
+    mixed = shared(bm, record, E, F, B)
+    m = split(bm, E, F, .5)
+    cut(bm, A, split(bm, A, D, .25), I, m)
+    straight(bm, B, m, split(bm, B, C, .25))
+    sentinel(bm, B)
+    assert len(bm.faces) == 10 and len(m.link_edges) == 4
+    expected = {'POINT': [(E,)], 'EDGE': [(E, M), (M, F)], 'FACE': [(E, B, Q, M), (M, Q, C, F)]}
+    verify(bm, MIX, mixed, 'mixed-seam-right', expected)
+    for case in ('rank', 'parent', 'edge', 'end', 'fork'):
+        clone = bm.copy()
+        try:
+            if case in ('rank', 'parent'):
+                name = extrusion.layer_name(POINT) if case == 'rank' else tracking.layer_names(MIX, 'FACE')[1]
+                layer = clone.faces.layers.int[name]
+                x, = vertex(clone, A).link_faces
+                y, = vertex(clone, B).link_faces
+                assert x[layer] != y[layer]
+                x[layer], y[layer] = y[layer], x[layer]
+            elif case == 'edge':
+                layer = clone.edges.layers.int[tracking.layer_names(MIX, 'EDGE')[1]]
+                x, y = edge(clone, E, M), edge(clone, M, Q)
+                assert x[layer] and not y[layer]
+                x[layer], y[layer] = y[layer], x[layer]
+            elif case == 'end':
+                trade(clone, M, Q)
+            else:
+                # A second straight stroke leaves the SAME side of the seam.
+                # Counts and signatures still admit a disk, but M is now a fork.
+                straight(clone, C, vertex(clone, M), split(clone, Q, C, .5))
+                assert len(clone.faces) == 11 and len(vertex(clone, M).link_edges) == 5
+            token, data = (MIX, mixed) if case in ('edge', 'parent') else (POINT, record)
+            verify(clone, token, data, 'mixed-seam-' + case)
+        finally:
+            clone.free()
+
+
+args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+if args not in ([], ['--mixed-only']):
+    raise SystemExit('Expected -- --mixed-only or no script arguments')
+exercises = () if args else (parallel, seam, ambiguous)
+for exercise in (*exercises, mixed_bends, mixed_seam):
     mesh = bmesh.new()
     try:
         exercise(mesh)

@@ -31,7 +31,7 @@ def _identities(bm, points, salt, total, cuts):
             ids[v] = identity
             continue
         ids[v] = tracking._LIMIT
-    _require(0 not in seen and len(ends) >= 2 and len(interior) >= cuts)
+    _require(0 not in seen and len(ends) >= 2 and interior)
     return ids, ends, frozenset(interior)
 
 
@@ -57,6 +57,45 @@ def _islands(ids):
     return digest.hexdigest()
 
 
+def _straight(chains, ends, cuts):
+    # A point inserted on an original edge has exactly two surviving segments.
+    # A boundary forces both. At an internal seam, a proved chain forces its
+    # continuation to the opposite side. Never choose by angle or by proximity.
+    known = {edge for chain in chains.values() for edge in chain}
+    pending = list(ends)
+    while pending:
+        end = pending.pop()
+        _require(len(end.link_edges) in {3, 4})
+        links = set(end.link_edges)
+        taken = links & known
+        if len(taken) == len(links) - 2:
+            continue
+        _require(len(taken) < len(links) - 2)
+        if len(links) == 3:
+            # On a closed mesh the two uncut neighbors can also prove the
+            # direction. A run between two interpolants need not be a cut.
+            candidates = {e for e in links if e.is_manifold and e.other_vert(end) in ends}
+            if len(candidates) > 1:
+                continue
+        elif taken:
+            side, = taken
+            children = frozenset(side.link_faces)
+            candidates = {e for e in links if children.isdisjoint(e.link_faces)}
+        else:
+            continue
+        _require(len(candidates) == 1 and len(chains) < cuts)
+        edge, = candidates
+        other = edge.other_vert(end)
+        pair = frozenset(edge.link_faces)
+        _require(other in ends and edge.is_manifold and edge.is_contiguous and len(pair) == 2)
+        _require(pair not in chains)
+        chains[pair].add(edge)
+        known.add(edge)
+        pending.append(other)
+    # Unresolved loops and branches have no unique proof.
+    _require(len(chains) == cuts)
+
+
 def _paths(ends, interior, cuts):
     # All edges along one interior chain separate exactly the same two children.
     # Group by actual incident faces, never by positions, labels or BMesh indices.
@@ -66,14 +105,16 @@ def _paths(ends, interior, cuts):
         children = frozenset(vertex.link_faces)
         _require(len(children) == 2)
         chains[children].update(vertex.link_edges)
-    _require(len(chains) == cuts)
+    _require(0 < len(chains) <= cuts)
+    if len(chains) < cuts:
+        _straight(chains, ends, cuts)
     incident = defaultdict(set)
     neighbors = defaultdict(set)
     edges = set()
     for children, chain in chains.items():
         path = tracking._walk(chain, closed=False)
         _require(path[0] in ends and path[-1] in ends and all(v in interior for v in path[1:-1]))
-        _require(len(path) >= 3 and edges.isdisjoint(chain))
+        _require(len(path) >= 2 and edges.isdisjoint(chain))
         for edge in chain:
             _require(edge.is_manifold and edge.is_contiguous and set(edge.link_faces) == children)
         edges.update(chain)
