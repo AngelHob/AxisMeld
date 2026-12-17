@@ -20,6 +20,13 @@ GROUPS = {
     'Island EDGE': ('RightEdge', 'EDGE'),
     'Island FACE': ('RightFace', 'FACE'),
 }
+SEAM_GROUPS = {
+    'Seam ends': ('SeamEnds', 'POINT'),
+    'Seam': ('Seam', 'EDGE'),
+    'Panel A': ('PanelA', 'FACE'),
+    'Panel B': ('PanelB', 'FACE'),
+}
+MODES = ('parallel-bends', 'cross-bend')
 
 
 def require(condition, message):
@@ -53,7 +60,7 @@ def distinct(values):
     return set(result)
 
 
-def maya_state(data):
+def maya_geometry(data):
     mesh = data['mesh']
     points = list(map(point, mesh['points']))
     distinct(points)
@@ -64,9 +71,15 @@ def maya_state(data):
     require(len(mesh['signedAreas']) == len(shapes['FACE']) and
             all(a > 0 and abs(a - signed(f)) < 1e-6 for f, a in zip(shapes['FACE'], mesh['signedAreas'])) and
             abs(sum(mesh['signedAreas']) - 12.5) < 1e-4, 'Maya winding or area')
-    require(set(data['sets']) == {name for name, _ in GROUPS.values()}, 'incomplete Maya sets')
+    require({edge for loop in shapes['FACE'] for edge in boundary(loop)} == set(shapes['EDGE']),
+            'Maya boundary')
+    return points, shapes
+
+
+def maya_members(data, shapes, catalog):
+    require(set(data['sets']) == {name for name, _ in catalog.values()}, 'incomplete Maya sets')
     members = {}
-    for label, (name, domain) in GROUPS.items():
+    for label, (name, domain) in catalog.items():
         row = data['sets'][name]
         require(row['exists'] and row['type'] == 'objectSet' and row['text'] == 'gCharacterSet', name)
         require({d for d, parts in row['geometry'].items() if parts} == {domain}, name + ' domain')
@@ -80,7 +93,7 @@ def maya_state(data):
         if domain == 'FACE':
             require(abs(sum(map(signed, actual)) - row['faceArea']) < 1e-6, name + ' area')
         members[label] = actual
-    return points, shapes, members
+    return members
 
 
 def closure(domain, members, shapes):
@@ -138,20 +151,21 @@ def pair_geometry(frame, points, shapes):
                          maxArea=max(measured), totalArea=sum(measured))
 
 
-def compare_stage(records, reference, count, invoke, tokens):
+def compare_stage(records, reference, count, invoke, tokens, catalog):
     frame, = [r for r in records if 'geometry' in r]
     require(frame['count'] == count, 'unexpected stroke count')
-    points, shapes, members = maya_state(reference)
+    points, shapes = maya_geometry(reference)
     element, result = pair_geometry(frame, points, shapes)
+    members = maya_members(reference, shapes, catalog)
     resolved = [r for r in records if 'token' in r]
     actions = [r for r in records if 'status' in r]
-    require(Counter(r['name'] for r in resolved) == Counter(GROUPS.keys()), 'missing or duplicate group')
-    require(Counter(r['name'] for r in actions) == (Counter(GROUPS.keys()) if invoke else Counter()),
+    require(Counter(r['name'] for r in resolved) == Counter(catalog.keys()), 'missing or duplicate group')
+    require(Counter(r['name'] for r in actions) == (Counter(catalog.keys()) if invoke else Counter()),
             'missing or extra selection actions')
     result['groups'] = groups = {}
     for row in resolved:
         name = row['name']
-        maya_name, domain = GROUPS[name]
+        maya_name, domain = catalog[name]
         require(row['domain'] == domain and row['token'] and tokens.setdefault(name, row['token']) == row['token'],
                 'changed domain or token ' + name)
         actual = row.get('resolved', {})
@@ -162,10 +176,10 @@ def compare_stage(records, reference, count, invoke, tokens):
                             missing=sorted(members[name] - parts), extra=sorted(parts - members[name]))
         if not ok:
             groups[name]['reason'] = row.get('rejected', row.get('outcome', 'wrong members'))
-    require(len(set(tokens.values())) == len(GROUPS), 'ambiguous group token')
+    require(len(set(tokens.values())) == len(catalog), 'ambiguous group token')
     for action in actions:
         name = action['name']
-        domain = GROUPS[name][1]
+        domain = catalog[name][1]
         wanted = closure(domain, members[name], shapes)
         selected = action['selection']
         actual = selected['selected']
@@ -182,7 +196,7 @@ def compare_stage(records, reference, count, invoke, tokens):
     return result
 
 
-def compare(maya, knife, report):
+def compare(maya, knife, report, requested=None):
     def load(root, filename, lines=False):
         data = (root / filename).read_bytes()
         report['hashes'][('maya/' if root == maya else 'knife/') + filename] = sha256(data).hexdigest()
@@ -193,14 +207,30 @@ def compare(maya, knife, report):
     require(set(m['stages']) == {'seed', 'ma', 'mb'} and all(
         s['returncode'] == s['foreground'] == 0 and s['samples'] > 0 for s in m['stages'].values()), 'Maya stages')
     require(k['returncode'] == k['foreground'] == k['reopenCode'] == 0 and k['samples'] > 0, 'Knife stages')
-    n = 1 if 'bend' in m else 2
-    report.update(mode='bend' if n == 1 else 'straight', knifePassed=k['passed'], differences=k['differences'])
+    mode = m.get('mode', 'bend' if 'bend' in m else 'straight')
+    report.update(mode=mode, knifePassed=k['passed'], differences=k['differences'])
+    require(mode in (*MODES, 'bend', 'straight') and requested in (None, mode), 'unexpected Maya mode')
+    require(k.get('mode') == m.get('mode'), 'Knife mode differs from Maya')
+    n = 1 if mode in ('bend', 'cross-bend') else 2
+    catalog = {**GROUPS, **SEAM_GROUPS} if mode == 'cross-bend' else GROUPS
+    if mode in MODES:
+        require(len(m['strokes']) == n and 'bend' not in m, 'Maya stroke count')
+        for i, stroke in enumerate(m['strokes'], 1):
+            command = load(maya, f'seed/cut{i}.json')
+            require(command['mode'] == mode and command['stroke'] == stroke and
+                    len(stroke) == (5 if mode == 'cross-bend' else 3) and
+                    command['insertpoint'][::2] == [[hit['edge'], hit['fraction']] for hit in command['hits']] and
+                    [hit['requested'] for hit in command['hits']] == stroke[::2] and
+                    [entry[1:] for entry in command['insertpoint'][1::2]] == stroke[1::2],
+                    'unexpected polySplit input')
     require(set(m['files']) == {f'step{i}.{ext}' for i in range(1, n+1) for ext in ('ma', 'mb')}, 'Maya files')
     for name, digest in m['files'].items():
         require(sha256((maya / name).read_bytes()).hexdigest() == digest, 'changed ' + name)
     report['hashes']['knife/knife.blend'] = sha256((knife / 'knife.blend').read_bytes()).hexdigest()
     window = load(knife, 'members.jsonl', True)
     reopen = load(knife, 'reopen/members.jsonl', True)
+    if mode in MODES:
+        require(all(r.get('mode') == mode for r in window + reopen), 'mixed Knife modes')
     require(k['differences'] == load(knife, 'differences.json') + load(knife, 'reopen/differences.json'),
             'inconsistent Knife status')
     stages = [('before', 0), ('ready', 0)] + [(f'cut-{i}', i) for i in range(1, n+1)]
@@ -215,12 +245,20 @@ def compare(maya, knife, report):
         references = {}
         for source in sources:
             reference = load(maya, f'{source}/step{count}.json')
-            compared = compare_stage(rows, reference, count, stage in ('before', f'redo-{n}', 'reopen'), tokens)
-            references[source] = compared
+            if mode in MODES:
+                require(reference.get('mode') == mode, 'mixed Maya modes')
+                require(sum(kind == 'polySplit' for _, kind in reference['history']) == count,
+                        'unexpected polySplit history')
+            try:
+                invoke = stage in ('before', f'redo-{n}', 'reopen')
+                references[source] = compare_stage(rows, reference, count, invoke, tokens, catalog)
+            except (ValueError, TypeError, IndexError, KeyError) as exc:
+                # A topology mismatch rules out member comparison here. Keep other checkpoints.
+                references[source] = dict(passed=False, error=str(exc))
         report['stages'][stage] = references
     results = [entry for entries in report['stages'].values() for entry in entries.values()]
     for key in ('maxPositionError', 'maxAreaError', 'maxArea'):
-        report[key] = max(r[key] for r in results)
+        report[key] = max((r[key] for r in results if key in r), default=None)
     report['passed'] = k['passed'] is True and not k['differences'] and all(r['passed'] for r in results)
 
 
@@ -228,12 +266,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ('maya', 'knife', 'output'):
         parser.add_argument('--' + arg, type=Path, required=True)
+    modes = parser.add_mutually_exclusive_group()
+    for mode in MODES:
+        modes.add_argument('--' + mode, dest='mode', action='store_const', const=mode)
     args = parser.parse_args()
     report = dict(passed=False, limit=LIMIT, hashes={}, stages={})
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open('x', encoding='utf8') as stream:
         try:
-            compare(args.maya.resolve(strict=True), args.knife.resolve(strict=True), report)
+            compare(args.maya.resolve(strict=True), args.knife.resolve(strict=True), report, args.mode)
         except (OSError, ValueError, TypeError, IndexError, KeyError) as exc:
             report['error'] = str(exc)
         json.dump(report, stream, ensure_ascii=False, allow_nan=False, indent=2)

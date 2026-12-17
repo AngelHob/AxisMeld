@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Two straight Knife strokes or one bent stroke with Q, undo and redo, then reopen the saved sets offline."""
+"""Test straight or bent Knife strokes with Q, undo and redo, then reopen the saved sets offline."""
 import argparse
 import hashlib
 import json
@@ -19,11 +19,16 @@ def launch():
     parser.add_argument('--blender', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--members', action='store_true', help='Also test the cut island and persist per-set evidence')
-    parser.add_argument('--bend', action='store_true', help='Use one three-click stroke, including member checks')
+    path = parser.add_mutually_exclusive_group()
+    path.add_argument('--bend', dest='mode', action='store_const', const='bend', help='One three-click stroke')
+    path.add_argument('--parallel-bends', dest='mode', action='store_const', const='parallel-bends',
+                      help='Two bent strokes on the same original face')
+    path.add_argument('--cross-bend', dest='mode', action='store_const', const='cross-bend',
+                      help='One five-click stroke crossing the original seam')
     parser.add_argument('--reopen-from', type=Path,
                         help='Read a copy of an existing trusted fixture in a fresh process without repeating input')
     args = parser.parse_args()
-    args.members = args.members or args.bend
+    args.members = args.members or bool(args.mode)
     if sys.platform != 'win32':
         parser.error('Requires the Windows private desktop runner')
     exe = args.blender.resolve(strict=True)
@@ -31,8 +36,10 @@ def launch():
     root.mkdir(parents=True)
     flags = ['--offline-mode', '--disable-autoexec', '--python-exit-code', '1', '--python', str(Path(__file__).resolve())]
     if args.members:
-        flags.extend(['--', '--bend' if args.bend else '--members'])
+        flags.extend(['--', '--' + args.mode if args.mode else '--members'])
     result = dict(passed=False, scriptSha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
+    if args.mode in {'parallel-bends', 'cross-bend'}:
+        result['mode'] = args.mode
     if args.reopen_from:
         # Keep the original failed sample and its evidence intact. A read-only
         # verification is never reported as a new GUI run.
@@ -94,7 +101,10 @@ from axismeld import component_sets, menubar_runtime
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Quaternion, Vector
 
-BEND = sys.argv[-2:] == ['--', '--bend']
+MODE = sys.argv[-1][2:] if sys.argv[-2:-1] == ['--'] else ''
+CROSS = MODE == 'cross-bend'
+MULTI = CROSS or MODE == 'parallel-bends'
+BEND = MULTI or MODE == 'bend'
 MEMBERS = BEND or sys.argv[-2:] == ['--', '--members']
 C = bpy.context
 ROOT = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
@@ -109,8 +119,17 @@ MAYA = 'AxisMeld_Maya_2026'
 KNIFE = 'MESH_OT_knife_tool'
 DOMAINS = ('POINT', 'EDGE', 'FACE')
 BEND_PATH = ((-3, -.47, 0), (-1.9, .24, 0), (-.5, -.47, 0))
-HEIGHTS = (-.47,) if BEND else (-.47, .38)
-STROKES = len(HEIGHTS)
+if CROSS:
+    PATHS = (((-3, -.47, 0), (-2.43, .19, 0), (-1.75, -.16, 0), (-1.08, .37, 0), (-.5, -.47, 0)),)
+elif MULTI:
+    PATHS = (BEND_PATH, ((-3, .68, 0), (-1.45, .87, 0), (-.5, .68, 0)))
+elif BEND:
+    PATHS = (BEND_PATH,)
+else:
+    PATHS = tuple(((-3, y, 0), (-.5, y, 0)) for y in (-.47, .38))
+HEIGHTS = tuple(path[0][1] for path in PATHS)
+STROKES = len(PATHS)
+SEAM = ((-1.75, -1.25, 0), (-1.75, 1.25, 0))
 LEFT = ((-3, -1.25, 0), (-.5, -1.25, 0), (-.5, 1.25, 0), (-3, 1.25, 0))
 RIGHT = ((.5, -1.25, 0), (3, -1.25, 0), (3, 1.25, 0), (.5, 1.25, 0))
 
@@ -175,6 +194,8 @@ def recall(saved):
 # This optional oracle describes geometric descendants, not Maya behavior.
 # Coordinates identify expected answers in this synthetic asset only.
 CUT = {'Left corners': 'POINT', 'Left side': 'EDGE', 'Bottom': 'EDGE', 'Left plate': 'FACE'}
+if CROSS:
+    CUT.update({'Seam ends': 'POINT', 'Seam': 'EDGE', 'Panel A': 'FACE', 'Panel B': 'FACE'})
 SETS = {**{'Island ' + d: d for d in DOMAINS}, **CUT}
 ART = ('ArtistPoint', 'ArtistEdge', 'ArtistFace')
 MISMATCH = []
@@ -250,8 +271,75 @@ def bent_plates(bm):
     return [bottom, top]
 
 
+def stroke_members(bm, count):
+    # Match synthetic clicks once, then compare every oriented loop and its boundary.
+    # An internal seam point must be shared by both panels, never two coincident points.
+    a, b, c, d = LEFT
+    originals = LEFT + RIGHT + (SEAM if CROSS else ())
+    new = [v for v in bm.verts if key(v)[0] not in originals]
+    paths = []
+    for path in PATHS[:count]:
+        hits = []
+        for target in path:
+            hit, = [v for v in new if (v.co - Vector(target)).length < .025]
+            new.remove(hit)
+            hits.append(key(hit)[0])
+        paths.append(hits)
+    assert not new and all(abs(v.co.z) < 1e-5 for v in bm.verts)
+
+    def faces(loops):
+        return sorted(tuple(sorted(loop)) for loop in loops)
+
+    def edges(*pairs):
+        return sorted(tuple(sorted(pair)) for pair in pairs)
+
+    extra = {}
+    bottom = [LEFT[:2]]
+    side = [(a, d)]
+    if CROSS:
+        e, f = SEAM
+        bottom = edges((a, e), (e, b))
+        panel_a, panel_b = [(a, e, f, d)], [(e, b, c, f)]
+        seam = [SEAM]
+        if count:
+            (p, i, m, j, q), = paths
+            panel_a = [(a, e, m, i, p), (p, i, m, f, d)]
+            panel_b = [(e, b, q, j, m), (m, j, q, c, f)]
+            seam = edges((e, m), (m, f))
+            side = edges((a, p), (p, d))
+            middle, = [v for v in bm.verts if key(v)[0] == m]
+            assert len(middle.link_edges) == len(middle.link_faces) == 4
+        plates = panel_a + panel_b
+        extra = {'Seam ends': [(e,), (f,)], 'Seam': seam, 'Panel A': faces(panel_a), 'Panel B': faces(panel_b)}
+    else:
+        plates = [LEFT]
+        if count:
+            p, i, q = paths[0]
+            side = edges((a, p), (p, d))
+            plates = [(a, b, q, i, p), (p, i, q, c, d)]
+        if count == 2:
+            r, j, s = paths[1]
+            side = edges((a, p), (p, r), (r, d))
+            plates[1:] = [(p, i, q, s, j, r), (r, j, s, c, d)]
+
+    loops = [*plates, RIGHT]
+    expected = sorted(min(loop[k:] + loop[:k] for k in range(len(loop))) for loop in loops)
+    assert sorted(ring(f) for f in bm.faces) == expected
+    assert sorted(key(e) for e in bm.edges) == sorted({pair for loop in loops for pair in faces_and_edges(loop)})
+    assert sorted(key(v)[0] for v in bm.verts) == sorted({v for loop in loops for v in loop})
+    assert all(f.normal.z > .999 and f.calc_area() > 0 and
+               abs(f.calc_area() - signed_area(ring(f))) < 1e-4 for f in bm.faces)
+    return {
+        'Island POINT': [(RIGHT[0],)], 'Island EDGE': [RIGHT[:2]], 'Island FACE': faces([RIGHT]),
+        'Left corners': sorted((v,) for v in LEFT), 'Left side': side, 'Bottom': bottom,
+        'Left plate': faces(plates), **extra,
+    }
+
+
 def oracle(count):
     bm = mesh()
+    if MULTI:
+        return stroke_members(bm, count)
     spans = sorted((key(e) for e in bm.edges if len(e.link_faces) == 2), key=lambda pair: pair[0][1])
     if BEND and count:
         assert len(spans) == 2
@@ -287,6 +375,8 @@ def closure(domain, expected):
 
 
 def record(stage, entry):
+    if MULTI:
+        entry = dict(mode=MODE, **entry)
     with (ROOT / 'members.jsonl').open('a', encoding='utf8') as log:
         log.write(json.dumps(dict(stage=stage, **entry), ensure_ascii=False) + '\n')
 
@@ -309,6 +399,8 @@ def audit(stage, count, saved, *, invoke=False):
     for token, name, domain in rows:
         wanted = expected[name]
         item = dict(token=token, name=name, domain=domain, expected=wanted)
+        if MULTI:
+            item['expectedClosure'] = closure(domain, wanted)
         try:
             parts = component_sets.members(C, token)
             actual = {}
@@ -321,9 +413,19 @@ def audit(stage, count, saved, *, invoke=False):
         except ValueError as exc:
             item['rejected'] = str(exc)
             correct = False
+        except (KeyError, IndexError, RuntimeError) as exc:
+            if not MULTI:
+                raise
+            item['error'] = repr(exc)
+            correct = False
         assert cursor() == before and snapshot() == state and user_fields() == fields and protected() == saved
         if BEND:
             item['outcome'] = 'exact' if correct else ('rejected' if 'rejected' in item else 'wrong-members')
+        if MULTI:
+            if 'error' in item:
+                item['outcome'] = 'resolve-error'
+            elif 'rejected' in item:
+                item['outcome'] = 'safe-rejection'
         record(stage, dict(**item, correct=correct))
         if not correct:
             MISMATCH.append((stage, name, item.get('outcome', 'resolve')))
@@ -331,8 +433,15 @@ def audit(stage, count, saved, *, invoke=False):
         return
     for token, name, domain in rows:
         previous = cursor()
-        status = bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action='SELECT', token=token,
-                                                source=menubar_runtime.source_token(C))
+        error = None
+        try:
+            status = bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action='SELECT', token=token,
+                                                    source=menubar_runtime.source_token(C))
+        except RuntimeError as exc:
+            if not MULTI:
+                raise
+            error = str(exc)
+            status = {'ERROR'}
         after = cursor()
         wanted = closure(domain, expected[name])
         correct = (status == {'FINISHED'} and after['selected'] == wanted and
@@ -342,7 +451,10 @@ def audit(stage, count, saved, *, invoke=False):
         report = dict(name=name, status=sorted(status), selection=after, expectedClosure=wanted,
                       correct=bool(correct))
         if BEND:
-            if status == {'CANCELLED'}:
+            if error is not None:
+                report['error'] = error
+                outcome = 'operator-error' if previous == after else 'operator-error-changed-selection'
+            elif status == {'CANCELLED'}:
                 outcome = 'safe-rejection' if previous == after else 'rejection-changed-selection'
             elif after['selected'] != wanted:
                 outcome = 'wrong-selection'
@@ -394,7 +506,10 @@ def prepare():
     assert obj.type == 'MESH' and C.mode == 'OBJECT'
     obj.name = 'TwoPlates'
     obj.data.clear_geometry()
-    obj.data.from_pydata(LEFT + RIGHT, [], [(0, 1, 2, 3), (4, 5, 6, 7)])
+    if CROSS:
+        obj.data.from_pydata(LEFT + RIGHT + SEAM, [], [(0, 8, 9, 3), (8, 1, 2, 9), (4, 5, 6, 7)])
+    else:
+        obj.data.from_pydata(LEFT + RIGHT, [], [(0, 1, 2, 3), (4, 5, 6, 7)])
     obj.data.update()
     if MEMBERS:
         for offset, (domain, name) in enumerate(zip(DOMAINS, ART), 1):
@@ -431,6 +546,13 @@ def check(count, saved):
     bm = mesh()
     size = (len(bm.verts), len(bm.edges), len(bm.faces))
     print('GEOMETRY', count, size, [key(e) for e in bm.edges if len(e.link_faces) == 2], flush=True)
+    if MULTI:
+        record('geometry', dict(size=size, count=count, paths=PATHS[:count], **bend_evidence(bm)))
+        sizes = ((10, 11, 3), (15, 18, 5)) if CROSS else ((8, 8, 2), (11, 12, 3), (14, 16, 4))
+        assert size == sizes[count], (size, sizes[count])
+        assert abs(sum(f.calc_area() for f in bm.faces) - 12.5) < 1e-4
+        assert protected() == saved
+        return
     if BEND and count:
         record('geometry', dict(size=size, **bend_evidence(bm)))
         assert count == 1 and size == (11, 12, 3)
@@ -553,7 +675,7 @@ def suite():
         yield from move(-1.75, y)
         yield from tap('X', ctrl=True, shift=True)
         expect('knife')
-        points = BEND_PATH if BEND else ((-3, y, 0), (-.5, y, 0))
+        points = PATHS[index-1]
         for x, height, _ in points:
             yield from move(x, height)
             event('LEFTMOUSE')

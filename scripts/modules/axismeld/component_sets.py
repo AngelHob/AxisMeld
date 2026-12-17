@@ -246,12 +246,11 @@ def _resolve(bm, token, record, *, mesh=None):
             except tracking.TrackingError:
                 pass
         if str(exc) == 'IDENTITY':
-            # A Knife stroke with an interior turn adds two split points, a
-            # continuous chain of new interior vertices and one extra face.
+            # Each bent chain adds one face. Adjacent chains can share split points.
             shape = record.get('shape')
             added = len(bm.verts) - record.get('total', 0)
-            if (shape and added >= 3 and len(bm.faces) == shape[1] + 1 and
-                    len(bm.edges) == shape[0] + added + 1):
+            cuts = len(bm.faces) - shape[1] if shape else 0
+            if 1 <= cuts <= added - 2 and len(bm.edges) == shape[0] + added + cuts:
                 try:
                     return component_bend.resolve(bm, token, record)
                 except tracking.TrackingError:

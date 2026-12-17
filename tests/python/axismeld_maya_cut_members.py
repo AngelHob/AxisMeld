@@ -19,6 +19,18 @@ HEIGHTS = (-.47, .38)
 BEND = (-1.9, .24, 0)
 LEFT = ((-3, -1.25, 0), (-.5, -1.25, 0), (-.5, 1.25, 0), (-3, 1.25, 0))
 RIGHT = tuple((x + 3.5, y, z) for x, y, z in LEFT)
+A, B, C, D = LEFT
+E, F = (-1.75, -1.25, 0), (-1.75, 1.25, 0)
+P, Q = (-3, HEIGHTS[0], 0), (-.5, HEIGHTS[0], 0)
+R, J, S = (-3, .68, 0), (-1.45, .87, 0), (-.5, .68, 0)
+CROSS_I, M, CROSS_J = (-2.43, .19, 0), (-1.75, -.16, 0), (-1.08, .37, 0)
+PANEL_A, PANEL_B = (A, E, F, D), (E, B, C, F)
+STROKES = {
+    'straight': tuple(((-3, h, 0), (-.5, h, 0)) for h in HEIGHTS),
+    'bend': ((P, BEND, Q),),
+    'parallel-bends': ((P, BEND, Q), (R, J, S)),
+    'cross-bend': ((P, CROSS_I, M, CROSS_J, Q),),
+}
 GROUPS = {
     'LeftCorners': ('POINT', [(p,) for p in LEFT]),
     'LeftBoundary': ('EDGE', [(LEFT[3], LEFT[0])]),
@@ -28,6 +40,39 @@ GROUPS = {
     'RightEdge': ('EDGE', [RIGHT[:2]]),
     'RightFace': ('FACE', [RIGHT]),
 }
+
+
+CROSS_GROUPS = {
+    **GROUPS,
+    'BottomEdge': ('EDGE', [(A, E), (E, B)]),
+    'LeftFace': ('FACE', [PANEL_A, PANEL_B]),
+    'SeamEnds': ('POINT', [(E,), (F,)]),
+    'Seam': ('EDGE', [(E, F)]),
+    'PanelA': ('FACE', [PANEL_A]),
+    'PanelB': ('FACE', [PANEL_B]),
+}
+
+
+def groups(mode):
+    return CROSS_GROUPS if mode == 'cross-bend' else GROUPS
+
+
+def expected_faces(mode, step):
+    if mode == 'cross-bend':
+        if not step:
+            return [PANEL_A, PANEL_B, RIGHT]
+        return [(A, E, M, CROSS_I, P), (P, CROSS_I, M, F, D),
+                (E, B, Q, CROSS_J, M), (M, CROSS_J, Q, C, F), RIGHT]
+    if mode == 'straight':
+        levels = [-1.25, *HEIGHTS[:step], 1.25]
+        return [((-3, a, 0), (-.5, a, 0), (-.5, b, 0), (-3, b, 0))
+                for a, b in zip(levels, levels[1:])] + [RIGHT]
+    if not step:
+        return [LEFT, RIGHT]
+    lower = (A, B, Q, BEND, P)
+    if step == 1:
+        return [lower, (P, BEND, Q, C, D), RIGHT]
+    return [lower, (P, BEND, Q, S, J, R), (R, J, S, C, D), RIGHT]
 
 
 def write(path, data):
@@ -74,19 +119,22 @@ def geometry(mesh):
                 FACE=[[points[i] for i in loop] for loop in mesh['faces']])
 
 
-def create(cmds, om):
+def create(cmds, om, mode):
     cmds.file(new=True, force=True, executeScriptNodes=False)
     cmds.currentUnit(linear='cm')
     transform = om.MFnTransform()
     parent = transform.create()
     transform.setName(OBJECT)
     fn = om.MFnMesh()
-    fn.create([om.MPoint(*p) for p in LEFT + RIGHT], [4, 4], list(range(8)), parent=parent)
+    points = LEFT + ((E, F) if mode == 'cross-bend' else ()) + RIGHT
+    faces = expected_faces(mode, 0)
+    fn.create([om.MPoint(*p) for p in points], list(map(len, faces)),
+              [points.index(p) for loop in faces for p in loop], parent=parent)
     fn.setName(OBJECT + 'Shape')
     fn.updateSurface()
     cmds.sets(OBJECT, edit=True, forceElement='initialShadingGroup')
     actual = geometry(topology(cmds, om))
-    for name, (domain, parts) in GROUPS.items():
+    for name, (domain, parts) in groups(mode).items():
         code = next(key for key, value in CODES.items() if value == domain)
         lookup = [canonical(coords) for coords in actual[domain]]
         members = [f'{OBJECT}.{code}[{lookup.index(canonical(part))}]' for part in parts]
@@ -94,10 +142,11 @@ def create(cmds, om):
     cmds.select(clear=True)
 
 
-def targets(mesh, height):
+def targets(mesh, stroke):
     # Query fresh IDs and actual endpoint order for each cut, including the shortened upper spans.
     result = []
-    for x in (-3, -.5):
+    edge_points = stroke if len(stroke) == 2 else stroke[::2]
+    for x, height, _ in edge_points:
         hits = []
         for index, (i, j) in enumerate(mesh['edges']):
             a, b = mesh['points'][i], mesh['points'][j]
@@ -112,15 +161,17 @@ def targets(mesh, height):
     return result
 
 
-def capture(cmds, om, profile, step):
+def capture(cmds, om, profile, step, mode):
     mesh = topology(cmds, om)
     actual = geometry(mesh)
     history = dict.fromkeys(cmds.listHistory(mesh['shape']) or [])
     data = dict(mesh=mesh, objectUUID=cmds.ls(OBJECT, uuid=True),
                 history=[[n, cmds.nodeType(n)] for n in history], sets={})
+    if mode in ('parallel-bends', 'cross-bend'):
+        data['mode'] = mode
     path = profile / f'step{step}.json'
     write(path, data)
-    for name in GROUPS:
+    for name in groups(mode):
         cmds.select(clear=True)
         exists = cmds.objExists(name)
         row = dict(exists=exists, uuid=[], raw=[], selected=[], indices={d: [] for d in DOMAINS},
@@ -149,23 +200,21 @@ def capture(cmds, om, profile, step):
     return data
 
 
-def check(data, step, *, bend=False):
+def check(data, step, mode):
     mesh = data['mesh']
     actual = geometry(mesh)
-    if bend and step:
-        assert step == 1
-        start, end = (-3, HEIGHTS[0], 0), (-.5, HEIGHTS[0], 0)
-        faces = [RIGHT, (*LEFT[:2], end, BEND, start), (start, BEND, end, *LEFT[2:])]
-        # Count incident edges on the actual mesh, not the expected face loops.
-        neighbors = [edge[1 - i] for edge in actual['EDGE'] for i in range(2)
-                     if canonical([edge[i]]) == (BEND,)]
-        assert len(neighbors) == 2 and canonical(neighbors) == canonical([start, end]), neighbors
-        expected_area = sorted(map(area, faces))
-        assert all(abs(a - b) < 1e-5 for a, b in zip(sorted(mesh['signedAreas']), expected_area))
-    else:
-        levels = [-1.25, *HEIGHTS[:step], 1.25]
-        faces = [RIGHT] + [((-3, a, 0), (-.5, a, 0), (-.5, b, 0), (-3, b, 0))
-                           for a, b in zip(levels, levels[1:])]
+    faces = expected_faces(mode, step)
+    expected_area = sorted(map(area, faces))
+    assert all(abs(a - b) < 1e-5 for a, b in zip(sorted(mesh['signedAreas']), expected_area))
+    # Audit all points inside a stroke, including the four-valent seam junction.
+    for stroke in STROKES[mode][:step]:
+        for i in range(1, len(stroke) - 1):
+            wanted = [stroke[i - 1], stroke[i + 1]]
+            if stroke[i] == M:
+                wanted.extend((E, F))
+            neighbors = [canonical([edge[1 - j]]) for edge in actual['EDGE'] for j in range(2)
+                         if canonical([edge[j]]) == (stroke[i],)]
+            assert sorted(neighbors) == sorted((p,) for p in wanted), (step, stroke[i], neighbors)
     edge_use = Counter(canonical([a, b]) for f in faces for a, b in zip(f, f[1:] + f[:1]))
     points = {(p,) for f in faces for p in f}
     for domain, expected in zip(DOMAINS, (points, edge_use.keys(), faces)):
@@ -173,12 +222,13 @@ def check(data, step, *, bend=False):
     assert all(a > 0 for a in mesh['signedAreas']) and abs(mesh['area'] - 12.5) < 1e-4
     assert sum(kind == 'polySplit' for _, kind in data['history']) == step, data['history']
     assert len(data['objectUUID']) == 1
+    assert data['sets'].keys() == groups(mode).keys()
     for name, row in data['sets'].items():
         if row['exists']:
             assert row['type'] == 'objectSet' and row['text'] == 'gCharacterSet' and len(row['uuid']) == 1, row
         # Only the initial assignment and untouched island have a prescribed membership.
         if not step or name.startswith('Right'):
-            domain, parts = GROUPS[name]
+            domain, parts = groups(mode)[name]
             assert row['exists'] and len(row['selected']) == len(parts)
             assert sorted(map(canonical, row['geometry'][domain])) == sorted(map(canonical, parts)), name
 
@@ -192,31 +242,39 @@ def comparable(data):
         for name, row in data['sets'].items()})
 
 
-def seed(cmds, om, profile, bend):
-    create(cmds, om)
-    check(capture(cmds, om, profile, 0), 0)
-    for step, height in enumerate(HEIGHTS[:1] if bend else HEIGHTS, 1):
+def seed(cmds, om, profile, mode):
+    create(cmds, om, mode)
+    check(capture(cmds, om, profile, 0, mode), 0, mode)
+    for step, stroke in enumerate(STROKES[mode], 1):
         mesh = topology(cmds, om)
-        hits = targets(mesh, height)
-        invocation = dict(height=height, hits=hits)
         path = profile / f'cut{step}.json'
+        invocation = dict(height=stroke[0][1])
+        if mode in ('parallel-bends', 'cross-bend'):
+            invocation.update(mode=mode, stroke=stroke)
+        write(path, invocation)
+        hits = targets(mesh, stroke)
+        invocation['hits'] = hits
+        write(path, invocation)
         pairs = [(hit['edge'], hit['fraction']) for hit in hits]
-        if bend:
-            # polySplit.insertpoint takes (edge, fraction) or (face, local X, Y, Z).
-            # The fixture transform is identity. Resolve the shared face on the uncut mesh.
-            face, = [i for i, loop in enumerate(mesh['faces'])
-                     if all(set(hit['vertices']).issubset(loop) for hit in hits)]
-            assert canonical(geometry(mesh)['FACE'][face]) == canonical(LEFT)
-            points = [pairs[0], (face, *BEND), pairs[1]]
+        if mode == 'straight':
+            options = dict(ep=pairs)
+        else:
+            # Resolve each face between consecutive hits on the live mesh. One command
+            # per stroke, including the shared seam hit. The transform is identity.
+            points = [pairs[0]]
+            for i, interior in enumerate(stroke[1::2]):
+                face, = [j for j, loop in enumerate(mesh['faces'])
+                         if all(set(hit['vertices']).issubset(loop) for hit in hits[i:i+2])]
+                expected = expected_faces(mode, step - 1)[i if mode == 'cross-bend' else step - 1]
+                assert canonical(geometry(mesh)['FACE'][face]) == canonical(expected)
+                points.extend(((face, *interior), pairs[i + 1]))
             invocation['insertpoint'] = points
             options = dict(insertpoint=points)
-        else:
-            options = dict(ep=pairs)
         write(path, invocation)
         invocation['returned'] = cmds.polySplit(OBJECT, subdivision=1, constructionHistory=True, **options)
         write(path, invocation)
-        data = capture(cmds, om, profile, step)
-        check(data, step, bend=bend)
+        data = capture(cmds, om, profile, step, mode)
+        check(data, step, mode)
         for ext, kind in FORMATS.items():
             dest = profile.parent / f'step{step}.{ext}'
             assert not dest.exists()
@@ -224,7 +282,7 @@ def seed(cmds, om, profile, bend):
             cmds.file(save=True, type=kind, force=True)
 
 
-def probe(stage, bend):
+def probe(stage, mode):
     profile = Path(os.environ['MAYA_APP_DIR']).resolve(strict=True).parent
     assert stage in ('seed', *FORMATS) and stage == profile.name
     assert os.environ['AXISMELD_TEST_DESKTOP'].startswith('AxisMeldTest_')
@@ -241,13 +299,13 @@ def probe(stage, bend):
         write(profile / 'environment.json', dict(api=API, plugins=plugins))
         assert not any(plugins.values()), plugins
         if stage == 'seed':
-            seed(cmds, om, profile, bend)
+            seed(cmds, om, profile, mode)
         else:
-            for step in ((1,) if bend else (1, 2)):
+            for step in range(1, len(STROKES[mode]) + 1):
                 path = profile.parent / f'step{step}.{stage}'
                 cmds.file(path.as_posix(), open=True, force=True, prompt=False, executeScriptNodes=False)
-                data = capture(cmds, om, profile, step)
-                check(data, step, bend=bend)
+                data = capture(cmds, om, profile, step, mode)
+                check(data, step, mode)
                 assert comparable(data) == comparable(read(profile.parent / 'seed' / f'step{step}.json')), path
         print('MAYA_CUT_MEMBERS_PASS', stage, flush=True)
     finally:
@@ -259,7 +317,10 @@ def launch():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mayapy', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--bend', action='store_true', help='Use one cut with an interior point')
+    modes = parser.add_mutually_exclusive_group()
+    parser.set_defaults(mode='straight')
+    for mode in ('bend', 'parallel-bends', 'cross-bend'):
+        modes.add_argument('--' + mode, dest='mode', action='store_const', const=mode)
     args = parser.parse_args()
     binary = args.mayapy.resolve(strict=True)
     root = args.output.resolve()
@@ -270,8 +331,10 @@ def launch():
 
     root.mkdir(parents=True, exist_ok=False)
     result = dict(passed=False, api=API, script=digest(script), stages={}, files={}, observations={})
-    steps = (1,) if args.bend else (1, 2)
-    if args.bend:
+    steps = range(1, len(STROKES[args.mode]) + 1)
+    if args.mode in ('parallel-bends', 'cross-bend'):
+        result.update(mode=args.mode, strokes=STROKES[args.mode])
+    if args.mode == 'bend':
         result['bend'] = BEND
     for stage in ('seed', *FORMATS):
         profile = root / stage
@@ -294,8 +357,8 @@ def launch():
         write(result_path, result)
         try:
             command = [str(binary), '-B', str(script), '--probe', stage]
-            if args.bend:
-                command.append('--bend')
+            if args.mode != 'straight':
+                command.append('--' + args.mode)
             status = run_private(command, env, log, timeout=150)
         except Exception as exc:
             result['stages'][stage] = dict(error=str(exc))
@@ -323,7 +386,9 @@ def launch():
 if __name__ == '__main__':
     if not __debug__:
         raise RuntimeError('Assertions required')
-    if sys.argv[1:2] == ['--probe'] and len(sys.argv) >= 3 and sys.argv[3:] in ([], ['--bend']):
-        probe(sys.argv[2], bool(sys.argv[3:]))
+    if sys.argv[1:2] == ['--probe'] and len(sys.argv) >= 3:
+        flags = {'--' + mode: mode for mode in STROKES}
+        assert not sys.argv[3:] or (len(sys.argv) == 4 and sys.argv[3] in flags)
+        probe(sys.argv[2], flags[sys.argv[3]] if sys.argv[3:] else 'straight')
     else:
         launch()

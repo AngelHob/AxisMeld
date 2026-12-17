@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Read-only proof for a single bent Knife path between two original edges."""
+"""Read-only proof for non-branching Knife paths between verified original edges."""
+from collections import defaultdict
 from hashlib import sha256
 from struct import pack
 
@@ -13,7 +14,7 @@ def _require(ok):
         raise tracking.TrackingError('BEND')
 
 
-def _identities(bm, points, salt, total):
+def _identities(bm, points, salt, total, cuts):
     ids, ends, interior = {}, set(), set()
     seen = bytearray(total)
     for v in bm.verts:
@@ -22,7 +23,7 @@ def _identities(bm, points, salt, total):
             interior.add(v)
         elif (code := tracking._decode(vector)) is None:
             ends.add(v)
-            _require(len(ends) <= 2)
+            _require(len(ends) <= 2 * cuts)
         else:
             identity = code ^ salt
             _require(identity < total and not seen[identity])
@@ -30,7 +31,7 @@ def _identities(bm, points, salt, total):
             ids[v] = identity
             continue
         ids[v] = tracking._LIMIT
-    _require(0 not in seen and len(ends) == 2 and interior)
+    _require(0 not in seen and len(ends) >= 2 and len(interior) >= cuts)
     return ids, ends, frozenset(interior)
 
 
@@ -56,53 +57,104 @@ def _islands(ids):
     return digest.hexdigest()
 
 
-def _path(ends, interior):
-    chain = set()
-    for v in interior:
-        _require(len(v.link_edges) == 2 and len(v.link_faces) == 2)
-        chain.update(v.link_edges)
-    path = tracking._walk(chain, closed=False)
-    _require({path[0], path[-1]} == ends and set(path[1:-1]) == interior)
-    faces = set(path[1].link_faces)
-    _require(len(faces) == 2)
-    for edge in chain:
-        _require(edge.is_manifold and edge.is_contiguous and set(edge.link_faces) == faces)
-    # Exactly two simple disks sharing only the single path. All remaining
-    # edges must form one cycle, including both cut points.
-    a, b = faces
-    _require(set(a.verts) & set(b.verts) == set(path))
-    _require(set(a.edges) & set(b.edges) == chain)
-    boundary = [e for face in faces for e in face.edges if e not in chain]
-    ring = tracking._walk(boundary, closed=True)
-    _require(ends <= set(ring) and not interior.intersection(ring))
-    return chain, faces, ring
+def _paths(ends, interior, cuts):
+    # All edges along one interior chain separate exactly the same two children.
+    # Group by actual incident faces, never by positions, labels or BMesh indices.
+    chains = defaultdict(set)
+    for vertex in interior:
+        _require(len(vertex.link_edges) == len(vertex.link_faces) == 2)
+        children = frozenset(vertex.link_faces)
+        _require(len(children) == 2)
+        chains[children].update(vertex.link_edges)
+    _require(len(chains) == cuts)
+    incident = defaultdict(set)
+    neighbors = defaultdict(set)
+    edges = set()
+    for children, chain in chains.items():
+        path = tracking._walk(chain, closed=False)
+        _require(path[0] in ends and path[-1] in ends and all(v in interior for v in path[1:-1]))
+        _require(len(path) >= 3 and edges.isdisjoint(chain))
+        for edge in chain:
+            _require(edge.is_manifold and edge.is_contiguous and set(edge.link_faces) == children)
+        edges.update(chain)
+        a, b = children
+        neighbors[a].add(b)
+        neighbors[b].add(a)
+        for end in (path[0], path[-1]):
+            _require(incident[end].isdisjoint(children))
+            incident[end].update(children)
+    _require(incident.keys() == ends)
+    return edges, incident, neighbors
 
 
-def _split_edges(ends, chain, faces, ids, points):
-    splits, neighbors = {}, set()
-    for end in ends:
-        sides = [e for e in end.link_edges if e not in chain]
-        _require(len(end.link_edges) == 3 and len(sides) == 2)
-        a, b = (e.other_vert(end) for e in sides)
-        _require(ids[a] < tracking._LIMIT and ids[b] < tracking._LIMIT and a != b)
-        tracking._corners([a, end, b], points, closed=False)
-        pair = tuple(sorted((ids[a], ids[b])))
+def _families(neighbors):
+    # A bend divides a disk into two. Repeated cuts on that face yield a tree
+    # of child faces. The two paths meeting at a seam belong to separate trees.
+    unseen = set(neighbors)
+    families = []
+    parent = {}
+    while unseen:
+        pending, children = [unseen.pop()], []
+        links = 0
+        while pending:
+            face = pending.pop()
+            children.append(face)
+            parent[face] = len(families)
+            links += len(neighbors[face])
+            for other in neighbors[face]:
+                if other in unseen:
+                    unseen.remove(other)
+                    pending.append(other)
+        _require(links == 2 * (len(children) - 1))
+        families.append(children)
+    return families, parent
+
+
+def _split_edges(incident, chain, parent, ids, points):
+    # Removing the interior chains must leave every interpolated endpoint on
+    # one simple ordered run between original vertices, even after two cuts.
+    sides = {}
+    for end, children in incident.items():
+        pair = [e for e in end.link_edges if e not in chain]
+        _require(len(pair) == 2 and len(children) in {2, 4})
+        left, right = (set(e.link_faces) for e in pair)
+        _require(left ^ right == children and len(left & right) <= 1)
+        _require(all(e.is_boundary or (e.is_manifold and e.is_contiguous) for e in pair))
+        sides[end] = pair
+
+    splits, shared = {}, set()
+    while sides:
+        _, pair = sides.popitem()
+        pending, run = list(pair), set()
+        while pending:
+            edge = pending.pop()
+            if edge in run:
+                continue
+            run.add(edge)
+            for end in edge.verts:
+                pending.extend(sides.pop(end, ()))
+        path = tracking._walk(run, closed=False)
+        a, b = ids[path[0]], ids[path[-1]]
+        _require(a < tracking._LIMIT and b < tracking._LIMIT and a != b)
+        tracking._corners(path, points, closed=False)
+        pair = (min(a, b), max(a, b))
         _require(pair not in splits)
-        splits[pair] = sides
-        # An optional neighbor on the other side must retain both sub-edges.
-        left, right = (set(e.link_faces) for e in sides)
-        neighbor = left & right
-        _require(left ^ right == faces and len(neighbor) <= 1)
-        # Two faces sharing L-V-R admit a second reconstruction: cut LV and VR
-        # at A and B with bend I, then swap the point evidence of V and I.
-        # A-V-B can now replace A-I-B while preserving the original graph.
-        _require(neighbors.isdisjoint(neighbor))
-        neighbors.update(neighbor)
-        _require(all(e.is_boundary or (e.is_manifold and e.is_contiguous) for e in sides))
+        splits[pair] = run
+        owners = None
+        for edge in run:
+            faces = frozenset(parent.get(f, f) for f in edge.link_faces)
+            _require(len(faces) == len(edge.link_faces) and (owners is None or owners == faces))
+            owners = faces
+        if len(owners) == 2:
+            # If two original faces shared both sides of a corner, the original
+            # vertex and a new bend can trade identities undetectably. Checking
+            # child adjacency alone misses that swap after cutting both faces.
+            _require(owners not in shared)
+            shared.add(owners)
     return splits
 
 
-def _restore(bm, record, ids, ends, faces, ring, splits, owner):
+def _restore(bm, record, ids, interior, chain, families, parent, splits, owner, points):
     edges = list(splits)
     for edge in bm.edges:
         a, b = (ids[v] for v in edge.verts)
@@ -110,17 +162,27 @@ def _restore(bm, record, ids, ends, faces, ring, splits, owner):
             edges.append((a, b) if a < b else (b, a))
     _require(len(edges) == len(set(edges)) == record['shape'][0])
 
-    def original(vertices):
-        values = [ids[v] for v in vertices if v not in ends]
-        _require(len(values) >= 3 and len(set(values)) == len(values) and
-                 tracking._LIMIT not in values)
-        return extrusion._ring(values)
-
-    merged = original(ring)
-    restored = {merged: faces}
+    restored = {}
+    salt = int(owner[:6], 16)
+    for children in families:
+        # Check every boundary, including faces that are not in the requested set.
+        # No detours into another family and no hidden internal boundary runs.
+        boundary = set()
+        for face in children:
+            for edge in face.edges:
+                if edge not in chain:
+                    _require(edge not in boundary)
+                    boundary.add(edge)
+        values = [code ^ salt for code in tracking._patch(children, points, interior=interior)]
+        _require(len(set(values)) == len(values))
+        key = extrusion._ring(values)
+        _require(key not in restored)
+        restored[key] = children
     for face in bm.faces:
-        if face not in faces:
-            key = original(face.verts)
+        if face not in parent:
+            values = [ids[v] for v in face.verts if ids[v] < tracking._LIMIT]
+            _require(len(values) >= 3 and len(set(values)) == len(values))
+            key = extrusion._ring(values)
             _require(key not in restored)
             restored[key] = (face,)
     _require(len(restored) == record['shape'][1])
@@ -133,7 +195,7 @@ def _restore(bm, record, ids, ends, faces, ring, splits, owner):
             _require(all(face[marker] == rank for face in restored[key]))
 
 
-def _parents(bm, token, record, chain, faces, splits):
+def _parents(bm, token, record, chain, families, splits):
     for domain in record.get('parts', (record['domain'],)):
         if domain == 'POINT':
             continue
@@ -141,27 +203,28 @@ def _parents(bm, token, record, chain, faces, splits):
         _require(layer is not None)
         if domain == 'EDGE':
             _require(all(edge[layer] == 0 for edge in chain))
-            _require(all(a[layer] == b[layer] for a, b in splits.values()))
+            _require(all(len({edge[layer] for edge in run}) == 1 for run in splits.values()))
         else:
-            a, b = faces
-            _require(a[layer] == b[layer])
+            _require(all(len({face[layer] for face in family}) == 1 for family in families))
 
 
 def resolve(bm, token, record):
-    """Only a proved chain may bypass the zero-vector check inside its parent patch."""
+    """Only proved chains may bypass the zero-vector check inside their parent patch."""
     evidence.validate(token, record)
     _require(all(key in record for key in ('shape', 'topology', 'islands')))
     total = record['total']
     delta = len(bm.verts) - total
     edges, faces, closed = record['shape']
-    _require(delta >= 3 and len(bm.edges) == edges + delta + 1 and len(bm.faces) == faces + 1)
+    cuts = len(bm.faces) - faces
+    _require(1 <= cuts <= delta - 2 and len(bm.edges) == edges + delta + cuts)
     _require(extrusion._bounded(bm) and all(e.is_manifold for e in bm.edges) == closed)
     owner = record.get('owner', token)
     points = bm.verts.layers.float_vector.get(tracking.layer_names(owner, 'POINT')[0])
     _require(points is not None)
-    ids, ends, interior = _identities(bm, points, int(owner[:6], 16), total)
-    chain, children, ring = _path(ends, interior)
-    splits = _split_edges(ends, chain, children, ids, points)
-    _restore(bm, record, ids, ends, children, ring, splits, owner)
-    _parents(bm, token, record, chain, children, splits)
+    ids, ends, interior = _identities(bm, points, int(owner[:6], 16), total, cuts)
+    chain, incident, neighbors = _paths(ends, interior, cuts)
+    families, parent = _families(neighbors)
+    splits = _split_edges(incident, chain, parent, ids, points)
+    _restore(bm, record, ids, interior, chain, families, parent, splits, owner, points)
+    _parents(bm, token, record, chain, families, splits)
     return local._members(bm, token, record, list(ids.values()), points, interior=interior)
