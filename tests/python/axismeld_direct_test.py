@@ -71,6 +71,28 @@ class NativeTransfer(unittest.TestCase):
             for name in names:
                 self.assertFalse(refs.collect('MAYA', [(name, True, {})])['verified'])
 
+    def test_scene_xrefs_are_read_only(self):
+        source = self.source.with_suffix('.max')
+        # No external file or Max session should be needed for this refusal.
+        node = dict(self.node, id='max-xref:1:2', changes=['name'])
+        data = dict(self.scene, nodes=[node])
+        with self.assertRaisesRegex(ValueError, 'XRef Scene'):
+            direct.validate_max_sets(data, patch=True)
+        with patch.object(direct, '_job', side_effect=AssertionError) as job:
+            with self.assertRaisesRegex(ValueError, 'XRef Scene'):
+                direct.write(self.output.with_suffix('.max'), data, source=source, sha=self.sha)
+            membership = dict(name='Wrong', id='', members=[dict(domain='OBJECT', id=node['id'], items=[])])
+            with self.assertRaisesRegex(ValueError, 'XRef Scene'):
+                direct.validate_max_sets(dict(nodes=[], quickSetsVersion=1, quickSets=[membership]), patch=True)
+            job.assert_not_called()
+        with self.assertRaises(ValueError):
+            direct.validate_max_sets(data, reading=True)
+        stamp = dict(version=1, host='MAX', count=2, loaded=1, verified=True, digest='7' * 64)
+        direct.validate_max_sets(dict(data, referenceStamp=stamp), reading=True)
+        with self.assertRaises(ValueError):
+            direct.validate_max_sets(dict(data, referenceStamp=stamp, nodes=[dict(node, id='max-xref:1')]),
+                                     reading=True)
+
     def test_reference_transfer(self):
         stamp = dict(version=1, host='MAYA', count=2, loaded=1, verified=True, digest='a' * 64)
         data = dict(self.scene, referenceStamp=stamp)

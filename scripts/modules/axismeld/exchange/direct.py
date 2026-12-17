@@ -108,6 +108,14 @@ def max_set_id(value):
     return isinstance(value, str) and re.fullmatch(r'max-set:[0-9a-f]{64}', value) is not None
 
 
+_XREF_READ_ONLY = ('XRef Scene previews are read-only. Edit the library or export a new scene / '
+                   'XRef Scene 预览只读，请编辑原库或新建导出')
+
+
+def _preview_id(uid):
+    return isinstance(uid, str) and uid.startswith('max-xref:')
+
+
 def validate_max_sets(data, *, reading=False, patch=False):
     """Check the object-only wire format before any host write or Blender data creation."""
     def require(ok):
@@ -115,6 +123,17 @@ def validate_max_sets(data, *, reading=False, patch=False):
             raise ValueError('Invalid 3ds Max named object set / 3ds Max 命名物体集数据无效')
 
     require(not {'isolateSets', 'isolateSetsVersion', 'quickSetMeshes'}.intersection(data))
+    for node in data.get('nodes', ()):
+        uid = node['id']
+        if _preview_id(uid):
+            if not reading:
+                raise ValueError(_XREF_READ_ONLY)
+            stamp = native_references.validate(data.get('referenceStamp'), 'MAX')
+            match = re.fullmatch(r'max-xref:([1-9][0-9]{0,9}):[1-9][0-9]{0,9}', uid)
+            require(match and int(match[1]) <= stamp['count'] and stamp['loaded'] > 0 and
+                    (node['parent'] is None or str(node['parent']).startswith(uid.rpartition(':')[0] + ':')))
+        elif reading:
+            require(not _preview_id(node.get('parent')))
     if not _set_changes(data):
         return
     from ..set_management import validate_name
@@ -132,6 +151,8 @@ def validate_max_sets(data, *, reading=False, patch=False):
             require(isinstance(row, dict) and row.keys() == {'id', 'domain', 'items'} and
                     row['domain'] == 'OBJECT' and row['items'] == [] and isinstance(row['id'], str) and
                     row['id'].isprintable() and row['id'].strip() == row['id'] and row['id'] > previous)
+            if _preview_id(row['id']):
+                raise ValueError(_XREF_READ_ONLY)
             require(owners is None or row['id'] in owners)
             previous = row['id']
         if uid:

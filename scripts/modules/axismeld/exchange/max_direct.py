@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Native scene transfer in the dedicated 3ds Max process. No FBX plug-in required."""
 
+from collections import ChainMap
 import json
 import math
 import os
@@ -77,7 +78,7 @@ def _max_color(rgb):
     return rt.color(*(v * 255.0 for v in rgb[:3]))
 
 
-def _materials(node, table, warnings):
+def _materials(node, table, warnings, *, preview=False):
     mat = node.material
     if mat is None:
         return [], {}
@@ -92,8 +93,9 @@ def _materials(node, table, warnings):
         tex = getattr(slot, 'base_color_map', None) or getattr(slot, 'diffuseMap', None)
         image = str(getattr(tex, 'filename', '') or '')
         if image and not Path(image).is_absolute():
-            image = str(Path(rt.maxFilePath) / image)
-            if not Path(image).is_file():
+            # Never resolve an XRef library's relative link against the master.
+            image = '' if preview else str(Path(rt.maxFilePath) / image)
+            if not image or not Path(image).is_file():
                 warnings.add('Check relative texture links / 请检查相对贴图路径')
         opacity = getattr(slot, 'opacity', 100.0)
         alpha = max(0.0, min(1.0, opacity / 100.0)) if isinstance(opacity, (int, float)) else 1.0
@@ -101,12 +103,38 @@ def _materials(node, table, warnings):
         name = str(slot.name)
         if name in table and table[name] != props:
             name = f'{name}.{rt.getHandleByAnim(slot)}'
+            if preview:
+                while name in table and table[name] != props:
+                    name += '.xref'
         table[name] = props
         indices[int(mid)] = len(names)
         names.append(name)
         if _kind(slot) not in _STANDARD or (tex and not image):
             warnings.add('Only base colors and bitmap paths transfer / 复杂材质仅传递基础色与位图路径')
     return names, indices
+
+
+def _preview_normals(node, source, poly, mesh, offset, warnings):
+    # No selection, Edit Normals or modifier panel on external nodes.
+    verts, faces = mesh['vertices'], mesh['faces']
+    corners = sum(map(len, faces))
+    _require_ref(verts and all(math.isfinite(v) for p in verts for v in p))
+    _require_ref(all(len(f) >= 3 and all(0 <= i < len(verts) for i in f) for f in faces))
+    for layer in mesh['uvs']:
+        _require_ref(len(layer['data']) == corners and
+                     all(math.isfinite(x) for uv in layer['data'] for x in uv))
+    try:
+        if poly:
+            import max_corner_normals
+            values = max_corner_normals.read(rt, node, faces)
+            normals = _mesh_normals(values, offset)
+        else:
+            normals = _normals(node, source, False, faces, offset, warnings)
+        _require_ref(len(normals) == corners and all(math.isfinite(x) for n in normals for x in n))
+        return normals
+    except _REF_ERRORS + (ArithmeticError,):
+        warnings.add('XRef Scene normals recalculated / 外部场景部分法线需重新计算')
+        return []
 
 
 def _geometry(node, scale, table, warnings, deferred):
@@ -132,24 +160,31 @@ def _geometry(node, scale, table, warnings, deferred):
         data = [_point(op.getMapVert(source, channel, int(v)))[:2] for i in face_nums
                 for v in op.getMapFace(source, channel, i)]
         uvs.append(dict(name=f'UVMap{channel}', data=data))
-    slots, indices = _materials(node, table, warnings)
+    slots, indices = _materials(node, table, warnings, preview=deferred is None)
     ids = [indices.get(int(get.getFaceMatID(source, i)), 0) for i in face_nums]
     if not poly:
         warnings.add('Evaluated Max geometry uses triangles / 求值网格按三角形传递，回写保留原生对象')
     mesh = dict(vertices=verts, faces=faces, uvs=uvs, materials=slots, material_indices=ids)
-    if poly and _eligible(node):
+    if deferred is None:
+        mesh['normals'] = _preview_normals(node, source, poly, mesh, offset, warnings)
+    elif poly and _eligible(node):
         deferred.append((node, mesh, offset))
     else:
         mesh['normals'] = _normals(node, source, poly, faces, offset, warnings)
     return mesh
 
 
-def _read_node(node, scale, table, warnings, deferred):
+def _read_node(node, scale, table, warnings, deferred, *, xref=None):
     kind = str(rt.superClassOf(node)).lower()
     type_name = {'geometryclass': 'MESH', 'camera': 'CAMERA', 'light': 'LIGHT'}.get(kind, 'EMPTY')
-    obj = dict(id=str(node.handle), name=str(node.name), type=type_name,
-               parent=str(node.parent.handle) if node.parent is not None else None,
-               matrix=_matrix(_local(node), scale), samples=[])
+    if xref is None:
+        uid = str(node.handle)
+        parent = str(node.parent.handle) if node.parent is not None else None
+        local = _local(node)
+    else:
+        uid, parent, local = xref
+    obj = dict(id=uid, name=str(node.name), type=type_name, parent=parent,
+               matrix=_matrix(local, scale), samples=[])
     if type_name == 'MESH':
         obj['mesh'] = _geometry(node, scale, table, warnings, deferred)
     elif type_name == 'CAMERA':
@@ -184,7 +219,45 @@ def _plain_instances(group):
         return False
 
 
-def _read(nodes, payload, warnings, *, shared=(), reference_stamp=None):
+def _preview_trees(views, scale, table, warnings):
+    # The Scene root is a container without a node handle. Resolve hierarchy
+    # solely within each proven tree, with its top-level transforms in world space.
+    objects = []
+    for index, ref, proof in views:
+        materials, notes, rows = {}, set(), []
+        try:
+            tree = []
+            _require_ref(ref.disabled is False and ref.hidden is False and
+                         _scene_evidence(ref, tree) == proof)
+            slots = ChainMap(materials, table)
+            for node, parent in tree:
+                _require_ref(not node.isHidden)
+                uid = f'max-xref:{index}:{len(rows) + 1}'
+                if parent is None:
+                    link = (uid, None, node.transform)
+                else:
+                    owner = tree[parent][0]
+                    link = (uid, rows[parent]['id'], node.transform * rt.inverse(owner.transform))
+                row = _read_node(node, scale, slots, notes, None, xref=link)
+                _require_ref(all(map(math.isfinite, row['matrix'])))
+                if row['type'] == 'LIGHT':
+                    _require_ref(all(map(math.isfinite, row['light']['color'] + [row['light']['energy']])))
+                if row['type'] == 'CAMERA':
+                    _require_ref(math.isfinite(row['camera']['lens']))
+                rows.append(row)
+            for props in materials.values():
+                _require_ref(all(map(math.isfinite, props['color'])))
+        except _REF_ERRORS + (ArithmeticError, KeyError):
+            warnings.add('XRef Scene skipped: incomplete snapshot / 外部场景无法完整读取，已跳过')
+            continue
+        objects.extend(rows)
+        table.update(materials)
+        warnings.update(notes)
+        warnings.add('XRef Scene: static preview at start frame / 外部场景仅显示起始帧静态预览')
+    return objects
+
+
+def _read(nodes, payload, warnings, *, shared=(), reference_stamp=None, views=()):
     # Establish native ownership before the temporary normal-editing contexts.
     candidates = []
     if shared:
@@ -210,6 +283,7 @@ def _read(nodes, payload, warnings, *, shared=(), reference_stamp=None):
                 for current, (node, mesh, offset) in enumerate(batch, index + 1):
                     _progress('NORMALS', current, len(deferred))
                     mesh['normals'] = _normals(node, node.baseObject, True, mesh['faces'], offset, warnings)
+        previews = _preview_trees(views, scale, table, warnings)
     animated = [(n, record) for n, record in zip(nodes, objects) if n.isAnimated]
     if animated:
         if (end - start + 1) * len(animated) > 1000000:
@@ -226,6 +300,7 @@ def _read(nodes, payload, warnings, *, shared=(), reference_stamp=None):
     # Warnings travel once in the host report.
     _progress('SETS')
     groups = named_sets.read(rt, nodes, warnings)
+    objects.extend(previews)
     scene = dict(version=1, start=start, end=end, fps=rt.frameRate, nodes=objects, materials=table,
                  quickSetsVersion=1, quickSets=groups)
     _progress('TRANSFER')
@@ -244,6 +319,7 @@ def _read(nodes, payload, warnings, *, shared=(), reference_stamp=None):
         scene['referenceStamp'] = reference_stamp
     with Path(payload).open('x', encoding='utf8') as stream:
         json.dump(scene, stream, allow_nan=False, ensure_ascii=False, separators=(',', ':'))
+    return len(previews), sum(row['type'] == 'MESH' for row in previews)
 
 
 def _updated_slot(slot, name, old, key, props):
@@ -943,18 +1019,20 @@ def _require_ref(valid):
         raise ValueError('Unverified XRef')
 
 
-def _scene_evidence(ref):
+def _scene_evidence(ref, tree=None):
     # Scene tree handles change even on an immediate reload. Check structure
     # and native ownership under this record, not the global name lookup.
     _require_ref(rt.xrefs.getXRefFileCount(root=ref) == 0)
-    pending = [(node, ()) for node in ref.tree.children]
+    pending = [(node, (), None) for node in ref.tree.children]
     paths = {}
     while pending:
-        node, parent = pending.pop()
+        node, parent, owner = pending.pop()
         path = (*parent, str(node.name))
         _require_ref(path not in paths and len(path) <= 256 and rt.isSceneXrefNode(node))
         paths[path] = _kind(node)
-        pending.extend((child, path) for child in node.children)
+        if tree is not None:
+            tree.append((node, owner))
+        pending.extend((child, path, len(paths) - 1) for child in node.children)
     _require_ref(paths)
     flags = ('hidden', 'autoUpdate', 'boxDisp', 'overlay', 'ignoreLights', 'ignoreCameras',
              'ignoreShapes', 'ignoreHelpers', 'ignoreAnimation')
@@ -991,7 +1069,7 @@ def _object_evidence(record, owners):
                 autoUpdate=bool(record.autoUpdate), count=int(record.itemCount(rt.Array(rt.name('XRefAllType')))))
 
 
-def _references(warnings):
+def _references(warnings, views=None):
     # Unknown is distinct from an empty inventory. Never load missing or
     # disabled references, search for files or repair a path while inspecting.
     entries = []
@@ -999,7 +1077,8 @@ def _references(warnings):
         scenes = int(rt.xrefs.getXRefFileCount())
         records = int(rt.objXRefMgr.recordCount)
         if scenes:
-            warnings.add('XRef Scene nodes are not imported / XRef 场景节点不在导入对象中')
+            if views is None:
+                warnings.add('XRef Scene retained in source copy / 副本保留原有 XRef 场景')
             unresolved = len(rt.xrefs.findUnresolvedXRefs())
             for i in range(1, scenes + 1):
                 ref = rt.xrefs.getXRefFile(i)
@@ -1010,6 +1089,13 @@ def _references(warnings):
                 except _REF_ERRORS:
                     proof = None
                 entries.append((name, active, proof))
+                if views is not None:
+                    if proof is None:
+                        warnings.add('XRef Scene skipped: unverified / 未核实的外部场景已跳过')
+                    elif ref.hidden:
+                        warnings.add('XRef Scene skipped: hidden / 隐藏的外部场景已跳过')
+                    else:
+                        views.append((i, ref, proof))
         owners = {}
         for node in rt.objects:
             external = bool(rt.isKindOf(node, rt.XRefObject))
@@ -1040,6 +1126,8 @@ def run(job):
     import native_references
 
     stamp = None
+    views = []
+    added = meshes = 0
     _progress('START')
     mode = job['mode']
     quiet = rt.name('noPrompt')
@@ -1049,7 +1137,15 @@ def run(job):
         _progress('LOAD')
         if not rt.loadMaxFile(job['source'], useFileUnits=True, quiet=True, allowPrompts=False):
             raise RuntimeError('3ds Max could not open source / Max 无法打开源文件')
-        stamp = native_references.collect('MAX', _references(warnings))
+        entries = _references(warnings, views if mode == 'READ' else None)
+        stamp = native_references.collect('MAX', entries)
+        if views and not stamp['verified']:
+            # A different, unverified record blocks PATCH but need not hide
+            # an independently proven tree. Do not hash again on the common path.
+            trusted = [v for v in views if native_references.collect('MAX', [entries[v[0] - 1]])['verified']]
+            if len(trusted) != len(views):
+                warnings.add('XRef Scene skipped: unverified / 未核实的外部场景已跳过')
+            views = trusted
     elif mode == 'CREATE':
         rt.units.SystemType = rt.name('centimeters')
         rt.units.SystemScale = 1.0
@@ -1057,7 +1153,8 @@ def run(job):
         raise ValueError('Unexpected job mode')
     shared = _shared_nodes() if mode != 'CREATE' else []
     if mode == 'READ':
-        _read(list(rt.objects), job['payload'], warnings, shared=shared, reference_stamp=stamp)
+        added, meshes = _read(list(rt.objects), job['payload'], warnings, shared=shared,
+                              reference_stamp=stamp, views=views)
     else:
         target = Path(job['target'])
         if os.path.lexists(target):
@@ -1102,7 +1199,7 @@ def run(job):
                 if set(row['changes']) & {'vertices', 'uvs'}:
                     _verify_mesh(mapping[key], row, _scale())
     _progress('REPORT')
-    report = dict(objects=len(rt.objects), meshes=len(rt.geometry), warnings=sorted(warnings))
+    report = dict(objects=len(rt.objects) + added, meshes=len(rt.geometry) + meshes, warnings=sorted(warnings))
     if stamp is not None:
         report['referenceStamp'] = stamp
     return report

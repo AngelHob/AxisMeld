@@ -216,9 +216,71 @@ def checks(before, after, local, renamed):
     return result
 
 
+def preview_source(rt, folder):
+    """Only scene references, repeated names, per-corner UVs and a hidden tree."""
+    quiet = rt.name('noPrompt')
+    files = {}
+
+    def save(name):
+        path = folder / name
+        assert not os.path.lexists(path) and rt.saveMaxFile(str(path), useNewFile=False, quiet=True)
+        files[name] = digest(path)
+
+    # Each map corner is distinct, including at a shared 3D point.
+    uv = [[(i + 1) / 32, ((7 * i) % 31) / 32] for i in range(24)]
+    sample = []
+    for i, (x, color) in enumerate(((-20, (220, 50, 10)), (20, (30, 190, 40)), (60, (20, 40, 210)))):
+        rt.resetMaxFile(quiet)
+        rt.units.SystemType = rt.name('centimeters')
+        rt.units.SystemScale = 1
+        root = rt.dummy(name='Mount', pos=rt.Point3(x, 0, -4))
+        panel = box(rt, 'Plate', 6 + i, x, color)
+        panel.parent = root
+        base, op = panel.baseObject, rt.polyOp
+        faces = [[int(v)-1 for v in op.getFaceVerts(base, f)] for f in range(1, 7)]
+        assert all(len(f) == 4 for f in faces)
+        op.setNumMaps(base, 2)
+        op.setMapSupport(base, 1, True)
+        op.setNumMapVerts(base, 1, 24)
+        op.setNumMapFaces(base, 1, 6)
+        for index, (u, v) in enumerate(uv, 1):
+            op.setMapVert(base, 1, index, rt.Point3(u, v, 0))
+        for f in range(1, 7):
+            op.setMapFace(base, 1, f, list(range(4 * f - 3, 4 * f + 1)))
+        rt.update(panel)
+        filename = f'panel-{i}.max'
+        sample.append(dict(name=filename, x=x, color=color, faces=faces, uv=uv,
+                           points=[point(op.getVert(base, j)) for j in range(1, 9)], hidden=i == 2))
+        del base, panel, root
+        save(filename)
+    rt.resetMaxFile(quiet)
+    rt.units.SystemType = rt.name('centimeters')
+    rt.units.SystemScale = 1
+    for item in sample:
+        current = rt.xrefs.addNewXRefFile(str(folder / item['name']))
+        current.hidden = item['hidden']
+    assert not len(rt.objects)
+    save('only.max')
+    rt.resetMaxFile(quiet)
+    assert rt.loadMaxFile(str(folder / 'only.max'), useFileUnits=True, quiet=True, allowPrompts=False)
+    current = snapshot(rt)
+    assert not current['nodes'] and len(current['scenes']) == 3
+    scenes = {Path(ref['state']['filename']): ref for ref in current['scenes']}
+    for row in sample:
+        ref = scenes[folder / row['name']]
+        assert ref['state']['hidden'] == row['hidden']
+        assert sorted(n['name'] for n in ref['tree']) == ['Mount', 'Plate']
+    assert all(digest(folder / name) == value for name, value in files.items())
+    write(folder / 'result.json', dict(passed=True, mode='preview-only', samples=sample,
+                                       hashes=files, reopened=current))
+
+
 def measure(rt, folder, job):
     version = list(rt.maxVersion())
     assert version[0] == 28000
+    if job.get('preview_only'):
+        preview_source(rt, folder)
+        return
     audit = 'review' in job
     root = Path(job['seed']) if audit else folder
     report = dict(version=version, hashes={}, mode='review' if audit else 'create')
@@ -269,10 +331,13 @@ def launch():
     parser.add_argument('--seed', type=Path, help='Completed synthetic XRef probe folder')
     parser.add_argument('--review', type=Path, help='Only the trusted LocalReview transfer output')
     parser.add_argument('--sha256', help='Expected SHA-256 of that output')
+    parser.add_argument('--preview-only', action='store_true', help='Create only external scene trees')
     args = parser.parse_args()
     source = args.exchange.resolve(strict=True)
-    request = {}
+    request = dict(preview_only=args.preview_only)
     if any((args.seed, args.review, args.sha256)):
+        if args.preview_only:
+            parser.error('A preview-only fixture is a separate task')
         if not all((args.seed, args.review, args.sha256)):
             parser.error('Provide --seed, --review and --sha256 together')
         root = args.seed.resolve(strict=True)
@@ -310,7 +375,7 @@ def launch():
     if code or not result.is_file():
         raise RuntimeError(f'3ds Max probe failed ({code}). Check {folder / "max.log"}')
     report = json.loads(result.read_text(encoding='utf8'))
-    print(result, report['checks'])
+    print(result, report.get('checks', report['mode']))
     if not report['passed']:
         raise SystemExit('Incomplete XRef proof, inspect result.json and loaded.json')
 

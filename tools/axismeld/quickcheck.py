@@ -28,6 +28,8 @@ CHECKS = (
     ("tests/python/axismeld_max_instances_test.py",),
     ("tests/python/axismeld_max_mesh_patch_test.py",),
     ("tests/python/axismeld_max_reference_test.py",),
+    ("tests/python/axismeld_max_xref_view_test.py",),
+    ("tests/python/axismeld_max_corner_normals_test.py",),
     ("tests/python/axismeld_max_named_sets_test.py",),
     ("tests/python/axismeld_max_quick_sets_test.py",),
     ("tests/python/axismeld_maya_quick_sets_test.py",),
