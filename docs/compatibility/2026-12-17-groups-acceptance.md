@@ -58,3 +58,19 @@ python -B tests/python/axismeld_component_cycles.py --blender $exe --output "$ro
 ```
 
 人工验收沿用 MB-21、PR-04。请继续覆盖真实多屏与高分屏、数位板、原有商业插件和负责人持有的实际制作文件。现有结果均来自独立构造的资产及本机测试环境，未用客户工程。
+
+## 出包与补充回归
+
+[Groups Windows x64 试用版](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-groups-preview) · [运行时源码](https://github.com/AngelHob/AxisMeld/commit/488cca6c3491a30f711bd330160b7b982364b1db) · [测试站](https://angelhob.github.io/AxisMeld/)
+
+以同一提交构建主程序、脚本与安装包。清单核对 6,575 个文件。便携包解压后完成九项窗口复测。另在隔离注册表和安装目录核验旧版与重复升级、拒绝受保护路径、损坏包和文件占用、保留自定义快捷方式、卸载与卸载项移除。用上版 Sets 的实际 6,565 个文件升级到 Groups，四个用户文件内容未变。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| AxisMeld-2026.12.17-Groups-Setup.exe | `5abcd7a867bfe8cc19c7c0f4b4f44026b99ba4dcae542f737b6f7e05766bbb35` |
+| AxisMeld-2026.12.17-groups-preview-windows-x64.zip | `6ce8c822f017db40e59e5ce5ba7918b79e0baead8808e8a02345dff119d3498e` |
+| 解压的 AxisMeld.exe | `cb0d9982e2035dff084e9dc450facaa96e3e7f23c1b8456a41e9324cd6a620a6` |
+
+从公开下载地址重新下载并完整核对安装包和便携包。站点保留 572 条测试编号和旧结果，更新 MB-21、PR-04 的复测内容。当前为未签名试用版。
+
+发布包另用单一隔离窗口持续测试 601.912 秒，完成 480 轮、1,680 次工具交接、3,360 次撤销、1,680 次重做、480 次取消和 96 次重叠输入。交接耗时 p95 为 40.67 毫秒，进程私有内存前后段中位数为 854.63 和 855.77 MiB。串行图形测试期间监测未见新增驱动事件。本次时长和环境有限，不能据此排除长期稳定性或其他驱动环境的风险。

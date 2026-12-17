@@ -2,6 +2,8 @@
 
 ## 2026-12-17 · Groups
 
+[Windows x64 试用版和校验文件](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-groups-preview) · [运行时源码](https://github.com/AngelHob/AxisMeld/commit/488cca6c3491a30f711bd330160b7b982364b1db) · [出包与补充回归](compatibility/2026-12-17-groups-acceptance.md#出包与补充回归)
+
 - “窗口 → 关系编辑器 → 集合”提供对象与网格成员查看、筛选、逐行选择和行尾移除。保留齿轮、原生姿态选择集和关闭后的侧栏恢复。修复筛选换行时点击可能落在原成员的问题。
 - 快速选择集支持跨对象混合点、边、面，添加与移除当前选择。相同网格与拓扑共享身份层。补充连续挤出、局部合并、溶边、远端删除和限定平面二段倒角的核验。恢复活动属性，保护共享层和同名前缀的用户字段。
 - 修复 F8 后立即按空格误触播放、后台脚本无区域环切异常退出。保留 Blender 的原生网格运算、显示模式和非目标快捷键。
