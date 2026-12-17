@@ -222,9 +222,13 @@ def evidence(args):
             need(runtime == args.candidate, 'Expected the actual clean candidate recorded at install time')
             steps = {s['stage']: s for s in data['steps']}
             need(len(steps) == len(data['steps']) and {'build', 'install'} <= steps.keys(), 'Invalid build steps')
+            if 'buildPlan' in data:
+                verify_build_plan(data['buildPlan'], steps)
             for name, step in steps.items():
                 need(step['exitCode'] == 0, 'Failed build step')
                 log = checked_path(path.parent, step['log'], step['logSha256'])
+                if name == 'ctest' and 'buildPlan' in data:
+                    verify_native_tests(log)
                 if name in {'build', 'install'}:
                     argv = step['command']
                     need('--' + name in argv and argv[argv.index('--config') + 1] == 'Release',
@@ -492,6 +496,68 @@ def configure_command(args, build_dir, release):
             *(f'-D{name}:BOOL={value}' for name, value in build_flags(args).items())]
 
 
+def check_build_cache(args, directory):
+    cache = cache_values(directory)
+    expected = {'CMAKE_HOME_DIRECTORY': args.repo, 'CMAKE_COMMAND': args.cmake,
+                'CMAKE_CACHEFILE_DIR': directory, 'CMAKE_INSTALL_PREFIX': directory / 'bin/Release'}
+    need(all(cache.get(key) and Path(cache[key]) == Path(value) for key, value in expected.items()) and
+         cache.get('CMAKE_GENERATOR') == args.generator and cache.get('CMAKE_GENERATOR_PLATFORM') == 'x64' and
+         all(cache.get(key) == value for key, value in build_flags(args).items()),
+         'Unexpected generated CMake cache')
+
+
+def build_directory(args):
+    if args.reuse_build is None:
+        return args.work / 'build'
+    directory = args.reuse_build.resolve(strict=True)
+    need(args.delivery_targets and not directory.is_relative_to(args.repo) and
+         not args.repo.is_relative_to(directory) and not args.work.is_relative_to(directory) and
+         not directory.is_relative_to(args.work), 'Use a separate --delivery-targets build cache')
+    check_build_cache(args, directory)
+    return directory
+
+
+def build_plan(args, build_dir):
+    """One source for the logged and executed commands, including the matching CTest filter."""
+    need(type(args.jobs) is int and args.jobs > 0, 'Expected positive build parallelism')
+    need(NATIVE_TESTS and len(set(NATIVE_TESTS)) == len(NATIVE_TESTS) and
+         all(re.fullmatch('[A-Za-z0-9_]+', name) for name in NATIVE_TESTS), 'Invalid native suite list')
+    targeted = getattr(args, 'delivery_targets', False)
+    jobs = 1 if targeted else args.jobs
+    targets = []
+    cmake = Path(args.cmake)
+    build = [str(cmake), '--build', str(build_dir), '--config', 'Release', '--parallel', str(jobs)]
+    if targeted:
+        # The launcher and translations are separate install inputs on a fresh checkout.
+        targets = ['blender-launcher', 'locales', *(name + '_test' for name in NATIVE_TESTS), 'blender']
+        build.extend(['--target', *targets])
+    build.extend(['--', '/p:CL_MPCount=2'])
+    test = [str(cmake.with_name('ctest.exe')), '--test-dir', str(build_dir), '-C', 'Release',
+            '--no-tests=error', '--output-on-failure', '-R', '^(' + '|'.join(NATIVE_TESTS) + ')$']
+    return dict(mode='delivery-targets' if targeted else 'all', requestedJobs=args.jobs, jobs=jobs,
+                targets=targets, nativeTests=list(NATIVE_TESTS), buildCommand=build, ctestCommand=test)
+
+
+def verify_build_plan(plan, steps):
+    """Check new receipts without imposing this schema on historical external installs."""
+    need(isinstance(plan, dict) and plan.get('mode') in ('all', 'delivery-targets') and
+         type(plan.get('jobs')) is int and {'configure', 'build', 'test-install', 'ctest', 'install'} <= steps.keys(),
+         'Incomplete build plan')
+    argv = steps['build']['command']
+    need(isinstance(argv, list) and len(argv) >= 3 and argv[1] == '--build', 'Invalid build command')
+    options = SimpleNamespace(cmake=argv[0], jobs=plan.get('requestedJobs'),
+                              delivery_targets=plan['mode'] == 'delivery-targets')
+    expected = build_plan(options, Path(argv[2]))
+    need(plan == expected and argv == expected['buildCommand'] and
+         steps['ctest']['command'] == expected['ctestCommand'], 'Recorded build differs from plan')
+
+
+def verify_native_tests(log):
+    tests = log.read_text(encoding='utf-8', errors='replace')
+    need(all(re.search(r'Test\s+#\d+:\s+' + name + r'\s+.*Passed', tests) for name in NATIVE_TESTS),
+         'Missing native test result')
+
+
 def build(args):
     need(args.jobs > 0, 'Expected positive build parallelism')
     lib = args.repo / LIBRARY
@@ -505,46 +571,45 @@ def build(args):
     help_text = subprocess.check_output([args.cmake, '--help'])
     need(args.generator.encode() in help_text, 'CMake does not support the requested generator')
     print('Checking build assets and library LFS content', flush=True)
-    # None of the four selected native suites or UI scripts read the upstream
+    build_dir = build_directory(args)
+    plan = build_plan(args, build_dir)
+    # None of the selected native suites or UI scripts read the upstream
     # render/regression fixture collection under tests/files.
     identity = dict(sourceCommit=args.source, nativeSourceCommit=args.source, windowsLibraryCommit=args.library,
                     generator=args.generator, cmake=subprocess.check_output([args.cmake, '--version']).decode().splitlines()[0],
                     sourceLfs=check_lfs(args.repo, '-X', 'tests/files/**'), libraryLfs=check_lfs(lib))
+    identity['buildPlan'] = plan
+    if args.reuse_build is not None:
+        identity['previousCacheSha256'] = digest(build_dir / 'CMakeCache.txt')
     save(args.work / 'preflight.json', identity)
     if args.stop_after == 'preflight':
         return dict(status='PREFLIGHT_PASS', **identity)
-    build_dir = args.work / 'build'
     release = build_dir / 'bin/Release'
     candidate = args.work / 'candidate'
     steps = [command(args, 'configure', configure_command(args, build_dir, release))]
-    cache = cache_values(build_dir)
-    flags = build_flags(args)
-    need(cache['CMAKE_GENERATOR'] == args.generator and cache['CMAKE_GENERATOR_PLATFORM'] == 'x64' and
-         Path(cache['CMAKE_HOME_DIRECTORY']) == args.repo and Path(cache['CMAKE_INSTALL_PREFIX']) == release and
-         all(cache[name] == val for name, val in flags.items()), 'Unexpected generated CMake cache')
-    identity.update(flags=flags, cacheSha256=digest(build_dir / 'CMakeCache.txt'))
+    check_build_cache(args, build_dir)
+    identity.update(flags=build_flags(args), cacheSha256=digest(build_dir / 'CMakeCache.txt'))
     if args.stop_after == 'configure':
         return dict(status='CONFIGURE_PASS', steps=steps, **identity)
-    # Install also needs independent targets such as blender-launcher and
-    # translation catalogs. A new build cannot reuse them from an old install.
-    steps.append(command(args, 'build', [args.cmake, '--build', build_dir, '--config', 'Release',
-                                        '--parallel', str(args.jobs), '--', '/p:CL_MPCount=2']))
+    steps.append(command(args, 'build', plan['buildCommand']))
+    if plan['mode'] == 'delivery-targets':
+        need((release / NATIVE_EXE).is_file() and (release / NATIVE_LAUNCHER).is_file(),
+             'Missing delivery executable or launcher')
+        need(digest(build_dir / 'CMakeCache.txt') == identity['cacheSha256'], 'CMake cache changed during build')
     install = [args.cmake, '--install', build_dir, '--config', 'Release', '--prefix']
     steps.append(command(args, 'test-install', [*install, release]))
     test_home = args.work / 'ctest-environment'
     test_home.mkdir()
-    steps.append(command(args, 'ctest', [ctest, '--test-dir', build_dir, '-C', 'Release', '--no-tests=error',
-                                         '--output-on-failure', '-R', '^(' + '|'.join(NATIVE_TESTS) + ')$'],
-                         isolated_environment(test_home)))
-    tests = (args.work / 'ctest.log').read_text(encoding='utf-8', errors='replace')
-    need(all(re.search(r'Test\s+#\d+:\s+' + name + r'\s+.*Passed', tests) for name in NATIVE_TESTS),
-         'Missing native test result')
+    steps.append(command(args, 'ctest', plan['ctestCommand'], isolated_environment(test_home)))
+    verify_native_tests(args.work / 'ctest.log')
     need(not candidate.exists(), 'Candidate must be a fresh installation')
     steps.append(command(args, 'install', [*install, candidate]))
     binary = digest(candidate / 'blender.exe')
     need(digest(release / 'blender.exe') == binary, 'Executable changed on install')
     check_source(args)
     verify_scripts(args, candidate)
+    if plan['mode'] == 'delivery-targets':
+        verify_install_log(candidate, args.work / 'install.log')
     receipt = dict(status='PASS', binarySha256=binary, candidate='candidate', steps=steps, **identity)
     save(args.work / 'build-receipt.json', receipt)
     return receipt
@@ -563,6 +628,11 @@ def configure_parser():
             p.add_argument('--generator', choices=['Visual Studio 17 2022', 'Visual Studio 18 2026'],
                            default='Visual Studio 18 2026')
             p.add_argument('--jobs', type=int, default=2)
+            p.add_argument('--delivery-targets', action='store_true',
+                           help='Build only delivery targets and required native suites with --parallel 1 '
+                                '(overrides --jobs)')
+            p.add_argument('--reuse-build', type=Path, metavar='DIRECTORY',
+                           help='Reconfigure a matching --delivery-targets cache. Still requires a new --work')
             p.add_argument('--developer-asserts', action='store_true',
                            help='Enable expensive native assertions in an independent diagnostic build')
             p.add_argument('--stop-after', choices=['preflight', 'configure'])

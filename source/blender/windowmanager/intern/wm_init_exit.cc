@@ -771,6 +771,8 @@ void WM_exit(bContext *C, const int exit_code)
 
   if (!CLG_quiet_get()) {
     printf("\nBlender quit\n");
+    /* Release builds buffer stdout. Flush the final line before the runtime tears down. */
+    fflush(stdout);
   }
 
   exit(exit_code);
