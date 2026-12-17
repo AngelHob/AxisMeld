@@ -12,6 +12,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 
 HERE = Path(__file__).resolve().parent
@@ -82,12 +83,31 @@ def compile_exe(work, compiler, filename):
     return digest(compiler), helper
 
 
+def rename_output(source, destination):
+    """Allow a short Windows lock on the just-verified EXE or its parent to clear."""
+    for attempt in range(9):
+        if os.path.lexists(destination):
+            raise FileExistsError(destination)
+        try:
+            source.rename(destination)
+            return
+        except OSError as error:
+            if attempt == 8 or getattr(error, 'winerror', None) not in {5, 32, 33}:
+                raise
+            time.sleep(min(0.1 * 2 ** attempt, 1.0))
+
+
+def output_path(path):
+    # Resolving a dangling final link would silently redirect the release.
+    need(path.name not in {'', '..'} and not os.path.lexists(path), 'Use a new output directory')
+    return path.parent.resolve() / path.name
+
+
 def build(args):
     match = re.fullmatch(r'AxisMeld-(\d{4}\.\d\d\.\d\d-[A-Za-z][A-Za-z0-9-]{0,31})-Setup', args.name)
     need(match and re.fullmatch('[a-f0-9]{40}', args.source_commit), 'Invalid name or commit')
     need(re.fullmatch('[a-f0-9]{64}', args.sha256), 'Expected trusted ZIP SHA-256')
-    dest = args.output.resolve()
-    need(not dest.exists(), 'Use a new output directory')
+    dest = output_path(args.output)
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent, prefix='setup-') as temp:
         work = Path(temp)
@@ -108,11 +128,11 @@ def build(args):
                        uninstallerSha256=helper_sha)
         result = work / 'result'
         result.mkdir()
-        exe.rename(result / filename)
+        rename_output(exe, result / filename)
         (result / (filename + '.sha256')).write_text(f'{sha}  {filename}\n', encoding='ascii', newline='\n')
         (result / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n',
                                               encoding='utf-8', newline='\n')
-        result.rename(dest)
+        rename_output(result, dest)
         print(json.dumps(receipt, indent=2))
 
 

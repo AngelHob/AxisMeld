@@ -10,6 +10,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKS = (
+    ("tools/axismeld/installer/test_build.py",),
     ("tests/python/axismeld_workflows_test.py",),
     ("tests/python/axismeld_shelf_config_test.py",),
     ("tests/python/axismeld_shelf_separator_test.py",),
