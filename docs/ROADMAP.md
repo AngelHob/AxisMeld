@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 原生选择集和多切割 · 2026-12-18
+
+[Workshop 验收](compatibility/2026-12-18-workshop-acceptance.md)新增[Max 命名选择集](development/2026-12-18-max-named-sets.md)、[连续及跨接缝折切](development/2026-12-18-consecutive-bends.md)、[直切与折切混用](development/2026-12-18-mixed-strokes.md)及[实例关系和面角法线](development/2026-12-18-shared-objects.md)。使用 MB-21、BAR-12 和 PR-09 接续验收。后续优先处理可校验的实例共享、外部引用和复杂编辑。保护用户原件及既有选择，保持原生场景、实验样本和正式发布包分离。
+
 ## 集合与独立显示 · 2026-12-18
 
 [本版验收记录](compatibility/2026-12-18-isolation-acceptance.md)覆盖大纲反查、姿态集合、中心合并及双视窗独立显示。Maya 原生直传按快速选择集、独立显示书签和面板配置分别核对。按 BAR-10、BAR-12、MB-21、PR-04 继续回归。[多切割经过已入集的边和面](development/2026-12-18-cut-members.md)已核对单面折线、两次直线与原生格式。下一步扩大对象命名集交换、复杂连续切割和插件验证。保留 [Relations 详细记录](compatibility/2026-12-17-relations-acceptance.md)。
@@ -24,7 +28,7 @@
 
 ## 当前进度与开发顺序 · 2026-12-18
 
-[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-isolation-preview) · [源码 9344405008a](https://github.com/AngelHob/AxisMeld/commit/9344405008abbd7ec5fdbb866112a9e6c38b2be6) · [开发者上手](../CONTRIBUTING.md)
+[Windows x64 下载](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-workshop-preview) · [源码 31f476543e5](https://github.com/AngelHob/AxisMeld/commit/31f476543e501b49ef2c63098944060abfad3596) · [开发者上手](../CONTRIBUTING.md)
 
 [原生直传和回写](development/2026-12-17-direct-scenes.md)覆盖 .max、.ma、.mb 独立工程，FBX 保留备用。视窗更新包括[底部读数](development/2026-12-17-viewport-feedback.md)、[单列工具箱](development/2026-12-17-single-toolbox.md)和[抬头显示](development/2026-12-17-hud.md)。后续优先验证带外部引用、骨骼和实例的复杂场景，继续缩短大网格交换耗时，分项检查插件着色与动画求值结果。
 

@@ -1,5 +1,10 @@
 # AxisMeld 修改日志
 
+## 2026-12-18 · Workshop 下载
+
+- [Windows 安装包、便携 ZIP 和校验文件](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-workshop-preview)包含 Max 命名选择集、连续多切割与实例法线修复。旧版固定目录升级和卸载试验保留 4 个模拟用户文件。上版入口留存，详见[验收范围](compatibility/2026-12-18-workshop-acceptance.md)。
+- 继续使用 MB-21、BAR-12 及 PR-09，未改动原有测试编号和历史人工记录。
+
 ## 2026-12-18 · 原生实例与法线
 
 - 修复 Max 读取实例、参考克隆时面板焦点跳到其他物体导致的法线丢失。临时修改器无法清理时停止转换，保留原件。8 个物体的 204 个面角均有法线，独立新建的 7 个自定义法线按角核对通过。

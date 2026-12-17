@@ -1,5 +1,11 @@
 # AxisMeld 当前问题与验收边界
 
+## 2026-12-18 · Workshop 边界
+
+- [原生与打包验收](compatibility/2026-12-18-workshop-acceptance.md)。Max 命名选择集按物体处理。只有重新导入的工程具备新清单，旧来源不会凭名称覆盖成员。Maya 与 Max 导入的共享对象仍会展开。回写保护共享几何。外部引用、复杂材料与插件节点需在可信工程副本中核对。
+- 连续折切、跨缝及直切混用已有窗口样例。交叉、分叉和复杂重建仍可能无法判断组件归属。出现提示时请先核对所选区域再更新。
+- [Windows 试用包](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-workshop-preview)为未签名的 Blender 5.4 Alpha 构建，未启用 OptiX。物理多屏、数位板与客户插件组合保留人工检查。串行图形验收通过，不改变既有驱动异常的归因。
+
 ## 2026-12-18 · Isolation 边界
 
 - [独立显示验收](compatibility/2026-12-18-isolation-acceptance.md)区分当前视窗开关、保存的书签和自动加载规则。当前书签保存物体，关联副本可能共享标记。通过脚本直接建立、链接或移动的对象仍按 Blender 机制处理。关闭跟随不会丢失最后一组显示。

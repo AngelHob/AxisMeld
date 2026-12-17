@@ -16,11 +16,13 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 
 当前开发在 `axismeld/phase-2a`。请从该分支新建自己的工作分支，提交合并请求时也选择它作为目标。默认分支 `axismeld/integration` 保留较早的代码。普通 Python 3.11+ 即可在开发分支根目录运行 `python -B tools/axismeld/quickcheck.py`，先检查菜单分发、模块注册、工具架、场景交换边界、键位及测试目录。拉取和编译步骤见[开发者指南](CONTRIBUTING.md)。
 
-## Isolation · Windows x64 生产试用
+## Workshop · Windows x64 生产试用
 
-[安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.18-isolation-preview/AxisMeld-2026.12.18-Isolation-Setup.exe) · [便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.18-isolation-preview/AxisMeld-2026.12.18-isolation-preview-windows-x64.zip) · [发布页与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-isolation-preview) · [对应源码](https://github.com/AngelHob/AxisMeld/commit/9344405008abbd7ec5fdbb866112a9e6c38b2be6) · [验收记录](docs/compatibility/2026-12-18-isolation-acceptance.md)
+[安装包](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.18-workshop-preview/AxisMeld-2026.12.18-Workshop-Setup.exe) · [便携 ZIP](https://github.com/AngelHob/AxisMeld/releases/download/axismeld-2026.12.18-workshop-preview/AxisMeld-2026.12.18-workshop-preview-windows-x64.zip) · [发布页与 SHA-256](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-workshop-preview) · [对应源码](https://github.com/AngelHob/AxisMeld/commit/31f476543e501b49ef2c63098944060abfad3596) · [验收记录](docs/compatibility/2026-12-18-workshop-acceptance.md)
 
 **原生场景交换**　在对象模式使用「文件 → 导入」和「文件 → 导出全部」。.max、.ma、.mb 由本机授权的 3ds Max 或 Maya 在独立进程内读写，默认原生直传，保留 FBX 备用。只打开可信工程。导入后保留原件，选择「回写到副本」并使用新文件名，可限定只回写选中对象。原生插件、复杂着色和变形动画仍需逐工程核对。
+
+**原生选择集和多切割**　可在 3ds Max 和 AxisMeld 之间传递物体命名选择集。修复部分实例的面角法线丢失。直传会展开实例，回写副本检查原生共享关系。多切割中连续拐弯、跨过接缝，或先直切再折切，按 Q 提交后可按原来的点、边、面组回选。
 
 **独立显示与集合**　Ctrl+1 只切换视窗。“显示 → 隔离选择 → 书签 → 为当前对象建立书签”将对象组随场景保存。可同时勾选多组，分别设置视窗是否自动加载新建或选中的对象。单面多切割转折后可回选原有组件集。大纲能查所属快速选择集，关系编辑器支持对象、组件和姿态骨骼。Maya 直传支持已核对的快速选择集和独立显示书签，回写请用工程副本。
 
@@ -36,15 +38,17 @@ AxisMeld 与 Blender Foundation、Autodesk 及其产品均无隶属、合作、�
 - **制作流程**　含剪辑工作区恢复、分量关键帧、分数帧率交换和特殊路径贴图修复。可从[自制示例](tools/axismeld/examples/tide07)生成工程并独立验证。
 
 <details>
-<summary>Isolation 下载和解包后的 SHA-256</summary>
+<summary>Workshop 下载和解包后的 SHA-256</summary>
 
-- `AxisMeld-2026.12.18-Isolation-Setup.exe`　`d0491625462bd6b6b27c9c0a61c53ec06d3376f9b17c2c582e9d4d17b1627159`
-- `AxisMeld-2026.12.18-isolation-preview-windows-x64.zip`　`a89be77ca00dfb625aec48afd221b6a98b981a5001c7027e9df6fda9c2b5ee2c`
+- `AxisMeld-2026.12.18-Workshop-Setup.exe`　`0c146f44fab22e1bbcb2470d8068ec45d7372ef5bd61d4df98f088199b9d2b71`
+- `AxisMeld-2026.12.18-workshop-preview-windows-x64.zip`　`b3e55ec7e60b7e23c862510e2637fcc9c4a868ed687df074640a3cae50db611b`
 - `AxisMeld.exe`　`81946eb2a7b2a231724c9f7d759e196f138bc0d51fbae3324cedcb1b8607833b`
 
 </details>
 
-[上一版 Groups](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-groups-preview) · [集合与热盒说明](https://github.com/AngelHob/AxisMeld/blob/488cca6c3491a30f711bd330160b7b982364b1db/docs/compatibility/2026-12-17-groups-acceptance.md)
+[上一版 Isolation](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.18-isolation-preview) · [独立显示验收](https://github.com/AngelHob/AxisMeld/blob/393a69c38b10691ebede033191145df962597bd2/docs/compatibility/2026-12-18-isolation-acceptance.md)
+
+[历史版 Groups](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-groups-preview) · [集合与热盒说明](https://github.com/AngelHob/AxisMeld/blob/488cca6c3491a30f711bd330160b7b982364b1db/docs/compatibility/2026-12-17-groups-acceptance.md)
 
 [历史版 Sets](https://github.com/AngelHob/AxisMeld/releases/tag/axismeld-2026.12.17-sets-preview) · [组件选择集说明](https://github.com/AngelHob/AxisMeld/blob/3ad9c5e4ebd3c44ec44f10e364c3dc6baaf3dbc6/docs/compatibility/2026-12-17-sets-acceptance.md)
 
