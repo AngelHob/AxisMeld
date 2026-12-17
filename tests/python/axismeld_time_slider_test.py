@@ -79,8 +79,8 @@ class TimeSliderTest(unittest.TestCase):
                       preferences=NS(inputs=NS(drag_threshold_mouse=3)), maya=True, chinese=True)
         self.bpy = NS(ops=NS(action=NS(select_box=self.box, clickselect=self.click), screen=Mock(),
                              anim=NS(change_frame=NS(poll=lambda: True))),
-                      data=NS(scenes=[self.scene]), types=NS(SpaceDopeSheetEditor=Mock()),
-                      app=NS(handlers=NS(load_pre=[])))
+                      data=NS(scenes=[self.scene], filepath=''), types=NS(SpaceDopeSheetEditor=Mock()),
+                      app=NS(handlers=NS(load_pre=[], load_post=[], persistent=lambda f: f)))
         layout = NS(is_maya=lambda c: c.maya, _t=lambda c, en, zh: zh if c.chinese else en)
         modules = patch.dict(sys.modules, {
             'bpy': self.bpy, 'bpy.props': NS(IntProperty=Mock(), EnumProperty=Mock()),
@@ -94,6 +94,8 @@ class TimeSliderTest(unittest.TestCase):
         self.ui = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.ui)
         self.addCleanup(self.ui._clear_time_ranges)
+        self.ui.ACTION_OT_axismeld_use_time_selection.register()
+        self.addCleanup(self.ui.ACTION_OT_axismeld_use_time_selection.unregister)
 
     def drag(self, start, end, alt=False, finish='LEFTMOUSE'):
         op = self.ui.ACTION_OT_axismeld_select_time()
@@ -119,6 +121,96 @@ class TimeSliderTest(unittest.TestCase):
         self.assertEqual(state(self.scene), (False, 15, 75))
         self.assertEqual((self.scene.frame_start, self.scene.frame_end), (10, 120))
 
+    def test_preview_before_selection(self):
+        state = self.ui.ACTION_OT_axismeld_preview_range._state
+        apply = self.ui.ACTION_OT_axismeld_use_time_selection()
+        restore = self.ui.ACTION_OT_axismeld_before_selection()
+        self.assertFalse(restore.poll(self.ctx))
+        self.assertEqual(apply.execute(self.ctx), {'CANCELLED'})
+        self.scene.use_preview_range = False
+        self.drag(22, -5, alt=True)
+        self.assertEqual(apply.execute(self.ctx), {'FINISHED'})
+        self.assertEqual(state(self.scene), (True, -5, 22))
+        self.assertEqual(apply.execute(self.ctx), {'CANCELLED'})
+        self.ui._clear_time_ranges()
+        self.assertTrue(restore.poll(self.ctx))
+        self.assertEqual(restore.execute(self.ctx), {'FINISHED'})
+        self.assertEqual(state(self.scene), (False, 30, 60))
+        self.assertFalse(restore.poll(self.ctx))
+        self.assertEqual((self.scene.frame_current, self.scene.frame_subframe), (20, .5))
+        self.assertEqual((self.scene.frame_start, self.scene.frame_end), (10, 120))
+
+    def test_latest_change_shared_by_scene_only(self):
+        apply = self.ui.ACTION_OT_axismeld_use_time_selection()
+        restore = self.ui.ACTION_OT_axismeld_before_selection()
+        self.drag(15, 21)
+        apply.execute(self.ctx)
+        self.box.reset_mock()
+        self.drag(62, 66)
+        apply.execute(self.ctx)
+        self.ctx.window = NS(as_pointer=lambda: 300)
+        self.assertFalse(apply.poll(self.ctx))
+        self.ctx.scene = deepcopy(self.scene)
+        self.ctx.scene.session_uid += 1
+        self.assertFalse(restore.poll(self.ctx))
+        self.ctx.scene = self.scene
+        self.assertEqual(restore.execute(self.ctx), {'FINISHED'})
+        self.assertEqual(self.ui.ACTION_OT_axismeld_preview_range._state(self.scene), (True, 15, 21))
+
+    def test_file_snapshot_and_guards(self):
+        hook = self.ui.ACTION_OT_axismeld_use_time_selection
+        hook.register()
+        load, = self.bpy.app.handlers.load_post
+        restore = self.ui.ACTION_OT_axismeld_loaded_preview()
+        other = deepcopy(self.scene)
+        other.session_uid = 43
+        other.frame_preview_end = 95
+        self.bpy.data.scenes.append(other)
+        self.bpy.data.filepath = 'a.blend'
+        load('a.blend')
+        self.assertFalse(restore.poll(self.ctx))
+        self.drag(20, 71)
+        hook().execute(self.ctx)
+        for obj, key, value in ((self.ctx, 'maya', False), (self.scene, 'is_editable', False),
+                                (self.ctx.screen, 'is_animation_playing', True)):
+            old = getattr(obj, key)
+            setattr(obj, key, value)
+            self.assertFalse(restore.poll(self.ctx))
+            self.assertEqual(restore.execute(self.ctx), {'CANCELLED'})
+            setattr(obj, key, old)
+        self.ctx.scene = other
+        other.frame_preview_end = 125
+        self.assertEqual(restore.execute(self.ctx), {'FINISHED'})
+        self.assertEqual(other.frame_preview_end, 95)
+        self.ctx.scene = self.scene
+        self.assertEqual(self.scene.frame_preview_end, 71)
+        self.bpy.data.filepath = 'b.blend'
+        load('b.blend')
+        self.assertFalse(self.ui.ACTION_OT_axismeld_before_selection.poll(self.ctx))
+        self.scene.frame_preview_end = 80
+        self.assertEqual(restore.execute(self.ctx), {'FINISHED'})
+        self.assertEqual(self.scene.frame_preview_end, 71)
+        self.bpy.data.filepath = ''
+        load('')
+        self.scene.frame_preview_end = 82
+        self.assertFalse(restore.poll(self.ctx))
+        hook.unregister()
+        self.assertFalse(self.bpy.app.handlers.load_post)
+
+    def test_recall_labels(self):
+        self.bpy.data.filepath = 'shot.blend'
+        self.bpy.app.handlers.load_post[0]('shot.blend')
+        self.scene.use_preview_range = False
+        self.drag(25, 36)
+        self.ui.ACTION_OT_axismeld_use_time_selection().execute(self.ctx)
+        for chinese, previous, loaded in ((True, '套用选段前  预览关', '打开文件时  30 – 60'),
+                                          (False, 'Before Selection  Preview Off', 'On File Open  30 – 60')):
+            self.ctx.chinese = chinese
+            layout = Mock()
+            self.ui.TIME_MT_axismeld_range.draw(NS(layout=layout), self.ctx)
+            self.assertEqual([call.kwargs['text'] for call in layout.operator.call_args_list[-2:]],
+                             [previous, loaded])
+
     def test_reverse_keep_time_and_abort(self):
         self.assertEqual(self.drag(61, 31, alt=True), {'FINISHED'})
         self.box.reset_mock()
@@ -133,6 +225,22 @@ class TimeSliderTest(unittest.TestCase):
         self.assertEqual(clear.invoke(self.ctx, None), {'PASS_THROUGH'})
         self.assertFalse(self.ui._time_ranges)
         self.assertFalse(self.bpy.app.handlers.load_pre)
+
+    def test_plain_click_override_keeps_highlight(self):
+        self.drag(20, 35)
+        item = NS(type='LEFTMOUSE', active=True, idname='test.my_click', key_modifier='NONE', any=False,
+                  ctrl=False, alt=False, shift=False, oskey=False, is_user_defined=True)
+        config = NS(keymaps={'Time Scrub': NS(is_user_modified=True, keymap_items=[item])})
+        clear = self.ui.ACTION_OT_axismeld_clear_time_selection()
+        for layer in ('user', 'addon'):
+            configs = NS(user=None, addon=None)
+            setattr(configs, layer, config)
+            self.ctx.window_manager.keyconfigs = configs
+            self.assertEqual(clear.invoke(self.ctx, item), {'PASS_THROUGH'})
+            self.assertEqual(self.ui._time_ranges[self.ui._time_owner(self.ctx)], (20, 35))
+        item.active = False
+        self.assertEqual(clear.invoke(self.ctx, item), {'PASS_THROUGH'})
+        self.assertFalse(self.ui._time_ranges)
 
     def test_click_preserves_native_extend_and_column(self):
         self.assertEqual(self.drag(21, 21, alt=True), {'FINISHED'})

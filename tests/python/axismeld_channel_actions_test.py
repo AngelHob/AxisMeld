@@ -30,7 +30,8 @@ class Object:
         self.is_property_readonly = self.readonly.__contains__
         self.driven = set()
         drivers = SimpleNamespace(find=lambda path, index: (path, index) in self.driven)
-        self.animation_data = SimpleNamespace(drivers=drivers, action=None, use_nla=False)
+        self.animation_data = SimpleNamespace(drivers=drivers, action=None, use_nla=False,
+                                              nla_tracks=[], use_tweak_mode=False, action_tweak_storage=None)
         self.keys = []
         defaults = {'location': [0] * 3, 'rotation_euler': [0] * 3, 'scale': [1] * 3,
                     'rotation_quaternion': [1, 0, 0, 0], 'rotation_axis_angle': [0, 0, 1, 0]}
@@ -162,15 +163,102 @@ class ChannelActions(unittest.TestCase):
         obj = Object()
         obj.animation_data.action = SimpleNamespace(is_editable=True)
         obj.animation_data.action_slot = SimpleNamespace(users=lambda: [obj])
-        curves = [SimpleNamespace(data_path='location', array_index=i, lock=i == 0,
+        curves = [SimpleNamespace(data_path='location', array_index=i, lock=i == 0, sampled_points=[],
                                   group=SimpleNamespace(lock=i == 1)) for i in range(3)]
-        bag = SimpleNamespace(fcurves=curves)
+        bag = SimpleNamespace(fcurves=curves, groups={})
         animation = SimpleNamespace(action_get_channelbag_for_slot=lambda action, slot: bag)
         with patch.dict(sys.modules, {'bpy_extras.anim_utils': animation}):
             result = channels.apply([obj], 'RESET', channels.fields(obj, 7), options=set())
             self.assertEqual(result, channels.Result(1, 2))
             self.assertEqual(obj.location, [2, 3, 0])
             self.assertEqual(obj.keys, [('location', 2, 0, set())])
+
+    def test_missing_locked_group_and_sampled_preserve_other_curves(self):
+        obj = Object()
+        data = obj.animation_data
+        data.action = SimpleNamespace(is_editable=True)
+        data.action_slot = SimpleNamespace(users=lambda: [obj])
+        curves = [SimpleNamespace(data_path='location', array_index=i, lock=False,
+                                  sampled_points=[1] if i == 0 else [], group=None) for i in (0, 1)]
+        default = SimpleNamespace(lock=True)
+        bag = SimpleNamespace(fcurves=curves, groups={'Object Transforms': default})
+        animation = SimpleNamespace(action_get_channelbag_for_slot=lambda action, slot: bag)
+        fields = channels.fields(obj, 7)
+        with patch.dict(sys.modules, {'bpy_extras.anim_utils': animation}):
+            self.assertEqual(channels.apply([obj], 'RESET', fields, options=set()),
+                             channels.Result(changed=1, unkeyable=2))
+            self.assertEqual(obj.location, [2, 0, 4])
+            self.assertEqual(channels.apply([obj], 'KEY', fields), channels.Result(changed=1, unkeyable=2))
+            self.assertEqual(obj.keys, [('location', 1, 0, set())] * 2)
+            self.assertEqual(channels.apply([obj], 'RESET', fields), channels.Result(changed=2))
+            default.lock = False
+            self.assertEqual(channels.apply([obj], 'KEY', fields), channels.Result(changed=2, unkeyable=1))
+
+    def test_sampled_nla_quaternion_protects_whole_group(self):
+        obj = Object('QUATERNION')
+        data = obj.animation_data
+        data.use_nla, data.nla_tracks = True, [SimpleNamespace(strips=[])]
+        data.action_blend_type = 'COMBINE'
+        data.action = SimpleNamespace(is_editable=True)
+        data.action_slot = SimpleNamespace(users=lambda: [obj])
+        curve = SimpleNamespace(data_path='rotation_quaternion', array_index=2, lock=False,
+                                sampled_points=[1], group=None)
+        bag = SimpleNamespace(fcurves=[curve], groups={})
+        animation = SimpleNamespace(action_get_channelbag_for_slot=lambda action, slot: bag)
+        with patch.dict(sys.modules, {'bpy_extras.anim_utils': animation}):
+            result = channels.apply([obj], 'RESET', channels.fields(obj, 120), options=set())
+            self.assertEqual(result, channels.Result(unkeyable=1, grouped_rotation=3))
+            self.assertEqual(obj.rotation_quaternion, [0, 1, 0, 0])
+            self.assertFalse(obj.keys)
+
+    def test_same_object_nla_slot_protected_except_single_tweak_target(self):
+        obj, other = Object(), Object()
+        data = obj.animation_data
+        data.action = SimpleNamespace(is_editable=True)
+        data.action_slot = SimpleNamespace(users=lambda: [obj])
+        clip = SimpleNamespace(type='CLIP', action=data.action, action_slot=data.action_slot)
+        meta = SimpleNamespace(type='META', strips=[clip])
+        data.nla_tracks = [SimpleNamespace(strips=[meta])]
+        animation = SimpleNamespace(action_get_channelbag_for_slot=lambda action, slot: None)
+        fields = channels.fields(obj, 1)
+        with patch.dict(sys.modules, {'bpy_extras.anim_utils': animation}):
+            result = channels.apply([obj, other], 'RESET', fields, options=set())
+            self.assertEqual(result, channels.Result(changed=1, shared_nla=1))
+            self.assertEqual((obj.location[0], other.location[0]), (2, 0))
+            self.assertEqual(channels.apply([obj], 'KEY', fields), channels.Result(shared_nla=1))
+            self.assertEqual(channels.apply([obj], 'RESET', fields), channels.Result(changed=1))
+            self.assertFalse(obj.keys)
+            data.use_tweak_mode = True
+            self.assertEqual(channels.apply([obj], 'KEY', fields), channels.Result(changed=1))
+            meta.strips.append(clip)
+            self.assertEqual(channels.apply([obj], 'KEY', fields), channels.Result(shared_nla=1))
+            data.use_tweak_mode = False
+            clip.action_slot = object()
+            self.assertEqual(channels.apply([obj], 'KEY', fields), channels.Result(changed=1))
+
+    def test_tweak_storage_must_match_action_and_slot(self):
+        obj = Object()
+        data = obj.animation_data
+        data.action = SimpleNamespace(is_editable=True)
+        data.action_slot = SimpleNamespace(users=lambda: [obj])
+        data.action_slot_handle = 1
+        clip = SimpleNamespace(type='CLIP', action=data.action, action_slot=data.action_slot)
+        data.nla_tracks = [SimpleNamespace(strips=[clip])]
+        data.use_tweak_mode = True
+        data.action_tweak_storage = data.action
+        data.action_slot_handle_tweak_storage = 1
+        fields = channels.fields(obj, 1)
+        animation = SimpleNamespace(action_get_channelbag_for_slot=lambda action, slot: None)
+        with patch.dict(sys.modules, {'bpy_extras.anim_utils': animation}):
+            self.assertEqual(channels.apply([obj], 'KEY', fields), channels.Result(shared_nla=1))
+            self.assertEqual(channels.apply([obj], 'RESET', fields, options=set()), channels.Result(shared_nla=1))
+            self.assertFalse(obj.keys)
+            self.assertEqual(obj.location[0], 2)
+            data.action_slot_handle_tweak_storage = 2
+            self.assertEqual(channels.apply([obj], 'KEY', fields), channels.Result(changed=1))
+            data.action_tweak_storage = object()
+            data.action_slot_handle_tweak_storage = 1
+            self.assertEqual(channels.apply([obj], 'KEY', fields), channels.Result(changed=1))
 
     def test_shared_action_slot_and_readonly_action_protected(self):
         obj = Object()

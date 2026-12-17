@@ -1563,6 +1563,8 @@ class VIEW3D_MT_view(Menu):
         layout.separator()
 
         layout.menu("VIEW3D_MT_view_cameras", text="Cameras")
+        from bl_ui import space_axismeld_view
+        space_axismeld_view.draw_view_bookmarks(layout, context)
 
         layout.separator()
         layout.menu("VIEW3D_MT_view_viewpoint")

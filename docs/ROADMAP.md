@@ -4,7 +4,7 @@
 
 [工作流验收与复测](compatibility/2026-12-17-workflow-acceptance.md)涵盖[通道盒](development/2026-12-17-channel-actions.md)、[时间滑块](development/2026-12-17-time-slider.md)、[隔离书签](development/2026-12-17-view-isolation.md)、[视口预设](development/2026-12-17-viewport-presets.md)及[抬头读数](development/2026-12-17-hud-readouts.md)。沿用 Blender 的变换、撤销、渲染及动画系统。手工复测从 RET-14、RET-16、BAR-10、RET-08、MT-23 开始。
 
-后续优先在真实绑定项目中复核 NLA、受保护通道和自定义关键帧集，再评估姿态骨骼通道选择、相机书签、动态热盒目录和数位板跨屏。保留原有多格式交换及插件验收计划。
+[联合验收](development/2026-12-17-workflow-integration.md)把[视图书签](development/2026-12-17-view-bookmarks.md)、[播放范围恢复](development/2026-12-17-time-slider-recall.md)和[绑定通道保护](development/2026-12-17-rig-channels.md)接到同一套测试工程。后续优先在真实项目复核外部引用和插件，评估姿态骨骼通道选择、动态热盒目录和数位板跨屏。保留原有多格式交换计划。
 
 ## 当前进度与开发顺序 · 2026-12-17
 

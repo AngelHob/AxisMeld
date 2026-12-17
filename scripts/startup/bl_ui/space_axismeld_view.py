@@ -6,6 +6,7 @@ from pathlib import Path
 
 import bpy
 from bpy.types import Menu, Operator
+from axismeld import view_bookmarks as views
 from axismeld import view_isolation as isolation
 from axismeld import viewport_presets as presets
 from axismeld.modeling_common import ISOLATE_ACTIONS, VIEWPORT_FILTERS
@@ -213,17 +214,168 @@ def _reset_isolation(_file):
 
 
 def register_props():
+    setattr(bpy.types.Scene, views.BOOKMARKS,
+            bpy.props.CollectionProperty(type=AXISMELD_PG_view_bookmark, options={'HIDDEN'}))
     setattr(bpy.types.Scene, isolation.BOOKMARKS, bpy.props.StringProperty(options={'HIDDEN'}))
     setattr(bpy.types.Object, isolation.TAGS, bpy.props.StringProperty(options={'HIDDEN'}))
     bpy.app.handlers.load_pre.append(_reset_isolation)
 
 
 def unregister_props():
+    delattr(bpy.types.Scene, views.BOOKMARKS)
     if _reset_isolation in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(_reset_isolation)
     _reset_isolation(None)
     delattr(bpy.types.Object, isolation.TAGS)
     delattr(bpy.types.Scene, isolation.BOOKMARKS)
+
+
+class AXISMELD_PG_view_bookmark(bpy.types.PropertyGroup):
+    token: bpy.props.StringProperty(options={'HIDDEN'})
+    title: bpy.props.StringProperty(options={'HIDDEN'})
+    payload: bpy.props.StringProperty(options={'HIDDEN'})
+    camera: bpy.props.PointerProperty(type=bpy.types.Object, options={'HIDDEN'})
+
+
+_VIEW_ERRORS = {
+    'INDIRECT': ('Cannot bookmark an indirectly linked camera', '无法为间接链接的相机保存书签'),
+    'LOCK': ('Use an unlocked single viewport', '请使用未锁定的单个视窗'),
+    'CAMERA': ('Camera missing from this view layer', '当前视图层找不到原相机'),
+    'MISSING': ('View bookmark no longer available', '此视图书签已失效'),
+    'READ_ONLY': ('Cannot edit bookmarks on a read-only scene', '无法编辑只读场景的视图书签'),
+    'NAME': ('Enter a name with 1 to 80 printable characters', '请输入 1 到 80 个可显示字符'),
+    'DUPLICATE': ('A view bookmark with this name already exists', '已存在同名视图书签'),
+    'DATA': ('Cannot read the saved view', '无法读取保存的视图'),
+}
+
+
+def _view_error(operator, context, error):
+    message = _VIEW_ERRORS.get(str(error), ('Cannot change the view bookmark', '无法操作视图书签'))
+    operator.report({'WARNING'}, _t(context, *message))
+    return {'CANCELLED'}
+
+
+class AXISMELD_OT_view_recall(Operator):
+    bl_idname = 'axismeld.view_recall'
+    bl_label = 'Restore View Bookmark'
+    bl_options = {'INTERNAL'}
+
+    token: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return views.available(context.space_data)
+
+    @classmethod
+    def description(cls, context, properties):
+        return _t(context, 'Restore this view using the original camera at the current frame',
+                  '恢复视图，相机取景使用原相机在当前帧的状态')
+
+    def execute(self, context):
+        try:
+            views.recall(context, self.token)
+        except (ReferenceError, RuntimeError, AttributeError, TypeError, ValueError) as error:
+            return _view_error(self, context, error)
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
+class AXISMELD_OT_view_bookmark(Operator):
+    bl_idname = 'axismeld.view_bookmark'
+    bl_label = 'View Bookmark'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    token: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    name: bpy.props.StringProperty(name='Name', options={'SKIP_SAVE'})
+    action: bpy.props.EnumProperty(items=[(key, key, '') for key in ('CREATE', 'RENAME', 'UPDATE', 'DELETE')],
+                                   options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return (context.area is not None and context.area.type == 'VIEW_3D' and
+                views.writable(context.scene))
+
+    @classmethod
+    def description(cls, context, properties):
+        if properties.token:
+            return _t(context, 'Rename, update or delete this view bookmark', '重命名、更新或删除视图书签')
+        return _t(context, 'Save the current viewport in this scene', '将当前视图保存到场景中')
+
+    def invoke(self, context, event):
+        rows = getattr(context.scene, views.BOOKMARKS)
+        if self.token:
+            try:
+                self.name = views.find(rows, self.token)[1].title
+            except views.BookmarkError as error:
+                return _view_error(self, context, error)
+            self.action = 'RENAME'
+            title = _t(context, 'Edit View Bookmark', '编辑视图书签')
+        else:
+            self.action = 'CREATE'
+            base = _t(context, 'View', '视图')
+            names = {row.title for row in rows}
+            number = 1
+            while f"{base} {number}" in names:
+                number += 1
+            self.name = f"{base} {number}"
+            title = _t(context, 'Bookmark Current View', '保存当前视图')
+        return context.window_manager.invoke_props_dialog(self, title=title, width=320, translate=False)
+
+    def draw(self, context):
+        layout = self.layout
+        if self.token:
+            buttons = layout.row(align=True)
+            for key, en, zh in (('RENAME', 'Rename', '改名'), ('UPDATE', 'Update', '更新'),
+                                ('DELETE', 'Delete', '删除')):
+                button = buttons.row(align=True)
+                button.enabled = key != 'UPDATE' or views.available(context.space_data)
+                button.prop_enum(self, 'action', key, text=_t(context, en, zh), translate=False)
+        if self.action in {'CREATE', 'RENAME'}:
+            layout.prop(self, 'name', text=_t(context, 'Name', '名称'), translate=False)
+        elif self.action == 'UPDATE':
+            layout.label(text=_t(context, 'Replace with the current view?', '用当前视图替换此书签？'),
+                         translate=False, icon='QUESTION')
+        else:
+            layout.label(text=_t(context, 'Delete this view bookmark?', '删除此视图书签？'),
+                         translate=False, icon='QUESTION')
+
+    def execute(self, context):
+        try:
+            views.edit(context, self.action, token=self.token, name=self.name)
+            # Mesh edit undo only includes changes outside the mesh for tagged IDs.
+            # Removing a collection item does not send that signal by itself.
+            context.scene.update_tag()
+        except (ReferenceError, RuntimeError, AttributeError, TypeError, ValueError) as error:
+            return _view_error(self, context, error)
+        return {'FINISHED'}
+
+
+class VIEW3D_MT_axismeld_view_bookmarks(Menu):
+    bl_label = 'View Bookmarks'
+
+    def draw(self, context):
+        layout = self.layout
+        layout.operator_context = 'INVOKE_REGION_WIN'
+        available = views.available(context.space_data)
+        add = layout.row()
+        add.enabled = available
+        add.operator('axismeld.view_bookmark', text=_t(context, 'Bookmark Current View', '保存当前视图'),
+                     translate=False, icon='ADD')
+        if not available:
+            layout.label(text=_t(context, *_VIEW_ERRORS['LOCK']), translate=False, icon='INFO')
+        rows = getattr(context.scene, views.BOOKMARKS)
+        if rows:
+            layout.separator()
+        for item in rows:
+            row = layout.row(align=True)
+            row.operator('axismeld.view_recall', text=item.title, translate=False).token = item.token
+            row.operator('axismeld.view_bookmark', text='', icon='PREFERENCES').token = item.token
+
+
+def draw_view_bookmarks(layout, context):
+    if compact(context):
+        layout.menu('VIEW3D_MT_axismeld_view_bookmarks', text=_t(context, 'View Bookmarks', '视图书签'),
+                    translate=False)
 
 
 class VIEW3D_MT_axismeld_isolation_bookmarks(Menu):
@@ -577,7 +729,8 @@ def draw_buttons(layout, context):
     layout.template_header()
 
 
-classes = (AXISMELD_OT_view_header, AXISMELD_OT_isolate_members, AXISMELD_OT_isolation_recall,
+classes = (AXISMELD_PG_view_bookmark, AXISMELD_OT_view_recall, AXISMELD_OT_view_bookmark,
+           VIEW3D_MT_axismeld_view_bookmarks, AXISMELD_OT_view_header, AXISMELD_OT_isolate_members, AXISMELD_OT_isolation_recall,
            AXISMELD_OT_isolation_bookmark, VIEW3D_MT_axismeld_isolation_bookmarks, VIEW3D_MT_axismeld_isolate,
            AXISMELD_OT_viewport_preset, VIEW3D_MT_axismeld_viewport, VIEW3D_MT_axismeld_show,
            VIEW3D_MT_axismeld_shading, VIEW3D_MT_axismeld_lighting)

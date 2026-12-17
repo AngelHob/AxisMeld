@@ -12,6 +12,8 @@ class Result:
     failed_keys: int = 0
     unsupported_locks: int = 0
     grouped_rotation: int = 0
+    unkeyable: int = 0
+    shared_nla: int = 0
 
 
 def rotation_path(obj):
@@ -65,18 +67,59 @@ def _readonly(obj, path, index):
             bool(data and data.drivers.find(path, index=index or 0)))
 
 
-def _protected_curves(obj):
-    """Avoid keying a shared action slot or writing over a locked curve/group."""
+def _shared_nla_slot(data):
+    # Slot.users() counts distinct IDs, not references from strips on the same ID.
+    if not data or not data.action or not data.action_slot:
+        return False
+    # Tweak mode parks the main action outside the strip list until exit.
+    if (data.use_tweak_mode and data.action_tweak_storage == data.action and
+            data.action_slot_handle_tweak_storage == data.action_slot_handle):
+        return True
+
+    def clips(strips):
+        for strip in strips:
+            if strip.type == 'META':
+                yield from clips(strip.strips)
+            elif strip.type == 'CLIP':
+                yield strip
+
+    # In tweak mode the edited strip itself is expected to reference this slot.
+    allowed = int(data.use_tweak_mode)
+    for track in data.nla_tracks:
+        for strip in clips(track.strips):
+            if strip.action == data.action and strip.action_slot == data.action_slot:
+                if not allowed:
+                    return True
+                allowed -= 1
+    return False
+
+
+def _protected_curves(obj, keying):
+    """Return protected channels and additional channels that cannot accept keys."""
     data = obj.animation_data
     if not data or not data.action:
-        return set()
+        return set(), set()
     if not data.action.is_editable or (data.action_slot and len(data.action_slot.users()) > 1):
-        return None
+        return None, set()
     from bpy_extras.anim_utils import action_get_channelbag_for_slot
     bag = action_get_channelbag_for_slot(data.action, data.action_slot)
     if not bag:
-        return set()
-    return {(fc.data_path, fc.array_index) for fc in bag.fcurves if fc.lock or (fc.group and fc.group.lock)}
+        return set(), set()
+    protected = set()
+    unkeyable = set()
+    # default_channel_group_for_path() assigns new object transforms to this group.
+    # A failed insert can otherwise leave an empty curve inside the locked group.
+    group = bag.groups.get('Object Transforms') if keying else None
+    missing = set(rows(obj)) if group and group.lock else set()
+    for fc in bag.fcurves:
+        field = fc.data_path, fc.array_index
+        missing.discard(field)
+        if fc.lock or (fc.group and fc.group.lock):
+            protected.add(field)
+        elif keying and fc.sampled_points:
+            unkeyable.add(field)
+    unkeyable.update(missing)
+    return protected, unkeyable
 
 
 def _partial_nla_rotation(obj, channels, protected):
@@ -89,8 +132,25 @@ def _partial_nla_rotation(obj, channels, protected):
             (data.action_blend_type == 'REPLACE' and data.action_influence != 1.0)):
         return False
     path = 'rotation_quaternion'
-    return (obj.lock_rotation_w or any(obj.lock_rotation) or protected is None or
+    return (obj.lock_rotation_w or any(obj.lock_rotation) or
             any((path, i) not in channels or (path, i) in protected or _readonly(obj, path, i) for i in range(4)))
+
+
+def apply_selected(context, operation, channels):
+    """Apply the object menu's keying policy. None means an incompatible active keying set."""
+    from bpy_extras.anim_utils import AutoKeying
+    if context.mode != 'OBJECT':
+        return Result()
+    options = None
+    if operation == 'KEY':
+        options = AutoKeying.keying_options(context)
+    elif operation in {'PASTE', 'RESET'}:
+        try:
+            options = AutoKeying.autokeying_options(context)
+        except RuntimeError:
+            return None
+    return apply(context.selected_editable_objects, operation, channels, options=options,
+                 frame=context.scene.frame_current + context.scene.frame_subframe)
 
 
 def apply(objects, operation, channels, *, frame=0, options=None):
@@ -108,12 +168,21 @@ def apply(objects, operation, channels, *, frame=0, options=None):
             result.skipped += len(channels)
             continue
         available = rows(obj)
-        protected = set() if locking else _protected_curves(obj)
-        keying = operation == 'KEY' or options is not None
-        partial_rotation = keying and _partial_nla_rotation(obj, channels, protected)
+        keying = not locking and (operation == 'KEY' or options is not None)
+        if keying and _shared_nla_slot(obj.animation_data):
+            result.shared_nla += len(channels)
+            continue
+        protected, unkeyable = (set(), set()) if locking else _protected_curves(obj, keying)
+        if protected is None:
+            result.skipped += len(channels)
+            continue
+        partial_rotation = keying and _partial_nla_rotation(obj, channels, protected | unkeyable)
         for path, index in channels:
-            if (path, index) not in available or protected is None or (path, index) in protected:
+            if (path, index) not in available or (path, index) in protected:
                 result.skipped += 1
+                continue
+            if (path, index) in unkeyable:
+                result.unkeyable += 1
                 continue
             if partial_rotation and path == 'rotation_quaternion':
                 result.grouped_rotation += 1

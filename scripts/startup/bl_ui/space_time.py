@@ -272,6 +272,8 @@ class ACTION_OT_axismeld_clear_time_selection(Operator):
         return bool(_time_ranges and _maya_timeline(context) and _time_owner(context) in _time_ranges)
 
     def invoke(self, context, event):
+        if _time_key_reserved(context, event, "action.axismeld_clear_time_selection"):
+            return {'PASS_THROUGH'}
         _set_time_selection(_time_owner(context), None)
         context.region.tag_redraw()
         return {'PASS_THROUGH'}
@@ -355,6 +357,21 @@ class ACTION_OT_axismeld_select_time(Operator):
         return result
 
 
+# Playback ranges belong to scenes, including the hidden endpoints when preview
+# is off. Keep these numeric checkpoints separate from the per-editor highlight.
+_before_selection = {}
+_loaded_preview = {}
+
+
+@bpy.app.handlers.persistent
+def _remember_loaded_preview(_filepath):
+    _before_selection.clear()
+    _loaded_preview.clear()
+    if bpy.data.filepath:
+        for scene in bpy.data.scenes:
+            _loaded_preview[scene.session_uid] = ACTION_OT_axismeld_preview_range._state(scene)
+
+
 class ACTION_OT_axismeld_use_time_selection(Operator):
     """Use the highlighted frames for playback without changing animation start or end"""
     bl_idname = "action.axismeld_use_time_selection"
@@ -362,14 +379,68 @@ class ACTION_OT_axismeld_use_time_selection(Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     @classmethod
+    def register(cls):
+        if _remember_loaded_preview not in bpy.app.handlers.load_post:
+            bpy.app.handlers.load_post.append(_remember_loaded_preview)
+
+    @classmethod
+    def unregister(cls):
+        if _remember_loaded_preview in bpy.app.handlers.load_post:
+            bpy.app.handlers.load_post.remove(_remember_loaded_preview)
+        _before_selection.clear()
+        _loaded_preview.clear()
+
+    @classmethod
     def poll(cls, context):
         return (_maya_timeline(context) and context.scene.is_editable and
                 _time_owner(context) in _time_ranges)
 
     def execute(self, context):
-        selection = _time_ranges[_time_owner(context)]
-        ACTION_OT_axismeld_preview_range._write(context.scene, (True, *selection))
+        if not self.poll(context):
+            return {'CANCELLED'}
+        scene = context.scene
+        previous = ACTION_OT_axismeld_preview_range._state(scene)
+        target = (True, *_time_ranges[_time_owner(context)])
+        if previous == target:
+            return {'CANCELLED'}
+        ACTION_OT_axismeld_preview_range._write(scene, target)
+        if _before_selection:
+            live = {s.session_uid for s in bpy.data.scenes}
+            for uid in _before_selection.keys() - live:
+                del _before_selection[uid]
+        _before_selection[scene.session_uid] = previous
         return {'FINISHED'}
+
+
+class _RecallPreview:
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        if not _maya_timeline(context) or not context.scene.is_editable or context.screen.is_animation_playing:
+            return False
+        target = cls._ranges.get(context.scene.session_uid)
+        return target is not None and target != ACTION_OT_axismeld_preview_range._state(context.scene)
+
+    def execute(self, context):
+        if not self.poll(context):
+            return {'CANCELLED'}
+        ACTION_OT_axismeld_preview_range._write(context.scene, self._ranges[context.scene.session_uid])
+        return {'FINISHED'}
+
+
+class ACTION_OT_axismeld_before_selection(_RecallPreview, Operator):
+    """Restore the preview in effect before applying the highlighted time range"""
+    bl_idname = "action.axismeld_before_selection"
+    bl_label = "Restore Preview Before Selection"
+    _ranges = _before_selection
+
+
+class ACTION_OT_axismeld_loaded_preview(_RecallPreview, Operator):
+    """Restore this scene's preview as it was when the file opened"""
+    bl_idname = "action.axismeld_loaded_preview"
+    bl_label = "Restore Preview on File Open"
+    _ranges = _loaded_preview
 
 
 class ACTION_OT_axismeld_reset_playback_range(Operator):
@@ -467,6 +538,14 @@ class TIME_MT_axismeld_range(Menu):
         layout.operator("action.axismeld_use_time_selection", text=label, translate=False)
         layout.operator("action.previewrange_set", translate=False,
                         text=_t(context, "Selected Keys", "选中的关键帧"))
+        layout.separator()
+        for op, label in (
+                (ACTION_OT_axismeld_before_selection, _t(context, "Before Selection", "套用选段前")),
+                (ACTION_OT_axismeld_loaded_preview, _t(context, "On File Open", "打开文件时"))):
+            state = op._ranges.get(context.scene.session_uid)
+            if state:
+                label += "  " + ("{} – {}".format(*state[1:]) if state[0] else _t(context, "Preview Off", "预览关"))
+            layout.operator(op.bl_idname, text=label, translate=False)
 
 
 def maya_timeline_context_menu(layout, context):
@@ -874,6 +953,8 @@ classes = (
     ACTION_OT_axismeld_select_time,
     ACTION_OT_axismeld_clear_time_selection,
     ACTION_OT_axismeld_use_time_selection,
+    ACTION_OT_axismeld_before_selection,
+    ACTION_OT_axismeld_loaded_preview,
     ACTION_OT_axismeld_reset_playback_range,
     ACTION_OT_axismeld_time_navigation,
     TIME_MT_axismeld_loop,

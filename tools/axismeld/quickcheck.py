@@ -26,6 +26,7 @@ CHECKS = (
     ("tests/python/axismeld_channel_actions_test.py",),
     ("tests/python/axismeld_time_slider_test.py",),
     ("tests/python/axismeld_view_isolation_test.py",),
+    ("tests/python/axismeld_view_bookmarks_test.py",),
     ("tests/python/axismeld_viewport_presets_test.py",),
     ("tests/python/axismeld_input_audit_test.py",),
     ("tools/utils/axismeld_input_audit.py", "--check"),

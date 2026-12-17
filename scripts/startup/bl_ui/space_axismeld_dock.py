@@ -275,7 +275,6 @@ class AXISMELD_OT_channel_action(Operator):
         return _t(context, 'Apply to selected editable objects', '应用到选中且可编辑的物体')
 
     def execute(self, context):
-        from bpy_extras.anim_utils import AutoKeying
         from .space_axismeld_layout import _t
         if not self.token or self.token != _channel_token(context) or self.operation not in _CHANNEL_ACTIONS:
             return {'CANCELLED'}
@@ -283,22 +282,22 @@ class AXISMELD_OT_channel_action(Operator):
                     channel_actions.fields(context.active_object, self.mask))
         if not channels:
             return {'CANCELLED'}
-        options = None
-        if self.operation == 'KEY':
-            options = AutoKeying.keying_options(context)
-        elif self.operation in {'PASTE', 'RESET'}:
-            try:
-                options = AutoKeying.autokeying_options(context)
-            except RuntimeError:
-                self.report({'WARNING'}, _t(context, 'Active keying set prevents channel editing',
-                                            '当前自动关键帧集不支持单独编辑通道'))
-                return {'CANCELLED'}
-        result = channel_actions.apply(
-            context.selected_editable_objects, self.operation, channels, options=options,
-            frame=context.scene.frame_current + context.scene.frame_subframe)
+        result = channel_actions.apply_selected(context, self.operation, channels)
+        if result is None:
+            self.report({'WARNING'}, _t(context, 'Active keying set prevents channel editing',
+                                        '当前自动关键帧集不支持单独编辑通道'))
+            return {'CANCELLED'}
         if result.skipped:
             self.report({'INFO'}, _t(context, f'Skipped {result.skipped} protected or incompatible channels',
                                     f'已跳过 {result.skipped} 个受保护或不兼容的通道'))
+        if result.unkeyable:
+            count = result.unkeyable
+            self.report({'WARNING'}, _t(context, f'Skipped {count} channels with samples or locked groups',
+                                        f'已跳过 {count} 个通道，曲线已采样或目标组已锁定'))
+        if result.shared_nla:
+            count = result.shared_nla
+            self.report({'WARNING'}, _t(context, f'Skipped {count} channels sharing an action slot with an NLA strip',
+                                        f'已跳过 {count} 个与 NLA 条带共用动作槽位的通道'))
         if result.unsupported_locks:
             self.report({'WARNING'}, _t(context, 'Skipped individual rotation locks where 4D locking is off',
                                         '已跳过未启用 4D 锁定的旋转分量'))

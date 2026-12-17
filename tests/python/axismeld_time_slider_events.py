@@ -266,6 +266,7 @@ def suite():
     assert highlight() is None and scene.frame_current == 83, (highlight(), scene.frame_current)
     assert space_time._range_draw_handle is None and not win.modal_operators
     assert (scene.frame_start, scene.frame_end) == original and [p.co.x for p in keys()] == list(frames)
+    maya_name = win.workspace.name
     win.workspace = native
     yield from wait(10)
     with timeline():
@@ -274,6 +275,92 @@ def suite():
         assert not bpy.ops.action.axismeld_use_time_selection.poll()
         scene.use_preview_range = True
         assert not bpy.ops.action.axismeld_reset_playback_range.poll()
+        assert not bpy.ops.action.axismeld_before_selection.poll()
+        assert not bpy.ops.action.axismeld_loaded_preview.poll()
+
+    # Save two isolated files with matching scene names but distinct previews.
+    # Never keep RNA wrappers across opening a file or undoing a scene edit.
+    win.workspace = bpy.data.workspaces[maya_name]
+    yield from wait(10)
+    scene_name, obj_name = scene.name, obj.name
+    file_a, file_b = ROOT / 'range-a.blend', ROOT / 'range-b.blend'
+    scene.frame_preview_start, scene.frame_preview_end = -8, 32
+    scene.use_preview_range = False
+    other = bpy.data.scenes.new('Range B')
+    other.use_fake_user = True
+    other.use_preview_range = True
+    other.frame_preview_start, other.frame_preview_end = 7, 9
+    other_name = other.name
+    assert bpy.ops.wm.save_as_mainfile(filepath=str(file_a)) == {'FINISHED'}
+    scene.use_preview_range = True
+    scene.frame_preview_start, scene.frame_preview_end = 80, 93
+    assert bpy.ops.wm.save_as_mainfile(filepath=str(file_b)) == {'FINISHED'}
+    with timeline():
+        assert not bpy.ops.action.axismeld_loaded_preview.poll()
+
+    def state():
+        active = bpy.context.window.scene
+        return active.use_preview_range, active.frame_preview_start, active.frame_preview_end
+
+    def reopen(path):
+        nonlocal win, scene, obj
+        assert bpy.ops.wm.open_mainfile(filepath=str(path), load_ui=True, use_scripts=False) == {'FINISHED'}
+        yield from wait(14)
+        win = bpy.context.window
+        scene, obj = win.scene, bpy.data.objects[obj_name]
+        assert scene.name == scene_name and win.workspace.name == maya_name
+        assert highlight() is None
+        with timeline():
+            assert not bpy.ops.action.axismeld_before_selection.poll()
+            assert not bpy.ops.action.axismeld_loaded_preview.poll()
+
+    yield from reopen(file_a)
+    assert state() == (False, -8, 32), state()
+    scene.frame_set(51, subframe=.25)
+    yield from drag(65, 74, alt=True)
+    with timeline():
+        assert bpy.ops.action.axismeld_use_time_selection('EXEC_DEFAULT', True) == {'FINISHED'}
+        assert state() == (True, 65, 74)
+        assert bpy.ops.action.axismeld_before_selection('EXEC_DEFAULT', True) == {'FINISHED'}
+        assert state() == (False, -8, 32)
+        assert bpy.ops.ed.undo() == {'FINISHED'}
+    yield from wait(8)
+    win = bpy.context.window
+    assert state() == (True, 65, 74), state()
+    with timeline():
+        assert bpy.ops.ed.redo() == {'FINISHED'}
+    yield from wait(8)
+    win = bpy.context.window
+    scene, obj = win.scene, bpy.data.objects[obj_name]
+    assert state() == (False, -8, 32), state()
+    assert (scene.frame_current, scene.frame_subframe) == (51, .25)
+    assert (scene.frame_start, scene.frame_end) == original and [p.co.x for p in keys()] == list(frames)
+    win.scene = bpy.data.scenes[other_name]
+    yield from wait(8)
+    win.scene.frame_preview_end = 29
+    with timeline():
+        assert not bpy.ops.action.axismeld_before_selection.poll()
+        assert bpy.ops.action.axismeld_loaded_preview() == {'FINISHED'}
+    assert state() == (True, 7, 9)
+    win.scene = scene
+    yield from wait(8)
+    assert state() == (False, -8, 32)
+    yield from drag(30, 60, alt=True)
+    with timeline():
+        assert bpy.ops.action.axismeld_use_time_selection() == {'FINISHED'}
+        assert bpy.ops.action.axismeld_loaded_preview() == {'FINISHED'}
+        assert state() == (False, -8, 32)
+        assert highlight() == (30, 60) and selected() == [30, 41, 60]
+        assert bpy.ops.action.axismeld_use_time_selection() == {'FINISHED'}
+        assert bpy.ops.action.axismeld_before_selection.poll()
+    yield from reopen(file_b)
+    assert state() == (True, 80, 93), state()
+    scene.frame_preview_end = 120
+    with timeline():
+        assert bpy.ops.action.axismeld_loaded_preview() == {'FINISHED'}
+        assert state() == (True, 80, 93), state()
+        assert not bpy.ops.action.axismeld_before_selection.poll()
+    print('TIME_SLIDER_RECALL_PASS', flush=True)
     print('AXISMELD_TIME_SLIDER_PASS', win.width, win.height, flush=True)
 
 
@@ -294,4 +381,4 @@ def tick():
     return None
 
 
-bpy.app.timers.register(tick, first_interval=.7)
+bpy.app.timers.register(tick, first_interval=.7, persistent=True)
