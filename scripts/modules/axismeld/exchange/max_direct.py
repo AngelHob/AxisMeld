@@ -443,17 +443,46 @@ def _read_normal_batch(batch):
                 raise RuntimeError('Cannot restore temporary normal stack / 无法恢复临时法线修改器栈')
 
 
+class _NormalStackError(RuntimeError):
+    """The host must stop without publishing the current scene."""
+
+
+def _remove_normal(node, mod, *, optional=False):
+    # Never delete by stack index. A native plug-in may have replaced the
+    # modifier, and two pymxs wrappers can refer to the same native object.
+    try:
+        if optional and not len(node.modifiers):
+            return
+        if len(node.modifiers) == 1 and node.modifiers[0] == mod:
+            rt.deleteModifier(node, mod)
+            if not len(node.modifiers):
+                return
+    except _NORMAL_ERRORS as exc:
+        raise _NormalStackError('Cannot remove temporary normals / 无法清除临时法线修改器') from exc
+    raise _NormalStackError('Unexpected normal stack / 临时法线修改器栈异常')
+
+
 def _normal_modifier(node):
-    # Max creates a normal editing context only when the modify panel is current.
-    # This runs exclusively in the private host, never the interactive user scene.
+    # Only called for previously unmodified polygons in a private host.
+    if len(node.modifiers):
+        raise _NormalStackError('Expected empty normal stack / 原始修改器栈不为空')
     rt.select(node)
     rt.execute('max modify mode')
     mod = rt.Edit_Normals()
-    rt.addModifier(node, mod)
     try:
+        rt.addModifier(node, mod)
         rt.modPanel.setCurrentObject(mod)
+        # Max 2026 may focus a sibling instance here, even with an explicit
+        # node argument on each corner query. Re-select the intended owner.
+        if [n.handle for n in rt.selection] != [node.handle]:
+            rt.select(node)
+            if [n.handle for n in rt.selection] != [node.handle]:
+                raise RuntimeError('Cannot focus normal owner')
+        if len(node.modifiers) != 1 or node.modifiers[0] != mod:
+            raise RuntimeError('No normal context')
     except Exception:
-        rt.deleteModifier(node, mod)
+        # addModifier itself can raise *after* installing the modifier.
+        _remove_normal(node, mod, optional=True)
         raise
     return mod
 
@@ -465,10 +494,12 @@ def _normals(node, source, poly, faces, offset, warnings):
             try:
                 values = _corner_values(mod, node, faces)
             finally:
-                rt.deleteModifier(node, mod)
+                _remove_normal(node, mod)
         else:
             values = [v for i in range(1, len(faces) + 1) for v in rt.meshOp.getFaceRNormals(source, i)]
         return _mesh_normals(values, offset)
+    except _NormalStackError:
+        raise
     except _NORMAL_ERRORS:
         warnings.add('Some normals recalculated / 部分法线需重新计算')
         return []
@@ -480,6 +511,8 @@ def _write_normals(node, mesh, warnings):
         return
     try:
         mod = _normal_modifier(node)
+    except _NormalStackError:
+        raise
     except RuntimeError:
         warnings.add('Max normal editor unavailable / Max 法线编辑器不可用')
         return
@@ -497,7 +530,7 @@ def _write_normals(node, mesh, warnings):
                 cursor += 1
         rt.collapseStack(node)
     except (RuntimeError, ValueError, TypeError, AttributeError):
-        rt.deleteModifier(node, mod)
+        _remove_normal(node, mod)
         warnings.add('Some normals recalculated / 部分法线需重新计算')
 
 
@@ -761,6 +794,19 @@ def _apply(scene, patch, warnings):
     return records, tracks, mapping
 
 
+def _shared_nodes():
+    # A Reference can have a different stack from its source while sharing
+    # the same base. Animatable handles are valid only for this single load.
+    owners = {}
+    for node in rt.objects:
+        if str(rt.superClassOf(node)).lower() in {'geometryclass', 'camera', 'light'}:
+            base = int(rt.getHandleByAnim(node.baseObject))
+            if not base:
+                raise ValueError('Missing Max base object / 无法确定 Max 底层对象')
+            owners.setdefault(base, []).append(int(node.handle))
+    return sorted(tuple(sorted(group)) for group in owners.values() if len(group) > 1)
+
+
 def run(job):
     _progress('START')
     mode = job['mode']
@@ -776,7 +822,10 @@ def run(job):
         rt.units.SystemScale = 1.0
     else:
         raise ValueError('Unexpected job mode')
+    shared = _shared_nodes() if mode != 'CREATE' else []
     if mode == 'READ':
+        if shared:
+            warnings.add('Instances expanded into separate objects / 实例已展开为独立对象')
         _read(list(rt.objects), job['payload'], warnings)
     else:
         target = Path(job['target'])
@@ -802,6 +851,8 @@ def run(job):
             raise RuntimeError('Native reopen check failed / Max 重开校验失败')
         named_sets.verify(rt, groups)
         if mode == 'PATCH':
+            if _shared_nodes() != shared:
+                raise RuntimeError('Max instances changed after reopen / 重开后 Max 实例关系已变')
             mapping = {str(n.handle): n for n in rt.objects}
             _verify_motion(mapping, records, tracks)
             for key, row in records.items():

@@ -126,6 +126,21 @@ class _Scene:
             raise ValueError('Empty Maya scene / Maya 场景没有可传递的对象')
         return paths, nodes
 
+    def _instances(self, nodes):
+        # Transform names may change. Distinguish all paths of an indirectly
+        # instanced shape by their UUID chains, including the parent groups.
+        paths = []
+        for path, _, shape in nodes.values():
+            dag = self._dag(shape or path)
+            if not dag.isInstanced():
+                continue
+            chain = []
+            while dag.length():
+                chain.append(self.om.MFnDependencyNode(dag.node()).uuid().asString())
+                dag.pop()
+            paths.append(tuple(chain))
+        return sorted(paths)
+
     def _axes(self, kind):
         # Maya and Blender cameras/lights both look down their own local -Z.
         return self.ident if kind in {'CAMERA', 'LIGHT'} else self.basis
@@ -214,6 +229,8 @@ class _Scene:
             raise ValueError('Unsupported Maya playback range')
         materials = {}
         objects = []
+        if self._instances(nodes):
+            self.warnings.add('Instances expanded into separate objects / 实例已展开为独立对象')
         dynamic = []
         c.currentTime(start)
         for uid, (path, kind, shape) in nodes.items():
@@ -674,6 +691,7 @@ class _Scene:
     def patch(self, data):
         c = self.c
         paths, nodes = self._objects()
+        self.instance_checks = self._instances(nodes)
         pending = data['nodes']
         changed = pending or data.get('quickSets') or data.get('isolateSets')
         if not changed or len({row['id'] for row in pending}) != len(pending):
@@ -887,6 +905,8 @@ def run(job):
                 _, nodes = scene._objects()
                 if expected != {path: kind for path, kind, _ in nodes.values()}:
                     raise RuntimeError('Maya scene did not reopen correctly / Maya 场景重开后节点不符')
+                if mode == 'PATCH' and scene._instances(nodes) != scene.instance_checks:
+                    raise RuntimeError('Maya instances changed after reopen / 重开后 Maya 实例关系已变')
                 scene.verify_meshes(nodes)
                 scene.verify_renames()
                 if scene.quick_checks:

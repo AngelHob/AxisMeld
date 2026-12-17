@@ -196,5 +196,132 @@ class MaxReadTest(unittest.TestCase):
             self.assertEqual(progress.read_bytes(), last)
 
 
+class SingleRuntime(Runtime):
+    """The stack can return a distinct pymxs wrapper for the same native modifier."""
+
+    def __init__(self, read='ok', cleanup='ok'):
+        super().__init__(read)
+        self.cleanup = cleanup
+        self.corners = []
+        self.attempts = []
+
+    def Edit_Normals(self):
+        mod = super().Edit_Normals()
+        normal = mod.getNormal
+
+        def get_normal(key, *, node):
+            self.corners.append(key[1])
+            if key[1] == 2 and self.fault == 'normal':
+                raise RuntimeError('getNormal failed after a successful corner')
+            if key[1] == 3 and self.cleanup == 'swapped':
+                # The only remaining entry looks like Edit Normals but no longer
+                # belongs to this read. A blind delete would be unsafe.
+                node.modifiers[0] = self.other
+            return normal(key, node=node)
+
+        mod.getNormal = get_normal
+        mod.handle = 101
+        return mod
+
+    def addModifier(self, node, mod):
+        super().addModifier(node, mod)
+        node.modifiers[0] = NS(**vars(mod))
+        assert node.modifiers[0] is not mod and node.modifiers[0] == mod
+        self.other = NS(**dict(vars(mod), handle=102))
+        if self.fault == 'added':
+            raise RuntimeError('addModifier installed before raising')
+
+    def set_current(self, mod):
+        assert mod == self.current
+        if self.fault == 'panel':
+            raise RuntimeError('setCurrentObject failed')
+
+    def deleteModifier(self, node, mod):
+        self.attempts.append(node.handle)
+        assert node == self.nodes[0] and mod == self.current
+        assert node.modifiers == [mod], 'attempt to delete an unowned stack entry'
+        if self.cleanup == 'raise':
+            raise RuntimeError('deleteModifier failed')
+        if self.cleanup == 'silent':
+            return
+        super().deleteModifier(node, mod)
+        if self.cleanup == 'replaced':
+            node.modifiers.append(self.other)
+
+
+class MaxSingleNormalTest(unittest.TestCase):
+    """Run this class alone with axismeld_max_read_test.py MaxSingleNormalTest."""
+
+    def read(self, rt, warnings):
+        api = worker(rt)
+        node = rt.nodes[0]
+        with patch.object(api, '_mesh_normals', lambda values, offset: values):
+            return api._normals(node, node.baseObject, True, [[0, 1, 2]], None, warnings)
+
+    def test_exact_read(self):
+        rt, warnings = SingleRuntime(), set()
+        self.assertEqual(self.read(rt, warnings), [[17, i, 0] for i in (1, 2, 3)])
+        self.assertFalse(warnings)
+        self.assertEqual(rt.corners, [1, 2, 3])
+        self.assertEqual(rt.deleted, [17])
+        self.assertFalse(rt.nodes[0].modifiers)
+
+    def test_panel_selects_sibling_instance(self):
+        for locked in (False, True):
+            with self.subTest(locked=locked):
+                rt, warnings = SingleRuntime(), set()
+                set_active, choose = rt.modPanel.setCurrentObject, rt.select
+
+                def focus(mod):
+                    set_active(mod)
+                    rt.selection = [rt.nodes[1]]
+
+                def select(node):
+                    if not locked or not node.modifiers:
+                        choose(node)
+
+                rt.modPanel.setCurrentObject = focus
+                rt.select = select
+                values = self.read(rt, warnings)
+                self.assertFalse(rt.nodes[0].modifiers or rt.nodes[1].modifiers)
+                if locked:
+                    self.assertFalse(rt.corners or values)
+                    self.assertTrue(warnings)
+                else:
+                    self.assertEqual(rt.selection, [rt.nodes[0]])
+                    self.assertEqual(values, [[17, i, 0] for i in (1, 2, 3)])
+                    self.assertFalse(warnings)
+
+    def test_fallback_only_after_cleanup(self):
+        for fault in ('normal', 'panel', 'added'):
+            with self.subTest(fault=fault):
+                rt, warnings = SingleRuntime(fault), set()
+                self.assertEqual(self.read(rt, warnings), [])
+                self.assertEqual(rt.corners, [1, 2] if fault == 'normal' else [])
+                self.assertEqual(rt.deleted, [17])
+                self.assertFalse(rt.nodes[0].modifiers)
+                self.assertEqual(warnings, {'Some normals recalculated / 部分法线需重新计算'})
+
+    def test_failed_cleanup_aborts_even_during_fallback(self):
+        for fault in ('ok', 'normal', 'panel', 'added'):
+            for cleanup in ('raise', 'silent', 'replaced'):
+                with self.subTest(fault=fault, cleanup=cleanup):
+                    rt, warnings = SingleRuntime(fault, cleanup), set()
+                    with self.assertRaises(RuntimeError):
+                        self.read(rt, warnings)
+                    self.assertEqual(rt.attempts, [17])
+                    self.assertFalse(warnings)
+                    left = rt.other if cleanup == 'replaced' else rt.current
+                    self.assertEqual(rt.nodes[0].modifiers, [left])
+
+    def test_foreign_modifier_never_deleted(self):
+        rt, warnings = SingleRuntime(cleanup='swapped'), set()
+        with self.assertRaises(RuntimeError):
+            self.read(rt, warnings)
+        self.assertEqual(rt.corners, [1, 2, 3])
+        self.assertFalse(rt.attempts or warnings)
+        self.assertEqual(rt.nodes[0].modifiers, [rt.other])
+
+
 if __name__ == '__main__':
     unittest.main()
