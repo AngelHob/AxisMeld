@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Pure Python checks of isolation readback, rollback, copied tags and previous IDs."""
 import argparse
+import json
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -39,6 +40,9 @@ class Item:
 
     def as_pointer(self):
         return self.session_uid
+
+    def property_unset(self, key):
+        delattr(self, key)
 
     def select_get(self, *, view_layer):
         return self.selected
@@ -256,16 +260,44 @@ class Consistency(unittest.TestCase):
         self.assertEqual(iso.change(self.ctx, 'BOOKMARK', token), 0)
         self.assertEqual(self.view.members, {self.b})
 
-    def test_corrupt_duplicate_tag_and_untrimmed_name(self):
+    def test_corrupt_duplicate_tag(self):
         token = self.save(self.b)
         raw = getattr(self.scene, iso.BOOKMARKS)
         setattr(self.b, iso.TAGS, token + ' ' + token)
         with self.assertRaisesRegex(iso.IsolationError, 'DATA'):
             iso.edit(self.data, self.scene, 'DELETE', token=token)
         self.assertEqual(getattr(self.scene, iso.BOOKMARKS), raw)
-        setattr(self.scene, iso.BOOKMARKS, raw.replace('"Test"', '" Test "'))
-        with self.assertRaisesRegex(iso.IsolationError, 'DATA'):
-            iso.bookmarks(self.scene)
+
+    def test_legacy_label_preserved_until_explicit_rename(self):
+        token = self.save(self.b)
+        other = iso.edit(self.data, self.scene, 'CREATE', name='Other', members=[self.a])
+        raw = getattr(self.scene, iso.BOOKMARKS).replace('"Test"', '" Test "')
+        setattr(self.scene, iso.BOOKMARKS, raw)
+        self.assertEqual(iso.change(self.ctx, 'BOOKMARK', token), 0)
+        self.assertEqual(self.view.members, {self.b})
+        for target in ('', other):
+            for name, reason in (('Test', 'DUPLICATE'), (' Test  ', 'DUPLICATE'), ('  ', 'NAME'), (None, 'NAME')):
+                with self.assertRaisesRegex(iso.IsolationError, reason):
+                    iso.edit(self.data, self.scene, 'RENAME' if target else 'CREATE',
+                             token=target, name=name, members=[self.c])
+        self.assertEqual(getattr(self.scene, iso.BOOKMARKS), raw)
+        self.assertFalse(getattr(self.c, iso.TAGS))
+        iso.edit(self.data, self.scene, 'RENAME', token=other, name=' ' + 'x' * 80 + ' ')
+        new = iso.edit(self.data, self.scene, 'UPDATE', token=token, members=[self.c])
+        self.assertEqual(iso.bookmarks(self.scene), [(new, ' Test ', 1), (other, 'x' * 80, 1)])
+        iso.edit(self.data, self.scene, 'RENAME', token=new, name=' Test ')
+        self.assertEqual(iso.bookmarks(self.scene)[0], (new, 'Test', 1))
+
+    def test_damaged_directory_is_not_rewritten(self):
+        token = self.save(self.b)
+        for label in ('Test', 'Test ', ' ', 'bad\n', 'x' * 80 + ' ', None):
+            raw = json.dumps(dict(version=1, sets=[[token, ' Test ', 1], ['0' * 32, label, 0]]))
+            setattr(self.scene, iso.BOOKMARKS, raw)
+            with self.assertRaisesRegex(iso.IsolationError, 'DATA'):
+                iso.edit(self.data, self.scene, 'UPDATE', token=token, members=[self.a])
+            self.assertEqual(getattr(self.scene, iso.BOOKMARKS), raw)
+            self.assertEqual(getattr(self.b, iso.TAGS), token)
+            self.assertFalse(getattr(self.a, iso.TAGS))
 
 
 if __name__ == '__main__':

@@ -7,7 +7,7 @@ from hashlib import sha256
 import json
 
 from . import set_origins
-from .set_management import find, new_token, replace, unique_name, valid_token, writable
+from .set_management import find, new_token, replace, unique_name, valid_token, validate_name, writable
 
 
 BOOKMARKS = 'axismeld_isolate_bookmarks'
@@ -19,12 +19,6 @@ _generation = 0
 
 class IsolationError(ValueError):
     """An invalid bookmark or unavailable view."""
-
-
-def _name(name):
-    if not isinstance(name, str) or not name or name != name.strip() or len(name) > 80 or not name.isprintable():
-        raise IsolationError('NAME')
-    return name
 
 
 def bookmarks(scene):
@@ -44,11 +38,13 @@ def bookmarks(scene):
             if not isinstance(row, list):
                 raise ValueError
             tag, name, count = row
-            if (not valid_token(tag) or tag in seen or _name(name) in names or
+            # Preserve v1 labels verbatim. Only their comparison keys are trimmed.
+            key = validate_name(name)
+            if (not valid_token(tag) or tag in seen or key in names or
                     type(count) is not int or count < 0):
                 raise ValueError
             seen.add(tag)
-            names.add(name)
+            names.add(key)
             rows.append((tag, name, count))
         return rows
     except (KeyError, ValueError, RecursionError) as exc:
@@ -73,8 +69,8 @@ def edit(data, scene, action, *, token='', name='', members=()):
     if (action == 'CREATE' and token) or (action != 'CREATE' and index is None):
         raise IsolationError('MISSING')
     if action in {'CREATE', 'RENAME'}:
-        name = unique_name(rows, name.strip(), exclude=rows[index] if index is not None else None,
-                           error=IsolationError)
+        others = ((tag, label.strip()) for tag, label, _ in rows if tag != token)
+        name = unique_name(others, name.strip() if isinstance(name, str) else name, error=IsolationError)
     changes = []
     if action == 'RENAME':
         rows[index] = (token, name, rows[index][2])

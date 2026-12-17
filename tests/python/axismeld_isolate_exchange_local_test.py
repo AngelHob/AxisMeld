@@ -179,6 +179,57 @@ class LocalIsolation(unittest.TestCase):
         self.assertEqual(isolated['name'], 'Shared.001')
         self.assertEqual(len(self.api.set_origins.object_links(self.scene)), 4)
 
+    def test_legacy_label_does_not_rename_source(self):
+        from axismeld.exchange import direct
+        with patch.dict(sys.modules, {'_isolate_test.exchange.direct': direct}):
+            from _isolate_test.exchange import set_bindings
+
+        scene = self.scene
+        old = self.iso.edit(self.data, scene, 'CREATE', name='Shared', members=[self.mapping['c']])
+        scene.axismeld_isolate_bookmarks = scene.axismeld_isolate_bookmarks.replace('"Shared"', '" Shared "')
+        anchor = self.mapping['a']
+        anchor.axismeld_quick_manifest = ''
+        source = dict(batch='batch')
+        for entry in self.payload['quickSets'] + self.payload['isolateSets']:
+            entry.update(sourceName=entry['name'], sourceHash=direct.fingerprint(entry['members']))
+        result = set_bindings.install(self.ctx, self.payload, self.mapping, source)
+        self.assertEqual(result, (1, 1, []))
+        (original, imported) = self.iso.bookmarks(scene)
+        self.assertEqual(original, (old, ' Shared ', 1))
+        token, label, count = imported
+        self.assertEqual((label, count), ('Shared.001', 2))
+        manifest = anchor.axismeld_quick_manifest
+        before = self.state()
+        fresh = {}
+        set_bindings.capture(self.ctx, fresh, self.mapping, full_scene=True)
+        self.assertEqual(fresh['isolateSets'], [group('', 'Shared.001', 'a', 'b')])
+        self.assertEqual(fresh['quickSets'], [group('', 'Shared', 'b')])
+        self.assertIn(' Shared ', fresh['warnings'][0])
+        self.assertIn('(NAME)', fresh['warnings'][0])
+
+        def capture():
+            changes = {}
+            set_bindings.capture(self.ctx, changes, self.mapping, source=source,
+                                 selected=set(self.mapping), full_scene=True)
+            self.assertIn('(NAME)', changes['warnings'][0])
+            self.assertEqual(anchor.axismeld_quick_manifest, manifest)
+            return changes
+
+        self.assertNotIn('isolateSets', capture())
+        self.assertEqual(self.state(), before)
+        new = self.iso.edit(self.data, scene, 'UPDATE', token=token, members=[self.mapping['a']])
+        self.assertEqual(self.api.set_origins.object_links(scene)[new], token)
+        expected = dict(self.payload['isolateSets'][0], members=group('', 'Shared', 'a')['members'])
+        self.assertEqual(capture()['isolateSets'], [expected])
+        self.assertEqual(self.iso.bookmarks(scene)[0], original)
+        scene.axismeld_isolate_bookmarks = scene.axismeld_isolate_bookmarks.replace('"Shared.001"', '" Shared.001 "')
+        before = self.state()
+        refused = capture()
+        self.assertNotIn('isolateSets', refused)
+        self.assertTrue(any(' Shared.001 ' in w and '(NAME)' in w for w in refused['warnings']))
+        self.assertTrue(any('(SOURCE_SET_RETAINED)' in w for w in refused['warnings']))
+        self.assertEqual(self.state(), before)
+
 
 if __name__ == '__main__':
     sys.path.insert(0, str(ROOT.parent))

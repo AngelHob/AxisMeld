@@ -274,7 +274,8 @@ def _check_groups(session, groups, ids, valid, warnings, *, isolate):
         return
     names = Counter(g['name'] for g in groups if isinstance(g, dict) and isinstance(g.get('name'), str))
     rows = isolation.bookmarks(session.scene) if isolate else objects.rows(session.scene)
-    existing = {row[1] for row in rows}
+    # Legacy bookmarks keep their padding but reserve the same local name as a new edit.
+    existing = {row[1].strip() if isolate else row[1] for row in rows}
     reserved = existing | set(names)
     for group in groups:
         uid, name = ((group.get(k) if isinstance(group, dict) and isinstance(group.get(k), str) else '')
