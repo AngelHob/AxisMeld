@@ -63,6 +63,70 @@ def _drag_frame(context):
     return region.x, region.y, region.width, region.height, rv.use_view_flip_x, rv.view_camera_roll
 
 
+_NEUTRAL = (0.0, 0.0, 0.0)
+
+
+@bpy.app.handlers.persistent
+def clear_ignored_frames(_unused=None):
+    view_bookmarks._ignored_frames.clear()
+
+
+def _frame_stamp(context, identity):
+    data = context.space_data.camera.data
+    render = context.scene.render
+    return (identity, menubar_runtime.source_token(context), _drag_frame(context),
+            data.type, data.lens, data.ortho_scale, data.sensor_fit, data.sensor_width,
+            data.sensor_height, data.shift_x, data.shift_y, render.resolution_x,
+            render.resolution_y, render.resolution_percentage, render.pixel_aspect_x,
+            render.pixel_aspect_y)
+
+
+def ignore_camera_frame(context, *, execute=False):
+    """Return the checked state, None if unavailable, or the operator result."""
+    unavailable = {'CANCELLED'} if execute else None
+    view = context.space_data
+    if (getattr(view, 'type', '') != 'VIEW_3D' or
+            getattr(context.region, 'type', '') != 'WINDOW'):
+        return unavailable
+    records = view_bookmarks._ignored_frames
+    key = view.as_pointer()
+    snapshot = _snapshot(context, True)
+    if not snapshot:
+        records.pop(key, None)
+        return unavailable
+    identity, current = snapshot
+    record = records.get(key)
+    if not record and current == _NEUTRAL:
+        return unavailable
+    stamp = _frame_stamp(context, identity)
+    if (not stamp[1] or min(context.region.width, context.region.height) <= 0 or
+            not -30 <= current[2] <= 600):
+        records.pop(key, None)
+        return unavailable
+    if record and (current != _NEUTRAL or record[0] != stamp):
+        del records[key]
+        # Never reinterpret an expired restore request as a new reset.
+        return unavailable
+    if not record and len(records) >= 128:
+        return unavailable
+    if not execute:
+        return record is not None
+    target = record[1] if record else _NEUTRAL
+    try:
+        _write(view, True, target)
+        if _values(view, True) != target:
+            raise ValueError
+    except (RuntimeError, ValueError, TypeError, AttributeError):
+        _write(view, True, current)
+        return {'CANCELLED'}
+    if record:
+        del records[key]
+    else:
+        records[key] = stamp, current
+    context.area.tag_redraw()
+    return {'FINISHED'}
+
+
 def _drag_values(start, frame, dx, dy, zooming):
     """ED_view3d_camera_view_pan and BKE_screen_view3d_zoom_to_fac, from the press."""
     x, y, zoom = start
@@ -167,7 +231,10 @@ class AXISMELD_OT_camera_frame_drag(Operator):
         # Read back RNA float precision for external-change detection.
         self._last = _values(bpy.context.space_data, True)
         source.area.tag_redraw()
-        return self._last != self._before[1] if release else None
+        if release and self._last != self._before[1]:
+            view_bookmarks.forget_camera_frame(bpy.context.space_data)
+            return True
+        return False if release else None
 
 
 class AXISMELD_OT_panel_view_values(Operator):
@@ -250,5 +317,7 @@ class AXISMELD_OT_panel_view_values(Operator):
             except (RuntimeError, ValueError, TypeError, AttributeError):
                 _write(view, self.camera, old)
                 return {'CANCELLED'}
+            if self.camera:
+                view_bookmarks.forget_camera_frame(view)
             source.area.tag_redraw()
         return {'FINISHED'}

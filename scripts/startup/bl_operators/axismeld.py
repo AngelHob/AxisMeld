@@ -11,7 +11,7 @@ from axismeld.tool_hotbox import CURRENT_TOOL_HOTBOX
 from axismeld.creation_hotbox import CREATE_HOTBOX
 from axismeld.context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from axismeld.object_modeling_hotbox import OBJECT_ROOT
-from axismeld import object_modeling_ops, context_attributes, context_history, context_materials
+from axismeld import object_modeling_ops, context_attributes, context_history, context_materials, context_metadata, context_paint
 from axismeld.commands import PRESET_NAME, VIEW_MODE_KEYS
 from axismeld.modeling_mesh import SMOOTH_KEYS
 from axismeld.hotbox_catalog import registered_menu_choices
@@ -497,7 +497,7 @@ classes = (AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_a
            AXISMELD_OT_select_all_bones, AXISMELD_OT_command, AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch,
            AXISMELD_OT_hotbox_setting, AXISMELD_OT_hotbox_refresh, AXISMELD_OT_hotbox_reset_appearance,
            *hotkey_keyboard.classes, *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
-           *context_attributes.classes, *context_history.classes, *context_materials.classes,
+           *context_attributes.classes, *context_history.classes, *context_materials.classes, *context_metadata.classes, *context_paint.classes,
            *object_modeling_ops.classes, *skin_weight_ops.classes, *edit_preselection.classes, *crash_ui.classes)
 
 
@@ -507,6 +507,7 @@ def register():
     translations.register()
     crash_ui.register()
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(property_navigation.clear_navigation))
+    bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(context_materials.clear_favorites))
     register_class(AXISMELD_Preferences)
     WindowManager.axismeld_hotbox_snapshot = StringProperty(
         name='AxisMeld Hotbox Snapshot', options={'HIDDEN', 'SKIP_SAVE'})
@@ -519,5 +520,7 @@ def unregister():
     unregister_class(AXISMELD_Preferences)
     del WindowManager.axismeld_hotbox_snapshot
     bpy.app.handlers.load_pre.remove(property_navigation.clear_navigation)
+    bpy.app.handlers.load_pre.remove(context_materials.clear_favorites)
+    context_materials.clear_favorites()
     property_navigation.clear_navigation()
     translations.unregister()

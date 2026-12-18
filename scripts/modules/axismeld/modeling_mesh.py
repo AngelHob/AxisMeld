@@ -47,6 +47,16 @@ def _edit(identifier, label, operator, *, category='Edit Mesh', requires='vertic
     _add(identifier, label, category, operator, modes=_M, requires=requires, **kw)
 
 
+for _option in (False, True):
+    _edit('mesh.subdiv_hole_copy' + ('.options' if _option else ''),
+          'Subdivision Hole Copy' + (' Options' if _option else ''), 'axismeld.subdiv_hole_copy',
+          requires='faces', invoke=True, replayable=False,
+          maya=('PolyAssignSubdivHole' + ('Options' if _option else ''),),
+          source='scripts/modules/axismeld/subdiv_hole.py',
+          difference='Cut before subdivision on a separate non-rendering geometry copy. '
+                     'In its complete edit cage select faces and run again to restore or add holes.')
+
+
 _edit('mesh.make_hole_copy', 'Make Hole Copy from Two Faces', 'axismeld.m3_make_hole_copy',
       category='Mesh Tools', requires='two_faces', invoke=True, replayable=False, maya=('MakeHoleTool',),
       source='scripts/modules/axismeld/make_hole_copy.py',

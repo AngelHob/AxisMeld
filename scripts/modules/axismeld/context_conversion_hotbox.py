@@ -20,12 +20,12 @@ GROUPS = (
         ('uv', 'To UVs', 'E', ''), ('perimeter', 'To UV Perimeter', 'NE', ''))),
     ('loop', 'Edge Loop Utilities', 'SE', (
         ('loop', 'To Edge Loop', 'SE', 'selection.edge_loop'),
-        ('delete', 'To Edge Loop and Delete', 'NE', ''),
-        ('duplicate', 'To Edge Loop and Duplicate', 'SW', ''))),
+        ('delete', 'To Edge Loop and Delete', 'NE', 'selection.loop_delete'),
+        ('duplicate', 'To Edge Loop and Duplicate', 'SW', 'selection.loop_duplicate'))),
     ('ring', 'Edge Ring Utilities', 'SW', (
         ('ring', 'To Edge Ring', 'SW', 'selection.edge_ring'),
-        ('split', 'To Edge Ring and Split', 'SE', ''),
-        ('collapse', 'To Edge Ring and Collapse', 'NW', ''))),
+        ('split', 'To Edge Ring and Split', 'SE', 'selection.ring_split'),
+        ('collapse', 'To Edge Ring and Collapse', 'NW', 'selection.ring_collapse'))),
     ('faces', 'To Faces', 'S', (
         ('faces', 'To Faces', 'S', 'selection.convert_face'),
         ('contained', 'To Contained Faces', 'N', 'selection.contained_faces'),

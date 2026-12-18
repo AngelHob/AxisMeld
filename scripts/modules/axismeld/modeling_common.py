@@ -38,6 +38,8 @@ def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwarg
               'scripts/startup/bl_ui/space_view3d.py' + (':' + str(line) if line else ''))
     if operator in {'mesh.axismeld_loop_step', 'mesh.axismeld_contiguous_edges'}:
         source = 'source/blender/editors/mesh/editmesh_select.cc'
+    if operator == 'mesh.axismeld_loop_action':
+        source = 'source/blender/editors/mesh/editmesh_axismeld_loop.cc'
     if operator == 'axismeld.nurbs_primitive':
         source = 'scripts/modules/axismeld/nurbs_primitives.py'
     if operator in {'axismeld.m3_construction_visibility', 'axismeld.m3_control_visibility',
@@ -138,6 +140,17 @@ for kind, label in (('CHILDREN_RECURSIVE', 'Children Recursive'), ('CHILDREN', '
 for kind, label in (('OBDATA', 'Object Data'), ('MATERIAL', 'Material'), ('DUPGROUP', 'Collection Instance')):
     _specs.append(_entry('selection.linked_' + kind.lower(), label, 'Select', 'object.select_linked',
                         kwargs={'type': kind}, requires='object', section=('Linked Objects',)))
+
+for _suffix, _title, _rtc in (
+        ('loop_delete', 'To Edge Loop and Delete', 'PolyConvertToLoopAndDelete'),
+        ('loop_duplicate', 'To Edge Loop and Duplicate', 'PolyConvertToLoopAndDuplicate'),
+        ('ring_split', 'To Edge Ring and Split', 'PolyConvertToRingAndSplit'),
+        ('ring_collapse', 'To Edge Ring and Collapse', 'PolyConvertToRingAndCollapse')):
+    _specs.append(_entry('selection.' + _suffix, _title, 'Select', 'mesh.axismeld_loop_action',
+                        modes=M, requires='mesh', section=('Mesh Components',), replayable=False,
+                        kwargs={'action': _suffix.upper()}, maya=(_rtc,),
+                        difference='One regular quad strip on a fully visible single-user mesh. '
+                                   'Duplicate inserts two adjacent loops. Split inserts one midpoint loop.'))
 
 _specs.append(_entry('selection.contiguous_edges', 'Contiguous Edges', 'Select',
                     'mesh.axismeld_contiguous_edges', modes=M, requires='mesh',

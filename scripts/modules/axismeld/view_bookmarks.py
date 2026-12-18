@@ -17,6 +17,15 @@ def writable(scene):
     return scene.is_editable and scene.library is None and scene.override_library is None
 
 
+# Session-only viewport state, never part of the saved bookmark payload.
+_ignored_frames = {}
+
+
+def forget_camera_frame(space):
+    if _ignored_frames:
+        _ignored_frames.pop(space.as_pointer(), None)
+
+
 def available(space):
     return (space is not None and space.type == 'VIEW_3D' and not space.region_quadviews and
             space.region_3d is not None and not space.region_3d.lock_rotation and
@@ -166,3 +175,4 @@ def recall(context, token):
                 space.use_local_camera = False
         _apply(space, before, rollback=True)
         raise
+    forget_camera_frame(space)

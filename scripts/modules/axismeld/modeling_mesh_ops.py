@@ -16,7 +16,7 @@ from . import face_material_clipboard
 from . import primitive_workflow
 from .pick_walk import AXISMELD_OT_pick_walk_loop
 from .make_hole_copy import AXISMELD_OT_m3_make_hole_copy
-from . import crease_sets
+from . import crease_sets, subdiv_hole
 from . import cleanup_selection, connect_edges, explicit_normals, polygon_filter, transfer_attributes, vertex_normal
 
 
@@ -987,6 +987,8 @@ COMMAND_POLLS = {
     **explicit_normals.COMMAND_POLLS,
     **smooth_display.COMMAND_POLLS,
     **smooth_proxy.COMMAND_POLLS,
+    'mesh.subdiv_hole_copy': subdiv_hole.AXISMELD_OT_subdiv_hole_copy.poll,
+    'mesh.subdiv_hole_copy.options': subdiv_hole.AXISMELD_OT_subdiv_hole_copy.poll,
     surface_display.COMMAND: surface_display.allowed,
     primitive_workflow.EXIT_AFTER: primitive_workflow.interactive,
     'tool.mesh_target_weld': _target_weld,
@@ -1018,7 +1020,7 @@ COMMAND_POLLS = {
 }
 
 classes = (*polygon_filter.classes, *surface_display.classes, AXISMELD_OT_pick_walk_loop,
-           AXISMELD_OT_m3_make_hole_copy, *crease_sets.classes, polygon_display.AXISMELD_OT_polygon_guides, polygon_preferences.AXISMELD_OT_polygon_display_preferences,
+           subdiv_hole.AXISMELD_OT_subdiv_hole_copy, AXISMELD_OT_m3_make_hole_copy, *crease_sets.classes, polygon_display.AXISMELD_OT_polygon_guides, polygon_preferences.AXISMELD_OT_polygon_display_preferences,
            *face_material_clipboard.classes, AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
            *primitive_workflow.classes, smooth_display.AXISMELD_OT_smooth_display,
            smooth_proxy.AXISMELD_OT_smooth_proxy,

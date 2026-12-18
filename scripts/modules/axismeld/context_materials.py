@@ -4,7 +4,7 @@
 from array import array
 
 import bpy
-from bpy.props import StringProperty
+from bpy.props import BoolProperty, StringProperty
 
 from . import menubar_runtime
 
@@ -12,7 +12,10 @@ from . import menubar_runtime
 ATTRIBUTES = 'context.material_attributes'
 NEW = 'context.assign_new_material'
 EXISTING = 'context.assign_existing_material'
-COMMANDS = frozenset({ATTRIBUTES, NEW, EXISTING})
+FAVORITE = 'context.assign_favorite_material'
+MANAGE = 'context.material_favorites'
+COMMANDS = frozenset({ATTRIBUTES, NEW, EXISTING, FAVORITE, MANAGE})
+_favorites = set()
 _MAXMAT = 32766  # MAXMAT in DNA_material_types.h
 _ERRORS = (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError, MemoryError)
 _SELECT = 'Right-click the selected active mesh in Object Mode.'
@@ -31,6 +34,14 @@ def _local(block):
 
 def _materials():
     return (mat for mat in bpy.data.materials if _local(mat) and not mat.is_grease_pencil)
+
+
+def clear_favorites(*_args):
+    _favorites.clear()
+
+
+def _favorite_materials():
+    return (mat for mat in _materials() if mat.session_uid in _favorites)
 
 
 def _active(context):
@@ -76,7 +87,9 @@ def available(context, command, *, cache=None):
             if not dock.is_maya(context) or 'MATERIAL' not in dock._attribute_pages(context):
                 return False, _SELECT
             return dock.menu_panel(context, 'ATTRIBUTE', show=False)
-        # Preview both assign rows with one scan. Invocation/commit always resolve fresh objects.
+        if command == MANAGE:
+            return (True, '') if next(_materials(), None) else (False, _EMPTY)
+        # Preview all assign rows with one scan. Invocation/commit always resolve fresh objects.
         if cache is None:
             cache = {}
         if 'can_assign_materials' not in cache:
@@ -85,6 +98,8 @@ def available(context, command, *, cache=None):
             return False, _BATCH
         if command == EXISTING and next(_materials(), None) is None:
             return False, _EMPTY
+        if command == FAVORITE and (not _favorites or next(_favorite_materials(), None) is None):
+            return False, 'Add a local material in Manage Session Favorites first'
         return True, ''
     except _ERRORS:
         return False, _SELECT
@@ -99,6 +114,8 @@ def run(context, command):
         if not dock.menu_panel(context, 'ATTRIBUTE', show=True)[0]:
             return {'CANCELLED'}
         return bpy.ops.axismeld.attribute_tab('EXEC_DEFAULT', False, page='MATERIAL', token=token)
+    if command == MANAGE:
+        return bpy.ops.axismeld.material_favorites('INVOKE_DEFAULT', False)
     return bpy.ops.axismeld.context_assign_material('INVOKE_DEFAULT', True, command=command)
 
 
@@ -113,7 +130,7 @@ def _indices(mesh):
 
 def _snapshot(context, command, targets):
     token = menubar_runtime.source_token(context)
-    if not token or not targets or command not in {NEW, EXISTING}:
+    if not token or not targets or command not in {NEW, EXISTING, FAVORITE}:
         return None
     rows = tuple((obj.session_uid, obj.data.session_uid, len(obj.data.polygons),
                   tuple(mat.session_uid if mat else 0 for mat in obj.data.materials),
@@ -170,6 +187,83 @@ def _search(_self, _context, _text):
     return [mat.name for mat in _materials()]
 
 
+def _search_favorites(_self, _context, _text):
+    return [mat.name for mat in _favorite_materials()]
+
+
+def _search_unstarred(_self, _context, _text):
+    return [mat.name for mat in _materials() if mat.session_uid not in _favorites]
+
+
+def _owner(context):
+    if not _active(context):
+        return None
+    token = menubar_runtime.source_token(context)
+    if not token:
+        return None
+    obj = context.active_object
+    return (token, context.workspace.session_uid, context.space_data.as_pointer(),
+            obj.session_uid, obj.data.session_uid,
+            frozenset(o.session_uid for o in context.view_layer.objects
+                      if o.select_get(view_layer=context.view_layer)))
+
+
+class AXISMELD_OT_material_favorites(bpy.types.Operator):
+    bl_idname = 'axismeld.material_favorites'
+    bl_label = 'Manage Session Favorites'
+    bl_options = {'INTERNAL'}
+
+    remove: BoolProperty(options={'SKIP_SAVE'})
+    existing: StringProperty(search=_search_unstarred, options={'SKIP_SAVE'})
+    favorite: StringProperty(search=_search_favorites, options={'SKIP_SAVE'})
+
+    def invoke(self, context, event):
+        self._source = _owner(context)
+        self._choices = {mat.name: mat.session_uid for mat in _materials()}
+        if not self._source or not self._choices:
+            return {'CANCELLED'}
+        self._initial = _favorites.intersection(self._choices.values())
+        mat = context.active_object.active_material
+        local = mat is not None and self._choices.get(mat.name) == mat.session_uid
+        self.existing = mat.name if local and mat.session_uid not in self._initial else ''
+        self.favorite = mat.name if local and mat.session_uid in self._initial else ''
+        self.remove = False
+        return context.window_manager.invoke_props_dialog(
+            self, width=380, title=_text(context, 'Manage Session Favorites', '管理本次会话收藏'),
+            confirm_text=_text(context, 'Apply', '应用'), translate=False)
+
+    def draw(self, context):
+        layout = self.layout
+        row = layout.row()
+        row.enabled = bool(self._initial)
+        row.prop(self, 'remove', text=_text(context, 'Remove from favorites', '取消收藏'), translate=False)
+        if not self.remove and len(self._initial) == len(self._choices):
+            layout.label(text=_text(context, 'All available materials are already favorites',
+                                    '可用材质均已收藏'), translate=False)
+        layout.prop(self, 'favorite' if self.remove else 'existing',
+                    text=(_text(context, 'Remove', '移出收藏') if self.remove else
+                          _text(context, 'Add', '添加收藏')), translate=False)
+        layout.label(text=_text(context, 'Cleared on file load. No material assignment',
+                                '载入文件后清空，此处不指定材质'), icon='INFO', translate=False)
+
+    def execute(self, context):
+        if not getattr(self, '_source', None) or self._source != _owner(context):
+            return {'CANCELLED'}
+        name = self.favorite if self.remove else self.existing
+        uid = self._choices.get(name)
+        if (uid is None or (uid in self._initial) != self.remove or
+                (uid in _favorites) != self.remove or
+                not any(m.session_uid == uid and m.name == name for m in _materials())):
+            self.report({'WARNING'}, _text(context, 'Choose an eligible material. Favorites may have changed',
+                                           '请选择符合条件的材质，收藏可能已变化'))
+            return {'CANCELLED'}
+        if self.remove:
+            _favorites.remove(uid)
+        else:
+            _favorites.add(uid)
+        return {'FINISHED'}
+
+
 class AXISMELD_OT_context_assign_material(bpy.types.Operator):
     bl_idname = 'axismeld.context_assign_material'
     bl_label = 'Assign Material'
@@ -178,6 +272,7 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     new_name: StringProperty(options={'SKIP_SAVE'})
     existing: StringProperty(search=_search, options={'SKIP_SAVE'})
+    favorite: StringProperty(search=_search_favorites, options={'SKIP_SAVE'})
 
     def invoke(self, context, _event):
         targets = _targets(context)
@@ -185,12 +280,15 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
         if not self._stamp:
             return {'CANCELLED'}
         self._choices = {}
-        if self.command == EXISTING:
-            self._choices = {mat.name: mat.session_uid for mat in _materials()}
+        if self.command in {EXISTING, FAVORITE}:
+            materials = _favorite_materials() if self.command == FAVORITE else _materials()
+            self._choices = {mat.name: mat.session_uid for mat in materials}
             if not self._choices:
                 return {'CANCELLED'}
             self.existing = ''
-            title = _text(context, 'Assign Existing Material', '指定现有材质')
+            self.favorite = ''
+            title = (_text(context, 'Assign Session Favorite', '指定本次会话收藏材质')
+                     if self.command == FAVORITE else _text(context, 'Assign Existing Material', '指定现有材质'))
         else:
             self.new_name = _text(context, 'Material', '材质')
             title = _text(context, 'Assign New Material', '指定新材质')
@@ -200,7 +298,7 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
         count = len(self._stamp[-1])
         self.layout.label(text=_text(context, f'All faces of {count} selected meshes',
                                      f'为 {count} 个选中网格的全部面指定材质'), translate=False)
-        self.layout.prop(self, 'existing' if self.command == EXISTING else 'new_name',
+        self.layout.prop(self, {EXISTING: 'existing', FAVORITE: 'favorite', NEW: 'new_name'}[self.command],
                          text=_text(context, 'Material', '材质'), translate=False)
 
     def execute(self, context):
@@ -213,9 +311,11 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
         mat = None
         touched = []
         try:
-            if self.command == EXISTING:
-                uid = self._choices.get(self.existing)
-                mat = next((m for m in _materials() if m.session_uid == uid and m.name == self.existing), None)
+            if self.command in {EXISTING, FAVORITE}:
+                name = self.favorite if self.command == FAVORITE else self.existing
+                uid = self._choices.get(name)
+                materials = _favorite_materials() if self.command == FAVORITE else _materials()
+                mat = next((m for m in materials if m.session_uid == uid and m.name == name), None)
                 if mat is None:
                     self.report({'WARNING'}, _text(context, 'Select an available material', '请选择可用材质'))
                     return {'CANCELLED'}
@@ -248,4 +348,4 @@ class AXISMELD_OT_context_assign_material(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_context_assign_material,)
+classes = (AXISMELD_OT_material_favorites, AXISMELD_OT_context_assign_material)

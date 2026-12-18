@@ -70,6 +70,7 @@ PANEL_ROWS = MappingProxyType({
 PAN_ZOOM = 'view.camera_pan_zoom'
 PAN_ZOOM_VALUES = 'view.camera_pan_zoom_values'
 VIEW_CLIP = 'view.clip_range'
+IGNORE_PAN_ZOOM = 'view.ignore_2d_pan_zoom'
 PAN_ZOOM_LABEL = '2D Pan/Zoom Tool'
 PAN_ZOOM_VALUES_LABEL = '2D Pan/Zoom (Numeric)...'
 CLIP_LABEL = 'Viewport Clipping Range...'
@@ -85,6 +86,7 @@ VIEW_CONTROL_ROWS = MappingProxyType({
     **{key: ('panel.find.' + row[1], 'maya.pane.panels.' + row[1]) for key, row in CAMERA_SEARCH.items()},
     VIEW_HOME: ('maya.pane.view.default_view', 'pane.view'),
     VIEW_CLIP: ('panel.view.clip_range', 'maya.pane.view.camera_settings'),
+    IGNORE_PAN_ZOOM: ('maya.pane.view.camera_settings.ignore_2d_pan_zoom', 'maya.pane.view.camera_settings'),
     PAN_ZOOM: ('maya.pane.view.camera_tools.2d_pan_zoom_tool', 'maya.pane.view.camera_tools'),
     PAN_ZOOM_VALUES: ('maya.pane.view.camera_tools.2d_pan_zoom_tool.options',
                       'maya.pane.view.camera_tools.2d_pan_zoom_tool'),
@@ -174,6 +176,8 @@ COMMANDS = MappingProxyType({
                'In an unlocked camera view, drag to pan or Ctrl-drag horizontally to zoom. Esc cancels.'),
     PAN_ZOOM_VALUES: (PAN_ZOOM_VALUES, ('View', 'Camera Tools', PAN_ZOOM_VALUES_LABEL),
                'Set or reset the viewport offset and zoom in a single unlocked camera view. Camera data stays unchanged.'),
+    IGNORE_PAN_ZOOM: (IGNORE_PAN_ZOOM, ('View', 'Camera Settings', 'Ignore 2D Pan/Zoom'),
+                      'Temporarily reset a shifted or zoomed camera view. Toggle again before saving to restore the same unchanged frame.'),
     VIEW_CLIP: (VIEW_CLIP, ('View', 'Camera Settings', CLIP_LABEL),
                 'Set near and far clipping for one unlocked free perspective viewport. Camera data stays unchanged.'),
     VIEW_BACK: (VIEW_BACK, ('View', 'Undo View Change'),
@@ -394,6 +398,10 @@ def _call(context, command, *, execute):
             getattr(getattr(context, 'area', None), 'type', None) != 'VIEW_3D' or
             getattr(getattr(context, 'region', None), 'type', None) != 'WINDOW'):
         return {'CANCELLED'} if execute else False
+    if command == IGNORE_PAN_ZOOM:
+        from . import panel_views
+        state = panel_views.ignore_camera_frame(context, execute=execute)
+        return state if execute else state is not None
     if command in {PAN_ZOOM, PAN_ZOOM_VALUES, VIEW_CLIP}:
         import bpy
         from . import panel_views
@@ -542,6 +550,10 @@ def _call(context, command, *, execute):
 
 
 def command_state(context, command):
+    if command == IGNORE_PAN_ZOOM:
+        from . import panel_views
+        state = panel_views.ignore_camera_frame(context)
+        return ('checkbox', state) if state is not None else None
     if command == APPLY_SHADING:
         return None
     if command in SOLID_COLORS:

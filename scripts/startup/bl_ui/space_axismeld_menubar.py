@@ -226,7 +226,7 @@ def draw_camera_display(layout, context):
     _shortcut_context(projection, source)
     projection.operator("view3d.view_persportho", text="Perspective/Orthographic")
     _view_command(layout, context, actions.VIEW_CLIP, token)
-    for key in (actions.FILM_GATE, actions.GATE_MASK, actions.SAFE_AREAS):
+    for key in (actions.FILM_GATE, actions.GATE_MASK, actions.SAFE_AREAS, actions.IGNORE_PAN_ZOOM):
         _view_command(layout, context, key, token, checked=True)
     layout.separator()
 
@@ -1269,6 +1269,9 @@ def _set_menu_class(key):
 
 
 def register_props():
+    from axismeld.panel_views import clear_ignored_frames
+    if clear_ignored_frames not in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.append(clear_ignored_frames)
     bpy.types.WindowManager.axismeld_viewport_menus = EnumProperty(
         name='Viewport Menus',
         description='Switch menu sets in 3D views for this session without changing workspaces or shortcuts',
@@ -1294,6 +1297,10 @@ def register_props():
 
 
 def unregister_props():
+    from axismeld.panel_views import clear_ignored_frames
+    if clear_ignored_frames in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.remove(clear_ignored_frames)
+    clear_ignored_frames()
     if hasattr(bpy.types.WindowManager, 'axismeld_viewport_menus'):
         del bpy.types.WindowManager.axismeld_viewport_menus
     for menu, draw in reversed(_HOST_CALLBACKS):

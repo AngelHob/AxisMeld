@@ -340,6 +340,10 @@ if(WITH_PUGIXML)
   add_definitions(-DWITH_PUGIXML)
 endif()
 
+if(WITH_GMP)
+  add_definitions(-DWITH_AXISMELD_EXACT_BOOLEAN)
+endif()
+
 if(WITH_HARU)
   add_definitions(-DWITH_HARU)
 endif()

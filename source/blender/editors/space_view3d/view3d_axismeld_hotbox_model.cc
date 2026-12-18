@@ -331,6 +331,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.redo_view_change",
                                                   "view.default_view",
                                                   "view.clip_range",
+                                                  "view.ignore_2d_pan_zoom",
                                                   "view.find_perspective_camera",
                                                   "view.find_orthographic_camera",
                                                   "view.camera_pan_zoom",
@@ -556,6 +557,8 @@ struct Parser {
             !panel_matches("view.find_orthographic_camera", "panel.find.orthographic") ||
             (out.command == "view.find_orthographic_camera" &&
              parent_id != "maya.pane.panels.orthographic") ||
+            !panel_matches("view.ignore_2d_pan_zoom", "maya.pane.view.camera_settings.ignore_2d_pan_zoom") ||
+            (out.command == "view.ignore_2d_pan_zoom" && parent_id != "maya.pane.view.camera_settings") ||
             !panel_matches("view.clip_range", "panel.view.clip_range") ||
             (out.command == "view.clip_range" && parent_id != "maya.pane.view.camera_settings") ||
             ((out.command == "view.camera_pan_zoom") !=

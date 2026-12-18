@@ -48,6 +48,13 @@ def _selection_option(reference, command):
     return None
 
 
+def _edit_mesh_option(reference, command):
+    if command == 'mesh.subdiv_hole_copy' and _fixed_pair(
+            reference, 'maya.modeling.edit_mesh.assign_invisible_faces', 'PolyAssignSubdivHole'):
+        return command + '.options'
+    return curve_option(reference, command)
+
+
 def _display_option(reference, command):
     if command == 'display.custom_polygon' and _fixed_pair(
             reference, 'maya.common.display.polygons.custom_polygon_display', 'CustomPolygonDisplay'):
@@ -62,13 +69,13 @@ _RESOLVERS = {
     'common.modify': transform_option,
     'common.edit': _edit_option,
     'modeling.deform': curve_option,
-    'modeling.edit_mesh': curve_option,
+    'modeling.edit_mesh': _edit_mesh_option,
     'modeling.curves': curve_option,
     'modeling.surfaces': curve_option,
     'modeling.mesh_display': normal_option,
 }
 DIALOGS = frozenset({
-    'selection.contiguous_edges.options',
+    'selection.contiguous_edges.options', 'mesh.subdiv_hole_copy.options',
     'mesh.create_construction_plane.options', 'display.custom_polygon.options', 'selection.surface_border.options',
     *POLYGON_OPTIONS.values(), *NURBS_OPTIONS, *CURVE_OPTIONS, 'edit.duplicate_special.options',
     'object.generate_lods.options', 'object.group_lods.options', 'deform.soft_mod.options',

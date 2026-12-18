@@ -4,24 +4,24 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 420,
+    "adapted": 425,
     "deferred": 262,
-    "planned": 78,
+    "planned": 73,
     "dynamic_dependency": 3
   },
-  "command_count": 820,
+  "command_count": 834,
   "category_commands": {
-    "Select": 112,
+    "Select": 116,
     "Modify": 109,
     "Display": 121,
     "Edit": 32,
     "Create": 75,
+    "Edit Mesh": 66,
     "Mesh Tools": 38,
-    "Edit Mesh": 64,
     "Mesh": 61,
     "Mesh Display": 64,
     "Curves": 57,
-    "Surfaces": 45,
+    "Surfaces": 53,
     "Deform": 42
   },
   "native_commands": [
@@ -1461,6 +1461,166 @@
       "difference": "Uses Blender native selection, geometry and parameter semantics.",
       "source": "scripts/startup/bl_ui/space_view3d.py; native object.select_linked; Blender extension",
       "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.loop_delete",
+      "label": "To Edge Loop and Delete",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_loop_action",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "LOOP_DELETE"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Mesh Components"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "One regular quad strip on a fully visible single-user mesh. Duplicate inserts two adjacent loops. Split inserts one midpoint loop.",
+      "source": "source/blender/editors/mesh/editmesh_axismeld_loop.cc; native mesh.axismeld_loop_action; Maya PolyConvertToLoopAndDelete",
+      "maya": [
+        "PolyConvertToLoopAndDelete"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.loop_duplicate",
+      "label": "To Edge Loop and Duplicate",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_loop_action",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "LOOP_DUPLICATE"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Mesh Components"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "One regular quad strip on a fully visible single-user mesh. Duplicate inserts two adjacent loops. Split inserts one midpoint loop.",
+      "source": "source/blender/editors/mesh/editmesh_axismeld_loop.cc; native mesh.axismeld_loop_action; Maya PolyConvertToLoopAndDuplicate",
+      "maya": [
+        "PolyConvertToLoopAndDuplicate"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.ring_split",
+      "label": "To Edge Ring and Split",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_loop_action",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "RING_SPLIT"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Mesh Components"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "One regular quad strip on a fully visible single-user mesh. Duplicate inserts two adjacent loops. Split inserts one midpoint loop.",
+      "source": "source/blender/editors/mesh/editmesh_axismeld_loop.cc; native mesh.axismeld_loop_action; Maya PolyConvertToRingAndSplit",
+      "maya": [
+        "PolyConvertToRingAndSplit"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.ring_collapse",
+      "label": "To Edge Ring and Collapse",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_loop_action",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "RING_COLLAPSE"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Mesh Components"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "One regular quad strip on a fully visible single-user mesh. Duplicate inserts two adjacent loops. Split inserts one midpoint loop.",
+      "source": "source/blender/editors/mesh/editmesh_axismeld_loop.cc; native mesh.axismeld_loop_action; Maya PolyConvertToRingAndCollapse",
+      "maya": [
+        "PolyConvertToRingAndCollapse"
+      ],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -18002,6 +18162,72 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.subdiv_hole_copy",
+      "label": "Subdivision Hole Copy",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.subdiv_hole_copy",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Cut before subdivision on a separate non-rendering geometry copy. In its complete edit cage select faces and run again to restore or add holes.",
+      "source": "scripts/modules/axismeld/subdiv_hole.py",
+      "maya": [
+        "PolyAssignSubdivHole"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.subdiv_hole_copy.options",
+      "label": "Subdivision Hole Copy Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.subdiv_hole_copy",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Cut before subdivision on a separate non-rendering geometry copy. In its complete edit cage select faces and run again to restore or add holes.",
+      "source": "scripts/modules/axismeld/subdiv_hole.py",
+      "maya": [
+        "PolyAssignSubdivHoleOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.make_hole_copy",
       "label": "Make Hole Copy from Two Faces",
       "category": "Mesh Tools",
@@ -29826,6 +30052,316 @@
       "source": "scripts/modules/axismeld/surface_seams.py",
       "maya": [
         "StitchSurfacePointsOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.boolean_union",
+      "label": "Surface Union as Mesh",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_solid",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "UNION"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select two crossing closed static NURBS surfaces. Active first. Keep originals and create a single triangle mesh at viewport resolution.",
+      "source": "scripts/modules/axismeld/surface_solid.py",
+      "maya": [
+        "SurfaceBooleanUnionTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.boolean_union.options",
+      "label": "Surface Union as Mesh Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_solid",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "UNION"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select two crossing closed static NURBS surfaces. Active first. Keep originals and create a single triangle mesh at viewport resolution.",
+      "source": "scripts/modules/axismeld/surface_solid.py",
+      "maya": [
+        "SurfaceBooleanUnionToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.boolean_difference",
+      "label": "Surface Difference as Mesh",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_solid",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "DIFFERENCE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select two crossing closed static NURBS surfaces. Active first. Keep originals and create a single triangle mesh at viewport resolution.",
+      "source": "scripts/modules/axismeld/surface_solid.py",
+      "maya": [
+        "SurfaceBooleanSubtractTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.boolean_difference.options",
+      "label": "Surface Difference as Mesh Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_solid",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "DIFFERENCE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select two crossing closed static NURBS surfaces. Active first. Keep originals and create a single triangle mesh at viewport resolution.",
+      "source": "scripts/modules/axismeld/surface_solid.py",
+      "maya": [
+        "SurfaceBooleanSubtractToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.boolean_intersection",
+      "label": "Surface Intersection as Mesh",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_solid",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "INTERSECT"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select two crossing closed static NURBS surfaces. Active first. Keep originals and create a single triangle mesh at viewport resolution.",
+      "source": "scripts/modules/axismeld/surface_solid.py",
+      "maya": [
+        "SurfaceBooleanIntersectTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.boolean_intersection.options",
+      "label": "Surface Intersection as Mesh Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_solid",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "INTERSECT"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select two crossing closed static NURBS surfaces. Active first. Keep originals and create a single triangle mesh at viewport resolution.",
+      "source": "scripts/modules/axismeld/surface_solid.py",
+      "maya": [
+        "SurfaceBooleanIntersectToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.intersect_polyline",
+      "label": "Surface Intersection as 3D Polyline",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_section",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Create"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Two static NURBS surfaces. Create independent 3D poly splines at viewport sampling resolution. No curves on surface or trimming.",
+      "source": "scripts/modules/axismeld/surface_section.py",
+      "maya": [
+        "IntersectSurfaces"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.intersect_polyline.options",
+      "label": "Surface Intersection as 3D Polyline Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_section",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Create"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Two static NURBS surfaces. Create independent 3D poly splines at viewport sampling resolution. No curves on surface or trimming.",
+      "source": "scripts/modules/axismeld/surface_section.py",
+      "maya": [
+        "IntersectSurfacesOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -62289,11 +62825,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-MESH.PolyAssignSubdivHole",
-      "reason": "Blender face hide is a viewport selection/display state and does not implement persistent invisible faces in subdivision evaluation.",
-      "dependency": "M3-P-MESH-03; subdivision-hole data/evaluation semantics.",
-      "acceptance": "Assigned faces remain editable in the base mesh while subdivision/render evaluation omits them; boundaries, normals, save/reopen and undo verified.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-MESH.PolyAssignSubdivHole",
+        "reason": "Blender face hide is a viewport selection/display state and does not implement persistent invisible faces in subdivision evaluation.",
+        "dependency": "M3-P-MESH-03; subdivision-hole data/evaluation semantics.",
+        "acceptance": "Assigned faces remain editable in the base mesh while subdivision/render evaluation omits them; boundaries, normals, save/reopen and undo verified."
+      },
+      "primary_command": "mesh.subdiv_hole_copy",
+      "reason": "Cut before subdivision on a separate non-rendering geometry copy. In its complete edit cage select faces and run again to restore or add holes.",
+      "commands": [
+        "mesh.subdiv_hole_copy"
+      ],
+      "actual_menu_paths": [
+        "Edit Mesh > Subdivision Hole Copy"
+      ]
     },
     {
       "menu": "Edit Mesh",
@@ -70006,11 +70552,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-02.IntersectSurfaces",
-      "reason": "Blender legacy SURFACE control nets have no verified native trimmed-surface/intersection relation for this operation; mesh boolean/conversion is not a substitute.",
-      "dependency": "True NURBS evaluation and persistent trim/intersection/offset representation.",
-      "acceptance": "IntersectSurfaces: Verify the named surface operation and resulting boundary/trim data, tolerance, retained input and one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-02.IntersectSurfaces",
+        "reason": "Blender legacy SURFACE control nets have no verified native trimmed-surface/intersection relation for this operation; mesh boolean/conversion is not a substitute.",
+        "dependency": "True NURBS evaluation and persistent trim/intersection/offset representation.",
+        "acceptance": "IntersectSurfaces: Verify the named surface operation and resulting boundary/trim data, tolerance, retained input and one undo."
+      },
+      "primary_command": "surface.intersect_polyline",
+      "reason": "Two static NURBS surfaces. Create independent 3D poly splines at viewport sampling resolution. No curves on surface or trimming.",
+      "commands": [
+        "surface.intersect_polyline"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Surface Intersection as 3D Polyline"
+      ]
     },
     {
       "menu": "Surfaces",
@@ -71072,11 +71628,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-02.SurfaceBooleanUnionTool",
-      "reason": "Blender legacy SURFACE control nets have no verified native trimmed-surface/intersection relation for this operation; mesh boolean/conversion is not a substitute.",
-      "dependency": "True NURBS evaluation and persistent trim/intersection/offset representation.",
-      "acceptance": "SurfaceBooleanUnionTool: Verify the named surface operation and resulting boundary/trim data, tolerance, retained input and one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-02.SurfaceBooleanUnionTool",
+        "reason": "Blender legacy SURFACE control nets have no verified native trimmed-surface/intersection relation for this operation; mesh boolean/conversion is not a substitute.",
+        "dependency": "True NURBS evaluation and persistent trim/intersection/offset representation.",
+        "acceptance": "SurfaceBooleanUnionTool: Verify the named surface operation and resulting boundary/trim data, tolerance, retained input and one undo."
+      },
+      "primary_command": "surface.boolean_union",
+      "reason": "Select two crossing closed static NURBS surfaces. Active first. Keep originals and create a single triangle mesh at viewport resolution.",
+      "commands": [
+        "surface.boolean_union"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Booleans > Surface Union as Mesh"
+      ]
     },
     {
       "menu": "Surfaces",
@@ -71130,11 +71696,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-02.SurfaceBooleanSubtractTool",
-      "reason": "Blender legacy SURFACE control nets have no verified native trimmed-surface/intersection relation for this operation; mesh boolean/conversion is not a substitute.",
-      "dependency": "True NURBS evaluation and persistent trim/intersection/offset representation.",
-      "acceptance": "SurfaceBooleanSubtractTool: Verify the named surface operation and resulting boundary/trim data, tolerance, retained input and one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-02.SurfaceBooleanSubtractTool",
+        "reason": "Blender legacy SURFACE control nets have no verified native trimmed-surface/intersection relation for this operation; mesh boolean/conversion is not a substitute.",
+        "dependency": "True NURBS evaluation and persistent trim/intersection/offset representation.",
+        "acceptance": "SurfaceBooleanSubtractTool: Verify the named surface operation and resulting boundary/trim data, tolerance, retained input and one undo."
+      },
+      "primary_command": "surface.boolean_difference",
+      "reason": "Select two crossing closed static NURBS surfaces. Active first. Keep originals and create a single triangle mesh at viewport resolution.",
+      "commands": [
+        "surface.boolean_difference"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Booleans > Surface Difference as Mesh"
+      ]
     },
     {
       "menu": "Surfaces",
@@ -71188,11 +71764,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-02.SurfaceBooleanIntersectTool",
-      "reason": "Blender legacy SURFACE control nets have no verified native trimmed-surface/intersection relation for this operation; mesh boolean/conversion is not a substitute.",
-      "dependency": "True NURBS evaluation and persistent trim/intersection/offset representation.",
-      "acceptance": "SurfaceBooleanIntersectTool: Verify the named surface operation and resulting boundary/trim data, tolerance, retained input and one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-02.SurfaceBooleanIntersectTool",
+        "reason": "Blender legacy SURFACE control nets have no verified native trimmed-surface/intersection relation for this operation; mesh boolean/conversion is not a substitute.",
+        "dependency": "True NURBS evaluation and persistent trim/intersection/offset representation.",
+        "acceptance": "SurfaceBooleanIntersectTool: Verify the named surface operation and resulting boundary/trim data, tolerance, retained input and one undo."
+      },
+      "primary_command": "surface.boolean_intersection",
+      "reason": "Select two crossing closed static NURBS surfaces. Active first. Keep originals and create a single triangle mesh at viewport resolution.",
+      "commands": [
+        "surface.boolean_intersection"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Booleans > Surface Intersection as Mesh"
+      ]
     },
     {
       "menu": "Surfaces",

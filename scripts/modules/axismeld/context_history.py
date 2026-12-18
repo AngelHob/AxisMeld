@@ -8,7 +8,15 @@ ROWS = (
     ('outputs.nodes', 'context.modifier_outputs', 'Modifier Users…'),
     ('dg_traversal.nodes', 'context.modifier_links', 'Direct Modifier Links…'),
 )
-COMMANDS = frozenset(command for _, command, _ in ROWS)
+_BULK = {
+    'context.select_modifier_inputs': (False, None),
+    'context.enable_modifier_inputs': (False, True),
+    'context.disable_modifier_inputs': (False, False),
+    'context.select_modifier_outputs': (True, None),
+    'context.enable_modifier_outputs': (True, True),
+    'context.disable_modifier_outputs': (True, False),
+}
+COMMANDS = frozenset(command for _, command, _ in ROWS).union(_BULK)
 _INPUTS, _OUTPUTS, _LINKS = (command for _, command, _ in ROWS)
 _ERRORS = (AttributeError, RuntimeError, ReferenceError, TypeError, ValueError)
 _OBJECT_LIMIT, _STACK_LIMIT, _ROW_LIMIT = 2048, 4096, 12
@@ -64,7 +72,7 @@ def _proof(*values):
     return json.dumps(values, separators=(',', ':'))
 
 
-def _section(context, outgoing):
+def _section(context, outgoing, *, include_modifier=False):
     """Yield plain display fields plus a transient target. Never retain RNA in a popup."""
     active = context.active_object
     owners = context.view_layer.objects if outgoing else (active,)
@@ -101,9 +109,11 @@ def _section(context, outgoing):
                 proof = ('OUT' if outgoing else 'IN') + _proof(
                     _identity(target), mod.persistent_uid, mod.as_pointer(),
                     mod.type, mod.name, slot)
-                yield label, mod.show_viewport, proof, target
+                row = label, mod.show_viewport, proof, target
+                yield (*row, mod) if include_modifier else row
             if not outgoing and not found:
-                yield mod.name, mod.show_viewport, '', None
+                if not include_modifier:
+                    yield mod.name, mod.show_viewport, '', None
 
 
 def _display(context, outgoing):
@@ -126,6 +136,9 @@ def run(context, command):
     source = menubar_runtime.source_token(context)
     if not source:
         return {'CANCELLED'}
+    if command in _BULK:
+        import bpy
+        return bpy.ops.axismeld.modifier_bulk('INVOKE_DEFAULT', command=command)
     active = context.active_object
     anchor = _proof(_identity(active))
     title = _text(context, 'Modifier Links', '修改器关联') + ' · ' + active.name_full
@@ -214,10 +227,109 @@ def _execute(operator, context, link=None):
     return {'CANCELLED'}
 
 
+def _bulk_plan(context, command):
+    """Compute only on invocation and confirmation, not for every RMB opening."""
+    from . import menubar_runtime
+    source = menubar_runtime.source_token(context)
+    if not source or not available(context, command)[0]:
+        return None, ()
+    outgoing, desired = _BULK[command]
+    active = context.active_object
+    layer = context.view_layer
+    eligible = set(context.selectable_objects)
+    if active not in eligible:
+        return None, ()
+    selection = sorted(_identity(obj) for obj in context.selected_objects)
+    evidence, targets, labels, seen = [], [], [], set()
+    skipped = 0
+    for item in _section(context, outgoing, include_modifier=True):
+        if item is None:
+            raise OverflowError
+        _, shown, proof, endpoint, mod = item
+        owner = endpoint if outgoing else active
+        evidence.append((proof, shown, mod.show_render))
+        obj = endpoint if desired is None else owner
+        key = obj.session_uid if desired is None else mod.as_pointer()
+        if key in seen:
+            continue
+        seen.add(key)
+        if desired is not None and shown == desired:
+            continue
+        if (obj not in eligible or obj.mode != 'OBJECT' or obj.hide_select or
+                not obj.visible_get(view_layer=layer, viewport=context.space_data)):
+            skipped += 1
+            continue
+        if desired is None:
+            labels.append(obj.name_full)
+            targets.append(obj)
+        else:
+            if (owner.library or owner.override_library or not owner.is_editable or
+                    owner.animation_data or mod.is_property_readonly('show_viewport')):
+                skipped += 1
+                continue
+            labels.append(f'{owner.name_full}  ·  {mod.name}')
+            targets.append(mod)
+    snapshot = (source, context.workspace.session_uid, _identity(active), selection,
+                evidence, labels, skipped, tuple(item.as_pointer() for item in targets))
+    return snapshot, targets
+
+
+def _bulk_apply(op, context, targets, desired):
+    layer = context.view_layer
+    active = context.active_object
+    changes = []
+    if desired is None:
+        previous = set(context.selectable_objects).intersection(context.selected_objects)
+        wanted = set(targets)
+        changes = [(obj, obj in previous) for obj in previous ^ wanted]
+        if not changes and active == targets[0]:
+            return {'CANCELLED'}
+    else:
+        changes = [(mod, mod.show_viewport) for mod in targets]
+
+    def write(item, value):
+        if desired is None:
+            item.select_set(value, view_layer=layer)
+            result = item.select_get(view_layer=layer)
+        else:
+            item.show_viewport = value
+            result = item.show_viewport
+        if result != value:
+            raise RuntimeError('Change rejected')
+
+    touched = []
+    try:
+        for item, old in changes:
+            touched.append((item, old))
+            write(item, not old)
+        if desired is None:
+            layer.objects.active = targets[0]
+            if layer.objects.active != targets[0]:
+                raise RuntimeError('Active object rejected')
+    except _ERRORS:
+        failed = False
+        for item, old in reversed(touched):
+            try:
+                write(item, old)
+            except _ERRORS:
+                failed = True
+        if desired is None:
+            try:
+                layer.objects.active = active
+                failed |= layer.objects.active != active
+            except _ERRORS:
+                failed = True
+        if failed:
+            op.report({'ERROR'}, _text(context, 'Incomplete recovery. Use Undo.', '未能完全恢复，请撤销。'))
+            return {'FINISHED'}
+        raise
+    return {'FINISHED'}
+
+
 def _operators():
     # The static hotbox catalog also imports ROWS outside Blender.
     try:
-        from bpy.props import StringProperty
+        from bpy.props import IntProperty, StringProperty
         from bpy.types import Operator
     except ImportError:
         return ()
@@ -245,7 +357,80 @@ def _operators():
         def execute(self, context):
             return _execute(self, context)
 
-    return AXISMELD_OT_select_modifier_link, AXISMELD_OT_link_modifier_properties
+    class AXISMELD_OT_modifier_bulk(Operator):
+        bl_idname = 'axismeld.modifier_bulk'
+        bl_label = 'Direct Modifier Links'
+        bl_options = {'INTERNAL', 'UNDO'}
+
+        command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+        page: IntProperty(default=1, min=1, options={'SKIP_SAVE'})
+
+        def invoke(self, context, event):
+            if self.command not in _BULK:
+                return {'CANCELLED'}
+            try:
+                self._snapshot, targets = _bulk_plan(context, self.command)
+            except OverflowError:
+                self.report({'WARNING'}, _text(context, 'Link scan limit exceeded', '关联查询超出上限'))
+                return {'CANCELLED'}
+            except _ERRORS:
+                targets = ()
+            if not targets:
+                self.report({'INFO'}, _text(context, 'No eligible targets to change', '没有可操作的关联目标'))
+                return {'CANCELLED'}
+            self._command = self.command
+            return context.window_manager.invoke_props_dialog(
+                self, width=450, title=_text(context, 'Direct Modifier Links', '修改器直接关联'))
+
+        def draw(self, context):
+            layout = self.layout
+            _, _, anchor, _, _, labels, skipped, _ = self._snapshot
+            outgoing, desired = _BULK[self._command]
+            heading = (_text(context, 'Modifier Users', '引用方') if outgoing else
+                       _text(context, 'Modifier Inputs', '修改器输入'))
+            layout.label(text=f'{heading} · {anchor[0][2]}', translate=False)
+            if desired is None:
+                action = _text(context, 'Replace selectable selection · First active', '替换可选范围内的选择，首项为活动项')
+            else:
+                action = (_text(context, 'Enable in Viewport', '启用视窗效果') if desired else
+                          _text(context, 'Disable in Viewport', '禁用视窗效果'))
+                layout.label(text=_text(context, 'Whole modifiers · All views · Render unchanged',
+                                        '作用于整个修改器，所有视图共享，渲染开关不变'), translate=False)
+            layout.label(text=f'{action} ({len(labels)})', translate=False)
+            if skipped:
+                layout.label(text=_text(context, 'Skipped', '跳过') + f' · {skipped}', icon='INFO', translate=False)
+            pages = (len(labels) + _ROW_LIMIT - 1) // _ROW_LIMIT
+            if pages > 1:
+                layout.prop(self, 'page', text=_text(context, 'Page', '页码') + f' / {pages}', translate=False)
+            start = (min(self.page, pages) - 1) * _ROW_LIMIT
+            for name in labels[start:start + _ROW_LIMIT]:
+                layout.label(text=name, translate=False)
+
+        def check(self, context):
+            pages = (len(self._snapshot[5]) + _ROW_LIMIT - 1) // _ROW_LIMIT
+            if self.page > pages:
+                self.page = pages
+            return True
+
+        def execute(self, context):
+            import bpy
+            from . import menubar_runtime
+            if self.command != getattr(self, '_command', None):
+                return {'CANCELLED'}
+            try:
+                source = menubar_runtime._from_token(context, self._snapshot[0], True)
+                if source:
+                    with menubar_runtime._override(source):
+                        current, targets = _bulk_plan(bpy.context, self.command)
+                        if current == self._snapshot and targets:
+                            return _bulk_apply(self, bpy.context, targets, _BULK[self.command][1])
+            except (_ERRORS + (OverflowError,)):
+                pass
+            self.report({'WARNING'}, _text(context, 'Links changed or unavailable. Reopen the menu.',
+                                          '关联已变化或不可用，请重新打开菜单。'))
+            return {'CANCELLED'}
+
+    return AXISMELD_OT_select_modifier_link, AXISMELD_OT_link_modifier_properties, AXISMELD_OT_modifier_bulk
 
 
 classes = _operators()

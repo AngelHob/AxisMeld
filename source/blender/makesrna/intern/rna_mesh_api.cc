@@ -6,6 +6,8 @@
  * \ingroup RNA
  */
 
+#include <cfloat>
+#include <climits>
 #include <cstdlib>
 
 #include "RNA_define.hh"
@@ -18,10 +20,15 @@
 
 #ifdef RNA_RUNTIME
 
+#  include <algorithm>
+
+#  include "MEM_guardedalloc.h"
+#  include "BLI_color_types.hh"
 #  include "DNA_mesh_types.h"
 
 #  include "BKE_anim_data.hh"
 #  include "BKE_attribute.hh"
+#  include "BKE_attribute_storage.hh"
 #  include "BKE_customdata.hh"
 #  include "BKE_geometry_compare.hh"
 #  include "BKE_mesh.h"
@@ -38,6 +45,102 @@
 #  include "WM_api.hh"
 
 namespace blender {
+
+/* Attribute.data is writable RNA, even when Python only requests an indexed read.
+ * In particular, don't expand a single-value attribute for an inspection popup. */
+static void rna_Mesh_axismeld_attribute_samples(Mesh *mesh,
+                                                const char *name,
+                                                int start,
+                                                int count,
+                                                int **r_integers,
+                                                int *r_integers_num,
+                                                float **r_floats,
+                                                int *r_floats_num)
+{
+  *r_integers = nullptr;
+  *r_floats = nullptr;
+  *r_integers_num = *r_floats_num = 0;
+  if (!name || !name[0] || name[0] == '.' || mesh->runtime->edit_mesh || start < -1 ||
+      count < 1 || count > 128 || !bke::allow_procedural_attribute_access(name))
+  {
+    return;
+  }
+  const Mesh &source = *mesh;
+  const bke::Attribute *attr = source.attribute_storage.wrap().lookup(name);
+  if (!attr || attr->name() == "position") {
+    return;
+  }
+  using bke::AttrDomain;
+  using bke::AttrType;
+  const AttrType type = attr->data_type();
+  const bool color = ELEM(type, AttrType::ColorFloat, AttrType::ColorByte);
+  if (!ELEM(attr->domain(), AttrDomain::Point, AttrDomain::Edge, AttrDomain::Face) &&
+      !(color && attr->domain() == AttrDomain::Corner))
+  {
+    return;
+  }
+  const int size = source.attributes().domain_size(attr->domain());
+  if (size <= 0 || start >= size) {
+    return;
+  }
+  count = std::min(count, size - std::max(start, 0));
+  const auto *array = std::get_if<bke::Attribute::ArrayData>(&attr->data());
+  const auto *single = std::get_if<bke::Attribute::SingleData>(&attr->data());
+  const void *data = array ? array->data : (single ? single->value : nullptr);
+  if (!data || (array && array->size != size)) {
+    return;
+  }
+  auto index = [&](int i) {
+    if (single) {
+      return 0;
+    }
+    if (start >= 0) {
+      return start + i;
+    }
+    return count == 1 ? 0 : int(int64_t(i) * (size - 1) / (count - 1));
+  };
+  if (ELEM(type, AttrType::Bool, AttrType::Int32, AttrType::ColorByte)) {
+    *r_integers_num = count * (color ? 4 : 1);
+    int *dst = *r_integers = MEM_new_array_uninitialized<int>(*r_integers_num, __func__);
+    for (int i = 0; i < count; i++) {
+      const int j = index(i);
+      if (color) {
+        const ColorGeometry4b &c = static_cast<const ColorGeometry4b *>(data)[j];
+        *dst++ = c.r;
+        *dst++ = c.g;
+        *dst++ = c.b;
+        *dst++ = c.a;
+      }
+      else {
+        *dst++ = type == AttrType::Bool ? int(static_cast<const bool *>(data)[j]) :
+                                          static_cast<const int32_t *>(data)[j];
+      }
+    }
+  }
+  else if (ELEM(type, AttrType::Float, AttrType::Float3, AttrType::ColorFloat)) {
+    *r_floats_num = count * (color ? 4 : (type == AttrType::Float3 ? 3 : 1));
+    float *dst = *r_floats = MEM_new_array_uninitialized<float>(*r_floats_num, __func__);
+    for (int i = 0; i < count; i++) {
+      const int j = index(i);
+      if (color) {
+        const ColorGeometry4f &c = static_cast<const ColorGeometry4f *>(data)[j];
+        *dst++ = c.r;
+        *dst++ = c.g;
+        *dst++ = c.b;
+        *dst++ = c.a;
+      }
+      else if (type == AttrType::Float3) {
+        const float3 &v = static_cast<const float3 *>(data)[j];
+        *dst++ = v.x;
+        *dst++ = v.y;
+        *dst++ = v.z;
+      }
+      else {
+        *dst++ = static_cast<const float *>(data)[j];
+      }
+    }
+  }
+}
 
 static const char *rna_Mesh_unit_test_compare(Mesh *mesh, Mesh *mesh2, float threshold)
 {
@@ -263,6 +366,18 @@ void RNA_api_mesh(StructRNA *srna)
   FunctionRNA *func;
   PropertyRNA *parm;
   const int normals_array_dim[] = {1, 3};
+
+  func = RNA_def_function(srna, "axismeld_attribute_samples", "rna_Mesh_axismeld_attribute_samples");
+  RNA_def_function_ui_description(
+      func, "AxisMeld read-only inspection of stored numeric mesh attributes");
+  parm = RNA_def_string(func, "name", nullptr, 0, "", "Public mesh attribute");
+  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
+  RNA_def_int(func, "start", -1, -1, INT_MAX, "", "First index or -1 for uniform sampling", -1, INT_MAX);
+  RNA_def_int(func, "count", 128, 1, 128, "", "Maximum samples", 1, 128);
+  parm = RNA_def_int_array(func, "integers", 1, nullptr, INT_MIN, INT_MAX, "", "Integer data", INT_MIN, INT_MAX);
+  RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_OUTPUT);
+  parm = RNA_def_float_array(func, "floats", 1, nullptr, -FLT_MAX, FLT_MAX, "", "Float data", -FLT_MAX, FLT_MAX);
+  RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_OUTPUT);
 
   func = RNA_def_function(srna, "transform", "rna_Mesh_transform");
   RNA_def_function_ui_description(func,

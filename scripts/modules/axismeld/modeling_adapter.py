@@ -196,6 +196,8 @@ _SELECTION_HINTS = {
     'mesh.flip_triangle_edge': 'Select one interior edge shared by two triangles',
     'mesh.delete_edge_vertex': 'Select one interior vertex or one interior edge',
     'mesh.detach_components': 'Select a shared vertex, interior edge chain or connected faces',
+    **{'selection.' + action: 'Select edges in one regular quad strip. Use a single editable mesh without symmetry, isolation or shape keys.'
+       for action in ('loop_delete', 'loop_duplicate', 'ring_split', 'ring_collapse')},
     'selection.contiguous_edges': 'Select an open edge chain on one fully visible edit mesh',
     'selection.grow_along_loop': 'Select adjacent vertices or faces, or one edge, on a fully visible quad strip',
     'selection.shrink_along_loop': 'Select adjacent vertices or faces, or one edge, on a fully visible quad strip',

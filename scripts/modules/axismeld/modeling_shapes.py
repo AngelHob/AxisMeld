@@ -196,6 +196,35 @@ for _id, _label, _rtc, _row, _mode, _hint in (
                          source='scripts/modules/axismeld/surface_seams.py'))
 
 
+for _id, _label, _rtc, _operation in (
+        ('union', 'Surface Union as Mesh', 'SurfaceBooleanUnionTool', 'UNION'),
+        ('difference', 'Surface Difference as Mesh', 'SurfaceBooleanSubtractTool', 'DIFFERENCE'),
+        ('intersection', 'Surface Intersection as Mesh', 'SurfaceBooleanIntersectTool', 'INTERSECT')):
+    _cmd = 'surface.boolean_' + _id
+    CURVE_OPTIONS[_cmd + '.options'] = (_cmd, 'maya.modeling.surfaces.booleans.' + _id + '_tool', _rtc)
+    for _options in (False, True):
+        _specs.append(op(_cmd + ('.options' if _options else ''),
+                         _label + (' Options' if _options else ''), 'Surfaces', 'axismeld.surface_solid',
+                         kwargs={'operation': _operation}, requires='two_objects', section=('Booleans',),
+                         invoke=True, replayable=False, maya=(_rtc + ('Options' if _options else ''),),
+                         difference='Select two crossing closed static NURBS surfaces. Active first. '
+                                    'Keep originals and create a single triangle mesh at viewport resolution.',
+                         source='scripts/modules/axismeld/surface_solid.py'))
+
+
+CURVE_OPTIONS['surface.intersect_polyline.options'] = (
+    'surface.intersect_polyline', 'maya.modeling.surfaces.intersect', 'IntersectSurfaces')
+for _options in (False, True):
+    _specs.append(op('surface.intersect_polyline' + ('.options' if _options else ''),
+                     'Surface Intersection as 3D Polyline' + (' Options' if _options else ''),
+                     'Surfaces', 'axismeld.surface_section', requires='two_objects',
+                     section=('Create',), invoke=True, replayable=False,
+                     maya=('IntersectSurfaces' + ('Options' if _options else ''),),
+                     difference='Two static NURBS surfaces. Create independent 3D poly splines '
+                                'at viewport sampling resolution. No curves on surface or trimming.',
+                     source='scripts/modules/axismeld/surface_section.py'))
+
+
 CURVE_OPTIONS['curve.project_tangent.options'] = (
     'curve.project_tangent', 'maya.modeling.curves.project_tangent', 'ProjectTangent')
 for _options in (False, True):

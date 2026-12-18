@@ -45,16 +45,27 @@ COMPONENT_MENU_COMMANDS = {COMPONENT_MENU + '.' + suffix: command for suffix, co
     ('select', 'context.select_target'),
     ('make_live', 'snap.live_target'),
     ('dg_traversal.nodes', 'context.modifier_links'),
+    ('inputs.select_all', 'context.select_modifier_inputs'),
+    ('inputs.enable_all', 'context.enable_modifier_inputs'),
+    ('inputs.disable_all', 'context.disable_modifier_inputs'),
+    ('outputs.select_all', 'context.select_modifier_outputs'),
+    ('outputs.enable_all', 'context.enable_modifier_outputs'),
+    ('outputs.disable_all', 'context.disable_modifier_outputs'),
     ('inputs.nodes', 'context.modifier_inputs'),
     ('outputs.nodes', 'context.modifier_outputs'),
     ('paint.select', 'selection.paint'),
     ('paint.3d', 'context.object.paint_3d'),
+    ('paint.attributes', 'context.paint_color_attribute'),
     ('metadata.edit', 'context.mesh_attributes'),
+    ('metadata.visualize', 'context.attribute_distribution'),
+    ('metadata.stream.data', 'context.attribute_values'),
     ('actions.bounds', 'context.object.bounds'),
     ('color_sets.editor', 'context.color_editor'),
     ('color_sets.data', 'context.color_sets'),
     ('material_attributes', 'context.material_attributes'),
     ('assign_new_material.new', 'context.assign_new_material'),
+    ('assign_favorite_material.data', 'context.assign_favorite_material'),
+    ('assign_favorite_material.manage', 'context.material_favorites'),
     ('assign_existing_material.data', 'context.assign_existing_material'),
     ('select_all', 'selection.select_all'), ('deselect_all', 'selection.clear'),
     ('select_hierarchy', 'selection.hierarchy'), ('invert_selection', 'selection.invert'),
@@ -65,14 +76,14 @@ COMPONENT_MENU_COMMANDS = {COMPONENT_MENU + '.' + suffix: command for suffix, co
 TARGET_SELECTION = frozenset({'context.select_target', 'selection.hierarchy'})
 TARGET_COMMANDS = frozenset(command for command in COMPONENT_MENU_COMMANDS.values()
                             if command.startswith('context.') and command not in TARGET_SELECTION)
-UNAVAILABLE_INDICATORS = {COMPONENT_MENU + '.metadata.visualize': 'checkbox'}
+UNAVAILABLE_INDICATORS = {}
 
 
 def target_provider(command):
     # The menu catalog is also built outside Blender. Import the operators only on demand.
-    from . import context_attributes, context_colors, context_history, context_materials, context_object_actions
+    from . import context_attributes, context_colors, context_history, context_materials, context_metadata, context_object_actions
     return next((module for module in (context_attributes, context_colors, context_history,
-                                       context_materials, context_object_actions)
+                                       context_materials, context_metadata, context_object_actions)
                  if command in module.COMMANDS), None)
 
 
@@ -109,9 +120,12 @@ def component_companion(node):
     # historyPopupFill.mel:248-262,367-377; dynamic node options need real node IDs.
     def history(suffix, label):
         return menu(suffix, label, (
-            row(suffix+'.select_all', 'Select All '+label),
-            row(suffix+'.enable_all', 'Enable All '+label),
-            row(suffix+'.disable_all', 'Disable All '+label), sep(suffix),
+            row(suffix+'.select_all', 'Select Visible Input Objects…' if suffix == 'inputs'
+                else 'Select Visible Modifier Users…'),
+            row(suffix+'.enable_all', 'Enable Input Modifiers in Viewport…' if suffix == 'inputs'
+                else 'Enable Referencing Modifiers in Viewport…'),
+            row(suffix+'.disable_all', 'Disable Input Modifiers in Viewport…' if suffix == 'inputs'
+                else 'Disable Referencing Modifiers in Viewport…'), sep(suffix),
             row(suffix+'.nodes', 'Modifier Inputs…' if suffix == 'inputs' else 'Modifier Users…'),
             row(suffix+'.all', 'All '+label+'...'),
         ))
@@ -136,11 +150,12 @@ def component_companion(node):
             menu('dg_traversal', 'DG Traversal', (row('dg_traversal.nodes', 'Direct Modifier Links…'),)),
             history('inputs', 'Inputs'), history('outputs', 'Outputs'),
             menu('paint', 'Paint', (row('paint.select', 'Paint Select'), row('paint.3d', '3D Paint (Texture Paint)'),
-                                  dynamic('paint.attributes', 'Paintable attributes unavailable'))),
+                                  row('paint.attributes', 'Vertex Paint Color Attribute…'))),
             menu('metadata', 'Metadata', (
                 row('metadata.edit', 'Mesh Attributes…'),
-                row('metadata.visualize', 'Visualize Metadata', options=True, checked=False),
-                menu('metadata.stream', 'Select Stream', (dynamic('metadata.stream.data', 'Metadata streams unavailable'),)),
+                row('metadata.visualize', 'Attribute Sample Distribution…'),
+                menu('metadata.stream', 'Inspect Mesh Attribute', (
+                    row('metadata.stream.data', 'Browse Attribute Values…'),)),
             )),
             menu('actions', 'Actions', (
                 row('actions.template', 'Template', 'Selected Object display only; no preselection commit'),
@@ -159,7 +174,8 @@ def component_companion(node):
             menu('assign_new_material', 'Assign New Material', (row('assign_new_material.new', 'New Material...'),
                 dynamic('assign_new_material.plugins', 'Material provider entries unavailable'))),
             menu('assign_favorite_material', 'Assign Favorite Material',
-                 (dynamic('assign_favorite_material.data', 'Material favorites unavailable'),)),
+                 (row('assign_favorite_material.data', 'Assign Session Favorite…'),
+                  row('assign_favorite_material.manage', 'Manage Session Favorites…'))),
             menu('assign_existing_material', 'Assign Existing Material',
                  (row('assign_existing_material.data', 'Choose Scene Material…'),)),
         ))

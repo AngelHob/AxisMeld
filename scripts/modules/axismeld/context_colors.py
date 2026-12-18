@@ -7,9 +7,15 @@ from . import modeling_adapter
 
 EDITOR = 'context.color_editor'
 SETS = 'context.color_sets'
-COMMANDS = frozenset({EDITOR, SETS})
+PAINT = 'context.paint_color_attribute'
+COMMANDS = frozenset({EDITOR, SETS, PAINT})
 _PANEL = 'VIEW3D_PT_slots_color_attributes'
 _CHOOSE = 'color.attribute_active'
+
+
+def paintable(layer):
+    return (layer is not None and not layer.is_internal and layer.domain in {'POINT', 'CORNER'} and
+            layer.data_type in {'BYTE_COLOR', 'FLOAT_COLOR'})
 
 
 def available(context, command, *, cache=None):
@@ -34,6 +40,23 @@ def available(context, command, *, cache=None):
         return modeling_adapter.available(context, _CHOOSE)
 
     import bpy
+    if command == PAINT:
+        from .object_modeling_hotbox import object_modeling_targets
+        if cache is None:
+            cache = {}
+        if 'context_object_targets' not in cache:
+            cache['context_object_targets'] = object_modeling_targets(context)
+        if cache['context_object_targets'] != (obj,):
+            return False, 'Select a single editable mesh object'
+        if mesh.is_editmode or not mesh.polygons or obj.display_type not in {'SOLID', 'TEXTURED'}:
+            return False, 'Vertex Paint requires a mesh with faces and Solid or Textured display'
+        colors = mesh.color_attributes
+        if (not any(map(paintable, colors)) or
+                (colors.active_color_name and colors.active_color is None)):
+            return False, 'Choose or create a color attribute in the Color Set Editor first'
+        if not bpy.ops.paint.vertex_paint_toggle.poll():
+            return False, 'Native operation is unavailable'
+        return True, ''
     if not hasattr(bpy.types, _PANEL) or not bpy.ops.wm.call_panel.poll():
         return False, 'Native operation is unavailable'
     return True, ''
@@ -47,5 +70,7 @@ def run(context, command):
         return modeling_adapter.run(context, _CHOOSE, invoke=True)
 
     import bpy
+    if command == PAINT:
+        return bpy.ops.axismeld.paint_color_attribute('INVOKE_DEFAULT', True)
     status = bpy.ops.wm.call_panel('EXEC_DEFAULT', name=_PANEL, keep_open=True)
     return {'FINISHED'} if 'INTERFACE' in status else status

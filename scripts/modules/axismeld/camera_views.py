@@ -72,6 +72,7 @@ def _look_through(context, target):
             if (view.use_local_camera and bpy.ops.view3d.object_as_camera.poll() and
                     'FINISHED' in bpy.ops.view3d.object_as_camera('EXEC_DEFAULT', False) and
                     view.camera == target):
+                view_bookmarks.forget_camera_frame(view)
                 return {'FINISHED'}
     except _ERRORS:
         pass
@@ -160,6 +161,7 @@ def create(context, operator):
             rv.view_camera_zoom = _framing_zoom(context)
             rv.view_camera_offset = (0.0, 0.0)
         context.area.tag_redraw()
+        view_bookmarks.forget_camera_frame(view)
         return {'FINISHED'}
     except _ERRORS:
         from .translations import iface

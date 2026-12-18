@@ -590,7 +590,21 @@ static PyObject *bpy_app_axismeld_face_bookmarks_get(PyObject * /*self*/, void *
   Py_RETURN_TRUE;
 }
 
+static PyObject *bpy_app_axismeld_exact_boolean_get(PyObject * /*self*/, void * /*closure*/)
+{
+#ifdef WITH_AXISMELD_EXACT_BOOLEAN
+  Py_RETURN_TRUE;
+#else
+  Py_RETURN_FALSE;
+#endif
+}
+
 static PyGetSetDef bpy_app_getsets[] = {
+    {"axismeld_exact_boolean",
+     bpy_app_axismeld_exact_boolean_get,
+     nullptr,
+     "Native exact mesh Boolean solver is available (read-only).",
+     nullptr},
     {"axismeld_face_bookmarks",
      bpy_app_axismeld_face_bookmarks_get,
      nullptr,
