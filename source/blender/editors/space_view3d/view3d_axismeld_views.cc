@@ -42,6 +42,7 @@
 #include "BLI_math_vector_c.hh"
 #include "BLI_math_vector_types.hh"
 #include "BLI_string.hh"
+#include "DNA_curve_types.h"
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
@@ -349,7 +350,20 @@ struct DetachedPanel {
   uintptr_t source, target;
 };
 
+struct SurfaceCage {
+  int window = 0;
+  unsigned int screen = 0;
+  unsigned int workspace = 0;
+  unsigned int object = 0;
+  unsigned int data = 0;
+  uintptr_t layer = 0;
+  uintptr_t area = 0;
+  uintptr_t region_view = 0;
+  uintptr_t edit = 0;
+};
+
 struct ViewCache {
+  SurfaceCage cage;
   Set<unsigned int> selection_handles;
   unsigned int live_object = 0;
   unsigned int live_mesh = 0;
@@ -614,8 +628,189 @@ void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene)
 {
   auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
   if (cache && scene && scene->id.session_uid != cache->scene_uid) {
+    cache->cage = {};
     cache->live_object = cache->live_mesh = 0;
   }
+}
+
+static bool surface_cage_supported(const View3D &view, const Object *ob)
+{
+  if (!STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || view.localvd ||
+      !ELEM(view.shading.type, OB_WIRE, OB_SOLID) ||
+      (view.flag2 & (V3D_HIDE_OVERLAYS | V3D_SHOW_VIEWER)) ||
+      (view.flag & (V3D_XR_SESSION_MIRROR | V3D_XR_SESSION_SURFACE)) ||
+      (view.runtime.flag & (V3D_RUNTIME_AXIS_HIDE_SURFACE_CVS | V3D_RUNTIME_XR_SESSION_ROOT)) ||
+      (view.overlay.flag & V3D_OVERLAY_HIDE_SURFACE_HULLS) ||
+      !ob || ob->type != OB_SURF || ob->mode != OB_MODE_EDIT || !ob->data ||
+      ob->dt < OB_WIRE || ob->parent || ob->adt || (ob->transflag & OB_DUPLI) ||
+      !ob->modifiers.is_empty() || !ob->constraints.is_empty() ||
+      !ID_IS_EDITABLE(ob) || !ID_IS_EDITABLE(ob->data) ||
+      ID_IS_OVERRIDE_LIBRARY(ob) || ID_IS_OVERRIDE_LIBRARY(ob->data))
+  {
+    return false;
+  }
+  const Curve *curve = id_cast<const Curve *>(ob->data);
+  if (curve->id.us != 1 || curve->key || curve->adt || !curve->editnurb) {
+    return false;
+  }
+  const Nurb *nu = curve->editnurb->nurbs.first();
+  return nu && !nu->next && nu->type == CU_NURBS && nu->bp && nu->pntsu > 1 && nu->pntsv > 1;
+}
+
+void ED_view3d_axismeld_surface_cage_reset(View3D *view)
+{
+  auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
+  if (cache && cache->cage.object) {
+    cache->cage = {};
+    view->runtime.flag &= ~V3D_RUNTIME_DEPTHBUF_OVERRIDDEN;
+  }
+}
+
+static bool surface_cage_owner(const View3D *view,
+                               const ViewCache &cache,
+                               Main *bmain,
+                               const Scene *scene,
+                               const ViewLayer *layer,
+                               const Object *active)
+{
+  const SurfaceCage &cage = cache.cage;
+  wmWindowManager *wm = bmain->wm.first();
+  if (!wm || !scene || cache.scene_uid != scene->id.session_uid ||
+      cage.layer != uintptr_t(layer) || !surface_cage_supported(*view, active) ||
+      active->id.session_uid != cage.object ||
+      id_cast<const Curve *>(active->data)->id.session_uid != cage.data ||
+      uintptr_t(id_cast<const Curve *>(active->data)->editnurb) != cage.edit)
+  {
+    return false;
+  }
+  for (wmWindow &win : wm->windows) {
+    if (win.winid != cage.window || !win.workspace_hook || !screen_maya_layout(&win) ||
+        WM_window_get_active_scene(&win) != scene ||
+        BKE_view_layer_find(scene, win.view_layer_name) != layer)
+    {
+      continue;
+    }
+    bScreen *screen = WM_window_get_active_screen(&win);
+    WorkSpace *workspace = WM_window_get_active_workspace(&win);
+    if (!screen || screen->id.session_uid != cage.screen || !workspace ||
+        workspace->id.session_uid != cage.workspace)
+    {
+      return false;
+    }
+    for (ScrArea &area : screen->areabase) {
+      if (uintptr_t(&area) == cage.area && area.spacetype == SPACE_VIEW3D &&
+          area.spacedata.first_as<View3D>() == view)
+      {
+        return topology(&area) == cache.topology;
+      }
+    }
+  }
+  return false;
+}
+
+bool ED_view3d_axismeld_surface_cage(const View3D *view,
+                                     const RegionView3D *rv3d,
+                                     const Depsgraph *graph,
+                                     const Object *active)
+{
+  auto *cache = view ? static_cast<ViewCache *>(view->runtime.axismeld_view_cache) : nullptr;
+  if (!cache || !cache->cage.object || !graph ||
+      (rv3d && cache->cage.region_view != uintptr_t(rv3d)))
+  {
+    return false;
+  }
+  if (!surface_cage_owner(view, *cache, DEG_get_bmain(graph), DEG_get_input_scene(graph),
+                          DEG_get_input_view_layer(graph), active))
+  {
+    cache->cage = {};
+    return false;
+  }
+  return true;
+}
+
+static bool surface_cage_poll(bContext *C)
+{
+  wmWindow *win = CTX_wm_window(C);
+  View3D *view = CTX_wm_view3d(C);
+  ScrArea *area = CTX_wm_area(C);
+  if (!win || !view || !area || !CTX_wm_region_view3d(C) || !CTX_wm_workspace(C) ||
+      !CTX_wm_screen(C) || !screen_maya_layout(win) ||
+      CTX_data_mode_enum(C) != CTX_MODE_EDIT_SURFACE || window_regions(area).size() != 1)
+  {
+    return false;
+  }
+  const Object *ob = CTX_data_edit_object(C);
+  if (!surface_cage_supported(*view, ob)) {
+    return false;
+  }
+  ViewLayer *layer = CTX_data_view_layer(C);
+  BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
+  const Base *base = BKE_view_layer_active_base_get(layer);
+  return base && base->object == ob && BASE_VISIBLE(view, base) && BASE_SELECTABLE(view, base);
+}
+
+static bool surface_cage_clear_poll(bContext *C)
+{
+  View3D *view = CTX_wm_view3d(C);
+  auto *cache = view ? static_cast<ViewCache *>(view->runtime.axismeld_view_cache) : nullptr;
+  return cache && cache->cage.object && surface_cage_poll(C) &&
+         cache->cage.region_view == uintptr_t(CTX_wm_region_view3d(C)) &&
+         surface_cage_owner(view, *cache, CTX_data_main(C), CTX_data_scene(C),
+                            CTX_data_view_layer(C), CTX_data_edit_object(C));
+}
+
+static wmOperatorStatus surface_cage_clear_exec(bContext *C, wmOperator * /*op*/)
+{
+  ED_view3d_axismeld_surface_cage_reset(CTX_wm_view3d(C));
+  ED_area_tag_redraw(CTX_wm_area(C));
+  return OPERATOR_FINISHED;
+}
+
+static wmOperatorStatus surface_cage_exec(bContext *C, wmOperator *op)
+{
+  if (surface_cage_clear_poll(C)) {
+    return surface_cage_clear_exec(C, op);
+  }
+  const Object *ob = CTX_data_edit_object(C);
+  for (const Base &base : *BKE_view_layer_object_bases_get(CTX_data_view_layer(C))) {
+    if (base.object != ob && (base.object->mode & OB_MODE_EDIT)) {
+      BKE_report(op->reports, RPT_WARNING, "Edit just one NURBS surface to show its cage alone");
+      return OPERATOR_CANCELLED;
+    }
+  }
+  View3D *view = CTX_wm_view3d(C);
+  const Curve *curve = id_cast<const Curve *>(ob->data);
+  ViewCache &cache = cache_ensure(C, view, CTX_wm_area(C));
+  cache.cage = {CTX_wm_window(C)->winid,
+                CTX_wm_screen(C)->id.session_uid,
+                CTX_wm_workspace(C)->id.session_uid,
+                ob->id.session_uid,
+                curve->id.session_uid,
+                uintptr_t(CTX_data_view_layer(C)),
+                uintptr_t(CTX_wm_area(C)),
+                uintptr_t(CTX_wm_region_view3d(C)),
+                uintptr_t(curve->editnurb)};
+  view->runtime.flag &= ~V3D_RUNTIME_DEPTHBUF_OVERRIDDEN;
+  ED_area_tag_redraw(CTX_wm_area(C));
+  return OPERATOR_FINISHED;
+}
+
+void VIEW3D_OT_axismeld_surface_cage(wmOperatorType *ot)
+{
+  ot->name = "Surface Cage Only";
+  ot->description = "Toggle evaluated geometry in this edit view only, keeping the NURBS cage and control points";
+  ot->idname = "VIEW3D_OT_axismeld_surface_cage";
+  ot->poll = surface_cage_poll;
+  ot->exec = surface_cage_exec;
+}
+
+void VIEW3D_OT_axismeld_surface_cage_clear(wmOperatorType *ot)
+{
+  ot->name = "Restore Surface Geometry";
+  ot->idname = "VIEW3D_OT_axismeld_surface_cage_clear";
+  ot->flag = OPTYPE_INTERNAL;
+  ot->poll = surface_cage_clear_poll;
+  ot->exec = surface_cage_clear_exec;
 }
 
 static bool live_surface(const View3D *view, const Base *base)

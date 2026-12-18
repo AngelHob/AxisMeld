@@ -235,6 +235,50 @@ def save(path, shelves, defaults, allowed, *, expected=...):
         release(lock)
 
 
+VIEW_STYLES = ('DEFAULT', 'ICONS', 'TEXT', 'BOTH')
+
+
+def load_view(profile):
+    """Independent of page validation and exchange, even on older versions."""
+    path = Path(profile).with_name('shelf-view.json')
+    try:
+        info = _plain_stat(path)
+    except FileNotFoundError:
+        return 'DEFAULT', 'missing'
+    if not stat.S_ISREG(info.st_mode) or info.st_size > 512:
+        raise ValueError('Invalid shelf display file')
+    document, raw = _read_json(path)
+    if (not isinstance(document, dict) or document.keys() != {'schema_version', 'style'} or
+            type(document['schema_version']) is not int or document['schema_version'] != 1 or
+            document['style'] not in VIEW_STYLES):
+        raise ValueError('Unsupported shelf display settings')
+    return document['style'], hashlib.sha256(raw).hexdigest()
+
+
+def save_view(profile, style, *, expected):
+    if style not in VIEW_STYLES:
+        raise ValueError('Invalid shelf display style')
+    profile = Path(profile)
+    path = profile.with_name('shelf-view.json')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock, release = mutex_lock_and_open(profile.with_name(profile.name + '.lock'), 'ab')
+    if lock is None:
+        raise ShelfBusyError('Shelf configuration is busy or read-only')
+    try:
+        current, revision = load_view(profile)
+        if revision != expected:
+            raise ShelfChangedError('Shelf display changed')
+        if style == current:
+            return revision
+        if revision != 'missing' and not _plain_stat(path).st_mode & 0o222:
+            raise PermissionError('Read-only shelf display settings')
+        data = (json.dumps({'schema_version': 1, 'style': style}) + '\n').encode()
+        _atomic_write(path, data, exclusive=revision == 'missing')
+        return hashlib.sha256(data).hexdigest()
+    finally:
+        release(lock)
+
+
 def _identity(tab):
     return unicodedata.normalize('NFC', tab).casefold()
 

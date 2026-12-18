@@ -17,7 +17,7 @@ from . import subdiv_components, subdiv_smoothness, subdiv_visibility
 from . import connect_tool, create_polygon_options, transform_components, wedge_face
 
 from . import mesh_parameters, normal_options, polygon_display, polygon_preferences, smooth_display, smooth_proxy, surface_display
-from . import face_material_clipboard
+from . import color_link, face_material_clipboard
 from . import primitive_workflow
 from .pick_walk import AXISMELD_OT_pick_walk_loop
 from .make_hole_copy import AXISMELD_OT_m3_make_hole_copy
@@ -1138,6 +1138,7 @@ COMMAND_POLLS = {
     'mesh.project_cut': _projection,
     **{('color.set_value' if cls.action == 'set' else 'color.attribute_' + cls.action): cls.poll
        for cls in _color_classes},
+    'color.link_preview': color_link.AXISMELD_OT_color_link_preview.poll,
     'color.select_shared_instances': _shared_color_instances,
     'color.display_active': AXISMELD_OT_m3_color_display.poll,
     'color.attribute_convert': lambda c: _editable_mesh(c) and _active_color(c) is not None,
@@ -1154,7 +1155,7 @@ classes = (*create_polygon_options.classes, *crease_tool.classes, *empty_poly_bu
            reorder_vertices.AXISMELD_OT_reorder_vertices,
            transfer_vertex_order.AXISMELD_OT_transfer_vertex_order,
            subdiv_hole.AXISMELD_OT_subdiv_hole_copy, AXISMELD_OT_m3_make_hole_copy, *crease_sets.classes, polygon_display.AXISMELD_OT_polygon_guides, polygon_preferences.AXISMELD_OT_polygon_display_preferences,
-           *face_material_clipboard.classes, AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
+           *color_link.classes, *face_material_clipboard.classes, AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
            *primitive_workflow.classes, smooth_display.AXISMELD_OT_smooth_display,
            subdiv_smoothness.AXISMELD_OT_subdiv_smoothness,
            subdiv_components.AXISMELD_OT_subdiv_components,

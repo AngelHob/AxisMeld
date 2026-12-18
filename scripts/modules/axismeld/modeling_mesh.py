@@ -783,6 +783,12 @@ for name, label, identity, invoke in (
          invoke=invoke, maya=(identity,),
          difference='Blender POINT/CORNER color attributes, not Maya per-instance color sets. '
                     'Management uses Object mode; Set Color affects the active object or selected Edit-domain elements.')
+_add('color.link_preview', 'Create One-Way Color Preview Copy...', 'Mesh Display',
+     'axismeld.color_link_preview', requires='mesh', section=('Per Instance Sharing',),
+     invoke=True, replayable=False, maya=('ShareColorInstances',),
+     source='scripts/modules/axismeld/color_link.py; Maya polyColorShareInstances.mel',
+     difference='Live named color on an independent geometry snapshot with matching indices. '
+                'One-way viewport preview only. No shared mesh or per-instance color edits.')
 _add('color.select_shared_instances', 'Select Mesh Instances Sharing the Active Color', 'Mesh Display',
      'object.select_linked', requires='mesh', section=('Per Instance Sharing',), replayable=False,
      kwargs={'type': 'OBDATA', 'extend': True}, maya=('SelectSharedColorInstances',),

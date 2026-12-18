@@ -293,13 +293,19 @@ class AXISMELD_OT_open_editor(Operator):
             return {'CANCELLED'}
 
 
-def _editor(layout, context, key, *, icon_only=False, index=-1, appearance=None, custom_tip=''):
+def _editor(layout, context, key, *, icon_only=False, index=-1, appearance=None, custom_tip='',
+            shelf_view='DEFAULT'):
     en, zh, icon = _TARGETS[key]
     if index >= 0:
         style = appearance or {}
         icon = style.get('icon') or icon
         layout.context_string_set('axismeld_help', style.get('tip') or style.get('label') or _t(context, en, zh))
-    op = layout.operator('axismeld.open_editor', text='' if icon_only else _t(context, en, zh),
+    caption = '' if icon_only else _t(context, en, zh)
+    if index >= 0 and shelf_view in {'TEXT', 'BOTH'}:
+        caption = style.get('label') or _t(context, en, zh)
+        if shelf_view == 'TEXT':
+            icon = 'NONE'
+    op = layout.operator('axismeld.open_editor', text=caption,
                          icon=icon, translate=False)
     op.editor, op.axismeld_shelf_index, op.axismeld_shelf_key = key, index, '@' + key
     if custom_tip:
@@ -597,14 +603,15 @@ class AXISMELD_OT_shelf_action(Operator):
             return op('EXEC_DEFAULT', True)
 
 
-def _button(layout, context, source, key, *, index=-1, appearance=None, custom_tip=''):
+def _button(layout, context, source, key, *, index=-1, appearance=None, custom_tip='',
+            shelf_view='DEFAULT'):
     from bl_ui.space_toolsystem_common import ToolSelectPanelHelper
     if key == '|':
         layout.separator(type='LINE')
         return
     if key.startswith('@'):
         _editor(layout, context, key[1:], icon_only=True, index=index, appearance=appearance,
-                custom_tip=custom_tip)
+                custom_tip=custom_tip, shelf_view=shelf_view)
         return
     # A nested row collapses an isolated icon to 20 px even in a wide toolbox.
     cell = layout.column(align=True) if context.region.type == 'TOOLS' else layout.row(align=True)
@@ -616,7 +623,9 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
             # Only the shortcut lookup borrows the 3D source. Keep the actual
             # shelf action, drag payload and double-click properties untouched.
             bar._shortcut_context(cell, source)
-        if item and item.icon:
+        # Text buttons have a compact icon gutter. Use the existing native
+        # fallback instead of expanding a geometry icon across the caption.
+        if item and item.icon and shelf_view not in {'TEXT', 'BOTH'}:
             icon = {'icon_value': ToolSelectPanelHelper._icon_value_from_icon_handle(item.icon)}
         else:
             icon = {'icon': _TOOLS[key][2]}
@@ -630,6 +639,9 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
         icon = {'icon': _PRIMITIVES[key][2]}
     primary = context.region.type == 'TOOLS' and key in _toolbox_primary
     title = _t(context, *(_TOOLS.get(key) or _PRIMITIVES[key])[:2])
+    caption = ''
+    if index >= 0 and shelf_view in {'TEXT', 'BOTH'}:
+        caption = (appearance or {}).get('label') or title
     if primary:
         title += _t(context, ' · Double-click for Tool Settings', ' · 双击显示工具设置')
     if appearance:
@@ -637,7 +649,9 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
             icon = {'icon': appearance['icon']}
         title = appearance['tip'] or appearance['label'] or title
     cell.context_string_set('axismeld_help', title)
-    op = cell.operator('axismeld.shelf_action', text='', depress=depressed, **icon)
+    if index >= 0 and shelf_view == 'TEXT':
+        icon = {}
+    op = cell.operator('axismeld.shelf_action', text=caption, translate=False, depress=depressed, **icon)
     op.key, op.axismeld_shelf_key, op.axismeld_shelf_index = key, key, index
     op.axismeld_toolbox_button = primary
     if custom_tip:

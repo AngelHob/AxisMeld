@@ -286,6 +286,8 @@ REVIEWED = {
     'Tension': 'deform.tension_copy',
     'AddHolder': 'deform.wire_holder',
     'ZeroPivot': 'transform.reset_d_pivot',
+    'ShareColorInstances': 'color.link_preview',
+    'HideObjectGeometry': 'display.surface_cage_only',
     'CreateNURBSCone': 'surface.create_cone',
     'CreateNURBSCube': 'surface.create_cube',
     'CreateNURBSSquare': 'curve.create_nurbs_square',

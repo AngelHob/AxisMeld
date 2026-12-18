@@ -698,7 +698,11 @@ static eSnapMode iter_snap_objects(SnapObjectContext *sctx, IterSnapObjsCallback
       continue;
     }
     bool use_hide = false;
-    const ID *ob_data = data_for_snap(obj_eval, sctx->runtime.params.edit_mode_type, &use_hide);
+    const bool cage_only = is_object_active && obj_eval->type == OB_SURF && view &&
+                           ED_view3d_axismeld_surface_cage(
+                               view, sctx->runtime.rv3d, sctx->runtime.depsgraph, base.object);
+    const ID *ob_data = cage_only ? static_cast<const ID *>(obj_eval->data) :
+                                    data_for_snap(obj_eval, sctx->runtime.params.edit_mode_type, &use_hide);
     SnapTargetTrees *copy_trees = nullptr;
     if (masked_copy) {
       if (!ob_data || GS(ob_data->name) != ID_ME) {
@@ -745,7 +749,7 @@ static eSnapMode iter_snap_objects(SnapObjectContext *sctx, IterSnapObjsCallback
     }
 
     /* A registered copy represents one direct Base, never a dupli-list instance. */
-    if (live || masked_copy || (base.flag_legacy & BA_SNAP_FIX_DEPS_FIASCO)) {
+    if (live || masked_copy || cage_only || (base.flag_legacy & BA_SNAP_FIX_DEPS_FIASCO)) {
       continue;
     }
 

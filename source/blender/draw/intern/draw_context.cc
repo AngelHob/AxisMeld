@@ -170,6 +170,17 @@ DRWContext::DRWContext(Mode mode_,
   /* View layer can be lazily synced. */
   BKE_view_layer_synced_ensure(*DEG_get_bmain(depsgraph), this->scene, this->view_layer);
 
+  if ((mode == VIEWPORT || is_depth() || is_select()) && this->v3d && this->rv3d &&
+      this->v3d->runtime.axismeld_view_cache &&
+      ED_view3d_axismeld_surface_cage(this->v3d,
+                                      this->rv3d,
+                                      depsgraph,
+                                      this->object_edit ? DEG_get_original(this->object_edit) :
+                                                          nullptr))
+  {
+    this->axismeld_surface_cage = this->object_edit;
+  }
+
   /* fclem: Is this still needed ? */
   if (this->object_edit && rv3d) {
     ED_view3d_init_mats_rv3d(this->object_edit, rv3d);
@@ -1034,7 +1045,9 @@ static void foreach_obref_in_scene(
       draw_object_cb(ob_ref);
     }
 
-    if (!process_duplis) {
+    /* The original OB_SURF above supplies edit handles. Its evaluated surface mesh is
+     * dispatched separately as a geometry-set dupli. No user instancers are eligible. */
+    if (!process_duplis || ob == draw_ctx.axismeld_surface_cage) {
       continue;
     }
 

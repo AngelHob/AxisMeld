@@ -79,6 +79,13 @@ unsigned int ED_view3d_axismeld_live_target(bContext *C);
 unsigned int ED_view3d_axismeld_pivot_target(bContext *C);
 void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene);
 
+/** Original active object. Only query from interactive view drawing and viewport snapping. */
+bool ED_view3d_axismeld_surface_cage(const View3D *view,
+                                     const RegionView3D *rv3d,
+                                     const Depsgraph *graph,
+                                     const Object *active);
+void ED_view3d_axismeld_surface_cage_reset(View3D *view);
+
 /** For mesh drawing callbacks, for viewport selection, etc. */
 struct ViewContext {
   bContext *C;

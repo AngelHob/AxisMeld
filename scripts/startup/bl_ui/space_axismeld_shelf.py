@@ -53,6 +53,8 @@ _ALLOWED = _ShelfActions(set(_PRIMITIVES) | set(_TOOLS) | {'@' + key for key in 
                          set(_COMMANDS) | {'|'})
 _hidden = {'HIDDEN', 'SKIP_SAVE'}
 _pages = None
+_view_style = 'DEFAULT'
+_view_revision = ''
 _revision = None
 # Deleting and recreating a tab can restore the exact same file digest.
 _generation = 0
@@ -72,6 +74,12 @@ def path():
 
 
 def _reload():
+    global _view_style, _view_revision
+    try:
+        _view_style, _view_revision = shelf_config.load_view(path())
+    except (OSError, ValueError):
+        # Keep the last usable style. A bad display file never locks the pages.
+        _view_revision = ''
     global _pages, _revision, _problem, _generation, _last_transfer
     try:
         _pages, _revision = shelf_config.load_snapshot(path(), _DEFAULTS, _ALLOWED)
@@ -971,6 +979,52 @@ class AXISMELD_MT_shelf_add(Menu):
             self.layout.menu('AXISMELD_MT_shelf_add_' + str(i), text=_t(context, en, zh), translate=False)
 
 
+class AXISMELD_OT_shelf_view(Operator):
+    bl_idname = 'axismeld.shelf_view'
+    bl_label = 'Shelf Button Display'
+    bl_options = {'INTERNAL'}
+
+    style: StringProperty(options=_hidden)
+    revision: StringProperty(options=_hidden)
+
+    def execute(self, context):
+        global _view_style, _view_revision
+        if not is_maya(context) or not self.revision or self.revision != _view_revision:
+            return {'CANCELLED'}
+        try:
+            _view_revision = shelf_config.save_view(path(), self.style, expected=self.revision)
+        except shelf_config.ShelfChangedError:
+            self.report({'WARNING'}, _t(context, 'Reload shelves before changing button display',
+                                        '按钮显示已变更，请先重新加载工具架'))
+            return {'CANCELLED'}
+        except (OSError, ValueError):
+            self.report({'WARNING'}, _t(context, 'Could not save shelf-view.json', '无法保存 shelf-view.json'))
+            return {'CANCELLED'}
+        _view_style = self.style
+        _redraw(context)
+        return {'FINISHED'}
+
+
+class AXISMELD_MT_shelf_view(Menu):
+    bl_label = 'Shelf Button Display'
+
+    def draw(self, context):
+        pages()
+        if not _view_revision:
+            self.layout.label(text=_t(context, 'Check shelf-view.json and reload shelves',
+                                      '请检查 shelf-view.json 并重新加载工具架'), icon='ERROR', translate=False)
+            return
+        for style, en, zh in (
+                ('DEFAULT', 'Default', '原样'),
+                ('ICONS', 'Prefer Icons', '优先图标'),
+                ('TEXT', 'Text Only', '仅文字'),
+                ('BOTH', 'Text Beside Icons', '图标旁文字')):
+            icon = 'RADIOBUT_ON' if style == _view_style else 'RADIOBUT_OFF'
+            op = self.layout.operator('axismeld.shelf_view', text=_t(context, en, zh),
+                                      icon=icon, translate=False)
+            op.style, op.revision = style, _view_revision
+
+
 class AXISMELD_MT_shelf(Menu):
     bl_label = 'Shelf'
 
@@ -986,6 +1040,7 @@ class AXISMELD_MT_shelf(Menu):
 
         from .space_axismeld_layout import _bar_switch
         _bar_switch(layout, context, 'TABS', _t(context, 'Shelf Tabs', '工具架选项卡'))
+        layout.menu('AXISMELD_MT_shelf_view', text=_t(context, 'Button Display', '按钮显示'), translate=False)
         layout.menu('AXISMELD_MT_shelf_items', text=_t(context, 'Shelf Editor…', '工具架编辑器…'), icon='PREFERENCES')
         _restore_option(layout, context, tab)
         layout.menu('AXISMELD_MT_shelf_navigation', text=_t(context, 'Navigate Shelves', '导航工具架'))
@@ -1078,14 +1133,16 @@ def draw_items(layout, context, source):
             cell = row.row(align=True)
             cell.enabled = available
             title = _label(item, context)
-            if style.get('badge'):
+            if style.get('badge') and _view_style != 'TEXT':
                 cell.context_string_set('axismeld_shelf_badge', style['badge'])
             help_text = style.get('tip') or title
             if style and not available and reason:
                 help_text = bar.tip(reason, 'Operator')
             cell.context_string_set('axismeld_help', help_text)
-            op = cell.operator('axismeld.menubar_execute', text=title, translate=False,
-                               icon=style.get('icon') or 'NONE')
+            icon = style.get('icon') if _view_style != 'TEXT' else None
+            caption = '' if icon and _view_style == 'ICONS' else title
+            op = cell.operator('axismeld.menubar_execute', text=caption, translate=False,
+                               icon=icon or 'NONE')
             op.kind, op.key, op.token, op.reason = kind, command, token, reason or node.get('reason', '')
             op.axismeld_shelf_index, op.axismeld_shelf_key = index, key
             if style:
@@ -1093,11 +1150,12 @@ def draw_items(layout, context, source):
         else:
             if style:
                 cell = row.row(align=True)
-                if style['badge']:
+                if style['badge'] and _view_style != 'TEXT':
                     cell.context_string_set('axismeld_shelf_badge', style['badge'])
-                _button(cell, context, source, key, index=index, appearance=style, custom_tip=custom)
+                _button(cell, context, source, key, index=index, appearance=style, custom_tip=custom,
+                        shelf_view=_view_style)
             else:
-                _button(row, context, source, key, index=index)
+                _button(row, context, source, key, index=index, shelf_view=_view_style)
 
 
 classes = (AXISMELD_OT_shelf_tab, AXISMELD_OT_shelf_drop, AXISMELD_OT_shelf_edit, AXISMELD_OT_shelf_file,
@@ -1105,4 +1163,4 @@ classes = (AXISMELD_OT_shelf_tab, AXISMELD_OT_shelf_drop, AXISMELD_OT_shelf_edit
            AXISMELD_OT_shelf_targets,
            *(_add_menu(i) for i in range(len(_ADD_GROUPS))), AXISMELD_MT_shelf_add,
            AXISMELD_MT_shelf_button, AXISMELD_MT_shelf_items, AXISMELD_MT_shelf_copy, AXISMELD_MT_shelf_pages,
-           AXISMELD_MT_shelf_navigation, AXISMELD_MT_shelf)
+           AXISMELD_MT_shelf_navigation, AXISMELD_OT_shelf_view, AXISMELD_MT_shelf_view, AXISMELD_MT_shelf)

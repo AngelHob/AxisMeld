@@ -32,6 +32,16 @@ def _fixed_pair(reference, row, rtc):
             option.get('id') == row + '.options' and option.get('maya_command') == rtc + 'Options')
 
 
+def _modify_option(reference, command):
+    if command == 'transform.apply_all' and _fixed_pair(
+            reference, 'maya.common.modify.freeze_transformations', 'FreezeTransformations'):
+        return command + '.options'
+    if command == 'transform.reset_all' and _fixed_pair(
+            reference, 'maya.common.modify.reset_transformations', 'ResetTransformations'):
+        return command + '.options'
+    return transform_option(reference, command)
+
+
 def _primitive_option(reference, command):
     if command == 'selection.object_partition' and _fixed_pair(
             reference, 'maya.common.create.sets.partition', 'CreatePartition'):
@@ -108,7 +118,7 @@ _RESOLVERS = {
     'common.display': _display_option,
     'common.select': _selection_option,
     'common.create': _primitive_option,
-    'common.modify': transform_option,
+    'common.modify': _modify_option,
     'common.edit': _edit_option,
     'modeling.deform': curve_option,
     'modeling.mesh': _mesh_option,
@@ -119,6 +129,7 @@ _RESOLVERS = {
     'modeling.mesh_display': normal_option,
 }
 DIALOGS = frozenset({
+    'transform.apply_all.options', 'transform.reset_all.options',
     'surface.subdiv_copy.options',
     'mesh.create_polygon.options', 'mesh.interactive_crease_edges.options',
     'mesh.interactive_crease_vertices.options',

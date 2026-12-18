@@ -53,10 +53,7 @@ PREFERRED_BINDINGS = {
     'TransferAttributes': 'mesh.transfer_attributes',
     'CleanupPolygon': 'mesh.cleanup_selection',
 }
-UNAVAILABLE_BINDINGS = {
-    'ShareColorInstances': ('Blender color attributes follow mesh data. Use Duplicate Linked for a new shared '
-                            'mesh instance. Existing objects cannot share only a color set.'),
-}
+UNAVAILABLE_BINDINGS = {}
 CORE_BINDINGS = {
     'ViewImage': ('file.view_image', 'Preview one image in the built-in player'),
     'ViewSequence': ('file.view_sequence', 'Play numbered images from the chosen file to the first gap'),
@@ -140,6 +137,7 @@ LIVE_INDICATORS = {
     'display.subdiv_medium': 'radio',
     'display.subdiv_fine': 'radio',
     'display.lattice_points': 'checkbox',
+    'display.surface_cage_only': 'checkbox',
     'surface.evaluate_stitch': 'checkbox',
     'display.keep_wire': 'checkbox',
     'display.keep_hard_edges': 'checkbox',
@@ -257,6 +255,8 @@ ADAPTED_LABELS = frozenset({
     'display.fast_interaction', 'curve.intersect_poly', 'curve.cut_poly', 'surface.boundary_linear',
     'mesh.make_hole_copy', 'color.select_shared_instances', 'object.generate_lods', 'transform.bake_pivot',
     'deform.cluster_curve', 'display.surface_origin',
+    'display.surface_cage_only',
+    'color.link_preview',
     'transform.reset_d_pivot',
     'surface.evaluate_stitch', 'deform.tension_copy', 'deform.wire_holder',
     'deform.display_input_wire', 'deform.hide_input_wire',

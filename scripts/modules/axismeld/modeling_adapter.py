@@ -178,6 +178,7 @@ _SELECTION_HINTS = {
        for i, n in ((1, '1'), (2, '2'), (3, '3+')) for suffix in ('', '.options')},
     'display.surface_edit_points': 'Requires a fully visible open NURBS surface with valid knots and weights',
     'display.surface_patch_centers': 'Requires a fully visible open NURBS surface with valid knots and weights',
+    'display.surface_cage_only': 'Edit one static NURBS surface in Solid or Wireframe with CVs and hulls visible',
     'display.surface_hulls': 'Enable overlays and edit a NURBS surface with adjacent visible control points',
     'display.surface_cvs': 'Enable overlays and edit a visible surface in the Maya viewport',
     'display.lattice_points': 'Enable overlays and edit a visible lattice in the Maya viewport',
@@ -239,6 +240,7 @@ _SELECTION_HINTS = {
     'surface.freeform_fillet.options': 'Select two static clamped NURBS surfaces with matching boundaries',
     'surface.edit_handles': 'Select one local unshared open static NURBS patch. Enable overlays and undo.',
     'surface.edit_handles.options': 'Select one local unshared open static NURBS patch. Enable overlays and undo.',
+    'color.link_preview': 'Select two independent matching meshes, with the color source active',
     'transform.reset_d_pivot': 'Select one static mesh with a D pivot offset recorded in this session',
     'surface.evaluate_stitch': 'Select batch stitch copies made with Store Pre-Stitch Shape enabled',
     'deform.wire_holder': 'Select a separate protection curve and an active mesh with an unmasked Curve binding',
@@ -352,7 +354,7 @@ def run(context, command, *, invoke=True):
     valid, reason = available(context, command)
     if not valid:
         raise ValueError(reason)
-    if not invoke and command in {'object.create_annotation', 'transform.reset_d_pivot'}:
+    if not invoke and command in {'object.create_annotation', 'transform.reset_d_pivot', 'color.link_preview'}:
         return {'CANCELLED'}
     if not invoke and command in {'mesh.create_crease_set', 'mesh.crease_set_weight',
                                   'mesh.mirror_smooth_proxy', 'mesh.unmirror_smooth_proxy'}:

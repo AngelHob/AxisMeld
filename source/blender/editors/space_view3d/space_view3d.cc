@@ -303,6 +303,7 @@ static void view3d_exit(wmWindowManager * /*wm*/, ScrArea *area)
 {
   BLI_assert(area->spacetype == SPACE_VIEW3D);
   View3D *v3d = area->spacedata.first_as<View3D>();
+  ED_view3d_axismeld_surface_cage_reset(v3d);
   ED_view3d_local_stats_free(v3d);
   if (v3d->localvd) {
     ED_axismeld_isolate_session_reset(v3d);
@@ -661,6 +662,11 @@ static void view3d_main_region_listener(const wmRegionListenerParams *params)
     axismeld_preselection_clear(region);
   }
   if (v3d->runtime.axismeld_view_cache) {
+    if ((wmn->category == NC_SCENE && ELEM(wmn->data, ND_MODE, ND_OB_ACTIVE)) ||
+        wmn->category == NC_SCREEN)
+    {
+      ED_view3d_axismeld_surface_cage_reset(v3d);
+    }
     ED_view3d_axismeld_live_scene(v3d, scene);
   }
 

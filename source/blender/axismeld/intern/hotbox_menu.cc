@@ -262,15 +262,11 @@ class LayoutBuilder {
                             w, h, depth, interactive(node)});
   }
 
-  float native_width(const MenuNode &owner, const float scale = 1.0f) const
+  float native_row_width(const MenuNode &node, const float scale) const
   {
-    float w = 0;
-    for (const auto &node : owner.children) {
-      w = std::max(w, widths.at(node.id) +
-                         (node.kind == MenuKind::Menu ? native_entry_padding : native_menu_padding) +
-                         (node.kind != MenuKind::Menu && !node.children.empty() ? 24.0f : 0.0f));
-    }
-    return w * scale;
+    const float padding = node.kind == MenuKind::Menu ? native_entry_padding : native_menu_padding;
+    const float option = node.kind != MenuKind::Menu && !node.children.empty() ? 24.0f : 0.0f;
+    return (widths.at(node.id) + padding + option) * scale;
   }
 
   static float native_row_height(const MenuNode &node, const float scale = 1.0f)
@@ -281,11 +277,11 @@ class LayoutBuilder {
 
   struct NativeColumn {
     int first, end;
-    float height;
+    float height, width;
   };
   struct NativeColumns {
     std::vector<NativeColumn> columns;
-    float width = 0, height = 0, row_width = 0;
+    float width = 0, height = 0;
     float scale = 1.0f;
   };
 
@@ -295,11 +291,12 @@ class LayoutBuilder {
     NativeColumns result;
     result.scale = scale;
     if (room < secondary_height * scale) { return result; }
-    result.row_width = native_width(owner, scale);
     const int count = int(owner.children.size());
+    const float gap_width = secondary_gap * scale;
+    const float available = width - 2 * margin;
     for (const bool prefer_separator : {true, false}) {
       result.columns.clear();
-      result.height = 0;
+      result.height = result.width = 0;
       for (int first = 0; first < count;) {
         int end = first, separator = -1;
         float used = 0, separator_height = 0;
@@ -332,42 +329,91 @@ class LayoutBuilder {
           end = separator;
           used = separator_height;
         }
-        result.columns.push_back({first, end, used});
+        float column_width = 0;
+        for (int index = first; index < end; index++) {
+          column_width = std::max(column_width, native_row_width(owner.children[index], scale));
+        }
+        if (column_width > available) { return {}; }
+        result.width += (first ? gap_width : 0) + column_width;
+        result.columns.push_back({first, end, used, column_width});
         result.height = std::max(result.height, used);
         first = end;
       }
-      const float column_gap = secondary_gap * scale;
-      result.width = result.columns.size() * (result.row_width + column_gap) - column_gap;
-      if (result.width <= width - 2 * margin) { return result; }
+      if (result.width <= available) { return result; }
     }
-    return {};
+
+    /* Two wide rows on opposite sides of a greedy break can fit in one column.
+     * Only retry small overflowing lists. Each prefix stores its narrowest legal
+     * partition, with the heading and its first action always in the same column. */
+    if (count > 192) { return {}; }
+    struct Prefix {
+      float total = 0;
+      NativeColumn last{-1, 0, 0, 0};
+    };
+    std::vector<Prefix> best(count + 1);
+    for (int first = 0; first < count; ++first) {
+      if (first && best[first].last.first < 0) { continue; }
+      const float start = best[first].total + (first ? gap_width : 0);
+      float used = 0, widest = 0;
+      bool heading = false, has_item = false;
+      for (int i = first; i < count; ++i) {
+        const MenuNode &node = owner.children[i];
+        used += native_row_height(node, scale);
+        if (used > room) { break; }
+        widest = std::max(widest, native_row_width(node, scale));
+        if (start + widest > available) { break; }
+        if (node.kind == MenuKind::Separator) {
+          heading |= !node.label.empty();
+        }
+        else {
+          heading = false;
+          has_item = true;
+        }
+        if (heading || !has_item) { continue; }
+        Prefix &next = best[i + 1];
+        if (next.last.first < 0 || start + widest < next.total) {
+          next = {start + widest, {first, i + 1, used, widest}};
+        }
+      }
+    }
+    if (best[count].last.first < 0) { return {}; }
+    result.columns.clear();
+    result.height = 0;
+    result.width = best[count].total;
+    for (int end = count; end > 0; end = best[end].last.first) {
+      result.columns.push_back(best[end].last);
+      result.height = std::max(result.height, best[end].last.height);
+    }
+    std::reverse(result.columns.begin(), result.columns.end());
+    return result;
   }
 
   void native_rows(const MenuNode &owner, const float x, const float top,
                    const NativeColumns &columns, const int depth, const bool companion)
   {
+    float left = x;
     for (int column = 0; column < int(columns.columns.size()); column++) {
       const auto &range = columns.columns[column];
-      const float left = x + column * (columns.row_width + secondary_gap * columns.scale);
       float y = top;
       for (int index = range.first; index < range.end; index++) {
         const MenuNode &node = owner.children[index];
         const float h = native_row_height(node, columns.scale);
         y -= h;
-        MenuRect item{node.id, left, y, columns.row_width, h, depth, interactive(node)};
+        MenuRect item{node.id, left, y, range.width, h, depth, interactive(node)};
         item.native_menu = true;
         item.companion = companion;
         item.owner = owner.id;
         item.column = column;
         result.rects.push_back(std::move(item));
       }
-      MenuRect block{"", left, y, columns.row_width, top - y, depth, false};
+      MenuRect block{"", left, y, range.width, top - y, depth, false};
       block.native_menu = true;
       block.companion = companion;
       block.owner = owner.id;
       block.column = column;
       result.native_columns.push_back(block);
       result.occlusion_regions.push_back(block);
+      left += range.width + secondary_gap * columns.scale;
     }
     // Inter-column whitespace is spatially owned, not a passage to the ring below.
     if (columns.columns.size() > 1) {

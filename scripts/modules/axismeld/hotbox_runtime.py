@@ -18,7 +18,7 @@ from .creation_hotbox import CREATE_COMMANDS, CREATE_ROOT, CREATE_MENU, CREATE_W
 from .context_hotbox import (COMPONENT_MENU, COMPONENT_MENU_COMMANDS, TARGET_COMMANDS, TARGET_SELECTION,
                              target_provider, UNAVAILABLE_INDICATORS as COMPONENT_UNAVAILABLE_INDICATORS)
 from .context_conversion_hotbox import CONVERSION_MENU, CONVERSION_ROOT
-from .history_hotbox import HISTORY_ROOT
+from .history_hotbox import HISTORY_LINKS, HISTORY_ROOT
 from .context_modeling_hotbox import (modeling_root, MODEL_ROOTS, MODEL_COMPANION_MAP,
                                      MODEL_COMPANION_ROOTS, MODEL_MENU_COMMANDS, requires_explicit_selection)
 from .object_modeling_hotbox import (OBJECT_ROOT, OBJECT_MENU, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS,
@@ -665,6 +665,9 @@ def validate_snapshot(value):
                 if children or not hotbox_zones.command_allowed(
                         identifier, parent_id, node.get('direction'), node['command']):
                     raise ValueError('Invalid hotbox zone action')
+            elif identifier in HISTORY_LINKS:
+                if HISTORY_LINKS[identifier] != node['command'] or parent_id != HISTORY_ROOT or children:
+                    raise ValueError('Invalid history modifier link')
             elif (identifier.startswith(COMPONENT_MENU + '.') or node['command'] in TARGET_COMMANDS or
                   node['command'] == 'context.select_target'):
                 if (COMPONENT_MENU_COMMANDS.get(identifier) != node['command'] or
@@ -922,6 +925,14 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                 node['label'] = iface(node['label'])
         if (node['kind'] != 'command' or not node['enabled'] or
                 node['command'] in WORKSPACE_COMMANDS):
+            continue
+        if identifier in HISTORY_LINKS:
+            command = HISTORY_LINKS[identifier]
+            provider = target_provider(command)
+            if provider and command == node['command']:
+                node['enabled'], node['reason'] = provider.available(context, command, cache=capability_cache)
+            else:
+                node.update(enabled=False, reason='Native operation is unavailable')
             continue
         if identifier in COMPONENT_MENU_COMMANDS:
             command = node['command']

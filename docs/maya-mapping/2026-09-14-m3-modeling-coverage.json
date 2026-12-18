@@ -4,22 +4,22 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 495,
+    "adapted": 497,
     "deferred": 262,
-    "planned": 3,
+    "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 978,
+  "command_count": 982,
   "category_commands": {
     "Select": 125,
-    "Display": 143,
-    "Modify": 117,
+    "Display": 144,
+    "Modify": 119,
     "Edit": 32,
     "Create": 81,
     "Mesh": 76,
     "Edit Mesh": 90,
     "Mesh Tools": 51,
-    "Mesh Display": 65,
+    "Mesh Display": 66,
     "Curves": 63,
     "Surfaces": 71,
     "Deform": 64
@@ -7541,6 +7541,86 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "transform.apply_all.options",
+      "label": "Freeze Transformations Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.transform_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "freeze",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Apply Transformations"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Apply selected transform channels to independent static meshes. Local coordinates may change.",
+      "source": "scripts/modules/axismeld/transform_options.py",
+      "maya": [
+        "FreezeTransformationsOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.reset_all.options",
+      "label": "Reset Transformations Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.transform_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "freeze",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Reset Transformations"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Reset selected local transform channels on independent static mesh objects.",
+      "source": "scripts/modules/axismeld/transform_options.py",
+      "maya": [
+        "ResetTransformationsOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "transform.apply_location",
       "label": "Apply Location",
       "category": "Modify",
@@ -14033,6 +14113,16 @@
           "invoke": false,
           "undo": true,
           "finish_edit": false
+        },
+        {
+          "operator": "view3d.axismeld_surface_cage_clear",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14041,7 +14131,7 @@
       "requires": "",
       "replayable": true,
       "classification": "adapted",
-      "difference": "Blender per-view-layer display. Show Last Hidden tracks AxisMeld hides; Untemplate restores selected or the last templated batch and its saved flags.",
+      "difference": "Set solid display in Object Mode. In Surface Edit Mode restore this view’s geometry only when Surface Cage Only is active.",
       "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_object_display; Maya ShowObjectGeometry",
       "maya": [
         "ShowObjectGeometry"
@@ -14202,6 +14292,41 @@
       "difference": "Blender per-view-layer display. Show Last Hidden tracks AxisMeld hides; Untemplate restores selected or the last templated batch and its saved flags.",
       "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_object_display; Blender extension",
       "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.surface_cage_only",
+      "label": "Surface Cage Only",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "view3d.axismeld_surface_cage",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Display"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Hide evaluated geometry only while editing one static NURBS surface in this solid or wireframe view. Keep the control points and cage visible.",
+      "source": "source/blender/editors/space_view3d/view3d_axismeld_views.cc",
+      "maya": [
+        "HideObjectGeometry"
+      ],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -30064,6 +30189,41 @@
       "source": "scripts/startup/bl_ui/space_view3d.py:5002-5190,7530-7555; Maya2026/scripts/startup/ModelingMeshDisplayMenu.mel",
       "maya": [
         "PolygonApplyColor"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "color.link_preview",
+      "label": "Create One-Way Color Preview Copy...",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "axismeld.color_link_preview",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Per Instance Sharing"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Live named color on an independent geometry snapshot with matching indices. One-way viewport preview only. No shared mesh or per-instance color edits.",
+      "source": "scripts/modules/axismeld/color_link.py; Maya polyColorShareInstances.mel",
+      "maya": [
+        "ShareColorInstances"
       ],
       "key": null,
       "ctrl": false,
@@ -56904,12 +57064,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-OBJECT-GEOMETRY-DISPLAY.HideObjectGeometry",
-      "reason": "Object visibility, bounds, wire and template modes are implemented. Maya selected-shape geometry suppression and its interactive fast-draw policy are not native per-shape Blender flags.",
-      "dependency": "A draw override that separates geometry from auxiliary object displays and a well-defined temporary interaction policy.",
-      "acceptance": "HideObjectGeometry: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-OBJECT-GEOMETRY-DISPLAY.HideObjectGeometry",
+        "reason": "Object visibility, bounds, wire and template modes are implemented. Maya selected-shape geometry suppression and its interactive fast-draw policy are not native per-shape Blender flags.",
+        "dependency": "A draw override that separates geometry from auxiliary object displays and a well-defined temporary interaction policy.",
+        "acceptance": "HideObjectGeometry: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.surface_cage_only",
+      "reason": "Hide evaluated geometry only while editing one static NURBS surface in this solid or wireframe view. Keep the control points and cage visible.",
+      "commands": [
+        "display.surface_cage_only"
+      ],
+      "actual_menu_paths": [
+        "Display > Object Display > Surface Cage Only"
+      ]
     },
     {
       "menu": "Display",
@@ -73190,11 +73360,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-COLOR.ShareColorInstances",
-      "reason": "Maya per-instance color-set membership is independent of mesh sharing (polyColorSelectSharedInstances.mel:11-35). Blender color attributes live on shared Mesh data; linking Object data would also link all geometry and is not a safe substitute.",
-      "dependency": "M3-P-COLOR-01; per-instance color-set ownership/membership independent of mesh geometry.",
-      "acceptance": "Share/select only the intended color set across chosen instances, leave geometry and other sets independent, preserve on save/reopen and undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-COLOR.ShareColorInstances",
+        "reason": "Maya per-instance color-set membership is independent of mesh sharing (polyColorSelectSharedInstances.mel:11-35). Blender color attributes live on shared Mesh data; linking Object data would also link all geometry and is not a safe substitute.",
+        "dependency": "M3-P-COLOR-01; per-instance color-set ownership/membership independent of mesh geometry.",
+        "acceptance": "Share/select only the intended color set across chosen instances, leave geometry and other sets independent, preserve on save/reopen and undo."
+      },
+      "primary_command": "color.link_preview",
+      "reason": "Live named color on an independent geometry snapshot with matching indices. One-way viewport preview only. No shared mesh or per-instance color edits.",
+      "commands": [
+        "color.link_preview"
+      ],
+      "actual_menu_paths": [
+        "Mesh Display > Per Instance Sharing > Create One-Way Color Preview Copy..."
+      ]
     },
     {
       "menu": "Curves",

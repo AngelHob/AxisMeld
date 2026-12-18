@@ -13,6 +13,7 @@ from .construction_visibility import (
     AXISMELD_OT_m3_construction_visibility, AXISMELD_OT_m3_control_visibility, AXISMELD_OT_m3_wrap_visibility,
 )
 from . import cluster_curve, contiguous_options, euler_order, face_corners, similar_options
+from . import transform_options
 from .euler_order import AXISMELD_OT_m3_reorder_rotation, AXISMELD_OT_m3_rotation_order
 from . import custom_axis_ops
 from . import manual_lods, model_lods
@@ -637,6 +638,8 @@ def _workspace_bars_editable(context):
 
 
 def command_state(context, identifier):
+    if identifier == 'display.surface_cage_only' and context.mode == 'EDIT_SURFACE':
+        return 'checkbox', bpy.ops.view3d.axismeld_surface_cage_clear.poll()
     if identifier in object_picking.COMMANDS:
         return 'radio', object_picking.checked(context, object_picking.COMMANDS[identifier])
     if identifier in nurbs_primitives.SETTINGS:
@@ -1761,6 +1764,8 @@ COMMAND_POLLS = {
     'object.property_edit': lambda context: bool(_custom_keys(context)),
     'object.property_delete': lambda context: bool(_custom_keys(context)),
     'transform.reset_all': lambda context: _match_poll(context, 'RESET'),
+    'transform.reset_all.options': lambda context: transform_options.allowed(context, False),
+    'transform.apply_all.options': lambda context: transform_options.allowed(context, True),
 }
 for identifier in (*SETTINGS, 'display.xray'):
     COMMAND_POLLS[identifier] = lambda context, identifier=identifier: _setting_available(context, identifier)
@@ -1774,6 +1779,10 @@ for spec in SPECS:
         COMMAND_POLLS[spec.id] = lambda context, kind=values['kind']: nurbs_primitives.available(context, kind)
     elif call.operator == 'axismeld.m3_create':
         COMMAND_POLLS[spec.id] = lambda context, kind=values['kind']: _creation_poll(context, kind)
+    elif spec.id == 'display.solid':
+        COMMAND_POLLS[spec.id] = lambda context: (
+            bpy.ops.view3d.axismeld_surface_cage_clear.poll() if context.mode == 'EDIT_SURFACE' else
+            _display_poll(context, 'SOLID'))
     elif call.operator == 'axismeld.m3_object_display':
         COMMAND_POLLS[spec.id] = lambda context, action=values['action']: _display_poll(context, action)
     elif call.operator == 'axismeld.m3_match' and values['action'] != 'RESET':
@@ -1790,7 +1799,7 @@ for spec in SPECS:
 
 
 classes = (*node_evaluation.classes, *cluster_curve.classes, *contiguous_options.classes,
-           *face_corners.classes, *similar_options.classes,
+           *face_corners.classes, *similar_options.classes, *transform_options.classes,
            *parameter_pick.classes,
            *manual_lods.classes, *model_lods.classes, *surface_border.classes, *surface_hull.classes,
            *surface_cv_visibility.classes,

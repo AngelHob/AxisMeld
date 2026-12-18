@@ -335,6 +335,8 @@ struct DRWContext {
   Object *obact = nullptr;
   Object *object_pose = nullptr;
   Object *object_edit = nullptr;
+  /** Evaluated edit object for just this interactive draw, never for an image render. */
+  Object *axismeld_surface_cage = nullptr;
 
   eObjectMode object_mode = OB_MODE_OBJECT;
 

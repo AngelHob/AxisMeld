@@ -546,6 +546,13 @@ void Instance::object_sync(ObjectRef &ob_ref, Manager &manager)
 
   OverlayLayer &layer = object_is_in_front(ob_ref.object, state) ? infront : regular;
 
+  if (ob_ref.object->type == OB_SURF && ob_ref.object == DRW_context_get()->axismeld_surface_cage) {
+    if (in_edit_mode && !state.hide_overlays) {
+      layer.curves.edit_object_sync_legacy(manager, ob_ref, resources);
+    }
+    return;
+  }
+
   layer.mode_transfer.object_sync(manager, ob_ref, resources, state);
 
   if (needs_prepass) {

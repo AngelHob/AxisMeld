@@ -124,6 +124,11 @@ Span<gpu::Batch *> axismeld_isolate_materials(Mesh &mesh, const Span<gpu::Batch 
 
 int axismeld_isolate_session(const DRWContext &ctx)
 {
+  /* This value only invalidates viewport temporal history. Local sessions are positive,
+   * and surface cage display is mutually exclusive with Local View. */
+  if (ctx.axismeld_surface_cage) {
+    return -1;
+  }
   return ctx.data && ctx.data->axismeld_isolate ? ED_axismeld_isolate_session_get(ctx.v3d) : 0;
 }
 

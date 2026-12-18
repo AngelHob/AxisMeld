@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #include "AXM_hotbox_menu.hh"
 #include "AXM_context_modeling.hh"
+#include "AXM_history_hold.hh"
 #include "BLI_serialize.hh"
 #include "view3d_axismeld_hotbox_drag.hh"
 #include <algorithm>
@@ -455,7 +456,13 @@ struct Parser {
       if (kind == "command") {
         out.kind = MenuKind::Command;
         const bool companion = out.id.starts_with("context.component_menu.");
-        if (companion || out.command.starts_with("context.")) {
+        const bool history_link = history_link_allowed(out.id, out.command);
+        if (history_link) {
+          if (parent_id != history_root || !children->elements().is_empty()) {
+            return false;
+          }
+        }
+        else if (companion || out.command.starts_with("context.")) {
           if (!component_menu_allows_command(out.id, out.command) ||
               out.id.substr(0, out.id.rfind('.')) != parent_id ||
               (!children->elements().is_empty() && out.id != "context.component_menu.select_similar")) {
@@ -676,7 +683,7 @@ struct Parser {
         else if (!tool_settings_owner(out.id).empty()) {
           return false;
         }
-        if ((!zone && !workflow && !companion && !bars && !create_action && !drag_action &&
+        if ((!zone && !workflow && !companion && !history_link && !bars && !create_action && !drag_action &&
              out.command != "view.tool_settings" && !commands.contains(out.command) &&
              !modeling_root_allows_command(object_modeling_root, out.command) &&
              !object_menu_command_registered(out.command) &&

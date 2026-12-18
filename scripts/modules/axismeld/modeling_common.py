@@ -438,6 +438,16 @@ for suffix, native, label, values in (
 _specs.append(_entry('transform.reset_all', 'Reset Transformations', 'Modify', 'axismeld.m3_match',
                     kwargs={'action': 'RESET'}, requires='selection', section=('Reset Transformations',),
                     maya=('ResetTransformations',), difference='Clears Blender local location/rotation/scale, retaining deltas and parenting.'))
+for _verb, _rtc, _section, _description in (
+        ('apply', 'Freeze', 'Apply Transformations',
+         'Apply selected transform channels to independent static meshes. Local coordinates may change.'),
+        ('reset', 'Reset', 'Reset Transformations',
+         'Reset selected local transform channels on independent static mesh objects.')):
+    _specs.append(op('transform.' + _verb + '_all.options', _rtc + ' Transformations Options',
+                     'Modify', 'axismeld.transform_options', kwargs={'freeze': _verb == 'apply'},
+                     invoke=True, replayable=False, requires='selection', section=(_section,),
+                     maya=(_rtc + 'TransformationsOptions',), difference=_description,
+                     source='scripts/modules/axismeld/transform_options.py'))
 for suffix, label, flags in (('location', 'Apply Location', (True, False, False)),
                              ('rotation', 'Apply Rotation', (False, True, False)),
                              ('scale', 'Apply Scale', (False, False, True)),
@@ -822,10 +832,25 @@ for suffix, label, action, maya, event in (
         ('hide_bounds', 'No Bounding Box', 'TEXTURED', 'HideBoundingBox', {}),
         ('local_axes', 'Local Rotation Axes', 'AXES', 'ToggleLocalRotationAxes', {}),
         ('in_front', 'Draw In Front', 'IN_FRONT', '', {})):
+    if suffix == 'solid':
+        _specs.append(_multi('display.solid', label, 'Display', (
+            _call('axismeld.m3_object_display', O, action='SOLID'),
+            NativeCall('view3d.axismeld_surface_cage_clear', ('EDIT_SURFACE',), undo=False)),
+            maya=(maya,), section=('Object Display',),
+            difference='Set solid display in Object Mode. In Surface Edit Mode restore this view’s geometry '
+                       'only when Surface Cage Only is active.'))
+        continue
     _specs.append(_entry('display.' + suffix, label, 'Display', 'axismeld.m3_object_display',
                         kwargs={'action': action}, modes=O, maya=(maya,) if maya else (),
                         section=('Object Display',), line=3474, **event,
                         difference='Blender per-view-layer display. Show Last Hidden tracks AxisMeld hides; Untemplate restores selected or the last templated batch and its saved flags.'))
+_specs.append(op('display.surface_cage_only', 'Surface Cage Only', 'Display',
+                 'view3d.axismeld_surface_cage', modes=('EDIT_SURFACE',), undo=False,
+                 replayable=False, section=('Object Display',), maya=('HideObjectGeometry',),
+                 difference='Hide evaluated geometry only while editing one static NURBS surface in '
+                            'this solid or wireframe view. Keep the control points and cage visible.',
+                 source='source/blender/editors/space_view3d/view3d_axismeld_views.cc'))
+
 for suffix, label, native, kwargs, maya in (
         ('hide_components', 'Hide Selected Components', 'hide', {'unselected': False}, ''),
         ('hide_other_components', 'Hide Unselected Components', 'hide', {'unselected': True}, ''),
