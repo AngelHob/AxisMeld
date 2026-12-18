@@ -49,10 +49,6 @@ PREFERRED_BINDINGS = {
     'CleanupPolygon': 'mesh.cleanup_selection',
 }
 UNAVAILABLE_BINDINGS = {
-    'ReorderRotationDialog': 'Rotation-order dialog adaptation not implemented',
-    'PolygonSelectionConstraints': 'Selection-constraint dialog not implemented; non-manifold selection is only one filter',
-    'EditMembershipTool': 'Interactive deformer membership tool not implemented; assigning vertex weights is a different action',
-    'DuplicateCurve': 'Extracting curves from surface boundaries and isoparms is not implemented',
 }
 CORE_BINDINGS = {
     'ViewImage': ('file.view_image', 'Preview one image in the built-in player'),
@@ -201,6 +197,10 @@ ADAPTED_LABELS = frozenset({
     'display.fast_interaction', 'curve.intersect_poly', 'curve.cut_poly', 'surface.boundary_linear',
     'mesh.make_hole_copy', 'color.select_shared_instances', 'object.generate_lods', 'transform.bake_pivot',
     'deform.cluster_curve', 'display.surface_origin',
+    'curve.duplicate_surface_curves', 'deform.edit_members', 'display.hide_wrap_influences',
+    'display.show_wrap_influences',
+    'select.polygon_filter', 'transform.reorder_rotation',
+    'deform.soft_mod',
     'surface.global_stitch',
     'curve.project_tangent',
     'surface.offset_mesh', 'surface.align', 'surface.stitch_edges', 'surface.stitch_corners',

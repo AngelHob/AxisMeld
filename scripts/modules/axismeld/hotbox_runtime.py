@@ -643,6 +643,14 @@ def validate_snapshot(value):
                 if (OPTION_ROWS.get(identifier) != node['command'] or children or
                         TRANSFORM_OPTIONS[node['command']][0] != parent_command):
                     raise ValueError('Invalid transformation option cell')
+            elif (node['command'] in viewport_actions.VIEW_CONTROL_ROWS or
+                  identifier in viewport_actions.VIEW_CONTROL_IDS):
+                row = viewport_actions.VIEW_CONTROL_ROWS.get(node['command'])
+                if (not row or (identifier, parent_id) != row or
+                        (node['command'] == viewport_actions.PAN_ZOOM and
+                         (len(children) != 1 or children[0].get('command') != viewport_actions.PAN_ZOOM_VALUES)) or
+                        (node['command'] != viewport_actions.PAN_ZOOM and children)):
+                    raise ValueError('Invalid viewport control row')
             elif node['command'] in navigation or identifier in navigation.values():
                 if (parent_id != 'maya.pane.view.camera_tools' or navigation.get(node['command']) != identifier or
                         (node['command'] == 'view.fly' and children) or
@@ -910,6 +918,9 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             if state is not None:
                 node['indicator'], node['checked'] = state
             continue
+        if identifier == 'm3.edit.repeat_native' and node['command'] == 'edit.repeat_native':
+            from .menubar_native import repeat_caption
+            node['label'] = repeat_caption(context) or node['label']
         if node['command'] in viewport_hud.COMMANDS:
             node['label'] = viewport_hud.COMMANDS[node['command']][1]
         if node['command'] == viewport_actions.DETACH_PANEL:

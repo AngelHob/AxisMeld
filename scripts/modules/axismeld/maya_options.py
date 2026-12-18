@@ -67,15 +67,29 @@ _RESOLVERS = {
 DIALOGS = frozenset({
     'mesh.create_construction_plane.options', 'display.custom_polygon.options', 'selection.surface_border.options',
     *POLYGON_OPTIONS.values(), *NURBS_OPTIONS, *CURVE_OPTIONS, 'edit.duplicate_special.options',
-    'object.generate_lods.options', 'object.group_lods.options',
+    'object.generate_lods.options', 'object.group_lods.options', 'deform.soft_mod.options',
     *(body + '.options' for body in NORMAL_OPTIONS),
 })
 OPTION_COMMANDS = DIALOGS.union(TRANSFORM_OPTIONS)
 
 
 def resolve(root, reference, command):
+    if root == 'pane.view' and command == 'view.camera_pan_zoom':
+        identifier = 'maya.pane.view.camera_tools.2d_pan_zoom_tool'
+        options = reference.get('options') or {}
+        if (reference.get('id') == identifier and reference.get('maya_command') == 'PanZoomTool' and
+                options.get('id') == identifier + '.options' and options.get('maya_command') == ''):
+            return ('view.camera_pan_zoom_values',
+                    'Set or reset the viewport offset and zoom in a single unlocked camera view. Camera data stays unchanged.')
+        return None
     factory = _RESOLVERS.get(root)
     if not factory or not command or not reference.get('options'):
+        return None
+    if command == 'deform.soft_mod':
+        row = {'common.modify': 'maya.common.modify.transformation_tools.soft_modification_tool',
+               'modeling.deform': 'maya.modeling.deform.soft_modification_tool'}.get(root)
+        if row and _fixed_pair(reference, row, 'SoftModTool'):
+            return command + '.options', SPECS[command].difference
         return None
     key = factory(reference, command)
     if key in TRANSFORM_OPTIONS:

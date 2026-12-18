@@ -253,6 +253,12 @@ def generate_keymaps(base, bindings):
         # Native operators poll the Maya preset, modeling context and highlighted/armed
         # transform gizmo. Other gizmos and unconstrained drags fall through unchanged.
         if name == 'Generic Gizmo Maybe Drag':
+            # Axis/plane constraints only claim highlighted W/E/R handles in mesh edit mode.
+            content['items'][0:0] = [
+                ('axismeld.move_surface_slide', {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG'}, None),
+                ('axismeld.move_surface_slide', {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG',
+                                                  'ctrl': True, 'shift': True}, None),
+            ]
             content['items'].insert(0, ('axismeld.shift_drag',
                                        {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG', 'shift': True}, None))
             content['items'].insert(0, ('axismeld.axis_select',

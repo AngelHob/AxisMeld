@@ -110,6 +110,64 @@ class AXISMELD_OT_surface_copy(bpy.types.Operator):
             spans_u=self.spans_u, spans_v=self.spans_v, degree_u=int(self.degree_u), degree_v=int(self.degree_v))
 
 
-classes = (AXISMELD_OT_surface_copy,)
+class AXISMELD_OT_duplicate_surface_curves(bpy.types.Operator):
+    bl_idname = 'axismeld.duplicate_surface_curves'
+    bl_label = 'Duplicate Surface Curves'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    show_options: BoolProperty(default=False, options={'SKIP_SAVE', 'HIDDEN'})
+    fixed: EnumProperty(items=(('ALL', 'U + V', ''), ('U', 'U', ''), ('V', 'V', '')),
+                        default='U', options={'SKIP_SAVE'})
+    parameter: FloatProperty(default=0.5, min=0, max=1, precision=6, options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        s = _patch(context)
+        return bool(s and s.use_endpoint_u and s.use_endpoint_v and
+                    bpy.ops.curve.axismeld_duplicate_isoparm.poll())
+
+    def invoke(self, context, _event):
+        if not self.show_options:
+            return self.execute(context)
+        from . import menubar_runtime as runtime
+        from bl_ui.space_axismeld_layout import _t
+        self._source = runtime.source_token(context)
+        self._state = _snapshot(context)
+        if not self._source or self._state is None:
+            return {'CANCELLED'}
+        title = _t(context, 'Duplicate Surface Curves', '复制曲面曲线')
+        return context.window_manager.invoke_props_dialog(self, title=title, width=370, translate=False)
+
+    def draw(self, context):
+        from bl_ui.space_axismeld_layout import _t
+        row = self.layout.row(align=True)
+        for value, en, zh in (('ALL', 'Four Boundaries', '四条边界'), ('U', 'Fixed U', '固定 U'),
+                              ('V', 'Fixed V', '固定 V')):
+            row.prop_enum(self, 'fixed', value, text=_t(context, en, zh), translate=False)
+        if self.fixed != 'ALL':
+            self.layout.prop(self, 'parameter', slider=True, translate=False,
+                             text=_t(context, 'Normalized Parameter', '归一化参数'))
+        self.layout.label(text=_t(context, 'Create one independent 3D curve object. Keep the surface.',
+                                  '新建一个独立的三维曲线物体，保留原曲面。'), translate=False)
+
+    def execute(self, context):
+        if not self.show_options:
+            return bpy.ops.curve.axismeld_duplicate_isoparm('EXEC_DEFAULT', False, boundaries=True)
+        from . import menubar_runtime as runtime
+        source = runtime._from_token(context, getattr(self, '_source', ''), True)
+        if not source:
+            return {'CANCELLED'}
+        with runtime._override(source):
+            if not self.poll(bpy.context) or getattr(self, '_state', None) != _snapshot(bpy.context):
+                self.report({'WARNING'}, 'Surface or destination changed. Reopen the options.')
+                return {'CANCELLED'}
+            return bpy.ops.curve.axismeld_duplicate_isoparm(
+                'EXEC_DEFAULT', False, boundaries=self.fixed == 'ALL',
+                fixed_v=self.fixed == 'V', parameter=self.parameter)
+
+
+classes = (AXISMELD_OT_surface_copy, AXISMELD_OT_duplicate_surface_curves)
 COMMAND_POLLS = {key + suffix: AXISMELD_OT_surface_copy.poll
                  for key in ('surface.extend', 'surface.rebuild') for suffix in ('', '.options')}
+for _suffix in ('', '.options'):
+    COMMAND_POLLS['curve.duplicate_surface_curves' + _suffix] = AXISMELD_OT_duplicate_surface_curves.poll

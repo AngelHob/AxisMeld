@@ -4,7 +4,7 @@
 from typing import NamedTuple
 
 import bpy
-from bpy.props import EnumProperty
+from bpy.props import EnumProperty, StringProperty
 from bpy.types import Operator
 from .modeling_common import WORKSPACE_BARS
 from .translations import iface
@@ -12,6 +12,7 @@ from .translations import iface
 
 _BARS = sum(row[1] for row in WORKSPACE_BARS.values())
 _history = {}
+_compact = {}
 
 
 class _Visibility(NamedTuple):
@@ -26,7 +27,8 @@ def _key(context):
 
 
 def can_restore(context):
-    return _key(context) in _history
+    key = _key(context)
+    return key in _compact or key in _history
 
 
 def _snapshot(context):
@@ -35,6 +37,22 @@ def _snapshot(context):
     return _Visibility(mask & _BARS if type(mask) is int else 0,
                        win.axismeld_time_slider_visible if bpy.ops.screen.axismeld_time_slider.poll() else None,
                        win.axismeld_toolbox_visible if bpy.ops.workspace.axismeld_toolbox.poll() else None)
+
+
+def _hidden(state):
+    return state.hidden == _BARS and not state.timeline and not state.toolbox
+
+
+def compact_choice(context):
+    key = _key(context)
+    current = _snapshot(context)
+    history = _history.get(key)
+    stamp = repr((context.window.as_pointer(), key, current, history, _compact.get(key)))
+    if key in _compact:
+        return 'RESTORE', stamp
+    if _hidden(current):
+        return ('RESTORE' if history and not _hidden(history[0]) else 'SHOW'), stamp
+    return 'HIDE', stamp
 
 
 def _set_bars(hidden):
@@ -85,6 +103,7 @@ class AXISMELD_OT_ui_elements(Operator):
     action: EnumProperty(items=(('HIDE', 'Hide All UI Elements', ''),
                                 ('SHOW', 'Show All UI Elements', ''),
                                 ('RESTORE', 'Restore UI Elements', '')), options={'SKIP_SAVE'})
+    compact_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -94,13 +113,19 @@ class AXISMELD_OT_ui_elements(Operator):
     def execute(self, context):
         if not self.properties.is_property_set('action') or not self.poll(context):
             return {'CANCELLED'}
+        if self.compact_source and (self.action, self.compact_source) != compact_choice(context):
+            return {'CANCELLED'}
         key = _key(context)
         history = _history.get(key)
         current = _snapshot(context)
         if self.action == 'RESTORE':
-            if history is None:
+            if key in _compact:
+                target = _compact[key]
+                # As for regular Restore, never recreate a removed dock or block the other bars.
+            elif history is not None:
+                target = history[0]
+            else:
                 return {'CANCELLED'}
-            target = history[0]
         else:
             show = self.action == 'SHOW'
             target = _Visibility(0 if show else _BARS, show, show)
@@ -110,13 +135,22 @@ class AXISMELD_OT_ui_elements(Operator):
             self.report({'WARNING'}, iface(str(error)))
             return {'CANCELLED'}
         if self.action == 'RESTORE':
-            _history.pop(key, None)
+            if key in _compact:
+                _compact.pop(key)
+            else:
+                _history.pop(key, None)
         else:
-            saved = history[0] if history and current == history[1] else current
-            _history[key] = saved, _snapshot(context)
+            if self.compact_source and self.action == 'HIDE':
+                # Keep any pre-existing Show/Hide restore point underneath the temporary layout.
+                _compact[key] = current
+            else:
+                previous = _compact.pop(key, current)
+                saved = history[0] if history and previous == history[1] else previous
+                _history[key] = saved, _snapshot(context)
             # Retain only live screens, without keeping any RNA objects across file loads.
             screens = {s.session_uid for s in bpy.data.screens}
-            for old in tuple(_history):
-                if old[1] not in screens:
-                    del _history[old]
+            for records in (_history, _compact):
+                for old in tuple(records):
+                    if old[1] not in screens:
+                        del records[old]
         return {'FINISHED'}

@@ -300,15 +300,24 @@ static bool slide_freeze_edges(AxisMeldSlideSurface &surface, BMesh *bm, const O
   return !surface.rail_ranges.is_empty();
 }
 
+int axismeld_slide_mode(bContext *C, const bool temporary_edge)
+{
+  if (!(temporary_edge ? slide_tool_active(C) : move_slide_enabled(C)) ||
+      ED_view3d_axismeld_live_target(C))
+  {
+    return -1;
+  }
+  return slide_tool_mode(C);
+}
+
 AxisMeldSlideSurface *axismeld_surface_begin(bContext *C,
                                               wmOperator *op,
                                               const bool temporary_edge,
-                                              int &r_mode)
+                                              const int mode)
 {
   const View3D *view = CTX_wm_view3d(C);
   Scene *scene = CTX_data_scene(C);
-  if (!view || !scene || !(temporary_edge ? slide_tool_active(C) : move_slide_enabled(C)) ||
-      axis_selected_poll(C) || view->localvd ||
+  if (!view || !scene || view->localvd ||
       ED_view3d_axismeld_live_target(C) || ED_screen_animation_playing(CTX_wm_manager(C)) ||
       !U.undosteps || (scene->toolsettings->proportional_edit & PROP_EDIT_USE) ||
       (scene->toolsettings->automerge & AUTO_MERGE) || !move_slide_operator(C))
@@ -332,10 +341,6 @@ AxisMeldSlideSurface *axismeld_surface_begin(bContext *C,
     return nullptr;
   }
   const bool edges = temporary_edge || !(view->runtime.flag & V3D_RUNTIME_AXIS_MOVE_SURFACE_SLIDE);
-  r_mode = slide_tool_mode(C);
-  if (edges && r_mode == TFM_TRANSLATION) {
-    return nullptr; /* W always uses the native vertex/edge slide operator. */
-  }
   BMEditMesh *em = BKE_editmesh_from_object(ob);
   if (!edges) {
     BKE_editmesh_looptris_calc(em, bm);
@@ -346,7 +351,7 @@ AxisMeldSlideSurface *axismeld_surface_begin(bContext *C,
   auto *surface = MEM_new<AxisMeldSlideSurface>(__func__, edges ? 0 : int(em->looptris.size()));
   surface->object_uid = ob->id.session_uid;
   surface->mesh_uid = mesh->id.session_uid;
-  surface->mode = r_mode;
+  surface->mode = mode;
   surface->steps = std::max(1, int(scene->toolsettings->snap_face_nearest_steps));
   if (edges ? !slide_freeze_edges(*surface, bm, *ob) : !slide_build_tree(*surface, *em, *ob)) {
     if (edges && !temporary_edge) {
@@ -520,24 +525,25 @@ bool axismeld_surface_project(TransInfo *t)
 
 static wmOperatorStatus axis_drag_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
-  const bool temporary_edge = op->type->idname == "AXISMELD_OT_edge_drag";
-  if (axis_selected_poll(C)) {
-    if (temporary_edge) {
-      return OPERATOR_PASS_THROUGH;
-    }
-    return axismeld_gizmo_drag_axis(C, event) ? OPERATOR_FINISHED : OPERATOR_PASS_THROUGH;
-  }
+  const bool temporary_edge = STREQ(op->type->idname, "AXISMELD_OT_edge_drag");
   if (event->type != MIDDLEMOUSE || event->val != KM_PRESS || event->keymodifier ||
-      (temporary_edge ? event->modifier != (KM_CTRL | KM_SHIFT) : bool(event->modifier)) ||
-      !(temporary_edge ? slide_tool_active(C) : move_slide_enabled(C)) ||
-      ED_view3d_axismeld_live_target(C))
+      (temporary_edge ? event->modifier != (KM_CTRL | KM_SHIFT) : bool(event->modifier)))
   {
+    return OPERATOR_PASS_THROUGH;
+  }
+  const bool held_axis = axis_selected_poll(C);
+  const int mode = axismeld_slide_mode(C, temporary_edge);
+  if (mode < 0) {
+    if (!temporary_edge && held_axis && axismeld_gizmo_drag_axis(C, event)) {
+      return OPERATOR_FINISHED;
+    }
     return OPERATOR_PASS_THROUGH;
   }
 
   const bool surface = !temporary_edge &&
                        (CTX_wm_view3d(C)->runtime.flag & V3D_RUNTIME_AXIS_MOVE_SURFACE_SLIDE);
-  const bool projected = surface || slide_tool_mode(C) != TFM_TRANSLATION;
+  /* Native vertex/edge slide does not accept an explicit transform axis. */
+  const bool projected = surface || held_axis || mode != TFM_TRANSLATION;
   const char *id = projected ? "AXISMELD_OT_move_surface_slide" : move_slide_operator(C);
   if (!id) {
     if (temporary_edge) {

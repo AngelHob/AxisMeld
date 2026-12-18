@@ -4,25 +4,25 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 417,
+    "adapted": 420,
     "deferred": 262,
-    "planned": 81,
+    "planned": 78,
     "dynamic_dependency": 3
   },
-  "command_count": 807,
+  "command_count": 816,
   "category_commands": {
-    "Select": 110,
-    "Modify": 106,
-    "Display": 116,
+    "Select": 111,
+    "Modify": 109,
+    "Display": 118,
     "Edit": 32,
     "Create": 75,
     "Mesh Tools": 38,
     "Edit Mesh": 64,
     "Mesh": 61,
     "Mesh Display": 64,
-    "Curves": 55,
+    "Curves": 57,
     "Surfaces": 45,
-    "Deform": 41
+    "Deform": 42
   },
   "native_commands": [
     {
@@ -1932,12 +1932,10 @@
       ],
       "requires": "mesh",
       "replayable": true,
-      "classification": "adapted",
+      "classification": "blender",
       "difference": "Blender topology/threshold selection; use Adjust Last Operation for available parameters.",
-      "source": "scripts/startup/bl_ui/space_view3d.py:1906; native mesh.select_non_manifold; Maya PolygonSelectionConstraints",
-      "maya": [
-        "PolygonSelectionConstraints"
-      ],
+      "source": "scripts/startup/bl_ui/space_view3d.py:1906; native mesh.select_non_manifold; Blender extension",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -15461,6 +15459,41 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "transform.reorder_rotation",
+      "label": "Reorder Rotation",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.m3_reorder_rotation",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Rotation Order"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Compare the six Euler orders for one static local object at its current pose. No key conversion or baking. Use Blender Object Properties for other rotation modes.",
+      "source": "scripts/modules/axismeld/euler_order.py; native axismeld.m3_reorder_rotation; Maya ReorderRotationDialog",
+      "maya": [
+        "ReorderRotationDialog"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "transform.rotation_order_xyz",
       "label": "XYZ",
       "category": "Modify",
@@ -15486,12 +15519,10 @@
       ],
       "requires": "selection",
       "replayable": true,
-      "classification": "adapted",
-      "difference": "Changes Euler order while preserving the current local transform; animation curves are not resampled.",
-      "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_rotation_order; Maya ReorderRotationDialog",
-      "maya": [
-        "ReorderRotationDialog"
-      ],
+      "classification": "blender",
+      "difference": "Set the Euler order on static local objects. For animated or locked objects use Blender Object Properties > Transform.",
+      "source": "scripts/modules/axismeld/euler_order.py; native axismeld.m3_rotation_order; Blender extension",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -15526,12 +15557,10 @@
       ],
       "requires": "selection",
       "replayable": true,
-      "classification": "adapted",
-      "difference": "Changes Euler order while preserving the current local transform; animation curves are not resampled.",
-      "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_rotation_order; Maya ReorderRotationDialog",
-      "maya": [
-        "ReorderRotationDialog"
-      ],
+      "classification": "blender",
+      "difference": "Set the Euler order on static local objects. For animated or locked objects use Blender Object Properties > Transform.",
+      "source": "scripts/modules/axismeld/euler_order.py; native axismeld.m3_rotation_order; Blender extension",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -15566,12 +15595,10 @@
       ],
       "requires": "selection",
       "replayable": true,
-      "classification": "adapted",
-      "difference": "Changes Euler order while preserving the current local transform; animation curves are not resampled.",
-      "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_rotation_order; Maya ReorderRotationDialog",
-      "maya": [
-        "ReorderRotationDialog"
-      ],
+      "classification": "blender",
+      "difference": "Set the Euler order on static local objects. For animated or locked objects use Blender Object Properties > Transform.",
+      "source": "scripts/modules/axismeld/euler_order.py; native axismeld.m3_rotation_order; Blender extension",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -15606,12 +15633,10 @@
       ],
       "requires": "selection",
       "replayable": true,
-      "classification": "adapted",
-      "difference": "Changes Euler order while preserving the current local transform; animation curves are not resampled.",
-      "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_rotation_order; Maya ReorderRotationDialog",
-      "maya": [
-        "ReorderRotationDialog"
-      ],
+      "classification": "blender",
+      "difference": "Set the Euler order on static local objects. For animated or locked objects use Blender Object Properties > Transform.",
+      "source": "scripts/modules/axismeld/euler_order.py; native axismeld.m3_rotation_order; Blender extension",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -15646,12 +15671,10 @@
       ],
       "requires": "selection",
       "replayable": true,
-      "classification": "adapted",
-      "difference": "Changes Euler order while preserving the current local transform; animation curves are not resampled.",
-      "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_rotation_order; Maya ReorderRotationDialog",
-      "maya": [
-        "ReorderRotationDialog"
-      ],
+      "classification": "blender",
+      "difference": "Set the Euler order on static local objects. For animated or locked objects use Blender Object Properties > Transform.",
+      "source": "scripts/modules/axismeld/euler_order.py; native axismeld.m3_rotation_order; Blender extension",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -15686,12 +15709,10 @@
       ],
       "requires": "selection",
       "replayable": true,
-      "classification": "adapted",
-      "difference": "Changes Euler order while preserving the current local transform; animation curves are not resampled.",
-      "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_rotation_order; Maya ReorderRotationDialog",
-      "maya": [
-        "ReorderRotationDialog"
-      ],
+      "classification": "blender",
+      "difference": "Set the Euler order on static local objects. For animated or locked objects use Blender Object Properties > Transform.",
+      "source": "scripts/modules/axismeld/euler_order.py; native axismeld.m3_rotation_order; Blender extension",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -16136,6 +16157,46 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "display.hide_wrap_influences",
+      "label": "Hide Bound Mesh Deform Cages and Surface Deform Targets",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_wrap_visibility",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Only bound local targets in this view layer. Restore confirms targets hidden by this command in this session.",
+      "source": "scripts/modules/axismeld/construction_visibility.py; native axismeld.m3_wrap_visibility; Maya HideWrapInfluences",
+      "maya": [
+        "HideWrapInfluences"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "display.hide_deformer_controls",
       "label": "Hide Hook and Nonlinear Control Empties",
       "category": "Display",
@@ -16298,6 +16359,46 @@
       "source": "scripts/modules/axismeld/construction_visibility.py; native axismeld.m3_construction_visibility; Maya ShowPlanes",
       "maya": [
         "ShowPlanes"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_wrap_influences",
+      "label": "Restore Bound Mesh Deform Cages and Surface Deform Targets",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_wrap_visibility",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Only bound local targets in this view layer. Restore confirms targets hidden by this command in this session.",
+      "source": "scripts/modules/axismeld/construction_visibility.py; native axismeld.m3_wrap_visibility; Maya ShowWrapInfluences",
+      "maya": [
+        "ShowWrapInfluences"
       ],
       "key": null,
       "ctrl": false,
@@ -19806,6 +19907,41 @@
       "source": "scripts/startup/bl_ui/space_view3d.py:4571-4628,5201-5222; scripts/startup/bl_ui/properties_data_modifier.py:143-198; Maya2026/scripts/startup/PolygonsMeshMenu.mel",
       "maya": [
         "CleanupPolygon"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "select.polygon_filter",
+      "label": "Filter Polygon Components Once...",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.polygon_filter",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Mesh Components"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Filter visible faces or edges of one edit mesh once. No persistent selection constraint.",
+      "source": "scripts/modules/axismeld/polygon_filter.py",
+      "maya": [
+        "PolygonSelectionConstraints"
       ],
       "key": null,
       "ctrl": false,
@@ -26985,12 +27121,10 @@
       ],
       "requires": "",
       "replayable": false,
-      "classification": "adapted",
+      "classification": "blender",
       "difference": "Native Blender control-point operation; NURBS parameterization follows Blender.",
       "source": "scripts/startup/bl_ui/space_view3d.py:5317; source/blender/editors/curve/",
-      "maya": [
-        "DuplicateCurve"
-      ],
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -28437,6 +28571,86 @@
       "source": "scripts/modules/axismeld/curve_align.py",
       "maya": [
         "AlignCurveOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.duplicate_surface_curves",
+      "label": "Duplicate Surface Curves",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.duplicate_surface_curves",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construct"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Copy all four boundaries or one fixed U/V isoparm of a static open, uniform endpoint-clamped NURBS patch into one independent 3D curve object.",
+      "source": "source/blender/editors/curve/curve_surface_copy.cc",
+      "maya": [
+        "DuplicateCurve"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.duplicate_surface_curves.options",
+      "label": "Duplicate Surface Curves Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.duplicate_surface_curves",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construct"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Copy all four boundaries or one fixed U/V isoparm of a static open, uniform endpoint-clamped NURBS patch into one independent 3D curve object.",
+      "source": "source/blender/editors/curve/curve_surface_copy.cc",
+      "maya": [
+        "DuplicateCurveOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -31895,6 +32109,113 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "deform.soft_mod",
+      "label": "Soft Modification Controller",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.soft_mod",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transformation Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Bind unhidden base vertices of a single local mesh to a new Hook before the stack. Use selected bounds or the 3D cursor for falloff. Enter Object Mode with the controller selected.",
+      "source": "scripts/modules/axismeld/soft_mod.py; source/blender/modifiers/intern/MOD_hook.cc",
+      "maya": [
+        "SoftModTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.soft_mod.options",
+      "label": "Soft Modification Controller Options",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.soft_mod",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transformation Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Bind unhidden base vertices of a single local mesh to a new Hook before the stack. Use selected bounds or the 3D cursor for falloff. Enter Object Mode with the controller selected.",
+      "source": "scripts/modules/axismeld/soft_mod.py; source/blender/modifiers/intern/MOD_hook.cc",
+      "maya": [
+        "SoftModToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.edit_members",
+      "label": "Edit Deformer Members...",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.deformer_members",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Membership and Hooks"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Add or remove selected visible vertices once. Hooks finish in Object Mode. Mask changes affect all users of the group.",
+      "source": "scripts/modules/axismeld/deformer_members.py",
+      "maya": [
+        "EditMembershipTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "deform.hook_selected",
       "label": "Hook Selected Points / New Controller",
       "category": "Deform",
@@ -32104,12 +32425,10 @@
       ],
       "requires": "",
       "replayable": true,
-      "classification": "adapted",
+      "classification": "blender",
       "difference": "Native Blender active key / vertex group / lattice operation; indexed topology, group naming and weight semantics differ from Maya deformer nodes.",
       "source": "scripts/startup/bl_ui/space_view3d.py; source/blender/editors/object/",
-      "maya": [
-        "EditMembershipTool"
-      ],
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -32676,9 +32995,8 @@
       "section": [
         "Create"
       ],
-      "label": "Soft Modification Tool",
-      "plan": "M3-P-DEFORM-01.SoftModTool",
-      "reason": "Not implemented; see the capability plan"
+      "label": "Soft Modification Controller",
+      "command": "deform.soft_mod"
     },
     {
       "identity": "CreateSubdivSurfacePoly.mesh.subdivision_modifier",
@@ -36364,13 +36682,17 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "selection.non_manifold"
+        "selection.non_manifold",
+        "select.polygon_filter"
       ],
-      "reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "reason": "Filter visible faces or edges of one edit mesh once. No persistent selection constraint.",
       "classification": "adapted",
       "actual_menu_paths": [
-        "Select > Mesh Components > Non-Manifold"
-      ]
+        "Select > Mesh Components > Non-Manifold",
+        "Select > Filter Polygon Components Once..."
+      ],
+      "previous_reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "primary_command": "select.polygon_filter"
     },
     {
       "menu": "Select",
@@ -37978,12 +38300,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-01.SoftModTool",
-      "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
-      "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
-      "acceptance": "SoftModTool: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success.",
-      "classification": "planned",
-      "owner": "shapes"
+      "classification": "adapted",
+      "owner": "shapes",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-01.SoftModTool",
+        "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
+        "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
+        "acceptance": "SoftModTool: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success."
+      },
+      "primary_command": "deform.soft_mod",
+      "reason": "Bind unhidden base vertices of a single local mesh to a new Hook before the stack. Use selected bounds or the 3D cursor for falloff. Enter Object Mode with the controller selected.",
+      "commands": [
+        "deform.soft_mod"
+      ],
+      "actual_menu_paths": [
+        "Modify > Transformation Tools > Soft Modification Controller"
+      ]
     },
     {
       "menu": "Modify",
@@ -39076,9 +39408,10 @@
         "transform.rotation_order_yxz",
         "transform.rotation_order_yzx",
         "transform.rotation_order_zxy",
-        "transform.rotation_order_zyx"
+        "transform.rotation_order_zyx",
+        "transform.reorder_rotation"
       ],
-      "reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "reason": "Compare the six Euler orders for one static local object at its current pose. No key conversion or baking. Use Blender Object Properties for other rotation modes.",
       "classification": "adapted",
       "actual_menu_paths": [
         "Modify > Rotation Order > XYZ",
@@ -39086,8 +39419,11 @@
         "Modify > Rotation Order > YXZ",
         "Modify > Rotation Order > YZX",
         "Modify > Rotation Order > ZXY",
-        "Modify > Rotation Order > ZYX"
-      ]
+        "Modify > Rotation Order > ZYX",
+        "Modify > Reorder Rotation"
+      ],
+      "previous_reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "primary_command": "transform.reorder_rotation"
     },
     {
       "menu": "Modify",
@@ -51937,12 +52273,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORMER-DISPLAY.HideWrapInfluences",
-      "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
-      "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
-      "acceptance": "HideWrapInfluences: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORMER-DISPLAY.HideWrapInfluences",
+        "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
+        "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
+        "acceptance": "HideWrapInfluences: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.hide_wrap_influences",
+      "reason": "Only bound local targets in this view layer. Restore confirms targets hidden by this command in this session.",
+      "commands": [
+        "display.hide_wrap_influences"
+      ],
+      "actual_menu_paths": [
+        "Display > Hide > Hide Deformers > Hide Bound Mesh Deform Cages and Surface Deform Targets"
+      ]
     },
     {
       "menu": "Display",
@@ -53925,12 +54271,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORMER-DISPLAY.ShowWrapInfluences",
-      "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
-      "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
-      "acceptance": "ShowWrapInfluences: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORMER-DISPLAY.ShowWrapInfluences",
+        "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
+        "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
+        "acceptance": "ShowWrapInfluences: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.show_wrap_influences",
+      "reason": "Only bound local targets in this view layer. Restore confirms targets hidden by this command in this session.",
+      "commands": [
+        "display.show_wrap_influences"
+      ],
+      "actual_menu_paths": [
+        "Display > Show > Show Deformers > Restore Bound Mesh Deform Cages and Surface Deform Targets"
+      ]
     },
     {
       "menu": "Display",
@@ -66606,13 +66962,17 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "curve.duplicate"
+        "curve.duplicate",
+        "curve.duplicate_surface_curves"
       ],
       "classification": "adapted",
-      "reason": "Native Blender control-point operation; NURBS parameterization follows Blender.",
+      "reason": "Copy all four boundaries or one fixed U/V isoparm of a static open, uniform endpoint-clamped NURBS patch into one independent 3D curve object.",
       "actual_menu_paths": [
-        "Curves > Control Points > Duplicate Control Points"
-      ]
+        "Curves > Control Points > Duplicate Control Points",
+        "Curves > Duplicate Surface Curves"
+      ],
+      "previous_reason": "Native Blender control-point operation; NURBS parameterization follows Blender.",
+      "primary_command": "curve.duplicate_surface_curves"
     },
     {
       "menu": "Curves",
@@ -74621,13 +74981,17 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "deform.vertex_group_assign"
+        "deform.vertex_group_assign",
+        "deform.edit_members"
       ],
       "classification": "adapted",
-      "reason": "Native Blender active key / vertex group / lattice operation; indexed topology, group naming and weight semantics differ from Maya deformer nodes.",
+      "reason": "Add or remove selected visible vertices once. Hooks finish in Object Mode. Mask changes affect all users of the group.",
       "actual_menu_paths": [
-        "Deform > Membership and Hooks > Assign Selected to Active Group"
-      ]
+        "Deform > Membership and Hooks > Assign Selected to Active Group",
+        "Deform > Edit Deformer Members..."
+      ],
+      "previous_reason": "Native Blender active key / vertex group / lattice operation; indexed topology, group naming and weight semantics differ from Maya deformer nodes.",
+      "primary_command": "deform.edit_members"
     },
     {
       "menu": "Deform",

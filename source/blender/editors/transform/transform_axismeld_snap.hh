@@ -97,10 +97,12 @@ struct AxisMeldSnapState {
 };
 
 struct TransInfo;
+/** Returns -1 when other gestures should handle this event. */
+int axismeld_slide_mode(bContext *C, bool temporary_edge);
 AxisMeldSlideSurface *axismeld_surface_begin(bContext *C,
                                               wmOperator *op,
                                               bool temporary_edge,
-                                              int &r_mode);
+                                              int mode);
 bool axismeld_surface_project(TransInfo *t);
 bool axismeld_absolute_increment(const TransInfo *t, const float *rotation_axis, float *values);
 void axismeld_transform_snap_init(TransInfo *t, const wmEvent *event);

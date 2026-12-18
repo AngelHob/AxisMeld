@@ -8,8 +8,11 @@ from mathutils import Matrix, Vector
 
 from .duplicate_special import AXISMELD_OT_m3_duplicate_special
 from .object_annotation import AXISMELD_OT_m3_object_annotation
-from .construction_visibility import AXISMELD_OT_m3_construction_visibility, AXISMELD_OT_m3_control_visibility
-from . import cluster_curve
+from .construction_visibility import (
+    AXISMELD_OT_m3_construction_visibility, AXISMELD_OT_m3_control_visibility, AXISMELD_OT_m3_wrap_visibility,
+)
+from . import cluster_curve, euler_order
+from .euler_order import AXISMELD_OT_m3_reorder_rotation, AXISMELD_OT_m3_rotation_order
 from . import custom_axis_ops
 from . import manual_lods, model_lods
 from . import surface_border
@@ -979,31 +982,6 @@ class AXISMELD_OT_m3_selection_convert(Operator):
         return {'FINISHED'}
 
 
-class AXISMELD_OT_m3_rotation_order(Operator):
-    bl_idname = 'axismeld.m3_rotation_order'
-    bl_label = 'Set Rotation Order'
-    bl_options = {'REGISTER', 'UNDO'}
-    order: EnumProperty(items=[(key, key, '') for key in ('XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX')])
-
-    @classmethod
-    def poll(cls, context):
-        return _object_selection(context)
-
-    def execute(self, context):
-        before = {obj: (obj.rotation_mode, obj.matrix_basis.copy()) for obj in _selected(context)}
-        try:
-            for obj, (_order, matrix) in before.items():
-                obj.rotation_mode = self.order
-                obj.matrix_basis = matrix
-        except Exception as error:
-            for obj, (order, matrix) in before.items():
-                obj.rotation_mode = order
-                obj.matrix_basis = matrix
-            self.report({'ERROR'}, str(error))
-            return {'CANCELLED'}
-        return {'FINISHED'}
-
-
 class AXISMELD_OT_m3_wire_color(Operator):
     bl_idname = 'axismeld.m3_wire_color'
     bl_label = 'Set Object Wireframe Color'
@@ -1688,6 +1666,7 @@ def _frame_hierarchy(context):
 
 
 COMMAND_POLLS = {
+    **euler_order.COMMAND_POLLS,
     'object.group_lods': manual_lods.can_create,
     'object.group_lods.options': manual_lods.has_groups,
     'object.ungroup_lods': manual_lods.has_groups,
@@ -1744,7 +1723,7 @@ for spec in SPECS:
 
 
 classes = (*cluster_curve.classes, *manual_lods.classes, *model_lods.classes, *surface_border.classes, AXISMELD_OT_m3_construction_visibility,
-           AXISMELD_OT_m3_control_visibility, *custom_axis_ops.classes, window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
+           AXISMELD_OT_m3_control_visibility, AXISMELD_OT_m3_wrap_visibility, *custom_axis_ops.classes, window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
            AXISMELD_OT_m3_object_annotation,
            object_picking.AXISMELD_OT_m3_object_picking,
            nurbs_primitives.AXISMELD_OT_nurbs_workflow,
@@ -1755,6 +1734,7 @@ classes = (*cluster_curve.classes, *manual_lods.classes, *model_lods.classes, *s
            AXISMELD_OT_m3_bake_pivot, AXISMELD_OT_m3_cut,
            AXISMELD_OT_m3_duplicate_special, AXISMELD_OT_m3_duplicate_repeat, AXISMELD_OT_m3_delete_components, AXISMELD_OT_m3_select,
            AXISMELD_OT_viewport_filter, AXISMELD_OT_m3_setting, AXISMELD_OT_m3_create, AXISMELD_OT_m3_object_display, AXISMELD_OT_m3_frame_all,
-           AXISMELD_OT_m3_selection_convert, AXISMELD_OT_m3_rotation_order, AXISMELD_OT_m3_custom_property,
+           AXISMELD_OT_m3_selection_convert, AXISMELD_OT_m3_rotation_order, AXISMELD_OT_m3_reorder_rotation,
+           AXISMELD_OT_m3_custom_property,
            AXISMELD_OT_m3_bounds, AXISMELD_OT_m3_wire_color, AXISMELD_OT_m3_bake_history,
            AXISMELD_OT_m3_prefix_hierarchy_names, AXISMELD_OT_m3_relationship)

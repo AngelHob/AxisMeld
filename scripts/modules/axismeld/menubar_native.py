@@ -112,6 +112,57 @@ def sequence_available(context):
                 getattr(context, 'strips', ()) and seq_scene != context.scene)
 
 
+# Display only. Do not derive captions from operator arguments or invoke label callbacks.
+_REPEAT_NAMES = {
+    'TRANSFORM_OT_translate': ('Move', '移动'),
+    'TRANSFORM_OT_rotate': ('Rotate', '旋转'),
+    'TRANSFORM_OT_resize': ('Scale', '缩放'),
+    'TRANSFORM_OT_edge_slide': ('Edge Slide', '滑移边'),
+    'TRANSFORM_OT_vert_slide': ('Vertex Slide', '滑移顶点'),
+    'OBJECT_OT_duplicate': ('Duplicate Objects', '复制物体'),
+    'OBJECT_OT_duplicate_move': ('Duplicate and Move', '复制并移动物体'),
+    'MESH_OT_duplicate': ('Duplicate Mesh Elements', '复制网格组件'),
+    'MESH_OT_duplicate_move': ('Duplicate and Move', '复制并移动组件'),
+    'MESH_OT_extrude_region': ('Extrude Region', '挤出区域'),
+    'MESH_OT_extrude_region_move': ('Extrude Region and Move', '挤出区域并移动'),
+    'MESH_OT_extrude_context_move': ('Extrude and Move', '挤出并移动'),
+    'MESH_OT_inset': ('Inset Faces', '内插面'),
+    'MESH_OT_bevel': ('Bevel', '倒角'),
+    'MESH_OT_subdivide': ('Subdivide', '细分'),
+    'MESH_OT_loopcut': ('Loop Cut', '环切'),
+    'MESH_OT_loopcut_slide': ('Loop Cut and Slide', '环切并滑移'),
+    'MESH_OT_merge': ('Merge', '合并顶点'),
+    'MESH_OT_bridge_edge_loops': ('Bridge Edge Loops', '桥接循环边'),
+    'MESH_OT_primitive_cube_add': ('Add Cube', '添加立方体'),
+    'MESH_OT_primitive_plane_add': ('Add Plane', '添加平面'),
+    'MESH_OT_primitive_cylinder_add': ('Add Cylinder', '添加圆柱体'),
+    'MESH_OT_primitive_uv_sphere_add': ('Add UV Sphere', '添加经纬球'),
+}
+
+
+def repeat_caption(context):
+    """Preview screen.repeat_last's native candidate without retaining any history."""
+    try:
+        import bpy
+        for entry in reversed(tuple(context.window_manager.operators)):
+            # rna_Operator_refine yields a distinct subtype for Python extensions.
+            if type(entry) is not bpy.types.Operator:
+                return None
+            flags = entry.bl_options
+            if 'REGISTER' not in flags or 'DEPENDS_ON_CURSOR' in flags:
+                continue
+            names = _REPEAT_NAMES.get(entry.bl_idname)
+            if not names:
+                return None
+            view = context.preferences.view
+            if view.use_translate_interface and view.language.startswith('zh'):
+                return '重复“' + names[1] + '”'
+            return 'Repeat “' + names[0] + '”'
+    except (ImportError, AttributeError, ReferenceError, RuntimeError, TypeError):
+        return None
+    return None
+
+
 def draw_native(layout, context, key, *, text, icon, text_ctxt=None):
     """Draw one fixed native entry, preserving the caller's source context.
 
@@ -193,6 +244,10 @@ def draw_native(layout, context, key, *, text, icon, text_ctxt=None):
             row.operator_context = 'INVOKE_SCREEN'
         if key in {'edit.repeat_last', 'edit.adjust_last'}:
             row.context_string_set('axismeld_history', key)
+        if key == 'edit.repeat_last':
+            caption = repeat_caption(context)
+            if caption:
+                kwargs.update(text=caption, translate=False)
         props = row.operator(_OPERATORS[key], **kwargs)
         if key in MEDIA_ROWS:
             props.sequence = key == 'file.view_sequence'

@@ -67,10 +67,24 @@ PANEL_ROWS = MappingProxyType({
     DETACH_PANEL: 'maya.pane.panels.tear_off',
     COPY_PANEL: 'maya.pane.panels.tear_off_copy',
 })
+PAN_ZOOM = 'view.camera_pan_zoom'
+PAN_ZOOM_VALUES = 'view.camera_pan_zoom_values'
+VIEW_CLIP = 'view.clip_range'
+PAN_ZOOM_LABEL = '2D Pan/Zoom Tool'
+PAN_ZOOM_VALUES_LABEL = '2D Pan/Zoom (Numeric)...'
+CLIP_LABEL = 'Viewport Clipping Range...'
 PERSP_ORTHO = 'view.persportho'
 VIEW_BACK = 'view.undo_view_change'
 VIEW_FORWARD = 'view.redo_view_change'
 VIEW_HOME = 'view.default_view'
+VIEW_CONTROL_ROWS = MappingProxyType({
+    VIEW_HOME: ('maya.pane.view.default_view', 'pane.view'),
+    VIEW_CLIP: ('panel.view.clip_range', 'maya.pane.view.camera_settings'),
+    PAN_ZOOM: ('maya.pane.view.camera_tools.2d_pan_zoom_tool', 'maya.pane.view.camera_tools'),
+    PAN_ZOOM_VALUES: ('maya.pane.view.camera_tools.2d_pan_zoom_tool.options',
+                      'maya.pane.view.camera_tools.2d_pan_zoom_tool'),
+})
+VIEW_CONTROL_IDS = frozenset(row[0] for row in VIEW_CONTROL_ROWS.values())
 VIEW_STEPS = MappingProxyType({VIEW_BACK: 'axismeld_view_back', VIEW_FORWARD: 'axismeld_view_forward'})
 DRAG_NAVIGATION = MappingProxyType({'view.tumble': 'Tumble Tool', 'view.track': 'Track Tool',
                                     'view.dolly': 'Dolly Tool', 'view.zoom_box': 'Zoom Tool',
@@ -148,6 +162,12 @@ COMMANDS = MappingProxyType({
                     'Requires Object Mode and a selectable camera in the current camera view.'),
     PERSP_ORTHO: (PERSP_ORTHO, ('View', 'Camera Settings', 'Perspective/Orthographic'),
                   'Toggle a single unlocked free view. Checked means orthographic. Cameras stay unchanged.'),
+    PAN_ZOOM: (PAN_ZOOM, ('View', 'Camera Tools', PAN_ZOOM_LABEL),
+               'In an unlocked camera view, drag to pan or Ctrl-drag horizontally to zoom. Esc cancels.'),
+    PAN_ZOOM_VALUES: (PAN_ZOOM_VALUES, ('View', 'Camera Tools', PAN_ZOOM_VALUES_LABEL),
+               'Set or reset the viewport offset and zoom in a single unlocked camera view. Camera data stays unchanged.'),
+    VIEW_CLIP: (VIEW_CLIP, ('View', 'Camera Settings', CLIP_LABEL),
+                'Set near and far clipping for one unlocked free perspective viewport. Camera data stays unchanged.'),
     VIEW_BACK: (VIEW_BACK, ('View', 'Undo View Change'),
                 'Go back one step in this free view without undoing scene edits.'),
     VIEW_FORWARD: (VIEW_FORWARD, ('View', 'Redo View Change'),
@@ -210,9 +230,16 @@ def insert_lists(context, menus):
             parents[child['id']] = (child, children)
             if child['kind'] == 'menu':
                 pending.append(child)
-    # Blender has one shared flag. Replace only the pair of unbound Maya rows.
+    pan = parents.get('maya.pane.view.camera_tools.2d_pan_zoom_tool')
+    if pan and pan[0].get('command') == PAN_ZOOM:
+        pan[0]['label'] = '二维平移/缩放工具' if chinese else PAN_ZOOM_LABEL
     settings = parents.get('maya.pane.view.camera_settings')
     if settings:
+        items = settings[0]['children']
+        if not any(item.get('command') == VIEW_CLIP for item in items):
+            items.append(dict(id='panel.view.clip_range', kind='command', command=VIEW_CLIP,
+                              label='视区裁剪范围…' if chinese else CLIP_LABEL,
+                              enabled=True, reason=COMMANDS[VIEW_CLIP][2], children=[]))
         rows = settings[0]['children']
         # Native sensor guides are independent of the always-present camera frame.
         for row in rows:
@@ -354,6 +381,18 @@ def _call(context, command, *, execute):
             getattr(getattr(context, 'area', None), 'type', None) != 'VIEW_3D' or
             getattr(getattr(context, 'region', None), 'type', None) != 'WINDOW'):
         return {'CANCELLED'} if execute else False
+    if command in {PAN_ZOOM, PAN_ZOOM_VALUES, VIEW_CLIP}:
+        import bpy
+        from . import panel_views
+        camera = command != VIEW_CLIP
+        allowed = panel_views._snapshot(context, camera) is not None
+        if not execute:
+            return allowed
+        if not allowed:
+            return {'CANCELLED'}
+        if command == PAN_ZOOM:
+            return bpy.ops.axismeld.camera_frame_drag('INVOKE_DEFAULT', False)
+        return bpy.ops.axismeld.panel_view_values('INVOKE_DEFAULT', False, camera=camera)
     if command in VIEW_STEPS or command in {VIEW_HOME, LOOK_AT_SELECTION, ALIGN_TO_FACE} or command in AXIS_VIEWS:
         if getattr(context, 'mode', None) not in {'OBJECT', 'EDIT_MESH'}:
             return {'CANCELLED'} if execute else False

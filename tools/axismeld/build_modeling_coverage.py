@@ -198,6 +198,13 @@ REVIEWED = {
     'StitchSurfacePoints': 'surface.stitch_corners',
     'ProjectTangent': 'curve.project_tangent',
     'GlobalStitch': 'surface.global_stitch',
+    'SoftModTool': 'deform.soft_mod',
+    'PolygonSelectionConstraints': 'select.polygon_filter',
+    'ReorderRotationDialog': 'transform.reorder_rotation',
+    'DuplicateCurve': 'curve.duplicate_surface_curves',
+    'EditMembershipTool': 'deform.edit_members',
+    'HideWrapInfluences': 'display.hide_wrap_influences',
+    'ShowWrapInfluences': 'display.show_wrap_influences',
     'CreateNURBSCone': 'surface.create_cone',
     'CreateNURBSCube': 'surface.create_cube',
     'CreateNURBSSquare': 'curve.create_nurbs_square',
@@ -291,6 +298,15 @@ def write_reviewed(document, gaps):
         paths = row.setdefault('actual_menu_paths', [])
         if path not in paths:
             paths.append(path)
+    # This one Maya action has a second, separately catalogued Deform placement.
+    # Retire only the audited alias. Never bind a generic alias by its label.
+    for alias in aliases:
+        if (alias['identity'] == 'SoftModTool.Deform' and alias['category'] == 'Deform' and
+                alias.get('plan') == 'M3-P-DEFORM-01.SoftModTool' and alias['plan'] in retired and
+                by_id['SoftModTool'].get('primary_command') == 'deform.soft_mod'):
+            alias.pop('plan')
+            alias.pop('reason', None)
+            alias.update(command='deform.soft_mod', label=SPECS['deform.soft_mod'].label)
     if any(alias.get('plan') in retired for alias in aliases):
         raise ValueError('A retired gap has a cross-category alias. Review its target first.')
     gaps = [gap for gap in gaps if gap['plan'] not in retired]

@@ -12648,8 +12648,10 @@ static int handle_menu_event(bContext *C,
             count = 0;
             const char *bookmark_editor = nullptr;
             for (Button &but : block->buttons()) {
-              /* A long list may begin with a search shortcut. Keep all existing number keys. */
-              if (but.optype && STREQ(but.optype->idname, "AXISMELD_OT_find_view_bookmark")) {
+              /* Skip bookmark management shortcuts when numbering the actual views. */
+              if (but.optype && STR_ELEM(but.optype->idname,
+                                         "AXISMELD_OT_find_view_bookmark",
+                                         "AXISMELD_OT_order_view_bookmarks")) {
                 continue;
               }
               /* The hotbox lists saved views or isolation entries first. Number the names, leaving the inline

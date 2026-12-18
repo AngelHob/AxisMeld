@@ -40,7 +40,8 @@ def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwarg
         source = 'source/blender/editors/mesh/editmesh_select.cc'
     if operator == 'axismeld.nurbs_primitive':
         source = 'scripts/modules/axismeld/nurbs_primitives.py'
-    if operator in {'axismeld.m3_construction_visibility', 'axismeld.m3_control_visibility'}:
+    if operator in {'axismeld.m3_construction_visibility', 'axismeld.m3_control_visibility',
+                    'axismeld.m3_wrap_visibility'}:
         source = 'scripts/modules/axismeld/construction_visibility.py'
     if operator == 'axismeld.m3_object_annotation':
         source = 'scripts/modules/axismeld/object_annotation.py'
@@ -52,6 +53,8 @@ def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwarg
         source = 'scripts/modules/axismeld/default_manipulator.py'
     if operator in {'view3d.axismeld_live', 'view3d.axismeld_snap_together'}:
         source = 'source/blender/editors/space_view3d/view3d_axismeld_views.cc'
+    if operator in {'axismeld.m3_reorder_rotation', 'axismeld.m3_rotation_order'}:
+        source = 'scripts/modules/axismeld/euler_order.py'
     if operator == 'axismeld.m3_duplicate_special':
         source = 'scripts/modules/axismeld/duplicate_special.py'
     if operator == 'axismeld.m3_match_pivots':
@@ -160,7 +163,7 @@ for suffix, label, native, maya in (
         ('linked_mesh', 'Connected Shell', 'select_linked', 'ConvertSelectionToShell'),
         ('linked_flat', 'Linked Flat Faces', 'faces_select_linked_flat', ''),
         ('similar_region', 'Similar Face Regions', 'select_similar_region', ''),
-        ('non_manifold', 'Non-Manifold', 'select_non_manifold', 'PolygonSelectionConstraints'),
+        ('non_manifold', 'Non-Manifold', 'select_non_manifold', ''),
         ('loose', 'Loose Geometry', 'select_loose', ''),
         ('interior', 'Interior Faces', 'select_interior_faces', ''),
         ('sides', 'Faces by Sides', 'select_face_by_sides', ''),
@@ -880,10 +883,17 @@ for preset, (label, _) in PICKING_PRESETS.items():
 _specs.append(_entry('selection.control_points', 'Edit Control Points', 'Select', 'object.mode_set',
                     kwargs={'mode': 'EDIT'}, requires='object', maya=('SelectCVsMask',),
                     section=('Curve and Surface Points',), difference='Enters Blender Curve, Surface or Lattice Edit Mode.'))
+_specs.append(_entry('transform.reorder_rotation', 'Reorder Rotation', 'Modify', 'axismeld.m3_reorder_rotation',
+                     maya=('ReorderRotationDialog',), requires='object', invoke=True, replayable=False,
+                     section=('Rotation Order',),
+                     difference='Compare the six Euler orders for one static local object at its current pose. '
+                                'No key conversion or baking. Use Blender Object Properties for other rotation modes.'))
 for order in ('XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX'):
     _specs.append(_entry('transform.rotation_order_' + order.lower(), order, 'Modify', 'axismeld.m3_rotation_order',
-                        kwargs={'order': order}, requires='selection', maya=('ReorderRotationDialog',),
-                        section=('Rotation Order',), difference='Changes Euler order while preserving the current local transform; animation curves are not resampled.'))
+                        kwargs={'order': order}, requires='selection',
+                        section=('Rotation Order',),
+                        difference='Set the Euler order on static local objects. For animated or locked objects '
+                                   'use Blender Object Properties > Transform.'))
 for action, label, maya in (('ADD', 'Add Custom Property...', 'AddAttribute'),
                           ('EDIT', 'Edit Custom Property...', 'RenameAttribute'),
                           ('DELETE', 'Delete Custom Property...', 'DeleteAttribute')):
@@ -904,6 +914,13 @@ for verb in ('Hide', 'Show'):
                          kwargs={'show': verb == 'Show'}, maya=(verb + 'Planes',),
                          invoke=verb == 'Show', replayable=False,
                          difference='Only marked construction planes in this view layer. Show requires confirmation and includes manually hidden planes.'))
+    _specs.append(_entry('display.' + verb.lower() + '_wrap_influences',
+                         ('Hide' if verb == 'Hide' else 'Restore') +
+                         ' Bound Mesh Deform Cages and Surface Deform Targets',
+                         'Display', 'axismeld.m3_wrap_visibility', section=('Object Visibility',),
+                         kwargs={'show': verb == 'Show'}, maya=(verb + 'WrapInfluences',),
+                         invoke=True, replayable=False,
+                         difference='Only bound local targets in this view layer. Restore confirms targets hidden by this command in this session.'))
     for group, suffix, label, runtime in (
             ('ALL', 'deformer_controls', 'Hook and Nonlinear Control Empties', 'Deformers'),
             ('HOOK', 'hook_controls', 'Hook Control Empties', 'Clusters'),

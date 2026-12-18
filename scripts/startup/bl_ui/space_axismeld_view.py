@@ -503,6 +503,84 @@ class AXISMELD_OT_find_view_bookmark(Operator):
         return bpy.ops.axismeld.view_recall('EXEC_DEFAULT', source=self.source, token=token)
 
 
+class AXISMELD_UL_view_bookmark_order(bpy.types.UIList):
+    def filter_items(self, context, data, propname):
+        flags = bpy.types.UI_UL_list.filter_items_by_name(
+            self.filter_name, self.bitflag_filter_item, getattr(data, propname), 'title')
+        return flags, []
+
+    def draw_item(self, context, layout, data, item, icon, active_data, active_propname, index):
+        layout.label(text=f'{index + 1}. {item.title}', translate=False)
+        if item.camera:
+            layout.label(text=item.camera.name, icon='CAMERA_DATA', translate=False)
+
+
+class AXISMELD_OT_order_view_bookmarks(Operator):
+    bl_idname = 'axismeld.order_view_bookmarks'
+    bl_label = 'Order View Bookmarks'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    source: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    selected: bpy.props.IntProperty(min=0, options={'SKIP_SAVE'})
+    position: bpy.props.IntProperty(min=1, default=1, options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return (context.area is not None and context.area.type == 'VIEW_3D' and
+                views.writable(context.scene))
+
+    @staticmethod
+    def snapshot(rows):
+        return tuple((row.token, _view_signature(row)) for row in rows)
+
+    def invoke(self, context, event):
+        if not self.source or self.source != _view_origin(context):
+            return _view_error(self, context, 'MISSING')
+        rows = getattr(context.scene, views.BOOKMARKS)
+        self._before = self.snapshot(rows)
+        tokens = {token for token, _ in self._before}
+        if len(rows) < 2 or '' in tokens or len(tokens) != len(rows):
+            return _view_error(self, context, 'DATA')
+        self.selected = 0
+        self.position = 1
+        return context.window_manager.invoke_props_dialog(
+            self, width=440, title=_t(context, 'Order View Bookmarks', '排列视图书签'), translate=False)
+
+    def draw(self, context):
+        layout = self.layout
+        rows = getattr(context.scene, views.BOOKMARKS)
+        if self.source != _view_origin(context) or self.snapshot(rows) != self._before:
+            layout.label(text=_t(context, *_VIEW_ERRORS['MISSING']), icon='ERROR', translate=False)
+            return
+        layout.template_list('AXISMELD_UL_view_bookmark_order', '', context.scene, views.BOOKMARKS,
+                             self, 'selected', rows=min(8, len(rows)), maxrows=12, sort_lock=True)
+        title = _t(context, 'New Position', '新位置')
+        layout.prop(self, 'position', text=f'{title} (1–{len(rows)})', translate=False)
+        i, dest = self.selected, self.position - 1
+        if not (0 <= i < len(rows) and 0 <= dest < len(rows)):
+            layout.label(text=_t(context, 'Position out of range', '位置超出范围'), translate=False, icon='ERROR')
+            return
+        layout.label(text=f'{i + 1}. {rows[i].title}', translate=False, icon='BOOKMARKS')
+        if i == dest:
+            layout.label(text=_t(context, 'Order unchanged', '顺序不变'), translate=False)
+        else:
+            where = _t(context, 'Move after', '移到此项之后') if i < dest else _t(context, 'Move before', '移到此项之前')
+            layout.label(text=f'{where}  {dest + 1}. {rows[dest].title}', translate=False)
+
+    def execute(self, context):
+        if not self.source or self.source != _view_origin(context) or not views.writable(context.scene):
+            return _view_error(self, context, 'MISSING')
+        rows = getattr(context.scene, views.BOOKMARKS)
+        if self.snapshot(rows) != getattr(self, '_before', None):
+            return _view_error(self, context, 'MISSING')
+        i, dest = self.selected, self.position - 1
+        if i == dest or not (0 <= i < len(rows) and 0 <= dest < len(rows)):
+            return {'CANCELLED'}
+        rows.move(i, dest)
+        context.scene.update_tag()
+        return {'FINISHED'}
+
+
 class AXISMELD_OT_view_bookmark(Operator):
     bl_idname = 'axismeld.view_bookmark'
     bl_label = 'View Bookmark'
@@ -608,6 +686,13 @@ def _draw_views(layout, context, source, *, hotbox=False):
                                  text=_t(context, 'Find View Bookmark...', '查找视图书签…'),
                                  translate=False, icon='VIEWZOOM')
         search.source = source
+    reorder = len(rows) >= 2 and views.writable(context.scene)
+    if reorder:
+        order = layout.operator('axismeld.order_view_bookmarks',
+                                text=_t(context, 'Order View Bookmarks...', '排列视图书签…'),
+                                translate=False, icon='SORT_ASC')
+        order.source = source
+    if reorder or len(rows) >= 10:
         layout.separator()
 
     # The native menu measures an aligned text/gear pair as a single row.
@@ -1164,6 +1249,7 @@ class VIEW3D_PT_axismeld_mesh_mirror(bpy.types.Panel):
 
 classes = (VIEW3D_PT_axismeld_mesh_mirror, AXISMELD_OT_camera_from_view,
            AXISMELD_PG_view_bookmark, AXISMELD_OT_view_recall, AXISMELD_OT_find_view_bookmark,
+           AXISMELD_UL_view_bookmark_order, AXISMELD_OT_order_view_bookmarks,
            AXISMELD_OT_view_bookmark,
            VIEW3D_MT_axismeld_view_bookmarks, AXISMELD_OT_view_header, AXISMELD_OT_isolate_members, AXISMELD_OT_isolation_recall,
            AXISMELD_OT_isolation_bookmark, VIEW3D_MT_axismeld_isolation_bookmarks, VIEW3D_MT_axismeld_isolate,

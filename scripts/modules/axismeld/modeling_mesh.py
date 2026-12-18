@@ -209,6 +209,11 @@ for name, operator, props, requires in (
     _edit('mesh.' + name, name.replace('_', ' ').title(), operator, category='Mesh',
           section=('Clean Up',), requires=requires, kwargs=props, maya=('CleanupPolygon',),
           difference='One explicit Blender cleanup operation; does not implement all Maya Cleanup checks.')
+_specs.append(op('select.polygon_filter', 'Filter Polygon Components Once...', 'Select',
+                 'axismeld.polygon_filter', modes=_M, requires='mesh', section=('Mesh Components',),
+                 invoke=True, replayable=False, maya=('PolygonSelectionConstraints',),
+                 difference='Filter visible faces or edges of one edit mesh once. No persistent selection constraint.',
+                 source='scripts/modules/axismeld/polygon_filter.py'))
 _edit('mesh.cleanup_selection', 'Select Problem Components', 'axismeld.cleanup_selection', category='Mesh',
       requires='', section=('Clean Up',), invoke=True, replayable=False, maya=('CleanupPolygon',),
       difference='Select problem components only. No geometry is removed. Use one mesh without hidden components or Local View.')

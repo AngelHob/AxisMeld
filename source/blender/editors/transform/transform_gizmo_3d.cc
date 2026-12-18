@@ -554,6 +554,28 @@ static void gizmo_get_axis_constraint(const int axis_idx, bool r_axis[3])
   }
 }
 
+bool axismeld_gizmo_slide_constraint(const bContext *C, bool r_axis[3], bool &r_trackball)
+{
+  wmGizmoGroup *group = axismeld_group(C);
+  if (!group) {
+    return false;
+  }
+  const int tool = axismeld_tool(C);
+  const auto *ggd = static_cast<GizmoGroup *>(group->customdata);
+  for (int i = 0; i < MAN_AXIS_LAST; i++) {
+    if (gizmo_get_axis_type(i) != tool) {
+      continue;
+    }
+    const wmGizmo *gz = ggd->gizmos[i];
+    if (gz && !(gz->flag & WM_GIZMO_HIDDEN) && (gz->state & WM_GIZMO_STATE_HIGHLIGHT)) {
+      gizmo_get_axis_constraint(i, r_axis);
+      r_trackball = i == MAN_AXIS_ROT_T;
+      return true;
+    }
+  }
+  return false;
+}
+
 /** \} */
 
 /* -------------------------------------------------------------------- */

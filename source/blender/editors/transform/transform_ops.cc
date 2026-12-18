@@ -15,6 +15,7 @@
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
 #include "DNA_userdef_types.h"
+#include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
 #include "DNA_workspace_types.h"
 
@@ -646,7 +647,9 @@ static wmOperatorStatus transform_modal(bContext *C, wmOperator *op, const wmEve
     exit_code &= ~OPERATOR_PASS_THROUGH; /* Preventively remove pass-through. */
   }
   else {
-    if (mode_prev != t->mode && !STREQ(op->type->idname, "AXISMELD_OT_shift_drag")) {
+    if (mode_prev != t->mode && !t->axismeld_snap.surface &&
+        !STREQ(op->type->idname, "AXISMELD_OT_shift_drag"))
+    {
       /* WARNING: this is not normal to switch operator types
        * normally it would not be supported but transform happens
        * to share callbacks between different operators. */
@@ -1760,16 +1763,46 @@ static void AXISMELD_OT_bake_pivot_axis(wmOperatorType *ot)
 static wmOperatorStatus surface_slide_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   const bool temporary_edge = event && event->modifier == (KM_CTRL | KM_SHIFT);
-  if (!event || event->type != MIDDLEMOUSE || event->val != KM_PRESS ||
-      (event->modifier && !temporary_edge) || event->keymodifier || op->opm ||
+  if (!event || (event->modifier && !temporary_edge) || event->keymodifier || op->opm ||
       (op->flag & (OP_IS_REPEAT | OP_IS_REPEAT_LAST)))
   {
-    return OPERATOR_CANCELLED;
+    return OPERATOR_PASS_THROUGH;
   }
-  int mode;
+  const bool handle = event->type == LEFTMOUSE && event->val == KM_PRESS_DRAG &&
+                      event->prev_press_type == LEFTMOUSE && !event->prev_press_keymodifier &&
+                      event->prev_press_modifier == event->modifier;
+  if (!handle && !(event->type == MIDDLEMOUSE && event->val == KM_PRESS)) {
+    return OPERATOR_PASS_THROUGH;
+  }
+  int mode = axismeld_slide_mode(C, temporary_edge);
+  if (mode < 0) {
+    return OPERATOR_PASS_THROUGH;
+  }
+  bool constraint[3] = {};
+  bool trackball = false;
+  if (handle) {
+    if (!axismeld_gizmo_slide_constraint(C, constraint, trackball)) {
+      return OPERATOR_PASS_THROUGH;
+    }
+    if (trackball) {
+      mode = TFM_TRACKBALL;
+    }
+  }
+  else {
+    const int axis = axismeld_gizmo_selected_axis(C);
+    if (axis >= 0 && axis < 3) {
+      constraint[axis] = true;
+    }
+    else if (mode == TFM_TRANSLATION &&
+             (temporary_edge ||
+              !(CTX_wm_view3d(C)->runtime.flag & V3D_RUNTIME_AXIS_MOVE_SURFACE_SLIDE)))
+    {
+      return OPERATOR_PASS_THROUGH;
+    }
+  }
   AxisMeldSlideSurface *surface = axismeld_surface_begin(C, op, temporary_edge, mode);
   if (!surface) {
-    if (temporary_edge) {
+    if (temporary_edge && !handle) {
       return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
     }
     if (BKE_reports_contain(op->reports, RPT_WARNING)) {
@@ -1784,6 +1817,14 @@ static wmOperatorStatus surface_slide_invoke(bContext *C, wmOperator *op, const 
   }
   WM_operator_properties_clear(op->ptr);
   RNA_enum_set(op->ptr, "mode", mode);
+  if (ELEM(true, UNPACK3(constraint))) {
+    const int slot = mode == TFM_TRANSLATION ? SCE_ORIENT_TRANSLATE :
+                     mode == TFM_ROTATION    ? SCE_ORIENT_ROTATE :
+                                               SCE_ORIENT_SCALE;
+    const TransformOrientationSlot *orient = BKE_scene_orientation_slot_get(CTX_data_scene(C), slot);
+    RNA_enum_set(op->ptr, "orient_type", BKE_scene_orientation_slot_get_index(orient));
+    RNA_boolean_set_array(op->ptr, "constraint_axis", constraint);
+  }
   RNA_boolean_set(op->ptr, "release_confirm", true);
   RNA_boolean_set(op->ptr, "snap", false);
   RNA_boolean_set(op->ptr, "use_proportional_edit", false);
@@ -1792,6 +1833,7 @@ static wmOperatorStatus surface_slide_invoke(bContext *C, wmOperator *op, const 
   /* Ctrl+Shift selects this gesture. Do not initialize precision or inverted snapping. */
   wmEvent start_event = *event;
   start_event.modifier = wmEventModifierFlag(0);
+  start_event.prev_press_modifier = wmEventModifierFlag(0);
   /* Reject before installing a modal handler. transform_invoke reuses initialized data. */
   if (!transformops_data(C, op, &start_event)) {
     G.moving = 0;
@@ -1804,6 +1846,9 @@ static wmOperatorStatus surface_slide_invoke(bContext *C, wmOperator *op, const 
   {
     transform_cancel(C, op);
     return OPERATOR_CANCELLED;
+  }
+  if (handle && !temporary_edge && !axismeld_gizmo_select_axis(C)) {
+    axismeld_gizmo_clear_axis(C);
   }
   t->axismeld_snap.surface = surface;
   return transform_invoke(C, op, &start_event);

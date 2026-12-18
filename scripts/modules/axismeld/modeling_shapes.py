@@ -19,7 +19,7 @@ def _curve(identifier, label, operator, *, surface=False, section='Control Point
 
 for _surface in (False, True):
     _curve('duplicate', 'Duplicate Control Points', 'curve.duplicate_move', surface=_surface,
-           invoke=True, maya=('DuplicateNURBSPatches',) if _surface else ('DuplicateCurve',))
+           invoke=True, maya=('DuplicateNURBSPatches',) if _surface else ())
     _curve('attach_segments', 'Connect Compatible Boundaries' if _surface else 'Connect Endpoints',
            'curve.make_segment', surface=_surface, section='Topology',
            maya=('AttachSurfaces', 'AttachSurfaceWithoutMoving') if _surface else ('AttachCurve',),
@@ -109,6 +109,18 @@ for _options in (False, True):
                                 'NURBS curves. Both originals are kept. No curvature matching or attachment.',
                      source='scripts/modules/axismeld/curve_align.py'))
 
+
+CURVE_OPTIONS['curve.duplicate_surface_curves.options'] = (
+    'curve.duplicate_surface_curves', 'maya.modeling.curves.duplicate_surface_curves', 'DuplicateCurve')
+for _options in (False, True):
+    _specs.append(op('curve.duplicate_surface_curves' + ('.options' if _options else ''),
+                     'Duplicate Surface Curves' + (' Options' if _options else ''), 'Curves',
+                     'axismeld.duplicate_surface_curves', kwargs={'show_options': _options},
+                     section=('Construct',), requires='object', invoke=_options, replayable=False,
+                     maya=('DuplicateCurve' + ('Options' if _options else ''),),
+                     difference='Copy all four boundaries or one fixed U/V isoparm of a static open, '
+                                'uniform endpoint-clamped NURBS patch into one independent 3D curve object.',
+                     source='source/blender/editors/curve/curve_surface_copy.cc'))
 
 CURVE_OPTIONS['curve.rebuild.options'] = ('curve.rebuild', 'maya.modeling.curves.rebuild', 'RebuildCurve')
 for _options in (False, True):
@@ -370,6 +382,23 @@ for _options in (False, True):
                                 'Interior parameter constraints are unavailable.',
                      source='scripts/modules/axismeld/point_on_curve.py; source/blender/modifiers/intern/MOD_hook.cc'))
 
+for _options in (False, True):
+    _specs.append(op('deform.soft_mod' + ('.options' if _options else ''),
+                     'Soft Modification Controller' + (' Options' if _options else ''),
+                     'Modify', 'axismeld.soft_mod', modes=('OBJECT', 'EDIT_MESH'),
+                     section=('Transformation Tools',), invoke=True, replayable=False,
+                     maya=('SoftModTool' + ('Options' if _options else ''),),
+                     difference='Bind unhidden base vertices of a single local mesh to a new Hook before the stack. '
+                                'Use selected bounds or the 3D cursor for falloff. Enter Object Mode with the controller selected.',
+                     source='scripts/modules/axismeld/soft_mod.py; source/blender/modifiers/intern/MOD_hook.cc'))
+
+_specs.append(op('deform.edit_members', 'Edit Deformer Members...', 'Deform',
+                 'axismeld.deformer_members', modes=('EDIT_MESH',), requires='mesh',
+                 section=('Membership and Hooks',), invoke=True, replayable=False, maya=('EditMembershipTool',),
+                 difference='Add or remove selected visible vertices once. Hooks finish in Object Mode. '
+                            'Mask changes affect all users of the group.',
+                 source='scripts/modules/axismeld/deformer_members.py'))
+
 _specs.append(op('deform.hook_selected', 'Hook Selected Points / New Controller', 'Deform',
                  'axismeld.m3_hook', modes=('EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE'),
                  section=('Membership and Hooks',), maya=('CreateCluster',),
@@ -380,7 +409,7 @@ for _id, _label, _operator, _kwargs, _modes, _maya in (
         ('lattice_flip_x', 'Flip Lattice X', 'lattice.flip', {'axis': 'U'}, ('EDIT_LATTICE',), ()),
         ('shape_key_remove', 'Remove Active Shape Key', 'object.shape_key_remove', {'all': False}, ('OBJECT',), ('RemoveBlendShape',)),
         ('shape_key_mirror', 'Mirror Active Shape Key', 'object.shape_key_mirror', {'use_topology': False}, ('OBJECT',), ()),
-        ('vertex_group_assign', 'Assign Selected to Active Group', 'object.vertex_group_assign', {}, ('EDIT_MESH',), ('EditMembershipTool',)),
+        ('vertex_group_assign', 'Assign Selected to Active Group', 'object.vertex_group_assign', {}, ('EDIT_MESH',), ()),
         ('vertex_group_remove', 'Remove Selected from Active Group', 'object.vertex_group_remove_from', {'use_all_groups': False}, ('EDIT_MESH',), ()),
         ('vertex_group_normalize', 'Normalize Active Group', 'object.vertex_group_normalize', {}, ('OBJECT', 'EDIT_MESH'), ()),
         ('vertex_group_mirror', 'Mirror Active Group Weights', 'object.vertex_group_mirror', {'mirror_weights': True, 'flip_group_names': False}, ('OBJECT', 'EDIT_MESH'), ('MirrorDeformerWeights',)),

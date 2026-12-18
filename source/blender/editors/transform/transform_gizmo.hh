@@ -31,6 +31,7 @@ namespace ed::transform {
 
 /** Narrow AxisMeld bridge. False/-1 means native input must remain untouched. */
 int axismeld_gizmo_highlight_axis(const bContext *C);
+bool axismeld_gizmo_slide_constraint(const bContext *C, bool r_axis[3], bool &r_trackball);
 int axismeld_gizmo_selected_axis(const bContext *C);
 bool axismeld_gizmo_select_axis(const bContext *C);
 void axismeld_gizmo_clear_axis(const bContext *C);

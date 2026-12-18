@@ -15,6 +15,7 @@ from axismeld.workflows.workspaces import WORKSPACE_ROWS
 from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets, quick_sets, set_management, set_origins
 from axismeld import viewport_hud
+from axismeld.panel_views import AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values
 from axismeld.camera_background import (AXISMELD_OT_camera_background, AXISMELD_MT_image_plane,
                                        AXISMELD_OT_image_plane_attributes)
 from axismeld.translations import iface, tip
@@ -135,6 +136,11 @@ class AXISMELD_MT_camera_tools(Menu):
         self.layout.operator_context = 'INVOKE_REGION_WIN'
         with menubar_runtime._override(source):
             for action, label in viewport_actions.DRAG_NAVIGATION.items():
+                if action == 'view.roll':
+                    _view_command(self.layout, context, viewport_actions.PAN_ZOOM,
+                                  menubar_runtime.source_token(context), label=viewport_actions.PAN_ZOOM_LABEL)
+                    _view_command(self.layout, context, viewport_actions.PAN_ZOOM_VALUES,
+                                  menubar_runtime.source_token(context))
                 row = self.layout.row()
                 row.enabled = viewport_actions.available(context, action)[0]
                 row.operator('view3d.axismeld_camera_tool', text=iface(label), translate=False).action = action
@@ -219,6 +225,7 @@ def draw_camera_display(layout, context):
     projection = layout.row()
     _shortcut_context(projection, source)
     projection.operator("view3d.view_persportho", text="Perspective/Orthographic")
+    _view_command(layout, context, actions.VIEW_CLIP, token)
     for key in (actions.FILM_GATE, actions.GATE_MASK, actions.SAFE_AREAS):
         _view_command(layout, context, key, token, checked=True)
     layout.separator()
@@ -1296,7 +1303,7 @@ def unregister_props():
         del bpy.types.WindowManager.axismeld_menubar_set
 
 
-classes = ((AXISMELD_OT_camera_background, AXISMELD_OT_image_plane_attributes, AXISMELD_MT_image_plane,
+classes = ((AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, AXISMELD_OT_camera_background, AXISMELD_OT_image_plane_attributes, AXISMELD_MT_image_plane,
             AXISMELD_MT_camera_tools, AXISMELD_MT_view_along_axis, AXISMELD_MT_view_more,
             AXISMELD_OT_recent_command, AXISMELD_MT_recent_commands,
             AXISMELD_OT_quick_set, AXISMELD_OT_component_set, AXISMELD_OT_pose_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,

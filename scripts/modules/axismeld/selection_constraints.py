@@ -20,13 +20,13 @@ _MODES = {command: key.upper() for key, command in PICK_ROWS.items()}
 COMMANDS = {
     NORMALS: ('Along Normals (Surface Slide)',
               'During W/E/R surface slide, project both ways along the original vertex normals. Missed vertices remain in place.'),
-    SLIDE_SURFACE: ('Surface Slide (W/E/R Middle Drag)',
+    SLIDE_SURFACE: ('Surface Slide (W/E/R)',
                     'Middle-drag points or edges on one connected mesh along its original surface. Nearby thin walls may capture the pick.'),
     **{PICK_ROWS[key]: value for key, value in PICKS.items()},
     SLIDE_OFF: ('Off',
-                 'Turn off W/E/R middle-drag constraints in this view.'),
-    SLIDE_EDGE: ('Edge Slide (W/E/R Middle Drag)',
-                 'W uses native vertex or edge slide. E/R slide on edges to unselected neighbors of a static mesh. Hold Ctrl+Shift and middle-drag for one gesture.'),
+                 'Turn off W/E/R transform constraints in this view.'),
+    SLIDE_EDGE: ('Edge Slide (W/E/R)',
+                 'Free W middle drag uses native slide. W/E/R handles and E/R middle drag follow edges to unselected neighbors. Hold Ctrl+Shift for one gesture.'),
     SPACING: ('Keep Spacing (X Grid)',
                  'Turn off to align individual points of a static mesh when using X grid snapping during a Move drag.'),
 }
@@ -50,7 +50,7 @@ def available(context, command):
         return False, 'Edit one mesh in a single component mode outside component isolation.'
     _, edges, faces = context.tool_settings.mesh_select_mode
     if command in {SLIDE_EDGE, SLIDE_SURFACE} and faces:
-        return False, 'Choose Vertex or Edge mode for W/E/R middle-drag sliding.'
+        return False, 'Choose Vertex or Edge mode for W/E/R sliding.'
     if command == PICK_ROWS['angle'] and not faces:
         return False, 'Choose Face mode to pick by angle.'
     if not edges and _MODES.get(command) in {'LOOP', 'RING', 'BORDER'}:

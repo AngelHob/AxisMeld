@@ -328,6 +328,9 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.undo_view_change",
                                                   "view.redo_view_change",
                                                   "view.default_view",
+                                                  "view.clip_range",
+                                                  "view.camera_pan_zoom",
+                                                  "view.camera_pan_zoom_values",
                                                   "view.frame_children",
                                                   "view.center_selected",
                                                   along_pos_x,
@@ -541,7 +544,19 @@ struct Parser {
             drag_action = true;
           }
         }
-        if (!panel_matches("view.fly", "maya.pane.view.camera_tools.fly_tool") ||
+        if (!panel_matches("view.default_view", "maya.pane.view.default_view") ||
+            (out.command == "view.default_view" && parent_id != "pane.view") ||
+            !panel_matches("view.clip_range", "panel.view.clip_range") ||
+            (out.command == "view.clip_range" && parent_id != "maya.pane.view.camera_settings") ||
+            ((out.command == "view.camera_pan_zoom") !=
+             (out.id == "maya.pane.view.camera_tools.2d_pan_zoom_tool")) ||
+            (out.command == "view.camera_pan_zoom" &&
+             (parent_id != "maya.pane.view.camera_tools" || children->elements().size() != 1)) ||
+            !panel_matches("view.camera_pan_zoom_values",
+                           "maya.pane.view.camera_tools.2d_pan_zoom_tool.options") ||
+            (out.command == "view.camera_pan_zoom_values" &&
+             parent_id != "maya.pane.view.camera_tools.2d_pan_zoom_tool") ||
+            !panel_matches("view.fly", "maya.pane.view.camera_tools.fly_tool") ||
             ((out.command == "view.walk") != (out.id == "maya.pane.view.camera_tools.walk_tool")) ||
             (out.command == "view.walk" && children->elements().size() != 1) ||
             ((out.command == "view.fly" || out.command == "view.walk") &&
@@ -677,6 +692,8 @@ struct Parser {
         return false;
       if (out.kind != MenuKind::Menu &&
           (next.id != out.id + ".options" ||
+           (out.command == "view.camera_pan_zoom" &&
+            (next.kind != MenuKind::Command || next.command != "view.camera_pan_zoom_values")) ||
            ((create_action || drag_action || out.command == "view.look_through_selected" || out.command == "view.walk") &&
             next.kind != MenuKind::Disabled) ||
            (next.kind != MenuKind::Command && next.kind != MenuKind::Disabled) ||

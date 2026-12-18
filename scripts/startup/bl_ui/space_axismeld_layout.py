@@ -344,6 +344,15 @@ class AXISMELD_MT_ui_elements(Menu):
     bl_label = 'UI Elements'
 
     def draw(self, context):
+        from axismeld.window_elements import compact_choice
+        if is_maya(context) and not context.screen.show_fullscreen:
+            action, source = compact_choice(context)
+            label = {'HIDE': ('Compact Interface', '精简界面'),
+                     'RESTORE': ('Exit Compact Interface', '退出精简界面'),
+                     'SHOW': ('Show All UI Elements', '显示全部界面元素')}[action]
+            op = self.layout.operator('axismeld.ui_elements', text=_t(context, *label), translate=False)
+            op.action, op.compact_source = action, source
+            self.layout.separator()
         if _top_menu_set(context) != 'BLENDER':
             _bar_switch(self.layout, context, 'MAIN_MENU', _t(context, 'Main Menubar', '主菜单栏'))
         for key, en, zh in (('STATUS', 'Status Line', '状态行'), ('SHELF', 'Shelf', '工具架'),

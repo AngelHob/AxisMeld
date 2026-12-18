@@ -4,6 +4,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 from mathutils import Matrix, Vector
 from . import surface_tangent
+from . import deformer_members, soft_mod
 from . import shape_swap, surface_boundary, surface_copy, surface_rails, surface_seams
 from . import curve_align, curve_fillet, curve_intersections, curve_smoothing, point_on_curve, project_curve, surface_bevel, surface_loft, surface_planar
 
@@ -682,6 +683,8 @@ COMMAND_POLLS.update(surface_loft.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_planar.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_bevel.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_tangent.COMMAND_POLLS)
+COMMAND_POLLS.update(soft_mod.COMMAND_POLLS)
+COMMAND_POLLS.update(deformer_members.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_align.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_fillet.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_intersections.COMMAND_POLLS)
@@ -706,4 +709,4 @@ classes = (*shape_swap.classes, *surface_copy.classes, *surface_tangent.classes,
            *surface_seams.classes, *surface_rails.classes, *surface_boundary.classes, *surface_loft.classes, *surface_planar.classes,
            AXISMELD_OT_convert_curve_triples, AXISMELD_OT_fit_bspline, AXISMELD_OT_rebuild_curve,
            AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
-           AXISMELD_OT_m3_shape_targets, AXISMELD_OT_m3_hook, AXISMELD_OT_m3_deform_manage)
+           *deformer_members.classes, *soft_mod.classes, AXISMELD_OT_m3_shape_targets, AXISMELD_OT_m3_hook, AXISMELD_OT_m3_deform_manage)

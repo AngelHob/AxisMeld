@@ -22,6 +22,7 @@
 #include "DNA_view3d_types.h"
 
 #include "BLI_array.hh"
+#include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector.hh"
 #include "BLI_vector.hh"
 #include "BLI_listbase.hh"
@@ -331,7 +332,118 @@ static Nurb *extend(const Nurb &src, bool v, bool start, bool end, float distanc
   return out;
 }
 
-static wmOperatorStatus execute(bContext *C, wmOperator *op)
+static bool isoparm_poll(bContext *C)
+{
+  const View3D *view = CTX_wm_view3d(C);
+  return view && !((view->object_type_exclude_viewport | view->object_type_exclude_select) &
+                   (1 << OB_CURVES_LEGACY)) &&
+         surface_copy_poll(C);
+}
+
+static bool standard_axis(const Axis &axis)
+{
+  /* Match the knot vector rebuilt by BKE_nurb_knot_calc_u for an open endpoint spline. */
+  for (const int i : axis.knots.index_range()) {
+    if (axis.knots[i] != float(std::clamp(i - axis.degree, 0, axis.count - axis.degree))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static Nurb *isoparm(const Nurb &src, const bool fixed_v, const float t)
+{
+  const Axis fixed(src, fixed_v), along(src, !fixed_v);
+  float basis[6];
+  const bool endpoint = t == 0.0f || t == 1.0f;
+  const int first = endpoint ? (t == 0.0f ? 0 : fixed.count - 1) : fixed.basis(t, basis);
+  Nurb *out = MEM_new<Nurb>(__func__);
+  out->type = CU_NURBS;
+  out->pntsu = along.count;
+  out->pntsv = 1;
+  out->orderu = along.degree + 1;
+  out->orderv = 1;
+  out->flagu = CU_NURB_ENDPOINT;
+  out->resolu = 12;
+  out->bp = MEM_new_array_zeroed<BPoint>(along.count, __func__);
+  BKE_nurb_knot_calc_u(out);
+  bool has_length = false;
+  for (int i = 0; i < along.count; i++) {
+    BPoint &dst = out->bp[i];
+    dst.radius = 1.0f;
+    auto control = [&](int j) -> const BPoint & {
+      return src.bp[fixed_v ? j * src.pntsu + i : i * src.pntsu + j];
+    };
+    if (endpoint) {
+      copy_v4_v4(dst.vec, control(first).vec);
+    }
+    else {
+      /* Contract one axis in homogeneous coordinates, preserving the rational denominator. */
+      double3 sum(0.0);
+      double total = 0.0;
+      for (int j = 0; j <= fixed.degree; j++) {
+        const BPoint &p = control(first + j);
+        const double weight = double(basis[j]) * p.vec[3];
+        sum += double3(float3(p.vec)) * weight;
+        total += weight;
+      }
+      if (!(total > 0.0) || !std::isfinite(total)) {
+        BKE_nurb_free(out);
+        return nullptr;
+      }
+      const float3 position = float3(sum / total);
+      copy_v3_v3(dst.vec, position);
+      dst.vec[3] = float(total);
+    }
+    if (!is_finite_v4(dst.vec) || !(dst.vec[3] > 0.0f)) {
+      BKE_nurb_free(out);
+      return nullptr;
+    }
+    has_length |= !equals_v3v3(dst.vec, out->bp[0].vec);
+  }
+  if (!has_length || !out->knotsu || !BKE_nurb_check_valid_u(out)) {
+    BKE_nurb_free(out);
+    return nullptr;
+  }
+  return out;
+}
+
+static wmOperatorStatus extract_curves(bContext *C, wmOperator *op, Object *ob, const Nurb &src)
+{
+  const bool all = RNA_boolean_get(op->ptr, "boundaries");
+  const bool v = RNA_boolean_get(op->ptr, "fixed_v");
+  const float t = RNA_float_get(op->ptr, "parameter");
+  if (!(src.flagu & CU_NURB_ENDPOINT) || !(src.flagv & CU_NURB_ENDPOINT) ||
+      !standard_axis(Axis(src, false)) || !standard_axis(Axis(src, true)) ||
+      !(t >= 0.0f && t <= 1.0f))
+  {
+    BKE_report(op->reports, RPT_WARNING, "Expected a uniform endpoint-clamped NURBS patch");
+    return OPERATOR_CANCELLED;
+  }
+  ListBaseT<Nurb> curves = {nullptr, nullptr};
+  for (int n = 0; n < (all ? 4 : 1); n++) {
+    Nurb *spline = isoparm(src, all ? n >= 2 : v, all ? float(n % 2) : t);
+    if (!spline) {
+      BKE_nurbList_free(&curves);
+      BKE_report(op->reports, RPT_WARNING, "A requested surface curve is degenerate");
+      return OPERATOR_CANCELLED;
+    }
+    BLI_addtail(&curves, spline);
+  }
+  Object *result = ed::object::add_type(
+      C, OB_CURVES_LEGACY, all ? "Surface Boundaries" : "Isoparm", ob->loc, nullptr, false, 0);
+  result->rotmode = ob->rotmode;
+  BKE_object_tfm_copy(result, ob);
+  Curve *data = id_cast<Curve *>(result->data);
+  data->flag |= CU_3D;
+  data->nurb = curves;
+  DEG_id_tag_update(&data->id, ID_RECALC_GEOMETRY);
+  DEG_id_tag_update(&result->id, ID_RECALC_TRANSFORM | ID_RECALC_GEOMETRY);
+  WM_event_add_notifier(C, NC_GEOM | ND_DATA, data);
+  return OPERATOR_FINISHED;
+}
+
+static wmOperatorStatus execute_copy(bContext *C, wmOperator *op, const bool extract)
 {
   Object *ob = CTX_data_active_object(C);
   const Curve *cu = id_cast<Curve *>(ob->data);
@@ -354,6 +466,14 @@ static wmOperatorStatus execute(bContext *C, wmOperator *op)
   if (src.pntsu > 64 || src.pntsv > 64 || !valid(src)) {
     BKE_report(op->reports, RPT_WARNING, "Expected one open NURBS patch up to 64 by 64 points");
     return OPERATOR_CANCELLED;
+  }
+  if (extract) {
+    const float determinant = determinant_m4(matrix);
+    if (!std::isfinite(determinant) || determinant == 0.0f) {
+      BKE_report(op->reports, RPT_WARNING, "Expected a non-singular surface transform");
+      return OPERATOR_CANCELLED;
+    }
+    return extract_curves(C, op, ob, src);
   }
   const bool extending = RNA_boolean_get(op->ptr, "extend");
   const bool v = RNA_boolean_get(op->ptr, "along_v");
@@ -409,7 +529,29 @@ static wmOperatorStatus execute(bContext *C, wmOperator *op)
   return OPERATOR_FINISHED;
 }
 
+static wmOperatorStatus execute(bContext *C, wmOperator *op)
+{
+  return execute_copy(C, op, false);
+}
+
+static wmOperatorStatus extract_exec(bContext *C, wmOperator *op)
+{
+  return execute_copy(C, op, true);
+}
+
 }  // namespace surface_copy
+
+void CURVE_OT_axismeld_duplicate_isoparm(wmOperatorType *ot)
+{
+  ot->name = "Duplicate Surface Curves";
+  ot->idname = "CURVE_OT_axismeld_duplicate_isoparm";
+  ot->poll = surface_copy::isoparm_poll;
+  ot->exec = surface_copy::extract_exec;
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
+  RNA_def_boolean(ot->srna, "boundaries", true, "Four Boundaries", "");
+  RNA_def_boolean(ot->srna, "fixed_v", false, "Fixed V", "");
+  RNA_def_float(ot->srna, "parameter", 0.5f, 0.0f, 1.0f, "Normalized Parameter", "", 0.0f, 1.0f);
+}
 
 void CURVE_OT_axismeld_surface_copy(wmOperatorType *ot)
 {
