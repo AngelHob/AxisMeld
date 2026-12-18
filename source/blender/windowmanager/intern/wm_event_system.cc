@@ -5277,6 +5277,16 @@ void wm_event_do_handlers(bContext *C)
 
       wm_region_mouse_co(C, event);
 
+      /* Middle-drag may have started a native modal operation since the press.
+       * Clear the temporary UI bit even if that handler consumes the key release. */
+      if (win.runtime->axismeld_tweak_held &&
+          ((event->type == EVT_ACCENTGRAVEKEY && event->val == KM_RELEASE) ||
+           (event->type == EVT_ESCKEY && event->val == KM_PRESS) || event->type == WINDEACTIVATE))
+      {
+        win.runtime->axismeld_tweak_held = false;
+        WM_event_add_notifier(C, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+      }
+
       /* First we do priority handlers, modal + some limited key-maps. */
       action |= wm_handlers_do(C, event, &win.runtime->modalhandlers);
 

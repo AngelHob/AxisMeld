@@ -42,6 +42,7 @@
 #include "WM_api.hh"
 #include "WM_types.hh"
 
+#include "UI_interface_c.hh"
 #include "UI_interface_layout.hh"
 #include "UI_string_search.hh"
 #include "interface_intern.hh"
@@ -83,6 +84,8 @@ struct MenuSearch_Parent {
 struct MenuSearch_Item {
   StringRef drawstr;
   StringRef drawwstr_full;
+  /* Optional names copied from a fixed AxisMeld menu button. Never used as display text. */
+  StringRef axismeld_search_names;
   int icon = 0;
   float weight = 0.0f;
   int64_t state = 0; /**  Used to store #ButtonFlag values. */
@@ -169,6 +172,11 @@ static bool menu_items_from_ui_create_item_from_button(MenuSearch_Data *data,
     op_data.opptr = but->opptr;
 
     item->weight = but->search_weight;
+    if (but->context) {
+      if (const auto names = button_context_string_get(but, "axismeld_search_names")) {
+        item->axismeld_search_names = scope.allocator().copy_string(*names);
+      }
+    }
 
     but->opptr = nullptr;
   }
@@ -1011,11 +1019,20 @@ static void menu_search_update_fn(const bContext * /*C*/,
 
   for (MenuSearch_Item &item : data->items) {
     search.add(item.drawwstr_full, &item, item.weight);
+    if (str && str[0] && !item.axismeld_search_names.is_empty()) {
+      /* Search the alternate name independently. Keep the native display name, its length
+       * heuristic and recent-search key unchanged. */
+      search.add(item.axismeld_search_names, &item, item.weight);
+    }
   }
 
   const Vector<MenuSearch_Item *> filtered_items = search.query(str);
 
+  Set<MenuSearch_Item *> matched_buttons;
   for (MenuSearch_Item *item : filtered_items) {
+    if (!item->axismeld_search_names.is_empty() && !matched_buttons.add(item)) {
+      continue;
+    }
     if (!search_item_add(items, item->drawwstr_full, item, item->icon, item->state, 0)) {
       break;
     }

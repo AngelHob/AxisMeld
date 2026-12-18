@@ -281,6 +281,9 @@ bool base_deselect_all(
 Base *add_duplicate(
     Main *bmain, Scene *scene, ViewLayer *view_layer, Base *base, eDupli_ID_Flags dupflag);
 
+/** Stage an independent mesh copy for a modal transform. The operator owns its rollback. */
+bool axismeld_shift_duplicate_begin(bContext *C, wmOperator *op);
+
 void parent_set(Object *ob, Object *parent, eObject_Partype type, const char *substr);
 std::string drop_named_material_tooltip(bContext *C, StringRef name, const int mval[2]);
 std::string drop_geometry_nodes_tooltip(bContext *C, PointerRNA *properties, const int mval[2]);

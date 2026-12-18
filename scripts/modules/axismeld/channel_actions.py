@@ -179,7 +179,7 @@ def apply_selected(context, operation, channels, *, preview=None):
     else:
         return Result()
     options = None
-    if operation == 'KEY':
+    if operation in {'KEY', 'KEY_ALL'}:
         options = AutoKeying.keying_options(context)
     elif operation in {'PASTE', 'RESET', 'OFFSET'}:
         try:
@@ -196,6 +196,12 @@ def apply(objects, operation, channels, *, frame=0, options=None, preview=None):
     Paste and offset channels map (property, component) to scalar values. For an
     offset preview, collect editable starting values without assigning or keying.
     """
+    all_transforms = operation == 'KEY_ALL'
+    if all_transforms:
+        # Only key the requested frame. Cycle-aware insertion may also replace the
+        # opposite endpoint of a perfect cycle. Keep the caller's options intact.
+        options = (options or set()) - {'INSERTKEY_CYCLE_AWARE'}
+        operation = 'KEY'
     if operation not in {'KEY', 'RESET', 'PASTE', 'LOCK', 'UNLOCK', 'OFFSET'}:
         raise ValueError(operation)
     if preview is not None and operation != 'OFFSET':
@@ -205,6 +211,9 @@ def apply(objects, operation, channels, *, frame=0, options=None, preview=None):
     pose_curves = {}
     constraint_slots = {}
     for obj in objects:
+        if all_transforms:
+            # Each target owns its rotation representation and component count.
+            channels = rows(obj)
         owner = _owner(obj)
         pose = hasattr(obj, 'bone')
         data = owner.animation_data
@@ -213,7 +222,7 @@ def apply(objects, operation, channels, *, frame=0, options=None, preview=None):
                 (data and (data.use_tweak_mode or data.nla_tracks)))):
             result.skipped += len(channels)
             continue
-        available = rows(obj)
+        available = channels if all_transforms else rows(obj)
         keying = not locking and (operation == 'KEY' or options is not None)
         if keying and _shared_nla_slot(data):
             result.shared_nla += len(channels)

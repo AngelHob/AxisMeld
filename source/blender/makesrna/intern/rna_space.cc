@@ -1380,6 +1380,42 @@ static void rna_SpaceView3D_axismeld_preselection_closest_set(PointerRNA *ptr, b
       static_cast<View3D *>(ptr->data)->runtime.flag, !value, V3D_RUNTIME_AXIS_PRESELECT_DIRECT);
 }
 
+static bool rna_SpaceView3D_axismeld_preselection_backfaces_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.flag & V3D_RUNTIME_AXIS_PRESELECT_FRONT_ONLY) == 0;
+}
+
+static void rna_SpaceView3D_axismeld_preselection_backfaces_set(PointerRNA *ptr, bool value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, !value, V3D_RUNTIME_AXIS_PRESELECT_FRONT_ONLY);
+}
+
+static bool rna_SpaceView3D_axismeld_prevent_negative_scale_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.flag & V3D_RUNTIME_AXIS_PREVENT_NEGATIVE_SCALE) != 0;
+}
+
+static void rna_SpaceView3D_axismeld_prevent_negative_scale_set(PointerRNA *ptr, bool value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, value, V3D_RUNTIME_AXIS_PREVENT_NEGATIVE_SCALE);
+}
+
+static bool rna_SpaceView3D_axismeld_free_rotate_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.flag & V3D_RUNTIME_AXIS_DISABLE_FREE_ROTATE) == 0;
+}
+
+static void rna_SpaceView3D_axismeld_free_rotate_set(PointerRNA *ptr, bool value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, !value, V3D_RUNTIME_AXIS_DISABLE_FREE_ROTATE);
+}
+
 static int rna_SpaceView3D_axismeld_isolate_session_get(PointerRNA *ptr)
 {
   return ED_axismeld_isolate_session_get(static_cast<View3D *>(ptr->data));
@@ -6156,6 +6192,41 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop, "Highlight Nearest Component", "Use the viewport pick radius");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_preselection_backfaces", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_preselection_backfaces_get",
+                                 "rna_SpaceView3D_axismeld_preselection_backfaces_set");
+  RNA_def_property_boolean_default(prop, true);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Highlight Backfaces",
+                           "Allow back-facing components in the hover preview without changing selection");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_prevent_negative_scale", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_prevent_negative_scale_get",
+                                 "rna_SpaceView3D_axismeld_prevent_negative_scale_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Prevent Flip While Scaling",
+                           "Keep drag ratios non-negative while allowing typed negative values");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_free_rotate", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_free_rotate_get",
+                                 "rna_SpaceView3D_axismeld_free_rotate_set");
+  RNA_def_property_boolean_default(prop, true);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Free Rotate",
+                           "Drag inside the rotation gizmo between the rings to use trackball rotation");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_isolate_session", PROP_INT, PROP_NONE);

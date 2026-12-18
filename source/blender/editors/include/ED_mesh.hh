@@ -436,6 +436,13 @@ eEditMesh_PreSelPreviewAction EDBM_preselect_action_get(EditMesh_PreSelElem *pse
  * Extrudes individual edges.
  */
 bool EDBM_extrude_edges_indiv(BMesh *bm, wmOperator *op, char hflag, bool use_normal_flip);
+
+struct EDBMShiftExtrude;
+/** Unsupported selections pass through. Once topology changes, the WM callback owns recovery. */
+wmOperatorStatus EDBM_axismeld_shift_extrude_begin(bContext *C,
+                                                  wmOperator *op,
+                                                  EDBMShiftExtrude **r_drag);
+bool EDBM_axismeld_shift_extrude_valid(bContext *C, const EDBMShiftExtrude &drag, bool allow_inset);
 bool EDBM_smooth_vert(BMesh *bm, wmOperator *op);
 
 /* `mesh_ops.cc` */

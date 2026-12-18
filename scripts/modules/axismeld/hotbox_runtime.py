@@ -800,7 +800,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
             slots = context.scene.transform_orientation_slots
             effective = slots[slot] if slots[slot].use else slots[0]
             node['indicator'] = 'checkbox'
-            node['checked'] = effective.type == orientation
+            node['checked'] = (effective.type == orientation and
+                               getattr(effective, 'custom_orientation', None) is None)
         elif identifier in _MARQUEE_IDS:
             active_tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
             node['indicator'] = 'checkbox'

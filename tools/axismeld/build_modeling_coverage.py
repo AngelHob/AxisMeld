@@ -150,6 +150,8 @@ REVIEWED = {
     'ToggleFastInteraction': 'display.fast_interaction',
     'CreateCreaseSet': 'mesh.create_crease_set',
     'RebuildCurve': 'curve.rebuild',
+    'ProjectCurveOnMesh': 'curve.project_mesh',
+    'PointOnCurve': 'deform.point_on_curve',
     'CreateNURBSCone': 'surface.create_cone',
     'CreateNURBSCube': 'surface.create_cube',
     'CreateNURBSSquare': 'curve.create_nurbs_square',

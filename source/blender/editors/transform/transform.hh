@@ -24,6 +24,7 @@
 #include "transform_axismeld_snap.hh"
 
 namespace blender {
+struct EDBMShiftExtrude;
 
 struct Depsgraph;
 
@@ -1005,6 +1006,8 @@ struct TransInfo {
 
   /* Needed for sculpt transform. */
   const char *undo_name;
+  /** Borrowed until WM completes this gesture, after transform data is released. */
+  EDBMShiftExtrude *axismeld_shift_extrude = nullptr;
 };
 
 /** \} */

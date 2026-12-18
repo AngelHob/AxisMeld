@@ -5040,8 +5040,12 @@ static Base *object_add_duplicate_internal(Main *bmain,
   return base_new;
 }
 
-Base *add_duplicate(
-    Main *bmain, Scene *scene, ViewLayer *view_layer, Base *base, const eDupli_ID_Flags dupflag)
+static Base *add_duplicate_tracked(Main *bmain,
+                                   Scene *scene,
+                                   ViewLayer *view_layer,
+                                   Base *base,
+                                   const eDupli_ID_Flags dupflag,
+                                   Object **r_new)
 {
   Base *basen;
   Object *ob;
@@ -5053,7 +5057,7 @@ Base *add_duplicate(
                                         dupflag,
                                         LIB_ID_DUPLICATE_IS_SUBPROCESS |
                                             LIB_ID_DUPLICATE_IS_ROOT_ID,
-                                        nullptr);
+                                        r_new);
   if (basen == nullptr) {
     return nullptr;
   }
@@ -5076,6 +5080,12 @@ Base *add_duplicate(
   BKE_main_id_newptr_and_tag_clear(bmain);
 
   return basen;
+}
+
+Base *add_duplicate(
+    Main *bmain, Scene *scene, ViewLayer *view_layer, Base *base, const eDupli_ID_Flags dupflag)
+{
+  return add_duplicate_tracked(bmain, scene, view_layer, base, dupflag, nullptr);
 }
 
 /* A translate step consumes the visible duplicates. Only a committed macro can
@@ -5394,6 +5404,122 @@ static wmOperatorStatus duplicate_exec_impl(bContext *C, wmOperator *op, const b
   WM_event_add_notifier(C, NC_SCENE | ND_LAYER_CONTENT, scene);
 
   return OPERATOR_FINISHED;
+}
+
+struct ShiftDuplicate {
+  uint scene;
+  std::string layer;
+  uint source;
+  uint object = 0;
+  uint mesh = 0;
+};
+
+static void shift_duplicate_notify(bContext *C, Scene *scene)
+{
+  DEG_relations_tag_update(CTX_data_main(C));
+  DEG_id_tag_update(&scene->id, ID_RECALC_SYNC_TO_EVAL | ID_RECALC_SELECT | ID_RECALC_BASE_FLAGS);
+  WM_event_add_notifier(C, NC_SCENE | ND_OB_SELECT, scene);
+  WM_event_add_notifier(C, NC_SCENE | ND_LAYER_CONTENT, scene);
+}
+
+static void shift_duplicate_complete(bContext *C, void *userdata, const bool finished)
+{
+  const ShiftDuplicate &drag = *static_cast<ShiftDuplicate *>(userdata);
+  if (finished || !C || !drag.object || drag.object == drag.source) {
+    return;
+  }
+  Main *bmain = CTX_data_main(C);
+  if (!bmain) {
+    return;
+  }
+  Scene *scene = id_cast<Scene *>(BKE_libblock_find_session_uid(bmain, ID_SCE, drag.scene));
+  Object *copy = id_cast<Object *>(BKE_libblock_find_session_uid(bmain, ID_OB, drag.object));
+  /* Do not delete an object that has been adopted by another user during the modal. */
+  if (!scene || (copy && (copy->id.lib || copy->id.us > 1 || copy->mode != OB_MODE_OBJECT))) {
+    return;
+  }
+  ViewLayer *layer = BKE_view_layer_find(scene, drag.layer.c_str());
+  if (layer) {
+    BKE_view_layer_synced_ensure(*bmain, scene, layer);
+    Object *source = id_cast<Object *>(BKE_libblock_find_session_uid(bmain, ID_OB, drag.source));
+    if (Base *base = source ? BKE_view_layer_base_find(layer, source) : nullptr) {
+      Base *active = BKE_view_layer_active_base_get(layer);
+      base_select(base, BA_SELECT);
+      if (!active || active->object == copy) {
+        layer->basact = base;
+        base_active_refresh(bmain, scene, layer);
+      }
+    }
+  }
+  if (copy) {
+    BKE_id_delete(bmain, &copy->id);
+  }
+  /* Resolve again after deletion. Never use the current data pointer as ownership proof. */
+  if (drag.mesh) {
+    ID *mesh = BKE_libblock_find_session_uid(bmain, ID_ME, drag.mesh);
+    if (mesh && !mesh->lib && mesh->us == 0) {
+      BKE_id_delete(bmain, mesh);
+    }
+  }
+  shift_duplicate_notify(C, scene);
+}
+
+bool axismeld_shift_duplicate_begin(bContext *C, wmOperator *op)
+{
+  /* Same single-user, unanimated, dependency-free target as Maya pivot editing. */
+  const uint uid = ED_view3d_axismeld_pivot_target(C);
+  if (!uid) {
+    return false;
+  }
+  Scene *scene = CTX_data_scene(C);
+  Main *bmain = CTX_data_main(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  Base *base = BKE_view_layer_active_base_get(layer);
+  View3D *view = CTX_wm_view3d(C);
+  if (!base || base->object->id.session_uid != uid || scene->id.lib ||
+      ID_IS_OVERRIDE_LIBRARY(scene) || view->localvd || ED_screen_animation_playing(CTX_wm_manager(C)) ||
+      (base->object->protectflag & OB_LOCK_SCALE) ||
+      (scene->toolsettings->transform_flag & SCE_XFORM_DATA_ORIGIN))
+  {
+    return false;
+  }
+#ifdef WITH_PYTHON
+  if (axismeld_duplicate_has_data(*base->object)) {
+    return false;
+  }
+#endif
+  Object *source = base->object;
+  auto *drag = MEM_new<ShiftDuplicate>(__func__, ShiftDuplicate{scene->id.session_uid, layer->name, uid});
+  if (!WM_operator_completion_callback_set(op, shift_duplicate_complete, drag, [](void *data) {
+        MEM_delete(static_cast<ShiftDuplicate *>(data));
+      }))
+  {
+    MEM_delete(drag);
+    return false;
+  }
+  BKE_main_id_newptr_and_tag_clear(bmain);
+  Object *copy = nullptr;
+  Base *target = add_duplicate_tracked(bmain, scene, layer, base, USER_DUP_MESH, &copy);
+  if (!copy || copy == source) {
+    BKE_main_id_newptr_and_tag_clear(bmain);
+    return false;
+  }
+  drag->object = copy->id.session_uid;
+  if (copy->data && copy->data != source->data && copy->type == OB_MESH) {
+    drag->mesh = copy->data->session_uid;
+  }
+  base = BKE_view_layer_base_find(layer, source);
+  if (!base || !target || !drag->mesh || copy->data->us != 1 || !BASE_SELECTABLE(view, target)) {
+    BKE_main_id_newptr_and_tag_clear(bmain);
+    return false;
+  }
+  base_select(base, BA_DESELECT);
+  base_select(target, BA_SELECT);
+  base_activate(C, target);
+  shift_duplicate_notify(C, scene);
+  /* Evaluation can run handlers. Do not start a transform on a changed selection. */
+  CTX_data_ensure_evaluated_depsgraph(C);
+  return ED_view3d_axismeld_pivot_target(C) == drag->object;
 }
 
 static wmOperatorStatus duplicate_exec(bContext *C, wmOperator *op)

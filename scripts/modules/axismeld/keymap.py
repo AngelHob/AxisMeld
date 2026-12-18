@@ -227,6 +227,8 @@ def generate_keymaps(base, bindings):
         # Native operators poll the Maya preset, modeling context and highlighted/armed
         # transform gizmo. Other gizmos and unconstrained drags fall through unchanged.
         if name == 'Generic Gizmo Maybe Drag':
+            content['items'].insert(0, ('axismeld.shift_drag',
+                                       {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG', 'shift': True}, None))
             content['items'].insert(0, ('axismeld.axis_select',
                                        {'type': 'LEFTMOUSE', 'value': 'CLICK'}, None))
         legacy_map = modeling_keymap(name, args)
@@ -292,6 +294,17 @@ def generate_keymaps(base, bindings):
             gesture = {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG'}
             if not any(overlaps(event, gesture) for _, event, _ in content['items']):
                 content['items'].append(('axismeld.channel_scrub', gesture, None))
+        if name == 'Object Non-modal' and not args.get('modal'):
+            # Keep Transfer Mode intact over another object. Only extend its default key.
+            grave = {'type': 'ACCENT_GRAVE', 'value': 'PRESS'}
+            for index, (operator, event, data) in enumerate(content['items']):
+                if operator == 'object.transfer_mode' and event == grave and data is None:
+                    content['items'][index:index] = [
+                        ('axismeld.tweak_hold', dict(grave), None),
+                        ('axismeld.tweak_move', {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG',
+                                                  'key_modifier': 'ACCENT_GRAVE'}, None),
+                    ]
+                    break
         if name in {'3D View Tool: Move', '3D View Tool: Rotate', '3D View Tool: Scale'}:
             content['items'][0:0] = [
                 ('axismeld.axis_drag', {'type': 'MIDDLEMOUSE', 'value': 'PRESS'}, None),

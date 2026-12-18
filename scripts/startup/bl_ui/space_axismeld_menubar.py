@@ -935,6 +935,24 @@ def _quick_entry(layout, context, node):
         row.menu(_MENU_NAMES[_QUICK_SELECT], **caption)
 
 
+def _search_names(row, node, caption, *, options=False):
+    """Only label fixed catalog buttons. This text is never a command argument."""
+    identity = (node.get('options') or {}).get('maya_command') if options else node.get('maya_command')
+    names = []
+    if identity and identity.isascii() and identity.isidentifier():
+        names.append(identity)
+    if caption and caption.isascii():
+        if options:
+            names.append(caption + ' Options')
+        elif iface(caption, _caption_context(node)) != caption:
+            names.append(caption)
+        joined = ''.join(char for char in caption if char.isalnum())
+        if joined and joined != caption:
+            names.append(joined + ('Options' if options else ''))
+    if names:
+        row.context_string_set('axismeld_search_names', ' '.join(dict.fromkeys(names))[:256])
+
+
 def _draw_item(layout, context, node):
     if node.get('id') == 'maya.common.edit.recent_commands_list' and enabled(context):
         layout.menu(AXISMELD_MT_recent_commands.bl_idname, text=node['label'],
@@ -967,6 +985,7 @@ def _draw_item(layout, context, node):
                       else 'axismeld.skin_prune_weights')
         body = row.row(align=True)
         body.operator_context = 'EXEC_REGION_WIN'
+        _search_names(body, node, node['label'])
         op = body.operator(identifier, text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
         op.show_options = False
         # Explicit defaults prevent a previous F9/Options run changing body semantics.
@@ -977,6 +996,7 @@ def _draw_item(layout, context, node):
         cell = row.row(align=True)
         cell.alignment = 'RIGHT'
         cell.operator_context = 'INVOKE_REGION_WIN'
+        _search_names(cell, node, node['label'], options=True)
         options = cell.operator(identifier, text='', icon='PREFERENCES')
         options.show_options = True
         if node['skin_operation'] == 'NORMALIZE':
@@ -1024,6 +1044,7 @@ def _draw_item(layout, context, node):
             menu = _COMPONENT_MENU_HOSTS.get(node['id'], menu)
         row.menu(menu, text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
     elif kind == 'native':
+        _search_names(row, node, node['label'])
         menubar_native.draw_native(row, context, node['native_key'], text=node['label'], icon=_icon(node),
                                    text_ctxt=_caption_context(node))
     else:
@@ -1045,6 +1066,8 @@ def _draw_item(layout, context, node):
         body.enabled = available
         _shortcut_context(body, menubar_runtime.shortcut_source(context, kind, key, token))
         caption = viewport_hud.COMMANDS[key][1] if key in viewport_hud.COMMANDS else node['label']
+        if kind in {'command', 'action'} and key:
+            _search_names(body, node, caption)
         op = body.operator(AXISMELD_OT_menubar_execute.bl_idname, text=caption,
                            text_ctxt=_caption_context(node), icon=_icon(node))
         op.kind, op.key, op.token, op.reason = kind, key, token, reason or node.get('reason', '')
@@ -1059,6 +1082,7 @@ def _draw_item(layout, context, node):
         if option.get('kind') == 'command' and option.get('command') in OPTION_COMMANDS:
             token = menubar_runtime.source_token(context)
             cell.enabled, reason = menubar_runtime.available(context, 'command', option['command'], token)
+            _search_names(cell, node, node['label'], options=True)
             op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, text='', icon='PREFERENCES')
             op.kind, op.key, op.token = 'command', option['command'], token
             op.reason = reason or option['reason']

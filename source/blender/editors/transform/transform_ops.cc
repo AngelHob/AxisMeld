@@ -15,6 +15,8 @@
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
 #include "DNA_userdef_types.h"
+#include "DNA_windowmanager_types.h"
+#include "DNA_workspace_types.h"
 
 #include "BLI_listbase.hh"
 #include "BLI_math_matrix_c.hh"
@@ -30,6 +32,7 @@
 #include "BKE_report.hh"
 #include "BKE_scene.hh"
 #include "BKE_screen.hh"
+#include "BKE_wm_runtime.hh"
 
 #include "DEG_depsgraph.hh"
 
@@ -43,10 +46,12 @@
 #include "WM_tool_handoff.hh"
 #include "WM_types.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
 #include "UI_interface_layout.hh"
 #include "UI_resources.hh"
 
+#include "ED_object.hh"
 #include "ED_screen.hh"
 /** For #USE_LOOPSLIDE_HACK only. */
 #include "ED_mesh.hh"
@@ -311,7 +316,7 @@ static wmOperatorStatus axismeld_create_orientation_exec(bContext *C, wmOperator
   if (!scene || scene->id.lib || !ID_IS_EDITABLE(scene) || ID_IS_OVERRIDE_LIBRARY(scene) ||
       !CTX_wm_view3d(C) || !CTX_wm_region_view3d(C) || !CTX_data_active_object(C) ||
       !ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH) ||
-      !(U.uiflag & USER_GLOBALUNDO) || !U.undosteps || WM_operator_is_repeat(C, op) ||
+      !(U.uiflag & USER_GLOBALUNDO) || !U.undosteps || (op->flag & (OP_IS_REPEAT | OP_IS_REPEAT_LAST)) ||
       !ELEM(slot_index, SCE_ORIENT_TRANSLATE, SCE_ORIENT_ROTATE, SCE_ORIENT_SCALE))
   {
     return OPERATOR_CANCELLED;
@@ -553,6 +558,19 @@ static wmOperatorStatus transform_modal(bContext *C, wmOperator *op, const wmEve
 
   transformApply(C, t);
 
+  if (t->axismeld_shift_extrude && t->state == TRANS_CONFIRM &&
+      !EDBM_axismeld_shift_extrude_valid(C, *t->axismeld_shift_extrude, t->mode == TFM_RESIZE))
+  {
+    const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
+    BKE_report(op->reports,
+               RPT_WARNING,
+               t->mode == TFM_ROTATION ?
+                   (zh ? "旋转未使顶面完整离开原平面或侧面退化，已取消挤出" :
+                         "Extrusion cancelled: rotate the entire cap off the plane without collapsing sides") :
+                   (zh ? "顶面重叠、跨越原平面或侧面退化，已取消挤出" :
+                         "Extrusion cancelled: overlapping cap, crossing or degenerate sides"));
+    t->state = TRANS_CANCEL;
+  }
   exit_code |= transformEnd(C, t);
 
   if ((exit_code & OPERATOR_RUNNING_MODAL) == 0) {
@@ -560,7 +578,7 @@ static wmOperatorStatus transform_modal(bContext *C, wmOperator *op, const wmEve
     exit_code &= ~OPERATOR_PASS_THROUGH; /* Preventively remove pass-through. */
   }
   else {
-    if (mode_prev != t->mode) {
+    if (mode_prev != t->mode && !STREQ(op->type->idname, "AXISMELD_OT_shift_drag")) {
       /* WARNING: this is not normal to switch operator types
        * normally it would not be supported but transform happens
        * to share callbacks between different operators. */
@@ -1594,6 +1612,99 @@ static void TRANSFORM_OT_transform(wmOperatorType *ot)
                           P_ALIGN_SNAP | P_GPENCIL_EDIT | P_CENTER | P_POST_TRANSFORM | P_OPTIONS);
 }
 
+static bool axismeld_shift_drag_poll(bContext *C)
+{
+  const wmWindowManager *wm = CTX_wm_manager(C);
+  if (!wm || G.moving || !CTX_wm_window(C) || !screen_maya_layout(CTX_wm_window(C))) {
+    return false;
+  }
+  const auto mode = CTX_data_mode_enum(C);
+  return ((mode == CTX_MODE_OBJECT && wm->runtime->axismeld_shift_duplicate) ||
+          (mode == CTX_MODE_EDIT_MESH && wm->runtime->axismeld_shift_extrude)) &&
+         axismeld_gizmo_highlight_axis(C) != -1;
+}
+
+static wmOperatorStatus axismeld_shift_drag_invoke(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  if (!event || event->type != LEFTMOUSE || event->val != KM_PRESS_DRAG ||
+      event->prev_press_type != LEFTMOUSE || event->prev_press_modifier != KM_SHIFT ||
+      event->modifier != KM_SHIFT || event->prev_press_keymodifier ||
+      (op->flag & (OP_IS_REPEAT | OP_IS_REPEAT_LAST)))
+  {
+    return OPERATOR_PASS_THROUGH;
+  }
+  const int axis = axismeld_gizmo_highlight_axis(C);
+  if (axis < 0 || axis > 2) {
+    return OPERATOR_PASS_THROUGH;
+  }
+  const bToolRef *tool = CTX_wm_area(C)->runtime.tool;
+  if (!tool || !STR_ELEM(tool->idname, "builtin.move", "builtin.rotate", "builtin.scale")) {
+    return OPERATOR_PASS_THROUGH;
+  }
+  const int slot = STREQ(tool->idname, "builtin.move") ? SCE_ORIENT_TRANSLATE :
+                   STREQ(tool->idname, "builtin.rotate") ? SCE_ORIENT_ROTATE : SCE_ORIENT_SCALE;
+  const int mode = slot == SCE_ORIENT_TRANSLATE ? TFM_TRANSLATION :
+                   slot == SCE_ORIENT_ROTATE ? TFM_ROTATION : TFM_RESIZE;
+  /* Never update the gizmo's shared properties or inherit a previous modal's values. */
+  WM_operator_properties_clear(op->ptr);
+  RNA_enum_set(op->ptr, "mode", mode);
+  Scene *scene = CTX_data_scene(C);
+  const TransformOrientationSlot *orientation = BKE_scene_orientation_slot_get(scene, slot);
+  RNA_enum_set(op->ptr, "orient_type", BKE_scene_orientation_slot_get_index(orientation));
+  bool constraint[3] = {};
+  constraint[axis] = true;
+  RNA_boolean_set_array(op->ptr, "constraint_axis", constraint);
+  RNA_boolean_set(op->ptr, "release_confirm", true);
+  RNA_boolean_set(op->ptr, "use_proportional_edit", false);
+  EDBMShiftExtrude *extrude = nullptr;
+  if (CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH) {
+    const wmOperatorStatus status = EDBM_axismeld_shift_extrude_begin(C, op, &extrude);
+    if (status != OPERATOR_FINISHED) {
+      return status;
+    }
+    RNA_boolean_set(op->ptr, "use_automerge_and_split", false);
+    RNA_boolean_set(op->ptr, "mirror", false);
+  }
+  else if (!object::axismeld_shift_duplicate_begin(C, op)) {
+    BKE_report(op->reports,
+               RPT_WARNING,
+               BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh") ?
+                   "Shift 拖动复制需要单个可编辑静态网格，请关闭自动关键帧或使用 Ctrl+D" :
+                   "Shift Duplicate needs one editable static mesh with Auto Key off");
+    return OPERATOR_CANCELLED;
+  }
+  const wmOperatorStatus result = transform_invoke(C, op, event);
+  if (result & OPERATOR_RUNNING_MODAL) {
+    TransInfo *t = static_cast<TransInfo *>(op->customdata);
+    t->options |= CTX_NO_PET;
+    t->axismeld_shift_extrude = extrude;
+  }
+  return result;
+}
+
+static wmOperatorStatus axismeld_shift_drag_modal(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  if (event->type == WINDEACTIVATE) {
+    transform_cancel(C, op);
+    return OPERATOR_CANCELLED;
+  }
+  return transform_modal(C, op, event);
+}
+
+static void AXISMELD_OT_shift_drag(wmOperatorType *ot)
+{
+  /* Reuse the generic transform's RNA and cancel callback, but never repeat this gesture. */
+  TRANSFORM_OT_transform(ot);
+  ot->name = "Shift Duplicate or Extrude";
+  ot->idname = "AXISMELD_OT_shift_drag";
+  ot->description = "Duplicate a static mesh or extrude a selected face along the highlighted axis";
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO | OPTYPE_BLOCKING;
+  ot->exec = nullptr;
+  ot->invoke = axismeld_shift_drag_invoke;
+  ot->modal = axismeld_shift_drag_modal;
+  ot->poll = axismeld_shift_drag_poll;
+}
+
 static wmOperatorStatus transform_from_gizmo_invoke(bContext *C,
                                                     wmOperator * /*op*/,
                                                     const wmEvent *event)
@@ -1665,6 +1776,7 @@ void transform_operatortypes()
   WM_operatortype_append(TRANSFORM_OT_delete_orientation);
 
   WM_operatortype_append(TRANSFORM_OT_from_gizmo);
+  WM_operatortype_append(AXISMELD_OT_shift_drag);
   axismeld_transform_operatortypes();
 }
 
@@ -1678,6 +1790,7 @@ void keymap_transform(wmKeyConfig *keyconf)
     WM_modalkeymap_assign(modalmap, tmode->idname);
   }
   WM_modalkeymap_assign(modalmap, "TRANSFORM_OT_transform");
+  WM_modalkeymap_assign(modalmap, "AXISMELD_OT_shift_drag");
 }
 
 }  // namespace ed::transform

@@ -10,7 +10,7 @@ from . import primitive_workflow, soft_selection
 from .context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from .object_modeling_hotbox import OBJECT_ROOT, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS, object_modeling_targets
 from .commands import COMMANDS, MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, PRESET_NAME
-from .tool_hotbox import (TOOL_ROOTS, ORIENTATIONS, SELECTION_TOOLS, CURRENT_TOOL_HOTBOX,
+from .tool_hotbox import (TOOL_ROOTS, ORIENTATIONS, AXIS_ORIENTATIONS, SELECTION_TOOLS, CURRENT_TOOL_HOTBOX,
                           TOOL_SETTINGS, TOOL_SETTINGS_ITEMS, TRANSFORM_OPTIONS, current_tool_root)
 from .history_hotbox import HISTORY_ROOT, HISTORY_TRIGGER
 from . import modeling_adapter
@@ -93,6 +93,22 @@ def available(context, command, *, source_id=None):
                     command in {'selection.select_all', 'selection.clear', TOOL_SETTINGS})
     if not modeling_context(context) and not (bone_command and bone_tool_context(context)):
         return False, 'Requires a 3D View window in Object or mesh Edit Mode'
+    if command in AXIS_ORIENTATIONS:
+        scene = getattr(context, 'scene', None)
+        if (context.mode not in {'OBJECT', 'EDIT_MESH'} or not getattr(scene, 'is_editable', False)
+                or scene.library or scene.override_library):
+            return False, 'Use Object or Mesh Edit Mode in a local editable scene'
+        obj = getattr(context, 'active_object', None)
+        if (not obj or not obj.select_get(view_layer=context.view_layer) or
+                not obj.visible_get(view_layer=context.view_layer, viewport=context.space_data)):
+            return False, 'Select a visible active object'
+        if obj.parent and obj.parent_type != 'OBJECT':
+            return False, 'Requires ordinary object parenting or no parent'
+        # Native Gimbal silently falls back to Parent for quaternion rotations.
+        if (AXIS_ORIENTATIONS[command][1] == 'GIMBAL' and
+                obj.rotation_mode not in {'XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX'}):
+            return False, 'Requires an active object with Euler rotation'
+        return True, ''
     if command in FILE_SELECTORS:
         operation = getattr(bpy.ops.wm, FILE_SELECTORS[command])
         return (True, '') if operation.poll() else (False, 'Native file selector is unavailable')

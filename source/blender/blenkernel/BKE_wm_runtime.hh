@@ -46,6 +46,12 @@ using wmNotifierQueueSet = Set<const wmNotifier *,
                                wmNotifierEqForQueue>;
 
 struct WindowManagerRuntime {
+  /** Session-only opt-in shared by the Maya move, rotate and scale tools. */
+  bool axismeld_shift_duplicate = false;
+  bool axismeld_shift_extrude = false;
+  /** A session preference, independent of the per-window momentary request. */
+  bool axismeld_tweak = false;
+
   /** Separate active from drawable. */
   wmWindow *windrawable = nullptr;
   /**
@@ -150,6 +156,9 @@ enum class wmIMEOwnerType : int8_t {
 };
 
 struct WindowRuntime {
+  /** Temporary request from the AxisMeld backtick binding. Clear even during modal transforms. */
+  bool axismeld_tweak_held = false;
+
   /** Only until this window's queued file-load workspace switch has been applied. */
   Vector<std::pair<eReportType, std::string>, 0> pending_file_reports;
 

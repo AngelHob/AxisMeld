@@ -314,6 +314,7 @@ class AXISMELD_OT_copy_channels(Operator):
 
 _CHANNEL_ACTIONS = {
     'KEY': ('Key Selected', '为所选通道设置关键帧', 'KEY_HLT'),
+    'KEY_ALL': ('Key All Transform Channels', '为全部变换通道设帧', 'KEY_HLT'),
     'PASTE': ('Paste Selected Attribute Values', '粘贴所选属性值', 'PASTEDOWN'),
     'RESET': ('Reset Selected to Default', '重置所选通道为默认值', 'LOOP_BACK'),
     'LOCK': ('Lock Selected', '锁定所选通道', 'LOCKED'),
@@ -333,6 +334,11 @@ def _channel_targets(context):
     return sha256(repr(targets).encode('utf-8')).hexdigest()
 
 
+def _all_key_targets(context, targets):
+    scene = context.scene
+    return f'{targets}:{scene.frame_current}:{scene.frame_subframe}'
+
+
 class AXISMELD_OT_channel_action(Operator):
     bl_idname = 'axismeld.channel_action'
     bl_label = 'Edit Channels'
@@ -345,6 +351,12 @@ class AXISMELD_OT_channel_action(Operator):
     @classmethod
     def description(cls, context, properties):
         from .space_axismeld_layout import _t
+        if properties.operation == 'KEY_ALL':
+            if context.mode == 'POSE':
+                return _t(context, 'Key location, rotation and scale of selected bones in the active armature. Skip protected channels',
+                          '为活动骨架中所选骨骼的位置、旋转和缩放设帧，跳过受保护通道')
+            return _t(context, 'Key location, rotation and scale of selected objects. Skip protected channels',
+                      '为所选物体的位置、旋转和缩放设帧，跳过受保护通道')
         if context.mode == 'POSE':
             return _t(context, 'Apply to selected bones of the active armature', '应用到活动骨架中选中的骨骼')
         if properties.operation == 'PASTE':
@@ -356,13 +368,18 @@ class AXISMELD_OT_channel_action(Operator):
         from .space_axismeld_layout import _t
         if not self.token or self.token != _channel_token(context) or self.operation not in _CHANNEL_ACTIONS:
             return {'CANCELLED'}
-        # Legacy direct calls have no menu snapshot and operate on the current selection.
-        if self.targets and self.targets != _channel_targets(context):
-            return {'CANCELLED'}
-        channels = (_channel_clipboard if self.operation == 'PASTE' else
-                    channel_actions.fields(_target(context), self.mask))
-        if not channels:
-            return {'CANCELLED'}
+        if self.operation == 'KEY_ALL':
+            if self.targets != _all_key_targets(context, _channel_targets(context)):
+                return {'CANCELLED'}
+            channels = ()  # Resolved per target, independently of the selected rows.
+        else:
+            # Legacy direct calls have no menu snapshot and operate on the current selection.
+            if self.targets and self.targets != _channel_targets(context):
+                return {'CANCELLED'}
+            channels = (_channel_clipboard if self.operation == 'PASTE' else
+                        channel_actions.fields(_target(context), self.mask))
+            if not channels:
+                return {'CANCELLED'}
         result = channel_actions.apply_selected(context, self.operation, channels)
         return _channel_result(self, context, self.operation, result)
 
@@ -396,7 +413,7 @@ def _channel_result(operator, context, operation, result):
                                     'NLA 混合设帧需要同时选择四个可编辑的四元数分量'))
     if result.failed_keys:
         count = result.failed_keys
-        if operation == 'KEY':
+        if operation in {'KEY', 'KEY_ALL'}:
             message = _t(context, f'No key inserted for {count} channels', f'{count} 个通道未插入关键帧')
         else:
             message = _t(context, f'Values changed without automatic keys on {count} channels',
@@ -539,18 +556,19 @@ def _channel_menu(layout, context, clicked=None):
     if clicked is not None and not selected & (1 << clicked):
         mask = 1 << clicked
     layout.operator_context = 'INVOKE_REGION_WIN'
-    for action in ('KEY', 'COPY', 'PASTE', 'RESET', 'LOCK', 'UNLOCK'):
+    for action in ('KEY', 'KEY_ALL', 'COPY', 'PASTE', 'RESET', 'LOCK', 'UNLOCK'):
         if action in {'COPY', 'LOCK'}:
             layout.separator()
         row = layout.row()
-        row.enabled = bool(_channel_clipboard if action == 'PASTE' else mask)
+        row.enabled = action == 'KEY_ALL' or bool(_channel_clipboard if action == 'PASTE' else mask)
         if action == 'COPY':
             op = row.operator('axismeld.copy_channels', icon='COPYDOWN', translate=False,
                               text=_t(context, 'Copy Selected Attribute Values', '复制所选属性值'))
         else:
             en, zh, icon = _CHANNEL_ACTIONS[action]
             op = row.operator('axismeld.channel_action', text=_t(context, en, zh), icon=icon, translate=False)
-            op.operation, op.targets = action, targets
+            op.operation = action
+            op.targets = _all_key_targets(context, targets) if action == 'KEY_ALL' else targets
         op.token, op.mask = token, mask
     target = _target(context)
     if target.rotation_mode in {'QUATERNION', 'AXIS_ANGLE'}:
@@ -652,6 +670,35 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
             layout.prop(target, 'hide_viewport', text='Visibility', invert_checkbox=True)
             if 'SHAPE' in _attribute_pages(context):
                 _channel_shape(layout, context, target)
+            _channel_inputs(layout, context, target)
+
+
+def _channel_inputs(layout, context, obj):
+    """Read the object's own stack. No modifier activation or mutable controls."""
+    from itertools import islice
+    from .properties_data_modifier import ModifierAddMenu
+    from .space_axismeld_layout import _t
+
+    # Peek only one item past the expanded rows. Avoid counting or indexing a linked list.
+    stack = iter(obj.modifiers)
+    size = 24
+    for start, first in enumerate(stack):
+        offset = start * size
+        header, body = layout.panel(f'AXISMELD_PT_channel_inputs_{offset}', default_closed=True)
+        title = (_t(context, 'Inputs · Modifiers', '输入 · 修改器') if not offset else
+                 _t(context, f'Modifiers from {offset + 1}', f'修改器（从第 {offset + 1} 项起）'))
+        header.label(text=title, translate=False, icon='MODIFIER')
+        if body is None:
+            break
+        col = body.column(align=True)
+        for modifier in (first, *islice(stack, size - 1)):
+            row = col.row(align=True)
+            name = row.row(align=True)
+            name.active = modifier.show_viewport
+            icon = ModifierAddMenu.MODIFIER_TYPES_TO_ICONS.get(modifier.type, 'MODIFIER')
+            name.label(text=modifier.name, translate=False, icon=icon)
+            row.label(text='', icon='RESTRICT_VIEW_OFF' if modifier.show_viewport else 'RESTRICT_VIEW_ON')
+            row.label(text='', icon='RESTRICT_RENDER_OFF' if modifier.show_render else 'RESTRICT_RENDER_ON')
 
 
 def _layer_token(layer):

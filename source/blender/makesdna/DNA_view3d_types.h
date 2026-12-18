@@ -82,6 +82,12 @@ enum eView3D_Runtime_Flag : int {
   V3D_RUNTIME_AXIS_PRESELECT_DIRECT = (1 << 6),
   /** Display actual mesh proportional influence during a transform. */
   V3D_RUNTIME_AXIS_SOFT_COLORS = (1 << 7),
+  /** Zero preserves both sides of the native hover hit. */
+  V3D_RUNTIME_AXIS_PRESELECT_FRONT_ONLY = (1 << 8),
+  /** Keep interactive mouse scale ratios non-negative in this viewport. */
+  V3D_RUNTIME_AXIS_PREVENT_NEGATIVE_SCALE = (1 << 9),
+  /** Zero keeps the built-in rotation gizmo's trackball enabled. */
+  V3D_RUNTIME_AXIS_DISABLE_FREE_ROTATE = (1 << 10),
 };
 ENUM_OPERATORS(eView3D_Runtime_Flag)
 

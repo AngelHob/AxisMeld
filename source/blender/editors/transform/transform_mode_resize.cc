@@ -7,12 +7,18 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
+#include "DNA_screen_types.h"
+#include "DNA_space_types.h"
+#include "DNA_userdef_types.h"
+#include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
 
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_string.hh"
 #include "BLI_task.hh"
 
 #include "BKE_context.hh"
@@ -26,6 +32,7 @@
 
 #include "RNA_access.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
 
 #include "transform.hh"
@@ -258,6 +265,42 @@ static void resize_transform_matrix_fn(TransInfo *t, float mat_xform[4][4])
   mul_m4_m4m4(mat_xform, mat4, mat_xform);
 }
 
+/* Restrict only mouse input. Explicit values, numeric editing, snapping, the scale
+ * matrix and replay of the final values all retain their normal paths. */
+static bool resize_prevent_drag_flip(const TransInfo *t, const wmOperator *op)
+{
+  const bContext *C = t->context;
+  if (!C || !op || op->opm || (op->flag & (OP_IS_REPEAT | OP_IS_REPEAT_LAST)) ||
+      t->mouse.post || !t->settings ||
+      t->spacetype != SPACE_VIEW3D || !(t->flag & T_MODAL) ||
+      (t->flag & (T_INPUT_IS_VALUES_FINAL | T_ORIGIN)) || (t->options & CTX_AUTOCONFIRM) ||
+      !STREQ(op->idname, "TRANSFORM_OT_resize") || RNA_struct_property_is_set(op->ptr, "value"))
+  {
+    return false;
+  }
+  const View3D *view = CTX_wm_view3d(C);
+  if (!view || view != t->view || !(view->runtime.flag & V3D_RUNTIME_AXIS_PREVENT_NEGATIVE_SCALE) ||
+      !t->region || t->region->regiontype != RGN_TYPE_WINDOW || !CTX_wm_region_view3d(C) ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !CTX_wm_window(C) ||
+      !screen_maya_layout(CTX_wm_window(C)))
+  {
+    return false;
+  }
+  if (t->data_type == &TransConvertType_Object) {
+    return CTX_data_mode_enum(C) == CTX_MODE_OBJECT &&
+           !(t->settings->transform_flag & (SCE_XFORM_DATA_ORIGIN | SCE_XFORM_AXIS_ALIGN));
+  }
+  return t->data_type == &TransConvertType_Mesh && CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH;
+}
+
+static void resize_mouse_magnitude(TransInfo *t, float values[3])
+{
+  /* Switching transform modes can reuse the same MouseInput. */
+  if (t->mode == TFM_RESIZE) {
+    values[0] = std::abs(values[0]);
+  }
+}
+
 static void initResize(TransInfo *t, wmOperator *op)
 {
   float mouse_dir_constraint[3];
@@ -311,6 +354,10 @@ static void initResize(TransInfo *t, wmOperator *op)
     setCustomPoints(t, &t->mouse, mval_end, mval_start);
 
     initMouseInputMode(t, &t->mouse, only_location ? INPUT_ERROR_DASH : INPUT_CUSTOM_RATIO);
+  }
+
+  if (!only_location && resize_prevent_drag_flip(t, op)) {
+    setInputPostFct(&t->mouse, resize_mouse_magnitude);
   }
 
   t->num.val_flag[0] |= NUM_NULL_ONE;

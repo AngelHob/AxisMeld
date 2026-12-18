@@ -4,12 +4,18 @@
 
 TOGGLE = 'selection.preselection'
 CLOSEST = 'selection.preselection_closest'
+BACKFACES = 'selection.preselection_backfaces'
 COMMANDS = {
     TOGGLE: ('Preselection Highlight', 'Preview a mesh vertex, edge or face under the pointer in Solid view.'),
     CLOSEST: ('Highlight Nearest Component', 'Use the viewport pick radius instead of requiring a direct hit.'),
+    BACKFACES: ('Highlight Backfaces', 'Allow back-facing components in the hover preview without changing selection.'),
 }
-ROWS = {'options': TOGGLE, 'closest': CLOSEST}
-_FIELDS = {TOGGLE: 'axismeld_preselection', CLOSEST: 'axismeld_preselection_closest'}
+ROWS = {'options': TOGGLE, 'closest': CLOSEST, 'backfaces': BACKFACES}
+_FIELDS = {
+    TOGGLE: 'axismeld_preselection',
+    CLOSEST: 'axismeld_preselection_closest',
+    BACKFACES: 'axismeld_preselection_backfaces',
+}
 
 
 def available(context, command):

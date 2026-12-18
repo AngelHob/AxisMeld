@@ -834,9 +834,11 @@ static bool tool_command_rearms(const std::string_view command)
   constexpr std::string_view commands[] = {
 #include "view3d_axismeld_tool_commands.inc"
       "orientation.move.world", "orientation.move.object", "orientation.move.normal",
+      "orientation.move.parent", "orientation.move.gimbal",
       "orientation.move.view", "orientation.rotate.world", "orientation.rotate.object",
       "orientation.rotate.normal", "orientation.rotate.view", "orientation.rotate.gimbal",
       "orientation.scale.world", "orientation.scale.object", "orientation.scale.normal",
+      "orientation.scale.parent", "orientation.scale.gimbal",
       "orientation.scale.view", "selection.marquee", "selection.lasso", "selection.paint",
       "pivot.median", "pivot.individual", "pivot.cursor", "pivot.bounds", "pivot.active",
       "selection.clear", "selection.select_all", "snap.enabled"};

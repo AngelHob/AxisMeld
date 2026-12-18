@@ -44,6 +44,8 @@ _RESOLVERS = {
     'common.create': _primitive_option,
     'common.modify': transform_option,
     'common.edit': _duplicate_option,
+    'modeling.deform': curve_option,
+    'modeling.edit_mesh': curve_option,
     'modeling.curves': curve_option,
     'modeling.surfaces': curve_option,
     'modeling.mesh_display': normal_option,

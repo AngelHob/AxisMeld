@@ -48,6 +48,18 @@ for _surface in (False, True):
 
 # The earlier Smooth beside Straighten is a distinct command from SmoothCurve above.
 CURVE_OPTIONS = {}
+CURVE_OPTIONS['curve.project_mesh.options'] = (
+    'curve.project_mesh', 'maya.modeling.edit_mesh.project_curve_on_mesh', 'ProjectCurveOnMesh')
+for _options in (False, True):
+    _specs.append(op('curve.project_mesh' + ('.options' if _options else ''),
+                     'Curve Shrinkwrap Projection' + (' Options' if _options else ''),
+                     'Edit Mesh', 'axismeld.project_curve', section=('Curve',), requires='two_objects',
+                     invoke=True, replayable=False,
+                     maya=('ProjectCurveOnMesh' + ('Options' if _options else ''),),
+                     difference='Project a new curve copy along one local axis with Shrinkwrap. '
+                                'Only evaluated samples are projected. Missed samples stay in place.',
+                     source='scripts/modules/axismeld/project_curve.py; source/blender/modifiers/intern/MOD_shrinkwrap.cc'))
+
 for _id, _label, _action, _maya, _difference in (
         ('curve.bend', 'Bend', 'BEND', 'BendCurves',
          'Bend one open 3D Poly or NURBS control span through the last point. Preserve segment lengths.'),
@@ -238,6 +250,18 @@ _specs.append(op('deform.shape_key_join', 'Selected Targets to Shape Keys', 'Def
                  maya=('CreateBlendShape', 'AddBlendShape', 'Morph'),
                  difference='Active mesh receives relative keys from equal indexed topology; first target influence is 1. Source targets remain. World-space target coordinates are converted to source local space.',
                  source='source/blender/editors/object/object_shapekey.cc'))
+CURVE_OPTIONS['deform.point_on_curve.options'] = (
+    'deform.point_on_curve', 'maya.modeling.deform.point_on_curve', 'PointOnCurve')
+for _options in (False, True):
+    _specs.append(op('deform.point_on_curve' + ('.options' if _options else ''),
+                     'Curve Endpoint Hook' + (' Options' if _options else ''),
+                     'Deform', 'axismeld.point_on_curve', section=('Membership and Hooks',),
+                     requires='object', invoke=True, replayable=False,
+                     maya=('PointOnCurve' + ('Options' if _options else ''),),
+                     difference='Control one endpoint of a clamped NURBS copy with an Empty. '
+                                'Interior parameter constraints are unavailable.',
+                     source='scripts/modules/axismeld/point_on_curve.py; source/blender/modifiers/intern/MOD_hook.cc'))
+
 _specs.append(op('deform.hook_selected', 'Hook Selected Points / New Controller', 'Deform',
                  'axismeld.m3_hook', modes=('EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE'),
                  section=('Membership and Hooks',), maya=('CreateCluster',),

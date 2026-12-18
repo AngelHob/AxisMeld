@@ -6,18 +6,29 @@
  * \ingroup edmesh
  */
 
+#include <algorithm>
+#include <cmath>
+
+#include "MEM_guardedalloc.h"
 #include "DNA_mesh_types.h"
 #include "DNA_modifier_types.h"
 #include "DNA_object_types.h"
+#include "DNA_scene_types.h"
+#include "DNA_userdef_types.h"
+#include "DNA_view3d_types.h"
 
 #include "BLI_listbase.hh"
+#include "BLI_math_geom_c.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_string.hh"
 
 #include "BKE_context.hh"
 #include "BKE_editmesh.hh"
+#include "BKE_global.hh"
 #include "BKE_layer.hh"
+#include "BKE_lib_id.hh"
 #include "BKE_object_types.hh"
 #include "BKE_report.hh"
 
@@ -27,6 +38,7 @@
 #include "WM_api.hh"
 #include "WM_types.hh"
 
+#include "ED_axismeld_isolate.hh"
 #include "ED_mesh.hh"
 #include "ED_screen.hh"
 #include "ED_transform.hh"
@@ -450,6 +462,265 @@ static wmOperatorStatus edbm_extrude_region_exec(bContext *C, wmOperator *op)
     EDBM_update(id_cast<Mesh *>(obedit->data), &params);
   }
   return OPERATOR_FINISHED;
+}
+
+/* One bounded face extrusion. WM owns the backup until after transformEnd. */
+struct EDBMShiftExtrude {
+  uint object_uid, mesh_uid;
+  BMEditMesh *edit;
+  BMesh *bm;
+  BMBackup backup;
+  BMFace *original;
+  float tolerance;
+  bool removed_base;
+};
+
+static void shift_extrude_update(Mesh *mesh)
+{
+  EDBMUpdate_Params params{};
+  params.calc_looptris = true;
+  params.calc_normals = true;
+  params.is_destructive = true;
+  EDBM_update(mesh, &params);
+}
+
+static void shift_extrude_complete(bContext *C, void *userdata, const bool finished)
+{
+  auto &drag = *static_cast<EDBMShiftExtrude *>(userdata);
+  Main *main = C ? CTX_data_main(C) : nullptr;
+  if (finished || !main) {
+    return;
+  }
+  Object *ob = id_cast<Object *>(BKE_libblock_find_session_uid(main, ID_OB, drag.object_uid));
+  if (!ob || ob->type != OB_MESH || !ob->data || ob->data->session_uid != drag.mesh_uid ||
+      BKE_editmesh_from_object(ob) != drag.edit || BKE_editmesh_bmesh_get(ob) != drag.bm)
+  {
+    return;
+  }
+  /* As in BM_mesh_clear, the Python BMesh wrapper still owns this same BMesh address. */
+  void *handle = drag.bm->py_handle;
+  EDBM_redo_state_restore_and_free(&drag.backup, drag.edit, drag.bm, false);
+  drag.bm->py_handle = handle;
+  shift_extrude_update(id_cast<Mesh *>(ob->data));
+  WM_event_add_notifier(C, NC_GEOM | ND_SELECT, ob->data);
+}
+
+static void shift_extrude_free(void *userdata)
+{
+  auto *drag = static_cast<EDBMShiftExtrude *>(userdata);
+  EDBM_redo_state_free(&drag->backup);
+  MEM_delete(drag);
+}
+
+static BMFace *shift_extrude_face(BMesh *bm)
+{
+  if (bm->totfacesel != 1 || bm->totvertsel != bm->totedgesel || !ELEM(bm->totvertsel, 3, 4)) {
+    return nullptr;
+  }
+  BMIter iter;
+  BMFace *face;
+  BM_ITER_MESH (face, &iter, bm, BM_FACES_OF_MESH) {
+    if (BM_elem_flag_test(face, BM_ELEM_SELECT)) {
+      return face->len == bm->totvertsel && !BM_elem_flag_test(face, BM_ELEM_HIDDEN) ? face :
+                                                                                      nullptr;
+    }
+  }
+  return nullptr;
+}
+
+/* Reject a collapsed corner even if the other half of a quad still has area. */
+static bool shift_extrude_polygon(const BMFace *face, const float eps, float normal[3])
+{
+  if (!BM_face_calc_normal(face, normal) || !is_finite_v3(normal)) {
+    return false;
+  }
+  const BMLoop *l = BM_FACE_FIRST_LOOP(face);
+  for (int i = 0; i < face->len; i++, l = l->next) {
+    float corner[3];
+    const float area = normal_tri_v3(corner, l->prev->v->co, l->v->co, l->next->v->co);
+    const float edge = len_v3v3(l->v->co, l->next->v->co);
+    if (!std::isfinite(area) || area <= eps * edge || dot_v3v3(corner, normal) <= 0.0f ||
+        edge <= eps)
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool shift_extrude_layers(const CustomData &data, const CustomData &backup)
+{
+  /* A Python element wrapper is transient and invalidated by native topology operations. */
+  int j = 0;
+  for (int i = 0; i < data.totlayer; i++) {
+    const CustomDataLayer &layer = data.layers[i];
+    if (layer.type == CD_BM_ELEM_PYPTR) {
+      continue;
+    }
+    while (j < backup.totlayer && backup.layers[j].type == CD_BM_ELEM_PYPTR) {
+      j++;
+    }
+    if (j == backup.totlayer || layer.type != backup.layers[j].type ||
+        layer.flag != backup.layers[j].flag || layer.uid != backup.layers[j].uid ||
+        layer.active != backup.layers[j].active || layer.active_rnd != backup.layers[j].active_rnd ||
+        !STREQ(layer.name, backup.layers[j].name))
+    {
+      return false;
+    }
+    j++;
+  }
+  return true;
+}
+
+wmOperatorStatus EDBM_axismeld_shift_extrude_begin(bContext *C,
+                                                  wmOperator *op,
+                                                  EDBMShiftExtrude **r_drag)
+{
+  Object *ob = CTX_data_edit_object(C);
+  Scene *scene = CTX_data_scene(C);
+  const View3D *view = CTX_wm_view3d(C);
+  if (!ob || ob->type != OB_MESH || !ob->data || !scene || !view || view->localvd ||
+      ed::mesh::isolate::active_session(view) || !U.undosteps ||
+      ED_screen_animation_playing(CTX_wm_manager(C)) || !ID_IS_EDITABLE(scene) ||
+      !ID_IS_EDITABLE(ob) || !ID_IS_EDITABLE(ob->data) || ID_IS_OVERRIDE_LIBRARY(ob) ||
+      ID_IS_OVERRIDE_LIBRARY(ob->data) || !ob->modifiers.is_empty() || ob->data->us != 1 ||
+      (scene->toolsettings->automerge & AUTO_MERGE) ||
+      BKE_view_layer_array_from_objects_in_edit_mode(
+          *CTX_data_main(C), scene, CTX_data_view_layer(C), nullptr).size() != 1)
+  {
+    return OPERATOR_PASS_THROUGH;
+  }
+  Mesh *mesh = id_cast<Mesh *>(ob->data);
+  BMEditMesh *em = BKE_editmesh_from_object(ob);
+  if (!em || em->selectmode != SCE_SELECT_FACE || mesh->symmetry || mesh->key ||
+      ID_IS_OVERRIDE_LIBRARY(scene))
+  {
+    return OPERATOR_PASS_THROUGH;
+  }
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(ob);
+  BMFace *face = shift_extrude_face(bm);
+  if (!face) {
+    return OPERATOR_PASS_THROUGH;
+  }
+  float span = 0.0f;
+  BMLoop *l = BM_FACE_FIRST_LOOP(face);
+  for (int i = 0; i < face->len; i++, l = l->next) {
+    if (!BM_elem_flag_test(l->v, BM_ELEM_SELECT) || !BM_elem_flag_test(l->e, BM_ELEM_SELECT) ||
+        BM_elem_flag_test(l->v, BM_ELEM_HIDDEN) || BM_elem_flag_test(l->e, BM_ELEM_HIDDEN) ||
+        !BM_vert_is_manifold(l->v) ||
+        (!BM_edge_is_boundary(l->e) && !BM_edge_is_contiguous(l->e)) ||
+        BM_elem_flag_test(l->radial_next->f, BM_ELEM_HIDDEN))
+    {
+      return OPERATOR_PASS_THROUGH;
+    }
+    span = std::max(span, len_v3v3(l->v->co, l->next->v->co));
+  }
+  const float eps = span * 1e-6f;
+  float normal[3];
+  if (!shift_extrude_polygon(face, eps, normal)) {
+    return OPERATOR_PASS_THROUGH;
+  }
+  const float *origin = l->v->co;
+  for (int i = 0; i < face->len; i++, l = l->next) {
+    float delta[3];
+    sub_v3_v3v3(delta, l->v->co, origin);
+    if (std::abs(dot_v3v3(delta, normal)) > eps) {
+      return OPERATOR_PASS_THROUGH;
+    }
+  }
+  auto *drag = MEM_new<EDBMShiftExtrude>(__func__);
+  drag->object_uid = ob->id.session_uid;
+  drag->mesh_uid = mesh->id.session_uid;
+  drag->edit = em;
+  drag->bm = bm;
+  drag->tolerance = eps;
+  drag->backup = EDBM_redo_state_store(bm);
+  BMesh *saved = drag->backup.bmcopy;
+  drag->original = shift_extrude_face(saved);
+  if (!drag->original || saved->totface != bm->totface || saved->totloop != bm->totloop ||
+      saved->totvert != bm->totvert || saved->totedge != bm->totedge ||
+      !shift_extrude_layers(bm->vdata, saved->vdata) ||
+      !shift_extrude_layers(bm->edata, saved->edata) ||
+      !shift_extrude_layers(bm->pdata, saved->pdata) ||
+      !shift_extrude_layers(bm->ldata, saved->ldata) ||
+      !WM_operator_completion_callback_set(op, shift_extrude_complete, drag, shift_extrude_free))
+  {
+    shift_extrude_free(drag);
+    return OPERATOR_PASS_THROUGH;
+  }
+  const int n = drag->original->len;
+  if (!edbm_extrude_ex(ob, BM_FACE, BM_ELEM_SELECT, false, false, false, true)) {
+    return OPERATOR_CANCELLED;
+  }
+  shift_extrude_update(mesh);
+  BMFace *cap = shift_extrude_face(bm);
+  drag->removed_base = bm->totface == saved->totface + n;
+  if (!cap || cap->len != n || bm->totvert != saved->totvert + n ||
+      bm->totedge != saved->totedge + 2 * n ||
+      (!drag->removed_base && bm->totface != saved->totface + n + 1))
+  {
+    return OPERATOR_CANCELLED;
+  }
+  bm->act_face = cap;
+  *r_drag = drag;
+  return OPERATOR_FINISHED;
+}
+
+bool EDBM_axismeld_shift_extrude_valid(bContext *C, const EDBMShiftExtrude &drag, bool allow_inset)
+{
+  Object *ob = CTX_data_edit_object(C);
+  if (!ob || ob->id.session_uid != drag.object_uid || ob->type != OB_MESH || !ob->data ||
+      ob->data->session_uid != drag.mesh_uid || BKE_editmesh_from_object(ob) != drag.edit ||
+      BKE_editmesh_bmesh_get(ob) != drag.bm)
+  {
+    return false;
+  }
+  const BMFace *cap = shift_extrude_face(drag.bm);
+  const float eps = drag.tolerance;
+  float normal[3], new_normal[3];
+  if (!cap || cap->len != drag.original->len || !BM_face_calc_normal(drag.original, normal) ||
+      !shift_extrude_polygon(cap, eps, new_normal) || dot_v3v3(normal, new_normal) <= 0.0f)
+  {
+    return false;
+  }
+  const float *origin = BM_FACE_FIRST_LOOP(drag.original)->v->co;
+  bool above = true, below = true, flat = true;
+  const BMLoop *l = BM_FACE_FIRST_LOOP(cap);
+  for (int i = 0; i < cap->len; i++, l = l->next) {
+    float offset[3], side_normal[3];
+    sub_v3_v3v3(offset, l->v->co, origin);
+    const float distance = dot_v3v3(offset, normal);
+    above &= distance > eps;
+    below &= distance < -eps;
+    flat &= std::abs(distance) <= eps;
+    const BMFace *side = l->radial_next->f;
+    if (!BM_edge_is_contiguous(l->e) || side->len != 4 ||
+        !shift_extrude_polygon(side, eps, side_normal))
+    {
+      return false;
+    }
+    allow_inset &= dot_v3v3(side_normal, normal) > 0.0f;
+  }
+  if (above || below) {
+    return true;
+  }
+  if (!flat || !allow_inset || !drag.removed_base) {
+    return false;
+  }
+  /* Strictly inside the convex footprint, with no edge collapsed onto its old position. */
+  const BMLoop *border = BM_FACE_FIRST_LOOP(drag.original);
+  for (int i = 0; i < cap->len; i++, l = l->next) {
+    for (int j = 0; j < cap->len; j++, border = border->next) {
+      float corner[3];
+      const float area = normal_tri_v3(corner, border->v->co, border->next->v->co, l->v->co);
+      if (area <= eps * len_v3v3(border->v->co, border->next->v->co) ||
+          dot_v3v3(corner, normal) <= 0.0f)
+      {
+        return false;
+      }
+    }
+  }
+  return true;
 }
 
 void MESH_OT_extrude_region(wmOperatorType *ot)

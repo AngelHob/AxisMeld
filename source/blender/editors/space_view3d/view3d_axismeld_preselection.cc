@@ -11,12 +11,14 @@
 #include "BKE_global.hh"
 #include "BKE_layer.hh"
 #include "BKE_mesh.hh"
+#include "BKE_mesh_types.hh"
 #include "BKE_mesh_wrapper.hh"
 #include "BKE_object.hh"
 #include "BKE_screen.hh"
 #include "BKE_wm_runtime.hh"
 #include "BLI_listbase.hh"
 #include "BLI_math_matrix_c.hh"
+#include "BLI_math_vector_c.hh"
 #include "BLI_string.hh"
 #include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_query.hh"
@@ -55,6 +57,7 @@ struct Hover {
   float world[4][4], projection[4][4];
   int xy[2], domain, session;
   bool visible = false;
+  bool front_only = false;
 
   ~Hover()
   {
@@ -100,6 +103,72 @@ static bool hover_allowed(const bContext *C, ARegion *region, const int xy[2])
                           "builtin.move",
                           "builtin.rotate",
                           "builtin.scale");
+}
+
+/* The depth picker already chose a candidate. Filter only its outline, never cycle
+ * through other hits. A silhouette edge or vertex may belong to both sides. */
+static bool hover_front_facing(const RegionView3D *rv,
+                               const Object *object,
+                               BMesh *bm,
+                               BMElem *elem,
+                               const Span<float3> positions,
+                               const ed::mesh::isolate::Mask *mask)
+{
+  float linear[3][3], inverse[3][3];
+  copy_m3_m4(linear, object->object_to_world().ptr());
+  if (!invert_m3_m3(inverse, linear)) {
+    return false;
+  }
+  if (!positions.is_empty()) {
+    BM_mesh_elem_index_ensure(bm, BM_VERT);
+  }
+  if (mask) {
+    BM_mesh_elem_index_ensure(bm, BM_FACE);
+  }
+
+  auto front = [&](const BMFace *face) {
+    if (BM_elem_flag_test(face, BM_ELEM_HIDDEN)) {
+      return false;
+    }
+    if (mask) {
+      const int i = BM_elem_index_get(face);
+      if (i < 0 || i >= mask->faces.size() || !mask->faces[i]) {
+        return false;
+      }
+    }
+    float normal[3], center[3], to_eye[3];
+    if (positions.is_empty()) {
+      BM_face_calc_normal(face, normal);
+      BM_face_calc_center_median(face, center);
+    }
+    else {
+      BM_face_calc_normal_vcos(bm, face, normal, positions);
+      BM_face_calc_center_median_vcos(bm, face, center, positions);
+    }
+    /* Use the normal matrix even with negative scale. The draw manager already
+     * reverses the winding convention for mirrored object instances. */
+    mul_transposed_m3_v3(inverse, normal);
+    normalize_v3(normal);
+    mul_m4_v3(object->object_to_world().ptr(), center);
+    ED_view3d_global_to_vector(rv, center, to_eye);
+    return dot_v3v3(normal, to_eye) > 1e-6f;
+  };
+
+  if (elem->head.htype == BM_FACE) {
+    return front(reinterpret_cast<BMFace *>(elem));
+  }
+  const char kind = elem->head.htype == BM_VERT ? BM_FACES_OF_VERT : BM_FACES_OF_EDGE;
+  BMIter iter;
+  BMFace *face;
+  bool has_face = false;
+  BM_ITER_ELEM (face, &iter, elem, kind) {
+    has_face = true;
+    if (front(face)) {
+      return true;
+    }
+  }
+  /* Loose geometry has no facing. Hidden or isolated-out faces still count as faces. */
+  return !has_face;
 }
 
 static bool hover_sample(bContext *C, const int xy[2], Hover &hit)
@@ -171,11 +240,18 @@ static bool hover_sample(bContext *C, const int xy[2], Hover &hit)
   if (!cage || BKE_mesh_wrapper_vert_len(cage) != bm->totvert) {
     return false;
   }
+  const Span<float3> positions = BKE_mesh_wrapper_vert_coords(cage);
+  hit.front_only = (vc.v3d->runtime.flag & V3D_RUNTIME_AXIS_PRESELECT_FRONT_ONLY) != 0;
+  if (hit.front_only &&
+      (!cage->runtime->is_original_bmesh || cage->runtime->wrapper_type != ME_WRAPPER_TYPE_BMESH ||
+       !hover_front_facing(vc.rv3d, object, bm, elem, positions, mask)))
+  {
+    return false;
+  }
   if (!hit.outline) {
     hit.outline = EDBM_preselect_elem_create();
   }
-  EDBM_preselect_elem_update_from_single(
-      hit.outline, bm, elem, BKE_mesh_wrapper_vert_coords(cage));
+  EDBM_preselect_elem_update_from_single(hit.outline, bm, elem, positions);
   copy_m4_m4(hit.world, object->object_to_world().ptr());
   copy_m4_m4(hit.projection, vc.rv3d->persmat);
   hit.xy[0] = xy[0];
@@ -252,6 +328,7 @@ void axismeld_preselection_draw(const bContext *C, ARegion *region)
   const RegionView3D *rv = CTX_wm_region_view3d(C);
   if (!event || !hover_allowed(C, region, event->xy) ||
       event->xy[0] != hit->xy[0] || event->xy[1] != hit->xy[1] ||
+      hit->front_only != ((view->runtime.flag & V3D_RUNTIME_AXIS_PRESELECT_FRONT_ONLY) != 0) ||
       hit->domain != CTX_data_scene(C)->toolsettings->selectmode ||
       hit->session != ed::mesh::isolate::active_session(view) ||
       !equals_m4m4(hit->projection, rv->persmat))

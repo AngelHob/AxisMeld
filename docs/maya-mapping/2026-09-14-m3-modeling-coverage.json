@@ -4,25 +4,25 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 369,
+    "adapted": 371,
     "deferred": 262,
-    "planned": 129,
+    "planned": 127,
     "dynamic_dependency": 3
   },
-  "command_count": 738,
+  "command_count": 742,
   "category_commands": {
     "Select": 102,
     "Modify": 105,
     "Display": 102,
     "Edit": 27,
     "Create": 75,
-    "Edit Mesh": 62,
+    "Edit Mesh": 64,
     "Mesh": 58,
     "Mesh Tools": 37,
     "Mesh Display": 61,
     "Curves": 49,
     "Surfaces": 22,
-    "Deform": 38
+    "Deform": 40
   },
   "native_commands": [
     {
@@ -26251,6 +26251,76 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "curve.project_mesh",
+      "label": "Curve Shrinkwrap Projection",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.project_curve",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Curve"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Project a new curve copy along one local axis with Shrinkwrap. Only evaluated samples are projected. Missed samples stay in place.",
+      "source": "scripts/modules/axismeld/project_curve.py; source/blender/modifiers/intern/MOD_shrinkwrap.cc",
+      "maya": [
+        "ProjectCurveOnMesh"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.project_mesh.options",
+      "label": "Curve Shrinkwrap Projection Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.project_curve",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Curve"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Project a new curve copy along one local axis with Shrinkwrap. Only evaluated samples are projected. Missed samples stay in place.",
+      "source": "scripts/modules/axismeld/project_curve.py; source/blender/modifiers/intern/MOD_shrinkwrap.cc",
+      "maya": [
+        "ProjectCurveOnMeshOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "curve.bend",
       "label": "Bend",
       "category": "Curves",
@@ -29067,6 +29137,76 @@
         "CreateBlendShape",
         "AddBlendShape",
         "Morph"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.point_on_curve",
+      "label": "Curve Endpoint Hook",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.point_on_curve",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Membership and Hooks"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Control one endpoint of a clamped NURBS copy with an Empty. Interior parameter constraints are unavailable.",
+      "source": "scripts/modules/axismeld/point_on_curve.py; source/blender/modifiers/intern/MOD_hook.cc",
+      "maya": [
+        "PointOnCurve"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.point_on_curve.options",
+      "label": "Curve Endpoint Hook Options",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.point_on_curve",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Membership and Hooks"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Control one endpoint of a clamped NURBS copy with an Empty. Interior parameter constraints are unavailable.",
+      "source": "scripts/modules/axismeld/point_on_curve.py; source/blender/modifiers/intern/MOD_hook.cc",
+      "maya": [
+        "PointOnCurveOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -58996,11 +59136,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-EDITMESH.ProjectCurveOnMesh",
-      "reason": "Knife Project is connected as a topology cut and Shrinkwrap as deformation. Neither creates the Maya projected-curve dependency output with its persistent source/target relationship.",
-      "dependency": "M3-P-EDITMESH-01; curve projection output and dependency lifecycle.",
-      "acceptance": "Create/update the projected curve on mesh while preserving source curves and target topology; transform updates, tolerance, cancel and undo tested.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-EDITMESH.ProjectCurveOnMesh",
+        "reason": "Knife Project is connected as a topology cut and Shrinkwrap as deformation. Neither creates the Maya projected-curve dependency output with its persistent source/target relationship.",
+        "dependency": "M3-P-EDITMESH-01; curve projection output and dependency lifecycle.",
+        "acceptance": "Create/update the projected curve on mesh while preserving source curves and target topology; transform updates, tolerance, cancel and undo tested."
+      },
+      "primary_command": "curve.project_mesh",
+      "reason": "Project a new curve copy along one local axis with Shrinkwrap. Only evaluated samples are projected. Missed samples stay in place.",
+      "commands": [
+        "curve.project_mesh"
+      ],
+      "actual_menu_paths": [
+        "Edit Mesh > Project Curve on Mesh"
+      ]
     },
     {
       "menu": "Edit Mesh",
@@ -69105,11 +69255,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-01.PointOnCurve",
-      "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
-      "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
-      "acceptance": "PointOnCurve: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-01.PointOnCurve",
+        "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
+        "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
+        "acceptance": "PointOnCurve: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success."
+      },
+      "primary_command": "deform.point_on_curve",
+      "reason": "Control one endpoint of a clamped NURBS copy with an Empty. Interior parameter constraints are unavailable.",
+      "commands": [
+        "deform.point_on_curve"
+      ],
+      "actual_menu_paths": [
+        "Deform > Point On Curve"
+      ]
     },
     {
       "menu": "Deform",

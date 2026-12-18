@@ -41,6 +41,7 @@
 #include "BKE_pointcache.h"
 #include "BKE_scene.hh"
 #include "BKE_screen.hh"
+#include "BKE_wm_runtime.hh"
 
 #include "WM_api.hh"
 #include "WM_message.hh"
@@ -55,6 +56,7 @@
 #include "ED_particle.hh"
 #include "ED_screen.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_resources.hh"
 
 #include "RNA_access.hh"
@@ -213,11 +215,19 @@ static void axismeld_axis_update(const bContext *C, GizmoGroup *ggd)
                                    object ? object->mode : 0, tool);
 }
 
+static bool axismeld_tweak_active(const bContext *C)
+{
+  const wmWindowManager *wm = CTX_wm_manager(C);
+  const wmWindow *win = CTX_wm_window(C);
+  return wm && win && (wm->runtime->axismeld_tweak || win->runtime->axismeld_tweak_held) &&
+         axismeld_tool(C) != 0;
+}
+
 static wmGizmoGroup *axismeld_group(const bContext *C)
 {
   ARegion *region = CTX_wm_region(C);
   if (!region || region->regiontype != RGN_TYPE_WINDOW || !region->runtime->gizmo_map ||
-      !g_GGT_xform_gizmo)
+      !g_GGT_xform_gizmo || axismeld_tweak_active(C))
   {
     return nullptr;
   }
@@ -2185,6 +2195,19 @@ static void WIDGETGROUP_gizmo_draw_prepare(const bContext *C, wmGizmoGroup *gzgr
     }
     else {
       const short axis_type = gizmo_get_axis_type(axis_idx);
+      if (axis_idx == MAN_AXIS_ROT_T) {
+        const View3D *view = CTX_wm_view3d(C);
+        const bool disable_trackball = view &&
+                                       (view->runtime.flag & V3D_RUNTIME_AXIS_DISABLE_FREE_ROTATE) &&
+                                       axismeld_tool(C) == MAN_AXES_ROTATE && CTX_wm_window(C) &&
+                                       screen_maya_layout(CTX_wm_window(C));
+        /* The previous highlight can outlive the menu until the next mouse move. */
+        WM_gizmo_set_flag(axis, WM_GIZMO_HIDDEN_KEYMAP, disable_trackball);
+        if (disable_trackball) {
+          WM_gizmo_set_flag(axis, WM_GIZMO_HIDDEN, true);
+          continue;
+        }
+      }
       if (gizmo_is_axis_visible(rv3d, ggd->twtype, idot, axis_type, axis_idx)) {
         /* XXX maybe unset _HIDDEN flag on redraw? */
         WM_gizmo_set_flag(axis, WM_GIZMO_HIDDEN, false);
@@ -2432,7 +2455,7 @@ static bool WIDGETGROUP_gizmo_poll_tool(const bContext *C, wmGizmoGroupType *gzg
     return false;
   }
 
-  if (v3d->gizmo_flag & V3D_GIZMO_HIDE_TOOL) {
+  if ((v3d->gizmo_flag & V3D_GIZMO_HIDE_TOOL) || axismeld_tweak_active(C)) {
     return false;
   }
 

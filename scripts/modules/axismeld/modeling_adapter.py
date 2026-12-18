@@ -123,6 +123,10 @@ _SELECTION_HINTS = {
     'surface.primitive_exit': 'Enable Interactive Creation first.',
     'mesh.primitive_exit': 'Enable Interactive Creation first.',
     'curve.fit_bspline': 'Select one static open Poly or uniform linear NURBS curve',
+    'deform.point_on_curve': 'Select one static open 3D NURBS curve with Endpoint U and enable Empty selection',
+    'deform.point_on_curve.options': 'Select one static open 3D NURBS curve with Endpoint U and enable Empty selection',
+    'curve.project_mesh': 'Select one unmodified 3D curve with one spline and one static mesh with faces',
+    'curve.project_mesh.options': 'Select one unmodified 3D curve with one spline and one static mesh with faces',
     'mesh.remesh_surface': 'Use one local mesh with uniform positive scale and no shape keys or modifiers',
     **{'mesh.boolean_' + suffix: 'Use two closed single shells with uniform positive scales'
        for suffix in ('slice', 'hole_punch', 'cut_out')},
@@ -254,7 +258,7 @@ def run(context, command, *, invoke=True):
         return {'CANCELLED'}
     if not invoke and command in {'mesh.create_crease_set', 'mesh.crease_set_weight'}:
         return {'CANCELLED'}
-    if not invoke and (command in DIALOGS or command == 'display.custom_polygon'):
+    if not invoke and (command in DIALOGS or command in {'display.custom_polygon', 'curve.project_mesh'}):
         return {'CANCELLED'}
     if command.startswith('surface.create_'):
         from . import nurbs_primitives
@@ -266,7 +270,7 @@ def run(context, command, *, invoke=True):
             return bpy.ops.view3d.interactive_add('INVOKE_DEFAULT', True, primitive_type=shape,
                                                    wait_for_input=True,
                                                    axismeld_nurbs='REPEAT' if repeat else 'ONCE')
-    if not invoke and command in {'measure.parameter', 'measure.arc_length',
+    if not invoke and command in {'measure.parameter', 'measure.arc_length', 'deform.point_on_curve',
                                   'curve.ep_curve', 'curve.two_point_arc', 'curve.three_point_arc',
                                   'surface.choose_open_close', 'selection.similar', 'mesh.remesh_surface',
                                   'curve.fit_bspline', 'snap.together', 'snap.point_to_point', 'snap.two_points', 'snap.three_points',

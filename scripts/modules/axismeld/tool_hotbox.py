@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Maya 2026 tool menu content; unavailable Maya state is never inferred."""
-from . import custom_axis, preselection, selection_depth, soft_selection, symmetry, tool_snap
+from . import custom_axis, preselection, selection_depth, soft_selection, symmetry, tool_snap, transform_gestures
 
 TOOL_ROOTS = {'tool.select': 'tools.select', 'transform.move': 'tools.move',
               'transform.rotate': 'tools.rotate', 'transform.scale': 'tools.scale'}
@@ -50,6 +50,10 @@ ORIENTATIONS = {f'orientation.{tool}.{name}': (slot, value)
                 for name, value in (('world', 'GLOBAL'), ('object', 'LOCAL'),
                                      ('normal', 'NORMAL'), ('view', 'VIEW'),
                                      *((('gimbal', 'GIMBAL'),) if tool == 'rotate' else ()))}
+AXIS_ORIENTATIONS = {f'orientation.{tool}.{name}': (slot, value)
+                     for tool, slot in (('move', 1), ('scale', 3))
+                     for name, value in (('parent', 'PARENT'), ('gimbal', 'GIMBAL'))}
+ORIENTATIONS.update(AXIS_ORIENTATIONS)
 SELECTION_TOOLS = {'selection.marquee': 'builtin.select_box',
                    'selection.lasso': 'builtin.select_lasso',
                    'selection.paint': 'builtin.select_circle'}
@@ -64,7 +68,7 @@ UNAVAILABLE_INDICATORS = {}
 for _tool in _TOOLS:
     _p = 'tools.' + _tool
     for _suffix in ('symmetry.world',
-                    'select.backfaces', 'select.container',
+                    'select.container',
                     'select.soft.global'):
         UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
     _menu = _p + '_menu'
@@ -75,13 +79,12 @@ for _tool in _TOOLS:
     UNAVAILABLE_INDICATORS[_menu + '.transform_constraints.normals'] = 'checkbox'
     if _tool != 'select':
         for _suffix in (() if _tool == 'rotate' else
-                        ('axis.normal', 'axis.parent', 'axis.rotation', 'axis.live')):
+                        ('axis.normal', 'axis.live')):
             UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
         for _suffix in {'move': ('spacing',), 'rotate': (), 'scale': ('relative',)}[_tool]:
             UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
-        for _suffix in ('extrude', 'duplicate', 'preserve_uv', 'preserve_children', 'tweak',
-                        *({'move': ('update_triad',), 'rotate': ('free_rotate', 'relative'),
-                           'scale': ('negative',)}[_tool])):
+        for _suffix in ('preserve_uv', 'preserve_children',
+                        *({'move': ('update_triad',), 'rotate': ('relative',), 'scale': ()}[_tool])):
             UNAVAILABLE_INDICATORS[_menu + '.' + _suffix] = 'checkbox'
 
 # M1 tool plan, section 4. Paths are relative to each tool ring or companion.
@@ -96,13 +99,8 @@ _DISABLED_REASONS = {
     'select.soft.global': 'Global influence outside the edited meshes is unavailable.',
     'selection_constraints': 'M1-P08: Maya selection constraints are unavailable here',
     'transform_constraints': 'M1-P08: Maya transform constraints are unavailable here',
-    'extrude': 'M1-P08: Shift-drag extrusion is unavailable here',
-    'duplicate': 'M1-P08: Shift-drag duplication is unavailable here',
     'preserve_children': 'M1-P08: Preserving child positions is unavailable in this menu',
-    'tweak': 'M1-P08: Maya Tweak Mode is unavailable here',
     'update_triad': 'M1-P08: Live triad updates are unavailable here',
-    'free_rotate': 'M1-P08: Maya free rotation is unavailable here',
-    'negative': 'M1-P08: This menu cannot prevent negative scale',
     'preserve_uv': 'M1-P09: Preserving UVs is unavailable in this menu',
     'selection_constraints.uv_loop': 'M1-P09: UV edge loop selection is unavailable in this menu',
 }
@@ -176,8 +174,8 @@ def tool_menus(node):
             radial(p, 'select', 'Select', 'S', [
                 action(p + '.select', 'options', 'Preselection Highlight', preselection.TOGGLE, 'N'),
                 action(p + '.select', 'closest', 'Highlight Nearest Component', preselection.CLOSEST, 'NE'),
-                *pending(p + '.select', (('backfaces', 'Highlight Backfaces', 'E'),
-                                         ('container', 'Asset Centric', 'SE'))),
+                action(p + '.select', 'backfaces', 'Highlight Backfaces', preselection.BACKFACES, 'E'),
+                *pending(p + '.select', (('container', 'Asset Centric', 'SE'),)),
                 action(p + '.select', 'marquee', 'Marquee', 'selection.marquee', 'NW'),
                 action(p + '.select', 'camera', selection_depth.COMMANDS[selection_depth.TOGGLE][0],
                        selection_depth.TOGGLE, 'W'),
@@ -199,8 +197,10 @@ def tool_menus(node):
                              ('object', 'Object', 'NW'), ('normal', 'Component', 'NE'))]
             axis = p + '.axis'
             axis_children = custom(axis) if tool == 'rotate' else [
-                *pending(axis, (('normal', 'Normal', 'NW'), ('parent', 'Parent', 'W'),
-                    ('rotation', 'Along Rotation Axis', 'NE'), ('live', 'Live Object Axis', 'N'))),
+                _disabled(node, axis + '.normal', 'Normal', 'NW'),
+                action(axis, 'parent', 'Parent', f'orientation.{tool}.parent', 'W'),
+                action(axis, 'rotation', 'Along Rotation Axis (Gimbal)', f'orientation.{tool}.gimbal', 'NE'),
+                _disabled(node, axis + '.live', 'Live Object Axis', 'N'),
                 radial(axis, 'custom', 'Custom', 'SW', custom(axis + '.custom'))]
             children.append(radial(p, 'axis', 'Custom' if tool == 'rotate' else 'Axis', 'SW', axis_children))
             if tool == 'rotate':
@@ -258,17 +258,22 @@ def tool_companions(node):
         p = 'tools.' + tool + '_menu'
         children = constraints(p)
         if tool != 'select':
-            children += [sep(p, 'shift'), disabled(p, 'extrude', 'Shift Extrude'),
-                         disabled(p, 'duplicate', 'Shift Duplicate'), sep(p, 'settings')]
+            children += [sep(p, 'shift'),
+                         node(p + '.extrude', 'command', 'Shift Extrude', command=transform_gestures.EXTRUDE),
+                         node(p + '.duplicate', 'command', 'Shift Duplicate', command=transform_gestures.DUPLICATE),
+                         sep(p, 'settings')]
             if tool != 'move':
                 title = 'Rotate Center (Shared Tool Settings)' if tool == 'rotate' else 'Scale Center (Shared Tool Settings)'
                 children.append(menu(p, 'center', title, [
                     node(p + '.center.' + name, 'command', label, command=command)
                     for name, label, command in _CENTERS]))
-                name, label = ('free_rotate', 'Free Rotate') if tool == 'rotate' else ('negative', 'Prevent Negative Scale')
-                children.append(disabled(p, name, label))
+                name, switch = (('free_rotate', transform_gestures.TRACKBALL) if tool == 'rotate' else
+                                ('negative', transform_gestures.POSITIVE))
+                children.append(node(p + '.' + name, 'command', transform_gestures.COMMANDS[switch][0],
+                                     command=switch))
             children += [disabled(p, 'preserve_uv', 'Preserve UVs'),
-                         disabled(p, 'preserve_children', 'Preserve Children'), disabled(p, 'tweak', 'Tweak Mode')]
+                         disabled(p, 'preserve_children', 'Preserve Children'),
+                         node(p + '.tweak', 'command', 'Tweak Mode', command=transform_gestures.TWEAK)]
             if tool == 'move':
                 children.append(disabled(p, 'update_triad', 'Update Triad'))
             elif tool == 'rotate':
