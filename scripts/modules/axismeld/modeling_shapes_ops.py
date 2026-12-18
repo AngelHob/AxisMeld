@@ -6,7 +6,7 @@ from mathutils import Matrix, Vector
 from . import tweak_layer, weight_io, wire_rest, wrap_influences
 from . import surface_tangent, surface_tangent_edit
 from . import deformer_members, soft_mod
-from . import surface_curve_edit, surface_project, surface_section, surface_trim
+from . import surface_curve_edit, surface_handles, surface_project, surface_section, surface_trim
 from . import subdiv_copy
 from . import subdiv_surface
 from . import shape_swap, surface_boundary, surface_copy, surface_rails, surface_seams, surface_solid
@@ -694,6 +694,7 @@ COMMAND_POLLS.update(surface_section.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_project.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_curve_edit.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_trim.COMMAND_POLLS)
+COMMAND_POLLS.update(surface_handles.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_solid.COMMAND_POLLS)
 COMMAND_POLLS.update(subdiv_copy.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_seams.COMMAND_POLLS)
@@ -731,7 +732,7 @@ for _id in ('curve.bevel_geometry', 'curve.resolution', 'surface.resolution'):
         c.active_object and c.active_object.type == kind and c.active_object.data.is_editable)
 classes = (*wrap_influences.classes, *wire_rest.classes, *shape_swap.classes, *surface_copy.classes, *surface_tangent.classes, *surface_tangent_edit.classes, *curve_hardness.classes, *curve_align.classes, *curve_intersections.classes, *point_on_curve.classes, *project_curve.classes, *surface_bevel.classes, *curve_fillet.classes, *curve_smoothing.classes,
            *subdiv_copy.classes, *surface_section.classes, *surface_project.classes,
-           *surface_curve_edit.classes, *surface_trim.classes, *surface_solid.classes, *surface_seams.classes, *subdiv_surface.classes, *surface_rails.classes, *surface_boundary.classes, *surface_loft.classes, *surface_planar.classes,
+           *surface_curve_edit.classes, *surface_trim.classes, *surface_handles.classes, *surface_solid.classes, *surface_seams.classes, *subdiv_surface.classes, *surface_rails.classes, *surface_boundary.classes, *surface_loft.classes, *surface_planar.classes,
            AXISMELD_OT_convert_curve_triples, AXISMELD_OT_fit_bspline, AXISMELD_OT_rebuild_curve,
            AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
            *deformer_members.classes, *soft_mod.classes, *tweak_layer.classes, *weight_io.classes,

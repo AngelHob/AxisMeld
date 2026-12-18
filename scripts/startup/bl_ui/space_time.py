@@ -511,6 +511,32 @@ class ACTION_OT_axismeld_time_navigation(Operator):
         return {'CANCELLED'}
 
 
+class TIME_MT_axismeld_playback_speed(Menu):
+    bl_label = "Playback Speed"
+
+    @classmethod
+    def poll(cls, context):
+        return _maya_timeline(context) and context.scene is not None
+
+    def draw(self, context):
+        from bl_ui.space_axismeld_layout import _t
+        scene = context.scene
+        # Share the native Playback > Sync property, including its editability and tooltips.
+        for mode, en, zh in (
+                ('FRAME_DROP', "Real-time (Allow Frame Dropping)", "实时（允许丢帧）"),
+                ('NONE', "Play Every Frame", "逐帧播放（不丢帧）"),
+                ('AUDIO_SYNC', "Sync to Audio", "音频同步")):
+            icon = 'RADIOBUT_ON' if scene.sync_mode == mode else 'RADIOBUT_OFF'
+            self.layout.prop_enum(scene, "sync_mode", mode, text=_t(context, en, zh),
+                                  icon=icon, translate=False)
+
+
+def _playback_speed_menu(layout, context):
+    from bl_ui.space_axismeld_layout import _t
+    layout.menu("TIME_MT_axismeld_playback_speed", text=_t(context, "Playback Speed", "播放速度"),
+                translate=False)
+
+
 class TIME_MT_axismeld_loop(Menu):
     bl_label = "Playback Looping"
 
@@ -881,6 +907,7 @@ def maya_timeline_context_menu(layout, context):
         return
     from bl_ui.space_axismeld_layout import _t
     layout.menu("TIME_MT_axismeld_bookmarks", text=_t(context, "Time Bookmarks", "时间书签"), translate=False)
+    _playback_speed_menu(layout, context)
     layout.menu("TIME_MT_axismeld_loop", text=_t(context, "Playback Looping", "循环播放"), translate=False)
     layout.menu("TIME_MT_axismeld_range", text=_t(context, "Set Range To", "将范围设为"), translate=False)
     layout.separator()
@@ -1264,6 +1291,9 @@ class TIME_PT_playback_options(TimelinePanelButtons, Panel):
         is_sequencer = st.type == 'SEQUENCE_EDITOR' and st.view_type == 'SEQUENCER'
         scene = context.scene if not is_sequencer else context.sequencer_scene
 
+        if _maya_timeline(context):
+            _playback_speed_menu(layout, context)
+            layout.separator()
         layout.prop(scene, "wrap_timeline_navigation", text="Wrap Timeline Navigation")
         layout.separator()
         layout.prop(scene, "time_jump_unit", expand=True, text="Jump Unit")
@@ -1294,6 +1324,7 @@ classes = (
     ACTION_OT_axismeld_apply_bookmark_range,
     ACTION_OT_axismeld_frame_bookmark,
     TIME_MT_axismeld_bookmarks,
+    TIME_MT_axismeld_playback_speed,
     TIME_MT_axismeld_loop,
     TIME_MT_axismeld_range,
     TIME_MT_view,

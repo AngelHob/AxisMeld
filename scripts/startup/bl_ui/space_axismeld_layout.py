@@ -1129,6 +1129,92 @@ def _workspaces(self, context):
                          icon='WORKSPACE', translate=False)
 
 
+_CONTROL_EDIT = {
+    'EDIT_CURVE': ('CURVE', 'Curve Control Points', '曲线控制点'),
+    'EDIT_SURFACE': ('SURFACE', 'Surface Control Points', '曲面控制点'),
+    'EDIT_LATTICE': ('LATTICE', 'Lattice Points', '晶格点'),
+}
+
+
+def _control_domain(context):
+    from axismeld.commands import PRESET_NAME
+    spec = _CONTROL_EDIT.get(context.mode)
+    if (not spec or getattr(context.area, 'type', '') != 'VIEW_3D' or
+            getattr(context.space_data, 'type', '') != 'VIEW_3D' or
+            getattr(context.edit_object, 'type', '') != spec[0] or
+            not is_maya(context) or context.screen.show_fullscreen):
+        return None
+    config = context.window_manager.keyconfigs.active
+    return spec if config and config.name == PRESET_NAME else None
+
+
+def _control_setting(layout, context, action, en, zh):
+    from axismeld.modeling_common import SETTINGS
+    from axismeld.modeling_common_ops import _setting_available, _setting_owner
+    owner, attribute, _, _ = SETTINGS[action]
+    checked = bool(getattr(_setting_owner(context, owner), attribute, False))
+    row = layout.row()
+    row.enabled = _setting_available(context, action)
+    row.operator('axismeld.m3_setting', text=_t(context, en, zh), translate=False,
+                 icon='CHECKBOX_HLT' if checked else 'CHECKBOX_DEHLT').action = action
+    return checked
+
+
+class AXISMELD_MT_control_points(Menu):
+    bl_label = 'Control Points'
+
+    @classmethod
+    def poll(cls, context):
+        return _control_domain(context) is not None
+
+    def draw(self, context):
+        spec = _control_domain(context)
+        if not spec:
+            return
+        domain = spec[0]
+        layout = self.layout
+        layout.operator_context = 'INVOKE_REGION_WIN'
+        view = context.space_data
+        visible = view.overlay.show_overlays
+        if domain == 'SURFACE':
+            visible &= _control_setting(layout, context, 'display.surface_cvs', 'Show CVs', '显示控制点')
+            _control_setting(layout, context, 'display.surface_hulls', 'Show Control Hull', '显示控制笼')
+        elif domain == 'LATTICE':
+            visible &= _control_setting(layout, context, 'display.lattice_points', 'Show Lattice Points', '显示晶格点')
+            _control_setting(layout, context, 'display.lattice_shape', 'Show Lattice Cage', '显示晶格线框')
+        elif any(s.type == 'BEZIER' for s in context.edit_object.data.splines):
+            row = layout.row()
+            row.enabled = visible
+            row.prop_menu_enum(view.overlay, 'display_handle', text=_t(context, 'Bezier Handles', '贝塞尔手柄'),
+                               translate=False)
+
+        if not view.overlay.show_overlays:
+            layout.prop(view.overlay, 'show_overlays', text=_t(context, 'Show Overlays', '显示叠加层'),
+                        translate=False)
+        choices = layout.column()
+        choices.enabled = visible
+        if domain == 'SURFACE':
+            choices.operator('axismeld.m3_surface_hull', text=_t(context, 'Hull Row / Column…', '选控制行或列…'),
+                             translate=False)
+            choices.operator('axismeld.m3_surface_border', text=_t(context, 'Control Point Borders…', '选择控制点边界…'),
+                             translate=False).show_options = True
+        choices.menu('VIEW3D_MT_select_edit_' + domain.lower(),
+                     text=_t(context, 'Select Points', '选择控制点'), translate=False)
+
+
+def _control_context(self, context):
+    spec = _control_domain(context)
+    if not spec:
+        return
+    # Scope INVOKE_REGION_WIN to the new rows, keeping native and extension entries intact.
+    group = self.layout.column()
+    group.operator_context = 'INVOKE_REGION_WIN'
+    group.menu('AXISMELD_MT_control_points', text=_t(context, *spec[1:]), translate=False)
+    group.operator('object.mode_set', text=_t(context, 'Object Mode', '物体模式'),
+                   translate=False, icon='OBJECT_DATAMODE').mode = 'OBJECT'
+    self.layout.separator()
+
+
 def register_props():
     validate_shortcuts(_TARGETS)
     quick.register_props()
@@ -1136,6 +1222,9 @@ def register_props():
         bpy.app.handlers.load_post.append(_load_interface)
     bpy.types.WindowManager.axismeld_shelf = StringProperty(
         name='Shelf', default='Poly Modeling', options={'SKIP_SAVE'})
+    for host in (bpy.types.VIEW3D_MT_edit_curve_context_menu, bpy.types.VIEW3D_MT_edit_lattice_context_menu):
+        host.prepend(_control_context)
+        _hooks.append((host, _control_context))
     bpy.types.UI_MT_button_context_menu.append(_status_context)
     _hooks.append((bpy.types.UI_MT_button_context_menu, _status_context))
     callbacks = {'common.windows': _window_groups, 'maya.common.windows.workspaces': _workspaces}
@@ -1169,6 +1258,7 @@ def unregister_props():
 
 
 classes = (
+    AXISMELD_MT_control_points,
     AXISMELD_OT_interface_mode, AXISMELD_OT_status_search, AXISMELD_OT_rename_workspace,
     *masks.classes, AXISMELD_OT_status_button, AXISMELD_MT_status_buttons,
     *(_status_menu(i) for i in range(len(_STATUS_GROUPS))),

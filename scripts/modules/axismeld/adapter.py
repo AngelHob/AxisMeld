@@ -226,7 +226,7 @@ def is_tool_target(context, command, *, menu=False):
         call = modeling_adapter.resolve(context, command)
         if not call:
             return False
-        if call.operator in {'axismeld.object_modeling_tool', 'axismeld.edit_target_weld'}:
+        if call.operator in {'axismeld.object_modeling_tool', 'axismeld.edit_target_weld', 'axismeld.surface_handles'}:
             # The tool is registered in the destination domain, not necessarily the current one.
             return available(context, command)[0]
         if call.finish_edit:

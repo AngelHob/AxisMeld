@@ -25,6 +25,7 @@ enum AxisMeldSampleMode {
 }  // namespace blender
 
 #ifdef RNA_RUNTIME
+#  include <cfloat>
 #  include <cmath>
 
 #  include "MEM_guardedalloc.h"
@@ -336,6 +337,154 @@ static void rna_Nurb_axismeld_parameter_samples(ID *id,
   rna_write_nurb_samples(nu, us, vs, r_samples, r_samples_len);
 }
 
+struct AxisMeldInfluenceBasis {
+  AxisMeldSurfaceBasis basis;
+  double derivative[6] = {};
+};
+
+static bool rna_influence_basis(const Span<float> knots,
+                                const int count,
+                                const int order,
+                                const float parameter,
+                                AxisMeldInfluenceBasis &result)
+{
+  Vector<AxisMeldSurfaceBasis> samples;
+  if (!rna_parameter_basis(knots, count, order, AXM_SAMPLE_POINT, 1, parameter, samples)) {
+    return false;
+  }
+  result.basis = samples[0];
+  const int degree = order - 1;
+  const int span = result.basis.start + degree;
+  const double first = knots[degree], last = knots[count];
+  const float t = float(first * (1.0 - parameter) + last * parameter);
+  /* Reject C0 interior joins, including a rounded parameter returned by KNOTS. */
+  if (parameter > 0.0f && parameter < 1.0f) {
+    for (int i = degree + 1; i + degree <= count; i++) {
+      const float knot = knots[i];
+      if (knot > first && knot < last && knot == knots[i + degree - 1] &&
+          (knot == t || float((double(knot) - first) / (last - first)) == parameter))
+      {
+        return false;
+      }
+    }
+  }
+
+  /* The degree-zero basis is one on the selected non-empty span. */
+  float lower[6] = {1.0f};
+  if (degree > 1) {
+    int start;
+    bke::curves::nurbs::calculate_basis_for_point(
+        knots, degree - 1, t, span, MutableSpan<float>(lower, degree), start);
+  }
+  double sum = 0.0;
+  for (int k = 0; k < degree; k++) {
+    const int i = result.basis.start + k + 1;
+    const double width = double(knots[i + degree]) - knots[i];
+    if (!(width > 0.0) || !std::isfinite(lower[k]) || lower[k] < 0.0f) {
+      return false;
+    }
+    sum += lower[k];
+    const double delta = degree * (last - first) * lower[k] / width;
+    result.derivative[k] -= delta;
+    result.derivative[k + 1] += delta;
+  }
+  return std::abs(sum - 1.0) <= 1e-5;
+}
+
+static void rna_Nurb_axismeld_surface_influence(ID *id,
+                                                Nurb *nu,
+                                                float u,
+                                                float v,
+                                                float **r_influence,
+                                                int *r_influence_len)
+{
+  *r_influence = nullptr;
+  *r_influence_len = 0;
+  const Curve *cu = reinterpret_cast<const Curve *>(id);
+  if (!cu || cu->adt || cu->key || !(u >= 0 && u <= 1 && v >= 0 && v <= 1)) {
+    return;
+  }
+  const ListBaseT<Nurb> *splines = BKE_curve_nurbs_get_for_read(cu);
+  if (!splines || !nu || splines->first() != nu || splines->last() != nu ||
+      nu->type != CU_NURBS || nu->hide || !nu->bp || !nu->knotsu || !nu->knotsv ||
+      nu->pntsu < 2 || nu->pntsv < 2 || nu->pntsu > 256 || nu->pntsv > 256 ||
+      nu->pntsu * nu->pntsv > 4096 || nu->orderu < 2 || nu->orderu > 6 ||
+      nu->orderv < 2 || nu->orderv > 6 || nu->orderu > nu->pntsu || nu->orderv > nu->pntsv ||
+      ((nu->flagu | nu->flagv) & (CU_NURB_CYCLIC | CU_NURB_BEZIER)) ||
+      !BKE_nurb_check_valid_u(nu) || !BKE_nurb_check_valid_v(nu))
+  {
+    return;
+  }
+  for (const BPoint &point : Span<BPoint>(nu->bp, nu->pntsu * nu->pntsv)) {
+    if (point.hide || !is_finite_v4(point.vec) || point.vec[3] < 1e-6f || point.vec[3] > 1e6f) {
+      return;
+    }
+  }
+
+  AxisMeldInfluenceBasis us, vs;
+  if (!rna_influence_basis({nu->knotsu, KNOTSU(nu)}, nu->pntsu, nu->orderu, u, us) ||
+      !rna_influence_basis({nu->knotsv, KNOTSV(nu)}, nu->pntsv, nu->orderv, v, vs))
+  {
+    return;
+  }
+
+  struct Term {
+    int index;
+    double value, du, dv;
+  };
+  Term terms[36];
+  int size = 0;
+  double total = 0.0;
+  for (int j = 0; j < nu->orderv; j++) {
+    for (int i = 0; i < nu->orderu; i++) {
+      const int index = (vs.basis.start + j) * nu->pntsu + us.basis.start + i;
+      const double weight = nu->bp[index].vec[3];
+      const double a = us.basis.weights[i], b = vs.basis.weights[j];
+      const Term term = {index, weight * a * b, weight * us.derivative[i] * b,
+                         weight * a * vs.derivative[j]};
+      if (term.value != 0.0 || term.du != 0.0 || term.dv != 0.0) {
+        terms[size++] = term;
+        total += term.value;
+      }
+    }
+  }
+  if (!(total > 0.0) || !std::isfinite(total)) {
+    return;
+  }
+
+  /* Expand (n' * sum - n * sum') in pairs. Avoid subtracting the dominant
+   * control's own contribution from itself at extreme rational weights. */
+  double du[36] = {}, dv[36] = {};
+  for (int i = 0; i < size; i++) {
+    const Term &a = terms[i];
+    for (int j = i + 1; j < size; j++) {
+      const Term &b = terms[j];
+      const double x = a.du * b.value - b.du * a.value;
+      const double y = a.dv * b.value - b.dv * a.value;
+      du[i] += x;
+      du[j] -= x;
+      dv[i] += y;
+      dv[j] -= y;
+    }
+  }
+  for (int i = 0; i < size; i++) {
+    du[i] /= total * total;
+    dv[i] /= total * total;
+    if (!(std::abs(du[i]) <= FLT_MAX && std::abs(dv[i]) <= FLT_MAX)) {
+      return;
+    }
+  }
+  float *output = MEM_new_array_uninitialized<float>(size * 4, __func__);
+  for (int i = 0; i < size; i++) {
+    output[4 * i] = float(terms[i].index);
+    output[4 * i + 1] = float(terms[i].value / total);
+    output[4 * i + 2] = float(du[i]);
+    output[4 * i + 3] = float(dv[i]);
+  }
+  *r_influence = output;
+  *r_influence_len = size * 4;
+}
+
 static float rna_Nurb_calc_length(Nurb *nu, int resolution_u)
 {
   return BKE_nurb_calc_length(nu, resolution_u);
@@ -444,6 +593,24 @@ void RNA_api_curve_nurb(StructRNA *srna)
                              FLT_MAX,
                              "",
                              "Local XYZ and normalized U, V per sample, U fastest, empty if unsupported",
+                             -FLT_MAX,
+                             FLT_MAX);
+  RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_OUTPUT);
+
+  func = RNA_def_function(srna, "axismeld_surface_influence", "rna_Nurb_axismeld_surface_influence");
+  RNA_def_function_flag(func, FUNC_USE_SELF_ID);
+  RNA_def_function_ui_description(
+      func, "Get rational control weights and first derivatives on one open NURBS surface");
+  RNA_def_float(func, "u", 0.5f, 0, 1, "U", "Normalized U parameter", 0, 1);
+  RNA_def_float(func, "v", 0.5f, 0, 1, "V", "Normalized V parameter", 0, 1);
+  parm = RNA_def_float_array(func,
+                             "influence",
+                             1,
+                             nullptr,
+                             -FLT_MAX,
+                             FLT_MAX,
+                             "",
+                             "Control index, weight, dW/dU and dW/dV, empty if unsupported",
                              -FLT_MAX,
                              FLT_MAX);
   RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_OUTPUT);

@@ -4,12 +4,12 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 476,
+    "adapted": 477,
     "deferred": 262,
-    "planned": 22,
+    "planned": 21,
     "dynamic_dependency": 3
   },
-  "command_count": 951,
+  "command_count": 953,
   "category_commands": {
     "Select": 125,
     "Display": 142,
@@ -21,7 +21,7 @@
     "Mesh Tools": 51,
     "Mesh Display": 65,
     "Curves": 63,
-    "Surfaces": 61,
+    "Surfaces": 63,
     "Deform": 50
   },
   "native_commands": [
@@ -34393,6 +34393,76 @@
       "source": "scripts/modules/axismeld/surface_trim.py",
       "maya": [
         "UntrimSurfacesOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.edit_handles",
+      "label": "Surface Editing Tool",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_handles",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Surface Editing"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Edit one point, tangents and normal on a single open NURBS patch. Apply updates local control positions on the original surface.",
+      "source": "scripts/modules/axismeld/surface_handles.py",
+      "maya": [
+        "SurfaceEditingTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.edit_handles.options",
+      "label": "Surface Editing Tool Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_handle_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Surface Editing"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Edit one point, tangents and normal on a single open NURBS patch. Apply updates local control positions on the original surface.",
+      "source": "scripts/modules/axismeld/surface_handles.py",
+      "maya": [
+        "SurfaceEditingToolOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -76461,11 +76531,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-04.SurfaceEditingTool",
-      "reason": "Native direction reversal, subdivision and sampling resolution are separately exposed; parameter-space seam/manipulator/rebuild semantics are not equivalent to those operations.",
-      "dependency": "Surface knot/control-net parameterization and editing manipulator.",
-      "acceptance": "SurfaceEditingTool: Verify seam/parameter movement or rebuild degree/count as named without silently changing shape; include undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-04.SurfaceEditingTool",
+        "reason": "Native direction reversal, subdivision and sampling resolution are separately exposed; parameter-space seam/manipulator/rebuild semantics are not equivalent to those operations.",
+        "dependency": "Surface knot/control-net parameterization and editing manipulator.",
+        "acceptance": "SurfaceEditingTool: Verify seam/parameter movement or rebuild degree/count as named without silently changing shape; include undo."
+      },
+      "primary_command": "surface.edit_handles",
+      "reason": "Edit one point, tangents and normal on a single open NURBS patch. Apply updates local control positions on the original surface.",
+      "commands": [
+        "surface.edit_handles"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Surface Editing > Surface Editing Tool"
+      ]
     },
     {
       "menu": "Surfaces",

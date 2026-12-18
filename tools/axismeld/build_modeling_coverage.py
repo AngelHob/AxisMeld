@@ -267,6 +267,7 @@ REVIEWED = {
     'UntrimSurfaces': 'surface.untrim',
     'ImportDeformerWeights': 'deform.import_weights',
     'ExportDeformerWeights': 'deform.export_weights',
+    'SurfaceEditingTool': 'surface.edit_handles',
     'CreateNURBSCone': 'surface.create_cone',
     'CreateNURBSCube': 'surface.create_cube',
     'CreateNURBSSquare': 'curve.create_nurbs_square',

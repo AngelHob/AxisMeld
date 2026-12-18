@@ -821,6 +821,8 @@
 "surface.delete_points",
 "surface.detach",
 "surface.duplicate",
+"surface.edit_handles",
+"surface.edit_handles.options",
 "surface.extend",
 "surface.extend.options",
 "surface.extrude",

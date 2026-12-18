@@ -277,6 +277,18 @@ for _pause, _name, _title, _rtc, _path in (
                                     'Pause or resume the viewport modifier on a trim copy. Keep the original.',
                          source='scripts/modules/axismeld/surface_trim.py'))
 
+CURVE_OPTIONS['surface.edit_handles.options'] = (
+    'surface.edit_handles', 'maya.modeling.surfaces.surface_editing.surface_editing_tool', 'SurfaceEditingTool')
+for _options in (False, True):
+    _specs.append(op('surface.edit_handles' + ('.options' if _options else ''),
+                     'Surface Editing Tool Options' if _options else 'Surface Editing Tool',
+                     'Surfaces', 'axismeld.surface_handle_options' if _options else 'axismeld.surface_handles',
+                     requires='object', section=('Surface Editing',), invoke=True, undo=not _options,
+                     replayable=False, maya=('SurfaceEditingTool' + ('Options' if _options else ''),),
+                     difference='Edit one point, tangents and normal on a single open NURBS patch. '
+                                'Apply updates local control positions on the original surface.',
+                     source='scripts/modules/axismeld/surface_handles.py'))
+
 CURVE_OPTIONS['surface.project_curve.options'] = (
     'surface.project_curve', 'maya.modeling.surfaces.project_curve_on_surface', 'ProjectCurveOnSurface')
 for _options in (False, True):

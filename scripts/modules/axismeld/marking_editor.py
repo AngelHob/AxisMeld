@@ -24,6 +24,8 @@ _BUILTINS = {
     'views': ('Views', '视图'),
 }
 _COMPASS = (('NW', 'N', 'NE'), ('W', None, 'E'), ('SW', 'S', 'SE'))
+_ORGANIZE = ('rotate_left', 'rotate_right', 'defaults', 'undo_ring',
+             *(f'copy_from_{i}' for i in range(1, len(CUSTOM) + 1)))
 _DIRECTION_NAMES = dict(zip(('N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'),
                             ('北', '东北', '东', '东南', '南', '西南', '西', '西北')))
 
@@ -125,11 +127,59 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                                          'Unknown existing binding. Settings left unchanged.'))
                 return {'CANCELLED'}
             setattr(self, prop, names[values[key]])
+        self._history = {i: [self._snapshot(i)] for i in range(1, len(CUSTOM) + 1)}
+        for action in _ORGANIZE:
+            setattr(self, action, False)
         return context.window_manager.invoke_props_dialog(
             self, width=600, title='标记菜单编辑器' if zh else 'Marking Menu Editor',
             confirm_text='应用' if zh else 'Apply', translate=False)
 
+    def _snapshot(self, i):
+        return (getattr(self, f'label_{i}'),
+                tuple(getattr(self, f'item_{i}_{d}') for d in DIRECTIONS))
+
+    def _remember(self, i):
+        history = self._history[i]
+        current = self._snapshot(i)
+        if history[-1] != current:
+            history.append(current)
+            del history[:-17]
+
+    def _organize(self, i, action):
+        history = self._history[i]
+        name, values = history[-1]
+        if action == 'undo_ring':
+            if len(history) < 2:
+                return
+            history.pop()
+            name, values = history[-1]
+        elif action == 'defaults':
+            template = default_menus()[CUSTOM[i - 1]]
+            labels = _choices('action', self._chinese)[0]
+            name = template['label']
+            values = tuple(labels[template['actions'][d]] for d in DIRECTIONS)
+        elif action.startswith('copy_from_'):
+            name, values = self._snapshot(int(action.removeprefix('copy_from_')))
+        else:
+            # DIRECTIONS runs clockwise from north, including empty positions.
+            step = 1 if action == 'rotate_left' else -1
+            values = values[step:] + values[:step]
+        setattr(self, f'label_{i}', name)
+        for direction, value in zip(DIRECTIONS, values):
+            setattr(self, f'item_{i}_{direction}', value)
+        self._remember(i)
+
     def check(self, context):
+        if not hasattr(self, '_history'):
+            return True
+        # The popup check also runs after text/search edits and page changes.
+        for i in self._history:
+            self._remember(i)
+        for action in _ORGANIZE:
+            if getattr(self, action):
+                setattr(self, action, False)
+                if self.page != 'ASSIGN':
+                    self._organize(int(self.page), action)
         return True
 
     def draw(self, context):
@@ -166,8 +216,46 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         for i in range(1, len(CUSTOM) + 1):
             legend.label(text=f'{i}    ' + getattr(self, f'label_{i}'), translate=False)
 
+    def _bindings(self, i, zh):
+        groups = []
+        for zone in _ZONES:
+            center = zone == 'center'
+            lookup = _choices('center' if center else 'zone', zh)[1]
+            buttons = []
+            for button, short in zip(_BUTTONS, '左中右' if zh else 'LMR'):
+                if lookup.get(getattr(self, zone + '_' + button)) != CUSTOM[i - 1]:
+                    continue
+                masked = (center and button == 'RIGHTMOUSE' and self.rmb_popups) or (
+                    not center and self._draft['style'] == 'center')
+                buttons.append(short + ('*' if masked else ''))
+            if buttons:
+                groups.append(_ZONE_NAMES[zone][int(zh)] + ' ' + ''.join(buttons))
+        if not groups:
+            return '尚未分配 · 在区域分配页选择此菜单' if zh else 'Not assigned · Choose this menu in Assignments'
+        return ('分配  ' if zh else 'Bindings  ') + '    '.join(groups)
+
     def _ring(self, layout, i, zh):
         layout.prop(self, f'label_{i}', text='名称' if zh else 'Name', translate=False)
+        bindings = self._bindings(i, zh)
+        layout.label(text=bindings, translate=False)
+        if '*' in bindings:
+            layout.label(text='* 分配已保留，当前仅中心模式或中心右键优先使其暂不可用。' if zh else
+                         '* Saved but inactive due to Center Only or Center RMB popups.', translate=False)
+        tools = layout.row(align=True)
+        copy = tools.row(align=True)
+        copy.label(text='复制自' if zh else 'Copy from', translate=False)
+        for source in range(1, len(CUSTOM) + 1):
+            cell = copy.row(align=True)
+            cell.enabled = source != i
+            cell.prop(self, f'copy_from_{source}', text=str(source), toggle=True, translate=False)
+        tools.separator()
+        for prop, en, cn in (('rotate_left', 'Left 45°', '左转 45°'),
+                             ('rotate_right', 'Right 45°', '右转 45°'),
+                             ('defaults', 'Defaults', '本页默认'),
+                             ('undo_ring', 'Undo Page Edit', '撤回本页修改')):
+            cell = tools.row(align=True)
+            cell.enabled = prop != 'undo_ring' or len(self._history[i]) > 1
+            cell.prop(self, prop, text=cn if zh else en, toggle=True, translate=False)
         grid = layout.grid_flow(row_major=True, columns=3, even_columns=True, even_rows=True)
         for row in _COMPASS:
             for direction in row:
@@ -214,6 +302,8 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
 
 # Distinct RNA fields keep all five pages intact while the dialog is open.
 _props = AXISMELD_OT_marking_editor.__annotations__
+for _action in _ORGANIZE:
+    _props[_action] = BoolProperty(options={'SKIP_SAVE'})
 for _zone in _ZONES:
     for _button in _BUTTONS:
         _props[_zone + '_' + _button] = StringProperty(
