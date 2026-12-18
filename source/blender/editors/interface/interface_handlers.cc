@@ -4061,8 +4061,13 @@ static void button_edit_unit_hint_refresh(bContext *C, Button *but, HandleButton
  * Capture the original editor/selection generation before a redraw can replace the button. */
 static void axismeld_quick_input(Button *but, HandleButtonData *data, const bool discard)
 {
-  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_quick_input", true);
-  if (!ot || !but->rnaprop) {
+  if (!but->rnaprop) {
+    return;
+  }
+  const bool is_query = STREQ(RNA_property_identifier(but->rnaprop), "axismeld_command_query");
+  wmOperatorType *ot = WM_operatortype_find(
+      is_query ? "AXISMELD_OT_status_query" : "AXISMELD_OT_quick_input", true);
+  if (!ot) {
     return;
   }
   PointerRNA *props = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
@@ -4078,7 +4083,10 @@ static void textedit_begin(bContext *C, Button *but, HandleButtonData *data)
   TextEdit &text_edit = data->text_edit;
   data->axismeld_quick_token.clear();
   if (but->type == ButtonType::Text && but->rnaprop && but->rnapoin.type == RNA_WindowManager &&
-      data->area && data->area->spacetype == SPACE_TOPBAR)
+      data->area &&
+      (data->area->spacetype == SPACE_TOPBAR ||
+       (data->area->spacetype == SPACE_STATUSBAR &&
+        STREQ(RNA_property_identifier(but->rnaprop), "axismeld_command_query"))))
   {
     if (const auto token = button_context_string_get(but, "axismeld_quick_token")) {
       data->axismeld_quick_token = token->c_str();

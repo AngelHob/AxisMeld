@@ -9,6 +9,7 @@ from axismeld.modeling_common import BAR_BITS as _BAR_BITS
 from axismeld.workflows import PRIMITIVES as _PRIMITIVES, TOOLS as _TOOLS, SHELVES as _SHELVES, SETS_ZH as _SETS_ZH
 from axismeld.workflows.shared import TOOLBOX
 from axismeld.workflows import validate_shortcuts
+from bl_ui import space_axismeld_command as command
 from bl_ui import space_axismeld_menubar as bar, space_axismeld_quick as quick, space_axismeld_masks as masks
 
 
@@ -134,6 +135,7 @@ def _apply_interface(context, *, switching=False):
 @bpy.app.handlers.persistent
 def _load_interface(_filepath):
     quick.reset()
+    command.reset()
     _interface_pending.clear()
     _interface_workspaces.clear()
     _recent_tools.clear()
@@ -177,6 +179,7 @@ class AXISMELD_OT_interface_mode(Operator):
                                         '请检查主窗口大小和键位预设'))
             return {'CANCELLED'}
         quick.reset()
+        command.reset()
         for window in context.window_manager.windows:
             for area in window.screen.areas:
                 area.tag_redraw()
@@ -1082,10 +1085,11 @@ def draw_statusbar(layout, context):
     if not mask & _BAR_BITS['COMMAND']:
         row = layout.row(align=True)
         _editor(row, context, 'CONSOLE')
-        row.operator('axismeld.status_search', icon='VIEWZOOM', text=_t(context, 'Search Commands', '搜索命令'),
-                     translate=False)
+        command.draw(row, context)
         _editor(row, context, 'INFO', icon_only=True)
         layout.separator(type='LINE')
+    else:
+        command.dismiss(context)
     # The active tool key also keeps reports beside modal measurements.
     hide_help = mask & _BAR_BITS['HELP']
     if hide_help:
@@ -1218,6 +1222,7 @@ def _control_context(self, context):
 def register_props():
     validate_shortcuts(_TARGETS)
     quick.register_props()
+    command.register_props()
     if _load_interface not in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.append(_load_interface)
     bpy.types.WindowManager.axismeld_shelf = StringProperty(
@@ -1241,6 +1246,7 @@ def register_props():
 
 
 def unregister_props():
+    command.unregister_props()
     quick.unregister_props()
     _interface_pending.clear()
     if bpy.app.timers.is_registered(_next_interface_window):
@@ -1259,7 +1265,7 @@ def unregister_props():
 
 classes = (
     AXISMELD_MT_control_points,
-    AXISMELD_OT_interface_mode, AXISMELD_OT_status_search, AXISMELD_OT_rename_workspace,
+    AXISMELD_OT_interface_mode, AXISMELD_OT_status_search, *command.classes, AXISMELD_OT_rename_workspace,
     *masks.classes, AXISMELD_OT_status_button, AXISMELD_MT_status_buttons,
     *(_status_menu(i) for i in range(len(_STATUS_GROUPS))),
     AXISMELD_OT_status_group, AXISMELD_OT_layout_lock, AXISMELD_OT_open_editor, AXISMELD_OT_choose_workspace, AXISMELD_OT_maya_layout, AXISMELD_OT_shelf_action,

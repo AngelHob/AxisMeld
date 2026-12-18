@@ -2094,6 +2094,9 @@ static ui::Block *wm_block_search_menu(bContext *C, ARegion *region, void *userd
   }
   else if (init_data->search_type == SEARCH_TYPE_MENU) {
     button_func_menu_search(but);
+    if (g_search_text[0]) {
+      button_flag_enable(but, ui::BUT_ACTIVATE_ON_INIT_NO_SELECT);
+    }
   }
   else if (init_data->search_type == SEARCH_TYPE_SINGLE_MENU) {
     button_func_menu_search(but, init_data->single_menu_idname.c_str());
@@ -2177,6 +2180,10 @@ static wmOperatorStatus wm_search_menu_invoke(bContext *C, wmOperator *op, const
     std::string buffer = RNA_string_get(op->ptr, "initial_query");
     STRNCPY(g_search_text, buffer.c_str());
   }
+  else if (search_type == SEARCH_TYPE_MENU && RNA_struct_property_is_set(op->ptr, "initial_query")) {
+    const std::string query = RNA_string_get(op->ptr, "initial_query");
+    BLI_strncpy_utf8(g_search_text, query.c_str(), sizeof(g_search_text));
+  }
   else {
     g_search_text[0] = '\0';
   }
@@ -2199,6 +2206,10 @@ static void WM_OT_search_menu(wmOperatorType *ot)
   ot->invoke = wm_search_menu_invoke;
   ot->exec = wm_search_menu_exec;
   ot->poll = WM_operator_winactive;
+
+  PropertyRNA *prop = RNA_def_string(
+      ot->srna, "initial_query", nullptr, 0, "Initial Query", "Start menu search with this text");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 static void WM_OT_search_operator(wmOperatorType *ot)
