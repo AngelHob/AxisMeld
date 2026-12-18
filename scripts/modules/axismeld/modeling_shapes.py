@@ -73,6 +73,11 @@ _specs.append(op('surface.move_seam', 'Move Seam', 'Surfaces', 'curve.axismeld_s
                  difference='Move the seam by whole spans on a uniform periodic NURBS surface. '
                             'Select a complete control column for U or row for V.',
                  source='source/blender/editors/curve/editcurve.cc: CURVE_OT_axismeld_surface_seam'))
+_specs.append(op('curve.fit_bspline', 'Fit B-spline', 'Curves', 'axismeld.fit_bspline',
+                 invoke=True, requires='object', section=('Edit',), maya=('FitBSpline',),
+                 difference='Fit a new cubic NURBS curve to one open Poly or uniform linear NURBS '
+                            'spline. Keep the original.',
+                 source='source/blender/editors/curve/curve_fit_bspline.cc'))
 _specs.append(op('curve.fillet_segments', 'Fillet Two Touching Segments', 'Curves',
                  'axismeld.curve_fillet_segments', requires='two_objects', section=('Construct',),
                  maya=('CurveFillet',), invoke=True, replayable=False,

@@ -6,6 +6,21 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ 'Fit a new cubic NURBS curve to one open Poly or uniform linear NURBS spline. Keep the original.': '将一条开放的多段线或等距参数一次 NURBS 拟合为新的三次 NURBS 曲线，保留原件。',
+ 'Select one static open Poly or uniform linear NURBS curve': '请单选一条静态、开放的多段线或等距参数一次 NURBS 曲线',
+ 'Fit Tolerance (Local)': '拟合容差（局部）',
+ 'Use one open linear spline with 3 to 512 points': '请使用 3 到 512 点的单条开放线性样条',
+ 'Creates a new cubic NURBS curve and keeps the original.': '生成新的三次 NURBS 曲线，保留原件。',
+ 'Curve or destination changed. Open Fit B-spline again.': '曲线或目标集合已变化，请重新打开拟合。',
+ 'Could not fit a valid cubic NURBS curve': '未能拟合出有效的三次 NURBS 曲线',
+ 'Select adjacent vertices or faces, or one edge, on a fully visible quad strip': '请在完全可见的四边面条带上选择相邻点、相邻面或一条边',
+ 'One step at each end of one open segment on a fully visible quad strip.': '在完全可见的四边面条带上，从单段选区两端各进退一步。',
+ 'Select one open segment on a fully visible quad strip': '请在完全可见的四边面条带上选择一段未闭合的选区',
+ 'Edit one mesh at a time': '请只编辑一个网格',
+ 'Aim a single free perspective view at the selection without moving the eye or changing the lens.':
+ '在单个自由透视视图中转向选区中心，保持眼点和焦距不变。',
+ 'Show the data of this viewport camera without changing selection.': '显示当前视图的相机数据，保持选择不变。',
+ 'Requires a camera view in Object Mode with no other modal tool.': '请在物体模式的相机视图中使用，并结束其他模态工具。',
  'The active collection is shared by multiple scenes': '活动集合由多个场景共用，请切换到独立集合',
  'Positive length in local mesh coordinates': '网格局部空间中的正边长',
  'Remesh Surface as Wire Copy...': '表面重构为线框副本…',

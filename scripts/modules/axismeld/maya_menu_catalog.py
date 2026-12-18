@@ -74,6 +74,8 @@ CORE_BINDINGS = {
        for name in ('sphere', 'cube', 'cylinder', 'cone', 'torus', 'plane', 'disc')},
 }
 PATH_BINDINGS = {
+    ('pane.view', ('View', 'Camera Attribute Editor...')):
+        ('view.camera_attribute_editor', 'Show the data of this viewport camera without changing selection.'),
     **{('pane.view', ('View', 'Camera Tools', label)):
        (key, 'Release the hotbox key to navigate. Esc restores the view. Enter confirms.')
        for label, key in (('Fly Tool', 'view.fly'), ('Walk Tool', 'view.walk'))},

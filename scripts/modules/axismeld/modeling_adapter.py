@@ -111,6 +111,7 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    'curve.fit_bspline': 'Select one static open Poly or uniform linear NURBS curve',
     'mesh.remesh_surface': 'Use one local mesh with uniform positive scale and no shape keys or modifiers',
     'display.vertex_dots': 'Enable overlays and select edges or faces without vertex mode',
     'display.frame_children_all': 'Select items in a free view outside a locked camera.',
@@ -139,6 +140,8 @@ _SELECTION_HINTS = {
     'mesh.flip_triangle_edge': 'Select one interior edge shared by two triangles',
     'mesh.delete_edge_vertex': 'Select one interior vertex or one interior edge',
     'mesh.detach_components': 'Select a shared vertex, interior edge chain or connected faces',
+    'selection.grow_along_loop': 'Select adjacent vertices or faces, or one edge, on a fully visible quad strip',
+    'selection.shrink_along_loop': 'Select adjacent vertices or faces, or one edge, on a fully visible quad strip',
     'surface.move_seam': 'Select a complete nonzero column or row along a uniform periodic direction',
     'surface.choose_open_close': 'Select control points on visible two-dimensional NURBS patches',
     'surface.loft_linear': 'Select two compatible open NURBS profiles on separate parallel planes',
@@ -208,6 +211,7 @@ def run(context, command, *, invoke=True):
     if not valid:
         raise ValueError(reason)
     if not invoke and command in {'surface.choose_open_close', 'selection.similar', 'mesh.remesh_surface',
+                                  'curve.fit_bspline',
                                   'modify.search_replace_names', 'modify.prefix_hierarchy_names'}:
         # These commands require a choice from a native popup.
         return {'CANCELLED'}

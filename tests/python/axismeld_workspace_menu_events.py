@@ -29,7 +29,9 @@ def launch():
                                                          'panel_copy',
                                                          'shading_details',
                                                          'pmp_copy',
-                                                         'pmp_density'))
+                                                         'pmp_density',
+                                                         'aim', 'camera_attrs',
+                                                         'loop_steps', 'fit_curve'))
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -997,6 +999,102 @@ def window_controls(win, cases):
             src.data.update()
             assert op(target_length=0.3) == {'CANCELLED'}
             assert len(bpy.data.meshes) == count + 1 and set(ctx.scene.objects.keys()) == original | {result}
+    if 'aim' in cases:
+        from mathutils import Vector
+        from bpy_extras.view3d_utils import location_3d_to_region_2d
+        area, region = area_region()
+        view = area.spaces.active
+        rv = view.region_3d
+        rv.view_perspective = 'PERSP'
+        rv.view_location = (3, 1, 0)
+        yield from wait()
+        eye = rv.view_matrix.inverted().translation
+        start = rv.view_matrix.copy()
+        lens = view.lens
+        target = win.view_layer.objects.active.matrix_world.translation
+        center = Vector((region.width * .5, region.height * .5))
+        assert (location_3d_to_region_2d(region, rv, target)-center).length > 5
+        assert invoke('view.look_at_selection', hot=True) == {'FINISHED'}
+        yield from wait()
+        pixel = (location_3d_to_region_2d(region, rv, target)-center).length
+        moved = (eye - rv.view_matrix.inverted().translation).length
+        print('Aim pixel/eye', pixel, moved, flush=True)
+        assert pixel < 0.1 and moved < 0.0001 and view.lens == lens
+        assert invoke('view.undo_view_change') == {'FINISHED'}
+        yield from wait()
+        assert max(abs(a-b) for p, q in zip(start, rv.view_matrix) for a, b in zip(p, q)) < 0.0001
+        rv.view_perspective = 'ORTHO'
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert not bpy.ops.view3d.axismeld_look_at_selection.poll()
+        rv.view_perspective = 'PERSP'
+    if 'camera_attrs' in cases:
+        area, region = area_region()
+        view = area.spaces.active
+        rv = view.region_3d
+        ctx.preferences.view.smooth_view = 0
+        render = ctx.scene.camera
+        before = {w.as_pointer() for w in ctx.window_manager.windows}
+        selected = win.view_layer.objects.active
+        other = render.copy()
+        other.data = render.data.copy()
+        ctx.collection.objects.link(other)
+        other.select_set(False)
+        view.use_local_camera = True
+        view.camera = other
+        rv.view_perspective = 'CAMERA'
+        yield from wait()
+        center = region.x+region.width//2, region.y+region.height//2
+        bounds = (region.x, region.y, region.width, region.height)
+        native_fixture_surface((0, 0, win.width, win.height))
+        blf.size(0, ctx.preferences.ui_styles[0].widget.points)
+        with ctx.temp_override(window=win, area=area, region=region):
+            menus = json.loads(runtime.snapshot(ctx))['menus']
+            assert runtime.dispatch(ctx, 'view.camera_attribute_editor') == {'CANCELLED'}
+        group = next(n for g in menus for n in g['children'] if n['id'] == 'pane.view')
+        title = primary_titles(menus, center, 1, lambda s: blf.dimensions(0, s)[0]+20)['View']
+        identifier = 'maya.pane.view.camera_attribute_editor'
+        assert next(n['enabled'] for n in group['children'] if n['id'] == identifier)
+        item = point(page(title, group['children'], bounds, identifier))
+
+        def camera_release(stale):
+            for kind, value, pos in (
+                    ('MOUSEMOVE', 'NOTHING', center), ('SPACE', 'PRESS', center),
+                    ('MOUSEMOVE', 'NOTHING', point(title)), ('LEFTMOUSE', 'PRESS', point(title)),
+                    ('MOUSEMOVE', 'NOTHING', item), ('LEFTMOUSE', 'RELEASE', item),
+                    ('SPACE', 'RELEASE', item)):
+                if stale and (kind, value) == ('SPACE', 'RELEASE'):
+                    other.data = other.data.copy()
+                win.event_simulate(type=kind, value=value, x=pos[0], y=pos[1])
+                yield from wait(4)
+            yield from wait(6)
+
+        yield from camera_release(True)
+        assert {w.as_pointer() for w in ctx.window_manager.windows} == before
+        yield from camera_release(False)
+        child, = [w for w in ctx.window_manager.windows if w.as_pointer() not in before]
+        target, = child.screen.areas
+        props = target.spaces.active
+        assert target.type == 'PROPERTIES' and props.use_pin_id and props.pin_id == other.data
+        assert props.context == 'DATA' and child.scene == win.scene
+        with ctx.temp_override(window=win, area=area, region=region):
+            op = bpy.ops.view3d.axismeld_camera_attributes
+            assert op(camera_token=f'{render.session_uid}/{render.data.session_uid}') == {'CANCELLED'}
+            assert op(camera_token=f'{other.session_uid}/{other.data.session_uid}') == {'FINISHED'}
+        yield from wait(6)
+        assert {w.as_pointer() for w in ctx.window_manager.windows} == before | {child.as_pointer()}
+        assert win.scene.camera == render and win.view_layer.objects.active == selected and selected.select_get()
+        assert view.camera == other and not other.select_get()
+        with ctx.temp_override(window=child, area=target, region=next(r for r in target.regions if r.type == 'WINDOW')):
+            assert bpy.ops.wm.window_close() == {'FINISHED'}
+        yield from wait(8)
+        assert {w.as_pointer() for w in ctx.window_manager.windows} == before
+        print('CAMERA_ATTRIBUTES_OK', flush=True)
+    if 'loop_steps' in cases:
+        from axismeld_modeling_menu_cases import loop_steps
+        yield from loop_steps(win, *area_region(), invoke, wait)
+    if 'fit_curve' in cases:
+        from axismeld_modeling_menu_cases import fit_curve
+        yield from fit_curve(win, *area_region(), invoke, wait, dialog_click)
     if 'bars' in cases:
         frame = ctx.scene.frame_current, ctx.scene.frame_preview_start, ctx.scene.frame_preview_end
         bits = {'display.status_line': 1, 'display.shelf': 2, 'display.command_line': 8,

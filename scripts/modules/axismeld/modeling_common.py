@@ -18,6 +18,8 @@ def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwarg
     source = ('scripts/modules/axismeld/modeling_shapes_ops.py' if operator == 'axismeld.m3_curve_geometry' else
               'scripts/modules/axismeld/modeling_common_ops.py') if operator.startswith('axismeld.m3_') else (
               'scripts/startup/bl_ui/space_view3d.py' + (':' + str(line) if line else ''))
+    if operator == 'mesh.axismeld_loop_step':
+        source = 'source/blender/editors/mesh/editmesh_select.cc'
     if operator == 'axismeld.m3_duplicate_special':
         source = 'scripts/modules/axismeld/duplicate_special.py'
     return op(identifier, label, category, operator, maya=maya,
@@ -85,6 +87,15 @@ for kind, label in (('CHILDREN_RECURSIVE', 'Children Recursive'), ('CHILDREN', '
 for kind, label in (('OBDATA', 'Object Data'), ('MATERIAL', 'Material'), ('DUPGROUP', 'Collection Instance')):
     _specs.append(_entry('selection.linked_' + kind.lower(), label, 'Select', 'object.select_linked',
                         kwargs={'type': kind}, requires='object', section=('Linked Objects',)))
+
+for suffix, label, identity, shrink in (
+        ('grow_along_loop', 'Grow Along Loop', 'GrowLoopPolygonSelectionRegion', False),
+        ('shrink_along_loop', 'Shrink Along Loop', 'ShrinkLoopPolygonSelectionRegion', True)):
+    _specs.append(_entry('selection.' + suffix, label, 'Select', 'mesh.axismeld_loop_step',
+                        modes=M, kwargs={'shrink': shrink}, maya=(identity,), requires='mesh',
+                        key='COMMA' if shrink else 'PERIOD', shift=True, ctrl=True,
+                        section=('Mesh Components',),
+                        difference='One step at each end of one open segment on a fully visible quad strip.'))
 
 for suffix, label, native, maya in (
         ('edge_loop', 'Edge Loop', 'select_edge_loop_multi', 'SelectEdgeLoopSp'),

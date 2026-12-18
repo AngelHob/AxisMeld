@@ -116,6 +116,8 @@ bool appearance(const DictionaryValue &dict, MenuAppearance &out)
   return true;
 }
 
+constexpr char look_at_selection[] = "view.look_at_selection";
+constexpr char camera_attribute_editor[] = "view.camera_attribute_editor";
 constexpr char gate_mask[] = "view.gate_mask";
 constexpr char safe_areas[] = "view.safe_areas";
 constexpr char x_ray_joints[] = "view.x_ray_joints";
@@ -230,12 +232,14 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.toggle_quad",
                                                   "view.perspective",
                                                   "view.select_camera",
+                                                  camera_attribute_editor,
                                                   "view.create_camera_from_view",
                                                   "view.cycle_through_cameras",
                                                   "view.undo_view_change",
                                                   "view.redo_view_change",
                                                   "view.frame_children",
                                                   "view.center_selected",
+                                                  look_at_selection,
                                                   "view.persportho",
                                                   "view.fly",
                                                   "view.walk",
@@ -368,6 +372,10 @@ struct Parser {
             (out.command == "view.walk" && children->elements().size() != 1) ||
             ((out.command == "view.fly" || out.command == "view.walk") &&
              parent_id != "maya.pane.view.camera_tools") ||
+            !panel_matches(look_at_selection, "maya.pane.view.look_at_selection") ||
+            (out.command == look_at_selection && parent_id != "pane.view") ||
+            !panel_matches(camera_attribute_editor, "maya.pane.view.camera_attribute_editor") ||
+            (out.command == camera_attribute_editor && parent_id != "pane.view") ||
             !panel_matches(gate_mask, "maya.pane.view.camera_settings.gate_mask") ||
             !panel_matches(safe_areas, "maya.pane.view.camera_settings.safe_action") ||
             !panel_matches(x_ray_joints, "maya.pane.shading.x_ray_joints") ||

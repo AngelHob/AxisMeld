@@ -84,6 +84,9 @@ class MenubarIsolationTests(unittest.TestCase):
             'mesh.create_polygon': ('mesh_tools.create_polygon', 'Maya command adapter not implemented'),
             'mesh.connect_edges': ('mesh_tools.connect', 'Maya command adapter not implemented'),
             'curve.fillet_segments': ('curves.fillet', 'Maya command adapter not implemented'),
+            'curve.fit_bspline': ('curves.fit_b_spline', 'Maya command adapter not implemented'),
+            'selection.grow_along_loop': ('maya.common.select.grow_along_loop', 'Maya command adapter not implemented'),
+            'selection.shrink_along_loop': ('maya.common.select.shrink_along_loop', 'Maya command adapter not implemented'),
             'selection.similar': ('maya.common.select.similar',
                                   'Object/component similarity dispatch not implemented; vertex-normal filtering is only one criterion'),
             'edit.duplicate_special': ('maya.common.edit.duplicate_special',
@@ -112,7 +115,12 @@ class MenubarIsolationTests(unittest.TestCase):
             node = index['m3.' + command]
             self.assertEqual((node['command'], node['kind'], node['enabled'], node['reason']),
                              (command, 'command', True, SPECS[command].difference))
-            self.assertIsNone(COMMANDS[command].key)
+            if command in {'selection.grow_along_loop', 'selection.shrink_along_loop'}:
+                key = 'PERIOD' if command == 'selection.grow_along_loop' else 'COMMA'
+                self.assertEqual((COMMANDS[command].key, COMMANDS[command].ctrl,
+                                  COMMANDS[command].shift, COMMANDS[command].alt), (key, True, True, False))
+            else:
+                self.assertIsNone(COMMANDS[command].key)
             legacy_id = old if old.startswith('maya.') else 'maya.modeling.' + old
             node.update(id=legacy_id, kind='disabled', command='', enabled=False, reason=reason)
             for option in node['children']:
@@ -195,6 +203,8 @@ class MenubarIsolationTests(unittest.TestCase):
                 ('view.camera_tools.fly_tool', 'view.fly', None),
                 ('view.camera_tools.walk_tool', 'view.walk', None),
                 ('view.select_camera', 'view.select_camera', None),
+                ('view.camera_attribute_editor', 'view.camera_attribute_editor', None),
+                ('view.look_at_selection', 'view.look_at_selection', None),
                 ('view.create_camera_from_view', 'view.create_camera_from_view', None),
                 ('view.cycle_through_cameras', 'view.cycle_through_cameras', None),
                 ('shading.x_ray_joints', 'view.x_ray_joints', 'checkbox'),
@@ -253,7 +263,7 @@ class MenubarIsolationTests(unittest.TestCase):
         commands = {*PANEL_ACTIONS.values(), 'view.scene_lights', 'view.default_lighting',
                     'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho',
                     'view.gate_mask', 'view.safe_areas', 'view.frame_children', 'view.center_selected',
-                    'view.create_camera_from_view', 'view.cycle_through_cameras',
+                    'view.create_camera_from_view', 'view.cycle_through_cameras', 'view.look_at_selection',
                     'view.x_ray_joints', 'view.depth_of_field',
                     'view.undo_view_change', 'view.redo_view_change'}
         self.assertEqual(commands, set(viewport_actions.COMMANDS))
@@ -409,7 +419,7 @@ class MenubarIsolationTests(unittest.TestCase):
         added_commands.update(('view.scene_lights', 'view.material_preview', 'view.default_lighting',
                                'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho',
                                'view.gate_mask', 'view.safe_areas', 'view.frame_children', 'view.center_selected',
-                               'view.create_camera_from_view', 'view.cycle_through_cameras',
+                               'view.create_camera_from_view', 'view.cycle_through_cameras', 'view.look_at_selection',
                                'view.x_ray_joints', 'view.depth_of_field',
                                'view.undo_view_change', 'view.redo_view_change'))
         added_commands.update('display.hud_' + name for name in HUD_ROWS)

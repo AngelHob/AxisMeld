@@ -133,7 +133,19 @@ def draw_viewport_menu_choice(layout, context):
         if source and source.area == context.area:
             token = menubar_runtime.source_token(context)
             layout.separator()
-            for key in (viewport_actions.CREATE_CAMERA, viewport_actions.CYCLE_CAMERAS, *viewport_actions.VIEW_STEPS):
+            if context.mode == 'OBJECT':
+                with menubar_runtime._override(source):
+                    valid = viewport_actions.available(context, viewport_actions.CAMERA_ATTRIBUTES)[0]
+                    camera = source.area.spaces.active.camera if valid else None
+                row = layout.row()
+                row.enabled = valid
+                row.operator_context = 'INVOKE_REGION_WIN'
+                op = row.operator('view3d.axismeld_camera_attributes',
+                                  text=iface('Camera Attribute Editor...'), translate=False)
+                if camera:
+                    op.camera_token = f'{camera.session_uid}/{camera.data.session_uid}'
+            for key in (viewport_actions.CREATE_CAMERA, viewport_actions.CYCLE_CAMERAS,
+                        *viewport_actions.VIEW_STEPS, viewport_actions.LOOK_AT_SELECTION):
                 _, path, hint = viewport_actions.COMMANDS[key]
                 row = layout.row()
                 row.enabled, reason = menubar_runtime.available(context, 'command', key, token)

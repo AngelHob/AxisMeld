@@ -22,6 +22,7 @@
 #include "BLI_math_vector_c.hh"
 #include "BLI_rand_c.hh"
 #include "BLI_utildefines_stack.hh"
+#include "BLI_set.hh"
 #include "BLI_vector.hh"
 
 #include "BKE_attribute.h"
@@ -2211,6 +2212,210 @@ void edbm_selectmode_flush_filtered(BMesh *bm, const short mode, const BMWalkFil
     }
   }
   BM_select_history_validate(bm);
+}
+
+/* Resolve both ends before changing selection. A second visit means a full loop or a
+ * self-intersection. The count check below rejects unused branches and extra segments. */
+struct AxisMeldLoopStep {
+  Set<BMElem *> visited;
+  Vector<BMElem *> changes;
+  bool shrink;
+
+  void end(BMElem *current, BMElem *neighbor)
+  {
+    BMElem *change = shrink ? current : neighbor;
+    if (change && !changes.contains(change)) {
+      changes.append(change);
+    }
+  }
+
+  bool walk_faces(BMFace *face, BMEdge *incoming)
+  {
+    while (face->len == 4 && visited.add(reinterpret_cast<BMElem *>(face))) {
+      BMEdge *next = BM_face_edge_share_loop(face, incoming)->next->next->e;
+      if (BM_edge_is_boundary(next)) {
+        end(reinterpret_cast<BMElem *>(face), nullptr);
+        return true;
+      }
+      BMFace *a, *b;
+      if (!BM_edge_is_contiguous(next) || !BM_edge_face_pair(next, &a, &b) || a == b) {
+        return false;
+      }
+      BMFace *other = (a == face) ? b : a;
+      if (other->len != 4) {
+        return false;
+      }
+      if (!BM_elem_flag_test(other, BM_ELEM_SELECT)) {
+        end(reinterpret_cast<BMElem *>(face), reinterpret_cast<BMElem *>(other));
+        return true;
+      }
+      face = other;
+      incoming = next;
+    }
+    return false;
+  }
+
+  bool walk_edges(BMEdge *edge, BMVert *vert, const bool vertex_mode)
+  {
+    while (BM_vert_is_manifold(vert)) {
+      BMEdge *other_boundary = nullptr;
+      int degree = 0, boundary = 0;
+      BMIter iter;
+      BMEdge *incident;
+      BM_ITER_ELEM (incident, &iter, vert, BM_EDGES_OF_VERT) {
+        if (!incident->l || incident->l->f->len != 4 ||
+            incident->l->radial_next->f->len != 4)
+        {
+          return false;
+        }
+        if (BM_edge_is_boundary(incident)) {
+          boundary++;
+          if (incident != edge) {
+            other_boundary = incident;
+          }
+        }
+        else if (!BM_edge_is_contiguous(incident)) {
+          return false;
+        }
+        degree++;
+      }
+      BMEdge *next = nullptr;
+      if (degree == 4 && boundary == 0) {
+        next = BM_vert_other_disk_edge(vert, edge);
+        if (!next) {
+          return false;
+        }
+      }
+      else if (boundary == 2 && (degree == 2 || degree == 3)) {
+        /* Do not turn at a corner or turn a transverse run onto the boundary. */
+        if (degree == 3 && BM_edge_is_boundary(edge)) {
+          next = other_boundary;
+        }
+      }
+      else {
+        return false;
+      }
+      BMElem *current = vertex_mode ? reinterpret_cast<BMElem *>(vert) :
+                                      reinterpret_cast<BMElem *>(edge);
+      if (!next) {
+        end(current, nullptr);
+        return true;
+      }
+      vert = BM_edge_other_vert(next, vert);
+      BMElem *candidate = vertex_mode ? reinterpret_cast<BMElem *>(vert) :
+                                        reinterpret_cast<BMElem *>(next);
+      if (!BM_elem_flag_test(candidate, BM_ELEM_SELECT)) {
+        end(current, candidate);
+        return true;
+      }
+      if (!visited.add(candidate)) {
+        return false;
+      }
+      edge = next;
+    }
+    return false;
+  }
+
+  bool plan(BMesh *bm, const short mode)
+  {
+    BMIter iter;
+    BMEdge *edge;
+    BM_ITER_MESH (edge, &iter, bm, BM_EDGES_OF_MESH) {
+      if (mode == SCE_SELECT_FACE) {
+        BMFace *a, *b;
+        if (BM_edge_face_pair(edge, &a, &b) && BM_elem_flag_test(a, BM_ELEM_SELECT) &&
+            BM_elem_flag_test(b, BM_ELEM_SELECT))
+        {
+          return BM_edge_is_contiguous(edge) && walk_faces(a, edge) && walk_faces(b, edge) &&
+                 visited.size() == bm->totfacesel;
+        }
+        continue;
+      }
+      const bool vertex_mode = mode == SCE_SELECT_VERTEX;
+      if (vertex_mode) {
+        if (!BM_elem_flag_test(edge->v1, BM_ELEM_SELECT) ||
+            !BM_elem_flag_test(edge->v2, BM_ELEM_SELECT))
+        {
+          continue;
+        }
+        visited.add_new(reinterpret_cast<BMElem *>(edge->v1));
+        visited.add_new(reinterpret_cast<BMElem *>(edge->v2));
+      }
+      else {
+        if (!BM_elem_flag_test(edge, BM_ELEM_SELECT)) {
+          continue;
+        }
+        visited.add_new(reinterpret_cast<BMElem *>(edge));
+      }
+      return walk_edges(edge, edge->v1, vertex_mode) && walk_edges(edge, edge->v2, vertex_mode) &&
+             visited.size() == (vertex_mode ? bm->totvertsel : bm->totedgesel);
+    }
+    return false;
+  }
+};
+
+static bool axismeld_loop_step_poll(bContext *C)
+{
+  if (!ED_operator_editmesh(C) || ed::mesh::isolate::active_session(CTX_wm_view3d(C))) {
+    return false;
+  }
+  Object *object = CTX_data_edit_object(C);
+  const BMesh *bm = BKE_editmesh_bmesh_get(object);
+  switch (BKE_editmesh_from_object(object)->selectmode) {
+    case SCE_SELECT_VERTEX:
+      return bm->totvertsel >= 2;
+    case SCE_SELECT_EDGE:
+      return bm->totedgesel >= 1;
+    case SCE_SELECT_FACE:
+      return bm->totfacesel >= 2;
+    default:
+      return false;
+  }
+}
+
+static wmOperatorStatus axismeld_loop_step_exec(bContext *C, wmOperator *op)
+{
+  const Vector<Object *> objects = BKE_view_layer_array_from_objects_in_edit_mode(
+      *CTX_data_main(C), CTX_data_scene(C), CTX_data_view_layer(C), nullptr);
+  Object *object = CTX_data_edit_object(C);
+  if (objects.size() != 1 || objects.first() != object) {
+    BKE_report(op->reports, RPT_INFO, "Edit one mesh at a time");
+    return OPERATOR_CANCELLED;
+  }
+  const short mode = BKE_editmesh_from_object(object)->selectmode;
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(object);
+  AxisMeldLoopStep step;
+  step.shrink = RNA_boolean_get(op->ptr, "shrink");
+  if (BM_mesh_elem_hflag_count_enabled(bm, BM_VERT | BM_EDGE | BM_FACE, BM_ELEM_HIDDEN, false) ||
+      !step.plan(bm, mode) || step.changes.is_empty() ||
+      (step.shrink && step.changes.size() >= step.visited.size()))
+  {
+    BKE_report(op->reports, RPT_INFO, "Select one open segment on a fully visible quad strip");
+    return OPERATOR_CANCELLED;
+  }
+  for (BMElem *elem : step.changes) {
+    BM_elem_select_set(bm, elem, !step.shrink);
+  }
+  BM_mesh_select_mode_flush_ex(bm, mode, BMSelectFlushFlag_All | BMSelectFlushFlag::Down);
+  if (mode == SCE_SELECT_FACE && step.shrink && bm->act_face &&
+      step.changes.contains(reinterpret_cast<BMElem *>(bm->act_face)))
+  {
+    bm->act_face = nullptr;
+  }
+  DEG_id_tag_update(object->data, ID_RECALC_SELECT);
+  WM_event_add_notifier(C, NC_GEOM | ND_SELECT, object->data);
+  return OPERATOR_FINISHED;
+}
+
+void MESH_OT_axismeld_loop_step(wmOperatorType *ot)
+{
+  ot->name = "Step Along Loop";
+  ot->idname = "MESH_OT_axismeld_loop_step";
+  ot->description = "Grow or shrink one quad loop segment by one step at each end";
+  ot->poll = axismeld_loop_step_poll;
+  ot->exec = axismeld_loop_step_exec;
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
+  RNA_def_boolean(ot->srna, "shrink", false, "Shrink", "Remove both ends of the segment");
 }
 
 /**

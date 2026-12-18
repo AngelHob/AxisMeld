@@ -13,6 +13,7 @@ set(INC_SYS
 )
 
 set(SRC
+  curve_fit_bspline.cc
   curve_ops.cc
   editcurve.cc
   editcurve_add.cc
@@ -35,6 +36,7 @@ set(LIB
   PRIVATE bf::depsgraph
   PRIVATE bf::dna
   PRIVATE bf::extern::curve_fit_nd
+  PRIVATE bf::geometry
   PRIVATE bf::gpu
   PRIVATE bf::intern::clog
   PRIVATE bf::intern::guardedalloc

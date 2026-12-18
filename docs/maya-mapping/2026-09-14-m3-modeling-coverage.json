@@ -4,14 +4,14 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 301,
+    "adapted": 315,
     "deferred": 262,
-    "planned": 197,
+    "planned": 183,
     "dynamic_dependency": 3
   },
-  "command_count": 632,
+  "command_count": 635,
   "category_commands": {
-    "Select": 95,
+    "Select": 97,
     "Modify": 93,
     "Display": 90,
     "Edit": 27,
@@ -20,7 +20,7 @@
     "Edit Mesh": 60,
     "Mesh Tools": 37,
     "Mesh Display": 57,
-    "Curves": 38,
+    "Curves": 39,
     "Surfaces": 18,
     "Deform": 38
   },
@@ -1352,6 +1352,104 @@
       "alt": false,
       "manual_status": "待人工测试",
       "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.grow_along_loop",
+      "label": "Grow Along Loop",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_loop_step",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "shrink",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Mesh Components"
+      ],
+      "requires": "mesh",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "One step at each end of one open segment on a fully visible quad strip.",
+      "source": "source/blender/editors/mesh/editmesh_select.cc; native mesh.axismeld_loop_step; Maya GrowLoopPolygonSelectionRegion",
+      "maya": [
+        "GrowLoopPolygonSelectionRegion"
+      ],
+      "key": "PERIOD",
+      "ctrl": true,
+      "shift": true,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [
+        {
+          "type": "PERIOD",
+          "value": "PRESS",
+          "alt": false,
+          "ctrl": true,
+          "shift": true,
+          "oskey": false
+        }
+      ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.shrink_along_loop",
+      "label": "Shrink Along Loop",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_loop_step",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "shrink",
+              true
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Mesh Components"
+      ],
+      "requires": "mesh",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "One step at each end of one open segment on a fully visible quad strip.",
+      "source": "source/blender/editors/mesh/editmesh_select.cc; native mesh.axismeld_loop_step; Maya ShrinkLoopPolygonSelectionRegion",
+      "maya": [
+        "ShrinkLoopPolygonSelectionRegion"
+      ],
+      "key": "COMMA",
+      "ctrl": true,
+      "shift": true,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [
+        {
+          "type": "COMMA",
+          "value": "PRESS",
+          "alt": false,
+          "ctrl": true,
+          "shift": true,
+          "oskey": false
+        }
+      ],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -22475,6 +22573,41 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "curve.fit_bspline",
+      "label": "Fit B-spline",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.fit_bspline",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Fit a new cubic NURBS curve to one open Poly or uniform linear NURBS spline. Keep the original.",
+      "source": "source/blender/editors/curve/curve_fit_bspline.cc",
+      "maya": [
+        "FitBSpline"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "curve.fillet_segments",
       "label": "Fillet Two Touching Segments",
       "category": "Curves",
@@ -27000,13 +27133,17 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "selection.similar_vert_normal"
+        "selection.similar_vert_normal",
+        "selection.similar"
       ],
-      "reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "reason": "Choose a Blender similarity criterion for selected mesh components; no object matching.",
       "classification": "adapted",
       "actual_menu_paths": [
-        "Select > Select Similar > Vertex Normal"
-      ]
+        "Select > Select Similar > Vertex Normal",
+        "Select > Similar"
+      ],
+      "previous_reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "primary_command": "selection.similar"
     },
     {
       "menu": "Select",
@@ -27111,12 +27248,22 @@
       ],
       "maya_input_status": "verified",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SELECT-LOOP-TRAVERSAL.GrowLoopPolygonSelectionRegion",
-      "reason": "Native edge loops/rings and ordered next/previous selection exist, but not the Maya loop-growth or contiguous-angle traversal rule with the same seed/stop conditions.",
-      "dependency": "Explicit edge traversal, manifold junction and angle-boundary rules, exercised on poles and open borders.",
-      "acceptance": "GrowLoopPolygonSelectionRegion: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SELECT-LOOP-TRAVERSAL.GrowLoopPolygonSelectionRegion",
+        "reason": "Native edge loops/rings and ordered next/previous selection exist, but not the Maya loop-growth or contiguous-angle traversal rule with the same seed/stop conditions.",
+        "dependency": "Explicit edge traversal, manifold junction and angle-boundary rules, exercised on poles and open borders.",
+        "acceptance": "GrowLoopPolygonSelectionRegion: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "selection.grow_along_loop",
+      "reason": "One step at each end of one open segment on a fully visible quad strip.",
+      "commands": [
+        "selection.grow_along_loop"
+      ],
+      "actual_menu_paths": [
+        "Select > Grow Along Loop"
+      ]
     },
     {
       "menu": "Select",
@@ -27221,12 +27368,22 @@
       ],
       "maya_input_status": "verified",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SELECT-LOOP-TRAVERSAL.ShrinkLoopPolygonSelectionRegion",
-      "reason": "Native edge loops/rings and ordered next/previous selection exist, but not the Maya loop-growth or contiguous-angle traversal rule with the same seed/stop conditions.",
-      "dependency": "Explicit edge traversal, manifold junction and angle-boundary rules, exercised on poles and open borders.",
-      "acceptance": "ShrinkLoopPolygonSelectionRegion: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SELECT-LOOP-TRAVERSAL.ShrinkLoopPolygonSelectionRegion",
+        "reason": "Native edge loops/rings and ordered next/previous selection exist, but not the Maya loop-growth or contiguous-angle traversal rule with the same seed/stop conditions.",
+        "dependency": "Explicit edge traversal, manifold junction and angle-boundary rules, exercised on poles and open borders.",
+        "acceptance": "ShrinkLoopPolygonSelectionRegion: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "selection.shrink_along_loop",
+      "reason": "One step at each end of one open segment on a fully visible quad strip.",
+      "commands": [
+        "selection.shrink_along_loop"
+      ],
+      "actual_menu_paths": [
+        "Select > Shrink Along Loop"
+      ]
     },
     {
       "menu": "Select",
@@ -32267,13 +32424,17 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "object.batch_rename"
+        "object.batch_rename",
+        "modify.prefix_hierarchy_names"
       ],
-      "reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "reason": "Prefix selected objects and all descendants once, including hidden children.",
       "classification": "adapted",
       "actual_menu_paths": [
-        "Modify > Names > Batch Rename..."
-      ]
+        "Modify > Names > Batch Rename...",
+        "Modify > Prefix Hierarchy Names..."
+      ],
+      "previous_reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "primary_command": "modify.prefix_hierarchy_names"
     },
     {
       "menu": "Modify",
@@ -32320,13 +32481,17 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "object.batch_rename"
+        "object.batch_rename",
+        "modify.search_replace_names"
       ],
-      "reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "reason": "Start Find/Replace on selected editable objects. Check the scope before confirming.",
       "classification": "adapted",
       "actual_menu_paths": [
-        "Modify > Names > Batch Rename..."
-      ]
+        "Modify > Names > Batch Rename...",
+        "Modify > Search and Replace Names..."
+      ],
+      "previous_reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "primary_command": "modify.search_replace_names"
     },
     {
       "menu": "Modify",
@@ -33111,14 +33276,18 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "curve.spline_bezier"
+        "curve.spline_bezier",
+        "curve.nurbs_to_bezier"
       ],
-      "reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "reason": "Convert one open cubic NURBS with Blender Bézier knots and unit weights to free handles. Clears the active point.",
       "classification": "adapted",
       "actual_menu_paths": [
         "Curves > Spline Type > Convert Spline to Bezier",
-        "Modify > Objects > Convert > Convert Spline to Bezier"
-      ]
+        "Modify > Objects > Convert > Convert Spline to Bezier",
+        "Modify > Convert > NURBS Curve to Bezier"
+      ],
+      "previous_reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "primary_command": "curve.nurbs_to_bezier"
     },
     {
       "menu": "Modify",
@@ -33167,14 +33336,18 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "curve.spline_nurbs"
+        "curve.spline_nurbs",
+        "curve.bezier_to_nurbs"
       ],
-      "reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "reason": "Convert one open Bézier spline to three NURBS points per anchor. Handle constraints and the active point are lost.",
       "classification": "adapted",
       "actual_menu_paths": [
         "Curves > Spline Type > Convert Spline to Nurbs",
-        "Modify > Objects > Convert > Convert Spline to Nurbs"
-      ]
+        "Modify > Objects > Convert > Convert Spline to Nurbs",
+        "Modify > Convert > Bezier Curve to NURBS"
+      ],
+      "previous_reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "primary_command": "curve.bezier_to_nurbs"
     },
     {
       "menu": "Modify",
@@ -37317,13 +37490,17 @@
       "maya_input_status": "verified",
       "manual_status": "待人工测试",
       "commands": [
-        "edit.duplicate_linked"
+        "edit.duplicate_linked",
+        "edit.duplicate_special"
       ],
-      "reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "reason": "Duplicate one local mesh using the last confirmed copy or instance settings.",
       "classification": "adapted",
       "actual_menu_paths": [
-        "Edit > Duplicate > Duplicate Linked"
-      ]
+        "Edit > Duplicate > Duplicate Linked",
+        "Edit > Duplicate Special"
+      ],
+      "previous_reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "primary_command": "edit.duplicate_special"
     },
     {
       "menu": "Edit",
@@ -42831,13 +43008,17 @@
       "maya_input_status": "verified",
       "manual_status": "待人工测试",
       "commands": [
-        "display.frame_selected_all"
+        "display.frame_selected_all",
+        "display.frame_children_all"
       ],
-      "reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "reason": "Include visible object descendants across this viewport's panes. Edit Mode uses selected components.",
       "classification": "adapted",
       "actual_menu_paths": [
-        "Display > Frame > Frame Selected in All Panes"
-      ]
+        "Display > Frame > Frame Selected in All Panes",
+        "Display > Frame Selection with Children in All Views"
+      ],
+      "previous_reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "primary_command": "display.frame_children_all"
     },
     {
       "menu": "Display",
@@ -47196,12 +47377,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYDISPLAY.ToggleVertices",
-      "reason": "Blender Edit Mesh draws vertices as part of its component-selection overlays; no independent public View3DOverlay vertex visibility switch was found. Changing selection mode or disabling every overlay would affect unrelated editing controls.",
-      "dependency": "M3-P-POLYDISPLAY-01; independent vertex-only draw state integrated with edit selection and picking.",
-      "acceptance": "Toggle only polygon vertex display without changing selection mode, edges, faces or pickability; respect current viewport and restore on cancel/reopen.",
       "owner": "mesh",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYDISPLAY.ToggleVertices",
+        "reason": "Blender Edit Mesh draws vertices as part of its component-selection overlays; no independent public View3DOverlay vertex visibility switch was found. Changing selection mode or disabling every overlay would affect unrelated editing controls.",
+        "dependency": "M3-P-POLYDISPLAY-01; independent vertex-only draw state integrated with edit selection and picking.",
+        "acceptance": "Toggle only polygon vertex display without changing selection mode, edges, faces or pickability; respect current viewport and restore on cancel/reopen."
+      },
+      "primary_command": "display.vertex_dots",
+      "reason": "Show vertices on edit meshes in this viewport in edge or face mode. Vertex mode always shows them.",
+      "commands": [
+        "display.vertex_dots"
+      ],
+      "actual_menu_paths": [
+        "Display > Polygons > Vertices"
+      ]
     },
     {
       "menu": "Display",
@@ -47245,12 +47436,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYDISPLAY.ChangeVertexSize",
-      "reason": "Blender has theme-wide vertex/edge drawing sizes, while Maya polygon display options can target selected polygon shapes. Reusing a theme preference would also alter unrelated editors/objects and cannot honor the polygon display scope.",
-      "dependency": "M3-P-POLYDISPLAY-01; bounded viewport/polygon overlay size settings independent of the global theme.",
-      "acceptance": "Change polygon vertex/edge display dimensions at the declared scope; clamp valid sizes, preserve theme and other editor appearance, and save/reopen/reset deterministically.",
       "owner": "mesh",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYDISPLAY.ChangeVertexSize",
+        "reason": "Blender has theme-wide vertex/edge drawing sizes, while Maya polygon display options can target selected polygon shapes. Reusing a theme preference would also alter unrelated editors/objects and cannot honor the polygon display scope.",
+        "dependency": "M3-P-POLYDISPLAY-01; bounded viewport/polygon overlay size settings independent of the global theme.",
+        "acceptance": "Change polygon vertex/edge display dimensions at the declared scope; clamp valid sizes, preserve theme and other editor appearance, and save/reopen/reset deterministically."
+      },
+      "primary_command": "display.vertex_size",
+      "reason": "Change the global theme vertex size for all 3D views after confirmation.",
+      "commands": [
+        "display.vertex_size"
+      ],
+      "actual_menu_paths": [
+        "Display > Polygons > Vertex Size..."
+      ]
     },
     {
       "menu": "Display",
@@ -50719,15 +50920,19 @@
       "commands": [
         "mesh.separate_selection",
         "mesh.separate_material",
-        "mesh.separate_loose"
+        "mesh.separate_loose",
+        "mesh.separate_shells"
       ],
-      "reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "reason": "Separate a single local mesh by loose parts in Object Mode. Use a complete mesh without loose edges or vertices.",
       "classification": "adapted",
       "actual_menu_paths": [
         "Mesh > Combine > Separate Selection",
         "Mesh > Combine > Separate by Material",
-        "Mesh > Combine > Separate Loose Parts"
-      ]
+        "Mesh > Combine > Separate Loose Parts",
+        "Mesh > Separate"
+      ],
+      "previous_reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "primary_command": "mesh.separate_shells"
     },
     {
       "menu": "Mesh",
@@ -50958,14 +51163,18 @@
       "manual_status": "待人工测试",
       "commands": [
         "mesh.remesh_voxel",
-        "mesh.remesh_modifier"
+        "mesh.remesh_modifier",
+        "mesh.remesh_surface"
       ],
-      "reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "reason": "Create a separate non-rendering wire mesh from one manifold surface. UVs, materials and attributes stay on the original.",
       "classification": "adapted",
       "actual_menu_paths": [
         "Mesh > Remesh > Voxel Remesh",
-        "Mesh > Modifiers > Voxel Remesh Modifier"
-      ]
+        "Mesh > Modifiers > Voxel Remesh Modifier",
+        "Mesh > Remesh"
+      ],
+      "previous_reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "primary_command": "mesh.remesh_surface"
     },
     {
       "menu": "Mesh",
@@ -51546,17 +51755,21 @@
         "mesh.transfer_point_colors",
         "mesh.transfer_corner_colors",
         "mesh.transfer_sharp_edges",
-        "mesh.transfer_crease"
+        "mesh.transfer_crease",
+        "mesh.transfer_attributes"
       ],
-      "reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "reason": "Replace the matching color layer on the other mesh from the active mesh. Requires identical indexed topology.",
       "classification": "adapted",
       "actual_menu_paths": [
         "Mesh > Transfer > Transfer Custom Normals",
         "Mesh > Transfer > Transfer Point Colors",
         "Mesh > Transfer > Transfer Corner Colors",
         "Mesh > Transfer > Transfer Sharp Edges",
-        "Mesh > Transfer > Transfer Edge Creases"
-      ]
+        "Mesh > Transfer > Transfer Edge Creases",
+        "Mesh > Transfer Attributes"
+      ],
+      "previous_reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "primary_command": "mesh.transfer_attributes"
     },
     {
       "menu": "Mesh",
@@ -51720,9 +51933,10 @@
         "mesh.cleanup_limited_dissolve",
         "mesh.cleanup_planar",
         "mesh.split_nonplanar",
-        "mesh.split_concave"
+        "mesh.split_concave",
+        "mesh.cleanup_selection"
       ],
-      "reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "reason": "Select problem components only. No geometry is removed. Use one mesh without hidden components or Local View.",
       "classification": "adapted",
       "actual_menu_paths": [
         "Mesh > Clean Up > Cleanup Loose",
@@ -51730,8 +51944,11 @@
         "Mesh > Clean Up > Cleanup Limited Dissolve",
         "Mesh > Clean Up > Cleanup Planar",
         "Mesh > Clean Up > Split Nonplanar",
-        "Mesh > Clean Up > Split Concave"
-      ]
+        "Mesh > Clean Up > Split Concave",
+        "Mesh > Cleanup..."
+      ],
+      "previous_reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "primary_command": "mesh.cleanup_selection"
     },
     {
       "menu": "Mesh",
@@ -52534,14 +52751,18 @@
       "manual_status": "待人工测试",
       "commands": [
         "mesh.detach_selection",
-        "mesh.edge_split"
+        "mesh.edge_split",
+        "mesh.detach_components"
       ],
-      "reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "reason": "Split one shared vertex, an interior edge chain or a connected face patch in place.",
       "classification": "adapted",
       "actual_menu_paths": [
         "Edit Mesh > Components > Split Selection",
-        "Edit Mesh > Components > Split Selected Edges"
-      ]
+        "Edit Mesh > Components > Split Selected Edges",
+        "Edit Mesh > Detach"
+      ],
+      "previous_reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "primary_command": "mesh.detach_components"
     },
     {
       "menu": "Edit Mesh",
@@ -53191,14 +53412,18 @@
       "manual_status": "待人工测试",
       "commands": [
         "mesh.dissolve_edges",
-        "mesh.delete_edge_loop"
+        "mesh.delete_edge_loop",
+        "mesh.delete_edge_vertex"
       ],
-      "reason": "Edge-domain adaptation only: Maya performPolyDeleteElements.mel:30-51 prioritizes vertex deletion, then polyDelEdge -cv true, then actual face deletion with boundary selection. Connected Blender Dissolve Edges/Delete Edge Loop remove edges and merge faces; they do not reproduce the vertex/face routing. Existing Industry Ctrl+Backspace/Ctrl+Delete remain native mesh.dissolve_mode with Blender current-domain Dissolve semantics; no new AxisMeld binding claims Maya deletion equivalence.",
+      "reason": "Dissolve one interior edge or vertex, keeping the surface and boundary.",
       "classification": "adapted",
       "actual_menu_paths": [
         "Edit Mesh > Topology > Dissolve Edges",
-        "Edit Mesh > Topology > Delete Edge Loop"
-      ]
+        "Edit Mesh > Topology > Delete Edge Loop",
+        "Edit Mesh > Delete Edge/Vertex"
+      ],
+      "previous_reason": "Edge-domain adaptation only: Maya performPolyDeleteElements.mel:30-51 prioritizes vertex deletion, then polyDelEdge -cv true, then actual face deletion with boundary selection. Connected Blender Dissolve Edges/Delete Edge Loop remove edges and merge faces; they do not reproduce the vertex/face routing. Existing Industry Ctrl+Backspace/Ctrl+Delete remain native mesh.dissolve_mode with Blender current-domain Dissolve semantics; no new AxisMeld binding claims Maya deletion equivalence.",
+      "primary_command": "mesh.delete_edge_vertex"
     },
     {
       "menu": "Edit Mesh",
@@ -53305,14 +53530,18 @@
       "manual_status": "待人工测试",
       "commands": [
         "mesh.edge_rotate_cw",
-        "mesh.edge_rotate_ccw"
+        "mesh.edge_rotate_ccw",
+        "mesh.flip_triangle_edge"
       ],
-      "reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "reason": "Flip a single interior edge joining two triangles in Edge mode.",
       "classification": "adapted",
       "actual_menu_paths": [
         "Edit Mesh > Edges > Rotate Edge CW",
-        "Edit Mesh > Edges > Rotate Edge CCW"
-      ]
+        "Edit Mesh > Edges > Rotate Edge CCW",
+        "Edit Mesh > Flip Triangle Edge"
+      ],
+      "previous_reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "primary_command": "mesh.flip_triangle_edge"
     },
     {
       "menu": "Edit Mesh",
@@ -53882,13 +54111,17 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "display.modeling_toolbar"
+        "display.modeling_toolbar",
+        "display.modeling_toolkit"
       ],
-      "reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "reason": "Show or hide the Modeling Toolkit in the viewport sidebar.",
       "classification": "adapted",
       "actual_menu_paths": [
-        "Mesh Tools > Tools > Show Modeling Toolbar"
-      ]
+        "Mesh Tools > Tools > Show Modeling Toolbar",
+        "Mesh Tools > Hide Modeling Toolkit"
+      ],
+      "previous_reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "primary_command": "display.modeling_toolkit"
     },
     {
       "menu": "Mesh Tools",
@@ -53999,11 +54232,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-TOOLS.EnterConnectTool",
-      "reason": "Native Connect Path/Pairs commands are connected. A continuous pick-next-component Connect tool with preview/cancel ownership is not supplied by these immediate commands.",
-      "dependency": "M3-P-TOOLS-01; component picking/preview session built on native connect operations.",
-      "acceptance": "Pick multiple valid components without leaving the tool; reject unrelated meshes; preview, Escape/focus cancellation and one undo per confirmed connection.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-TOOLS.EnterConnectTool",
+        "reason": "Native Connect Path/Pairs commands are connected. A continuous pick-next-component Connect tool with preview/cancel ownership is not supplied by these immediate commands.",
+        "dependency": "M3-P-TOOLS-01; component picking/preview session built on native connect operations.",
+        "acceptance": "Pick multiple valid components without leaving the tool; reject unrelated meshes; preview, Escape/focus cancellation and one undo per confirmed connection."
+      },
+      "primary_command": "mesh.connect_edges",
+      "reason": "Choose equal cuts across preselected opposite edges on a single visible quad strip. Splits the end edges too. No slide or pinch handles.",
+      "commands": [
+        "mesh.connect_edges"
+      ],
+      "actual_menu_paths": [
+        "Mesh Tools > Connect"
+      ]
     },
     {
       "menu": "Mesh Tools",
@@ -54055,12 +54298,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-CONTEXT.CreatePolygonTool",
-      "reason": "Poly Build append/quad construction is connected, but it does not supply the Maya click-many-points arbitrary polygon/finish contract used by the reserved creation entry.",
-      "dependency": "Existing M2c-P01; arbitrary polygon construction, planarity/self-intersection checks and gesture ownership.",
-      "acceptance": "Create a polygon from a sequence of viewport points; Enter confirms, Esc cancels without geometry, one undo removes the result.",
-      "classification": "planned",
-      "prior_plan": "M2c-P01"
+      "classification": "adapted",
+      "prior_plan": "M2c-P01",
+      "previous_gap": {
+        "plan": "M3-P-CONTEXT.CreatePolygonTool",
+        "reason": "Poly Build append/quad construction is connected, but it does not supply the Maya click-many-points arbitrary polygon/finish contract used by the reserved creation entry.",
+        "dependency": "Existing M2c-P01; arbitrary polygon construction, planarity/self-intersection checks and gesture ownership.",
+        "acceptance": "Create a polygon from a sequence of viewport points; Enter confirms, Esc cancels without geometry, one undo removes the result."
+      },
+      "primary_command": "mesh.create_polygon",
+      "reason": "Click corners on a plane through the 3D cursor facing the view. Enter creates one new polygon object, Esc cancels. No holes or snapping.",
+      "commands": [
+        "mesh.create_polygon"
+      ],
+      "actual_menu_paths": [
+        "Mesh Tools > Create Polygon"
+      ]
     },
     {
       "menu": "Mesh Tools",
@@ -55779,11 +56032,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-TOOLS.MergeVertexTool",
-      "reason": "Poly Build can transform picked components and native merge commands exist. No verified target-pick/highlight/merge-on-target session currently matches the dedicated Maya Target Weld contract.",
-      "dependency": "M3-P-TOOLS-01; explicit source/target picking and transform/merge ownership; do not substitute Merge Last.",
-      "acceptance": "Drag a source onto a highlighted valid target; preserve target position and attributes; no merge on empty release/Esc/focus loss; one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-TOOLS.MergeVertexTool",
+        "reason": "Poly Build can transform picked components and native merge commands exist. No verified target-pick/highlight/merge-on-target session currently matches the dedicated Maya Target Weld contract.",
+        "dependency": "M3-P-TOOLS-01; explicit source/target picking and transform/merge ownership; do not substitute Merge Last.",
+        "acceptance": "Drag a source onto a highlighted valid target; preserve target position and attributes; no merge on empty release/Esc/focus loss; one undo."
+      },
+      "primary_command": "tool.mesh_target_weld",
+      "reason": "Drag a vertex or boundary edge to another in the same mesh, keeping the target",
+      "commands": [
+        "tool.mesh_target_weld"
+      ],
+      "actual_menu_paths": [
+        "Mesh Tools > Target Weld"
+      ]
     },
     {
       "menu": "Mesh Display",
@@ -56071,14 +56334,18 @@
       "manual_status": "待人工测试",
       "commands": [
         "normals.rotate",
-        "normals.point_to_target"
+        "normals.point_to_target",
+        "normals.set_vector"
       ],
-      "reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "reason": "Set all normals of the selected vertices to one local direction. Keep adjacent faces visible.",
       "classification": "adapted",
       "actual_menu_paths": [
         "Mesh Display > Edit Normals > Rotate",
-        "Mesh Display > Edit Normals > Point To Target"
-      ]
+        "Mesh Display > Edit Normals > Point To Target",
+        "Mesh Display > Set Vertex Normal"
+      ],
+      "previous_reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "primary_command": "normals.set_vector"
     },
     {
       "menu": "Mesh Display",
@@ -58560,11 +58827,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-CURVE-01.MoveCurveSeam",
-      "reason": "Native endpoint connect, subdivide and 2D output offset are available and separately adapted; they do not implement this curve-parameter/tangent/surface relation.",
-      "dependency": "Spline evaluation, parameter-space points, intersections and tangent continuity.",
-      "acceptance": "MoveCurveSeam: Verify the named operation on Bezier and NURBS fixtures with tolerance, endpoints, surface relation where applicable, and one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-CURVE-01.MoveCurveSeam",
+        "reason": "Native endpoint connect, subdivide and 2D output offset are available and separately adapted; they do not implement this curve-parameter/tangent/surface relation.",
+        "dependency": "Spline evaluation, parameter-space points, intersections and tangent continuity.",
+        "acceptance": "MoveCurveSeam: Verify the named operation on Bezier and NURBS fixtures with tolerance, endpoints, surface relation where applicable, and one undo."
+      },
+      "primary_command": "curve.move_seam",
+      "reason": "Move the seam to one selected control point on a cyclic Poly or Bézier spline. Keep the direction and handles.",
+      "commands": [
+        "curve.move_seam"
+      ],
+      "actual_menu_paths": [
+        "Curves > Move Seam"
+      ]
     },
     {
       "menu": "Curves",
@@ -58675,11 +58952,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-CURVE-01.CurveFillet",
-      "reason": "Native endpoint connect, subdivide and 2D output offset are available and separately adapted; they do not implement this curve-parameter/tangent/surface relation.",
-      "dependency": "Spline evaluation, parameter-space points, intersections and tangent continuity.",
-      "acceptance": "CurveFillet: Verify the named operation on Bezier and NURBS fixtures with tolerance, endpoints, surface relation where applicable, and one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-CURVE-01.CurveFillet",
+        "reason": "Native endpoint connect, subdivide and 2D output offset are available and separately adapted; they do not implement this curve-parameter/tangent/surface relation.",
+        "dependency": "Spline evaluation, parameter-space points, intersections and tangent continuity.",
+        "acceptance": "CurveFillet: Verify the named operation on Bezier and NURBS fixtures with tolerance, endpoints, surface relation where applicable, and one undo."
+      },
+      "primary_command": "curve.fillet_segments",
+      "reason": "Create a separate cubic Bézier arc between two touching Poly segments. The source curves are not trimmed.",
+      "commands": [
+        "curve.fillet_segments"
+      ],
+      "actual_menu_paths": [
+        "Curves > Fillet"
+      ]
     },
     {
       "menu": "Curves",
@@ -59196,11 +59483,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-CURVE-02.FitBSpline",
-      "reason": "Native spline-type conversion and decimation are available; neither provides prescribed-degree knot reconstruction with shape-error guarantees.",
-      "dependency": "Degree/knot rebuilding and parameterization policy.",
-      "acceptance": "FitBSpline: Measure shape deviation, resulting degree/control count and parameterization; preserve endpoints and undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-CURVE-02.FitBSpline",
+        "reason": "Native spline-type conversion and decimation are available; neither provides prescribed-degree knot reconstruction with shape-error guarantees.",
+        "dependency": "Degree/knot rebuilding and parameterization policy.",
+        "acceptance": "FitBSpline: Measure shape deviation, resulting degree/control count and parameterization; preserve endpoints and undo."
+      },
+      "primary_command": "curve.fit_bspline",
+      "reason": "Fit a new cubic NURBS curve to one open Poly or uniform linear NURBS spline. Keep the original.",
+      "commands": [
+        "curve.fit_bspline"
+      ],
+      "actual_menu_paths": [
+        "Curves > Fit B-spline"
+      ]
     },
     {
       "menu": "Curves",
@@ -59650,11 +59947,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "classification": "planned",
-      "reason": "Native Bezier vector/aligned/free handles are exposed; NURBS CV knot hardness and enforced equal handle lengths are distinct constraints and are not claimed by those operations.",
-      "plan": "M3-P-CURVE-01.BezierSetAnchorEven",
-      "dependency": "Explicit knot multiplicity or equal handle-length constraint as named.",
-      "acceptance": "BezierSetAnchorEven: verify the named constraint with edited adjacent control points and one undo."
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-CURVE-01.BezierSetAnchorEven",
+        "reason": "Native Bezier vector/aligned/free handles are exposed; NURBS CV knot hardness and enforced equal handle lengths are distinct constraints and are not claimed by those operations.",
+        "dependency": "Explicit knot multiplicity or equal handle-length constraint as named.",
+        "acceptance": "BezierSetAnchorEven: verify the named constraint with edited adjacent control points and one undo."
+      },
+      "primary_command": "curve.even_anchor_tangents",
+      "reason": "Select one handle of a free or aligned pair on an interior Bézier anchor. Match the opposite handle length once in local space, keeping both directions.",
+      "commands": [
+        "curve.even_anchor_tangents"
+      ],
+      "actual_menu_paths": [
+        "Curves > Bezier Curves > Tangent Options > Even Anchor Tangents"
+      ]
     },
     {
       "menu": "Curves",
@@ -59878,11 +60185,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-01.Loft",
-      "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
-      "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
-      "acceptance": "Loft: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-01.Loft",
+        "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
+        "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
+        "acceptance": "Loft: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result."
+      },
+      "primary_command": "surface.loft_linear",
+      "reason": "Create a linear NURBS surface from two compatible open profiles on parallel planes.",
+      "commands": [
+        "surface.loft_linear"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Loft"
+      ]
     },
     {
       "menu": "Surfaces",
@@ -59934,11 +60251,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-01.Planar",
-      "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
-      "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
-      "acceptance": "Planar: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-01.Planar",
+        "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
+        "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
+        "acceptance": "Planar: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result."
+      },
+      "primary_command": "surface.planar_polygon",
+      "reason": "Create a separate triangulated mesh from one closed planar curve. No holes or trimmed NURBS. The source curve stays unchanged.",
+      "commands": [
+        "surface.planar_polygon"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Planar"
+      ]
     },
     {
       "menu": "Surfaces",
@@ -60786,11 +61113,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-04.MoveSurfaceSeam",
-      "reason": "Native direction reversal, subdivision and sampling resolution are separately exposed; parameter-space seam/manipulator/rebuild semantics are not equivalent to those operations.",
-      "dependency": "Surface knot/control-net parameterization and editing manipulator.",
-      "acceptance": "MoveSurfaceSeam: Verify seam/parameter movement or rebuild degree/count as named without silently changing shape; include undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-04.MoveSurfaceSeam",
+        "reason": "Native direction reversal, subdivision and sampling resolution are separately exposed; parameter-space seam/manipulator/rebuild semantics are not equivalent to those operations.",
+        "dependency": "Surface knot/control-net parameterization and editing manipulator.",
+        "acceptance": "MoveSurfaceSeam: Verify seam/parameter movement or rebuild degree/count as named without silently changing shape; include undo."
+      },
+      "primary_command": "surface.move_seam",
+      "reason": "Move the seam by whole spans on a uniform periodic NURBS surface. Select a complete control column for U or row for V.",
+      "commands": [
+        "surface.move_seam"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Move Seam"
+      ]
     },
     {
       "menu": "Surfaces",
@@ -60844,14 +61181,18 @@
       "manual_status": "待人工测试",
       "commands": [
         "surface.open_close",
-        "surface.open_close_v"
+        "surface.open_close_v",
+        "surface.choose_open_close"
       ],
       "classification": "adapted",
-      "reason": "Native Blender control-point operation; NURBS parameterization follows Blender.",
+      "reason": "Choose U or V to toggle the selected NURBS surfaces. Each selected patch is affected as a whole.",
       "actual_menu_paths": [
         "Surfaces > Topology > Toggle Cyclic U",
-        "Surfaces > Topology > Toggle Cyclic V"
-      ]
+        "Surfaces > Topology > Toggle Cyclic V",
+        "Surfaces > Open/Close"
+      ],
+      "previous_reason": "Native Blender control-point operation; NURBS parameterization follows Blender.",
+      "primary_command": "surface.choose_open_close"
     },
     {
       "menu": "Surfaces",

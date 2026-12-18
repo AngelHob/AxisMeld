@@ -25,6 +25,7 @@ void ED_operatortypes_mesh()
   using namespace blender::ed::mesh;
   WM_operatortype_append(MESH_OT_select_all);
   WM_operatortype_append(MESH_OT_select_interior_faces);
+  WM_operatortype_append(MESH_OT_axismeld_loop_step);
   WM_operatortype_append(MESH_OT_select_more);
   WM_operatortype_append(MESH_OT_select_less);
   WM_operatortype_append(MESH_OT_select_non_manifold);

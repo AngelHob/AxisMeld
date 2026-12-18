@@ -59,6 +59,64 @@ KINDS = ('BEND', 'TWIST', 'TAPER', 'STRETCH', 'WAVE', 'LATTICE', 'SHRINKWRAP',
          'LAPLACIANDEFORM', 'SMOOTH', 'LAPLACIANSMOOTH', 'CAST', 'DISPLACE', 'WARP', 'SOLIDIFY')
 
 
+def _fit_target(context):
+    obj = context.active_object
+    curve = obj.data
+    if len(curve.splines) != 1:
+        return None
+    spline = curve.splines[0]
+    if (spline.type not in {'POLY', 'NURBS'} or spline.use_cyclic_u or
+            not 3 <= len(spline.points) <= 512):
+        return None
+    collection = context.collection
+    return (context.scene.session_uid, collection.session_uid,
+            context.view_layer.active_layer_collection.as_pointer(),
+            obj.session_uid, curve.session_uid, tuple(map(tuple, obj.matrix_world)), curve.dimensions,
+            spline.type, spline.order_u, spline.use_endpoint_u, spline.use_bezier_u,
+            tuple((tuple(point.co), point.radius, point.tilt, point.weight_softbody) for point in spline.points),
+            spline.material_index, obj.active_material_index,
+            tuple((slot.link, slot.material.session_uid if slot.material else 0) for slot in obj.material_slots),
+            tuple(mat.session_uid if mat else 0 for mat in curve.materials))
+
+
+class AXISMELD_OT_fit_bspline(bpy.types.Operator):
+    bl_idname = 'axismeld.fit_bspline'
+    bl_label = 'Fit B-spline'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    tolerance: FloatProperty(name='Fit Tolerance (Local)', subtype='DISTANCE', precision=6,
+                             min=1.0e-6, max=1.0e6, default=0.01)
+
+    @classmethod
+    def poll(cls, context):
+        return (not bpy.app.background and context.area and context.area.type == 'VIEW_3D' and
+                bpy.ops.curve.axismeld_fit_bspline.poll())
+
+    def invoke(self, context, _event):
+        from . import menubar_runtime as runtime
+        self._source = runtime.source_token(context)
+        self._state = _fit_target(context)
+        if not self._state or not self._source:
+            self.report({'WARNING'}, 'Use one open linear spline with 3 to 512 points')
+            return {'CANCELLED'}
+        return context.window_manager.invoke_props_dialog(self, width=360)
+
+    def draw(self, _context):
+        self.layout.prop(self, 'tolerance')
+        self.layout.label(text='Creates a new cubic NURBS curve and keeps the original.', icon='INFO')
+
+    def execute(self, context):
+        from . import menubar_runtime as runtime
+        source = runtime._from_token(context, getattr(self, '_source', ''), True)
+        if source is None:
+            return {'CANCELLED'}
+        with runtime._override(source):
+            if not self.poll(context) or self._state != _fit_target(context):
+                self.report({'WARNING'}, 'Curve or destination changed. Open Fit B-spline again.')
+                return {'CANCELLED'}
+            return bpy.ops.curve.axismeld_fit_bspline('EXEC_DEFAULT', False, tolerance=self.tolerance)
+
+
 class AXISMELD_OT_m3_deform(bpy.types.Operator):
     bl_idname = 'axismeld.m3_deform'
     bl_label = 'Configure Deformation'
@@ -558,6 +616,6 @@ for _id in ('curve.bevel_geometry', 'curve.resolution', 'surface.resolution'):
     COMMAND_POLLS[_id] = lambda c, kind='SURFACE' if _id.startswith('surface') else 'CURVE': bool(
         c.active_object and c.active_object.type == kind and c.active_object.data.is_editable)
 classes = (*curve_fillet.classes, *curve_smoothing.classes, *surface_loft.classes, *surface_planar.classes,
-           AXISMELD_OT_convert_curve_triples,
+           AXISMELD_OT_convert_curve_triples, AXISMELD_OT_fit_bspline,
            AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
            AXISMELD_OT_m3_shape_targets, AXISMELD_OT_m3_hook, AXISMELD_OT_m3_deform_manage)

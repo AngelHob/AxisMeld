@@ -18,12 +18,14 @@
 #include "BLI_time.hh"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
+#include "DNA_space_types.h"
 #include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
 #include "DNA_userdef_types.h"
 #include "DNA_workspace_types.h"
 #include "BLI_string.hh"
 #include "ED_screen.hh"
+#include "ED_buttons.hh"
 #include "ED_space_api.hh"
 #include "RNA_access.hh"
 #include "RNA_define.hh"
@@ -40,6 +42,7 @@
 #include "view3d_axismeld.hh"
 #include "view3d_axismeld_hotbox_internal.hh"
 #include "wm_event_system.hh"
+#include "wm_window.hh"
 #include "AXM_context_modeling.hh"
 #include "AXM_history_hold.hh"
 #include <algorithm>
@@ -1031,6 +1034,68 @@ static bool commit_component_target(bContext *C, const HotboxData &data)
   return true;
 }
 
+static Object *panel_camera(bContext *C)
+{
+  const RegionView3D *rv3d = CTX_wm_region_view3d(C);
+  Object *camera = CTX_wm_view3d(C)->camera;
+  return rv3d && rv3d->persp == RV3D_CAMOB && !rv3d->smooth_timer &&
+                 !(rv3d->rflag & RV3D_NAVIGATING) && camera && camera->type == OB_CAMERA &&
+                 camera->data && GS(camera->data->name) == ID_CA ?
+             camera :
+             nullptr;
+}
+
+static bool show_camera_data(bContext *C, ID *data)
+{
+  /* Reuse only a visible exact match. Never retarget another editor or clear its search. */
+  for (wmWindow &win : CTX_wm_manager(C)->windows) {
+    bScreen *screen = WM_window_get_active_screen(&win);
+    if (!screen || screen->temp || !win.runtime || !win.runtime->ghostwin ||
+        win.scene != CTX_data_scene(C))
+    {
+      continue;
+    }
+    for (ScrArea &area : screen->areabase) {
+      if (area.spacetype != SPACE_PROPERTIES) {
+        continue;
+      }
+      SpaceProperties *props = area.spacedata.first_as<SpaceProperties>();
+      const ARegion *region = BKE_area_find_region_type(&area, RGN_TYPE_WINDOW);
+      if (props && region && region->runtime && region->runtime->visible && region->winx > 1 &&
+          region->winy > 1 &&
+          props->pinid == data && (props->flag & SB_PIN_CONTEXT) &&
+          props->mainb == BCONTEXT_DATA && !ED_buttons_search_string_length(props))
+      {
+        wm_window_raise(&win);
+        return true;
+      }
+    }
+  }
+
+  wmWindow *source = CTX_wm_window(C);
+  ScrArea *source_area = CTX_wm_area(C);
+  ARegion *source_region = CTX_wm_region(C);
+  const rcti rect = {0, int(22 * UI_UNIT_X), 0, int(32 * UI_UNIT_Y)};
+  wmWindow *win = WM_window_open(
+      C, nullptr, &rect, SPACE_PROPERTIES, false, false, false, WIN_ALIGN_PARENT_CENTER, nullptr, nullptr);
+  bool visible = false;
+  if (win) {
+    ScrArea *area = WM_window_get_active_screen(win)->areabase.first();
+    if (area && area->spacetype == SPACE_PROPERTIES) {
+      SpaceProperties *props = area->spacedata.first_as<SpaceProperties>();
+      props->pinid = data;
+      props->flag |= SB_PIN_CONTEXT;
+      props->mainb = props->mainbuser = BCONTEXT_DATA;
+      visible = true;
+      ED_area_tag_redraw(area);
+    }
+  }
+  CTX_wm_window_set(C, source);
+  CTX_wm_area_set(C, source_area);
+  CTX_wm_region_set(C, source_region);
+  return visible;
+}
+
 /* A closing modal operator unconditionally releases the window cursor grab. Start Fly/Walk
  * from a one-shot UI handler on the later trigger release, after the hotbox has retired.
  * Also wait here before opening a copy so a new window cannot steal the trigger release. */
@@ -1038,6 +1103,7 @@ struct NavigationRelease {
   int trigger;
   bool walk;
   bool copy_panel;
+  unsigned int camera_uid, camera_data_uid;
   eContextObjectMode mode;
   unsigned int scene_uid, screen_uid, workspace_uid;
   ScrArea *area;
@@ -1089,6 +1155,17 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
   if (!parse_menu_snapshot(axismeld_hotbox_refresh(C), current, error)) {
     return WM_UI_HANDLER_BREAK;
   }
+  if (pending.camera_uid) {
+    const MenuNode *item = hotbox_find_node(current.menus, "maya.pane.view.camera_attribute_editor");
+    Object *camera = panel_camera(C);
+    if (item && item->enabled && item->command == "view.camera_attribute_editor" && camera &&
+        camera->id.session_uid == pending.camera_uid &&
+        camera->data->session_uid == pending.camera_data_uid)
+    {
+      show_camera_data(C, camera->data);
+    }
+    return WM_UI_HANDLER_BREAK;
+  }
   if (pending.copy_panel) {
     const MenuNode *copy = hotbox_find_node(current.menus, "maya.pane.panels.tear_off_copy");
     /* area_dupli treats any customdata as an action-zone override of the source area. */
@@ -1120,16 +1197,23 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
   const std::string command = leaf.command, value = leaf.value;
   const bool setting = leaf.kind == MenuKind::Setting;
   const bool copy_panel = command == "panel.tear_off_copy";
-  if (!setting && (command == "view.fly" || command == "view.walk" || copy_panel)) {
+  const bool attributes = command == "view.camera_attribute_editor";
+  if (!setting && (command == "view.fly" || command == "view.walk" || copy_panel || attributes)) {
     if (!data.tool_root.empty() || data.active_mouse || !ISKEYBOARD(data.trigger) ||
         (!copy_panel && data.mode != CTX_MODE_OBJECT) || !source_context(C, data))
     {
+      return close_guard(C, op, true);
+    }
+    Object *camera = attributes ? panel_camera(C) : nullptr;
+    if (attributes && (!camera || !camera->id.session_uid || !camera->data->session_uid)) {
       return close_guard(C, op, true);
     }
     wmWindow *window = data.window;
     auto *pending = new NavigationRelease{data.trigger,
                                           command == "view.walk",
                                           copy_panel,
+                                          camera ? camera->id.session_uid : 0u,
+                                          camera ? camera->data->session_uid : 0u,
                                           data.mode,
                                           data.scene_uid,
                                           data.screen->id.session_uid,
@@ -2225,6 +2309,37 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
   return OPERATOR_RUNNING_MODAL;
 }
 }  // namespace
+
+static bool camera_attributes_poll(bContext *C)
+{
+  return modeling_menu_poll(C) && CTX_data_mode_enum(C) == CTX_MODE_OBJECT && panel_camera(C);
+}
+
+static wmOperatorStatus camera_attributes_exec(bContext *C, wmOperator *op)
+{
+  Object *camera = panel_camera(C);
+  if (!camera || !camera->id.session_uid || !camera->data->session_uid) {
+    return OPERATOR_CANCELLED;
+  }
+  const std::string token = std::to_string(camera->id.session_uid) + "/" +
+                            std::to_string(camera->data->session_uid);
+  if (RNA_string_get(op->ptr, "camera_token") != token) {
+    return OPERATOR_CANCELLED;
+  }
+  return show_camera_data(C, camera->data) ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+}
+
+void VIEW3D_OT_axismeld_camera_attributes(wmOperatorType *ot)
+{
+  ot->name = "Camera Attribute Editor...";
+  ot->idname = "VIEW3D_OT_axismeld_camera_attributes";
+  ot->description = "Show the data of this viewport camera without changing selection.";
+  ot->poll = camera_attributes_poll;
+  ot->exec = camera_attributes_exec;
+  ot->flag = OPTYPE_INTERNAL;
+  PropertyRNA *prop = RNA_def_string(ot->srna, "camera_token", nullptr, 32, "Camera", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+}
 
 void VIEW3D_OT_axismeld_hotbox(wmOperatorType *ot)
 {

@@ -8,6 +8,7 @@
 
 #include "BKE_context.hh"
 #include "BKE_report.hh"
+#include "BLI_bounds.hh"
 #include "BLI_listbase.hh"
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector_c.hh"
@@ -573,6 +574,74 @@ template<bool Forward> static wmOperatorStatus view_step_exec(bContext *C, wmOpe
   history.poses[history.cursor].apply(rv);
   ED_region_tag_redraw(region);
   return OPERATOR_FINISHED;
+}
+
+static bool look_at_selection_poll(bContext *C)
+{
+  if (!axismeld_view_context_poll(C)) {
+    return false;
+  }
+  const RegionView3D &rv = *CTX_wm_region_view3d(C);
+  return rv.persp == RV3D_PERSP && !rv.sms && !rv.smooth_timer &&
+         !(rv.rflag & (RV3D_NAVIGATING | RV3D_CLIPPING)) &&
+         navigation_supported(*CTX_wm_view3d(C), rv) && window_regions(CTX_wm_area(C)).size() == 1;
+}
+
+static wmOperatorStatus look_at_selection_exec(bContext *C, wmOperator * /*op*/)
+{
+  ARegion *region = CTX_wm_region(C);
+  const View3D *v3d = CTX_wm_view3d(C);
+  RegionView3D &rv = *CTX_wm_region_view3d(C);
+  bool zoom;
+  const auto bounds = view3d_calc_minmax_selected(
+      CTX_data_ensure_evaluated_depsgraph(C), CTX_wm_area(C), region, false, false, &zoom);
+  if (!bounds) {
+    return OPERATOR_CANCELLED;
+  }
+
+  /* The view matrix may still be from the preceding draw. Use the live pose instead. */
+  float world[4][4];
+  ED_view3d_to_m4(world, rv.ofs, rv.viewquat, rv.dist, 0.0f);
+  float3 direction = bounds->center();
+  sub_v3_v3(direction, world[3]);
+  const float dist = normalize_v3(direction);
+  if (!(dist > v3d->clip_start && dist < v3d->clip_end)) {
+    return OPERATOR_CANCELLED;
+  }
+  mul_qt_v3(rv.viewquat, direction);
+  if (!is_finite_v3(direction)) {
+    return OPERATOR_CANCELLED;
+  }
+  float delta[4];
+  const float forward[3] = {0, 0, -1};
+  rotation_between_vecs_to_quat(delta, direction, forward);
+  NavigationPose next(rv);
+  mul_qt_qtqt(next.quat, delta, rv.viewquat);
+  normalize_qt(next.quat);
+  next.view = RV3D_VIEW_USER;
+  next.roll = RV3D_VIEW_AXIS_ROLL_0;
+  /* Move the orbit pivot to target depth along the new sight line without moving the eye. */
+  next.dist = dist;
+  float offset[4][4];
+  ED_view3d_to_m4(offset, float3(0.0f), next.quat, dist, 0.0f);
+  sub_v3_v3v3(next.ofs, offset[3], world[3]);
+  if (!is_finite_v3(next.ofs) || !is_finite_v4(next.quat)) {
+    return OPERATOR_CANCELLED;
+  }
+  navigation_record(C, *region, false);
+  next.apply(rv);
+  navigation_record(C, *region, false);
+  ED_region_tag_redraw(region);
+  return OPERATOR_FINISHED;
+}
+
+void VIEW3D_OT_axismeld_look_at_selection(wmOperatorType *ot)
+{
+  ot->name = "Look at Selection";
+  ot->idname = "VIEW3D_OT_axismeld_look_at_selection";
+  ot->poll = look_at_selection_poll;
+  ot->exec = look_at_selection_exec;
+  ot->flag = OPTYPE_INTERNAL;
 }
 
 void VIEW3D_OT_axismeld_view_back(wmOperatorType *ot)

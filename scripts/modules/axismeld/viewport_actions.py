@@ -10,6 +10,7 @@ _SHADOWS = 'view.shadows'
 _LIGHTING_COMMANDS = frozenset((*_LIGHTING, _SHADOWS, SCENE_LIGHTS))
 BOOKMARK = 'display.isolation_bookmark'
 SELECT_CAMERA = 'view.select_camera'
+CAMERA_ATTRIBUTES = 'view.camera_attribute_editor'
 CREATE_CAMERA = 'view.create_camera_from_view'
 CYCLE_CAMERAS = 'view.cycle_through_cameras'
 LOOK_THROUGH = 'view.look_through_selected'
@@ -37,13 +38,15 @@ NAVIGATION_ROWS = MappingProxyType({'view.fly': 'maya.pane.view.camera_tools.fly
                                     'view.walk': 'maya.pane.view.camera_tools.walk_tool'})
 FRAME_CHILDREN = 'view.frame_children'
 CENTER_SELECTED = 'view.center_selected'
+LOOK_AT_SELECTION = 'view.look_at_selection'
 GATE_MASK = 'view.gate_mask'
 SAFE_AREAS = 'view.safe_areas'
 XRAY_JOINTS = 'view.x_ray_joints'
 DEPTH_OF_FIELD = 'view.depth_of_field'
 SHADING_ROWS = MappingProxyType({XRAY_JOINTS: 'maya.pane.shading.x_ray_joints',
                                  DEPTH_OF_FIELD: 'maya.pane.shading.depth_of_field'})
-CAMERA_ROWS = MappingProxyType({GATE_MASK: 'maya.pane.view.camera_settings.gate_mask',
+CAMERA_ROWS = MappingProxyType({CAMERA_ATTRIBUTES: 'maya.pane.view.camera_attribute_editor',
+                                GATE_MASK: 'maya.pane.view.camera_settings.gate_mask',
                                 SAFE_AREAS: 'maya.pane.view.camera_settings.safe_action'})
 AUTO_LOAD = MappingProxyType({
     'display.isolate_auto_new': ('axismeld_isolate_auto_new', 'Auto Load New Objects', '自动加载新对象'),
@@ -83,6 +86,8 @@ COMMANDS = MappingProxyType({
                      'Include visible object descendants in this viewport. Edit Mode uses selected components.'),
     CENTER_SELECTED: (CENTER_SELECTED, ('View', 'Center View of Selection'),
                       'Center on the selection and visible descendants without changing the view distance.'),
+    LOOK_AT_SELECTION: (LOOK_AT_SELECTION, ('View', 'Look at Selection'),
+                        'Aim a single free perspective view at the selection without moving the eye or changing the lens.'),
     GATE_MASK: (GATE_MASK, ('View', 'Camera Settings', 'Gate Mask'),
                 'Requires camera view with camera Passepartout enabled and opacity above 0.000001. Only this viewport changes.'),
     SAFE_AREAS: (SAFE_AREAS, ('View', 'Camera Settings', 'Safe Action and Title (Shared Camera)'),
@@ -256,12 +261,13 @@ def _call(context, command, *, execute):
             getattr(getattr(context, 'area', None), 'type', None) != 'VIEW_3D' or
             getattr(getattr(context, 'region', None), 'type', None) != 'WINDOW'):
         return {'CANCELLED'} if execute else False
-    if command in VIEW_STEPS:
+    if command in VIEW_STEPS or command == LOOK_AT_SELECTION:
         if getattr(context, 'mode', None) not in {'OBJECT', 'EDIT_MESH'}:
             return {'CANCELLED'} if execute else False
         import bpy
         try:
-            op = getattr(bpy.ops.view3d, VIEW_STEPS[command])
+            op = (bpy.ops.view3d.axismeld_look_at_selection if command == LOOK_AT_SELECTION else
+                  getattr(bpy.ops.view3d, VIEW_STEPS[command]))
             if op.poll():
                 return op('EXEC_DEFAULT', False) if execute else True
         except (AttributeError, RuntimeError):
@@ -407,6 +413,18 @@ def _layout_available(context, command):
 
 
 def available(context, command):
+    if command == CAMERA_ATTRIBUTES:
+        window = getattr(context, 'window', None)
+        view = getattr(context, 'space_data', None)
+        camera = getattr(view, 'camera', None)
+        if (window and getattr(context, 'mode', None) == 'OBJECT' and
+                getattr(view, 'type', None) == 'VIEW_3D' and
+                getattr(getattr(context, 'region', None), 'type', None) == 'WINDOW' and
+                getattr(getattr(context, 'region_data', None), 'view_perspective', None) == 'CAMERA' and
+                getattr(camera, 'type', None) == 'CAMERA' and camera.data and
+                tuple(op.bl_idname for op in window.modal_operators) in ((), ('VIEW3D_OT_axismeld_hotbox',))):
+            return True, ''
+        return False, 'Requires a camera view in Object Mode with no other modal tool.'
     if command in NAVIGATION_ROWS:
         from . import view_bookmarks
         window = getattr(context, 'window', None)

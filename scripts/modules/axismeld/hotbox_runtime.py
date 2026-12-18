@@ -68,6 +68,7 @@ SUPPORTED_COMMANDS = frozenset({
     *viewport_actions.LISTS,
     *viewport_actions.PANEL_ROWS,
     *viewport_actions.NAVIGATION_ROWS,
+    viewport_actions.CAMERA_ATTRIBUTES,
     *hotbox_sets.COMMANDS,
     *menubar_actions.HOTBOX_WINDOWS,
     *menubar_actions.HOTBOX_CREATES,
@@ -109,7 +110,8 @@ def dispatch(context, command, *, file_release_token=0):
     """Recheck live availability and record only synchronous successful menu commands."""
     # Native release-only rows are never generic dispatch or replay targets.
     if (not isinstance(command, str) or command not in SUPPORTED_COMMANDS or
-            command in viewport_actions.NAVIGATION_ROWS or command == viewport_actions.COPY_PANEL):
+            command in viewport_actions.NAVIGATION_ROWS or
+            command in {viewport_actions.COPY_PANEL, viewport_actions.CAMERA_ATTRIBUTES}):
         return {'CANCELLED'}
     from . import adapter
     config = context.window_manager.keyconfigs.active
@@ -465,8 +467,13 @@ def validate_snapshot(value):
             elif node['command'] in shading or identifier in shading.values():
                 if parent_id != 'pane.shading' or shading.get(node['command']) != identifier or children:
                     raise ValueError('Invalid Shading row')
+            elif node['command'] == viewport_actions.LOOK_AT_SELECTION or identifier == 'maya.pane.view.look_at_selection':
+                if (node['command'] != viewport_actions.LOOK_AT_SELECTION or parent_id != 'pane.view' or
+                        identifier != 'maya.pane.view.look_at_selection' or children):
+                    raise ValueError('Invalid Look at Selection row')
             elif node['command'] in cameras or identifier in cameras.values():
-                if cameras.get(node['command']) != identifier or children:
+                if (cameras.get(node['command']) != identifier or children or
+                        (node['command'] == viewport_actions.CAMERA_ATTRIBUTES and parent_id != 'pane.view')):
                     raise ValueError('Invalid camera display row')
             elif node['command'] in creates or identifier in creates.values():
                 if (creates.get(node['command']) != identifier or not children or
@@ -652,7 +659,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
         elif node['command'] in window_preferences.COMMANDS:
             enabled, reason = window_preferences.available(context, node['command'])
         elif (node['command'] in viewport_actions.LISTS or node['command'] in viewport_actions.PANEL_ROWS or
-              node['command'] in viewport_actions.NAVIGATION_ROWS):
+              node['command'] in viewport_actions.NAVIGATION_ROWS or
+              node['command'] == viewport_actions.CAMERA_ATTRIBUTES):
             enabled, reason = viewport_actions.available(context, node['command'])
         elif node['command'] == TOOL_SETTINGS:
             enabled, reason = adapter.available(context, TOOL_SETTINGS, source_id=identifier)

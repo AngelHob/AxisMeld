@@ -254,6 +254,7 @@ void MESH_OT_select_face_by_sides(wmOperatorType *ot);
 void MESH_OT_select_by_pole_count(wmOperatorType *ot);
 void MESH_OT_select_loose(wmOperatorType *ot);
 void MESH_OT_select_mirror(wmOperatorType *ot);
+void MESH_OT_axismeld_loop_step(wmOperatorType *ot);
 void MESH_OT_select_more(wmOperatorType *ot);
 void MESH_OT_select_less(wmOperatorType *ot);
 void MESH_OT_select_nth(wmOperatorType *ot);
