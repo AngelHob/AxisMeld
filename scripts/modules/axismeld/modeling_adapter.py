@@ -111,6 +111,7 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    'mesh.remesh_surface': 'Use one local mesh with uniform positive scale and no shape keys or modifiers',
     'display.vertex_dots': 'Enable overlays and select edges or faces without vertex mode',
     'display.frame_children_all': 'Select items in a free view outside a locked camera.',
     'display.time_slider': 'Use an unlocked Maya main window with one standalone bottom timeline',
@@ -206,7 +207,7 @@ def run(context, command, *, invoke=True):
     valid, reason = available(context, command)
     if not valid:
         raise ValueError(reason)
-    if not invoke and command in {'surface.choose_open_close', 'selection.similar',
+    if not invoke and command in {'surface.choose_open_close', 'selection.similar', 'mesh.remesh_surface',
                                   'modify.search_replace_names', 'modify.prefix_hierarchy_names'}:
         # These commands require a choice from a native popup.
         return {'CANCELLED'}

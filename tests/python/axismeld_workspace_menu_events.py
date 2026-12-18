@@ -27,7 +27,9 @@ def launch():
                                                          'fly', 'walk', 'nav_cancel',
                                                          'camera_cycle', 'camera_from', 'camera_ortho', 'camera_duplicate',
                                                          'panel_copy',
-                                                         'shading_details'))
+                                                         'shading_details',
+                                                         'pmp_copy',
+                                                         'pmp_density'))
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -911,6 +913,90 @@ def window_controls(win, cases):
         with ctx.temp_override(window=win, area=area, region=region):
             bpy.ops.object.mode_set(mode='OBJECT')
         print('SHADING_DETAILS_OK', flush=True)
+    if 'pmp_copy' in cases:
+        from axismeld.modeling_mesh_ops import _surface_snapshot
+
+        cmd = 'mesh.remesh_surface'
+
+        def boundary(mesh):
+            remaining = set()
+            for f in mesh.polygons:
+                for edge in f.edge_keys:
+                    remaining.symmetric_difference_update({edge})
+            return {tuple(sorted(tuple(mesh.vertices[i].co) for i in edge)) for edge in remaining}
+
+        area, region = area_region()
+        win.event_simulate(type='MOUSEMOVE', value='NOTHING',
+                           x=region.x+region.width//2, y=region.y+region.height//2)
+        yield from wait()
+        for opened in (False, True):
+            with ctx.temp_override(window=win, area=area, region=region):
+                if opened:
+                    bpy.ops.mesh.primitive_grid_add(x_subdivisions=8, y_subdivisions=8, size=2)
+                else:
+                    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2)
+                obj = ctx.active_object
+                obj.location = (1.75, -2.25, 3.0)
+                obj.scale = (2.0, 2.0, 2.0)
+                obj.data.materials.append(bpy.data.materials.new('Surface material'))
+                ctx.view_layer.update()
+                src = obj.name
+                meshes = len(bpy.data.meshes)
+                names = set(ctx.scene.objects.keys())
+                source, length = _surface_snapshot(ctx, suggest=True)
+                bounds = boundary(obj.data)
+                assert bool(bounds) == opened and obj.data.uv_layers
+                assert bpy.ops.mesh.axismeld_uniform_copy.poll()
+                assert bpy.ops.axismeld.m3_remesh_surface('EXEC_DEFAULT') == {'CANCELLED'}
+                if not opened:
+                    assert bpy.ops.mesh.axismeld_uniform_copy(target_length=1e-6) == {'CANCELLED'}
+                assert set(ctx.scene.objects.keys()) == names and len(bpy.data.meshes) == meshes
+                bpy.ops.ed.undo_push(message='Surface baseline')
+            assert 'RUNNING_MODAL' in invoke(cmd, hot=not opened)
+            yield from wait(5)
+            yield from dialog_click(-52)
+            with ctx.temp_override(window=win, area=area, region=region):
+                added = set(ctx.scene.objects.keys()) - names
+                assert len(added) == 1, added
+                copy = ctx.scene.objects[added.pop()]
+                assert copy.display_type == 'WIRE' and copy.hide_render
+                assert copy.users == copy.data.users == 1 and copy.matrix_world == obj.matrix_world
+                assert copy.data != obj.data and not copy.data.materials and not copy.data.uv_layers
+                assert ctx.active_object == obj and ctx.selected_objects == [obj]
+                assert _surface_snapshot(ctx)[0] == source and obj.data.uv_layers and obj.data.materials
+                assert all(len(f.vertices) == 3 for f in copy.data.polygons) and copy.data.polygons
+                assert boundary(copy.data) == bounds
+                print('Surface', length, len(obj.data.polygons), len(copy.data.polygons), len(bounds), flush=True)
+                assert bpy.ops.ed.undo() == {'FINISHED'}
+            yield from wait()
+            assert set(ctx.scene.objects.keys()) == names and len(bpy.data.meshes) == meshes
+            assert win.view_layer.objects.active.name == src
+        assert 'RUNNING_MODAL' in invoke(cmd)
+        yield from wait(4)
+        ctx.scene.objects[src].data.vertices[0].co.x += 0.01
+        yield from dialog_click(-52)
+        assert set(ctx.scene.objects.keys()) == names and len(bpy.data.meshes) == meshes
+    if 'pmp_density' in cases:
+        area, region = area_region()
+        with ctx.temp_override(window=win, area=area, region=region):
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1)
+            src = ctx.active_object
+            original = set(ctx.scene.objects.keys())
+            count = len(bpy.data.meshes)
+            op = bpy.ops.mesh.axismeld_uniform_copy
+            src.scale.x = 2
+            assert not op.poll()
+            src.scale.x = 1
+            assert op(target_length=0.26, iterations=2) == {'FINISHED'}
+            result, = set(ctx.scene.objects.keys()) - original
+            dst = ctx.scene.objects[result]
+            assert len(src.data.polygons) == 20 and len(dst.data.polygons) > 20
+            assert ctx.active_object == src and not dst.select_get()
+            print('Densify', len(src.data.polygons), len(dst.data.polygons), flush=True)
+            src.data.vertices.add(1)
+            src.data.update()
+            assert op(target_length=0.3) == {'CANCELLED'}
+            assert len(bpy.data.meshes) == count + 1 and set(ctx.scene.objects.keys()) == original | {result}
     if 'bars' in cases:
         frame = ctx.scene.frame_current, ctx.scene.frame_preview_start, ctx.scene.frame_preview_end
         bits = {'display.status_line': 1, 'display.shelf': 2, 'display.command_line': 8,

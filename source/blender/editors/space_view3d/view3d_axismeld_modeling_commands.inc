@@ -325,6 +325,7 @@
 "mesh.reduce",
 "mesh.reduce_modifier",
 "mesh.remesh_modifier",
+"mesh.remesh_surface",
 "mesh.remesh_voxel",
 "mesh.rip",
 "mesh.rip_extend",

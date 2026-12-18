@@ -56,6 +56,8 @@ class MenubarIsolationTests(unittest.TestCase):
         from axismeld.modeling_registry import SPECS
         from axismeld.commands import COMMANDS
         edits = {
+            'mesh.remesh_surface': ('mesh.remesh_dd7546c78c_1',
+                                    'Maya surface remesh is not equivalent to voxel-volume reconstruction'),
             'mesh.separate_shells': ('mesh.separate', 'Selected-shell separation transaction not implemented'),
             'mesh.detach_components': ('edit_mesh.detach', 'Component-domain detach dispatch not implemented'),
             'mesh.delete_edge_vertex': ('edit_mesh.delete_edge_vertex',

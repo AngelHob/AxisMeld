@@ -79,6 +79,11 @@ for name, operator, props, identity, requires in (
         ('symmetrize', 'mesh.symmetrize', {'direction': 'NEGATIVE_X'}, 'Symmetrize', 'vertices')):
     _edit('mesh.' + name, name.replace('_', ' ').title(), operator, category='Mesh',
           section=('Remesh',), kwargs=props, maya=(identity,), requires=requires)
+_add('mesh.remesh_surface', 'Remesh Surface as Wire Copy...', 'Mesh', 'axismeld.m3_remesh_surface',
+     requires='mesh', section=('Remesh',), maya=('PolyRemesh',), invoke=True,
+     source='source/blender/editors/mesh/mesh_axismeld_uniform_copy.cc',
+     difference='Create a separate non-rendering wire mesh from one manifold surface. '
+                'UVs, materials and attributes stay on the original.')
 _add('mesh.remesh_voxel', 'Voxel Remesh', 'Mesh', 'object.voxel_remesh', requires='mesh',
      section=('Remesh',), maya=('PolyRemesh',),
      difference='Destructive Blender voxel remeshing using the mesh voxel-size setting; attributes may be lost.')

@@ -1,0 +1,10 @@
+Project: Polygon Mesh Processing Library
+URL: https://github.com/pmp-library/pmp-library
+License: SPDX:MIT
+Upstream version: df26b0dba36ffb9f9517945aa2033b03441c9176
+Copyright: "Copyright (C) 2011-2026 the Polygon Mesh Processing Library developers.; Copyright (C) 2001-2005 by Computer Graphics Group, RWTH Aachen"
+Local modifications:
+
+- Included only the source dependencies of uniform_remeshing and the upstream MIT license.
+- SHA256SUMS covers the unmodified upstream files. Use the Eigen dependency supplied by Blender.
+- AxisMeld adds a separate build target and a checked adapter for triangle surface copies.

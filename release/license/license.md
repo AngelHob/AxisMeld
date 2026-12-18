@@ -2586,6 +2586,7 @@ IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 | [Meshoptimizer](https://meshoptimizer.org) | 1.1 | `Copyright (c) 2016-2026 Arseny Kapoulkine` |
 | [Ocloc](https://github.com/intel/compute-runtime) | 25.31.34666 | `Copyright (C) 2018-2023 Intel Corporation` |
 | [oneAPI Level Zero](https://github.com/oneapi-src/level-zero) | v1.29.0 | `Copyright (C) 2019-2024 Intel Corporation` |
+| [Polygon Mesh Processing Library](https://github.com/pmp-library/pmp-library) | df26b0dba36 | `Copyright (C) 2011-2026 the Polygon Mesh Processing Library developers.; Copyright (C) 2001-2005 by Computer Graphics Group, RWTH Aachen` |
 | [Pugixml](https://pugixml.org/) | 1.10 | `Copyright (c) 2006-2020 Arseny Kapoulkine` |
 | [QuadriFlow](https://github.com/hjwdzh/QuadriFlow) | 27a6867 | `Copyright (c) 2018 Jingwei Huang, Yichao Zhou, Matthias Niessner, Jonathan Shewchuk and Leonidas Guibas. All rights reserved.` |
 | [Rapidjson](http://rapidjson.org) | 24b5e7a8b27 | `Copyright (C) 2015 THL A29 Limited, a Tencent company, and Milo Yip. All rights reserved.` |

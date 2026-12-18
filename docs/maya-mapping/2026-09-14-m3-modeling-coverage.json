@@ -9,14 +9,14 @@
     "planned": 197,
     "dynamic_dependency": 3
   },
-  "command_count": 631,
+  "command_count": 632,
   "category_commands": {
     "Select": 95,
     "Modify": 93,
     "Display": 90,
     "Edit": 27,
     "Create": 31,
-    "Mesh": 47,
+    "Mesh": 48,
     "Edit Mesh": 60,
     "Mesh Tools": 37,
     "Mesh Display": 57,
@@ -14447,6 +14447,41 @@
       "source": "scripts/startup/bl_ui/space_view3d.py:4571-4628,5201-5222; scripts/startup/bl_ui/properties_data_modifier.py:143-198; Maya2026/scripts/startup/PolygonsMeshMenu.mel",
       "maya": [
         "Symmetrize"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.remesh_surface",
+      "label": "Remesh Surface as Wire Copy...",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.m3_remesh_surface",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Remesh"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create a separate non-rendering wire mesh from one manifold surface. UVs, materials and attributes stay on the original.",
+      "source": "source/blender/editors/mesh/mesh_axismeld_uniform_copy.cc",
+      "maya": [
+        "PolyRemesh"
       ],
       "key": null,
       "ctrl": false,

@@ -17,6 +17,7 @@ EXPECTED_PREFERRED = {
     'SelectSimilar': 'selection.similar',
     'SearchAndReplaceNames': 'modify.search_replace_names',
     'PrefixHierarchyNames': 'modify.prefix_hierarchy_names',
+    'PolyRemesh': 'mesh.remesh_surface',
     'FlipTriangleEdge': 'mesh.flip_triangle_edge',
     'DetachComponent': 'mesh.detach_components',
     'DeletePolyElements': 'mesh.delete_edge_vertex',
@@ -35,7 +36,7 @@ EXPECTED_PREFERRED = {
     'CleanupPolygon': 'mesh.cleanup_selection',
 }
 EXPECTED_DISABLED = {
-    'ReorderRotationDialog', 'PolyRemesh',
+    'ReorderRotationDialog',
 }
 EXPECTED_UNAVAILABLE_SINGLETONS = {
     'PolygonSelectionConstraints',
@@ -72,8 +73,8 @@ def walk(nodes):
 class BindingDecisionTest(unittest.TestCase):
     def test_review_explicitly_covers_all_current_ambiguities(self):
         ambiguous = {rtc for rtc, commands in candidates().items() if len(commands) > 1}
-        self.assertEqual(len(EXPECTED_PREFERRED), 19)
-        self.assertEqual(len(EXPECTED_DISABLED), 2)
+        self.assertEqual(len(EXPECTED_PREFERRED), 20)
+        self.assertEqual(len(EXPECTED_DISABLED), 1)
         self.assertEqual(ambiguous, set(EXPECTED_PREFERRED) | EXPECTED_DISABLED)
 
     def test_preferred_binding_is_independent_of_candidate_order(self):
@@ -163,7 +164,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         cls.reference = REFERENCE_MENUS
 
     def test_all_specs_remain_reachable_from_maya_or_blender_extensions(self):
-        self.assertEqual(len(SPECS), 631, 'Re-audit a deliberate capability inventory change')
+        self.assertEqual(len(SPECS), 632, 'Re-audit a deliberate capability inventory change')
         self.assertIn('internal.blender', self.by_id, 'Maya hierarchy has not been wired yet')
         extension = self.by_id['internal.blender']
         self.assertEqual(extension['kind'], 'menu')

@@ -1,0 +1,288 @@
+/* SPDX-FileCopyrightText: 2026 AxisMeld Authors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** \file
+ * \ingroup edmesh
+ */
+
+#include <cfloat>
+#include <cmath>
+#include <vector>
+
+#include "BLI_index_mask.hh"
+#include "BLI_listbase_iterator.hh"
+#include "BLI_math_matrix_c.hh"
+#include "BLI_math_vector_c.hh"
+#include "BLI_vector.hh"
+
+#include "BKE_collection.hh"
+#include "BKE_context.hh"
+#include "BKE_editmesh.hh"
+#include "BKE_layer.hh"
+#include "BKE_lib_id.hh"
+#include "BKE_main.hh"
+#include "BKE_mesh.h"
+#include "BKE_mesh.hh"
+#include "BKE_object.hh"
+#include "BKE_report.hh"
+
+#include "DNA_collection_types.h"
+#include "DNA_layer_types.h"
+#include "DNA_mesh_types.h"
+#include "DNA_object_types.h"
+#include "DNA_scene_types.h"
+#include "DNA_view3d_types.h"
+
+#include "DEG_depsgraph.hh"
+#include "DEG_depsgraph_build.hh"
+#include "ED_screen.hh"
+#include "RNA_access.hh"
+#include "RNA_define.hh"
+#include "RNA_types.hh"
+#include "WM_api.hh"
+#include "WM_types.hh"
+
+#include "axismeld_uniform.hh"
+#include "mesh_intern.hh"
+
+namespace blender {
+namespace {
+
+namespace bridge = ::axismeld::pmp_bridge;
+
+static bool writable_local(Main *bmain, const ID *id)
+{
+  return !ID_IS_LINKED(id) && !ID_IS_OVERRIDE_LIBRARY(id) && BKE_id_is_editable(bmain, id);
+}
+
+/* A rigid placement and positive uniform scale are representable on an unparented copy. */
+static bool placement(const Object &source, float matrix[4][4])
+{
+  if (!source.parent && source.constraints.is_empty() && !source.rigidbody_object) {
+    BKE_object_to_mat4(&source, matrix);
+  }
+  else {
+    copy_m4_m4(matrix, source.object_to_world().ptr());
+  }
+  const float length = len_v3(matrix[0]);
+  if (!(length > 1e-10f) || !std::isfinite(length) || !is_finite_v3(matrix[3])) {
+    return false;
+  }
+  for (int i = 0; i < 3; i++) {
+    if (!(source.scale[i] > 0.0f && source.dscale[i] > 0.0f) ||
+        !is_finite_v3(matrix[i]) || std::abs(len_v3(matrix[i]) - length) > 1e-5f * length ||
+        std::abs(dot_v3v3(matrix[i], matrix[(i + 1) % 3])) > 1e-5f * length * length)
+    {
+      return false;
+    }
+  }
+  return !is_negative_m4(matrix);
+}
+
+static bool uniform_copy_poll(bContext *C)
+{
+  Main *bmain = CTX_data_main(C);
+  Scene *scene = CTX_data_scene(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  const View3D *view = CTX_wm_view3d(C);
+  if (!bmain || !scene || !layer || !ED_operator_objectmode(C) || !writable_local(bmain, &scene->id) ||
+      (view && (view->localvd || (view->flag & V3D_LOCAL_COLLECTIONS) ||
+                (view->object_type_exclude_select & (1 << OB_MESH)))) ||
+      !BKE_view_layer_synced_ensure(*bmain, scene, layer))
+  {
+    return false;
+  }
+  Base *base = BKE_view_layer_active_base_get(layer);
+  Object *ob = CTX_data_active_object(C);
+  if (!base || !ob || base->object != ob || ob->type != OB_MESH || !ob->data ||
+      !(base->flag & BASE_SELECTED) || !(base->flag & BASE_SELECTABLE) ||
+      !BKE_base_is_visible(view, base) || !writable_local(bmain, &ob->id) ||
+      !writable_local(bmain, ob->data) || !ob->modifiers.is_empty() || BKE_editmesh_from_object(ob))
+  {
+    return false;
+  }
+  const Mesh *mesh = id_cast<const Mesh *>(ob->data);
+  float matrix[4][4];
+  if (mesh->key || mesh->faces_num <= 0 || !placement(*ob, matrix)) {
+    return false;
+  }
+  LayerCollection *lc = BKE_layer_collection_get_active(layer);
+  if (!lc || !lc->collection || lc != CTX_data_layer_collection(C) ||
+      lc->collection != CTX_data_collection(C) ||
+      /* Layer synchronization only assigns visibility flags to children of the master. */
+      (lc->collection != scene->master_collection &&
+       !(lc->runtime_flag & LAYER_COLLECTION_VISIBLE_VIEW_LAYER)) ||
+      !writable_local(bmain, &lc->collection->id) ||
+      !BKE_collection_is_content_editable(lc->collection))
+  {
+    return false;
+  }
+  Vector<PointerRNA> selected;
+  return CTX_data_selected_objects(C, &selected) && selected.size() == 1 && selected[0].data == ob;
+}
+
+static bool selectable_path(const LayerCollection &lc, const LayerCollection *target)
+{
+  if ((lc.flag & (LAYER_COLLECTION_EXCLUDE | LAYER_COLLECTION_HIDE)) ||
+      (lc.collection->flag & (COLLECTION_HIDE_SELECT | COLLECTION_HIDE_VIEWPORT)))
+  {
+    return false;
+  }
+  if (&lc == target) {
+    return true;
+  }
+  for (const LayerCollection &child : lc.layer_collections) {
+    if (selectable_path(child, target)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static bridge::Status rebuild(const Mesh &mesh,
+                              const float length,
+                              const int iterations,
+                              std::vector<bridge::Point> &points,
+                              std::vector<bridge::Triangle> &faces)
+{
+  /* Avoid computing the tessellation or loose-geometry masks for oversized input. */
+  const int64_t count = int64_t(mesh.corners_num) - 2LL * mesh.faces_num;
+  if (mesh.verts_num > 50000 || mesh.edges_num > 240000 || mesh.faces_num > 80000 ||
+      mesh.corners_num > 240000 || count > 80000)
+  {
+    return bridge::Status::LimitExceeded;
+  }
+  if (count < 1 || !mesh.loose_verts().is_empty() || !mesh.loose_edges().is_empty()) {
+    return bridge::Status::InvalidInput;
+  }
+  std::vector<bridge::Point> input;
+  std::vector<bridge::Triangle> tris;
+  input.reserve(mesh.verts_num);
+  tris.reserve(count);
+  for (const float3 &p : mesh.vert_positions()) {
+    if (!is_finite_v3(p)) {
+      return bridge::Status::InvalidInput;
+    }
+    input.push_back({p.x, p.y, p.z});
+  }
+  const Span<int> verts = mesh.corner_verts();
+  for (const int3 &tri : mesh.corner_tris()) {
+    tris.push_back({verts[tri.x], verts[tri.y], verts[tri.z]});
+  }
+  return bridge::remesh(input, tris, length, iterations, points, faces);
+}
+
+static Mesh *new_surface(const std::vector<bridge::Point> &points,
+                         const std::vector<bridge::Triangle> &faces)
+{
+  const int count = int(faces.size());
+  Mesh *mesh = BKE_mesh_new_nomain(int(points.size()), 0, count, 3 * count);
+  MutableSpan<float3> positions = mesh->vert_positions_for_write();
+  MutableSpan<int> offsets = mesh->face_offsets_for_write();
+  MutableSpan<int> corners = mesh->corner_verts_for_write();
+  for (const int i : positions.index_range()) {
+    positions[i] = float3(points[i][0], points[i][1], points[i][2]);
+  }
+  for (int i = 0; i < count; i++) {
+    offsets[i] = i * 3;
+    for (int j = 0; j < 3; j++) {
+      corners[i * 3 + j] = faces[i][j];
+    }
+  }
+  offsets[count] = count * 3;
+  bke::mesh_calc_edges(*mesh, false, false);
+  return mesh;
+}
+
+static wmOperatorStatus uniform_copy_exec(bContext *C, wmOperator *op)
+{
+  if (!uniform_copy_poll(C)) {
+    return OPERATOR_CANCELLED;
+  }
+  Main *bmain = CTX_data_main(C);
+  Scene *scene = CTX_data_scene(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  Collection *collection = CTX_data_collection(C);
+  const Object *source = CTX_data_active_object(C);
+  const float length = RNA_float_get(op->ptr, "target_length");
+  const int iterations = RNA_int_get(op->ptr, "iterations");
+  float matrix[4][4];
+  const LayerCollection *root = layer->layer_collections.first();
+  if (!root || !selectable_path(*root, CTX_data_layer_collection(C)) ||
+      !placement(*source, matrix) || !(length > 0) || !std::isfinite(length))
+  {
+    return OPERATOR_CANCELLED;
+  }
+  for (Scene &other : bmain->scenes) {
+    if (&other != scene && BKE_collection_from_session_uid(&other, collection->id.session_uid)) {
+      BKE_report(op->reports, RPT_WARNING, "The active collection is shared by multiple scenes");
+      return OPERATOR_CANCELLED;
+    }
+  }
+
+  std::vector<bridge::Point> points;
+  std::vector<bridge::Triangle> faces;
+  switch (rebuild(*id_cast<const Mesh *>(source->data), length, iterations, points, faces)) {
+    case bridge::Status::LimitExceeded:
+      BKE_report(op->reports, RPT_WARNING, "Surface remesh limit exceeded");
+      return OPERATOR_CANCELLED;
+    case bridge::Status::InvalidInput:
+      BKE_report(op->reports, RPT_WARNING, "Use one connected manifold surface with interior vertices");
+      return OPERATOR_CANCELLED;
+    case bridge::Status::InvalidResult:
+      BKE_report(op->reports, RPT_WARNING, "Remeshed surface or boundary failed validation");
+      return OPERATOR_CANCELLED;
+    case bridge::Status::Failed:
+      BKE_report(op->reports, RPT_WARNING, "Surface remesh failed");
+      return OPERATOR_CANCELLED;
+    case bridge::Status::Success:
+      break;
+  }
+
+  /* Unlike object.add, neither allocation deselects existing bases or changes the active base. */
+  Mesh *geometry = new_surface(points, faces);
+  Mesh *target = BKE_mesh_add(bmain, "Surface Remesh");
+  Object *copy = BKE_object_add_only_object(bmain, OB_MESH, "Surface Remesh");
+  copy->data = &target->id;
+  BKE_mesh_nomain_to_mesh(geometry, target, copy);
+  BKE_object_apply_mat4(copy, matrix, false, false);
+  copy->dt = OB_WIRE;
+  copy->visibility_flag |= OB_HIDE_RENDER;
+
+  /* The exact collection was checked above. Never substitute a writable parent. */
+  if (!BKE_collection_object_add_notest(bmain, collection, copy)) {
+    BKE_id_free(bmain, copy);
+    BKE_id_free(bmain, target);
+    return OPERATOR_CANCELLED;
+  }
+  DEG_relations_tag_update(bmain);
+  DEG_id_tag_update(&copy->id, ID_RECALC_TRANSFORM | ID_RECALC_GEOMETRY);
+  DEG_id_tag_update(&scene->id, ID_RECALC_BASE_FLAGS);
+  WM_event_add_notifier(C, NC_SCENE | ND_LAYER_CONTENT, scene);
+  return OPERATOR_FINISHED;
+}
+
+}  // namespace
+
+void MESH_OT_axismeld_uniform_copy(wmOperatorType *ot)
+{
+  ot->name = "Remesh Surface as Wire Copy";
+  ot->description = "Create an independent wire mesh at the original transform";
+  ot->idname = "MESH_OT_axismeld_uniform_copy";
+  ot->poll = uniform_copy_poll;
+  ot->exec = uniform_copy_exec;
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
+  RNA_def_float_distance(ot->srna,
+                         "target_length",
+                         0.1f,
+                         0.0f,
+                         FLT_MAX,
+                         "Target Edge Length",
+                         "Positive length in local mesh coordinates",
+                         0.0001f,
+                         10.0f);
+  RNA_def_int(ot->srna, "iterations", 3, 1, 5, "Iterations", "", 1, 5);
+}
+
+}  // namespace blender

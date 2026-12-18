@@ -2,7 +2,7 @@
 
 日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。
 
-新增 631 个语义命令。Maya 去重动作分类：adapted 301；deferred 262；planned 197；dynamic_dependency 3。
+新增 632 个语义命令。Maya 去重动作分类：adapted 301；deferred 262；planned 197；dynamic_dependency 3。
 
 M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。
 
@@ -365,6 +365,7 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | mesh.triangulate / Mesh > Remesh | Triangulate / adapted | EDIT_MESH / mesh.quads_convert_to_tris EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Blender Triangulate; native topology and parameters, without Maya construction history. |
 | mesh.quadrangulate / Mesh > Remesh | Quadrangulate / adapted | EDIT_MESH / mesh.tris_convert_to_quads EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Blender Quadrangulate; native topology and parameters, without Maya construction history. |
 | mesh.symmetrize / Mesh > Remesh | Symmetrize / adapted | EDIT_MESH / mesh.symmetrize EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Blender Symmetrize; native topology and parameters, without Maya construction history. |
+| mesh.remesh_surface / Mesh > Remesh | Remesh Surface as Wire Copy... / adapted | OBJECT / axismeld.m3_remesh_surface INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Create a separate non-rendering wire mesh from one manifold surface. UVs, materials and attributes stay on the original. |
 | mesh.remesh_voxel / Mesh > Remesh | Voxel Remesh / adapted | OBJECT / object.voxel_remesh EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Destructive Blender voxel remeshing using the mesh voxel-size setting; attributes may be lost. |
 | mesh.quad_remesh / Mesh > Remesh | QuadriFlow Remesh / adapted | OBJECT / object.quadriflow_remesh INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Blender QuadriFlow, not Maya Retopologize. Opens native parameters and requires valid manifold input. |
 | mesh.reduce_modifier / Mesh > Modifiers | Decimate Modifier (50%) / adapted | OBJECT / axismeld.m3_mesh_modifier_decimate EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Add one configured Blender modifier to the active editable mesh; geometry evaluation and input compatibility are checked. Parameters remain editable in Modifiers. |

@@ -3590,10 +3590,12 @@
       "title": "在临时场景打开 Modeling → Mesh，逐层与Maya对照",
       "group": "菜单 · Mesh 网格",
       "steps": [
-        "在临时场景打开 Modeling → Mesh，逐层与Maya对照"
+        "在临时场景打开 Modeling → Mesh，逐层与Maya对照",
+        "在物体模式单选无修改器的等比网格，网格 → 重构，指定边长并确认，再撤销。开口网格从热盒进入。"
       ],
       "expected": [
-        "Combine/Separate、Booleans、Smooth等按Maya实际顺序、标题与Options显示"
+        "Combine/Separate、Booleans、Smooth等按Maya实际顺序、标题与Options显示",
+        "只新增同位置、默认不渲染的三角线框副本。原件、材质、UV、活动选择与开口边界保留，撤销一次移除副本。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",

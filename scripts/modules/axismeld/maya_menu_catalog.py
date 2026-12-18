@@ -25,6 +25,7 @@ PREFERRED_BINDINGS = {
     'PrefixHierarchyNames': 'modify.prefix_hierarchy_names',
     'SearchAndReplaceNames': 'modify.search_replace_names',
     'SelectSimilar': 'selection.similar',
+    'PolyRemesh': 'mesh.remesh_surface',
     'FlipTriangleEdge': 'mesh.flip_triangle_edge',
     'DetachComponent': 'mesh.detach_components',
     'DeletePolyElements': 'mesh.delete_edge_vertex',
@@ -45,7 +46,6 @@ PREFERRED_BINDINGS = {
 UNAVAILABLE_BINDINGS = {
     'SnapPointToPoint': 'Whole-object translation between selected points is not implemented; Selection to Active snaps selected geometry instead',
     'ReorderRotationDialog': 'Rotation-order dialog adaptation not implemented',
-    'PolyRemesh': 'Maya surface remesh is not equivalent to voxel-volume reconstruction',
     'PolygonSelectionConstraints': 'Selection-constraint dialog not implemented; non-manifold selection is only one filter',
     'EditMembershipTool': 'Interactive deformer membership tool not implemented; assigning vertex weights is a different action',
     'DuplicateCurve': 'Extracting curves from surface boundaries and isoparms is not implemented',

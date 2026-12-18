@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Bounded mesh operations. Only these fixed properties/targets can be changed."""
 import math
+from array import array
+from hashlib import blake2b
 
 import bpy
 import bmesh
@@ -216,6 +218,94 @@ class AXISMELD_OT_m3_mesh_overlay(Operator):
         overlay = context.space_data.overlay
         setattr(overlay, self.attribute, not getattr(overlay, self.attribute))
         return {'FINISHED'}
+
+
+def _surface_snapshot(context, *, suggest=False):
+    obj = context.active_object
+    mesh = obj.data
+    n = len(mesh.vertices)
+    faces = len(mesh.polygons)
+    loops = len(mesh.loops)
+    tris = loops - 2 * faces
+    if (n > 50000 or len(mesh.edges) > 240000 or faces > 80000 or loops > 240000 or
+            not 0 < tris <= 80000):
+        return None, None
+
+    # The popup may outlive a change to the source mesh. Hash only geometry, never
+    # custom data. Recheck transform, layer collection and selection on confirm.
+    digest = blake2b(digest_size=16)
+    coords = array('f', [0.0]) * (3 * n)
+    mesh.vertices.foreach_get('co', coords)
+    digest.update(coords)
+    for items, prop, width in ((mesh.edges, 'vertices', 2), (mesh.loops, 'vertex_index', 1),
+                               (mesh.polygons, 'loop_start', 1)):
+        values = array('i', [0]) * (width * len(items))
+        items.foreach_get(prop, values)
+        digest.update(values)
+    state = (obj.session_uid, mesh.session_uid, context.collection.session_uid,
+             context.view_layer.active_layer_collection.as_pointer(),
+             tuple(map(tuple, obj.matrix_world)), n, len(mesh.edges), loops, faces, digest.digest())
+    if not suggest:
+        return state, None
+
+    # Include hidden triangulation diagonals. Bound the suggested refinement
+    # using the same edge scale as the native remesher, even on mixed densities.
+    indices = array('i', [0]) * (3 * tris)
+    mesh.loop_triangles.foreach_get('vertices', indices)
+    points = list(zip(coords[::3], coords[1::3], coords[2::3]))
+    longest = total = 0.0
+    for i in range(0, len(indices), 3):
+        a, b, c = (points[indices[i + j]] for j in range(3))
+        sides = math.dist(a, b), math.dist(b, c), math.dist(c, a)
+        longest = max(longest, *sides)
+        total += sum(d * d for d in sides)
+    length = max(longest / 6, math.sqrt(total / (3 * max(tris, 120))))
+    return state, length if math.isfinite(length) and length > 0 else None
+
+
+class AXISMELD_OT_m3_remesh_surface(Operator):
+    bl_idname = 'axismeld.m3_remesh_surface'
+    bl_label = 'Remesh Surface as Wire Copy'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    target_length: FloatProperty(name='Target Edge Length (Local)', subtype='DISTANCE',
+                                 min=0.0, precision=5, default=0.1)
+    iterations: IntProperty(name='Iterations', min=1, max=5, default=3)
+
+    @classmethod
+    def poll(cls, context):
+        return _view(context) and not bpy.app.background and bpy.ops.mesh.axismeld_uniform_copy.poll()
+
+    def invoke(self, context, _event):
+        from . import menubar_runtime as runtime
+
+        self._source = runtime.source_token(context)
+        self._state, length = _surface_snapshot(context, suggest=True)
+        if not self._source or length is None:
+            self.report({'WARNING'}, 'Use a valid surface with up to 50,000 vertices and 80,000 triangles')
+            return {'CANCELLED'}
+        self.target_length = length
+        return context.window_manager.invoke_props_dialog(self, width=395)
+
+    def draw(self, _context):
+        layout = self.layout
+        layout.prop(self, 'target_length')
+        layout.prop(self, 'iterations')
+        layout.label(text='Creates a separate wire mesh, excluded from rendering.', icon='INFO')
+        layout.label(text='Keeps the original. No UVs, materials or attributes are copied.')
+
+    def execute(self, context):
+        from . import menubar_runtime as runtime
+
+        source = runtime._from_token(context, getattr(self, '_source', ''), True)
+        if source is None or not math.isfinite(self.target_length) or self.target_length <= 0:
+            return {'CANCELLED'}
+        with runtime._override(source):
+            if not self.poll(context) or _surface_snapshot(context)[0] != self._state:
+                self.report({'WARNING'}, 'Surface or destination changed. Open Remesh again.')
+                return {'CANCELLED'}
+            return bpy.ops.mesh.axismeld_uniform_copy(
+                'EXEC_DEFAULT', False, target_length=self.target_length, iterations=self.iterations)
 
 
 class AXISMELD_OT_m3_vertex_size(Operator):
@@ -882,7 +972,7 @@ COMMAND_POLLS = {
 }
 
 classes = (AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
-           AXISMELD_OT_m3_vertex_size,
+           AXISMELD_OT_m3_vertex_size, AXISMELD_OT_m3_remesh_surface,
            AXISMELD_OT_m3_normal_length, AXISMELD_OT_m3_modeling_toolbar, AXISMELD_OT_m3_mesh_distortion,
            *_color_classes, AXISMELD_OT_m3_color_display, AXISMELD_OT_m3_separate_shells,
            *_component_classes, *vertex_normal.classes, *transfer_attributes.classes,
