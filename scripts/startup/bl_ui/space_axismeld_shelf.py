@@ -164,10 +164,81 @@ class AXISMELD_OT_shelf_tab(_Shelf, Operator):
         return {'FINISHED'}
 
 
+def _title(context, tab):
+    label = _t(context, tab, _NAMES.get(tab, tab))
+    if tab in _DEFAULTS or not _t(context, False, True) or not shelf_config.name_taken(tab, {}, _NAMES):
+        return label
+    # Legacy Chinese labels may already exist, including the suffix itself.
+    suffix = '（自定义）'
+    while shelf_config.name_taken(label + suffix, pages(), _NAMES):
+        suffix += '·'
+    return label + suffix
+
+
+def _page_error(op, context, error):
+    if isinstance(error, FileExistsError):
+        message = _t(context, 'Choose a new file. Existing files are never replaced.', '请选择新文件，不会覆盖已有文件。')
+    elif isinstance(error, shelf_config.ShelfChangedError):
+        message = _t(context, 'Source changed. Reload and try again.', '来源已变更，请重新加载后再试。')
+    else:
+        message = _t(context, 'Check the local .axmshelf file and permissions.', '请检查本地 .axmshelf 文件及权限。')
+    op.report({'WARNING'}, message)
+    return {'CANCELLED'}
+
+
+class AXISMELD_OT_shelf_file(_Shelf, Operator):
+    bl_idname = 'axismeld.shelf_file'
+    bl_label = 'Shelf (.axmshelf)'
+    action: StringProperty(options=_hidden)
+    tab: StringProperty(options=_hidden)
+    revision: StringProperty(options=_hidden)
+    filepath: StringProperty(subtype='FILE_PATH', maxlen=1024, options=_hidden)
+    filter_glob: StringProperty(default='*' + shelf_config.PAGE_SUFFIX, options=_hidden)
+
+    def invoke(self, context, event):
+        if self.action == 'export':
+            if not self.filepath:
+                name = bpy.path.clean_name(self.tab).strip(' .') or 'Shelf'
+                self.filepath = 'Shelf_' + name + shelf_config.PAGE_SUFFIX
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        if (_problem or self.tab != active(context) or self.revision != _revision_token() or
+                self.action not in {'import', 'export'}):
+            return {'CANCELLED'}
+        try:
+            if self.action == 'export':
+                if shelf_config.load_snapshot(path(), _DEFAULTS, _ALLOWED)[1] != _revision:
+                    raise shelf_config.ShelfChangedError()
+                name = self.filepath
+                if name and not name.endswith(('\\', '/')) and not Path(name).suffix:
+                    name += shelf_config.PAGE_SUFFIX
+                shelf_config.export_page(name, self.tab, pages()[self.tab], _ALLOWED)
+                self.report({'INFO'}, _t(context, 'Shelf exported', '已导出工具架'))
+            else:
+                name, items, digest = shelf_config.read_page(self.filepath, _ALLOWED)
+                bars = items.count('|')
+                # The confirmation dialog owns its own lifetime after the file browser closes.
+                result = bpy.ops.axismeld.shelf_edit(
+                    'INVOKE_DEFAULT', action='import_page', tab=self.tab, revision=self.revision,
+                    source_path=self.filepath, expected=digest, name=name, source_tab=name,
+                    buttons=len(items)-bars, separators=bars)
+                if 'CANCELLED' in result:
+                    return {'CANCELLED'}
+        except (OSError, ValueError, RuntimeError) as error:
+            return _page_error(self, context, error)
+        return {'FINISHED'}
+
+
 class AXISMELD_OT_shelf_edit(_Shelf, Operator):
     bl_idname = 'axismeld.shelf_edit'
     bl_label = 'Edit Shelf'
     action: StringProperty(options=_hidden)
+    source_path: StringProperty(options=_hidden)
+    source_tab: StringProperty(options=_hidden)
+    buttons: IntProperty(options=_hidden)
+    separators: IntProperty(options=_hidden)
     name: StringProperty(name='Name', options={'SKIP_SAVE'}, maxlen=shelf_config.MAX_NAME)
     index: IntProperty(default=-1, options=_hidden)
     tab: StringProperty(options=_hidden)
@@ -175,14 +246,23 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
     revision: StringProperty(options=_hidden)
 
     def draw(self, context):
-        if self.action in {'new', 'new_after', 'duplicate', 'rename'}:
+        if self.action in {'new', 'new_after', 'duplicate', 'rename', 'import_page'}:
+            if self.action == 'import_page':
+                self.layout.label(text=self.source_tab, icon='IMPORT', translate=False)
+                self.layout.label(text=_t(context, f'{self.buttons} buttons, {self.separators} separators',
+                                          f'{self.buttons} 个按钮，{self.separators} 条分隔线'), translate=False)
             row = self.layout.row()
             row.activate_init = True
             row.context_string_set('axismeld_shelf_name', '1')
             row.prop(self, 'name')
 
     def invoke(self, context, event):
-        if self.action in {'new', 'new_after', 'duplicate', 'rename'}:
+        if self.action in {'new', 'new_after', 'duplicate', 'rename', 'import_page'}:
+            if self.action == 'import_page':
+                self.name = shelf_config.suggested_name(self.name, pages(), _NAMES)
+                return context.window_manager.invoke_props_dialog(
+                    self, width=310, title=_t(context, 'Import as New Shelf', '导入为新工具架'),
+                    confirm_text=_t(context, 'Import', '导入'))
             self.name = self.tab if self.action == 'rename' else ''
             if self.action == 'duplicate':
                 return context.window_manager.invoke_props_dialog(
@@ -214,12 +294,20 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
         if self.action in {'new_after', 'duplicate', 'page_left', 'page_right'}:
             if tab != active(context) or self.index != tuple(value).index(tab):
                 return {'CANCELLED'}
-        if self.action in {'new', 'new_after', 'duplicate', 'rename'}:
+        if self.action in {'new', 'new_after', 'duplicate', 'rename', 'import_page'}:
             name = self.name.strip()
-            if not name or name in value:
+            if not name or shelf_config.name_taken(name, value, _NAMES):
                 self.report({'WARNING'}, _t(context, 'Enter a unique name', '请输入未使用的工具架名称'))
                 return {'CANCELLED'}
-            if self.action in {'new', 'new_after', 'duplicate'}:
+            if self.action == 'import_page':
+                if not self.revision or not self.expected or self.tab != active(context):
+                    return {'CANCELLED'}
+                try:
+                    _, items, _ = shelf_config.read_page(self.source_path, _ALLOWED, expected=self.expected)
+                except (OSError, ValueError) as error:
+                    return _page_error(self, context, error)
+                value[name] = items
+            elif self.action in {'new', 'new_after', 'duplicate'}:
                 if self.action == 'duplicate':
                     if not self.tab or not self.revision or _problem or len(value) >= shelf_config.MAX_TABS:
                         return {'CANCELLED'}
@@ -351,7 +439,7 @@ class AXISMELD_MT_shelf_items(Menu):
         items = pages()[tab]
         index = tuple(pages()).index(tab)
         count = len(pages())
-        title = _t(context, tab, _NAMES.get(tab, tab))
+        title = _title(context, tab)
         self.layout.label(text=f'{index + 1} / {count}  ·  {title}', translate=False)
         self.layout.operator_context = 'INVOKE_DEFAULT'
         for action, en, zh, icon, allowed in (
@@ -394,7 +482,7 @@ class AXISMELD_MT_shelf_copy(Menu):
             keys = [k for k in items if k != '|']
             if not keys:
                 continue
-            self.layout.label(text=_t(context, tab, _NAMES.get(tab, tab)), translate=False)
+            self.layout.label(text=_title(context, tab), translate=False)
             for key in keys:
                 op = self.layout.operator('axismeld.shelf_drop', text=_label(key, context), translate=False)
                 op.key = key
@@ -406,7 +494,7 @@ class AXISMELD_MT_shelf_pages(Menu):
 
     def draw(self, context):
         for name in pages():
-            op = self.layout.operator('axismeld.shelf_tab', text=_t(context, name, _NAMES.get(name, name)),
+            op = self.layout.operator('axismeld.shelf_tab', text=_title(context, name),
                                       translate=False, icon='RADIOBUT_ON' if active(context) == name else 'RADIOBUT_OFF')
             op.tab = name
 
@@ -485,6 +573,13 @@ class AXISMELD_MT_shelf(Menu):
             option('rename', 'Rename Shelf…', '重命名工具架…', 'GREASEPENCIL')
             option('delete', 'Delete Shelf…', '删除本页…', 'TRASH')
         layout.separator()
+        for action, en, zh, icon in (
+                ('export', 'Export This Shelf (.axmshelf)…', '导出本页 (.axmshelf)…', 'EXPORT'),
+                ('import', 'Import as New Shelf…', '导入为新工具架…', 'IMPORT')):
+            row = layout.row()
+            row.enabled = not _problem and (action == 'export' or len(pages()) < shelf_config.MAX_TABS)
+            op = row.operator('axismeld.shelf_file', text=_t(context, en, zh), translate=False, icon=icon)
+            op.action, op.tab, op.revision = action, tab, _revision_token()
         option('reload', 'Reload Shelves', '重新加载工具架', 'FILE_REFRESH')
         if _problem:
             layout.label(text=_problem, icon='ERROR', translate=False)
@@ -513,7 +608,7 @@ def draw_tabs(layout, context):
     row = layout.row(align=True)
     row.scale_x = 1.08
     for name in pages():
-        op = row.operator('axismeld.shelf_tab', text=_t(context, name, _NAMES.get(name, name)),
+        op = row.operator('axismeld.shelf_tab', text=_title(context, name),
                           translate=False, depress=current == name)
         op.tab = name
 
@@ -553,7 +648,7 @@ def draw_items(layout, context, source):
             _button(row, context, source, key, index=index)
 
 
-classes = (AXISMELD_OT_shelf_tab, AXISMELD_OT_shelf_drop, AXISMELD_OT_shelf_edit,
+classes = (AXISMELD_OT_shelf_tab, AXISMELD_OT_shelf_drop, AXISMELD_OT_shelf_edit, AXISMELD_OT_shelf_file,
            *(_add_menu(i) for i in range(len(_ADD_GROUPS))), AXISMELD_MT_shelf_add,
            AXISMELD_MT_shelf_button, AXISMELD_MT_shelf_items, AXISMELD_MT_shelf_copy, AXISMELD_MT_shelf_pages,
            AXISMELD_MT_shelf_navigation, AXISMELD_MT_shelf)

@@ -4,7 +4,8 @@
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+import stat
 import tempfile
 import unicodedata
 
@@ -15,6 +16,7 @@ MAX_TABS = 32
 MAX_ITEMS = 160
 MAX_NAME = 64
 MAX_BYTES = 1024 * 1024
+PAGE_SUFFIX = '.axmshelf'
 
 
 class ShelfChangedError(ValueError):
@@ -45,7 +47,7 @@ def _validate(shelves, defaults, allowed):
         if (not isinstance(tab, str) or not 1 <= len(tab) <= MAX_NAME or tab.strip() != tab or
                 any(unicodedata.category(char) in {'Cc', 'Cf', 'Cs', 'Zl', 'Zp'} for char in tab)):
             raise ValueError('Invalid shelf name')
-        identity = unicodedata.normalize('NFC', tab).casefold()
+        identity = _identity(tab)
         if identity in names:
             raise ValueError('Duplicate shelf name')
         names.add(identity)
@@ -57,18 +59,23 @@ def _validate(shelves, defaults, allowed):
     return result
 
 
-def _read(path, defaults, allowed):
-    try:
-        with path.open('rb') as stream:
-            data = stream.read(MAX_BYTES + 1)
-    except FileNotFoundError:
-        return None, None
+def _read_json(path):
+    with path.open('rb') as stream:
+        data = stream.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise ValueError('Shelf configuration exceeds 1 MiB')
     try:
         document = json.loads(data.decode('utf-8-sig'), object_pairs_hook=_unique_object)
     except RecursionError as exc:
         raise ValueError('Excessively nested shelf configuration') from exc
+    return document, data
+
+
+def _read(path, defaults, allowed):
+    try:
+        document, data = _read_json(path)
+    except FileNotFoundError:
+        return None, None
     if (not isinstance(document, dict) or document.keys() != {'schema_version', 'shelves'} or
             type(document['schema_version']) is not int or document['schema_version'] != 1):
         raise ValueError('Unsupported shelf configuration')
@@ -88,7 +95,7 @@ def load(path, defaults, allowed):
     return load_snapshot(path, defaults, allowed)[0]
 
 
-def _atomic_write(path, data):
+def _atomic_write(path, data, *, exclusive=False):
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(dir=path.parent, prefix='.' + path.name + '.',
@@ -97,7 +104,13 @@ def _atomic_write(path, data):
             stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temporary, path)
+        if not exclusive:
+            os.replace(temporary, path)
+        elif os.name == 'nt':
+            os.rename(temporary, path)  # Windows rename refuses an existing destination.
+        else:
+            os.link(temporary, path)
+            return
         temporary = None
     finally:
         if temporary is not None:
@@ -136,6 +149,83 @@ def save(path, shelves, defaults, allowed, *, expected=...):
         return hashlib.sha256(data).digest()
     finally:
         release(lock)
+
+
+def _identity(tab):
+    return unicodedata.normalize('NFC', tab).casefold()
+
+
+def name_taken(tab, pages, translations):
+    key = _identity(tab)
+    return any(key == _identity(name) for name in (*pages, *translations.values()))
+
+
+def suggested_name(tab, pages, translations):
+    if not name_taken(tab, pages, translations):
+        return tab
+    # There are at most this many reserved and stored names. One suffix will fit.
+    for number in range(2, len(pages) + len(translations) + 3):
+        tail = ' ' + str(number)
+        candidate = tab[:MAX_NAME - len(tail)].rstrip() + tail
+        if not name_taken(candidate, pages, translations):
+            return candidate
+    raise ValueError('Cannot choose a unique shelf name')
+
+
+def _page_path(filepath):
+    path = Path(filepath)
+    if (not path.is_absolute() or path.anchor.startswith(('\\\\', '//')) or '..' in path.parts or
+            path.suffix.lower() != PAGE_SUFFIX):
+        raise ValueError('Choose a local .axmshelf file')
+    if os.name == 'nt':
+        import ctypes
+        # Disallow mapped network drives, DOS devices and alternate streams.
+        reserved = getattr(os.path, 'isreserved', lambda part: PureWindowsPath(part).is_reserved())
+        if (ctypes.windll.kernel32.GetDriveTypeW(path.anchor) not in {2, 3, 5, 6} or
+                any(':' in part or reserved(part) for part in path.parts[1:])):
+            raise ValueError('Choose a local drive and a regular file name')
+    for parent in reversed(path.parents):
+        if not stat.S_ISDIR(_plain_stat(parent).st_mode):
+            raise ValueError('Expected a local directory')
+    return path
+
+
+def _plain_stat(path):
+    info = path.lstat()
+    if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        raise ValueError('Shelf links are not supported')
+    return info
+
+
+def read_page(filepath, allowed, *, expected=None):
+    """Preview a single page, or revalidate the same bytes on confirmation."""
+    path = _page_path(filepath)
+    if not stat.S_ISREG(_plain_stat(path).st_mode):
+        raise ValueError('Expected a regular shelf file')
+    document, raw = _read_json(path)
+    digest = hashlib.sha256(raw).hexdigest()
+    if expected is not None and expected != digest:
+        raise ShelfChangedError('Shelf source changed')
+    if (not isinstance(document, dict) or document.keys() != {'schema_version', 'name', 'items'} or
+            type(document['schema_version']) is not int or document['schema_version'] != 1 or
+            not isinstance(document['name'], str)):
+        raise ValueError('Unsupported shelf page')
+    tab = document['name']
+    items = _validate({tab: document['items']}, {}, allowed)[tab]
+    return tab, items, digest
+
+
+def export_page(filepath, tab, items, allowed):
+    """Atomically publish a new file. Never replace a destination, even after a race."""
+    path = _page_path(filepath)
+    items = _validate({tab: items}, {}, allowed)[tab]
+    data = (json.dumps({'schema_version': 1, 'name': tab, 'items': items},
+                       ensure_ascii=False, indent=2) + '\n').encode()
+    if len(data) > MAX_BYTES:
+        raise ValueError('Shelf page exceeds 1 MiB')
+    if os.path.lexists(path):
+        raise FileExistsError(path)
+    _atomic_write(path, data, exclusive=True)
 
 
 def position_tab(shelves, tab, index):

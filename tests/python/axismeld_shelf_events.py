@@ -14,7 +14,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--blender', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--editor-only', action='store_true', help='Check just the editor and its saved order')
+    subgroup = parser.add_mutually_exclusive_group()
+    subgroup.add_argument('--exchange-only', action='store_true', help='Check a single page and the native file dialog')
+    subgroup.add_argument('--editor-only', action='store_true', help='Check just the editor and its saved order')
     parser.add_argument('--fixtures', type=Path, default=Path(__file__).resolve().parent)
     args = parser.parse_args()
     if not __debug__:
@@ -27,7 +29,7 @@ def main():
     width, height = os.environ.get('AXISMELD_TEST_WINDOW_SIZE', '1920x1017').split('x')
     if os.name == 'nt':
         from axismeld_monitor_runner import run_private
-    steps = ('editor', 'order') if args.editor_only else (
+    steps = ('exchange',) if args.exchange_only else ('editor', 'order') if args.editor_only else (
         'edit', 'reopen', 'damaged', 'retention', 'editor', 'order')
     for step in steps:
         env['SHELF_TEST_STEP'] = step
@@ -285,6 +287,70 @@ def check_editor(shelf, click, ev):
     print('SHELF_EDITOR_PASS', flush=True)
 
 
+def check_exchange(shelf, win):
+    """Use the actual file browser and name dialog, without loading another user profile."""
+    from axismeld import shelf_config
+    edit, file_op = bpy.ops.axismeld.shelf_edit, bpy.ops.axismeld.shelf_file
+    page = root / '工具架.axmshelf'
+    tab = '本地按钮'
+    ok = {'FINISHED'}
+    assert edit(action='new', name=tab) == ok
+    entries = ['rotate', '|', '|', 'rotate', '#maya.common.select.all']
+    for key in entries:
+        if key == '|':
+            assert edit(action='separator') == ok
+        else:
+            assert bpy.ops.axismeld.shelf_drop(key=key) == ok
+    before = shelf.path().read_bytes()
+    original = {k: v.copy() for k, v in shelf.pages().items()}
+    assert original[tab] == entries
+    token = shelf._revision_token()
+    state = (C.workspace, C.workspace.tools.from_space_view3d_mode('OBJECT').idname, list(C.selected_objects))
+
+    def choose(action):
+        result = file_op('INVOKE_DEFAULT', action=action, tab=tab, revision=token)
+        assert result == {'RUNNING_MODAL'}, (action, result)
+        yield from wait(24)
+        other, area = next((w, a) for w in C.window_manager.windows
+                           for a in w.screen.areas if a.type == 'FILE_BROWSER')
+        assert area.spaces.active.active_operator.bl_idname == 'AXISMELD_OT_shelf_file'
+        params = area.spaces.active.params
+        params.directory = os.fsencode(str(root) + os.sep)
+        params.filename = page.name
+        yield from wait(14)
+        assert (Path(os.fsdecode(params.directory)) / params.filename).resolve() == page
+        region = next(r for r in area.regions if r.type == 'WINDOW')
+        with C.temp_override(window=other, area=area, region=region):
+            assert bpy.ops.file.execute('EXEC_DEFAULT', False) == ok
+        yield from wait(16)
+        assert len(C.window_manager.windows) == 1
+
+    def tap(key):
+        for value in ('PRESS', 'RELEASE'):
+            win.event_simulate(type=key, value=value, x=win.width//2, y=win.height//2)
+            yield from wait(4)
+
+    yield from choose('export')
+    assert shelf_config.read_page(page, shelf._ALLOWED)[:2] == (tab, entries)
+    assert shelf.path().read_bytes() == before
+    print('SHELF_FILE_OK', flush=True)
+    yield from choose('import')
+    yield from tap('ESC')
+    yield from tap('ESC')
+    assert shelf.path().read_bytes() == before and shelf.pages() == original
+    print('SHELF_CANCEL_OK', flush=True)
+    yield from choose('import')
+    yield from tap('RET')
+    if shelf.active(C) == tab:
+        yield from tap('RET')
+    new = tab + ' 2'
+    assert shelf.active(C) == new, (shelf.active(C), list(shelf.pages()))
+    assert shelf.pages() == {**original, new: entries}
+    assert shelf.path().with_suffix('.json.bak').read_bytes() == before
+    assert shelf_config.load(shelf.path(), shelf._DEFAULTS, shelf._ALLOWED) == shelf.pages()
+    assert state == (C.workspace, C.workspace.tools.from_space_view3d_mode('OBJECT').idname, list(C.selected_objects))
+
+
 def run():
     win=C.window
     cfg=next(Path(d)/'AxisMeld_Maya_2026.py' for d in bpy.utils.preset_paths('keyconfig') if (Path(d)/'AxisMeld_Maya_2026.py').is_file())
@@ -328,7 +394,9 @@ def run():
     page = bpy.ops.axismeld.shelf_tab
     ok = {'FINISHED'}
     tab = '我的建模'
-    if step == 'editor':
+    if step == 'exchange':
+        yield from check_exchange(shelf, win)
+    elif step == 'editor':
         yield from check_editor(shelf, click, ev)
     elif step == 'order':
         saved = (root / 'reordered.json').read_bytes()

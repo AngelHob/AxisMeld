@@ -54,6 +54,7 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'In-View Editors (Last Operation)': '视图内编辑器（上一步操作）',
  'Maya Shelf': 'Maya 工具架',
  'Edit Shelf': '编辑工具架',
+ 'Shelf (.axmshelf)': '工具架 (.axmshelf)',
  'Add to Shelf': '添加到工具架',
  'Open Blender Editor': '打开 Blender 编辑器',
  'Blender Object Properties': 'Blender 对象属性',
