@@ -54,6 +54,7 @@ class DeliveryTargets(unittest.TestCase):
 
     def test_new_suite_is_required_in_build_filter_and_log(self):
         self.assertIn('editor_isolate_axismeld_isolate', wd.NATIVE_TESTS)
+        self.assertIn('editor_masked_copy_axismeld_masked_copy', wd.NATIVE_TESTS)
         names = (*wd.NATIVE_TESTS, 'additional_native_suite')
         with patch.object(wd, 'NATIVE_TESTS', names):
             plan = wd.build_plan(self.options('--delivery-targets'), self.directory)

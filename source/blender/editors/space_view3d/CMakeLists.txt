@@ -20,6 +20,8 @@ set(SRC
   drawobject.cc
   space_view3d.cc
   view3d_axismeld_components.cc
+  view3d_axismeld_copy_intern.hh
+  view3d_axismeld_masked_copy.cc
   view3d_axismeld_hotbox.cc
   view3d_axismeld_hotbox_draw.cc
   view3d_axismeld_hotbox_icons.cc
@@ -133,6 +135,9 @@ blender_add_lib(bf_editor_space_view3d "${SRC}" "${INC}" "${INC_SYS}" "${LIB}")
 add_dependencies(bf_editor_space_view3d bf_rna)
 
 if(WITH_GTESTS)
+  blender_add_test_suite_lib(editor_masked_copy
+    "tests/axismeld_masked_copy_test.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}" "" "bf::blenlib;bf::intern::guardedalloc")
   blender_add_test_suite_lib(editor_hotbox_icons
     "tests/hotbox_icons_test.cc"
     ".;../include;../../axismeld;${CMAKE_BINARY_DIR}/source/blender/axismeld"

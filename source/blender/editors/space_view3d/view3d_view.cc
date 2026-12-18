@@ -723,6 +723,7 @@ int view3d_gpu_select_ex(const ViewContext *vc,
       object_filter.user_data = ob_pose_list;
       break;
     }
+    case VIEW3D_SELECT_FILTER_EYEDROPPER:
     case VIEW3D_SELECT_FILTER_NOP:
       break;
   }
@@ -768,7 +769,8 @@ int view3d_gpu_select_ex(const ViewContext *vc,
                          drw_select_loop_pass,
                          &drw_select_loop_user_data,
                          object_filter.fn,
-                         object_filter.user_data);
+                         object_filter.user_data,
+                         select_filter == VIEW3D_SELECT_FILTER_EYEDROPPER);
     hits = drw_select_loop_user_data.hits;
     /* FIX: This cleanup the state before doing another selection pass.
      * (see #56695) */
@@ -798,7 +800,8 @@ int view3d_gpu_select_ex(const ViewContext *vc,
                          drw_select_loop_pass,
                          &drw_select_loop_user_data,
                          object_filter.fn,
-                         object_filter.user_data);
+                         object_filter.user_data,
+                         select_filter == VIEW3D_SELECT_FILTER_EYEDROPPER);
     hits = drw_select_loop_user_data.hits;
   }
 

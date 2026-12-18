@@ -33,6 +33,7 @@ set(SRC
   ../include/ED_asset.hh
   ../include/ED_asset_menu_utils.hh
   ../include/ED_axismeld_isolate.hh
+  ../include/ED_axismeld_masked_copy.hh
   ../include/ED_axismeld_sets.hh
   ../include/ED_buttons.hh
   ../include/ED_clip.hh

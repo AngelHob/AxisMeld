@@ -8,23 +8,31 @@
 
 #include <algorithm>
 
+#include "BLI_bit_span_ops.hh"
+#include "BLI_index_mask.hh"
 #include "BLI_listbase.hh"
 #include "BLI_math_matrix.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector_c.hh"
 
 #include "DNA_screen_types.h"
+#include "DNA_view3d_types.h"
 
+#include "BKE_attribute_storage.hh"
 #include "BKE_bvhutils.hh"
 #include "BKE_duplilist.hh"
 #include "BKE_geometry_set_instances.hh"
 #include "BKE_layer.hh"
 #include "BKE_mesh.hh"
+#include "BKE_mesh_types.hh"
 #include "BKE_mesh_wrapper.hh"
 #include "BKE_object.hh"
 
+#include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_query.hh"
 
+#include "ED_axismeld_isolate.hh"
+#include "ED_axismeld_masked_copy.hh"
 #include "ED_transform_snap_object_context.hh"
 #include "ED_view3d.hh"
 
@@ -437,19 +445,129 @@ static const ID *data_for_snap_dupli(ID *ob_data)
 /** \name Iterator
  * \{ */
 
+namespace isolate = ed::mesh::isolate;
+
+/** The tree refers to three spans. Pin all of them, not the evaluated ID or a borrowed mask. */
+class MaskedCopyTrees final : public SnapTargetTrees {
+  ImplicitSharingPtr<> positions_;
+  ImplicitSharingPtr<> corners_;
+  SharedCache<Array<int3>> triangles_;
+  bke::BVHTreeFromMesh tree_{};
+  bke::BVHTreeFromMesh empty_{};
+
+  static const bke::Attribute::ArrayData *array(const Mesh &mesh, const StringRef name)
+  {
+    const bke::Attribute *attr = mesh.attribute_storage.wrap().lookup(name);
+    return attr ? std::get_if<bke::Attribute::ArrayData>(&attr->data()) : nullptr;
+  }
+
+ public:
+  bool ensure(const Mesh &mesh, const isolate::Mask &mask)
+  {
+    const auto *positions = array(mesh, "position");
+    const auto *corners = array(mesh, ".corner_vert");
+    if (!positions || !corners || !positions->sharing_info || !corners->sharing_info ||
+        positions->size != mesh.verts_num || corners->size != mesh.corners_num ||
+        positions->data != mesh.vert_positions().data() ||
+        corners->data != mesh.corner_verts().data() || mask.faces.size() != mesh.faces_num)
+    {
+      return false;
+    }
+    const Span<int3> tris = mesh.corner_tris();
+    if (tree_.tree && positions_ == positions->sharing_info && corners_ == corners->sharing_info &&
+        tree_.vert_positions.data() == positions->data && tree_.corner_verts.data() == corners->data &&
+        tree_.corner_tris.data() == tris.data())
+    {
+      return true;
+    }
+
+    IndexMaskMemory memory;
+    const IndexMask faces = IndexMask::from_bits(mask.faces, memory);
+    if (faces.is_empty()) {
+      return false;
+    }
+    tree_ = bke::bvhtree_from_mesh_corner_tris_ex(
+        mesh.vert_positions(), mesh.faces(), mesh.corner_verts(), tris, faces);
+    positions_ = positions->sharing_info;
+    corners_ = corners->sharing_info;
+    triangles_ = mesh.runtime->corner_tris_cache.data;
+    return tree_.tree != nullptr;
+  }
+
+  bke::BVHTreeFromMesh &corner_tris() override
+  {
+    return tree_;
+  }
+
+  /* Only vertices and edges incident to a visible face can participate. */
+  bke::BVHTreeFromMesh &loose_edges() override
+  {
+    return empty_;
+  }
+
+  bke::BVHTreeFromMesh &loose_verts() override
+  {
+    return empty_;
+  }
+};
+
+struct MaskedCopyCache final : SnapObjectContext::SnapCache {
+  int session = 0;
+  BitVector<> faces;
+  Map<unsigned int, std::unique_ptr<MaskedCopyTrees>> trees;
+};
+
+static const isolate::Mask *snap_copy_source(const View3D *view,
+                                             Depsgraph *depsgraph,
+                                             ViewLayer *layer,
+                                             const Base *active)
+{
+  if (!active || !BASE_VISIBLE(view, active) || active->object->type != OB_MESH ||
+      active->object != BKE_view_layer_edit_object_get(layer))
+  {
+    return nullptr;
+  }
+  for (const Base &base : *BKE_view_layer_object_bases_get(layer)) {
+    if (&base != active && (base.object->mode & OB_MODE_EDIT)) {
+      return nullptr;
+    }
+  }
+  const Object *source = DEG_get_evaluated(depsgraph, active->object);
+  if (!source || source != BKE_view_layer_active_object_get(DEG_get_evaluated_view_layer(depsgraph)))
+  {
+    return nullptr;
+  }
+  return isolate::drawing_mask(view, source, depsgraph);
+}
+
+static eSnapMode snap_mesh_target(SnapObjectContext *sctx,
+                                  const Object *ob_eval,
+                                  const ID *ob_data,
+                                  const float4x4 &obmat,
+                                  const eSnapMode mode,
+                                  const bool use_hide,
+                                  SnapTargetTrees *copy_trees)
+{
+  if (copy_trees) {
+    return snap_object_mesh(sctx, ob_eval, ob_data, obmat, mode, *copy_trees, false);
+  }
+  return snap_object_mesh(sctx, ob_eval, ob_data, obmat, mode, use_hide);
+}
+
 using IterSnapObjsCallback = eSnapMode (*)(SnapObjectContext *sctx,
                                            const Object *ob_eval,
                                            const ID *ob_data,
                                            const float4x4 &obmat,
                                            bool is_object_active,
-                                           bool use_hide);
+                                           bool use_hide,
+                                           SnapTargetTrees *copy_trees);
 
-static bool snap_object_is_snappable(const SnapObjectContext *sctx,
+static bool snap_object_is_snappable(const View3D *view,
                                      const eSnapTargetOP snap_target_select,
                                      const Base *base_act,
                                      const Base *base)
 {
-  if (!BASE_VISIBLE(sctx->runtime.v3d, base)) {
+  if (!BASE_VISIBLE(view, base)) {
     return false;
   }
 
@@ -508,26 +626,106 @@ static eSnapMode iter_snap_objects(SnapObjectContext *sctx, IterSnapObjsCallback
   BKE_view_layer_synced_ensure(*DEG_get_bmain(sctx->runtime.depsgraph), scene, view_layer);
   Base *base_act = BKE_view_layer_active_base_get(view_layer);
 
+  const View3D *view = sctx->runtime.v3d;
+  const int session = (view && view->localvd && isolate::copy_revision(view)) ?
+                          isolate::active_session(view) :
+                          0;
+  auto *cache = static_cast<MaskedCopyCache *>(sctx->masked_copies.get());
+  if (cache && cache->session != session) {
+    sctx->masked_copies.reset();
+    cache = nullptr;
+  }
+  SnapObjectContext::CopyBatch local;
+  auto &batch = sctx->copy_batch ? *sctx->copy_batch : local;
   DupliList duplilist;
   for (Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
-    if (!snap_object_is_snappable(sctx, snap_target_select, base_act, &base)) {
+    const bool is_object_active = (&base == base_act);
+    const bool masked_copy = session && isolate::copy_candidate(view, base.object);
+    if (masked_copy) {
+      if (is_object_active || !base_act || base_act->object->mode != OB_MODE_EDIT ||
+          base.object->type != OB_MESH || (base.local_view_bits & view->local_view_uid))
+      {
+        continue;
+      }
+      /* Ignore only Local View membership, never other Base exclusions or target filters. */
+      View3D ordinary = dna::shallow_copy(*view);
+      ordinary.localvd = nullptr;
+      if (!snap_object_is_snappable(&ordinary, snap_target_select, base_act, &base)) {
+        continue;
+      }
+      Depsgraph *graph = sctx->runtime.depsgraph;
+      const uint64_t update = DEG_get_update_count(graph);
+      const unsigned int uid = base_act ? base_act->object->id.session_uid : 0;
+      if (batch.view != view || batch.graph != graph || batch.update != update ||
+          batch.active_uid != uid || batch.session != session)
+      {
+        const auto *source = snap_copy_source(view, graph, view_layer, base_act);
+        batch = {view, graph, update, uid, session, source, false};
+      }
+      if (!batch.source) {
+        continue;
+      }
+    }
+    else if (!snap_object_is_snappable(view, snap_target_select, base_act, &base)) {
       continue;
     }
 
-    const bool is_object_active = (&base == base_act);
     Object *obj_eval = DEG_get_evaluated(sctx->runtime.depsgraph, base.object);
-
+    if (masked_copy && (!obj_eval || obj_eval->type != OB_MESH || !obj_eval->data ||
+                        (obj_eval->transflag & OB_DUPLI) ||
+                        bke::object_has_geometry_set_instances(*obj_eval)))
+    {
+      continue;
+    }
     bool use_hide = false;
     const ID *ob_data = data_for_snap(obj_eval, sctx->runtime.params.edit_mode_type, &use_hide);
-    if ((tmp = sob_callback(
-             sctx, obj_eval, ob_data, obj_eval->object_to_world(), is_object_active, use_hide)) !=
-        SCE_SNAP_TO_NONE)
-    {
+    SnapTargetTrees *copy_trees = nullptr;
+    if (masked_copy) {
+      if (!ob_data || GS(ob_data->name) != ID_ME) {
+        continue;
+      }
+      const Mesh *mesh = id_cast<const Mesh *>(ob_data);
+      const auto *scope = isolate::copy_mask(
+          view, obj_eval, mesh, sctx->runtime.depsgraph, batch.source);
+      if (!scope) {
+        continue;
+      }
+      if (!cache) {
+        auto owned = std::make_unique<MaskedCopyCache>();
+        cache = owned.get();
+        cache->session = session;
+        sctx->masked_copies = std::move(owned);
+        batch.checked_faces = false;
+      }
+      if (!batch.checked_faces) {
+        if (!bits::spans_equal(cache->faces, scope->faces)) {
+          cache->trees.clear();
+          cache->faces = scope->faces;
+        }
+        batch.checked_faces = true;
+      }
+      auto &entry = cache->trees.lookup_or_add_default(base.object->id.session_uid);
+      if (!entry) {
+        entry = std::make_unique<MaskedCopyTrees>();
+      }
+      if (!entry->ensure(*mesh, *scope)) {
+        continue;
+      }
+      copy_trees = entry.get();
+    }
+    tmp = sob_callback(sctx,
+                       obj_eval,
+                       ob_data,
+                       obj_eval->object_to_world(),
+                       is_object_active,
+                       use_hide,
+                       copy_trees);
+    if (tmp != SCE_SNAP_TO_NONE) {
       ret = tmp;
     }
 
-    /*Skip if self*/
-    if (base.flag_legacy & BA_SNAP_FIX_DEPS_FIASCO) {
+    /* A registered copy represents one direct Base, never a dupli-list instance. */
+    if (masked_copy || (base.flag_legacy & BA_SNAP_FIX_DEPS_FIASCO)) {
       continue;
     }
 
@@ -536,10 +734,14 @@ static eSnapMode iter_snap_objects(SnapObjectContext *sctx, IterSnapObjsCallback
       for (DupliObject &dupli_ob : duplilist) {
         BLI_assert(DEG_is_evaluated(dupli_ob.ob));
         const ID *ob_data = dupli_ob.ob_data ? data_for_snap_dupli(dupli_ob.ob_data) : nullptr;
-        if ((tmp = sob_callback(
-                 sctx, dupli_ob.ob, ob_data, float4x4(dupli_ob.mat), is_object_active, false)) !=
-            SCE_SNAP_TO_NONE)
-        {
+        tmp = sob_callback(sctx,
+                           dupli_ob.ob,
+                           ob_data,
+                           float4x4(dupli_ob.mat),
+                           is_object_active,
+                           false,
+                           nullptr);
+        if (tmp != SCE_SNAP_TO_NONE) {
           ret = tmp;
         }
       }
@@ -619,7 +821,8 @@ static eSnapMode raycast_obj_fn(SnapObjectContext *sctx,
                                 const ID *ob_data,
                                 const float4x4 &obmat,
                                 bool /*is_object_active*/,
-                                bool use_hide)
+                                bool use_hide,
+                                SnapTargetTrees *copy_trees)
 {
   bool retval = false;
 
@@ -663,7 +866,8 @@ static eSnapMode raycast_obj_fn(SnapObjectContext *sctx,
     return SCE_SNAP_TO_NONE;
   }
   else {
-    retval = snap_object_mesh(sctx, ob_eval, ob_data, obmat, SCE_SNAP_TO_FACE, use_hide);
+    retval = snap_mesh_target(
+        sctx, ob_eval, ob_data, obmat, SCE_SNAP_TO_FACE, use_hide, copy_trees);
   }
 
   if (retval) {
@@ -772,7 +976,8 @@ static eSnapMode nearest_world_object_fn(SnapObjectContext *sctx,
                                          const ID *ob_data,
                                          const float4x4 &obmat,
                                          bool /*is_object_active*/,
-                                         bool use_hide)
+                                         bool use_hide,
+                                         SnapTargetTrees *copy_trees)
 {
   eSnapMode retval = SCE_SNAP_TO_NONE;
 
@@ -798,8 +1003,8 @@ static eSnapMode nearest_world_object_fn(SnapObjectContext *sctx,
     return SCE_SNAP_TO_NONE;
   }
   else {
-    retval = snap_object_mesh(
-        sctx, ob_eval, ob_data, obmat, SCE_SNAP_INDIVIDUAL_NEAREST, use_hide);
+    retval = snap_mesh_target(
+        sctx, ob_eval, ob_data, obmat, SCE_SNAP_INDIVIDUAL_NEAREST, use_hide, copy_trees);
   }
 
   return retval;
@@ -952,7 +1157,8 @@ static eSnapMode snap_obj_fn(SnapObjectContext *sctx,
                              const ID *ob_data,
                              const float4x4 &obmat,
                              bool is_object_active,
-                             bool use_hide)
+                             bool use_hide,
+                             SnapTargetTrees *copy_trees)
 {
 
   eSnapMode retval = SCE_SNAP_TO_NONE;
@@ -984,7 +1190,12 @@ static eSnapMode snap_obj_fn(SnapObjectContext *sctx,
        * #SNAP_GEOM_FINAL. */
       retval = SCE_SNAP_TO_NONE;
     }
-    retval = snap_object_mesh(sctx, ob_eval, ob_data, obmat, sctx->runtime.snap_to_flag, use_hide);
+    retval = snap_mesh_target(
+        sctx, ob_eval, ob_data, obmat, sctx->runtime.snap_to_flag, use_hide, copy_trees);
+    if (copy_trees) {
+      /* A miss on visible faces must not snap to the hidden object origin. */
+      return retval;
+    }
   }
 
   switch (ob_eval->type) {

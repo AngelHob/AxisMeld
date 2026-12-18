@@ -37,6 +37,10 @@ struct RegionView3D;
 struct Scene;
 struct View3D;
 
+namespace ed::mesh::isolate {
+struct Mask;
+}
+
 namespace ed::transform {
 
 /** Lazy access to the BVH trees of the mesh elements that can be snapped to. */
@@ -76,6 +80,19 @@ struct SnapObjectContext {
     virtual ~SnapCache() = default;
   };
   Map<const ID *, std::unique_ptr<SnapCache>> editmesh_caches;
+  std::unique_ptr<SnapCache> masked_copies;
+
+  /* Set only for the duration of one synchronous per-element transform pass. */
+  struct CopyBatch {
+    const View3D *view = nullptr;
+    const Depsgraph *graph = nullptr;
+    uint64_t update = 0;
+    unsigned int active_uid = 0;
+    int session = 0;
+    const ed::mesh::isolate::Mask *source = nullptr;
+    bool checked_faces = false;
+  };
+  CopyBatch *copy_batch = nullptr;
 
   /* Which elements of meshes in edit-mode are valid snap targets. */
   SnapEditMeshTarget editmesh_target = SnapEditMeshTarget::Visible;
@@ -142,6 +159,31 @@ struct SnapObjectContext {
       float dist_nearest_sq;
     };
   } ret;
+};
+
+class ScopedSnapCopyBatch {
+  SnapObjectContext *context_;
+  SnapObjectContext::CopyBatch state_;
+  SnapObjectContext::CopyBatch *previous_ = nullptr;
+
+ public:
+  explicit ScopedSnapCopyBatch(SnapObjectContext *context) : context_(context)
+  {
+    if (context_) {
+      previous_ = context_->copy_batch;
+      context_->copy_batch = &state_;
+    }
+  }
+
+  ScopedSnapCopyBatch(const ScopedSnapCopyBatch &) = delete;
+  ScopedSnapCopyBatch &operator=(const ScopedSnapCopyBatch &) = delete;
+
+  ~ScopedSnapCopyBatch()
+  {
+    if (context_) {
+      context_->copy_batch = previous_;
+    }
+  }
 };
 
 struct RayCastAll_Data {

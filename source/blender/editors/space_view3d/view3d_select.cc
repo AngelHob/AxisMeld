@@ -70,6 +70,8 @@
 #include "ED_grease_pencil.hh"
 #include "ED_lattice.hh"
 #include "ED_mball.hh"
+#include "ED_axismeld_isolate.hh"
+#include "ED_axismeld_masked_copy.hh"
 #include "ED_mesh.hh"
 #include "ED_object.hh"
 #include "ED_outliner.hh"
@@ -2286,6 +2288,31 @@ static int mixed_bones_object_selectbuffer_extended(const ViewContext *vc,
   return hits;
 }
 
+/* Only consider the ID already hit by the filtered GPU pass. A registered UID alone
+ * must never turn an unselectable or hidden object into a valid target. */
+static bool eyedropper_masked_copy(const ViewContext &vc, const Base &base)
+{
+  const View3D *v3d = vc.v3d;
+  if (!vc.obedit || !v3d->localvd || (v3d->local_view_uid & base.local_view_bits) ||
+      base.object->type != OB_MESH || !ed::mesh::isolate::copy_candidate(v3d, base.object))
+  {
+    return false;
+  }
+  View3D view = dna::shallow_copy(*v3d);
+  view.localvd = nullptr;
+  if (!BASE_SELECTABLE(&view, &base)) {
+    return false;
+  }
+  const Object *source = DEG_get_evaluated(vc.depsgraph, vc.obedit);
+  const Object *copy = DEG_get_evaluated(vc.depsgraph, base.object);
+  if (!source || !copy || copy->type != OB_MESH || !copy->data) {
+    return false;
+  }
+  const auto *mask = ed::mesh::isolate::drawing_mask(v3d, source, vc.depsgraph);
+  return mask && ed::mesh::isolate::copy_mask(
+                     v3d, copy, id_cast<const Mesh *>(copy->data), vc.depsgraph, mask);
+}
+
 /**
  * \param has_bones: When true, skip non-bone hits, also allow bases to be used
  * that are visible but not select-able,
@@ -2299,7 +2326,8 @@ static Base *mouse_select_eval_buffer(const ViewContext *vc,
                                       bool do_nearest,
                                       bool has_bones,
                                       bool do_bones_get_priotity,
-                                      int *r_select_id_subelem)
+                                      int *r_select_id_subelem,
+                                      const bool eyedropper = false)
 {
   Scene *scene = vc->scene;
   ViewLayer *view_layer = vc->view_layer;
@@ -2395,11 +2423,14 @@ static Base *mouse_select_eval_buffer(const ViewContext *vc,
   if (found) {
     BKE_view_layer_synced_ensure(*vc->bmain, scene, view_layer);
     for (Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
-      if (has_bones ? BASE_VISIBLE(v3d, &base) : BASE_SELECTABLE(v3d, &base)) {
-        if (base.object->runtime->select_id == select_id) {
-          basact = &base;
-          break;
-        }
+      if (base.object->runtime->select_id != select_id) {
+        continue;
+      }
+      if ((has_bones ? BASE_VISIBLE(v3d, &base) : BASE_SELECTABLE(v3d, &base)) ||
+          (eyedropper && !has_bones && eyedropper_masked_copy(*vc, base)))
+      {
+        basact = &base;
+        break;
       }
     }
 
@@ -2461,7 +2492,8 @@ static Base *mouse_select_object_center(const ViewContext *vc, Base *startbase, 
 static Base *ed_view3d_give_base_under_cursor_ex(bContext *C,
                                                  const int mval[2],
                                                  int *r_material_slot,
-                                                 const bool object_nearest = false)
+                                                 const bool object_nearest = false,
+                                                 const bool eyedropper = false)
 {
   Depsgraph *depsgraph = CTX_data_ensure_evaluated_depsgraph(C);
   Base *basact = nullptr;
@@ -2475,17 +2507,24 @@ static Base *ed_view3d_give_base_under_cursor_ex(bContext *C,
 
   const bool do_nearest = object_nearest || !XRAY_ACTIVE(vc.v3d);
   const bool do_material_slot_selection = r_material_slot != nullptr;
+  const eV3DSelectObjectFilter filter = eyedropper ? VIEW3D_SELECT_FILTER_EYEDROPPER :
+                                                    VIEW3D_SELECT_FILTER_NOP;
   const int hits = mixed_bones_object_selectbuffer(
-      &vc, &buffer, mval, VIEW3D_SELECT_FILTER_NOP, do_nearest, false, do_material_slot_selection);
+      &vc, &buffer, mval, filter, do_nearest, false, do_material_slot_selection);
 
   if (hits > 0) {
     const bool has_bones = !object_nearest && (r_material_slot == nullptr) &&
                            selectbuffer_has_bones(buffer.storage.as_span().slice(0, hits));
     basact = mouse_select_eval_buffer(
-        &vc, buffer, hits, do_nearest, has_bones, true, r_material_slot);
+        &vc, buffer, hits, do_nearest, has_bones, true, r_material_slot, eyedropper);
   }
 
   return basact;
+}
+
+Base *ED_view3d_sample_base_under_cursor(bContext *C, const int mval[2], int *r_material_slot)
+{
+  return ed_view3d_give_base_under_cursor_ex(C, mval, r_material_slot, false, true);
 }
 
 Base *ED_view3d_give_base_under_cursor(bContext *C, const int mval[2])

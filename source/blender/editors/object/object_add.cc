@@ -126,6 +126,7 @@
 #include "ED_asset.hh"
 #include "ED_asset_menu_utils.hh"
 #include "ED_axismeld_layout.hh"
+#include "ED_axismeld_masked_copy.hh"
 #include "ED_curve.hh"
 #include "ED_curves.hh"
 #include "ED_gpencil_legacy.hh"
@@ -5320,6 +5321,7 @@ static wmOperatorStatus duplicate_exec_impl(bContext *C, wmOperator *op, const b
     copy_object_set_idnew(C);
   }
 
+  bool identity_ok = true;
 #ifdef WITH_PYTHON
   Vector<Object *> identity_pairs;
   for (const DuplicateObjectLink &link : object_base_links) {
@@ -5328,7 +5330,8 @@ static wmOperatorStatus duplicate_exec_impl(bContext *C, wmOperator *op, const b
       identity_pairs.append(link.object_new);
     }
   }
-  if (!axismeld_duplicate_identity(C, identity_pairs, linked) && from_edit) {
+  identity_ok = axismeld_duplicate_identity(C, identity_pairs, linked);
+  if (!identity_ok && from_edit) {
     /* Objects are already linked. Finish the operation so the whole batch remains undoable. */
     BKE_report(
         op->reports, RPT_WARNING, "Objects duplicated, but set identities could not be updated");
@@ -5375,6 +5378,10 @@ static wmOperatorStatus duplicate_exec_impl(bContext *C, wmOperator *op, const b
     }
     if (changed) {
       DEG_id_tag_update(&scene->id, ID_RECALC_BASE_FLAGS);
+    }
+    if (from_edit && identity_ok && !op->opm && masks.exclude && object_base_links.size() == 1) {
+      const DuplicateObjectLink &link = object_base_links.first();
+      ed::mesh::isolate::register_masked_copy(C, link.base_src->object, link.object_new);
     }
   }
 

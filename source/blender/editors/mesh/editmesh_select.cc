@@ -2168,8 +2168,15 @@ static void mouse_mesh_loop_edge(BMesh *bm,
 /* The ordinary flush promotes two selected vertices to an edge and a closed set of
  * selected edges to a face. Prevent new selections across gaps or holes in the mask.
  * Retain already selected exterior elements on extend if their support still exists. */
-static void loop_flush_selection(BMesh *bm, const short mode, const BMWalkFilter &filter)
+void edbm_selectmode_flush_filtered(BMesh *bm, const short mode, const BMWalkFilter *filter)
 {
+  if (!filter || !(mode & (SCE_SELECT_VERTEX | SCE_SELECT_EDGE))) {
+    EDBM_selectmode_flush(bm, mode);
+    return;
+  }
+
+  /* Path finding may have used only vertex indices. The filter needs both higher domains. */
+  BM_mesh_elem_index_ensure(bm, BM_EDGE | BM_FACE);
   const bool from_verts = mode & SCE_SELECT_VERTEX;
   BitVector<> edges(from_verts ? bm->totedge : 0);
   BitVector<> faces(bm->totface);
@@ -2193,13 +2200,13 @@ static void loop_flush_selection(BMesh *bm, const short mode, const BMWalkFilter
   EDBM_selectmode_flush(bm, mode);
   if (from_verts) {
     BM_ITER_MESH_INDEX (e, &iter, bm, BM_EDGES_OF_MESH, i) {
-      if (BM_elem_flag_test(e, BM_ELEM_SELECT) && !edges[i] && !filter.edge(filter.data, e)) {
+      if (BM_elem_flag_test(e, BM_ELEM_SELECT) && !edges[i] && !filter->edge(filter->data, e)) {
         BM_edge_select_set_noflush(bm, e, false);
       }
     }
   }
   BM_ITER_MESH_INDEX (f, &iter, bm, BM_FACES_OF_MESH, i) {
-    if (BM_elem_flag_test(f, BM_ELEM_SELECT) && !faces[i] && !filter.face(filter.data, f)) {
+    if (BM_elem_flag_test(f, BM_ELEM_SELECT) && !faces[i] && !filter->face(filter->data, f)) {
       BM_face_select_set_noflush(bm, f, false);
     }
   }
@@ -2232,12 +2239,7 @@ static void edbm_select_loop_or_ring_by_edge(BMEditMesh *em,
     }
   }
 
-  if (filter && (em->selectmode & (SCE_SELECT_VERTEX | SCE_SELECT_EDGE))) {
-    loop_flush_selection(bm, em->selectmode, *filter);
-  }
-  else {
-    EDBM_selectmode_flush(bm, em->selectmode);
-  }
+  edbm_selectmode_flush_filtered(bm, em->selectmode, filter);
   EDBM_uvselect_clear(bm);
 
   /* Sets as active, useful for other tools. */
@@ -4603,12 +4605,8 @@ static bool edbm_select_linked_pick_ex(bContext *C,
   }
 
   if (ele->head.htype != BM_FACE) {
-    if (mask) {
-      loop_flush_selection(bm, selectmode, ed::mesh::isolate::walk_filter(mask));
-    }
-    else {
-      EDBM_selectmode_flush(bm, selectmode);
-    }
+    const BMWalkFilter filter = ed::mesh::isolate::walk_filter(mask);
+    edbm_selectmode_flush_filtered(bm, selectmode, mask ? &filter : nullptr);
   }
   EDBM_uvselect_clear(bm);
 

@@ -17,6 +17,7 @@
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_matrix_types.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_memory_utils.hh"
 #include "BLI_rect.hh"
 #include "BLI_string.hh"
 #include "BLI_sys_types.hh"
@@ -789,6 +790,8 @@ enum class DrawFilter {
    * predicate and draw callback in turn.
    */
   Draw,
+  /** Direct object only, submit under a verified per-view face mask. */
+  DrawMasked,
   /**
    * Skip drawing this object, but still generate and iterate its duplis (if any).
    * A dupli may be individually selectable / visible even when its instancer is not.
@@ -840,7 +843,8 @@ DrawFilter draw_filter_from_viewport_object_impl(const DRWContext &draw_ctx,
                                                  const bool has_duplis,
                                                  const DRW_ObjectFilterFn object_filter_fn,
                                                  void *object_filter_user_data,
-                                                 const bool check_select)
+                                                 const bool check_select,
+                                                 const bool allow_masked_copies)
 {
   const View3D &v3d = *draw_ctx.v3d;
 
@@ -879,8 +883,23 @@ DrawFilter draw_filter_from_viewport_object_impl(const DRWContext &draw_ctx,
 
   /* Checks which only skip the object itself (never its duplis),
    * a dupli may be visible & selectable when its instancer is not. */
+  DrawFilter result = DrawFilter::Draw;
   if (!BKE_object_is_visible_in_viewport(&v3d, &ob)) {
-    return DrawFilter::Skip;
+    if (!allow_masked_copies || !v3d.localvd || (v3d.local_view_uid & ob.base_local_view_bits) ||
+        !draw::axismeld_isolate_copy_candidate(draw_ctx, ob))
+    {
+      return DrawFilter::Skip;
+    }
+    if (has_duplis) {
+      return DrawFilter::SkipRecursive;
+    }
+    /* Ignore only the missing local bit. Retain hidden and local collection restrictions. */
+    View3D view = dna::shallow_copy(v3d);
+    view.localvd = nullptr;
+    if (!BKE_object_is_visible_in_viewport(&view, &ob)) {
+      return DrawFilter::Skip;
+    }
+    result = DrawFilter::DrawMasked;
   }
 
   if (check_select) {
@@ -896,15 +915,17 @@ DrawFilter draw_filter_from_viewport_object_impl(const DRWContext &draw_ctx,
     }
   }
 
-  return DrawFilter::Draw;
+  return result;
 }
 
 /** Predicate for the viewport draw loop, see #draw_filter_from_viewport_object_impl. */
 DrawFilter draw_filter_from_viewport_object_for_draw(const DRWContext &draw_ctx,
                                                      Object &ob,
-                                                     const bool has_duplis)
+                                                     const bool has_duplis,
+                                                     const bool allow_masked_copies = false)
 {
-  return draw_filter_from_viewport_object_impl(draw_ctx, ob, has_duplis, nullptr, nullptr, false);
+  return draw_filter_from_viewport_object_impl(
+      draw_ctx, ob, has_duplis, nullptr, nullptr, false, allow_masked_copies);
 }
 
 /** Predicate for the selection loop, see #draw_filter_from_viewport_object_impl. */
@@ -912,10 +933,11 @@ DrawFilter draw_filter_from_viewport_object_for_select(const DRWContext &draw_ct
                                                        Object &ob,
                                                        const bool has_duplis,
                                                        const DRW_ObjectFilterFn object_filter_fn,
-                                                       void *object_filter_user_data)
+                                                       void *object_filter_user_data,
+                                                       const bool sample_masked_copies)
 {
   return draw_filter_from_viewport_object_impl(
-      draw_ctx, ob, has_duplis, object_filter_fn, object_filter_user_data, true);
+      draw_ctx, ob, has_duplis, object_filter_fn, object_filter_user_data, true, sample_masked_copies);
 }
 }  // namespace
 
@@ -992,6 +1014,18 @@ static void foreach_obref_in_scene(
 
     /* Decide drawability for the top-level object, then fall through to the dupli path. */
     const DrawFilter parent_filter = should_draw_object_cb(*ob, process_duplis);
+
+    if (parent_filter == DrawFilter::DrawMasked) {
+      /* Never hand an unfiltered object to the engines on a stale or invalid association. */
+      if (ob_visible && !is_preview_dupli && !process_duplis &&
+          draw::axismeld_isolate_copy_begin(draw_ctx, *ob))
+      {
+        BLI_SCOPED_DEFER([&] { draw::axismeld_isolate_copy_end(draw_ctx); });
+        ObjectRef ob_ref(ob);
+        draw_object_cb(ob_ref);
+      }
+      continue;
+    }
 
     if (parent_filter == DrawFilter::Draw && ob_visible) {
       /* NOTE: object_duplilist_preview is still handled by DEG_OBJECT_ITER,
@@ -1806,7 +1840,7 @@ static void drw_draw_render_loop_3d(DRWContext &draw_ctx, RenderEngineType *engi
                                 gpencil_engine_needed;
 
   auto should_draw_object = [&](Object &ob, const bool has_duplis) -> DrawFilter {
-    return draw_filter_from_viewport_object_for_draw(draw_ctx, ob, has_duplis);
+    return draw_filter_from_viewport_object_for_draw(draw_ctx, ob, has_duplis, true);
   };
 
   draw_ctx.enable_engines(gpencil_engine_needed, engine_type);
@@ -2255,7 +2289,8 @@ void DRW_draw_select_loop(Depsgraph *depsgraph,
                           DRW_SelectPassFn select_pass_fn,
                           void *select_pass_user_data,
                           DRW_ObjectFilterFn object_filter_fn,
-                          void *object_filter_user_data)
+                          void *object_filter_user_data,
+                          const bool sample_masked_copies)
 {
   using namespace blender::draw;
   const int viewport_size[2] = {BLI_rcti_size_x(rect), BLI_rcti_size_y(rect)};
@@ -2272,7 +2307,7 @@ void DRW_draw_select_loop(Depsgraph *depsgraph,
   draw_ctx.engines_init_and_sync([&](DupliCacheManager &duplis, ExtractionGraph &extraction) {
     auto should_draw_object = [&](Object &ob, const bool has_duplis) -> DrawFilter {
       return draw_filter_from_viewport_object_for_select(
-          draw_ctx, ob, has_duplis, object_filter_fn, object_filter_user_data);
+          draw_ctx, ob, has_duplis, object_filter_fn, object_filter_user_data, sample_masked_copies);
     };
 
     foreach_obref_in_scene(draw_ctx, should_draw_object, [&](ObjectRef &ob_ref) {
@@ -2332,7 +2367,7 @@ void DRW_draw_depth_loop(Depsgraph *depsgraph,
   draw_ctx.engines_init_and_sync([&](DupliCacheManager &duplis, ExtractionGraph &extraction) {
     auto should_draw_object = [&](Object &ob, const bool has_duplis) -> DrawFilter {
       if (const DrawFilter filter = draw_filter_from_viewport_object_for_draw(
-              draw_ctx, ob, has_duplis);
+              draw_ctx, ob, has_duplis, !use_only_selected);
           filter != DrawFilter::Draw)
       {
         return filter;

@@ -13,6 +13,7 @@
 
 #include "MEM_guardedalloc.h"
 
+#include "DNA_layer_types.h"
 #include "DNA_material_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
@@ -193,7 +194,8 @@ static bool eyedropper_cryptomatte_sample_view3d_fl(bContext *C,
                                                     float r_col[3])
 {
   int material_slot = 0;
-  Object *object = ED_view3d_give_material_slot_under_cursor(C, mval, &material_slot);
+  Base *base = ED_view3d_sample_base_under_cursor(C, mval, &material_slot);
+  Object *object = base ? base->object : nullptr;
   if (!object) {
     return false;
   }

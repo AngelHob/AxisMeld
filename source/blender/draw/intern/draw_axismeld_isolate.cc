@@ -11,6 +11,7 @@
  */
 
 #include <algorithm>
+#include <memory>
 
 #include "MEM_guardedalloc.h"
 
@@ -19,16 +20,20 @@
 #include "BLI_math_vector_types.hh"
 #include "BLI_vector.hh"
 
+#include "BKE_attribute.hh"
 #include "BKE_editmesh.hh"
+#include "BKE_mesh.hh"
 #include "BKE_mesh_types.hh"
 
 #include "DEG_depsgraph_query.hh"
 
+#include "DNA_layer_types.h"
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
 
 #include "ED_axismeld_isolate.hh"
 #include "ED_axismeld_layout.hh"
+#include "ED_axismeld_masked_copy.hh"
 
 #include "GPU_batch.hh"
 #include "GPU_index_buffer.hh"
@@ -45,9 +50,12 @@ using ed::mesh::isolate::Mask;
 
 struct AxisMeldIsolateDraw {
   const Mesh *target;
-  const BMEditMesh *edit;
+  const BMEditMesh *edit = nullptr;
+  Vector<std::unique_ptr<AxisMeldIsolateDraw>, 1> copies;
+  AxisMeldIsolateDraw *active_copy = nullptr;
   const Mask *mask;
   bool collecting = true;
+  bool complete = false;
 
   struct Request {
     gpu::Batch *source;
@@ -88,6 +96,9 @@ static AxisMeldIsolateDraw *for_mesh(const Mesh &mesh)
   }
   const DRWContext &ctx = DRWContext::get_active();
   AxisMeldIsolateDraw *state = ctx.data ? ctx.data->axismeld_isolate : nullptr;
+  if (state && state->active_copy) {
+    state = state->active_copy;
+  }
   return state && state->collecting && state->target == &mesh ? state : nullptr;
 }
 
@@ -114,6 +125,11 @@ Span<gpu::Batch *> axismeld_isolate_materials(Mesh &mesh, const Span<gpu::Batch 
 int axismeld_isolate_session(const DRWContext &ctx)
 {
   return ctx.data && ctx.data->axismeld_isolate ? ED_axismeld_isolate_session_get(ctx.v3d) : 0;
+}
+
+uint64_t axismeld_isolate_copy_revision(const DRWContext &ctx)
+{
+  return ctx.data && ctx.data->axismeld_isolate ? ed::mesh::isolate::copy_revision(ctx.v3d) : 0;
 }
 
 void axismeld_isolate_begin(DRWContext &ctx)
@@ -155,8 +171,59 @@ void axismeld_isolate_begin(DRWContext &ctx)
       !bits::find_first_0_index(mask->edges) && !bits::find_first_0_index(mask->verts))
   {
     state->collecting = false;
+    state->complete = true;
   }
   ctx.data->axismeld_isolate = state;
+}
+
+bool axismeld_isolate_copy_candidate(const DRWContext &ctx, const Object &evaluated)
+{
+  return ctx.data && ctx.data->axismeld_isolate && evaluated.type == OB_MESH &&
+         !(evaluated.base_flag & BASE_FROM_DUPLI) &&
+         ed::mesh::isolate::copy_candidate(ctx.v3d, &evaluated);
+}
+
+bool axismeld_isolate_copy_begin(DRWContext &ctx, const Object &evaluated)
+{
+  AxisMeldIsolateDraw *state = ctx.data ? ctx.data->axismeld_isolate : nullptr;
+  if (!state || state->active_copy || evaluated.type != OB_MESH ||
+      evaluated.mode != OB_MODE_OBJECT || (evaluated.base_flag & (BASE_FROM_DUPLI | BASE_SELECTED)) ||
+      (evaluated.dtx & OB_DRAW_IN_FRONT) || evaluated.dt < OB_SOLID ||
+      !evaluated.modifiers.is_empty() || !evaluated.data ||
+      !ELEM(ctx.mode,
+            DRWContext::VIEWPORT,
+            DRWContext::DEPTH,
+            DRWContext::SELECT_OBJECT,
+            DRWContext::SELECT_OBJECT_MATERIAL))
+  {
+    return false;
+  }
+  const Mesh &mesh = *id_cast<const Mesh *>(evaluated.data);
+  if (state->target == &mesh || mesh.runtime->wrapper_type != ME_WRAPPER_TYPE_MDATA ||
+      mesh.runtime->edit_mesh || BKE_subsurf_modifier_has_gpu_subdiv(&mesh) ||
+      &DRW_object_get_data_for_drawing<Mesh>(evaluated) != &mesh ||
+      mesh.faces_num != state->mask->faces.size() || mesh.edges_num != state->mask->edges.size() ||
+      mesh.verts_num != state->mask->verts.size() ||
+      ed::mesh::isolate::copy_mask(ctx.v3d, &evaluated, &mesh, ctx.depsgraph, state->mask) !=
+          state->mask)
+  {
+    return false;
+  }
+  if (!state->collecting) {
+    /* A complete mask uses native batches, but never accept a late request after finish. */
+    return state->complete;
+  }
+  auto copy = std::make_unique<AxisMeldIsolateDraw>();
+  copy->target = &mesh;
+  copy->mask = state->mask;
+  state->active_copy = copy.get();
+  state->copies.append(std::move(copy));
+  return true;
+}
+
+void axismeld_isolate_copy_end(DRWContext &ctx)
+{
+  ctx.data->axismeld_isolate->active_copy = nullptr;
 }
 
 struct VisibleIndices {
@@ -165,6 +232,52 @@ struct VisibleIndices {
   Vector<uint> vertices;
   Vector<uint> centers;
   Vector<Vector<uint3>> materials;
+
+  void extract_copy(const AxisMeldIsolateDraw &state)
+  {
+    const Mesh &mesh = *state.target;
+    const OffsetIndices<int> faces = mesh.faces();
+    const Span<int> corner_edges = mesh.corner_edges();
+    const Span<int> corner_verts = mesh.corner_verts();
+    const int slots = int(state.per_material.size());
+    materials.resize(slots);
+    const VArray<int> material = *mesh.attributes().lookup<int>("material_index",
+                                                               bke::AttrDomain::Face);
+    bool need_tris = false, need_edges = false, need_verts = false;
+    for (const auto &request : state.pending) {
+      need_tris |= request.kind == IsolateElements::Triangles;
+      need_edges |= request.kind == IsolateElements::Edges;
+      need_verts |= request.kind == IsolateElements::Vertices;
+    }
+    const Span<int3> tris = need_tris ? mesh.corner_tris() : Span<int3>();
+    BitVector<> seen_edges(need_edges ? mesh.edges_num : 0);
+    BitVector<> seen_verts(need_verts ? mesh.verts_num : 0);
+    bits::foreach_1_index(state.mask->faces, [&](const int i) {
+      if (need_tris) {
+        const int slot = slots && material ? std::clamp(material[i], 0, slots - 1) : 0;
+        for (const int3 tri : tris.slice(bke::mesh::face_triangles_range(faces, i))) {
+          const uint3 corners(tri);
+          triangles.append(corners);
+          if (slots) {
+            materials[slot].append(corners);
+          }
+        }
+      }
+      if (need_edges || need_verts) {
+        const IndexRange face = faces[i];
+        for (const int corner : face) {
+          if (need_edges && !seen_edges[corner_edges[corner]]) {
+            seen_edges[corner_edges[corner]].set();
+            edges.append(uint2(corner, bke::mesh::face_corner_next(face, corner)));
+          }
+          if (need_verts && !seen_verts[corner_verts[corner]]) {
+            seen_verts[corner_verts[corner]].set();
+            vertices.append(uint(corner));
+          }
+        }
+      }
+    });
+  }
 
   void extract(const AxisMeldIsolateDraw &state)
   {
@@ -243,9 +356,8 @@ struct VisibleIndices {
   }
 };
 
-void axismeld_isolate_finish(DRWContext &ctx)
+static void finish_target(AxisMeldIsolateDraw *state)
 {
-  AxisMeldIsolateDraw *state = ctx.data->axismeld_isolate;
   if (!state || !state->collecting) {
     return;
   }
@@ -254,10 +366,27 @@ void axismeld_isolate_finish(DRWContext &ctx)
     return;
   }
   VisibleIndices indices;
-  indices.extract(*state);
+  if (state->edit) {
+    indices.extract(*state);
+  }
+  else {
+    indices.extract_copy(*state);
+  }
   for (AxisMeldIsolateDraw::Request &request : state->pending) {
     GPU_batch_copy(request.filtered, request.source);
     GPU_batch_elembuf_set(request.filtered, indices.build(request), true);
+  }
+}
+
+void axismeld_isolate_finish(DRWContext &ctx)
+{
+  if (AxisMeldIsolateDraw *state = ctx.data->axismeld_isolate) {
+    BLI_assert(!state->active_copy);
+    state->complete = false;
+    finish_target(state);
+    for (const auto &copy : state->copies) {
+      finish_target(copy.get());
+    }
   }
 }
 

@@ -157,7 +157,7 @@ static void datadropper_id_sample_pt(
         ED_region_tag_redraw(region);
 
         if (area->spacetype == SPACE_VIEW3D) {
-          base = ED_view3d_give_base_under_cursor(C, mval);
+          base = ED_view3d_sample_base_under_cursor(C, mval, nullptr);
         }
         else {
           base = ED_outliner_give_base_under_cursor(C, mval);

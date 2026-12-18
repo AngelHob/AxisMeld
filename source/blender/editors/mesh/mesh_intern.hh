@@ -28,6 +28,7 @@ struct BMElem;
 struct BMFace;
 struct BMVert;
 struct BMOperator;
+struct BMWalkFilter;
 struct EnumPropertyItem;
 struct Main;
 struct Object;
@@ -230,6 +231,9 @@ void MESH_OT_rip(wmOperatorType *ot);
 void MESH_OT_rip_edge(wmOperatorType *ot);
 
 /* *** editmesh_select.cc *** */
+
+/** Flush normally unless a walker filter bounds newly promoted edges and faces. */
+void edbm_selectmode_flush_filtered(BMesh *bm, short mode, const BMWalkFilter *filter);
 
 void MESH_OT_select_similar(wmOperatorType *ot);
 void MESH_OT_select_similar_region(wmOperatorType *ot);

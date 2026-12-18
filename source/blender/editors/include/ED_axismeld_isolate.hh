@@ -51,10 +51,13 @@ Session *session_get(const View3D *view);
 int active_session(const View3D *view);
 
 /** A single edit-mode whole-object duplicate leaves the edited mesh untouched. */
-void mark_duplicate_step(UndoStep *step);
-bool is_duplicate_step(const UndoStep *step);
+void mark_duplicate_step(UndoStep *step, bool direct);
+/** Zero for an unrelated step, one for scope only, unique serial for a direct duplicate. */
+uint64_t duplicate_step_id(const UndoStep *step);
 struct DuplicateScope;
-std::shared_ptr<DuplicateScope> capture_duplicate_scope(const bContext *C);
+std::shared_ptr<DuplicateScope> capture_duplicate_scope(const bContext *C,
+                                                         uint64_t step,
+                                                         bool redo);
 void restore_duplicate_scope(bContext *C, const DuplicateScope &scope);
 /** Only for matching the same panel across a duplicate undo that released localvd. */
 int retained_component_session(const View3D *view);

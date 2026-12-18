@@ -110,6 +110,10 @@ void SceneState::init(const DRWContext *context,
     reset_taa = true;
   }
 
+  if (assign_if_different(isolated_copy_revision, draw::axismeld_isolate_copy_revision(*context))) {
+    reset_taa = true;
+  }
+
   View3D *v3d = context->v3d;
   RegionView3D *rv3d = context->rv3d;
 

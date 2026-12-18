@@ -43,6 +43,7 @@
 #include "transform_convert.hh"
 #include "transform_mode.hh"
 #include "transform_snap.hh"
+#include "transform_snap_object.hh"
 
 namespace blender::ed::transform {
 
@@ -544,6 +545,10 @@ void transform_snap_project_individual_apply(TransInfo *t)
   if (!transform_snap_project_individual_is_active(t)) {
     return;
   }
+
+  /* Positions may change during this synchronous loop, but topology and visibility do not.
+   * Never share the source validation with another transform update. */
+  ScopedSnapCopyBatch batch(t->tsnap.object_context);
 
   /* XXX: flickers in object mode. */
   FOREACH_TRANS_DATA_CONTAINER (t, tc) {

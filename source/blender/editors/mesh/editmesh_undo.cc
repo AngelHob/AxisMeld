@@ -1322,7 +1322,7 @@ struct MeshUndoStep_SetParticipant {
 
 struct MeshUndoStep {
   UndoStep step;
-  bool axismeld_duplicate;
+  uint64_t axismeld_duplicate;
   /** See #ED_undo_object_editmode_validate_scene_from_windows code comment for details. */
   UndoRefID_Scene scene_ref;
 
@@ -1440,7 +1440,7 @@ static bool mesh_undosys_poll(bContext *C)
 static bool mesh_undosys_step_encode(bContext *C, Main *bmain, UndoStep *us_p)
 {
   MeshUndoStep *us = reinterpret_cast<MeshUndoStep *>(us_p);
-  us->axismeld_duplicate = false;
+  us->axismeld_duplicate = 0;
 
   /* Important not to use the 3D view when getting objects because all objects
    * outside of this list will be moved out of edit-mode when reading back undo steps. */
@@ -1657,17 +1657,21 @@ static void mesh_undosys_foreach_ID_ref(UndoStep *us_p,
   }
 }
 
-void ed::mesh::isolate::mark_duplicate_step(UndoStep *step)
+void ed::mesh::isolate::mark_duplicate_step(UndoStep *step, const bool direct)
 {
   if (step && step->type->step_encode == mesh_undosys_step_encode) {
-    reinterpret_cast<MeshUndoStep *>(step)->axismeld_duplicate = true;
+    /* Main-thread undo stack only. Never reuse a step address or a truncated branch. */
+    static uint64_t serial = 1;
+    reinterpret_cast<MeshUndoStep *>(step)->axismeld_duplicate =
+        direct && serial != UINT64_MAX ? ++serial : 1;
   }
 }
 
-bool ed::mesh::isolate::is_duplicate_step(const UndoStep *step)
+uint64_t ed::mesh::isolate::duplicate_step_id(const UndoStep *step)
 {
-  return step && step->type->step_encode == mesh_undosys_step_encode &&
-         reinterpret_cast<const MeshUndoStep *>(step)->axismeld_duplicate;
+  return step && step->type->step_encode == mesh_undosys_step_encode ?
+             reinterpret_cast<const MeshUndoStep *>(step)->axismeld_duplicate :
+             0;
 }
 
 void ED_mesh_undosys_type(UndoType *ut)

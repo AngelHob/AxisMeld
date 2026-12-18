@@ -69,6 +69,7 @@ static const EnumPropertyItem space_items[] = {
 #  include "BKE_report.hh"
 #  include "BKE_vfont.hh"
 
+#  include "ED_axismeld_masked_copy.hh"
 #  include "ED_object.hh"
 #  include "ED_screen.hh"
 
@@ -278,10 +279,16 @@ static void rna_Object_local_view_set(Object *ob,
   if (base == nullptr) {
     return; /* Error reported. */
   }
+  /* The temporary copy has no local-view bit. An explicit removal must also win
+   * when no intermediate redraw observed an explicit add. */
+  const bool removed_copy = ed::mesh::isolate::forget_masked_copy(v3d, ob);
   const short local_view_bits_prev = base->local_view_bits;
   SET_FLAG_FROM_TEST(base->local_view_bits, state, v3d->local_view_uid);
-  if (local_view_bits_prev != base->local_view_bits) {
+  const bool bits_changed = local_view_bits_prev != base->local_view_bits;
+  if (bits_changed) {
     DEG_id_tag_update(&scene->id, ID_RECALC_BASE_FLAGS);
+  }
+  if (bits_changed || removed_copy) {
     ScrArea *area = ED_screen_area_find_with_spacedata(
         screen, reinterpret_cast<SpaceLink *>(v3d), true);
     if (area) {

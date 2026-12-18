@@ -342,7 +342,8 @@ static void mouse_mesh_shortest_path_vert(Scene * /*scene*/,
                                           const PathSelectParams *op_params,
                                           BMVert *v_act,
                                           BMVert *v_dst,
-                                          LinkNode *path)
+                                          LinkNode *path,
+                                          const BMWalkFilter *filter)
 {
   BMEditMesh *em = BKE_editmesh_from_object(obedit);
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(obedit);
@@ -405,7 +406,7 @@ static void mouse_mesh_shortest_path_vert(Scene * /*scene*/,
     verttag_set_cb(v_dst, is_act, &user_data); /* switch the face option */
   }
 
-  EDBM_selectmode_flush(bm, em->selectmode);
+  edbm_selectmode_flush_filtered(bm, em->selectmode, filter);
   EDBM_uvselect_clear(bm);
 
   if (op_params->track_active) {
@@ -519,7 +520,8 @@ static void mouse_mesh_shortest_path_edge(Scene *scene,
                                           const PathSelectParams *op_params,
                                           BMEdge *e_act,
                                           BMEdge *e_dst,
-                                          LinkNode *path)
+                                          LinkNode *path,
+                                          const BMWalkFilter *filter)
 {
   BMEditMesh *em = BKE_editmesh_from_object(obedit);
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(obedit);
@@ -596,7 +598,7 @@ static void mouse_mesh_shortest_path_edge(Scene *scene,
     }
   }
 
-  EDBM_selectmode_flush(bm, em->selectmode);
+  edbm_selectmode_flush_filtered(bm, em->selectmode, filter);
   EDBM_uvselect_clear(bm);
 
   if (op_params->track_active) {
@@ -646,7 +648,8 @@ static void mouse_mesh_shortest_path_face(Scene * /*scene*/,
                                           const PathSelectParams *op_params,
                                           BMFace *f_act,
                                           BMFace *f_dst,
-                                          LinkNode *path)
+                                          LinkNode *path,
+                                          const BMWalkFilter *filter)
 {
   BMEditMesh *em = BKE_editmesh_from_object(obedit);
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(obedit);
@@ -709,7 +712,7 @@ static void mouse_mesh_shortest_path_face(Scene * /*scene*/,
     facetag_set_cb(f_dst, is_act, &user_data); /* switch the face option */
   }
 
-  EDBM_selectmode_flush(bm, em->selectmode);
+  edbm_selectmode_flush_filtered(bm, em->selectmode, filter);
   EDBM_uvselect_clear(bm);
 
   if (op_params->track_active) {
@@ -781,13 +784,15 @@ static bool edbm_shortest_path_pick_ex(bContext *C,
     }
   }
 
+  const BMWalkFilter filter = ed::mesh::isolate::walk_filter(mask);
   if (type == BM_VERT) {
     mouse_mesh_shortest_path_vert(scene,
                                   obedit,
                                   op_params,
                                   reinterpret_cast<BMVert *>(ele_src),
                                   reinterpret_cast<BMVert *>(ele_dst),
-                                  path);
+                                  path,
+                                  mask ? &filter : nullptr);
   }
   else if (type == BM_EDGE) {
     mouse_mesh_shortest_path_edge(scene,
@@ -795,7 +800,8 @@ static bool edbm_shortest_path_pick_ex(bContext *C,
                                   op_params,
                                   reinterpret_cast<BMEdge *>(ele_src),
                                   reinterpret_cast<BMEdge *>(ele_dst),
-                                  path);
+                                  path,
+                                  mask ? &filter : nullptr);
   }
   else {
     mouse_mesh_shortest_path_face(scene,
@@ -803,7 +809,8 @@ static bool edbm_shortest_path_pick_ex(bContext *C,
                                   op_params,
                                   reinterpret_cast<BMFace *>(ele_src),
                                   reinterpret_cast<BMFace *>(ele_dst),
-                                  path);
+                                  path,
+                                  mask ? &filter : nullptr);
   }
 
   DEG_id_tag_update(obedit->data, ID_RECALC_SELECT);

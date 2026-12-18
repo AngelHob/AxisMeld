@@ -186,6 +186,7 @@ struct SceneState {
   int samples_len = 0;
   bool reset_taa_next_sample = false;
   int isolated_face_session = 0;
+  uint64_t isolated_copy_revision = 0;
   bool render_finished = false;
 
   bool updated = false;

@@ -103,7 +103,11 @@ void ED_undo_group_end(bContext *C)
   BKE_undosys_stack_group_end(wm->runtime->undo_stack);
 }
 
-static void undo_push_impl(bContext *C, const char *str, UndoEncodeHints hints, bool duplicate)
+static void undo_push_impl(bContext *C,
+                           const char *str,
+                           UndoEncodeHints hints,
+                           bool duplicate,
+                           bool direct = false)
 {
   CLOG_INFO(&LOG, "Push '%s'", str);
   WM_file_tag_modified();
@@ -146,7 +150,7 @@ static void undo_push_impl(bContext *C, const char *str, UndoEncodeHints hints, 
 
   push_retval = BKE_undosys_step_push(wm->runtime->undo_stack, C, str, hints);
   if (duplicate && (push_retval & UNDO_PUSH_RET_SUCCESS)) {
-    ed::mesh::isolate::mark_duplicate_step(wm->runtime->undo_stack->step_active);
+    ed::mesh::isolate::mark_duplicate_step(wm->runtime->undo_stack->step_active, direct);
   }
 
   if (U.undomemory != 0) {
@@ -276,9 +280,12 @@ static wmOperatorStatus ed_undo_step_direction(bContext *C,
   while (to && to->skip && to->type == BKE_UNDOSYS_TYPE_MEMFILE) {
     to = step == STEP_UNDO ? to->prev : to->next;
   }
-  const bool duplicate = to && !to->skip && from->type == to->type &&
-                         ed::mesh::isolate::is_duplicate_step(step == STEP_UNDO ? from : to);
-  const auto scope = duplicate ? ed::mesh::isolate::capture_duplicate_scope(C) : nullptr;
+  const uint64_t duplicate = to && !to->skip && from->type == to->type ?
+                                 ed::mesh::isolate::duplicate_step_id(step == STEP_UNDO ? from : to) :
+                                 0;
+  const auto scope = duplicate ?
+                         ed::mesh::isolate::capture_duplicate_scope(C, duplicate, step == STEP_REDO) :
+                         nullptr;
 
   if (step == STEP_UNDO) {
     BKE_undosys_step_undo(wm->runtime->undo_stack, C);
@@ -590,8 +597,11 @@ void ED_undo_push_op(bContext *C, wmOperator *op)
     type = op->type;
   }
   const UndoEncodeHints hints = undo_encode_hints_from_context(C, type->name);
-  undo_push_impl(C, type->name, hints,
-                 STREQ(type->idname, "OBJECT_OT_axismeld_duplicate_from_edit"));
+  undo_push_impl(C,
+                 type->name,
+                 hints,
+                 STREQ(type->idname, "OBJECT_OT_axismeld_duplicate_from_edit"),
+                 !retained && !op->opm);
 }
 
 void ED_undo_grouped_push_op(bContext *C, wmOperator *op)

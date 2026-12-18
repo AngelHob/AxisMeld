@@ -41,16 +41,21 @@
 
 #include "ED_axismeld_isolate.hh"
 #include "ED_axismeld_layout.hh"
+#include "ED_axismeld_masked_copy.hh"
 #include "ED_screen.hh"
 
 #include "WM_api.hh"
 
 #include "bmesh.hh"
 
+#include "view3d_axismeld_copy_intern.hh"
+
 namespace blender::ed::mesh::isolate {
 
 struct Session {
   Mask mask;
+  std::shared_ptr<CopySet> copies;
+  std::vector<CopyTicket> paused;
   Counts counts;
   unsigned int scene_uid;
   unsigned int object_uid;
@@ -335,6 +340,8 @@ int selection_cache_key(const View3D *view, const Depsgraph *depsgraph)
 /* One synchronous step only. The edit BMesh and all of its addresses may change even
  * for a pure object duplicate. Neither saved indices nor pointer stamps survive it. */
 struct DuplicateScope {
+  uint64_t step;
+  bool redo;
   unsigned int screen_uid, scene_uid, object_uid, mesh_uid;
   int window_id;
   std::string layer;
@@ -346,6 +353,7 @@ struct DuplicateScope {
     ushort local_bit;
     int session;
     Vector<int> faces;
+    std::vector<CopyTicket> tickets;
   };
   Vector<Panel> panels;
 };
@@ -483,7 +491,76 @@ template<typename Fn> static void foreach_local_view(const bContext *C, Fn fn)
   }
 }
 
-std::shared_ptr<DuplicateScope> capture_duplicate_scope(const bContext *C)
+std::shared_ptr<CopySet> *copy_slot(const View3D *view,
+                                    const Mask *required,
+                                    const Depsgraph *depsgraph)
+{
+  Session *state = session_get(view);
+  if (!state || !state->valid || (required && &state->mask != required)) {
+    return nullptr;
+  }
+  if (depsgraph) {
+    const Scene *scene = DEG_get_input_scene(depsgraph);
+    if (!scene || scene->id.session_uid != state->scene_uid ||
+        uintptr_t(DEG_get_input_view_layer(depsgraph)) != state->layer_key)
+    {
+      return nullptr;
+    }
+  }
+  return &state->copies;
+}
+
+bool register_masked_copy(const bContext *C, Object *source, Object *copy)
+{
+  if (!BLI_thread_is_main() || !C || !source || !copy || source != CTX_data_edit_object(C) ||
+      source->type != OB_MESH || source->mode != OB_MODE_EDIT || !source->data)
+  {
+    return false;
+  }
+  ViewLayer *layer = CTX_data_view_layer(C);
+  if (!layer || !BKE_view_layer_is_synced(*layer)) {
+    return false;
+  }
+  const Base *owner = BKE_view_layer_base_find(layer, source);
+  const Base *base = BKE_view_layer_base_find(layer, copy);
+  if (!owner || !owner->local_view_bits || !base || (base->flag & BASE_SELECTED)) {
+    return false;
+  }
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(source);
+  if (!bm) {
+    return false;
+  }
+  ushort others = 0;
+  for (const Base &item : *BKE_view_layer_object_bases_get(layer)) {
+    if (item.object != source) {
+      if (item.object->mode & OB_MODE_EDIT) {
+        return false;
+      }
+      others |= item.local_view_bits;
+    }
+  }
+  bool added = false;
+  std::shared_ptr<const CopyTopology> shared;
+  foreach_local_view(C, [&](bContext *panel, ScrArea *area, View3D *view) {
+    if (!view->localvd || !(view->local_view_uid & owner->local_view_bits) ||
+        (view->local_view_uid & others) || CTX_data_edit_object(panel) != source ||
+        CTX_data_view_layer(panel) != layer || !supported(panel, view))
+    {
+      return;
+    }
+    const Mask *mask = current_mask(panel, view);
+    if (mask && attach_copy(view, mask, *source, *copy, *bm, shared)) {
+      session_get(view)->paused.clear();
+      added = true;
+      ED_area_tag_redraw(area);
+    }
+  });
+  return added;
+}
+
+std::shared_ptr<DuplicateScope> capture_duplicate_scope(const bContext *C,
+                                                         const uint64_t step,
+                                                         const bool redo)
 {
   Object *object = CTX_data_edit_object(C);
   if (!object || !CTX_wm_window(C) || !CTX_wm_screen(C) || !CTX_data_view_layer(C) ||
@@ -492,6 +569,8 @@ std::shared_ptr<DuplicateScope> capture_duplicate_scope(const bContext *C)
     return nullptr;
   }
   auto scope = std::make_shared<DuplicateScope>();
+  scope->step = step;
+  scope->redo = redo;
   foreach_local_view(C, [&](bContext *panel, ScrArea *area, View3D *view) {
     if (!view->localvd || !view->local_view_uid || CTX_data_edit_object(panel) != object ||
         CTX_data_view_layer(panel) != CTX_data_view_layer(C))
@@ -508,7 +587,14 @@ std::shared_ptr<DuplicateScope> capture_duplicate_scope(const bContext *C)
                                 uintptr_t(view),
                                 view->local_view_uid,
                                 active_session(view),
+                                {},
                                 {}};
+    if (step > 1) {
+      saved.tickets = capture_copies(view,
+                                     *CTX_data_main(C),
+                                     *CTX_data_view_layer(panel),
+                                     session_get(view)->paused);
+    }
     for (const int i : mask->faces.index_range()) {
       if (mask->faces[i]) {
         saved.faces.append(i);
@@ -588,6 +674,7 @@ void restore_duplicate_scope(bContext *C, const DuplicateScope &scope)
   {
     return;
   }
+  std::shared_ptr<const CopyTopology> shared;
   foreach_local_view(C, [&](bContext *panel, ScrArea *area, View3D *view) {
     for (const DuplicateScope::Panel &saved : scope.panels) {
       if (CTX_wm_window(panel)->winid != saved.window_id ||
@@ -604,7 +691,18 @@ void restore_duplicate_scope(bContext *C, const DuplicateScope &scope)
        * can allocate a replacement local view, through the normal base checks. */
       ED_axismeld_isolate_session_reset(view);
       if (restore_duplicate_panel(panel, view, saved.faces)) {
-        session_get(view)->restored_by_duplicate = true;
+        Session &state = *session_get(view);
+        state.restored_by_duplicate = true;
+        restore_copies(view,
+                       state.mask,
+                       *CTX_data_main(panel),
+                       *CTX_data_view_layer(panel),
+                       *object,
+                       saved.tickets,
+                       scope.step,
+                       scope.redo,
+                       state.paused,
+                       shared);
       }
       break;
     }
