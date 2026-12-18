@@ -52,10 +52,13 @@ def install(context, data, mapping, common, *, objects_only=False, stats=None):
     groups = {(key, group['id']): group for key in ('quickSets', 'isolateSets', 'faceBookmarks')
               for group in data.get(key, ()) if isinstance(group, dict) and isinstance(group.get('id'), str)}
     rows, faces = [], []
+    components = []
     local_count = 0
     for binding in bindings:
         if binding['kind'] == 'MAX_COMPONENT':
-            _require(objects_only and not binding['origin'])
+            _require(objects_only and bool(binding['origin']) == ('maxSource' in binding))
+            if binding['origin']:
+                components.append(dict(binding['maxSource'], origin=binding['origin'], localName=binding['name']))
             local_count += 1
             continue
         group = groups[_WIRE_KEYS.get(binding['kind'], 'quickSets'), binding['id']]
@@ -74,6 +77,8 @@ def install(context, data, mapping, common, *, objects_only=False, stats=None):
     if objects_only:
         # Distinguish an explicitly empty Max catalog from a legacy import without a set inventory.
         manifest['maxSetsVersion'] = 1
+        if components:
+            manifest.update(maxComponentBindingsVersion=1, maxComponentBindings=components)
     elif 'isolateSetsVersion' in data and 'isolateSets' in data:
         # Even an empty list proves this source was checked for bookmarkModelView sets.
         manifest['isolateSetsVersion'] = 1
@@ -110,7 +115,7 @@ def reference_stamp(mapping, source):
     return _read_manifest(mapping, source).get('referenceStamp')
 
 
-def _manifest(mapping, source, *, objects_only=False, include_faces=False):
+def _manifest(mapping, source, *, objects_only=False, include_faces=False, components=None):
     value = _read_manifest(mapping, source)
     isolated = 'isolateSetsVersion' in value
     if objects_only:
@@ -146,6 +151,12 @@ def _manifest(mapping, source, *, objects_only=False, include_faces=False):
         names.add(label)
         ids.add(row['id'])
         result[row['origin']] = row
+    if 'maxComponentBindings' in value or 'maxComponentBindingsVersion' in value:
+        from . import max_component_bindings
+        _require(objects_only)
+        bound = max_component_bindings.validate(value, mapping, result)
+        if components is not None:
+            components.update(bound)
     if include_faces:
         return result, isolated, faces
     return result, isolated
@@ -204,10 +215,22 @@ def capture(context, data, mapping, *, source=None, selected=None, full_scene=Fa
     """Called before filtering the full geometry snapshot down to changed objects."""
     problems = []
     untracked = source is not None and 'quickSetManifest' not in source
+    components = {}
+    synchronized = ()
     if objects_only:
         scope = set(mapping.values()) if source is None or full_scene else {mapping[uid] for uid in selected}
+        if source is not None and not untracked:
+            try:
+                originals, bookmarks, tracked_faces = _manifest(
+                    mapping, source, objects_only=True, include_faces=True, components=components)
+            except ValueError as exc:
+                data.setdefault('warnings', []).append(str(exc))
+                untracked = True
+            if components:
+                from . import max_component_bindings
+                synchronized = max_component_bindings.capture(context, data, mapping, components, scope, problems)
         skipped = list(set_members.max_omissions(context.scene, scope, full_scene=full_scene and source is None,
-                                                 untracked=untracked))
+                                                 untracked=untracked, synchronized=synchronized))
         if skipped:
             data.setdefault('warnings', []).extend(_warnings(skipped))
         if untracked:
@@ -227,7 +250,7 @@ def capture(context, data, mapping, *, source=None, selected=None, full_scene=Fa
         if problems:
             data.setdefault('warnings', []).extend(_warnings(problems))
         return 0
-    if source is not None:
+    if source is not None and not objects_only:
         try:
             originals, bookmarks, tracked_faces = _manifest(
                 mapping, source, objects_only=objects_only, include_faces=True)

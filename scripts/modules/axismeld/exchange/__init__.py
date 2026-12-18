@@ -293,7 +293,8 @@ def _run_job(ext, work, payload, *, direct=False):
     with local.open('xb') as script:
         script.write(worker.read_bytes())
     if direct:
-        modules = (('max_direct.py', 'max_named_sets.py', 'max_corner_normals.py', 'max_subobject_sets.py') if max_scene else
+        modules = (('max_direct.py', 'max_named_sets.py', 'max_corner_normals.py', 'max_subobject_sets.py',
+                    'max_subobject_edits.py') if max_scene else
                    ('maya_direct.py', 'maya_worker.py', 'maya_quick_sets.py'))
         for name in (*modules, 'mesh_patches.py', 'native_references.py'):
             with (directory / name).open('xb') as stream:

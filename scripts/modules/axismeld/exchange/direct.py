@@ -106,7 +106,7 @@ def _matrix(values):
 def _set_changes(data):
     """A bookmark-only patch still requires native save and reopen."""
     changed = False
-    for key in ('quickSets', 'isolateSets', 'faceBookmarks'):
+    for key in ('quickSets', 'isolateSets', 'faceBookmarks', 'maxComponentEdits'):
         version = key + 'Version'
         if key in data or version in data:
             if (type(data.get(version)) is not int or data[version] != 1 or
@@ -128,11 +128,12 @@ def _preview_id(uid):
     return isinstance(uid, str) and uid.startswith('max-xref:')
 
 
-_MAX_LOCAL = {'maxComponentSets', 'maxComponentSetsVersion'}
+_MAX_LOCAL = {'maxComponentSets', 'maxComponentSetsVersion', 'maxComponentWritable'}
+_MAX_EDITS = {'maxComponentEdits', 'maxComponentEditsVersion'}
 
 
 def validate_max_sets(data, *, reading=False, patch=False):
-    """Keep the native object-set receipt separate from read-only component observations."""
+    """Keep the object-set receipt, component inventory and authenticated updates separate."""
     def require(ok):
         if not ok:
             raise ValueError('Invalid 3ds Max named object set / 3ds Max 命名物体集数据无效')
@@ -143,6 +144,17 @@ def validate_max_sets(data, *, reading=False, patch=False):
         require(reading and not patch and 'quickSets' in data and
                 type(data.get('maxComponentSetsVersion')) is int and data['maxComponentSetsVersion'] == 1 and
                 isinstance(data.get('maxComponentSets'), list))
+        if 'maxComponentWritable' in data:
+            handles = data['maxComponentWritable']
+            meshes = {n['id'] for n in data.get('nodes', ()) if n.get('type') == 'MESH'}
+            observed = {r['handle'] for r in data['maxComponentSets']
+                        if isinstance(r, dict) and isinstance(r.get('handle'), str)}
+            require(isinstance(handles, list) and all(
+                isinstance(h, str) and re.fullmatch('[1-9][0-9]{0,9}', h) and int(h) <= 0xffffffff
+                and h in meshes and h in observed for h in handles) and len(handles) == len(set(handles)))
+    if _MAX_EDITS.intersection(data):
+        from . import max_subobject_edits
+        max_subobject_edits.validate(data, patch=patch and not reading)
     for node in data.get('nodes', ()):
         uid = node['id']
         if _preview_id(uid):
@@ -154,7 +166,7 @@ def validate_max_sets(data, *, reading=False, patch=False):
                     (node['parent'] is None or str(node['parent']).startswith(uid.rpartition(':')[0] + ':')))
         elif reading:
             require(not _preview_id(node.get('parent')))
-    if not _set_changes(data):
+    if not _set_changes(data) or 'quickSets' not in data:
         return
     from ..set_management import validate_name
 
@@ -338,7 +350,7 @@ def read(path):
         validate(data)
         if source.suffix.lower() == '.max':
             validate_max_sets(data, reading=True)
-        elif _MAX_LOCAL.intersection(data):
+        elif (_MAX_LOCAL | _MAX_EDITS).intersection(data):
             raise ValueError('Max component sets require a .max source')
         if 'referenceStamp' in data:
             host = 'MAX' if source.suffix.lower() == '.max' else 'MAYA'
@@ -383,6 +395,8 @@ def write(destination, data, *, source=None, sha=None):
     changed_sets = _set_changes(data)
     if suffix == '.max':
         validate_max_sets(data, patch=source is not None)
+    elif _MAX_EDITS.intersection(data):
+        raise ValueError('Max component updates require a .max source / 组件集回写需要 .max 原件')
     elif changed_sets and suffix not in {'.ma', '.mb'}:
         raise ValueError('Unsupported set format / 不支持此格式的集合')
     if source is not None:
@@ -410,6 +424,10 @@ def write(destination, data, *, source=None, sha=None):
         staged = work / ('result' + suffix)
         report = _job('PATCH' if source else 'CREATE', source, staged, work, payload)
         native_references.verify(references, report.get('referenceStamp'))
+        if 'maxComponentEdits' in data:
+            updated = report.get('max_component_sets')
+            if type(updated) is not int or updated != len(data['maxComponentEdits']):
+                raise RuntimeError('Incomplete Max component update / Max 组件集回写结果不完整')
         if not _valid_scene_file(staged):
             raise RuntimeError('Invalid host output / 原生输出文件无效')
         if source:

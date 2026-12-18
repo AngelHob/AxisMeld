@@ -155,6 +155,15 @@ class Read(unittest.TestCase):
         self.assertEqual({g['name'] for g in records}, {'ProbeSet'})
         self.assertEqual(self.rt.active, 2)
 
+    def test_write_capability_requires_original_unhidden_groups(self):
+        writable = []
+        self.rt.hidden[2, 4] = [1]
+        self.rt.hidden[2, 1] = [1, 4]
+        observed = sets.read(self.rt, self.rt.objects, self.warnings, writable=writable)
+        self.assertEqual(len(observed), 6)
+        self.assertEqual(writable, ['3'])
+        self.assertFalse(self.warnings)
+
     def test_hidden_parts_are_read_completely_and_restored(self):
         r = self.rt
         r.hidden[2, 1] = [1, 4]

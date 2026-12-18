@@ -270,7 +270,7 @@ def _store(session, groups):
                         candidates = ((row[0], row[4]) for row in quick)
                         record = evidence.capture(bm, token, part, candidates)
                         component_local.stamp(bm, token, record, part)
-                        if kind != 'MAX_COMPONENT':
+                        if kind != 'MAX_COMPONENT' or 'maxSource' in group:
                             record['origin'] = token
                         if mixed:
                             record['group'] = 'MIXED'
@@ -278,7 +278,9 @@ def _store(session, groups):
                     rows.append([token, name, slot, len(selected), record])
                     verify[uid].append((token, record, part))
             bindings.append(dict(id=group['id'], name=name, kind=kind, token=token,
-                                 origin='' if kind == 'MAX_COMPONENT' else token))
+                                 origin='' if kind == 'MAX_COMPONENT' and 'maxSource' not in group else token))
+            if kind == 'MAX_COMPONENT' and 'maxSource' in group:
+                bindings[-1]['maxSource'] = group['maxSource']
         changes, pins = _object_changes(session.scene, plans)
         for uid, (quick, bookmarks) in records.items():
             obj = session.mapping[uid]
@@ -375,12 +377,15 @@ def _check_groups(session, groups, ids, valid, warnings, *, isolate, face=False,
 
 
 def _max_local_groups(session, data, valid, warnings):
-    """Translate Max's owner/domain namespace without granting a writable source identity."""
+    """Grant a source identity only for explicitly writable Max owners."""
     def key(row):
         if isinstance(row, dict) and all(isinstance(row.get(k), str) for k in ('handle', 'domain', 'name')):
             return row['handle'], row['domain'], row['name']
         return None
 
+    from . import direct, max_component_bindings as native
+    writable = native.writable(data, session.mapping)
+    hashes = {}
     rows = data['maxComponentSets']
     counts = Counter(map(key, rows))
     nodes = {node['id'] for node in data.get('nodes', ()) if node.get('type') == 'MESH'}
@@ -421,6 +426,12 @@ def _max_local_groups(session, data, valid, warnings):
                 number += 1
             group = dict(id='', name=label, members=[dict(id=uid, domain=domain, items=sorted(items))])
             _require(_validate(group, session.topology) == 'COMPONENT')
+            if uid in writable:
+                if uid not in hashes:
+                    hashes[uid] = native.topology_hash(session, uid)
+                group['maxSource'] = dict(handle=uid, domain=domain, name=name,
+                                          sourceHash=direct.fingerprint(group['members'][0]['items']),
+                                          topologyHash=hashes[uid])
             reserved.add(label)
             valid.append((group, 'MAX_COMPONENT'))
         except ValueError as exc:
@@ -565,10 +576,10 @@ def _external_claims(context, reverse, claims, *, objects_only=False):
                 damaged(raw)
 
 
-def max_omissions(scene, scope, *, full_scene, untracked):
+def max_omissions(scene, scope, *, full_scene, untracked, synchronized=()):
     """Report unsupported directories without decoding or evaluating component geometry."""
     for obj in sorted(scope, key=lambda item: item.name):
-        if obj.type == 'MESH' and getattr(obj, components.DIRECTORY, ''):
+        if obj.type == 'MESH' and obj not in synchronized and getattr(obj, components.DIRECTORY, ''):
             yield dict(name=obj.name, kind='COMPONENT', reason='MAX_COMPONENT_UNSUPPORTED')
         if obj.type == 'MESH' and getattr(obj, faces.DIRECTORY, '').startswith('AMFB1:'):
             yield dict(name=obj.name, kind='FACE_BOOKMARK', reason='MAX_FACE_BOOKMARK_UNSUPPORTED')

@@ -254,7 +254,7 @@ def _owner(rt, node, access, level, bits, indices, warnings, *, expected=None):
     return rows
 
 
-def _collect(rt, nodes, warnings):
+def _collect(rt, nodes, warnings, *, writable=None):
     mode = rt.getCommandPanelTaskMode()
     modify = mode == rt.name('modify')
     previous = list(rt.selection)
@@ -269,7 +269,7 @@ def _collect(rt, nodes, warnings):
     bits = rt.execute('(fn amSetBits values = (values as bitarray))')
     indices = rt.execute('(fn amSetIDs bits = (bits as array))')
     rows = []
-    pending, protected = [], []
+    pending, protected, direct_owners = [], [], []
     for node in nodes:
         try:
             base = node.baseObject
@@ -284,7 +284,10 @@ def _collect(rt, nodes, warnings):
             level(0)
         for node, collect in pending:
             try:
-                rows.extend(collect(rt, node, access, level, bits, indices, warnings))
+                owner_rows = collect(rt, node, access, level, bits, indices, warnings)
+                rows.extend(owner_rows)
+                if collect is _owner and owner_rows:
+                    direct_owners.append(str(node.handle))
             except _Restore:
                 raise
             except Exception as exc:
@@ -310,10 +313,13 @@ def _collect(rt, nodes, warnings):
                 raise _Restore()
         except Exception as exc:
             raise _Restore() from exc
+    # Publish capabilities only after verifying all original selections and panel state.
+    if writable is not None:
+        writable.extend(direct_owners)
     return rows
 
 
-def read(rt, nodes, warnings):
+def read(rt, nodes, warnings, *, writable=None):
     """Best-effort groups only. The caller must close this private process without saving."""
     try:
         nodes = tuple(nodes)
@@ -321,7 +327,7 @@ def read(rt, nodes, warnings):
             return []
         _private(rt)
         allowed = list(_eligible(rt, nodes, warnings))
-        return _collect(rt, allowed, warnings) if allowed else []
+        return _collect(rt, allowed, warnings, writable=writable) if allowed else []
     except _Restore:
         _warn(warnings, 'RESTORE_FAILED')
     except Exception as exc:

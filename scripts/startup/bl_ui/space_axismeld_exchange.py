@@ -164,13 +164,19 @@ _FBX = ('FBX', 'FBX compatibility', 'Use the previous FBX conversion route')
 _PATCH = ('PATCH', 'Update a copy', 'Reopen the original and update only edited objects in a new file')
 
 
+def _max_component_count(summary):
+    count = summary.get('max_component_sets')
+    return count if type(count) is int and count > 0 else 0
+
+
 def _set_count(context, summary, scene_ext='.ma'):
     if scene_ext == '.max':
         count = summary.get('quick_sets')
         text = '  ·  ' + _t(context, 'Named Selection Sets', '命名选择集') + f'  {count}' if count else ''
-        local = summary.get('max_component_sets')
-        if type(local) is int and local > 0:
-            text += '  ·  ' + _t(context, 'Local component sets', '本地组件集') + f'  {local}'
+        if components := _max_component_count(summary):
+            label = (_t(context, 'Native component sets updated', '已回写原生组件集') if 'patched' in summary
+                     else _t(context, 'Local component sets', '本地组件集'))
+            text += f'  ·  {label}  {components}'
         return text
     faces = summary.get('face_bookmarks')
     fields = (('quick_sets', 'Quick sets', '快速选择集'),
@@ -245,8 +251,8 @@ _MAX_SET_ERRORS = {
     'MEMBERS': ('Missing or duplicate members', '成员丢失或重复'),
     'REFERENCE': ('Check references and missing or duplicate members', '请检查外部引用、缺失或重复的成员'),
     'SOURCE_UNTRACKED': ('Reimport the original to track named sets', '请重新导入原件以跟踪命名选择集来源'),
-    'MAX_COMPONENT_UNSUPPORTED': ('Local component sets cannot be written to .max',
-                                  '本地组件集无法写入 .max 文件'),
+    'MAX_COMPONENT_UNSUPPORTED': ('Only writable sets linked to the original can be updated',
+                                  '仅可回写与原件关联且可写的组件集'),
     'MAX_POSE_UNSUPPORTED': ('This transfer skips pose sets', '本次直传跳过姿态集'),
     'MAX_ISOLATE_UNSUPPORTED': ('This transfer skips Isolate Select bookmarks', '本次直传跳过独立显示书签'),
     'SOURCE': ('Cannot verify the original set', '无法核对原始集合'),
@@ -272,6 +278,14 @@ _MAX_SET_ERRORS = {
 
 
 _MAX_COMPONENT_ERRORS = {
+    'MAX_COMPONENT_BINDING': ('Cannot verify the component set source. Reimport the original.',
+                              '无法核对组件集来源，请重新导入原件'),
+    'MAX_COMPONENT_WRITABLE': ('Cannot verify which objects have writable component sets',
+                               '无法确认哪些物体的组件集可写'),
+    'MAX_COMPONENT_RENAMED': ('Cannot update a renamed set. Restore its imported name.',
+                              '改名后无法回写，请恢复导入时的名称'),
+    'MAX_COMPONENT_RESTRICTED': ('Object is hidden or its mesh is shared', '物体已隐藏或网格由多个物体共享'),
+    'MAX_COMPONENT_DOMAIN': ('Keep the original component type', '请保留原有组件类型'),
     'VERSION': ('Requires 3ds Max 2026', '需要 3ds Max 2026'),
     'STACK_OR_TYPE': ('Requires Editable Poly without modifiers', '需要不带修改器的可编辑多边形'),
     'IDENTITY': ('Cannot identify the object', '无法确认物体身份'),
@@ -327,7 +341,7 @@ def _max_component_message(context, raw):
     return ' · '.join(filter(None, (heading, name, detail)))
 
 
-def _max_set_message(context, message):
+def _max_set_message(context, message, *, creating=False):
     # The shared binding layer calls object groups quick sets. The Max worker
     # reports its own native label. Only split the final reason after a known prefix.
     labels = (
@@ -341,6 +355,8 @@ def _max_set_message(context, message):
         return _t(context, 'Reimport the original to verify Named Selection Sets', '命名选择集来源不符，请重新导入原件')
     prefix = 'Max named selection set / Max 命名选择集  '
     raw = message.removeprefix('3ds Max: ')
+    if raw.startswith('MAX_COMPONENT_') and raw in _MAX_COMPONENT_ERRORS:
+        return _t(context, *_MAX_COMPONENT_ERRORS[raw])
     if component := _max_component_message(context, raw):
         return component
     if raw.startswith(prefix):
@@ -361,12 +377,15 @@ def _max_set_message(context, message):
                 break
         else:
             return message
+    if creating and code == 'MAX_COMPONENT_UNSUPPORTED':
+        return _t(context, f'Component sets on {name} are omitted from new .max files',
+                  f'新建 .max 文件时不写入物体“{name}”上的组件集')
     reason = _MAX_SET_ERRORS.get(code) or _SET_ERRORS.get(code)
     detail = _t(context, *reason) if reason else code
     return _t(context, f'{en} skipped  {name} · {detail}', f'已跳过{zh}  {name} · {detail}')
 
 
-def _set_message(context, message, scene_ext='.ma'):
+def _set_message(context, message, scene_ext='.ma', *, creating=False):
     # Binding diagnostics may identify an object, not an individual bookmark.
     owner = 'Skipped face bookmarks on object / 已跳过下列物体上的面书签  '
     if message.startswith(owner) and message.endswith(')'):
@@ -377,7 +396,7 @@ def _set_message(context, message, scene_ext='.ma'):
             return _t(context, f'Skipped face bookmarks on object {name} · {detail}',
                       f'已跳过物体“{name}”上的面书签 · {detail}')
     if scene_ext == '.max':
-        return _max_set_message(context, message)
+        return _max_set_message(context, message, creating=creating)
     if message in _SET_ERRORS:
         return _t(context, *_SET_ERRORS[message])
     # Only parse the two formats emitted by the native adapters. Preserve other
@@ -403,7 +422,8 @@ def _set_message(context, message, scene_ext='.ma'):
 def _warnings(op, context, summary):
     warnings = list(dict.fromkeys(summary.get('warnings', [])))
     for message in warnings[:3]:
-        op.report({'WARNING'}, _set_message(context, message, getattr(op, '_scene_ext', '.ma')))
+        op.report({'WARNING'}, _set_message(context, message, getattr(op, '_scene_ext', '.ma'),
+                                            creating=getattr(op, 'transfer', None) == 'NATIVE'))
     if len(warnings) > 3:
         more = len(warnings) - 3
         op.report({'WARNING'}, _t(context, f'{more} more warnings', f'另有 {more} 条警告'))
@@ -465,7 +485,8 @@ class _ExportScene:
             if abs(render.fps / render.fps_base - summary['fps']) > 0.0001:
                 self.report({'WARNING'}, _t(context, 'Check animation timing in 3ds Max',
                                             'Max 的时间线帧率不同，请检查动画时间') + f" ({summary['fps']} fps)")
-        if summary.get('copied'):
+        if summary.get('copied') and not (self._scene_ext == '.max' and 'patched' in summary
+                                          and _max_component_count(summary)):
             self.report({'INFO'}, _t(context, 'No mapped changes. Copied original.', '映射字段未变化，已原样复制原件'))
             return {'FINISHED'}
         if 'patched' in summary:

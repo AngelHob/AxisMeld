@@ -335,9 +335,10 @@ def _read(nodes, payload, warnings, *, shared=(), reference_stamp=None, views=()
     # Activating a sub-object set changes the live modifier panel. Only inspect
     # this disposable READ scene, after geometry, animation and object sets.
     import max_subobject_sets
-    local = max_subobject_sets.read(rt, nodes, warnings)
+    writable = []
+    local = max_subobject_sets.read(rt, nodes, warnings, writable=writable)
     if local:
-        scene.update(maxComponentSetsVersion=1, maxComponentSets=local)
+        scene.update(maxComponentSetsVersion=1, maxComponentSets=local, maxComponentWritable=writable)
     with Path(payload).open('x', encoding='utf8') as stream:
         json.dump(scene, stream, allow_nan=False, ensure_ascii=False, separators=(',', ':'))
     return len(previews), sum(row['type'] == 'MESH' for row in previews)
@@ -907,7 +908,8 @@ def _apply(scene, patch, warnings):
     ratio = 1
     tracks = {}
     records = {r['id']: r for r in scene['nodes']}
-    if (not records and not (patch and scene.get('quickSets'))) or len(records) != len(scene['nodes']):
+    updates = patch and (scene.get('quickSets') or scene.get('maxComponentEdits'))
+    if (not records and not updates) or len(records) != len(scene['nodes']):
         raise ValueError('Empty or ambiguous scene')
     approvals = {}
     if 'meshEdits' in scene:
@@ -1173,6 +1175,7 @@ def run(job):
     else:
         raise ValueError('Unexpected job mode')
     shared = _shared_nodes() if mode != 'CREATE' else []
+    components = None
     if mode == 'READ':
         added, meshes = _read(list(rt.objects), job['payload'], warnings, shared=shared,
                               reference_stamp=stamp, views=views)
@@ -1186,10 +1189,17 @@ def run(job):
             native_references.verify(scene.get('referenceStamp'), stamp)
         _progress('SETS')
         native = named_sets.snapshot(rt, request=scene)
+        if 'maxComponentEdits' in scene or 'maxComponentEditsVersion' in scene:
+            import max_subobject_edits
+            components = max_subobject_edits.snapshot(rt, scene, patch=mode == 'PATCH')
+            if components is None:
+                raise ValueError('Empty Max component update / Max 组件集回写内容为空')
         _progress('APPLY')
         records, tracks, mapping = _apply(scene, mode == 'PATCH', warnings)
         _progress('SETS')
         groups = named_sets.apply(rt, scene, mapping, native, patch=mode == 'PATCH')
+        if components is not None:
+            components = max_subobject_edits.apply(rt, components)
         if mode == 'CREATE':
             expected = sorted(tuple(sorted(int(mapping[k].handle) for k in group))
                               for group in scene.get('meshInstances', ()))
@@ -1205,6 +1215,8 @@ def run(job):
                 sorted((int(n.handle), str(n.name), _kind(n)) for n in rt.objects) != check):
             raise RuntimeError('Native reopen check failed / Max 重开校验失败')
         named_sets.verify(rt, groups)
+        if components is not None:
+            max_subobject_edits.verify(rt, components)
         if mode == 'CREATE':
             _verify_instances(expected)
         if mode == 'PATCH':
@@ -1221,6 +1233,8 @@ def run(job):
                     _verify_mesh(mapping[key], row, _scale())
     _progress('REPORT')
     report = dict(objects=len(rt.objects) + added, meshes=len(rt.geometry) + meshes, warnings=sorted(warnings))
+    if components is not None:
+        report['max_component_sets'] = len(components[0])
     if stamp is not None:
         report['referenceStamp'] = stamp
     return report
