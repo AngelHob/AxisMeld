@@ -182,6 +182,10 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "display.isolation_list",
                                                   "display.preset_list",
                                                   "view.bookmark_list",
+                                                  "view.shading_settings",
+                                                  "view.lighting_settings",
+                                                  "view.overlay_settings",
+                                                  "view.object_types",
                                                   "sets.quick_create",
                                                   "sets.quick_select",
                                                   "sets.editor",
@@ -210,6 +214,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "editor.outliner",
                                                   "editor.graph",
                                                   "editor.dopesheet",
+                                                  "properties.render",
                                                   "properties.attribute",
                                                   "properties.channel",
                                                   "properties.tool_settings",
@@ -434,8 +439,47 @@ struct Parser {
         (!text(*dict, "presentation", out.presentation) || kind != "menu" ||
          (out.presentation != "radial" && out.presentation != "list")))
       return false;
+    bool file_action = false;
+    const auto file_matches = [&](const char *command, const char *row, const int option_count) {
+      if (out.command != command && out.id != row) {
+        return true;
+      }
+      file_action = true;
+      return kind == "command" && out.command == command && out.id == row &&
+             parent_id == "common.file" && children->elements().size() == option_count;
+    };
+    if (!file_matches("file.new_scene", "maya.common.file.new_scene", 1) ||
+        !file_matches("file.save", "maya.common.file.save_scene", 1) ||
+        !file_matches("file.save_incremental", "maya.common.file.increment_and_save", 0) ||
+        !file_matches("file.save_preferences", "maya.common.file.save_preferences", 0) ||
+        !file_matches("file.import", "maya.common.file.import", 1) ||
+        !file_matches("file.export", "maya.common.file.export_all", 1) ||
+        !file_matches("file.recent", "maya.common.file.recent_files", 0) ||
+        !file_matches("file.quit", "maya.common.file.exit", 0))
+    {
+      return false;
+    }
     bool create_action = false;
     bool drag_action = false;
+    const bool edit_history = parent_id == "popup.edit.history";
+    const bool edit_search = parent_id == "popup.edit.find";
+    const bool edit_popup = edit_history || edit_search;
+    if (edit_popup) {
+      if (kind != "command" || out.id != out.command || !children->elements().is_empty() ||
+          (edit_history && out.id != "popup.edit.undo_history" &&
+           out.id != "popup.edit.adjust_last" && out.id != "popup.edit.repeat_history") ||
+          (edit_search && out.id != "popup.edit.search" && out.id != "popup.edit.operator_search"))
+      {
+        return false;
+      }
+    }
+    else if (out.id.starts_with("popup.edit.") || out.command.starts_with("popup.edit.")) {
+      if (parent_id != "common.edit" || kind != "menu" || out.presentation != "list" ||
+          (out.id != "popup.edit.history" && out.id != "popup.edit.find"))
+      {
+        return false;
+      }
+    }
     if (kind == "menu") {
       out.kind = MenuKind::Menu;
       if (out.id.starts_with("zone.") &&
@@ -539,7 +583,9 @@ struct Parser {
           return (out.command != command && out.id != row) ||
                  (out.command == command && out.id == row && children->elements().is_empty());
         };
-        if (!panel_matches("properties.attribute", "maya.common.windows.general_editors.attribute_editor") ||
+        if (!panel_matches("properties.render", "maya.common.windows.rendering_editors.render_settings") ||
+            (out.command == "properties.render" && parent_id != "maya.common.windows.rendering_editors") ||
+            !panel_matches("properties.attribute", "maya.common.windows.general_editors.attribute_editor") ||
             !panel_matches("properties.channel", "maya.common.windows.general_editors.channel_box_layer_editor") ||
             !panel_matches("properties.tool_settings", "maya.common.windows.general_editors.tool_settings"))
         {
@@ -560,6 +606,17 @@ struct Parser {
             }
             drag_action = true;
           }
+        }
+        if (!panel_matches("view.shading_settings", "panel.view.shading_settings") ||
+            (out.command == "view.shading_settings" && parent_id != "pane.shading") ||
+            !panel_matches("view.lighting_settings", "panel.view.lighting_settings") ||
+            (out.command == "view.lighting_settings" && parent_id != "pane.lighting") ||
+            !panel_matches("view.overlay_settings", "panel.view.overlay_settings") ||
+            (out.command == "view.overlay_settings" && parent_id != "pane.show") ||
+            !panel_matches("view.object_types", "panel.view.object_types") ||
+            (out.command == "view.object_types" && parent_id != "maya.pane.show.viewport"))
+        {
+          return false;
         }
         if (!panel_matches("view.default_view", "maya.pane.view.default_view") ||
             (out.command == "view.default_view" && parent_id != "pane.view") ||
@@ -683,7 +740,8 @@ struct Parser {
         else if (!tool_settings_owner(out.id).empty()) {
           return false;
         }
-        if ((!zone && !workflow && !companion && !history_link && !bars && !create_action && !drag_action &&
+        if ((!file_action && !edit_popup && !zone && !workflow && !companion && !history_link &&
+             !bars && !create_action && !drag_action &&
              out.command != "view.tool_settings" && !commands.contains(out.command) &&
              !modeling_root_allows_command(object_modeling_root, out.command) &&
              !object_menu_command_registered(out.command) &&
@@ -724,7 +782,8 @@ struct Parser {
           (next.id != out.id + ".options" ||
            (out.command == "view.camera_pan_zoom" &&
             (next.kind != MenuKind::Command || next.command != "view.camera_pan_zoom_values")) ||
-           ((create_action || drag_action || out.command == "view.look_through_selected" || out.command == "view.walk") &&
+           ((file_action || create_action || drag_action ||
+             out.command == "view.look_through_selected" || out.command == "view.walk") &&
             next.kind != MenuKind::Disabled) ||
            (next.kind != MenuKind::Command && next.kind != MenuKind::Disabled) ||
            !next.children.empty() || !next.direction.empty() || !next.presentation.empty()))

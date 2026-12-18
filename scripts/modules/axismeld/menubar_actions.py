@@ -44,6 +44,7 @@ PANEL_ROWS = {
     'properties.attribute': _PANEL_PREFIX + 'attribute_editor',
     'properties.channel': _PANEL_PREFIX + 'channel_box_layer_editor',
     'properties.tool_settings': _PANEL_PREFIX + 'tool_settings',
+    'properties.render': 'maya.common.windows.rendering_editors.render_settings',
 }
 # Keep hotbox-only bindings out of the main menu's native action placement.
 WINDOW_EDITOR_ROWS = {
@@ -69,6 +70,7 @@ PANEL_BINDINGS = {
     (PANEL_ROWS['properties.attribute'], 'AttributeEditor'): 'properties.attribute',
     (PANEL_ROWS['properties.channel'], 'OpenChannelsLayers'): 'properties.channel',
     (PANEL_ROWS['properties.tool_settings'], 'ToolSettingsWindow'): 'properties.tool_settings',
+    (PANEL_ROWS['properties.render'], 'RenderGlobalsWindow'): 'properties.render',
 }
 for _key, _label, _icon, _reason in (
         ('properties.tool_settings', 'Tool Settings', 'TOOL_SETTINGS',
@@ -107,6 +109,18 @@ def _render_editor(context):
     return None
 
 
+def render_target(context):
+    """Keep a deferred request from falling back to window creation after target loss."""
+    editor = _render_editor(context)
+    if not editor:
+        return ()
+    source, area = editor
+    from . import menubar_runtime
+    return tuple(_identity(item) for item in (
+        source.window, source.screen, source.scene, source.view_layer,
+        area, area.spaces.active, menubar_runtime._regions(area)[0]))
+
+
 def _identity(value):
     return value.as_pointer() if hasattr(value, 'as_pointer') else id(value)
 
@@ -134,12 +148,12 @@ def available(context, key, *, hotbox=False):
                         else (False, 'Source window is unavailable'))
         if key in _PANEL_TARGETS:
             from . import property_navigation
-            return property_navigation.menu_panel(context, _PANEL_TARGETS[key], hotbox=hotbox)
+            return property_navigation.menu_panel(context, _PANEL_TARGETS[key], hotbox=hotbox, windows=True)
         if key in _PROPERTY_TARGETS:
             from . import property_navigation
             return property_navigation.available(context, _PROPERTY_TARGETS[key])
         if hotbox and key not in HOTBOX_CREATES:
-            if key not in WINDOW_EDITOR_ROWS:
+            if key not in WINDOW_EDITOR_ROWS and key != 'properties.render':
                 return False, 'Unknown menubar action'
             from bl_ui import space_axismeld_dock
             if not space_axismeld_dock.hotbox_editor_available(context):
@@ -221,7 +235,8 @@ def run(context, key, *, hotbox=False):
             return bpy.ops.wm.axismeld_raise_windows('EXEC_DEFAULT', False, all_windows=_RAISE_WINDOWS[key])
     if key in _PANEL_TARGETS:
         from . import property_navigation
-        shown, _ = property_navigation.menu_panel(context, _PANEL_TARGETS[key], hotbox=hotbox, show=True)
+        shown, _ = property_navigation.menu_panel(
+            context, _PANEL_TARGETS[key], hotbox=hotbox, show=True, windows=True)
         return {'FINISHED'} if shown else {'CANCELLED'}
     if key in _PROPERTY_TARGETS:
         from . import property_navigation

@@ -1,0 +1,85 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+"""Fixed File rows in the Space hotbox. No filenames in snapshots or command history."""
+
+from . import menubar_native
+
+BINDINGS = {
+    ('maya.common.file.new_scene', 'NewScene'): (
+        'file.new_scene', 'Confirm New Scene using Blender\'s startup file'),
+    ('maya.common.file.save_scene', 'SaveScene'): (
+        'file.save', 'Confirm Save or choose a name for a new scene'),
+    ('maya.common.file.increment_and_save', 'IncrementAndSave'): (
+        'file.save_incremental', 'Confirm an incremental save of the current file'),
+    ('maya.common.file.save_preferences', 'SavePreferences'): (
+        'file.save_preferences', 'Confirm saving the current preferences'),
+    ('maya.common.file.import', 'Import'): (
+        'file.import', 'Choose an importer from Blender\'s File menu'),
+    ('maya.common.file.export_all', 'Export'): (
+        'file.export', 'Choose a Blender exporter and check its selection settings'),
+    ('maya.common.file.recent_files', ''): (
+        'file.recent', 'Choose a recent file in Blender'),
+    ('maya.common.file.exit', 'Quit'): (
+        'file.quit', 'Confirm Exit and keep Blender\'s unsaved file prompt'),
+}
+ROWS = {value[0]: row for (row, _), value in BINDINGS.items()}
+WITH_OPTIONS = frozenset({'file.new_scene', 'file.save', 'file.import', 'file.export'})
+_CONFIRM = {
+    'file.new_scene': ('New Scene', 'FILE_NEW'),
+    'file.save': ('Save Scene', 'FILE_TICK'),
+    'file.save_incremental': ('Increment and Save', 'FILE_BACKUP'),
+    'file.save_preferences': ('Save Preferences', 'PREFERENCES'),
+    'file.quit': ('Exit', 'QUIT'),
+}
+
+
+def available(context, command):
+    if command not in ROWS or not getattr(context, 'window', None):
+        return False, 'Source window is unavailable'
+    if command == 'file.save_incremental' and not getattr(
+            getattr(context, 'blend_data', None), 'is_saved', False):
+        return False, 'Save the scene before using Increment and Save'
+    if getattr(getattr(context, 'window_manager', None), 'is_interface_locked', False):
+        return False, 'Interface is locked'
+    return True, ''
+
+
+def _source(context):
+    data = context.blend_data
+    return (context.scene.session_uid, data.filepath, data.is_saved, data.is_dirty)
+
+
+def run(context, command):
+    if not available(context, command)[0]:
+        return {'CANCELLED'}
+    import bpy
+    from bl_ui import space_axismeld_dock
+    from .translations import iface
+
+    origin = _source(context)
+
+    def after_release(ctx, _token):
+        if origin != _source(ctx) or not available(ctx, command)[0]:
+            return {'CANCELLED'}
+        if command not in _CONFIRM:
+            # Let extensions populate the live File menus. The user still picks
+            # the format or file, with the native selector and native prompts.
+            name = menubar_native.file_menu(command)
+            if not name or not bpy.ops.wm.call_menu.poll():
+                return {'CANCELLED'}
+            return bpy.ops.wm.call_menu('INVOKE_AREA', False, name=name)
+
+        label, icon = _CONFIRM[command]
+
+        def confirm(menu, current):
+            if origin != _source(current) or not available(current, command)[0]:
+                return
+            if command in {'file.save', 'file.save_incremental'} and current.blend_data.is_saved:
+                menu.layout.label(text=bpy.path.basename(current.blend_data.filepath), translate=False)
+            menubar_native.draw_native(menu.layout, current, command, text=label, icon=icon)
+
+        ctx.window_manager.popup_menu(confirm, title=iface('File'), icon='FILE_BLEND')
+        return {'FINISHED'}
+
+    return space_axismeld_dock._after_hotbox_release(context, after_release, defer=True)

@@ -163,6 +163,11 @@ def repeat_caption(context):
     return None
 
 
+def file_menu(key):
+    """Only live, non-writing selectors for the File hotbox."""
+    return _MENUS[key] if key in {'file.import', 'file.export', 'file.recent'} else None
+
+
 def draw_native(layout, context, key, *, text, icon, text_ctxt=None):
     """Draw one fixed native entry, preserving the caller's source context.
 

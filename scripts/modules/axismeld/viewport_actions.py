@@ -220,6 +220,52 @@ LISTS = MappingProxyType({
 })
 
 
+# Same native panels as the compact viewport menus. Panel names never enter the snapshot.
+POPOVERS = MappingProxyType({
+    'view.shading_settings': ('pane.shading', 'VIEW3D_PT_shading', 'Shading Settings', '着色设置'),
+    'view.lighting_settings': ('pane.lighting', 'VIEW3D_PT_shading_lighting', 'Lighting Settings', '照明设置'),
+    'view.overlay_settings': ('pane.show', 'VIEW3D_PT_overlay', 'Overlays', '叠加层'),
+    'view.object_types': ('maya.pane.show.viewport', 'VIEW3D_PT_object_type_visibility', 'Object Types', '对象类型'),
+})
+POPOVER_IDS = frozenset('panel.' + key for key in POPOVERS)
+
+
+def _popover_ready(context, command):
+    from .commands import PRESET_NAME
+    from . import menubar_runtime
+    try:
+        if (context.area.type != 'VIEW_3D' or context.region.type != 'WINDOW' or
+                context.space_data != context.area.spaces.active or
+                context.window_manager.keyconfigs.active.name != PRESET_NAME):
+            return False
+        source = menubar_runtime.resolve_source(context)
+        if not source or source.area != context.area or source.region != context.region:
+            return False
+        import bpy
+        if not bpy.ops.wm.call_panel.poll():
+            return False
+        if command == 'view.lighting_settings':
+            from bl_ui.space_view3d import VIEW3D_PT_shading_lighting
+            return VIEW3D_PT_shading_lighting.poll(context)
+        return True
+    except (AttributeError, ImportError, ReferenceError, RuntimeError, TypeError):
+        return False
+
+
+def _open_popover(context, command):
+    if not _popover_ready(context, command):
+        return {'CANCELLED'}
+    from bl_ui import space_axismeld_dock
+
+    def open_panel(ctx, _token):
+        if not _popover_ready(ctx, command):
+            return {'CANCELLED'}
+        import bpy
+        return bpy.ops.wm.call_panel('EXEC_DEFAULT', False, name=POPOVERS[command][1], keep_open=True)
+
+    return space_axismeld_dock._after_hotbox_release(context, open_panel, defer=True)
+
+
 def insert_lists(context, menus):
     """Insert fixed launchers into a fresh runtime tree. Never enumerate user data here."""
     view = getattr(getattr(context, 'preferences', None), 'view', None)
@@ -247,6 +293,15 @@ def insert_lists(context, menus):
             parents[child['id']] = (child, children)
             if child['kind'] == 'menu':
                 pending.append(child)
+    destinations = {node['id']: node for node in pane['children']}
+    if 'maya.pane.show.viewport' in parents:
+        destinations['maya.pane.show.viewport'] = parents['maya.pane.show.viewport'][0]
+    for key, (parent, _, en, zh) in POPOVERS.items():
+        menu = destinations.get(parent)
+        if (menu and menu['kind'] == 'menu' and
+                not any(item.get('command') == key for item in menu['children'])):
+            menu['children'].append(dict(id='panel.' + key, kind='command', command=key,
+                                         label=zh if chinese else en, enabled=True, reason='', children=[]))
     pan = parents.get('maya.pane.view.camera_tools.2d_pan_zoom_tool')
     if pan and pan[0].get('command') == PAN_ZOOM:
         pan[0]['label'] = '二维平移/缩放工具' if chinese else PAN_ZOOM_LABEL
@@ -638,6 +693,12 @@ def background_target(context, *, attributes=False):
 
 
 def available(context, command):
+    if command in POPOVERS:
+        if _popover_ready(context, command):
+            return True, ''
+        if command == 'view.lighting_settings':
+            return False, 'Use Solid, Material Preview or EEVEE Rendered shading'
+        return False, 'Requires a 3D viewport'
     if command in IMAGE_ROWS:
         attributes = command == IMAGE_ATTRIBUTES
         if available(context, CAMERA_ATTRIBUTES)[0] and background_target(context, attributes=attributes):
@@ -713,6 +774,8 @@ def available(context, command):
 
 
 def run(context, command):
+    if command in POPOVERS:
+        return _open_popover(context, command)
     if command in {COPY_PANEL, DETACH_PANEL} or command in PANE_ACTIONS:
         return {'CANCELLED'}  # Window creation is restricted to the native release handler.
     if command in PANEL_LAYOUTS:

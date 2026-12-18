@@ -135,6 +135,30 @@ def _detached_hint(context):
               '切到已有的独立页签或将其浮窗置前')
 
 
+def windows_panel(context, destination, *, show, hotbox):
+    """Only explicit Windows navigation may raise a detached sidebar page."""
+    page = _MENU_PAGES[destination][0]
+    if not _detached(context.area, page):
+        return menu_panel(context, destination, show=show)
+    if (not bpy.ops.screen.axismeld_panel_editor.poll() or
+            (hotbox and not hotbox_editor_available(context)) or
+            (not hotbox and context.window.modal_operators)):
+        return False, 'Source window is unavailable'
+    if not show:
+        return True, ''
+
+    def focus(ctx, _token):
+        from axismeld.commands import PRESET_NAME
+        if (is_maya(ctx) and ctx.window_manager.keyconfigs.active.name == PRESET_NAME and
+                not ctx.window.modal_operators and _focus_existing(ctx.window, ctx.area, page)):
+            return {'FINISHED'}
+        return {'CANCELLED'}
+
+    # Do not reopen a local sidebar if the detached page closes before Space is released.
+    result = _after_hotbox_release(context, focus, defer=True) if hotbox else focus(context, None)
+    return 'FINISHED' in result, ''
+
+
 def menu_panel(context, destination, *, show):
     """Windows and general hotbox entries show a page; never toggle or create a dock."""
     area, window = context.area, context.window

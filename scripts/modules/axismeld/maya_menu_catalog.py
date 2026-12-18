@@ -12,7 +12,7 @@ from .context_modeling_hotbox import MODEL_ROOTS
 from .creation_hotbox import CREATE_ROOT, PLACEMENT, PLACEMENT_HINT
 from .object_modeling_hotbox import OBJECT_ROOT
 from .tool_hotbox import TOOL_ROOTS
-from . import hotbox_sets, maya_options
+from . import hotbox_files, hotbox_sets, maya_options
 from .modeling_mesh import FACE_MATERIAL_COMMANDS, SMOOTH_DISPLAY
 from .polygon_display_keys import POLYGON_COMMANDS, RESET as RESET_POLYGON
 from .modeling_registry import SPECS
@@ -174,6 +174,10 @@ def _walk(nodes):
 
 def _binding(reference, root_id, candidates):
     identity = reference.get('maya_command', '')
+    if root_id == 'common.file':
+        native = hotbox_files.BINDINGS.get((reference.get('id'), identity))
+        if native:
+            return native
     selection_set = hotbox_sets.BINDINGS.get((root_id, reference.get('id'), identity))
     if selection_set:
         return selection_set
@@ -332,6 +336,9 @@ def rebuild_maya_menus(roots, node):
         identifier = reference['id']
         label = reference['label']
         reason = reference.get('dynamic', '')
+        if (root_id == 'common.file' and identifier == hotbox_files.ROWS['file.recent'] and
+                kind == 'menu' and not reference.get('children') and reference.get('maya_command') == ''):
+            kind = 'item'
         if (identifier == IMAGE_ROWS[IMAGE_ATTRIBUTES][0] and kind == 'menu' and
                 not reference.get('children')):
             # The live camera slots are enumerated only after the hotbox has closed.

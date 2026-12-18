@@ -7,6 +7,7 @@ import logging
 from threading import Lock
 
 from .commands import COMMANDS, PRESET_NAME
+from . import hotbox_files
 from .menubar_native import MEDIA_ROWS
 from .workflows.workspaces import WORKSPACE_COMMANDS, WORKSPACE_MENU
 from . import custom_axis, hotbox_sets, menubar_actions, symmetry, tool_actions, viewport_actions, viewport_hud, window_preferences
@@ -29,6 +30,7 @@ from .hotbox_catalog import default_catalog, command_policy, CONTROL_UNAVAILABLE
 from .maya_menu_catalog import MAYA_ROW_IDS, MAYA_ROW_INDICATORS, MAYA_ADAPTATION_REASONS
 from .maya_menu_reference import UNAVAILABLE_INDICATORS as MAYA_UNAVAILABLE_INDICATORS
 from . import hotbox_custom, hotbox_workflow, hotbox_zones, marking_profile, menubar_visibility
+from . import hotbox_edit
 from .hotbox_profiles import (CANONICAL_ROWS, DEFAULT_APPEARANCE, DEFAULT_SETTINGS, MENU_IDS, MENU_SET_ROWS, MOUSE_BUTTONS,
                               load_hotbox_profiles, resolve_hotbox, save_hotbox_user,
                               validate_settings)
@@ -72,9 +74,11 @@ _session_document = {'schema_version': 1, 'settings': {}}
 # Deliberately independent of the general adapter registry. Only the reviewed
 # selectors, preferences pages and workspace routes are callable from Window and File.
 SUPPORTED_COMMANDS = frozenset({
+    *hotbox_edit.PARENTS,
     *viewport_hud.COMMANDS,
     *viewport_actions.COMMANDS,
     *viewport_actions.LISTS,
+    *viewport_actions.POPOVERS,
     *viewport_actions.PANEL_ROWS,
     *viewport_actions.NAVIGATION_ROWS,
     *viewport_actions.IMAGE_ROWS,
@@ -86,7 +90,7 @@ SUPPORTED_COMMANDS = frozenset({
     *WORKSPACE_COMMANDS,
     *window_preferences.COMMANDS,
     'file.open', 'file.save_as', 'file.import_svg', 'tool.empty_poly_build', 'tool.empty_poly_build.options',
-    *MEDIA_ROWS,
+    *MEDIA_ROWS, *hotbox_files.ROWS,
     *OBJECT_TOOLS,
     *OBJECT_ACTION_COMMANDS,
     *MODELING_SPECS,
@@ -146,6 +150,8 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
     if config is None or config.name != PRESET_NAME:
         return {'CANCELLED'}
     try:
+        if command in hotbox_edit.PARENTS:
+            return {'CANCELLED'} if polygon_row else hotbox_edit.run(context, command)
         if command in hotbox_zones.PARENTS:
             if polygon_row:
                 return {'CANCELLED'}
@@ -177,17 +183,23 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
                         (scope == 'ALL' and context.selected_objects)):
                     return {'CANCELLED'}
                 return bpy.ops.axismeld.polygon_guides('EXEC_DEFAULT', False, command=command, scope=scope)
+        if command in hotbox_files.ROWS:
+            return {'CANCELLED'} if polygon_row else hotbox_files.run(context, command)
         if command in MEDIA_ROWS:
             import bpy
             return bpy.ops.axismeld.view_media('INVOKE_DEFAULT', sequence=command == 'file.view_sequence')
         if command in {'preferences.panel_editor', 'preferences.marking_menu_editor', 'panel.panel_editor',
-                       'window.raise_application_windows', 'window.raise_main_window'}:
+                       'window.raise_application_windows', 'window.raise_main_window', 'properties.render'}:
             # Opening a popup or changing the active window while the originating mouse/Space
             # release handler is live can leave a stale owner or immediately close the popup.
             from bl_ui import space_axismeld_dock
 
+            render_target = menubar_actions.render_target(context) if command == 'properties.render' else None
+
             def after_release(ctx, _token):
-                if command.startswith('window.'):
+                if render_target is not None and render_target != menubar_actions.render_target(ctx):
+                    return {'CANCELLED'}
+                if command.startswith('window.') or command == 'properties.render':
                     return menubar_actions.run(ctx, command, hotbox=True)
                 key = 'preferences.panel_editor' if command == 'panel.panel_editor' else command
                 return window_preferences.run(ctx, key)
@@ -205,7 +217,8 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
             return space_axismeld_workspaces.dispatch_hotbox(context, command)
         if command in hotbox_sets.COMMANDS:
             return hotbox_sets.run(context, command)
-        if command in viewport_actions.LISTS or command in viewport_actions.PANEL_ROWS:
+        if (command in viewport_actions.LISTS or command in viewport_actions.POPOVERS or
+                command in viewport_actions.PANEL_ROWS):
             return viewport_actions.run(context, command)
         if viewport_actions.shading_block(context, command):
             return {'CANCELLED'}
@@ -600,6 +613,15 @@ def validate_snapshot(value):
             raise ValueError('Unexpected workflow group')
 
         kind = node['kind']
+        if identifier.startswith(hotbox_edit.PREFIX) or node['command'].startswith(hotbox_edit.PREFIX):
+            if identifier in hotbox_edit.GROUPS.values():
+                if kind != 'menu' or parent_id != 'common.edit' or node.get('presentation') != 'list':
+                    raise ValueError('Invalid Edit popup group')
+            elif (kind != 'command' or identifier != node['command'] or
+                  hotbox_edit.PARENTS.get(identifier) != parent_id or node['children']):
+                raise ValueError('Invalid Edit popup')
+        elif parent_id in hotbox_edit.GROUPS.values():
+            raise ValueError('Unknown Edit popup')
         if 'indicator' in node or 'checked' in node:
             disabled_workflow = (kind == 'disabled' and
                                  node.get('indicator') == (hotbox_workflow.placeholder_indicator(identifier)
@@ -680,6 +702,11 @@ def validate_snapshot(value):
                           'center.controls.window.pane': menubar_visibility.PANES}
                 if parent_id != 'center.controls.window' or wanted.get(identifier) != node['command'] or children:
                     raise ValueError('Invalid window controls row')
+            elif node['command'] in hotbox_files.ROWS or identifier in hotbox_files.ROWS.values():
+                if (parent_id != 'common.file' or hotbox_files.ROWS.get(node['command']) != identifier or
+                        bool(children) != (node['command'] in hotbox_files.WITH_OPTIONS) or
+                        (children and children[0]['kind'] != 'disabled')):
+                    raise ValueError('Invalid File row')
             elif node['command'] in MEDIA_ROWS or identifier in MEDIA_ROWS.values():
                 if parent_id != 'common.file' or children or MEDIA_ROWS.get(node['command']) != identifier:
                     raise ValueError('Invalid media preview row')
@@ -705,6 +732,10 @@ def validate_snapshot(value):
                 if (parent_id != viewport_actions.IMAGE_PARENT or children or
                         viewport_actions.IMAGE_ROWS.get(node['command'], (None,))[0] != identifier):
                     raise ValueError('Invalid Image Plane row')
+            elif node['command'] in viewport_actions.POPOVERS or identifier in viewport_actions.POPOVER_IDS:
+                popover = viewport_actions.POPOVERS.get(node['command'])
+                if not popover or identifier != 'panel.' + node['command'] or parent_id != popover[0] or children:
+                    raise ValueError('Invalid viewport popover')
             elif node['command'] in shading or identifier in shading.values():
                 if parent_id != 'pane.shading' or shading.get(node['command']) != identifier or children:
                     raise ValueError('Invalid Shading row')
@@ -741,9 +772,12 @@ def validate_snapshot(value):
                                        children[0]['kind'] != 'disabled'))):
                     raise ValueError('Invalid Panels row')
             elif node['command'] in panels or identifier in panels.values():
-                if panels.get(node['command']) != identifier or children:
+                if (panels.get(node['command']) != identifier or children or
+                        (node['command'] == 'properties.render' and
+                         parent_id != 'maya.common.windows.rendering_editors')):
                     raise ValueError('Invalid Windows editor row')
-            elif (node['command'] not in COMMANDS and node['command'] not in viewport_actions.LISTS and
+            elif (identifier not in hotbox_edit.PARENTS and
+                    node['command'] not in COMMANDS and node['command'] not in viewport_actions.LISTS and
                     node['command'] not in custom_axis.COMMANDS and node['command'] not in hotbox_sets.COMMANDS and
                     node['command'] not in tool_actions.COMMANDS and
                     window_preferences.ROWS.get(node['command']) != identifier and
@@ -1010,6 +1044,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                 from .translations import iface
                 node['label'] = iface(node['label']) + ' (' + iface('New Window') + ')'
             enabled, reason = menubar_actions.available(context, node['command'], hotbox=True)
+        elif node['command'] in hotbox_files.ROWS:
+            enabled, reason = hotbox_files.available(context, node['command'])
         elif node['command'] in MEDIA_ROWS:
             enabled = getattr(context, 'window', None) is not None
             reason = '' if enabled else 'Source window is unavailable'
@@ -1018,6 +1054,7 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
         elif node['command'] in window_preferences.COMMANDS:
             enabled, reason = window_preferences.available(context, node['command'])
         elif (node['command'] in viewport_actions.LISTS or node['command'] in viewport_actions.PANEL_ROWS or
+              node['command'] in viewport_actions.POPOVERS or
               node['command'] in viewport_actions.NAVIGATION_ROWS or
               node['command'] in viewport_actions.IMAGE_ROWS or
               node['command'] == viewport_actions.CAMERA_ATTRIBUTES):
@@ -1119,6 +1156,7 @@ def snapshot(context, *, preselection=None, include_empty_rmb=False, include_wor
                                         component_actions=component_actions)
     settings = _settings
     if include_workflows and not preselection and not include_empty_rmb:
+        hotbox_edit.insert(context, menus)
         if (settings['style'] != 'center' or
                 any(key in marking_profile.MENU_LABELS for key in settings['center_buttons'].values())):
             hotbox_zones.attach(context, menus, settings)
