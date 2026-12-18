@@ -77,8 +77,9 @@ class MenubarCatalogTest(unittest.TestCase):
                 compare(child)
             if reference.get('options'):
                 self.assertIn('options', current)
-                if current.get('command') == 'edit.duplicate_special':
-                    self.assertEqual(current['options'].get('command'), 'edit.duplicate_special.options')
+                if current.get('command') in {'edit.duplicate_special', 'transform.move',
+                                              'transform.rotate', 'transform.scale'}:
+                    self.assertEqual(current['options'].get('command'), current['command'] + '.options')
                 else:
                     self.assertFalse(current['options'].get('command'))
                 self.assertFalse(current['options'].get('native_key'))

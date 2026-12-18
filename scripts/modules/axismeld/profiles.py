@@ -48,10 +48,10 @@ def event_signature(event):
 
 # Existing profiles may already own newly introduced panel keys. Only the
 # implicit defaults yield. Two explicitly assigned shortcuts must still fail.
-_PANEL_DEFAULTS = frozenset({'display.viewport_mesh', 'display.wire_overlay'})
+_PANEL_DEFAULTS = frozenset({'display.viewport_mesh', 'display.wire_overlay', 'view.persportho'})
 
 
-def _apply(bindings, document, implicit):
+def _apply(bindings, document, implicit, follow_frame):
     if not isinstance(document, dict) or set(document) != {'schema_version', 'bindings'}:
         raise ValueError('expected schema_version and bindings')
     if type(document['schema_version']) is not int or document['schema_version'] != 1:
@@ -69,6 +69,12 @@ def _apply(bindings, document, implicit):
         if command in {CREATE_HOTBOX, MODEL_HOTBOX, CONVERSION_HOTBOX, CURRENT_TOOL_HOTBOX} and candidate[command] and any(
                 candidate[command][key] for key in ('alt', 'oskey')):
             raise ValueError('Context hotbox cannot capture Alt or OSKey navigation')
+    # Ctrl+Shift+F formerly followed Shift+F as an alias. A pre-existing remap or
+    # disable keeps releasing that chord until the user binds the new action itself.
+    if follow_frame and 'display.frame_selected_all' in changes and 'display.frame_children_all' not in changes:
+        defaults = baseline_bindings()
+        original = candidate['display.frame_selected_all'] == defaults['display.frame_selected_all']
+        candidate['display.frame_children_all'] = defaults['display.frame_children_all'] if original else None
     optional = implicit.keys() - changes.keys()
     if optional:
         occupied = {event_signature(event) for key, event in binding_events(candidate)
@@ -96,7 +102,8 @@ def resolve_profiles(layers=(), *, validate=None):
     implicit = {key: defaults[key] for key in _PANEL_DEFAULTS}
     for name, document in layers:
         try:
-            candidate = _apply(result.bindings, document, implicit)
+            candidate = _apply(result.bindings, document, implicit,
+                               result.sources.get('display.frame_children_all') == 'maya2026-default')
             if validate is not None:
                 validate(candidate)
         except (ValueError, TypeError) as error:

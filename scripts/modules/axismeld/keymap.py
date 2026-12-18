@@ -10,7 +10,7 @@ from .creation_hotbox import CREATE_HOTBOX
 from .context_modeling_hotbox import MODEL_HOTBOX
 from .object_modeling_hotbox import OBJECT_BOUND_COMMANDS
 from .commands import (COMMANDS, MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, PRESET_NAME,
-                       baseline_bindings, binding_events, RESERVED_KEYS, SHADING_KEYS)
+                       baseline_bindings, binding_events, RESERVED_KEYS, VIEW_MODE_KEYS)
 from .profiles import MODIFIERS
 from .modeling_registry import SPECS as MODELING_SPECS, keymap_targets
 
@@ -174,7 +174,7 @@ def generate_keymaps(base, bindings):
     result = deepcopy(base)
     # Context sessions must retain the native fallback for rejected contexts and rebinds.
     scoped = CONTEXT_HOTBOXES.union(MODELING_SPECS, OBJECT_BOUND_COMMANDS, MENU_SET_COMMANDS,
-                                    SELECTION_COMMANDS, PANEL_DISPLAY_COMMANDS, SHADING_KEYS)
+                                    SELECTION_COMMANDS, PANEL_DISPLAY_COMMANDS, VIEW_MODE_KEYS)
     owned = [event for layer in (baseline_bindings(), bindings) for key, event in layer.items()
              if event and key not in scoped]
     owned.extend({'type': key} for key in RESERVED_KEYS)
@@ -229,10 +229,10 @@ def generate_keymaps(base, bindings):
                              and not (item[0] == 'axismeld.command' and item[2] and
                                      any(('command', command) in item[2].get('properties', ())
                                          for command in (*CONTEXT_HOTBOXES, *OBJECT_BOUND_COMMANDS,
-                                                         *SHADING_KEYS, 'selection.select_all')))
+                                                         *VIEW_MODE_KEYS, 'selection.select_all')))
                             and not any(overlaps(item[1], event) for event in local_owned)]
         for command, event in binding_events(bindings):
-            if command == 'hotbox.open' or ((command in MENU_SET_COMMANDS or command in SHADING_KEYS)
+            if command == 'hotbox.open' or ((command in MENU_SET_COMMANDS or command in VIEW_MODE_KEYS)
                                             and not menu_set_map):
                 continue
             if command in SELECTION_COMMANDS and not mode_map:
@@ -305,7 +305,7 @@ def _map_modes(keymap):
 
 
 def _command_modes(command, *, pose_space=False):
-    if command in SHADING_KEYS:
+    if command in VIEW_MODE_KEYS:
         return _MODEL_MODES
     if command in MENU_SET_COMMANDS or command in PANEL_DISPLAY_COMMANDS:
         return _VIEW_MODES

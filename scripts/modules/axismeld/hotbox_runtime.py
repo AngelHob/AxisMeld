@@ -10,7 +10,7 @@ from .commands import COMMANDS, PRESET_NAME
 from .workflows.workspaces import WORKSPACE_COMMANDS, WORKSPACE_MENU
 from . import hotbox_sets, menubar_actions, viewport_actions, viewport_hud, window_preferences
 from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
-                         TOOL_SETTINGS, TOOL_SETTINGS_ITEMS,
+                         TRANSFORM_OPTIONS, OPTION_ROWS, TOOL_SETTINGS, TOOL_SETTINGS_ITEMS,
                          COMPANION_ROOTS as TOOL_COMPANION_ROOTS,
                          UNAVAILABLE_INDICATORS as TOOL_UNAVAILABLE_INDICATORS)
 from .creation_hotbox import CREATE_COMMANDS, CREATE_ROOT, CREATE_MENU, CREATE_WORKFLOW_INDICATORS
@@ -77,7 +77,7 @@ SUPPORTED_COMMANDS = frozenset({
     *OBJECT_ACTION_COMMANDS,
     *MODELING_SPECS,
     *CREATE_COMMANDS,
-    *MENU_COMMANDS, TOOL_SETTINGS, 'mode.object',
+    *TRANSFORM_OPTIONS, *MENU_COMMANDS, TOOL_SETTINGS, 'mode.object',
     'view.perspective', 'view.side', 'view.bottom', 'view.front', 'view.back',
     'view.top', 'view.left', 'view.focus_selected', 'view.frame_all', 'view.wireframe',
     'view.shaded', 'view.toggle_quad', 'selection.toggle_component', 'selection.vertex_mode',
@@ -132,6 +132,8 @@ def dispatch(context, command, *, file_release_token=0):
         available, _reason = adapter.available(context, command)
         if not available:
             return {'CANCELLED'}
+        if command in TRANSFORM_OPTIONS:
+            return adapter.run(context, command, invoke=False)
         options = {'file_release_token': file_release_token} if command in {
             'file.open', 'file.save_as'} else {}
         result = adapter.run(context, command, invoke=True, **options)
@@ -375,7 +377,7 @@ def validate_snapshot(value):
     active = set()
     count = 0
 
-    def visit(node, depth, parent_presentation=''):
+    def visit(node, depth, parent_presentation='', parent_command=''):
         nonlocal count
         if depth > MAX_DEPTH:
             raise ValueError(f'menu depth exceeds {MAX_DEPTH}')
@@ -446,7 +448,11 @@ def validate_snapshot(value):
             creates = menubar_actions.HOTBOX_CREATES
             views = viewport_actions.PANEL_ROWS
             cameras = viewport_actions.CAMERA_ROWS
-            if node['command'] in cameras or identifier in cameras.values():
+            if node['command'] in TRANSFORM_OPTIONS or identifier in OPTION_ROWS:
+                if (OPTION_ROWS.get(identifier) != node['command'] or children or
+                        TRANSFORM_OPTIONS[node['command']][0] != parent_command):
+                    raise ValueError('Invalid transformation option cell')
+            elif node['command'] in cameras or identifier in cameras.values():
                 if cameras.get(node['command']) != identifier or children:
                     raise ValueError('Invalid camera display row')
             elif node['command'] in creates or identifier in creates.values():
@@ -493,7 +499,7 @@ def validate_snapshot(value):
             if any(directions.count(direction) > 1 for direction in directions):
                 raise ValueError('duplicate direction in ring')
             for child in children:
-                visit(child, depth + 1, node.get('presentation', ''))
+                visit(child, depth + 1, node.get('presentation', ''), node['command'])
         finally:
             active.remove(identity)
 

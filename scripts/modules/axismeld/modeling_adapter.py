@@ -111,6 +111,8 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    'display.vertex_dots': 'Enable overlays and select edges or faces without vertex mode',
+    'display.frame_children_all': 'Select items in a free view outside a locked camera.',
     'display.time_slider': 'Use an unlocked Maya main window with one standalone bottom timeline',
     'display.toolbox': 'Use an unlocked Maya main window with one left Outliner tool box',
     **{key: 'Use an unlocked Maya workspace in the main window outside maximized areas'

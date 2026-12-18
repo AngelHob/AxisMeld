@@ -188,10 +188,9 @@ class InstalledInputTest(unittest.TestCase):
                 event_signature({'type': 'Z', 'shift': True}),
                 event_signature({'type': 'Y', 'ctrl': True}),
             ])
-            self.assertCountEqual(expected['display.frame_selected_all'], [
-                event_signature({'type': 'F', 'shift': True}),
-                event_signature({'type': 'F', 'ctrl': True, 'shift': True}),
-            ])
+            self.assertEqual(expected['display.frame_selected_all'], [event_signature({'type': 'F', 'shift': True})])
+            self.assertEqual(expected['display.frame_children_all'], [
+                event_signature({'type': 'F', 'ctrl': True, 'shift': True})])
             for command, events in expected.items():
                 actual = {keymap.name: Counter(event_signature(item) for item in keymap.keymap_items
                                               if item.idname == command_operator(command, keymap.name) and

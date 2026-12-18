@@ -76,7 +76,8 @@ class ProfilesTest(unittest.TestCase):
         from axismeld.viewport_hud import COMMANDS as HUD_COMMANDS
         self.assertEqual(set(COMMANDS) - set(bindings) - set(MODELING_SPECS), {
             *HUD_COMMANDS,
-            'view.default_lighting', 'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho',
+            'view.default_lighting', 'view.flat_lighting', 'view.shadows', 'view.select_camera',
+            'view.gate_mask', 'view.safe_areas', 'view.center_selected', 'view.frame_children',
             'display.isolation_bookmark', 'display.isolate_auto_new', 'display.isolate_auto_selected',
             'display.preset_save', 'display.preset_reset', 'display.preset_delete',
             'file.open', 'file.save_as',
@@ -120,7 +121,7 @@ class ProfilesTest(unittest.TestCase):
         self.assertIn('keyboard', result.diagnostics[0])
 
     def test_new_panel_defaults_yield_to_explicit_profile_bindings(self):
-        for key, digit in (('display.viewport_mesh', 'TWO'), ('display.wire_overlay', 'FIVE')):
+        for key, digit in (('display.viewport_mesh', 'TWO'), ('display.wire_overlay', 'FIVE'), ('view.persportho', 'P')):
             event = {'type': digit, 'alt': True}
             old = profile(**{'selection.edge_mode': event, 'transform.rotate': {'type': 'F14'}})
             personal = ('personal', old)

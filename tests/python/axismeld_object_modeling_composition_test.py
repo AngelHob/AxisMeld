@@ -46,7 +46,7 @@ class CompositionTest(unittest.TestCase):
             'display.xray', 'display.vertex_normals', 'display.split_normals', 'display.face_normals',
             'display.edge_length', 'display.edge_angle', 'display.face_area', 'display.face_angle',
             'display.crease_marks', 'display.sharp_edges', 'display.face_centers',
-            'display.component_indices', 'color.display_active', 'display.modeling_toolbar',
+            'display.component_indices', 'display.vertex_dots', 'color.display_active', 'display.modeling_toolbar',
             'display.distortion_analysis'}
         def command_state(context, command):
             return ('checkbox', False) if command in indicator_ids or command.startswith('tool.mesh_') else None

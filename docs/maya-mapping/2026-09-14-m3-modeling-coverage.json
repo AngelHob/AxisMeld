@@ -9,17 +9,17 @@
     "planned": 197,
     "dynamic_dependency": 3
   },
-  "command_count": 627,
+  "command_count": 629,
   "category_commands": {
     "Select": 95,
     "Modify": 92,
-    "Display": 89,
+    "Display": 90,
     "Edit": 27,
     "Create": 31,
     "Mesh": 47,
     "Edit Mesh": 60,
     "Mesh Tools": 37,
-    "Mesh Display": 55,
+    "Mesh Display": 56,
     "Curves": 38,
     "Surfaces": 18,
     "Deform": 38
@@ -11668,10 +11668,9 @@
       "replayable": true,
       "classification": "adapted",
       "difference": "Frames selected Blender elements across quad regions; child handling follows native selection.",
-      "source": "scripts/startup/bl_ui/space_view3d.py; native view3d.view_selected; Maya FrameSelectedWithoutChildrenInAllViews, FrameSelectedInAllViews",
+      "source": "scripts/startup/bl_ui/space_view3d.py; native view3d.view_selected; Maya FrameSelectedWithoutChildrenInAllViews",
       "maya": [
-        "FrameSelectedWithoutChildrenInAllViews",
-        "FrameSelectedInAllViews"
+        "FrameSelectedWithoutChildrenInAllViews"
       ],
       "key": "F",
       "ctrl": false,
@@ -11686,14 +11685,63 @@
           "ctrl": false,
           "shift": true,
           "oskey": false
-        },
+        }
+      ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.frame_children_all",
+      "label": "Frame Selection with Children in All Views",
+      "category": "Display",
+      "calls": [
         {
+          "operator": "view3d.view_selected",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "use_all_regions",
+              true
+            ],
+            [
+              "use_axismeld_children",
+              true
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Frame"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Include visible object descendants across this viewport's panes. Edit Mode uses selected components.",
+      "source": "scripts/startup/bl_ui/space_view3d.py; native view3d.view_selected; Maya FrameSelectedInAllViews",
+      "maya": [
+        "FrameSelectedInAllViews"
+      ],
+      "key": "F",
+      "ctrl": true,
+      "shift": true,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [
+        {
+          "type": "F",
+          "value": "PRESS",
+          "alt": false,
           "ctrl": true,
           "shift": true,
-          "alt": false,
-          "oskey": false,
-          "type": "F",
-          "value": "PRESS"
+          "oskey": false
         }
       ],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
@@ -20231,6 +20279,46 @@
       "source": "scripts/startup/bl_ui/space_view3d.py:5002-5190,7530-7555; Maya2026/scripts/startup/ModelingMeshDisplayMenu.mel",
       "maya": [
         "ChangeNormalSize"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.vertex_dots",
+      "label": "Show Vertex Dots",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_mesh_overlay",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "attribute",
+              "show_vertex_dots"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport Analysis"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show vertices on edit meshes in this viewport in edge or face mode. Vertex mode always shows them.",
+      "source": "scripts/startup/bl_ui/space_view3d.py:5002-5190,7530-7555; Maya2026/scripts/startup/ModelingMeshDisplayMenu.mel; native rna_space.cc:5495-5583; Maya buildDisplayMenu.mel:1786-1872",
+      "maya": [
+        "ToggleVertices"
       ],
       "key": null,
       "ctrl": false,

@@ -106,12 +106,12 @@ def _live_window(context):
 
 
 def available(context, key, *, hotbox=False):
-    import bpy
     if key not in ACTIONS:
         return False, 'Unknown menubar action'
     try:
         if not _live_window(context):
             return False, 'Source window is unavailable'
+        import bpy
         if key in _PANEL_TARGETS:
             from . import property_navigation
             return property_navigation.menu_panel(context, _PANEL_TARGETS[key], hotbox=hotbox)
@@ -143,7 +143,7 @@ def available(context, key, *, hotbox=False):
         operator = getattr(bpy.ops.object, _CREATES[key[7:]][1])
         with bpy.context.temp_override(window=context.window, area=area, region=region):
             return (True, '') if operator.poll() else (False, 'Native operation is unavailable')
-    except (AttributeError, ReferenceError, RuntimeError):
+    except (ImportError, AttributeError, ReferenceError, RuntimeError):
         return False, 'Source context or native operation is unavailable'
 
 

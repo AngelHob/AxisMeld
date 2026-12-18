@@ -6,6 +6,11 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ 'Show Vertex Dots': '显示顶点标记',
+ 'Also display edit mesh vertices in edge and face selection modes': '在边和面选择模式下也显示编辑网格顶点',
+ 'Show vertices on edit meshes in this viewport in edge or face mode. Vertex mode always shows them.': '在当前视窗的边或面选择模式显示编辑网格顶点。点模式始终显示顶点。',
+ 'Enable overlays and select edges or faces without vertex mode': '请打开叠加层，使用边或面选择模式并关闭点选择模式',
+ 'Activate this tool and show its settings in the sidebar': '激活此工具并在侧栏显示其设置',
  'Safe Action and Title (Shared Camera)': '动作和标题安全框（相机共享）',
  'Requires camera view with camera Passepartout enabled and opacity above 0.000001. Only this viewport changes.':
      '请进入相机视图，先在相机属性中开启门遮罩并将不透明度设为大于 0.000001。此处仅切换当前视窗。',
@@ -15,6 +20,10 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'This panel layout is already active': '当前面板已使用此布局',
  'Leave Local View, camera view or XR before changing the panel layout': '切换面板布局前请先退出局部视图、摄影机视图或 XR',
  'Quick Input': '快速输入',
+ 'Include visible object descendants in this viewport. Edit Mode uses selected components.': '框显选中物体及其可见子级。编辑模式按所选组件取景。',
+ 'Center on the selection and visible descendants without changing the view distance.': '将选中项及其可见子级居中，保持视图距离不变。',
+ "Include visible object descendants across this viewport's panes. Edit Mode uses selected components.": '在当前三维视窗各分区框显所选物体和可见子级。编辑模式按所选组件取景。',
+ 'Select items in a free view outside a locked camera.': '请在未锁定摄影机的视窗中选择要框显的内容。',
  'Move the seam by whole spans on a uniform periodic NURBS surface. Select a complete control column for U or row for V.': '沿均匀周期 NURBS 曲面按整数跨度移动接缝。选择完整控制列移动 U 向接缝，选择完整控制行移动 V 向接缝。',
  'Select a complete nonzero column or row along a uniform periodic direction': '请在均匀周期方向选择完整控制列或行，跳过已有接缝',
  'Another data-block depends on this surface': '其他数据块依赖此曲面',

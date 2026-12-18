@@ -7267,7 +7267,13 @@ class VIEW3D_PT_overlay_edit_mesh(Panel):
         sub.active = is_any_solid_shading
         sub.prop(overlay, "show_face_center", text="Center")
 
-        col.prop(overlay, "show_extra_indices", text="Indices")
+        if not context.tool_settings.mesh_select_mode[0] and hasattr(overlay, "show_vertex_dots"):
+            # The same per-view flag remains reachable in the compatibility interface.
+            split = col.split()
+            split.prop(overlay, "show_extra_indices", text="Indices")
+            split.prop(overlay, "show_vertex_dots", text="Vertices")
+        else:
+            col.prop(overlay, "show_extra_indices", text="Indices")
 
 
 class VIEW3D_PT_overlay_edit_mesh_shading(Panel):

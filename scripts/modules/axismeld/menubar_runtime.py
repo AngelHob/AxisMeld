@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 import json
 from . import viewport_actions, viewport_hud, window_preferences
 from .modeling_common import WINDOW_UI_COMMANDS
+from .tool_hotbox import TRANSFORM_OPTIONS
 
 # Exact non-SPECS CORE_BINDINGS used by the reviewed Maya menu catalog.
 # Do not replace this with all commands.COMMANDS: hotbox triggers and other
@@ -144,7 +145,7 @@ def _backend(kind, key):
             return viewport_hud
         if key in viewport_actions.COMMANDS:
             return viewport_actions
-        if key in CORE_COMMANDS:
+        if key in CORE_COMMANDS or key in TRANSFORM_OPTIONS:
             from . import adapter
             return adapter
         from . import modeling_adapter

@@ -198,6 +198,9 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "orientation.scale.object",
                                                   "orientation.scale.normal",
                                                   "orientation.scale.view",
+                                                  "transform.move.options",
+                                                  "transform.rotate.options",
+                                                  "transform.scale.options",
                                                   "transform.move",
                                                   "transform.rotate",
                                                   "transform.scale",
@@ -224,6 +227,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.toggle_quad",
                                                   "view.perspective",
                                                   "view.select_camera",
+                                                  "view.frame_children",
+                                                  "view.center_selected",
                                                   "view.persportho",
                                                   gate_mask,
                                                   safe_areas,
@@ -240,7 +245,8 @@ struct Parser {
   std::unordered_set<std::string> ids, menu_ids;
   std::vector<std::pair<std::string, std::string>> center_settings;
   bool node(const Value &value, MenuNode &out, const int depth,
-            const std::string_view parent_presentation = {})
+            const std::string_view parent_presentation = {},
+            const std::string_view parent_command = {})
   {
     const auto *dict = value.as_dictionary_value();
     if (depth > 8 || ids.size() >= 4096 ||
@@ -295,6 +301,23 @@ struct Parser {
         return false;
       if (kind == "command") {
         out.kind = MenuKind::Command;
+        const auto option_matches = [&](const char *row, const char *key, const char *body) {
+          return (out.id != row && out.command != key) ||
+                 (out.id == row && out.command == key && parent_command == body &&
+                  children->elements().is_empty());
+        };
+        if (!option_matches("maya.common.modify.transformation_tools.move_tool.options",
+                            "transform.move.options",
+                            "transform.move") ||
+            !option_matches("maya.common.modify.transformation_tools.rotate_tool.options",
+                            "transform.rotate.options",
+                            "transform.rotate") ||
+            !option_matches("maya.common.modify.transformation_tools.scale_tool.options",
+                            "transform.scale.options",
+                            "transform.scale"))
+        {
+          return false;
+        }
         /* Only the five shared Create bodies, each with its inactive options cell. */
         const auto create_matches = [&](const char *command, const char *row) {
           if (out.command != command && out.id != row) {
@@ -389,7 +412,7 @@ struct Parser {
     std::unordered_set<std::string> directions;
     for (const auto &child : children->elements()) {
       MenuNode next{};
-      if (!node(*child, next, depth + 1, out.presentation) ||
+      if (!node(*child, next, depth + 1, out.presentation, out.command) ||
           (!next.direction.empty() && !directions.insert(next.direction).second))
         return false;
       if (out.kind != MenuKind::Menu &&

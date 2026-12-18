@@ -18,6 +18,8 @@
 
 #include "BLI_bounds.hh"
 #include "BLI_listbase.hh"
+#include "BLI_map.hh"
+#include "BLI_vector.hh"
 #include "BLI_math_matrix.hh"
 #include "BLI_math_vector_c.hh"
 
@@ -237,12 +239,35 @@ std::optional<Bounds<float3>> view3d_calc_minmax_visible(Depsgraph *depsgraph,
   return Bounds<float3>(min, max);
 }
 
+/* Resolve parent chains without changing Base selection. Cache negative results as well.
+ * A provisional false terminates even a damaged file with a cycle. */
+static bool axismeld_frame_ancestor(const Object *parent, Map<const Object *, bool> &cache)
+{
+  Vector<const Object *, 8> path;
+  while (parent) {
+    if (const bool *included = cache.lookup_ptr(parent)) {
+      if (!*included) {
+        return false;
+      }
+      for (const Object *item : path) {
+        cache.lookup(item) = true;
+      }
+      return true;
+    }
+    cache.add_new(parent, false);
+    path.append(parent);
+    parent = parent->parent;
+  }
+  return false;
+}
+
 std::optional<Bounds<float3>> view3d_calc_minmax_selected(Depsgraph *depsgraph,
                                                           ScrArea *area,
                                                           ARegion *region,
                                                           const bool use_all_regions,
                                                           const bool clip_bounds,
-                                                          bool *r_do_zoom)
+                                                          bool *r_do_zoom,
+                                                          const bool include_children)
 {
   /* NOTE: we could support calculating this without requiring a #View3D or #RegionView3D
    * Currently this isn't needed. */
@@ -366,16 +391,31 @@ std::optional<Bounds<float3>> view3d_calc_minmax_selected(Depsgraph *depsgraph,
     *r_do_zoom = false;
   }
   else {
-    for (Base &base_eval : *BKE_view_layer_object_bases_get(view_layer_eval)) {
-      if (BASE_SELECTED(v3d, &base_eval)) {
-        bool only_center = false;
-        Object *ob = DEG_get_original(base_eval.object);
-        if (view3d_object_skip_minmax(v3d, rv3d, ob, skip_camera, &only_center)) {
-          continue;
+    Map<const Object *, bool> hierarchy;
+    if (include_children) {
+      for (Base &base : *BKE_view_layer_object_bases_get(view_layer_eval)) {
+        if (BASE_SELECTED(v3d, &base)) {
+          hierarchy.add_new(DEG_get_original(base.object), true);
         }
-        view3d_object_calc_minmax(depsgraph, base_eval.object, only_center, min, max);
-        changed = true;
       }
+    }
+    for (Base &base_eval : *BKE_view_layer_object_bases_get(view_layer_eval)) {
+      if (!BASE_VISIBLE(v3d, &base_eval)) {
+        continue;
+      }
+      if (!(base_eval.flag & BASE_SELECTED) &&
+          (hierarchy.is_empty() ||
+           !axismeld_frame_ancestor(DEG_get_original(base_eval.object)->parent, hierarchy)))
+      {
+        continue;
+      }
+      bool only_center = false;
+      Object *ob = DEG_get_original(base_eval.object);
+      if (view3d_object_skip_minmax(v3d, rv3d, ob, skip_camera, &only_center)) {
+        continue;
+      }
+      view3d_object_calc_minmax(depsgraph, base_eval.object, only_center, min, max);
+      changed = true;
     }
   }
 
@@ -526,9 +566,23 @@ static wmOperatorStatus viewselected_exec(bContext *C, wmOperator *op)
   const bool use_all_regions = RNA_boolean_get(op->ptr, "use_all_regions");
   const int smooth_viewtx = WM_operator_smooth_viewtx_get(op);
 
+  const bool include_children = RNA_boolean_get(op->ptr, "use_axismeld_children");
+  const bool center_only = RNA_boolean_get(op->ptr, "use_axismeld_center");
+  /* The additional view commands must never keyframe or move a locked scene camera. */
+  if ((include_children || center_only) && (v3d->flag2 & V3D_LOCK_CAMERA)) {
+    for (ARegion &pane : area->regionbase) {
+      if (pane.regiontype == RGN_TYPE_WINDOW && (use_all_regions || &pane == region) &&
+          ED_view3d_camera_lock_check(v3d, static_cast<RegionView3D *>(pane.regiondata)))
+      {
+        return OPERATOR_CANCELLED;
+      }
+    }
+  }
   Depsgraph *depsgraph = CTX_data_ensure_evaluated_depsgraph(C);
   const std::optional<Bounds<float3>> bounds = view3d_calc_minmax_selected(
-      depsgraph, area, region, use_all_regions, true, &do_zoom);
+      depsgraph, area, region, use_all_regions, true, &do_zoom,
+      include_children && CTX_data_mode_enum(C) == CTX_MODE_OBJECT);
+  do_zoom &= !center_only;
 
   if (!bounds.has_value()) {
     return OPERATOR_FINISHED;
@@ -566,6 +620,11 @@ void VIEW3D_OT_view_selected(wmOperatorType *ot)
 
   /* properties */
   view3d_operator_properties_common(ot, V3D_OP_PROP_USE_ALL_REGIONS);
+  PropertyRNA *prop = RNA_def_boolean(
+      ot->srna, "use_axismeld_children", false, "Include Visible Children", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna, "use_axismeld_center", false, "Center Without Zoom", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 /** \} */

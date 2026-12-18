@@ -1396,7 +1396,13 @@ class AXISMELD_OT_m3_frame_all(Operator):
         return {'FINISHED'}
 
 
+def _frame_hierarchy(context):
+    from .viewport_actions import frame_available
+    return frame_available(context, all_panes=True)
+
+
 COMMAND_POLLS = {
+    'display.frame_children_all': _frame_hierarchy,
     **dict.fromkeys(WINDOW_UI_COMMANDS, _workspace_bars_editable),
     'display.restore_ui': lambda context: _workspace_bars_editable(context) and window_elements.can_restore(context),
     'edit.group': lambda context: AXISMELD_OT_m3_group.poll(context),

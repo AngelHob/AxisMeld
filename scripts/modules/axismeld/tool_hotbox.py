@@ -5,6 +5,28 @@
 TOOL_ROOTS = {'tool.select': 'tools.select', 'transform.move': 'tools.move',
               'transform.rotate': 'tools.rotate', 'transform.scale': 'tools.scale'}
 CURRENT_TOOL_HOTBOX = 'context.tool_hotbox'
+
+# Only these three Modify rows have tool-setting actions.
+TRANSFORM_OPTIONS = {
+    'transform.move.options': ('transform.move', 'maya.common.modify.transformation_tools.move_tool.options', 'MoveTool'),
+    'transform.rotate.options': ('transform.rotate', 'maya.common.modify.transformation_tools.rotate_tool.options', 'RotateTool'),
+    'transform.scale.options': ('transform.scale', 'maya.common.modify.transformation_tools.scale_tool.options', 'ScaleTool'),
+}
+OPTION_ROWS = {row: key for key, (_, row, _) in TRANSFORM_OPTIONS.items()}
+OPTION_REASON = 'Activate this tool and show its settings in the sidebar'
+
+
+def transform_option(reference, command):
+    options = reference.get('options') or {}
+    key = OPTION_ROWS.get(options.get('id'))
+    if key:
+        body, row, rtc = TRANSFORM_OPTIONS[key]
+        if (command == body and reference.get('id') == row.removesuffix('.options') and
+                reference.get('maya_command') == rtc and options.get('maya_command') == rtc + 'Options'):
+            return key
+    return None
+
+
 TOOL_SETTINGS = 'view.tool_settings'
 TOOL_SETTINGS_ITEMS = {
     'tools.move_menu.options': ('tools.move', 'Activate the Move tool first'),

@@ -190,6 +190,7 @@ _OVERLAYS = {
     'display.sharp_edges': 'show_edge_sharp',
     'display.face_centers': 'show_face_center',
     'display.component_indices': 'show_extra_indices',
+    'display.vertex_dots': 'show_vertex_dots',
 }
 
 
@@ -210,6 +211,8 @@ class AXISMELD_OT_m3_mesh_overlay(Operator):
         return _view(context)
 
     def execute(self, context):
+        if self.attribute == 'show_vertex_dots' and not _vertex_dots(context):
+            return {'CANCELLED'}
         overlay = context.space_data.overlay
         setattr(overlay, self.attribute, not getattr(overlay, self.attribute))
         return {'FINISHED'}
@@ -236,6 +239,16 @@ class AXISMELD_OT_m3_normal_length(Operator):
 
 def _edit_overlay(context):
     return _view(context) and _editable_mesh(context, ('EDIT_MESH',))
+
+
+def _vertex_dots(context):
+    if not _edit_overlay(context):
+        return False
+    overlay = context.space_data.overlay
+    if not hasattr(overlay, 'show_vertex_dots') or not overlay.show_overlays:
+        return False
+    vertex, edge, face = context.tool_settings.mesh_select_mode
+    return not vertex and (edge or face)
 
 
 def _face_centers(context):
@@ -462,6 +475,8 @@ class AXISMELD_OT_m3_color_display(Operator):
 
 
 def command_state(context, command):
+    if command == 'display.vertex_dots' and _view(context):
+        return 'checkbox', bool(getattr(context.space_data.overlay, 'show_vertex_dots', False))
     if command in _OVERLAYS and _view(context):
         return 'checkbox', bool(getattr(context.space_data.overlay, _OVERLAYS[command]))
     if command == 'color.display_active' and _view(context):
@@ -801,6 +816,7 @@ COMMAND_POLLS = {
     'tool.mesh_target_weld': _target_weld,
     **{identifier: _edit_overlay for identifier in
        ('display.crease_marks', 'display.sharp_edges', 'display.component_indices')},
+    'display.vertex_dots': _vertex_dots,
     'display.face_centers': _face_centers,
     'display.distortion_analysis': _distortion,
     **{'mesh.boolean_' + suffix: _boolean_poll

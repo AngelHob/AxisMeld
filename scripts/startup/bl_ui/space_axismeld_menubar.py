@@ -7,6 +7,7 @@ import blf
 from bpy.types import Menu, Operator
 from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 from axismeld.commands import PRESET_NAME
+from axismeld.tool_hotbox import TRANSFORM_OPTIONS
 from axismeld.workflows import SET_LABELS as _SET_LABELS, SET_HINTS as _SET_HINTS
 from axismeld.workflows.animation import NATIVE_MENUS as _ANIMATION_MENUS
 from axismeld.workflows import rendering as _rendering
@@ -919,7 +920,8 @@ def _draw_item(layout, context, node):
     option = node.get('options')
     if option:
         cell = row.row(align=True)
-        if option.get('command') == 'edit.duplicate_special.options':
+        if (option.get('command') == 'edit.duplicate_special.options' or
+                option.get('command') in TRANSFORM_OPTIONS):
             token = menubar_runtime.source_token(context)
             cell.enabled, reason = menubar_runtime.available(context, 'command', option['command'], token)
             op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, text='', icon='PREFERENCES')

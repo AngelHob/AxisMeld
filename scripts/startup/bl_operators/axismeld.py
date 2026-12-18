@@ -12,7 +12,7 @@ from axismeld.creation_hotbox import CREATE_HOTBOX
 from axismeld.context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from axismeld.object_modeling_hotbox import OBJECT_ROOT
 from axismeld import object_modeling_ops
-from axismeld.commands import PRESET_NAME, SHADING_KEYS
+from axismeld.commands import PRESET_NAME, VIEW_MODE_KEYS
 from axismeld.hotbox_catalog import registered_menu_choices
 from axismeld.hotbox_profiles import DEFAULT_APPEARANCE
 from axismeld.tool_hotbox import TOOL_ROOTS
@@ -175,7 +175,7 @@ class AXISMELD_OT_command(Operator):
         return self._run(context, False)
 
     def invoke(self, context, event):
-        if self.command in SHADING_KEYS and not adapter.available(context, self.command)[0]:
+        if self.command in VIEW_MODE_KEYS and not adapter.available(context, self.command)[0]:
             return {'PASS_THROUGH'}
         if self.command in {CONVERSION_HOTBOX, CURRENT_TOOL_HOTBOX} and (
                 event.value != 'PRESS' or event.is_repeat or event.alt or event.oskey or

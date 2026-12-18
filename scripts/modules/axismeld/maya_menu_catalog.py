@@ -11,7 +11,7 @@ from .context_hotbox import COMPONENT_ROOT
 from .context_modeling_hotbox import MODEL_ROOTS
 from .creation_hotbox import CREATE_ROOT
 from .object_modeling_hotbox import OBJECT_ROOT
-from .tool_hotbox import TOOL_ROOTS
+from .tool_hotbox import TOOL_ROOTS, transform_option, OPTION_REASON
 from .modeling_registry import SPECS
 from .viewport_actions import COMMANDS as PANEL_ACTIONS, LOOK_THROUGH, PANEL_LAYOUTS, PANEL_ROWS
 from .viewport_hud import COMMANDS as HUD_COMMANDS
@@ -209,7 +209,14 @@ def rebuild_maya_menus(roots, node):
                 result.update(indicator=indicator, checked=False)
                 MAYA_ROW_INDICATORS[identifier] = indicator
             options = reference.get('options')
-            if options and command == 'edit.duplicate_special':
+            tool_option = transform_option(reference, command) if root_id == 'common.modify' else None
+            if tool_option:
+                used_commands.add(tool_option)
+                result['children'] = [
+                    node(identifier + '.options', 'command', 'Options',
+                         command=tool_option, enabled=True, reason=OPTION_REASON),
+                ]
+            elif options and command == 'edit.duplicate_special':
                 key = 'edit.duplicate_special.options'
                 used_commands.add(key)
                 result['children'] = [node(identifier + '.options', 'command', 'Options',

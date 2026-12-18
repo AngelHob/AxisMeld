@@ -462,7 +462,8 @@ std::optional<Bounds<float3>> view3d_calc_minmax_selected(Depsgraph *depsgraph,
                                                           ARegion *region,
                                                           bool use_all_regions,
                                                           bool clip_bounds,
-                                                          bool *r_do_zoom);
+                                                          bool *r_do_zoom,
+                                                          bool include_children = false);
 
 /**
  * Iterate over objects and check if `point` might is inside any of them.

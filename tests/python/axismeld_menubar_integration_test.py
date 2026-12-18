@@ -91,6 +91,7 @@ class MenubarIsolationTests(unittest.TestCase):
             'mesh.cleanup_selection': ('mesh.cleanup', 'Complete cleanup selection and options not implemented'),
             'curve.move_seam': ('curves.move_seam', 'Maya command adapter not implemented'),
             'surface.move_seam': ('surfaces.move_seam', 'Maya command adapter not implemented'),
+            'display.vertex_dots': ('maya.common.display.polygons.vertices', 'Maya command adapter not implemented'),
             'display.show_modeling_toolkit': ('maya.common.windows.modeling_editors.modeling_toolkit',
                                               'Maya command adapter not implemented'),
             'mesh.transfer_attributes': ('mesh.transfer_attributes',
@@ -112,6 +113,11 @@ class MenubarIsolationTests(unittest.TestCase):
             for option in node['children']:
                 self.assertEqual(option['id'], 'm3.' + command + '.options')
                 option['id'] = node['id'] + '.options'
+        hierarchy = index['m3.display.frame_children_all']
+        self.assertEqual(hierarchy['command'], 'display.frame_children_all')
+        added_commands.add(hierarchy['command'])
+        hierarchy.update(id='maya.common.display.frame_selection_with_children_in_all_views',
+                         command='display.frame_selected_all', reason=index['m3.display.frame_selected_all']['reason'])
         repeat = index['m3.edit.repeat_native']
         self.assertEqual((repeat['command'], repeat['kind'], repeat['label'], repeat['children']),
                          ('edit.repeat_native', 'command', 'Repeat', []))
@@ -180,6 +186,8 @@ class MenubarIsolationTests(unittest.TestCase):
             row.update(kind='disabled', enabled=False, command='', reason='Maya command adapter not implemented')
         for suffix, command, indicator in (
                 ('view.select_camera', 'view.select_camera', None),
+                ('view.center_view_of_selection', 'view.center_selected', None),
+                ('view.frame_selection_with_children', 'view.frame_children', None),
                 ('view.camera_settings.perspective_orthographic', 'view.persportho', 'checkbox'),
                 ('view.camera_settings.gate_mask', 'view.gate_mask', 'checkbox'),
                 *(('view.predefined_bookmarks.' + view, 'view.' + action, None)
@@ -231,12 +239,13 @@ class MenubarIsolationTests(unittest.TestCase):
         source = (ROOT / 'source/blender/editors/space_view3d/view3d_axismeld_hotbox_model.cc').read_text()
         commands = {*PANEL_ACTIONS.values(), 'view.scene_lights', 'view.default_lighting',
                     'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho',
-                    'view.gate_mask', 'view.safe_areas'}
+                    'view.gate_mask', 'view.safe_areas', 'view.frame_children', 'view.center_selected'}
         self.assertEqual(commands, set(viewport_actions.COMMANDS))
         context = SimpleNamespace(area=SimpleNamespace(type='VIEW_3D'), region=SimpleNamespace(type='HEADER'),
                                   space_data=SimpleNamespace(type='VIEW_3D'))
         for key in commands:
-            self.assertEqual(COMMANDS[key].key, 'SEVEN' if key == 'view.scene_lights' else None)
+            self.assertEqual(COMMANDS[key].key, {'view.scene_lights': 'SEVEN', 'view.persportho': 'P'}.get(key))
+            self.assertEqual(COMMANDS[key].alt, key == 'view.persportho')
             self.assertEqual(source.count('"' + key + '"'), 1)
             self.assertIn(key, hotbox_runtime.SUPPORTED_COMMANDS)
             self.assertFalse(viewport_actions.available(context, key)[0])
@@ -286,6 +295,8 @@ class MenubarIsolationTests(unittest.TestCase):
         dialog_leaves['maya.pane.panels.look_through_selected'] = 'view.look_through_selected'
         dialog_leaves.update({'maya.common.select.components.' + domain: 'selection.' + domain + '_mode'
                               for domain in ('vertex', 'edge', 'face')})
+        transform_options = {'maya.common.modify.transformation_tools.' + name + '_tool.options':
+                             'transform.' + name + '.options' for name in ('move', 'rotate', 'scale')}
         conversion_leaves = {'m3.selection.convert_' + domain for domain in ('vert', 'edge', 'face')}
         def legacy_nodes(nodes):
             result = []
@@ -312,6 +323,11 @@ class MenubarIsolationTests(unittest.TestCase):
                                      ('command', True, 'view.tool_settings', ''))
                     node.update(kind='disabled', enabled=False, command='',
                                 reason='M1-P08: This menu cannot open tool settings yet')
+                if node['id'] in transform_options:
+                    self.assertEqual((node['kind'], node['command'], node['enabled']),
+                                     ('command', transform_options[node['id']], True))
+                    node.update(kind='disabled', enabled=False, command='',
+                                reason='Maya parameter adapter not implemented; main action is not invoked')
                 if node['id'] in dialog_leaves:
                     self.assertEqual(node['kind'], 'command')
                     self.assertTrue(node['enabled'])
@@ -373,7 +389,7 @@ class MenubarIsolationTests(unittest.TestCase):
         self.assertNotIn('view.material_preview', SUPPORTED_COMMANDS)
         added_commands.update(('view.scene_lights', 'view.material_preview', 'view.default_lighting',
                                'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho',
-                               'view.gate_mask', 'view.safe_areas'))
+                               'view.gate_mask', 'view.safe_areas', 'view.frame_children', 'view.center_selected'))
         added_commands.update('display.hud_' + name for name in HUD_ROWS)
         command_ids = set(COMMANDS)
         self.assertTrue(added_commands <= command_ids)
@@ -481,6 +497,18 @@ class MenubarIsolationTests(unittest.TestCase):
             leaf = next(node for node in walk(snapshot['menus']) if node['kind'] == 'command')
             leaf['command'] = command
             with self.subTest(command=command), self.assertRaises(ValueError):
+                validate_snapshot(snapshot)
+
+    def test_transform_options_belong_only_to_their_tool(self):
+        from axismeld.hotbox_runtime import make_snapshot, validate_snapshot
+        for key in ('move', 'rotate', 'scale'):
+            snapshot = make_snapshot(generation=1)
+            parent = next(node for node in walk(snapshot['menus'])
+                          if node['id'] == 'maya.common.modify.transformation_tools.' + key + '_tool')
+            option, = parent['children']
+            self.assertEqual(option['command'], 'transform.' + key + '.options')
+            parent['command'] = 'tool.select'
+            with self.assertRaisesRegex(ValueError, 'transformation option'):
                 validate_snapshot(snapshot)
 
     def test_assembled_native_dynamic_entries_retain_original_menu_dispatch(self):

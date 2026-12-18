@@ -301,7 +301,7 @@ class Meshes : Overlay {
 
   void edit_object_sync(Manager &manager,
                         const ObjectRef &ob_ref,
-                        Resources & /*res*/,
+                        Resources &res,
                         const State &state) final
   {
     if (!enabled_) {
@@ -361,7 +361,11 @@ class Meshes : Overlay {
       gpu::Batch *geom = DRW_mesh_batch_cache_get_edit_triangles(mesh);
       (has_edit_cage ? &edit_mesh_cages_ps_ : &edit_mesh_faces_ps_)->draw(geom, res_handle);
     }
-    if (select_vert_) {
+    /* Display only. Keep vertex selection, edge shading and pick/depth passes independent. */
+    const bool extra_dots = (state.v3d->overlay.edit_flag & V3D_OVERLAY_EDIT_VERTEX_DOTS) &&
+                            (select_edge_ || select_face_) && !res.is_selection() &&
+                            !state.hide_overlays && !state.is_depth_only_drawing;
+    if (select_vert_ || extra_dots) {
       gpu::Batch *geom = DRW_mesh_batch_cache_get_edit_vertices(mesh);
       edit_mesh_verts_ps_.draw(geom, res_handle);
     }

@@ -9,7 +9,7 @@ from .creation_hotbox import CREATE_HOTBOX, PRIMITIVES
 from .context_modeling_hotbox import MODEL_HOTBOX
 from .object_modeling_hotbox import OBJECT_TOOLS, OBJECT_ACTION_COMMANDS
 from .modeling_registry import SPECS as MODELING_SPECS
-from .viewport_actions import COMMANDS as PANEL_ACTIONS, SCENE_LIGHTS
+from .viewport_actions import COMMANDS as PANEL_ACTIONS, PERSP_ORTHO, SCENE_LIGHTS
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 
 PRESET_NAME = 'AxisMeld_Maya_2026'
@@ -17,6 +17,7 @@ _MENU_SET_KEYS = {'MODELING': 'F2', 'RIGGING': 'F3', 'ANIMATION': 'F4', 'FX': 'F
 MENU_SET_COMMANDS = MappingProxyType({'view.menu_set_' + key.lower(): key for key in _MENU_SET_KEYS})
 PANEL_DISPLAY_COMMANDS = frozenset({'view.maximize_panel', 'view.focus_panel'})
 SHADING_KEYS = MappingProxyType({'view.material_preview': 'SIX', SCENE_LIGHTS: 'SEVEN'})
+VIEW_MODE_KEYS = MappingProxyType({**SHADING_KEYS, PERSP_ORTHO: 'P'})
 SOURCE_URL = ('https://help.autodesk.com/cloudhelp/2026/ENU/Maya-KeyboardShortcuts/files/'
               'GUID-30CACC9D-8FBE-4B85-8A8F-C5ADF32DDD4E.htm')
 
@@ -36,7 +37,7 @@ class Command:
 
 COMMANDS = MappingProxyType({command.id: command for command in (
     *(Command(key, label, difference=reason) for key, (_, label, reason) in HUD_COMMANDS.items()),
-    *(Command(key, path[-1], SHADING_KEYS.get(key), difference=reason)
+    *(Command(key, path[-1], VIEW_MODE_KEYS.get(key), alt=key == PERSP_ORTHO, difference=reason)
       for key, (_, path, reason) in PANEL_ACTIONS.items()),
     Command('file.open', 'Open Scene',
             difference='Open Blender native file selection; no file is loaded before explicit confirmation.'),
@@ -147,11 +148,10 @@ def baseline_bindings():
             for key, command in COMMANDS.items() if command.key is not None}
 
 
-# Verified default Maya aliases: hotkeySetup.mel:257 and :267. Remapping or
+# Verified Maya redo alias in hotkeySetup.mel. Remapping or
 # disabling the primary also removes these aliases. Native Screen Ctrl+Z/G stay native.
 DEFAULT_ALIASES = {
     'edit.redo': ({'type': 'Y', 'value': 'PRESS', 'ctrl': True},),
-    'display.frame_selected_all': ({'type': 'F', 'value': 'PRESS', 'ctrl': True, 'shift': True},),
 }
 
 

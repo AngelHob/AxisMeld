@@ -162,7 +162,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         cls.reference = REFERENCE_MENUS
 
     def test_all_specs_remain_reachable_from_maya_or_blender_extensions(self):
-        self.assertEqual(len(SPECS), 627, 'Re-audit a deliberate capability inventory change')
+        self.assertEqual(len(SPECS), 629, 'Re-audit a deliberate capability inventory change')
         self.assertIn('internal.blender', self.by_id, 'Maya hierarchy has not been wired yet')
         extension = self.by_id['internal.blender']
         self.assertEqual(extension['kind'], 'menu')
@@ -299,6 +299,9 @@ class FinalCatalogBindingTest(unittest.TestCase):
                     self.assertTrue(option['enabled'])
                     self.assertEqual(option['command'], 'edit.duplicate_special.options')
                     self.assertTrue(SPECS[option['command']].calls[0].invoke)
+                elif actual['command'] in {'transform.move', 'transform.rotate', 'transform.scale'}:
+                    self.assertEqual((option['kind'], option['enabled'], option['command']),
+                                     ('command', True, actual['command'] + '.options'))
                 else:
                     self.assertEqual(option['kind'], 'disabled')
                     self.assertFalse(option['enabled'])

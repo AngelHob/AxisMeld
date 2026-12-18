@@ -10,7 +10,7 @@ from .context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from .object_modeling_hotbox import OBJECT_ROOT, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS, object_modeling_targets
 from .commands import COMMANDS, MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, PRESET_NAME
 from .tool_hotbox import (TOOL_ROOTS, ORIENTATIONS, SELECTION_TOOLS, CURRENT_TOOL_HOTBOX,
-                          TOOL_SETTINGS, TOOL_SETTINGS_ITEMS, current_tool_root)
+                          TOOL_SETTINGS, TOOL_SETTINGS_ITEMS, TRANSFORM_OPTIONS, current_tool_root)
 from .history_hotbox import HISTORY_ROOT, HISTORY_TRIGGER
 from . import modeling_adapter
 from . import viewport_actions, viewport_hud
@@ -60,6 +60,11 @@ def _selection_operation(context, command):
 
 
 def available(context, command, *, source_id=None):
+    if command in TRANSFORM_OPTIONS:
+        from . import property_navigation
+        if not is_tool_target(context, TRANSFORM_OPTIONS[command][0], menu=True):
+            return False, 'Native operation is unavailable'
+        return property_navigation.menu_panel(context, 'TOOL', hotbox=True)
     if command == 'view.material_preview':
         if (not modeling_adapter.menu_context(context) or context.space_data.type != 'VIEW_3D'
                 or context.engine not in {'BLENDER_EEVEE', 'CYCLES'}):
@@ -157,6 +162,8 @@ def available(context, command, *, source_id=None):
 
 def is_tool_target(context, command, *, menu=False):
     """Preflight the same mode-specific destinations used by run(), without activating them."""
+    if command in TRANSFORM_OPTIONS:
+        return menu and available(context, command)[0]
     from bl_ui.space_toolsystem_common import item_from_id
     if command in OBJECT_TOOLS:
         # This adapter enters Edit Mode before setting its tool.
@@ -188,10 +195,36 @@ def is_tool_target(context, command, *, menu=False):
                 item_from_id(context, 'VIEW_3D', name) is not None)
 
 
+def _set_tool(name):
+    return bpy.ops.wm.tool_set_by_id('EXEC_DEFAULT', name=name, cycle=False)
+
+
+def _activate_with_settings(context, body):
+    from . import property_navigation
+
+    def current():
+        tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
+        return tool.idname if tool else None
+
+    previous, target = current(), TOOLS[body]
+    if previous != target and 'FINISHED' not in _set_tool(target):
+        return {'CANCELLED'}
+    if current() != target:
+        return {'CANCELLED'}
+    shown, _ = property_navigation.menu_panel(context, 'TOOL', hotbox=True, show=True)
+    if shown:
+        return {'FINISHED'}
+    if previous and previous != target and current() == target:
+        _set_tool(previous)
+    return {'CANCELLED'}
+
+
 def run(context, command, *, invoke=True, keyboard_tool_session=False, file_release_token=0):
     valid, reason = available(context, command)
     if not valid:
         raise ValueError(reason)
+    if command in TRANSFORM_OPTIONS:
+        return _activate_with_settings(context, TRANSFORM_OPTIONS[command][0])
     if command in viewport_hud.COMMANDS:
         return viewport_hud.run(context, command)
     if command in viewport_actions.COMMANDS:
@@ -254,7 +287,7 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
             'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context), tool_menu=CREATE_ROOT)
     if command in TOOLS:
         # Explicit selection is idempotent; repeated W must not cycle tools.
-        result = bpy.ops.wm.tool_set_by_id('EXEC_DEFAULT', name=TOOLS[command], cycle=False)
+        result = _set_tool(TOOLS[command])
         if result == {'FINISHED'} and keyboard_tool_session and command in TOOL_ROOTS:
             # The held menu takes a live snapshot on its first mouse press.
             return bpy.ops.view3d.axismeld_hotbox(

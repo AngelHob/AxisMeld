@@ -20,7 +20,8 @@ def launch():
                                                          'filters', 'through', 'panels', 'panel_stroke',
                                                          'lock', 'masks', 'display_keys', 'repeat', 'repeat_transform',
                                                          'open_pref', 'open_editors', 'open_outliner', 'quick',
-                                                         'quick_pick', 'arrange', 'gate', 'create_lights'))
+                                                         'quick_pick', 'arrange', 'gate', 'create_lights',
+                                                         'frame_hierarchy', 'transform_options', 'vertex_dots'))
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -384,6 +385,186 @@ def window_controls(win, cases):
             yield from wait(2)
         print('CREATE_CAMERA_LIGHTS_OK', flush=True)
 
+    if 'frame_hierarchy' in cases:
+        area, region = area_region()
+        view = area.spaces.active
+        rv = view.region_3d
+        rv.view_perspective = 'PERSP'
+        ctx.preferences.view.smooth_view = 0
+        root = win.view_layer.objects.active
+
+        def add_child(parent, distance):
+            child = root.copy()
+            ctx.collection.objects.link(child)
+            child.parent = parent
+            child.location.x = distance
+            child.select_set(False)
+            return child
+
+        child = add_child(root, 10)
+        leaf = add_child(child, 10)
+        hidden = add_child(root, 170)
+        hidden.hide_viewport = True
+        add_child(None, -250)
+        pos = region.x+region.width//2, region.y+region.height//2
+
+        def chord(key, *mods):
+            events = [('MOUSEMOVE', 'NOTHING', ())]
+            for i, mod in enumerate(mods, 1):
+                events.append(('LEFT_'+mod.upper(), 'PRESS', mods[:i]))
+            events += [(key, state, mods) for state in ('PRESS', 'RELEASE')]
+            for i in reversed(range(len(mods))):
+                events.append(('LEFT_'+mods[i].upper(), 'RELEASE', mods[:i]))
+            for kind, state, held in events:
+                win.event_simulate(type=kind, value=state, x=pos[0], y=pos[1], **dict.fromkeys(held, True))
+                yield from wait(2)
+            yield from wait()
+
+        yield from wait()
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert ctx.selected_objects == [root] and leaf.matrix_world.translation.x == 20
+        yield from chord('P', 'alt')
+        assert rv.view_perspective == 'ORTHO', rv.view_perspective
+        yield from chord('P', 'alt')
+        assert rv.view_perspective == 'PERSP'
+        print('PROJECTION_KEY_OK', flush=True)
+        rv.view_location.x = -50
+        yield from chord('F')
+        assert abs(rv.view_location.x) < 1e-5, tuple(rv.view_location)
+        distance = rv.view_distance
+        assert invoke('view.center_selected', hot=True) == {'FINISHED'}
+        yield from wait()
+        assert abs(rv.view_location.x-10) < 1e-5 and abs(rv.view_distance-distance) < 1e-5, (
+            tuple(rv.view_location), rv.view_distance, distance)
+        assert invoke('view.frame_children', hot=True) == {'FINISHED'}
+        yield from wait()
+        assert abs(rv.view_location.x-10) < 1e-5 and rv.view_distance > distance
+        yield from chord('F', 'shift')
+        assert abs(rv.view_location.x) < 1e-5, tuple(rv.view_location)
+        yield from chord('F', 'ctrl', 'shift')
+        assert abs(rv.view_location.x-10) < 1e-5, tuple(rv.view_location)
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert ctx.selected_objects == [root] and ctx.active_object == root
+            assert child.parent == root and leaf.parent == child and hidden.hide_viewport
+            # Independent native callers do not inherit the previous include-children option.
+            assert bpy.ops.view3d.view_selected() == {'FINISHED'}
+        yield from wait()
+        assert abs(rv.view_location.x) < 1e-5
+        print('FRAME_HIERARCHY_OK', flush=True)
+
+    if 'transform_options' in cases:
+        from bl_ui import space_axismeld_dock as dock
+        area, region = area_region()
+
+        def active_tool():
+            return workspace.tools.from_space_view3d_mode('OBJECT').idname
+
+        assert invoke('properties.channel', hot=True) == {'FINISHED'}
+        yield from wait(10)
+        with ctx.temp_override(window=win, area=area, region=region):
+            menus = json.loads(runtime.snapshot(ctx))['menus']
+        modify = next(n for group in menus for n in group['children'] if n['id'] == 'common.modify')
+        parent_id = 'maya.common.modify.transformation_tools'
+        items = next(n['children'] for n in modify['children'] if n['id'] == parent_id)
+        assert next(item['enabled'] for row in items for item in row['children']
+                    if item['command'] == 'transform.move.options'), items
+        center = region.x+region.width//2, region.y+region.height//2
+        bounds = (region.x, region.y, region.width, region.height)
+        native_fixture_surface((0, 0, win.width, win.height))
+        blf.size(0, ctx.preferences.ui_styles[0].widget.points)
+        title = primary_titles(menus, center, 1, lambda s: blf.dimensions(0, s)[0]+20)['Modify']
+        parent = page(title, modify['children'], bounds, parent_id)
+        x, y, w, h = page(parent, items, bounds, parent_id+'.move_tool')
+        option = (int(x+w-10), int(y+h/2))
+        for key, value, pos in (
+                ('MOUSEMOVE', 'NOTHING', center), ('SPACE', 'PRESS', center),
+                ('MOUSEMOVE', 'NOTHING', point(title)), ('LEFTMOUSE', 'PRESS', point(title)),
+                ('MOUSEMOVE', 'NOTHING', point(parent)), ('MOUSEMOVE', 'NOTHING', option),
+                ('LEFTMOUSE', 'RELEASE', option), ('SPACE', 'RELEASE', option)):
+            win.event_simulate(type=key, value=value, x=pos[0], y=pos[1])
+            yield from wait(5)
+            if key == 'MOUSEMOVE' and pos == option:
+                bpy.ops.screen.screenshot(filepath=str(ROOT/'move-option.png'))
+        assert (active_tool(), dock._current(area)) == ('builtin.move', 'Tool'), (active_tool(), dock._current(area))
+        for tool, hot in (('move', True), ('rotate', False), ('scale', True)):
+            assert invoke('transform.'+tool+'.options', hot=hot) == {'FINISHED'}
+            yield from wait()
+            assert (active_tool(), dock._current(area)) == ('builtin.'+tool, 'Tool')
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert bpy.ops.view3d.axismeld_view(action='TOOL_SETTINGS') == {'FINISHED'}
+        yield from wait()
+        assert dock._current(area) == 'Channel Box', dock._current(area)
+        area.spaces.active.show_region_ui = False
+        yield from wait(10)
+        workspace['axismeld_layout_locked'] = 1
+        assert invoke('transform.move.options', hot=True) == {'CANCELLED'}
+        assert active_tool() == 'builtin.scale' and not area.spaces.active.show_region_ui
+        workspace['axismeld_layout_locked'] = 0
+        print('WINDOW_TRANSFORM_OPTIONS_OK', flush=True)
+    if 'vertex_dots' in cases:
+        import bmesh
+        from bpy_extras.view3d_utils import location_3d_to_region_2d
+        area, region = area_region()
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert bpy.ops.screen.area_split(direction='VERTICAL', factor=0.5) == {'FINISHED'}
+        yield from wait(10)
+        left, right = sorted((a for a in win.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.x)
+        for a in (left, right):
+            view = a.spaces.active
+            view.show_region_ui = False
+            view.overlay.show_overlays = True
+            assert not view.overlay.show_vertex_dots
+            rv3d = view.region_3d
+            rv3d.view_rotation = (1, 0, 0, 0)
+            rv3d.view_location = (0, 0, 0)
+            rv3d.view_distance = 6
+            rv3d.view_perspective = 'ORTHO'
+        yield from wait(8)
+        region = next(r for r in left.regions if r.type == 'WINDOW')
+        overlay = left.spaces.active.overlay
+        cmd = 'display.vertex_dots'
+
+        def pick(domain, local):
+            bpy.ops.mesh.select_all(action='DESELECT')
+            result = bpy.ops.view3d.select('EXEC_DEFAULT', location=tuple(round(v) for v in local))
+            assert 'FINISHED' in result, (domain, tuple(local), result)
+            bm = bmesh.from_edit_mesh(ctx.edit_object.data)
+            ids = [elem.index for elem in getattr(bm, domain) if elem.select]
+            assert len(ids) == 1, (domain, ids)
+            return ids
+
+        with ctx.temp_override(window=win, area=left, region=region):
+            assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+            bpy.ops.mesh.select_mode(type='EDGE')
+            bpy.ops.mesh.select_all(action='DESELECT')
+        yield from wait()
+        rv3d = left.spaces.active.region_3d
+        corner, edge, face = (location_3d_to_region_2d(region, rv3d, co)
+                              for co in ((1, 1, 1), (0, 1, 1), (0.3, 0.3, 1)))
+        print('Vertex pixel', region.x+round(corner.x), win.height-region.y-round(corner.y), flush=True)
+        bpy.ops.screen.screenshot(filepath=str(ROOT/'dots-off.png'))
+        with ctx.temp_override(window=win, area=left, region=region):
+            before = pick('edges', edge)
+            bpy.ops.mesh.select_all(action='DESELECT')
+            assert runtime.dispatch(ctx, cmd) == {'FINISHED'}
+            assert overlay.show_vertex_dots and not right.spaces.active.overlay.show_vertex_dots
+            assert ctx.edit_object.data.total_vert_sel == 0
+        yield from wait()
+        bpy.ops.screen.screenshot(filepath=str(ROOT/'dots-on.png'))
+        with ctx.temp_override(window=win, area=left, region=region):
+            assert before == pick('edges', edge)
+            bpy.ops.mesh.select_mode(type='FACE')
+            left.spaces.active.shading.show_xray = True
+        yield from wait()
+        with ctx.temp_override(window=win, area=left, region=region):
+            before = pick('faces', face)
+            assert menu.run(ctx, 'command', cmd, menu.source_token(ctx)) == {'FINISHED'}
+            assert not overlay.show_vertex_dots and not right.spaces.active.overlay.show_vertex_dots
+            assert before == pick('faces', face)
+            bpy.ops.mesh.select_mode(type='VERT')
+            assert not menu.available(ctx, 'command', cmd, menu.source_token(ctx))[0]
+            bpy.ops.object.mode_set(mode='OBJECT')
+        print('WINDOW_VERTEX_DOTS_OK', flush=True)
     if 'bars' in cases:
         frame = ctx.scene.frame_current, ctx.scene.frame_preview_start, ctx.scene.frame_preview_end
         bits = {'display.status_line': 1, 'display.shelf': 2, 'display.command_line': 8,

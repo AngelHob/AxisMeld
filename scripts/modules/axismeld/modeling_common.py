@@ -533,8 +533,12 @@ _specs.extend((
            undo=False, requires='selection', section=('Viewport',)),
     _entry('display.frame_selected_all', 'Frame Selected in All Panes', 'Display', 'view3d.view_selected',
            modes=ALL, kwargs={'use_all_regions': True}, undo=False, key='F', shift=True,
-           maya=('FrameSelectedWithoutChildrenInAllViews', 'FrameSelectedInAllViews'), section=('Frame',),
+           maya=('FrameSelectedWithoutChildrenInAllViews',), section=('Frame',),
            difference='Frames selected Blender elements across quad regions; child handling follows native selection.'),
+    _entry('display.frame_children_all', 'Frame Selection with Children in All Views', 'Display', 'view3d.view_selected',
+           modes=ALL, kwargs={'use_all_regions': True, 'use_axismeld_children': True},
+           undo=False, key='F', ctrl=True, shift=True, maya=('FrameSelectedInAllViews',), section=('Frame',),
+           difference="Include visible object descendants across this viewport's panes. Edit Mode uses selected components."),
     _entry('display.frame_all_panes', 'Frame All in All Panes', 'Display', 'axismeld.m3_frame_all',
            modes=ALL, undo=False, key='A', shift=True, maya=('FrameAllInAllViews',), section=('Frame',)),
 ))

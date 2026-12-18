@@ -26,6 +26,8 @@ PANEL_ROWS = MappingProxyType({
     LOOK_THROUGH: 'maya.pane.panels.look_through_selected',
 })
 PERSP_ORTHO = 'view.persportho'
+FRAME_CHILDREN = 'view.frame_children'
+CENTER_SELECTED = 'view.center_selected'
 GATE_MASK = 'view.gate_mask'
 SAFE_AREAS = 'view.safe_areas'
 CAMERA_ROWS = MappingProxyType({GATE_MASK: 'maya.pane.view.camera_settings.gate_mask',
@@ -52,6 +54,10 @@ COMMANDS = MappingProxyType({
                     'Requires Object Mode and a selectable camera in the current camera view.'),
     PERSP_ORTHO: (PERSP_ORTHO, ('View', 'Camera Settings', 'Perspective/Orthographic'),
                   'Toggle a single unlocked free view. Checked means orthographic. Cameras stay unchanged.'),
+    FRAME_CHILDREN: (FRAME_CHILDREN, ('View', 'Frame Selection with Children'),
+                     'Include visible object descendants in this viewport. Edit Mode uses selected components.'),
+    CENTER_SELECTED: (CENTER_SELECTED, ('View', 'Center View of Selection'),
+                      'Center on the selection and visible descendants without changing the view distance.'),
     GATE_MASK: (GATE_MASK, ('View', 'Camera Settings', 'Gate Mask'),
                 'Requires camera view with camera Passepartout enabled and opacity above 0.000001. Only this viewport changes.'),
     SAFE_AREAS: (SAFE_AREAS, ('View', 'Camera Settings', 'Safe Action and Title (Shared Camera)'),
@@ -188,11 +194,33 @@ def _camera_display(context, command):
     return None
 
 
+def frame_available(context, *, all_panes=False):
+    """A fit command must never change a locked render camera."""
+    if context.mode == 'OBJECT' and not context.selected_objects:
+        return False
+    view = context.space_data
+    if not all_panes:
+        return bool(context.region_data and context.region_data.view_perspective != 'CAMERA')
+    panes = tuple(view.region_quadviews) or (view.region_3d,)
+    return any(r.view_perspective != 'CAMERA' for r in panes) and not (
+        view.lock_camera and any(r.view_perspective == 'CAMERA' for r in panes))
+
+
 def _call(context, command, *, execute):
     if ((command not in COMMANDS and command not in LISTS) or getattr(getattr(context, 'space_data', None), 'type', None) != 'VIEW_3D' or
             getattr(getattr(context, 'area', None), 'type', None) != 'VIEW_3D' or
             getattr(getattr(context, 'region', None), 'type', None) != 'WINDOW'):
         return {'CANCELLED'} if execute else False
+    if command in {FRAME_CHILDREN, CENTER_SELECTED}:
+        import bpy
+        allowed = (context.mode in {'OBJECT', 'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'} and
+                   frame_available(context) and bpy.ops.view3d.view_selected.poll())
+        if not execute:
+            return allowed
+        if not allowed:
+            return {'CANCELLED'}
+        return bpy.ops.view3d.view_selected('EXEC_DEFAULT', False, use_all_regions=False,
+                                            use_axismeld_children=True, use_axismeld_center=command == CENTER_SELECTED)
     if command in _LIGHTING_COMMANDS:
         target = _lighting_target(context, command)
         if not execute:

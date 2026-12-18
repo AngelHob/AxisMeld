@@ -9,6 +9,7 @@ from copy import deepcopy
 from hashlib import sha256
 
 from .maya_menu_catalog import _binding, UNAVAILABLE_BINDINGS
+from .tool_hotbox import transform_option, OPTION_REASON
 from .menubar_actions import ACTIONS, PANEL_ROWS
 from .menubar_native import NATIVE_KEYS
 from .menubar_reference import MENU_SETS, REFERENCE_MENUS
@@ -340,7 +341,10 @@ def build_menubar():
         if reference['kind'] not in {'menu', 'separator'}:
             command, reason = _binding(reference, root_id, candidates)
             result.update(kind='command' if command else 'disabled', command=command, reason=reason)
-            if command == 'edit.duplicate_special' and result.get('options'):
+            tool_option = transform_option(reference, command) if root_id == 'common.modify' else None
+            if tool_option:
+                result['options'].update(kind='command', command=tool_option, reason=OPTION_REASON)
+            elif command == 'edit.duplicate_special' and result.get('options'):
                 key = 'edit.duplicate_special.options'
                 result['options'].update(kind='command', command=key, reason=SPECS[key].difference)
             if reference['id'] in _PANEL_ROWS:

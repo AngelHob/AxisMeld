@@ -371,6 +371,9 @@ _add('display.normal_length', 'Normal Display Length...', 'Mesh Display', 'axism
      maya=('ChangeNormalSize',),
      difference='Change current 3D View normal overlay length only.')
 for name, label, attribute, identities, difference in (
+        ('vertex_dots', 'Show Vertex Dots', 'show_vertex_dots',
+         ('ToggleVertices',),
+         'Show vertices on edit meshes in this viewport in edge or face mode. Vertex mode always shows them.'),
         ('crease_marks', 'Show Edge and Vertex Creases', 'show_edge_crease',
          ('ToggleCreaseEdges', 'ToggleCreaseVertices'),
          'Blender Edit Mesh crease overlay controls edge and vertex creases together; Maya has separate switches.'),
