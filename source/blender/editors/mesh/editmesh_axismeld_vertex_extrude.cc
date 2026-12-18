@@ -324,7 +324,7 @@ void MESH_OT_axismeld_extrude_vertex_faces(wmOperatorType *ot)
                          0.0001f,
                          2.0f);
   RNA_def_int(ot->srna, "divisions", 1, 1, 32, "Divisions", "Sections from base to tip", 1, 8);
-  PropertyRNA *source = RNA_def_string(ot->srna, "source", "", 0, "Source", "");
+  PropertyRNA *source = RNA_def_string(ot->srna, "source", nullptr, 0, "Source", "");
   RNA_def_property_flag(source, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 

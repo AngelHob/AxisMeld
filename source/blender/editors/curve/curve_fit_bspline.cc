@@ -23,8 +23,10 @@
 #include "DNA_view3d_types.h"
 
 #include "BLI_array.hh"
-#include "BLI_length_parameterize.hh"
 #include "BLI_math_vector.hh"
+
+/* The vector distance overload must be visible when the template is defined. */
+#include "BLI_length_parameterize.hh"
 #include "BLI_vector.hh"
 #include "BLI_listbase.hh"
 #include "BLI_math_vector_c.hh"

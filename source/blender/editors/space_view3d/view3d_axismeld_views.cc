@@ -1991,7 +1991,7 @@ static bool north_page(const ScrArea &area, const int expected)
   if (expected == SPACE_NODE) {
     const SpaceNode *node = area.spacedata.first_as<SpaceNode>();
     return STREQ(node->tree_idname, "ShaderNodeTree") && node->shaderfrom == SNODE_SHADER_OBJECT &&
-           !(node->flag & SNODE_PIN) && node->treepath.first == node->treepath.last;
+           !(node->flag & SNODE_PIN) && node->treepath.first() == node->treepath.last();
   }
   if (expected == SPACE_GRAPH) {
     return area.spacedata.first_as<SpaceGraph>()->mode == SIPO_MODE_ANIMATION;

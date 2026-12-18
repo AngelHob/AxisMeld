@@ -1475,16 +1475,17 @@ static bool axismeld_channel_operand(
   if (!button_is_unit(but)) {
     return parsed.ptr == text.end();
   }
+  const std::string input(text.data(), text.size());
   const StringRef suffix = StringRef(parsed.ptr, text.end() - parsed.ptr).trim();
   if (!suffix.is_empty()) {
     const int type = RNA_SUBTYPE_UNIT_VALUE(button_unit_type_get(but));
     if (!ELEM(suffix, "mm", "cm", "m", "km", "in", "ft", "deg", "rad", "°") ||
-        !BKE_unit_string_contains_unit(text.str().c_str(), type))
+        !BKE_unit_string_contains_unit(input.c_str(), type))
     {
       return false;
     }
   }
-  return button_string_eval_number(C, but, text.str().c_str(), &operand) &&
+  return button_string_eval_number(C, but, input.c_str(), &operand) &&
          std::isfinite(operand) && std::abs(operand) <= FLT_MAX;
 }
 

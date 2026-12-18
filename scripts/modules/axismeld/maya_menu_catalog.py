@@ -174,10 +174,6 @@ def _walk(nodes):
 
 def _binding(reference, root_id, candidates):
     identity = reference.get('maya_command', '')
-    if root_id == 'common.file':
-        native = hotbox_files.BINDINGS.get((reference.get('id'), identity))
-        if native:
-            return native
     selection_set = hotbox_sets.BINDINGS.get((root_id, reference.get('id'), identity))
     if selection_set:
         return selection_set
@@ -404,6 +400,9 @@ def rebuild_maya_menus(roots, node):
                 else:
                     unavailable = ('Look through the selected camera in this view only'
                                    if command == LOOK_THROUGH else 'Show the editor in this panel')
+            elif (root_id == 'common.file' and
+                  (identifier, reference.get('maya_command')) in hotbox_files.BINDINGS):
+                command, unavailable = hotbox_files.BINDINGS[identifier, reference['maya_command']]
             elif action:
                 command, unavailable = action, ACTIONS[action]['reason']
             elif (root_id == 'pane.show' and reference.get('maya_command') == '' and

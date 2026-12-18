@@ -278,7 +278,7 @@ void MESH_OT_axismeld_bevel_region_boundary(wmOperatorType *ot)
                          1.0f);
   RNA_def_int(ot->srna, "segments", 1, 1, 32, "Segments", "Segments across the bevel", 1, 8);
   RNA_def_float(ot->srna, "profile", 0.5f, 0.0f, 1.0f, "Profile", "Profile shape", 0.0f, 1.0f);
-  PropertyRNA *source = RNA_def_string(ot->srna, "source", "", 0, "Source", "");
+  PropertyRNA *source = RNA_def_string(ot->srna, "source", nullptr, 0, "Source", "");
   RNA_def_property_flag(source, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 

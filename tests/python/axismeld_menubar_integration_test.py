@@ -51,7 +51,94 @@ HUD_ROWS = ('camera_names', 'current_frame', 'evaluation', 'frame_rate', 'object
 
 
 class MenubarIsolationTests(unittest.TestCase):
-    def _restore_legacy_modeling_rows(self, tree, added_commands):
+    def _restore_december_catalog(self, tree, command_ids, added_commands):
+        """Check live routes before reversing the reviewed changes on a fresh tree."""
+        from axismeld.commands import COMMANDS
+
+        def digest(data):
+            return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+        delta = json.loads(Path(__file__).with_name('axismeld_hotbox_delta.json').read_text(encoding='utf-8'))
+        self.assertEqual(delta['versions'], ['69586316307', 'e60f822b8b4'])
+        new_commands = set(delta['new_commands'])
+        self.assertFalse(new_commands - command_ids)
+        self.assertEqual(hashlib.sha256('\n'.join(sorted(command_ids - new_commands)).encode()).hexdigest(),
+                         delta['old_commands'])
+        added_commands.update(new_commands)
+        self.assertEqual({key: (COMMANDS[key].key, COMMANDS[key].ctrl, COMMANDS[key].shift, COMMANDS[key].alt)
+                          for key in new_commands if COMMANDS[key].key}, {
+            'display.viewport_curve': ('ONE', False, False, True),
+            'mesh.preview_base': ('ONE', False, False, False),
+            'mesh.preview_both': ('TWO', False, False, False),
+            'mesh.preview_smooth': ('THREE', False, False, False),
+            'selection.soft': ('B', False, False, False),
+            'transform.edit_pivot': ('D', False, False, False),
+        })
+        rows = list(walk(tree))
+        index = {row['id']: row for row in rows}
+        self.assertEqual(len(index), len(rows))
+        parents = {child['id']: row['id'] for row in rows for child in row['children']}
+
+        def route(key, command):
+            row = index[key]
+            self.assertEqual((row['kind'], row['enabled'], row['command']), ('command', True, command), key)
+
+        # Interactive Connect, its own settings, and one-shot component operations coexist.
+        for key in ('m3.tool.mesh_connect', 'context.modeling_object_menu.connect',
+                    'context.modeling_vertex_menu.connect_tool', 'context.modeling_edge_menu.connect_tool',
+                    'context.modeling_face_menu.connect_tool'):
+            route(key, 'tool.mesh_connect')
+            self.assertEqual([child['id'] for child in index[key]['children']], [key + '.options'])
+            route(key + '.options', 'tool.mesh_connect.options')
+        for domain in ('vertex', 'edge', 'face'):
+            route('context.modeling_' + domain + '_menu.connect_components',
+                  'mesh.connect_path' if domain == 'vertex' else 'mesh.connect_components')
+        for key, command in (
+                ('maya.modeling.mesh_tools.crease_tool', 'tool.mesh_crease'),
+                ('context.create_menu.platonic', 'mesh.create_platonic'),
+                ('context.modeling_edge_menu.polygon_display.soft_edges', 'display.soft_hard_edges'),
+                ('context.modeling_edge.normals.display', 'display.soft_hard_edges'),
+                ('m3.display.sharp_edges', 'display.sharp_edges')):
+            route(key, command)
+        for command, group in (
+                ('display.hide_other_components', 'display'), ('mesh.create_icosphere', 'create'),
+                ('mesh.unsubdivide', 'mesh'), ('mesh.quad_remesh', 'mesh'),
+                ('mesh.spin', 'edit_mesh'), ('mesh.project_cut', 'edit_mesh'),
+                ('mesh.connect_edges', 'mesh_tools'), ('mesh.interactive_crease_edges', 'mesh_tools')):
+            route('m3.' + command, command)
+            self.assertTrue(parents['m3.' + command].startswith('internal.blender.' + group + '.section.'), command)
+
+        self.assertEqual([row['id'] for row in tree], [key for key, _ in delta['current_roots']])
+        for key, expected in delta['current_roots']:
+            self.assertEqual(digest(index[key]), expected, key)
+        live = {row['command'] for row in rows if row['kind'] == 'command' and row['enabled']}
+        # Keep every unchanged row. Move surviving children out of new parents before
+        # rebuilding disabled placeholders, including nested option cells, by old index.
+        placements = list(delta['moves'])
+        detach = set(delta['new_rows']) | {key for _, _, key in placements}
+        self.assertFalse(detach - index.keys())
+        for row in rows:
+            row['children'] = [child for child in row['children'] if child['id'] not in detach]
+        for key, parent, position, label, reason, extra in delta['disabled']:
+            self.assertNotIn(key, index)
+            index[key] = dict(id=key, kind='disabled', enabled=False, label=label, command='',
+                              reason=delta['reasons'][reason], children=[], **extra)
+            placements.append([parent, position, key])
+        for parent, position, key in sorted(placements):
+            index[parent]['children'].insert(position, index[key])
+        for fields, keys in delta['restore']:
+            for key in keys:
+                for field, value in fields.items():
+                    if value is None:
+                        index[key].pop(field)
+                    else:
+                        index[key][field] = value
+        self.assertEqual(digest(tree), delta['old_tree'])
+        previous = {row['command'] for row in walk(tree) if row['kind'] == 'command' and row['enabled']}
+        self.assertFalse(previous - live)
+        return tree
+
+    def _restore_legacy_modeling_rows(self, tree, added_commands, live):
         """Pin the original labels, positions, indicators and independent option cells."""
         from axismeld.modeling_registry import SPECS
         from axismeld.commands import COMMANDS
@@ -123,9 +210,11 @@ class MenubarIsolationTests(unittest.TestCase):
                for key in ('sculpt', 'smooth', 'grab', 'pinch', 'flatten', 'scrape', 'bulge', 'freeze', 'fill')},
         }
         index = {node['id']: node for node in walk(tree)}
+        current = {row['id']: row for row in walk(live)}
         for command, (old, reason) in edits.items():
             node = index['m3.' + command]
-            self.assertEqual((node['command'], node['kind'], node['enabled'], node['reason']),
+            active = current['m3.' + command]
+            self.assertEqual((active['command'], active['kind'], active['enabled'], active['reason']),
                              (command, 'command', True, SPECS[command].difference))
             if command in {'selection.grow_along_loop', 'selection.shrink_along_loop'}:
                 key = 'PERIOD' if command == 'selection.grow_along_loop' else 'COMMA'
@@ -307,8 +396,13 @@ class MenubarIsolationTests(unittest.TestCase):
                     'view.align_camera_to_polygon', 'view.along_pos_x', 'view.along_pos_y',
                     'view.along_pos_z', 'view.along_neg_x', 'view.along_neg_y', 'view.along_neg_z',
                     'view.x_ray_joints', 'view.depth_of_field', 'view.hardware_texturing', 'view.use_default_material',
-                    'view.undo_view_change', 'view.redo_view_change'}
+                    'view.undo_view_change', 'view.redo_view_change', 'view.apply_shading', 'view.default_view',
+                    'view.ignore_2d_pan_zoom', 'view.film_gate', 'view.camera_pan_zoom',
+                    'view.camera_pan_zoom_values', 'view.clip_range', 'view.find_orthographic_camera',
+                    'view.find_perspective_camera'}
         self.assertEqual(commands, set(viewport_actions.COMMANDS))
+        # Count the declaration, not the later row and parent checks.
+        source = source[:source.index('};', source.index('std::unordered_set<std::string> commands ='))]
         context = SimpleNamespace(area=SimpleNamespace(type='VIEW_3D'), region=SimpleNamespace(type='HEADER'),
                                   space_data=SimpleNamespace(type='VIEW_3D'))
         defaults = {'view.scene_lights': 'SEVEN', 'view.persportho': 'P',
@@ -432,7 +526,8 @@ class MenubarIsolationTests(unittest.TestCase):
         self.assertEqual(len(additions), 1)
         owner, index, siblings = additions[0]
         self.assertEqual(owner, 'internal.blender.edit_mesh.section.72eac5f99dc5dc6b')
-        self.assertEqual(index, len(siblings) - 2)
+        self.assertEqual([node['id'] for node in siblings[index + 2:]],
+                         ['m3.mesh.connect_components', 'm3.mesh.bridge_faces'])
         self.assertEqual(siblings[index - 1]['id'], 'm3.mesh.edge_split')
         self.assertEqual(siblings[index], {
             'id': 'm3.mesh.duplicate_whole', 'label': 'Duplicate Whole Objects', 'kind': 'command',
@@ -478,9 +573,10 @@ class MenubarIsolationTests(unittest.TestCase):
             build_menubar()
             self.assertEqual(default_catalog(), before)
             self.assertEqual(set(COMMANDS), command_ids)
-            normalized = legacy_nodes(default_catalog())
+            projected = self._restore_december_catalog(default_catalog(), command_ids, added_commands)
+            normalized = legacy_nodes(projected)
             self._restore_legacy_isolate_rows(normalized)
-            self._restore_legacy_modeling_rows(normalized, added_commands)
+            self._restore_legacy_modeling_rows(normalized, added_commands, before)
             serialized = json.dumps(normalized, sort_keys=True, separators=(',', ':')).encode()
             self.assertEqual(hashlib.sha256(serialized).hexdigest(), expected_tree)
             self.assertEqual(hashlib.sha256('\n'.join(sorted(command_ids - added_commands)).encode()).hexdigest(),
@@ -548,7 +644,8 @@ class MenubarIsolationTests(unittest.TestCase):
         snapshot = hotbox_runtime.make_snapshot(generation=1)
         hot = {item['id']: item for item in walk(snapshot['menus'])}
         expected = {'preferences': 'INTERFACE', 'hotkey_editor': 'KEYMAP', 'color_settings': 'THEMES',
-                    'shelf_editor': None, 'plug_in_manager': 'ADDONS'}
+                    'shelf_editor': None, 'plug_in_manager': 'ADDONS',
+                    'marking_menu_editor': None, 'panel_editor': None}
         self.assertEqual(set(window_preferences.COMMANDS), {'preferences.' + name for name in expected})
         for name, section in expected.items():
             key = 'preferences.' + name

@@ -55,7 +55,8 @@ def launch():
                                         timeout=120).returncode
         data = path.read_bytes()
         sys.stdout.buffer.write(data)
-        if status or b'Traceback' in data or ('ROUNDTRIP_PASS ' + step).encode() not in data:
+        if (status or b'Traceback' in data or b'Not freed memory blocks' in data or
+                b'ERROR runtime property' in data or ('ROUNDTRIP_PASS ' + step).encode() not in data):
             raise SystemExit('Failed ' + step)
         if step in {'seed', 'save'}:
             sample = root / ('plain.blend' if step == 'seed' else 'tagged.blend')

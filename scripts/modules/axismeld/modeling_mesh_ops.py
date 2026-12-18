@@ -19,6 +19,7 @@ from . import connect_tool, create_polygon_options, transform_components, wedge_
 from . import mesh_parameters, normal_options, polygon_display, polygon_preferences, smooth_display, smooth_proxy, surface_display
 from . import color_link, face_material_clipboard
 from . import primitive_workflow
+from .modeling_mesh import MESH_TOOL_IDS
 from .pick_walk import AXISMELD_OT_pick_walk_loop
 from .make_hole_copy import AXISMELD_OT_m3_make_hole_copy
 from . import crease_sets, crease_tool, reorder_vertices, subdiv_hole, transfer_vertex_order
@@ -767,12 +768,10 @@ def command_state(context, command):
     if command == 'display.distortion_analysis' and _view(context):
         return 'checkbox', (context.space_data.overlay.show_statvis and
                             context.scene.tool_settings.statvis.type == 'DISTORT')
-    if command.startswith('tool.mesh_') and context.workspace and context.mode == 'EDIT_MESH':
-        from .modeling_mesh import SPECS
-        spec = next((item for item in SPECS if item.id == command), None)
+    if command in MESH_TOOL_IDS and context.workspace and context.mode == 'EDIT_MESH':
         tool = context.workspace.tools.from_space_view3d_mode('EDIT_MESH', create=False)
-        if spec and tool:
-            return 'radio', tool.idname == dict(spec.calls[0].kwargs)['name']
+        if tool:
+            return 'radio', tool.idname == MESH_TOOL_IDS[command]
     return None
 
 

@@ -13,6 +13,7 @@ class Layout:
     def __init__(self, log=None):
         self.log = [] if log is None else log
         self.enabled = True
+        self.context_strings = {}
     def row(self, **kw): return Layout(self.log)
     def column(self, **kw):
         child=Layout(self.log)
@@ -27,12 +28,17 @@ class Layout:
     def separator(self, **kw): self.log.append(('separator', kw))
     def prop_menu_enum(self, owner, name): self.log.append(('enum', owner, name))
     def prop(self, *args, **kw): self.log.append(('prop', args, kw))
+    def context_string_set(self, name, value): self.context_strings[name] = value
     def context_pointer_set(self, name, value): self.log.append(('context_pointer', name, value))
 
 def load_ui():
     bpy = types.ModuleType('bpy')
     bpy.types = types.SimpleNamespace(Menu=type('Menu', (), {}), Operator=type('Operator', (), {}), WindowManager=type('WindowManager', (), {}))
-    props = types.ModuleType('bpy.props')
+    bpy.types.UIList = type('UIList', (), {})
+    bpy.types.PropertyGroup = type('PropertyGroup', (), {})
+    bpy.app = types.SimpleNamespace(handlers=types.SimpleNamespace(persistent=lambda fn: fn, load_pre=[]))
+    props = bpy.props = types.ModuleType('bpy.props')
+    props.CollectionProperty = props.FloatProperty = props.FloatVectorProperty = lambda **kw: kw
     props.IntProperty = props.BoolProperty = props.StringProperty = props.EnumProperty = lambda **kw: kw
     nodes = [{'id':'common.file','kind':'menu','label':'File','children':[
         {'id':'new','kind':'command','label':'New','command':'new'},
@@ -60,6 +66,10 @@ def load_ui():
     package = types.ModuleType('axismeld')
     package.__path__ = [str(ROOT / 'scripts/modules/axismeld')]
     modules = {'blf':blf,'bpy':bpy,'bpy.types':bpy.types,'bpy.props':props,'axismeld':package,'axismeld.commands':commands,'axismeld.menubar_catalog':cat,'axismeld.workspace_menu_catalog':projection,'axismeld.menubar_runtime':runtime,'axismeld.menubar_native':native,'axismeld.translations':translations}
+    # Use a real package path for UI siblings without starting Blender's registration.
+    ui_package = types.ModuleType('bl_ui')
+    ui_package.__path__ = [str(UI.parent)]
+    modules['bl_ui'] = ui_package
     # Keep the Blender API mocked but load the same label/context table as the menus.
     terms = importlib.util.spec_from_file_location(
         'axismeld.translations_maya', ROOT / 'scripts/modules/axismeld/translations_maya.py')
@@ -69,7 +79,7 @@ def load_ui():
         for name in tuple(sys.modules):
             if name == 'axismeld.workflows' or name.startswith('axismeld.workflows.'):
                 del sys.modules[name]
-        spec=importlib.util.spec_from_file_location('tested_menubar_ui', UI)
+        spec=importlib.util.spec_from_file_location('bl_ui.space_axismeld_menubar', UI)
         mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
     return mod
 
@@ -123,7 +133,8 @@ class MenuBarUIContract(unittest.TestCase):
             with patch.object(self.ui, '_NODES', {'test': {'children': [node]}}), \
                  patch.object(self.ui, 'iface', wraps=self.ui.iface) as measured:
                 self.ui.draw_menu(layout, self.context, 'test')
-            measured.assert_called_once_with('Combine', expected)
+            # The width calculation and optional English search alias must agree.
+            self.assertEqual([entry.args for entry in measured.call_args_list], [('Combine', expected)] * 2)
             cell = next(row[2] for row in layout.log if row[0] == 'operator')
             self.assertEqual((cell['text'], cell['text_ctxt']), ('Combine', expected))
     def test_old_saved_chinese_modeling_name_keeps_workspace_menus(self):
@@ -294,6 +305,7 @@ class MenuBarUIContract(unittest.TestCase):
     def test_viewport_menu_choice_is_temporary_and_unregisters(self):
         self.ui.register_props()
         wm = self.ui.bpy.types.WindowManager
+        self.assertEqual(self.ui.bpy.app.handlers.load_pre, [self.ui.clear_ignored_frames])
         prop = wm.axismeld_viewport_menus
         self.assertEqual([item[0] for item in prop['items']],
                          ['MAYA', 'BLENDER', 'MODELING', 'RIGGING', 'ANIMATION', 'FX', 'RENDERING'])
@@ -301,6 +313,7 @@ class MenuBarUIContract(unittest.TestCase):
         self.assertIn('SKIP_SAVE', prop['options'])
         self.ui.unregister_props()
         self.assertFalse(hasattr(wm, 'axismeld_viewport_menus'))
+        self.assertEqual(self.ui.bpy.app.handlers.load_pre, [])
 
     def test_explicit_sets_draw_domain_roots_in_catalog_order(self):
         ui, ctx = self.ui, self.context

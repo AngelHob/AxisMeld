@@ -33,6 +33,14 @@ _hooks = ((IMAGE_HT_header, header.menu_bar), (IMAGE_HT_tool_header, header.view
 _registered = []
 
 
+@bpy.app.handlers.persistent
+def _discard_floating_restore_on_exit(_user_exit):
+    # Normal script reload restores the headers we temporarily changed. During
+    # shutdown, unregister() runs *after* ED_screen_exit. Writing visibility then
+    # calls ED_area_init again and leaks the newly installed event handlers.
+    header._defaults.clear()
+
+
 def _remove_fields():
     del bpy.types.WindowManager.axismeld_uv_fields
 
@@ -79,6 +87,8 @@ def register():
         bpy.types.WindowManager.axismeld_uv_fields = PointerProperty(
             type=settings.AXISMELD_PG_uv_fields, options={'SKIP_SAVE'})
         _registered.append((_remove_fields, ()))
+        bpy.app.handlers.exit_pre.append(_discard_floating_restore_on_exit)
+        _registered.append((bpy.app.handlers.exit_pre.remove, (_discard_floating_restore_on_exit,)))
         bpy.app.handlers.load_pre.append(sets.clear_clipboard)
         _registered.append((bpy.app.handlers.load_pre.remove, (sets.clear_clipboard,)))
         overlay.register()

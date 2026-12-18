@@ -64,12 +64,22 @@ class MenubarCatalogTest(unittest.TestCase):
 
     def test_original_maya_rows_remain_at_their_original_parent_in_order(self):
         from axismeld.menubar_reference import REFERENCE_MENUS
+        from axismeld.maya_menu_catalog import ADAPTED_LABELS
+        from axismeld.modeling_registry import SPECS
+        from axismeld.maya_options import OPTION_COMMANDS
         actual = {item['id']: item for item in self.nodes}
+        # Both Maya pivot rows share Blender's one transform center indicator.
+        merged = 'maya.common.display.transform_display.scale_pivots'
+        self.assertNotIn(merged, actual)
+        retained = actual['maya.common.display.transform_display.rotate_pivots']
+        self.assertEqual(retained['command'], 'display.transform_center')
 
         def compare(reference):
             current = actual[reference['id']]
-            self.assertEqual(current['label'], reference['label'])
-            expected = reference.get('children', ())
+            command = current.get('command') or ''
+            label = SPECS[command].label if command in ADAPTED_LABELS else reference['label']
+            self.assertEqual(current['label'], label, reference['id'])
+            expected = [child for child in reference.get('children', ()) if child['id'] != merged]
             expected_ids = [item['id'] for item in expected]
             self.assertEqual([item['id'] for item in current['children']
                               if item['id'] in expected_ids], expected_ids)
@@ -77,9 +87,9 @@ class MenubarCatalogTest(unittest.TestCase):
                 compare(child)
             if reference.get('options'):
                 self.assertIn('options', current)
-                if current.get('command') in {'edit.duplicate_special', 'transform.move',
-                                              'transform.rotate', 'transform.scale'}:
-                    self.assertEqual(current['options'].get('command'), current['command'] + '.options')
+                if (command + '.options' in OPTION_COMMANDS and
+                        reference['id'].startswith(('maya.common.', 'maya.modeling.'))):
+                    self.assertEqual(current['options'].get('command'), command + '.options', reference['id'])
                 else:
                     self.assertFalse(current['options'].get('command'))
                 self.assertFalse(current['options'].get('native_key'))
@@ -142,7 +152,7 @@ class MenubarCatalogTest(unittest.TestCase):
         # Independent expectations from the actual Maya chapter captions.
         expected = {
             'common.select': {
-                None: ('Object Relationships', 'Hierarchy', 'Grouped', 'Linked Objects', 'Pattern'),
+                None: ('Object Picking', 'Object Relationships', 'Hierarchy', 'Grouped', 'Linked Objects', 'Pattern'),
                 'Polygons': ('Mesh Components', 'Similarity Filters'),
                 'NURBS Curves': ('Curve and Surface Points',)},
             'common.modify': {
@@ -151,7 +161,9 @@ class MenubarCatalogTest(unittest.TestCase):
             'common.display': {'Viewport': ('Viewport Settings', 'Viewport'), 'Object': ('Component Display',)},
             'modeling.mesh': {'Combine': ('Combine Tools',), 'Remesh': ('Remesh',),
                 'Transfer': ('Transfer', 'Element Order'), 'Optimize': ('Cleanup Tools',), 'Blender Modifiers': ('Modifiers',)},
-            'modeling.edit_mesh': {'Components': ('Extrusion Tools', 'Components', 'Merge Tools', 'Topology', 'Interactive Topology'), 'Face': ('Face Boolean',)},
+            'modeling.edit_mesh': {'Components': ('Extrusion Tools', 'Components', 'Merge Tools', 'Topology',
+                                                   'Interactive Topology', 'Creases'),
+                                   'Face': ('Face Boolean',), 'Curve': ('Projected Cutting',)},
             'modeling.mesh_tools': {'Tools': ('Tools', 'Immediate Tools',)},
             'modeling.mesh_display': {'Normals': ('Normals', 'Average Normal Tools', 'Edit Normals', 'Face Strength', 'Shading', 'Normal Modifiers'),
                 'Vertex Colors': ('Vertex Colors',), 'Display Attributes': ('Viewport Analysis', 'Data Marks',)},

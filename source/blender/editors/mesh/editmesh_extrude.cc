@@ -33,6 +33,7 @@
 #include "BKE_global.hh"
 #include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
+#include "BKE_library.hh"
 #include "BKE_object_types.hh"
 #include "BKE_report.hh"
 
@@ -920,7 +921,9 @@ static wmOperatorStatus staged_face_exec(bContext *C, wmOperator *op, Build buil
   }
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(ob);
   if (!bm || bm->totvert > 250000 || bm->totedge > 500000 || bm->totloop > 1000000 ||
-      CustomData_has_layer(&bm->vdata, CD_MVERT_SKIN) ||
+      CustomData_has_layer_named(&bm->vdata, CD_PROP_FLOAT2, "skin_modifier_radius") ||
+      CustomData_has_layer_named(&bm->vdata, CD_PROP_BOOL, "skin_modifier_root") ||
+      CustomData_has_layer_named(&bm->vdata, CD_PROP_BOOL, "skin_modifier_loose") ||
       CustomData_has_layer(&bm->ldata, CD_MDISPS) ||
       CustomData_has_layer(&bm->ldata, CD_GRID_PAINT_MASK))
   {

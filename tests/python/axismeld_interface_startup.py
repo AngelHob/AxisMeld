@@ -46,7 +46,8 @@ def launch():
                                 env=env, cwd=root, startupinfo=startup, capture_output=True, timeout=150)
         log = result.stdout + result.stderr
         (root / (name + '.log')).write_bytes(log)
-        if result.returncode or b'Traceback' in log or ('UI_PASS ' + name).encode() not in log:
+        if (result.returncode or b'Traceback' in log or b'ERROR runtime property' in log or
+                ('UI_PASS ' + name).encode() not in log):
             sys.stdout.buffer.write(log[-2800:])
             raise SystemExit('Failed: ' + name)
         print('PASS', name, flush=True)

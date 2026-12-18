@@ -1,0 +1,1889 @@
+{
+  "versions": ["69586316307", "e60f822b8b4"],
+  "old_tree": "4484f7833c2276f4d5e98b047c89d113b3c9f031ed2ed5eca0ff91176b3ce4f0",
+  "old_commands": "90814aa8b63c4cec48bb92f15c4fbd78a55406be5c18d2acd9cd55722c0e2b6f",
+  "current_roots": [
+    ["common", "d6a4819c0a032e455c1676ecb57f840072542e8906e20df4b98eb552831c71a5"],
+    ["pane", "1c8f34854330f80866da0287fb788b4e49bf03f8cf886204b13edcd2e59c03cf"],
+    ["center", "1dfcc49394bb2dc614494a39e3c83f779c8c2fcd6fb1bbc634c7320702383e9f"],
+    ["modeling", "86fd20ba65ed2f6612a57106b20d48a6a2cf81346ed198a74fbc58a2f284dfef"],
+    ["context.modeling_object_menu", "ae5b7e448c4f8ddfd4ae6986e49b376165bf2b448a1dc29fba4267ea2341a108"],
+    ["context.create_menu", "2f6238362275b9442e9b0170c349370681283d990546b83593a6bfbf49085613"],
+    ["context.component_menu", "2cb642f74975d730a67160392c759ce170061142696b559d3bdae3a04e9879ea"],
+    ["context.modeling_vertex_menu", "98ff8cd8ae1fa54da3385ec67565ef61eff51b4b6bc4b3db1d946b58c9090822"],
+    ["context.modeling_edge_menu", "6ff9ef7224df2a32d4389e9ea5cc1ad72a273722598857a970986c4a721702b0"],
+    ["context.modeling_face_menu", "98751699bf9720a0cb385819544b3cb672883187bf801248c275abd78dab16ba"],
+    ["tools.select_menu", "81bd30164b8a05f8d78bb73ee35246173f516c10e1b9b320ce4bf753f2fe9888"],
+    ["tools.move_menu", "fc11d2f9c46525c96718b5befc4f598260af2d4697cfcd620417c75033099af8"],
+    ["tools.rotate_menu", "b5098b89b7dbee48bd8f809ad40ba3c84bf01935534e94b366c7773fc090729c"],
+    ["tools.scale_menu", "c51769434ff6e43d410a422423ef5d6e20c026ce82250a24669878d4977b17d1"],
+    ["tools.select.select_menu", "78fe71328036a19b84d817e1bbdd0c029e99ce694a7212b8b0e230d3fbed37cc"],
+    ["tools.move.select_menu", "81a1da90b3f8e2b4fa3ddba8b6417cc1df07bb82e6d90e36a5520b9f036af0b3"],
+    ["tools.rotate.select_menu", "b9afe26360182dd1e7792ebb201fadd8e018b6fef1185acdc2842a49d1ea4c28"],
+    ["tools.scale.select_menu", "8bd0eb5092a68321a8697694763e7b21d8e24fdf59e2bc1cacfbc2d49c5f0201"],
+    ["tools.move.snap_menu", "8a308cb55e2d8966f3e6437eab469d0d6ba8236d9096e135479d1b8dd0f47479"],
+    ["context.convert_menu", "362ef22c860c272fc12cae85e1f574618f17dbc0a68ce3fb2c48c3721c4789db"],
+    ["internal", "72bdbbbe1686cd12cfa7e7a43baeb7c5363c8c3b45cc2a7869652b55f40e6620"]
+  ],
+  "new_commands": [
+    "color.link_preview",
+    "color.select_shared_instances",
+    "curve.align",
+    "curve.align.options",
+    "curve.bend",
+    "curve.bend.options",
+    "curve.create_nurbs_circle.options",
+    "curve.create_nurbs_square",
+    "curve.create_nurbs_square.options",
+    "curve.curl",
+    "curve.curl.options",
+    "curve.cut_poly",
+    "curve.cv_hardness",
+    "curve.cv_hardness.options",
+    "curve.duplicate_surface_curves",
+    "curve.duplicate_surface_curves.options",
+    "curve.ep_curve",
+    "curve.extend_on_surface",
+    "curve.extend_on_surface.options",
+    "curve.intersect_poly",
+    "curve.offset_on_surface",
+    "curve.offset_on_surface.options",
+    "curve.project_mesh",
+    "curve.project_mesh.options",
+    "curve.project_tangent",
+    "curve.project_tangent.options",
+    "curve.rebuild",
+    "curve.rebuild.options",
+    "curve.scale_curvature",
+    "curve.scale_curvature.options",
+    "curve.smooth_span.options",
+    "curve.straighten.options",
+    "curve.three_point_arc",
+    "curve.two_point_arc",
+    "deform.add_tweak",
+    "deform.bake_topology_targets",
+    "deform.cluster_curve",
+    "deform.display_input_wire",
+    "deform.edit_members",
+    "deform.export_weights",
+    "deform.hide_input_wire",
+    "deform.import_weights",
+    "deform.point_on_curve",
+    "deform.point_on_curve.options",
+    "deform.rigid_translation_copy",
+    "deform.shape_key_swap",
+    "deform.shape_mask_groups",
+    "deform.shrinkwrap_inner",
+    "deform.shrinkwrap_inner_clear",
+    "deform.soft_mod",
+    "deform.soft_mod.options",
+    "deform.tension_copy",
+    "deform.tension_copy.options",
+    "deform.wire_detach",
+    "deform.wire_falloff",
+    "deform.wire_falloff.options",
+    "deform.wire_holder",
+    "deform.wire_holder.options",
+    "deform.wire_parent",
+    "deform.wire_reference",
+    "deform.wire_reset",
+    "deform.wrap_add_influence",
+    "deform.wrap_remove_influence",
+    "display.attribute_samples",
+    "display.border_edges",
+    "display.custom_nurbs",
+    "display.custom_polygon",
+    "display.custom_polygon.options",
+    "display.edge_width",
+    "display.face_triangles",
+    "display.fast_interaction",
+    "display.hard_edges",
+    "display.hide_construction_planes",
+    "display.hide_deformer_controls",
+    "display.hide_hook_controls",
+    "display.hide_nonlinear_controls",
+    "display.hide_position_markers",
+    "display.hide_subdiv_previews",
+    "display.hide_unselected_surface_cvs",
+    "display.hide_wrap_influences",
+    "display.hole_faces",
+    "display.hud_caps_lock",
+    "display.hud_particle_count",
+    "display.keep_hard_edges",
+    "display.keep_vertices",
+    "display.keep_wire",
+    "display.lattice_points",
+    "display.lattice_shape",
+    "display.limit_polygon_selected",
+    "display.reset_polygon_display",
+    "display.selection_handles",
+    "display.show_construction_planes",
+    "display.show_deformer_controls",
+    "display.show_hook_controls",
+    "display.show_nonlinear_controls",
+    "display.show_position_markers",
+    "display.show_subdiv_previews",
+    "display.show_surface_cvs",
+    "display.show_wrap_influences",
+    "display.soft_hard_edges",
+    "display.subdiv_cage_centers",
+    "display.subdiv_cage_edges",
+    "display.subdiv_cage_points",
+    "display.subdiv_fine",
+    "display.subdiv_hull",
+    "display.subdiv_medium",
+    "display.subdiv_rough",
+    "display.surface_cage_only",
+    "display.surface_cvs",
+    "display.surface_edit_points",
+    "display.surface_hulls",
+    "display.surface_origin",
+    "display.surface_patch_centers",
+    "display.tangents",
+    "display.transform_center",
+    "display.viewport_annotation",
+    "display.viewport_curve",
+    "display.viewport_empty",
+    "display.viewport_hair",
+    "file.import_svg",
+    "measure.arc_length",
+    "measure.parameter",
+    "mesh.bevel_edges.options",
+    "mesh.bevel_region_boundary",
+    "mesh.bevel_region_boundary.options",
+    "mesh.bevel_vertices.options",
+    "mesh.bridge.options",
+    "mesh.bridge_faces",
+    "mesh.bridge_faces.options",
+    "mesh.circularize.options",
+    "mesh.cleanup_selection.options",
+    "mesh.clear_face_material",
+    "mesh.connect_components",
+    "mesh.copy_face_material",
+    "mesh.crease_set_weight",
+    "mesh.create_cone.options",
+    "mesh.create_construction_plane",
+    "mesh.create_construction_plane.options",
+    "mesh.create_crease_set",
+    "mesh.create_cube.options",
+    "mesh.create_cylinder.options",
+    "mesh.create_disc.options",
+    "mesh.create_gear.options",
+    "mesh.create_helix.options",
+    "mesh.create_pipe.options",
+    "mesh.create_plane.options",
+    "mesh.create_platonic",
+    "mesh.create_platonic.options",
+    "mesh.create_polygon.options",
+    "mesh.create_prism.options",
+    "mesh.create_pyramid.options",
+    "mesh.create_soccer_ball",
+    "mesh.create_soccer_ball.options",
+    "mesh.create_sphere.options",
+    "mesh.create_spherical_harmonics",
+    "mesh.create_spherical_harmonics.options",
+    "mesh.create_super_ellipse",
+    "mesh.create_super_ellipse.options",
+    "mesh.create_torus.options",
+    "mesh.create_ultra_shape",
+    "mesh.create_ultra_shape.options",
+    "mesh.edge_flow.options",
+    "mesh.extrude_vertex_faces",
+    "mesh.extrude_vertex_faces.options",
+    "mesh.interactive_crease_edges.options",
+    "mesh.interactive_crease_vertices.options",
+    "mesh.make_hole_copy",
+    "mesh.merge_distance.options",
+    "mesh.mirror_faces",
+    "mesh.mirror_faces.options",
+    "mesh.mirror_smooth_proxy",
+    "mesh.object_unsmooth",
+    "mesh.object_unsmooth.options",
+    "mesh.paste_face_material",
+    "mesh.poke_faces.options",
+    "mesh.preview_base",
+    "mesh.preview_both",
+    "mesh.preview_smooth",
+    "mesh.primitive_exit",
+    "mesh.primitive_interactive",
+    "mesh.quadrangulate.options",
+    "mesh.reduce.options",
+    "mesh.remesh_faces",
+    "mesh.remesh_faces.options",
+    "mesh.remesh_surface.options",
+    "mesh.reorder_vertices",
+    "mesh.retopologize_copy",
+    "mesh.retopologize_copy.options",
+    "mesh.show_smooth_proxy",
+    "mesh.smooth_proxy",
+    "mesh.smooth_subdivide.options",
+    "mesh.split_projected_copy",
+    "mesh.split_projected_copy.options",
+    "mesh.subdiv_hole_copy",
+    "mesh.subdiv_hole_copy.options",
+    "mesh.subdivide.options",
+    "mesh.toggle_smooth_proxy",
+    "mesh.transfer_vertex_order",
+    "mesh.transform_components",
+    "mesh.transform_components.options",
+    "mesh.unmirror_smooth_proxy",
+    "mesh.unsubdivide.options",
+    "mesh.wedge_face",
+    "mesh.wedge_face.options",
+    "modify.pause_modifiers",
+    "modify.resume_modifiers",
+    "normals.average_custom.options",
+    "normals.clear_free",
+    "normals.harden_by_angle.options",
+    "normals.reverse.options",
+    "normals.reverse_propagate",
+    "normals.set_from_faces.options",
+    "normals.store_free",
+    "object.create_annotation",
+    "object.generate_lods",
+    "object.generate_lods.options",
+    "object.group_lods",
+    "object.group_lods.options",
+    "object.modeling_edge_angle",
+    "object.modeling_edge_angle_options",
+    "object.modeling_edge_display",
+    "object.modeling_extrude",
+    "object.modeling_fill_holes",
+    "object.modeling_harden_edges",
+    "object.modeling_quadrangulate",
+    "object.modeling_quadrangulate_options",
+    "object.modeling_sculpt",
+    "object.modeling_sculpt_options",
+    "object.modeling_soften_edges",
+    "object.modeling_triangulate",
+    "object.ungroup_lods",
+    "orientation.move.gimbal",
+    "orientation.move.parent",
+    "orientation.scale.gimbal",
+    "orientation.scale.parent",
+    "select.polygon_filter",
+    "selection.component_boundary",
+    "selection.contiguous_edges.options",
+    "selection.curve_deform_targets",
+    "selection.curve_point",
+    "selection.edit_point",
+    "selection.hook_targets",
+    "selection.isoparm",
+    "selection.loop_delete",
+    "selection.loop_duplicate",
+    "selection.object_partition",
+    "selection.object_partition.options",
+    "selection.pick_all",
+    "selection.pick_animation",
+    "selection.pick_curve_surface",
+    "selection.pick_deform",
+    "selection.pick_fx",
+    "selection.pick_mesh",
+    "selection.pick_rendering",
+    "selection.ring_collapse",
+    "selection.ring_split",
+    "selection.similar.options",
+    "selection.soft",
+    "selection.surface_border",
+    "selection.surface_border.options",
+    "selection.surface_hull",
+    "selection.surface_point",
+    "selection.vertex_face_convert",
+    "selection.vertex_face_pick",
+    "snap.live_target",
+    "snap.together",
+    "surface.align",
+    "surface.align.options",
+    "surface.bevel",
+    "surface.bevel.options",
+    "surface.bevel_plus",
+    "surface.bevel_plus.options",
+    "surface.birail1",
+    "surface.birail1.options",
+    "surface.birail2",
+    "surface.birail2.options",
+    "surface.birail3",
+    "surface.birail3.options",
+    "surface.boolean_difference",
+    "surface.boolean_difference.options",
+    "surface.boolean_intersection",
+    "surface.boolean_intersection.options",
+    "surface.boolean_union",
+    "surface.boolean_union.options",
+    "surface.boundary_linear",
+    "surface.break_tangent",
+    "surface.circular_fillet",
+    "surface.circular_fillet.options",
+    "surface.create_cone",
+    "surface.create_cone.options",
+    "surface.create_cube",
+    "surface.create_cube.options",
+    "surface.create_cylinder.options",
+    "surface.create_sphere.options",
+    "surface.create_surface.options",
+    "surface.create_torus.options",
+    "surface.edit_handles",
+    "surface.edit_handles.options",
+    "surface.evaluate_stitch",
+    "surface.extend",
+    "surface.extend.options",
+    "surface.fillet_blend",
+    "surface.fillet_blend.options",
+    "surface.freeform_fillet",
+    "surface.freeform_fillet.options",
+    "surface.from_subdiv",
+    "surface.from_subdiv.options",
+    "surface.global_stitch",
+    "surface.global_stitch.options",
+    "surface.intersect_polyline",
+    "surface.intersect_polyline.options",
+    "surface.offset_mesh",
+    "surface.offset_mesh.options",
+    "surface.primitive_exit",
+    "surface.primitive_interactive",
+    "surface.project_curve",
+    "surface.project_curve.options",
+    "surface.rebuild",
+    "surface.rebuild.options",
+    "surface.round_seam",
+    "surface.round_seam.options",
+    "surface.smooth_tangent",
+    "surface.square",
+    "surface.square.options",
+    "surface.stitch_corners",
+    "surface.stitch_corners.options",
+    "surface.stitch_edges",
+    "surface.stitch_edges.options",
+    "surface.subdiv_copy",
+    "surface.subdiv_copy.options",
+    "surface.trim",
+    "surface.trim.options",
+    "surface.untrim",
+    "surface.untrim.options",
+    "tool.empty_poly_build",
+    "tool.empty_poly_build.options",
+    "tool.mesh_connect",
+    "tool.mesh_connect.options",
+    "tool.mesh_crease",
+    "tool.mesh_crease.options",
+    "tool.mesh_edge_slide.options",
+    "tool.mesh_knife.options",
+    "tool.mesh_loopcut.options",
+    "tool.mesh_offset_loop.options",
+    "tool.mesh_poly_build.options",
+    "tool.mesh_target_weld.options",
+    "transform.apply_all.options",
+    "transform.bake_pivot",
+    "transform.default_manipulator_move",
+    "transform.default_manipulator_none",
+    "transform.default_manipulator_rotate",
+    "transform.default_manipulator_scale",
+    "transform.default_manipulator_transform",
+    "transform.edit_pivot",
+    "transform.match_pivots",
+    "transform.reorder_rotation",
+    "transform.reset_all.options",
+    "transform.reset_d_pivot",
+    "transform.show_manipulator",
+    "view.apply_shading",
+    "view.camera_pan_zoom",
+    "view.camera_pan_zoom_values",
+    "view.clip_range",
+    "view.default_view",
+    "view.film_gate",
+    "view.find_orthographic_camera",
+    "view.find_perspective_camera",
+    "view.ignore_2d_pan_zoom"
+  ],
+  "new_rows": [
+    "axismeld.common.display.subdivision_preview",
+    "center.controls.restore_sets",
+    "context.component_menu.assign_favorite_material.manage",
+    "internal.blender.edit_mesh.section.73ac7cab4825ed0e",
+    "internal.blender.select.section.300046129b446a39",
+    "internal.blender.select.section.7ec18981a0e52991",
+    "m3.color.link_preview",
+    "m3.color.select_shared_instances",
+    "m3.curve.align",
+    "m3.curve.align.options",
+    "m3.curve.bend",
+    "m3.curve.bend.options",
+    "m3.curve.create_nurbs_square",
+    "m3.curve.create_nurbs_square.options",
+    "m3.curve.curl",
+    "m3.curve.curl.options",
+    "m3.curve.cut_poly",
+    "m3.curve.cut_poly.options",
+    "m3.curve.cv_hardness",
+    "m3.curve.cv_hardness.options",
+    "m3.curve.duplicate_surface_curves",
+    "m3.curve.duplicate_surface_curves.options",
+    "m3.curve.ep_curve",
+    "m3.curve.ep_curve.options",
+    "m3.curve.extend_on_surface",
+    "m3.curve.extend_on_surface.options",
+    "m3.curve.intersect_poly",
+    "m3.curve.intersect_poly.options",
+    "m3.curve.offset_on_surface",
+    "m3.curve.offset_on_surface.options",
+    "m3.curve.project_mesh",
+    "m3.curve.project_mesh.options",
+    "m3.curve.project_tangent",
+    "m3.curve.project_tangent.options",
+    "m3.curve.rebuild",
+    "m3.curve.rebuild.options",
+    "m3.curve.scale_curvature",
+    "m3.curve.scale_curvature.options",
+    "m3.curve.three_point_arc",
+    "m3.curve.three_point_arc.options",
+    "m3.curve.two_point_arc",
+    "m3.curve.two_point_arc.options",
+    "m3.deform.add_tweak",
+    "m3.deform.bake_topology_targets",
+    "m3.deform.cluster_curve",
+    "m3.deform.display_input_wire",
+    "m3.deform.edit_members",
+    "m3.deform.export_weights",
+    "m3.deform.hide_input_wire",
+    "m3.deform.import_weights",
+    "m3.deform.point_on_curve",
+    "m3.deform.point_on_curve.options",
+    "m3.deform.rigid_translation_copy",
+    "m3.deform.rigid_translation_copy.options",
+    "m3.deform.shape_key_swap",
+    "m3.deform.shape_key_swap.options",
+    "m3.deform.shape_mask_groups",
+    "m3.deform.shrinkwrap_inner",
+    "m3.deform.shrinkwrap_inner_clear",
+    "m3.deform.soft_mod",
+    "m3.deform.soft_mod.options",
+    "m3.deform.tension_copy",
+    "m3.deform.tension_copy.options",
+    "m3.deform.wire_detach",
+    "m3.deform.wire_detach.options",
+    "m3.deform.wire_falloff",
+    "m3.deform.wire_falloff.options",
+    "m3.deform.wire_holder",
+    "m3.deform.wire_holder.options",
+    "m3.deform.wire_parent",
+    "m3.deform.wire_parent.options",
+    "m3.deform.wire_reference",
+    "m3.deform.wire_reset",
+    "m3.deform.wire_reset.options",
+    "m3.deform.wrap_add_influence",
+    "m3.deform.wrap_remove_influence",
+    "m3.display.attribute_samples",
+    "m3.display.attribute_samples.options",
+    "m3.display.border_edges",
+    "m3.display.custom_nurbs",
+    "m3.display.custom_nurbs.options",
+    "m3.display.custom_polygon",
+    "m3.display.custom_polygon.options",
+    "m3.display.edge_width",
+    "m3.display.face_triangles",
+    "m3.display.fast_interaction",
+    "m3.display.hard_edges",
+    "m3.display.hide_construction_planes",
+    "m3.display.hide_deformer_controls",
+    "m3.display.hide_hook_controls",
+    "m3.display.hide_nonlinear_controls",
+    "m3.display.hide_position_markers",
+    "m3.display.hide_subdiv_previews",
+    "m3.display.hide_unselected_surface_cvs",
+    "m3.display.hide_wrap_influences",
+    "m3.display.hole_faces",
+    "m3.display.keep_hard_edges",
+    "m3.display.keep_vertices",
+    "m3.display.keep_wire",
+    "m3.display.lattice_points",
+    "m3.display.lattice_shape",
+    "m3.display.limit_polygon_selected",
+    "m3.display.reset_polygon_display",
+    "m3.display.selection_handles",
+    "m3.display.show_construction_planes",
+    "m3.display.show_deformer_controls",
+    "m3.display.show_hook_controls",
+    "m3.display.show_nonlinear_controls",
+    "m3.display.show_position_markers",
+    "m3.display.show_subdiv_previews",
+    "m3.display.show_surface_cvs",
+    "m3.display.show_wrap_influences",
+    "m3.display.soft_hard_edges",
+    "m3.display.subdiv_cage_centers",
+    "m3.display.subdiv_cage_edges",
+    "m3.display.subdiv_cage_points",
+    "m3.display.subdiv_fine",
+    "m3.display.subdiv_hull",
+    "m3.display.subdiv_medium",
+    "m3.display.subdiv_rough",
+    "m3.display.surface_cage_only",
+    "m3.display.surface_cvs",
+    "m3.display.surface_edit_points",
+    "m3.display.surface_hulls",
+    "m3.display.surface_origin",
+    "m3.display.surface_patch_centers",
+    "m3.display.tangents",
+    "m3.display.transform_center",
+    "m3.display.viewport_annotation",
+    "m3.display.viewport_curve",
+    "m3.display.viewport_empty",
+    "m3.display.viewport_hair",
+    "m3.measure.arc_length",
+    "m3.measure.parameter",
+    "m3.mesh.bevel_region_boundary",
+    "m3.mesh.bevel_region_boundary.options",
+    "m3.mesh.bridge_faces",
+    "m3.mesh.bridge_faces.options",
+    "m3.mesh.clear_face_material",
+    "m3.mesh.clear_face_material.options",
+    "m3.mesh.connect_components",
+    "m3.mesh.copy_face_material",
+    "m3.mesh.copy_face_material.options",
+    "m3.mesh.crease_set_weight",
+    "m3.mesh.create_construction_plane",
+    "m3.mesh.create_construction_plane.options",
+    "m3.mesh.create_crease_set",
+    "m3.mesh.create_platonic",
+    "m3.mesh.create_platonic.options",
+    "m3.mesh.create_soccer_ball",
+    "m3.mesh.create_soccer_ball.options",
+    "m3.mesh.create_spherical_harmonics",
+    "m3.mesh.create_spherical_harmonics.options",
+    "m3.mesh.create_super_ellipse",
+    "m3.mesh.create_super_ellipse.options",
+    "m3.mesh.create_ultra_shape",
+    "m3.mesh.create_ultra_shape.options",
+    "m3.mesh.extrude_vertex_faces",
+    "m3.mesh.extrude_vertex_faces.options",
+    "m3.mesh.interactive_crease_vertices.options",
+    "m3.mesh.make_hole_copy",
+    "m3.mesh.make_hole_copy.options",
+    "m3.mesh.mirror_faces",
+    "m3.mesh.mirror_faces.options",
+    "m3.mesh.mirror_smooth_proxy",
+    "m3.mesh.object_unsmooth",
+    "m3.mesh.object_unsmooth.options",
+    "m3.mesh.paste_face_material",
+    "m3.mesh.paste_face_material.options",
+    "m3.mesh.preview_base",
+    "m3.mesh.preview_both",
+    "m3.mesh.preview_smooth",
+    "m3.mesh.primitive_exit",
+    "m3.mesh.primitive_interactive",
+    "m3.mesh.reduce.options",
+    "m3.mesh.remesh_faces",
+    "m3.mesh.remesh_faces.options",
+    "m3.mesh.reorder_vertices",
+    "m3.mesh.retopologize_copy",
+    "m3.mesh.retopologize_copy.options",
+    "m3.mesh.show_smooth_proxy",
+    "m3.mesh.smooth_proxy",
+    "m3.mesh.smooth_proxy.options",
+    "m3.mesh.smooth_subdivide.options",
+    "m3.mesh.split_projected_copy",
+    "m3.mesh.split_projected_copy.options",
+    "m3.mesh.subdiv_hole_copy",
+    "m3.mesh.subdiv_hole_copy.options",
+    "m3.mesh.toggle_smooth_proxy",
+    "m3.mesh.transfer_vertex_order",
+    "m3.mesh.transform_components",
+    "m3.mesh.transform_components.options",
+    "m3.mesh.unmirror_smooth_proxy",
+    "m3.mesh.unmirror_smooth_proxy.options",
+    "m3.mesh.wedge_face",
+    "m3.mesh.wedge_face.options",
+    "m3.modify.pause_modifiers",
+    "m3.modify.resume_modifiers",
+    "m3.normals.clear_free",
+    "m3.normals.reverse_propagate",
+    "m3.normals.store_free",
+    "m3.object.create_annotation",
+    "m3.object.generate_lods",
+    "m3.object.generate_lods.options",
+    "m3.object.group_lods",
+    "m3.object.group_lods.options",
+    "m3.object.ungroup_lods",
+    "m3.select.polygon_filter",
+    "m3.selection.component_boundary",
+    "m3.selection.curve_deform_targets",
+    "m3.selection.curve_point",
+    "m3.selection.edit_point",
+    "m3.selection.hook_targets",
+    "m3.selection.isoparm",
+    "m3.selection.loop_delete",
+    "m3.selection.loop_duplicate",
+    "m3.selection.object_partition",
+    "m3.selection.object_partition.options",
+    "m3.selection.pick_all",
+    "m3.selection.pick_animation",
+    "m3.selection.pick_curve_surface",
+    "m3.selection.pick_deform",
+    "m3.selection.pick_fx",
+    "m3.selection.pick_mesh",
+    "m3.selection.pick_rendering",
+    "m3.selection.ring_collapse",
+    "m3.selection.ring_split",
+    "m3.selection.surface_border",
+    "m3.selection.surface_border.options",
+    "m3.selection.surface_hull",
+    "m3.selection.surface_point",
+    "m3.selection.vertex_face_convert",
+    "m3.selection.vertex_face_pick",
+    "m3.snap.live_target",
+    "m3.snap.together",
+    "m3.snap.together.options",
+    "m3.surface.align",
+    "m3.surface.align.options",
+    "m3.surface.bevel",
+    "m3.surface.bevel.options",
+    "m3.surface.bevel_plus",
+    "m3.surface.bevel_plus.options",
+    "m3.surface.birail1",
+    "m3.surface.birail1.options",
+    "m3.surface.birail2",
+    "m3.surface.birail2.options",
+    "m3.surface.birail3",
+    "m3.surface.birail3.options",
+    "m3.surface.boolean_difference",
+    "m3.surface.boolean_difference.options",
+    "m3.surface.boolean_intersection",
+    "m3.surface.boolean_intersection.options",
+    "m3.surface.boolean_union",
+    "m3.surface.boolean_union.options",
+    "m3.surface.boundary_linear",
+    "m3.surface.boundary_linear.options",
+    "m3.surface.break_tangent",
+    "m3.surface.circular_fillet",
+    "m3.surface.circular_fillet.options",
+    "m3.surface.create_cone",
+    "m3.surface.create_cone.options",
+    "m3.surface.create_cube",
+    "m3.surface.create_cube.options",
+    "m3.surface.edit_handles",
+    "m3.surface.edit_handles.options",
+    "m3.surface.evaluate_stitch",
+    "m3.surface.extend",
+    "m3.surface.extend.options",
+    "m3.surface.fillet_blend",
+    "m3.surface.fillet_blend.options",
+    "m3.surface.freeform_fillet",
+    "m3.surface.freeform_fillet.options",
+    "m3.surface.from_subdiv",
+    "m3.surface.from_subdiv.options",
+    "m3.surface.global_stitch",
+    "m3.surface.global_stitch.options",
+    "m3.surface.intersect_polyline",
+    "m3.surface.intersect_polyline.options",
+    "m3.surface.offset_mesh",
+    "m3.surface.offset_mesh.options",
+    "m3.surface.primitive_exit",
+    "m3.surface.primitive_interactive",
+    "m3.surface.project_curve",
+    "m3.surface.project_curve.options",
+    "m3.surface.rebuild",
+    "m3.surface.rebuild.options",
+    "m3.surface.round_seam",
+    "m3.surface.round_seam.options",
+    "m3.surface.smooth_tangent",
+    "m3.surface.square",
+    "m3.surface.square.options",
+    "m3.surface.stitch_corners",
+    "m3.surface.stitch_corners.options",
+    "m3.surface.stitch_edges",
+    "m3.surface.stitch_edges.options",
+    "m3.surface.subdiv_copy",
+    "m3.surface.subdiv_copy.options",
+    "m3.surface.trim",
+    "m3.surface.trim.options",
+    "m3.surface.untrim",
+    "m3.surface.untrim.options",
+    "m3.tool.mesh_connect",
+    "m3.tool.mesh_connect.options",
+    "m3.tool.mesh_crease",
+    "m3.tool.mesh_crease.options",
+    "m3.transform.bake_pivot",
+    "m3.transform.bake_pivot.options",
+    "m3.transform.default_manipulator_move",
+    "m3.transform.default_manipulator_none",
+    "m3.transform.default_manipulator_rotate",
+    "m3.transform.default_manipulator_scale",
+    "m3.transform.default_manipulator_transform",
+    "m3.transform.match_pivots",
+    "m3.transform.match_pivots.options",
+    "m3.transform.reorder_rotation",
+    "m3.transform.reset_d_pivot",
+    "m3.transform.show_manipulator",
+    "tools.move.snap_menu.enabled",
+    "tools.move.snap_menu.translate",
+    "tools.rotate_menu.center.active",
+    "tools.scale_menu.center.active",
+    "tools.scale_menu.center.selection"
+  ],
+  "moves": [
+    ["maya.common.create.polygon_primitives", 8, "m3.mesh.create_icosphere"],
+    ["maya.common.display.hide", 2, "m3.display.hide_other_components"],
+    ["modeling.mesh", 9, "m3.mesh.quad_remesh"],
+    ["modeling.mesh", 11, "m3.mesh.unsubdivide"],
+    ["maya.modeling.mesh.smooth_proxy", 2, "m3.mesh.interactive_crease_edges"],
+    ["modeling.edit_mesh", 31, "m3.mesh.spin"],
+    ["modeling.edit_mesh", 34, "m3.mesh.project_cut"],
+    ["modeling.mesh_tools", 3, "m3.mesh.connect_edges"],
+    ["tools.select.select.soft", 4, "tools.select.select.soft.global"],
+    ["tools.select.select.soft", 5, "tools.select.select.soft.color"],
+    ["tools.move.select.soft", 4, "tools.move.select.soft.global"],
+    ["tools.move.select.soft", 5, "tools.move.select.soft.color"],
+    ["tools.rotate.select.soft", 4, "tools.rotate.select.soft.global"],
+    ["tools.rotate.select.soft", 5, "tools.rotate.select.soft.color"],
+    ["tools.scale.select.soft", 4, "tools.scale.select.soft.global"],
+    ["tools.scale.select.soft", 5, "tools.scale.select.soft.color"],
+    ["internal.blender.mesh", 0, "internal.blender.mesh.section.8664f25e60086566"],
+    ["internal.blender.mesh", 1, "internal.blender.mesh.section.020fa34126a06ca0"]
+  ],
+  "reasons": [
+    "Maya command adapter not implemented",
+    "Maya parameter adapter not implemented; main action is not invoked",
+    "Selection-constraint dialog not implemented; non-manifold selection is only one filter",
+    "Rotation-order dialog adaptation not implemented",
+    "Extracting curves from surface boundaries and isoparms is not implemented",
+    "Interactive deformer membership tool not implemented; assigning vertex weights is a different action",
+    "Target-bound parameter editor not implemented"
+  ],
+  "disabled": [
+    ["maya.common.edit.lod_level_of_detail.create_lod_group", "maya.common.edit.lod_level_of_detail", 0, "Create LOD Group", 0, {}],
+    ["maya.common.edit.lod_level_of_detail.create_lod_group.options", "maya.common.edit.lod_level_of_detail.create_lod_group", 0, "Options", 1, {}],
+    ["maya.common.edit.lod_level_of_detail.generate_lod_meshes", "maya.common.edit.lod_level_of_detail", 1, "Generate LOD Meshes", 0, {}],
+    ["maya.common.edit.lod_level_of_detail.generate_lod_meshes.options", "maya.common.edit.lod_level_of_detail.generate_lod_meshes", 0, "Options", 1, {}],
+    ["maya.common.edit.lod_level_of_detail.ungroup_lod_group", "maya.common.edit.lod_level_of_detail", 2, "Ungroup LOD Group", 0, {}],
+    ["maya.common.create.nurbs_primitives.cube", "maya.common.create.nurbs_primitives", 1, "Cube", 0, {}],
+    ["maya.common.create.nurbs_primitives.cube.options", "maya.common.create.nurbs_primitives.cube", 0, "Options", 1, {}],
+    ["maya.common.create.nurbs_primitives.cone", "maya.common.create.nurbs_primitives", 3, "Cone", 0, {}],
+    ["maya.common.create.nurbs_primitives.cone.options", "maya.common.create.nurbs_primitives.cone", 0, "Options", 1, {}],
+    ["maya.common.create.nurbs_primitives.square", "maya.common.create.nurbs_primitives", 7, "Square", 0, {}],
+    ["maya.common.create.nurbs_primitives.square.options", "maya.common.create.nurbs_primitives.square", 0, "Options", 1, {}],
+    ["maya.common.create.nurbs_primitives.interactive_creation", "maya.common.create.nurbs_primitives", 9, "Interactive Creation", 0, {"indicator": "checkbox", "checked": false}],
+    ["maya.common.create.nurbs_primitives.exit_on_completion", "maya.common.create.nurbs_primitives", 10, "Exit On Completion", 0, {"indicator": "checkbox", "checked": false}],
+    ["m3.mesh.create_icosphere.options", "m3.mesh.create_icosphere", 0, "Options", 1, {}],
+    ["maya.common.create.polygon_primitives.soccer_ball", "maya.common.create.polygon_primitives", 14, "Soccer Ball", 0, {}],
+    ["maya.common.create.polygon_primitives.soccer_ball.options", "maya.common.create.polygon_primitives.soccer_ball", 0, "Options", 1, {}],
+    ["maya.common.create.polygon_primitives.super_ellipse", "maya.common.create.polygon_primitives", 16, "Super Ellipse", 0, {}],
+    ["maya.common.create.polygon_primitives.super_ellipse.options", "maya.common.create.polygon_primitives.super_ellipse", 0, "Options", 1, {}],
+    ["maya.common.create.polygon_primitives.spherical_harmonics", "maya.common.create.polygon_primitives", 17, "Spherical Harmonics", 0, {}],
+    ["maya.common.create.polygon_primitives.spherical_harmonics.options", "maya.common.create.polygon_primitives.spherical_harmonics", 0, "Options", 1, {}],
+    ["maya.common.create.polygon_primitives.ultra_shape", "maya.common.create.polygon_primitives", 18, "Ultra Shape", 0, {}],
+    ["maya.common.create.polygon_primitives.ultra_shape.options", "maya.common.create.polygon_primitives.ultra_shape", 0, "Options", 1, {}],
+    ["maya.common.create.polygon_primitives.interactive_creation", "maya.common.create.polygon_primitives", 20, "Interactive Creation", 0, {"indicator": "checkbox", "checked": false}],
+    ["maya.common.create.polygon_primitives.exit_on_completion", "maya.common.create.polygon_primitives", 21, "Exit On Completion", 0, {"indicator": "checkbox", "checked": false}],
+    ["maya.common.create.curve_tools.ep_curve_tool", "maya.common.create.curve_tools", 1, "EP Curve Tool", 0, {}],
+    ["maya.common.create.curve_tools.ep_curve_tool.options", "maya.common.create.curve_tools.ep_curve_tool", 0, "Options", 1, {}],
+    ["maya.common.create.curve_tools.three_point_circular_arc", "maya.common.create.curve_tools", 4, "Three Point Circular Arc", 0, {}],
+    ["maya.common.create.curve_tools.three_point_circular_arc.options", "maya.common.create.curve_tools.three_point_circular_arc", 0, "Options", 1, {}],
+    ["maya.common.create.curve_tools.two_point_circular_arc", "maya.common.create.curve_tools", 5, "Two Point Circular Arc", 0, {}],
+    ["maya.common.create.curve_tools.two_point_circular_arc.options", "maya.common.create.curve_tools.two_point_circular_arc", 0, "Options", 1, {}],
+    ["maya.common.create.construction_plane", "common.create", 12, "Construction Plane", 0, {}],
+    ["maya.common.create.construction_plane.options", "maya.common.create.construction_plane", 0, "Options", 1, {}],
+    ["maya.common.create.annotation", "common.create", 15, "Annotation...", 0, {}],
+    ["maya.common.create.measure_tools.parameter_tool", "maya.common.create.measure_tools", 1, "Parameter Tool", 0, {}],
+    ["maya.common.create.measure_tools.arc_length_tool", "maya.common.create.measure_tools", 2, "Arc Length Tool", 0, {}],
+    ["maya.common.create.sets.partition", "maya.common.create.sets", 1, "Partition", 0, {}],
+    ["maya.common.create.sets.partition.options", "maya.common.create.sets.partition", 0, "Options", 1, {}],
+    ["maya.common.select.all_by_type.clusters", "maya.common.select.all_by_type", 3, "Clusters", 0, {}],
+    ["maya.common.select.all_by_type.wires", "maya.common.select.all_by_type", 6, "Wires", 0, {}],
+    ["maya.common.select.components.vertex_face", "maya.common.select.components", 5, "Vertex Face", 0, {}],
+    ["maya.common.select.convert_selection.to_vertex_faces", "maya.common.select.convert_selection", 1, "To Vertex Faces", 0, {}],
+    ["maya.common.select.use_constraints", "common.select", 22, "Use Constraints...", 2, {}],
+    ["maya.common.select.components_6331bf671c_2.curve_point", "maya.common.select.components_6331bf671c_2", 1, "Curve Point", 0, {}],
+    ["maya.common.select.components_6331bf671c_2.edit_point", "maya.common.select.components_6331bf671c_2", 2, "Edit Point", 0, {}],
+    ["maya.common.select.components_6331bf671c_2.hull", "maya.common.select.components_6331bf671c_2", 3, "Hull", 0, {}],
+    ["maya.common.select.cluster_curve", "common.select", 30, "Cluster Curve", 0, {}],
+    ["maya.common.select.components_6331bf671c_3.isoparm", "maya.common.select.components_6331bf671c_3", 2, "Isoparm", 0, {}],
+    ["maya.common.select.components_6331bf671c_3.surface_point", "maya.common.select.components_6331bf671c_3", 3, "Surface Point", 0, {}],
+    ["maya.common.select.surface_border", "common.select", 35, "Surface Border", 0, {}],
+    ["maya.common.select.surface_border.options", "maya.common.select.surface_border", 0, "Options", 1, {}],
+    ["maya.common.modify.transformation_tools.show_manipulator_tool", "maya.common.modify.transformation_tools", 8, "Show Manipulator Tool", 0, {}],
+    ["maya.common.modify.transformation_tools.default_object_manipulator.none", "maya.common.modify.transformation_tools.default_object_manipulator", 0, "None", 0, {}],
+    ["maya.common.modify.transformation_tools.default_object_manipulator.move", "maya.common.modify.transformation_tools.default_object_manipulator", 2, "Move", 0, {}],
+    ["maya.common.modify.transformation_tools.default_object_manipulator.rotate", "maya.common.modify.transformation_tools.default_object_manipulator", 3, "Rotate", 0, {}],
+    ["maya.common.modify.transformation_tools.default_object_manipulator.scale", "maya.common.modify.transformation_tools.default_object_manipulator", 4, "Scale", 0, {}],
+    ["maya.common.modify.transformation_tools.default_object_manipulator.transform", "maya.common.modify.transformation_tools.default_object_manipulator", 5, "Transform", 0, {}],
+    ["maya.common.modify.transformation_tools.soft_modification_tool", "maya.common.modify.transformation_tools", 12, "Soft Modification Tool", 0, {}],
+    ["maya.common.modify.transformation_tools.soft_modification_tool.options", "maya.common.modify.transformation_tools.soft_modification_tool", 0, "Options", 1, {}],
+    ["maya.common.modify.match_transformations.match_pivots", "maya.common.modify.match_transformations", 6, "Match Pivots", 0, {}],
+    ["maya.common.modify.match_transformations.match_pivots.options", "maya.common.modify.match_transformations.match_pivots", 0, "Options", 1, {}],
+    ["maya.common.modify.zero_pivot", "common.modify", 7, "Zero Pivot", 0, {}],
+    ["maya.common.modify.bake_pivot", "common.modify", 8, "Bake Pivot", 0, {}],
+    ["maya.common.modify.bake_pivot.options", "maya.common.modify.bake_pivot", 0, "Options", 1, {}],
+    ["maya.common.modify.snap_together_tool", "common.modify", 12, "Snap Together Tool", 0, {}],
+    ["maya.common.modify.snap_together_tool.options", "maya.common.modify.snap_together_tool", 0, "Options", 1, {}],
+    ["maya.common.modify.reorder_rotation", "common.modify", 14, "Reorder Rotation...", 3, {}],
+    ["maya.common.modify.evaluate_nodes.evaluate_all", "maya.common.modify.evaluate_nodes", 0, "Evaluate All", 0, {}],
+    ["maya.common.modify.evaluate_nodes.ignore_all", "maya.common.modify.evaluate_nodes", 1, "Ignore All", 0, {}],
+    ["maya.common.modify.evaluate_nodes.global_stitch", "maya.common.modify.evaluate_nodes", 7, "Global Stitch", 0, {"indicator": "checkbox", "checked": false}],
+    ["maya.common.modify.make_live", "common.modify", 25, "Make Live", 0, {}],
+    ["maya.common.modify.convert.nurbs_to_subdiv", "maya.common.modify.convert", 1, "NURBS to Subdiv", 0, {}],
+    ["maya.common.modify.convert.nurbs_to_subdiv.options", "maya.common.modify.convert.nurbs_to_subdiv", 0, "Options", 1, {}],
+    ["maya.common.modify.convert.subdiv_to_nurbs", "maya.common.modify.convert", 7, "Subdiv to NURBS", 0, {}],
+    ["maya.common.modify.convert.subdiv_to_nurbs.options", "maya.common.modify.convert.subdiv_to_nurbs", 0, "Options", 1, {}],
+    ["maya.common.display.hide.hide_deformers.all", "maya.common.display.hide.hide_deformers", 0, "All", 0, {}],
+    ["maya.common.display.hide.hide_deformers.clusters", "maya.common.display.hide.hide_deformers", 4, "Clusters", 0, {}],
+    ["maya.common.display.hide.hide_deformers.nonlinears", "maya.common.display.hide.hide_deformers", 5, "Nonlinears", 0, {}],
+    ["maya.common.display.hide.hide_deformers.wrap_influences", "maya.common.display.hide.hide_deformers", 6, "Wrap Influences", 0, {}],
+    ["maya.common.display.hide.construction_planes", "maya.common.display.hide", 12, "Construction Planes", 0, {}],
+    ["maya.common.display.hide.animation_markers", "maya.common.display.hide", 21, "Animation Markers", 0, {}],
+    ["maya.common.display.show.all_surface_cvs", "maya.common.display.show", 2, "All Surface CVs", 0, {}],
+    ["maya.common.display.show.show_deformers.all", "maya.common.display.show.show_deformers", 0, "All", 0, {}],
+    ["maya.common.display.show.show_deformers.clusters", "maya.common.display.show.show_deformers", 4, "Clusters", 0, {}],
+    ["maya.common.display.show.show_deformers.nonlinears", "maya.common.display.show.show_deformers", 5, "Nonlinears", 0, {}],
+    ["maya.common.display.show.show_deformers.wrap_influences", "maya.common.display.show.show_deformers", 6, "Wrap Influences", 0, {}],
+    ["maya.common.display.show.construction_planes", "maya.common.display.show", 13, "Construction Planes", 0, {}],
+    ["maya.common.display.show.animation_markers", "maya.common.display.show", 22, "Animation Markers", 0, {}],
+    ["maya.common.display.object_display.no_geometry", "maya.common.display.object_display", 7, "No Geometry", 0, {}],
+    ["maya.common.display.object_display.fast_interaction", "maya.common.display.object_display", 12, "Fast Interaction", 0, {"indicator": "checkbox", "checked": false}],
+    ["maya.common.display.transform_display.rotate_pivots", "maya.common.display.transform_display", 1, "Rotate Pivots", 0, {}],
+    ["maya.common.display.transform_display.scale_pivots", "maya.common.display.transform_display", 2, "Scale Pivots", 0, {}],
+    ["maya.common.display.transform_display.selection_handles", "maya.common.display.transform_display", 3, "Selection Handles", 0, {}],
+    ["maya.common.display.polygons.culling_options.keep_wire", "maya.common.display.polygons.culling_options", 0, "Keep Wire", 0, {"indicator": "checkbox", "checked": false}],
+    ["maya.common.display.polygons.culling_options.keep_hard_edges", "maya.common.display.polygons.culling_options", 1, "Keep Hard Edges", 0, {"indicator": "checkbox", "checked": false}],
+    ["maya.common.display.polygons.culling_options.keep_vertices", "maya.common.display.polygons.culling_options", 2, "Keep Vertices", 0, {"indicator": "checkbox", "checked": false}],
+    ["maya.common.display.polygons.tangents", "maya.common.display.polygons", 13, "Tangents", 0, {}],
+    ["maya.common.display.polygons.soft_hard_edges", "maya.common.display.polygons", 17, "Soft/Hard Edges", 0, {}],
+    ["maya.common.display.polygons.hard_edges", "maya.common.display.polygons", 19, "Hard Edges", 0, {}],
+    ["maya.common.display.polygons.border_edges", "maya.common.display.polygons", 21, "Border Edges", 0, {}],
+    ["maya.common.display.polygons.edge_width", "maya.common.display.polygons", 24, "Edge Width...", 0, {}],
+    ["maya.common.display.polygons.face_triangles", "maya.common.display.polygons", 27, "Face Triangles", 0, {}],
+    ["maya.common.display.polygons.invisible_faces", "maya.common.display.polygons", 29, "Invisible Faces", 0, {}],
+    ["maya.common.display.polygons.metadata.visualize_metadata", "maya.common.display.polygons.metadata", 0, "Visualize Metadata", 0, {"indicator": "checkbox", "checked": false}],
+    ["maya.common.display.polygons.metadata.visualize_metadata.options", "maya.common.display.polygons.metadata.visualize_metadata", 0, "Options", 1, {}],
+    ["maya.common.display.polygons.reset_display", "maya.common.display.polygons", 33, "Reset Display", 0, {}],
+    ["maya.common.display.polygons.limit_to_selected", "maya.common.display.polygons", 34, "Limit to Selected", 0, {"indicator": "checkbox", "checked": false}],
+    ["maya.common.display.polygons.custom_polygon_display", "maya.common.display.polygons", 35, "Custom Polygon Display", 0, {}],
+    ["maya.common.display.polygons.custom_polygon_display.options", "maya.common.display.polygons.custom_polygon_display", 0, "Options", 1, {}],
+    ["maya.common.display.nurbs.cvs", "maya.common.display.nurbs", 0, "CVs", 0, {}],
+    ["maya.common.display.nurbs.edit_points", "maya.common.display.nurbs", 1, "Edit Points", 0, {}],
+    ["maya.common.display.nurbs.hulls", "maya.common.display.nurbs", 2, "Hulls", 0, {}],
+    ["maya.common.display.nurbs.patch_centers", "maya.common.display.nurbs", 4, "Patch Centers", 0, {}],
+    ["maya.common.display.nurbs.surface_origins", "maya.common.display.nurbs", 5, "Surface Origins", 0, {}],
+    ["maya.common.display.nurbs.custom", "maya.common.display.nurbs", 6, "Custom", 0, {}],
+    ["maya.common.display.nurbs.custom.options", "maya.common.display.nurbs.custom", 0, "Options", 1, {}],
+    ["maya.common.display.animation.lattice_points", "maya.common.display.animation", 0, "Lattice Points", 0, {}],
+    ["maya.common.display.animation.lattice_shape", "maya.common.display.animation", 1, "Lattice Shape", 0, {}],
+    ["maya.common.windows.modeling_editors.crease_sets", "maya.common.windows.modeling_editors", 3, "Crease Sets", 0, {}],
+    ["maya.pane.show.viewport.nurbs_curves", "maya.pane.show.viewport", 3, "NURBS Curves", 0, {"indicator": "radio", "checked": false}],
+    ["maya.pane.show.viewport.hair_systems", "maya.pane.show.viewport", 15, "Hair Systems", 0, {"indicator": "radio", "checked": false}],
+    ["maya.pane.show.viewport.locators", "maya.pane.show.viewport", 28, "Locators", 0, {"indicator": "radio", "checked": false}],
+    ["maya.pane.show.viewport.blue_pencil", "maya.pane.show.viewport", 47, "Blue Pencil", 0, {"indicator": "radio", "checked": false}],
+    ["m3.mesh.quad_remesh.options", "m3.mesh.quad_remesh", 0, "Options", 1, {}],
+    ["maya.modeling.mesh.clipboard_actions.copy_attributes", "maya.modeling.mesh.clipboard_actions", 0, "Copy Attributes", 0, {}],
+    ["maya.modeling.mesh.clipboard_actions.copy_attributes.options", "maya.modeling.mesh.clipboard_actions.copy_attributes", 0, "Options", 1, {}],
+    ["maya.modeling.mesh.clipboard_actions.paste_attributes", "maya.modeling.mesh.clipboard_actions", 1, "Paste Attributes", 0, {}],
+    ["maya.modeling.mesh.clipboard_actions.paste_attributes.options", "maya.modeling.mesh.clipboard_actions.paste_attributes", 0, "Options", 1, {}],
+    ["maya.modeling.mesh.clipboard_actions.clear_clipboard", "maya.modeling.mesh.clipboard_actions", 2, "Clear Clipboard", 0, {}],
+    ["maya.modeling.mesh.clipboard_actions.clear_clipboard.options", "maya.modeling.mesh.clipboard_actions.clear_clipboard", 0, "Options", 1, {}],
+    ["maya.modeling.mesh.transfer_vertex_order", "modeling.mesh", 21, "Transfer Vertex Order", 0, {}],
+    ["maya.modeling.mesh.smooth_proxy.subdiv_proxy", "maya.modeling.mesh.smooth_proxy", 0, "Subdiv Proxy", 0, {}],
+    ["maya.modeling.mesh.smooth_proxy.subdiv_proxy.options", "maya.modeling.mesh.smooth_proxy.subdiv_proxy", 0, "Options", 1, {}],
+    ["maya.modeling.mesh.smooth_proxy.remove_subdiv_proxy_mirror", "maya.modeling.mesh.smooth_proxy", 1, "Remove Subdiv Proxy Mirror", 0, {}],
+    ["maya.modeling.mesh.smooth_proxy.remove_subdiv_proxy_mirror.options", "maya.modeling.mesh.smooth_proxy.remove_subdiv_proxy_mirror", 0, "Options", 1, {}],
+    ["maya.modeling.mesh.smooth_proxy.toggle_proxy_display", "maya.modeling.mesh.smooth_proxy", 4, "Toggle Proxy Display", 0, {}],
+    ["maya.modeling.mesh.smooth_proxy.both_proxy_and_subdiv_display", "maya.modeling.mesh.smooth_proxy", 5, "Both Proxy and Subdiv Display", 0, {}],
+    ["maya.modeling.edit_mesh.transform", "modeling.edit_mesh", 12, "Transform", 0, {}],
+    ["maya.modeling.edit_mesh.transform.options", "maya.modeling.edit_mesh.transform", 0, "Options", 1, {}],
+    ["maya.modeling.edit_mesh.reorder_vertices", "modeling.edit_mesh", 19, "Reorder Vertices", 0, {}],
+    ["maya.modeling.edit_mesh.assign_invisible_faces", "modeling.edit_mesh", 27, "Assign Invisible Faces", 0, {}],
+    ["maya.modeling.edit_mesh.assign_invisible_faces.options", "maya.modeling.edit_mesh.assign_invisible_faces", 0, "Options", 1, {}],
+    ["m3.mesh.spin.options", "m3.mesh.spin", 0, "Options", 1, {}],
+    ["maya.modeling.edit_mesh.project_curve_on_mesh", "modeling.edit_mesh", 33, "Project Curve on Mesh", 0, {}],
+    ["maya.modeling.edit_mesh.project_curve_on_mesh.options", "maya.modeling.edit_mesh.project_curve_on_mesh", 0, "Options", 1, {}],
+    ["m3.mesh.project_cut.options", "m3.mesh.project_cut", 0, "Options", 1, {}],
+    ["m3.mesh.connect_edges.options", "m3.mesh.connect_edges", 0, "Options", 1, {}],
+    ["maya.modeling.mesh_tools.make_hole", "modeling.mesh_tools", 7, "Make Hole", 0, {}],
+    ["maya.modeling.mesh_tools.make_hole.options", "maya.modeling.mesh_tools.make_hole", 0, "Options", 1, {}],
+    ["maya.modeling.mesh_display.lock_normals", "modeling.mesh_display", 11, "Lock Normals", 0, {}],
+    ["maya.modeling.mesh_display.unlock_normals", "modeling.mesh_display", 12, "Unlock Normals", 0, {}],
+    ["maya.modeling.mesh_display.per_instance_sharing.select_shared_instances", "maya.modeling.mesh_display.per_instance_sharing", 0, "Select Shared Instances", 0, {}],
+    ["maya.modeling.mesh_display.per_instance_sharing.share_instances", "maya.modeling.mesh_display.per_instance_sharing", 1, "Share Instances", 0, {}],
+    ["maya.modeling.curves.bend", "modeling.curves", 4, "Bend", 0, {}],
+    ["maya.modeling.curves.bend.options", "maya.modeling.curves.bend", 0, "Options", 1, {}],
+    ["maya.modeling.curves.curl", "modeling.curves", 5, "Curl", 0, {}],
+    ["maya.modeling.curves.curl.options", "maya.modeling.curves.curl", 0, "Options", 1, {}],
+    ["maya.modeling.curves.scale_curvature", "modeling.curves", 6, "Scale Curvature", 0, {}],
+    ["maya.modeling.curves.scale_curvature.options", "maya.modeling.curves.scale_curvature", 0, "Options", 1, {}],
+    ["maya.modeling.curves.duplicate_surface_curves", "modeling.curves", 10, "Duplicate Surface Curves", 4, {}],
+    ["maya.modeling.curves.duplicate_surface_curves.options", "maya.modeling.curves.duplicate_surface_curves", 0, "Options", 1, {}],
+    ["maya.modeling.curves.align", "modeling.curves", 12, "Align", 0, {}],
+    ["maya.modeling.curves.align.options", "maya.modeling.curves.align", 0, "Options", 1, {}],
+    ["maya.modeling.curves.cut", "modeling.curves", 21, "Cut", 0, {}],
+    ["maya.modeling.curves.cut.options", "maya.modeling.curves.cut", 0, "Options", 1, {}],
+    ["maya.modeling.curves.intersect", "modeling.curves", 22, "Intersect", 0, {}],
+    ["maya.modeling.curves.intersect.options", "maya.modeling.curves.intersect", 0, "Options", 1, {}],
+    ["maya.modeling.curves.extend.extend_curve_on_surface", "maya.modeling.curves.extend", 1, "Extend Curve On Surface", 0, {}],
+    ["maya.modeling.curves.extend.extend_curve_on_surface.options", "maya.modeling.curves.extend.extend_curve_on_surface", 0, "Options", 1, {}],
+    ["maya.modeling.curves.offset.offset_curve_on_surface", "maya.modeling.curves.offset", 1, "Offset Curve On Surface", 0, {}],
+    ["maya.modeling.curves.offset.offset_curve_on_surface.options", "maya.modeling.curves.offset.offset_curve_on_surface", 0, "Options", 1, {}],
+    ["maya.modeling.curves.cv_hardness", "modeling.curves", 28, "CV Hardness", 0, {}],
+    ["maya.modeling.curves.cv_hardness.options", "maya.modeling.curves.cv_hardness", 0, "Options", 1, {}],
+    ["maya.modeling.curves.project_tangent", "modeling.curves", 30, "Project Tangent", 0, {}],
+    ["maya.modeling.curves.project_tangent.options", "maya.modeling.curves.project_tangent", 0, "Options", 1, {}],
+    ["maya.modeling.curves.rebuild", "modeling.curves", 35, "Rebuild", 0, {}],
+    ["maya.modeling.curves.rebuild.options", "maya.modeling.curves.rebuild", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.birail.birail_1_tool", "maya.modeling.surfaces.birail", 0, "Birail 1 Tool", 0, {}],
+    ["maya.modeling.surfaces.birail.birail_1_tool.options", "maya.modeling.surfaces.birail.birail_1_tool", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.birail.birail_2_tool", "maya.modeling.surfaces.birail", 1, "Birail 2 Tool", 0, {}],
+    ["maya.modeling.surfaces.birail.birail_2_tool.options", "maya.modeling.surfaces.birail.birail_2_tool", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.birail.birail_3_tool", "maya.modeling.surfaces.birail", 2, "Birail 3+ Tool", 0, {}],
+    ["maya.modeling.surfaces.birail.birail_3_tool.options", "maya.modeling.surfaces.birail.birail_3_tool", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.boundary", "modeling.surfaces", 8, "Boundary", 0, {}],
+    ["maya.modeling.surfaces.boundary.options", "maya.modeling.surfaces.boundary", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.square", "modeling.surfaces", 9, "Square", 0, {}],
+    ["maya.modeling.surfaces.square.options", "maya.modeling.surfaces.square", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.bevel", "modeling.surfaces", 11, "Bevel", 0, {}],
+    ["maya.modeling.surfaces.bevel.options", "maya.modeling.surfaces.bevel", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.bevel_plus", "modeling.surfaces", 12, "Bevel Plus", 0, {}],
+    ["maya.modeling.surfaces.bevel_plus.options", "maya.modeling.surfaces.bevel_plus", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.align", "modeling.surfaces", 16, "Align", 0, {}],
+    ["maya.modeling.surfaces.align.options", "maya.modeling.surfaces.align", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.intersect", "modeling.surfaces", 23, "Intersect", 0, {}],
+    ["maya.modeling.surfaces.intersect.options", "maya.modeling.surfaces.intersect", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.project_curve_on_surface", "modeling.surfaces", 24, "Project Curve on Surface", 0, {}],
+    ["maya.modeling.surfaces.project_curve_on_surface.options", "maya.modeling.surfaces.project_curve_on_surface", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.trim_tool", "modeling.surfaces", 25, "Trim Tool", 0, {}],
+    ["maya.modeling.surfaces.trim_tool.options", "maya.modeling.surfaces.trim_tool", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.untrim", "modeling.surfaces", 26, "Untrim", 0, {}],
+    ["maya.modeling.surfaces.untrim.options", "maya.modeling.surfaces.untrim", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.extend", "modeling.surfaces", 28, "Extend", 0, {}],
+    ["maya.modeling.surfaces.extend.options", "maya.modeling.surfaces.extend", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.offset", "modeling.surfaces", 30, "Offset", 0, {}],
+    ["maya.modeling.surfaces.offset.options", "maya.modeling.surfaces.offset", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.round_tool", "modeling.surfaces", 32, "Round Tool", 0, {}],
+    ["maya.modeling.surfaces.round_tool.options", "maya.modeling.surfaces.round_tool", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.stitch.stitch_surface_points", "maya.modeling.surfaces.stitch", 0, "Stitch Surface Points", 0, {}],
+    ["maya.modeling.surfaces.stitch.stitch_surface_points.options", "maya.modeling.surfaces.stitch.stitch_surface_points", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.stitch.stitch_edges_tool", "maya.modeling.surfaces.stitch", 1, "Stitch Edges Tool", 0, {}],
+    ["maya.modeling.surfaces.stitch.stitch_edges_tool.options", "maya.modeling.surfaces.stitch.stitch_edges_tool", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.stitch.global_stitch", "maya.modeling.surfaces.stitch", 2, "Global Stitch", 0, {}],
+    ["maya.modeling.surfaces.stitch.global_stitch.options", "maya.modeling.surfaces.stitch.global_stitch", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.surface_fillet.circular_fillet", "maya.modeling.surfaces.surface_fillet", 0, "Circular Fillet", 0, {}],
+    ["maya.modeling.surfaces.surface_fillet.circular_fillet.options", "maya.modeling.surfaces.surface_fillet.circular_fillet", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.surface_fillet.freeform_fillet", "maya.modeling.surfaces.surface_fillet", 1, "Freeform Fillet", 0, {}],
+    ["maya.modeling.surfaces.surface_fillet.freeform_fillet.options", "maya.modeling.surfaces.surface_fillet.freeform_fillet", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.surface_fillet.fillet_blend_tool", "maya.modeling.surfaces.surface_fillet", 2, "Fillet Blend Tool", 0, {}],
+    ["maya.modeling.surfaces.surface_fillet.fillet_blend_tool.options", "maya.modeling.surfaces.surface_fillet.fillet_blend_tool", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.surface_editing.surface_editing_tool", "maya.modeling.surfaces.surface_editing", 0, "Surface Editing Tool", 0, {}],
+    ["maya.modeling.surfaces.surface_editing.surface_editing_tool.options", "maya.modeling.surfaces.surface_editing.surface_editing_tool", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.surface_editing.break_tangent", "maya.modeling.surfaces.surface_editing", 1, "Break Tangent", 0, {}],
+    ["maya.modeling.surfaces.surface_editing.smooth_tangent", "maya.modeling.surfaces.surface_editing", 2, "Smooth Tangent", 0, {}],
+    ["maya.modeling.surfaces.booleans.union_tool", "maya.modeling.surfaces.booleans", 0, "Union Tool", 0, {}],
+    ["maya.modeling.surfaces.booleans.union_tool.options", "maya.modeling.surfaces.booleans.union_tool", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.booleans.difference_tool", "maya.modeling.surfaces.booleans", 1, "Difference Tool", 0, {}],
+    ["maya.modeling.surfaces.booleans.difference_tool.options", "maya.modeling.surfaces.booleans.difference_tool", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.booleans.intersection_tool", "maya.modeling.surfaces.booleans", 2, "Intersection Tool", 0, {}],
+    ["maya.modeling.surfaces.booleans.intersection_tool.options", "maya.modeling.surfaces.booleans.intersection_tool", 0, "Options", 1, {}],
+    ["maya.modeling.surfaces.rebuild", "modeling.surfaces", 41, "Rebuild", 0, {}],
+    ["maya.modeling.surfaces.rebuild.options", "maya.modeling.surfaces.rebuild", 0, "Options", 1, {}],
+    ["maya.modeling.deform.tension", "modeling.deform", 5, "Tension", 0, {}],
+    ["maya.modeling.deform.tension.options", "maya.modeling.deform.tension", 0, "Options", 1, {}],
+    ["maya.modeling.deform.solidify", "modeling.deform", 6, "Solidify", 0, {}],
+    ["maya.modeling.deform.solidify.options", "maya.modeling.deform.solidify", 0, "Options", 1, {}],
+    ["maya.modeling.deform.point_on_curve", "modeling.deform", 21, "Point On Curve", 0, {}],
+    ["maya.modeling.deform.point_on_curve.options", "maya.modeling.deform.point_on_curve", 0, "Options", 1, {}],
+    ["maya.modeling.deform.add_tweak", "modeling.deform", 22, "Add Tweak", 0, {}],
+    ["maya.modeling.deform.blend_shape_c35452f3a4_1.swap", "maya.modeling.deform.blend_shape_c35452f3a4_1", 2, "Swap", 0, {}],
+    ["maya.modeling.deform.blend_shape_c35452f3a4_1.swap.options", "maya.modeling.deform.blend_shape_c35452f3a4_1.swap", 0, "Options", 1, {}],
+    ["maya.modeling.deform.blend_shape_c35452f3a4_1.bake_topology_to_targets", "maya.modeling.deform.blend_shape_c35452f3a4_1", 3, "Bake Topology To Targets", 0, {}],
+    ["maya.modeling.deform.blend_shape_c35452f3a4_1.edit_normalization_groups", "maya.modeling.deform.blend_shape_c35452f3a4_1", 4, "Edit Normalization Groups", 0, {}],
+    ["maya.modeling.deform.wrap_c89f97a090_1.add_influence", "maya.modeling.deform.wrap_c89f97a090_1", 0, "Add Influence", 0, {}],
+    ["maya.modeling.deform.wrap_c89f97a090_1.remove_influence", "maya.modeling.deform.wrap_c89f97a090_1", 1, "Remove Influence", 0, {}],
+    ["maya.modeling.deform.shrinkwrap_5a6bc8033e_1.remove_inner_object", "maya.modeling.deform.shrinkwrap_5a6bc8033e_1", 1, "Remove Inner Object", 0, {}],
+    ["maya.modeling.deform.shrinkwrap_5a6bc8033e_1.set_inner_object", "maya.modeling.deform.shrinkwrap_5a6bc8033e_1", 4, "Set Inner Object", 0, {}],
+    ["maya.modeling.deform.wire_10bc1ffd33_1.add_holder", "maya.modeling.deform.wire_10bc1ffd33_1", 1, "Add Holder", 0, {}],
+    ["maya.modeling.deform.wire_10bc1ffd33_1.add_holder.options", "maya.modeling.deform.wire_10bc1ffd33_1.add_holder", 0, "Options", 1, {}],
+    ["maya.modeling.deform.wire_10bc1ffd33_1.parent_base_wire", "maya.modeling.deform.wire_10bc1ffd33_1", 2, "Parent Base Wire", 0, {}],
+    ["maya.modeling.deform.wire_10bc1ffd33_1.parent_base_wire.options", "maya.modeling.deform.wire_10bc1ffd33_1.parent_base_wire", 0, "Options", 1, {}],
+    ["maya.modeling.deform.wire_10bc1ffd33_1.remove", "maya.modeling.deform.wire_10bc1ffd33_1", 3, "Remove", 0, {}],
+    ["maya.modeling.deform.wire_10bc1ffd33_1.remove.options", "maya.modeling.deform.wire_10bc1ffd33_1.remove", 0, "Options", 1, {}],
+    ["maya.modeling.deform.wire_10bc1ffd33_1.reset", "maya.modeling.deform.wire_10bc1ffd33_1", 4, "Reset", 0, {}],
+    ["maya.modeling.deform.wire_10bc1ffd33_1.reset.options", "maya.modeling.deform.wire_10bc1ffd33_1.reset", 0, "Options", 1, {}],
+    ["maya.modeling.deform.wire_10bc1ffd33_1.show_base_wire", "maya.modeling.deform.wire_10bc1ffd33_1", 5, "Show Base Wire", 0, {}],
+    ["maya.modeling.deform.wire_10bc1ffd33_1.wire_dropoff_locator", "maya.modeling.deform.wire_10bc1ffd33_1", 6, "Wire Dropoff Locator", 0, {}],
+    ["maya.modeling.deform.wire_10bc1ffd33_1.wire_dropoff_locator.options", "maya.modeling.deform.wire_10bc1ffd33_1.wire_dropoff_locator", 0, "Options", 1, {}],
+    ["maya.modeling.deform.display_intermediate_objects", "modeling.deform", 30, "Display Intermediate Objects", 0, {}],
+    ["maya.modeling.deform.hide_intermediate_objects", "modeling.deform", 31, "Hide Intermediate Objects", 0, {}],
+    ["maya.modeling.deform.export_weights", "modeling.deform", 36, "Export Weights...", 0, {}],
+    ["maya.modeling.deform.import_weights", "modeling.deform", 37, "Import Weights...", 0, {}],
+    ["maya.modeling.deform.edit_membership_tool", "modeling.deform", 39, "Edit Membership Tool", 5, {}],
+    ["context.component_menu.metadata.visualize.options", "context.component_menu.metadata.visualize", 0, "Options", 6, {}]
+  ],
+  "restore": [
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Maya command adapter not implemented"}, [
+      "maya.common.file.new_scene",
+      "maya.common.file.save_scene",
+      "maya.common.file.increment_and_save",
+      "maya.common.file.save_preferences",
+      "maya.common.file.import",
+      "maya.common.file.export_all",
+      "maya.common.file.view_image",
+      "maya.common.file.view_sequence",
+      "maya.common.file.exit",
+      "maya.common.create.svg",
+      "maya.common.create.sets.quick_select_set",
+      "maya.common.display.heads_up_display.caps_lock",
+      "maya.common.display.heads_up_display.particle_count",
+      "maya.common.windows.rendering_editors.render_settings",
+      "maya.common.windows.relationship_editors.sets",
+      "maya.common.windows.settings_preferences.marking_menu_editor",
+      "maya.common.windows.settings_preferences.panel_editor",
+      "maya.common.windows.raise_main_window",
+      "maya.common.windows.raise_application_windows",
+      "maya.pane.view.default_view",
+      "maya.pane.view.camera_settings.ignore_2d_pan_zoom",
+      "maya.pane.view.camera_tools.2d_pan_zoom_tool",
+      "maya.pane.shading.apply_current_to_all",
+      "maya.pane.panels.panel.hypershade",
+      "maya.pane.panels.panel.node_editor",
+      "maya.pane.panels.panel.script_editor",
+      "maya.pane.panels.panel.shape_editor",
+      "maya.pane.panels.tear_off",
+      "maya.pane.panels.panel_editor"
+    ]],
+    [{"command": "", "enabled": false, "kind": "menu", "presentation": "list", "reason": "Recent files require current user history"}, [
+      "maya.common.file.recent_files"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Maya parameter adapter not implemented; main action is not invoked"}, [
+      "m3.surface.create_sphere.options",
+      "m3.surface.create_cylinder.options",
+      "m3.surface.create_surface.options",
+      "m3.surface.create_torus.options",
+      "m3.curve.create_nurbs_circle.options",
+      "maya.common.create.polygon_primitives.sphere.options",
+      "maya.common.create.polygon_primitives.cube.options",
+      "maya.common.create.polygon_primitives.cylinder.options",
+      "maya.common.create.polygon_primitives.cone.options",
+      "maya.common.create.polygon_primitives.torus.options",
+      "maya.common.create.polygon_primitives.plane.options",
+      "maya.common.create.polygon_primitives.polygon_disc.options",
+      "m3.mesh.create_pyramid.options",
+      "m3.mesh.create_prism.options",
+      "m3.mesh.create_pipe.options",
+      "m3.mesh.create_helix.options",
+      "m3.mesh.create_gear.options",
+      "m3.selection.similar.options",
+      "m3.selection.contiguous_edges.options",
+      "m3.transform.reset_all.options",
+      "m3.transform.apply_all.options",
+      "maya.pane.view.camera_tools.2d_pan_zoom_tool.options",
+      "m3.mesh.remesh_surface.options",
+      "m3.mesh.unsubdivide.options",
+      "m3.mesh.quadrangulate.options",
+      "m3.mesh.cleanup_selection.options",
+      "m3.mesh.interactive_crease_edges.options",
+      "m3.mesh.subdivide.options",
+      "m3.mesh.bevel_edges.options",
+      "m3.mesh.bridge.options",
+      "m3.mesh.circularize.options",
+      "m3.mesh.merge_distance.options",
+      "m3.mesh.bevel_vertices.options",
+      "m3.mesh.edge_flow.options",
+      "m3.mesh.poke_faces.options",
+      "m3.tool.mesh_poly_build.options",
+      "maya.modeling.mesh_tools.crease_tool.options",
+      "m3.mesh.create_polygon.options",
+      "m3.tool.mesh_loopcut.options",
+      "m3.tool.mesh_knife.options",
+      "m3.tool.mesh_offset_loop.options",
+      "maya.modeling.mesh_tools.quad_draw.options",
+      "m3.tool.mesh_edge_slide.options",
+      "m3.tool.mesh_target_weld.options",
+      "m3.normals.average_custom.options",
+      "m3.normals.reverse.options",
+      "m3.normals.set_from_faces.options",
+      "m3.normals.harden_by_angle.options",
+      "m3.curve.smooth_span.options",
+      "m3.curve.straighten.options",
+      "maya.modeling.deform.soft_modification_tool.options"
+    ]],
+    [{"reason": "Create a Blender primitive at the 3D Cursor with Blender dimensions, topology and mode rules"}, [
+      "maya.common.create.polygon_primitives.sphere",
+      "maya.common.create.polygon_primitives.cube",
+      "maya.common.create.polygon_primitives.cylinder",
+      "maya.common.create.polygon_primitives.cone"
+    ]],
+    [{"label": "Platonic Solid"}, [
+      "m3.mesh.create_icosphere"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Hull", "reason": "Maya command adapter not implemented"}, [
+      "maya.common.select.components_6331bf671c_3.hull"
+    ]],
+    [{"label": "Hide Unselected CVs"}, [
+      "m3.display.hide_other_components"
+    ]],
+    [{"reason": "Blender per-view-layer display. Show Last Hidden tracks AxisMeld hides; Untemplate restores selected or the last templated batch and its saved flags."}, [
+      "m3.display.solid"
+    ]],
+    [{"checked": null, "indicator": null}, [
+      "m3.display.vertex_dots",
+      "m3.display.face_normals",
+      "m3.display.vertex_normals",
+      "m3.display.face_centers"
+    ]],
+    [{"reason": "Uses Blender native selection, geometry and parameter semantics."}, [
+      "m3.display.frame_all_panes"
+    ]],
+    [{"reason": "Frames selected Blender elements across quad regions; child handling follows native selection."}, [
+      "m3.display.frame_selected_all"
+    ]],
+    [{"reason": "Include visible object descendants across this viewport's panes. Edit Mode uses selected components."}, [
+      "m3.display.frame_children_all"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Maya control state not adapted", "value": null}, [
+      "center.controls.modeling.only",
+      "center.controls.rigging.only",
+      "center.controls.animation.only",
+      "center.controls.fx.only",
+      "center.controls.show_all",
+      "center.controls.hide_all",
+      "center.controls.rendering.only"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "reason": "Maya control state not adapted", "value": null}, [
+      "center.controls.rigging.toggle",
+      "center.controls.animation.toggle",
+      "center.controls.fx.toggle",
+      "center.controls.rendering.toggle",
+      "center.controls.custom",
+      "center.controls.style.rmb_popups"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "reason": "Maya control state not adapted"}, [
+      "center.controls.window.main",
+      "center.controls.window.pane"
+    ]],
+    [{"label": "Retopologize"}, [
+      "m3.mesh.quad_remesh"
+    ]],
+    [{"label": "Unsmooth"}, [
+      "m3.mesh.unsubdivide"
+    ]],
+    [{"label": "Crease Tool"}, [
+      "m3.mesh.interactive_crease_edges"
+    ]],
+    [{"label": "Wedge"}, [
+      "m3.mesh.spin"
+    ]],
+    [{"label": "Split Mesh with Projected Curve"}, [
+      "m3.mesh.project_cut"
+    ]],
+    [{"label": "Connect"}, [
+      "m3.mesh.connect_edges"
+    ]],
+    [{"command": "mesh.interactive_crease_edges", "reason": "Native Blender modal operation; input and cancellation belong to the child operator, not the opening menu."}, [
+      "maya.modeling.mesh_tools.crease_tool"
+    ]],
+    [{"reason": "Click corners on a plane through the 3D cursor facing the view. Enter creates one new polygon object, Esc cancels. No holes or snapping."}, [
+      "m3.mesh.create_polygon"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Soft Modification Tool", "reason": "Maya command adapter not implemented"}, [
+      "maya.modeling.deform.soft_modification_tool"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.offset_loop.Options: Dedicated parameters not implemented"}, [
+      "context.modeling_object_menu.offset_loop.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Unsmooth", "reason": "M2d-P02.unsmooth: Object adaptation not implemented"}, [
+      "context.modeling_object_menu.unsmooth"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.unsmooth.Options: Dedicated parameters not implemented"}, [
+      "context.modeling_object_menu.unsmooth.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Subdiv Proxy", "reason": "M2d-P02.subdiv_proxy: Object adaptation not implemented"}, [
+      "context.modeling_object_menu.subdiv_proxy"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.crease: Object adaptation not implemented"}, [
+      "context.modeling_object_menu.crease"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.crease.Options: Dedicated parameters not implemented"}, [
+      "context.modeling_object_menu.crease.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Project Curve on mesh", "reason": "M2d-P02.project_curve: Object adaptation not implemented"}, [
+      "context.modeling_object_menu.project_curve"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.project_curve.Options: Dedicated parameters not implemented"}, [
+      "context.modeling_object_menu.project_curve.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Split mesh with projected curve", "reason": "M2d-P02.split_projected: Object adaptation not implemented"}, [
+      "context.modeling_object_menu.split_projected"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.split_projected.Options: Dedicated parameters not implemented"}, [
+      "context.modeling_object_menu.split_projected.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.triangulate: Object adaptation not implemented"}, [
+      "context.modeling_object_menu.triangulate"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.quadrangulate: Object adaptation not implemented"}, [
+      "context.modeling_object_menu.quadrangulate"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.quadrangulate.Options: Dedicated parameters not implemented"}, [
+      "context.modeling_object_menu.quadrangulate.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Retopologize", "reason": "M2d-P02.Retopologize: Target-pinned QuadriFlow confirmation not implemented; native entry remains in Mesh menu"}, [
+      "context.modeling_object_menu.retopologize"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.Retopologize: Target-pinned QuadriFlow confirmation not implemented; native entry remains in Mesh menu"}, [
+      "context.modeling_object_menu.retopologize.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Transfer Vertex Order", "reason": "M2d-P02.transfer_order: Object adaptation not implemented"}, [
+      "context.modeling_object_menu.transfer_order"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.Cleanup: Whole-object cleanup parameters are not implemented; individual Edit cleanup actions remain in Mesh menus"}, [
+      "context.modeling_object_menu.cleanup"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.connect: Object adaptation not implemented"}, [
+      "context.modeling_object_menu.connect"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.connect.Options: Dedicated parameters not implemented"}, [
+      "context.modeling_object_menu.connect.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.quad_draw.Options: Dedicated parameters not implemented"}, [
+      "context.modeling_object_menu.quad_draw.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.polygon_display.border_edges: Object adaptation not implemented"}, [
+      "context.modeling_object_menu.polygon_display.border_edges"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.polygon_display.face_normals: Object adaptation not implemented"}, [
+      "context.modeling_object_menu.polygon_display.face_normals"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.polygon_display.vertex_normals: Object adaptation not implemented"}, [
+      "context.modeling_object_menu.polygon_display.vertex_normals"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.polygon_display.face_centers: Object adaptation not implemented"}, [
+      "context.modeling_object_menu.polygon_display.face_centers"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.polygon_display.hidden_triangles: Object adaptation not implemented"}, [
+      "context.modeling_object_menu.polygon_display.hidden_triangles"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.polygon_display.vertices: Object adaptation not implemented"}, [
+      "context.modeling_object_menu.polygon_display.vertices"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.polygon_display.reset: Object adaptation not implemented"}, [
+      "context.modeling_object_menu.polygon_display.reset"
+    ]],
+    [{"command": "mesh.create_icosphere", "reason": "Blender Icosphere adaptation only; not the full Maya Platonic Solid family"}, [
+      "context.create_menu.platonic"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.platonic: Read-only parameters not implemented"}, [
+      "context.create_menu.platonic.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.pyramid: Read-only parameters not implemented"}, [
+      "context.create_menu.pyramid.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.prism: Read-only parameters not implemented"}, [
+      "context.create_menu.prism.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.pipe: Read-only parameters not implemented"}, [
+      "context.create_menu.pipe.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.helix: Read-only parameters not implemented"}, [
+      "context.create_menu.helix.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.gear: Read-only parameters not implemented"}, [
+      "context.create_menu.gear.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P03.soccer_ball: Maya creation workflow not implemented"}, [
+      "context.create_menu.soccer_ball"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.soccer_ball: Read-only parameters not implemented"}, [
+      "context.create_menu.soccer_ball.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P03.super_ellipse: Maya creation workflow not implemented"}, [
+      "context.create_menu.super_ellipse"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.super_ellipse: Read-only parameters not implemented"}, [
+      "context.create_menu.super_ellipse.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Spherical Harmonics", "reason": "M2c-P03.spherical_harmonics: Maya creation workflow not implemented"}, [
+      "context.create_menu.spherical_harmonics"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.spherical_harmonics: Read-only parameters not implemented"}, [
+      "context.create_menu.spherical_harmonics.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Ultra Shape", "reason": "M2c-P03.ultra_shape: Maya creation workflow not implemented"}, [
+      "context.create_menu.ultra_shape"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.ultra_shape: Read-only parameters not implemented"}, [
+      "context.create_menu.ultra_shape.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "SVG", "reason": "M2c-P03.svg: Maya creation workflow not implemented"}, [
+      "context.create_menu.svg"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P03.QuadDraw: Empty-selection Poly Build startup transaction not implemented"}, [
+      "context.create_menu.quad_draw"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.quad_draw: Read-only parameters not implemented"}, [
+      "context.create_menu.quad_draw.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P04.interactive_creation: Interactive creation workflow not implemented; preferences unchanged"}, [
+      "context.create_menu.interactive_creation"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P04.exit_on_completion: Interactive creation workflow not implemented; preferences unchanged"}, [
+      "context.create_menu.exit_on_completion"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P03.polygon_display_all.border_edges: Maya creation workflow not implemented"}, [
+      "context.create_menu.polygon_display_all.border_edges"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P03.polygon_display_all.face_normals: Maya creation workflow not implemented"}, [
+      "context.create_menu.polygon_display_all.face_normals"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P03.polygon_display_all.vertex_normals: Maya creation workflow not implemented"}, [
+      "context.create_menu.polygon_display_all.vertex_normals"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P03.polygon_display_all.face_centers: Maya creation workflow not implemented"}, [
+      "context.create_menu.polygon_display_all.face_centers"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P03.polygon_display_all.hidden_triangles: Maya creation workflow not implemented"}, [
+      "context.create_menu.polygon_display_all.hidden_triangles"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P03.polygon_display_all.vertices: Maya creation workflow not implemented"}, [
+      "context.create_menu.polygon_display_all.vertices"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P03.polygon_display_all.reset: Maya creation workflow not implemented"}, [
+      "context.create_menu.polygon_display_all.reset"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Captured object attribute editor not implemented"}, [
+      "context.component_menu.object"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Captured-target selection transaction not implemented"}, [
+      "context.component_menu.select"
+    ]],
+    [{"reason": "Selected Object hierarchy only; no preselection commit"}, [
+      "context.component_menu.select_hierarchy"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Target-bound parameter editor not implemented"}, [
+      "context.component_menu.select_similar.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Make Live", "reason": "Maya live-surface selection and snapping workflow not implemented"}, [
+      "context.component_menu.make_live"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "DG nodes unavailable", "reason": "Captured-target data bridge not implemented; active-object data is not substituted"}, [
+      "context.component_menu.dg_traversal.nodes"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Select All Inputs", "reason": "Target-bound Maya operation not implemented"}, [
+      "context.component_menu.inputs.select_all"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Enable All Inputs", "reason": "Target-bound Maya operation not implemented"}, [
+      "context.component_menu.inputs.enable_all"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Disable All Inputs", "reason": "Target-bound Maya operation not implemented"}, [
+      "context.component_menu.inputs.disable_all"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "History nodes unavailable", "reason": "Captured-target data bridge not implemented; active-object data is not substituted"}, [
+      "context.component_menu.inputs.nodes",
+      "context.component_menu.outputs.nodes"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "All Inputs...", "reason": "Target-bound Maya operation not implemented"}, [
+      "context.component_menu.inputs.all"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Select All Outputs", "reason": "Target-bound Maya operation not implemented"}, [
+      "context.component_menu.outputs.select_all"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Enable All Outputs", "reason": "Target-bound Maya operation not implemented"}, [
+      "context.component_menu.outputs.enable_all"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Disable All Outputs", "reason": "Target-bound Maya operation not implemented"}, [
+      "context.component_menu.outputs.disable_all"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "All Outputs...", "reason": "Target-bound Maya operation not implemented"}, [
+      "context.component_menu.outputs.all"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Target-bound Maya operation not implemented"}, [
+      "context.component_menu.paint.select",
+      "context.component_menu.color_sets.editor",
+      "context.component_menu.assign_new_material.new"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "3D Paint", "reason": "Target-bound Maya operation not implemented"}, [
+      "context.component_menu.paint.3d"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Paintable attributes unavailable", "reason": "Captured-target data bridge not implemented; active-object data is not substituted"}, [
+      "context.component_menu.paint.attributes"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Edit Metadata...", "reason": "Target-bound Maya operation not implemented"}, [
+      "context.component_menu.metadata.edit"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Visualize Metadata", "reason": "Target-bound Maya operation not implemented"}, [
+      "context.component_menu.metadata.visualize"
+    ]],
+    [{"label": "Select Stream"}, [
+      "context.component_menu.metadata.stream"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Metadata streams unavailable", "reason": "Captured-target data bridge not implemented; active-object data is not substituted"}, [
+      "context.component_menu.metadata.stream.data"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Maya toggle not implemented; existing Blender bounds commands are one-way"}, [
+      "context.component_menu.actions.bounds"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Color sets unavailable", "reason": "Captured-target data bridge not implemented; active-object data is not substituted"}, [
+      "context.component_menu.color_sets.data"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Captured-target material editor not implemented"}, [
+      "context.component_menu.material_attributes"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Material favorites unavailable", "reason": "Captured-target data bridge not implemented; active-object data is not substituted"}, [
+      "context.component_menu.assign_favorite_material.data"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Scene materials unavailable", "reason": "Captured-target data bridge not implemented; active-object data is not substituted"}, [
+      "context.component_menu.assign_existing_material.data"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P06.Options: Maya parameter adapter not implemented; main action is not invoked"}, [
+      "context.modeling_vertex_menu.crease.options",
+      "context.modeling_vertex_menu.transform.options",
+      "context.modeling_vertex_menu.connect_tool.options",
+      "context.modeling_vertex_menu.circularize.options",
+      "context.modeling_edge_menu.crease.options",
+      "context.modeling_edge_menu.offset_loop.options",
+      "context.modeling_edge_menu.insert_loop.options",
+      "context.modeling_edge_menu.slide.options",
+      "context.modeling_edge_menu.circularize.options",
+      "context.modeling_edge_menu.edge_flow.options",
+      "context.modeling_edge_menu.subdivide.options",
+      "context.modeling_edge_menu.bridge.options",
+      "context.modeling_edge_menu.transform.options",
+      "context.modeling_edge_menu.connect_tool.options",
+      "context.modeling_face_menu.smooth.options",
+      "context.modeling_face_menu.invisible.options",
+      "context.modeling_face_menu.subdivide.options",
+      "context.modeling_face_menu.circularize.options",
+      "context.modeling_face_menu.quadrangulate.options",
+      "context.modeling_face_menu.reduce.options",
+      "context.modeling_face_menu.remesh.options",
+      "context.modeling_face_menu.bridge.options",
+      "context.modeling_face_menu.mirror.options",
+      "context.modeling_face_menu.transform.options",
+      "context.modeling_face_menu.connect_tool.options",
+      "context.modeling_face_menu.target_weld.options",
+      "context.modeling_vertex.merge.distance.options",
+      "context.modeling_vertex.merge.target_weld.options",
+      "context.modeling_vertex.bevel.options",
+      "context.modeling_vertex.extrude.options",
+      "context.modeling_vertex.normals.average.options",
+      "context.modeling_vertex.normals.from_faces.options",
+      "context.modeling_vertex.knife.options",
+      "context.modeling_edge.merge.target_weld.options",
+      "context.modeling_edge.bevel.options",
+      "context.modeling_edge.normals.angle.options",
+      "context.modeling_edge.knife.options",
+      "context.modeling_face.poke.options",
+      "context.modeling_face.bevel.options",
+      "context.modeling_face.wedge.options",
+      "context.modeling_face.normals.reverse.options",
+      "context.modeling_face.knife.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Maya component semantics not safely adapted; retained placeholder"}, [
+      "context.modeling_vertex_menu.connect_components",
+      "context.modeling_vertex_menu.transform",
+      "context.modeling_vertex_menu.connect_tool",
+      "context.modeling_vertex_menu.polygon_display.vertices",
+      "context.modeling_vertex_menu.polygon_display.reset",
+      "context.modeling_edge_menu.connect_components",
+      "context.modeling_edge_menu.transform",
+      "context.modeling_edge_menu.polygon_display.border",
+      "context.modeling_edge_menu.polygon_display.hidden_triangles",
+      "context.modeling_edge_menu.polygon_display.reset",
+      "context.modeling_face_menu.connect_components",
+      "context.modeling_face_menu.bridge",
+      "context.modeling_face_menu.transform",
+      "context.modeling_face_menu.connect_tool",
+      "context.modeling_face_menu.polygon_display.hidden_triangles",
+      "context.modeling_face_menu.polygon_display.reset"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Reorder Vertices", "reason": "Maya menu requires optional meshReorder plugin; Blender vertex-order adapter not implemented"}, [
+      "context.modeling_vertex_menu.reorder"
+    ]],
+    [{"command": "mesh.connect_edges"}, [
+      "context.modeling_edge_menu.connect_tool"
+    ]],
+    [{"command": "display.sharp_edges"}, [
+      "context.modeling_edge_menu.polygon_display.soft_edges",
+      "context.modeling_edge.normals.display"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Assign Invisible Faces", "reason": "Maya component semantics not safely adapted; retained placeholder"}, [
+      "context.modeling_face_menu.invisible"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Remesh", "reason": "Maya component semantics not safely adapted; retained placeholder"}, [
+      "context.modeling_face_menu.remesh"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Mirror", "reason": "Maya component semantics not safely adapted; retained placeholder"}, [
+      "context.modeling_face_menu.mirror"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "radio", "kind": "disabled", "reason": "M1-P08: Maya selection constraints are unavailable here"}, [
+      "tools.select_menu.selection_constraints.off",
+      "tools.select_menu.selection_constraints.angle",
+      "tools.select_menu.selection_constraints.border",
+      "tools.select_menu.selection_constraints.loop",
+      "tools.select_menu.selection_constraints.ring",
+      "tools.select_menu.selection_constraints.shell",
+      "tools.move_menu.selection_constraints.off",
+      "tools.move_menu.selection_constraints.angle",
+      "tools.move_menu.selection_constraints.border",
+      "tools.move_menu.selection_constraints.loop",
+      "tools.move_menu.selection_constraints.ring",
+      "tools.move_menu.selection_constraints.shell",
+      "tools.rotate_menu.selection_constraints.off",
+      "tools.rotate_menu.selection_constraints.angle",
+      "tools.rotate_menu.selection_constraints.border",
+      "tools.rotate_menu.selection_constraints.loop",
+      "tools.rotate_menu.selection_constraints.ring",
+      "tools.rotate_menu.selection_constraints.shell",
+      "tools.scale_menu.selection_constraints.off",
+      "tools.scale_menu.selection_constraints.angle",
+      "tools.scale_menu.selection_constraints.border",
+      "tools.scale_menu.selection_constraints.loop",
+      "tools.scale_menu.selection_constraints.ring",
+      "tools.scale_menu.selection_constraints.shell"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "radio", "kind": "disabled", "reason": "M1-P08: Maya transform constraints are unavailable here"}, [
+      "tools.select_menu.transform_constraints.off",
+      "tools.move_menu.transform_constraints.off",
+      "tools.rotate_menu.transform_constraints.off",
+      "tools.scale_menu.transform_constraints.off"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "radio", "kind": "disabled", "label": "Edge Slide", "reason": "M1-P08: Maya transform constraints are unavailable here"}, [
+      "tools.select_menu.transform_constraints.edge",
+      "tools.move_menu.transform_constraints.edge",
+      "tools.rotate_menu.transform_constraints.edge",
+      "tools.scale_menu.transform_constraints.edge"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "radio", "kind": "disabled", "label": "Surface Slide", "reason": "M1-P08: Maya transform constraints are unavailable here"}, [
+      "tools.select_menu.transform_constraints.surface",
+      "tools.move_menu.transform_constraints.surface",
+      "tools.rotate_menu.transform_constraints.surface",
+      "tools.scale_menu.transform_constraints.surface"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Along Normals", "reason": "M1-P08: Maya transform constraints are unavailable here"}, [
+      "tools.select_menu.transform_constraints.normals",
+      "tools.move_menu.transform_constraints.normals",
+      "tools.rotate_menu.transform_constraints.normals",
+      "tools.scale_menu.transform_constraints.normals"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "reason": "M1-P08: Shift-drag extrusion is unavailable here"}, [
+      "tools.move_menu.extrude",
+      "tools.rotate_menu.extrude",
+      "tools.scale_menu.extrude"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "reason": "M1-P08: Shift-drag duplication is unavailable here"}, [
+      "tools.move_menu.duplicate",
+      "tools.rotate_menu.duplicate",
+      "tools.scale_menu.duplicate"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "reason": "M1-P08: Maya Tweak Mode is unavailable here"}, [
+      "tools.move_menu.tweak",
+      "tools.rotate_menu.tweak",
+      "tools.scale_menu.tweak"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "reason": "M1-P08: Live triad updates are unavailable here"}, [
+      "tools.move_menu.update_triad"
+    ]],
+    [{"label": "Rotate Center"}, [
+      "tools.rotate_menu.center"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "radio", "kind": "disabled", "label": "Default", "reason": "M1-P08: Maya pivot settings are unavailable here"}, [
+      "tools.rotate_menu.center.default",
+      "tools.scale_menu.center.default"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "radio", "kind": "disabled", "label": "Object", "reason": "M1-P08: Maya pivot settings are unavailable here"}, [
+      "tools.rotate_menu.center.object",
+      "tools.scale_menu.center.object"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "radio", "kind": "disabled", "label": "Manip", "reason": "M1-P08: Maya pivot settings are unavailable here"}, [
+      "tools.rotate_menu.center.manip",
+      "tools.scale_menu.center.manip"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "radio", "kind": "disabled", "label": "Selection", "reason": "M1-P08: Maya pivot settings are unavailable here"}, [
+      "tools.rotate_menu.center.selection"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "reason": "M1-P08: Maya free rotation is unavailable here"}, [
+      "tools.rotate_menu.free_rotate"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Relative", "reason": "M1-P05: Relative snapping is unavailable in this menu"}, [
+      "tools.rotate_menu.relative",
+      "tools.scale.relative"
+    ]],
+    [{"label": "Scale Center"}, [
+      "tools.scale_menu.center"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Prevent Negative Scale", "reason": "M1-P08: This menu cannot prevent negative scale"}, [
+      "tools.scale_menu.negative"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Automatic Camera-Based Selection", "reason": "M1-P03: Automatic camera-based selection is unavailable here"}, [
+      "tools.select.select_menu.automatic",
+      "tools.move.select_menu.automatic",
+      "tools.rotate.select_menu.automatic",
+      "tools.scale.select_menu.automatic"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Relative Mode", "reason": "M1-P05: Relative snapping is unavailable in this menu"}, [
+      "tools.move.snap_menu.relative"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Maya selection operation is not adapted"}, [
+      "context.convert_menu.border_tool",
+      "context.convert.edges.contiguous",
+      "context.convert.shrink.loop",
+      "context.convert.loop.delete",
+      "context.convert.loop.duplicate",
+      "context.convert.ring.split",
+      "context.convert.ring.collapse",
+      "context.convert.grow.loop"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Selection Boundary", "reason": "Maya selection operation is not adapted"}, [
+      "context.convert_menu.boundary"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Selection Constraints", "reason": "Maya selection operation is not adapted"}, [
+      "context.convert_menu.constraints"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Vertex Face", "reason": "M2-vertex-face: Not implemented"}, [
+      "context.components.vertex_face"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2-multi-component: Not implemented"}, [
+      "context.components.multi"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.polygon: Read-only creation parameters not implemented"}, [
+      "context.create.polygon.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.disc: Read-only creation parameters not implemented"}, [
+      "context.create.disc.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.sphere: Read-only creation parameters not implemented"}, [
+      "context.create.sphere.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.torus: Read-only creation parameters not implemented"}, [
+      "context.create.torus.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.cube: Read-only creation parameters not implemented"}, [
+      "context.create.cube.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.cone: Read-only creation parameters not implemented"}, [
+      "context.create.cone.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.cylinder: Read-only creation parameters not implemented"}, [
+      "context.create.cylinder.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2c-P02.plane: Read-only creation parameters not implemented"}, [
+      "context.create.plane.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P03.VertexExtrude: Maya vertex width/length/divisions adapter not implemented"}, [
+      "context.modeling_vertex.extrude"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P03.FaceBoundaryBevel: Face boundary selection and native bevel transaction not implemented"}, [
+      "context.modeling_face.bevel"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P03.WedgeFace: Selected-edge pivot wedge adapter not implemented"}, [
+      "context.modeling_face.wedge"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P05.ReversePropagate: Reverse and propagate transaction not implemented"}, [
+      "context.modeling_face.normals.propagate"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P04.weld: Dedicated tool parameters not implemented"}, [
+      "context.modeling_object.weld.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.ObjectFillHoles: Whole-mesh transaction deferred"}, [
+      "context.modeling_object.fill"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P04.append: Dedicated tool parameters not implemented"}, [
+      "context.modeling_object.append.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P05.display: Object edge-display/sharpness transaction not implemented"}, [
+      "context.modeling_object.normals.display"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P05.harden: Object edge-display/sharpness transaction not implemented"}, [
+      "context.modeling_object.normals.harden"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P05.angle: Object edge-display/sharpness transaction not implemented"}, [
+      "context.modeling_object.normals.angle"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P05.angle.Options: Object sharpness parameters not implemented"}, [
+      "context.modeling_object.normals.angle.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P05.soften: Object edge-display/sharpness transaction not implemented"}, [
+      "context.modeling_object.normals.soften"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P02.ObjectExtrude: Whole-mesh extrusion deferred"}, [
+      "context.modeling_object.extrude"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P04.loopcut: Dedicated tool parameters not implemented"}, [
+      "context.modeling_object.loopcut.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P04.knife: Dedicated tool parameters not implemented"}, [
+      "context.modeling_object.knife.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P04.ObjectSculpt: Sculpt context transaction deferred"}, [
+      "context.modeling_object.sculpt"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M2d-P04.sculpt: Dedicated tool parameters not implemented"}, [
+      "context.modeling_object.sculpt.options"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Symmetry", "reason": "M1-P01: Maya symmetry settings are unavailable here"}, [
+      "tools.select.symmetry.options",
+      "tools.move.symmetry.options",
+      "tools.rotate.symmetry.options",
+      "tools.scale.symmetry.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M1-P01: Maya symmetry settings are unavailable here"}, [
+      "tools.select.symmetry.object",
+      "tools.select.symmetry.topology",
+      "tools.select.symmetry.x",
+      "tools.select.symmetry.y",
+      "tools.select.symmetry.z",
+      "tools.move.symmetry.object",
+      "tools.move.symmetry.topology",
+      "tools.move.symmetry.x",
+      "tools.move.symmetry.y",
+      "tools.move.symmetry.z",
+      "tools.rotate.symmetry.object",
+      "tools.rotate.symmetry.topology",
+      "tools.rotate.symmetry.x",
+      "tools.rotate.symmetry.y",
+      "tools.rotate.symmetry.z",
+      "tools.scale.symmetry.object",
+      "tools.scale.symmetry.topology",
+      "tools.scale.symmetry.x",
+      "tools.scale.symmetry.y",
+      "tools.scale.symmetry.z"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "reason": "M1-P07: Preselection highlighting is unavailable here"}, [
+      "tools.select.select.options",
+      "tools.select.select.closest",
+      "tools.select.select.backfaces",
+      "tools.move.select.options",
+      "tools.move.select.closest",
+      "tools.move.select.backfaces",
+      "tools.rotate.select.options",
+      "tools.rotate.select.closest",
+      "tools.rotate.select.backfaces",
+      "tools.scale.select.options",
+      "tools.scale.select.closest",
+      "tools.scale.select.backfaces"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Camera-Based Selection", "reason": "M1-P03: Camera-based selection is unavailable here"}, [
+      "tools.select.select.camera",
+      "tools.move.select.camera",
+      "tools.rotate.select.camera",
+      "tools.scale.select.camera"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "reason": "M1-P07: Maya soft selection is unavailable here"}, [
+      "tools.select.select.soft.object",
+      "tools.select.select.soft.toggle",
+      "tools.select.select.soft.volume",
+      "tools.select.select.soft.surface",
+      "tools.select.select.soft.color",
+      "tools.move.select.soft.object",
+      "tools.move.select.soft.toggle",
+      "tools.move.select.soft.volume",
+      "tools.move.select.soft.surface",
+      "tools.move.select.soft.color",
+      "tools.rotate.select.soft.object",
+      "tools.rotate.select.soft.toggle",
+      "tools.rotate.select.soft.volume",
+      "tools.rotate.select.soft.surface",
+      "tools.rotate.select.soft.color",
+      "tools.scale.select.soft.object",
+      "tools.scale.select.soft.toggle",
+      "tools.scale.select.soft.volume",
+      "tools.scale.select.soft.surface",
+      "tools.scale.select.soft.color"
+    ]],
+    [{"reason": "M1-P07: Maya soft selection is unavailable here"}, [
+      "tools.select.select.soft.global",
+      "tools.move.select.soft.global",
+      "tools.rotate.select.soft.global",
+      "tools.scale.select.soft.global"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Normal", "reason": "M1-P06: Maya axis alignment is unavailable here"}, [
+      "tools.move.axis.normal",
+      "tools.scale.axis.normal"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "reason": "M1-P06: Maya axis alignment is unavailable here"}, [
+      "tools.move.axis.parent",
+      "tools.scale.axis.parent"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Along Rotation Axis", "reason": "M1-P06: Maya axis alignment is unavailable here"}, [
+      "tools.move.axis.rotation",
+      "tools.scale.axis.rotation"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Live Object Axis", "reason": "M1-P06: Maya axis alignment is unavailable here"}, [
+      "tools.move.axis.live",
+      "tools.scale.axis.live"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "M1-P06: Maya axis alignment is unavailable here"}, [
+      "tools.move.axis.custom.custom",
+      "tools.rotate.axis.custom",
+      "tools.scale.axis.custom.custom"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Set to Component", "reason": "M1-P06: Maya axis alignment is unavailable here"}, [
+      "tools.move.axis.custom.component",
+      "tools.rotate.axis.component",
+      "tools.scale.axis.custom.component"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Set To Point", "reason": "M1-P06: Maya axis alignment is unavailable here"}, [
+      "tools.move.axis.custom.point",
+      "tools.rotate.axis.point",
+      "tools.scale.axis.custom.point"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Set To Edge", "reason": "M1-P06: Maya axis alignment is unavailable here"}, [
+      "tools.move.axis.custom.edge",
+      "tools.rotate.axis.edge",
+      "tools.scale.axis.custom.edge"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Set To Face", "reason": "M1-P06: Maya axis alignment is unavailable here"}, [
+      "tools.move.axis.custom.face",
+      "tools.rotate.axis.face",
+      "tools.scale.axis.custom.face"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Set To Object", "reason": "M1-P06: Maya axis alignment is unavailable here"}, [
+      "tools.move.axis.custom.object",
+      "tools.rotate.axis.object",
+      "tools.scale.axis.custom.object"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Reset", "reason": "M1-P06: Maya axis alignment is unavailable here"}, [
+      "tools.move.axis.custom.reset",
+      "tools.rotate.axis.reset",
+      "tools.scale.axis.custom.reset"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Discrete Move", "reason": "M1-P05: Per-tool snap increments are unavailable here"}, [
+      "tools.move.snap.options"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Vertex", "reason": "M1-P05: Move tool snapping is unavailable in this menu"}, [
+      "tools.move.snap.vertex"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Face Center", "reason": "M1-P05: Move tool snapping is unavailable in this menu"}, [
+      "tools.move.snap.face"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Keep Spacing", "reason": "M1-P04: Preserving spacing while snapping is unavailable"}, [
+      "tools.move.spacing"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Discrete Rotate", "reason": "M1-P05: Per-tool snap increments are unavailable here"}, [
+      "tools.rotate.discrete"
+    ]],
+    [{"checked": false, "command": "", "enabled": false, "indicator": "checkbox", "kind": "disabled", "label": "Snap Scale", "reason": "M1-P05: Per-tool snap increments are unavailable here"}, [
+      "tools.scale.discrete"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Maya contiguous-edge options are not adapted"}, [
+      "context.convert.edges.contiguous.options"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Select All Inputs", "reason": "Maya dependency-graph input/output operations are not adapted"}, [
+      "context.history.inputs"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Select All Outputs", "reason": "Maya dependency-graph input/output operations are not adapted"}, [
+      "context.history.outputs"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Enable All Outputs", "reason": "Maya dependency-graph input/output operations are not adapted"}, [
+      "context.history.enable"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "Disable All Outputs", "reason": "Maya dependency-graph input/output operations are not adapted"}, [
+      "context.history.disable"
+    ]],
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Maya transformation options are not adapted; main action is not invoked"}, [
+      "context.history.freeze.options",
+      "context.history.reset.options"
+    ]],
+    [{"reason": "Changes Euler order while preserving the current local transform; animation curves are not resampled."}, [
+      "m3.transform.rotation_order_xyz",
+      "m3.transform.rotation_order_xzy",
+      "m3.transform.rotation_order_yxz",
+      "m3.transform.rotation_order_yzx",
+      "m3.transform.rotation_order_zxy",
+      "m3.transform.rotation_order_zyx"
+    ]]
+  ]
+}

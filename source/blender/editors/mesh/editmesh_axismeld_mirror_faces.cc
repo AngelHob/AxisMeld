@@ -383,7 +383,7 @@ void MESH_OT_axismeld_mirror_faces(wmOperatorType *ot)
                   false,
                   "Merge Open Seam",
                   "Weld only mirrored vertices exactly on an open seam at the mirror plane");
-  PropertyRNA *source = RNA_def_string(ot->srna, "source", "", 0, "Source", "");
+  PropertyRNA *source = RNA_def_string(ot->srna, "source", nullptr, 0, "Source", "");
   RNA_def_property_flag(source, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 

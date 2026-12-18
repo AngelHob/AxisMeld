@@ -180,7 +180,9 @@ def window_controls(win, cases):
         from math import degrees, radians
 
         # Coordinates are in the isolated 1920 x 1017 factory status line.
-        def event(key, x=719, char='', **kwargs):
+        axis_field, text_field = 910, 925
+
+        def event(key, x=axis_field, char='', **kwargs):
             for value in (('NOTHING',) if key == 'MOUSEMOVE' else ('PRESS', 'RELEASE')):
                 options = {'unicode': char} if char and value == 'PRESS' else {}
                 win.event_simulate(type=key, value=value, x=x, y=win.height-40, **options, **kwargs)
@@ -203,7 +205,7 @@ def window_controls(win, cases):
             assert active().name == 'Cube' and quick._index(ctx) == 0
             assert bpy.ops.ed.undo_push(message='Before Quick Input') == {'FINISHED'}
         bpy.ops.screen.screenshot(filepath=str(ROOT/'quick.png'))
-        yield from focus(719)
+        yield from focus(axis_field)
         yield from event('FOUR', char='4')
         yield from event('TAB')
         assert tuple(active().location) == (0, 0, 0)
@@ -220,23 +222,23 @@ def window_controls(win, cases):
         print('QUICK_MOVE_UNDO_OK', flush=True)
         yield from mode(2)
         assert ctx.window_manager.axismeld_quick_text == 'Cube'
-        yield from focus(734)
-        yield from event('A', 734, ctrl=True)
-        yield from event('P', 734, 'p')
-        yield from event('ESC', 734)
+        yield from focus(text_field)
+        yield from event('A', text_field, ctrl=True)
+        yield from event('P', text_field, 'p')
+        yield from event('ESC', text_field)
         assert active().name == 'Cube' and ctx.window_manager.axismeld_quick_text == 'Cube'
-        yield from focus(734)
-        yield from event('A', 734, ctrl=True)
-        yield from event('D', 734, 'd')
-        yield from event('NUMPAD_ENTER', 734)
+        yield from focus(text_field)
+        yield from event('A', text_field, ctrl=True)
+        yield from event('D', text_field, 'd')
+        yield from event('NUMPAD_ENTER', text_field)
         yield from wait()
         assert active().name == 'd' and active().data.name == 'Cube', (active().name, quick._state(ctx))
         print('QUICK_RENAME_ESCAPE_OK', flush=True)
         yield from mode(3)
-        yield from focus(734)
-        yield from event('L', 734, 'L', shift=True)
-        yield from event('EIGHT', 734, '*', shift=True)
-        yield from event('RET', 734)
+        yield from focus(text_field)
+        yield from event('L', text_field, 'L', shift=True)
+        yield from event('EIGHT', text_field, '*', shift=True)
+        yield from event('RET', text_field)
         yield from wait(4)
         assert active().name == 'Light' and not ctx.window_manager.axismeld_quick_text, (
             active().name, quick._state(ctx))
@@ -284,11 +286,11 @@ def window_controls(win, cases):
     if 'quick_pick' in cases:
         from bl_ui import space_axismeld_quick as quick
         for key, value in (('MOUSEMOVE', 'NOTHING'), ('LEFTMOUSE', 'PRESS'), ('LEFTMOUSE', 'RELEASE')):
-            win.event_simulate(type=key, value=value, x=649, y=win.height-40)
+            win.event_simulate(type=key, value=value, x=825, y=win.height-40)
             yield from wait(3)
         bpy.ops.screen.screenshot(filepath=str(ROOT/'quick-mode.png'))
         for value in ('PRESS', 'RELEASE'):
-            win.event_simulate(type='ESC', value=value, x=649, y=win.height-40)
+            win.event_simulate(type='ESC', value=value, x=825, y=win.height-40)
             yield from wait(3)
         assert bpy.ops.axismeld.quick_mode(index=3) == {'FINISHED'}
         yield from wait()

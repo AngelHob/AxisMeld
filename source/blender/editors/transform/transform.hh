@@ -1009,7 +1009,7 @@ struct TransInfo {
   /* Needed for sculpt transform. */
   const char *undo_name;
   /** Borrowed until WM completes this gesture, after transform data is released. */
-  EDBMShiftExtrude *axismeld_shift_extrude = nullptr;
+  EDBMShiftExtrude *axismeld_shift_extrude;
 };
 
 /** \} */

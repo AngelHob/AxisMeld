@@ -16,7 +16,7 @@ from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets, quick_sets, set_management, set_origins
 from axismeld import viewport_hud, object_partitions
 from . import space_axismeld_partitions
-from axismeld.panel_views import AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values
+from axismeld.panel_views import AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, clear_ignored_frames
 from axismeld.camera_background import (AXISMELD_OT_camera_background, AXISMELD_MT_image_plane,
                                        AXISMELD_OT_image_plane_attributes)
 from axismeld.translations import iface, tip
@@ -1276,7 +1276,6 @@ def _set_menu_class(key):
 
 
 def register_props():
-    from axismeld.panel_views import clear_ignored_frames
     if clear_ignored_frames not in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.append(clear_ignored_frames)
     bpy.types.WindowManager.axismeld_viewport_menus = EnumProperty(
@@ -1304,7 +1303,6 @@ def register_props():
 
 
 def unregister_props():
-    from axismeld.panel_views import clear_ignored_frames
     if clear_ignored_frames in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(clear_ignored_frames)
     clear_ignored_frames()

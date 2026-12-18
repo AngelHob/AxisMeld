@@ -460,6 +460,8 @@ static const char *dock_return_page(const ScrArea *area, const SpaceLink *tab)
   return nullptr;
 }
 
+}  // namespace
+
 bool screen_maya_panel_ready(bContext *C, wmWindow *child)
 {
   wmWindow *owner = CTX_wm_window(C);
@@ -569,6 +571,8 @@ bool screen_maya_return_panel(bContext *C, wmWindow *child)
   dock_context(C, owner, area);
   return true;
 }
+
+namespace {
 
 static bool dock_sidebar_rect(ScrArea *area, rcti &rect)
 {

@@ -81,7 +81,7 @@ class AXISMELD_OT_modifier_table(bpy.types.Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     command: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
-    items: CollectionProperty(type=AXISMELD_PG_history_item, options={'SKIP_SAVE'})
+    modifier_rows: CollectionProperty(type=AXISMELD_PG_history_item, options={'SKIP_SAVE'})
     index: IntProperty(default=0, options={'SKIP_SAVE'})
 
     def invoke(self, context, _event):
@@ -99,9 +99,9 @@ class AXISMELD_OT_modifier_table(bpy.types.Operator):
         outgoing = history.TABLES[self.command]
         kind = (_text(context, 'All Direct Modifier Users', '所有直接引用的修改器') if outgoing else
                 _text(context, 'Full Modifier Stack', '完整修改器栈'))
-        self.items.clear()
+        self.modifier_rows.clear()
         for index, (record, mod) in enumerate(zip(self._key[-1], mods), 1):
-            row = self.items.add()
+            row = self.modifier_rows.add()
             owner = mod.id_data.name_full
             row.name = f'{index}  ·  {owner}  /  {mod.name}' if outgoing else f'{index}  ·  {mod.name}'
             row.writable, row.original, row.render = record[-3:]
@@ -115,10 +115,10 @@ class AXISMELD_OT_modifier_table(bpy.types.Operator):
         layout.label(text=_text(context, 'Toggle viewport visibility · Render is read-only',
                                 '点显示器切换视窗可见性 · 渲染状态只读'), translate=False)
         layout.template_list('AXISMELD_UL_history_items', self.command.replace('.', '_'),
-                             self, 'items', self, 'index', rows=min(len(self.items), 10), maxrows=15)
-        changed = sum(row.enabled != row.original for row in self.items)
-        layout.label(text=_text(context, f'{changed} changes including filtered rows · {len(self.items)} total',
-                                 f'含筛选隐藏行在内，共修改 {changed} 项 · 总计 {len(self.items)} 项'),
+                             self, 'modifier_rows', self, 'index', rows=min(len(self.modifier_rows), 10), maxrows=15)
+        changed = sum(row.enabled != row.original for row in self.modifier_rows)
+        layout.label(text=_text(context, f'{changed} changes including filtered rows · {len(self.modifier_rows)} total',
+                                 f'含筛选隐藏行在内，共修改 {changed} 项 · 总计 {len(self.modifier_rows)} 项'),
                      translate=False)
 
     def check(self, context):
@@ -126,7 +126,7 @@ class AXISMELD_OT_modifier_table(bpy.types.Operator):
 
     def execute(self, context):
         key = getattr(self, '_key', None)
-        if not key or self.command != key[2] or len(self.items) != len(key[-1]):
+        if not key or self.command != key[2] or len(self.modifier_rows) != len(key[-1]):
             return {'CANCELLED'}
         try:
             source = runtime._from_token(context, key[0], True)
@@ -135,7 +135,7 @@ class AXISMELD_OT_modifier_table(bpy.types.Operator):
                     current, mods = _capture(bpy.context, self.command)
                     if current == key:
                         changes = []
-                        for record, item, mod in zip(key[-1], self.items, mods):
+                        for record, item, mod in zip(key[-1], self.modifier_rows, mods):
                             if record[-2] != item.enabled:
                                 if not record[-3]:
                                     return {'CANCELLED'}

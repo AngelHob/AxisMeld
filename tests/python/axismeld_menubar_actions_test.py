@@ -49,7 +49,15 @@ class MenubarActionsTest(unittest.TestCase):
 
     def test_closed_keys_and_semantic_rtcs(self):
         mod,bpy,ctx=fixture()
-        self.assertEqual(len(mod.ACTIONS),26)
+        expected = {
+            'create': 'camera light_sun light_point light_spot light_area armature metaball volume '
+                      'grease_pencil speaker force_field',
+            'editor': 'outliner shader geometry_nodes compositor graph dopesheet nla text console uv',
+            'properties': 'object_transform modifier tool_settings attribute channel render',
+            'window': 'raise_main_window raise_application_windows',
+        }
+        self.assertEqual(set(mod.ACTIONS),
+                         {f'{prefix}.{key}' for prefix, keys in expected.items() for key in keys.split()})
         self.assertEqual(mod.ACTIONS['properties.render']['maya_command'],'RenderGlobalsWindow')
         self.assertEqual(mod.ACTIONS['create.camera']['maya_command'],'CreateCameraOnly')
         self.assertNotIn('maya_command',mod.ACTIONS['create.armature'])

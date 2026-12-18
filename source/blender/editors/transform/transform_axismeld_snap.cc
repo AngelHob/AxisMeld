@@ -82,7 +82,7 @@ static void absolute_snap_init(TransInfo *t, const Object *object)
       (t->settings->transform_flag &
        (SCE_XFORM_DATA_ORIGIN | SCE_XFORM_AXIS_ALIGN | SCE_XFORM_SKIP_CHILDREN)) ||
       !object || object->mode != OB_MODE_OBJECT || object->id.lib || object->id.override_library ||
-      object->parent || object->constraints.first || object->adt || object->rigidbody_object ||
+      object->parent || object->constraints.first() || object->adt || object->rigidbody_object ||
       object->rotmode != ROT_MODE_XYZ || !is_zero_v3(object->dloc) || !is_zero_v3(object->drot) ||
       !CTX_wm_window(t->context) || !screen_maya_layout(CTX_wm_window(t->context)))
   {

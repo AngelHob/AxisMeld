@@ -938,7 +938,7 @@ void CURVE_OT_axismeld_surface_hull(wmOperatorType *ot)
   ot->poll = ED_operator_editsurf;
   ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
   RNA_def_boolean(ot->srna, "along_v", false, "Along V", "");
-  PropertyRNA *prop = RNA_def_string(ot->srna, "previous", "", 16385, "Previous additions", "");
+  PropertyRNA *prop = RNA_def_string(ot->srna, "previous", nullptr, 16385, "Previous additions", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 

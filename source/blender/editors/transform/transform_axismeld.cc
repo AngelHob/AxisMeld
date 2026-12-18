@@ -26,6 +26,7 @@
 #include "BLI_string.hh"
 #include "BLI_utildefines.hh"
 #include "BLI_vector.hh"
+#include "BLT_lang.hh"
 #include "BLT_translation.hh"
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
@@ -666,7 +667,7 @@ static wmOperatorStatus tweak_hold_invoke(bContext *C, wmOperator *, const wmEve
 
 static wmOperatorStatus tweak_move_invoke(bContext *C, wmOperator *, const wmEvent *event)
 {
-  if (event->type != MIDDLEMOUSE || event->val != KM_CLICK_DRAG || event->modifier ||
+  if (event->type != MIDDLEMOUSE || event->val != KM_PRESS_DRAG || event->modifier ||
       !CTX_wm_window(C)->runtime->axismeld_tweak_held || !tweak_select_tool(C))
   {
     return OPERATOR_PASS_THROUGH;

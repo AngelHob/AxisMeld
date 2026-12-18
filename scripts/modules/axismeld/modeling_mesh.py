@@ -861,3 +861,12 @@ for _options in (False, True):
 
 SPECS = tuple(_specs)
 del _specs
+
+# Tool options share the "tool.mesh_" prefix but open a dialog. They do not
+# have a tool name or a checked state. Index only actual workspace switches.
+MESH_TOOL_IDS = {
+    spec.id: dict(spec.calls[0].kwargs)['name']
+    for spec in SPECS
+    if spec.id.startswith('tool.mesh_') and len(spec.calls) == 1 and
+    spec.calls[0].operator == 'wm.tool_set_by_id'
+}
