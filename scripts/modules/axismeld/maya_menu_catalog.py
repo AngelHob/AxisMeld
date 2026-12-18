@@ -126,6 +126,7 @@ LIVE_INDICATORS = {
     'display.surface_origin': 'checkbox',
     'display.surface_cvs': 'checkbox',
     'display.lattice_points': 'checkbox',
+    'display.lattice_shape': 'checkbox',
     'display.transform_center': 'checkbox',
     'display.fast_interaction': 'checkbox',
     **{key: 'checkbox' for key in POLYGON_COMMANDS if key != RESET_POLYGON},
@@ -200,6 +201,13 @@ ADAPTED_LABELS = frozenset({
     'display.fast_interaction', 'curve.intersect_poly', 'curve.cut_poly', 'surface.boundary_linear',
     'mesh.make_hole_copy', 'color.select_shared_instances', 'object.generate_lods', 'transform.bake_pivot',
     'deform.cluster_curve', 'display.surface_origin',
+    'object.group_lods', 'object.ungroup_lods',
+    'curve.align', 'normals.store_free', 'normals.clear_free',
+    'display.lattice_shape', 'selection.curve_deform_targets', 'mesh.smooth_proxy',
+    'mesh.toggle_smooth_proxy', 'mesh.show_smooth_proxy', 'display.hide_hook_controls',
+    'display.hide_nonlinear_controls', 'display.hide_deformer_controls',
+    'display.show_hook_controls', 'display.show_nonlinear_controls',
+    'display.show_deformer_controls',
 })
 
 

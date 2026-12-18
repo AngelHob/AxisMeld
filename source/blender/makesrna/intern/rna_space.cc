@@ -1372,6 +1372,18 @@ static void rna_SpaceView3D_axismeld_lattice_points_set(PointerRNA *ptr, bool va
   SET_FLAG_FROM_TEST(view->runtime.flag, !value, V3D_RUNTIME_AXIS_HIDE_LATTICE_POINTS);
 }
 
+static bool rna_SpaceView3D_axismeld_lattice_shape_get(PointerRNA *ptr)
+{
+  const View3D *view = static_cast<const View3D *>(ptr->data);
+  return !(view->runtime.flag & V3D_RUNTIME_AXIS_HIDE_LATTICE_SHAPE);
+}
+
+static void rna_SpaceView3D_axismeld_lattice_shape_set(PointerRNA *ptr, bool value)
+{
+  View3D *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, !value, V3D_RUNTIME_AXIS_HIDE_LATTICE_SHAPE);
+}
+
 static bool rna_SpaceView3D_axismeld_fast_interaction_get(PointerRNA *ptr)
 {
   const View3D *view = static_cast<const View3D *>(ptr->data);
@@ -6323,6 +6335,16 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop, "Lattice Points", "Show and pick lattice points in this Maya viewport");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_lattice_shape", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_lattice_shape_get",
+                                 "rna_SpaceView3D_axismeld_lattice_shape_set");
+  RNA_def_property_boolean_default(prop, true);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Lattice Shape", "Show edit lattice wires in this Maya viewport");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_fast_interaction", PROP_BOOLEAN, PROP_NONE);

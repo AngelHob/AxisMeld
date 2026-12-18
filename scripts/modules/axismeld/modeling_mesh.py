@@ -81,6 +81,20 @@ for _key, (_mode, _label, _hint) in SMOOTH_DISPLAY.items():
          source='scripts/modules/axismeld/smooth_display.py')
 
 
+PROXY_DISPLAY = {
+    'mesh.smooth_proxy': ('CREATE', 'SmoothProxy', 'Create Independent Smooth Wire Preview',
+                          'Use one static mesh without modifiers or children. The linked wire preview does not render.'),
+    'mesh.toggle_smooth_proxy': ('TOGGLE', 'SmoothingDisplayToggle', 'Switch Original / Smooth Wire Preview',
+                                 'Switch between this session’s paired objects in the current view layer.'),
+    'mesh.show_smooth_proxy': ('BOTH', 'SmoothingDisplayShowBoth', 'Show Original and Smooth Wire Preview',
+                               'Show both paired objects in this view layer. Delete the preview in the Outliner to remove it.'),
+}
+for _key, (_mode, _identity, _label, _hint) in PROXY_DISPLAY.items():
+    _add(_key, _label, 'Mesh', 'axismeld.smooth_proxy', section=('Smooth Proxy',),
+         kwargs={'mode': _mode}, maya=(_identity,), replayable=False, difference=_hint,
+         source='scripts/modules/axismeld/smooth_proxy.py')
+
+
 FACE_MATERIAL_COMMANDS = {
     'mesh.copy_face_material': ('PolygonCopy', 'Copy Face Material',
                                 'Copy the material of one visible selected face outside Local View.'),
@@ -431,6 +445,14 @@ def normal_option(reference, command):
             return command + '.options'
     return None
 
+
+for name, label, clear, maya in (
+        ('store_free', 'Store Free Corner Normals on Entire Mesh...', False, 'LockNormals'),
+        ('clear_free', 'Clear Free Corner Normals on Entire Mesh...', True, 'UnlockNormals')):
+    _add('normals.' + name, label, 'Mesh Display', 'axismeld.explicit_normals',
+         section=('Edit Normals',), maya=(maya,), kwargs={'clear': clear}, requires='selection',
+         modes=('OBJECT',), invoke=True, replayable=False, source='scripts/modules/axismeld/explicit_normals.py',
+         difference='Confirm one whole static mesh. Free corner vectors have no per-corner lock state.')
 
 _edit('normals.set_vector', 'Set Vertex Normal', 'axismeld.set_vertex_normal', category='Mesh Display',
       section=('Edit Normals',), invoke=True, replayable=False, maya=('SetVertexNormal',),

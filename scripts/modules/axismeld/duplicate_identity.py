@@ -200,6 +200,8 @@ def apply(data, scene, pairs, *, linked, maya):
         raise ValueError('Invalid duplicate pairs')
     copies = {old: new for old, new in pairs if sets.writable(new)}
     detached = _detach_all(copies.items())
+    from . import lod_members
+    lod_members.detach_copies(scene, copies)
     sets.replace(_components(copies))
     inherit = not (maya and linked)
     copies = {old: new for old, new in copies.items()

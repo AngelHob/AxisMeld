@@ -121,6 +121,13 @@ bool ED_view3d_axismeld_controls_hidden(const bContext *C, const View3D *view, c
          CTX_wm_window(C) && screen_maya_layout(CTX_wm_window(C));
 }
 
+bool ED_view3d_axismeld_lattice_shape_hidden(const bContext *C, const View3D *view)
+{
+  return C && view && (view->runtime.flag & V3D_RUNTIME_AXIS_HIDE_LATTICE_SHAPE) &&
+         STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_wm_window(C) &&
+         screen_maya_layout(CTX_wm_window(C));
+}
+
 float ED_view3d_select_dist_px()
 {
   return 75.0f * U.pixelsize;

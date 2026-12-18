@@ -99,6 +99,17 @@ for _key, _label, _identity, _capped, _hint in (
                          replayable=False, difference=_hint, source='scripts/modules/axismeld/surface_bevel.py'))
 
 
+CURVE_OPTIONS['curve.align.options'] = ('curve.align', 'maya.modeling.curves.align', 'AlignCurve')
+for _options in (False, True):
+    _specs.append(op('curve.align' + ('.options' if _options else ''),
+                     'Align Curve Copy' + (' Options' if _options else ''), 'Curves', 'axismeld.align_curve_copy',
+                     kwargs={'show_options': _options}, section=('Edit',), requires='two_objects',
+                     invoke=_options, replayable=False, maya=('AlignCurve' + ('Options' if _options else ''),),
+                     difference='Align a new copy to the start of the active curve. Use two open Bézier or clamped '
+                                'NURBS curves. Both originals are kept. No curvature matching or attachment.',
+                     source='scripts/modules/axismeld/curve_align.py'))
+
+
 CURVE_OPTIONS['curve.rebuild.options'] = ('curve.rebuild', 'maya.modeling.curves.rebuild', 'RebuildCurve')
 for _options in (False, True):
     _specs.append(op('curve.rebuild' + ('.options' if _options else ''),

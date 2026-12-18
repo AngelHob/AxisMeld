@@ -135,9 +135,18 @@ _SELECTION_HINTS = {
     **{'mesh.boolean_' + suffix: 'Use two closed single shells with uniform positive scales'
        for suffix in ('slice', 'hole_punch', 'cut_out')},
     'mesh.boolean_split_edges': 'Use two local meshes with uniform positive scales and no shape keys or modifiers',
+    'curve.align': 'Select two open Bézier or clamped NURBS curves. The active curve is the reference.',
+    'curve.align.options': 'Select two open Bézier or clamped NURBS curves. The active curve is the reference.',
+    'object.group_lods': 'Select 2–10 static local meshes with matching transforms and different triangle counts. Enable generated copies in the Outliner first.',
+    'object.group_lods.options': 'Create a manual LOD group first.',
+    'object.ungroup_lods': 'Create a manual LOD group first.',
     'display.surface_hulls': 'Enable overlays and edit a NURBS surface with adjacent visible control points',
     'display.surface_cvs': 'Enable overlays and edit a visible surface in the Maya viewport',
     'display.lattice_points': 'Enable overlays and edit a visible lattice in the Maya viewport',
+    'display.lattice_shape': 'Enable overlays and edit a visible lattice in the Maya viewport',
+    'mesh.smooth_proxy': 'Select a single static local mesh with no modifiers or children.',
+    'mesh.toggle_smooth_proxy': 'Select the original or its unchanged wire preview in the source view layer.',
+    'mesh.show_smooth_proxy': 'Select the original or its unchanged wire preview in the source view layer.',
     'display.fast_interaction': 'Use Solid shading with overlays enabled and Retopology off',
     'display.vertex_dots': 'Enable overlays and select edges or faces without vertex mode',
     'display.frame_children_all': 'Select items in a free view outside a locked camera.',
@@ -168,6 +177,8 @@ _SELECTION_HINTS = {
     'tool.mesh_target_weld': 'Use a single local unshared mesh without X-Ray, Local View or shape keys',
     'mesh.merge_border_edges': 'Choose two disjoint, consistently oriented boundary edges',
     'normals.set_vector': 'Select vertices of a single mesh with all adjacent faces visible',
+    'normals.store_free': 'Select one static mesh with no existing custom normals in Object Mode.',
+    'normals.clear_free': 'Select one static mesh with floating-point corner normals in Object Mode.',
     'mesh.separate_shells': 'Select a complete editable mesh in Object Mode',
     'snap.together': 'Click two independent static meshes in Solid view. Shift-click target to move only. Enter confirms.',
     'snap.two_points': 'Pick two vertices in order on each independent static mesh. Align anchor and direction without scaling.',
@@ -281,10 +292,13 @@ def run(context, command, *, invoke=True):
                                                    wait_for_input=True,
                                                    axismeld_nurbs='REPEAT' if repeat else 'ONCE')
     if not invoke and command in {'measure.parameter', 'measure.arc_length', 'deform.point_on_curve',
+                                  'normals.store_free', 'normals.clear_free',
                                   'curve.ep_curve', 'curve.two_point_arc', 'curve.three_point_arc',
                                   'surface.choose_open_close', 'selection.similar', 'mesh.remesh_surface',
                                   'curve.fit_bspline', 'snap.together', 'snap.point_to_point', 'snap.two_points', 'snap.three_points',
                                   'transform.match_pivots', 'transform.bake_pivot',
+                                  'display.show_hook_controls', 'display.show_nonlinear_controls',
+                                  'display.show_deformer_controls',
                                   'modify.search_replace_names', 'modify.prefix_hierarchy_names'}:
         # These commands require a choice from a native popup.
         return {'CANCELLED'}

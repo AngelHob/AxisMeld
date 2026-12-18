@@ -69,6 +69,7 @@ class Texture;
 
 /** Shared by the edit overlay and mouse picking. No effect in the native workspace or keymap. */
 bool ED_view3d_axismeld_controls_hidden(const bContext *C, const View3D *view, int object_type);
+bool ED_view3d_axismeld_lattice_shape_hidden(const bContext *C, const View3D *view);
 
 /** Borrow the active live target in this view for the duration of the current call. */
 Object *ED_view3d_axismeld_live_object(bContext *C);

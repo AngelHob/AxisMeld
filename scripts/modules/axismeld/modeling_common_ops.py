@@ -8,10 +8,10 @@ from mathutils import Matrix, Vector
 
 from .duplicate_special import AXISMELD_OT_m3_duplicate_special
 from .object_annotation import AXISMELD_OT_m3_object_annotation
-from .construction_visibility import AXISMELD_OT_m3_construction_visibility
+from .construction_visibility import AXISMELD_OT_m3_construction_visibility, AXISMELD_OT_m3_control_visibility
 from . import cluster_curve
 from . import custom_axis_ops
-from . import model_lods
+from . import manual_lods, model_lods
 from . import surface_border
 from . import object_picking
 from . import default_manipulator
@@ -399,19 +399,28 @@ class AXISMELD_OT_m3_delete_components(Operator):
         return bpy.ops.curve.delete('EXEC_DEFAULT', False, type='VERT')
 
 
-def _select_hook_targets(operator, context):
+def _select_hook_targets(operator, context, *, curves=False):
     if getattr(context.space_data, 'type', '') != 'VIEW_3D':
         return {'CANCELLED'}
     layer = context.view_layer
     # Like native Select Grouped > Hook, but across owners. Bone subtargets
     # must not turn into a request to select an entire armature.
-    controllers = {mod.object for owner in layer.objects for mod in owner.modifiers
-                   if mod.type == 'HOOK' and mod.object is not None and not mod.subtarget}
+    if curves:
+        controllers = {mod.object for owner in layer.objects for mod in owner.modifiers
+                       if mod.type == 'CURVE' and mod.object is not None and
+                       mod.object.type == 'CURVE' and mod.object != owner}
+    else:
+        controllers = {mod.object for owner in layer.objects for mod in owner.modifiers
+                       if mod.type == 'HOOK' and mod.object is not None and not mod.subtarget}
     eligible = tuple(context.selectable_objects)
     targets = controllers.intersection(eligible)
     if not targets:
         view = context.preferences.view
         zh = view.use_translate_interface and view.language.startswith('zh')
+        if curves:
+            operator.report({'INFO'}, '当前视区没有可选的曲线变形控制对象' if zh else
+                            'No selectable Curve modifier targets in this viewport')
+            return {'CANCELLED'}
         operator.report({'INFO'}, '当前视区没有可选的钩挂控制物体' if zh else
                         'No selectable Hook controller objects in this viewport')
         return {'CANCELLED'}
@@ -440,7 +449,7 @@ class AXISMELD_OT_m3_select(Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     action: EnumProperty(items=[(key, key.title(), '') for key in
-                                ('HIERARCHY', 'GEOMETRY', 'IMAGE', 'ASSETS', 'HOOK_TARGETS')])
+                                ('HIERARCHY', 'GEOMETRY', 'IMAGE', 'ASSETS', 'HOOK_TARGETS', 'CURVE_TARGETS')])
 
     @classmethod
     def poll(cls, context):
@@ -449,6 +458,8 @@ class AXISMELD_OT_m3_select(Operator):
     def execute(self, context):
         if self.action == 'HOOK_TARGETS':
             return _select_hook_targets(self, context)
+        if self.action == 'CURVE_TARGETS':
+            return _select_hook_targets(self, context, curves=True)
         if self.action == 'HIERARCHY':
             targets = set(_selected(context))
             stack = list(targets)
@@ -542,7 +553,7 @@ def _setting_available(context, identifier):
             return False
         return view.axismeld_transform_center or (
             view.overlay.show_overlays and context.tool_settings.transform_pivot_point != 'INDIVIDUAL_ORIGINS')
-    if identifier in {'display.surface_cvs', 'display.lattice_points'}:
+    if identifier in {'display.surface_cvs', 'display.lattice_points', 'display.lattice_shape'}:
         return _edit_points_available(context, identifier)
     if identifier == 'display.fast_interaction':
         view = _setting_owner(context, 'SPACE')
@@ -1677,6 +1688,9 @@ def _frame_hierarchy(context):
 
 
 COMMAND_POLLS = {
+    'object.group_lods': manual_lods.can_create,
+    'object.group_lods.options': manual_lods.has_groups,
+    'object.ungroup_lods': manual_lods.has_groups,
     **{key: (lambda context, preset=preset: object_picking.available(context, preset))
        for key, preset in object_picking.COMMANDS.items()},
     nurbs_primitives.EXIT_AFTER: lambda context: nurbs_primitives.SETTINGS[nurbs_primitives.INTERACTIVE],
@@ -1729,7 +1743,8 @@ for spec in SPECS:
                                                                 context.tool_settings.mesh_select_mode[domain])
 
 
-classes = (*cluster_curve.classes, *model_lods.classes, *surface_border.classes, AXISMELD_OT_m3_construction_visibility, *custom_axis_ops.classes, window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
+classes = (*cluster_curve.classes, *manual_lods.classes, *model_lods.classes, *surface_border.classes, AXISMELD_OT_m3_construction_visibility,
+           AXISMELD_OT_m3_control_visibility, *custom_axis_ops.classes, window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
            AXISMELD_OT_m3_object_annotation,
            object_picking.AXISMELD_OT_m3_object_picking,
            nurbs_primitives.AXISMELD_OT_nurbs_workflow,

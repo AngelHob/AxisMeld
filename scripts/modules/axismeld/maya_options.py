@@ -10,6 +10,9 @@ from .tool_hotbox import OPTION_REASON, TRANSFORM_OPTIONS, transform_option
 
 
 def _edit_option(reference, command):
+    if command == 'object.group_lods' and _fixed_pair(
+            reference, 'maya.common.edit.lod_level_of_detail.create_lod_group', 'LevelOfDetailGroup'):
+        return command + '.options'
     if command == 'object.generate_lods' and _fixed_pair(
             reference, 'maya.common.edit.lod_level_of_detail.generate_lod_meshes', 'LODGenerateMeshes'):
         return command + '.options'
@@ -63,7 +66,8 @@ _RESOLVERS = {
 }
 DIALOGS = frozenset({
     'mesh.create_construction_plane.options', 'display.custom_polygon.options', 'selection.surface_border.options',
-    *POLYGON_OPTIONS.values(), *NURBS_OPTIONS, *CURVE_OPTIONS, 'edit.duplicate_special.options', 'object.generate_lods.options',
+    *POLYGON_OPTIONS.values(), *NURBS_OPTIONS, *CURVE_OPTIONS, 'edit.duplicate_special.options',
+    'object.generate_lods.options', 'object.group_lods.options',
     *(body + '.options' for body in NORMAL_OPTIONS),
 })
 OPTION_COMMANDS = DIALOGS.union(TRANSFORM_OPTIONS)

@@ -111,8 +111,8 @@ def _generate(operator, context, source, targets):
             return {'FINISHED'}
         operator.report({'WARNING'}, str(error))
         return {'CANCELLED'}
-    message = _text(context, 'Static copies. Enable in Outliner → {name} (render off). Triangles: {counts}',
-                    '静态副本。请在大纲视图 → {name} 启用视口显示，渲染已关闭。三角面数 {counts}')
+    message = _text(context, 'For manual LOD grouping, enable copies in Outliner → {name} (render off). Triangles: {counts}',
+                    '手动分组前请在大纲视图 → {name} 启用副本视口显示，渲染已关闭。三角面数 {counts}')
     operator.report({'INFO'}, message.format(name=group.name, counts=' / '.join(map(str, counts))))
     return {'FINISHED'}
 

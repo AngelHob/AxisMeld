@@ -66,7 +66,7 @@ class Lattices : Overlay {
     }
 
     ResourceHandleRange res_handle = manager.unique_handle(ob_ref);
-    {
+    if (!state.hide_lattice_shape || res.is_selection() || state.is_depth_only_drawing) {
       gpu::Batch *geom = DRW_cache_lattice_wire_get(ob_ref.object, true);
       edit_lattice_wire_ps_->draw(geom, res_handle, res.select_id(ob_ref).get());
     }

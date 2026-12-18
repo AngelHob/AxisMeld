@@ -40,7 +40,7 @@ def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwarg
         source = 'source/blender/editors/mesh/editmesh_select.cc'
     if operator == 'axismeld.nurbs_primitive':
         source = 'scripts/modules/axismeld/nurbs_primitives.py'
-    if operator == 'axismeld.m3_construction_visibility':
+    if operator in {'axismeld.m3_construction_visibility', 'axismeld.m3_control_visibility'}:
         source = 'scripts/modules/axismeld/construction_visibility.py'
     if operator == 'axismeld.m3_object_annotation':
         source = 'scripts/modules/axismeld/object_annotation.py'
@@ -93,6 +93,9 @@ _specs = [
     _entry('selection.hook_targets', 'Hook Targets', 'Select', 'axismeld.m3_select',
            kwargs={'action': 'HOOK_TARGETS'}, maya=('SelectAllClusters',), section=('All by Type',),
            difference='Select pickable Hook controller objects in this view layer, excluding bone targets.'),
+    _entry('selection.curve_deform_targets', 'Curve Deform Targets', 'Select', 'axismeld.m3_select',
+           kwargs={'action': 'CURVE_TARGETS'}, maya=('SelectAllWires',), section=('All by Type',),
+           difference='Select pickable control curves referenced by Curve modifiers in this view layer.'),
     _entry('selection.transforms', 'All Objects', 'Select', 'object.select_all',
            kwargs={'action': 'SELECT'}, maya=('SelectAllTransforms',), section=('All by Type',),
            difference='Blender objects carry transforms; this excludes Maya transform-only DAG nodes.'),
@@ -241,6 +244,7 @@ SETTINGS = {
     'display.relationships': ('OVERLAY', 'show_relationship_lines', None, 'checkbox'),
     'display.surface_hulls': ('OVERLAY', 'show_surface_hulls', None, 'checkbox'),
     'display.surface_cvs': ('SPACE', 'axismeld_surface_cvs', None, 'checkbox'),
+    'display.lattice_shape': ('SPACE', 'axismeld_lattice_shape', None, 'checkbox'),
     'display.lattice_points': ('SPACE', 'axismeld_lattice_points', None, 'checkbox'),
     'display.fast_interaction': ('SPACE', 'axismeld_fast_interaction', None, 'checkbox'),
     'display.curve_normals': ('OVERLAY', 'show_curve_normals', None, 'checkbox'),
@@ -292,6 +296,14 @@ for identifier in SETTINGS:
                          undo=False, replayable=False, section=('Object Display',), maya=('ToggleFastInteraction',),
                          source='source/blender/draw/engines/overlay/overlay_instance.cc; Maya buildDisplayMenu.mel',
                          difference='Reduce overlays while navigating this Solid viewport. Geometry detail stays unchanged.'))
+        continue
+    if identifier == 'display.lattice_shape':
+        _specs.append(op(identifier, 'Lattice Shape', 'Display', 'axismeld.m3_setting',
+                         modes=('EDIT_LATTICE',), kwargs={'action': identifier},
+                         undo=False, replayable=False, section=('Animation',), maya=('ToggleLatticeShape',),
+                         source='source/blender/draw/engines/overlay/overlay_lattice.hh; Maya ToggleLatticeShape',
+                         difference='Show or hide lattice cage wires in this Maya viewport in Edit Mode. '
+                                    'Lattice points and their selection are independent.'))
         continue
     if identifier in {'display.surface_cvs', 'display.lattice_points'}:
         surface = identifier == 'display.surface_cvs'
@@ -519,6 +531,21 @@ _specs.extend((
         _call('curve.duplicate', C)),
         requires='selection', maya=('Duplicate',), key='D', ctrl=True, section=('Duplicate',), line=2914,
         difference='In Mesh Edit Mode, duplicate whole objects and keep the original components selected.'),
+    op('object.group_lods', 'Create Manual LOD Group...', 'Edit', 'axismeld.manual_lods',
+       kwargs={'action': 'CREATE'}, requires='selection', invoke=True, replayable=False,
+       section=('Hierarchy', 'LOD (Level of Detail)'), maya=('LevelOfDetailGroup',),
+       difference='Group 2 to 10 selected levels by decreasing triangle count. No automatic switching.',
+       source='scripts/modules/axismeld/manual_lods.py'),
+    op('object.group_lods.options', 'Select Manual LOD Level...', 'Edit', 'axismeld.manual_lods',
+       kwargs={'action': 'SELECT'}, invoke=True, replayable=False,
+       section=('Hierarchy', 'LOD (Level of Detail)'), maya=('LevelOfDetailGroupOptions',),
+       difference='Select a visible level. Enable generated copies in the Outliner first.',
+       source='scripts/modules/axismeld/manual_lods.py'),
+    op('object.ungroup_lods', 'Dissolve Manual LOD Group...', 'Edit', 'axismeld.manual_lods',
+       kwargs={'action': 'DELETE'}, invoke=True, replayable=False,
+       section=('Hierarchy', 'LOD (Level of Detail)'), maya=('LevelOfDetailUngroup',),
+       difference='Remove only the manual group. Preserve all objects, collections and visibility.',
+       source='scripts/modules/axismeld/manual_lods.py'),
     op('object.generate_lods', 'Generate Static LOD Copies (50% Kept)', 'Edit', 'axismeld.m3_generate_lods',
        kwargs={'show_options': False}, requires='selection', replayable=False,
        section=('Hierarchy', 'LOD (Level of Detail)'), maya=('LODGenerateMeshes',),
@@ -877,6 +904,15 @@ for verb in ('Hide', 'Show'):
                          kwargs={'show': verb == 'Show'}, maya=(verb + 'Planes',),
                          invoke=verb == 'Show', replayable=False,
                          difference='Only marked construction planes in this view layer. Show requires confirmation and includes manually hidden planes.'))
+    for group, suffix, label, runtime in (
+            ('ALL', 'deformer_controls', 'Hook and Nonlinear Control Empties', 'Deformers'),
+            ('HOOK', 'hook_controls', 'Hook Control Empties', 'Clusters'),
+            ('NONLINEAR', 'nonlinear_controls', 'Simple Deform and Wave Control Empties', 'Nonlinears')):
+        _specs.append(_entry('display.' + verb.lower() + '_' + suffix, verb + ' ' + label,
+                             'Display', 'axismeld.m3_control_visibility', section=('Object Visibility',),
+                             kwargs={'show': verb == 'Show', 'group': group}, maya=(verb + runtime,),
+                             invoke=verb == 'Show', replayable=False,
+                             difference='Only directly referenced control empties in this view layer. Show confirms manually hidden targets.'))
 for action, label, maya in (('HIDE_ALL', 'Hide All Objects', 'HideAll'),
                           ('HIDE_GEOMETRY', 'Hide All Geometry', 'HideGeometry'),
                           ('SHOW_GEOMETRY', 'Show All Geometry', 'ShowGeometry'),

@@ -163,6 +163,7 @@ struct State {
   bool show_text = false;
   bool hide_overlays = false;
   bool hide_edit_controls = false;
+  bool hide_lattice_shape = false;
   bool xray_enabled = false;
   bool xray_enabled_and_not_wire = false;
   /** Can be true even if X-ray Alpha is 1.0. */

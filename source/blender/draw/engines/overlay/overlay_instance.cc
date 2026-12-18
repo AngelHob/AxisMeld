@@ -40,6 +40,8 @@ void Instance::init()
   state.active_tool = ctx->active_tool;
   state.hide_edit_controls = ctx->object_edit && ED_view3d_axismeld_controls_hidden(
                                                      ctx->evil_C, ctx->v3d, ctx->object_edit->type);
+  state.hide_lattice_shape = ctx->object_edit && ctx->object_edit->type == OB_LATTICE &&
+                             ED_view3d_axismeld_lattice_shape_hidden(ctx->evil_C, ctx->v3d);
   state.object_active = BKE_view_layer_active_object_get(ctx->view_layer);
   state.object_mode = ctx->object_mode;
   state.cfra = DEG_get_ctime(state.depsgraph);

@@ -4,23 +4,23 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 388,
+    "adapted": 404,
     "deferred": 262,
-    "planned": 110,
+    "planned": 94,
     "dynamic_dependency": 3
   },
-  "command_count": 764,
+  "command_count": 782,
   "category_commands": {
-    "Select": 109,
+    "Select": 110,
     "Modify": 106,
-    "Display": 109,
-    "Edit": 29,
+    "Display": 116,
+    "Edit": 32,
     "Create": 75,
     "Mesh Tools": 38,
     "Edit Mesh": 64,
-    "Mesh": 58,
-    "Mesh Display": 62,
-    "Curves": 51,
+    "Mesh": 61,
+    "Mesh Display": 64,
+    "Curves": 53,
     "Surfaces": 23,
     "Deform": 40
   },
@@ -266,6 +266,46 @@
       "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_select; Maya SelectAllClusters",
       "maya": [
         "SelectAllClusters"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.curve_deform_targets",
+      "label": "Curve Deform Targets",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.m3_select",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "CURVE_TARGETS"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "All by Type"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Select pickable control curves referenced by Curve modifiers in this view layer.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_select; Maya SelectAllWires",
+      "maya": [
+        "SelectAllWires"
       ],
       "key": null,
       "ctrl": false,
@@ -4812,6 +4852,46 @@
       "source": "source/blender/editors/space_view3d/view3d_select.cc; Maya buildDisplayMenu.mel",
       "maya": [
         "ToggleCVs"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.lattice_shape",
+      "label": "Lattice Shape",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_setting",
+          "modes": [
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "display.lattice_shape"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Animation"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show or hide lattice cage wires in this Maya viewport in Edit Mode. Lattice points and their selection are independent.",
+      "source": "source/blender/draw/engines/overlay/overlay_lattice.hh; Maya ToggleLatticeShape",
+      "maya": [
+        "ToggleLatticeShape"
       ],
       "key": null,
       "ctrl": false,
@@ -9614,6 +9694,129 @@
           "oskey": false
         }
       ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.group_lods",
+      "label": "Create Manual LOD Group...",
+      "category": "Edit",
+      "calls": [
+        {
+          "operator": "axismeld.manual_lods",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "CREATE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Hierarchy",
+        "LOD (Level of Detail)"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Group 2 to 10 selected levels by decreasing triangle count. No automatic switching.",
+      "source": "scripts/modules/axismeld/manual_lods.py",
+      "maya": [
+        "LevelOfDetailGroup"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.group_lods.options",
+      "label": "Select Manual LOD Level...",
+      "category": "Edit",
+      "calls": [
+        {
+          "operator": "axismeld.manual_lods",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SELECT"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Hierarchy",
+        "LOD (Level of Detail)"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select a visible level. Enable generated copies in the Outliner first.",
+      "source": "scripts/modules/axismeld/manual_lods.py",
+      "maya": [
+        "LevelOfDetailGroupOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.ungroup_lods",
+      "label": "Dissolve Manual LOD Group...",
+      "category": "Edit",
+      "calls": [
+        {
+          "operator": "axismeld.manual_lods",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "DELETE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Hierarchy",
+        "LOD (Level of Detail)"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Remove only the manual group. Preserve all objects, collections and visibility.",
+      "source": "scripts/modules/axismeld/manual_lods.py",
+      "maya": [
+        "LevelOfDetailUngroup"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -15933,6 +16136,138 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "display.hide_deformer_controls",
+      "label": "Hide Hook and Nonlinear Control Empties",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_control_visibility",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show",
+              false
+            ],
+            [
+              "group",
+              "ALL"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Only directly referenced control empties in this view layer. Show confirms manually hidden targets.",
+      "source": "scripts/modules/axismeld/construction_visibility.py; native axismeld.m3_control_visibility; Maya HideDeformers",
+      "maya": [
+        "HideDeformers"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.hide_hook_controls",
+      "label": "Hide Hook Control Empties",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_control_visibility",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show",
+              false
+            ],
+            [
+              "group",
+              "HOOK"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Only directly referenced control empties in this view layer. Show confirms manually hidden targets.",
+      "source": "scripts/modules/axismeld/construction_visibility.py; native axismeld.m3_control_visibility; Maya HideClusters",
+      "maya": [
+        "HideClusters"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.hide_nonlinear_controls",
+      "label": "Hide Simple Deform and Wave Control Empties",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_control_visibility",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show",
+              false
+            ],
+            [
+              "group",
+              "NONLINEAR"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Only directly referenced control empties in this view layer. Show confirms manually hidden targets.",
+      "source": "scripts/modules/axismeld/construction_visibility.py; native axismeld.m3_control_visibility; Maya HideNonlinears",
+      "maya": [
+        "HideNonlinears"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "display.show_construction_planes",
       "label": "Show Construction Planes",
       "category": "Display",
@@ -15963,6 +16298,138 @@
       "source": "scripts/modules/axismeld/construction_visibility.py; native axismeld.m3_construction_visibility; Maya ShowPlanes",
       "maya": [
         "ShowPlanes"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_deformer_controls",
+      "label": "Show Hook and Nonlinear Control Empties",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_control_visibility",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show",
+              true
+            ],
+            [
+              "group",
+              "ALL"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Only directly referenced control empties in this view layer. Show confirms manually hidden targets.",
+      "source": "scripts/modules/axismeld/construction_visibility.py; native axismeld.m3_control_visibility; Maya ShowDeformers",
+      "maya": [
+        "ShowDeformers"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_hook_controls",
+      "label": "Show Hook Control Empties",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_control_visibility",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show",
+              true
+            ],
+            [
+              "group",
+              "HOOK"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Only directly referenced control empties in this view layer. Show confirms manually hidden targets.",
+      "source": "scripts/modules/axismeld/construction_visibility.py; native axismeld.m3_control_visibility; Maya ShowClusters",
+      "maya": [
+        "ShowClusters"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_nonlinear_controls",
+      "label": "Show Simple Deform and Wave Control Empties",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_control_visibility",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show",
+              true
+            ],
+            [
+              "group",
+              "NONLINEAR"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Only directly referenced control empties in this view layer. Show confirms manually hidden targets.",
+      "source": "scripts/modules/axismeld/construction_visibility.py; native axismeld.m3_control_visibility; Maya ShowNonlinears",
+      "maya": [
+        "ShowNonlinears"
       ],
       "key": null,
       "ctrl": false,
@@ -17526,6 +17993,126 @@
           "oskey": false
         }
       ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.smooth_proxy",
+      "label": "Create Independent Smooth Wire Preview",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.smooth_proxy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "CREATE"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Smooth Proxy"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Use one static mesh without modifiers or children. The linked wire preview does not render.",
+      "source": "scripts/modules/axismeld/smooth_proxy.py",
+      "maya": [
+        "SmoothProxy"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.toggle_smooth_proxy",
+      "label": "Switch Original / Smooth Wire Preview",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.smooth_proxy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "TOGGLE"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Smooth Proxy"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Switch between this session’s paired objects in the current view layer.",
+      "source": "scripts/modules/axismeld/smooth_proxy.py",
+      "maya": [
+        "SmoothingDisplayToggle"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.show_smooth_proxy",
+      "label": "Show Original and Smooth Wire Preview",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.smooth_proxy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "BOTH"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Smooth Proxy"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show both paired objects in this view layer. Delete the preview in the Outliner to remove it.",
+      "source": "scripts/modules/axismeld/smooth_proxy.py",
+      "maya": [
+        "SmoothingDisplayShowBoth"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -23824,6 +24411,86 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "normals.store_free",
+      "label": "Store Free Corner Normals on Entire Mesh...",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "axismeld.explicit_normals",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "clear",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit Normals"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Confirm one whole static mesh. Free corner vectors have no per-corner lock state.",
+      "source": "scripts/modules/axismeld/explicit_normals.py",
+      "maya": [
+        "LockNormals"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "normals.clear_free",
+      "label": "Clear Free Corner Normals on Entire Mesh...",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "axismeld.explicit_normals",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "clear",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit Normals"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Confirm one whole static mesh. Free corner vectors have no per-corner lock state.",
+      "source": "scripts/modules/axismeld/explicit_normals.py",
+      "maya": [
+        "UnlockNormals"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "normals.set_vector",
       "label": "Set Vertex Normal",
       "category": "Mesh Display",
@@ -27700,6 +28367,86 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "curve.align",
+      "label": "Align Curve Copy",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.align_curve_copy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Align a new copy to the start of the active curve. Use two open Bézier or clamped NURBS curves. Both originals are kept. No curvature matching or attachment.",
+      "source": "scripts/modules/axismeld/curve_align.py",
+      "maya": [
+        "AlignCurve"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.align.options",
+      "label": "Align Curve Copy Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.align_curve_copy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Align a new copy to the start of the active curve. Use two open Bézier or clamped NURBS curves. Both originals are kept. No curvature matching or attachment.",
+      "source": "scripts/modules/axismeld/curve_align.py",
+      "maya": [
+        "AlignCurveOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "curve.rebuild",
       "label": "Rebuild Curve",
       "category": "Curves",
@@ -31451,12 +32198,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SELECT-DEFORMER-NODES.SelectAllWires",
-      "reason": "Maya cluster and wire influence/cluster-curve nodes are not Blender object types. Selecting all Curve objects would also select ordinary geometry and is not this action.",
-      "dependency": "A persisted relationship between each adapted deformer and its influence/handle objects.",
-      "acceptance": "SelectAllWires: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SELECT-DEFORMER-NODES.SelectAllWires",
+        "reason": "Maya cluster and wire influence/cluster-curve nodes are not Blender object types. Selecting all Curve objects would also select ordinary geometry and is not this action.",
+        "dependency": "A persisted relationship between each adapted deformer and its influence/handle objects.",
+        "acceptance": "SelectAllWires: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "selection.curve_deform_targets",
+      "reason": "Select pickable control curves referenced by Curve modifiers in this view layer.",
+      "commands": [
+        "selection.curve_deform_targets"
+      ],
+      "actual_menu_paths": [
+        "Select > All by Type > Curve Deform Targets"
+      ]
     },
     {
       "menu": "Select",
@@ -43457,12 +44214,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-LOD.LevelOfDetailGroup",
-      "reason": "Blender core has decimation, collections and empties, but no native automatic distance-based Maya LOD group. Generating reduced meshes alone would not create the promised switchable LOD system.",
-      "dependency": "LOD levels, camera-distance rules, proxy ownership, reduced-mesh generation and reversible group lifecycle.",
-      "acceptance": "LevelOfDetailGroup: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-LOD.LevelOfDetailGroup",
+        "reason": "Blender core has decimation, collections and empties, but no native automatic distance-based Maya LOD group. Generating reduced meshes alone would not create the promised switchable LOD system.",
+        "dependency": "LOD levels, camera-distance rules, proxy ownership, reduced-mesh generation and reversible group lifecycle.",
+        "acceptance": "LevelOfDetailGroup: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "object.group_lods",
+      "reason": "Group 2 to 10 selected levels by decreasing triangle count. No automatic switching.",
+      "commands": [
+        "object.group_lods"
+      ],
+      "actual_menu_paths": [
+        "Edit > LOD (Level of Detail) > Create Manual LOD Group..."
+      ]
     },
     {
       "menu": "Edit",
@@ -43579,12 +44346,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-LOD.LevelOfDetailUngroup",
-      "reason": "Blender core has decimation, collections and empties, but no native automatic distance-based Maya LOD group. Generating reduced meshes alone would not create the promised switchable LOD system.",
-      "dependency": "LOD levels, camera-distance rules, proxy ownership, reduced-mesh generation and reversible group lifecycle.",
-      "acceptance": "LevelOfDetailUngroup: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-LOD.LevelOfDetailUngroup",
+        "reason": "Blender core has decimation, collections and empties, but no native automatic distance-based Maya LOD group. Generating reduced meshes alone would not create the promised switchable LOD system.",
+        "dependency": "LOD levels, camera-distance rules, proxy ownership, reduced-mesh generation and reversible group lifecycle.",
+        "acceptance": "LevelOfDetailUngroup: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "object.ungroup_lods",
+      "reason": "Remove only the manual group. Preserve all objects, collections and visibility.",
+      "commands": [
+        "object.ungroup_lods"
+      ],
+      "actual_menu_paths": [
+        "Edit > LOD (Level of Detail) > Dissolve Manual LOD Group..."
+      ]
     },
     {
       "menu": "Edit",
@@ -49828,12 +50605,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORMER-DISPLAY.HideDeformers",
-      "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
-      "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
-      "acceptance": "HideDeformers: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORMER-DISPLAY.HideDeformers",
+        "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
+        "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
+        "acceptance": "HideDeformers: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.hide_deformer_controls",
+      "reason": "Only directly referenced control empties in this view layer. Show confirms manually hidden targets.",
+      "commands": [
+        "display.hide_deformer_controls"
+      ],
+      "actual_menu_paths": [
+        "Display > Hide > Hide Deformers > Hide Hook and Nonlinear Control Empties"
+      ]
     },
     {
       "menu": "Display",
@@ -49979,12 +50766,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORMER-DISPLAY.HideClusters",
-      "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
-      "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
-      "acceptance": "HideClusters: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORMER-DISPLAY.HideClusters",
+        "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
+        "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
+        "acceptance": "HideClusters: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.hide_hook_controls",
+      "reason": "Only directly referenced control empties in this view layer. Show confirms manually hidden targets.",
+      "commands": [
+        "display.hide_hook_controls"
+      ],
+      "actual_menu_paths": [
+        "Display > Hide > Hide Deformers > Hide Hook Control Empties"
+      ]
     },
     {
       "menu": "Display",
@@ -50030,12 +50827,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORMER-DISPLAY.HideNonlinears",
-      "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
-      "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
-      "acceptance": "HideNonlinears: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORMER-DISPLAY.HideNonlinears",
+        "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
+        "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
+        "acceptance": "HideNonlinears: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.hide_nonlinear_controls",
+      "reason": "Only directly referenced control empties in this view layer. Show confirms manually hidden targets.",
+      "commands": [
+        "display.hide_nonlinear_controls"
+      ],
+      "actual_menu_paths": [
+        "Display > Hide > Hide Deformers > Hide Simple Deform and Wave Control Empties"
+      ]
     },
     {
       "menu": "Display",
@@ -51786,12 +52593,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORMER-DISPLAY.ShowDeformers",
-      "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
-      "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
-      "acceptance": "ShowDeformers: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORMER-DISPLAY.ShowDeformers",
+        "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
+        "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
+        "acceptance": "ShowDeformers: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.show_deformer_controls",
+      "reason": "Only directly referenced control empties in this view layer. Show confirms manually hidden targets.",
+      "commands": [
+        "display.show_deformer_controls"
+      ],
+      "actual_menu_paths": [
+        "Display > Show > Show Deformers > Show Hook and Nonlinear Control Empties"
+      ]
     },
     {
       "menu": "Display",
@@ -51937,12 +52754,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORMER-DISPLAY.ShowClusters",
-      "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
-      "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
-      "acceptance": "ShowClusters: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORMER-DISPLAY.ShowClusters",
+        "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
+        "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
+        "acceptance": "ShowClusters: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.show_hook_controls",
+      "reason": "Only directly referenced control empties in this view layer. Show confirms manually hidden targets.",
+      "commands": [
+        "display.show_hook_controls"
+      ],
+      "actual_menu_paths": [
+        "Display > Show > Show Deformers > Show Hook Control Empties"
+      ]
     },
     {
       "menu": "Display",
@@ -51988,12 +52815,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORMER-DISPLAY.ShowNonlinears",
-      "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
-      "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
-      "acceptance": "ShowNonlinears: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORMER-DISPLAY.ShowNonlinears",
+        "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
+        "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
+        "acceptance": "ShowNonlinears: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.show_nonlinear_controls",
+      "reason": "Only directly referenced control empties in this view layer. Show confirms manually hidden targets.",
+      "commands": [
+        "display.show_nonlinear_controls"
+      ],
+      "actual_menu_paths": [
+        "Display > Show > Show Deformers > Show Simple Deform and Wave Control Empties"
+      ]
     },
     {
       "menu": "Display",
@@ -56116,12 +56953,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-NURBS-COMPONENT-DISPLAY.ToggleLatticeShape",
-      "reason": "Blender curve/surface sampling and curve normals are adapted. The named independent Maya CV/hull/edit-point/patch-origin/lattice display masks do not exist as matching per-object RNA properties.",
-      "dependency": "Distinct component overlay drawing and state; preserve independent geometry and control-cage visibility.",
-      "acceptance": "ToggleLatticeShape: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-NURBS-COMPONENT-DISPLAY.ToggleLatticeShape",
+        "reason": "Blender curve/surface sampling and curve normals are adapted. The named independent Maya CV/hull/edit-point/patch-origin/lattice display masks do not exist as matching per-object RNA properties.",
+        "dependency": "Distinct component overlay drawing and state; preserve independent geometry and control-cage visibility.",
+        "acceptance": "ToggleLatticeShape: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.lattice_shape",
+      "reason": "Show or hide lattice cage wires in this Maya viewport in Edit Mode. Lattice points and their selection are independent.",
+      "commands": [
+        "display.lattice_shape"
+      ],
+      "actual_menu_paths": [
+        "Display > Animation > Lattice Shape"
+      ]
     },
     {
       "menu": "Display",
@@ -58127,11 +58974,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-MESH.SmoothProxy",
-      "reason": "Native Subdivision and Mirror modifiers are connected, including an editable cage. Maya linked low/high-resolution proxy objects, unmirror ownership and separate display identities are additional data relationships.",
-      "dependency": "M3-P-MESH-03; owned proxy-object relationships and visibility restoration.",
-      "acceptance": "Create/update/remove the owned proxy without touching unrelated modifiers; toggle low/high/both displays reversibly; save/reopen and undo relations.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-MESH.SmoothProxy",
+        "reason": "Native Subdivision and Mirror modifiers are connected, including an editable cage. Maya linked low/high-resolution proxy objects, unmirror ownership and separate display identities are additional data relationships.",
+        "dependency": "M3-P-MESH-03; owned proxy-object relationships and visibility restoration.",
+        "acceptance": "Create/update/remove the owned proxy without touching unrelated modifiers; toggle low/high/both displays reversibly; save/reopen and undo relations."
+      },
+      "primary_command": "mesh.smooth_proxy",
+      "reason": "Use one static mesh without modifiers or children. The linked wire preview does not render.",
+      "commands": [
+        "mesh.smooth_proxy"
+      ],
+      "actual_menu_paths": [
+        "Mesh > Smooth Proxy > Create Independent Smooth Wire Preview"
+      ]
     },
     {
       "menu": "Mesh",
@@ -58317,11 +59174,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-MESH.SmoothingDisplayToggle",
-      "reason": "Native Subdivision and Mirror modifiers are connected, including an editable cage. Maya linked low/high-resolution proxy objects, unmirror ownership and separate display identities are additional data relationships.",
-      "dependency": "M3-P-MESH-03; owned proxy-object relationships and visibility restoration.",
-      "acceptance": "Create/update/remove the owned proxy without touching unrelated modifiers; toggle low/high/both displays reversibly; save/reopen and undo relations.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-MESH.SmoothingDisplayToggle",
+        "reason": "Native Subdivision and Mirror modifiers are connected, including an editable cage. Maya linked low/high-resolution proxy objects, unmirror ownership and separate display identities are additional data relationships.",
+        "dependency": "M3-P-MESH-03; owned proxy-object relationships and visibility restoration.",
+        "acceptance": "Create/update/remove the owned proxy without touching unrelated modifiers; toggle low/high/both displays reversibly; save/reopen and undo relations."
+      },
+      "primary_command": "mesh.toggle_smooth_proxy",
+      "reason": "Switch between this session’s paired objects in the current view layer.",
+      "commands": [
+        "mesh.toggle_smooth_proxy"
+      ],
+      "actual_menu_paths": [
+        "Mesh > Smooth Proxy > Switch Original / Smooth Wire Preview"
+      ]
     },
     {
       "menu": "Mesh",
@@ -58369,11 +59236,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-MESH.SmoothingDisplayShowBoth",
-      "reason": "Native Subdivision and Mirror modifiers are connected, including an editable cage. Maya linked low/high-resolution proxy objects, unmirror ownership and separate display identities are additional data relationships.",
-      "dependency": "M3-P-MESH-03; owned proxy-object relationships and visibility restoration.",
-      "acceptance": "Create/update/remove the owned proxy without touching unrelated modifiers; toggle low/high/both displays reversibly; save/reopen and undo relations.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-MESH.SmoothingDisplayShowBoth",
+        "reason": "Native Subdivision and Mirror modifiers are connected, including an editable cage. Maya linked low/high-resolution proxy objects, unmirror ownership and separate display identities are additional data relationships.",
+        "dependency": "M3-P-MESH-03; owned proxy-object relationships and visibility restoration.",
+        "acceptance": "Create/update/remove the owned proxy without touching unrelated modifiers; toggle low/high/both displays reversibly; save/reopen and undo relations."
+      },
+      "primary_command": "mesh.show_smooth_proxy",
+      "reason": "Show both paired objects in this view layer. Delete the preview in the Outliner to remove it.",
+      "commands": [
+        "mesh.show_smooth_proxy"
+      ],
+      "actual_menu_paths": [
+        "Mesh > Smooth Proxy > Show Original and Smooth Wire Preview"
+      ]
     },
     {
       "menu": "Edit Mesh",
@@ -62711,11 +63588,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-NORMAL.LockNormals",
-      "reason": "Native custom-normal editing, merge/split/reset are connected. Those operations do not implement a persistent lock mask governing later automatic normal recomputation.",
-      "dependency": "M3-P-NORMAL-01; per-loop lock identity and recompute policy.",
-      "acceptance": "Locked normals survive supported topology/position edits, unlocked normals recompute; preserve seams, save/reopen and undo masks.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-NORMAL.LockNormals",
+        "reason": "Native custom-normal editing, merge/split/reset are connected. Those operations do not implement a persistent lock mask governing later automatic normal recomputation.",
+        "dependency": "M3-P-NORMAL-01; per-loop lock identity and recompute policy.",
+        "acceptance": "Locked normals survive supported topology/position edits, unlocked normals recompute; preserve seams, save/reopen and undo masks."
+      },
+      "primary_command": "normals.store_free",
+      "reason": "Confirm one whole static mesh. Free corner vectors have no per-corner lock state.",
+      "commands": [
+        "normals.store_free"
+      ],
+      "actual_menu_paths": [
+        "Mesh Display > Store Free Corner Normals on Entire Mesh..."
+      ]
     },
     {
       "menu": "Mesh Display",
@@ -62761,11 +63648,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-NORMAL.UnlockNormals",
-      "reason": "Native custom-normal editing, merge/split/reset are connected. Those operations do not implement a persistent lock mask governing later automatic normal recomputation.",
-      "dependency": "M3-P-NORMAL-01; per-loop lock identity and recompute policy.",
-      "acceptance": "Locked normals survive supported topology/position edits, unlocked normals recompute; preserve seams, save/reopen and undo masks.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-NORMAL.UnlockNormals",
+        "reason": "Native custom-normal editing, merge/split/reset are connected. Those operations do not implement a persistent lock mask governing later automatic normal recomputation.",
+        "dependency": "M3-P-NORMAL-01; per-loop lock identity and recompute policy.",
+        "acceptance": "Locked normals survive supported topology/position edits, unlocked normals recompute; preserve seams, save/reopen and undo masks."
+      },
+      "primary_command": "normals.clear_free",
+      "reason": "Confirm one whole static mesh. Free corner vectors have no per-corner lock state.",
+      "commands": [
+        "normals.clear_free"
+      ],
+      "actual_menu_paths": [
+        "Mesh Display > Clear Free Corner Normals on Entire Mesh..."
+      ]
     },
     {
       "menu": "Mesh Display",
@@ -64718,11 +65615,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-CURVE-01.AlignCurve",
-      "reason": "Native endpoint connect, subdivide and 2D output offset are available and separately adapted; they do not implement this curve-parameter/tangent/surface relation.",
-      "dependency": "Spline evaluation, parameter-space points, intersections and tangent continuity.",
-      "acceptance": "AlignCurve: Verify the named operation on Bezier and NURBS fixtures with tolerance, endpoints, surface relation where applicable, and one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-CURVE-01.AlignCurve",
+        "reason": "Native endpoint connect, subdivide and 2D output offset are available and separately adapted; they do not implement this curve-parameter/tangent/surface relation.",
+        "dependency": "Spline evaluation, parameter-space points, intersections and tangent continuity.",
+        "acceptance": "AlignCurve: Verify the named operation on Bezier and NURBS fixtures with tolerance, endpoints, surface relation where applicable, and one undo."
+      },
+      "primary_command": "curve.align",
+      "reason": "Align a new copy to the start of the active curve. Use two open Bézier or clamped NURBS curves. Both originals are kept. No curvature matching or attachment.",
+      "commands": [
+        "curve.align"
+      ],
+      "actual_menu_paths": [
+        "Curves > Align Curve Copy"
+      ]
     },
     {
       "menu": "Curves",
