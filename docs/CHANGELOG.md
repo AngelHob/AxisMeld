@@ -1,5 +1,10 @@
 # AxisMeld 修改日志
 
+## 2026-12-18 · 窄窗状态提示和交叉验收
+
+- [窗口底栏](development/2026-12-18-statusbar-edges.md)把原生临时消息排在变换数值和操作提示之间，保留顶部按钮。[点击对照](development/2026-12-18-statusbar-click.md)覆盖中文 960 像素、英文 150% 界面缩放和空闲打开信息窗口。
+- [工作区回停靠](development/2026-12-18-dock-roundtrip.md)补测常规通道盒和特效属性编辑器同时浮动后分别回收、保存和新进程重开。新增 [Max 混合回写](development/2026-12-18-max-mixed-roundtrip.md)检查同一副本中顶点、物体选择集与重名点集的独立性。
+
 ## 2026-12-18 · 3ds Max 既有点、边、面选择集回写
 
 - [原生工作副本](development/2026-12-18-max-component-sync.md)支持更新本批导入、来源可核验的单用户 Editable Poly 命名组成员。只改组件集、不改几何也会保存并重开验证。另存副本，不覆盖原件。

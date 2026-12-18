@@ -44,6 +44,10 @@ namespace blender::ui {
 
 void uiTemplateReportsBanner(Layout *layout, bContext *C)
 {
+  /* A 3D measurement may have already placed this report before the modal key hints. */
+  if (layout->context_string_get("axismeld_inline_report")) {
+    return;
+  }
   ReportList *reports = CTX_wm_reports(C);
   Report *report = BKE_reports_last_displayable(reports);
   const uiStyle *style = style_get();
@@ -279,6 +283,14 @@ void uiTemplateInputStatus(Layout *layout, bContext *C)
     if (window && window->runtime->headerstr) {
       layout->label(window->runtime->headerstr, ICON_NONE);
       layout->separator(0.6f);
+      /* Keep transient messages within reach even when the modal shortcuts extend off-screen.
+       * Draw the normal clickable report once in this layout, without measuring or moving buttons. */
+      if (layout->context_string_get("axismeld_active_tool") && CTX_wm_reports(C)->reporttimer &&
+          CTX_wm_area(C) && CTX_wm_area(C)->spacetype == SPACE_STATUSBAR)
+      {
+        uiTemplateReportsBanner(layout, C);
+        layout->context_string_set("axismeld_inline_report", "1");
+      }
       break;
     }
   }
