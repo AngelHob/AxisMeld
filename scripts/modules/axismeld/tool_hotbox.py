@@ -74,8 +74,6 @@ for _tool in _TOOLS:
     _menu = _p + '_menu'
     UNAVAILABLE_INDICATORS[_menu + '.selection_constraints.uv_loop'] = 'radio'
     if _tool != 'select':
-        if _tool == 'scale':
-            UNAVAILABLE_INDICATORS[_p + '.axis.normal'] = 'checkbox'
         for _suffix in ('preserve_uv', 'preserve_children'):
             UNAVAILABLE_INDICATORS[_menu + '.' + _suffix] = 'checkbox'
 
@@ -184,7 +182,8 @@ def tool_menus(node):
             axis = p + '.axis'
             axis_children = custom(axis) if tool == 'rotate' else [
                 (action(axis, 'normal', 'Surface U/V/Normal (Single CV)', surface_axis.NORMAL, 'NW')
-                 if tool == 'move' else _disabled(node, axis + '.normal', 'Normal', 'NW')),
+                 if tool == 'move' else
+                 action(axis, 'normal', 'Surface U/V/Normal (Active CV)', surface_axis.SCALE, 'NW')),
                 action(axis, 'parent', 'Parent', f'orientation.{tool}.parent', 'W'),
                 action(axis, 'rotation', 'Along Rotation Axis (Gimbal)', f'orientation.{tool}.gimbal', 'NE'),
                 action(axis, 'live', 'Capture Live Object Axis…', f'custom_axis.{tool}.live', 'N'),

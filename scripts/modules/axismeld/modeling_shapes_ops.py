@@ -3,6 +3,7 @@
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 from mathutils import Matrix, Vector
+from . import wire_rest
 from . import surface_tangent
 from . import deformer_members, soft_mod
 from . import surface_section
@@ -321,6 +322,8 @@ class AXISMELD_OT_m3_deform(bpy.types.Operator):
             elif self.kind == 'SOLIDIFY':
                 modifier.thickness = self.strength * 0.2
             context.view_layer.update()
+            if self.kind == 'CURVE':
+                wire_rest.remember(context, obj, modifier)
             return {'FINISHED'}
         except (RuntimeError, ValueError, TypeError, AttributeError) as exc:
             if coordinates:
@@ -649,6 +652,9 @@ DEFORM_IDS = {'bend': 'BEND', 'twist': 'TWIST', 'taper': 'TAPER', 'stretch': 'ST
 COMMAND_POLLS = {'deform.' + key: (lambda context, kind=kind: _can_deform(context, kind))
                  for key, kind in DEFORM_IDS.items()}
 COMMAND_POLLS.update({
+    'deform.wire_reference': wire_rest.AXISMELD_OT_wire_rest.poll,
+    'deform.wire_reset': wire_rest.AXISMELD_OT_wire_rest.poll,
+    'deform.wire_detach': wire_rest.AXISMELD_OT_wire_rest.poll,
     'curve.pen': lambda c: bool(c.active_object and c.active_object.type == 'CURVE' and
                                c.active_object.is_editable and c.active_object.data.is_editable),
     'curve.draw': lambda c: bool(c.active_object and c.active_object.type == 'CURVE' and
@@ -708,7 +714,7 @@ for _id, _kind, _action in (
 for _id in ('curve.bevel_geometry', 'curve.resolution', 'surface.resolution'):
     COMMAND_POLLS[_id] = lambda c, kind='SURFACE' if _id.startswith('surface') else 'CURVE': bool(
         c.active_object and c.active_object.type == kind and c.active_object.data.is_editable)
-classes = (*shape_swap.classes, *surface_copy.classes, *surface_tangent.classes, *curve_align.classes, *curve_intersections.classes, *point_on_curve.classes, *project_curve.classes, *surface_bevel.classes, *curve_fillet.classes, *curve_smoothing.classes,
+classes = (*wire_rest.classes, *shape_swap.classes, *surface_copy.classes, *surface_tangent.classes, *curve_align.classes, *curve_intersections.classes, *point_on_curve.classes, *project_curve.classes, *surface_bevel.classes, *curve_fillet.classes, *curve_smoothing.classes,
            *surface_section.classes, *surface_solid.classes, *surface_seams.classes, *surface_rails.classes, *surface_boundary.classes, *surface_loft.classes, *surface_planar.classes,
            AXISMELD_OT_convert_curve_triples, AXISMELD_OT_fit_bspline, AXISMELD_OT_rebuild_curve,
            AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,

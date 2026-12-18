@@ -464,4 +464,18 @@ for _id, _label, _kind, _action, _maya in (
                      section=('Targets and Binding',),
                      difference='Uses active modifier of this type, or the sole matching modifier. Native target and binding semantics; no Maya multi-influence arrays.',
                      source='source/blender/editors/object/object_modifier.cc; source/blender/editors/object/object_hook.cc'))
+for _id, _label, _action, _rtc, _hint in (
+        ('wire_reference', 'Show Curve Deform Reference Copy', 'SHOW', 'ShowBaseWire',
+         'Show and select a non-rendering copy of the original control curve.'),
+        ('wire_reset', 'Reset Curve Deform on a New Copy…', 'RESET', 'ResetWire',
+         'Retarget to a new rest curve. Existing curves are not edited.'),
+        ('wire_detach', 'Detach Curve Deform Target…', 'REMOVE', 'RemoveWire',
+         'Keep the modifier and curves. Clear only the registered target.')):
+    _specs.append(op('deform.' + _id, _label, 'Deform', 'axismeld.wire_rest',
+                     kwargs={'action': _action}, requires='mesh', invoke=True, replayable=False,
+                     maya=(_rtc,), section=('Wire',),
+                     difference=_hint + ' This session only. Use a single local Curve modifier created with '
+                     'Deform Along Selected Curve and a static open 3D Poly or NURBS curve.',
+                     source='scripts/modules/axismeld/wire_rest.py'))
+
 SPECS = tuple(replace(spec, classification='adapted' if spec.maya else 'blender') for spec in _specs)

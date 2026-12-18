@@ -99,8 +99,13 @@ def _pair(context, current):
     if not record or (context.scene.session_uid, context.view_layer.as_pointer()) != record[6:8]:
         return None
     source, preview = (context.view_layer.objects.get(name) for name in record[:2])
-    if current not in (source, preview) or _signature(context, source, preview) != record:
+    if current not in (source, preview) or not source or not preview:
         return None
+    signature = _signature(context, source, preview)
+    if signature != record:
+        from .subdiv_visibility import hidden_wire
+        if not hidden_wire(context, record, signature):
+            return None
     return source, preview
 
 

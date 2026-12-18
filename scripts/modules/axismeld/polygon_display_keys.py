@@ -11,7 +11,16 @@ POLYGON_ROWS = {
     'vertices': 'display.vertex_dots',
     'reset': 'display.reset_polygon_display',
 }
+CULLING_ACTIONS = {
+    'display.keep_wire': ('Keep Wire', 'ToggleKeepWireCulling'),
+    'display.keep_hard_edges': ('Keep Hard Edges', 'ToggleKeepHardEdgeCulling'),
+    'display.keep_vertices': ('Keep Vertices', 'ToggleCullingVertices'),
+}
+CULLING_FLAGS = frozenset(command[8:] for command in CULLING_ACTIONS)
+CULLING_HINT = ('Show extra guides for back-facing components in Solid Object Mode with back-face '
+                'culling enabled. Native overlays and selection stay unchanged.')
 POLYGON_ACTIONS = {
+    **CULLING_ACTIONS,
     'display.hole_faces': ('Subdivision Hole Faces', 'ToggleHoleFaces'),
     'display.tangents': ('Tangents', 'ToggleTangentDisplay'),
     'display.border_edges': ('Border Edges', 'ToggleBorderEdges'),

@@ -4,16 +4,16 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 440,
+    "adapted": 453,
     "deferred": 262,
-    "planned": 58,
+    "planned": 45,
     "dynamic_dependency": 3
   },
-  "command_count": 907,
+  "command_count": 920,
   "category_commands": {
     "Select": 121,
+    "Display": 140,
     "Modify": 109,
-    "Display": 130,
     "Edit": 32,
     "Create": 81,
     "Mesh": 76,
@@ -22,7 +22,7 @@
     "Mesh Display": 65,
     "Curves": 57,
     "Surfaces": 53,
-    "Deform": 42
+    "Deform": 45
   },
   "native_commands": [
     {
@@ -3811,6 +3811,41 @@
       "difference": "Uses Blender native selection, geometry and parameter semantics.",
       "source": "scripts/startup/bl_ui/space_view3d.py:2026; native curve.select_nth; Blender extension",
       "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.selection_handles",
+      "label": "Toggle Selection Handles",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "view3d.axismeld_selection_handles",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transform Display"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Toggle clickable offset crosses in this view for selected objects. Use Select to pick. Clear with no selection. No persistent handle positions.",
+      "source": "source/blender/editors/space_view3d/view3d_axismeld_views.cc",
+      "maya": [
+        "ToggleSelectionHandles"
+      ],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -19255,6 +19290,129 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "display.subdiv_cage_points",
+      "label": "Preview Control Cage Points",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.subdiv_components",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "part",
+              "POINTS"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Subdivision Preview"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show base control cage guides over the active session preview in this viewport. Use the fitted cage in Edit Mode. Faces are represented by center points.",
+      "source": "scripts/modules/axismeld/subdiv_components.py",
+      "maya": [
+        "ToggleMeshPoints"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.subdiv_cage_edges",
+      "label": "Preview Control Cage Edges",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.subdiv_components",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "part",
+              "EDGES"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Subdivision Preview"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show base control cage guides over the active session preview in this viewport. Use the fitted cage in Edit Mode. Faces are represented by center points.",
+      "source": "scripts/modules/axismeld/subdiv_components.py",
+      "maya": [
+        "ToggleMeshEdges"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.subdiv_cage_centers",
+      "label": "Preview Control Cage Face Centers",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.subdiv_components",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "part",
+              "CENTERS"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Subdivision Preview"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show base control cage guides over the active session preview in this viewport. Use the fitted cage in Edit Mode. Faces are represented by center points.",
+      "source": "scripts/modules/axismeld/subdiv_components.py",
+      "maya": [
+        "ToggleMeshFaces"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "display.subdiv_hull",
       "label": "Preview Control Hull",
       "category": "Display",
@@ -19409,6 +19567,86 @@
       "source": "scripts/modules/axismeld/subdiv_smoothness.py",
       "maya": [
         "SubdivSmoothnessFine"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.hide_subdiv_previews",
+      "label": "Hide Subdivision Preview Objects in Current View Layer…",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.subdiv_visibility",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Hide whole preview objects in a single-view layer, including previewed originals.",
+      "source": "scripts/modules/axismeld/subdiv_visibility.py",
+      "maya": [
+        "HideSubdivSurfaces"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_subdiv_previews",
+      "label": "Show Subdivision Preview Objects in Current View Layer…",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.subdiv_visibility",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Restore only listed objects hidden by this command in this session, across this layer.",
+      "source": "scripts/modules/axismeld/subdiv_visibility.py",
+      "maya": [
+        "ShowSubdivSurfaces"
       ],
       "key": null,
       "ctrl": false,
@@ -28292,6 +28530,126 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "display.keep_wire",
+      "label": "Keep Wire",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.polygon_guides",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "display.keep_wire"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Culling Options"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show extra guides for back-facing components in Solid Object Mode with back-face culling enabled. Native overlays and selection stay unchanged.",
+      "source": "scripts/modules/axismeld/polygon_culling.py",
+      "maya": [
+        "ToggleKeepWireCulling"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.keep_hard_edges",
+      "label": "Keep Hard Edges",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.polygon_guides",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "display.keep_hard_edges"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Culling Options"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show extra guides for back-facing components in Solid Object Mode with back-face culling enabled. Native overlays and selection stay unchanged.",
+      "source": "scripts/modules/axismeld/polygon_culling.py",
+      "maya": [
+        "ToggleKeepHardEdgeCulling"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.keep_vertices",
+      "label": "Keep Vertices",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.polygon_guides",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "display.keep_vertices"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Culling Options"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show extra guides for back-facing components in Solid Object Mode with back-face culling enabled. Native overlays and selection stay unchanged.",
+      "source": "scripts/modules/axismeld/polygon_culling.py",
+      "maya": [
+        "ToggleCullingVertices"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "display.hole_faces",
       "label": "Subdivision Hole Faces",
       "category": "Display",
@@ -28649,6 +29007,43 @@
       "source": "scripts/modules/axismeld/surface_display.py",
       "maya": [
         "ToggleSurfaceFaceCenters"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.custom_nurbs",
+      "label": "Custom NURBS Surface Display...",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_control",
+          "modes": [
+            "OBJECT",
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Configure available surface guides in this viewport. Editing CVs also affects picking. No global or new-object defaults.",
+      "source": "scripts/modules/axismeld/nurbs_control.py",
+      "maya": [
+        "ToggleCustomNURBSComponents",
+        "CustomNURBSComponentsOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -36522,6 +36917,126 @@
       "difference": "Uses active modifier of this type, or the sole matching modifier. Native target and binding semantics; no Maya multi-influence arrays.",
       "source": "source/blender/editors/object/object_modifier.cc; source/blender/editors/object/object_hook.cc",
       "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.wire_reference",
+      "label": "Show Curve Deform Reference Copy",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.wire_rest",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SHOW"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Wire"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show and select a non-rendering copy of the original control curve. This session only. Use a single local Curve modifier created with Deform Along Selected Curve and a static open 3D Poly or NURBS curve.",
+      "source": "scripts/modules/axismeld/wire_rest.py",
+      "maya": [
+        "ShowBaseWire"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.wire_reset",
+      "label": "Reset Curve Deform on a New Copy…",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.wire_rest",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "RESET"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Wire"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Retarget to a new rest curve. Existing curves are not edited. This session only. Use a single local Curve modifier created with Deform Along Selected Curve and a static open 3D Poly or NURBS curve.",
+      "source": "scripts/modules/axismeld/wire_rest.py",
+      "maya": [
+        "ResetWire"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.wire_detach",
+      "label": "Detach Curve Deform Target…",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.wire_rest",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "REMOVE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Wire"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Keep the modifier and curves. Clear only the registered target. This session only. Use a single local Curve modifier created with Deform Along Selected Curve and a static open 3D Poly or NURBS curve.",
+      "source": "scripts/modules/axismeld/wire_rest.py",
+      "maya": [
+        "RemoveWire"
+      ],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -54496,12 +55011,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-INDEPENDENT-PIVOTS.ToggleSelectionHandles",
-      "reason": "Blender has one object origin. Maya independent rotate/scale pivots, custom pivot baking and selection handles cannot be represented by toggling that origin.",
-      "dependency": "Separate pivot/handle storage, transform compensation and viewport gizmos.",
-      "acceptance": "ToggleSelectionHandles: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-INDEPENDENT-PIVOTS.ToggleSelectionHandles",
+        "reason": "Blender has one object origin. Maya independent rotate/scale pivots, custom pivot baking and selection handles cannot be represented by toggling that origin.",
+        "dependency": "Separate pivot/handle storage, transform compensation and viewport gizmos.",
+        "acceptance": "ToggleSelectionHandles: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.selection_handles",
+      "reason": "Toggle clickable offset crosses in this view for selected objects. Use Select to pick. Clear with no selection. No persistent handle positions.",
+      "commands": [
+        "display.selection_handles"
+      ],
+      "actual_menu_paths": [
+        "Display > Transform Display > Toggle Selection Handles"
+      ]
     },
     {
       "menu": "Display",
@@ -55264,12 +55789,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORMER-DISPLAY.HideSubdivSurfaces",
-      "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
-      "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
-      "acceptance": "HideSubdivSurfaces: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORMER-DISPLAY.HideSubdivSurfaces",
+        "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
+        "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
+        "acceptance": "HideSubdivSurfaces: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.hide_subdiv_previews",
+      "reason": "Hide whole preview objects in a single-view layer, including previewed originals.",
+      "commands": [
+        "display.hide_subdiv_previews"
+      ],
+      "actual_menu_paths": [
+        "Display > Hide > Hide Subdivision Preview Objects in Current View Layer…"
+      ]
     },
     {
       "menu": "Display",
@@ -57272,12 +57807,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORMER-DISPLAY.ShowSubdivSurfaces",
-      "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
-      "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
-      "acceptance": "ShowSubdivSurfaces: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORMER-DISPLAY.ShowSubdivSurfaces",
+        "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
+        "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
+        "acceptance": "ShowSubdivSurfaces: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.show_subdiv_previews",
+      "reason": "Restore only listed objects hidden by this command in this session, across this layer.",
+      "commands": [
+        "display.show_subdiv_previews"
+      ],
+      "actual_menu_paths": [
+        "Display > Show > Show Subdivision Preview Objects in Current View Layer…"
+      ]
     },
     {
       "menu": "Display",
@@ -59010,12 +59555,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-CULLING.ToggleKeepWireCulling",
-      "reason": "Blender backface culling is adapted; Maya keeping wire while culling geometry is not an independently supported native selected-mesh culling flag.",
-      "dependency": "A draw policy separating culled faces from wire overlays.",
-      "acceptance": "ToggleKeepWireCulling: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-CULLING.ToggleKeepWireCulling",
+        "reason": "Blender backface culling is adapted; Maya keeping wire while culling geometry is not an independently supported native selected-mesh culling flag.",
+        "dependency": "A draw policy separating culled faces from wire overlays.",
+        "acceptance": "ToggleKeepWireCulling: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.keep_wire",
+      "reason": "Show extra guides for back-facing components in Solid Object Mode with back-face culling enabled. Native overlays and selection stay unchanged.",
+      "commands": [
+        "display.keep_wire"
+      ],
+      "actual_menu_paths": [
+        "Display > Polygons > Culling Options > Keep Wire"
+      ]
     },
     {
       "menu": "Display",
@@ -59061,12 +59616,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYDISPLAY.ToggleKeepHardEdgeCulling",
-      "reason": "Native X-Ray/backface surface culling are available in Display, but do not independently cull vertex overlays or retain hard edges while culling. Those distinct Maya flags must not alias surface culling.",
-      "dependency": "M3-P-POLYDISPLAY-01; overlay culling rules and sharp-edge classification.",
-      "acceptance": "Back-facing vertex/edge overlays obey their individual switches while surfaces, selected components, X-Ray and unselected meshes retain their configured state.",
       "owner": "mesh",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYDISPLAY.ToggleKeepHardEdgeCulling",
+        "reason": "Native X-Ray/backface surface culling are available in Display, but do not independently cull vertex overlays or retain hard edges while culling. Those distinct Maya flags must not alias surface culling.",
+        "dependency": "M3-P-POLYDISPLAY-01; overlay culling rules and sharp-edge classification.",
+        "acceptance": "Back-facing vertex/edge overlays obey their individual switches while surfaces, selected components, X-Ray and unselected meshes retain their configured state."
+      },
+      "primary_command": "display.keep_hard_edges",
+      "reason": "Show extra guides for back-facing components in Solid Object Mode with back-face culling enabled. Native overlays and selection stay unchanged.",
+      "commands": [
+        "display.keep_hard_edges"
+      ],
+      "actual_menu_paths": [
+        "Display > Polygons > Culling Options > Keep Hard Edges"
+      ]
     },
     {
       "menu": "Display",
@@ -59112,12 +59677,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYDISPLAY.ToggleCullingVertices",
-      "reason": "Native X-Ray/backface surface culling are available in Display, but do not independently cull vertex overlays or retain hard edges while culling. Those distinct Maya flags must not alias surface culling.",
-      "dependency": "M3-P-POLYDISPLAY-01; overlay culling rules and sharp-edge classification.",
-      "acceptance": "Back-facing vertex/edge overlays obey their individual switches while surfaces, selected components, X-Ray and unselected meshes retain their configured state.",
       "owner": "mesh",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYDISPLAY.ToggleCullingVertices",
+        "reason": "Native X-Ray/backface surface culling are available in Display, but do not independently cull vertex overlays or retain hard edges while culling. Those distinct Maya flags must not alias surface culling.",
+        "dependency": "M3-P-POLYDISPLAY-01; overlay culling rules and sharp-edge classification.",
+        "acceptance": "Back-facing vertex/edge overlays obey their individual switches while surfaces, selected components, X-Ray and unselected meshes retain their configured state."
+      },
+      "primary_command": "display.keep_vertices",
+      "reason": "Show extra guides for back-facing components in Solid Object Mode with back-face culling enabled. Native overlays and selection stay unchanged.",
+      "commands": [
+        "display.keep_vertices"
+      ],
+      "actual_menu_paths": [
+        "Display > Polygons > Culling Options > Keep Vertices"
+      ]
     },
     {
       "menu": "Display",
@@ -61151,12 +61726,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-NURBS-COMPONENT-DISPLAY.ToggleCustomNURBSComponents",
-      "reason": "Blender curve/surface sampling and curve normals are adapted. The named independent Maya CV/hull/edit-point/patch-origin/lattice display masks do not exist as matching per-object RNA properties.",
-      "dependency": "Distinct component overlay drawing and state; preserve independent geometry and control-cage visibility.",
-      "acceptance": "ToggleCustomNURBSComponents: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-NURBS-COMPONENT-DISPLAY.ToggleCustomNURBSComponents",
+        "reason": "Blender curve/surface sampling and curve normals are adapted. The named independent Maya CV/hull/edit-point/patch-origin/lattice display masks do not exist as matching per-object RNA properties.",
+        "dependency": "Distinct component overlay drawing and state; preserve independent geometry and control-cage visibility.",
+        "acceptance": "ToggleCustomNURBSComponents: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.custom_nurbs",
+      "reason": "Configure available surface guides in this viewport. Editing CVs also affects picking. No global or new-object defaults.",
+      "commands": [
+        "display.custom_nurbs"
+      ],
+      "actual_menu_paths": [
+        "Display > NURBS > Custom NURBS Surface Display..."
+      ]
     },
     {
       "menu": "Display",
@@ -61489,12 +62074,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SUBDIV-COMPONENT-DISPLAY.ToggleMeshPoints",
-      "reason": "These identities are in Maya Subdiv Display, not ordinary polygon wireframe. Blender Catmull-Clark modifiers do not expose the same hierarchical point/edge/face and smoothness-display modes.",
-      "dependency": "An explicitly adapted subdivision preview/cage state with per-mode semantics and tests, or a hierarchical Subdiv domain.",
-      "acceptance": "ToggleMeshPoints: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SUBDIV-COMPONENT-DISPLAY.ToggleMeshPoints",
+        "reason": "These identities are in Maya Subdiv Display, not ordinary polygon wireframe. Blender Catmull-Clark modifiers do not expose the same hierarchical point/edge/face and smoothness-display modes.",
+        "dependency": "An explicitly adapted subdivision preview/cage state with per-mode semantics and tests, or a hierarchical Subdiv domain.",
+        "acceptance": "ToggleMeshPoints: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.subdiv_cage_points",
+      "reason": "Show base control cage guides over the active session preview in this viewport. Use the fitted cage in Edit Mode. Faces are represented by center points.",
+      "commands": [
+        "display.subdiv_cage_points"
+      ],
+      "actual_menu_paths": [
+        "Display > Subdivision Preview > Preview Control Cage Points"
+      ]
     },
     {
       "menu": "Display",
@@ -61538,12 +62133,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SUBDIV-COMPONENT-DISPLAY.ToggleMeshEdges",
-      "reason": "These identities are in Maya Subdiv Display, not ordinary polygon wireframe. Blender Catmull-Clark modifiers do not expose the same hierarchical point/edge/face and smoothness-display modes.",
-      "dependency": "An explicitly adapted subdivision preview/cage state with per-mode semantics and tests, or a hierarchical Subdiv domain.",
-      "acceptance": "ToggleMeshEdges: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SUBDIV-COMPONENT-DISPLAY.ToggleMeshEdges",
+        "reason": "These identities are in Maya Subdiv Display, not ordinary polygon wireframe. Blender Catmull-Clark modifiers do not expose the same hierarchical point/edge/face and smoothness-display modes.",
+        "dependency": "An explicitly adapted subdivision preview/cage state with per-mode semantics and tests, or a hierarchical Subdiv domain.",
+        "acceptance": "ToggleMeshEdges: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.subdiv_cage_edges",
+      "reason": "Show base control cage guides over the active session preview in this viewport. Use the fitted cage in Edit Mode. Faces are represented by center points.",
+      "commands": [
+        "display.subdiv_cage_edges"
+      ],
+      "actual_menu_paths": [
+        "Display > Subdivision Preview > Preview Control Cage Edges"
+      ]
     },
     {
       "menu": "Display",
@@ -61587,12 +62192,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SUBDIV-COMPONENT-DISPLAY.ToggleMeshFaces",
-      "reason": "These identities are in Maya Subdiv Display, not ordinary polygon wireframe. Blender Catmull-Clark modifiers do not expose the same hierarchical point/edge/face and smoothness-display modes.",
-      "dependency": "An explicitly adapted subdivision preview/cage state with per-mode semantics and tests, or a hierarchical Subdiv domain.",
-      "acceptance": "ToggleMeshFaces: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SUBDIV-COMPONENT-DISPLAY.ToggleMeshFaces",
+        "reason": "These identities are in Maya Subdiv Display, not ordinary polygon wireframe. Blender Catmull-Clark modifiers do not expose the same hierarchical point/edge/face and smoothness-display modes.",
+        "dependency": "An explicitly adapted subdivision preview/cage state with per-mode semantics and tests, or a hierarchical Subdiv domain.",
+        "acceptance": "ToggleMeshFaces: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.subdiv_cage_centers",
+      "reason": "Show base control cage guides over the active session preview in this viewport. Use the fitted cage in Edit Mode. Faces are represented by center points.",
+      "commands": [
+        "display.subdiv_cage_centers"
+      ],
+      "actual_menu_paths": [
+        "Display > Subdivision Preview > Preview Control Cage Face Centers"
+      ]
     },
     {
       "menu": "Display",
@@ -77642,11 +78257,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-01.RemoveWire",
-      "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
-      "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
-      "acceptance": "RemoveWire: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-01.RemoveWire",
+        "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
+        "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
+        "acceptance": "RemoveWire: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success."
+      },
+      "primary_command": "deform.wire_detach",
+      "reason": "Keep the modifier and curves. Clear only the registered target. This session only. Use a single local Curve modifier created with Deform Along Selected Curve and a static open 3D Poly or NURBS curve.",
+      "commands": [
+        "deform.wire_detach"
+      ],
+      "actual_menu_paths": [
+        "Deform > Wire > Detach Curve Deform Target…"
+      ]
     },
     {
       "menu": "Deform",
@@ -77700,11 +78325,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-01.ResetWire",
-      "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
-      "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
-      "acceptance": "ResetWire: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-01.ResetWire",
+        "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
+        "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
+        "acceptance": "ResetWire: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success."
+      },
+      "primary_command": "deform.wire_reset",
+      "reason": "Retarget to a new rest curve. Existing curves are not edited. This session only. Use a single local Curve modifier created with Deform Along Selected Curve and a static open 3D Poly or NURBS curve.",
+      "commands": [
+        "deform.wire_reset"
+      ],
+      "actual_menu_paths": [
+        "Deform > Wire > Reset Curve Deform on a New Copy…"
+      ]
     },
     {
       "menu": "Deform",
@@ -77752,11 +78387,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-01.ShowBaseWire",
-      "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
-      "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
-      "acceptance": "ShowBaseWire: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-01.ShowBaseWire",
+        "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
+        "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
+        "acceptance": "ShowBaseWire: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success."
+      },
+      "primary_command": "deform.wire_reference",
+      "reason": "Show and select a non-rendering copy of the original control curve. This session only. Use a single local Curve modifier created with Deform Along Selected Curve and a static open 3D Poly or NURBS curve.",
+      "commands": [
+        "deform.wire_reference"
+      ],
+      "actual_menu_paths": [
+        "Deform > Wire > Show Curve Deform Reference Copy"
+      ]
     },
     {
       "menu": "Deform",

@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #pragma once
 
+#include "BLI_set.hh"
 #include "AXM_hotbox_menu.hh"
 #include "AXM_hotbox_state.hh"
 
@@ -9,6 +10,11 @@ namespace blender {
 struct ARegion;
 struct bContext;
 struct ScrArea;
+struct Base;
+constexpr int AXISMELD_HANDLE_LIMIT = 128;
+const Set<unsigned int> *axismeld_selection_handles(const bContext *C);
+Base *axismeld_pick_selection_handle(const bContext *C, const int mval[2]);
+void VIEW3D_OT_axismeld_selection_handles(wmOperatorType *ot);
 struct wmOperator;
 struct wmOperatorType;
 void axismeld_preselection_init(ARegion *region);

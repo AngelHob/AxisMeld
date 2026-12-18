@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 /* Synchronous actions that leave the current marking menu and viewport valid. */
 "orientation.move.surface_normal",
+"orientation.scale.surface_normal",
 "orientation.move.update_triad",
 "selection.constraint_off",
 "selection.constraint_angle",

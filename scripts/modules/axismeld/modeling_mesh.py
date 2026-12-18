@@ -4,7 +4,8 @@
 from math import pi
 from .modeling_schema import CommandSpec, NativeCall, op
 from .creation_hotbox import EXIT_AFTER, EXIT_HINT, INTERACTIVE, PLACEMENT_HINT
-from .polygon_display_keys import (CUSTOM, CUSTOM_HINT, CUSTOM_OPTION, CUSTOM_OPTION_HINT, LIMIT, LIMIT_HINT,
+from .polygon_display_keys import (CULLING_ACTIONS, CULLING_HINT,
+                                   CUSTOM, CUSTOM_HINT, CUSTOM_OPTION, CUSTOM_OPTION_HINT, LIMIT, LIMIT_HINT,
                                    POLYGON_ACTIONS, RESET, POLYGON_HINT, RESET_HINT)
 from .sculpt_brushes import ASSET_PATH, BRUSHES
 
@@ -119,6 +120,20 @@ for _key, (_mode, _label, _hint) in SMOOTH_DISPLAY.items():
          source='scripts/modules/axismeld/smooth_display.py')
 
 
+SUBDIV_COMPONENTS = {
+    'display.subdiv_cage_points': ('POINTS', 'Preview Control Cage Points', 'ToggleMeshPoints'),
+    'display.subdiv_cage_edges': ('EDGES', 'Preview Control Cage Edges', 'ToggleMeshEdges'),
+    'display.subdiv_cage_centers': ('CENTERS', 'Preview Control Cage Face Centers', 'ToggleMeshFaces'),
+}
+for _key, (_part, _label, _rtc) in SUBDIV_COMPONENTS.items():
+    _add(_key, _label, 'Display', 'axismeld.subdiv_components',
+         modes=('OBJECT', 'EDIT_MESH'), section=('Subdivision Preview',),
+         kwargs={'part': _part}, maya=(_rtc,), undo=False, replayable=False,
+         source='scripts/modules/axismeld/subdiv_components.py',
+         difference='Show base control cage guides over the active session preview in this viewport. '
+                    'Use the fitted cage in Edit Mode. Faces are represented by center points.')
+
+
 SUBDIV_SMOOTHNESS = {
     'display.subdiv_hull': (0, 'Preview Control Hull', 'SubdivSmoothnessHull'),
     'display.subdiv_rough': (1, 'Rough Preview (Level 1)', 'SubdivSmoothnessRough'),
@@ -132,6 +147,17 @@ for _key, (_level, _label, _rtc) in SUBDIV_SMOOTHNESS.items():
          source='scripts/modules/axismeld/subdiv_smoothness.py',
          difference='Adjust one existing session preview across all views. '
                     'No new modifier, render change or legacy subdivision surface.')
+
+
+for _verb in ('Hide', 'Show'):
+    _add('display.' + _verb.lower() + '_subdiv_previews',
+         _verb + ' Subdivision Preview Objects in Current View Layer…',
+         'Display', 'axismeld.subdiv_visibility', section=('Object Visibility',),
+         kwargs={'show': _verb == 'Show'}, maya=(_verb + 'SubdivSurfaces',),
+         invoke=True, replayable=False, source='scripts/modules/axismeld/subdiv_visibility.py',
+         difference=('Hide whole preview objects in a single-view layer, including previewed originals.'
+                     if _verb == 'Hide' else
+                     'Restore only listed objects hidden by this command in this session, across this layer.'))
 
 
 PROXY_DISPLAY = {
@@ -659,6 +685,12 @@ for _command, _label, _action, _maya, _hint in (
          kwargs={'action': _action}, maya=(_maya,), invoke=_action != 'LIMIT', undo=False, replayable=False,
          difference=_hint, source='scripts/modules/axismeld/polygon_preferences.py')
 for _command, (_label, _maya) in POLYGON_ACTIONS.items():
+    if _command in CULLING_ACTIONS:
+        _add(_command, _label, 'Display', 'axismeld.polygon_guides', section=('Culling Options',),
+             modes=('OBJECT',), kwargs={'command': _command}, maya=(_maya,),
+             undo=False, replayable=False, difference=CULLING_HINT,
+             source='scripts/modules/axismeld/polygon_culling.py')
+        continue
     _add(_command, _label, 'Display', 'axismeld.polygon_guides', section=('Polygons',),
          modes=_M if _command in {'display.tangents', 'display.hole_faces'} else ('OBJECT', 'EDIT_MESH'),
          kwargs={'command': _command}, maya=(_maya,),
@@ -674,6 +706,13 @@ for _id, _title, _rtc, _centers in (
          kwargs={'patch_centers': _centers}, undo=False, replayable=False,
          difference='Display the knot intersections or parameter-span centers of one open NURBS surface in this view.',
          source='scripts/modules/axismeld/surface_display.py')
+
+_add('display.custom_nurbs', 'Custom NURBS Surface Display...', 'Display', 'axismeld.nurbs_control',
+     modes=('OBJECT', 'EDIT_SURFACE'), section=('NURBS',), invoke=True, undo=False, replayable=False,
+     maya=('ToggleCustomNURBSComponents', 'CustomNURBSComponentsOptions'),
+     source='scripts/modules/axismeld/nurbs_control.py',
+     difference='Configure available surface guides in this viewport. Editing CVs also affects picking. '
+                'No global or new-object defaults.')
 
 _add('display.surface_origin', 'Surface Origin Curves', 'Display', 'axismeld.surface_origin',
      modes=('OBJECT', 'EDIT_SURFACE'), section=('NURBS',), maya=('ToggleSurfaceOrigin',),

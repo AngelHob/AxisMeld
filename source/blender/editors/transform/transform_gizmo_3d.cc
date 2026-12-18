@@ -236,16 +236,21 @@ static bool surface_single_edit(const bContext *C, const View3D *view)
   return objects.size() == 1 && objects[0] == ob;
 }
 
-static bool surface_frame(const bContext *C, const View3D *view, SurfaceFrame &frame)
+static bool surface_frame(const bContext *C,
+                          const View3D *view,
+                          SurfaceFrame &frame,
+                          const bool scale = false)
 {
   const ScrArea *area = CTX_wm_area(C);
   const Object *ob = CTX_data_edit_object(C);
   if (!view || CTX_wm_view3d(C) != view || !CTX_wm_region_view3d(C) || !area ||
-      !area->runtime.tool || !STREQ(area->runtime.tool->idname, "builtin.move") ||
+      !area->runtime.tool ||
+      !STREQ(area->runtime.tool->idname, scale ? "builtin.scale" : "builtin.move") ||
       !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !CTX_wm_window(C) ||
       !screen_maya_layout(CTX_wm_window(C)) || !ob || ob->type != OB_SURF ||
       ob != CTX_data_active_object(C) || !ob->data || !ob->modifiers.is_empty() ||
-      (ob->protectflag & OB_LOCK_LOC) || (view->runtime.flag & V3D_RUNTIME_AXIS_HIDE_SURFACE_CVS) ||
+      (ob->protectflag & (scale ? OB_LOCK_SCALE : OB_LOCK_LOC)) ||
+      (view->runtime.flag & V3D_RUNTIME_AXIS_HIDE_SURFACE_CVS) ||
       (view->gizmo_flag & (V3D_GIZMO_HIDE | V3D_GIZMO_HIDE_TOOL)) ||
       (view->flag2 & V3D_HIDE_OVERLAYS))
   {
@@ -253,7 +258,8 @@ static bool surface_frame(const bContext *C, const View3D *view, SurfaceFrame &f
   }
   const ToolSettings *ts = CTX_data_scene(C)->toolsettings;
   const Curve *cu = id_cast<const Curve *>(ob->data);
-  if ((ts->proportional_edit & PROP_EDIT_USE) || ts->transform_pivot_point == V3D_AROUND_CURSOR ||
+  if ((ts->proportional_edit & PROP_EDIT_USE) ||
+      (!scale && ts->transform_pivot_point == V3D_AROUND_CURSOR) ||
       cu->key || cu->id.us != 1 || ob->id.lib || cu->id.lib || ID_IS_OVERRIDE_LIBRARY(ob) ||
       ID_IS_OVERRIDE_LIBRARY(cu) || !BKE_id_is_editable(CTX_data_main(C), &ob->id) ||
       !BKE_id_is_editable(CTX_data_main(C), &cu->id))
@@ -276,14 +282,19 @@ static bool surface_frame(const bContext *C, const View3D *view, SurfaceFrame &f
   mix(nu->pntsu);
   mix(nu->pntsv);
   int selected = -1;
+  int selected_count = 0;
   const int count = nu->pntsu * nu->pntsv;
   for (int i = 0; i < count; i++) {
     const BPoint &bp = nu->bp[i];
     if (bp.f1 & SELECT) {
-      if (selected != -1 || bp.hide) {
+      if ((!scale && selected != -1) || bp.hide) {
         return false;
       }
-      selected = i;
+      if (selected_count == 0 || (cu->actnu == 0 && cu->actvert == i)) {
+        selected = i;
+      }
+      selected_count++;
+      mix(uint32_t(i + 1));
     }
     if (!(bp.vec[3] > 1e-6f && bp.vec[3] < 1e6f)) {
       return false;
@@ -292,10 +303,17 @@ static bool surface_frame(const bContext *C, const View3D *view, SurfaceFrame &f
       if (!std::isfinite(bp.vec[j])) {
         return false;
       }
-      if (i != selected || j == 3) {
+      if (!(bp.f1 & SELECT) || j == 3) {
         mix(std::bit_cast<uint32_t>(bp.vec[j]));
       }
     }
+  }
+  /* Multiple controls need a selected active CV to give the frame a definite origin.
+   * A single point needs an external pivot to make scaling meaningful. */
+  if (scale && ((selected_count == 1 && ts->transform_pivot_point != V3D_AROUND_CURSOR) ||
+                (selected_count > 1 && (cu->actnu != 0 || cu->actvert != selected))))
+  {
+    return false;
   }
   SurfaceBasis u, v;
   if (selected < 0 ||
@@ -375,6 +393,12 @@ bool axismeld_surface_normal_supported(const bContext *C, const View3D *view)
   return C && surface_frame(C, view, frame) && surface_single_edit(C, view);
 }
 
+bool axismeld_surface_scale_supported(const bContext *C, const View3D *view)
+{
+  SurfaceFrame frame;
+  return C && surface_frame(C, view, frame, true) && surface_single_edit(C, view);
+}
+
 /* The parameter lines can meet at an oblique angle. Orthogonalize around
  * the requested axis, so neither U nor V is replaced by its projection. */
 static void surface_orientation(const SurfaceFrame &frame, int axis, float matrix[3][3])
@@ -410,6 +434,7 @@ struct GizmoGroup {
   axismeld::TransformAxisState axismeld_axis;
   SurfaceFrame surface;
   bool surface_active;
+  bool surface_scale;
   bool surface_checked;
   bool surface_single;
   int surface_matrix_mask;
@@ -2425,19 +2450,25 @@ static void gizmogroup_hide_all(GizmoGroup *ggd)
   MAN_ITER_AXES_END;
 }
 
-/* Override only the three displayed arrows. Leave the shared view matrix intact:
- * constraints, numeric input, cancellation and the undo step belong to translate. */
+/* Only override the three handles. Native operators retain their pivot, numerical input,
+ * cancellation and undo. */
 static bool surface_gizmo_update(const bContext *C, GizmoGroup &ggd, const bool modal)
 {
   const View3D *view = CTX_wm_view3d(C);
-  if (!view || !(view->runtime.flag & V3D_RUNTIME_AXIS_SURFACE_NORMAL) ||
-      ggd.use_twtype_refresh || ggd.twtype != V3D_GIZMO_SHOW_OBJECT_TRANSLATE)
+  const bool scale = ggd.twtype == V3D_GIZMO_SHOW_OBJECT_SCALE;
+  const int flag = scale ? V3D_RUNTIME_AXIS_SURFACE_SCALE : V3D_RUNTIME_AXIS_SURFACE_NORMAL;
+  if (!view || !(view->runtime.flag & flag) || ggd.use_twtype_refresh ||
+      (!scale && ggd.twtype != V3D_GIZMO_SHOW_OBJECT_TRANSLATE))
   {
     ggd.surface_checked = false;
     return false;
   }
+  if (scale && modal && ggd.surface_active && ggd.surface_scale) {
+    /* Keep the starting directions through a flat or inverted intermediate surface. */
+    return true;
+  }
   SurfaceFrame frame;
-  if (!surface_frame(C, view, frame)) {
+  if (!surface_frame(C, view, frame, scale)) {
     ggd.surface_checked = false;
     return false;
   }
@@ -2448,7 +2479,12 @@ static bool surface_gizmo_update(const bContext *C, GizmoGroup &ggd, const bool 
   if (!ggd.surface_single || (modal && !ggd.surface_active)) {
     return false;
   }
-  if (!ggd.surface_active || ggd.surface.signature != frame.signature ||
+  if (scale) {
+    copy_v3_v3(frame.origin, CTX_wm_region_view3d(C)->twmat[3]);
+  }
+  const bool changed_tool = ggd.surface_scale != scale;
+  ggd.surface_scale = scale;
+  if (scale || changed_tool || !ggd.surface_active || ggd.surface.signature != frame.signature ||
       !(view->runtime.flag & V3D_RUNTIME_AXIS_FREEZE_TRIAD))
   {
     ggd.surface = frame;
@@ -2475,16 +2511,18 @@ static void WIDGETGROUP_gizmo_draw_prepare(const bContext *C, wmGizmoGroup *gzgr
   const bool is_modal = WM_gizmo_group_is_modal(gzgroup);
 
   const bool had_surface = ggd->surface_active;
+  const bool was_scale = ggd->surface_scale;
   ggd->surface_active = !ggd->all_hidden && surface_gizmo_update(C, *ggd, is_modal);
-  if (had_surface && !ggd->surface_active) {
+  if (had_surface && (!ggd->surface_active || was_scale != ggd->surface_scale)) {
     if (!is_modal) {
       WIDGETGROUP_gizmo_refresh(C, gzgroup);
     }
-    for (int i = MAN_AXIS_TRANS_X; i <= MAN_AXIS_TRANS_Z; i++) {
-      gizmo_refresh_from_matrix(ggd->gizmos[i], i, ggd->twtype, rv3d->twmat, nullptr);
-    }
-    for (int i = MAN_AXIS_TRANS_XY; i <= MAN_AXIS_TRANS_ZX; i++) {
-      WM_gizmo_set_flag(ggd->gizmos[i], WM_GIZMO_HIDDEN_KEYMAP, false);
+    const int first = was_scale ? MAN_AXIS_SCALE_X : MAN_AXIS_TRANS_X;
+    const int planes = was_scale ? MAN_AXIS_SCALE_XY : MAN_AXIS_TRANS_XY;
+    for (int i = 0; i < 3; i++) {
+      gizmo_refresh_from_matrix(
+          ggd->gizmos[first + i], first + i, ggd->twtype, rv3d->twmat, nullptr);
+      WM_gizmo_set_flag(ggd->gizmos[planes + i], WM_GIZMO_HIDDEN_KEYMAP, false);
     }
   }
 
@@ -2503,7 +2541,8 @@ static void WIDGETGROUP_gizmo_draw_prepare(const bContext *C, wmGizmoGroup *gzgr
     for (int i = 0; i < 3; i++) {
       float matrix[3][3];
       surface_orientation(ggd->surface, i, matrix);
-      wmGizmo *arrow = ggd->gizmos[MAN_AXIS_TRANS_X + i];
+      const int first = ggd->surface_scale ? MAN_AXIS_SCALE_X : MAN_AXIS_TRANS_X;
+      wmGizmo *arrow = ggd->gizmos[first + i];
       copy_m4_m3(arrow->matrix_basis, matrix);
       WM_gizmo_set_matrix_location(arrow, ggd->surface.origin);
       idot[i] = 1.0f - fabsf(dot_v3v3(view_vector, ggd->surface.axes[i]));
@@ -2520,7 +2559,9 @@ static void WIDGETGROUP_gizmo_draw_prepare(const bContext *C, wmGizmoGroup *gzgr
     else {
       const short axis_type = gizmo_get_axis_type(axis_idx);
       if (ggd->surface_active &&
-          ELEM(axis_idx, MAN_AXIS_TRANS_XY, MAN_AXIS_TRANS_YZ, MAN_AXIS_TRANS_ZX))
+          (ggd->surface_scale ?
+               ELEM(axis_idx, MAN_AXIS_SCALE_XY, MAN_AXIS_SCALE_YZ, MAN_AXIS_SCALE_ZX) :
+               ELEM(axis_idx, MAN_AXIS_TRANS_XY, MAN_AXIS_TRANS_YZ, MAN_AXIS_TRANS_ZX)))
       {
         WM_gizmo_set_flag(axis, WM_GIZMO_HIDDEN_KEYMAP, true);
         WM_gizmo_set_flag(axis, WM_GIZMO_HIDDEN, true);
@@ -2681,17 +2722,19 @@ static void WIDGETGROUP_gizmo_invoke_prepare(const bContext *C,
     }
   }
 
-  if (axis_idx >= MAN_AXIS_TRANS_X && axis_idx <= MAN_AXIS_TRANS_Z) {
-    const int index = axis_idx - MAN_AXIS_TRANS_X;
+  const bool scale_axis = axis_idx >= MAN_AXIS_SCALE_X && axis_idx <= MAN_AXIS_SCALE_Z;
+  if (scale_axis || (axis_idx >= MAN_AXIS_TRANS_X && axis_idx <= MAN_AXIS_TRANS_Z)) {
+    const int index = axis_idx - (scale_axis ? MAN_AXIS_SCALE_X : MAN_AXIS_TRANS_X);
+    const int mask_bit = 1 << (index + (scale_axis ? 3 : 0));
     PointerRNA *ptr = &WM_gizmo_operator_get(gz, 0)->ptr;
     /* The gizmo property bag outlives a drag and may be reused after a tool change. */
-    if (ggd->surface_matrix_mask & (1 << index)) {
+    if (ggd->surface_matrix_mask & mask_bit) {
       RNA_struct_property_unset(ptr, "orient_matrix");
       RNA_struct_property_unset(ptr, "orient_matrix_type");
-      ggd->surface_matrix_mask &= ~(1 << index);
+      ggd->surface_matrix_mask &= ~mask_bit;
     }
     const View3D *view = CTX_wm_view3d(C);
-    if (ggd->surface_active && view && (view->runtime.flag & V3D_RUNTIME_AXIS_SURFACE_NORMAL) &&
+    if (ggd->surface_active && view && ggd->surface_scale == scale_axis &&
         surface_single_edit(C, view) && surface_gizmo_update(C, *ggd, false))
     {
       float matrix[3][3];
@@ -2699,7 +2742,7 @@ static void WIDGETGROUP_gizmo_invoke_prepare(const bContext *C,
       RNA_struct_property_unset(ptr, "orient_type");
       RNA_struct_property_unset(ptr, "orient_matrix_type");
       RNA_float_set_array(ptr, "orient_matrix", &matrix[0][0]);
-      ggd->surface_matrix_mask |= 1 << index;
+      ggd->surface_matrix_mask |= mask_bit;
     }
   }
 

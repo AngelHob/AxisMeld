@@ -388,7 +388,6 @@ inline std::string_view unavailable_indicator(const std::string_view id)
       {"tools.scale.symmetry.world", "checkbox"},
       {"tools.scale.select.container", "checkbox"},
       {"tools.scale.select.soft.global", "checkbox"},
-      {"tools.scale.axis.normal", "checkbox"},
       {"tools.scale_menu.preserve_uv", "checkbox"},
       {"tools.scale_menu.preserve_children", "checkbox"},
       {"tools.scale_menu.selection_constraints.uv_loop", "radio"},

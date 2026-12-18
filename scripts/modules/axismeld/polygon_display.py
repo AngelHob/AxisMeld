@@ -7,7 +7,8 @@ import bpy
 from bpy.app.handlers import persistent
 from bpy.props import EnumProperty
 
-from .polygon_display_keys import LIMIT, POLYGON_ACTIONS, POLYGON_COMMANDS, RESET
+from . import polygon_culling as culling
+from .polygon_display_keys import CULLING_ACTIONS, CULLING_FLAGS, LIMIT, POLYGON_ACTIONS, POLYGON_COMMANDS, RESET
 from . import polygon_display_geometry as geometry
 
 
@@ -16,6 +17,7 @@ class _View:
     defaults: frozenset = frozenset()
     exceptions: dict = field(default_factory=dict)
     cache: dict = field(default_factory=dict)
+    culling_cache: dict = field(default_factory=dict)
     tangent_cache: tuple | None = None
     limit: bool = True
     preset: tuple = ()
@@ -30,6 +32,7 @@ class _View:
 
     def change(self, flag, objects, value=None):
         self.revision += 1
+        self.culling_cache.clear()
         if not flag or (flag == 'tangents' and value is False):
             self.tangent_cache = None
         if value is None:
@@ -38,6 +41,8 @@ class _View:
         def adjust(flags):
             if not flag:
                 return frozenset()
+            if value and flag in {'keep_wire', 'keep_hard_edges'}:
+                flags = flags.difference(('keep_wire', 'keep_hard_edges'))
             return flags.union((flag,)) if value else flags.difference((flag,))
         if objects:
             for uid in objects:
@@ -94,6 +99,8 @@ def _checked(view, flag, targets):
 
 
 def applies(context, command):
+    if command in CULLING_ACTIONS:
+        return context.mode == 'OBJECT'
     if command in {'display.tangents', 'display.hole_faces'}:
         return context.mode == 'EDIT_MESH'
     return (command in POLYGON_COMMANDS and
@@ -220,6 +227,9 @@ def allowed(context, command, scope='AUTO'):
     targets = _targets(context, scope)
     if targets is None:
         return False
+    if command in CULLING_ACTIONS:
+        return (_checked(_views.get(_key(context)), command[8:], targets) or
+                bool(can_draw(context) and culling.enabled(context)))
     if command == 'display.hole_faces':
         return (_checked(_views.get(_key(context)), 'hole_faces', targets) or
                 _hole_layer(context) is not None)
@@ -238,6 +248,8 @@ def unavailable_reason(context, command, scope='AUTO'):
         return _tangent_problem(context) or 'Tangent guides are unavailable here.'
     if in_maya(context) and _targets(context, scope) is None:
         return 'Select a mesh or turn off Limit to Selected.'
+    if command in CULLING_ACTIONS:
+        return 'Use Solid Object Mode with overlays and back-face culling, without X-Ray, Local View or clipping.'
     if command == RESET:
         return 'No polygon guides to reset in this scope.'
     return 'Polygon guides require visible meshes and overlays outside Local View.'
@@ -261,6 +273,12 @@ def _batches(mesh, flags, length, edit, matrix, hole_layer=None):
         if len(points):
             shader = gpu.shader.from_builtin('UNIFORM_COLOR')
             result.append(('hole_faces', False, shader, batch_for_shader(shader, 'TRIS', {'pos': points})))
+    return _guide_batches(parts, result)
+
+
+def _guide_batches(parts, result):
+    import gpu
+    from gpu_extras.batch import batch_for_shader
     for kind, points, indices in parts:
         if not len(points) or (indices is not None and not len(indices)):
             continue
@@ -298,6 +316,19 @@ def _draw_batch(context, obj, batches):
                 batch.draw(shader)
 
 
+def _back_guides(context, view, obj, uid, flags):
+    mesh = obj.data
+    token = (flags, mesh.as_pointer())
+    saved = view.culling_cache.get(uid)
+    key = culling.viewpoint(context.region_data, obj)
+    if saved is not None and token == saved[0] and key == saved[2]:
+        return saved[3]
+    data = saved[1] if saved is not None and token == saved[0] else culling.prepare(mesh, flags)
+    result = _guide_batches(culling.parts(data, flags, key), [])
+    view.culling_cache[uid] = token, data, key, result
+    return result
+
+
 def _draw_view(context, view):
     import gpu
     space = context.space_data
@@ -314,6 +345,16 @@ def _draw_view(context, view):
     xray = (space.shading.show_xray_wireframe if space.shading.type == 'WIREFRAME' else
             space.shading.show_xray if space.shading.type == 'SOLID' else False)
     used = set()
+    objects = context.visible_objects
+    retained = set()
+    if culling.enabled(context) and (view.defaults & CULLING_FLAGS or
+                                     any(f & CULLING_FLAGS for f in view.exceptions.values())):
+        try:
+            retained = culling.scope(objects, depsgraph, lambda uid: view.flags(uid) & CULLING_FLAGS)
+        except (ValueError, ReferenceError, RuntimeError):
+            pass
+    for uid in view.culling_cache.keys() - retained:
+        del view.culling_cache[uid]
     try:
         gpu.state.blend_set('ALPHA')
         gpu.state.depth_mask_set(False)
@@ -324,13 +365,25 @@ def _draw_view(context, view):
             for i in range(4):
                 projection[2][i] -= 0.00001 * projection[3][i]
             gpu.matrix.load_projection_matrix(projection)
-            for original in context.visible_objects:
+            for original in objects:
                 if original.type != 'MESH' or original.display_type == 'BOUNDS':
                     continue
                 uid = original.session_uid
                 flags = view.flags(uid)
                 if not flags:
                     continue
+                if flags & CULLING_FLAGS:
+                    if uid in retained:
+                        evaluated = original.evaluated_get(depsgraph)
+                        try:
+                            guides = _back_guides(context, view, evaluated, uid, flags)
+                        except (ValueError, ReferenceError, RuntimeError, OverflowError, MemoryError):
+                            view.culling_cache.pop(uid, None)
+                        else:
+                            _draw_batch(context, evaluated, guides)
+                    flags = flags.difference(CULLING_FLAGS)
+                    if not flags:
+                        continue
                 edit = original.data.is_editmode
                 hole_layer = None
                 if 'hole_faces' in flags:
@@ -404,6 +457,7 @@ def _changed(scene, depsgraph):
             if view.tangent_cache and not changed.isdisjoint(view.tangent_cache[0][:2]):
                 view.tangent_cache = None
             if key[2] == scene.session_uid:
+                view.culling_cache.clear()
                 for uid, (token, _) in tuple(view.cache.items()):
                     if uid in changed or token[2] in changed:
                         del view.cache[uid]
@@ -432,6 +486,7 @@ def _reset(_unused):
 def _forget_geometry(_unused):
     for view in _views.values():
         view.cache.clear()
+        view.culling_cache.clear()
         view.tangent_cache = None
 
 
@@ -486,7 +541,23 @@ class AXISMELD_OT_polygon_guides(bpy.types.Operator):
             return {'CANCELLED'}
         view = _views.get(_key(context)) or _View()
         targets = _targets(context, self.scope)
-        if self.command == 'display.hole_faces':
+        if self.command in CULLING_ACTIONS:
+            flag = self.command[8:]
+            enable = not _checked(view, flag, targets)
+            if enable:
+                selected = set(targets)
+                try:
+                    visible = culling.scope(
+                        context.visible_objects, context.view_layer.depsgraph,
+                        lambda uid: not selected or uid in selected or view.flags(uid) & CULLING_FLAGS)
+                except (ValueError, ReferenceError, RuntimeError) as error:
+                    self.report({'WARNING'}, str(error))
+                    return {'CANCELLED'}
+                if not visible or (selected and not visible.intersection(selected)):
+                    self.report({'WARNING'}, 'Use a visible solid mesh with faces and In Front turned off.')
+                    return {'CANCELLED'}
+            view.change(flag, targets, enable)
+        elif self.command == 'display.hole_faces':
             enable = not _checked(view, 'hole_faces', targets)
             if enable:
                 import bmesh

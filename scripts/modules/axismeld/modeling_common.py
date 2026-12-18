@@ -237,6 +237,13 @@ for suffix, label, native, maya in (
                         kwargs={'action': 'SELECT'} if suffix == 'all' else {},
                         maya=(maya,) if maya else (), section=('Curve and Surface Points',), line=2026))
 
+_specs.append(op('display.selection_handles', 'Toggle Selection Handles', 'Display',
+                 'view3d.axismeld_selection_handles', modes=O, undo=False, replayable=False,
+                 section=('Transform Display',), maya=('ToggleSelectionHandles',),
+                 source='source/blender/editors/space_view3d/view3d_axismeld_views.cc',
+                 difference='Toggle clickable offset crosses in this view for selected objects. '
+                            'Use Select to pick. Clear with no selection. No persistent handle positions.'))
+
 # Settings are a fixed, trusted enum. UI state reads these same values.
 # owner, attribute, value (None toggles), UI kind. No arbitrary property path is executable.
 SETTINGS = {

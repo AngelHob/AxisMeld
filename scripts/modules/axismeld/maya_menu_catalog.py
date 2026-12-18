@@ -138,6 +138,12 @@ LIVE_INDICATORS = {
     'display.subdiv_medium': 'radio',
     'display.subdiv_fine': 'radio',
     'display.lattice_points': 'checkbox',
+    'display.keep_wire': 'checkbox',
+    'display.keep_hard_edges': 'checkbox',
+    'display.keep_vertices': 'checkbox',
+    'display.subdiv_cage_points': 'checkbox',
+    'display.subdiv_cage_edges': 'checkbox',
+    'display.subdiv_cage_centers': 'checkbox',
     'display.hole_faces': 'checkbox',
     'display.surface_edit_points': 'checkbox',
     'display.surface_patch_centers': 'checkbox',
@@ -204,10 +210,14 @@ def _binding(reference, root_id, candidates):
 def _preview_menu():
     # The legacy subdivision group is absent from the default Maya workspace.
     # Place the four independently mapped preview levels together in Display.
-    from .modeling_mesh import SUBDIV_SMOOTHNESS
+    from .modeling_mesh import SUBDIV_COMPONENTS, SUBDIV_SMOOTHNESS
     prefix = 'axismeld.common.display.subdivision_preview'
     path = ('Display', 'Subdivision Preview')
-    entries = tuple(dict(id=prefix + '.' + key.split('.')[-1], kind='item', label=label,
+    entries = tuple(dict(id=prefix + '.' + key.removeprefix('display.subdiv_'),
+                         kind='item', label=label, path=(*path, label),
+                         maya_command=rtc, indicator='checkbox', children=())
+                    for key, (_, label, rtc) in SUBDIV_COMPONENTS.items())
+    entries += tuple(dict(id=prefix + '.' + key.split('.')[-1], kind='item', label=label,
                          path=(*path, label), maya_command=rtc, indicator='radio', children=())
                     for key, (_, label, rtc) in SUBDIV_SMOOTHNESS.items())
     return dict(id=prefix, kind='menu', label=path[-1], path=path,
@@ -216,6 +226,17 @@ def _preview_menu():
 
 def visible_children(reference):
     children = reference.get('children', ())
+    if reference.get('id') in {'maya.common.display.hide', 'maya.common.display.show'}:
+        verb = reference['id'].rsplit('.', 1)[-1]
+        command = verb.title() + 'SubdivSurfaces'
+        if not any(child.get('maya_command') == command for child in children):
+            label = SPECS['display.' + verb + '_subdiv_previews'].label
+            item = dict(id='axismeld.common.display.' + verb + '.subdivision_preview',
+                        kind='item', label=label, path=(*reference['path'], label),
+                        maya_command=command, indicator='', children=())
+            index = next((i for i, child in enumerate(children)
+                          if child['id'].endswith('.construction_planes')), len(children))
+            return (*children[:index], item, *children[index:])
     if reference.get('id') == 'common.display':
         index = next((i for i, child in enumerate(children) if child['id'] == 'maya.common.display.animation'),
                      len(children))
@@ -233,6 +254,10 @@ ADAPTED_LABELS = frozenset({
     'display.fast_interaction', 'curve.intersect_poly', 'curve.cut_poly', 'surface.boundary_linear',
     'mesh.make_hole_copy', 'color.select_shared_instances', 'object.generate_lods', 'transform.bake_pivot',
     'deform.cluster_curve', 'display.surface_origin',
+    'display.keep_wire', 'display.keep_hard_edges', 'display.keep_vertices',
+    'display.custom_nurbs', 'deform.wire_reference', 'deform.wire_reset', 'deform.wire_detach',
+    'display.selection_handles', 'display.hide_subdiv_previews', 'display.show_subdiv_previews',
+    'display.subdiv_cage_points', 'display.subdiv_cage_edges', 'display.subdiv_cage_centers',
     'display.hole_faces',
     'display.subdiv_hull', 'display.subdiv_rough', 'display.subdiv_medium', 'display.subdiv_fine',
     'mesh.object_unsmooth', 'mesh.split_projected_copy',

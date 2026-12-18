@@ -98,6 +98,7 @@
 
 #include "ANIM_armature.hh"
 
+#include "view3d_axismeld.hh"
 #include "view3d_intern.hh" /* own include */
 
 // #include "BLI_time_utildefines.hh"
@@ -2721,10 +2722,11 @@ static Base *axismeld_pick_root_base(ViewLayer *layer, View3D *view, Base *hit)
 static bool ed_object_select_pick(bContext *C,
                                   const int mval[2],
                                   const SelectPick_Params &params,
-                                  const bool center,
+                                  bool center,
                                   const bool enumerate,
                                   const bool object_only,
-                                  const bool pick_root)
+                                  const bool pick_root,
+                                  const bool object_click)
 {
   Depsgraph *depsgraph = CTX_data_ensure_evaluated_depsgraph(C);
   /* Setup view context for argument to callbacks. */
@@ -2736,6 +2738,13 @@ static bool ed_object_select_pick(bContext *C,
 
   /* Menu activation may find a base to make active (if it only finds a single item to select). */
   Base *basact_override = nullptr;
+  if (object_click && !center && !enumerate && !object_only && !vc.obedit &&
+      v3d->runtime.axismeld_view_cache)
+  {
+    BKE_view_layer_synced_ensure(*bmain, scene, vc.view_layer);
+    basact_override = axismeld_pick_selection_handle(C, mval);
+    center = basact_override != nullptr;
+  }
 
   const bool is_obedit = (vc.obedit != nullptr);
   if (object_only) {
@@ -3760,7 +3769,8 @@ static wmOperatorStatus view3d_select_impl(bContext *C,
                            (vc.v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_ROOT) &&
                            CTX_data_mode_enum(C) == CTX_MODE_OBJECT && CTX_wm_window(C) &&
                            screen_maya_layout(CTX_wm_window(C));
-    changed = ed_object_select_pick(C, mval, params, center, enumerate, object_only, pick_root);
+    changed = ed_object_select_pick(
+        C, mval, params, center, enumerate, object_only, pick_root, object_click);
   }
 
   /* Pass-through flag may be cleared, see #WM_operator_flag_only_pass_through_on_press. */

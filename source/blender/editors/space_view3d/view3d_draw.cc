@@ -9,6 +9,8 @@
 #include <cmath>
 #include <fmt/format.h>
 
+#include <cmath>
+
 #include "BLI_listbase.hh"
 #include "BLI_math_color_c.hh"
 #include "BLI_math_geom_c.hh"
@@ -91,12 +93,14 @@
 
 #include "MEM_guardedalloc.h"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
 #include "UI_resources.hh"
 
 #include "RE_engine.h"
 
 #include "WM_api.hh"
+#include "WM_toolsystem.hh"
 #include "WM_types.hh"
 
 #include "IMB_imbuf.hh"
@@ -1780,6 +1784,119 @@ static void draw_axismeld_transform_center(const bContext *C,
   immUnbindProgram();
 }
 
+/* Draw and click share the same clipping and overlap rules. Only the cross itself
+ * participates in selection, never its leader, the origin or a bounding square. */
+static Base *selection_handles_draw_or_pick(const bContext *C, const int *mouse)
+{
+  const Set<unsigned int> *handles = axismeld_selection_handles(C);
+  if (!handles) {
+    return nullptr;
+  }
+  const View3D *view = CTX_wm_view3d(C);
+  ARegion *region = CTX_wm_region(C);
+  const RegionView3D *rv = CTX_wm_region_view3d(C);
+  const wmWindow *win = CTX_wm_window(C);
+  const bToolRef *tool = WM_toolsystem_ref_from_context(C);
+  if (!win || !region || !rv || !tool || !CTX_wm_screen(C) || !screen_maya_layout(win) ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
+      !STR_ELEM(tool->idname, "builtin.select", "builtin.select_box", "builtin.select_lasso") ||
+      (view->flag2 & V3D_HIDE_OVERLAYS) || (rv->rflag & RV3D_NAVIGATING) ||
+      rv->smooth_timer || G.moving || CTX_wm_screen(C)->temp)
+  {
+    return nullptr;
+  }
+
+  ViewLayer *layer = CTX_data_view_layer(C);
+  const rcti &rect = *ED_region_visible_rect(region);
+  const float unit = UI_SCALE_FAC;
+  const float radius = 8.0f * unit;
+  const float half_width = 2.5f * unit;
+  float occupied[AXISMELD_HANDLE_LIMIT][2];
+  int count = 0;
+  uint pos = 0;
+  if (!mouse) {
+    pos = GPU_vertformat_attr_add(immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+    immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
+  }
+
+  for (Base &base : *BKE_view_layer_object_bases_get(layer)) {
+    if (!handles->contains(base.object->id.session_uid) || base.object->mode != OB_MODE_OBJECT ||
+        !BASE_SELECTABLE(view, &base))
+    {
+      continue;
+    }
+    float origin[2];
+    if (ED_view3d_project_float_global(region,
+                                      base.object->object_to_world().location(),
+                                      origin,
+                                      V3D_PROJ_TEST_CLIP_DEFAULT | V3D_PROJ_TEST_CLIP_FAR) !=
+        V3D_PROJ_RET_OK)
+    {
+      continue;
+    }
+    constexpr int directions[4][2] = {{1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
+    for (const auto &dir : directions) {
+      const float x = origin[0] + 17.0f * unit * dir[0];
+      const float y = origin[1] + 17.0f * unit * dir[1];
+      if (!(x - radius >= rect.xmin && x + radius <= rect.xmax && y - radius >= rect.ymin &&
+            y + radius <= rect.ymax))
+      {
+        continue;
+      }
+      bool blocked = false;
+      for (int i = 0; i < count; i++) {
+        if (std::abs(x - occupied[i][0]) <= 2 * radius &&
+            std::abs(y - occupied[i][1]) <= 2 * radius)
+        {
+          blocked = true;
+          break;
+        }
+      }
+      if (blocked) {
+        continue;
+      }
+      occupied[count][0] = x;
+      occupied[count][1] = y;
+      count++;
+      if (mouse) {
+        const float dx = std::abs(mouse[0] - x);
+        const float dy = std::abs(mouse[1] - y);
+        if ((dx <= radius && dy <= half_width) || (dy <= radius && dx <= half_width)) {
+          return &base;
+        }
+        break;
+      }
+
+      auto cross = [&](const float r, const float w) {
+        immRectf(pos, x - r, y - w, x + r, y + w);
+        immRectf(pos, x - w, y - r, x + w, y + r);
+      };
+      immUniformColor3f(0.04f, 0.04f, 0.04f);
+      cross(radius, half_width);
+      immUniformThemeColor((base.flag & BASE_SELECTED) ? TH_SELECT : TH_TEXT_HI);
+      cross(7.0f * unit, 1.5f * unit);
+      for (int step = 6; step <= 12; step += 3) {
+        const float u = origin[0] + step * unit * dir[0];
+        const float v = origin[1] + step * unit * dir[1];
+        immRectf(pos, u - unit, v - unit, u + unit, v + unit);
+      }
+      break;
+    }
+    if (count == AXISMELD_HANDLE_LIMIT) {
+      break;
+    }
+  }
+  if (!mouse) {
+    immUnbindProgram();
+  }
+  return nullptr;
+}
+
+Base *axismeld_pick_selection_handle(const bContext *C, const int mval[2])
+{
+  return selection_handles_draw_or_pick(C, mval);
+}
+
 void view3d_draw_region_info(const bContext *C, ARegion *region)
 {
   RegionView3D *rv3d = static_cast<RegionView3D *>(region->regiondata);
@@ -1829,6 +1946,9 @@ void view3d_draw_region_info(const bContext *C, ARegion *region)
       !(v3d->flag2 & V3D_HIDE_OVERLAYS) && !(rv3d->rflag & RV3D_NAVIGATING))
   {
     draw_axismeld_transform_center(C, *v3d, region, *rect);
+  }
+  if (v3d->runtime.axismeld_view_cache) {
+    selection_handles_draw_or_pick(C, nullptr);
   }
 
   BLF_batch_draw_begin();

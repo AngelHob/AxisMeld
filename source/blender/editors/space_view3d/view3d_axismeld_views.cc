@@ -346,6 +346,7 @@ struct DetachedPanel {
 };
 
 struct ViewCache {
+  Set<unsigned int> selection_handles;
   unsigned int live_object = 0;
   unsigned int live_mesh = 0;
   std::shared_ptr<DetachedPanel> detached;
@@ -1061,6 +1062,100 @@ static bool view_operator_poll(bContext *C)
               CTX_MODE_EDIT_MESH,
               CTX_MODE_EDIT_ARMATURE,
               CTX_MODE_POSE);
+}
+
+const Set<unsigned int> *axismeld_selection_handles(const bContext *C)
+{
+  const View3D *view = CTX_wm_view3d(C);
+  const auto *cache = view ? static_cast<const ViewCache *>(view->runtime.axismeld_view_cache) :
+                             nullptr;
+  if (!cache || cache->selection_handles.is_empty() ||
+      cache->scene_uid != CTX_data_scene(C)->id.session_uid)
+  {
+    return nullptr;
+  }
+  return &cache->selection_handles;
+}
+
+static bool selection_handles_poll(bContext *C)
+{
+  return view_operator_poll(C) && CTX_data_mode_enum(C) == CTX_MODE_OBJECT &&
+         CTX_wm_window(C) && screen_maya_layout(CTX_wm_window(C));
+}
+
+static wmOperatorStatus selection_handles_exec(bContext *C, wmOperator *op)
+{
+  View3D *view = CTX_wm_view3d(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  if (!BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer)) {
+    return OPERATOR_CANCELLED;
+  }
+  Set<unsigned int> selected;
+  for (const Base &base : *BKE_view_layer_object_bases_get(layer)) {
+    if (BASE_SELECTED(view, &base)) {
+      if (!BASE_SELECTABLE(view, &base) || base.object->mode != OB_MODE_OBJECT ||
+          !base.object->id.session_uid)
+      {
+        BKE_report(op->reports, RPT_WARNING, "Select only visible selectable objects");
+        return OPERATOR_CANCELLED;
+      }
+      selected.add(base.object->id.session_uid);
+      if (selected.size() > AXISMELD_HANDLE_LIMIT) {
+        BKE_report(op->reports, RPT_WARNING, "Selection handles are limited to 128 objects per view");
+        return OPERATOR_CANCELLED;
+      }
+    }
+  }
+
+  /* Only allocate a new cache for an empty view. Do not reset other view state on layout changes. */
+  auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
+  if (cache && cache->scene_uid != CTX_data_scene(C)->id.session_uid) {
+    return OPERATOR_CANCELLED;
+  }
+  if (selected.is_empty()) {
+    if (!cache || cache->selection_handles.is_empty()) {
+      BKE_report(op->reports, RPT_INFO, "Select objects to display their selection handles");
+      return OPERATOR_CANCELLED;
+    }
+    cache->selection_handles.clear();
+  }
+  else {
+    if (!cache) {
+      cache = &cache_ensure(C, view, CTX_wm_area(C));
+    }
+    auto &handles = cache->selection_handles;
+    int added = 0;
+    for (const unsigned int uid : selected) {
+      added += int(!handles.contains(uid));
+    }
+    if (handles.size() + added > AXISMELD_HANDLE_LIMIT) {
+      BKE_report(op->reports, RPT_WARNING, "Clear selection handles with no selection before adding more");
+      return OPERATOR_CANCELLED;
+    }
+    for (const unsigned int uid : selected) {
+      if (added) {
+        handles.add(uid);
+      }
+      else {
+        handles.remove(uid);
+      }
+    }
+    if (added) {
+      BKE_report(op->reports, RPT_INFO, "Use Select with overlays on to pick the crosses");
+    }
+  }
+  ED_area_tag_redraw(CTX_wm_area(C));
+  return OPERATOR_FINISHED;
+}
+
+void VIEW3D_OT_axismeld_selection_handles(wmOperatorType *ot)
+{
+  ot->name = "Toggle Selection Handles";
+  ot->description = "Toggle pickable crosses for selected objects in this view, or clear all with no selection";
+  ot->idname = "VIEW3D_OT_axismeld_selection_handles";
+  ot->poll = selection_handles_poll;
+  ot->exec = selection_handles_exec;
+  ot->flag = OPTYPE_INTERNAL;
 }
 
 bool axismeld_view_context_poll(bContext *C)

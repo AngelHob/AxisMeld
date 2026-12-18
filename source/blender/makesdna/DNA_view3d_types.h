@@ -86,6 +86,7 @@ enum eView3D_Runtime_Flag : int {
   /** Move arrows only. Zero keeps ordinary transforms and a live triad when enabled. */
   V3D_RUNTIME_AXIS_SURFACE_NORMAL = (1 << 27),
   V3D_RUNTIME_AXIS_FREEZE_TRIAD = (1 << 28),
+  V3D_RUNTIME_AXIS_SURFACE_SCALE = (1 << 29),
   /** Non-interactive shared rotation/scale center in this viewport only. */
   V3D_RUNTIME_AXIS_TRANSFORM_CENTER = (1 << 23),
   /** Per-view opt-in. Unset keeps native relative increments. */

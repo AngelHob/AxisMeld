@@ -15,6 +15,7 @@ POINT_COMMANDS = {
     'display.surface_patch_centers': True,
 }
 _views = set()
+_boundaries = set()
 _point_views = {centers: set() for centers in POINT_COMMANDS.values()}
 _cache = {}
 _handle = None
@@ -80,7 +81,7 @@ def allowed(context):
     return in_maya(context) and (_key(context) in _views or _target(context) is not None)
 
 
-def _lines(obj, evaluated, u, v, close_u, close_v):
+def _lines(obj, evaluated, u, v, close_u, close_v, *, boundary=False, skip_origins=False):
     if obj.mode == 'EDIT' and any(p.hide for p in obj.data.splines[0].points):
         return ()
     geometry = evaluated.evaluated_geometry()
@@ -89,13 +90,18 @@ def _lines(obj, evaluated, u, v, close_u, close_v):
         return ()
     lines = []
     # DL_SURF stores all V samples for one U before advancing to the next U.
-    for n, step, cyclic in ((u, v, close_u), (v, 1, close_v)):
-        row = [tuple(mesh.vertices[i * step].co) for i in range(n)]
-        if not all(isfinite(x) for point in row for x in point):
-            return ()
-        if cyclic:
-            row.append(row[0])
-        lines.append(row)
+    for n, step, cyclic, closed_across, last in (
+            (u, v, close_u, close_v, v - 1), (v, 1, close_v, close_u, (u - 1) * v)):
+        if boundary and closed_across:
+            continue
+        starts = (0,) if not boundary else ((last,) if skip_origins else (0, last))
+        for start in starts:
+            row = [tuple(mesh.vertices[start + i * step].co) for i in range(n)]
+            if not all(isfinite(x) for point in row for x in point):
+                return ()
+            if cyclic:
+                row.append(row[0])
+            lines.append(row)
     return lines
 
 
@@ -108,8 +114,9 @@ def _draw():
         return
     view = _key(context)
     draw_origin = view in _views
+    draw_boundary = view in _boundaries
     markers = [centers for centers, views in _point_views.items() if view in views]
-    if not draw_origin and not markers:
+    if not draw_origin and not draw_boundary and not markers:
         return
     target = _target(context)
     graph = context.view_layer.depsgraph
@@ -126,6 +133,14 @@ def _draw():
     if draw_origin and COMMAND not in cache:
         cache[COMMAND] = _lines(obj, evaluated, *shape)
     rows = cache.get(COMMAND, ()) if draw_origin else ()
+    colors = ((1.0, 0.34, 0.05, 1.0), (0.02, 0.8, 1.0, 1.0)) if rows else ()
+    if draw_boundary:
+        boundary_key = ('boundary', bool(rows))
+        if boundary_key not in cache:
+            cache[boundary_key] = _lines(obj, evaluated, *shape, boundary=True, skip_origins=bool(rows))
+        extra = cache[boundary_key]
+        rows = (*rows, *extra)
+        colors += ((0.2, 0.96, 0.6, 1.0),) * len(extra)
     dots = []
     spline = _point_spline(obj) if markers else None
     if spline is not None:
@@ -155,7 +170,7 @@ def _draw():
                 shader.bind()
                 shader.uniform_float('viewportSize', gpu.state.viewport_get()[2:])
                 shader.uniform_float('lineWidth', 2 * scale)
-                for row, color in zip(rows, ((1.0, 0.34, 0.05, 1.0), (0.02, 0.8, 1.0, 1.0))):
+                for row, color in zip(rows, colors):
                     shader.uniform_float('color', color)
                     edges = [(i, i + 1) for i in range(len(row) - 1)]
                     batch_for_shader(shader, 'LINES', {'pos': row}, indices=edges).draw(shader)
@@ -185,7 +200,7 @@ def _invalidate(_scene, graph=None):
 def _listen():
     global _handle
     _cache.clear()
-    active = bool(_views) or any(_point_views.values())
+    active = bool(_views or _boundaries) or any(_point_views.values())
     if active and _handle is None:
         _handle = bpy.types.SpaceView3D.draw_handler_add(_draw, (), 'WINDOW', 'POST_VIEW')
     elif not active and _handle is not None:
@@ -196,6 +211,7 @@ def _listen():
 @persistent
 def _reset(_unused):
     _views.clear()
+    _boundaries.clear()
     for views in _point_views.values():
         views.clear()
     _listen()

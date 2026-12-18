@@ -12,7 +12,8 @@ from bpy.types import Operator
 from mathutils import Color
 from . import bridge_faces, empty_poly_build, object_cleanup, object_retopology, object_unsmooth
 from . import split_projected_copy
-from . import subdiv_smoothness
+from . import nurbs_control
+from . import subdiv_components, subdiv_smoothness, subdiv_visibility
 from . import connect_tool, create_polygon_options, transform_components, wedge_face
 
 from . import mesh_parameters, normal_options, polygon_display, polygon_preferences, smooth_display, smooth_proxy, surface_display
@@ -739,6 +740,8 @@ class AXISMELD_OT_m3_color_display(Operator):
 
 
 def command_state(context, command):
+    if command in subdiv_components.COMMAND_POLLS:
+        return subdiv_components.state(context, command)
     if command in subdiv_smoothness.COMMAND_POLLS:
         return subdiv_smoothness.state(context, command)
     if command == surface_display.COMMAND or command in surface_display.POINT_COMMANDS:
@@ -1096,6 +1099,8 @@ COMMAND_POLLS = {
     **explicit_normals.COMMAND_POLLS,
     **smooth_display.COMMAND_POLLS,
     **subdiv_smoothness.COMMAND_POLLS,
+    **subdiv_components.COMMAND_POLLS,
+    **subdiv_visibility.COMMAND_POLLS,
     **smooth_proxy.COMMAND_POLLS,
     **{key: (lambda context: object_retopology.can_start(context))
        for key in ('mesh.retopologize_copy', 'mesh.retopologize_copy.options')},
@@ -1105,6 +1110,7 @@ COMMAND_POLLS = {
     'mesh.transfer_vertex_order': transfer_vertex_order.AXISMELD_OT_transfer_vertex_order.poll,
     'mesh.subdiv_hole_copy': subdiv_hole.AXISMELD_OT_subdiv_hole_copy.poll,
     'mesh.subdiv_hole_copy.options': subdiv_hole.AXISMELD_OT_subdiv_hole_copy.poll,
+    nurbs_control.COMMAND: nurbs_control.allowed,
     surface_display.COMMAND: surface_display.allowed,
     **{key: (lambda context, centers=centers: surface_display.point_allowed(context, centers))
        for key, centers in surface_display.POINT_COMMANDS.items()},
@@ -1143,6 +1149,7 @@ COMMAND_POLLS = {
 classes = (*create_polygon_options.classes, *crease_tool.classes, *empty_poly_build.classes, *split_projected_copy.classes,
            *transform_components.classes, *object_retopology.classes, *object_unsmooth.classes,
            *bridge_faces.classes,
+           nurbs_control.AXISMELD_OT_nurbs_control,
            *wedge_face.classes, *polygon_filter.classes, *surface_display.classes, AXISMELD_OT_pick_walk_loop,
            reorder_vertices.AXISMELD_OT_reorder_vertices,
            transfer_vertex_order.AXISMELD_OT_transfer_vertex_order,
@@ -1150,6 +1157,8 @@ classes = (*create_polygon_options.classes, *crease_tool.classes, *empty_poly_bu
            *face_material_clipboard.classes, AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
            *primitive_workflow.classes, smooth_display.AXISMELD_OT_smooth_display,
            subdiv_smoothness.AXISMELD_OT_subdiv_smoothness,
+           subdiv_components.AXISMELD_OT_subdiv_components,
+           subdiv_visibility.AXISMELD_OT_subdiv_visibility,
            smooth_proxy.AXISMELD_OT_smooth_proxy,
            AXISMELD_OT_m3_vertex_size, AXISMELD_OT_m3_edge_width, AXISMELD_OT_m3_remesh_surface,
            AXISMELD_OT_m3_remesh_faces,

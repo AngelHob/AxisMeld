@@ -1012,8 +1012,9 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             slots = context.scene.transform_orientation_slots
             effective = slots[slot] if slots[slot].use else slots[0]
             node['indicator'] = 'checkbox'
-            overridden = (slot == 1 and context.mode == 'EDIT_SURFACE' and
-                          adapter.surface_axis.state(context, adapter.surface_axis.NORMAL) == ('radio', True))
+            surface_command = adapter.surface_axis.SCALE if slot == 3 else adapter.surface_axis.NORMAL
+            overridden = (slot in {1, 3} and context.mode == 'EDIT_SURFACE' and
+                          adapter.surface_axis.state(context, surface_command) == ('radio', True))
             node['checked'] = (not overridden and effective.type == orientation and
                                getattr(effective, 'custom_orientation', None) is None)
         elif identifier in _MARQUEE_IDS:

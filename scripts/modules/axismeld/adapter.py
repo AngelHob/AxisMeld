@@ -357,8 +357,8 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         slot = context.scene.transform_orientation_slots[index]
         slot.type = orientation
         slot.use = True  # SELECT enables the tool slot in BKE_scene_orientation_slot_get.
-        if index == 1:
-            surface_axis.clear(context)
+        if index in {1, 3}:
+            surface_axis.clear(context, index)
         context.area.tag_redraw()
         return {'FINISHED'}
     if command == COMPONENT_HOTBOX:
