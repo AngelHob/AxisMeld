@@ -10,6 +10,7 @@ from bpy.props import EnumProperty
 from bpy_extras import view3d_utils
 
 from . import parameter_actions, parameter_draw
+from .modal_timer import timer_advanced
 from .parameter_project import ParameterProjector
 from .polygon_display import in_maya
 
@@ -78,13 +79,17 @@ def _source(context, mode):
 
 def _geometry(obj):
     points = obj.data.splines[0].points
-    xyz = array('f', [0.0]) * (len(points) * 3)
+    # Keep the exact RNA buffer for both change detection and foreach_set rollback.
+    stride = len(points[0].co) if points else 0
+    if stride not in (3, 4):
+        raise ValueError('Unsupported control point layout')
+    coords = array('f', [0.0]) * (len(points) * stride)
     weights = array('f', [0.0]) * len(points)
-    points.foreach_get('co', xyz)
+    points.foreach_get('co', coords)
     points.foreach_get('weight', weights)
     if any(p.hide for p in points):
         raise ValueError('Hidden control points')
-    return xyz.tobytes(), weights.tobytes()
+    return coords.tobytes(), weights.tobytes()
 
 
 def _group(mode):
@@ -176,6 +181,7 @@ class _Session:
         self.manager = context.window_manager
         self.workspace = context.workspace
         self.timer = self.anchor = self.pressed = self.hover = None
+        self.timer_elapsed = 0.0
         self.failed = False
         self.handles = []
         self.buttons = ()
@@ -357,11 +363,11 @@ class AXISMELD_OT_parameter_pick(bpy.types.Operator):
                                            and not event.alt):
             return self._finish(context)
         if key == 'TIMER':
-            if event.timer != s.timer:
+            if not timer_advanced(s):
                 return {'PASS_THROUGH'}
             if not s.current(context):
                 return self._finish(context)
-            return {'RUNNING_MODAL'}
+            return {'PASS_THROUGH'}
         if s.anchor is None and s.pressed is None and (
                 key in {'MIDDLEMOUSE', 'WHEELUPMOUSE', 'WHEELDOWNMOUSE', 'TRACKPADPAN',
                         'TRACKPADZOOM', 'NDOF_MOTION'} or

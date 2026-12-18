@@ -12,6 +12,7 @@ from bpy_extras import view3d_utils
 from mathutils import Vector
 
 from . import parameter_pick as picker
+from .modal_timer import timer_advanced
 from . import surface_handle_draw as draw
 from .make_hole_copy import _text
 from .parameter_project import ParameterProjector
@@ -61,6 +62,7 @@ class _Session:
         self.locked = operator.locked
         self.normal_only = operator.normal_only
         self.timer = self.pressed = self.center = self.hover = self.field = None
+        self.timer_elapsed = 0.0
         self.failed = self.dragging = self.changed = False
         self.handles = {}
         self.handlers = []
@@ -351,14 +353,14 @@ class AXISMELD_OT_surface_handles(bpy.types.Operator):
                                           key in {'ESC', 'RIGHTMOUSE'}):
             return self._finish(context)
         if key == 'TIMER':
-            if event.timer != s.timer:
+            if not timer_advanced(s):
                 return {'PASS_THROUGH'}
             if not s.current(context):
                 return self._finish(context)
             if not s.dragging and s.view != _signature(context):
                 s.refresh(context)
                 context.area.tag_redraw()
-            return {'RUNNING_MODAL'}
+            return {'PASS_THROUGH'}
         if not s.dragging and not s.pressed and (
                 key in {'MIDDLEMOUSE', 'WHEELUPMOUSE', 'WHEELDOWNMOUSE',
                         'TRACKPADPAN', 'TRACKPADZOOM', 'NDOF_MOTION'} or

@@ -397,6 +397,9 @@ def fillet(win, area, region):
         return len(bpy.data.node_groups), len(bpy.data.curves), len(bpy.data.objects)
 
     a, b = build('Line X', (1, 0, 0)), build('Line Y', (0, 1, 0))
+    def originals():
+        return tuple((tuple(p.co[:3]), p.weight) for obj in (a, b) for p in obj.data.splines[0].points)
+    initial = originals()
     select(a, b)
     before = counts()
     assert adapter.available(ctx, key)[0], adapter.available(ctx, key)
@@ -413,7 +416,8 @@ def fillet(win, area, region):
         co = points[i].co
         handle = points[i].handle_left if i else points[i].handle_right
         assert (co - axis*.25).length < 1e-5 and (co-handle).normalized().dot(axis) > .9999, (co, handle)
-        assert tuple((a, b)[i].data.splines[0].points[1].co) == (*axis, 1)
+        assert tuple((a, b)[i].data.splines[0].points[1].co[:3]) == tuple(axis)
+    assert originals() == initial
     assert bpy.ops.ed.undo() == {'FINISHED'} and counts() == before
 
 

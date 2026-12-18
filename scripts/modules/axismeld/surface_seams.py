@@ -309,7 +309,7 @@ def _publish(operator, context, objects):
                 blocks.append((bpy.data.curves, data))
                 data.use_fake_user = False
                 keep_input = operator.action == 'BATCH' and operator.keep_input
-                initial = ([source.matrix_world @ Vector(p.co) for p in source.data.splines[0].points]
+                initial = ([source.matrix_world @ Vector(p.co[:3]) for p in source.data.splines[0].points]
                            if keep_input else net)
                 for p, co in zip(data.splines[0].points, initial):
                     p.co[:3] = co

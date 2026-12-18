@@ -134,8 +134,9 @@ def _publish(context, sources, paths, keep_selection, *, projection=None):
             line = data.splines.new('POLY')
             line.points.add(len(coords) - 1)
             for point, co in zip(line.points, coords):
-                point.co = co
-                if tuple(point.co) != co:
+                point.co[:3] = co
+                point.weight = 1.0
+                if tuple(point.co[:3]) != co:
                     raise _Issue('Section coordinates could not be stored', '无法完整写入交线坐标')
             line.use_cyclic_u = cyclic
         result = bpy.data.objects.new(title, data)

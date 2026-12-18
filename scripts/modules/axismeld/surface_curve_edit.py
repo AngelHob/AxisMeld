@@ -198,7 +198,7 @@ def _create(operator, context, surface, line, points):
             spline = data.splines.new('POLY')
             spline.points.add(len(verts) - 1)
             for point, value in zip(spline.points, verts):
-                point.co = value
+                point.co[:3] = value
                 point.weight = 1.0
             spline.use_cyclic_u = cyclic
             result = bpy.data.objects.new(name, data)

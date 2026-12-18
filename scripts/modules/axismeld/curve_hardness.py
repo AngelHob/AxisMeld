@@ -6,6 +6,7 @@ from math import isfinite
 
 import bpy
 from bpy.props import BoolProperty, EnumProperty
+from mathutils import Vector
 
 
 def _state(context):
@@ -39,7 +40,7 @@ def _state(context):
     if not all(isfinite(x) for axis in matrix for x in axis) or not abs(matrix.determinant()) > 1e-10:
         return None
     i = row.order_u - 1
-    a, b, c = (matrix @ row.points[j].co for j in (i - 1, i, i + 1))
+    a, b, c = (matrix @ Vector(row.points[j].co[:3]) for j in (i - 1, i, i + 1))
     left, right = b - a, c - b
     if (not min(left.length, right.length) > 1e-8 or
             not left.normalized().cross(right.normalized()).length > 1e-5):

@@ -10,6 +10,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 from . import corner_colors
+from .modal_timer import timer_advanced
 
 PICK = 'selection.vertex_face_pick'
 CONVERT = 'selection.vertex_face_convert'
@@ -266,6 +267,7 @@ class _Session:
             raise ValueError(_t(context, 'No selected elements on faces', '选中的组件不属于任何面'))
         self.view = self.batches = self.hover = self.sample = self.anchor = None
         self.timer = self.handle = None
+        self.timer_elapsed = 0.0
         self.workspace = context.workspace
         self.manager = context.window_manager
         self.failed = False
@@ -411,10 +413,10 @@ class AXISMELD_OT_face_corners(bpy.types.Operator):
                                           event.value == 'PRESS' and not event.alt):
             return self._finish(context)
         if key == 'TIMER':
-            if event.timer != s.timer:
+            if not timer_advanced(s):
                 return {'PASS_THROUGH'}
             _project(context, s)
-            return {'RUNNING_MODAL'}
+            return {'PASS_THROUGH'}
         if s.anchor is None and (key in {'MIDDLEMOUSE', 'WHEELUPMOUSE', 'WHEELDOWNMOUSE',
                                          'TRACKPADPAN', 'TRACKPADZOOM', 'NDOF_MOTION'} or
                                  (event.alt and key in {'LEFTMOUSE', 'RIGHTMOUSE', 'MOUSEMOVE'})):

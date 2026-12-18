@@ -101,7 +101,7 @@ def _collapse_poles(s, points, faces, *, section=False):
         return points, faces
     else:
         raise _Issue('Expected a closed surface or two clamped poles', '需闭合曲面或两端夹持的极点曲面')
-    if section and any(any(tuple(s.points[i].co) != tuple(s.points[controls[0]].co)
+    if section and any(any(tuple(s.points[i].co[:3]) != tuple(s.points[controls[0]].co[:3])
                            for i in controls) for controls, _ in rings):
         return points, faces
     scale = _span(points)

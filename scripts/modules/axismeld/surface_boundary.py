@@ -32,7 +32,7 @@ def _edge(obj):
     else:
         # Degree-one clamped NURBS preserve every straight segment without resampling.
         order = 2
-        points = tuple((tuple(obj.matrix_world @ point.co), 1.0) for point in row.points)
+        points = tuple((tuple(obj.matrix_world @ Vector(point.co[:3])), 1.0) for point in row.points)
     if (points[0][0] == points[-1][0] or
             any(not all(map(isfinite, xyz)) or not 1e-6 <= weight <= 1e6 for xyz, weight in points)):
         return None

@@ -22,7 +22,7 @@ def _fingerprint(spline, keys):
         for point in block.data:
             digest.update(pack('<3f', *point.co))
     for point in spline.points:
-        digest.update(pack('<4f', *point.co, point.weight))
+        digest.update(pack('<4f', *point.co[:3], point.weight))
     return digest.hexdigest()
 
 

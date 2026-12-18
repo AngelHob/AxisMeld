@@ -97,7 +97,12 @@ class Field:
         if not any((self.position, self.u, self.v)):
             raise _Issue('No stable handle here. Unlock boundaries or pick another point.',
                          '此处没有稳定的操作柄，请解锁边界或选择其他位置')
-        coords = tuple(spline.points[i].co.copy() for i in data)
+        points = spline.points
+        self.stride = len(points[0].co)
+        if self.stride not in (3, 4):
+            raise _Issue('Unsupported control point layout', '不支持此控制点布局')
+        self.buffer_size = self.stride * len(points)
+        coords = tuple(Vector(points[i].co[:3]) for i in data)
         local_origin = coords[0]
         relative = tuple(p - local_origin for p in coords)
         origin = self.matrix @ (local_origin + _combine(relative, [r[0] for r in data.values()]))
@@ -150,11 +155,15 @@ class Field:
     def coordinates(self, original, offsets):
         result = array('f')
         result.frombytes(original)
+        if len(result) != self.buffer_size:
+            raise _Issue('Control point layout changed', '控制点布局已改变')
         for index, offset in zip(self.indices, offsets):
+            # A fourth component is the rational weight and must remain untouched.
+            start = self.stride * index
             translation = self.inverse @ offset
             for axis in range(3):
-                value = result[3 * index + axis] + translation[axis]
+                value = result[start + axis] + translation[axis]
                 if not isfinite(value) or abs(value) > 1e12:
                     raise _Issue('Movement outside the supported coordinate range', '移动超出坐标支持范围')
-                result[3 * index + axis] = value
+                result[start + axis] = value
         return result

@@ -70,8 +70,15 @@ def _write(mesh, domain, items, before, after):
     layer = seq.layers.float.get(name)
     created = layer is None
     if created:
+        # A new custom-data layer invalidates the Python wrappers for the selected
+        # elements. Topology cannot change inside this synchronous layer allocation.
+        seq.index_update()
+        indices = array('I', (item.index for item in items))
         layer = seq.layers.float.new(name)
     try:
+        if created:
+            seq.ensure_lookup_table()
+            items = (seq[i] for i in indices)
         if layer.name != name:
             raise ValueError
         for item, value in zip(items, after):

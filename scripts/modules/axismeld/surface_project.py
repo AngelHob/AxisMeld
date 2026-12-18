@@ -112,7 +112,7 @@ def _simple(coords, cyclic):
 
 
 def _extent(surface):
-    controls = [surface.matrix_world @ p.co for p in surface.data.splines[0].points]
+    controls = [surface.matrix_world @ Vector(p.co[:3]) for p in surface.data.splines[0].points]
     size = max(max(axis) - min(axis) for axis in zip(*controls))
     if not 1e-5 <= size <= 1e7 or not all(isfinite(v) for p in controls for v in p):
         raise ValueError('Unsupported surface scale')
@@ -143,7 +143,7 @@ def register(surface, projected, parameters):
             sample = patch.axismeld_parameter_samples(mode='POINT', u=u, v=v)
             if (len(sample) != 5 or
                     not (surface.matrix_world @ Vector(sample[:3]) -
-                         projected.matrix_world @ point.co).length <= 1e-6 * size):
+                         projected.matrix_world @ Vector(point.co[:3])).length <= 1e-6 * size):
                 raise ValueError('A projected point does not match its surface parameters')
     except (ReferenceError, AttributeError, RuntimeError, ArithmeticError, TypeError) as error:
         raise ValueError('Invalid projection inputs') from error
@@ -264,9 +264,10 @@ def _samples(context, curve, density):
             samples = interpolate_bezier(a.co, a.handle_right, b.handle_left, b.co, steps + 1)
             out.extend(world @ p for p in samples[:-1])
         else:
-            out.extend(world @ a.co.lerp(b.co, j / steps) for j in range(steps))
+            start, end = Vector(a.co[:3]), Vector(b.co[:3])
+            out.extend(world @ start.lerp(end, j / steps) for j in range(steps))
     if not s.use_cyclic_u:
-        out.append(world @ points[-1].co)
+        out.append(world @ Vector(points[-1].co[:3]))
     return out
 
 

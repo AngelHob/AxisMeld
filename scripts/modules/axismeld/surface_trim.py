@@ -193,7 +193,7 @@ class AXISMELD_OT_surface_trim(bpy.types.Operator):
             if args:
                 surface, line, uv = args
                 self._names = surface.name, line.name
-                grid = [surface.matrix_world @ p.co for p in surface.data.splines[0].points]
+                grid = [surface.matrix_world @ Vector(p.co[:3]) for p in surface.data.splines[0].points]
                 size = [max(axis) - min(axis) for axis in zip(*grid)]
                 if not 1e-6 <= max(size) <= 1e7 or any(
                         not 1e-5 < value < 1 - 1e-5 for p in uv for value in p):

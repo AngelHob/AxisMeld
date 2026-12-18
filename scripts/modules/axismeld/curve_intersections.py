@@ -50,7 +50,7 @@ def _segments(obj):
     matrix = obj.matrix_world
     if not isfinite(matrix.to_3x3().determinant()) or not matrix.to_3x3().determinant():
         raise ValueError(_REQUIRED)
-    coords = [matrix @ p.co for p in obj.data.splines[0].points]
+    coords = [matrix @ Vector(p.co[:3]) for p in obj.data.splines[0].points]
     for start, end in zip(coords, coords[1:]):
         length = (end - start).length
         if not isfinite(length) or not length:
@@ -97,7 +97,7 @@ def _crossing(first, second):
 
 def _fragments(obj, index, factor, created):
     row = obj.data.splines[0]
-    values = [(p.co.copy(), p.radius, p.tilt) for p in row.points]
+    values = [(Vector(p.co[:3]), p.weight, p.radius, p.tilt) for p in row.points]
     a, b = values[index:index + 2]
     mid = (a[0].lerp(b[0], factor), *(x + (y - x) * factor for x, y in zip(a[1:], b[1:])))
     for half in (values[:index + 1] + [mid], [mid] + values[index + 1:]):
@@ -110,8 +110,8 @@ def _fragments(obj, index, factor, created):
                 data.materials.append(material)
         piece = data.splines.new('POLY')
         piece.points.add(len(half) - 1)
-        for p, (co, radius, tilt) in zip(piece.points, half):
-            p.co, p.radius, p.tilt = co, radius, tilt
+        for p, (co, weight, radius, tilt) in zip(piece.points, half):
+            p.co[:3], p.weight, p.radius, p.tilt = co, weight, radius, tilt
         yield data
 
 
@@ -154,7 +154,7 @@ class AXISMELD_OT_poly_crossing(bpy.types.Operator):
                 raise ValueError('Create results in a visible selectable collection')
             if cut:
                 for obj, index in zip(objects, (-1, 0, -1, 0)):
-                    endpoint = obj.matrix_world @ obj.data.splines[0].points[index].co
+                    endpoint = obj.matrix_world @ Vector(obj.data.splines[0].points[index].co[:3])
                     if not (endpoint - point).length <= eps:
                         raise ValueError(_AMBIGUOUS)
             for obj in sources:

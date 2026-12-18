@@ -105,7 +105,7 @@ def _chain(parts):
 
 def _control_edge(obj, side):
     s = obj.data.splines[0]
-    world = tuple(obj.matrix_world @ p.co for p in s.points)
+    world = tuple(obj.matrix_world @ Vector(p.co[:3]) for p in s.points)
     surface_seams._guard(s, world)
     order, indices = surface_seams._indices(s, side)
     inward = {'U0': 1, 'U1': -1, 'V0': s.point_count_u, 'V1': -s.point_count_u}[side]
@@ -164,7 +164,7 @@ def _stations(surface, path, count):
         ratio = (distance - cumulative[k]) / (cumulative[k + 1] - cumulative[k])
         uv = path[k].lerp(path[k + 1], max(0, min(1, ratio)))
         weights = _weights(spline, uv.x, uv.y)
-        controls = [spline.points[i].co.copy() for i in weights]
+        controls = [Vector(spline.points[i].co[:3]) for i in weights]
         relative = [p - controls[0] for p in controls]
         u, v = (matrix @ _combine(relative, [triplet[d] for triplet in weights.values()])
                 for d in (1, 2))
