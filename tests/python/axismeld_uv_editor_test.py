@@ -18,6 +18,8 @@ class EditorCatalog(unittest.TestCase):
         self.assertEqual([pair[0] for pair in uv.SECTIONS.values()],
                          ['Selection', 'Transform', 'Create', 'Cut and Sew', 'Unfold',
                           'Align and Snap', 'Arrange and Layout', 'UV Sets'])
+        self.assertNotIn('manage_materials', uv.MENUS['sets'][2])
+        self.assertIn('manage_materials', uv.MENUS['select'][2])
         self.assertEqual(uv.MASKS, ('vertex', 'edge', 'face', 'uv', 'island'))
         self.assertEqual(len(uv.VIEW_BAR), 8)
         for group in (uv.MENUS, uv.SUBMENUS, uv.SECTIONS, uv.TOOLKIT_ACTIONS):
@@ -92,7 +94,7 @@ class EditorCatalog(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertTrue(english and chinese and icon)
                 self.assertNotEqual(english, chinese)
-                self.assertTrue(operator.startswith('uv.') or operator == 'axismeld.uv_pack_pixels')
+                self.assertTrue(operator.startswith(('uv.', 'axismeld.uv_')))
                 self.assertIsInstance(props, dict)
         self.assertEqual(uv.ROOTS, ('modeling.uv',))
         self.assertEqual(uv.SHELVES[50][2], '@UV @IMAGE_EDITOR')
@@ -106,16 +108,17 @@ class EditorCatalog(unittest.TestCase):
 
     def test_native_actions_and_modal_boundaries(self):
         self.assertEqual(uv.EDITOR_ACTIONS['shell'][3:], ('uv.select_linked', {'delimit': ()}))
-        self.assertEqual(uv.EDITOR_ACTIONS['bounded'][4], {'delimit': ('SEAM',)})
+        self.assertFalse({'mark', 'clear', 'bounded', 'island_seams'} &
+                         (uv.TOOLKIT_ACTIONS.keys() | uv.EDITOR_ACTIONS.keys()))
+        for menu in ('cut_sew', 'select'):
+            self.assertIn('uv_seams', uv.MENUS[menu][2])
         self.assertEqual(uv.EDITOR_ACTIONS['overlap'][3:], ('uv.select_overlap', {'extend': False}))
         self.assertEqual(uv.EDITOR_ACTIONS['pinned'][3], 'uv.select_pinned')
-        self.assertEqual(uv.EDITOR_ACTIONS['mark'][3:], ('uv.mark_seam', {'clear': False}))
-        self.assertEqual(uv.EDITOR_ACTIONS['clear'][3:], ('uv.mark_seam', {'clear': True}))
         self.assertEqual(uv.EDITOR_ACTIONS['cut'][3], 'uv.rip_move')
-        self.assertEqual(uv.EDITOR_ACTIONS['stitch'][3], 'uv.stitch')
+        self.assertEqual(uv.EDITOR_ACTIONS['stitch'][3], 'axismeld.uv_stitch')
         self.assertEqual({uv.EDITOR_ACTIONS[key][3] for key in uv.INVOKE_ACTIONS},
-                         {'uv.rip_move', 'uv.stitch', 'uv.smart_project', 'uv.pack_islands', 'axismeld.uv_pack_pixels'})
-        self.assertEqual({props['method'] for *_, op, props in uv.EDITOR_ACTIONS.values() if op == 'uv.unwrap'},
+                         {'uv.rip_move', 'axismeld.uv_stitch', 'axismeld.uv_automatic', 'uv.pack_islands', 'axismeld.uv_pack_pixels'})
+        self.assertEqual({props['method'] for *_, op, props in uv.EDITOR_ACTIONS.values() if op == 'axismeld.uv_unwrap'},
                          {'ANGLE_BASED', 'CONFORMAL', 'MINIMUM_STRETCH'})
 
 

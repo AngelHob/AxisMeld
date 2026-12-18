@@ -137,6 +137,9 @@ def _vertices(context, m, key):
 
 
 def _edges(m, key, constraint):
+    if key == 'uv_seams':
+        from .boundaries import split_edge
+        return [l for l in m.borders if split_edge(l.edge, m.layer)]
     if key in {'to_ring', 'to_loop', 'loop_grow', 'loop_shrink'}:
         return _grow(m, key)
     if key == 'to_perimeter':
@@ -156,22 +159,27 @@ def _edges(m, key, constraint):
     return [l for l in borders if not constraint or m.edge(l)]
 
 
+def enable_sync(context):
+    # Blender keeps corner selection distinct from mesh selection in sync mode.
+    # Enabling sync uses the existing 3D selection, including partial faces.
+    ts = context.tool_settings
+    if not ts.use_uv_select_sync:
+        ts.use_uv_select_sync = True
+
+
 def select_mask(context, key, value):
     ts = context.tool_settings
+    enable_sync(context)
     if ts.use_uv_select_island != (key == 'island'):
         ts.use_uv_select_island = key == 'island'
-    if key == 'island':
-        return {'FINISHED'}
-    # Assigning an unchanged sync flag can rebuild Blender's selection.
-    if key in {'vertex', 'uv'} and ts.use_uv_select_sync != (key == 'vertex'):
-        ts.use_uv_select_sync = key == 'vertex'
-    mode = 'VERTEX' if key == 'uv' else key.upper()
-    if ts.use_uv_select_sync:
-        modes = (mode == 'VERTEX', mode == 'EDGE', mode == 'FACE')
-        if tuple(ts.mesh_select_mode) != modes:
-            ts.mesh_select_mode = modes
-    elif ts.uv_select_mode != mode:
-        return bpy.ops.uv.select_mode('EXEC_REGION_WIN', False, type=mode)
+    # Only geometric vertex mode combines all copies of a split UV. UV
+    # corners and edges can still be picked independently on either side.
+    sticky = 'SHARED_VERTEX' if key == 'vertex' else 'SHARED_LOCATION'
+    if ts.uv_sticky_select_mode != sticky:
+        ts.uv_sticky_select_mode = sticky
+    modes = (key in {'vertex', 'uv'}, key == 'edge', key in {'face', 'island'})
+    if tuple(ts.mesh_select_mode) != modes:
+        ts.mesh_select_mode = modes
     return {'FINISHED'}
 
 
@@ -196,12 +204,13 @@ def select(context, key, value):
         key = context.window_manager.axismeld_uv_fields.limit.lower()
         if key == 'off':
             raise ValueError(t(context, 'Choose a selection constraint', '请先选择约束类型'))
-    image = context.space_data.image
+    image = getattr(context.space_data, 'image', None)
     if key == 'by_image' and not image:
         raise ValueError(t(context, 'Select an image', '请先选择图像'))
     meshes = maps(context)
-    if key not in {'by_image', 'boundary', 'unmapped'} and not any(m.selected for m in meshes):
+    if key not in {'by_image', 'boundary', 'uv_seams', 'unmapped'} and not any(m.selected for m in meshes):
         raise ValueError(t(context, 'Select UVs first', '请先选择 UV'))
+    # Shell conversion works identically in the 3D view and the UV editor.
     face_mode = key in {'to_faces', 'direct_faces', 'contained', 'by_image', 'unmapped', 'shell', 'front',
                         'back', 'face_path', 'face_perimeter'}
     vertex_mode = key in {'to_vertices', 'vertex_perimeter', 'to_uv', 'uv_perimeter', 'uv_loop', 'symmetry_select'}
@@ -237,8 +246,7 @@ def select(context, key, value):
         targets[m.obj.data.session_uid] = result
     # A mode change can clear flags. Compute targets first, then read the new mode.
     if vertex_mode:
-        # Disabling sync would hide every partially selected mesh face.
-        mask = 'vertex' if context.tool_settings.use_uv_select_sync else 'uv'
+        mask = 'vertex' if key in {'to_vertices', 'vertex_perimeter'} else 'uv'
     else:
         mask = 'face' if face_mode else 'edge'
     select_mask(context, mask, 0)
@@ -253,7 +261,7 @@ def select(context, key, value):
     return {'FINISHED'}
 
 
-COMMANDS = dict.fromkeys(('unpin_all', 'nonoverlap', 'boundary', 'unmapped', 'constraint', 'to_faces',
+COMMANDS = dict.fromkeys(('unpin_all', 'nonoverlap', 'boundary', 'uv_seams', 'unmapped', 'constraint', 'to_faces',
                           'contained', 'by_image', 'to_loop', 'to_ring', 'to_perimeter', 'to_border',
                           'to_vertices', 'vertex_perimeter', 'to_edges', 'contained_edges', 'direct_faces',
                           'face_path', 'face_perimeter', 'to_uv', 'uv_perimeter', 'uv_loop', 'symmetry_select',

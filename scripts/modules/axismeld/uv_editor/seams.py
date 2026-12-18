@@ -10,16 +10,9 @@ from . import translate as t
 from .geometry import apply, groups, maps
 
 
-def _finish(context, meshes, changes, edges, mark):
-    if changes:
-        apply(context, changes)
-    elif not edges:
-        raise ValueError(t(context, 'Select suitable UV edges or faces', '请选中适用的 UV 边或面'))
-    for edge in edges:
-        edge.seam = mark
-    for m in meshes:
-        m.update()
-    return {'FINISHED'}
+def _gap(loops, m, distance):
+    # Even far from the origin a cut must survive a float32 round trip.
+    return max(distance, max((abs(m.co(l).x) for l in loops), default=0.) * 2 ** -22)
 
 
 def _fans(m, loops, cuts):
@@ -42,31 +35,34 @@ def _fans(m, loops, cuts):
         yield fan
 
 
+def _cut_segment(m, side, moved):
+    return frozenset((p.vert, tuple(moved[p] if p in moved else m.co(p)))
+                     for p in (side, side.link_loop_next))
+
+
 def cut(context, key, value, *, brushed=None):
     fields = context.window_manager.axismeld_uv_fields
     meshes = maps(context) if brushed is None else brushed
-    changes, edges = [], set()
+    changes = []
     for m in meshes:
         selected = {l.edge for l in m.loops if m.edge(l)} if brushed is None else brushed[m]
         if key == 'auto_seams':
             angle = radians(fields.seam_angle)
-            edges.update(edge for edge in selected if not edge.is_manifold or edge.calc_face_angle() >= angle)
-            continue
+            selected = {e for e in selected if e.is_manifold and e.calc_face_angle() >= angle}
         if key == 'create_shell' or (key == 'split' and m.mode == 'FACE' and brushed is None):
             faces = {f for f in m.faces if m.face(f)}
             if not faces:
                 continue
-            boundary = {e for f in faces for e in f.edges if any(other not in faces for other in e.link_faces)}
-            edges.update(boundary)
-            if any(l.edge in boundary and len(m.edges[m.segment(l)]) > 1 for f in faces for l in f.loops):
-                offset = Vector((fields.cut_gap, 0))
-                changes.extend((m, l, m.co(l) + offset) for f in faces for l in f.loops)
+            loops = [l for f in faces for l in f.loops]
+            if any(any(other.face not in faces for other in m.edges[m.segment(l)]) for l in loops):
+                offset = Vector((_gap(loops, m, fields.cut_gap), 0))
+                changes.extend((m, l, m.co(l) + offset) for l in loops)
             continue
 
-        if key == 'split':
-            edges.update(selected)
-        # Blender shares UVs by exact coordinate equality. A tiny separation
-        # makes the cut immediately selectable while preserving mesh topology.
+        # Only cut sides that still share a complete UV edge. Repeating a cut
+        # cannot drift an existing border or move an unrelated overlapping UV.
+        cuts = {l.edge for l in m.loops if l.edge in selected and len(m.edges[m.segment(l)]) > 1}
+        moved = {}
         for loops in groups(m, m.loops).values():
             if len(loops) < 2:
                 continue
@@ -75,13 +71,35 @@ def cut(context, key, value, *, brushed=None):
                 if len(fans) == len(loops):
                     fans = fans[1:]
             else:
-                if not any(l.edge in selected or l.link_loop_prev.edge in selected for l in loops):
+                if not any(l.edge in cuts or l.link_loop_prev.edge in cuts for l in loops):
                     continue
-                fans = list(_fans(m, loops, selected))[1:]
+                fans = []
+                for component in _fans(m, loops, set()):
+                    parts = list(_fans(m, component, cuts))
+                    if m.mode == 'FACE' and brushed is None:
+                        parts.sort(key=lambda part: all(m.face(l.face) for l in part))
+                    fans.extend(parts[1:])
+            gap = _gap(loops, m, fields.cut_gap)
             for i, fan in enumerate(fans, start=1):
-                offset = Vector((i * fields.cut_gap, 0))
-                changes.extend((m, l, m.co(l) + offset) for l in fan)
-    return _finish(context, meshes, changes, edges, True)
+                offset = Vector((i * gap, 0))
+                moved.update((l, m.co(l) + offset) for l in fan)
+
+        if key != 'separate':
+            # A single edge in the middle of a closed fan cannot be split
+            # using UV coordinates alone. Reject partial cuts atomically.
+            for sides in m.edges.values():
+                if len(sides) < 2 or sides[0].edge not in cuts:
+                    continue
+                if len({_cut_segment(m, side, moved) for side in sides}) == 1:
+                    raise ValueError(t(context, 'Extend the cut to a border or make a closed loop',
+                                       '请将切线延伸到边界，或选一圈闭合边'))
+        changes.extend((m, l, co) for l, co in moved.items())
+
+    if not changes:
+        if key == 'auto_seams':
+            raise ValueError(t(context, 'No joined UV edges meet the angle limit', '没有达到角度阈值的相连 UV 边'))
+        raise ValueError(t(context, 'Select joined UV edges or part of a shell', '请选中相连的 UV 边或壳的一部分'))
+    return apply(context, changes)
 
 
 def _match_transform(context, pairs):
@@ -136,7 +154,7 @@ def _sew_sides(context, m, sides, reverse):
 
 def sew(context, key, value, *, brushed=None):
     meshes = maps(context) if brushed is None else brushed
-    changes, edges = [], set()
+    changes = []
     for m in meshes:
         by_edge = defaultdict(list)
         for l in m.loops:
@@ -149,7 +167,6 @@ def sew(context, key, value, *, brushed=None):
             a, b = loops
             if m.segment(a) != m.segment(b):
                 sides.append((a, b))
-                edges.add(edge)
         if not sides:
             continue
         if key != 'sew':
@@ -175,7 +192,9 @@ def sew(context, key, value, *, brushed=None):
                         cluster.append(other)
             mean = sum((Vector(p[1]) for p in cluster), Vector((0, 0))) / len(cluster)
             changes.extend((m, l, mean) for p in cluster for l in corners[p])
-    return _finish(context, meshes, changes, edges, False)
+    if not changes:
+        raise ValueError(t(context, 'Select matching UV borders to sew', '请选中可缝合的 UV 接缝'))
+    return apply(context, changes)
 
 
 COMMANDS = {

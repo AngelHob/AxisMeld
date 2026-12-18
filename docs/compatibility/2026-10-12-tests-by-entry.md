@@ -583,7 +583,7 @@ TS-06～TS-07 和 GF-01～GF-03 在“通用 · Q/W/E/R 工具热盒交互”，
 
 ## 菜单 · UV
 
-MT-21 和 BI-M23 包含 [UV 编辑器工具](../development/2026-12-18-uv-editor-tools.md)的选壳、切缝、展开、对齐、像素打包、3D 笔刷、双语入口、快捷键及热盒检查。整包长测另列，保留原人工状态。
+MT-21 和 BI-M23 覆盖 [UV 编辑器工具](../development/2026-12-18-uv-editor-tools.md)以及[双层工具包、UV 集、材质 ID、管壁拉直与保存](../development/2026-12-18-uv-boundaries-and-toolkit.md)。整包长测另列，保留原人工状态。
 
 | 编号 | 测试内容 | 原始状态 |
 |---|---|---|

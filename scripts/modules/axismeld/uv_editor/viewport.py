@@ -11,11 +11,14 @@ from mathutils import Vector
 
 from axismeld import menubar_runtime
 from axismeld.workflows import uv
-from . import checker, projection, seams, surface, translate as t
+from . import checker, projection, seams, selection, solvers, surface, translate as t
 from .geometry import apply, maps, mesh_busy, viewport_scope
 
 _NATIVE = {'smart': 'smart_project', 'normal': 'cube_project',
            'cylinder': 'cylinder_project', 'sphere': 'sphere_project'}
+_UNWRAP = {'angle': 'ANGLE_BASED', 'conformal': 'CONFORMAL', 'stretch': 'MINIMUM_STRETCH'}
+_CONVERT = {'to_uv_shell': 'to_shell', 'to_uv_shell_border': 'to_border', 'to_uv_perimeter': 'to_perimeter'}
+_EXTRA = {'uv_seams', 'follow_quads', *_UNWRAP, *_CONVERT.values()}
 _SETTINGS = {
     'checker_size': ('Checker Tiles', '棋盘格数量'),
     'edge_radius': ('Pick Radius (px)', '拾取半径 (px)'),
@@ -27,7 +30,7 @@ _SETTINGS = {
     'project_turn': ('Rotate 90°', '旋转 90°'),
     'project_scale': ('Scale to Bounds', '缩放至边界'),
     'project_aspect': ('Correct Aspect', '校正宽高比'),
-    'seam_angle': ('Seam Angle (°)', '接缝角度 (°)'),
+    'seam_angle': ('Cut Angle (°)', '切割角度 (°)'),
     'merge_threshold': ('Merge Distance', '合并距离'),
 }
 _OPTIONS = {
@@ -39,11 +42,14 @@ _OPTIONS = {
     **dict.fromkeys(('normal', 'cylinder', 'sphere'), ('project_aspect', 'project_scale', 'project_clip')),
 }
 _TITLES = {
+    'auto_seams': ('Cut UVs by Angle', '按角度切开 UV'),
+    'to_shell': ('To UV Shell', '到 UV 壳'),
+    'to_border': ('To UV Shell Border', '到 UV 壳边界'),
+    'to_perimeter': ('To UV Perimeter', '到 UV 选区周边'),
     'surface_cut': ('3D Cut and Sew UV Tool', '3D 切割和缝合 UV 工具'),
     'surface_grab': ('3D Grab UV Tool', '3D 抓取 UV 工具'),
     'preview': ('Checker Preview in 3D', '3D 棋盘格预览'),
     'map_list': ('UV Set Editor', 'UV 集编辑器'),
-    'remove_map': ('Remove UV Set', '移除 UV 集'),
     'normal': ('Normal-Based (Box)', '基于法线的盒投影'),
     'unmap': ('Reset Face UVs to Zero…', '将选中面的 UV 归零…'),
     'merge': ('Merge UVs at Shared Vertices', '合并同顶点的 UV'),
@@ -70,11 +76,8 @@ def ready(context, key):
                     context.mode in {'OBJECT', 'EDIT_MESH'})
     if not (obj and obj.type == 'MESH' and obj.data.is_editable):
         return False
-    if key in {'map_list', 'remove_map'}:
-        if key == 'remove_map' and not obj.data.uv_layers.active:
-            return False
-        return context.mode in {'OBJECT', 'EDIT_MESH'} and (
-            context.mode == 'OBJECT' or len(context.objects_in_mode_unique_data) == 1)
+    if key == 'map_list':
+        return context.mode in {'OBJECT', 'EDIT_MESH'}
     if context.mode != 'EDIT_MESH':
         return False
     if key in surface.TOOLS:
@@ -83,7 +86,8 @@ def ready(context, key):
         return False
     meshes = context.objects_in_mode_unique_data
     return (bool(meshes) and all(o.data.uv_layers.active and o.data.is_editable for o in meshes)
-            and (key in seams.COMMANDS or key == 'merge' or any(o.data.total_face_sel for o in meshes)))
+            and (key in seams.COMMANDS or key in {'merge', 'uv_seams', *_CONVERT.values()}
+                 or any(o.data.total_face_sel for o in meshes)))
 
 
 def _stamp(context):
@@ -94,10 +98,58 @@ def _stamp(context):
     return f'{obj.session_uid}/{obj.data.session_uid}/{layer.name if layer else ""}'
 
 
+def handles(node):
+    if node.get('kind') == 'native_group':
+        return node.get('group_key') in {'edge.seams', 'uv.seams', 'uv.unwrap'}
+    identifier = node.get('id', '')
+    return (identifier.startswith('maya.modeling.uv.')
+            or identifier == 'maya.common.display.polygons.texture_border_edges'
+            or identifier.removeprefix('maya.common.select.convert_selection.') in _CONVERT)
+
+
 def draw_item(layout, context, node, caption):
-    key = uv.VIEWPORT_ACTIONS.get(node['id'].removeprefix('maya.modeling.uv.'))
-    if not key or not _active(context):
+    if not _active(context):
         return False
+    group = node.get('group_key')
+    if group in {'edge.seams', 'uv.seams'}:
+        include = node.get('include')
+        for suffix, key in (('mesh_mark_seam', 'split'), ('mesh_mark_seam_2', 'sew')):
+            if include is None or group + '.' + suffix in include:
+                _draw_action(layout, context, key)
+        if group == 'uv.seams' and (include is None or len(include) == 2):
+            _draw_action(layout, context, 'uv_seams')
+            _draw_visibility(layout, context)
+        return True
+    if group == 'uv.unwrap':
+        if node.get('include') is not None and 'uv.unwrap.IMAGE_MT_uvs_unwrap' not in node['include']:
+            return True
+        for key in (*_UNWRAP, None, 'smart', 'lightmap', 'follow_quads', None, 'normal', 'cylinder', 'sphere'):
+            if key is None:
+                layout.separator()
+            elif key == 'lightmap':
+                layout.operator('axismeld.uv_lightmap', text=_title(context, key), icon='LIGHT_SUN', translate=False)
+            else:
+                _draw_action(layout, context, key, options=key in _OPTIONS)
+        return True
+    if node['id'] == 'maya.common.display.polygons.texture_border_edges':
+        _draw_visibility(layout, context)
+        return True
+    key = (uv.VIEWPORT_ACTIONS.get(node['id'].removeprefix('maya.modeling.uv.'))
+           or _CONVERT.get(node['id'].removeprefix('maya.common.select.convert_selection.')))
+    if not key:
+        return False
+    _draw_action(layout, context, key, options=bool(node.get('options')), caption=caption)
+    return True
+
+
+def _draw_visibility(layout, context):
+    layout.prop(context.window_manager.axismeld_uv_fields, 'show_uv_seams',
+                text=t(context, 'Texture Border Edges', 'UV 接缝显示'), translate=False)
+
+
+def _draw_action(layout, context, key, *, options=False, caption=None):
+    if caption is None:
+        caption = dict(text=_title(context, key), icon='UV', translate=False)
     token = menubar_runtime.source_token(context)
     source = menubar_runtime.resolve_source(context)
     row = layout.row(align=True)
@@ -112,7 +164,7 @@ def draw_item(layout, context, node, caption):
         op.source, op.stamp = token, _stamp(context)
         cells = (True,)
     else:
-        cells = (False, True) if node.get('options') else (False,)
+        cells = (False, True) if options else (False,)
     if key in _TITLES:
         icons = {'map_list': 'UV_DATA', 'surface_cut': 'MOD_EDGESPLIT', 'surface_grab': 'SCULPTMODE_HLT'}
         caption = dict(text=_title(context, key), icon=icons.get(key, caption['icon']), translate=False)
@@ -127,7 +179,6 @@ def draw_item(layout, context, node, caption):
         op.action, op.source, op.stamp = key, token, _stamp(context)
         if not brush:
             op.options_only = options
-    return True
 
 
 def _merge(context, threshold):
@@ -159,20 +210,27 @@ def _merge(context, threshold):
 
 def _execute(context, key):
     fields = context.window_manager.axismeld_uv_fields
-    if key in _NATIVE:
+    if key in _CONVERT.values() or key == 'uv_seams':
+        return selection.select(context, 'shell' if key == 'to_shell' else key, 0)
+    if key in _NATIVE or key in _UNWRAP or key == 'follow_quads':
         # These operators read the full mesh selection even inside local view.
         # Never move hidden UVs or temporarily overwrite a user's selection.
         if viewport_scope(context) is not None and any(
                 f.select and i not in m.scope for m in maps(context) for i, f in enumerate(m.bm.faces)):
             raise ValueError(t(context, 'Deselect faces outside the isolated view before projecting',
                                '投影前请取消独立显示范围外的面选择，或退出独立显示'))
+        if key in _UNWRAP:
+            return solvers.solve(context, 'unwrap', method=_UNWRAP[key])
+        if key == 'follow_quads':
+            return solvers.solve(context, 'follow_active_quads', mode='LENGTH_AVERAGE')
         args = dict(correct_aspect=fields.project_aspect, scale_to_bounds=fields.project_scale)
         if key == 'smart':
             args.update(angle_limit=radians(fields.project_angle), island_margin=fields.project_margin)
+            return solvers.solve(context, 'smart_project', **args)
         else:
             args['clip_to_bounds'] = fields.project_clip
             if key in {'cylinder', 'sphere'}:
-                args['direction'] = 'ALIGN_TO_OBJECT'
+                args.update(direction='ALIGN_TO_OBJECT', seam=False)
         return getattr(bpy.ops.uv, _NATIVE[key])('EXEC_REGION_WIN', False, **args)
     if key in {'camera', 'best_plane', 'contour', 'planar'}:
         return projection.project(context, key, 0, clip=key == 'camera' and fields.project_clip,
@@ -184,8 +242,6 @@ def _execute(context, key):
     if key == 'unmap':
         return apply(context, ((m, l, (0., 0.)) for m in maps(context)
                                for face in m.faces if m.face(face) for l in face.loops))
-    if key == 'remove_map' and context.active_object.data.uv_layers.active:
-        return bpy.ops.mesh.uv_texture_remove('EXEC_REGION_WIN', False)
     return {'CANCELLED'}
 
 
@@ -233,7 +289,7 @@ class AXISMELD_OT_uv_viewport(Operator):
 
     def _source(self, context):
         if (self.source != menubar_runtime.source_token(context) or self.stamp != _stamp(context) or
-                self.action not in {*uv.VIEWPORT_ACTIONS.values(), 'remove_map'}):
+                self.action not in {*uv.VIEWPORT_ACTIONS.values(), *_EXTRA}):
             return None
         return menubar_runtime.resolve_source(context)
 
@@ -247,15 +303,8 @@ class AXISMELD_OT_uv_viewport(Operator):
             return
         if self.action != 'map_list' or not ready(context, 'map_list'):
             return
-        data = context.active_object.data
-        row = layout.row()
-        row.template_list('MESH_UL_uvmaps', 'axismeld_uv_sets', data, 'uv_layers',
-                          data.uv_layers, 'active_index', rows=4)
-        col = row.column(align=True)
-        col.operator('mesh.uv_texture_add', icon='ADD', text='')
-        if data.uv_layers.active:
-            prop = col.operator(self.bl_idname, icon='REMOVE', text='')
-            prop.action, prop.source, prop.stamp = 'remove_map', self.source, _stamp(context)
+        from .toolkit import _sets
+        _sets(layout, context, context.window_manager.axismeld_uv_fields)
 
     def invoke(self, context, event):
         if not self._source(context):
@@ -268,7 +317,7 @@ class AXISMELD_OT_uv_viewport(Operator):
             return {'CANCELLED'}
         if self.action == 'map_list':
             return context.window_manager.invoke_popup(self, width=320)
-        if self.action in {'unmap', 'remove_map'}:
+        if self.action == 'unmap':
             return context.window_manager.invoke_confirm(
                 self, event, title=_title(context, self.action),
                 message=context.active_object.data.uv_layers.active.name,

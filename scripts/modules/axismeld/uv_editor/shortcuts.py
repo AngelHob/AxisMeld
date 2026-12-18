@@ -91,7 +91,7 @@ class AXISMELD_OT_uv_shortcut(Operator):
             return {'FINISHED'} if 'RUNNING_MODAL' in result else result
         if self.action in {'checker_more', 'checker_less'} and not display.state(context).get('checker'):
             return {'PASS_THROUGH'}
-        return run(context, self.action, direct=True)
+        return run(context, self.action, direct=self.action != 'context_menu')
 
 
 def show_reference(context):
@@ -109,6 +109,7 @@ def show_reference(context):
                 ('Ctrl + RMB', 'Convert selection', '转换选择，悬停进入下一级'),
                 ('Shift + RMB', 'Tools for the current component', '当前组件的常用操作'),
                 ('Space', 'UV menus', 'UV 菜单热盒'),
+                ('Menu', 'UV context menu', 'UV 上下文菜单'),
                 (None, '', ''),
                 ('A / F', 'Frame all shells / selection', '框显全部可见壳 / 当前选择'),
                 ('[ / ]', 'Undo / redo view change', '撤消 / 重做视图更改'),

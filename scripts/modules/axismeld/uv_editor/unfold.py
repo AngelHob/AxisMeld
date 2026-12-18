@@ -8,6 +8,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 from . import translate as t
+from .boundaries import solver_input
 from .geometry import apply, groups, maps
 
 
@@ -48,7 +49,8 @@ def along(context, key, value):
         raise ValueError(t(context, 'Choose complete UV faces', '请选择完整的 UV 面'))
     changes = []
     try:
-        result = bpy.ops.uv.unwrap('EXEC_REGION_WIN', False, method='ANGLE_BASED')
+        with solver_input(context):
+            result = bpy.ops.uv.unwrap('EXEC_REGION_WIN', False, method='ANGLE_BASED')
         if result != {'FINISHED'}:
             return {'CANCELLED'}
         for m, loops in patches:

@@ -5,7 +5,7 @@ import bpy
 from bpy.types import Menu
 
 from axismeld.workflows import uv
-from . import display, in_editor, isolate, sets, translate as t, unavailable
+from . import display, in_editor, isolate, materials, sets, translate as t, unavailable
 from .buttons import VIEW_ACTIONS, button
 
 
@@ -61,6 +61,8 @@ def _menu_class(key, spec):
                        icon='CHECKMARK' if layers.active_index == i else 'BLANK1')
         if key == 'view':
             layout.separator()
+            layout.menu('IMAGE_MT_axismeld_uv_id_filter', text=t(context, 'Material ID', '材质 ID'),
+                        icon='FILTER', translate=False)
             layout.prop(context.window_manager.axismeld_uv_fields, 'use_shortcuts',
                         text=t(context, 'Maya UV Hotkeys and Marking Menus', 'Maya UV 快捷键和热盒'), translate=False)
         if key == 'textures':
@@ -197,6 +199,28 @@ def _restore_inactive():
                         _restore(window, area)
 
 
+def _sync_editors():
+    # Defer ToolSettings writes out of the draw callback. Re-check ownership
+    # because a floating window can close before this one-shot timer runs.
+    from .geometry import mesh_busy
+    from .selection import enable_sync
+
+    ctx = bpy.context
+    if mesh_busy(ctx):
+        return .1
+    for window in ctx.window_manager.windows:
+        if window.scene.tool_settings.use_uv_select_sync:
+            continue
+        for area in window.screen.areas:
+            if area.ui_type != 'UV':
+                continue
+            with ctx.temp_override(window=window, area=area):
+                if in_editor(ctx):
+                    enable_sync(ctx)
+                    break
+    return None
+
+
 def menu_bar(self, context):
     if not in_editor(context):
         if (_defaults and _token(context.window, context.area) in _defaults and
@@ -204,6 +228,12 @@ def menu_bar(self, context):
             bpy.app.timers.register(_restore_inactive)
         return
     area = context.area
+    if not context.tool_settings.use_uv_select_sync and not bpy.app.timers.is_registered(_sync_editors):
+        bpy.app.timers.register(_sync_editors)
+    if context.mode == 'EDIT_MESH' and (context.space_data.uv_editor.use_live_unwrap or
+                                        context.tool_settings.use_edge_path_live_unwrap):
+        from .overlay import resume
+        resume()
     display.observe(context)
     if context.window.parent and len(context.screen.areas) == 1:
         token = _token(context.window, area)
@@ -260,6 +290,13 @@ def view_bar(self, context):
         slider.ui_units_x = 4
         slider.prop(context.window_manager.axismeld_uv_fields, 'image_dim', text='', slider=True)
     button(row, context, 'pixel_snap', text='', pressed=state['pixel_snap'])
+    row.separator(factor=.6)
+    obj = context.active_object
+    layer = obj.data.uv_layers.active if obj and obj.type == 'MESH' else None
+    wide = context.area.width > 1190 * context.preferences.system.ui_scale
+    button(row, context, 'manage_sets', text=(layer.name if layer and wide else 'UV'))
+    if not space.show_gizmo and context.mode == 'EDIT_MESH':
+        materials.filter_bar(row, context)
     self.layout.separator()
 
 
@@ -270,7 +307,7 @@ def clear():
                 if area.type == 'IMAGE_EDITOR':
                     _restore(window, area)
         _defaults.clear()
-    for fn in (_init_floating, _select_tab, _restore_inactive):
+    for fn in (_init_floating, _select_tab, _restore_inactive, _sync_editors):
         if bpy.app.timers.is_registered(fn):
             bpy.app.timers.unregister(fn)
     _activate.clear()

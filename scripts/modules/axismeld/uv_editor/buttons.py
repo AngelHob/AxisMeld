@@ -5,8 +5,10 @@ from axismeld.workflows import uv
 from . import brush, sets, translate as t
 
 NATIVE = {
+    'manage_sets': ('wm.call_panel', {'name': 'IMAGE_PT_axismeld_uv_sets', 'keep_open': True}),
+    'manage_materials': ('wm.call_panel', {'name': 'IMAGE_PT_axismeld_uv_materials', 'keep_open': True}),
     'find': ('wm.search_menu', {}),
-    'native_menu': ('wm.call_menu', {'name': 'IMAGE_MT_uvs_context_menu'}),
+    'context_menu': ('wm.call_menu', {'name': 'IMAGE_MT_axismeld_uv_context'}),
     'shortest': ('uv.shortest_path_select', {}),
     'slide_vertex': ('transform.vert_slide', {}),
     'slide_edge': ('transform.edge_slide', {}),
@@ -23,19 +25,21 @@ NATIVE = {
     'paste': ('uv.paste', {}),
     'copy_flip': ('uv.copy_mirrored_faces', {}),
     'normal': ('uv.cube_project', {'scale_to_bounds': True}),
-    'cylinder': ('uv.cylinder_project', {'direction': 'ALIGN_TO_OBJECT', 'scale_to_bounds': True}),
-    'sphere': ('uv.sphere_project', {'direction': 'ALIGN_TO_OBJECT', 'scale_to_bounds': True}),
-    'join': ('uv.stitch', {'snap_islands': True, 'clear_seams': True}),
+    'cylinder': ('uv.cylinder_project', {'seam': False, 'direction': 'ALIGN_TO_OBJECT', 'scale_to_bounds': True}),
+    'sphere': ('uv.sphere_project', {'seam': False, 'direction': 'ALIGN_TO_OBJECT', 'scale_to_bounds': True}),
+    'join': ('axismeld.uv_stitch', {}),
     'weld': ('uv.weld', {}),
     'merge': ('uv.remove_doubles', {'threshold': .0001}),
+    'follow_quads': ('axismeld.uv_follow_quads', {}),
+    'lightmap': ('axismeld.uv_lightmap', {}),
     'optimize': ('uv.minimize_stretch', {'iterations': 20}),
-    'unfold': ('uv.unwrap', {'method': 'ANGLE_BASED'}),
+    'unfold': ('axismeld.uv_unwrap', {'method': 'ANGLE_BASED'}),
     'unfold_tool': ('uv.minimize_stretch', {}),
     'orient_edge': ('uv.align_rotation', {'method': 'EDGE'}),
     'randomize': ('uv.randomize_uv_transform', {'use_loc': True, 'loc': (.05, .05), 'use_rot': True, 'rot': .261799}),
     'layout': ('uv.pack_islands', {}),
-    'layout_u': ('uv.arrange_islands', {'axis': 'X', 'align': 'MIN'}),
-    'layout_v': ('uv.arrange_islands', {'axis': 'Y', 'align': 'MIN'}),
+    'layout_u': ('axismeld.uv_arrange', {'axis': 'X', 'align': 'MIN'}),
+    'layout_v': ('axismeld.uv_arrange', {'axis': 'Y', 'align': 'MIN'}),
     'snapshot': ('uv.export_layout', {}),
     'view_selected': ('image.view_selected', {}),
     'image_open': ('image.open', {}),
@@ -47,9 +51,12 @@ TOOLS = {
     'grab': 'sculpt.uv_sculpt_grab', 'pinch': 'sculpt.uv_sculpt_pinch', 'optimize_tool': 'sculpt.uv_sculpt_relax',
 }
 INVOKE = uv.INVOKE_ACTIONS | brush.TOOLS | {
-    'slide_vertex', 'slide_edge', 'native_menu', 'layout', 'image_open', 'snapshot', 'unfold_tool', 'randomize', 'find', 'remove_set', 'unmap', 'copy_to_set', 'instance',
+    'manage_sets', 'manage_materials', 'new_set', 'duplicate_set', 'rename_set',
+    'follow_quads', 'lightmap',
+    'slide_vertex', 'slide_edge', 'context_menu', 'layout', 'image_open', 'snapshot', 'unfold_tool', 'randomize', 'find', 'remove_set', 'unmap', 'copy_to_set', 'instance',
 }
 VIEW_ACTIONS = set(uv.VIEW_BAR) | (sets.ACTIONS - {'unmap'}) | {
+    'manage_sets', 'manage_materials', 'mat_active',
     'toggle_tools', 'view_bar', 'show_image', 'checker', 'image_open', 'image_reload', 'image_channel',
     'reset_ui', 'stats', 'repeat', 'rgb', 'rgba', 'alpha', 'actual', 'find', 'clear_isolate',
     'checker_more', 'checker_less', 'dim', 'pixel_snap', 'view_all', 'view_selected',
@@ -107,10 +114,19 @@ def button(layout, context, key, *, text=None, icon=None, pressed=False, value=0
         if key in {'instance', 'select_instances', 'propagate'}:
             ready = ready and context.mode == 'OBJECT'
         if key not in {'active_mesh', 'instance', 'select_instances', 'show_link', 'auto_load'}:
-            ready = ready and obj.data.is_editable and (
-                context.mode == 'OBJECT' or len(context.objects_in_mode_unique_data) == 1)
-            if key != 'new_set':
-                ready = ready and bool(obj.data.uv_layers.active)
+            ready = ready and obj.data.is_editable
+            if ready:
+                layers = obj.data.uv_layers
+                if key != 'new_set':
+                    ready = bool(layers.active)
+                if key in {'new_set', 'duplicate_set'}:
+                    ready = ready and len(layers) < 8
+                if key in {'move_set_up', 'remove_set'}:
+                    ready = ready and layers.active_index > 0
+                if key == 'move_set_down':
+                    ready = ready and layers.active_index + 1 < len(layers)
+                if key == 'remove_set':
+                    ready = ready and (context.mode == 'OBJECT' or len(context.objects_in_mode_unique_data) == 1)
         cell.enabled = ready
     elif operator == 'axismeld.uv_command':
         cell.enabled = key in actions.COMMANDS
@@ -126,7 +142,9 @@ def active_mask(ts):
     if ts.use_uv_select_island:
         return 'island'
     if ts.use_uv_select_sync:
-        return next((m for m, selected in zip(uv.MASKS, ts.mesh_select_mode) if selected), 'vertex')
+        if ts.mesh_select_mode[0]:
+            return 'vertex' if ts.uv_sticky_select_mode == 'SHARED_VERTEX' else 'uv'
+        return 'edge' if ts.mesh_select_mode[1] else 'face'
     return 'uv' if ts.uv_select_mode == 'VERTEX' else ts.uv_select_mode.lower()
 
 

@@ -7,7 +7,7 @@ from bpy.types import Operator
 
 from axismeld.workflows import uv
 from . import can_edit, in_editor, translate as t
-from . import align, arrange, display, isolate, navigation, projection, seams, selection, transform, unfold
+from . import align, arrange, display, isolate, materials, navigation, projection, rectangle, seams, selection, transform, unfold
 
 
 def view(context, key, value):
@@ -49,15 +49,27 @@ def view(context, key, value):
 
 
 VIEWS = dict.fromkeys(('wire', 'shade', 'distortion', 'grid', 'view_bar', 'toggle_tools',
-                       'pixel_snap', 'hotkeys', 'help'), view) | display.VIEWS | navigation.VIEWS | transform.VIEWS
+                       'pixel_snap', 'hotkeys', 'help'), view) | display.VIEWS | navigation.VIEWS | transform.VIEWS | materials.VIEWS
 COMMANDS = dict.fromkeys(uv.MASKS, selection.select_mask)
-for module in (align, arrange, isolate, projection, seams, selection, transform, unfold):
+for module in (align, arrange, isolate, materials, projection, rectangle, seams, selection, transform, unfold):
     COMMANDS.update(module.COMMANDS)
 
 
 class _Action:
     @classmethod
     def description(cls, context, properties):
+        if properties.action == 'mat_filter':
+            return t(context, 'Filter visible UVs and 3D faces by the material slot number',
+                     '按材质槽编号过滤可见 UV 和 3D 面')
+        if properties.action == 'mat_shells':
+            return t(context, 'Clear the ID filter and select complete shells touching this ID',
+                     '退出 ID 过滤，选择包含此材质 ID 的完整 UV 壳')
+        if properties.action == 'mat_assign':
+            return t(context, 'Assign an existing material slot to complete selected UV faces',
+                     '将选中的完整 UV 面指定到已有材质槽')
+        if properties.action == 'rectangularize':
+            return t(context, 'Straighten an open shell, keeping its UV area. Cut the pipe lengthwise first',
+                     '将切开的 UV 壳拉直成矩形，保持 UV 面积。管壁请先沿长度方向切开')
         entry = uv.TOOLKIT_ACTIONS.get(properties.action)
         return t(context, *entry[:2]) if entry else ''
 

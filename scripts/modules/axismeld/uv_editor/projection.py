@@ -209,7 +209,7 @@ def grid_coords(context, m, loops, *, straighten):
 
 
 def grid(context, key, value):
-    changes, seams = [], set()
+    changes = []
     meshes = maps(context)
     for m in meshes:
         if key == 'straight_shell':
@@ -220,15 +220,16 @@ def grid(context, key, value):
             loops = [l for l in m.loops if l.face in faces]
             if not loops:
                 continue
-            changes.extend(grid_coords(context, m, loops, straighten=False))
-            seams.update(l.edge for l in loops if any(f not in faces for f in l.edge.link_faces))
-    result = apply(context, changes)
-    for edge in seams:
-        edge.seam = True
-    if seams:
-        for m in meshes:
-            m.update()
-    return result
+            planned = {l: point for _, l, point in grid_coords(context, m, loops, straighten=False)}
+            # A grid touching an unchanged neighbour at exactly the same UV
+            # edge would immediately weld again. Keep the result inside 0..1.
+            if any(all(any(p.vert == q.vert and tuple(planned[p]) == tuple(m.co(q))
+                           for q in (side, side.link_loop_next)) for p in (l, l.link_loop_next))
+                   for l in loops for side in l.edge.link_loops if side.face not in faces):
+                gap = context.window_manager.axismeld_uv_fields.cut_gap
+                planned = {l: point * (1. - 2 * gap) + Vector((gap, gap)) for l, point in planned.items()}
+            changes.extend((m, l, point) for l, point in planned.items())
+    return apply(context, changes)
 
 
 COMMANDS = {
