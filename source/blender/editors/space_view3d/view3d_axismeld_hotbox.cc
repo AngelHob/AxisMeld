@@ -41,6 +41,8 @@
 #include "WM_toolsystem.hh"
 #include "view3d_axismeld.hh"
 #include "view3d_axismeld_hotbox_internal.hh"
+#include "view3d_axismeld_hotbox_drag.hh"
+#include "wm_cursors.hh"
 #include "wm_event_system.hh"
 #include "wm_window.hh"
 #include "AXM_context_modeling.hh"
@@ -1110,20 +1112,105 @@ struct NavigationRelease {
   ARegion *region;
   View3D *space;
   double deadline;
+  const CameraDrag *drag;
+  std::string tool;
+  bool waiting = false;
+  bool entered = true;
 };
 
-static void navigation_remove(bContext * /*C*/, void *userdata)
+static void navigation_remove(bContext *C, void *userdata)
 {
-  delete static_cast<NavigationRelease *>(userdata);
+  std::unique_ptr<NavigationRelease> owner(static_cast<NavigationRelease *>(userdata));
+  if (owner->waiting && C && CTX_wm_window(C) && CTX_wm_window(C)->modalcursor == WM_CURSOR_CROSS) {
+    WM_cursor_modal_restore(CTX_wm_window(C));
+  }
+}
+
+static int navigation_release(bContext *C, const wmEvent *event, void *userdata);
+
+static bool camera_drag_allowed(bContext *C)
+{
+  if (!modeling_menu_poll(C) || CTX_data_mode_enum(C) != CTX_MODE_OBJECT) {
+    return false;
+  }
+  for (const wmEventHandler &handler : CTX_wm_window(C)->runtime->modalhandlers) {
+    if (handler.type == WM_HANDLER_TYPE_OP && reinterpret_cast<const wmEventHandler_Op &>(handler).op) {
+      return false;
+    }
+  }
+  int views = 0;
+  for (const ARegion &region : CTX_wm_area(C)->regionbase) {
+    views += region.regiontype == RGN_TYPE_WINDOW;
+  }
+  const View3D &view = *CTX_wm_view3d(C);
+  const RegionView3D &rv = *CTX_wm_region_view3d(C);
+  return views == 1 && rv.persp == RV3D_PERSP && !rv.sms && !rv.smooth_timer && !RV3D_LOCK_FLAGS(&rv) &&
+         !(rv.rflag & (RV3D_NAVIGATING | RV3D_CLIPPING)) && !view.localvd && !rv.localvd &&
+         !view.ob_center && !view.ob_center_cursor && !(view.flag2 & V3D_LOCK_CAMERA) &&
+         !(view.flag & (V3D_XR_SESSION_MIRROR | V3D_XR_SESSION_SURFACE));
+}
+
+/* Install below the next native modal operator. Its release ends just one stroke.
+ * A new non-navigation input ends this local tool and still reaches the ordinary keymap. */
+static void arm_camera_drag(wmWindow *win, NavigationRelease *pending)
+{
+  pending->waiting = true;
+  WM_cursor_modal_set(win, WM_CURSOR_CROSS);
+  WM_event_add_ui_handler(nullptr,
+                          &win->runtime->modalhandlers,
+                          navigation_release,
+                          navigation_remove,
+                          pending,
+                          WM_HANDLER_ACCEPT_DBL_CLICK);
+}
+
+static wmOperatorStatus camera_drag_exec(bContext *C, wmOperator *op)
+{
+  wmWindow *win = CTX_wm_window(C);
+  const bToolRef *active = WM_toolsystem_ref_from_context(C);
+  const std::string key = RNA_string_get(op->ptr, "action");
+  if (!active || win->modalcursor || !camera_drag_allowed(C)) {
+    return OPERATOR_CANCELLED;
+  }
+  for (const CameraDrag &drag : camera_drags) {
+    if (key == drag.command) {
+      auto *pending = new NavigationRelease{0,
+                                            false,
+                                            false,
+                                            0,
+                                            0,
+                                            CTX_MODE_OBJECT,
+                                            CTX_data_scene(C)->id.session_uid,
+                                            CTX_wm_screen(C)->id.session_uid,
+                                            CTX_wm_workspace(C)->id.session_uid,
+                                            CTX_wm_area(C),
+                                            CTX_wm_region(C),
+                                            CTX_wm_view3d(C),
+                                            0,
+                                            &drag,
+                                            active->idname};
+      pending->entered = false;
+      arm_camera_drag(win, pending);
+      return OPERATOR_FINISHED;
+    }
+  }
+  return OPERATOR_CANCELLED;
 }
 
 static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
 {
-  const auto &pending = *static_cast<NavigationRelease *>(userdata);
+  auto &pending = *static_cast<NavigationRelease *>(userdata);
   const bool trigger = event->type == pending.trigger;
-  const bool released = trigger && event->val == KM_RELEASE;
-  const bool expired = BLI_time_now_seconds() > pending.deadline;
-  if (!expired && event->type != WINDEACTIVATE && !released) {
+  const bool released = !pending.waiting && trigger && event->val == KM_RELEASE;
+  const bool start = pending.waiting && event->type == LEFTMOUSE &&
+                     ELEM(event->val, KM_PRESS, KM_DBL_CLICK) &&
+                     !event->modifier && !event->keymodifier && !event->customdata;
+  const bool expired = !pending.waiting && BLI_time_now_seconds() > pending.deadline;
+  const bool in_region = CTX_wm_area(C) == pending.area && CTX_wm_region(C) == pending.region;
+  pending.entered |= in_region;
+  const bool left_view = pending.waiting && event->type == MOUSEMOVE &&
+                         (CTX_wm_area(C) != pending.area || (pending.entered && !in_region));
+  if (!expired && !left_view && event->type != WINDEACTIVATE && !released && !start) {
     if (trigger && event->val == KM_PRESS && (event->flag & WM_EVENT_IS_REPEAT)) {
       return WM_UI_HANDLER_BREAK;
     }
@@ -1136,8 +1223,12 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
   WM_event_remove_ui_handler(
       &win->runtime->modalhandlers, navigation_release, navigation_remove, userdata, false);
   std::unique_ptr<NavigationRelease> owner(static_cast<NavigationRelease *>(userdata));
-  if (!released) {
-    return event->type == EVT_ESCKEY ? WM_UI_HANDLER_BREAK : WM_UI_HANDLER_CONTINUE;
+  if (pending.waiting && win->modalcursor == WM_CURSOR_CROSS) {
+    WM_cursor_modal_restore(win);
+  }
+  if (!released && !start) {
+    return event->type == EVT_ESCKEY || (pending.waiting && event->type == RIGHTMOUSE) ?
+               WM_UI_HANDLER_BREAK : WM_UI_HANDLER_CONTINUE;
   }
 
   /* The handler has no saved context. Compare identities against the live pointer region,
@@ -1152,7 +1243,29 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
   }
   MenuSnapshot current;
   std::string error;
-  if (!parse_menu_snapshot(axismeld_hotbox_refresh(C), current, error)) {
+  if (!start && !parse_menu_snapshot(axismeld_hotbox_refresh(C), current, error)) {
+    return WM_UI_HANDLER_BREAK;
+  }
+  if (pending.drag) {
+    const CameraDrag &drag = *pending.drag;
+    /* Resolve a hotbox leaf once on release. Subsequent presses use only the fixed
+     * native table and live context. Avoid rebuilding every menu for each stroke. */
+    if (released) {
+      const MenuNode *item = hotbox_find_node(current.menus, drag.row);
+      if (!item || !item->enabled || item->command != drag.command) {
+        return WM_UI_HANDLER_BREAK;
+      }
+    }
+    const bToolRef *active = WM_toolsystem_ref_from_context(C);
+    if (!camera_drag_allowed(C) || !active || pending.tool != active->idname || win->modalcursor)
+    {
+      return WM_UI_HANDLER_BREAK;
+    }
+    arm_camera_drag(win, owner.release());
+    if (start) {
+      /* Only the real left press can start an operation that ends on a left release. */
+      WM_operator_name_call(C, drag.op, wm::OpCallContext::InvokeDefault, nullptr, event);
+    }
     return WM_UI_HANDLER_BREAK;
   }
   if (pending.camera_uid) {
@@ -1198,7 +1311,14 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
   const bool setting = leaf.kind == MenuKind::Setting;
   const bool copy_panel = command == "panel.tear_off_copy";
   const bool attributes = command == "view.camera_attribute_editor";
-  if (!setting && (command == "view.fly" || command == "view.walk" || copy_panel || attributes)) {
+  const CameraDrag *drag = nullptr;
+  for (const CameraDrag &candidate : camera_drags) {
+    if (command == candidate.command && leaf.id == candidate.row) {
+      drag = &candidate;
+      break;
+    }
+  }
+  if (!setting && (command == "view.fly" || command == "view.walk" || copy_panel || attributes || drag)) {
     if (!data.tool_root.empty() || data.active_mouse || !ISKEYBOARD(data.trigger) ||
         (!copy_panel && data.mode != CTX_MODE_OBJECT) || !source_context(C, data))
     {
@@ -1206,6 +1326,10 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
     }
     Object *camera = attributes ? panel_camera(C) : nullptr;
     if (attributes && (!camera || !camera->id.session_uid || !camera->data->session_uid)) {
+      return close_guard(C, op, true);
+    }
+    const bToolRef *active = drag ? WM_toolsystem_ref_from_context(C) : nullptr;
+    if (drag && !active) {
       return close_guard(C, op, true);
     }
     wmWindow *window = data.window;
@@ -1221,7 +1345,9 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
                                           data.area,
                                           data.region,
                                           data.space,
-                                          BLI_time_now_seconds() + 5.0};
+                                          BLI_time_now_seconds() + 5.0,
+                                          drag,
+                                          active ? active->idname : ""};
     cleanup(C, op);
     WM_event_add_ui_handler(nullptr,
                             &window->runtime->modalhandlers,
@@ -2327,6 +2453,18 @@ static wmOperatorStatus camera_attributes_exec(bContext *C, wmOperator *op)
     return OPERATOR_CANCELLED;
   }
   return show_camera_data(C, camera->data) ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+}
+
+void VIEW3D_OT_axismeld_camera_tool(wmOperatorType *ot)
+{
+  ot->name = "Camera Tools";
+  ot->idname = "VIEW3D_OT_axismeld_camera_tool";
+  ot->description = "Drag with the left mouse button. Q switches to selection. Esc exits";
+  ot->poll = camera_drag_allowed;
+  ot->exec = camera_drag_exec;
+  ot->flag = OPTYPE_INTERNAL;
+  PropertyRNA *prop = RNA_def_string(ot->srna, "action", nullptr, 32, "Camera Tool", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 void VIEW3D_OT_axismeld_camera_attributes(wmOperatorType *ot)

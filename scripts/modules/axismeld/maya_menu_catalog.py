@@ -13,7 +13,8 @@ from .creation_hotbox import CREATE_ROOT
 from .object_modeling_hotbox import OBJECT_ROOT
 from .tool_hotbox import TOOL_ROOTS, transform_option, OPTION_REASON
 from .modeling_registry import SPECS
-from .viewport_actions import COMMANDS as PANEL_ACTIONS, COPY_PANEL, LOOK_THROUGH, PANEL_LAYOUTS, PANEL_ROWS
+from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
+                               PANEL_LAYOUTS, PANEL_ROWS)
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
 from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS
@@ -74,6 +75,9 @@ CORE_BINDINGS = {
        for name in ('sphere', 'cube', 'cylinder', 'cone', 'torus', 'plane', 'disc')},
 }
 PATH_BINDINGS = {
+    **{('pane.view', ('View', 'Camera Tools', label)):
+       (key, 'Drag with the left mouse button. Q switches to selection. Esc exits')
+       for key, label in DRAG_NAVIGATION.items()},
     ('pane.view', ('View', 'Camera Attribute Editor...')):
         ('view.camera_attribute_editor', 'Show the data of this viewport camera without changing selection.'),
     **{('pane.view', ('View', 'Camera Tools', label)):

@@ -7,25 +7,32 @@
 #include <vector>
 
 #include "BKE_context.hh"
+#include "BKE_editmesh.hh"
+#include "BKE_layer.hh"
 #include "BKE_report.hh"
 #include "BLI_bounds.hh"
 #include "BLI_listbase.hh"
+#include "BLI_math_matrix_c.hh"
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_math_vector_types.hh"
 #include "BLI_string.hh"
+#include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
 #include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
 #include "ED_screen.hh"
+#include "ED_transform.hh"
 #include "ED_view3d.hh"
 #include "MEM_guardedalloc.h"
 #include "RNA_access.hh"
 #include "RNA_define.hh"
 #include "WM_api.hh"
 #include "WM_types.hh"
+
+#include "bmesh.hh"
 
 #include "view3d_axismeld.hh"
 #include "view3d_intern.hh"
@@ -576,6 +583,55 @@ template<bool Forward> static wmOperatorStatus view_step_exec(bContext *C, wmOpe
   return OPERATOR_FINISHED;
 }
 
+static bool view_along_axis_poll(bContext *C)
+{
+  if (!axismeld_view_context_poll(C)) {
+    return false;
+  }
+  const RegionView3D &rv = *CTX_wm_region_view3d(C);
+  return !rv.viewlock && !rv.sms && !rv.smooth_timer &&
+         !(rv.rflag & (RV3D_NAVIGATING | RV3D_CLIPPING)) &&
+         navigation_supported(*CTX_wm_view3d(C), rv) && window_regions(CTX_wm_area(C)).size() == 1;
+}
+
+static wmOperatorStatus view_along_axis_exec(bContext *C, wmOperator *op)
+{
+  ARegion *region = CTX_wm_region(C);
+  RegionView3D &rv = *CTX_wm_region_view3d(C);
+  NavigationPose next(rv);
+  next.view = RV3D_VIEW_USER;
+  next.roll = RV3D_VIEW_AXIS_ROLL_0;
+  const auto axis = eRegionView3D_View(RNA_enum_get(op->ptr, "axis"));
+  if (!ED_view3d_quat_from_axis_view(axis, next.roll, next.quat)) {
+    return OPERATOR_CANCELLED;
+  }
+  navigation_record(C, *region, false);
+  next.apply(rv);
+  navigation_record(C, *region, false);
+  ED_region_tag_redraw(region);
+  return OPERATOR_FINISHED;
+}
+
+void VIEW3D_OT_axismeld_view_along_axis(wmOperatorType *ot)
+{
+  /* Signed sight vector, not the position of the eye. Do not force orthographic projection. */
+  static const EnumPropertyItem axes[] = {
+      {RV3D_VIEW_LEFT, "POS_X", 0, "X", ""},
+      {RV3D_VIEW_FRONT, "POS_Y", 0, "Y", ""},
+      {RV3D_VIEW_BOTTOM, "POS_Z", 0, "Z", ""},
+      {RV3D_VIEW_RIGHT, "NEG_X", 0, "-X", ""},
+      {RV3D_VIEW_BACK, "NEG_Y", 0, "-Y", ""},
+      {RV3D_VIEW_TOP, "NEG_Z", 0, "-Z", ""},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  ot->name = "View Along Axis";
+  ot->idname = "VIEW3D_OT_axismeld_view_along_axis";
+  ot->poll = view_along_axis_poll;
+  ot->exec = view_along_axis_exec;
+  ot->flag = OPTYPE_INTERNAL;
+  RNA_def_enum(ot->srna, "axis", axes, RV3D_VIEW_LEFT, "Axis", "World viewing direction");
+}
+
 static bool look_at_selection_poll(bContext *C)
 {
   if (!axismeld_view_context_poll(C)) {
@@ -641,6 +697,114 @@ void VIEW3D_OT_axismeld_look_at_selection(wmOperatorType *ot)
   ot->idname = "VIEW3D_OT_axismeld_look_at_selection";
   ot->poll = look_at_selection_poll;
   ot->exec = look_at_selection_exec;
+  ot->flag = OPTYPE_INTERNAL;
+}
+
+static bool align_to_face_poll(bContext *C)
+{
+  Object *ob = CTX_data_edit_object(C);
+  if (!ob || ob->type != OB_MESH || ob != CTX_data_active_object(C) ||
+      !axismeld_view_context_poll(C) || !ob->modifiers.is_empty() || id_cast<Mesh *>(ob->data)->key)
+  {
+    return false;
+  }
+  const View3D *v3d = CTX_wm_view3d(C);
+  const RegionView3D &rv = *CTX_wm_region_view3d(C);
+  if (!navigation_supported(*v3d, rv) || rv.viewlock || rv.sms || rv.smooth_timer ||
+      (rv.rflag & (RV3D_NAVIGATING | RV3D_CLIPPING)) || window_regions(CTX_wm_area(C)).size() != 1)
+  {
+    return false;
+  }
+  const BMesh *bm = BKE_editmesh_bmesh_get(ob);
+  if (!bm || bm->selectmode != SCE_SELECT_FACE || bm->totfacesel != 1 ||
+      (!bm->selected.is_empty() && bm->selected.last()->htype != BM_FACE))
+  {
+    return false;
+  }
+  ViewLayer *layer = CTX_data_view_layer(C);
+  BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
+  const Vector<Object *> objects = BKE_view_layer_array_from_objects_in_edit_mode(
+      *CTX_data_main(C), CTX_data_scene(C), layer, nullptr);
+  const Base *base = BKE_view_layer_base_find(layer, ob);
+  return objects.size() == 1 && objects.first() == ob && base && BASE_VISIBLE(v3d, base);
+}
+
+static wmOperatorStatus align_to_face_exec(bContext *C, wmOperator * /*op*/)
+{
+  if (!align_to_face_poll(C)) {
+    return OPERATOR_CANCELLED;
+  }
+  Object *ob = CTX_data_edit_object(C);
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(ob);
+  const BMFace *face = BM_mesh_active_face_get(bm, true, true);
+  BMEditSelection active;
+  if (!face || BM_elem_flag_test(face, BM_ELEM_HIDDEN) ||
+      (BM_select_history_active_get(bm, &active) &&
+       (active.htype != BM_FACE || reinterpret_cast<const BMFace *>(active.ele) != face)))
+  {
+    return OPERATOR_CANCELLED;
+  }
+
+  /* Validate the visible side independently of a stale edit normal, a singular transform
+   * or the identity fallback in ED_getTransformOrientationMatrix. */
+  float normal[3], linear[3][3], inverse[3][3];
+  copy_m3_m4(linear, ob->object_to_world().ptr());
+  if (!is_finite_v3(face->no) || !invert_m3_m3(inverse, linear) ||
+      !(BM_face_calc_normal(face, normal) > 0.0f) ||
+      !(dot_v3v3(normal, face->no) > 0.99999f))
+  {
+    return OPERATOR_CANCELLED;
+  }
+  transpose_m3(inverse);
+  mul_m3_v3(inverse, normal);
+  if (!(normalize_v3(normal) > 0.0f) || !is_finite_v3(normal)) {
+    return OPERATOR_CANCELLED;
+  }
+
+  /* Same orientation as View Axis, TOP + Align Active. Keep the current projection and
+   * distance and put the orbit pivot at the face, without invoking camera navigation. */
+  const View3D *v3d = CTX_wm_view3d(C);
+  RegionView3D &rv = *CTX_wm_region_view3d(C);
+  float orientation[3][3];
+  ed::transform::ED_getTransformOrientationMatrix(*CTX_data_main(C),
+                                                 CTX_data_scene(C),
+                                                 CTX_data_view_layer(C),
+                                                 v3d,
+                                                 ob,
+                                                 ob,
+                                                 V3D_AROUND_ACTIVE,
+                                                 orientation);
+  if (!(dot_v3v3(normal, orientation[2]) > 0.99999f) || !is_finite_v3(orientation[0]) ||
+      !is_finite_v3(orientation[1]) || !(rv.dist > 0 && rv.dist < v3d->clip_end) ||
+      (rv.persp == RV3D_PERSP && rv.dist <= v3d->clip_start))
+  {
+    return OPERATOR_CANCELLED;
+  }
+  NavigationPose next(rv);
+  mat3_to_quat(next.quat, orientation);
+  invert_qt_normalized(next.quat);
+  BM_face_calc_center_median(face, next.ofs);
+  mul_m4_v3(ob->object_to_world().ptr(), next.ofs);
+  negate_v3(next.ofs);
+  if (!is_finite_v3(next.ofs) || !is_finite_v4(next.quat)) {
+    return OPERATOR_CANCELLED;
+  }
+  next.view = RV3D_VIEW_USER;
+  next.roll = RV3D_VIEW_AXIS_ROLL_0;
+  ARegion *region = CTX_wm_region(C);
+  navigation_record(C, *region, false);
+  next.apply(rv);
+  navigation_record(C, *region, false);
+  ED_region_tag_redraw(region);
+  return OPERATOR_FINISHED;
+}
+
+void VIEW3D_OT_axismeld_align_to_face(wmOperatorType *ot)
+{
+  ot->name = "Align Camera To Polygon";
+  ot->idname = "VIEW3D_OT_axismeld_align_to_face";
+  ot->poll = align_to_face_poll;
+  ot->exec = align_to_face_exec;
   ot->flag = OPTYPE_INTERNAL;
 }
 

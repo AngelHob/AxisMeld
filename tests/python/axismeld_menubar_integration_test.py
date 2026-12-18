@@ -200,6 +200,18 @@ class MenubarIsolationTests(unittest.TestCase):
         for suffix, command, indicator in (
                 ('view.undo_view_change', 'view.undo_view_change', None),
                 ('view.redo_view_change', 'view.redo_view_change', None),
+                ('view.align_camera_to_polygon', 'view.align_camera_to_polygon', None),
+                ('view.view_along_axis.x', 'view.along_pos_x', None),
+                ('view.view_along_axis.y', 'view.along_pos_y', None),
+                ('view.view_along_axis.z', 'view.along_pos_z', None),
+                ('view.view_along_axis.x_5085433e20_2', 'view.along_neg_x', None),
+                ('view.view_along_axis.y_00f71fe0b8_2', 'view.along_neg_y', None),
+                ('view.view_along_axis.z_29d532c96c_2', 'view.along_neg_z', None),
+                ('view.camera_tools.tumble_tool', 'view.tumble', None),
+                ('view.camera_tools.track_tool', 'view.track', None),
+                ('view.camera_tools.dolly_tool', 'view.dolly', None),
+                ('view.camera_tools.zoom_tool', 'view.zoom_box', None),
+                ('view.camera_tools.roll_tool', 'view.roll', None),
                 ('view.camera_tools.fly_tool', 'view.fly', None),
                 ('view.camera_tools.walk_tool', 'view.walk', None),
                 ('view.select_camera', 'view.select_camera', None),
@@ -264,6 +276,8 @@ class MenubarIsolationTests(unittest.TestCase):
                     'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho',
                     'view.gate_mask', 'view.safe_areas', 'view.frame_children', 'view.center_selected',
                     'view.create_camera_from_view', 'view.cycle_through_cameras', 'view.look_at_selection',
+                    'view.align_camera_to_polygon', 'view.along_pos_x', 'view.along_pos_y',
+                    'view.along_pos_z', 'view.along_neg_x', 'view.along_neg_y', 'view.along_neg_z',
                     'view.x_ray_joints', 'view.depth_of_field',
                     'view.undo_view_change', 'view.redo_view_change'}
         self.assertEqual(commands, set(viewport_actions.COMMANDS))
@@ -420,6 +434,8 @@ class MenubarIsolationTests(unittest.TestCase):
                                'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho',
                                'view.gate_mask', 'view.safe_areas', 'view.frame_children', 'view.center_selected',
                                'view.create_camera_from_view', 'view.cycle_through_cameras', 'view.look_at_selection',
+                               'view.align_camera_to_polygon', 'view.along_pos_x', 'view.along_pos_y',
+                               'view.along_pos_z', 'view.along_neg_x', 'view.along_neg_y', 'view.along_neg_z',
                                'view.x_ray_joints', 'view.depth_of_field',
                                'view.undo_view_change', 'view.redo_view_change'))
         added_commands.update('display.hud_' + name for name in HUD_ROWS)

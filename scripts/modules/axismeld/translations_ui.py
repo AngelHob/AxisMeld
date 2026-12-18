@@ -6,6 +6,13 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ 'More View Options': '更多视图选项',
+ 'Face one selected polygon from its normal side in a single unlocked free view. Use Face Select on one mesh without modifiers or shape keys.':
+ '从法线一侧正对选中的面，仅调整未锁定的单个自由视图。请用面选择模式在一个无修改器和形态键的网格上选择一个面。',
+ 'Drag with the left mouse button. Q switches to selection. Esc exits':
+ '按住鼠标左键可连续拖动。按 Q 切回选择工具，按 Esc 退出。',
+ 'Look along a world axis in one unlocked free view without changing projection.':
+     '在单个未锁定的自由视窗中沿世界坐标轴查看，保留原投影方式。',
  'Fit a new cubic NURBS curve to one open Poly or uniform linear NURBS spline. Keep the original.': '将一条开放的多段线或等距参数一次 NURBS 拟合为新的三次 NURBS 曲线，保留原件。',
  'Select one static open Poly or uniform linear NURBS curve': '请单选一条静态、开放的多段线或等距参数一次 NURBS 曲线',
  'Fit Tolerance (Local)': '拟合容差（局部）',

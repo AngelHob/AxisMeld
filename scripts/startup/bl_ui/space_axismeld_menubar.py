@@ -122,35 +122,149 @@ def _manual_set(context):
     return None
 
 
-def draw_viewport_menu_choice(layout, context):
+class AXISMELD_MT_camera_tools(Menu):
+    bl_label = 'Camera Tools'
+
+    def draw(self, context):
+        from axismeld import viewport_actions
+        source = menubar_runtime.resolve_source(context)
+        if not source or source.area != context.area:
+            return
+        self.layout.operator_context = 'INVOKE_REGION_WIN'
+        with menubar_runtime._override(source):
+            for action, label in viewport_actions.DRAG_NAVIGATION.items():
+                row = self.layout.row()
+                row.enabled = viewport_actions.available(context, action)[0]
+                row.operator('view3d.axismeld_camera_tool', text=iface(label), translate=False).action = action
+
+
+class AXISMELD_MT_view_along_axis(Menu):
+    bl_label = 'View Along Axis'
+
+    def draw(self, context):
+        from axismeld import viewport_actions
+        source = menubar_runtime.resolve_source(context)
+        if not source or source.area != context.area:
+            return
+        token = menubar_runtime.source_token(context)
+        for key, (label, _, _) in viewport_actions.AXIS_VIEWS.items():
+            row = self.layout.row()
+            row.enabled, reason = menubar_runtime.available(context, 'command', key, token)
+            op = row.operator(AXISMELD_OT_menubar_execute.bl_idname, text=label, translate=False)
+            op.kind, op.key, op.token = 'command', key, token
+            op.reason = reason or viewport_actions.COMMANDS[key][2]
+
+
+def _view_command(layout, context, key, token, *, checked=False, label=None):
+    from axismeld import viewport_actions
+    _, path, hint = viewport_actions.COMMANDS[key]
+    row = layout.row()
+    row.enabled, reason = menubar_runtime.available(context, 'command', key, token)
+    kwargs = {}
+    if checked:
+        state = menubar_runtime.state(context, 'command', key, token)
+        kwargs['icon'] = 'CHECKBOX_HLT' if state and state[1] else 'CHECKBOX_DEHLT'
+    op = row.operator(AXISMELD_OT_menubar_execute.bl_idname, text=iface(label or path[-1]),
+                      translate=False, **kwargs)
+    op.kind, op.key, op.token, op.reason = 'command', key, token, reason or hint
+
+
+def _view_camera_editors(layout, context, source):
+    from axismeld import viewport_actions
+    if context.mode == 'OBJECT':
+        with menubar_runtime._override(source):
+            valid = viewport_actions.available(context, viewport_actions.CAMERA_ATTRIBUTES)[0]
+            camera = source.area.spaces.active.camera if valid else None
+        row = layout.row()
+        row.enabled = valid
+        row.operator_context = 'INVOKE_REGION_WIN'
+        op = row.operator('view3d.axismeld_camera_attributes',
+                          text=iface('Camera Attribute Editor...'), translate=False)
+        if camera:
+            op.camera_token = f'{camera.session_uid}/{camera.data.session_uid}'
+        layout.menu('AXISMELD_MT_camera_tools', text=iface('Camera Tools'), translate=False)
+
+
+def _compact_view_source(context):
+    from .space_axismeld_view import compact
+    if (not enabled(context) or _style(context) == 'BLENDER' or
+            context.mode not in {'OBJECT', 'EDIT_MESH'} or not compact(context)):
+        return None
+    source = menubar_runtime.resolve_source(context)
+    return source if source and source.area == context.area else None
+
+
+def draw_camera_display(layout, context):
+    from axismeld import viewport_actions as actions
+    if not _compact_view_source(context):
+        return
+    token = menubar_runtime.source_token(context)
+    layout.operator("view3d.view_persportho", text="Perspective/Orthographic")
+    for key in (actions.GATE_MASK, actions.SAFE_AREAS):
+        _view_command(layout, context, key, token, checked=True)
+    layout.separator()
+
+
+class AXISMELD_MT_view_more(Menu):
+    bl_label = 'More View Options'
+
+    def draw(self, context):
+        from .space_view3d import VIEW3D_MT_view
+        VIEW3D_MT_view.draw_native(self.layout, context, additional=True)
+
+
+def draw_compact_view(layout, context):
+    """Keep the original VIEW3D_MT_view host so appended menu items still draw."""
+    from axismeld import viewport_actions as actions
+    from .space_axismeld_view import draw_view_bookmarks
+    source = _compact_view_source(context)
+    if not source:
+        return False
+    token = menubar_runtime.source_token(context)
+    for key in (actions.SELECT_CAMERA, actions.CREATE_CAMERA, actions.CYCLE_CAMERAS):
+        _view_command(layout, context, key, token)
+    layout.separator()
+    for key in actions.VIEW_STEPS:
+        _view_command(layout, context, key, token)
+    layout.menu('AXISMELD_MT_view_along_axis', text=iface('View Along Axis'), translate=False)
+    layout.separator()
+    for key in (actions.LOOK_AT_SELECTION, actions.CENTER_SELECTED):
+        _view_command(layout, context, key, token)
+    layout.operator("view3d.view_all", text=iface('Frame All'), translate=False).center = False
+    layout.operator("view3d.view_selected", text=iface('Frame Selection'), translate=False)
+    if context.space_data.region_quadviews:
+        layout.operator("view3d.view_selected", text="Frame Selected (Quad View)").use_all_regions = True
+    _view_command(layout, context, actions.FRAME_CHILDREN, token)
+    if context.mode == 'EDIT_MESH':
+        _view_command(layout, context, actions.ALIGN_TO_FACE, token)
+    layout.separator()
+    layout.menu("VIEW3D_MT_view_viewpoint")
+    draw_view_bookmarks(layout, context)
+    layout.separator()
+    layout.menu('VIEW3D_MT_view_cameras', text=iface('Camera Settings'), translate=False)
+    _view_camera_editors(layout, context, source)
+    layout.separator()
+    layout.menu('AXISMELD_MT_view_more', text=iface('More View Options'), translate=False)
+    return True
+
+
+def draw_viewport_menu_choice(layout, context, *, additional=False):
     # After a deliberate switch even a plain Layout view needs a route back to automatic menus.
     if _viewport_role(context) or (_style(context) != 'MAYA' and enabled(context) and
                                    getattr(getattr(context, 'area', None), 'type', '') == 'VIEW_3D'):
         layout.prop_menu_enum(context.window_manager, 'axismeld_viewport_menus')
-    if enabled(context) and _style(context) != 'BLENDER' and context.mode in {'OBJECT', 'EDIT_MESH'}:
-        from axismeld import viewport_actions
+    if (not additional and enabled(context) and _style(context) != 'BLENDER' and
+            getattr(context, 'mode', None) in {'OBJECT', 'EDIT_MESH'}):
+        from axismeld import viewport_actions as actions
         source = menubar_runtime.resolve_source(context)
         if source and source.area == context.area:
             token = menubar_runtime.source_token(context)
             layout.separator()
-            if context.mode == 'OBJECT':
-                with menubar_runtime._override(source):
-                    valid = viewport_actions.available(context, viewport_actions.CAMERA_ATTRIBUTES)[0]
-                    camera = source.area.spaces.active.camera if valid else None
-                row = layout.row()
-                row.enabled = valid
-                row.operator_context = 'INVOKE_REGION_WIN'
-                op = row.operator('view3d.axismeld_camera_attributes',
-                                  text=iface('Camera Attribute Editor...'), translate=False)
-                if camera:
-                    op.camera_token = f'{camera.session_uid}/{camera.data.session_uid}'
-            for key in (viewport_actions.CREATE_CAMERA, viewport_actions.CYCLE_CAMERAS,
-                        *viewport_actions.VIEW_STEPS, viewport_actions.LOOK_AT_SELECTION):
-                _, path, hint = viewport_actions.COMMANDS[key]
-                row = layout.row()
-                row.enabled, reason = menubar_runtime.available(context, 'command', key, token)
-                op = row.operator(AXISMELD_OT_menubar_execute.bl_idname, text=iface(path[-1]), translate=False)
-                op.kind, op.key, op.token, op.reason = 'command', key, token, reason or hint
+            _view_camera_editors(layout, context, source)
+            layout.menu('AXISMELD_MT_view_along_axis', text=iface('View Along Axis'), translate=False)
+            for key in (actions.CREATE_CAMERA, actions.CYCLE_CAMERAS, *actions.VIEW_STEPS,
+                        actions.LOOK_AT_SELECTION, actions.ALIGN_TO_FACE):
+                _view_command(layout, context, key, token)
     if AXISMELD_OT_mesh_context_menu.poll(context):
         from .space_axismeld_layout import _t
         row = layout.row()
@@ -1154,7 +1268,8 @@ def unregister_props():
         del bpy.types.WindowManager.axismeld_menubar_set
 
 
-classes = ((AXISMELD_OT_recent_command, AXISMELD_MT_recent_commands,
+classes = ((AXISMELD_MT_camera_tools, AXISMELD_MT_view_along_axis, AXISMELD_MT_view_more,
+            AXISMELD_OT_recent_command, AXISMELD_MT_recent_commands,
             AXISMELD_OT_quick_set, AXISMELD_OT_component_set, AXISMELD_OT_pose_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,
             AXISMELD_OT_mesh_context_menu, AXISMELD_OT_menubar_execute, AXISMELD_MT_workspace_menu_sets) +
            tuple(_menu_class(key) for key in _MENU_NAMES) +

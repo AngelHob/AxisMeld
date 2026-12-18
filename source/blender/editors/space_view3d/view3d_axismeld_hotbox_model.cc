@@ -3,6 +3,7 @@
 #include "AXM_hotbox_menu.hh"
 #include "AXM_context_modeling.hh"
 #include "BLI_serialize.hh"
+#include "view3d_axismeld_hotbox_drag.hh"
 #include <algorithm>
 #include <sstream>
 #include <unordered_set>
@@ -116,7 +117,14 @@ bool appearance(const DictionaryValue &dict, MenuAppearance &out)
   return true;
 }
 
+constexpr char along_pos_x[] = "view.along_pos_x";
+constexpr char along_pos_y[] = "view.along_pos_y";
+constexpr char along_pos_z[] = "view.along_pos_z";
+constexpr char along_neg_x[] = "view.along_neg_x";
+constexpr char along_neg_y[] = "view.along_neg_y";
+constexpr char along_neg_z[] = "view.along_neg_z";
 constexpr char look_at_selection[] = "view.look_at_selection";
+constexpr char align_to_face[] = "view.align_camera_to_polygon";
 constexpr char camera_attribute_editor[] = "view.camera_attribute_editor";
 constexpr char gate_mask[] = "view.gate_mask";
 constexpr char safe_areas[] = "view.safe_areas";
@@ -239,7 +247,14 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.redo_view_change",
                                                   "view.frame_children",
                                                   "view.center_selected",
+                                                  along_pos_x,
+                                                  along_pos_y,
+                                                  along_pos_z,
+                                                  along_neg_x,
+                                                  along_neg_y,
+                                                  along_neg_z,
                                                   look_at_selection,
+                                                  align_to_face,
                                                   "view.persportho",
                                                   "view.fly",
                                                   "view.walk",
@@ -305,6 +320,7 @@ struct Parser {
          (out.presentation != "radial" && out.presentation != "list")))
       return false;
     bool create_action = false;
+    bool drag_action = false;
     if (kind == "menu") {
       out.kind = MenuKind::Menu;
       menu_ids.insert(out.id);
@@ -367,13 +383,32 @@ struct Parser {
         {
           return false;
         }
+        for (const CameraDrag &drag : camera_drags) {
+          if (out.command == drag.command || out.id == drag.row) {
+            if (out.command != drag.command || out.id != drag.row ||
+                parent_id != "maya.pane.view.camera_tools" || children->elements().size() != 1)
+            {
+              return false;
+            }
+            drag_action = true;
+          }
+        }
         if (!panel_matches("view.fly", "maya.pane.view.camera_tools.fly_tool") ||
             ((out.command == "view.walk") != (out.id == "maya.pane.view.camera_tools.walk_tool")) ||
             (out.command == "view.walk" && children->elements().size() != 1) ||
             ((out.command == "view.fly" || out.command == "view.walk") &&
              parent_id != "maya.pane.view.camera_tools") ||
+            !panel_matches(along_pos_x, "maya.pane.view.view_along_axis.x") ||
+            !panel_matches(along_pos_y, "maya.pane.view.view_along_axis.y") ||
+            !panel_matches(along_pos_z, "maya.pane.view.view_along_axis.z") ||
+            !panel_matches(along_neg_x, "maya.pane.view.view_along_axis.x_5085433e20_2") ||
+            !panel_matches(along_neg_y, "maya.pane.view.view_along_axis.y_00f71fe0b8_2") ||
+            !panel_matches(along_neg_z, "maya.pane.view.view_along_axis.z_29d532c96c_2") ||
+            (out.command.starts_with("view.along_") && parent_id != "maya.pane.view.view_along_axis") ||
             !panel_matches(look_at_selection, "maya.pane.view.look_at_selection") ||
             (out.command == look_at_selection && parent_id != "pane.view") ||
+            !panel_matches(align_to_face, "maya.pane.view.align_camera_to_polygon") ||
+            (out.command == align_to_face && parent_id != "pane.view") ||
             !panel_matches(camera_attribute_editor, "maya.pane.view.camera_attribute_editor") ||
             (out.command == camera_attribute_editor && parent_id != "pane.view") ||
             !panel_matches(gate_mask, "maya.pane.view.camera_settings.gate_mask") ||
@@ -415,7 +450,7 @@ struct Parser {
         else if (!tool_settings_owner(out.id).empty()) {
           return false;
         }
-        if ((!create_action && out.command != "view.tool_settings" && !commands.contains(out.command) &&
+        if ((!create_action && !drag_action && out.command != "view.tool_settings" && !commands.contains(out.command) &&
              !modeling_root_allows_command(object_modeling_root, out.command) &&
              !object_menu_command_registered(out.command) &&
              !creation_allows_command(out.id, out.command)) ||
@@ -448,7 +483,7 @@ struct Parser {
         return false;
       if (out.kind != MenuKind::Menu &&
           (next.id != out.id + ".options" ||
-           ((create_action || out.command == "view.look_through_selected" || out.command == "view.walk") &&
+           ((create_action || drag_action || out.command == "view.look_through_selected" || out.command == "view.walk") &&
             next.kind != MenuKind::Disabled) ||
            (next.kind != MenuKind::Command && next.kind != MenuKind::Disabled) ||
            !next.children.empty() || !next.direction.empty() || !next.presentation.empty()))

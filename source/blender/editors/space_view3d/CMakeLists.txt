@@ -78,6 +78,7 @@ set(SRC
 
   view3d_intern.hh
   view3d_axismeld.hh
+  view3d_axismeld_hotbox_drag.hh
   view3d_axismeld_hotbox_internal.hh
   view3d_axismeld_hotbox_icons.hh
   view3d_navigate.hh

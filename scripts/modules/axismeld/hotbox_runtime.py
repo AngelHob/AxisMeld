@@ -462,11 +462,19 @@ def validate_snapshot(value):
             elif node['command'] in navigation or identifier in navigation.values():
                 if (parent_id != 'maya.pane.view.camera_tools' or navigation.get(node['command']) != identifier or
                         (node['command'] == 'view.fly' and children) or
-                        (node['command'] == 'view.walk' and (not children or children[0]['kind'] != 'disabled'))):
+                        (node['command'] != 'view.fly' and (len(children) != 1 or children[0]['kind'] != 'disabled'))):
                     raise ValueError('Invalid navigation row')
             elif node['command'] in shading or identifier in shading.values():
                 if parent_id != 'pane.shading' or shading.get(node['command']) != identifier or children:
                     raise ValueError('Invalid Shading row')
+            elif node['command'] == viewport_actions.ALIGN_TO_FACE or identifier == 'maya.pane.view.align_camera_to_polygon':
+                if (node['command'] != viewport_actions.ALIGN_TO_FACE or parent_id != 'pane.view' or
+                        identifier != 'maya.pane.view.align_camera_to_polygon' or children):
+                    raise ValueError('Invalid Align Camera To Polygon row')
+            elif node['command'] in viewport_actions.AXIS_VIEWS or identifier in viewport_actions.AXIS_ROWS:
+                if (parent_id != viewport_actions.AXIS_PARENT or children or
+                        viewport_actions.AXIS_ROWS.get(identifier) != node['command']):
+                    raise ValueError('Invalid View Along Axis row')
             elif node['command'] == viewport_actions.LOOK_AT_SELECTION or identifier == 'maya.pane.view.look_at_selection':
                 if (node['command'] != viewport_actions.LOOK_AT_SELECTION or parent_id != 'pane.view' or
                         identifier != 'maya.pane.view.look_at_selection' or children):

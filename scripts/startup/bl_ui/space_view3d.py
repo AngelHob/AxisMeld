@@ -1535,7 +1535,12 @@ class VIEW3D_MT_view(Menu):
     bl_label = "View"
 
     def draw(self, context):
-        layout = self.layout
+        from bl_ui import space_axismeld_menubar
+        if not space_axismeld_menubar.draw_compact_view(self.layout, context):
+            self.draw_native(self.layout, context)
+
+    @staticmethod
+    def draw_native(layout, context, *, additional=False):
         view = context.space_data
 
         layout.prop(view, "show_region_toolbar")
@@ -1544,30 +1549,32 @@ class VIEW3D_MT_view(Menu):
         layout.prop(view, "show_region_asset_shelf")
         layout.prop(view, "show_region_hud")
         from bl_ui import space_axismeld_menubar
-        space_axismeld_menubar.draw_viewport_menu_choice(layout, context)
+        space_axismeld_menubar.draw_viewport_menu_choice(layout, context, additional=additional)
 
         layout.separator()
 
-        if context.mode in {'PAINT_TEXTURE', 'PAINT_VERTEX', 'PAINT_WEIGHT', 'SCULPT'}:
-            layout.operator("view3d.view_selected", text="Center Last Stroke")
-        else:
-            layout.operator("view3d.view_selected", text="Frame Selected")
-        if view.region_quadviews:
-            layout.operator("view3d.view_selected", text="Frame Selected (Quad View)").use_all_regions = True
+        if not additional:
+            if context.mode in {'PAINT_TEXTURE', 'PAINT_VERTEX', 'PAINT_WEIGHT', 'SCULPT'}:
+                layout.operator("view3d.view_selected", text="Center Last Stroke")
+            else:
+                layout.operator("view3d.view_selected", text="Frame Selected")
+            if view.region_quadviews:
+                layout.operator("view3d.view_selected", text="Frame Selected (Quad View)").use_all_regions = True
 
-        layout.operator("view3d.view_all").center = False
-        layout.operator("view3d.view_persportho", text="Perspective/Orthographic")
+            layout.operator("view3d.view_all").center = False
+            layout.operator("view3d.view_persportho", text="Perspective/Orthographic")
         layout.menu("VIEW3D_MT_view_local")
         layout.prop(view, "show_viewer", text="Viewer Node")
 
         layout.separator()
 
-        layout.menu("VIEW3D_MT_view_cameras", text="Cameras")
-        from bl_ui import space_axismeld_view
-        space_axismeld_view.draw_view_bookmarks(layout, context)
+        if not additional:
+            layout.menu("VIEW3D_MT_view_cameras", text="Cameras")
+            from bl_ui import space_axismeld_view
+            space_axismeld_view.draw_view_bookmarks(layout, context)
 
-        layout.separator()
-        layout.menu("VIEW3D_MT_view_viewpoint")
+            layout.separator()
+            layout.menu("VIEW3D_MT_view_viewpoint")
         layout.menu("VIEW3D_MT_view_navigation")
         layout.menu("VIEW3D_MT_view_align")
 
@@ -1618,8 +1625,10 @@ class VIEW3D_MT_view_local(Menu):
 class VIEW3D_MT_view_cameras(Menu):
     bl_label = "Cameras"
 
-    def draw(self, _context):
+    def draw(self, context):
         layout = self.layout
+        from bl_ui import space_axismeld_menubar
+        space_axismeld_menubar.draw_camera_display(layout, context)
 
         layout.operator("view3d.object_as_camera")
         layout.operator("view3d.view_camera", text="Active Camera")

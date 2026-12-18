@@ -31,7 +31,10 @@ def launch():
                                                          'pmp_copy',
                                                          'pmp_density',
                                                          'aim', 'camera_attrs',
-                                                         'loop_steps', 'fit_curve'))
+                                                         'loop_steps', 'fit_curve',
+                                                         'view_axis', 'view_face',
+                                                         'track', 'tumble', 'roll', 'dolly', 'zoom_box',
+                                                         'view_menu'))
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -1095,6 +1098,31 @@ def window_controls(win, cases):
     if 'fit_curve' in cases:
         from axismeld_modeling_menu_cases import fit_curve
         yield from fit_curve(win, *area_region(), invoke, wait, dialog_click)
+    if {'view_axis', 'view_face'}.intersection(cases):
+        from axismeld_view_menu_cases import orientation
+        yield from orientation(win, *area_region(), invoke, wait, cases)
+    if {'track', 'tumble', 'roll', 'dolly', 'zoom_box'}.intersection(cases):
+        from axismeld_view_menu_cases import navigation
+        yield from navigation(win, *area_region(), cases, wait, page, point)
+    if 'view_menu' in cases:
+        area, region = area_region()
+        view = ctx.preferences.view
+        language, translate = view.language, view.use_translate_interface
+        for name in ('VIEW3D_MT_view', 'AXISMELD_MT_view_more', 'AXISMELD_MT_camera_tools',
+                     'VIEW3D_MT_view_cameras', 'AXISMELD_MT_view_along_axis'):
+            view.language = 'zh_HANS'
+            view.use_translate_interface = True
+            win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=region.x+region.width//2,
+                               y=region.y+region.height//2)
+            yield from wait(4)
+            with ctx.temp_override(window=win, area=area, region=region):
+                assert bpy.ops.wm.call_menu(name=name) in ({'FINISHED'}, {'INTERFACE'})
+            yield from wait(4)
+            with ctx.temp_override(window=win):
+                assert bpy.ops.screen.screenshot(filepath=str(ROOT / (name+'.png'))) == {'FINISHED'}
+            yield from tap('ESC')
+        view.language, view.use_translate_interface = language, translate
+        print('VIEW_MENU_OK', flush=True)
     if 'bars' in cases:
         frame = ctx.scene.frame_current, ctx.scene.frame_preview_start, ctx.scene.frame_preview_end
         bits = {'display.status_line': 1, 'display.shelf': 2, 'display.command_line': 8,

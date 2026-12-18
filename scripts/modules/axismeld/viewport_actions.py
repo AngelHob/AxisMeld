@@ -34,11 +34,27 @@ PERSP_ORTHO = 'view.persportho'
 VIEW_BACK = 'view.undo_view_change'
 VIEW_FORWARD = 'view.redo_view_change'
 VIEW_STEPS = MappingProxyType({VIEW_BACK: 'axismeld_view_back', VIEW_FORWARD: 'axismeld_view_forward'})
-NAVIGATION_ROWS = MappingProxyType({'view.fly': 'maya.pane.view.camera_tools.fly_tool',
+DRAG_NAVIGATION = MappingProxyType({'view.tumble': 'Tumble Tool', 'view.track': 'Track Tool',
+                                    'view.dolly': 'Dolly Tool', 'view.zoom_box': 'Zoom Tool',
+                                    'view.roll': 'Roll Tool'})
+NAVIGATION_ROWS = MappingProxyType({**{key: 'maya.pane.view.camera_tools.' + label.lower().replace(' ', '_')
+                                       for key, label in DRAG_NAVIGATION.items()},
+                                    'view.fly': 'maya.pane.view.camera_tools.fly_tool',
                                     'view.walk': 'maya.pane.view.camera_tools.walk_tool'})
 FRAME_CHILDREN = 'view.frame_children'
 CENTER_SELECTED = 'view.center_selected'
+AXIS_PARENT = 'maya.pane.view.view_along_axis'
+AXIS_VIEWS = MappingProxyType({
+    'view.along_pos_x': ('X', 'POS_X', AXIS_PARENT + '.x'),
+    'view.along_pos_y': ('Y', 'POS_Y', AXIS_PARENT + '.y'),
+    'view.along_pos_z': ('Z', 'POS_Z', AXIS_PARENT + '.z'),
+    'view.along_neg_x': ('-X', 'NEG_X', AXIS_PARENT + '.x_5085433e20_2'),
+    'view.along_neg_y': ('-Y', 'NEG_Y', AXIS_PARENT + '.y_00f71fe0b8_2'),
+    'view.along_neg_z': ('-Z', 'NEG_Z', AXIS_PARENT + '.z_29d532c96c_2'),
+})
+AXIS_ROWS = MappingProxyType({row: key for key, (_, _, row) in AXIS_VIEWS.items()})
 LOOK_AT_SELECTION = 'view.look_at_selection'
+ALIGN_TO_FACE = 'view.align_camera_to_polygon'
 GATE_MASK = 'view.gate_mask'
 SAFE_AREAS = 'view.safe_areas'
 XRAY_JOINTS = 'view.x_ray_joints'
@@ -86,8 +102,13 @@ COMMANDS = MappingProxyType({
                      'Include visible object descendants in this viewport. Edit Mode uses selected components.'),
     CENTER_SELECTED: (CENTER_SELECTED, ('View', 'Center View of Selection'),
                       'Center on the selection and visible descendants without changing the view distance.'),
+    **{key: (key, ('View', 'View Along Axis', label),
+             'Look along a world axis in one unlocked free view without changing projection.')
+       for key, (label, _, _) in AXIS_VIEWS.items()},
     LOOK_AT_SELECTION: (LOOK_AT_SELECTION, ('View', 'Look at Selection'),
                         'Aim a single free perspective view at the selection without moving the eye or changing the lens.'),
+    ALIGN_TO_FACE: (ALIGN_TO_FACE, ('View', 'Align Camera To Polygon'),
+                    'Face one selected polygon from its normal side in a single unlocked free view. Use Face Select on one mesh without modifiers or shape keys.'),
     GATE_MASK: (GATE_MASK, ('View', 'Camera Settings', 'Gate Mask'),
                 'Requires camera view with camera Passepartout enabled and opacity above 0.000001. Only this viewport changes.'),
     SAFE_AREAS: (SAFE_AREAS, ('View', 'Camera Settings', 'Safe Action and Title (Shared Camera)'),
@@ -261,15 +282,23 @@ def _call(context, command, *, execute):
             getattr(getattr(context, 'area', None), 'type', None) != 'VIEW_3D' or
             getattr(getattr(context, 'region', None), 'type', None) != 'WINDOW'):
         return {'CANCELLED'} if execute else False
-    if command in VIEW_STEPS or command == LOOK_AT_SELECTION:
+    if command in VIEW_STEPS or command in {LOOK_AT_SELECTION, ALIGN_TO_FACE} or command in AXIS_VIEWS:
         if getattr(context, 'mode', None) not in {'OBJECT', 'EDIT_MESH'}:
             return {'CANCELLED'} if execute else False
         import bpy
         try:
-            op = (bpy.ops.view3d.axismeld_look_at_selection if command == LOOK_AT_SELECTION else
-                  getattr(bpy.ops.view3d, VIEW_STEPS[command]))
+            kwargs = {}
+            if command in AXIS_VIEWS:
+                op = bpy.ops.view3d.axismeld_view_along_axis
+                kwargs['axis'] = AXIS_VIEWS[command][1]
+            elif command == ALIGN_TO_FACE:
+                op = bpy.ops.view3d.axismeld_align_to_face
+            elif command == LOOK_AT_SELECTION:
+                op = bpy.ops.view3d.axismeld_look_at_selection
+            else:
+                op = getattr(bpy.ops.view3d, VIEW_STEPS[command])
             if op.poll():
-                return op('EXEC_DEFAULT', False) if execute else True
+                return op('EXEC_DEFAULT', False, **kwargs) if execute else True
         except (AttributeError, RuntimeError):
             pass
         return {'CANCELLED'} if execute else False

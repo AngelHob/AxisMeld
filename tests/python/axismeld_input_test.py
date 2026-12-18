@@ -79,6 +79,8 @@ class ProfilesTest(unittest.TestCase):
             'view.default_lighting', 'view.flat_lighting', 'view.shadows', 'view.select_camera',
             'view.gate_mask', 'view.safe_areas', 'view.center_selected', 'view.frame_children',
             'view.create_camera_from_view', 'view.cycle_through_cameras', 'view.look_at_selection',
+            'view.align_camera_to_polygon', 'view.along_pos_x', 'view.along_pos_y',
+            'view.along_pos_z', 'view.along_neg_x', 'view.along_neg_y', 'view.along_neg_z',
             'view.x_ray_joints', 'view.depth_of_field',
             'display.isolation_bookmark', 'display.isolate_auto_new', 'display.isolate_auto_selected',
             'display.preset_save', 'display.preset_reset', 'display.preset_delete',
