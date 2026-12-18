@@ -127,6 +127,18 @@ def draw_viewport_menu_choice(layout, context):
     if _viewport_role(context) or (_style(context) != 'MAYA' and enabled(context) and
                                    getattr(getattr(context, 'area', None), 'type', '') == 'VIEW_3D'):
         layout.prop_menu_enum(context.window_manager, 'axismeld_viewport_menus')
+    if enabled(context) and _style(context) != 'BLENDER' and context.mode in {'OBJECT', 'EDIT_MESH'}:
+        from axismeld import viewport_actions
+        source = menubar_runtime.resolve_source(context)
+        if source and source.area == context.area:
+            token = menubar_runtime.source_token(context)
+            layout.separator()
+            for key in viewport_actions.VIEW_STEPS:
+                _, path, hint = viewport_actions.COMMANDS[key]
+                row = layout.row()
+                row.enabled, reason = menubar_runtime.available(context, 'command', key, token)
+                op = row.operator(AXISMELD_OT_menubar_execute.bl_idname, text=iface(path[-1]), translate=False)
+                op.kind, op.key, op.token, op.reason = 'command', key, token, reason or hint
     if AXISMELD_OT_mesh_context_menu.poll(context):
         from .space_axismeld_layout import _t
         row = layout.row()

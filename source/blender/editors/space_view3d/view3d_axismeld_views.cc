@@ -11,6 +11,7 @@
 #include "BLI_listbase.hh"
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_math_vector_types.hh"
 #include "BLI_string.hh"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
@@ -169,11 +170,103 @@ struct ViewSlot {
   }
 };
 
+/* History is region-local. Never retain or apply a camera, clipping box, linked-view
+ * state, lens shared with other panes, scene data or a pointer into an old layout. */
+struct NavigationPose {
+  float4 quat;
+  float3 ofs;
+  float dist;
+  eRegionView3D_Persp persp;
+  eRegionView3D_View view;
+  eRegionView3D_ViewAxisRoll roll;
+  bool fixed_axis;
+
+  explicit NavigationPose(const RegionView3D &rv)
+      : quat(rv.viewquat),
+        ofs(rv.ofs),
+        dist(rv.dist),
+        persp(rv.persp),
+        view(rv.view),
+        roll(rv.view_axis_roll),
+        fixed_axis((rv.viewlock & RV3D_LOCK_ROTATION) != 0)
+  {
+  }
+
+  bool operator==(const NavigationPose &) const = default;
+
+  void apply(RegionView3D &rv) const
+  {
+    copy_qt_qt(rv.lviewquat, rv.viewquat);
+    rv.lview = rv.view;
+    rv.lpersp = rv.persp;
+    rv.lview_axis_roll = rv.view_axis_roll;
+    copy_qt_qt(rv.viewquat, quat);
+    copy_v3_v3(rv.ofs, ofs);
+    rv.dist = dist;
+    rv.persp = persp;
+    rv.view = view;
+    rv.view_axis_roll = roll;
+    SET_FLAG_FROM_TEST(rv.viewlock, fixed_axis, RV3D_LOCK_ROTATION);
+    rv.rflag |= RV3D_GPULIGHT_UPDATE;
+  }
+};
+
+struct NavigationHistory {
+  static constexpr size_t limit = 64;
+  std::vector<NavigationPose> poses;
+  size_t cursor = 0;
+  uintptr_t region_id = 0;
+  uintptr_t data_id = 0;
+
+  bool matches(const ARegion &region) const
+  {
+    return region_id == uintptr_t(&region) && data_id == uintptr_t(region.regiondata);
+  }
+
+  void record(const ARegion &region, const NavigationPose &pose, const bool axis_action)
+  {
+    /* Only an explicit AxisMeld axis switch can include a rotation-lock transition.
+     * Never allow history to undo a user's manual lock or unlock. */
+    if (!matches(region) ||
+        (!axis_action && !poses.empty() && pose.fixed_axis != poses[cursor].fixed_axis))
+    {
+      poses.clear();
+      cursor = 0;
+      region_id = uintptr_t(&region);
+      data_id = uintptr_t(region.regiondata);
+    }
+    if (!poses.empty()) {
+      if (poses[cursor] == pose) {
+        return;
+      }
+      poses.erase(poses.begin() + cursor + 1, poses.end());
+      if (poses.size() == limit) {
+        poses.erase(poses.begin());
+      }
+    }
+    poses.push_back(pose);
+    cursor = poses.size() - 1;
+  }
+
+  bool can_step(const ARegion &region, const NavigationPose &pose, const bool forward) const
+  {
+    if (!matches(region) || poses.empty() || pose.fixed_axis != poses[cursor].fixed_axis) {
+      return false;
+    }
+    /* A second event may arrive before redraw. The new pose is a branch, not a redo. */
+    if (pose != poses[cursor]) {
+      return !forward;
+    }
+    return forward ? cursor + 1 < poses.size() : cursor > 0;
+  }
+};
+
 struct ViewCache {
   /* Integer identities are compared only; no cached region or Scene is dereferenced. */
   unsigned int scene_uid = 0;
   std::vector<uintptr_t> topology;
   std::array<ViewSlot, 4> slots;
+  std::array<NavigationHistory, 4> history;
   int selected = 3;
   bool initialized = false;
 };
@@ -223,7 +316,7 @@ static void refresh_quad_clipping(bContext *C, ViewCache &cache, const bool layo
   }
 }
 
-static ViewCache &cache_ensure(bContext *C, View3D *v3d, ScrArea *area)
+static ViewCache &cache_ensure(const bContext *C, View3D *v3d, ScrArea *area)
 {
   auto *cache = static_cast<ViewCache *>(v3d->runtime.axismeld_view_cache);
   const auto signature = topology(area);
@@ -333,6 +426,7 @@ static bool toggle_quad(bContext *C, ViewCache &cache)
     refresh_quad_clipping(C, cache, true);
   }
   cache.topology = topology(area);
+  cache.history = {};
   ED_area_tag_redraw(area);
   return true;
 }
@@ -386,6 +480,117 @@ bool axismeld_view_context_poll(bContext *C)
 {
   return view_operator_poll(C) &&
          ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH);
+}
+
+static bool navigation_supported(const View3D &v3d, const RegionView3D &rv)
+{
+  return ELEM(rv.persp, RV3D_PERSP, RV3D_ORTHO) && !v3d.localvd && !rv.localvd &&
+         !v3d.ob_center && !v3d.ob_center_cursor && !(v3d.flag2 & V3D_LOCK_CAMERA) &&
+         !(v3d.flag & (V3D_XR_SESSION_MIRROR | V3D_XR_SESSION_SURFACE)) &&
+         !(v3d.runtime.flag & V3D_RUNTIME_XR_SESSION_ROOT) && !rv.runtime_viewlock &&
+         (!rv.viewlock ||
+          (rv.viewlock == RV3D_LOCK_ROTATION && RV3D_VIEW_IS_AXIS(rv.view) &&
+           rv.persp == RV3D_ORTHO));
+}
+
+static NavigationHistory *navigation_history(const bContext *C,
+                                             const ARegion &region,
+                                             const bool create)
+{
+  View3D *v3d = CTX_wm_view3d(C);
+  ScrArea *area = CTX_wm_area(C);
+  auto *cache = static_cast<ViewCache *>(v3d->runtime.axismeld_view_cache);
+  if (!cache || cache->scene_uid != CTX_data_scene(C)->id.session_uid) {
+    if (!create) {
+      return nullptr;
+    }
+    cache = &cache_ensure(C, v3d, area);
+  }
+  /* Do not allocate a topology signature on redraw. A region must still occupy its
+   * own slot. Native splits copy no runtime data, quad changes invalidate the slots. */
+  size_t slot = 0;
+  for (const ARegion &r : area->regionbase) {
+    if (r.regiontype == RGN_TYPE_WINDOW) {
+      if (&r == &region) {
+        return slot < cache->history.size() ? &cache->history[slot] : nullptr;
+      }
+      slot++;
+    }
+  }
+  return nullptr;
+}
+
+static void navigation_record(const bContext *C, const ARegion &region, const bool axis_action)
+{
+  const auto &rv = *static_cast<const RegionView3D *>(region.regiondata);
+  if (rv.sms || rv.smooth_timer || (rv.rflag & RV3D_NAVIGATING)) {
+    return;
+  }
+  const bool valid = navigation_supported(*CTX_wm_view3d(C), rv);
+  if (NavigationHistory *history = navigation_history(C, region, valid)) {
+    if (valid) {
+      history->record(region, NavigationPose(rv), axis_action);
+    }
+    else if (!history->poses.empty()) {
+      *history = {};
+    }
+  }
+}
+
+void axismeld_view_history_draw(const bContext *C, const ARegion *region)
+{
+  if (STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && region->regiondata) {
+    navigation_record(C, *region, false);
+  }
+}
+
+template<bool Forward> static bool view_step_poll(bContext *C)
+{
+  if (!axismeld_view_context_poll(C)) {
+    return false;
+  }
+  const ARegion &region = *CTX_wm_region(C);
+  const RegionView3D &rv = *CTX_wm_region_view3d(C);
+  if (rv.sms || rv.smooth_timer || (rv.rflag & RV3D_NAVIGATING) ||
+      !navigation_supported(*CTX_wm_view3d(C), rv))
+  {
+    return false;
+  }
+  const NavigationHistory *history = navigation_history(C, region, false);
+  return history && history->can_step(region, NavigationPose(rv), Forward);
+}
+
+template<bool Forward> static wmOperatorStatus view_step_exec(bContext *C, wmOperator * /*op*/)
+{
+  if (!view_step_poll<Forward>(C)) {
+    return OPERATOR_CANCELLED;
+  }
+  ARegion *region = CTX_wm_region(C);
+  RegionView3D &rv = *CTX_wm_region_view3d(C);
+  NavigationHistory &history = *navigation_history(C, *region, false);
+  history.record(*region, NavigationPose(rv), false);
+  history.cursor = Forward ? history.cursor + 1 : history.cursor - 1;
+  history.poses[history.cursor].apply(rv);
+  ED_region_tag_redraw(region);
+  return OPERATOR_FINISHED;
+}
+
+void VIEW3D_OT_axismeld_view_back(wmOperatorType *ot)
+{
+  ot->name = "Undo View Change";
+  ot->idname = "VIEW3D_OT_axismeld_view_back";
+  ot->poll = view_step_poll<false>;
+  ot->exec = view_step_exec<false>;
+  ot->flag = OPTYPE_INTERNAL;
+}
+
+void VIEW3D_OT_axismeld_view_forward(wmOperatorType *ot)
+{
+  ot->name = "Redo View Change";
+  ot->idname = "VIEW3D_OT_axismeld_view_forward";
+  ot->poll = view_step_poll<true>;
+  ot->exec = view_step_exec<true>;
+  ot->flag = OPTYPE_INTERNAL;
 }
 
 bool axismeld_view_action(bContext *C, wmOperator *op, const HotboxAction action)
@@ -447,7 +652,9 @@ bool axismeld_view_action(bContext *C, wmOperator *op, const HotboxAction action
   else {
     return false;
   }
+  navigation_record(C, *region, false);
   next.apply(rv);
+  navigation_record(C, *region, true);
   slot.capture(rv, cache.initialized && regions.size() == 1);
   refresh_quad_clipping(C, cache, false);
   ED_region_tag_redraw(region);

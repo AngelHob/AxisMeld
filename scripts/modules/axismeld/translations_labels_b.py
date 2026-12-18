@@ -710,7 +710,7 @@ ZH_HANS: dict[str, str] = {
     "Redirect": "重定向",
     "Redo Previous IPR Render": "重做上次 IPR 渲染",
     "Redo Previous Render": "重做上次渲染",
-    "Redo View Change": "重做视图变更",
+    "Redo View Change": "重做视图更改",
     "Reduce": "减面",
     "Reduce Faces": "减少面",
     "Reference Alembic...": "引用 Alembic...",

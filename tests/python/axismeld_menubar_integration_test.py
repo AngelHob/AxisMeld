@@ -92,6 +92,9 @@ class MenubarIsolationTests(unittest.TestCase):
             'curve.move_seam': ('curves.move_seam', 'Maya command adapter not implemented'),
             'surface.move_seam': ('surfaces.move_seam', 'Maya command adapter not implemented'),
             'display.vertex_dots': ('maya.common.display.polygons.vertices', 'Maya command adapter not implemented'),
+            'display.vertex_size': ('maya.common.display.polygons.vertex_size', 'Maya command adapter not implemented'),
+            'modify.prefix_hierarchy_names': ('maya.common.modify.prefix_hierarchy_names',
+                                              'Hierarchy prefix naming and target scope adaptation not implemented'),
             'display.show_modeling_toolkit': ('maya.common.windows.modeling_editors.modeling_toolkit',
                                               'Maya command adapter not implemented'),
             'mesh.transfer_attributes': ('mesh.transfer_attributes',
@@ -185,6 +188,10 @@ class MenubarIsolationTests(unittest.TestCase):
             self.assertEqual((row['kind'], row['enabled'], row['command']), ('command', True, command))
             row.update(kind='disabled', enabled=False, command='', reason='Maya command adapter not implemented')
         for suffix, command, indicator in (
+                ('view.undo_view_change', 'view.undo_view_change', None),
+                ('view.redo_view_change', 'view.redo_view_change', None),
+                ('view.camera_tools.fly_tool', 'view.fly', None),
+                ('view.camera_tools.walk_tool', 'view.walk', None),
                 ('view.select_camera', 'view.select_camera', None),
                 ('view.center_view_of_selection', 'view.center_selected', None),
                 ('view.frame_selection_with_children', 'view.frame_children', None),
@@ -239,12 +246,15 @@ class MenubarIsolationTests(unittest.TestCase):
         source = (ROOT / 'source/blender/editors/space_view3d/view3d_axismeld_hotbox_model.cc').read_text()
         commands = {*PANEL_ACTIONS.values(), 'view.scene_lights', 'view.default_lighting',
                     'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho',
-                    'view.gate_mask', 'view.safe_areas', 'view.frame_children', 'view.center_selected'}
+                    'view.gate_mask', 'view.safe_areas', 'view.frame_children', 'view.center_selected',
+                    'view.undo_view_change', 'view.redo_view_change'}
         self.assertEqual(commands, set(viewport_actions.COMMANDS))
         context = SimpleNamespace(area=SimpleNamespace(type='VIEW_3D'), region=SimpleNamespace(type='HEADER'),
                                   space_data=SimpleNamespace(type='VIEW_3D'))
+        defaults = {'view.scene_lights': 'SEVEN', 'view.persportho': 'P',
+                    'view.undo_view_change': 'LEFT_BRACKET', 'view.redo_view_change': 'RIGHT_BRACKET'}
         for key in commands:
-            self.assertEqual(COMMANDS[key].key, {'view.scene_lights': 'SEVEN', 'view.persportho': 'P'}.get(key))
+            self.assertEqual(COMMANDS[key].key, defaults.get(key))
             self.assertEqual(COMMANDS[key].alt, key == 'view.persportho')
             self.assertEqual(source.count('"' + key + '"'), 1)
             self.assertIn(key, hotbox_runtime.SUPPORTED_COMMANDS)
@@ -389,7 +399,8 @@ class MenubarIsolationTests(unittest.TestCase):
         self.assertNotIn('view.material_preview', SUPPORTED_COMMANDS)
         added_commands.update(('view.scene_lights', 'view.material_preview', 'view.default_lighting',
                                'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho',
-                               'view.gate_mask', 'view.safe_areas', 'view.frame_children', 'view.center_selected'))
+                               'view.gate_mask', 'view.safe_areas', 'view.frame_children', 'view.center_selected',
+                               'view.undo_view_change', 'view.redo_view_change'))
         added_commands.update('display.hud_' + name for name in HUD_ROWS)
         command_ids = set(COMMANDS)
         self.assertTrue(added_commands <= command_ids)

@@ -366,6 +366,11 @@ for name, label, attribute in (
          maya={'vertex_normals': ('ToggleVertexNormalDisplay',),
                'face_normals': ('ToggleFaceNormalDisplay',)}.get(name, ()),
          difference='Toggle one current 3D View overlay; mesh measurements/normals are visible in Edit Mesh.')
+_add('display.vertex_size', 'Vertex Size...', 'Mesh Display', 'axismeld.m3_vertex_size',
+     modes=('OBJECT', 'EDIT_MESH'), section=('Viewport Analysis',), invoke=True, undo=False,
+     maya=('ChangeVertexSize',), replayable=False,
+     source='rna_userdef.cc: ThemeView3D.vertex_size; Maya 2026 initHUDScripts.mel: setVertexSize',
+     difference='Change the global theme vertex size for all 3D views after confirmation.')
 _add('display.normal_length', 'Normal Display Length...', 'Mesh Display', 'axismeld.m3_normal_length',
      modes=('OBJECT', 'EDIT_MESH'), section=('Viewport Analysis',), invoke=True, undo=False,
      maya=('ChangeNormalSize',),

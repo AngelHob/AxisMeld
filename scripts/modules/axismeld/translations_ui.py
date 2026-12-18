@@ -6,6 +6,23 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ 'Go back one step in this free view without undoing scene edits.': '回到本视窗的上一个自由视图，不撤销场景编辑。',
+ 'Go forward one step in this free view without redoing scene edits.': '前往本视窗的下一个自由视图，不重做场景编辑。',
+ 'No previous view available in this viewport': '当前视窗没有可回退的视图',
+ 'No next view available in this viewport': '当前视窗没有可前进的视图',
+ 'Release the hotbox key to navigate. Esc restores the view. Enter confirms.':
+     '松开热盒键开始导航，按 Esc 恢复视图，按回车确认。',
+ 'Use one unlocked perspective view in Object Mode with no other modal tool.':
+     '请在物体模式使用未锁定的单个透视视图，并先结束其他模态工具。',
+ 'Vertex Size (Global Theme)': '顶点大小（全局主题）',
+ 'Vertex Size': '顶点大小',
+ 'Apply to All 3D Views': '应用到所有 3D 视窗',
+ 'This theme preference affects all 3D views.': '此主题偏好设置影响所有 3D 视窗。',
+ 'It may be saved automatically. Scene Undo does not restore it.': '此设置可能自动保存，场景撤销无法恢复。',
+ 'Theme or vertex size changed. Reopen the dialog.': '主题或顶点大小已更改，请重新打开对话框。',
+ 'Change the global theme vertex size for all 3D views after confirmation.': '确认后将更改所有 3D 视窗的全局主题顶点大小。',
+ 'Select local editable objects in Object Mode': '请在物体模式中选择可编辑的本地物体',
+ 'Prefix selected objects and all descendants once, including hidden children.': '为选中物体及其所有后代添加一次前缀，包含隐藏子级。',
  'Show Vertex Dots': '显示顶点标记',
  'Also display edit mesh vertices in edge and face selection modes': '在边和面选择模式下也显示编辑网格顶点',
  'Show vertices on edit meshes in this viewport in edge or face mode. Vertex mode always shows them.': '在当前视窗的边或面选择模式显示编辑网格顶点。点模式始终显示顶点。',

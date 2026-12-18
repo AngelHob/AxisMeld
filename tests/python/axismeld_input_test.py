@@ -247,6 +247,42 @@ class KeymapTest(unittest.TestCase):
             self.assertEqual(updated[1], original[1])
         self.assertEqual(base[0][2]['items'], [shelf])
 
+    def test_view_steps_only_retire_occupied_industry_brackets(self):
+        previous, following = 'view.undo_view_change', 'view.redo_view_change'
+        keys = ('LEFT_BRACKET', 'RIGHT_BRACKET')
+        parents = [('object.select_hierarchy',
+                    dict({'type': key, 'value': 'PRESS', 'repeat': True}, **({'shift': True} if shift else {})),
+                    {'properties': [('direction', direction), ('extend', shift)]})
+                   for shift in (False, True) for key, direction in zip(keys, ('PARENT', 'CHILD'))]
+        base = [('Object Mode', {'space_type': 'EMPTY'}, {'items': parents}),
+                ('3D View', {'space_type': 'VIEW_3D'}, {'items': []}),
+                ('Armature', {'space_type': 'EMPTY'}, {'items': [
+                    ('armature.select_hierarchy', event, data) for op, event, data in parents]}),
+                ('Sculpt', {'space_type': 'EMPTY'}, {'items': [
+                    ('brush.scale_size', parents[0][1], None)]})]
+
+        def assert_defaults(profile_bindings, active, aliases=()):
+            result = resolve_profiles([('user', profile(**profile_bindings))])
+            self.assertFalse(result.diagnostics)
+            maps = generate_keymaps(base, result.bindings)
+            kept = [i for i in maps[0][2]['items'] if i[0] == 'object.select_hierarchy']
+            self.assertEqual(kept, [i for i in parents if i[1].get('shift') or i[1]['type'] not in active])
+            events = {evt['type'] for op, evt, data in maps[1][2]['items'] if op == 'axismeld.command'
+                      and any(name == 'command' and key in (previous, following) for name, key in data['properties'])}
+            self.assertEqual(events, set(active) | set(aliases))
+            for old, new in zip(base[2:], maps[2:]):
+                for item in old[2]['items']:
+                    self.assertIn(item, new[2]['items'])
+
+        assert_defaults({}, keys, ('Z', 'Y'))
+        assert_defaults({'selection.edge_mode': {'type': 'Z', 'alt': True}}, keys, ('Y',))
+        assert_defaults({previous: None}, keys[1:], ('Y',))
+        assert_defaults({previous: {'type': 'F14'}, following: None}, ['F14'])
+        saved = resolve_profiles([('user', profile(**{'selection.edge_mode': {'type': keys[0]}}))])
+        self.assertFalse(saved.diagnostics)
+        self.assertIsNone(saved.bindings[previous])
+        self.assertEqual(saved.bindings['selection.edge_mode']['type'], keys[0])
+
     def test_shading_keys_leave_other_editors_and_native_bindings_in_place(self):
         expected = {'view.material_preview': 'SIX', 'view.scene_lights': 'SEVEN'}
         native = ('wm.example', {'type': 'SIX', 'value': 'PRESS'}, None)

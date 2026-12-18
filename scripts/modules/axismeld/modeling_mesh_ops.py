@@ -5,7 +5,7 @@ import math
 
 import bpy
 import bmesh
-from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty, StringProperty
 from bpy.types import Operator
 from mathutils import Color
 
@@ -215,6 +215,47 @@ class AXISMELD_OT_m3_mesh_overlay(Operator):
             return {'CANCELLED'}
         overlay = context.space_data.overlay
         setattr(overlay, self.attribute, not getattr(overlay, self.attribute))
+        return {'FINISHED'}
+
+
+class AXISMELD_OT_m3_vertex_size(Operator):
+    bl_idname = 'axismeld.m3_vertex_size'
+    bl_label = 'Vertex Size (Global Theme)'
+    bl_options = {'INTERNAL'}
+
+    size: IntProperty(name='Vertex Size', subtype='PIXEL', min=1, max=32, default=1, options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return (_view(context) and context.mode in {'OBJECT', 'EDIT_MESH'} and
+                not bpy.app.background and bool(context.preferences.themes))
+
+    @staticmethod
+    def _state(theme):
+        return theme.as_pointer(), theme.filepath, theme.view_3d.vertex_size
+
+    def invoke(self, context, _event):
+        self._initial = self._state(context.preferences.themes[0])
+        self.size = self._initial[2]
+        return context.window_manager.invoke_props_dialog(
+            self, width=400, title=self.bl_label, confirm_text='Apply to All 3D Views')
+
+    def draw(self, context):
+        self.layout.label(text='This theme preference affects all 3D views.', icon='INFO')
+        self.layout.label(text='It may be saved automatically. Scene Undo does not restore it.')
+        self.layout.prop(self, 'size')
+
+    def execute(self, context):
+        if not hasattr(self, '_initial') or not self.poll(context):
+            return {'CANCELLED'}
+        theme = context.preferences.themes[0]
+        if self._state(theme) != self._initial:
+            from .translations import iface
+            self.report({'WARNING'}, iface('Theme or vertex size changed. Reopen the dialog.'))
+            return {'CANCELLED'}
+        if self.size == self._initial[2]:
+            return {'CANCELLED'}
+        theme.view_3d.vertex_size = self.size
         return {'FINISHED'}
 
 
@@ -841,6 +882,7 @@ COMMAND_POLLS = {
 }
 
 classes = (AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
+           AXISMELD_OT_m3_vertex_size,
            AXISMELD_OT_m3_normal_length, AXISMELD_OT_m3_modeling_toolbar, AXISMELD_OT_m3_mesh_distortion,
            *_color_classes, AXISMELD_OT_m3_color_display, AXISMELD_OT_m3_separate_shells,
            *_component_classes, *vertex_normal.classes, *transfer_attributes.classes,

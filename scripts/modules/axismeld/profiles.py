@@ -10,7 +10,7 @@ from .context_conversion_hotbox import CONVERSION_HOTBOX
 from .tool_hotbox import CURRENT_TOOL_HOTBOX
 from .creation_hotbox import CREATE_HOTBOX
 from .context_modeling_hotbox import MODEL_HOTBOX
-from .commands import COMMANDS, baseline_bindings, binding_events
+from .commands import COMMANDS, VIEW_STEP_KEYS, baseline_bindings, binding_events
 
 MODIFIERS = ('ctrl', 'shift', 'alt', 'oskey')
 KEY_TYPES = frozenset((*'ABCDEFGHIJKLMNOPQRSTUVWXYZ', *(f'F{i}' for i in range(1, 25)),
@@ -48,7 +48,7 @@ def event_signature(event):
 
 # Existing profiles may already own newly introduced panel keys. Only the
 # implicit defaults yield. Two explicitly assigned shortcuts must still fail.
-_PANEL_DEFAULTS = frozenset({'display.viewport_mesh', 'display.wire_overlay', 'view.persportho'})
+_PANEL_DEFAULTS = frozenset({*VIEW_STEP_KEYS, 'display.viewport_mesh', 'display.wire_overlay', 'view.persportho'})
 
 
 def _apply(bindings, document, implicit, follow_frame):

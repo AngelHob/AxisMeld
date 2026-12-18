@@ -79,6 +79,11 @@ def _rename(context, text):
             changes.append((obj, obj.name, name))
     if not changes:
         return None, 'Names unchanged', '名称未改变'
+    return rename_batch(context, changes)
+
+
+def rename_batch(context, changes):
+    """Apply a nonempty, preflighted list of (local object, old name, new name)."""
     # Include hidden and other-scene objects. Avoid temporary names and cycles.
     targets = {name for _, _, name in changes}
     if any(obj.name in targets for obj in context.blend_data.objects):

@@ -21,7 +21,10 @@ def launch():
                                                          'lock', 'masks', 'display_keys', 'repeat', 'repeat_transform',
                                                          'open_pref', 'open_editors', 'open_outliner', 'quick',
                                                          'quick_pick', 'arrange', 'gate', 'create_lights',
-                                                         'frame_hierarchy', 'transform_options', 'vertex_dots'))
+                                                         'frame_hierarchy', 'transform_options', 'vertex_dots',
+                                                         'view_step', 'view_split',
+                                                         'prefix', 'vertex_size', 'vertex_apply',
+                                                         'fly', 'walk', 'nav_cancel'))
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -140,6 +143,13 @@ def window_controls(win, cases):
         x, y = region.x+region.width//2, region.y+region.height//2
         for kind, value in (('MOUSEMOVE', 'NOTHING'), (key, 'PRESS'), (key, 'RELEASE')):
             win.event_simulate(type=kind, value=value, x=x, y=y)
+            yield from wait(3)
+
+    def dialog_click(dx=0, dy=0):
+        _area, region = area_region()
+        x, y = region.x+region.width//2+dx, region.y+region.height//2+dy
+        for kind, state in (('MOUSEMOVE', 'NOTHING'), ('LEFTMOUSE', 'PRESS'), ('LEFTMOUSE', 'RELEASE')):
+            win.event_simulate(type=kind, value=state, x=x, y=y)
             yield from wait(3)
 
     if 'quick' in cases:
@@ -565,6 +575,215 @@ def window_controls(win, cases):
             assert not menu.available(ctx, 'command', cmd, menu.source_token(ctx))[0]
             bpy.ops.object.mode_set(mode='OBJECT')
         print('WINDOW_VERTEX_DOTS_OK', flush=True)
+    if 'view_step' in cases:
+        area, region = area_region()
+        rv = area.spaces.active.region_3d
+        ctx.preferences.view.smooth_view = 0
+        undo_view = bpy.ops.view3d.axismeld_view_back
+        redo_view = bpy.ops.view3d.axismeld_view_forward
+        root = win.view_layer.objects.active
+        child = root.copy()
+        ctx.collection.objects.link(child)
+        child.parent = root
+        child.select_set(False)
+        yield from wait()
+
+        def pose():
+            return (tuple(rv.view_location), tuple(rv.view_rotation), rv.view_distance,
+                    rv.view_perspective, rv.lock_rotation)
+
+        x, y = region.x+region.width//2, region.y+region.height//2
+        before = pose()
+        for kind, value, held, dx in (
+                ('MOUSEMOVE', 'NOTHING', False, 0), ('LEFT_ALT', 'PRESS', True, 0),
+                ('MIDDLEMOUSE', 'PRESS', True, 0), ('MOUSEMOVE', 'NOTHING', True, 19),
+                ('MOUSEMOVE', 'NOTHING', True, 55), ('MIDDLEMOUSE', 'RELEASE', True, 55),
+                ('LEFT_ALT', 'RELEASE', False, 55)):
+            win.event_simulate(type=kind, value=value, x=x+dx, y=y, alt=held)
+            yield from wait(3)
+        moved = pose()
+        assert moved[0] != before[0], (before, moved)
+        yield from tap('LEFT_BRACKET')
+        assert pose() == before, (pose(), before)
+        yield from tap('RIGHT_BRACKET')
+        assert pose() == moved and win.view_layer.objects.active == root and not child.select_get()
+        assert invoke('view.undo_view_change', hot=True) == {'FINISHED'}
+        yield from wait()
+        assert pose() == before
+        rv.view_distance *= 0.6
+        yield from wait()
+        branch = pose()
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert undo_view.poll() and not redo_view.poll()
+            assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+        yield from tap('LEFT_BRACKET')
+        assert pose() == before
+        assert invoke('view.redo_view_change') == {'FINISHED'}
+        assert pose() == branch
+        with ctx.temp_override(window=win, area=area, region=region):
+            bpy.ops.object.mode_set(mode='OBJECT')
+            assert bpy.ops.view3d.axismeld_view(action='TOP') == {'FINISHED'}
+        yield from wait()
+        assert rv.lock_rotation and rv.view_perspective == 'ORTHO'
+        yield from tap('LEFT_BRACKET')
+        assert pose() == branch and root.select_get() and not child.select_get()
+        print('VIEW_STEP_OK', flush=True)
+    if 'view_split' in cases:
+        area, region = area_region()
+        old = area.as_pointer()
+        rv = area.spaces.active.region_3d
+        rv.view_distance *= 1.25
+        yield from wait()
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert bpy.ops.screen.area_split(direction='VERTICAL', factor=0.5) == {'FINISHED'}
+        yield from wait(9)
+        original, clone = sorted((a for a in win.screen.areas if a.type == 'VIEW_3D'),
+                                 key=lambda a: a.as_pointer() != old)
+        assert original.as_pointer() == old
+        rv = clone.spaces.active.region_3d
+        other = original.spaces.active.region_3d
+        saved = rv.view_distance, other.view_distance
+        region = next(r for r in clone.regions if r.type == 'WINDOW')
+        with ctx.temp_override(window=win, area=clone, region=region):
+            assert not bpy.ops.view3d.axismeld_view_back.poll()
+            assert not bpy.ops.view3d.axismeld_view_forward.poll()
+        rv.view_distance *= 1.5
+        yield from wait()
+        with ctx.temp_override(window=win, area=clone, region=region):
+            assert bpy.ops.view3d.axismeld_view_back() == {'FINISHED'}
+            assert (rv.view_distance, other.view_distance) == saved
+        print('VIEW_SPLIT_OK', flush=True)
+    if 'vertex_size' in cases:
+        area, region = area_region()
+        theme = ctx.preferences.themes[0].view_3d
+        cmd = 'display.vertex_size'
+        initial = theme.vertex_size
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert bpy.ops.axismeld.m3_vertex_size('EXEC_DEFAULT', size=initial+1) == {'CANCELLED'}
+        x, y = region.x+region.width//2, region.y+region.height//2
+        win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
+        yield from wait(3)
+        assert 'RUNNING_MODAL' in invoke(cmd, hot=True)
+        yield from wait(4)
+        bpy.ops.screen.screenshot(filepath=str(ROOT/'vertex-size.png'))
+        yield from tap('ESC')
+        assert theme.vertex_size == initial
+        print('VERTEX_SIZE_CANCEL_OK', x, y, initial, flush=True)
+    if 'vertex_apply' in cases:
+        area, region = area_region()
+        theme = ctx.preferences.themes[0].view_3d
+        initial = theme.vertex_size
+        x, y = region.x+region.width//2, region.y+region.height//2
+        win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
+        yield from wait(3)
+        assert 'RUNNING_MODAL' in invoke('display.vertex_size')
+        yield from wait(4)
+        yield from dialog_click(235, 30)
+        assert theme.vertex_size == initial
+        bpy.ops.screen.screenshot(filepath=str(ROOT/'vertex-draft.png'))
+        yield from dialog_click(-52)
+        assert theme.vertex_size == initial+1, (theme.vertex_size, initial)
+        print('VERTEX_SIZE_APPLY_OK', flush=True)
+    if 'prefix' in cases:
+        from axismeld.modeling_common_ops import _prefix_targets
+        from axismeld import quick_names
+        area, region = area_region()
+        root = win.view_layer.objects.active
+        for label in ('Arm', 'Tip'):
+            node = root.copy()
+            ctx.collection.objects.link(node)
+            node.name = label
+            node.parent = root if label == 'Arm' else ctx.scene.objects['Arm']
+            node.select_set(label == 'Arm')
+        node.hide_viewport = True
+        yield from wait()
+        labels = {'Cube', 'Arm', 'Tip'}
+        initial = set(ctx.scene.objects.keys())
+        target = (initial-labels) | {'prefix_'+n for n in labels}
+        with ctx.temp_override(window=win, area=area, region=region):
+            objects, snapshot = _prefix_targets(ctx)
+            assert {o.name for o in objects} == labels and len(objects) == 3
+            assert not quick_names.rename_batch(ctx, [(root, root.name, 'Camera')])[0]
+            assert bpy.ops.axismeld.m3_prefix_hierarchy_names('EXEC_DEFAULT') == {'CANCELLED'}
+            bpy.ops.ed.undo_push(message='Prefix baseline')
+        cmd = 'modify.prefix_hierarchy_names'
+        assert 'RUNNING_MODAL' in invoke(cmd, hot=True)
+        yield from wait(5)
+        yield from dialog_click(-52)
+        assert set(ctx.scene.objects.keys()) == target, tuple(ctx.scene.objects.keys())
+        assert ctx.scene.objects['prefix_Tip'].data.name == 'Cube'
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert bpy.ops.ed.undo() == {'FINISHED'}
+            assert set(ctx.scene.objects.keys()) == initial
+            assert bpy.ops.ed.redo() == {'FINISHED'}
+            assert set(ctx.scene.objects.keys()) == target
+        yield from wait()
+        assert 'RUNNING_MODAL' in invoke(cmd)
+        yield from wait(3)
+        ctx.scene.objects['prefix_Arm'].select_set(False)
+        yield from dialog_click(-52)
+        assert set(ctx.scene.objects.keys()) == target
+        with ctx.temp_override(window=win, area=area, region=region):
+            extra = bpy.data.scenes.new('Linked scene')
+            extra.collection.objects.link(ctx.scene.objects['prefix_Tip'])
+            assert not _prefix_targets(ctx)[0]
+            bpy.data.scenes.remove(extra)
+        print('PREFIX_HIERARCHY_OK', flush=True)
+    if {'fly', 'walk', 'nav_cancel'}.intersection(cases):
+        area, region = area_region()
+        rv = area.spaces.active.region_3d
+        ctx.preferences.view.smooth_view = 0
+        center = region.x+region.width//2, region.y+region.height//2
+        bounds = (region.x, region.y, region.width, region.height)
+        native_fixture_surface((0, 0, win.width, win.height))
+        blf.size(0, ctx.preferences.ui_styles[0].widget.points)
+        with ctx.temp_override(window=win, area=area, region=region):
+            menus = json.loads(runtime.snapshot(ctx))['menus']
+            assert runtime.dispatch(ctx, 'view.fly') == {'CANCELLED'}
+            assert runtime.dispatch(ctx, 'view.walk') == {'CANCELLED'}
+        group = next(n for g in menus for n in g['children'] if n['id'] == 'pane.view')
+        title = primary_titles(menus, center, 1, lambda s: blf.dimensions(0, s)[0]+20)['View']
+        parent_id = 'maya.pane.view.camera_tools'
+        items = next(n['children'] for n in group['children'] if n['id'] == parent_id)
+        parent = page(title, group['children'], bounds, parent_id)
+
+        def modal_tools():
+            return [op.bl_idname for op in win.modal_operators]
+
+        def nav_event(kind, state, pos):
+            win.event_simulate(type=kind, value=state, x=pos[0], y=pos[1])
+            yield from wait(4)
+
+        for case in ('nav_cancel', 'fly', 'walk'):
+            if case not in cases:
+                continue
+            tool = 'walk' if case == 'walk' else 'fly'
+            key = 'view.'+tool
+            assert next(n['enabled'] for n in items if n['command'] == key), items
+            item = point(page(parent, items, bounds, parent_id+'.'+tool+'_tool'))
+            start = tuple(rv.view_rotation), tuple(rv.view_location), rv.view_distance
+            for kind, value, pos in (
+                    ('MOUSEMOVE', 'NOTHING', center), ('SPACE', 'PRESS', center),
+                    ('MOUSEMOVE', 'NOTHING', point(title)), ('LEFTMOUSE', 'PRESS', point(title)),
+                    ('MOUSEMOVE', 'NOTHING', point(parent)), ('MOUSEMOVE', 'NOTHING', item)):
+                yield from nav_event(kind, value, pos)
+            if case != 'nav_cancel':
+                bpy.ops.screen.screenshot(filepath=str(ROOT/(case+'.png')))
+            yield from nav_event('LEFTMOUSE', 'RELEASE', item)
+            assert not modal_tools(), modal_tools()
+            if case == 'nav_cancel':
+                yield from nav_event('ESC', 'PRESS', item)
+                yield from nav_event('ESC', 'RELEASE', item)
+            yield from nav_event('SPACE', 'RELEASE', item)
+            if case != 'nav_cancel':
+                assert modal_tools() == ['VIEW3D_OT_'+tool], (modal_tools(), title, parent, item)
+                yield from nav_event('ESC', 'PRESS', center)
+                yield from nav_event('ESC', 'RELEASE', center)
+            assert not modal_tools(), modal_tools()
+            after = tuple(rv.view_rotation), tuple(rv.view_location), rv.view_distance
+            assert all(abs(a-b) < 1e-5 for a, b in zip((*start[0], *start[1], start[2]),
+                                                       (*after[0], *after[1], after[2]))), (start, after)
+            print(case.upper()+'_OK', flush=True)
     if 'bars' in cases:
         frame = ctx.scene.frame_current, ctx.scene.frame_preview_start, ctx.scene.frame_preview_end
         bits = {'display.status_line': 1, 'display.shelf': 2, 'display.command_line': 8,

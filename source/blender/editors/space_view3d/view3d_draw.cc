@@ -97,6 +97,7 @@
 #include "ANIM_keyframing.hh"
 #include "ANIM_keyingsets.hh"
 
+#include "view3d_axismeld.hh"
 #include "view3d_intern.hh" /* own include */
 
 namespace blender {
@@ -1868,6 +1869,7 @@ void view3d_main_region_draw(const bContext *C, ARegion *region)
 
   view3d_update_viewer_path(C);
   view3d_draw_view(C, region);
+  axismeld_view_history_draw(C, region);
 
   DRW_cache_free_old_subdiv();
   DRW_cache_free_old_batches(bmain);

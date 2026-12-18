@@ -120,6 +120,7 @@ _SELECTION_HINTS = {
     'display.restore_ui': 'Use Hide All or Show All in this unlocked workspace first',
     **{key: 'Select a single editable local root mesh in Object Mode, without modifiers, constraints, shape keys or locked transforms'
        for key in ('edit.duplicate_special', 'edit.duplicate_special.options')},
+    'modify.prefix_hierarchy_names': 'Select local editable objects in Object Mode',
     'modify.search_replace_names': 'Select editable objects to rename',
     'selection.similar': 'Select mesh components in Edit Mode outside face isolation',
     'mesh.cleanup_selection': 'Use one complete edit mesh in Vertex, Edge or Face mode',
@@ -205,7 +206,8 @@ def run(context, command, *, invoke=True):
     valid, reason = available(context, command)
     if not valid:
         raise ValueError(reason)
-    if command in {'surface.choose_open_close', 'selection.similar', 'modify.search_replace_names'} and not invoke:
+    if not invoke and command in {'surface.choose_open_close', 'selection.similar',
+                                  'modify.search_replace_names', 'modify.prefix_hierarchy_names'}:
         # These commands require a choice from a native popup.
         return {'CANCELLED'}
     call = resolve(context, command)

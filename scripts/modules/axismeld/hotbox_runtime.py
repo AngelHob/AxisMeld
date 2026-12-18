@@ -67,6 +67,7 @@ SUPPORTED_COMMANDS = frozenset({
     *viewport_actions.COMMANDS,
     *viewport_actions.LISTS,
     *viewport_actions.PANEL_ROWS,
+    *viewport_actions.NAVIGATION_ROWS,
     *hotbox_sets.COMMANDS,
     *menubar_actions.HOTBOX_WINDOWS,
     *menubar_actions.HOTBOX_CREATES,
@@ -106,7 +107,9 @@ recent = RecentCommands()
 
 def dispatch(context, command, *, file_release_token=0):
     """Recheck live availability and record only synchronous successful menu commands."""
-    if not isinstance(command, str) or command not in SUPPORTED_COMMANDS:
+    # Fly/Walk are native release-only rows, never generic dispatch or replay targets.
+    if (not isinstance(command, str) or command not in SUPPORTED_COMMANDS or
+            command in viewport_actions.NAVIGATION_ROWS):
         return {'CANCELLED'}
     from . import adapter
     config = context.window_manager.keyconfigs.active
@@ -377,7 +380,7 @@ def validate_snapshot(value):
     active = set()
     count = 0
 
-    def visit(node, depth, parent_presentation='', parent_command=''):
+    def visit(node, depth, parent_presentation='', parent_command='', parent_id=''):
         nonlocal count
         if depth > MAX_DEPTH:
             raise ValueError(f'menu depth exceeds {MAX_DEPTH}')
@@ -448,10 +451,16 @@ def validate_snapshot(value):
             creates = menubar_actions.HOTBOX_CREATES
             views = viewport_actions.PANEL_ROWS
             cameras = viewport_actions.CAMERA_ROWS
+            navigation = viewport_actions.NAVIGATION_ROWS
             if node['command'] in TRANSFORM_OPTIONS or identifier in OPTION_ROWS:
                 if (OPTION_ROWS.get(identifier) != node['command'] or children or
                         TRANSFORM_OPTIONS[node['command']][0] != parent_command):
                     raise ValueError('Invalid transformation option cell')
+            elif node['command'] in navigation or identifier in navigation.values():
+                if (parent_id != 'maya.pane.view.camera_tools' or navigation.get(node['command']) != identifier or
+                        (node['command'] == 'view.fly' and children) or
+                        (node['command'] == 'view.walk' and (not children or children[0]['kind'] != 'disabled'))):
+                    raise ValueError('Invalid navigation row')
             elif node['command'] in cameras or identifier in cameras.values():
                 if cameras.get(node['command']) != identifier or children:
                     raise ValueError('Invalid camera display row')
@@ -499,7 +508,7 @@ def validate_snapshot(value):
             if any(directions.count(direction) > 1 for direction in directions):
                 raise ValueError('duplicate direction in ring')
             for child in children:
-                visit(child, depth + 1, node.get('presentation', ''), node['command'])
+                visit(child, depth + 1, node.get('presentation', ''), node['command'], identifier)
         finally:
             active.remove(identity)
 
@@ -637,7 +646,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
             enabled, reason = hotbox_sets.available(context, node['command'])
         elif node['command'] in window_preferences.COMMANDS:
             enabled, reason = window_preferences.available(context, node['command'])
-        elif node['command'] in viewport_actions.LISTS or node['command'] in viewport_actions.PANEL_ROWS:
+        elif (node['command'] in viewport_actions.LISTS or node['command'] in viewport_actions.PANEL_ROWS or
+              node['command'] in viewport_actions.NAVIGATION_ROWS):
             enabled, reason = viewport_actions.available(context, node['command'])
         elif node['command'] == TOOL_SETTINGS:
             enabled, reason = adapter.available(context, TOOL_SETTINGS, source_id=identifier)

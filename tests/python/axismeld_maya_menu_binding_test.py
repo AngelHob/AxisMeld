@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Independent binding decisions from the 18-ambiguity review, plus whole-tree contracts."""
+"""Independent binding decisions from the Maya menu review, plus whole-tree contracts."""
 from collections import defaultdict
 from pathlib import Path
 import sys
@@ -16,6 +16,7 @@ from axismeld.modeling_registry import SPECS
 EXPECTED_PREFERRED = {
     'SelectSimilar': 'selection.similar',
     'SearchAndReplaceNames': 'modify.search_replace_names',
+    'PrefixHierarchyNames': 'modify.prefix_hierarchy_names',
     'FlipTriangleEdge': 'mesh.flip_triangle_edge',
     'DetachComponent': 'mesh.detach_components',
     'DeletePolyElements': 'mesh.delete_edge_vertex',
@@ -37,7 +38,7 @@ EXPECTED_DISABLED = {
     'ReorderRotationDialog', 'PolyRemesh',
 }
 EXPECTED_UNAVAILABLE_SINGLETONS = {
-    'PolygonSelectionConstraints', 'PrefixHierarchyNames',
+    'PolygonSelectionConstraints',
     'EditMembershipTool', 'DuplicateCurve',
 }
 EXPECTED_CORE_SELECTION = {
@@ -71,7 +72,7 @@ def walk(nodes):
 class BindingDecisionTest(unittest.TestCase):
     def test_review_explicitly_covers_all_current_ambiguities(self):
         ambiguous = {rtc for rtc, commands in candidates().items() if len(commands) > 1}
-        self.assertEqual(len(EXPECTED_PREFERRED), 18)
+        self.assertEqual(len(EXPECTED_PREFERRED), 19)
         self.assertEqual(len(EXPECTED_DISABLED), 2)
         self.assertEqual(ambiguous, set(EXPECTED_PREFERRED) | EXPECTED_DISABLED)
 
@@ -162,7 +163,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         cls.reference = REFERENCE_MENUS
 
     def test_all_specs_remain_reachable_from_maya_or_blender_extensions(self):
-        self.assertEqual(len(SPECS), 629, 'Re-audit a deliberate capability inventory change')
+        self.assertEqual(len(SPECS), 631, 'Re-audit a deliberate capability inventory change')
         self.assertIn('internal.blender', self.by_id, 'Maya hierarchy has not been wired yet')
         extension = self.by_id['internal.blender']
         self.assertEqual(extension['kind'], 'menu')

@@ -2,7 +2,7 @@
 
 日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。
 
-新增 629 个语义命令。Maya 去重动作分类：adapted 301；deferred 262；planned 197；dynamic_dependency 3。
+新增 631 个语义命令。Maya 去重动作分类：adapted 301；deferred 262；planned 197；dynamic_dependency 3。
 
 M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。
 
@@ -214,6 +214,7 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | transform.delta_scale / Modify > Transform Deltas | Scale to Deltas / blender | OBJECT / object.transforms_to_deltas EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
 | transform.delta_all / Modify > Transform Deltas | All Transforms to Deltas / blender | OBJECT / object.transforms_to_deltas EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
 | object.rename / Modify > Names | Rename Active Item... / blender | OBJECT / wm.call_panel INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Opens the native active-item naming panel (space_topbar.py:559). |
+| modify.prefix_hierarchy_names / Modify > Names | Prefix Hierarchy Names... / adapted | OBJECT / axismeld.m3_prefix_hierarchy_names INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Prefix selected objects and all descendants once, including hidden children. |
 | modify.search_replace_names / Modify > Names | Search and Replace Names... / adapted | OBJECT / wm.batch_rename INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Start Find/Replace on selected editable objects. Check the scope before confirming. |
 | object.batch_rename / Modify > Names | Batch Rename... / adapted | OBJECT / wm.batch_rename INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Blender Batch Rename patterns and current selected-object targets; hierarchy is not implicitly selected. |
 | object.make_single_user / Modify > Convert | Make Object and Data Single User / adapted | OBJECT / object.make_single_user EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
@@ -515,6 +516,7 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | display.edge_angle / Mesh Display > Viewport Analysis | Show Edge Angle / blender | OBJECT,EDIT_MESH / axismeld.m3_mesh_overlay EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Toggle one current 3D View overlay; mesh measurements/normals are visible in Edit Mesh. |
 | display.face_area / Mesh Display > Viewport Analysis | Show Face Area / blender | OBJECT,EDIT_MESH / axismeld.m3_mesh_overlay EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Toggle one current 3D View overlay; mesh measurements/normals are visible in Edit Mesh. |
 | display.face_angle / Mesh Display > Viewport Analysis | Show Face Corner Angles / blender | OBJECT,EDIT_MESH / axismeld.m3_mesh_overlay EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Toggle one current 3D View overlay; mesh measurements/normals are visible in Edit Mesh. |
+| display.vertex_size / Mesh Display > Viewport Analysis | Vertex Size... / adapted | OBJECT,EDIT_MESH / axismeld.m3_vertex_size INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Change the global theme vertex size for all 3D views after confirmation. |
 | display.normal_length / Mesh Display > Viewport Analysis | Normal Display Length... / adapted | OBJECT,EDIT_MESH / axismeld.m3_normal_length INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Change current 3D View normal overlay length only. |
 | display.vertex_dots / Mesh Display > Viewport Analysis | Show Vertex Dots / adapted | EDIT_MESH / axismeld.m3_mesh_overlay EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Show vertices on edit meshes in this viewport in edge or face mode. Vertex mode always shows them. |
 | display.crease_marks / Mesh Display > Viewport Analysis | Show Edge and Vertex Creases / adapted | EDIT_MESH / axismeld.m3_mesh_overlay EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Blender Edit Mesh crease overlay controls edge and vertex creases together; Maya has separate switches. |

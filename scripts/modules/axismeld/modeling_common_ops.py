@@ -1396,6 +1396,102 @@ class AXISMELD_OT_m3_frame_all(Operator):
         return {'FINISHED'}
 
 
+def _prefix_writable(obj):
+    return (obj.is_editable and not obj.library and not obj.override_library and
+            not obj.is_property_readonly('name'))
+
+
+def _prefix_targets(context):
+    # Object.children scans all objects. Build the reverse index only at invoke and confirm.
+    roots = _selected(context)
+    if not roots or not _object_mode(context):
+        return (), None
+    children = {}
+    for obj in context.blend_data.objects:
+        if obj.parent:
+            children.setdefault(obj.parent, []).append(obj)
+    targets = {}
+    pending = list(roots)
+    while pending:
+        obj = pending.pop()
+        if obj in targets:
+            continue
+        if not _prefix_writable(obj):
+            return (), None
+        targets[obj] = (obj.session_uid, obj.name, obj.parent.session_uid if obj.parent else 0)
+        pending.extend(children.get(obj, ()))
+    if (not targets.keys() <= set(context.scene.objects) or
+            any(obj in targets for scene in context.blend_data.scenes if scene != context.scene
+                for obj in scene.objects)):
+        return (), None
+    return tuple(targets), (frozenset(obj.session_uid for obj in roots), frozenset(targets.values()))
+
+
+class AXISMELD_OT_m3_prefix_hierarchy_names(Operator):
+    bl_idname = 'axismeld.m3_prefix_hierarchy_names'
+    bl_label = 'Prefix Hierarchy Names...'
+    bl_options = {'UNDO', 'INTERNAL'}
+
+    prefix: StringProperty(name='Prefix', default='prefix_', options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        if bpy.app.background or not _object_mode(context):
+            return False
+        roots = _selected(context)
+        return bool(roots) and all(_prefix_writable(obj) for obj in roots)
+
+    def invoke(self, context, _event):
+        from . import menubar_runtime
+        from bl_ui.space_axismeld_layout import _t
+        self._source = menubar_runtime.source_token(context)
+        objects, self._snapshot = _prefix_targets(context)
+        if not objects or not self._source:
+            self.report({'WARNING'}, _t(context, 'All objects must be local, editable and unique to this scene',
+                                        '层级中的所有物体必须可编辑、来自本地且仅属于当前场景'))
+            return {'CANCELLED'}
+        self._count = len(objects)
+        return context.window_manager.invoke_props_dialog(
+            self, width=350, title=_t(context, 'Prefix Hierarchy Names', '为层级名称添加前缀'),
+            confirm_text=_t(context, 'Rename', '重命名'))
+
+    def draw(self, context):
+        from bl_ui.space_axismeld_layout import _t
+        row = self.layout.row()
+        row.activate_init = True
+        row.prop(self, 'prefix', text=_t(context, 'Prefix', '前缀'), translate=False)
+        self.layout.label(text=_t(context, f'{self._count} objects, including hidden descendants',
+                                  f'共 {self._count} 个物体，包含隐藏的后代'), translate=False)
+
+    def execute(self, context):
+        from . import menubar_runtime, quick_names
+        from bl_ui.space_axismeld_layout import _t
+        source = menubar_runtime._from_token(context, getattr(self, '_source', ''), True)
+        if not source:
+            return {'CANCELLED'}
+        prefix = self.prefix
+        if not prefix or prefix.strip() != prefix or not prefix.isprintable():
+            self.report({'WARNING'}, _t(context, 'Enter a prefix without surrounding spaces',
+                                        '请输入前缀，首尾不能有空格'))
+            return {'CANCELLED'}
+        with menubar_runtime._override(source):
+            objects, snapshot = _prefix_targets(bpy.context)
+            if not objects or snapshot != self._snapshot:
+                self.report({'WARNING'}, _t(context, 'Selection or hierarchy changed. Open the dialog again.',
+                                            '选择或层级已变化，请重新打开对话框'))
+                return {'CANCELLED'}
+            if any(len((prefix + obj.name).encode('utf8')) > 255 for obj in objects):
+                self.report({'WARNING'}, _t(context, 'An object name exceeds 255 UTF-8 bytes',
+                                            '物体名称超过 255 个 UTF-8 字节'))
+                return {'CANCELLED'}
+            changes = [(obj, obj.name, prefix + obj.name) for obj in objects]
+            outcome = quick_names.rename_batch(bpy.context, changes)
+        changed, english, chinese = outcome
+        level = 'INFO' if changed and outcome != quick_names._INCOMPLETE else 'WARNING'
+        self.report({level}, _t(context, english, chinese))
+        return {'FINISHED'} if changed else {'CANCELLED'}
+
+
 def _frame_hierarchy(context):
     from .viewport_actions import frame_available
     return frame_available(context, all_panes=True)
@@ -1454,4 +1550,4 @@ classes = (window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_group, AXISME
            AXISMELD_OT_viewport_filter, AXISMELD_OT_m3_setting, AXISMELD_OT_m3_create, AXISMELD_OT_m3_object_display, AXISMELD_OT_m3_frame_all,
            AXISMELD_OT_m3_selection_convert, AXISMELD_OT_m3_rotation_order, AXISMELD_OT_m3_custom_property,
            AXISMELD_OT_m3_bounds, AXISMELD_OT_m3_wire_color, AXISMELD_OT_m3_bake_history,
-           AXISMELD_OT_m3_relationship)
+           AXISMELD_OT_m3_prefix_hierarchy_names, AXISMELD_OT_m3_relationship)

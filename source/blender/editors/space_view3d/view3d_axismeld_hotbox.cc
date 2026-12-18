@@ -1031,12 +1031,109 @@ static bool commit_component_target(bContext *C, const HotboxData &data)
   return true;
 }
 
+/* A closing modal operator unconditionally releases the window cursor grab. Start Fly/Walk
+ * from a one-shot UI handler on the later trigger release, after the hotbox has retired.
+ * As with WM's wait-for-input handler, no modal operator exits over the new navigation. */
+struct NavigationRelease {
+  int trigger;
+  bool walk;
+  unsigned int scene_uid, screen_uid, workspace_uid;
+  ScrArea *area;
+  ARegion *region;
+  View3D *space;
+  double deadline;
+};
+
+static void navigation_remove(bContext * /*C*/, void *userdata)
+{
+  delete static_cast<NavigationRelease *>(userdata);
+}
+
+static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
+{
+  const auto &pending = *static_cast<NavigationRelease *>(userdata);
+  const bool trigger = event->type == pending.trigger;
+  const bool released = trigger && event->val == KM_RELEASE;
+  const bool expired = BLI_time_now_seconds() > pending.deadline;
+  if (!expired && event->type != WINDEACTIVATE && !released) {
+    if (trigger && event->val == KM_PRESS && (event->flag & WM_EVENT_IS_REPEAT)) {
+      return WM_UI_HANDLER_BREAK;
+    }
+    if (!ELEM(event->val, KM_PRESS, KM_DBL_CLICK)) {
+      return WM_UI_HANDLER_CONTINUE;
+    }
+  }
+
+  wmWindow *win = CTX_wm_window(C);
+  WM_event_remove_ui_handler(
+      &win->runtime->modalhandlers, navigation_release, navigation_remove, userdata, false);
+  std::unique_ptr<NavigationRelease> owner(static_cast<NavigationRelease *>(userdata));
+  if (!released) {
+    return event->type == EVT_ESCKEY ? WM_UI_HANDLER_BREAK : WM_UI_HANDLER_CONTINUE;
+  }
+
+  /* The handler has no saved context. Compare identities against the live pointer region,
+   * never dereference the previous area or region after the hotbox has closed. */
+  if (expired || !win->active || !modeling_menu_poll(C) || CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
+      CTX_wm_area(C) != pending.area || CTX_wm_region(C) != pending.region ||
+      CTX_wm_view3d(C) != pending.space || CTX_wm_screen(C)->id.session_uid != pending.screen_uid ||
+      CTX_wm_workspace(C)->id.session_uid != pending.workspace_uid ||
+      CTX_data_scene(C)->id.session_uid != pending.scene_uid)
+  {
+    return WM_UI_HANDLER_BREAK;
+  }
+  MenuSnapshot current;
+  std::string error;
+  if (!parse_menu_snapshot(axismeld_hotbox_refresh(C), current, error)) {
+    return WM_UI_HANDLER_BREAK;
+  }
+  const MenuNode *item = hotbox_find_node(current.menus,
+                                         pending.walk ? "maya.pane.view.camera_tools.walk_tool" :
+                                                        "maya.pane.view.camera_tools.fly_tool");
+  const RegionView3D *rv3d = CTX_wm_region_view3d(C);
+  if (item && item->enabled && item->command == (pending.walk ? "view.walk" : "view.fly") &&
+      rv3d && rv3d->persp == RV3D_PERSP && !rv3d->smooth_timer && !(rv3d->rflag & RV3D_NAVIGATING))
+  {
+    WM_operator_name_call(C,
+                          pending.walk ? "VIEW3D_OT_walk" : "VIEW3D_OT_fly",
+                          wm::OpCallContext::InvokeDefault,
+                          nullptr,
+                          event);
+  }
+  return WM_UI_HANDLER_BREAK;
+}
+
 static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf)
 {
   auto &data = *static_cast<HotboxData *>(op->customdata);
   // Strings must outlive cleanup and Python rebuilding its catalog/context.
   const std::string command = leaf.command, value = leaf.value;
   const bool setting = leaf.kind == MenuKind::Setting;
+  if (!setting && (command == "view.fly" || command == "view.walk")) {
+    if (!data.tool_root.empty() || data.active_mouse || !ISKEYBOARD(data.trigger) ||
+        data.mode != CTX_MODE_OBJECT || !source_context(C, data))
+    {
+      return close_guard(C, op, true);
+    }
+    wmWindow *window = data.window;
+    auto *pending = new NavigationRelease{data.trigger,
+                                          command == "view.walk",
+                                          data.scene_uid,
+                                          data.screen->id.session_uid,
+                                          CTX_wm_workspace(C)->id.session_uid,
+                                          data.area,
+                                          data.region,
+                                          data.space,
+                                          BLI_time_now_seconds() + 5.0};
+    cleanup(C, op);
+    WM_event_add_ui_handler(nullptr,
+                            &window->runtime->modalhandlers,
+                            navigation_release,
+                            navigation_remove,
+                            pending,
+                            WM_HANDLER_ACCEPT_DBL_CLICK);
+    return OPERATOR_FINISHED;
+  }
   if (command == "view.tool_settings") {
     const bToolRef *active = WM_toolsystem_ref_from_context(C);
     if (!active || tool_settings_owner(leaf.id) != active->idname || !source_context(C, data)) {

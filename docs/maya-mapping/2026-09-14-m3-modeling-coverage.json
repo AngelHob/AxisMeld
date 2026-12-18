@@ -9,17 +9,17 @@
     "planned": 197,
     "dynamic_dependency": 3
   },
-  "command_count": 629,
+  "command_count": 631,
   "category_commands": {
     "Select": 95,
-    "Modify": 92,
+    "Modify": 93,
     "Display": 90,
     "Edit": 27,
     "Create": 31,
     "Mesh": 47,
     "Edit Mesh": 60,
     "Mesh Tools": 37,
-    "Mesh Display": 56,
+    "Mesh Display": 57,
     "Curves": 38,
     "Surfaces": 18,
     "Deform": 38
@@ -8107,6 +8107,41 @@
       "difference": "Opens the native active-item naming panel (space_topbar.py:559).",
       "source": "scripts/startup/bl_ui/space_view3d.py:2900; native wm.call_panel; Blender extension",
       "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "modify.prefix_hierarchy_names",
+      "label": "Prefix Hierarchy Names...",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.m3_prefix_hierarchy_names",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Names"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Prefix selected objects and all descendants once, including hidden children.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_prefix_hierarchy_names; Maya PrefixHierarchyNames",
+      "maya": [
+        "PrefixHierarchyNames"
+      ],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -20244,6 +20279,42 @@
       "difference": "Toggle one current 3D View overlay; mesh measurements/normals are visible in Edit Mesh.",
       "source": "scripts/startup/bl_ui/space_view3d.py:5002-5190,7530-7555; Maya2026/scripts/startup/ModelingMeshDisplayMenu.mel",
       "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.vertex_size",
+      "label": "Vertex Size...",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_vertex_size",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport Analysis"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Change the global theme vertex size for all 3D views after confirmation.",
+      "source": "rna_userdef.cc: ThemeView3D.vertex_size; Maya 2026 initHUDScripts.mel: setVertexSize",
+      "maya": [
+        "ChangeVertexSize"
+      ],
       "key": null,
       "ctrl": false,
       "shift": false,

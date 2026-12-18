@@ -22,6 +22,7 @@ from .modeling_common import ISOLATE_ACTIONS, ISOLATE_REASON, ISOLATE_VIEW_REASO
 
 # Reviewed explicitly; dictionary order is never a choice among different actions.
 PREFERRED_BINDINGS = {
+    'PrefixHierarchyNames': 'modify.prefix_hierarchy_names',
     'SearchAndReplaceNames': 'modify.search_replace_names',
     'SelectSimilar': 'selection.similar',
     'FlipTriangleEdge': 'mesh.flip_triangle_edge',
@@ -46,7 +47,6 @@ UNAVAILABLE_BINDINGS = {
     'ReorderRotationDialog': 'Rotation-order dialog adaptation not implemented',
     'PolyRemesh': 'Maya surface remesh is not equivalent to voxel-volume reconstruction',
     'PolygonSelectionConstraints': 'Selection-constraint dialog not implemented; non-manifold selection is only one filter',
-    'PrefixHierarchyNames': 'Hierarchy prefix naming and target scope adaptation not implemented',
     'EditMembershipTool': 'Interactive deformer membership tool not implemented; assigning vertex weights is a different action',
     'DuplicateCurve': 'Extracting curves from surface boundaries and isoparms is not implemented',
 }
@@ -74,6 +74,9 @@ CORE_BINDINGS = {
        for name in ('sphere', 'cube', 'cylinder', 'cone', 'torus', 'plane', 'disc')},
 }
 PATH_BINDINGS = {
+    **{('pane.view', ('View', 'Camera Tools', label)):
+       (key, 'Release the hotbox key to navigate. Esc restores the view. Enter confirms.')
+       for label, key in (('Fly Tool', 'view.fly'), ('Walk Tool', 'view.walk'))},
     **{('pane.' + path[0].lower(), path): (key, reason)
        for key, (_, path, reason) in PANEL_ACTIONS.items()},
     **{('pane.view', ('View', 'Predefined Bookmarks', label)):

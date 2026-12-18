@@ -26,6 +26,11 @@ PANEL_ROWS = MappingProxyType({
     LOOK_THROUGH: 'maya.pane.panels.look_through_selected',
 })
 PERSP_ORTHO = 'view.persportho'
+VIEW_BACK = 'view.undo_view_change'
+VIEW_FORWARD = 'view.redo_view_change'
+VIEW_STEPS = MappingProxyType({VIEW_BACK: 'axismeld_view_back', VIEW_FORWARD: 'axismeld_view_forward'})
+NAVIGATION_ROWS = MappingProxyType({'view.fly': 'maya.pane.view.camera_tools.fly_tool',
+                                    'view.walk': 'maya.pane.view.camera_tools.walk_tool'})
 FRAME_CHILDREN = 'view.frame_children'
 CENTER_SELECTED = 'view.center_selected'
 GATE_MASK = 'view.gate_mask'
@@ -54,6 +59,10 @@ COMMANDS = MappingProxyType({
                     'Requires Object Mode and a selectable camera in the current camera view.'),
     PERSP_ORTHO: (PERSP_ORTHO, ('View', 'Camera Settings', 'Perspective/Orthographic'),
                   'Toggle a single unlocked free view. Checked means orthographic. Cameras stay unchanged.'),
+    VIEW_BACK: (VIEW_BACK, ('View', 'Undo View Change'),
+                'Go back one step in this free view without undoing scene edits.'),
+    VIEW_FORWARD: (VIEW_FORWARD, ('View', 'Redo View Change'),
+                   'Go forward one step in this free view without redoing scene edits.'),
     FRAME_CHILDREN: (FRAME_CHILDREN, ('View', 'Frame Selection with Children'),
                      'Include visible object descendants in this viewport. Edit Mode uses selected components.'),
     CENTER_SELECTED: (CENTER_SELECTED, ('View', 'Center View of Selection'),
@@ -211,6 +220,17 @@ def _call(context, command, *, execute):
             getattr(getattr(context, 'area', None), 'type', None) != 'VIEW_3D' or
             getattr(getattr(context, 'region', None), 'type', None) != 'WINDOW'):
         return {'CANCELLED'} if execute else False
+    if command in VIEW_STEPS:
+        if getattr(context, 'mode', None) not in {'OBJECT', 'EDIT_MESH'}:
+            return {'CANCELLED'} if execute else False
+        import bpy
+        try:
+            op = getattr(bpy.ops.view3d, VIEW_STEPS[command])
+            if op.poll():
+                return op('EXEC_DEFAULT', False) if execute else True
+        except (AttributeError, RuntimeError):
+            pass
+        return {'CANCELLED'} if execute else False
     if command in {FRAME_CHILDREN, CENTER_SELECTED}:
         import bpy
         allowed = (context.mode in {'OBJECT', 'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'} and
@@ -329,6 +349,17 @@ def _layout_available(context, command):
 
 
 def available(context, command):
+    if command in NAVIGATION_ROWS:
+        from . import view_bookmarks
+        window = getattr(context, 'window', None)
+        if (window and getattr(context, 'mode', None) == 'OBJECT' and
+                getattr(getattr(context, 'area', None), 'type', None) == 'VIEW_3D' and
+                getattr(getattr(context, 'region', None), 'type', None) == 'WINDOW' and
+                getattr(getattr(context, 'region_data', None), 'view_perspective', None) == 'PERSP' and
+                view_bookmarks.available(context.space_data) and
+                tuple(op.bl_idname for op in window.modal_operators) in ((), ('VIEW3D_OT_axismeld_hotbox',))):
+            return True, ''
+        return False, 'Use one unlocked perspective view in Object Mode with no other modal tool.'
     if command in PANEL_ROWS:
         if not getattr(context, 'window', None) or not getattr(context, 'area', None):
             return False, 'Requires a 3D viewport'
@@ -342,6 +373,11 @@ def available(context, command):
             False, 'Requires an unlocked panel outside modal editing')
     if command in LISTS:
         return (True, '') if _call(context, command, execute=False) else (False, 'Requires a 3D viewport')
+    if command in VIEW_STEPS:
+        if _call(context, command, execute=False):
+            return True, ''
+        return False, ('No previous view available in this viewport' if command == VIEW_BACK else
+                       'No next view available in this viewport')
     if command not in COMMANDS:
         return False, ''
     return (True, '') if _call(context, command, execute=False) else (False, COMMANDS[command][2])

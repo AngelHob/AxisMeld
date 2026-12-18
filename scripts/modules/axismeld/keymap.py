@@ -10,7 +10,7 @@ from .creation_hotbox import CREATE_HOTBOX
 from .context_modeling_hotbox import MODEL_HOTBOX
 from .object_modeling_hotbox import OBJECT_BOUND_COMMANDS
 from .commands import (COMMANDS, MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, PRESET_NAME,
-                       baseline_bindings, binding_events, RESERVED_KEYS, VIEW_MODE_KEYS)
+                       baseline_bindings, binding_events, RESERVED_KEYS, VIEW_MODE_KEYS, VIEW_STEP_KEYS)
 from .profiles import MODIFIERS
 from .modeling_registry import SPECS as MODELING_SPECS, keymap_targets
 
@@ -107,7 +107,8 @@ def validate_global_bindings(base, bindings):
     # dispatch e.g. object.delete in place of the requested menu set.
     defaults = baseline_bindings()
     remaps = [(command, event) for command, event in bindings.items()
-              if command in MENU_SET_COMMANDS and event and event != defaults[command]]
+              if (command in MENU_SET_COMMANDS or command in VIEW_STEP_KEYS)
+              and event and event != defaults[command]]
     if not remaps:
         return
     # Check surviving handlers only. Generation can retire a former default
@@ -117,7 +118,7 @@ def validate_global_bindings(base, bindings):
     for name, args, content in base:
         if args.get('modal') or args.get('region_type', 'WINDOW') != 'WINDOW':
             continue
-        if name == '3D View Generic':
+        if name in {'3D View Generic', '3D View'}:
             if args.get('space_type') != 'VIEW_3D':
                 continue
         elif ((name not in _VIEW_MODES and name != 'Object Non-modal') or
@@ -131,6 +132,13 @@ def validate_global_bindings(base, bindings):
                     event.get('key_modifier', 'NONE') != 'NONE' or event.get('hyper') == 1):
                 continue
             for command, owned in remaps:
+                if command in VIEW_STEP_KEYS:
+                    if name not in {'Object Mode', 'Mesh', 'Object Non-modal', '3D View Generic', '3D View'}:
+                        continue
+                    if operator == 'axismeld.command' and data and ('command', command) in data.get('properties', ()):
+                        continue
+                elif name == '3D View':
+                    continue
                 if overlaps(event, owned):
                     shortcut = '+'.join([m.upper() for m in MODIFIERS if owned.get(m)] + [owned['type']])
                     raise ValueError(f'input conflict: {command} ({shortcut}) with {name}/{operator}')
@@ -170,8 +178,22 @@ def _timeline_bindings(name, args, items):
                 items.append(('action.axismeld_time_navigation', gesture, {'properties': [('command', command)]}))
 
 
+def _history_replaces_parent_key(item, keys):
+    # Only retire the exact unmodified Industry Object Mode defaults.
+    operator, event, data = item
+    key = event.get('type')
+    if operator != 'object.select_hierarchy' or key not in keys:
+        return False
+    direction = 'PARENT' if key == 'LEFT_BRACKET' else 'CHILD'
+    return (event == {'type': key, 'value': 'PRESS', 'repeat': True} and
+            data == {'properties': [('direction', direction), ('extend', False)]})
+
+
 def generate_keymaps(base, bindings):
     result = deepcopy(base)
+    history_keys = {event['type'] for key, event in bindings.items()
+                    if key in VIEW_STEP_KEYS and event and event['type'] in VIEW_STEP_KEYS.values()
+                    and not any(event.get(mod) for mod in MODIFIERS)}
     # Context sessions must retain the native fallback for rejected contexts and rebinds.
     scoped = CONTEXT_HOTBOXES.union(MODELING_SPECS, OBJECT_BOUND_COMMANDS, MENU_SET_COMMANDS,
                                     SELECTION_COMMANDS, PANEL_DISPLAY_COMMANDS, VIEW_MODE_KEYS)
@@ -213,6 +235,9 @@ def generate_keymaps(base, bindings):
                            if event and identifier in MODELING_SPECS and
                            name in keymap_targets(identifier))
         if name == 'Object Mode':
+            if mode_map and history_keys:
+                content['items'] = [item for item in content['items']
+                                    if not _history_replaces_parent_key(item, history_keys)]
             local_owned.extend(event for identifier, event in binding_events(bindings)
                                if event and identifier in OBJECT_BOUND_COMMANDS)
         # Rebinding or disabling a menu set gives its old key back to the native view.
@@ -305,6 +330,8 @@ def _map_modes(keymap):
 
 
 def _command_modes(command, *, pose_space=False):
+    if command in VIEW_STEP_KEYS:
+        return frozenset({'Object Mode', 'Mesh'})
     if command in VIEW_MODE_KEYS:
         return _MODEL_MODES
     if command in MENU_SET_COMMANDS or command in PANEL_DISPLAY_COMMANDS:

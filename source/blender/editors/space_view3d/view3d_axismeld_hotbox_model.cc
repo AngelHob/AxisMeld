@@ -227,9 +227,13 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.toggle_quad",
                                                   "view.perspective",
                                                   "view.select_camera",
+                                                  "view.undo_view_change",
+                                                  "view.redo_view_change",
                                                   "view.frame_children",
                                                   "view.center_selected",
                                                   "view.persportho",
+                                                  "view.fly",
+                                                  "view.walk",
                                                   gate_mask,
                                                   safe_areas,
                                                   "view.side",
@@ -246,7 +250,8 @@ struct Parser {
   std::vector<std::pair<std::string, std::string>> center_settings;
   bool node(const Value &value, MenuNode &out, const int depth,
             const std::string_view parent_presentation = {},
-            const std::string_view parent_command = {})
+            const std::string_view parent_command = {},
+            const std::string_view parent_id = {})
   {
     const auto *dict = value.as_dictionary_value();
     if (depth > 8 || ids.size() >= 4096 ||
@@ -351,7 +356,12 @@ struct Parser {
         {
           return false;
         }
-        if (!panel_matches(gate_mask, "maya.pane.view.camera_settings.gate_mask") ||
+        if (!panel_matches("view.fly", "maya.pane.view.camera_tools.fly_tool") ||
+            ((out.command == "view.walk") != (out.id == "maya.pane.view.camera_tools.walk_tool")) ||
+            (out.command == "view.walk" && children->elements().size() != 1) ||
+            ((out.command == "view.fly" || out.command == "view.walk") &&
+             parent_id != "maya.pane.view.camera_tools") ||
+            !panel_matches(gate_mask, "maya.pane.view.camera_settings.gate_mask") ||
             !panel_matches(safe_areas, "maya.pane.view.camera_settings.safe_action") ||
             !panel_matches("panel.single_pane", "maya.pane.panels.layouts.single_pane") ||
             !panel_matches("panel.four_panes", "maya.pane.panels.layouts.four_panes") ||
@@ -412,12 +422,12 @@ struct Parser {
     std::unordered_set<std::string> directions;
     for (const auto &child : children->elements()) {
       MenuNode next{};
-      if (!node(*child, next, depth + 1, out.presentation, out.command) ||
+      if (!node(*child, next, depth + 1, out.presentation, out.command, out.id) ||
           (!next.direction.empty() && !directions.insert(next.direction).second))
         return false;
       if (out.kind != MenuKind::Menu &&
           (next.id != out.id + ".options" ||
-           ((create_action || out.command == "view.look_through_selected") &&
+           ((create_action || out.command == "view.look_through_selected" || out.command == "view.walk") &&
             next.kind != MenuKind::Disabled) ||
            (next.kind != MenuKind::Command && next.kind != MenuKind::Disabled) ||
            !next.children.empty() || !next.direction.empty() || !next.presentation.empty()))
