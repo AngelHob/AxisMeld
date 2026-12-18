@@ -1,0 +1,252 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Transient UV marking menus. Use Blender's modal ownership and the editor's command routes."""
+from time import monotonic
+
+import blf
+import bpy
+from bpy.props import StringProperty
+from bpy.types import Operator, SpaceImageEditor
+
+from axismeld.workflows import uv
+from . import buttons, shortcuts, translate as t
+from .drawing import draw, square
+from .geometry import edit_source
+from .marking_layout import Ring
+from .navigation import visible_bounds
+
+_active = {}
+_HOVER_SECONDS = .22
+
+
+def _token(context):
+    return tuple(item.as_pointer() if item else 0 for item in (context.window, context.area, context.region))
+
+
+def _remove(token, wm):
+    handles = _active.pop(token, None)
+    if handles:
+        handle, timer = handles
+        SpaceImageEditor.draw_handler_remove(handle, 'WINDOW')
+        try:
+            wm.event_timer_remove(timer)
+        except ReferenceError:
+            pass
+
+
+def clear(*_args):
+    for token in tuple(_active):
+        _remove(token, bpy.context.window_manager)
+    if clear in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.remove(clear)
+
+
+def _label(context, key):
+    if key == 'AxisMeld':
+        return key
+    if key.startswith(':'):
+        return t(context, *uv.RING_NAMES[key[1:]]) + '  ›'
+    if key.startswith('/'):
+        entry = (uv.MENUS.get(key[1:]) or uv.SUBMENUS[key[1:]])
+        return t(context, *entry[:2]) + '  ›'
+    entry = uv.TOOLKIT_ACTIONS.get(key) or uv.EDITOR_ACTIONS[key]
+    return t(context, *entry[:2])
+
+
+def _rect(box, scale, inset=0):
+    x, y = box.x * scale, box.y * scale
+    w, h = box.width * scale / 2 - inset, box.height * scale / 2 - inset
+    return ((x-w, y-h), (x+w, y-h), (x+w, y+h), (x+w, y+h), (x-w, y+h), (x-w, y-h))
+
+
+class AXISMELD_OT_uv_marking(Operator):
+    bl_idname = 'axismeld.uv_marking'
+    bl_label = 'UV Marking Menu'
+    bl_translation_context = 'AxisMeldUV'
+    bl_options = {'INTERNAL', 'BLOCKING'}
+
+    root: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return bool(shortcuts.enabled(context))
+
+    def _open(self, context, name, position):
+        rows = uv.RING_LISTS.get(name, ())
+        if name in uv.MASKS:
+            rows += uv.CONTEXT_TAIL
+        blf.size(0, self.size)
+        labels = {}
+
+        def width(key):
+            label = labels[key] = _label(context, key)
+            return blf.dimensions(0, label)[0] / self.scale
+
+        ring = Ring(position, self.bounds, uv.RINGS[name], rows, width)
+        self.stack.append((name, ring, labels))
+        self.hot = None
+        self.hover = None
+
+    def _mouse(self, event):
+        return event.mouse_region_x / self.scale, event.mouse_region_y / self.scale
+
+    def invoke(self, context, event):
+        self.token = _token(context)
+        self.source = edit_source(context)
+        self.held = next((k for _, _, k, name in uv.MARKING_KEYS if name == self.root), None)
+        if not self.held or self.token in _active or shortcuts.reserved(context, event, self.held):
+            return {'PASS_THROUGH'}
+        self.trigger = 'LEFTMOUSE' if self.held != 'NONE' else event.type
+        self.scale = context.preferences.system.ui_scale
+        self.size = context.preferences.ui_styles[0].widget.points * self.scale
+        self.bounds = visible_bounds(context, self.scale)
+        self.stack = []
+        self.mask = buttons.active_mask(context.tool_settings)
+        self.mouse = self._mouse(event)
+        x, y = self.mouse
+        left, bottom, right, top = self.bounds
+        if not (left <= x <= right and bottom <= y <= top):
+            return {'PASS_THROUGH'}
+        if self.held != 'NONE':
+            name = {'Q': 'select_box', 'W': 'move', 'E': 'rotate', 'R': 'scale'}[self.held]
+            result = bpy.ops.wm.tool_set_by_id('EXEC_REGION_WIN', name='builtin.' + name, space_type='IMAGE_EDITOR')
+            if 'FINISHED' not in result:
+                return {'PASS_THROUGH'}
+            context.window_manager.modal_handler_add(self)
+            return {'RUNNING_MODAL'}
+        return self._begin(context, event)
+
+    def _begin(self, context, event):
+        self.mouse = self._mouse(event)
+        self.stack.clear()
+        try:
+            self._open(context, self.mask if self.root == 'context' else self.root, self.mouse)
+        except ValueError:
+            # Do not compress direction targets when a region cannot fit the ring.
+            bpy.ops.wm.call_menu(name='IMAGE_MT_axismeld_uv_editor')
+            return {'FINISHED'}
+        wm = context.window_manager
+        timer = wm.event_timer_add(.05, window=context.window)
+        handle = SpaceImageEditor.draw_handler_add(self._draw, (), 'WINDOW', 'POST_PIXEL')
+        _active[self.token] = (handle, timer)
+        if clear not in bpy.app.handlers.load_pre:
+            bpy.app.handlers.load_pre.append(clear)
+        if self.held == 'NONE':
+            wm.modal_handler_add(self)
+        context.area.tag_redraw()
+        return {'RUNNING_MODAL'}
+
+    def _draw(self):
+        if self.token != _token(bpy.context) or self.token not in _active:
+            return
+        _, ring, labels = self.stack[-1]
+        scale = self.scale
+        blf.size(0, self.size)
+        ascent = blf.dimensions(0, 'Ag')[1]
+        boxes = [b for b in (*ring.buttons, *ring.rows) if b.key]
+        origin = tuple(p * scale for p in ring.origin)
+        draw('LINES', (origin, tuple(p * scale for p in self.mouse)), (.55, .88, .82, .85))
+        draw('TRIS', square(origin, 2 * scale), (.5, .94, .76, 1.))
+        draw('TRIS', [v for b in boxes for v in _rect(b, scale)], (.025, .025, .025, .95))
+        for b in boxes:
+            color = (.14, .44, .66, 1.) if b == self.hot else (.18, .19, .2, .98)
+            draw('TRIS', _rect(b, scale, 1), color)
+            label = labels[b.key]
+            width = blf.dimensions(0, label)[0]
+            blf.position(0, round(b.x * scale - width / 2), round(b.y * scale - ascent * .36), 0)
+            if b.key == self.mask:
+                blf.color(0, .56, 1., .79, 1.)
+            else:
+                blf.color(0, 1., 1., 1., 1.)
+            blf.draw(0, label)
+
+    def cancel(self, context):
+        _remove(self.token, context.window_manager)
+        if not _active and clear in bpy.app.handlers.load_pre:
+            bpy.app.handlers.load_pre.remove(clear)
+        if context.area:
+            context.area.tag_redraw()
+
+    def _update(self, context, event):
+        self.mouse = self._mouse(event)
+        _, ring, _ = self.stack[-1]
+        if len(self.stack) > 1:
+            parent = self.stack[-2][1]
+            if parent.center.contains(*self.mouse):
+                self.stack.pop()
+                self.hot = self.hover = None
+                return
+        current = ring.hit(*self.mouse)
+        if current != self.hot:
+            self.hot = current
+            self.hover = monotonic() if current and current.key.startswith(':') else None
+
+    def _dispatch(self, context, key):
+        if key.startswith(':'):
+            target = key[1:]
+            key = uv.RING_DEFAULTS.get(target)
+            if key is None:
+                def menu(self, ctx):
+                    for action in uv.RINGS[target].values():
+                        buttons.button(self.layout, ctx, action)
+                context.window_manager.popup_menu(menu, title=t(context, *uv.RING_NAMES[target]))
+                return {'FINISHED'}
+        try:
+            result = shortcuts.run(context, key)
+        except RuntimeError as error:
+            self.report({'WARNING'}, str(error))
+            return {'CANCELLED'}
+        # The invoked tool owns any new modal. Never return its RUNNING_MODAL here.
+        return {'CANCELLED'} if 'CANCELLED' in result else {'FINISHED'}
+
+    def modal(self, context, event):
+        if (self.token != _token(context) or not self.poll(context) or self.source != edit_source(context) or
+                event.type == 'WINDOW_DEACTIVATE' or (event.type == 'ESC' and event.value == 'PRESS') or
+                (event.type == self.held and event.value == 'RELEASE') or
+                self.bounds != visible_bounds(context, self.scale)):
+            self.cancel(context)
+            return {'CANCELLED'}
+        if self.token not in _active:
+            if self.held == 'NONE' or self.stack:
+                return {'CANCELLED'}
+            if event.type == self.held and event.value == 'PRESS':
+                return {'RUNNING_MODAL'}
+            if event.type == 'LEFTMOUSE' and event.value == 'PRESS':
+                x, y = self._mouse(event)
+                left, bottom, right, top = self.bounds
+                if (left <= x <= right and bottom <= y <= top and
+                        not (event.ctrl or event.alt or event.shift or event.oskey) and
+                        not shortcuts.reserved(context, event, self.held)):
+                    return self._begin(context, event)
+            if event.value == 'PRESS':
+                return {'CANCELLED', 'PASS_THROUGH'}
+            return {'PASS_THROUGH'}
+        if event.type == 'TIMER':
+            if self.hover and monotonic() - self.hover >= _HOVER_SECONDS:
+                try:
+                    self._open(context, self.hot.key[1:], (self.hot.x, self.hot.y))
+                except ValueError:
+                    # A submenu may need more room than the root. On release
+                    # the same entry can still open the native list.
+                    self.hover = None
+                context.area.tag_redraw()
+            return {'PASS_THROUGH'}
+        if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE', self.trigger, 'LEFTMOUSE'}:
+            self._update(context, event)
+            context.area.tag_redraw()
+        if event.type == self.trigger and event.value == 'RELEASE' or (
+                self.trigger == 'SPACE' and event.type == 'LEFTMOUSE' and event.value == 'RELEASE'):
+            self.cancel(context)
+            if self.hot:
+                result = self._dispatch(context, self.hot.key)
+                if self.held == 'NONE' or self.hot.key.startswith((':', '/')) or self.hot.key in buttons.INVOKE:
+                    return result
+            if self.held != 'NONE':
+                self.stack.clear()
+                return {'RUNNING_MODAL'}
+            return {'CANCELLED'}
+        if (event.type in {'LEFTMOUSE', 'RIGHTMOUSE', 'MIDDLEMOUSE', 'SPACE'} and event.value == 'PRESS'
+                and event.type != self.trigger and not (self.trigger == 'SPACE' and event.type == 'LEFTMOUSE')):
+            self.cancel(context)
+            return {'CANCELLED'}
+        return {'RUNNING_MODAL'}

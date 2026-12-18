@@ -948,6 +948,12 @@ def _draw_item(layout, context, node):
         _quick_entry(layout, context, node)
         return
     kind = node['kind']
+    if kind in {'disabled', 'native_group'} and enabled(context):
+        from axismeld.uv_editor import viewport
+        if viewport.handles(node):
+            caption = dict(text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
+            if viewport.draw_item(layout, context, node, caption):
+                return
     if kind == 'engine_selector':
         layout.prop_menu_enum(context.scene.render, 'engine', text=node['label'], icon=_icon(node))
         return

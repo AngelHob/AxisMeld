@@ -1,0 +1,234 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Show cuts from the active UV set in Maya mesh views without editing the mesh."""
+import bmesh
+import bpy
+from bpy.app.handlers import persistent
+from bpy.types import SpaceView3D
+
+from . import in_editor
+from .boundaries import split_edge
+from .geometry import mesh_busy, viewport_scope
+
+_handle = None
+_shader = None
+_cache = {}
+_hidden = set()
+_live_uv = set()
+_live_path = set()
+
+
+def redraw(fields, context):
+    _cache.clear()
+    for window in context.window_manager.windows:
+        for area in window.screen.areas:
+            if area.type == 'VIEW_3D':
+                area.tag_redraw()
+
+
+def _key(space):
+    return space.id_data.session_uid, space.as_pointer()
+
+
+def _restore(keep, scenes=()):
+    paths = _live_path.difference(scenes)
+    if paths:
+        for scene in getattr(bpy.data, 'scenes', ()):
+            if scene.session_uid in paths:
+                scene.tool_settings.use_edge_path_live_unwrap = True
+        _live_path.difference_update(paths)
+    retired = _hidden - keep
+    native_uv = _live_uv - keep
+    if not retired and not native_uv:
+        return
+    # Find spaces by their current owners, including inactive workspaces and
+    # editors whose area type changed. Never retain stale screen RNA wrappers.
+    # Blender restricts access to data during application shutdown.
+    for screen in getattr(bpy.data, 'screens', ()):
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == 'VIEW_3D' and _key(space) in retired:
+                    space.overlay.show_edge_seams = True
+                if space.type == 'IMAGE_EDITOR' and _key(space) in native_uv:
+                    space.uv_editor.use_live_unwrap = True
+    _hidden.difference_update(retired)
+    _live_uv.difference_update(native_uv)
+
+
+def _sync():
+    from .viewport import _active
+
+    ctx = bpy.context
+    live, scenes = set(), set()
+    for window in ctx.window_manager.windows:
+        if not window.view_layer.objects.active or window.view_layer.objects.active.mode != 'EDIT':
+            continue
+        for area in window.screen.areas:
+            if area.type != 'VIEW_3D' and area.ui_type != 'UV':
+                continue
+            with ctx.temp_override(window=window, area=area):
+                view = area.type == 'VIEW_3D'
+                if ctx.mode != 'EDIT_MESH' or not (_active(ctx) if view else in_editor(ctx)):
+                    continue
+                space = ctx.space_data
+                key = _key(space)
+                live.add(key)
+                # Both native live solvers read the global mesh seam flags,
+                # including during modal transforms. Keep them out of the UV
+                # workflow without changing the user's native preferences.
+                scenes.add(ctx.scene.session_uid)
+                if ctx.tool_settings.use_edge_path_live_unwrap:
+                    _live_path.add(ctx.scene.session_uid)
+                    ctx.tool_settings.use_edge_path_live_unwrap = False
+                if not view:
+                    if space.uv_editor.use_live_unwrap:
+                        _live_uv.add(key)
+                        space.uv_editor.use_live_unwrap = False
+                    continue
+                if space.overlay.show_edge_seams:
+                    _hidden.add(key)
+                    space.overlay.show_edge_seams = False
+    _restore(live, scenes)
+    if not live:
+        _cache.clear()
+    return .25 if _hidden or _live_uv or _live_path else None
+
+
+def _points(data, scope):
+    bm = bmesh.from_edit_mesh(data)
+    layer = bm.loops.layers.uv.active
+    if layer is None:
+        return []
+    faces = {f for i, f in enumerate(bm.faces) if i in scope} if scope is not None else None
+    return [tuple(v.co) for e in bm.edges if not e.hide and not e.is_boundary and not e.is_wire
+            and all(not f.hide and (faces is None or f in faces) for f in e.link_faces)
+            and split_edge(e, layer) for v in e.verts]
+
+
+def _batch(obj, scope):
+    from gpu_extras.batch import batch_for_shader
+
+    data = obj.data
+    key = data.session_uid, data.uv_layers.active_index, scope
+    if key not in _cache:
+        points = _points(data, scope)
+        _cache[key] = batch_for_shader(_shader, 'LINES', {'pos': points}) if points else None
+    return _cache[key]
+
+
+@persistent
+def _dirty(scene, depsgraph):
+    if _cache and (depsgraph.id_type_updated('MESH') or depsgraph.id_type_updated('OBJECT')):
+        _cache.clear()
+
+
+def _shade(obj, scope, ctx):
+    from .geometry import UVMap
+    from .visual import face_colors, triangles
+
+    key = 'shade', obj.data.session_uid, obj.data.uv_layers.active_index, scope
+    if key not in _cache:
+        m = UVMap(obj, ctx.tool_settings, from_mesh=True, scope=scope)
+        colors = face_colors(m, ctx.window_manager.axismeld_uv_fields)
+        _cache[key] = triangles(m, colors, world=True)
+    return _cache[key]
+
+
+def _draw():
+    global _shader
+    import gpu
+    from .viewport import _active
+
+    ctx = bpy.context
+    if ctx.mode != 'EDIT_MESH' or not _active(ctx):
+        return
+    space = ctx.space_data
+    # Blender forbids RNA edits from a draw callback.
+    if space.overlay.show_edge_seams or ctx.tool_settings.use_edge_path_live_unwrap:
+        resume()
+    from .display import shaded_3d
+    from .visual import draw_surface
+    fields = ctx.window_manager.axismeld_uv_fields
+    shade = shaded_3d(ctx)
+    if not space.overlay.show_overlays or not (fields.show_uv_seams or shade) or mesh_busy(ctx):
+        return
+    if _shader is None:
+        _shader = gpu.shader.from_builtin('POLYLINE_UNIFORM_COLOR')
+    scope = viewport_scope(ctx)
+    batches = [(obj, _batch(obj, scope) if fields.show_uv_seams else None,
+                _shade(obj, scope, ctx) if shade else None)
+               for obj in ctx.objects_in_mode if obj.type == 'MESH' and obj.data.uv_layers.active
+               and obj.visible_get(viewport=space)]
+    if not any(batch or surface for _, batch, surface in batches):
+        return
+    depth, write, blend = gpu.state.depth_test_get(), gpu.state.depth_mask_get(), gpu.state.blend_get()
+    try:
+        gpu.state.depth_mask_set(False)
+        gpu.state.depth_test_set('LESS_EQUAL')
+        gpu.state.blend_set('ALPHA')
+        with gpu.matrix.push_pop_projection():
+            projection = gpu.matrix.get_projection_matrix()
+            projection[2] -= 1.e-5 * projection[3]
+            gpu.matrix.load_projection_matrix(projection)
+            if shade and fields.active_on_top:
+                batches.sort(key=lambda item: item[0] == ctx.edit_object)
+            for obj, batch, surface in batches:
+                with gpu.matrix.push_pop():
+                    gpu.matrix.multiply_matrix(obj.matrix_world)
+                    if surface:
+                        if fields.active_on_top and obj == ctx.edit_object and len(batches) > 1:
+                            gpu.state.depth_test_set('NONE')
+                        draw_surface(surface)
+                        gpu.state.depth_test_set('LESS_EQUAL')
+                    if batch:
+                        _shader.bind()
+                        _shader.uniform_float('viewportSize', gpu.state.viewport_get()[2:])
+                        _shader.uniform_float('lineWidth', fields.border_width * ctx.preferences.system.ui_scale)
+                        _shader.uniform_float('color', (*fields.border_color, .92))
+                        batch.draw(_shader)
+    finally:
+        gpu.state.blend_set(blend)
+        gpu.state.depth_mask_set(write)
+        gpu.state.depth_test_set(depth)
+
+
+@persistent
+def release(*_):
+    # Keep the user's own overlay preference on disk and in native workspaces.
+    if bpy.app.timers.is_registered(_sync):
+        bpy.app.timers.unregister(_sync)
+    _restore(set())
+    _cache.clear()
+
+
+@persistent
+def resume(*_):
+    if not bpy.app.timers.is_registered(_sync):
+        bpy.app.timers.register(_sync)
+
+
+def _handlers():
+    h = bpy.app.handlers
+    return ((h.depsgraph_update_post, _dirty), (h.load_pre, release),
+            (h.save_pre, release), (h.save_post, resume), (h.save_post_fail, resume))
+
+
+def register():
+    global _handle
+    if bpy.app.background or _handle is not None:
+        return
+    _handle = SpaceView3D.draw_handler_add(_draw, (), 'WINDOW', 'POST_VIEW')
+    for handlers, fn in _handlers():
+        handlers.append(fn)
+
+
+def unregister():
+    global _handle, _shader
+    release()
+    if _handle is not None:
+        SpaceView3D.draw_handler_remove(_handle, 'WINDOW')
+        _handle = None
+    _shader = None
+    for handlers, fn in _handlers():
+        if fn in handlers:
+            handlers.remove(fn)
