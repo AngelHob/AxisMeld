@@ -48,6 +48,7 @@
 #include "ED_undo.hh"
 
 #include "WM_api.hh"
+#include "WM_tool_handoff.hh"
 #include "WM_toolsystem.hh"
 #include "WM_types.hh"
 
@@ -581,11 +582,16 @@ static UndoEncodeHints undo_encode_hints_from_context(bContext *C, const char *s
 
 void ED_undo_push_op(bContext *C, wmOperator *op)
 {
-  UndoEncodeHints hints = undo_encode_hints_from_context(C, op->type->name);
-
-  /* in future, get undo string info? */
-  undo_push_impl(C, op->type->name, hints,
-                 STREQ(op->type->idname, "OBJECT_OT_axismeld_duplicate_from_edit"));
+  /* A discarded preview can leave only its nested edit. Use that operation's
+   * label and existing duplicate-only isolation checks for the surviving step. */
+  const char *retained = WM_modal_tool_retained_undo_get(C, op);
+  const wmOperatorType *type = retained ? WM_operatortype_find(retained, true) : op->type;
+  if (!type) {
+    type = op->type;
+  }
+  const UndoEncodeHints hints = undo_encode_hints_from_context(C, type->name);
+  undo_push_impl(C, type->name, hints,
+                 STREQ(type->idname, "OBJECT_OT_axismeld_duplicate_from_edit"));
 }
 
 void ED_undo_grouped_push_op(bContext *C, wmOperator *op)
@@ -813,6 +819,18 @@ static bool ed_undo_is_init_and_screenactive_poll(bContext *C)
 {
   if (ed_undo_is_init_poll(C) == false) {
     return false;
+  }
+  /* The global stack is shared by every window. Replacing the edit mesh under
+   * another window's live Knife would invalidate its BVH and stroke pointers.
+   * Knife's own per-segment undo is a modal action, not a global history jump. */
+  if (const wmOperatorType *knife = WM_operatortype_find("MESH_OT_knife_tool", true)) {
+    wmWindowManager *wm = CTX_wm_manager(C);
+    for (wmWindow &win : wm->windows) {
+      if (WM_operator_find_modal_by_type(&win, knife)) {
+        CTX_wm_operator_poll_msg_set(C, "Finish or cancel the active cut first");
+        return false;
+      }
+    }
   }
   return ED_operator_screenactive(C);
 }

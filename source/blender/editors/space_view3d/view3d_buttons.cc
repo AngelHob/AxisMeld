@@ -734,6 +734,12 @@ void ed::mesh::isolate::session_set(View3D *view, std::shared_ptr<Session> sessi
   view->runtime.flag &= ~V3D_RUNTIME_DEPTHBUF_OVERRIDDEN;
 }
 
+int ed::mesh::isolate::retained_component_session(const View3D *view)
+{
+  const auto *props = static_cast<const TransformProperties *>(view->runtime.properties_storage);
+  return props && props->isolation.components ? props->isolation.session : 0;
+}
+
 int ED_axismeld_isolate_session_get(const View3D *view)
 {
   const auto *props = static_cast<const TransformProperties *>(view->runtime.properties_storage);

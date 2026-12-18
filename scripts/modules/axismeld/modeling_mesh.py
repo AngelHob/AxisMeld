@@ -150,11 +150,11 @@ for name, label, operator, requires, props, identity in (
     _edit('mesh.' + name, label, operator, section=('Components',), requires=requires,
           kwargs=props, maya=(identity,))
 _edit('mesh.duplicate_whole', 'Duplicate Whole Objects', 'object.axismeld_duplicate_from_edit',
-      section=('Components',), source='source/blender/editors/object/object_add.cc',
+      section=('Components',), finish_edit=True, source='source/blender/editors/object/object_add.cc',
       difference='Duplicate the entire object for each edited mesh with selected components. '
                  'Keep editing the original selection.')
 _edit('mesh.duplicate_components', 'Duplicate Components in Place', 'mesh.duplicate',
-      section=('Components',), requires='selection',
+      section=('Components',), requires='selection', finish_edit=True,
       difference='Duplicate the selected mesh components in place and select their copies.')
 for name, value in (('center', 'CENTER'), ('cursor', 'CURSOR'), ('first', 'FIRST'),
                      ('last', 'LAST'), ('collapse', 'COLLAPSE')):

@@ -17,6 +17,7 @@
 #include "BLI_path_utils.hh"
 #include "BLI_string.hh"
 #include "BLI_threads.hh"
+#include "BLI_utildefines.hh"
 #include "BLI_vector.hh"
 
 #include "BKE_context.hh"
@@ -27,6 +28,7 @@
 #include "BKE_object.hh"
 #include "BKE_screen.hh"
 
+#include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_query.hh"
 
 #include "DNA_layer_types.h"
@@ -39,6 +41,7 @@
 
 #include "ED_axismeld_isolate.hh"
 #include "ED_axismeld_layout.hh"
+#include "ED_screen.hh"
 
 #include "WM_api.hh"
 
@@ -172,9 +175,10 @@ static bool supported_geometry(const Object &evaluated)
          mesh->runtime->is_original_bmesh && mesh->runtime->wrapper_type == ME_WRAPPER_TYPE_BMESH;
 }
 
-std::shared_ptr<Session> prepare(const bContext *C,
-                                 const Depsgraph *depsgraph,
-                                 const Span<int> faces)
+static std::shared_ptr<Session> prepare_session(const bContext *C,
+                                                const Depsgraph *depsgraph,
+                                                const Span<int> faces,
+                                                const bool restore_duplicate)
 {
   View3D *view = CTX_wm_view3d(C);
   if (!depsgraph || !supported(C, view)) {
@@ -193,7 +197,7 @@ std::shared_ptr<Session> prepare(const bContext *C,
     if (base.object != object && (base.object->mode & OB_MODE_EDIT)) {
       return nullptr;
     }
-    if (view->localvd &&
+    if (!restore_duplicate && view->localvd &&
         bool(base.local_view_bits & view->local_view_uid) != (base.object == object))
     {
       return nullptr;
@@ -231,6 +235,13 @@ std::shared_ptr<Session> prepare(const bContext *C,
   state->loops = bm->totloop;
   state->stamp = topology_stamp(*bm, state->mask, state->counts);
   return state;
+}
+
+std::shared_ptr<Session> prepare(const bContext *C,
+                                 const Depsgraph *depsgraph,
+                                 const Span<int> faces)
+{
+  return prepare_session(C, depsgraph, faces, false);
 }
 
 void begin(const bContext *C, const Depsgraph *depsgraph)
@@ -450,7 +461,9 @@ template<typename Fn> static void foreach_local_view(const bContext *C, Fn fn)
         continue;
       }
       View3D *view = area.spacedata.first_as<View3D>();
-      if (!view || !view->localvd || !view->local_view_uid || !session_get(view)) {
+      /* A MemFile from before Ctrl+1 can clear an empty local view. Keep the
+       * runtime component session visible to the matching restore below only. */
+      if (!view || !retained_component_session(view)) {
         continue;
       }
       ARegion *region = BKE_area_find_region_type(&area, RGN_TYPE_WINDOW);
@@ -481,7 +494,8 @@ std::shared_ptr<DuplicateScope> capture_duplicate_scope(const bContext *C)
   }
   auto scope = std::make_shared<DuplicateScope>();
   foreach_local_view(C, [&](bContext *panel, ScrArea *area, View3D *view) {
-    if (CTX_data_edit_object(panel) != object || CTX_data_view_layer(panel) != CTX_data_view_layer(C))
+    if (!view->localvd || !view->local_view_uid || CTX_data_edit_object(panel) != object ||
+        CTX_data_view_layer(panel) != CTX_data_view_layer(C))
     {
       return;
     }
@@ -503,6 +517,21 @@ std::shared_ptr<DuplicateScope> capture_duplicate_scope(const bContext *C)
     }
     scope->panels.append(std::move(saved));
   });
+  /* Object.local_view_set can change membership without resetting the panel's
+   * component session. Never bring back a mask the user or an add-on removed. */
+  ViewLayer *layer = CTX_data_view_layer(C);
+  if (scope->panels.is_empty() ||
+      !BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer))
+  {
+    return nullptr;
+  }
+  ushort owned = 0, others = 0;
+  for (const Base &base : *BKE_view_layer_object_bases_get(layer)) {
+    (base.object == object ? owned : others) |= base.local_view_bits;
+  }
+  scope->panels.remove_if([&](const DuplicateScope::Panel &panel) {
+    return !(owned & panel.local_bit) || (others & panel.local_bit);
+  });
   if (scope->panels.is_empty() ||
       !duplicate_geometry<false>(BKE_editmesh_bmesh_get_for_write(object), scope->geometry))
   {
@@ -515,6 +544,36 @@ std::shared_ptr<DuplicateScope> capture_duplicate_scope(const bContext *C)
   scope->mesh_uid = id_cast<const ID *>(object->data)->session_uid;
   scope->layer = CTX_data_view_layer(C)->name;
   return scope;
+}
+
+static bool restore_duplicate_panel(bContext *C, View3D *view, const Span<int> faces)
+{
+  if (!view->localvd) {
+    /* Empty local views were discarded during the MemFile load. Ask the native
+     * allocator for a new bit instead of claiming the one it just freed. */
+    return restore_faces(C, view, faces);
+  }
+
+  /* A snapshot predating Ctrl+1 can also keep localvd but include other bases.
+   * The same session was exclusive before decoding. Validate the entire mask
+   * before reconciling only its own membership bit, leaving all others alone. */
+  auto state = prepare_session(C, CTX_data_ensure_evaluated_depsgraph(C), faces, true);
+  if (!state) {
+    return false;
+  }
+  const Object *object = CTX_data_edit_object(C);
+  bool changed = false;
+  for (Base &base : *BKE_view_layer_object_bases_get(CTX_data_view_layer(C))) {
+    const ushort before = base.local_view_bits;
+    SET_FLAG_FROM_TEST(base.local_view_bits, base.object == object, view->local_view_uid);
+    changed |= before != base.local_view_bits;
+  }
+  if (changed) {
+    DEG_id_tag_update(&CTX_data_scene(C)->id, ID_RECALC_BASE_FLAGS);
+  }
+  session_set(view, std::move(state));
+  ED_area_tag_redraw(CTX_wm_area(C));
+  return true;
 }
 
 void restore_duplicate_scope(bContext *C, const DuplicateScope &scope)
@@ -535,16 +594,17 @@ void restore_duplicate_scope(bContext *C, const DuplicateScope &scope)
       if (CTX_wm_window(panel)->winid != saved.window_id ||
           CTX_wm_screen(panel)->id.session_uid != saved.screen_uid ||
           uintptr_t(view) != saved.view_key || uintptr_t(area) != saved.area_key ||
-          view->local_view_uid != saved.local_bit ||
-          ED_axismeld_isolate_session_get(view) != saved.session ||
+          (view->localvd ? view->local_view_uid != saved.local_bit : view->local_view_uid != 0) ||
+          !saved.session || retained_component_session(view) != saved.session ||
           CTX_data_edit_object(panel) != object || CTX_data_view_layer(panel) != CTX_data_view_layer(C) ||
           !supported(panel, view))
       {
         continue;
       }
-      /* Re-enter through the normal evaluated-cage, local base and mask checks. */
+      /* An explicit exit clears the component session. Only the original panel
+       * can allocate a replacement local view, through the normal base checks. */
       ED_axismeld_isolate_session_reset(view);
-      if (restore_faces(panel, view, saved.faces)) {
+      if (restore_duplicate_panel(panel, view, saved.faces)) {
         session_get(view)->restored_by_duplicate = true;
       }
       break;

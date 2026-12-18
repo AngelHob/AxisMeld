@@ -210,7 +210,7 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Image Empties': '图像空物体',
  'Invert': '反选',
  'Knife': '切割',
- 'Knife (Multi-Cut Adaptation)': '切割（多切割适配）',
+ 'Knife (Multi-Cut Adaptation)': '多切割',
  'Knife Project': '投影切割',
  'Lasso Select': '套索选择',
  'Last Control Points': '末端控制点',

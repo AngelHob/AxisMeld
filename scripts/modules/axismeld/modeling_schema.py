@@ -11,6 +11,12 @@ class NativeCall:
     kwargs: tuple = ()
     invoke: bool = False
     undo: bool = True
+    # Opt-in applies to this mode's call, never to other variants of the command.
+    finish_edit: bool = False
+
+    def __post_init__(self):
+        if self.finish_edit and (self.invoke or not self.undo):
+            raise ValueError('Only immediate undoable edits can request a handoff')
 
 
 @dataclass(frozen=True)
@@ -33,11 +39,12 @@ class CommandSpec:
 
 
 def op(identifier, label, category, operator, *, modes=('OBJECT',), kwargs=None,
-       invoke=False, undo=True, section=(), requires='', replayable=None,
+       invoke=False, undo=True, finish_edit=False, section=(), requires='', replayable=None,
        classification='adapted', difference='', source='', maya=(), key=None,
        ctrl=False, shift=False, alt=False):
     """Declare one fixed native entry; modal/UI entries default to no Recent replay."""
     return CommandSpec(identifier, label, category,
-                       (NativeCall(operator, tuple(modes), tuple((kwargs or {}).items()), invoke, undo),),
+                       (NativeCall(operator, tuple(modes), tuple((kwargs or {}).items()),
+                                   invoke, undo, finish_edit),),
                        tuple(section), requires, not invoke if replayable is None else replayable,
                        classification, difference, source, tuple(maya), key, ctrl, shift, alt)

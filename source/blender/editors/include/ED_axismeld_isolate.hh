@@ -56,6 +56,8 @@ bool is_duplicate_step(const UndoStep *step);
 struct DuplicateScope;
 std::shared_ptr<DuplicateScope> capture_duplicate_scope(const bContext *C);
 void restore_duplicate_scope(bContext *C, const DuplicateScope &scope);
+/** Only for matching the same panel across a duplicate undo that released localvd. */
+int retained_component_session(const View3D *view);
 bool consume_duplicate_restore(View3D *view);
 
 struct Counts {

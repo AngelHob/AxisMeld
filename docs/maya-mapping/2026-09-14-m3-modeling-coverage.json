@@ -42,7 +42,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         },
         {
           "operator": "mesh.select_all",
@@ -56,7 +57,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         },
         {
           "operator": "curve.select_all",
@@ -71,7 +73,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         },
         {
           "operator": "lattice.select_all",
@@ -85,7 +88,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -133,7 +137,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -172,7 +177,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -211,7 +217,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -250,7 +257,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -289,7 +297,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -323,7 +332,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -355,7 +365,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -392,7 +403,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -431,7 +443,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -470,7 +483,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -509,7 +523,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -548,7 +563,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -587,7 +603,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -626,7 +643,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -663,7 +681,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -704,7 +723,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -745,7 +765,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -786,7 +807,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -827,7 +849,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -859,7 +882,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -891,7 +915,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -928,7 +953,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -965,7 +991,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1002,7 +1029,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1039,7 +1067,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1076,7 +1105,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1113,7 +1143,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1150,7 +1181,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1187,7 +1219,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1224,7 +1257,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1261,7 +1295,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1298,7 +1333,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1330,7 +1366,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1364,7 +1401,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1398,7 +1436,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1432,7 +1471,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1464,7 +1504,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1498,7 +1539,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1532,7 +1574,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1566,7 +1609,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1598,7 +1642,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1630,7 +1675,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1664,7 +1710,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1696,7 +1743,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1728,7 +1776,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1760,7 +1809,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1792,7 +1842,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1824,7 +1875,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1856,7 +1908,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1888,7 +1941,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1920,7 +1974,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1952,7 +2007,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -1984,7 +2040,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2025,7 +2082,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2077,7 +2135,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2129,7 +2188,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2177,7 +2237,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2216,7 +2277,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2253,7 +2315,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2290,7 +2353,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2327,7 +2391,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2364,7 +2429,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2401,7 +2467,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2438,7 +2505,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2475,7 +2543,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2512,7 +2581,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2549,7 +2619,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2586,7 +2657,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2623,7 +2695,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2660,7 +2733,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2697,7 +2771,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2734,7 +2809,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2771,7 +2847,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2803,7 +2880,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         },
         {
           "operator": "mesh.select_random",
@@ -2812,7 +2890,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2844,7 +2923,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         },
         {
           "operator": "mesh.select_mirror",
@@ -2853,7 +2933,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2891,7 +2972,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2926,7 +3008,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2961,7 +3044,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -2996,7 +3080,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3029,7 +3114,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3062,7 +3148,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3095,7 +3182,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3128,7 +3216,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3161,7 +3250,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3194,7 +3284,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3235,7 +3326,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3276,7 +3368,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3317,7 +3410,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3358,7 +3452,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3399,7 +3494,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3440,7 +3536,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3481,7 +3578,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3522,7 +3620,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3563,7 +3662,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3604,7 +3704,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3645,7 +3746,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3686,7 +3788,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3727,7 +3830,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3768,7 +3872,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3809,7 +3914,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3852,7 +3958,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3893,7 +4000,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3934,7 +4042,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -3975,7 +4084,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4018,7 +4128,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4059,7 +4170,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4100,7 +4212,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4141,7 +4254,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4182,7 +4296,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4225,7 +4340,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4266,7 +4382,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4307,7 +4424,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4348,7 +4466,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4391,7 +4510,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4432,7 +4552,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4475,7 +4596,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4516,7 +4638,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4557,7 +4680,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4598,7 +4722,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4639,7 +4764,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4680,7 +4806,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4721,7 +4848,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4762,7 +4890,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4803,7 +4932,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4844,7 +4974,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4885,7 +5016,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4926,7 +5058,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -4967,7 +5100,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5008,7 +5142,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5049,7 +5184,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5090,7 +5226,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5131,7 +5268,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5172,7 +5310,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5215,7 +5354,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5258,7 +5398,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5301,7 +5442,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5344,7 +5486,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5387,7 +5530,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5430,7 +5574,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5473,7 +5618,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5516,7 +5662,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5559,7 +5706,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5602,7 +5750,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5645,7 +5794,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5688,7 +5838,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5724,7 +5875,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5760,7 +5912,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5796,7 +5949,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5832,7 +5986,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5868,7 +6023,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5904,7 +6060,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5940,7 +6097,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -5972,7 +6130,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6011,7 +6170,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6048,7 +6208,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6085,7 +6246,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6122,7 +6284,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6169,7 +6332,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6214,7 +6378,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6259,7 +6424,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6304,7 +6470,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6349,7 +6516,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6388,7 +6556,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6427,7 +6596,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6466,7 +6636,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6505,7 +6676,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6544,7 +6716,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6583,7 +6756,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6620,7 +6794,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6657,7 +6832,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6694,7 +6870,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6730,7 +6907,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6771,7 +6949,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6807,7 +6986,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6843,7 +7023,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6879,7 +7060,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6915,7 +7097,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -6951,7 +7134,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7000,7 +7184,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7049,7 +7234,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7098,7 +7284,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7130,7 +7317,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7164,7 +7352,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7201,7 +7390,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7233,7 +7423,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7270,7 +7461,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7307,7 +7499,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7344,7 +7537,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7381,7 +7575,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7422,7 +7617,8 @@
             ]
           ],
           "invoke": true,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7454,7 +7650,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7510,7 +7707,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7544,7 +7742,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7581,7 +7780,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7621,7 +7821,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7659,7 +7860,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7706,7 +7908,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7761,7 +7964,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7797,7 +8001,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7829,7 +8034,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7872,7 +8078,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7915,7 +8122,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -7958,7 +8166,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8001,7 +8210,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8044,7 +8254,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8092,7 +8303,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8140,7 +8352,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         },
         {
           "operator": "object.axismeld_duplicate_from_edit",
@@ -8149,7 +8362,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": true
         },
         {
           "operator": "curve.duplicate",
@@ -8159,7 +8373,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8207,7 +8422,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8248,7 +8464,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         },
         {
           "operator": "mesh.duplicate_move",
@@ -8257,7 +8474,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         },
         {
           "operator": "curve.duplicate_move",
@@ -8267,7 +8485,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8299,7 +8518,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8347,7 +8567,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         },
         {
           "operator": "axismeld.m3_delete_components",
@@ -8358,7 +8579,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8406,7 +8628,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8445,7 +8668,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8482,7 +8706,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8519,7 +8744,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8556,7 +8782,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8595,7 +8822,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8634,7 +8862,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8671,7 +8900,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8708,7 +8938,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8745,7 +8976,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8784,7 +9016,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8821,7 +9054,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8858,7 +9092,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8895,7 +9130,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8934,7 +9170,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -8973,7 +9210,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9012,7 +9250,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9051,7 +9290,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9090,7 +9330,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9129,7 +9370,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9168,7 +9410,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9200,7 +9443,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9234,7 +9478,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9271,7 +9516,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9314,7 +9560,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9353,7 +9600,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9401,7 +9649,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9449,7 +9698,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9497,7 +9747,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9536,7 +9787,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9584,7 +9836,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9632,7 +9885,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9671,7 +9925,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9710,7 +9965,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9749,7 +10005,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9788,7 +10045,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9825,7 +10083,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9864,7 +10123,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9903,7 +10163,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9940,7 +10201,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         },
         {
           "operator": "curve.hide",
@@ -9955,7 +10217,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -9992,7 +10255,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         },
         {
           "operator": "curve.hide",
@@ -10007,7 +10271,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10046,7 +10311,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         },
         {
           "operator": "curve.reveal",
@@ -10061,7 +10327,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10109,7 +10376,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10147,7 +10415,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10185,7 +10454,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10227,7 +10497,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10268,7 +10539,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10309,7 +10581,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10350,7 +10623,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10391,7 +10665,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10432,7 +10707,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10473,7 +10749,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10514,7 +10791,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10559,7 +10837,8 @@
             ]
           ],
           "invoke": true,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10600,7 +10879,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10641,7 +10921,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10697,7 +10978,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10745,7 +11027,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10784,7 +11067,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10823,7 +11107,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10862,7 +11147,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10901,7 +11187,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10949,7 +11236,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -10983,7 +11271,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11022,7 +11311,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11061,7 +11351,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11100,7 +11391,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11139,7 +11431,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11178,7 +11471,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11217,7 +11511,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11256,7 +11551,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11295,7 +11591,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11334,7 +11631,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11373,7 +11671,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11407,7 +11706,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11446,7 +11746,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11485,7 +11786,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11524,7 +11826,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11563,7 +11866,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11602,7 +11906,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11641,7 +11946,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11680,7 +11986,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11719,7 +12026,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11758,7 +12066,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11797,7 +12106,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11836,7 +12146,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11879,7 +12190,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11923,7 +12235,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -11962,7 +12275,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12010,7 +12324,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12049,7 +12364,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12088,7 +12404,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12131,7 +12448,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12174,7 +12492,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12217,7 +12536,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12260,7 +12580,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12299,7 +12620,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12338,7 +12660,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12377,7 +12700,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12416,7 +12740,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12455,7 +12780,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12494,7 +12820,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12533,7 +12860,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12567,7 +12895,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12606,7 +12935,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12645,7 +12975,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12684,7 +13015,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12727,7 +13059,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12770,7 +13103,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12813,7 +13147,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12856,7 +13191,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12895,7 +13231,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12934,7 +13271,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -12977,7 +13315,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13016,7 +13355,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13059,7 +13399,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13093,7 +13434,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13132,7 +13474,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13166,7 +13509,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13217,7 +13561,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13251,7 +13596,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13285,7 +13631,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13319,7 +13666,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13353,7 +13701,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13387,7 +13736,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13419,7 +13769,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13451,7 +13802,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13483,7 +13835,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13515,7 +13868,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13547,7 +13901,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13579,7 +13934,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13618,7 +13974,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13657,7 +14014,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13696,7 +14054,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13730,7 +14089,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13764,7 +14124,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13811,7 +14172,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13858,7 +14220,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13905,7 +14268,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13952,7 +14316,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -13999,7 +14364,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14038,7 +14404,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14085,7 +14452,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14130,7 +14498,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14175,7 +14544,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14220,7 +14590,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14265,7 +14636,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14304,7 +14676,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14354,7 +14727,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14395,7 +14769,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14436,7 +14811,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14477,7 +14853,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14518,7 +14895,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14557,7 +14935,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14605,7 +14984,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14639,7 +15019,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14673,7 +15054,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14712,7 +15094,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14746,7 +15129,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14780,7 +15164,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14814,7 +15199,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14848,7 +15234,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14887,7 +15274,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14926,7 +15314,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -14960,7 +15349,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": true
         }
       ],
       "section": [
@@ -14992,7 +15382,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": true
         }
       ],
       "section": [
@@ -15029,7 +15420,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15068,7 +15460,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15107,7 +15500,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15146,7 +15540,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15185,7 +15580,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15224,7 +15620,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15258,7 +15655,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15290,7 +15688,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15324,7 +15723,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15356,7 +15756,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15388,7 +15789,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15422,7 +15824,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15461,7 +15864,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15495,7 +15899,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15527,7 +15932,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15561,7 +15967,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15593,7 +16000,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15625,7 +16033,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15657,7 +16066,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15689,7 +16099,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15721,7 +16132,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15755,7 +16167,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15787,7 +16200,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15826,7 +16240,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15875,7 +16290,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15919,7 +16335,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15956,7 +16373,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15993,7 +16411,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16034,7 +16453,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16077,7 +16497,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16116,7 +16537,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16155,7 +16577,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16187,7 +16610,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16228,7 +16652,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16269,7 +16694,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16310,7 +16736,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16347,7 +16774,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16386,7 +16814,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16435,7 +16864,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16483,7 +16913,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16522,7 +16953,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16561,7 +16993,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16600,7 +17033,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16637,7 +17071,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16674,7 +17109,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16711,7 +17147,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16748,7 +17185,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16785,7 +17223,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16822,7 +17261,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16859,7 +17299,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16896,7 +17337,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16937,7 +17379,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -16976,7 +17419,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17008,7 +17452,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17045,7 +17490,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17082,7 +17528,8 @@
             ]
           ],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17114,7 +17561,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17148,7 +17596,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17180,7 +17629,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17213,7 +17663,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17252,7 +17703,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17291,7 +17743,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17323,7 +17776,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17357,7 +17811,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17396,7 +17851,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17435,7 +17891,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17474,7 +17931,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17508,7 +17966,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17540,7 +17999,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17572,7 +18032,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17609,7 +18070,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17646,7 +18108,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17683,7 +18146,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17720,7 +18184,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17759,7 +18224,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17798,7 +18264,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17832,7 +18299,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17867,7 +18335,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17911,7 +18380,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17952,7 +18422,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -17993,7 +18464,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18025,7 +18497,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         },
         {
           "operator": "mesh.faces_shade_smooth",
@@ -18034,7 +18507,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18066,7 +18540,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         },
         {
           "operator": "mesh.faces_shade_flat",
@@ -18075,7 +18550,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18116,7 +18592,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18157,7 +18634,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18189,7 +18667,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18221,7 +18700,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18259,7 +18739,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18299,7 +18780,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18337,7 +18819,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18377,7 +18860,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18415,7 +18899,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18453,7 +18938,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18491,7 +18977,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18524,7 +19011,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18563,7 +19051,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18603,7 +19092,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18642,7 +19132,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18681,7 +19172,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18717,7 +19209,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18751,7 +19244,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18783,7 +19277,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18815,7 +19310,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18849,7 +19345,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18883,7 +19380,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18917,7 +19415,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18952,7 +19451,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -18987,7 +19487,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19021,7 +19522,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19060,7 +19562,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19099,7 +19602,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19136,7 +19640,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19173,7 +19678,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19210,7 +19716,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19242,7 +19749,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19276,7 +19784,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19310,7 +19819,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19344,7 +19854,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19381,7 +19892,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19415,7 +19927,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19455,7 +19968,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19489,7 +20003,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19523,7 +20038,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19562,7 +20078,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19594,7 +20111,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19628,7 +20146,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19663,7 +20182,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19697,7 +20217,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19734,7 +20255,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19768,7 +20290,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19805,7 +20328,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19839,7 +20363,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19873,7 +20398,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19910,7 +20436,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19947,7 +20474,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -19998,7 +20526,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20037,7 +20566,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20077,7 +20607,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20116,7 +20647,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20153,7 +20685,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20194,7 +20727,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20231,7 +20765,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20268,7 +20803,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20300,7 +20836,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20332,7 +20869,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20364,7 +20902,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20396,7 +20935,8 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20428,7 +20968,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20460,7 +21001,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20497,7 +21039,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20534,7 +21077,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20571,7 +21115,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20603,7 +21148,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20640,7 +21186,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20677,7 +21224,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20718,7 +21266,8 @@
             ]
           ],
           "invoke": false,
-          "undo": false
+          "undo": false,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20757,7 +21306,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20796,7 +21346,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20835,7 +21386,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20872,7 +21424,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20909,7 +21462,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20946,7 +21500,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -20985,7 +21540,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21024,7 +21580,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21063,7 +21620,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21102,7 +21660,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21142,7 +21701,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21181,7 +21741,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21220,7 +21781,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21259,7 +21821,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21298,7 +21861,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21337,7 +21901,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21376,7 +21941,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21413,7 +21979,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21450,7 +22017,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21487,7 +22055,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21524,7 +22093,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21563,7 +22133,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21600,7 +22171,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21632,7 +22204,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21670,7 +22243,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21704,7 +22278,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21744,7 +22319,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21781,7 +22357,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21820,7 +22397,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21852,7 +22430,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21891,7 +22470,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21924,7 +22504,8 @@
           ],
           "kwargs": [],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -21966,7 +22547,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -22006,7 +22588,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -22051,7 +22634,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -22092,7 +22676,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -22133,7 +22718,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -22174,7 +22760,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -22215,7 +22802,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -22259,7 +22847,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -22303,7 +22892,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -22348,7 +22938,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -22391,7 +22982,8 @@
             ]
           ],
           "invoke": false,
-          "undo": true
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [

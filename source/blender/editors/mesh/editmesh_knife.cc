@@ -10,6 +10,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 
 #include <fmt/format.h>
 
@@ -70,7 +71,9 @@
 
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
+#include "DNA_screen_types.h"
 #include "DNA_userdef_types.h"
+#include "DNA_windowmanager_types.h"
 #include "DNA_workspace_types.h"
 
 #include "UI_interface.hh"
@@ -315,6 +318,9 @@ struct KnifeTool_OpData {
   BLI_mempool *kverts;
   BLI_mempool *kedges;
   bool no_cuts; /* A cut has not been made yet. */
+  /* A committed whole-object copy must survive discarding the stroke. */
+  bool copied_while_cutting = false;
+  bool workspace_changed = false;
 
   BLI_Stack *undostack;
   BLI_Stack *splitstack; /* Store edge splits by #knife_split_edge. */
@@ -410,6 +416,7 @@ enum {
   KNF_MODAL_Y_AXIS,
   KNF_MODAL_Z_AXIS,
   KNF_MODAL_ADD_CUT_CLOSED,
+  KNF_MODAL_DUPLICATE_OBJECT, /* Private action resolved from the live edit command. */
 };
 
 enum {
@@ -4280,12 +4287,21 @@ static void knifetool_finish_single_pre(KnifeTool_OpData *kcd, int ob_index)
  * A post version is needed to delay recalculating tessellation after making cuts.
  * Without this, knife-project can't use the BVH tree to select geometry after a cut, see: #98349.
  */
-static void knifetool_finish_single_post(KnifeTool_OpData * /*kcd*/, Object *ob)
+static void knifetool_finish_single_post(KnifeTool_OpData *kcd, Object *ob)
 {
   BMEditMesh *em = BKE_editmesh_from_object(ob);
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(ob);
-  EDBM_selectmode_flush(bm, em->selectmode);
-  EDBM_uvselect_clear(bm);
+  if (kcd->copied_while_cutting) {
+    /* Maya leaves the original components selected during the stroke, then clears them
+     * on commit. Cancelling a stroke never comes through this path. */
+    EDBM_flag_disable_all(bm, BM_ELEM_SELECT);
+    BM_select_history_clear(bm);
+    BM_mesh_active_face_set(bm, nullptr);
+  }
+  else {
+    EDBM_selectmode_flush(bm, em->selectmode);
+    EDBM_uvselect_clear(bm);
+  }
 
   EDBMUpdate_Params params{};
   params.calc_looptris = true;
@@ -4439,12 +4455,75 @@ static bool knife_isolation_current(bContext *C, KnifeTool_OpData &data, const b
   return true;
 }
 
+/* A workspace may display the same edit mesh in a different 3D region. Knife
+ * stores its points in 3D and reprojects them during ordinary view navigation.
+ * The draw callback is registered on the shared 3D window region type. */
+static bool knife_workspace_change(wmOperator *op, wmWindow *win, View3D *view, ARegion *region)
+{
+  auto *data = static_cast<KnifeTool_OpData *>(op->customdata);
+  if (!data || !data->is_interactive || !view || data->isolation.session || view->localvd ||
+      !data->vc.v3d || data->vc.v3d->localvd || data->vc.win != win ||
+      data->scene != WM_window_get_active_scene(win) ||
+      data->vc.view_layer != WM_window_get_active_view_layer(win))
+  {
+    return false;
+  }
+  ViewContext &vc = data->vc;
+  const Vector<Object *> objects = BKE_view_layer_array_from_objects_in_edit_mode_unique_data(
+      *vc.bmain, vc.scene, vc.view_layer, view);
+  if (objects.size() != data->objects.size() ||
+      vc.obedit != BKE_view_layer_edit_object_get(vc.view_layer))
+  {
+    return false;
+  }
+  for (const int i : objects.index_range()) {
+    const KnifeObjectInfo &info = data->objects_info[i];
+    if (objects[i] != data->objects[i] || BKE_editmesh_from_object(objects[i]) != info.em ||
+        BKE_editmesh_bmesh_get(objects[i]) != info.bm)
+    {
+      return false;
+    }
+  }
+  vc.v3d = view;
+  vc.region = data->region = region;
+  vc.rv3d = static_cast<RegionView3D *>(region->regiondata);
+  data->workspace_changed = true;
+  return true;
+}
+
+/* A workspace owns its active tool. Refresh it even when the cursor remains
+ * on the top bar, where mouse motion never reaches the modal operator. */
+static void knife_workspace_refresh(bContext *C, wmOperator *op)
+{
+  auto *data = static_cast<KnifeTool_OpData *>(op->customdata);
+  if (!data || !data->workspace_changed || CTX_wm_region(C) != data->region ||
+      CTX_wm_view3d(C) != data->vc.v3d)
+  {
+    return;
+  }
+  const bToolRef *tool = WM_toolsystem_ref_from_context(C);
+  if ((!tool || !STREQ(tool->idname, "builtin.knife")) &&
+      !WM_toolsystem_ref_set_by_id(C, "builtin.knife"))
+  {
+    return;
+  }
+  data->workspace_changed = false;
+  knife_update_header(C, op, data);
+}
+
+static wmOperatorStatus knife_discard_stroke(bContext *C, wmOperator *op)
+{
+  const auto *kcd = static_cast<const KnifeTool_OpData *>(op->customdata);
+  const bool copied = kcd->copied_while_cutting;
+  knifetool_exit(op);
+  ED_workspace_status_text(C, nullptr);
+  return copied ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+}
+
 static wmOperatorStatus knife_cancel_changed_isolation(bContext *C, wmOperator *op)
 {
   BKE_report(op->reports, RPT_WARNING, "Isolated geometry changed, restart the cut");
-  knifetool_exit(op);
-  ED_workspace_status_text(C, nullptr);
-  return OPERATOR_CANCELLED;
+  return knife_discard_stroke(C, op);
 }
 
 static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEvent *event)
@@ -4452,6 +4531,9 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
   KnifeTool_OpData *kcd = static_cast<KnifeTool_OpData *>(op->customdata);
   if (!knife_isolation_current(C, *kcd, false)) {
     return knife_cancel_changed_isolation(C, op);
+  }
+  if (kcd->workspace_changed) {
+    knife_workspace_refresh(C, op);
   }
   bool do_refresh = false;
 
@@ -4516,22 +4598,36 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
       }
     }
     switch (action) {
+      case KNF_MODAL_DUPLICATE_OBJECT: {
+        if (!knife_isolation_current(C, *kcd, true)) {
+          return knife_cancel_changed_isolation(C, op);
+        }
+        /* The preview lives in Knife's own pools. Duplicate only the committed edit mesh.
+         * WM's nested operator depth keeps all copies in this stroke's single undo step. */
+        static constexpr char duplicate[] = "OBJECT_OT_axismeld_duplicate_from_edit";
+        const wmOperatorStatus result = WM_operator_name_call(
+            C, duplicate, wm::OpCallContext::ExecDefault, nullptr, nullptr);
+        if (result & OPERATOR_FINISHED) {
+          kcd->copied_while_cutting = true;
+          WM_modal_tool_retained_undo_set(C, op, duplicate);
+          ED_region_tag_redraw(kcd->region);
+        }
+        return OPERATOR_RUNNING_MODAL;
+      }
       case KNF_MODAL_CANCEL:
-        /* finish */
         ED_region_tag_redraw(kcd->region);
-
-        knifetool_exit(op);
-        ED_workspace_status_text(C, nullptr);
-
-        return OPERATOR_CANCELLED;
+        return knife_discard_stroke(C, op);
       case KNF_MODAL_CONFIRM: {
         if (!knife_isolation_current(C, *kcd, true)) {
           return knife_cancel_changed_isolation(C, op);
         }
-        const bool changed = (kcd->totkvert != 0);
+        const bool changed = (kcd->totkvert != 0) || kcd->copied_while_cutting;
         /* finish */
         ED_region_tag_redraw(kcd->region);
 
+        if (kcd->copied_while_cutting) {
+          WM_modal_tool_retained_undo_set(C, op, nullptr);
+        }
         knifetool_finish(op);
         knifetool_exit(op);
         ED_workspace_status_text(C, nullptr);
@@ -4545,9 +4641,7 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
       case KNF_MODAL_UNDO:
         if (BLI_stack_is_empty(kcd->undostack)) {
           ED_region_tag_redraw(kcd->region);
-          knifetool_exit(op);
-          ED_workspace_status_text(C, nullptr);
-          return OPERATOR_CANCELLED;
+          return knife_discard_stroke(C, op);
         }
         knifetool_undo(kcd);
         knife_update_active(kcd, mval);
@@ -4638,9 +4732,7 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
          */
         if (kcd->no_cuts) {
           ED_region_tag_redraw(kcd->region);
-          knifetool_exit(op);
-          ED_workspace_status_text(C, nullptr);
-          return OPERATOR_CANCELLED;
+          return knife_discard_stroke(C, op);
         }
         ED_region_tag_redraw(kcd->region);
         knife_finish_cut(kcd);
@@ -5157,7 +5249,20 @@ static wmOperatorStatus knifetool_invoke(bContext *C, wmOperator *op, const wmEv
           return wmToolHandoff::Keep;
         }
         return knife_has_cut_segment(data) ? wmToolHandoff::Confirm : wmToolHandoff::Discard;
-      });
+      },
+      [](const wmOperator *step, const wmKeyMapItem &item) -> short {
+        const auto *data = static_cast<const KnifeTool_OpData *>(step->customdata);
+        if (STREQ(item.idname, "AXISMELD_OT_command") &&
+            !ED_numinput_is_editing_expression(data->num))
+        {
+          const std::string command = RNA_string_get(item.ptr, "command");
+          if (ELEM(command, "edit.duplicate", "mesh.duplicate_whole")) {
+            return KNF_MODAL_DUPLICATE_OBJECT;
+          }
+        }
+        return 0;
+      },
+      {knife_workspace_change, knife_workspace_refresh});
 
   if (wait_for_input == false) {
     /* Avoid copy-paste logic. */

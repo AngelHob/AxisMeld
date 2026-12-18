@@ -571,9 +571,10 @@ static void wm_window_close_ex(bContext *C, wmWindowManager *wm, wmWindow *win, 
   WorkSpace *workspace = WM_window_get_active_workspace(win);
   WorkSpaceLayout *layout = BKE_workspace_active_layout_get(win->workspace_hook);
 
+  CTX_wm_window_set(C, win); /* Needed by handlers. */
+  wm_event_window_close_undo(C, win);
   BLI_remlink(&wm->windows, win);
 
-  CTX_wm_window_set(C, win); /* Needed by handlers. */
   WM_event_remove_handlers(C, &win->runtime->handlers);
 
   WM_event_remove_handlers(C, &win->runtime->modalhandlers);
@@ -3656,7 +3657,13 @@ void WM_window_set_active_workspace(bContext *C, wmWindow *win, WorkSpace *works
   wmWindowManager *wm = CTX_wm_manager(C);
   wmWindow *win_parent = (win->parent) ? win->parent : win;
 
-  ED_workspace_change(workspace, C, wm, win);
+  if (!ED_workspace_change(workspace, C, wm, win) &&
+      WM_window_get_active_workspace(win) != workspace &&
+      STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+  {
+    /* A rejected request must not leave floating editors on the new page. */
+    return;
+  }
 
   for (wmWindow &win_child : wm->windows) {
     if (win_child.parent == win_parent) {

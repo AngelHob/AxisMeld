@@ -87,6 +87,7 @@ CHECKS = (
     ("tests/python/axismeld_edit_points_test.py",),
     ("tests/python/axismeld_descendant_points_test.py",),
     ("tests/python/axismeld_check_isolation_test.py",),
+    ("tests/python/axismeld_check_knife_test.py",),
     ("tests/python/axismeld_component_labels_test.py",),
     ("tests/python/axismeld_component_snapshot_test.py",),
     ("tests/python/axismeld_graph_flow_test.py",),

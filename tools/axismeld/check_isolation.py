@@ -127,21 +127,21 @@ LIMITS = {'label': 'LABEL', 'bookmark': 'LABEL', 'shared': 'SHARED', 'damaged': 
           'unrelated': None, 'tagged': None, 'artist': None, 'damaged-prefix': 'DATA'}
 
 
-def parse(argv):
-    parser = argparse.ArgumentParser(description=__doc__)
+def parse(argv, *, checks=CHECKS, groups=GROUPS, quick=QUICK, description=__doc__):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument('--list', action='store_true', help='Show checks and exit (* = quick)')
     parser.add_argument('--blender', type=Path)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--reuse', type=Path, help='Recheck completed cases from a trusted local batch')
     parser.add_argument('--fixtures', type=Path, default=TESTS, help='Trusted checkout tests/python directory')
     group = parser.add_mutually_exclusive_group()
-    group.add_argument('--only', action='extend', nargs='+', choices=CHECKS, metavar='NAME')
-    group.add_argument('--group', choices=GROUPS)
+    group.add_argument('--only', action='extend', nargs='+', choices=checks, metavar='NAME')
+    group.add_argument('--group', choices=groups)
     group.add_argument('--all', action='store_true')
     args = parser.parse_args(argv)
     if not args.list and not (args.blender and args.output):
         parser.error('--blender and --output are required')
-    selected = args.only or GROUPS.get(args.group) or (CHECKS if args.all or args.list else QUICK)
+    selected = args.only or groups.get(args.group) or (checks if args.all or args.list else quick)
     args.plan = list(dict.fromkeys(selected))
     return args
 
@@ -737,7 +737,7 @@ def evidence(name, folder, tests, binary, script):
     return sha256(raw).hexdigest()
 
 
-def reuse(previous_batch, report, row, tests):
+def reuse(previous_batch, report, row, tests, verify_case=evidence):
     if not previous_batch:
         return False
     name = row['name']
@@ -757,7 +757,7 @@ def reuse(previous_batch, report, row, tests):
         command[command.index('--output') + 1] = str(source)
         require(previous_row.get('script') == row['script'] and previous_row.get('command') == command,
                 'case or arguments changed')
-        checksum = evidence(name, source, tests, report['binary'], row['script'])
+        checksum = verify_case(name, source, tests, report['binary'], row['script'])
         require(checksum == previous_row.get('receipt'), 'case receipt changed')
     except (OSError, ValueError, RuntimeError, TypeError, KeyError, IndexError, AttributeError) as exc:
         row['rerun_reason'] = str(exc)
@@ -766,7 +766,8 @@ def reuse(previous_batch, report, row, tests):
     return True
 
 
-def run(args):
+def run(args, *, checks=CHECKS, fixture_cases=LAYERS, identify=sources, verify_case=evidence):
+    """Serial launcher shared by the isolation and multi-cut suites."""
     exe = args.blender.resolve(strict=True)
     tests = args.fixtures.resolve(strict=True)
     root = args.output.resolve()
@@ -775,7 +776,7 @@ def run(args):
     baseline = previous(args.reuse, root)
     root.mkdir(parents=True, exist_ok=False)
     binary = digest(exe)
-    report = dict(passed=False, blender=str(exe), binary=binary, sources=sources(exe, tests), plan=args.plan, runs=[])
+    report = dict(passed=False, blender=str(exe), binary=binary, sources=identify(exe, tests), plan=args.plan, runs=[])
 
     def checkpoint():
         temp = root / 'pending.json'
@@ -783,12 +784,12 @@ def run(args):
         temp.replace(root / 'result.json')
 
     for name in args.plan:
-        module, *flags = CHECKS[name]
+        module, *flags = checks[name]
         path = tests / ('axismeld_' + module + '.py')
         folder = root / name
         command = [sys.executable, '-I', '-B', '-X', 'utf8', str(path),
                    '--blender', str(exe), '--output', str(folder), *flags]
-        if name in LAYERS:
+        if name in fixture_cases:
             command.extend(('--fixtures', str(tests)))
         row = dict(name=name, command=command, passed=False, source=str(folder), reused=False)
         report['runs'].append(row)
@@ -797,7 +798,7 @@ def run(args):
         try:
             row['script'] = digest(path)
             require(not folder.exists() and not folder.is_symlink(), 'existing case directory')
-            if reuse(baseline, report, row, tests):
+            if reuse(baseline, report, row, tests, verify_case):
                 print('  verified prior result:', row['source'], flush=True)
             else:
                 with (root / (name + '.log')).open('xb') as log:
@@ -805,9 +806,9 @@ def run(args):
                                            stderr=subprocess.STDOUT, check=False)
                 row['returncode'] = child.returncode
                 require(child.returncode == 0, f'launcher exit {child.returncode}')
-                row['receipt'] = evidence(name, folder, tests, binary, row['script'])
+                row['receipt'] = verify_case(name, folder, tests, binary, row['script'])
             require(digest(exe) == binary, 'executable changed during run')
-            require(digest(path) == row['script'] and sources(exe, tests) == report['sources'],
+            require(digest(path) == row['script'] and identify(exe, tests) == report['sources'],
                     'runtime or launcher changed during run')
             row['passed'] = True
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:

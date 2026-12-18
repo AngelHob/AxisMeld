@@ -37,3 +37,16 @@ Invoke-ReleaseCase "$t/axismeld_plugin_menu.py" plugin @('--fixtures',$t,'--loop
 Tide07 软管共 138 个原始点，含 36 个混合权重点、6 个分离接缝点。原件、分离后合并及编辑态整物体复制分别核对 144 帧，所有对应点的世界坐标最大偏差均为 0。末端位移 0.890603，第 144 帧回位误差为 0，混合区最大运动量 0.603304。首次试验因测试脚本没有创建存放副本的目录而中止，补齐目录后完整通过。这里只对该资产和骨骼修改器作结论。
 
 验收记录复用须同时满足[运行时与驱动校验](2026-12-18-reuse-checks.md)。跨路径核对发行包时再检查打包回执的程序、ZIP 与全量文件清单摘要。不得仅凭 EXE 相同跳过更换过脚本的验收。
+
+## 多切割内复制与换页
+
+发行包解压到独立目录，令 $exe 指向解压目录内的 AxisMeld.exe，$out 为项目以外的本次临时目录。下列两批按顺序运行，不能并发启动图形窗口。详见[刀具脚本](2026-12-18-knife-batch.md)和[独显脚本](2026-12-18-reuse-checks.md)。需要恢复时用新的输出目录，将前一次目录交给 --reuse。不要把跨版本的原始截图或手工复核当成本次通过。
+
+```powershell
+python -I -B -X utf8 tools/axismeld/check_knife.py --blender "$exe" --output "$out/knife" --all
+if ($LASTEXITCODE) { throw 'Knife batch' }
+python -I -B -X utf8 tools/axismeld/check_isolation.py --blender "$exe" --output "$out/isolation" --all
+if ($LASTEXITCODE) { throw 'Isolation batch' }
+```
+
+以选中四边面、旁有一个独立三角面的测试物体为例。原始 7 点、7 边、2 面，多切割落三点按 Ctrl+D 时两物体都未切，刀具保持。Q 后原件 10 点、11 边、3 面，副本保持原始形状。一次撤销应回到已选四边面的单件，重做恢复两件。仅在未按 Q 之前复制时合并历史。手工更改刀线落点后，不应继续套用此处的固定数量。无副本的对照有独立规则，离开视区和子窗口关闭也分开验收。

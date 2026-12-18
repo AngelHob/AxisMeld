@@ -160,6 +160,13 @@ ZH_HANS = {
  'Blender Dissolve Vertices; native topology and parameters, without Maya construction history.': 'Blender '
                                                                                                   '融并顶点；使用原生拓扑与参数，不包含 '
                                                                                                   'Maya 构建历史。',
+ 'Finish or cancel the active cut first': '请先确认或取消当前的多切割。',
+ 'Finish or cancel the active cut before switching to this workspace':
+     '当前刀线无法转到该工作区。请先按 Q 确认或按 Esc 放弃刀线。',
+ 'Isolated geometry changed, restart the cut': '独立显示的网格已改变，请重新开始多切割。',
+ 'Cannot duplicate linked or overridden edit meshes': '无法在编辑模式下复制链接或库覆盖网格。',
+ 'Duplicate is outside the current view layer': '副本不在当前视图层中。',
+ 'Objects duplicated, but set identities could not be updated': '已复制物体，未能更新选择集标识。',
  'In Mesh Edit Mode, duplicate whole objects and keep the original components selected.':
      '网格编辑时复制整个物体，原组件保持选中。',
  'Duplicate the selected mesh components in place and select their copies.':

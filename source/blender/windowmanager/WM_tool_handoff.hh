@@ -7,8 +7,14 @@
 namespace blender {
 
 struct bContext;
+struct bScreen;
+struct ARegion;
+struct View3D;
+struct wmWindow;
+struct wmWindowManager;
 struct PointerRNA;
 struct wmEvent;
+struct wmKeyMapItem;
 struct wmOperatorType;
 struct wmOperator;
 struct wmEventHandler_Op;
@@ -19,12 +25,39 @@ struct wmEventHandler_Op;
 enum class wmToolHandoff {
   Keep,    /* Run the old operator's normal key handling. */
   Consume, /* Keep the edit live without interpreting or replaying the tool key. */
+  Handle,  /* Deliver a private action to the active edit without replaying the shortcut. */
   Confirm,
   Discard,
 };
 using wmToolHandoffPolicy = wmToolHandoff (*)(wmOperator *op, int modal_action);
 
-void WM_modal_tool_handoff_set(wmEventHandler_Op *handler, wmToolHandoffPolicy policy);
+/* Optionally translate a live, available destination into a local modal action. The
+ * resolver must be read-only. Only the modal callback owns execution and undo. */
+using wmToolActionMap = short (*)(const wmOperator *op, const wmKeyMapItem &target);
+/* An opt-in tool can follow a uniquely identified viewport on the same window.
+ * Return false without mutation when the original preview cannot be transferred. */
+struct wmToolWorkspaceChange {
+  bool (*rebind)(wmOperator *op, wmWindow *win, View3D *view, ARegion *region);
+  void (*refresh)(bContext *C, wmOperator *op);
+};
+bool WM_modal_tool_workspace_change(wmWindowManager *wm,
+                                    wmWindow *win,
+                                    bScreen *target,
+                                    bool changes_mode,
+                                    bool changes_scene);
+void WM_modal_tool_workspace_refresh(bContext *C);
+
+void WM_modal_tool_handoff_set(wmEventHandler_Op *handler,
+                               wmToolHandoffPolicy policy,
+                               wmToolActionMap action_map = nullptr,
+                               wmToolWorkspaceChange workspace_change = {});
+
+/* A nested edit survives cancellation of its preview. Pass a static operator ID,
+ * or nullptr when confirming the combined edit. The handler owns the lifetime. */
+void WM_modal_tool_retained_undo_set(const bContext *C,
+                                     const wmOperator *op,
+                                     const char *static_idname);
+const char *WM_modal_tool_retained_undo_get(const bContext *C, const wmOperator *op);
 
 /* A live menu binding may browse over this edit, without ending it. */
 bool WM_modal_tool_browse(bContext *C, const wmEventHandler_Op *handler, const wmEvent *event);

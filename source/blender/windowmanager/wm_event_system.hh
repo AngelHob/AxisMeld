@@ -119,6 +119,9 @@ struct wmEventHandler_Op {
 
   /** Scoped to the active operator or current macro step. */
   wmToolHandoffPolicy tool_handoff;
+  wmToolActionMap tool_action_map;
+  wmToolWorkspaceChange tool_workspace_change;
+  const char *tool_retained_undo;
 
   /** Workaround: special case for file-select. */
   bool is_fileselect;
@@ -159,6 +162,7 @@ struct wmEventHandler_Dropbox {
 void wm_event_free_all(wmWindow *win);
 void wm_event_free(wmEvent *event);
 void wm_event_free_handler(wmEventHandler *handler);
+void wm_event_window_close_undo(bContext *C, wmWindow *win);
 
 /**
  * Goes over entire hierarchy: events -> window -> screen -> area -> region.

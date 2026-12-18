@@ -2377,6 +2377,35 @@ static void wm_handler_op_context(bContext *C, wmEventHandler_Op *handler, const
   CTX_wm_region_set(C, region);
 }
 
+/* Only a regular window close leaves edits and history in the same Main. Generic
+ * removal also runs when reading another file or shutting down and must never push. */
+void wm_event_window_close_undo(bContext *C, wmWindow *win)
+{
+  wmWindowManager *wm = CTX_wm_manager(C);
+  /* Python closes a window with undo registration suppressed (op_undo_depth > 0).
+   * That suppression belongs to the close command, not the previous modal edit. */
+  if (BLI_listbase_is_single(&wm->windows) || !wm->runtime->undo_stack) {
+    return;
+  }
+  for (wmEventHandler &base : win->runtime->modalhandlers) {
+    if (base.type != WM_HANDLER_TYPE_OP) {
+      continue;
+    }
+    auto *handler = reinterpret_cast<wmEventHandler_Op *>(&base);
+    if (handler->op && handler->tool_retained_undo) {
+      /* Keep the original context until the edit and any newly created IDs are
+       * encoded. The regular cancel callback frees only the transient preview. */
+      ScrArea *area = CTX_wm_area(C);
+      ARegion *region = CTX_wm_region(C);
+      wm_handler_op_context(C, handler, win->runtime->eventstate);
+      ED_undo_push_op(C, handler->op);
+      handler->tool_retained_undo = nullptr;
+      CTX_wm_area_set(C, area);
+      CTX_wm_region_set(C, region);
+    }
+  }
+}
+
 void WM_event_remove_handlers(bContext *C, ListBaseT<wmEventHandler> *handlers)
 {
   wmWindowManager *wm = CTX_wm_manager(C);
@@ -2602,9 +2631,145 @@ static wmKeyMapItem *wm_eventmatch_modal_keymap_items(const wmKeyMap *keymap,
   return nullptr;
 }
 
-void WM_modal_tool_handoff_set(wmEventHandler_Op *handler, wmToolHandoffPolicy policy)
+void WM_modal_tool_handoff_set(wmEventHandler_Op *handler,
+                               wmToolHandoffPolicy policy,
+                               wmToolActionMap action_map,
+                               wmToolWorkspaceChange workspace_change)
 {
   handler->tool_handoff = policy;
+  handler->tool_action_map = action_map;
+  handler->tool_workspace_change = workspace_change;
+}
+
+bool WM_modal_tool_workspace_change(wmWindowManager *wm,
+                                    wmWindow *win,
+                                    bScreen *target,
+                                    const bool changes_mode,
+                                    const bool changes_scene)
+{
+  if (!STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
+    return true;
+  }
+  /* A pinned scene is applied to the parent window and its children together.
+   * Object mode changes can also invalidate an edit mesh in another view. */
+  wmWindow *parent = win->parent ? win->parent : win;
+  wmEventHandler_Op *editing = nullptr;
+  for (wmWindow &candidate : wm->windows) {
+    /* Restoring a layout can close a floating editor. Keep its stroke and
+     * its current workspace until the user has finished with that editor. */
+    const bool follows = candidate.parent == win && !WM_window_get_active_screen(&candidate)->temp;
+    if (&candidate != win && !follows && !(changes_mode && candidate.scene == win->scene) &&
+        !(changes_scene && (&candidate == parent || candidate.parent == parent)))
+    {
+      continue;
+    }
+    for (wmEventHandler &base : candidate.runtime->modalhandlers) {
+      if (base.type != WM_HANDLER_TYPE_OP || (base.flag & WM_HANDLER_DO_FREE)) {
+        continue;
+      }
+      auto *handler = reinterpret_cast<wmEventHandler_Op *>(&base);
+      if (handler->op && handler->tool_workspace_change.rebind) {
+        if (editing || follows || changes_mode || changes_scene || !target ||
+            !handler->context.area || !handler->context.region)
+        {
+          return false;
+        }
+        editing = handler;
+      }
+    }
+  }
+  if (!editing) {
+    return true;
+  }
+
+  /* Screen exit clears references to the old area. Resolve the new area and
+   * region as one unit before that happens. Never guess between multiple views. */
+  ScrArea *area = nullptr;
+  ARegion *region = nullptr;
+  for (ScrArea &candidate : target->areabase) {
+    if (candidate.spacetype != SPACE_VIEW3D) {
+      continue;
+    }
+    for (ARegion &item : candidate.regionbase) {
+      if (item.regiontype != RGN_TYPE_WINDOW || (item.flag & RGN_FLAG_HIDDEN)) {
+        continue;
+      }
+      if (region || !item.regiondata) {
+        return false;
+      }
+      area = &candidate;
+      region = &item;
+    }
+  }
+  if (!region || !editing->tool_workspace_change.rebind(
+                     editing->op, win, area->spacedata.first_as<View3D>(), region))
+  {
+    return false;
+  }
+  editing->context.area = area;
+  editing->context.region = region;
+  return true;
+}
+
+void WM_modal_tool_workspace_refresh(bContext *C)
+{
+  wmWindow *win = CTX_wm_window(C);
+  if (!STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !win) {
+    return;
+  }
+  for (wmEventHandler &base : win->runtime->modalhandlers) {
+    if (base.type != WM_HANDLER_TYPE_OP || (base.flag & WM_HANDLER_DO_FREE)) {
+      continue;
+    }
+    auto *handler = reinterpret_cast<wmEventHandler_Op *>(&base);
+    if (handler->op && handler->tool_workspace_change.refresh) {
+      ScrArea *area = CTX_wm_area(C);
+      ARegion *region = CTX_wm_region(C);
+      wm_handler_op_context(C, handler, win->runtime->eventstate);
+      if (CTX_wm_area(C) && CTX_wm_region(C)) {
+        handler->tool_workspace_change.refresh(C, handler->op);
+      }
+      CTX_wm_area_set(C, area);
+      CTX_wm_region_set(C, region);
+      return;
+    }
+  }
+}
+
+static wmEventHandler_Op *wm_modal_tool_handler(const bContext *C, const wmOperator *op)
+{
+  if (wmWindow *win = CTX_wm_window(C)) {
+    for (wmEventHandler &base : win->runtime->modalhandlers) {
+      if (base.type == WM_HANDLER_TYPE_OP) {
+        auto *handler = reinterpret_cast<wmEventHandler_Op *>(&base);
+        if (handler->op == op) {
+          return handler;
+        }
+      }
+    }
+  }
+  return nullptr;
+}
+
+void WM_modal_tool_retained_undo_set(const bContext *C,
+                                     const wmOperator *op,
+                                     const char *static_idname)
+{
+  wmEventHandler_Op *handler = wm_modal_tool_handler(C, op);
+  BLI_assert(handler && handler->tool_action_map && (op->type->flag & OPTYPE_UNDO));
+  if (handler) {
+    handler->tool_retained_undo = static_idname;
+  }
+  if (static_idname) {
+    /* A file can be saved more than once before this modal operator finishes. */
+    WM_file_tag_modified();
+  }
+}
+
+const char *WM_modal_tool_retained_undo_get(const bContext *C, const wmOperator *op)
+{
+  const wmEventHandler_Op *handler = wm_modal_tool_handler(C, op);
+  return handler ? handler->tool_retained_undo : nullptr;
 }
 
 static wmOperator *wm_tool_edit(const wmEventHandler_Op *handler)
@@ -2766,11 +2931,30 @@ static wmToolHandoff wm_event_tool_handoff(bContext *C,
   const wmKeyMapItem *mapped = !chosen && map ? wm_eventmatch_modal_keymap_items(map, op, event) :
                                                 nullptr;
   if (!chosen) {
+    /* Honor explicit user bindings in the current modal map before considering another tool.
+     * The default map still goes through each operator's handoff policy below. */
+    if (mapped && (mapped->id < 0 || (mapped->flag & KMI_USER_MODIFIED))) {
+      return Action::Keep;
+    }
     wmKeyMapItem *item = wm_tool_binding(C, event);
     if (!item || !item->ptr ||
         !wm_tool_target(WM_operatortype_find(item->idname, true), item->ptr, mapped != nullptr))
     {
       return Action::Keep;
+    }
+    /* Keep the original key event out of the ordinary keymap. The modal callback
+     * runs later under the outer undo depth, so any nested edit belongs to its step. */
+    if (handler->tool_action_map && !op->opm && !op->next) {
+      if (const short local_action = handler->tool_action_map(op, *item)) {
+        /* Remapping the destination must not shadow an inherited modal action. */
+        if (mapped) {
+          return Action::Keep;
+        }
+        r_finish = *event;
+        r_finish.type = EVT_MODAL_MAP;
+        r_finish.val = local_action;
+        return Action::Handle;
+      }
     }
   }
   const Action action = handler->tool_handoff ?
@@ -3028,8 +3212,11 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
           wm_event_modalkeymap_end(event, &event_backup);
         }
         else {
-          if ((retval & OPERATOR_FINISHED) ||
-              ((retval & OPERATOR_CANCELLED) && handoff == wmToolHandoff::Discard))
+          /* A local action owns this key even if it must end a stale preview and
+           * keep a previous edit. Only a real tool switch replays the input. */
+          if (handoff != wmToolHandoff::Handle &&
+              ((retval & OPERATOR_FINISHED) ||
+               ((retval & OPERATOR_CANCELLED) && handoff == wmToolHandoff::Discard)))
           {
             if (r_completed) {
               *r_completed = true;
@@ -3215,6 +3402,20 @@ bool WM_modal_tool_dispatch(bContext *C, wmOperatorType *target, PointerRNA *pro
         (region && region->regiontype == RGN_TYPE_WINDOW && region != handler->context.region))
     {
       return false;
+    }
+    /* Workspace navigation keeps a participating edit live. The ordinary
+     * workspace switch will check scene, mode and the destination viewport.
+     * Other profile operations, e.g. reset or delete, remain blocked here. */
+    if (external && area->spacetype == SPACE_TOPBAR &&
+        handler->tool_workspace_change.rebind && properties)
+    {
+      if (STREQ(target->idname, "AXISMELD_OT_choose_workspace")) {
+        return !RNA_string_get(properties, "name").empty();
+      }
+      if (STREQ(target->idname, "AXISMELD_OT_workspace_profile")) {
+        return RNA_string_get(properties, "action") == "PRESET" &&
+               !RNA_string_get(properties, "target").empty();
+      }
     }
     if (external) {
       CTX_wm_area_set(C, handler->context.area);

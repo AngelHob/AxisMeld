@@ -331,7 +331,8 @@ _specs.extend((
     _entry('edit.unparent', 'Unparent (Keep Transform)', 'Edit', 'object.parent_clear', requires='selection',
            kwargs={'type': 'CLEAR_KEEP_TRANSFORM'}, maya=('Unparent',), key='P', shift=True, section=('Hierarchy',), line=3359),
     _multi('edit.duplicate', 'Duplicate', 'Edit', (
-        _call('object.duplicate', O, linked=False), _call('object.axismeld_duplicate_from_edit', M),
+        _call('object.duplicate', O, linked=False),
+        NativeCall('object.axismeld_duplicate_from_edit', M, finish_edit=True),
         _call('curve.duplicate', C)),
         requires='selection', maya=('Duplicate',), key='D', ctrl=True, section=('Duplicate',), line=2914,
         difference='In Mesh Edit Mode, duplicate whole objects and keep the original components selected.'),

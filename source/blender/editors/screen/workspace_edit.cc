@@ -55,6 +55,7 @@
 #include "BLT_translation.hh"
 
 #include "WM_api.hh"
+#include "WM_tool_handoff.hh"
 #include "WM_types.hh"
 
 #include "screen_intern.hh"
@@ -214,7 +215,36 @@ bool ED_workspace_change(WorkSpace *workspace_new, bContext *C, wmWindowManager 
     return false;
   }
 
-  workspace_exit(workspace_old, win);
+  /* Resolve scene pinning before exiting the old workspace. Leaving an unpinned
+   * workspace will set unpinned_scene to the current scene in workspace_exit(). */
+  const Scene *target_scene = nullptr;
+  if (workspace_new->flags & WORKSPACE_USE_PIN_SCENE) {
+    target_scene = workspace_new->pin_scene;
+  }
+  else if (workspace_old->flags & WORKSPACE_USE_PIN_SCENE) {
+    target_scene = win->unpinned_scene;
+  }
+  /* The parent has already stored the old scene and switched the entire
+   * window family. A following floating editor must not overwrite the shared
+   * pin with the scene the parent just activated. */
+  const bool follows_parent = win->parent && win->parent->scene == win->scene &&
+                              WM_window_get_active_workspace(win->parent) == workspace_new &&
+                              screen_maya_layout(win->parent);
+  const bool changes_scene = !follows_parent && target_scene &&
+                             target_scene != WM_window_get_active_scene(win);
+  const bool changes_mode = workspace_old->object_mode != workspace_new->object_mode;
+  if (!WM_modal_tool_workspace_change(wm, win, screen_new, changes_mode, changes_scene)) {
+    WM_global_report(RPT_WARNING,
+                     "Finish or cancel the active cut before switching to this workspace");
+    return false;
+  }
+
+  if (follows_parent) {
+    win->unpinned_scene = win->parent->unpinned_scene;
+  }
+  else {
+    workspace_exit(workspace_old, win);
+  }
 
   screen_change_prepare(screen_old, screen_new, bmain, C, win);
 
@@ -228,9 +258,12 @@ bool ED_workspace_change(WorkSpace *workspace_new, bContext *C, wmWindowManager 
   /* update screen *after* changing workspace - which also causes the
    * actual screen change and updates context (including CTX_wm_workspace) */
   screen_change_update(C, win, screen_new);
-  workspace_change_update(workspace_new, workspace_old, C, wm);
+  if (!follows_parent) {
+    workspace_change_update(workspace_new, workspace_old, C, wm);
+  }
 
   BLI_assert(CTX_wm_workspace(C) == workspace_new);
+  WM_modal_tool_workspace_refresh(C);
 
   /* Automatic mode switching. */
   if (workspace_new->object_mode != workspace_old->object_mode) {

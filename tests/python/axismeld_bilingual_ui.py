@@ -49,6 +49,19 @@ def main():
     for (context, source), expected in maya_terms.items():
         assert bpy.app.translations.pgettext_iface(source, context) == expected, (context, source)
     assert translations.iface('Multi-Cut') == '多切割'
+    assert translations.iface('Knife (Multi-Cut Adaptation)') == '多切割'
+    assert translations.tip('Finish or cancel the active cut first') == '请先确认或取消当前的多切割。'
+    reports = ('Finish or cancel the active cut before switching to this workspace',
+               'Cannot duplicate linked or overridden edit meshes',
+               'Duplicate is outside the current view layer',
+               'Isolated geometry changed, restart the cut',
+               'Objects duplicated, but set identities could not be updated')
+    prefs.view.use_translate_reports = True
+    for source in reports:
+        assert bpy.app.translations.pgettext_rpt(source) == translations.ZH_HANS[source], source
+    prefs.view.use_translate_reports = False
+    assert all(bpy.app.translations.pgettext_rpt(source) == source for source in reports)
+    prefs.view.use_translate_reports = True
     assert translations.iface('Quad Draw') == '四边形绘制'
     assert translations.iface('Combine') == '合并'
     assert translations.iface('Combine', 'AxisMeld Maya') == '结合'
@@ -106,6 +119,7 @@ def main():
               'unchangedTerms': len(translations.UNCHANGED),
               'normalizedTechnicalTerms': translations.TECHNICAL_TERMS, 'missing': missing,
               'englishRoundTrip': True, 'userDataProtected': True, 'mayaContextTerms': len(maya_terms),
+              'reportFlag': True, 'multiCutReports': len(reports),
               'interfaceAndTooltipFlags': True, 'registrationReload': True}
     output = os.environ.get('AXISMELD_BILINGUAL_REPORT')
     if output:

@@ -13,6 +13,7 @@ from axismeld.commands import COMMANDS, baseline_bindings
 from axismeld import hotbox_runtime
 from axismeld.hotbox_catalog import command_policy, default_catalog
 from axismeld.modeling_registry import SPECS, CATEGORIES, keymap_targets
+from axismeld.modeling_schema import NativeCall
 from axismeld.keymap import generate_keymaps
 
 
@@ -77,6 +78,19 @@ class ModelingRegistryTest(unittest.TestCase):
         self.assertTrue(local.calls[0].undo)
         self.assertEqual(SPECS['mesh.duplicate_faces'].calls[0].operator, 'mesh.duplicate')
         self.assertIn('mesh.duplicate_move', {call.operator for call in SPECS['edit.duplicate_move'].calls})
+
+    def test_only_explicit_immediate_edits_accept_a_handoff(self):
+        actual = {(command, mode, call.operator)
+                  for command, spec in SPECS.items() for call in spec.calls
+                  if call.finish_edit for mode in call.modes}
+        self.assertEqual(actual, {
+            ('edit.duplicate', 'EDIT_MESH', 'object.axismeld_duplicate_from_edit'),
+            ('mesh.duplicate_whole', 'EDIT_MESH', 'object.axismeld_duplicate_from_edit'),
+            ('mesh.duplicate_components', 'EDIT_MESH', 'mesh.duplicate'),
+        })
+        for overrides in ({'invoke': True}, {'undo': False}):
+            with self.assertRaises(ValueError):
+                NativeCall('mesh.duplicate', ('EDIT_MESH',), finish_edit=True, **overrides)
 
     def test_native_allowlist_exactly_matches_registry(self):
         text = (ROOT / 'source/blender/editors/space_view3d/view3d_axismeld_modeling_commands.inc').read_text()

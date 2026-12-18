@@ -38,6 +38,16 @@ class TranslationCatalogTests(unittest.TestCase):
         self.assertEqual(zh['*', 'Combine'], '合并')
         self.assertNotIn('多重切割', ''.join(translations.ZH_HANS.values()))
 
+    def test_active_multi_cut_labels_and_copy_boundaries(self):
+        zh = translations.TRANSLATIONS['zh_HANS']
+        self.assertEqual(zh['*', 'Knife (Multi-Cut Adaptation)'], '多切割')
+        self.assertEqual(zh['*', 'Finish or cancel the active cut first'], '请先确认或取消当前的多切割。')
+        self.assertIn('工作区', zh['*', 'Finish or cancel the active cut before switching to this workspace'])
+        self.assertIn('库覆盖', zh['*', 'Cannot duplicate linked or overridden edit meshes'])
+        self.assertIn('副本', zh['*', 'Duplicate is outside the current view layer'])
+        self.assertIn('重新', zh['*', 'Isolated geometry changed, restart the cut'])
+        self.assertIn('选择集', zh['*', 'Objects duplicated, but set identities could not be updated'])
+
     def test_maya_context_overrides_are_in_the_public_menus_only(self):
         from axismeld import translations_maya
         nodes = list(walk(default_catalog()))

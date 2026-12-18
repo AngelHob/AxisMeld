@@ -118,10 +118,15 @@ int axismeld_isolate_session(const DRWContext &ctx)
 
 void axismeld_isolate_begin(DRWContext &ctx)
 {
+  /* Object and material eyedroppers use the ordinary overlay prepass in edit mode. */
   if (!ctx.v3d || !ctx.region ||
+      (ELEM(ctx.mode, DRWContext::SELECT_OBJECT, DRWContext::SELECT_OBJECT_MATERIAL) &&
+       (!ctx.object_edit || !ed::mesh::isolate::active_session(ctx.v3d))) ||
       !ELEM(ctx.mode,
             DRWContext::VIEWPORT,
             DRWContext::SELECT_EDIT_MESH,
+            DRWContext::SELECT_OBJECT,
+            DRWContext::SELECT_OBJECT_MATERIAL,
             DRWContext::DEPTH,
             DRWContext::DEPTH_ACTIVE_OBJECT))
   {

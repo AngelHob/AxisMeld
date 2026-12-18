@@ -157,9 +157,13 @@ def is_tool_target(context, command, *, menu=False):
         call = modeling_adapter.resolve(context, command)
         if not call:
             return False
+        if call.finish_edit:
+            # The WM commits the old modal edit first, then dispatches the original input.
+            # Poll here too: an unavailable next action must not commit pending edits.
+            return available(context, command)[0]
         if call.operator != 'wm.tool_set_by_id':
             # Explicit menu choices can start interactive edits (including native macros).
-            # Dialogs, view commands and immediate scene operations are not tool choices.
+            # Other immediate operations, dialogs and view commands are not tool choices.
             return bool(menu and call.invoke and call.undo and
                         (call.operator.startswith(('mesh.', 'curve.', 'transform.')) or
                          call.operator == 'object.duplicate_move') and available(context, command)[0])
