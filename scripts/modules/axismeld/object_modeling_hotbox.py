@@ -26,7 +26,7 @@ OBJECT_MENU_COMMANDS = MappingProxyType({
     OBJECT_MENU + '.combine': 'mesh.combine_objects',
     OBJECT_MENU + '.quad_draw': 'tool.object_mesh_poly_build',
     **{OBJECT_MENU + '.booleans.' + suffix: 'mesh.boolean_' + suffix
-       for suffix in ('union', 'difference', 'difference_reverse', 'intersection')},
+       for suffix in ('union', 'difference', 'difference_reverse', 'intersection', 'split_edges')},
     OBJECT_MENU + '.polygon_display.backface_culling': 'display.backface_culling',
 })
 OBJECT_OPTION_COMMANDS = MappingProxyType({
@@ -139,7 +139,9 @@ def object_modeling_companion(node):
     ))
     booleans = directory('booleans', 'Booleans', tuple(
         row('booleans.' + suffix, label, options=True,
-            reason=('Exact Boolean modifier; requires exactly two selected Meshes; originals remain' if suffix in
+            reason=('Use two closed meshes. Add intersection edges on a separate wire copy of the active mesh.'
+                    if suffix == 'split_edges' else
+                    'Exact Boolean modifier; requires exactly two selected Meshes; originals remain' if suffix in
                     ('union', 'difference', 'difference_reverse', 'intersection') else
                     'M3-P-MESH.' + suffix + ': Maya Boolean mode not implemented'))
         for suffix, label in (('union', 'Union'), ('difference', 'Difference (A - B)'),

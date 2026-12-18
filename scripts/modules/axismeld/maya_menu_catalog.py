@@ -14,7 +14,7 @@ from .object_modeling_hotbox import OBJECT_ROOT
 from .tool_hotbox import TOOL_ROOTS, transform_option, OPTION_REASON
 from .modeling_registry import SPECS
 from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
-                               PANE_ACTIONS, PANEL_LAYOUTS, PANEL_ROWS)
+                               IMAGE_HINT, IMAGE_ROWS, PANE_ACTIONS, PANEL_LAYOUTS, PANEL_ROWS)
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
 from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS
@@ -77,6 +77,8 @@ PATH_BINDINGS = {
     **{('pane.view', ('View', 'Camera Tools', label)):
        (key, 'Drag with the left mouse button. Q switches to selection. Esc exits')
        for key, label in DRAG_NAVIGATION.items()},
+    **{('pane.view', ('View', 'Image Plane', label)): (key, IMAGE_HINT)
+       for key, (_, label) in IMAGE_ROWS.items()},
     ('pane.view', ('View', 'Camera Attribute Editor...')):
         ('view.camera_attribute_editor', 'Show the data of this viewport camera without changing selection.'),
     **{('pane.view', ('View', 'Camera Tools', label)):
@@ -198,6 +200,10 @@ def rebuild_maya_menus(roots, node):
                         command, unavailable = '', 'Maya command adapter not implemented'
                 elif command == COPY_PANEL:
                     unavailable = 'Open a copy of this 3D viewport in a new window'
+                elif command == 'panel.content_browser':
+                    unavailable = 'Browse Blender asset libraries in this panel.'
+                elif command == 'panel.render_view':
+                    unavailable = 'Show the existing Render Result in this panel without rendering.'
                 else:
                     unavailable = ('Look through the selected camera in this view only'
                                    if command == LOOK_THROUGH else 'Show the editor in this panel')

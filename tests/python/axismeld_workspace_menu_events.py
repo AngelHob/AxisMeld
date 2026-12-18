@@ -35,7 +35,8 @@ def launch():
                                                          'view_axis', 'view_face',
                                                          'track', 'tumble', 'roll', 'dolly', 'zoom_box',
                                                          'view_menu',
-                                                         'pane_layouts', 'contiguous', 'snap_points', 'pane_menu'))
+                                                         'pane_layouts', 'contiguous', 'snap_points', 'pane_menu',
+                                                         'boolean_split', 'image_plane', 'image_movie', 'panel_maps'))
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -43,6 +44,11 @@ def launch():
     env = isolated_environment(root)
     if args.controls:
         env['AXM_CONTROLS'] = ' '.join(args.controls)
+        if 'image_movie' in args.controls:
+            import subprocess
+            subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-f', 'lavfi', '-i',
+                            'testsrc2=size=64x48:rate=4', '-frames:v', '4', '-c:v', 'mjpeg',
+                            str(root / 'plate.avi')], check=True, timeout=15)
     if args.menu_only:
         env['AXM_MENU_ONLY'] = '1'
     command = [str(exe), '--factory-startup', '--offline-mode', '--disable-autoexec',
@@ -1137,6 +1143,15 @@ def window_controls(win, cases):
     if 'snap_points' in cases:
         from axismeld_modeling_menu_cases import snap_points
         yield from snap_points(win, *area_region(), invoke, wait, dialog_click)
+    if 'boolean_split' in cases:
+        from axismeld_modeling_menu_cases import boolean_split
+        yield from boolean_split(win, *area_region(), invoke, wait)
+    if {'image_plane', 'image_movie'}.intersection(cases):
+        from axismeld_view_menu_cases import image_plane
+        yield from image_plane(win, *area_region(), cases, wait, page, point, ROOT)
+    if 'panel_maps' in cases:
+        from axismeld_view_menu_cases import panel_maps
+        yield from panel_maps(win, *area_region(), wait)
     if 'bars' in cases:
         frame = ctx.scene.frame_current, ctx.scene.frame_preview_start, ctx.scene.frame_preview_end
         bits = {'display.status_line': 1, 'display.shelf': 2, 'display.command_line': 8,

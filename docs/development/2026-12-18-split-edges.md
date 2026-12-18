@@ -1,0 +1,9 @@
+# Boolean Split Edges
+
+Maya 2026 PolygonsMeshMenu.mel and defaultRunTimeCommands.mel (9044–9057) call polyPerformBooleanAction 8. [Autodesk Boolean operations](https://help.autodesk.com/cloudhelp/ENU/MayaCRE-Modeling/files/GUID-52331C15-D1D0-406F-9B94-AC88A8B9A081.htm) defines new intersection edges on A. Do not separate shells, split existing edges or compute a volume difference.
+
+Use Blender's BM_mesh_boolean_knife (GMP, two groups, no self or separation) on a private geometry-only BMesh in active A coordinates. B is the other selected mesh. In this scratch mesh only, carry positive face serials through BM_face_create's example copy (mat_nr). Require complete area and winding for every source face, a closed non-coplanar shared seam and a closed A after removing B. Discard temporary tags. Reject no change. Reuse Surface Remesh's output checks and ownership: one separate, editable, non-rendering wire object at A's transform. Originals, active selection, materials and attributes stay on the originals. No live modifier or history linkage.
+
+Scope: two ordinary visible local meshes, no modifiers, shape keys, hidden elements or loose geometry, positive uniform transforms, closed consistently wound triangle/planar quad surfaces. Limit 4096 faces per input, 1,000,000 face pairs; designed for small clean cutters, not a repair tool. Unsupported degeneracies or self-intersections are outside this guarantee. Maya options remain unavailable.
+
+Verify two offset cubes with all three offsets nonzero. Check only A's exterior, new closed intersection edges, unchanged A/B, one undo and redo. Swap active. Check disjoint, coincident, face-only contact, open cutter, singular transforms and shared target collection cancellation. Existing Surface Remesh must still accept one selected operand. No external geometry dependency.

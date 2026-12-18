@@ -4,19 +4,19 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 316,
+    "adapted": 317,
     "deferred": 262,
-    "planned": 182,
+    "planned": 181,
     "dynamic_dependency": 3
   },
-  "command_count": 637,
+  "command_count": 638,
   "category_commands": {
     "Select": 98,
     "Modify": 94,
     "Display": 90,
     "Edit": 27,
     "Create": 31,
-    "Mesh": 48,
+    "Mesh": 49,
     "Edit Mesh": 60,
     "Mesh Tools": 37,
     "Mesh Display": 57,
@@ -14156,6 +14156,41 @@
       "source": "scripts/startup/bl_ui/space_view3d.py:4571-4628,5201-5222; scripts/startup/bl_ui/properties_data_modifier.py:143-198; Maya2026/scripts/startup/PolygonsMeshMenu.mel",
       "maya": [
         "SeparatePolygon"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.boolean_split_edges",
+      "label": "Split Edges on a Wire Copy",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_split_edges_copy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_mesh",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Use two closed meshes. Add intersection edges on a separate wire copy of the active mesh.",
+      "source": "source/blender/editors/mesh/mesh_axismeld_split_edges.cc",
+      "maya": [
+        "PolygonBooleanSplitEdges"
       ],
       "key": null,
       "ctrl": false,
@@ -50892,11 +50927,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-MESH.PolygonBooleanSplitEdges",
-      "reason": "Maya inserts intersection edges only into the first mesh while preserving its surface. Native Edit Mesh Intersect currently acts on both face sets; a source/operand isolation adapter is still required.",
-      "dependency": "M3-P-MESH-01; object-to-edit intersection isolation and topology/data-layer transfer.",
-      "acceptance": "First mesh geometry is preserved except for intersection edges, other meshes unchanged; attribute layers and single undo checked.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-MESH.PolygonBooleanSplitEdges",
+        "reason": "Maya inserts intersection edges only into the first mesh while preserving its surface. Native Edit Mesh Intersect currently acts on both face sets; a source/operand isolation adapter is still required.",
+        "dependency": "M3-P-MESH-01; object-to-edit intersection isolation and topology/data-layer transfer.",
+        "acceptance": "First mesh geometry is preserved except for intersection edges, other meshes unchanged; attribute layers and single undo checked."
+      },
+      "primary_command": "mesh.boolean_split_edges",
+      "reason": "Use two closed meshes. Add intersection edges on a separate wire copy of the active mesh.",
+      "commands": [
+        "mesh.boolean_split_edges"
+      ],
+      "actual_menu_paths": [
+        "Mesh > Booleans > Split Edges"
+      ]
     },
     {
       "menu": "Mesh",

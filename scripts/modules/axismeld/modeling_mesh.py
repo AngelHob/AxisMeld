@@ -58,6 +58,10 @@ for name, value, label in (('selection', 'SELECTED', 'Separate Selection'),
     _edit('mesh.separate_' + name, label, 'mesh.separate', category='Mesh',
           section=('Combine',), kwargs={'type': value}, maya=('SeparatePolygon',),
           difference='Blender Edit Mesh separation; loose parts are connected shells, not Maya DAG history.')
+_add('mesh.boolean_split_edges', 'Split Edges on a Wire Copy', 'Mesh', 'mesh.axismeld_split_edges_copy',
+     requires='two_mesh', section=('Booleans',), maya=('PolygonBooleanSplitEdges',),
+     source='source/blender/editors/mesh/mesh_axismeld_split_edges.cc',
+     difference='Use two closed meshes. Add intersection edges on a separate wire copy of the active mesh.')
 for name, operation, label, identity, reverse in (
         ('union', 'UNION', 'Union (Active + Other)', 'PolygonBooleanUnion', False),
         ('difference', 'DIFFERENCE', 'Difference (Active - Other)', 'PolygonBooleanDifference', False),

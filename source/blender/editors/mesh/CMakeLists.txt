@@ -56,6 +56,7 @@ set(SRC
   mesh_data.cc
   mesh_axismeld_join.cc
   mesh_axismeld_uniform_copy.cc
+  mesh_axismeld_split_edges.cc
   mesh_join.cc
   mesh_mirror.cc
   mesh_ops.cc

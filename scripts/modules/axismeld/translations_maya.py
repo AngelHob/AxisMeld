@@ -113,6 +113,7 @@ MENU_LABELS = {
     'Create Camera From View': '从视图创建摄影机',
     'Frame Selection': '框显当前选择',
     'Frame Selection with Children': '框显当前选择(包含子对象)',
+    'Import Movie...': '导入影片...',
     'Look at Selection': '注视当前选择',
     'Undo View Change': '撤消视图更改',
     'Cycle Through Cameras': '在摄影机之间循环切换',

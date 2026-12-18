@@ -6,6 +6,16 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ 'The source camera view changed. Import cancelled.': '源摄影机视图已改变，已取消导入。',
+ 'Cannot load this file as the requested camera background.': '无法按所选类型载入此摄影机背景文件。',
+ 'Add a viewport reference to one local, unshared camera in Camera View. Not rendered.':
+ '先切换到本地非共享的摄影机视图，或从视图创建摄影机。背景仅供参考，不参与渲染。',
+ 'Asset Browser': '资产浏览器',
+ 'Render Result': '渲染结果',
+ 'Browse Blender asset libraries in this panel.': '在当前面板中浏览 Blender 资产库。',
+ 'Show the existing Render Result in this panel without rendering.': '在当前面板中查看已有渲染结果，不启动渲染。',
+ 'Keep the existing file browser in this panel.': '此面板已有文件浏览器，保留其原有状态。',
+ 'Requires an existing Render Result and no other image in this panel.': '需要已有的渲染结果，且此面板未占用其他图像页。',
  'Select an open edge chain on one fully visible edit mesh': '请在单个完全可见的编辑网格上选择一段未闭合的边链',
  'Extend both ends of one edge chain. Adjust the two angles and distance in Adjust Last Operation.':
      '从单段边链的两端扩选。可在调整上一步操作中设置两个转角和每端边数。',

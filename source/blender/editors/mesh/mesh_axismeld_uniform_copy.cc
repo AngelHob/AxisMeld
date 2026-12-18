@@ -80,7 +80,7 @@ static bool placement(const Object &source, float matrix[4][4])
   return !is_negative_m4(matrix);
 }
 
-static bool uniform_copy_poll(bContext *C)
+static bool wire_copy_context(bContext *C, Object **other)
 {
   Main *bmain = CTX_data_main(C);
   Scene *scene = CTX_data_scene(C);
@@ -119,7 +119,36 @@ static bool uniform_copy_poll(bContext *C)
     return false;
   }
   Vector<PointerRNA> selected;
-  return CTX_data_selected_objects(C, &selected) && selected.size() == 1 && selected[0].data == ob;
+  if (!CTX_data_selected_objects(C, &selected)) {
+    return false;
+  }
+  if (!other) {
+    return selected.size() == 1 && selected[0].data == ob;
+  }
+  if (selected.size() != 2 || (selected[0].data != ob && selected[1].data != ob)) {
+    return false;
+  }
+  Object *cutter = static_cast<Object *>(selected[selected[0].data == ob ? 1 : 0].data);
+  if (!cutter || cutter == ob || cutter->type != OB_MESH || !cutter->data ||
+      !writable_local(bmain, &cutter->id) || !writable_local(bmain, cutter->data) ||
+      !cutter->modifiers.is_empty() || BKE_editmesh_from_object(cutter) || !placement(*cutter, matrix))
+  {
+    return false;
+  }
+  Base *second = BKE_view_layer_base_find(layer, cutter);
+  const Mesh *operand = id_cast<const Mesh *>(cutter->data);
+  if (!second || !(second->flag & BASE_SELECTED) || !(second->flag & BASE_SELECTABLE) ||
+      !BKE_base_is_visible(view, second) || operand->key || operand->faces_num <= 0)
+  {
+    return false;
+  }
+  *other = cutter;
+  return true;
+}
+
+static bool uniform_copy_poll(bContext *C)
+{
+  return wire_copy_context(C, nullptr);
 }
 
 static bool selectable_path(const LayerCollection &lc, const LayerCollection *target)
@@ -195,30 +224,105 @@ static Mesh *new_surface(const std::vector<bridge::Point> &points,
   return mesh;
 }
 
+static bool wire_copy_destination(bContext *C, wmOperator *op)
+{
+  Main *bmain = CTX_data_main(C);
+  Scene *scene = CTX_data_scene(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  Collection *collection = CTX_data_collection(C);
+  const LayerCollection *root = layer->layer_collections.first();
+  if (!root || !selectable_path(*root, CTX_data_layer_collection(C))) {
+    return false;
+  }
+  for (Scene &other : bmain->scenes) {
+    if (&other != scene && BKE_collection_from_session_uid(&other, collection->id.session_uid)) {
+      BKE_report(op->reports, RPT_WARNING, "The active collection is shared by multiple scenes");
+      return false;
+    }
+  }
+
+  return true;
+}
+
+static wmOperatorStatus publish_wire_copy(bContext *C,
+                                          Mesh *geometry,
+                                          float matrix[4][4],
+                                          const char *name)
+{
+  Main *bmain = CTX_data_main(C);
+  Scene *scene = CTX_data_scene(C);
+  Collection *collection = CTX_data_collection(C);
+  /* Unlike object.add, neither allocation deselects existing bases or changes the active base. */
+  Mesh *target = BKE_mesh_add(bmain, name);
+  Object *copy = BKE_object_add_only_object(bmain, OB_MESH, name);
+  copy->data = &target->id;
+  BKE_mesh_nomain_to_mesh(geometry, target, copy);
+  BKE_object_apply_mat4(copy, matrix, false, false);
+  copy->dt = OB_WIRE;
+  copy->visibility_flag |= OB_HIDE_RENDER;
+
+  /* The exact collection was checked above. Never substitute a writable parent. */
+  if (!BKE_collection_object_add_notest(bmain, collection, copy)) {
+    BKE_id_free(bmain, copy);
+    BKE_id_free(bmain, target);
+    return OPERATOR_CANCELLED;
+  }
+  DEG_relations_tag_update(bmain);
+  DEG_id_tag_update(&copy->id, ID_RECALC_TRANSFORM | ID_RECALC_GEOMETRY);
+  DEG_id_tag_update(&scene->id, ID_RECALC_BASE_FLAGS);
+  WM_event_add_notifier(C, NC_SCENE | ND_LAYER_CONTENT, scene);
+  return OPERATOR_FINISHED;
+}
+
+static bool split_edges_poll(bContext *C)
+{
+#ifdef WITH_GMP
+  Object *other;
+  return wire_copy_context(C, &other);
+#else
+  UNUSED_VARS(C);
+  return false;
+#endif
+}
+
+static wmOperatorStatus split_edges_exec(bContext *C, wmOperator *op)
+{
+  Object *other;
+  if (!wire_copy_context(C, &other) || !wire_copy_destination(C, op)) {
+    return OPERATOR_CANCELLED;
+  }
+  const Object *active = CTX_data_active_object(C);
+  float matrix[4][4], other_matrix[4][4], inverse[4][4], relative[4][4];
+  if (!placement(*active, matrix) || !placement(*other, other_matrix) ||
+      !invert_m4_m4(inverse, matrix))
+  {
+    return OPERATOR_CANCELLED;
+  }
+  mul_m4_m4m4(relative, inverse, other_matrix);
+  Mesh *result = axismeld_split_edges_geometry(
+      *id_cast<const Mesh *>(active->data), *id_cast<const Mesh *>(other->data), relative);
+  if (!result) {
+    BKE_report(op->reports,
+               RPT_WARNING,
+               "Use two small closed triangle or planar quad meshes with a clean crossing");
+    return OPERATOR_CANCELLED;
+  }
+  return publish_wire_copy(C, result, matrix, "Split Edges");
+}
+
 static wmOperatorStatus uniform_copy_exec(bContext *C, wmOperator *op)
 {
   if (!uniform_copy_poll(C)) {
     return OPERATOR_CANCELLED;
   }
-  Main *bmain = CTX_data_main(C);
-  Scene *scene = CTX_data_scene(C);
-  ViewLayer *layer = CTX_data_view_layer(C);
-  Collection *collection = CTX_data_collection(C);
   const Object *source = CTX_data_active_object(C);
   const float length = RNA_float_get(op->ptr, "target_length");
   const int iterations = RNA_int_get(op->ptr, "iterations");
   float matrix[4][4];
-  const LayerCollection *root = layer->layer_collections.first();
-  if (!root || !selectable_path(*root, CTX_data_layer_collection(C)) ||
-      !placement(*source, matrix) || !(length > 0) || !std::isfinite(length))
+  if (!placement(*source, matrix) || !(length > 0) || !std::isfinite(length) ||
+      !wire_copy_destination(C, op))
   {
     return OPERATOR_CANCELLED;
-  }
-  for (Scene &other : bmain->scenes) {
-    if (&other != scene && BKE_collection_from_session_uid(&other, collection->id.session_uid)) {
-      BKE_report(op->reports, RPT_WARNING, "The active collection is shared by multiple scenes");
-      return OPERATOR_CANCELLED;
-    }
   }
 
   std::vector<bridge::Point> points;
@@ -240,30 +344,20 @@ static wmOperatorStatus uniform_copy_exec(bContext *C, wmOperator *op)
       break;
   }
 
-  /* Unlike object.add, neither allocation deselects existing bases or changes the active base. */
-  Mesh *geometry = new_surface(points, faces);
-  Mesh *target = BKE_mesh_add(bmain, "Surface Remesh");
-  Object *copy = BKE_object_add_only_object(bmain, OB_MESH, "Surface Remesh");
-  copy->data = &target->id;
-  BKE_mesh_nomain_to_mesh(geometry, target, copy);
-  BKE_object_apply_mat4(copy, matrix, false, false);
-  copy->dt = OB_WIRE;
-  copy->visibility_flag |= OB_HIDE_RENDER;
-
-  /* The exact collection was checked above. Never substitute a writable parent. */
-  if (!BKE_collection_object_add_notest(bmain, collection, copy)) {
-    BKE_id_free(bmain, copy);
-    BKE_id_free(bmain, target);
-    return OPERATOR_CANCELLED;
-  }
-  DEG_relations_tag_update(bmain);
-  DEG_id_tag_update(&copy->id, ID_RECALC_TRANSFORM | ID_RECALC_GEOMETRY);
-  DEG_id_tag_update(&scene->id, ID_RECALC_BASE_FLAGS);
-  WM_event_add_notifier(C, NC_SCENE | ND_LAYER_CONTENT, scene);
-  return OPERATOR_FINISHED;
+  return publish_wire_copy(C, new_surface(points, faces), matrix, "Surface Remesh");
 }
 
 }  // namespace
+
+void MESH_OT_axismeld_split_edges_copy(wmOperatorType *ot)
+{
+  ot->name = "Split Edges on a Wire Copy";
+  ot->description = "Insert intersection edges on an independent wire copy of the active mesh";
+  ot->idname = "MESH_OT_axismeld_split_edges_copy";
+  ot->poll = split_edges_poll;
+  ot->exec = split_edges_exec;
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
+}
 
 void MESH_OT_axismeld_uniform_copy(wmOperatorType *ot)
 {

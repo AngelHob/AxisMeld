@@ -7,6 +7,10 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+ 'Use two small closed triangle or planar quad meshes with a clean crossing':
+     '请使用两个横向相交的小型封闭网格，网格应由三角面或平整凸四边面组成。',
+ 'Insert intersection edges on an independent wire copy of the active mesh':
+     '在活动网格的独立线框副本上插入布尔交线，保留两个原件。',
  'Show the camera name inside its view. This edits camera data shared by its users.':
      '在摄影机视图内显示名称。修改摄影机数据，使用同一份数据的摄影机一起生效。',
  'Global preference for the current frame and active object name. Requires text overlays.':
@@ -633,6 +637,9 @@ ZH_HANS = {
  'M3-P-MESH.cut_out: Maya Boolean mode not implemented': 'M3-P-MESH.cut_out：尚未实现 Maya 布尔模式',
  'M3-P-MESH.hole_punch: Maya Boolean mode not implemented': 'M3-P-MESH.hole_punch：尚未实现 Maya 布尔模式',
  'M3-P-MESH.slice: Maya Boolean mode not implemented': 'M3-P-MESH.slice：尚未实现 Maya 布尔模式',
+ 'Use two closed meshes. Add intersection edges on a separate wire copy of the active mesh.': '请选择两个封闭网格。在活动网格的独立线框副本上插入相交边。',
+ 'Use two local meshes with uniform positive scales and no shape keys or modifiers': '请选择两个正等比缩放、无形态键和修改器的本地网格',
+ 'Split Edges on a Wire Copy': '在线框副本上分割相交边',
  'M3-P-MESH.split_edges: Maya Boolean mode not implemented': 'M3-P-MESH.split_edges：尚未实现 Maya 布尔模式',
  'Matches selected editable objects to the active object in world space; partial matches decompose shear.': '在世界空间将选中可编辑对象匹配到活动对象；部分匹配会分解切变。',
  'Maya command adapter not implemented': '尚未实现 Maya 命令适配',

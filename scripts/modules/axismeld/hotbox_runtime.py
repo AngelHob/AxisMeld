@@ -68,6 +68,7 @@ SUPPORTED_COMMANDS = frozenset({
     *viewport_actions.LISTS,
     *viewport_actions.PANEL_ROWS,
     *viewport_actions.NAVIGATION_ROWS,
+    *viewport_actions.IMAGE_ROWS,
     viewport_actions.CAMERA_ATTRIBUTES,
     *hotbox_sets.COMMANDS,
     *menubar_actions.HOTBOX_WINDOWS,
@@ -111,6 +112,7 @@ def dispatch(context, command, *, file_release_token=0):
     # Native release-only rows are never generic dispatch or replay targets.
     if (not isinstance(command, str) or command not in SUPPORTED_COMMANDS or
             command in viewport_actions.NAVIGATION_ROWS or
+            command in viewport_actions.IMAGE_ROWS or
             command in viewport_actions.PANE_ACTIONS or
             command in {viewport_actions.COPY_PANEL, viewport_actions.CAMERA_ATTRIBUTES}):
         return {'CANCELLED'}
@@ -465,6 +467,11 @@ def validate_snapshot(value):
                         (node['command'] == 'view.fly' and children) or
                         (node['command'] != 'view.fly' and (len(children) != 1 or children[0]['kind'] != 'disabled'))):
                     raise ValueError('Invalid navigation row')
+            elif (node['command'] in viewport_actions.IMAGE_ROWS or
+                  identifier in {row for row, _ in viewport_actions.IMAGE_ROWS.values()}):
+                if (parent_id != viewport_actions.IMAGE_PARENT or children or
+                        viewport_actions.IMAGE_ROWS.get(node['command'], (None,))[0] != identifier):
+                    raise ValueError('Invalid Image Plane row')
             elif node['command'] in shading or identifier in shading.values():
                 if parent_id != 'pane.shading' or shading.get(node['command']) != identifier or children:
                     raise ValueError('Invalid Shading row')
@@ -491,6 +498,8 @@ def validate_snapshot(value):
             elif node['command'] in views or identifier in views.values():
                 if (views.get(node['command']) != identifier or
                         (node['command'] == viewport_actions.COPY_PANEL and parent_id != 'pane.panels') or
+                        (node['command'] in {'panel.content_browser', 'panel.render_view'} and
+                         parent_id != 'maya.pane.panels.panel') or
                         (node['command'] in viewport_actions.PANE_ACTIONS and parent_id != 'maya.pane.panels.layouts') or
                         (children and (node['command'] != viewport_actions.LOOK_THROUGH or
                                        children[0]['kind'] != 'disabled'))):
@@ -658,6 +667,10 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
         if node['command'] == 'panel.previous_arrangement':
             from .translations import iface
             node['label'] = iface('Previous Arrangement') + ' (' + iface('Close Added Pane') + ')'
+        if node['command'] in {'panel.content_browser', 'panel.render_view'}:
+            from .translations import iface
+            target = 'Asset Browser' if node['command'] == 'panel.content_browser' else 'Render Result'
+            node['label'] = iface(node['label']) + ' (' + iface(target) + ')'
         if node['command'] in MODELING_SPECS:
             enabled, reason = adapter.modeling_adapter.available(
                 context, node['command'], cache=capability_cache)
@@ -673,6 +686,7 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
             enabled, reason = window_preferences.available(context, node['command'])
         elif (node['command'] in viewport_actions.LISTS or node['command'] in viewport_actions.PANEL_ROWS or
               node['command'] in viewport_actions.NAVIGATION_ROWS or
+              node['command'] in viewport_actions.IMAGE_ROWS or
               node['command'] == viewport_actions.CAMERA_ATTRIBUTES):
             enabled, reason = viewport_actions.available(context, node['command'])
         elif node['command'] == TOOL_SETTINGS:

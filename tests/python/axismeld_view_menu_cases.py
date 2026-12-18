@@ -150,6 +150,33 @@ def navigation(win, area, region, cases, wait, page, point):
         print('CAMERA_TOOL_OK', case, step+1, flush=True)
 
 
+def _pane_choice(win, area, wait, page, point, title_label, parent_name, command):
+    ctx = bpy.context
+    region = next(r for r in area.regions if r.type == 'WINDOW')
+    center = region.x + region.width//2, region.y + region.height//2
+    bounds = (region.x, region.y, region.width, region.height)
+    native_fixture_surface((0, 0, win.width, win.height))
+    blf.size(0, ctx.preferences.ui_styles[0].widget.points)
+    with ctx.temp_override(window=win, area=area, region=region):
+        menus = json.loads(runtime.snapshot(ctx))['menus']
+        assert runtime.dispatch(ctx, command) == {'CANCELLED'}
+    group = next(n for g in menus for n in g['children'] if n['id'] == 'pane.' + title_label.lower())
+    title = primary_titles(menus, center, 1, lambda s: blf.dimensions(0, s)[0]+20)[title_label]
+    parent_id = 'maya.' + group['id'] + '.' + parent_name
+    items = next(n['children'] for n in group['children'] if n['id'] == parent_id)
+    parent = page(title, group['children'], bounds, parent_id)
+    row = next(n for n in items if n['command'] == command)
+    assert row['enabled'], row
+    item = point(page(parent, items, bounds, row['id']))
+    for kind, state, pos in (
+            ('MOUSEMOVE', 'NOTHING', center), ('SPACE', 'PRESS', center),
+            ('MOUSEMOVE', 'NOTHING', point(title)), ('LEFTMOUSE', 'PRESS', point(title)),
+            ('MOUSEMOVE', 'NOTHING', point(parent)), ('MOUSEMOVE', 'NOTHING', item),
+            ('LEFTMOUSE', 'RELEASE', item), ('SPACE', 'RELEASE', item)):
+        win.event_simulate(type=kind, value=state, x=pos[0], y=pos[1])
+        yield from wait(4)
+
+
 def pane_layouts(win, area, wait, page, point, root):
     from axismeld import viewport_actions
     ctx = bpy.context
@@ -171,29 +198,7 @@ def pane_layouts(win, area, wait, page, point, root):
         return [a for a in win.screen.areas if a.type == 'VIEW_3D']
 
     def hotbox(command):
-        region = next(r for r in area.regions if r.type == 'WINDOW')
-        center = region.x + region.width//2, region.y + region.height//2
-        bounds = (region.x, region.y, region.width, region.height)
-        native_fixture_surface((0, 0, win.width, win.height))
-        blf.size(0, ctx.preferences.ui_styles[0].widget.points)
-        with local(area):
-            menus = json.loads(runtime.snapshot(ctx))['menus']
-            assert runtime.dispatch(ctx, command) == {'CANCELLED'}
-        group = next(n for g in menus for n in g['children'] if n['id'] == 'pane.panels')
-        title = primary_titles(menus, center, 1, lambda s: blf.dimensions(0, s)[0]+20)['Panels']
-        parent_id = 'maya.pane.panels.layouts'
-        items = next(n['children'] for n in group['children'] if n['id'] == parent_id)
-        parent = page(title, group['children'], bounds, parent_id)
-        row = next(n for n in items if n['command'] == command)
-        assert row['enabled'], row
-        item = point(page(parent, items, bounds, row['id']))
-        for kind, state, pos in (
-                ('MOUSEMOVE', 'NOTHING', center), ('SPACE', 'PRESS', center),
-                ('MOUSEMOVE', 'NOTHING', point(title)), ('LEFTMOUSE', 'PRESS', point(title)),
-                ('MOUSEMOVE', 'NOTHING', point(parent)), ('MOUSEMOVE', 'NOTHING', item),
-                ('LEFTMOUSE', 'RELEASE', item), ('SPACE', 'RELEASE', item)):
-            win.event_simulate(type=kind, value=state, x=pos[0], y=pos[1])
-            yield from wait(4)
+        yield from _pane_choice(win, area, wait, page, point, 'Panels', 'layouts', command)
 
     assert len(views()) == 1
     before = others()
@@ -238,3 +243,156 @@ def pane_layouts(win, area, wait, page, point, root):
         assert (area.width, area.height) == original_size and others() == before
         assert tuple(area.spaces.active.region_3d.view_location) == expected and win.scene.camera == camera
         print('PANE_RESTORE_OK', side, expected, flush=True)
+
+
+def panel_maps(win, area, region, wait):
+    from axismeld import viewport_actions
+    from bl_ui import space_axismeld_dock as dock
+    ctx = bpy.context
+
+    def source():
+        return ctx.temp_override(window=win, area=area, region=next(r for r in area.regions if r.type == 'WINDOW'))
+
+    def show(key, editor):
+        with source():
+            available, reason = viewport_actions.available(ctx, key)
+            assert available, (key, reason)
+            assert runtime.dispatch(ctx, key) == {'FINISHED'}
+        yield from wait(9)
+        assert area.ui_type == editor and dock._has_view(area), (area.ui_type, editor)
+        if editor == 'IMAGE_EDITOR':
+            assert area.spaces.active.image == bpy.data.images['Render Result']
+        with ctx.temp_override(window=win, area=area):
+            assert bpy.ops.axismeld.change_panel(
+                editor='VIEW_3D', token=dock._panel_token(ctx, area)) == {'FINISHED'}
+        yield from wait(6)
+        assert area.type == 'VIEW_3D' and area.spaces.active.as_pointer() == initial
+        assert untouched == (peer.type, peer.spaces.active.as_pointer(), peer.width, peer.height)
+        print('PANEL_MAP_OK', key, flush=True)
+
+    # Ask the native viewer for a result slot without running a render job.
+    if not bpy.data.images.get('Render Result'):
+        with source():
+            assert not viewport_actions.available(ctx, 'panel.render_view')[0]
+            ctx.preferences.view.render_display_type = 'SCREEN'
+            assert bpy.ops.render.view_show('INVOKE_DEFAULT') == {'FINISHED'}
+        yield from wait(8)
+        render, = (a for a in win.screen.areas if a.type == 'IMAGE_EDITOR')
+        with ctx.temp_override(window=win, area=render):
+            assert bpy.ops.render.view_cancel() == {'FINISHED'}
+        yield from wait(8)
+        area, = (a for a in win.screen.areas if a.type == 'VIEW_3D')
+    with source():
+        assert bpy.ops.view3d.axismeld_side_by_side() == {'FINISHED'}
+    yield from wait(8)
+    peer, = (a for a in win.screen.areas if a.type == 'VIEW_3D' and a != area)
+    untouched = (peer.type, peer.spaces.active.as_pointer(), peer.width, peer.height)
+    initial = area.spaces.active.as_pointer()
+    with source():
+        win.workspace['axismeld_layout_locked'] = 1
+        assert not viewport_actions.available(ctx, 'panel.content_browser')[0]
+        assert not viewport_actions.available(ctx, 'panel.render_view')[0]
+        win.workspace['axismeld_layout_locked'] = 0
+    yield from show('panel.content_browser', 'ASSETS')
+    yield from show('panel.render_view', 'IMAGE_EDITOR')
+    with source():
+        assert not bpy.ops.view3d.axismeld_previous_arrangement.poll()
+        other = bpy.data.images.new('Other image', width=2, height=2)
+        saved = next(s for s in area.spaces if s.type == 'IMAGE_EDITOR')
+        saved.image = other
+        assert not viewport_actions.available(ctx, 'panel.render_view')[0]
+        assert runtime.dispatch(ctx, 'panel.render_view') == {'CANCELLED'} and saved.image == other
+        assert area.type == 'VIEW_3D'
+    print('PANEL_PROTECTED', flush=True)
+
+
+def image_plane(win, area, region, cases, wait, page, point, root):
+    import os
+    from axismeld import camera_background, menubar_runtime, viewport_actions
+    ctx = bpy.context
+    ctx.preferences.view.smooth_view = 0
+
+    def scope():
+        return ctx.temp_override(window=win, area=area, region=region)
+
+    def start(movie):
+        with scope():
+            camera = ctx.space_data.camera
+            op = bpy.ops.axismeld.camera_background
+            result = op('INVOKE_DEFAULT', camera_token=camera_background._token(camera),
+                        source=menubar_runtime.source_token(ctx), movie=movie)
+            assert 'RUNNING_MODAL' in result, result
+
+    def choose(filename=None):
+        yield from wait(16)
+        browser = next(((w, a) for w in ctx.window_manager.windows for a in w.screen.areas
+                        if a.type == 'FILE_BROWSER' and a.spaces.active.active_operator), None)
+        assert browser, [(a.type, a.ui_type) for w in ctx.window_manager.windows for a in w.screen.areas]
+        picker, target = browser
+        assert target.spaces.active.active_operator.bl_idname == 'AXISMELD_OT_camera_background'
+        if filename:
+            params = target.spaces.active.params
+            params.directory = os.fsencode(str(root) + os.sep)
+            params.filename = filename
+            yield from wait(12)
+            assert os.fsdecode(params.directory).rstrip('/\\') == str(root) and params.filename == filename
+        window_region = next(r for r in target.regions if r.type == 'WINDOW')
+        with ctx.temp_override(window=picker, area=target, region=window_region):
+            action = bpy.ops.file.execute if filename else bpy.ops.file.cancel
+            assert action('EXEC_DEFAULT', False) == {'FINISHED'}
+        yield from wait(14)
+        assert len(ctx.window_manager.windows) == 1
+
+    with scope():
+        cam = win.scene.camera
+        view = ctx.space_data
+        view.use_local_camera = True
+        view.camera = cam
+        ctx.region_data.view_perspective = 'CAMERA'
+        assert not cam.data.background_images
+        other = bpy.data.objects.new('Alternative', cam.data.copy())
+        ctx.scene.collection.objects.link(other)
+        ctx.view_layer.update()
+    yield from wait(6)
+    if 'image_plane' in cases:
+        img = bpy.data.images.new('Test plate', width=16, height=16)
+        img.save_render(str(root / 'plate.png'), scene=win.scene)
+        bpy.data.images.remove(img)
+        before = set(bpy.data.images.keys())
+        yield from _pane_choice(win, area, wait, page, point, 'View', 'image_plane', 'view.import_image')
+        yield from choose()
+        assert not cam.data.background_images and set(bpy.data.images.keys()) == before
+        start(False)
+        view.camera = other
+        yield from choose('plate.png')
+        assert not other.data.background_images and not cam.data.background_images
+        assert set(bpy.data.images.keys()) == before
+        view.camera = cam
+        print('IMAGE_CANCEL_AND_SOURCE_OK', flush=True)
+    for key, filename, movie in (('image_plane', 'plate.png', False), ('image_movie', 'plate.avi', True)):
+        if key not in cases:
+            continue
+        with scope():
+            cam = win.scene.camera
+            name = cam.name
+            before = set(bpy.data.images.keys())
+            hidden = cam.data.show_background_images
+            assert viewport_actions.background_target(ctx) == cam
+            bpy.ops.ed.undo_push(message='Before image plane')
+        start(movie)
+        yield from choose(filename)
+        with scope():
+            assert cam.data.show_background_images and len(cam.data.background_images) == 1
+            slot = cam.data.background_images[0]
+            assert os.path.basename(slot.image.filepath) == filename
+            assert slot.image.source == ('MOVIE' if movie else 'FILE')
+            if movie:
+                assert slot.image_user.use_auto_refresh and slot.image_user.frame_duration == 4
+                assert slot.image_user.frame_start == win.scene.frame_start
+            assert bpy.ops.ed.undo() == {'FINISHED'}
+        yield from wait(6)
+        with scope():
+            cam = win.scene.camera
+            assert cam.name == name and not cam.data.background_images
+            assert cam.data.show_background_images == hidden and set(bpy.data.images.keys()) == before
+        print('IMAGE_PLANE_UNDO_OK', filename, flush=True)

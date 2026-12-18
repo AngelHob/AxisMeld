@@ -31,6 +31,7 @@ struct BMOperator;
 struct BMWalkFilter;
 struct EnumPropertyItem;
 struct Main;
+struct Mesh;
 struct Object;
 struct Scene;
 struct wmGizmoGroupType;
@@ -120,6 +121,10 @@ BMElem *EDBM_elem_from_index_any_multi(const Main &bmain,
 void MESH_OT_primitive_plane_add(wmOperatorType *ot);
 void MESH_OT_axismeld_create_polygon(wmOperatorType *ot);
 void MESH_OT_axismeld_uniform_copy(wmOperatorType *ot);
+void MESH_OT_axismeld_split_edges_copy(wmOperatorType *ot);
+Mesh *axismeld_split_edges_geometry(const Mesh &active,
+                                    const Mesh &other,
+                                    const float to_active[4][4]);
 void MESH_OT_primitive_cube_add(wmOperatorType *ot);
 void MESH_OT_primitive_circle_add(wmOperatorType *ot);
 void MESH_OT_primitive_cylinder_add(wmOperatorType *ot);

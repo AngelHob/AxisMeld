@@ -102,6 +102,7 @@ struct HotboxData : HotboxVisual {
   int trigger;
   eContextObjectMode mode;
   unsigned int scene_uid;
+  unsigned int background_camera_uid = 0, background_data_uid = 0;
   bool navigation_consumed = false;
   bool menu_entered_on_press = false;
   bool mouse_moved_since_press = false;
@@ -1123,6 +1124,7 @@ struct NavigationRelease {
   const CameraDrag *drag;
   std::string tool;
   const PanelArrangement *arrangement;
+  const char *background = nullptr;
   bool waiting = false;
   bool entered = true;
 };
@@ -1278,13 +1280,30 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
     return WM_UI_HANDLER_BREAK;
   }
   if (pending.camera_uid) {
-    const MenuNode *item = hotbox_find_node(current.menus, "maya.pane.view.camera_attribute_editor");
+    const bool movie = pending.background && STREQ(pending.background, "view.import_movie");
+    const char *row = !pending.background ? "maya.pane.view.camera_attribute_editor" :
+                      movie ? "maya.pane.view.image_plane.import_movie" :
+                              "maya.pane.view.image_plane.import_image";
+    const MenuNode *item = hotbox_find_node(current.menus, row);
     Object *camera = panel_camera(C);
-    if (item && item->enabled && item->command == "view.camera_attribute_editor" && camera &&
+    if (item && item->enabled && camera &&
+        item->command == (pending.background ? pending.background : "view.camera_attribute_editor") &&
         camera->id.session_uid == pending.camera_uid &&
         camera->data->session_uid == pending.camera_data_uid)
     {
-      show_camera_data(C, camera->data);
+      if (!pending.background) {
+        show_camera_data(C, camera->data);
+      }
+      else if (WM_operatortype_find("AXISMELD_OT_camera_background", true)) {
+        const std::string token = std::to_string(pending.camera_uid) + "/" +
+                                  std::to_string(pending.camera_data_uid);
+        PointerRNA props = WM_operator_properties_create("AXISMELD_OT_camera_background");
+        RNA_string_set(&props, "camera_token", token.c_str());
+        RNA_boolean_set(&props, "movie", movie);
+        WM_operator_name_call(
+            C, "AXISMELD_OT_camera_background", wm::OpCallContext::InvokeDefault, &props, event);
+        WM_operator_properties_free(&props);
+      }
     }
     return WM_UI_HANDLER_BREAK;
   }
@@ -1328,6 +1347,7 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
   const bool setting = leaf.kind == MenuKind::Setting;
   const bool copy_panel = command == "panel.tear_off_copy";
   const bool attributes = command == "view.camera_attribute_editor";
+  const bool background = command == "view.import_image" || command == "view.import_movie";
   const CameraDrag *drag = nullptr;
   for (const CameraDrag &candidate : camera_drags) {
     if (command == candidate.command && leaf.id == candidate.row) {
@@ -1342,14 +1362,22 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
       break;
     }
   }
-  if (!setting && (command == "view.fly" || command == "view.walk" || copy_panel || attributes || drag || arrangement)) {
+  if (!setting && (command == "view.fly" || command == "view.walk" || copy_panel || attributes ||
+                   background || drag || arrangement)) {
     if (!data.tool_root.empty() || data.active_mouse || !ISKEYBOARD(data.trigger) ||
         (!copy_panel && data.mode != CTX_MODE_OBJECT) || !source_context(C, data))
     {
       return close_guard(C, op, true);
     }
-    Object *camera = attributes ? panel_camera(C) : nullptr;
-    if (attributes && (!camera || !camera->id.session_uid || !camera->data->session_uid)) {
+    Object *camera = (attributes || background) ? panel_camera(C) : nullptr;
+    if ((attributes || background) &&
+        (!camera || !camera->id.session_uid || !camera->data->session_uid))
+    {
+      return close_guard(C, op, true);
+    }
+    if (background && (camera->id.session_uid != data.background_camera_uid ||
+                       camera->data->session_uid != data.background_data_uid))
+    {
       return close_guard(C, op, true);
     }
     const bToolRef *active = drag ? WM_toolsystem_ref_from_context(C) : nullptr;
@@ -1373,6 +1401,10 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
                                           drag,
                                           active ? active->idname : "",
                                           arrangement};
+    if (background) {
+      pending->background = command == "view.import_movie" ? "view.import_movie" :
+                                                            "view.import_image";
+    }
     cleanup(C, op);
     WM_event_add_ui_handler(nullptr,
                             &window->runtime->modalhandlers,
@@ -1941,6 +1973,12 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   data->trigger = event->type;
   data->mode = CTX_data_mode_enum(C);
   data->scene_uid = CTX_data_scene(C)->id.session_uid;
+  if (tool_root.empty() && data->mode == CTX_MODE_OBJECT) {
+    if (Object *camera = panel_camera(C)) {
+      data->background_camera_uid = camera->id.session_uid;
+      data->background_data_uid = camera->data->session_uid;
+    }
+  }
   data->scale = UI_SCALE_FAC;
   data->safe_bounds = hotbox_safe_bounds(*data->area, *data->region, data->scale);
   data->overflow_bounds = hotbox_window_bounds(*window, *data->region, data->scale);

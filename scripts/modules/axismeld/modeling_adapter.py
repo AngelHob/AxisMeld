@@ -113,6 +113,7 @@ def _requirement(context, requirement, cache=None):
 _SELECTION_HINTS = {
     'curve.fit_bspline': 'Select one static open Poly or uniform linear NURBS curve',
     'mesh.remesh_surface': 'Use one local mesh with uniform positive scale and no shape keys or modifiers',
+    'mesh.boolean_split_edges': 'Use two local meshes with uniform positive scales and no shape keys or modifiers',
     'display.vertex_dots': 'Enable overlays and select edges or faces without vertex mode',
     'display.frame_children_all': 'Select items in a free view outside a locked camera.',
     'display.time_slider': 'Use an unlocked Maya main window with one standalone bottom timeline',

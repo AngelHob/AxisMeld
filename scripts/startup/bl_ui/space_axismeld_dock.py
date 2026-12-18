@@ -849,14 +849,50 @@ def hotbox_open_editor(context, command):
     return _after_hotbox_release(context, open_window)
 
 
+def panel_target_id(context, editor):
+    """Do not redirect another editor in this area's native history."""
+    if editor == 'ASSETS':
+        if any(s.type == 'FILE_BROWSER' and s.browse_mode != 'ASSETS' for s in context.area.spaces):
+            return None
+    elif editor == 'RENDER_RESULT':
+        image = bpy.data.images.get('Render Result')
+        if (not image or image.source != 'VIEWER' or image.type != 'RENDER_RESULT' or
+                any(s.type == 'IMAGE_EDITOR' and (s.mode != 'VIEW' or s.image != image)
+                    for s in context.area.spaces)):
+            return None
+        return image.session_uid
+    return 0
+
+
 def hotbox_change_panel(context, editor):
     if not hotbox_panel_available(context):
         return {'CANCELLED'}
+    expected = panel_target_id(context, editor)
+    if expected is None:
+        return {'CANCELLED'}
 
     def change(ctx, token):
-        if not hotbox_panel_available(ctx):
+        if not hotbox_panel_available(ctx) or panel_target_id(ctx, editor) != expected:
             return {'CANCELLED'}
-        return bpy.ops.axismeld.change_panel('EXEC_DEFAULT', False, editor=editor, token=token)
+        area = ctx.area
+        target = 'IMAGE_EDITOR' if editor == 'RENDER_RESULT' else editor
+        result = bpy.ops.axismeld.change_panel('EXEC_DEFAULT', False, editor=target, token=token)
+        if editor != 'RENDER_RESULT' or 'FINISHED' not in result:
+            return result
+        try:
+            image = bpy.data.images.get('Render Result')
+            page = area.spaces.active
+            if (image and image.session_uid == expected and area.ui_type == target and
+                    page.mode == 'VIEW' and _has_view(area)):
+                if page.image is None:
+                    page.image = image
+                if page.image == image:
+                    return result
+        except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
+            pass
+        if area.type == 'IMAGE_EDITOR':
+            area.type = 'VIEW_3D'
+        return {'CANCELLED'}
 
     return _after_hotbox_release(context, change)
 

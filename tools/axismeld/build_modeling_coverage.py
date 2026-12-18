@@ -121,6 +121,7 @@ REVIEWED = {
     'ChangeVertexSize': 'display.vertex_size',
     'SeparatePolygon': 'mesh.separate_shells',
     'PolyRemesh': 'mesh.remesh_surface',
+    'PolygonBooleanSplitEdges': 'mesh.boolean_split_edges',
     'TransferAttributes': 'mesh.transfer_attributes',
     'CleanupPolygon': 'mesh.cleanup_selection',
     'DetachComponent': 'mesh.detach_components',

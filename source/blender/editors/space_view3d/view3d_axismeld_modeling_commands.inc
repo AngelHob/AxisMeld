@@ -240,6 +240,7 @@
 "mesh.boolean_faces_intersection",
 "mesh.boolean_faces_union",
 "mesh.boolean_intersection",
+"mesh.boolean_split_edges",
 "mesh.boolean_union",
 "mesh.bridge",
 "mesh.circularize",

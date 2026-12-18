@@ -11,6 +11,12 @@ _LIGHTING_COMMANDS = frozenset((*_LIGHTING, _SHADOWS, SCENE_LIGHTS))
 BOOKMARK = 'display.isolation_bookmark'
 SELECT_CAMERA = 'view.select_camera'
 CAMERA_ATTRIBUTES = 'view.camera_attribute_editor'
+IMAGE_PARENT = 'maya.pane.view.image_plane'
+IMAGE_ROWS = MappingProxyType({
+    'view.import_image': (IMAGE_PARENT + '.import_image', 'Import Image...'),
+    'view.import_movie': (IMAGE_PARENT + '.import_movie', 'Import Movie...'),
+})
+IMAGE_HINT = 'Add a viewport reference to one local, unshared camera in Camera View. Not rendered.'
 CREATE_CAMERA = 'view.create_camera_from_view'
 CYCLE_CAMERAS = 'view.cycle_through_cameras'
 LOOK_THROUGH = 'view.look_through_selected'
@@ -19,6 +25,8 @@ PANEL_EDITORS = MappingProxyType({
     'panel.outliner': 'OUTLINER',
     'panel.graph_editor': 'GRAPH_EDITOR',
     'panel.dope_sheet': 'DOPESHEET_EDITOR',
+    'panel.content_browser': 'ASSETS',
+    'panel.render_view': 'RENDER_RESULT',
 })
 PANE_ACTIONS = MappingProxyType({
     'panel.two_panes_side_by_side': ('axismeld_side_by_side', 'TwoSideBySideViewArrangement'),
@@ -456,7 +464,29 @@ def _layout_available(context, command):
     return adapter.available(context, 'view.toggle_quad')
 
 
+def background_target(context):
+    view = getattr(context, 'space_data', None)
+    camera = getattr(view, 'camera', None)
+    if (getattr(context, 'mode', None) != 'OBJECT' or getattr(view, 'type', None) != 'VIEW_3D' or
+            getattr(getattr(context, 'region', None), 'type', None) != 'WINDOW' or
+            getattr(getattr(context, 'region_data', None), 'view_perspective', None) != 'CAMERA' or
+            view.region_quadviews or view.local_view or getattr(camera, 'type', None) != 'CAMERA' or
+            context.scene.render.use_multiview or not camera.data or
+            not camera.visible_get(view_layer=context.view_layer, viewport=view)):
+        return None
+    data = camera.data
+    if (data.users != 1 or data.animation_data or data.is_property_readonly('show_background_images') or
+            (data.background_images and not data.show_background_images) or
+            any(not id_.is_editable or id_.library or id_.override_library for id_ in (camera, data))):
+        return None
+    return camera
+
+
 def available(context, command):
+    if command in IMAGE_ROWS:
+        if (available(context, CAMERA_ATTRIBUTES)[0] and background_target(context)):
+            return True, ''
+        return False, IMAGE_HINT
     if command == CAMERA_ATTRIBUTES:
         window = getattr(context, 'window', None)
         view = getattr(context, 'space_data', None)
@@ -492,6 +522,10 @@ def available(context, command):
         if command == LOOK_THROUGH:
             return (True, '') if dock.selected_camera(context) else (
                 False, 'Select one visible camera in an unlocked single view')
+        if command in {'panel.content_browser', 'panel.render_view'} and dock.hotbox_panel_available(context):
+            if dock.panel_target_id(context, PANEL_EDITORS[command]) is None:
+                return False, ('Keep the existing file browser in this panel.' if command == 'panel.content_browser'
+                               else 'Requires an existing Render Result and no other image in this panel.')
         return (True, '') if dock.hotbox_panel_available(context) else (
             False, 'Requires an unlocked panel outside modal editing')
     if command in LISTS:

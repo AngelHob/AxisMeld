@@ -276,3 +276,73 @@ def snap_points(win, area, region, invoke, wait, click):
         ctx.active_object.lock_location[0] = False
         bpy.ops.object.mode_set(mode='OBJECT')
     print('SNAP_POINTS_OK', flush=True)
+
+
+def boolean_split(win, area, region, invoke, wait):
+    ctx = bpy.context
+
+    def scope():
+        return ctx.temp_override(window=win, area=area, region=region)
+
+    def original():
+        return tuple((o.name, o.data.name, tuple(o.location), tuple(tuple(v.co) for v in o.data.vertices),
+                      tuple(tuple(p.vertices) for p in o.data.polygons), o.select_get()) for o in
+                     (win.scene.objects['Cross A'], win.scene.objects['Cross B']))
+
+    with scope():
+        bpy.ops.object.select_all(action='DESELECT')
+        for name, position in (('Cross A', (0, 0, 0)), ('Cross B', (0.7, 0.8, 0.9))):
+            bpy.ops.mesh.primitive_cube_add(size=2, location=position)
+            ctx.active_object.name = name
+        a, b = (win.scene.objects[n] for n in ('Cross A', 'Cross B'))
+        a.select_set(True)
+        ctx.view_layer.objects.active = a
+        ctx.view_layer.update()
+        op = bpy.ops.mesh.axismeld_split_edges_copy
+        assert op.poll()
+        before = set(win.scene.objects.keys()), len(bpy.data.meshes)
+        overlap = b.location.copy()
+        for pos in ((4, 0, 0), (2, 0, 0), (0, 0, 0)):
+            b.location = pos
+            ctx.view_layer.update()
+            assert op() == {'CANCELLED'}, pos
+            assert (set(win.scene.objects.keys()), len(bpy.data.meshes)) == before
+        b.location = overlap
+        ctx.view_layer.update()
+        start = original()
+        bpy.ops.ed.undo_push(message='Intersection pair')
+    assert invoke('mesh.boolean_split_edges', hot=True) == {'FINISHED'}
+    yield from wait(4)
+    with scope():
+        fresh, = set(win.scene.objects.keys()) - before[0]
+        result = win.scene.objects[fresh]
+        assert result.hide_render and result.display_type == 'WIRE' and not result.select_get()
+        assert original() == start and ctx.active_object.name == 'Cross A'
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(result.data)
+            assert all(e.is_contiguous and e.is_manifold for e in bm.edges)
+            assert abs(bm.calc_volume(signed=True) - 8) < 1e-4
+            assert abs(sum(f.calc_area() for f in bm.faces) - 24) < 1e-4
+            assert all(abs(max(map(abs, v.co))-1) < 1e-5 for v in bm.verts)
+            # Every end of the six intersection segments must be on both boxes.
+            for i in range(3):
+                for j in range(3):
+                    if j == i:
+                        continue
+                    hit = Vector((1, 1, 1))
+                    hit[i] = overlap[i]-1
+                    assert any((v.co-hit).length < 1e-5 for v in bm.verts)
+                    hit[j] = overlap[j]-1
+                    assert any((v.co-hit).length < 1e-5 for v in bm.verts)
+            print('SPLIT_COPY', len(bm.verts), len(bm.edges), len(bm.faces), flush=True)
+        finally:
+            bm.free()
+        assert bpy.ops.ed.undo() == {'FINISHED'}
+    yield from wait(4)
+    with scope():
+        assert (set(win.scene.objects.keys()), len(bpy.data.meshes)) == before
+        assert original() == start and ctx.active_object.name == 'Cross A'
+        win.scene.objects['Cross B'].select_set(False)
+        assert not bpy.ops.mesh.axismeld_split_edges_copy.poll() and bpy.ops.mesh.axismeld_uniform_copy.poll()
+    print('BOOLEAN_SPLIT_OK', flush=True)

@@ -56,6 +56,7 @@ class MenubarIsolationTests(unittest.TestCase):
         from axismeld.modeling_registry import SPECS
         from axismeld.commands import COMMANDS
         edits = {
+            'mesh.boolean_split_edges': ('mesh.booleans.split_edges', 'Maya command adapter not implemented'),
             'mesh.remesh_surface': ('mesh.remesh_dd7546c78c_1',
                                     'Maya surface remesh is not equivalent to voxel-volume reconstruction'),
             'mesh.separate_shells': ('mesh.separate', 'Selected-shell separation transaction not implemented'),
@@ -187,6 +188,8 @@ class MenubarIsolationTests(unittest.TestCase):
                  'M2d-P03.DeleteVertex: Maya vertex topology cleanup adapter not implemented'),
                 ('context.modeling_edge.spin.flip', 'mesh.flip_triangle_edge',
                  'M2d-P03.FlipTriangleEdge: Dedicated triangle-edge eligibility adapter not implemented'),
+                ('context.modeling_object_menu.booleans.split_edges', 'mesh.boolean_split_edges',
+                 'M3-P-MESH.split_edges: Maya Boolean mode not implemented'),
                 ('context.modeling_object_menu.separate', 'mesh.separate_shells',
                  'M2d-P02.separate: Object adaptation not implemented')):
             node = index[identifier]
@@ -219,6 +222,8 @@ class MenubarIsolationTests(unittest.TestCase):
                 ('view.camera_tools.walk_tool', 'view.walk', None),
                 ('view.select_camera', 'view.select_camera', None),
                 ('view.camera_attribute_editor', 'view.camera_attribute_editor', None),
+                ('view.image_plane.import_image', 'view.import_image', None),
+                ('view.image_plane.import_movie', 'view.import_movie', None),
                 ('view.look_at_selection', 'view.look_at_selection', None),
                 ('view.create_camera_from_view', 'view.create_camera_from_view', None),
                 ('view.cycle_through_cameras', 'view.cycle_through_cameras', None),
@@ -329,7 +334,7 @@ class MenubarIsolationTests(unittest.TestCase):
                                                   ('channel_box_layer_editor', 'channel'),
                                                   ('tool_settings', 'tool_settings'))})
         dialog_leaves.update({'maya.pane.panels.panel.' + key: 'panel.' + key
-                              for key in ('outliner', 'graph_editor', 'dope_sheet')})
+                              for key in ('outliner', 'graph_editor', 'dope_sheet', 'content_browser', 'render_view')})
         dialog_leaves.update({'maya.common.create.cameras.camera': 'create.camera',
                               'maya.common.create.lights.directional_light': 'create.light_sun',
                               'maya.common.create.lights.point_light': 'create.light_point',

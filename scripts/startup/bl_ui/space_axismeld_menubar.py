@@ -15,6 +15,7 @@ from axismeld.workflows.workspaces import WORKSPACE_ROWS
 from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets, quick_sets, set_management, set_origins
 from axismeld import viewport_hud
+from axismeld.camera_background import AXISMELD_OT_camera_background, AXISMELD_MT_image_plane
 from axismeld.translations import iface, tip
 from axismeld.translations_maya import MENU_CONTEXT, MENU_LABELS, WORKSPACE_CONTEXT, WORKSPACE_LABELS
 
@@ -191,6 +192,7 @@ def _view_camera_editors(layout, context, source):
         if camera:
             op.camera_token = f'{camera.session_uid}/{camera.data.session_uid}'
         layout.menu('AXISMELD_MT_camera_tools', text=iface('Camera Tools', MENU_CONTEXT), translate=False)
+        layout.menu('AXISMELD_MT_image_plane', text=iface('Image Plane'), translate=False)
 
 
 def _compact_view_source(context):
@@ -1282,7 +1284,8 @@ def unregister_props():
         del bpy.types.WindowManager.axismeld_menubar_set
 
 
-classes = ((AXISMELD_MT_camera_tools, AXISMELD_MT_view_along_axis, AXISMELD_MT_view_more,
+classes = ((AXISMELD_OT_camera_background, AXISMELD_MT_image_plane,
+            AXISMELD_MT_camera_tools, AXISMELD_MT_view_along_axis, AXISMELD_MT_view_more,
             AXISMELD_OT_recent_command, AXISMELD_MT_recent_commands,
             AXISMELD_OT_quick_set, AXISMELD_OT_component_set, AXISMELD_OT_pose_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,
             AXISMELD_OT_mesh_context_menu, AXISMELD_OT_menubar_execute, AXISMELD_MT_workspace_menu_sets) +
