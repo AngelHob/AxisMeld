@@ -454,6 +454,7 @@ struct Parser {
         !file_matches("file.save_preferences", "maya.common.file.save_preferences", 0) ||
         !file_matches("file.import", "maya.common.file.import", 1) ||
         !file_matches("file.export", "maya.common.file.export_all", 1) ||
+        !file_matches("file.export_selection", "maya.common.file.export_selection", 1) ||
         !file_matches("file.recent", "maya.common.file.recent_files", 0) ||
         !file_matches("file.quit", "maya.common.file.exit", 0))
     {

@@ -39,11 +39,13 @@ def _identity(context, obj):
     det = matrix.to_3x3().determinant()
     if not det or not isfinite(det) or not all(isfinite(x) for axis in matrix for x in axis):
         return None
-    if any(p.hide or not all(map(isfinite, p.co)) or p.weight <= 0 for p in row.points):
+    if any(p.hide or not all(map(isfinite, p.co)) or not isfinite(p.weight) or p.weight <= 0
+           for p in row.points):
         return None
     return (context.scene.session_uid, context.collection.session_uid, obj.session_uid,
             obj.data.session_uid, obj.name, matrix.copy(), len(row.points), row.order_u,
-            tuple(row.points[0].co), tuple(row.points[-1].co))
+            (tuple(row.points[0].co), row.points[0].weight),
+            (tuple(row.points[-1].co), row.points[-1].weight))
 
 
 class AXISMELD_OT_point_on_curve(bpy.types.Operator):

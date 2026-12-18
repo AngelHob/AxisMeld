@@ -13,7 +13,7 @@ from .maya_menu_catalog import (ADAPTED_LABELS, LIVE_INDICATORS, _binding, UNAVA
 from .menubar_actions import ACTIONS, PANEL_ROWS
 from .menubar_native import NATIVE_KEYS
 from .menubar_reference import MENU_SETS, REFERENCE_MENUS
-from . import maya_options
+from . import export_selection, maya_options
 from .modeling_registry import SPECS
 
 CATEGORY_ROOTS = {
@@ -31,7 +31,8 @@ NATIVE_BINDINGS = {
     'NewScene': 'file.new_scene', 'OpenScene': 'file.open', 'SaveScene': 'file.save',
     'SaveSceneAs': 'file.save_as', 'IncrementAndSave': 'file.save_incremental',
     'SavePreferences': 'file.save_preferences', 'Import': 'file.import',
-    'Export': 'file.export', 'Quit': 'file.quit', 'Undo': 'edit.undo',
+    'Export': 'file.export', 'ExportSelection': 'file.export_selection',
+    'Quit': 'file.quit', 'Undo': 'edit.undo',
     'Redo': 'edit.redo', 'RepeatLast': 'edit.repeat_last',
     'PreferencesWindow': 'windows.preferences', 'OutputWindow': 'windows.console',
     'RenderIntoNewWindow': 'render.image', 'RenderViewWindow': 'render.view_render',
@@ -220,7 +221,7 @@ ROOT_ICONS = {
 KEY_ICONS = {
     'file.new': 'FILE_NEW', 'file.new_scene': 'FILE_NEW', 'file.open': 'FILE_FOLDER',
     'file.save': 'FILE_TICK', 'file.save_as': 'FILE_TICK', 'file.save_copy': 'DUPLICATE',
-    'file.import': 'IMPORT', 'file.export': 'EXPORT', 'file.quit': 'QUIT',
+    'file.import': 'IMPORT', 'file.export': 'EXPORT', 'file.export_selection': 'PACKAGE', 'file.quit': 'QUIT',
     'file.view_image': 'IMAGE_DATA', 'file.view_sequence': 'FILE_MOVIE',
     'mesh.create_pipe': 'MOD_SOLIDIFY', 'mesh.create_helix': 'MOD_SCREW', 'mesh.create_gear': 'SETTINGS',
     'mesh.create_soccer_ball': 'MESH_ICOSPHERE', 'mesh.create_platonic': 'MESH_DATA',
@@ -386,7 +387,7 @@ def build_menubar():
                 result['options'].update(kind='skin_weight_options', skin_operation=operation,
                                          reason='Open independent parameters without modifying weights')
             if identity == 'ExportSelection':
-                result['reason'] = 'Selection export flags are format-specific; use Export All and the native format selection settings'
+                result['reason'] = export_selection.HINT
         elif root_id == 'common.file' and tuple(reference.get('path', ())) == ('File', 'Recent Files'):
             result.update(kind='native', native_key='file.recent',
                           reason='Current Blender recent-file history')

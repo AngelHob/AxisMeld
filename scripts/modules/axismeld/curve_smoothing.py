@@ -170,7 +170,7 @@ def _snapshot(context, span):
     points, start, stop = span
     obj = context.edit_object
     return (obj.session_uid, obj.data.session_uid, obj.data.dimensions, obj.data.splines[0].type,
-            len(points), start, stop, tuple(tuple(points[i].co) for i in range(start, stop)))
+            len(points), start, stop, tuple((tuple(points[i].co), points[i].weight) for i in range(start, stop)))
 
 
 class AXISMELD_OT_curve_span(bpy.types.Operator):

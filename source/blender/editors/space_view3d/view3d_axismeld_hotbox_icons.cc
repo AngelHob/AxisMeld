@@ -37,6 +37,7 @@ constexpr IconMatch exact_icons[] = {
     {"file.save_as", ICON_FILE_TICK},
     {"file.import", ICON_IMPORT},
     {"file.export", ICON_EXPORT},
+    {"file.export_selection", ICON_PACKAGE},
     {"edit.copy_objects", ICON_COPYDOWN},
     {"edit.paste_objects", ICON_PASTEDOWN},
     {"edit.cut_objects", ICON_X},

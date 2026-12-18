@@ -6,6 +6,8 @@
 import sys
 from types import SimpleNamespace
 
+from . import export_selection
+
 MEDIA_ROWS = {
     'file.view_image': 'maya.common.file.view_image',
     'file.view_sequence': 'maya.common.file.view_sequence',
@@ -19,6 +21,7 @@ _MENUS = {
     'file.project': 'TOPBAR_MT_file_project',
     'file.import': 'TOPBAR_MT_file_import',
     'file.export': 'TOPBAR_MT_file_export',
+    'file.export_selection': 'AXISMELD_MT_export_selection',
     'file.external_data': 'TOPBAR_MT_file_external_data',
     'file.cleanup': 'TOPBAR_MT_file_cleanup',
     'edit.undo_history': 'TOPBAR_MT_undo_history',
@@ -165,7 +168,7 @@ def repeat_caption(context):
 
 def file_menu(key):
     """Only live, non-writing selectors for the File hotbox."""
-    return _MENUS[key] if key in {'file.import', 'file.export', 'file.recent'} else None
+    return _MENUS[key] if key in {'file.import', 'file.export', 'file.export_selection', 'file.recent'} else None
 
 
 def draw_native(layout, context, key, *, text, icon, text_ctxt=None):
@@ -206,6 +209,8 @@ def draw_native(layout, context, key, *, text, icon, text_ctxt=None):
     elif key in _MENUS:
         if key.startswith('file.') or key == 'windows.defaults':
             row.operator_context = 'INVOKE_AREA'
+        if key == 'file.export_selection':
+            row.enabled = export_selection.available(context)
         row.menu(_MENUS[key], **kwargs)
     elif key in _SAVES:
         row.operator_context = 'INVOKE_AREA'

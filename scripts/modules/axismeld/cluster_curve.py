@@ -16,7 +16,7 @@ def _curve(context):
 def _state(context, obj):
     identity = point_on_curve._identity(context, obj)
     if identity:
-        return identity, tuple(tuple(point.co) for point in obj.data.splines[0].points)
+        return identity, tuple((tuple(point.co), point.weight) for point in obj.data.splines[0].points)
 
 
 class AXISMELD_OT_cluster_curve(bpy.types.Operator):

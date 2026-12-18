@@ -598,6 +598,14 @@ class AXISMELD_OT_recent_command(Operator):
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
 
+class AXISMELD_MT_export_selection(Menu):
+    bl_label = 'Export Selection...'
+
+    def draw(self, context):
+        from axismeld import export_selection
+        export_selection.draw(self.layout, context)
+
+
 class AXISMELD_MT_recent_commands(Menu):
     bl_idname = 'AXISMELD_MT_recent_commands'
     bl_label = 'Recent Commands List'
@@ -1315,7 +1323,8 @@ def unregister_props():
         del bpy.types.WindowManager.axismeld_menubar_set
 
 
-classes = ((AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, AXISMELD_OT_camera_background, AXISMELD_OT_image_plane_attributes, AXISMELD_MT_image_plane,
+classes = ((AXISMELD_MT_export_selection,
+            AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, AXISMELD_OT_camera_background, AXISMELD_OT_image_plane_attributes, AXISMELD_MT_image_plane,
             AXISMELD_MT_camera_tools, AXISMELD_MT_view_along_axis, AXISMELD_MT_view_more,
             AXISMELD_OT_recent_command, AXISMELD_MT_recent_commands,
             AXISMELD_OT_quick_set, *space_axismeld_partitions.classes, AXISMELD_OT_component_set, AXISMELD_OT_pose_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,

@@ -81,7 +81,8 @@ def _fit_target(context):
             context.view_layer.active_layer_collection.as_pointer(),
             obj.session_uid, curve.session_uid, tuple(map(tuple, obj.matrix_world)), curve.dimensions,
             spline.type, spline.order_u, spline.use_endpoint_u, spline.use_bezier_u,
-            tuple((tuple(point.co), point.radius, point.tilt, point.weight_softbody) for point in spline.points),
+            tuple((tuple(point.co), point.weight, point.radius, point.tilt, point.weight_softbody)
+                  for point in spline.points),
             spline.material_index, obj.active_material_index,
             tuple((slot.link, slot.material.session_uid if slot.material else 0) for slot in obj.material_slots),
             tuple(mat.session_uid if mat else 0 for mat in curve.materials))

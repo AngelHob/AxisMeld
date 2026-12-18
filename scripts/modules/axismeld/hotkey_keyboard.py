@@ -95,6 +95,31 @@ def _maya_aliases():
     return aliases
 
 
+@cache
+def _menu_captions():
+    """Keep aliases per resolved command, including rows without a Maya runtime command."""
+    from .hotbox_catalog import default_catalog
+    from .maya_menu_catalog import MAYA_ROW_IDS
+    from .translations_maya import MENU_CONTEXT, MENU_LABELS, WORKSPACE_CONTEXT, WORKSPACE_LABELS
+
+    captions = {}
+    pending = list(default_catalog())
+    while pending:
+        row = pending.pop()
+        if row['kind'] != 'command':
+            pending.extend(row['children'])
+            continue
+        # Children of a command are separate option buttons, not aliases of that command.
+        if row['id'] not in MAYA_ROW_IDS or not row['enabled'] or not row['command']:
+            continue
+        label = row['label']
+        context = (WORKSPACE_CONTEXT if label in WORKSPACE_LABELS else
+                   MENU_CONTEXT if label in MENU_LABELS else 'Operator')
+        zh = WORKSPACE_LABELS.get(label) or MENU_LABELS.get(label, '')
+        captions.setdefault(row['command'], set()).add((label, context, zh))
+    return captions
+
+
 def matches_command(km, item, query):
     command = binding_command(km, item)
     if command is None:
@@ -105,7 +130,10 @@ def matches_command(km, item, query):
     label = command.label
     return (query in command.id.casefold() or query in label.casefold() or
             query in ZH_HANS.get(label, '').casefold() or query in iface(label, 'Operator').casefold() or
-            any(query in name for name in _maya_aliases().get(command.id, ())))
+            any(query in name for name in _maya_aliases().get(command.id, ())) or
+            any(query in caption.casefold() or query in zh.casefold() or
+                query in ZH_HANS.get(caption, '').casefold() or query in iface(caption, context).casefold()
+                for caption, context, zh in _menu_captions().get(command.id, ()) if caption != label or zh))
 
 
 def _modifiers(prefs):

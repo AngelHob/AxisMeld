@@ -227,6 +227,14 @@ wmEvent *WM_event_add_simulate(wmWindow *win, const wmEvent *event_to_add)
                                            &eventstate_prev_press_time_ms,
                                            ISKEYBOARD(event->type),
                                            false);
+    /* Simulation supplies modifiers per event without GHOST's held-key state. CLICK_DRAG
+     * uses the press snapshot even if the caller releases a modifier before moving. */
+    if (ISMOUSE_BUTTON(event->type) && event->val == KM_PRESS &&
+        !(event->flag & WM_EVENT_IS_REPEAT))
+    {
+      win->runtime->eventstate->prev_press_modifier = event->modifier;
+      win->runtime->eventstate->prev_press_keymodifier = event->keymodifier;
+    }
   }
   return event;
 }

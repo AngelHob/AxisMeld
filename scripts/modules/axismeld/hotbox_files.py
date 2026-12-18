@@ -3,7 +3,7 @@
 
 """Fixed File rows in the Space hotbox. No filenames in snapshots or command history."""
 
-from . import menubar_native
+from . import export_selection, menubar_native
 
 BINDINGS = {
     ('maya.common.file.new_scene', 'NewScene'): (
@@ -18,13 +18,15 @@ BINDINGS = {
         'file.import', 'Choose an importer from Blender\'s File menu'),
     ('maya.common.file.export_all', 'Export'): (
         'file.export', 'Choose a Blender exporter and check its selection settings'),
+    ('maya.common.file.export_selection', 'ExportSelection'): (
+        'file.export_selection', export_selection.HINT),
     ('maya.common.file.recent_files', ''): (
         'file.recent', 'Choose a recent file in Blender'),
     ('maya.common.file.exit', 'Quit'): (
         'file.quit', 'Confirm Exit and keep Blender\'s unsaved file prompt'),
 }
 ROWS = {value[0]: row for (row, _), value in BINDINGS.items()}
-WITH_OPTIONS = frozenset({'file.new_scene', 'file.save', 'file.import', 'file.export'})
+WITH_OPTIONS = frozenset({'file.new_scene', 'file.save', 'file.import', 'file.export', 'file.export_selection'})
 _CONFIRM = {
     'file.new_scene': ('New Scene', 'FILE_NEW'),
     'file.save': ('Save Scene', 'FILE_TICK'),
@@ -37,6 +39,8 @@ _CONFIRM = {
 def available(context, command):
     if command not in ROWS or not getattr(context, 'window', None):
         return False, 'Source window is unavailable'
+    if command == 'file.export_selection' and not export_selection.available(context):
+        return False, export_selection.NO_SELECTION
     if command == 'file.save_incremental' and not getattr(
             getattr(context, 'blend_data', None), 'is_saved', False):
         return False, 'Save the scene before using Increment and Save'
@@ -58,9 +62,12 @@ def run(context, command):
     from .translations import iface
 
     origin = _source(context)
+    selection = export_selection.source(context) if command == 'file.export_selection' else None
 
     def after_release(ctx, _token):
         if origin != _source(ctx) or not available(ctx, command)[0]:
+            return {'CANCELLED'}
+        if selection is not None and selection != export_selection.source(ctx):
             return {'CANCELLED'}
         if command not in _CONFIRM:
             # Let extensions populate the live File menus. The user still picks

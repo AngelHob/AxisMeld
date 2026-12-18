@@ -187,13 +187,23 @@ def _transfer(op, context, tab):
             return {'CANCELLED'}
         source = None
     else:
-        if op.source < 0 or (op.route == 'move' and origin == tab):
+        if op.source < 0:
             return {'CANCELLED'}
-        if op.index != -1 and (origin != tab or op.index != op.source + 1):
+        if op.route == 'move':
+            # A tab drop always has an explicit destination. Only the item popup
+            # may move within the active page, using a gap in the original list.
+            if origin == tab:
+                if op.destination or op.index not in (0, len(current[tab])):
+                    return {'CANCELLED'}
+            elif op.index != -1:
+                return {'CANCELLED'}
+        elif op.index != -1 and (origin != tab or op.index != op.source + 1):
             return {'CANCELLED'}
         source = (origin, op.source)
     index = len(current[tab]) if op.index == -1 else op.index
     value = shelf_config.insert(current, tab, index, op.key, source, copy=op.route == 'copy')
+    if op.route == 'move' and origin == tab and value[tab] == current[tab]:
+        return {'CANCELLED'}
     affected = {origin, tab}
     record = {
         'origin': origin,
@@ -253,6 +263,8 @@ class AXISMELD_OT_shelf_drop(_Shelf, Operator):
     @classmethod
     def description(cls, context, properties):
         if getattr(properties, 'route', '') == 'move':
+            if properties.index == 0:
+                return _t(context, 'Move to the start of this shelf', '移动到此页开头')
             return _t(context, 'Move to the end of this shelf', '移动到此页末尾')
         if getattr(properties, 'route', '') == 'copy':
             if properties.index >= 0:
@@ -703,8 +715,8 @@ class AXISMELD_OT_shelf_targets(_Shelf, Operator):
 
     @classmethod
     def description(cls, context, properties):
-        return _t(context, 'Duplicate here or copy or move to another shelf',
-                  '在本项后方复制，或复制、移动到其他工具架页')
+        return _t(context, 'Duplicate here, move to either end, or copy or move to another shelf',
+                  '在本项后方复制、移至本页首尾，或复制、移动到其他工具架页')
 
     def invoke(self, context, event):
         origin = active(context)
@@ -724,6 +736,14 @@ class AXISMELD_OT_shelf_targets(_Shelf, Operator):
             op = cell.operator('axismeld.shelf_drop', text=_t(ctx, 'Duplicate After This Item',
                                '在此项后复制一份'), icon='DUPLICATE', translate=False)
             op.route, op.key, op.source, op.index, op.drag_token = 'copy', key, index, index + 1, stamp
+            row = layout.row(align=True)
+            for gap, crossed, en, zh in (
+                    (0, items[:index], 'Move to Start', '移至本页开头'),
+                    (len(items), items[index + 1:], 'Move to End', '移至本页末尾')):
+                cell = row.row(align=True)
+                cell.enabled = any(item != items[index] for item in crossed)
+                op = cell.operator('axismeld.shelf_drop', text=_t(ctx, en, zh), translate=False)
+                op.route, op.key, op.source, op.index, op.drag_token = 'move', key, index, gap, stamp
             layout.separator()
             column = layout.column()
             for tab, target in pages().items():
