@@ -6,7 +6,8 @@ from pathlib import Path
 import os
 import sys
 
-CASES = ('components', 'shells', 'loft', 'direction', 'brushes', 'normal', 'weld', 'weld_select', 'transfer', 'fillet')
+CASES = ('components', 'shells', 'loft', 'direction', 'brushes', 'normal', 'weld', 'weld_select', 'transfer', 'fillet',
+         'cleanup', 'seam')
 
 
 def launch():
@@ -421,6 +422,99 @@ def fillet(win, area, region):
     assert bpy.ops.ed.undo() == {'FINISHED'} and counts() == before
 
 
+def cleanup(win, area, region):
+    import bmesh
+    from axismeld.cleanup_selection import AXISMELD_OT_cleanup_selection
+    obj = _edit_fixture('Polygon Checks',
+                        [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0),
+                         (2, 0, 0), (2.5, .5, 0), (2, 1, 0)],
+                        [(0, 1, 2, 3), (1, 4, 5, 6, 2)])
+    bpy.ops.mesh.select_mode(type='FACE')
+    bm = bmesh.from_edit_mesh(obj.data)
+    bm.faces.ensure_lookup_table()
+    bm.faces[0].select_set(True)
+    bmesh.update_edit_mesh(obj.data, destructive=False)
+
+    def selected():
+        current = bmesh.from_edit_mesh(ctx.edit_object.data)
+        assert (len(current.verts), len(current.edges), len(current.faces)) == (7, 8, 2)
+        return [len(f.verts) for f in current.faces if f.select]
+
+    assert bpy.ops.axismeld.cleanup_selection(issue='LOOSE') == {'CANCELLED'}
+    assert selected() == [4]
+    assert bpy.ops.ed.undo_push(message='Before Problem Selection') == {'FINISHED'}
+    yield from _confirm(win, region, 'mesh.cleanup_selection', AXISMELD_OT_cleanup_selection, 'issue', 'NGON')
+    assert selected() == [5], selected()
+    assert bpy.ops.ed.undo() == {'FINISHED'} and selected() == [4]
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def seam():
+    key = 'curve.move_seam'
+    for kind in ('POLY', 'BEZIER'):
+        data = bpy.data.curves.new('Check Seam', 'CURVE')
+        data.dimensions = '3D'
+        data.use_path = False
+        obj = bpy.data.objects.new('Check Seam', data)
+        ctx.collection.objects.link(obj)
+        select(obj)
+        ring = data.splines.new(kind)
+        bez = kind == 'BEZIER'
+
+        def points(spline):
+            return spline.bezier_points if bez else spline.points
+
+        points(ring).add(3)
+        for i, p in enumerate(points(ring)):
+            if bez:
+                p.handle_left_type = p.handle_right_type = 'FREE'
+                p.co = (i, i*i, 0)
+                p.handle_left = (i-.3, i*i, -.25)
+                p.handle_right = (i+.4, i*i, .125)
+            else:
+                p.co = (i, i*i, 0, 1)
+            p.tilt, p.radius = i*.125, 1+i*.5
+        ring.use_cyclic_u = True
+        other = data.splines.new('POLY')
+        other.points.add(1)
+        other.points[0].co, other.points[1].co = (8, 0, 0, 1), (9, 0, 0, 1)
+        assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+        bpy.ops.curve.select_all(action='DESELECT')
+
+        def snapshot():
+            a, b = ctx.edit_object.data.splines
+            assert a.use_cyclic_u and not b.use_cyclic_u and [p.co.x for p in b.points] == [8., 9.]
+            return [(tuple(p.co), p.tilt, p.radius,
+                     (tuple(p.handle_left), tuple(p.handle_right), p.select_control_point)
+                     if bez else p.select) for p in points(a)]
+
+        anchor = points(ctx.edit_object.data.splines[0])[2]
+        if bez:
+            anchor.select_control_point = True
+        else:
+            anchor.select = True
+        before = snapshot()
+        assert data.offset == 0.0
+        data.offset = .125
+        assert not adapter.available(ctx, key)[0] and snapshot() == before
+        data.offset = 0.0
+        if not bez:
+            other_obj = bpy.data.objects.new('External Reference', None)
+            ctx.collection.objects.link(other_obj)
+            variable = other_obj.driver_add('location', 0).driver.variables.new()
+            variable.targets[0].id = obj
+            variable.targets[0].data_path = 'data.splines[0].points[0].co[0]'
+            assert adapter.run(ctx, key) == {'CANCELLED'} and snapshot() == before
+            other_obj.animation_data_clear()
+        assert bpy.ops.ed.undo_push(message='Before Seam') == {'FINISHED'}
+        run(key)
+        assert snapshot() == before[2:] + before[:2], (kind, before, snapshot())
+        assert not adapter.available(ctx, key)[0]
+        assert bpy.ops.ed.undo() == {'FINISHED'} and snapshot() == before
+        assert bpy.ops.ed.redo() == {'FINISHED'} and snapshot() == before[2:] + before[:2]
+        bpy.ops.object.mode_set(mode='OBJECT')
+
+
 def suite():
     for case in os.environ['AXISMELD_MODEL_CASES'].split():
         print('MODEL_BEGIN', case, flush=True)
@@ -428,7 +522,7 @@ def suite():
         area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
         region = next(r for r in area.regions if r.type == 'WINDOW')
         interactive = {'direction': direction, 'normal': normal, 'weld': weld,
-                       'weld_select': weld_select, 'transfer': transfer, 'fillet': fillet}
+                       'weld_select': weld_select, 'transfer': transfer, 'fillet': fillet, 'cleanup': cleanup}
         if case in interactive:
             events = interactive[case](win, area, region)
             while True:
@@ -442,7 +536,7 @@ def suite():
             runpy.run_path(str(Path(__file__).with_name('axismeld_native_components.py')))['check']()
         else:
             with ctx.temp_override(window=win, area=area, region=region):
-                {'shells': shells, 'loft': loft, 'brushes': brushes}[case]()
+                {'shells': shells, 'loft': loft, 'brushes': brushes, 'seam': seam}[case]()
         print('MODEL_OK', case, flush=True)
         yield
     print('MODEL_PASS', os.environ['AXISMELD_MODEL_CASES'], flush=True)

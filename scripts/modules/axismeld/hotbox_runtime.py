@@ -611,6 +611,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
             state = adapter.modeling_adapter.command_state(context, node['command'])
             if state is not None:
                 node['indicator'], node['checked'] = state
+                if node['command'] == 'display.modeling_toolkit':
+                    node['label'] = 'Hide Modeling Toolkit' if state[1] else 'Show Modeling Toolkit'
         elif node['command'] in ORIENTATIONS:
             slot, orientation = ORIENTATIONS[node['command']]
             slots = context.scene.transform_orientation_slots

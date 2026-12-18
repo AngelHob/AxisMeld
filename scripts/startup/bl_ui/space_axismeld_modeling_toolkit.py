@@ -1,0 +1,124 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Compact Modeling Toolkit for the Maya sidebar, backed by existing view commands."""
+import bpy
+from axismeld import adapter, menubar_runtime, modeling_adapter
+from .space_axismeld_layout import _t
+from .space_toolsystem_common import ToolSelectPanelHelper
+
+_DOMAINS = (
+    ('mode.object', 'OBJECT_DATA', 'Object Mode', '物体模式'),
+    ('selection.vertex_mode', 'VERTEXSEL', 'Vertex', '顶点'),
+    ('selection.edge_mode', 'EDGESEL', 'Edge', '边'),
+    ('selection.face_mode', 'FACESEL', 'Face', '面'),
+)
+_MESH = (
+    ('mesh.combine_objects', 'Combine', '结合', 'AUTOMERGE_ON'),
+    ('mesh.separate_shells', 'Separate', '分离', 'MOD_EDGESPLIT'),
+    ('mesh.subdivision_modifier', 'Subsurf', '细分曲面', 'MOD_SUBSURF'),
+    ('mesh.boolean_difference', 'Active − B', '活动项差集', 'MOD_BOOLEAN'),
+)
+_COMPONENTS = (
+    ('mesh.extrude_region', 'Extrude', '挤出', 'ops.mesh.extrude_region_move'),
+    ('mesh.bevel_edges', 'Bevel', '倒角', 'ops.mesh.bevel'),
+    ('mesh.bridge', 'Bridge', '桥接', 'MOD_WIREFRAME'),
+    ('mesh.subdivide', 'Subdivide', '添加分段', 'MESH_GRID'),
+)
+_TOOLS = (
+    ('tool.mesh_knife', 'Multi-Cut', '多切割', 'ops.mesh.knife_tool'),
+    ('tool.mesh_target_weld', 'Target Weld', '目标焊接', 'ops.mesh.axismeld_target_weld'),
+    ('mesh.connect_path', 'Connect Vtx', '连接顶点', 'SNAP_EDGE'),
+    ('tool.mesh_poly_build', 'Poly Build', '多边形构建', 'ops.mesh.polybuild_hover'),
+)
+
+
+def _availability(context, token, groups):
+    # The sidebar must not dispatch to a different viewport if its own view is hidden.
+    source = menubar_runtime.shortcut_source(context, 'command', 'tool.mesh_knife', token)
+    if source is None or source.area != context.area:
+        return {}
+    cache, results = {}, {}
+    with menubar_runtime._override(source):
+        for key, *_ in _DOMAINS:
+            results[key] = adapter.available(bpy.context, key)[0]
+        for group in groups:
+            for key, *_ in group:
+                ok, reason = modeling_adapter.available(bpy.context, key, cache=cache, panel_preview=True)
+                state = modeling_adapter.command_state(bpy.context, key) if key.startswith('tool.') else None
+                results[key] = (ok, reason, bool(state and state[1]))
+    return results
+
+
+def _selection(layout, context, status, edit):
+    modes = layout.split(factor=.73, align=True)
+    modes.scale_y = 1.25
+    modes.operator_context = 'EXEC_REGION_WIN'
+    row = modes.split(align=True)
+    selection = (context.mode == 'OBJECT', *context.tool_settings.mesh_select_mode)
+    for (key, icon, en, zh), active in zip(_DOMAINS, selection):
+        cell = row.column(align=True)
+        cell.context_string_set('axismeld_help', _t(context, en, zh))
+        cell.enabled = status.get(key, False)
+        op = cell.operator('axismeld.command', icon=icon, text='',
+                           depress=active and (edit or key == 'mode.object'))
+        op.command = key
+    modes.operator_menu_enum('object.mode_set', 'mode', text=_t(context, 'Mode', '模式'), translate=False)
+    if context.mode not in {'OBJECT', 'EDIT_MESH'}:
+        return
+    settings = context.tool_settings
+    prop = 'use_proportional_edit' if edit else 'use_proportional_edit_objects'
+    row = layout.row(align=True)
+    row.prop(settings, prop, text=_t(context, 'Soft Selection', '软选择'), translate=False, toggle=True)
+    if getattr(settings, prop):
+        row.prop(settings, 'proportional_edit_falloff', text='', icon_only=True)
+    if edit and context.object:
+        row = layout.row(align=True)
+        row.label(text=_t(context, 'Symmetry', '对称'), translate=False)
+        for axis in 'xyz':
+            row.prop(context.object, 'use_mesh_mirror_' + axis, text=axis.upper(), toggle=True)
+
+
+def _group(layout, context, status, token, columns, title, commands):
+    layout.label(text=_t(context, *title), translate=False)
+    grid = layout.grid_flow(row_major=True, columns=columns, even_columns=True, align=True)
+    grid.scale_y = 1.12
+    for key, english, chinese, icon in commands:
+        ok, reason, active = status.get(key, (False, '', False))
+        cell = grid.row(align=True)
+        cell.enabled = ok
+        if icon.startswith('ops.'):
+            cell.context_string_set('axismeld_toolkit_icon', icon)
+            art = {'icon_value': ToolSelectPanelHelper._icon_value_from_icon_handle(icon)}
+        else:
+            art = {'icon': icon}
+        op = cell.operator('axismeld.menubar_execute', text=_t(context, english, chinese),
+                           translate=False, depress=active, **art)
+        op.kind, op.key, op.token = 'command', key, token
+        op.reason = reason or modeling_adapter.SPECS[key].difference
+
+
+def draw(layout, context):
+    from . import space_axismeld_menubar as menus
+    edit = context.mode == 'EDIT_MESH'
+    vertex = edit and tuple(context.tool_settings.mesh_select_mode) == (True, False, False)
+    components = list(_COMPONENTS)
+    if vertex:
+        components[1] = ('mesh.bevel_vertices', 'Bevel Vtx', '顶点倒角', 'ops.mesh.bevel')
+    token = menubar_runtime.source_token(context)
+    mesh_mode = edit or context.mode == 'OBJECT'
+    status = _availability(context, token, (_MESH, components, _TOOLS) if mesh_mode else ())
+    _selection(layout, context, status, edit)
+    if mesh_mode:
+        columns = 2 if context.region.width >= 242 * context.preferences.system.ui_scale else 1
+        _group(layout, context, status, token, columns, ('Mesh', '网格'), _MESH)
+        _group(layout, context, status, token, columns, ('Components', '组件'), components)
+        _group(layout, context, status, token, columns, ('Tools', '工具'), _TOOLS)
+
+    header, body = layout.panel('AXISMELD_PT_toolkit_more', default_closed=mesh_mode)
+    header.label(text=_t(context, 'More Modeling Commands', '更多建模命令'), translate=False)
+    if body:
+        if edit:
+            body.template_header_3D_mode()
+        col = body.column(align=True)
+        for identifier in menus._CATALOG['modeling_roots']:
+            menus._root_menu(col, identifier, icon='FILE_FOLDER')

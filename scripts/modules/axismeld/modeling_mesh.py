@@ -112,6 +112,9 @@ for name, operator, props, requires in (
     _edit('mesh.' + name, name.replace('_', ' ').title(), operator, category='Mesh',
           section=('Clean Up',), requires=requires, kwargs=props, maya=('CleanupPolygon',),
           difference='One explicit Blender cleanup operation; does not implement all Maya Cleanup checks.')
+_edit('mesh.cleanup_selection', 'Select Problem Components', 'axismeld.cleanup_selection', category='Mesh',
+      requires='', section=('Clean Up',), invoke=True, replayable=False, maya=('CleanupPolygon',),
+      difference='Select problem components only. No geometry is removed. Use one mesh without hidden components or Local View.')
 _add('mesh.transfer_attributes', 'Transfer Attributes', 'Mesh', 'axismeld.transfer_attributes',
      requires='two_mesh', section=('Transfer',), maya=('TransferAttributes',), invoke=True, replayable=False,
      difference='Replace the matching color layer on the other mesh from the active mesh. Requires identical indexed topology.')
@@ -269,10 +272,18 @@ for name, label, operator, requires, props in (
           section=('Immediate Tools',), requires=requires, kwargs=props, invoke=True,
           maya=('PolyCreaseTool',) if name == 'crease_edges' else (),
           difference='Native Blender modal operation; input and cancellation belong to the child operator, not the opening menu.')
+for name, label, identity, toggle, detail in (
+        ('modeling_toolkit', 'Toggle Modeling Toolkit', 'ToggleModelingToolkit', True,
+         'Show or hide the Modeling Toolkit in the viewport sidebar.'),
+        ('show_modeling_toolkit', 'Show Modeling Toolkit', 'OpenModelingToolkit', False,
+         'Open the Modeling Toolkit in the viewport sidebar without hiding it.')):
+    _add('display.' + name, label, 'Mesh Tools', 'axismeld.m3_modeling_toolkit',
+         modes=('OBJECT', 'EDIT_MESH'), section=('Tools',), kwargs={'toggle': toggle},
+         undo=False, replayable=False, maya=(identity,), difference=detail,
+         source='scripts/startup/bl_ui/space_axismeld_dock.py')
 _add('display.modeling_toolbar', 'Show Modeling Toolbar', 'Mesh Tools', 'axismeld.m3_modeling_toolbar',
      modes=('OBJECT', 'EDIT_MESH'), section=('Tools',), undo=False, replayable=False,
-     maya=('ToggleModelingToolkit',),
-     difference='Toggle the current Blender 3D View toolbar; does not reproduce the Maya Modeling Toolkit panel.')
+     difference='Toggle the native Blender toolbar on the left of the current 3D View.')
 
 # Normals and colors use their own mesh data domains, not a generic Shade Smooth alias.
 for name, label, operator, props, requires, identity in (

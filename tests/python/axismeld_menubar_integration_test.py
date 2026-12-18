@@ -62,6 +62,10 @@ class MenubarIsolationTests(unittest.TestCase):
                                           'Surface direction and selected-boundary adaptation not implemented'),
             'surface.loft_linear': ('surfaces.loft', 'Maya command adapter not implemented'),
             'curve.fillet_segments': ('curves.fillet', 'Maya command adapter not implemented'),
+            'mesh.cleanup_selection': ('mesh.cleanup', 'Complete cleanup selection and options not implemented'),
+            'curve.move_seam': ('curves.move_seam', 'Maya command adapter not implemented'),
+            'display.show_modeling_toolkit': ('maya.common.windows.modeling_editors.modeling_toolkit',
+                                              'Maya command adapter not implemented'),
             'mesh.transfer_attributes': ('mesh.transfer_attributes',
                                          'Attribute-set and source/target transfer adaptation not implemented'),
             'tool.mesh_target_weld': ('mesh_tools.target_weld', 'Maya command adapter not implemented'),
@@ -76,11 +80,21 @@ class MenubarIsolationTests(unittest.TestCase):
             self.assertEqual((node['command'], node['kind'], node['enabled'], node['reason']),
                              (command, 'command', True, SPECS[command].difference))
             self.assertIsNone(COMMANDS[command].key)
-            node.update(id='maya.modeling.' + old, kind='disabled', command='', enabled=False, reason=reason)
+            legacy_id = old if old.startswith('maya.') else 'maya.modeling.' + old
+            node.update(id=legacy_id, kind='disabled', command='', enabled=False, reason=reason)
             for option in node['children']:
                 self.assertEqual(option['id'], 'm3.' + command + '.options')
                 option['id'] = node['id'] + '.options'
         added_commands.update(edits)
+        added_commands.add('display.modeling_toolkit')
+        native = index['m3.display.modeling_toolbar']
+        parent, = (n for n in index.values() if native in n.get('children', ()))
+        self.assertTrue(parent['id'].startswith('internal.blender.mesh_tools.'))
+        parent['children'].remove(native)
+        toggle = index['m3.display.modeling_toolkit']
+        self.assertEqual((toggle['command'], toggle['label']), ('display.modeling_toolkit', 'Hide Modeling Toolkit'))
+        toggle.update(id=native['id'], command=native['command'],
+                      reason='Toggle the current Blender 3D View toolbar; does not reproduce the Maya Modeling Toolkit panel.')
         for identifier, command, reason in (
                 ('context.modeling_vertex.merge.target_weld', 'tool.mesh_target_weld',
                  'M2d-P04.TargetWeld / M3-P-TOOLS.MergeVertexTool: Target Weld and boundary pairing adapter not implemented'),

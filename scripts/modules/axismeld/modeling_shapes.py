@@ -46,6 +46,10 @@ for _surface in (False, True):
     _curve('delete_points', 'Delete Selected Control Points', 'curve.delete', surface=_surface,
            kwargs={'type': 'VERT'}, section='Topology')
 
+_specs.append(op('curve.move_seam', 'Move Seam', 'Curves', 'curve.axismeld_move_seam', modes=('EDIT_CURVE',),
+                 section=('Topology',), maya=('MoveCurveSeam',), replayable=False,
+                 difference='Move the seam to one selected control point on a cyclic Poly or Bézier spline. Keep the direction and handles.',
+                 source='source/blender/editors/curve/editcurve.cc'))
 _specs.append(op('curve.fillet_segments', 'Fillet Two Touching Segments', 'Curves',
                  'axismeld.curve_fillet_segments', requires='two_objects', section=('Construct',),
                  maya=('CurveFillet',), invoke=True, replayable=False,

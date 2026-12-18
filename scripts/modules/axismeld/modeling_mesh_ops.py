@@ -9,7 +9,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProp
 from bpy.types import Operator
 from mathutils import Color
 
-from . import transfer_attributes, vertex_normal
+from . import cleanup_selection, transfer_attributes, vertex_normal
 
 
 def _editable_mesh(context, modes=('OBJECT',)):
@@ -277,6 +277,28 @@ class AXISMELD_OT_m3_mesh_distortion(Operator):
         return {'FINISHED'}
 
 
+class AXISMELD_OT_m3_modeling_toolkit(Operator):
+    bl_idname = 'axismeld.m3_modeling_toolkit'
+    bl_label = 'Modeling Toolkit'
+    bl_options = {'INTERNAL'}
+
+    toggle: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        from bl_ui import space_axismeld_dock as dock
+        return bool(_view(context) and dock.is_maya(context) and dock._sidebar(context.area)
+                    and not getattr(context.area, 'axismeld_toolkit_detached', False))
+
+    def execute(self, context):
+        from bl_ui import space_axismeld_dock as dock
+        if not self.poll(context):
+            return {'CANCELLED'}
+        if dock._show(context.window, context.area, dock._MODELING, toggle=self.toggle):
+            return {'FINISHED'}
+        return {'CANCELLED'}
+
+
 class AXISMELD_OT_m3_modeling_toolbar(Operator):
     bl_idname = 'axismeld.m3_modeling_toolbar'
     bl_label = 'Show Modeling Toolbar'
@@ -444,6 +466,10 @@ def command_state(context, command):
         return 'checkbox', bool(getattr(context.space_data.overlay, _OVERLAYS[command]))
     if command == 'color.display_active' and _view(context):
         return 'checkbox', context.space_data.shading.color_type == 'VERTEX'
+    if command == 'display.modeling_toolkit' and _view(context):
+        from bl_ui import space_axismeld_dock as dock
+        return 'checkbox', (getattr(context.area, 'axismeld_toolkit_detached', False) or
+                            dock._current(context.area) == dock._MODELING)
     if command == 'display.modeling_toolbar' and _view(context):
         return 'checkbox', context.space_data.show_region_toolbar
     if command == 'display.distortion_analysis' and _view(context):
@@ -801,4 +827,5 @@ COMMAND_POLLS = {
 classes = (AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
            AXISMELD_OT_m3_normal_length, AXISMELD_OT_m3_modeling_toolbar, AXISMELD_OT_m3_mesh_distortion,
            *_color_classes, AXISMELD_OT_m3_color_display, AXISMELD_OT_m3_separate_shells,
-           *_component_classes, *vertex_normal.classes, *transfer_attributes.classes)
+           *_component_classes, *vertex_normal.classes, *transfer_attributes.classes,
+           AXISMELD_OT_m3_modeling_toolkit, *cleanup_selection.classes)

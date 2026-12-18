@@ -376,6 +376,13 @@ class AXISMELD_OT_menubar_execute(Operator):
     def execute(self, context):
         try:
             result = menubar_runtime.run(context, self.kind, self.key, self.token)
+            if result == {'CANCELLED'} and self.key in {'mesh.bridge', 'mesh.connect_path'}:
+                from .space_axismeld_layout import _t
+                if self.key == 'mesh.bridge':
+                    self.report({'INFO'}, _t(context, 'Select two separate edge loops', '请选择两组分离的边环'))
+                else:
+                    self.report({'INFO'}, _t(context, 'Select vertices that can be connected across faces',
+                                             '请选择可以跨面连接的顶点'))
         except (RuntimeError, ValueError) as error:
             self.report({'WARNING'}, str(error))
             return {'CANCELLED'}
@@ -807,6 +814,8 @@ def _draw_item(layout, context, node):
         key = node.get('command', '') if kind == 'command' else node.get('action_key', '')
         available, reason = menubar_runtime.available(context, kind, key, token) if token else (False, node.get('reason', 'Unavailable in Blender'))
         state = menubar_runtime.state(context, kind, key, token) if token else None
+        if key == 'display.modeling_toolkit' and state:
+            node = dict(node, label='Hide Modeling Toolkit' if state[1] else 'Show Modeling Toolkit')
         authored_indicator = node.get('indicator', '')
         if node.get('origin') == 'maya' and not authored_indicator:
             state = None

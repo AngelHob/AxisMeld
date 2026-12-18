@@ -1465,6 +1465,19 @@ static void widget_draw_icon(
       }
     }
 
+    if (but->optype && STREQ(but->optype->idname, "AXISMELD_OT_menubar_execute") &&
+        button_context_string_get(but, "axismeld_toolkit_icon"))
+    {
+      /* Geometry icons normally expand to a full toolbar cell. Keep them in the text gutter. */
+      const int side = std::min(
+          {round_fl_to_int(height), BLI_rcti_size_x(rect), BLI_rcti_size_y(rect)});
+      if (side > 0) {
+        icon_draw_fitted(round_fl_to_int(xs), round_fl_to_int(ys), icon, side, alpha, color);
+      }
+      GPU_blend(GPU_BLEND_NONE);
+      return;
+    }
+
     if (shortcut) {
       /* The regular tool path doubles geometry after centering a 16px icon.
        * Fit the final canvas to the allocated cell, including at fractional DPI. */

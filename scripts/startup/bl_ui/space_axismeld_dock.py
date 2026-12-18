@@ -123,6 +123,8 @@ class AXISMELD_OT_dock_page(Operator):
         if not is_maya(context):
             return {'CANCELLED'}
         source = menubar_runtime._from_token(context, self.token, True)
+        if source and self.page == _MODELING and getattr(source.area, 'axismeld_toolkit_detached', False):
+            return {'CANCELLED'}
         if source and _show(source.window, source.area, self.page, toggle=True):
             return {'FINISHED'}
         return {'CANCELLED'}
@@ -139,7 +141,10 @@ def draw_dock_buttons(layout, context):
     row = layout.row(align=True)
     for page, icon, hint in _BUTTONS:
         row.context_string_set('axismeld_help', iface(hint, 'Operator'))
-        op = row.operator('axismeld.dock_page', text='', icon=icon, depress=page == current)
+        detached = page == _MODELING and getattr(source.area, 'axismeld_toolkit_detached', False)
+        cell = row.row(align=True)
+        cell.enabled = not detached
+        op = cell.operator('axismeld.dock_page', text='', icon=icon, depress=page == current or detached)
         op.page, op.token = page, token
 
 
@@ -728,20 +733,15 @@ class VIEW3D_PT_axismeld_modeling(_DockPanel, Panel):
     bl_label = 'Modeling Toolkit'
 
     def draw(self, context):
-        from . import space_axismeld_menubar as menus
-        layout = self.layout
-        layout.context_string_set('axismeld_sidebar', _MODELING)
-        if context.mode == 'EDIT_MESH':
-            layout.template_header_3D_mode()
-        layout.operator_menu_enum('object.mode_set', 'mode', icon='OBJECT_DATA')
-        col = layout.column(align=True)
-        for identifier in menus._CATALOG['modeling_roots']:
-            menus._root_menu(col, identifier, icon='FILE_FOLDER')
+        from . import space_axismeld_modeling_toolkit as toolkit
+        self.layout.context_string_set('axismeld_sidebar', _MODELING)
+        toolkit.draw(self.layout, context)
 
 
 class VIEW3D_PT_axismeld_mode_tools(_DockPanel, Panel):
     bl_category = _MODELING
-    bl_label = 'Tools'
+    bl_label = 'All Blender Tools'
+    bl_options = {'DEFAULT_CLOSED'}
 
     def draw(self, context):
         from .space_toolsystem_toolbar import VIEW3D_PT_tools_active

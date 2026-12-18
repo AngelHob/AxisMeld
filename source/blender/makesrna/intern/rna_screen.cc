@@ -56,6 +56,9 @@ const EnumPropertyItem rna_enum_region_panel_category_items[] = {
 #ifdef RNA_RUNTIME
 
 #  include "BLI_listbase.hh"
+#  include "BLI_utildefines.hh"
+
+#  include "DNA_windowmanager_types.h"
 
 #  include "RNA_access.hh"
 
@@ -123,6 +126,67 @@ static bool rna_Screen_fullscreen_get(PointerRNA *ptr)
 {
   bScreen *screen = static_cast<bScreen *>(ptr->data);
   return (screen->state == SCREENMAXIMIZED || screen->state == SCREENFULL);
+}
+
+static const bScreen *rna_toolkit_active_screen(const wmWindow &win)
+{
+  if (!win.workspace_hook || !BKE_workspace_active_layout_get(win.workspace_hook)) {
+    return nullptr;
+  }
+  const bScreen *screen = WM_window_get_active_screen(&win);
+  return screen && !screen->temp ? screen : nullptr;
+}
+
+static bool rna_Area_axismeld_toolkit_detached_get(PointerRNA *ptr)
+{
+  const wmWindowManager *wm = G_MAIN ? G_MAIN->wm.first() : nullptr;
+  if (!wm || !ptr->owner_id || !ptr->data) {
+    return false;
+  }
+
+  /* Resolve the actual owner, not the window currently receiving events. */
+  const wmWindow *root = nullptr;
+  for (const wmWindow &win : wm->windows) {
+    const bScreen *screen = rna_toolkit_active_screen(win);
+    if (!screen || &screen->id != ptr->owner_id) {
+      continue;
+    }
+    for (const ScrArea &area : screen->areabase) {
+      if (&area == ptr->data && area.spacetype == SPACE_VIEW3D) {
+        root = win.parent ? win.parent : &win;
+        break;
+      }
+    }
+    break;
+  }
+  if (!root || root->parent) {
+    return false;
+  }
+
+  for (const wmWindow &win : wm->windows) {
+    if (&win != root && win.parent != root) {
+      continue;
+    }
+    const bScreen *screen = rna_toolkit_active_screen(win);
+    if (!screen) {
+      continue;
+    }
+    for (const ScrArea &area : screen->areabase) {
+      for (const SpaceLink *tab : screen_dock_tabs(&area)) {
+        if (tab->spacetype != SPACE_VIEW3D) {
+          continue;
+        }
+        const auto &regions = tab == area.spacedata.first() ? area.regionbase : tab->regionbase;
+        for (const ARegion &region : regions) {
+          const char *page = screen_dock_page(&region);
+          if (page && STREQ(page, "Modeling Toolkit")) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+  return false;
 }
 
 static bool rna_Area_axismeld_has_view3d_history_get(PointerRNA *ptr)
@@ -526,6 +590,12 @@ static void rna_def_area(BlenderRNA *brna)
                            "(NOTE: Useful for example to restore a previously used 3D view space "
                            "in a certain area to get the old view orientation)");
   rna_def_area_spaces(brna, prop);
+
+  prop = RNA_def_property(srna, "axismeld_toolkit_detached", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop, "rna_Area_axismeld_toolkit_detached_get", nullptr);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_ui_text(
+      prop, "Detached Modeling Toolkit", "This window family has a Modeling Toolkit tab");
 
   prop = RNA_def_property(srna, "axismeld_has_view3d_history", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_funcs(prop, "rna_Area_axismeld_has_view3d_history_get", nullptr);

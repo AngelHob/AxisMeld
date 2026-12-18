@@ -35,13 +35,13 @@ PREFERRED_BINDINGS = {
     'PolygonNormalEditTool': 'normals.rotate',
     'SetVertexNormal': 'normals.set_vector',
     'TransferAttributes': 'mesh.transfer_attributes',
+    'CleanupPolygon': 'mesh.cleanup_selection',
 }
 UNAVAILABLE_BINDINGS = {
     'SnapPointToPoint': 'Whole-object translation between selected points is not implemented; Selection to Active snaps selected geometry instead',
     'DuplicateSpecial': 'Copy/instance choice and Duplicate Special transform settings are not implemented; Duplicate Linked always shares object data',
     'ReorderRotationDialog': 'Rotation-order dialog adaptation not implemented',
     'PolyRemesh': 'Maya surface remesh is not equivalent to voxel-volume reconstruction',
-    'CleanupPolygon': 'Complete cleanup selection and options not implemented',
     'PolygonSelectionConstraints': 'Selection-constraint dialog not implemented; non-manifold selection is only one filter',
     'PrefixHierarchyNames': 'Hierarchy prefix naming and target scope adaptation not implemented',
     'SearchAndReplaceNames': 'Maya search/replace naming operation and target scope adaptation not implemented',

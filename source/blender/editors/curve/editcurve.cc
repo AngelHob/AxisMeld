@@ -10,6 +10,7 @@
 
 #include "DNA_anim_types.h"
 #include "DNA_key_types.h"
+#include "DNA_node_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 
@@ -31,6 +32,7 @@
 
 #include "BKE_action.hh"
 #include "BKE_anim_data.hh"
+#include "BKE_animsys.hh"
 #include "BKE_context.hh"
 #include "BKE_curve.hh"
 #include "BKE_displist.h"
@@ -39,6 +41,7 @@
 #include "BKE_key.hh"
 #include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
+#include "BKE_lib_query.hh"
 #include "BKE_main.hh"
 #include "BKE_modifier.hh"
 #include "BKE_object_types.hh"
@@ -2611,6 +2614,150 @@ static void adduplicateflagNurb(Object *obedit,
       }
     }
   }
+}
+
+/** \} */
+
+/* -------------------------------------------------------------------- */
+/** \name AxisMeld Move Seam
+ * \{ */
+
+static Nurb *axismeld_seam_target(bContext *C, int &start)
+{
+  if (!ED_operator_editcurve(C)) {
+    return nullptr;
+  }
+  Main *bmain = CTX_data_main(C);
+  Object *ob = CTX_data_edit_object(C);
+  Curve *cu = id_cast<Curve *>(ob->data);
+  if (ID_IS_LINKED(ob) || ID_IS_LINKED(cu) || ID_IS_OVERRIDE_LIBRARY(ob) ||
+      ID_IS_OVERRIDE_LIBRARY(cu) || !BKE_id_is_editable(bmain, &ob->id) ||
+      !BKE_id_is_editable(bmain, &cu->id) || ID_REAL_USERS(cu) != 1 || cu->key || cu->adt ||
+      ob->adt || cu->id.properties || ob->id.properties || !ob->modifiers.is_empty() ||
+      !ob->constraints.is_empty() || cu->bevobj || cu->taperobj || cu->bevel_radius != 0 ||
+      cu->extrude != 0 || cu->offset != 1.0f || cu->bevfac1 != 0 || cu->bevfac2 != 1 ||
+      (cu->flag & CU_PATH))
+  {
+    return nullptr;
+  }
+  const Vector<Object *> objects = BKE_view_layer_array_from_objects_in_edit_mode(
+      *bmain, CTX_data_scene(C), CTX_data_view_layer(C), nullptr);
+  if (objects.size() != 1 || objects.first() != ob) {
+    return nullptr;
+  }
+
+  Nurb *target = nullptr;
+  for (Nurb &nu : cu->editnurb->nurbs) {
+    for (int i = 0; i < nu.pntsu * nu.pntsv; i++) {
+      if (nu.bezt) {
+        const BezTriple &point = nu.bezt[i];
+        if (!BEZT_ISSEL_ANY(&point)) {
+          continue;
+        }
+        /* Selecting a control point also selects its handles. Handles alone are ambiguous. */
+        if (point.hide || !(point.f2 & SELECT)) {
+          return nullptr;
+        }
+      }
+      else {
+        if (!(nu.bp[i].f1 & SELECT)) {
+          continue;
+        }
+        if (nu.bp[i].hide) {
+          return nullptr;
+        }
+      }
+      if (target || nu.hide || !ELEM(nu.type, CU_POLY, CU_BEZIER) || nu.pntsv != 1 ||
+          nu.pntsu < 3 || !(nu.flagu & CU_NURB_CYCLIC) || i == 0)
+      {
+        return nullptr;
+      }
+      target = &nu;
+      start = i;
+    }
+  }
+  return target;
+}
+
+static bool axismeld_seam_poll(bContext *C)
+{
+  int start;
+  return axismeld_seam_target(C, start) != nullptr;
+}
+
+/* Check external users only on execution, never on menu redraw. */
+static bool axismeld_seam_has_dependencies(Main &bmain, Object &ob, Curve &cu)
+{
+  const DriverMap targets = BKE_animdata_build_driver_target_map(bmain);
+  if (targets.contains(&ob.id) || targets.contains(&cu.id)) {
+    return true;
+  }
+  auto uses_target = [&](ID *id) {
+    return BKE_library_ID_use_ID(id, &ob.id) || BKE_library_ID_use_ID(id, &cu.id);
+  };
+  for (Object &other : bmain.objects) {
+    if (&other != &ob && uses_target(&other.id)) {
+      return true;
+    }
+  }
+  for (Curve &other : bmain.curves) {
+    if (&other != &cu && uses_target(&other.id)) {
+      return true;
+    }
+  }
+  for (bNodeTree &tree : bmain.nodetrees) {
+    if (uses_target(&tree.id)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static wmOperatorStatus axismeld_seam_exec(bContext *C, wmOperator *op)
+{
+  int start = 0;
+  Nurb *nu = axismeld_seam_target(C, start);
+  if (!nu) {
+    return OPERATOR_CANCELLED;
+  }
+  Object *ob = CTX_data_edit_object(C);
+  Curve *cu = id_cast<Curve *>(ob->data);
+  if (axismeld_seam_has_dependencies(*CTX_data_main(C), *ob, *cu)) {
+    BKE_report(op->reports, RPT_WARNING, "Another data-block depends on this curve");
+    return OPERATOR_CANCELLED;
+  }
+
+  /* Separate destination storage keeps key-index transfers disjoint, even across the seam. */
+  const int tail = nu->pntsu - start;
+  if (nu->bezt) {
+    BezTriple *dst = MEM_new_array_uninitialized<BezTriple>(nu->pntsu, __func__);
+    ED_curve_beztcpy(cu->editnurb, dst, nu->bezt + start, tail);
+    ED_curve_beztcpy(cu->editnurb, dst + tail, nu->bezt, start);
+    MEM_delete(nu->bezt);
+    nu->bezt = dst;
+    BKE_curve_nurb_vert_active_set(cu, nu, dst);
+  }
+  else {
+    BPoint *dst = MEM_new_array_uninitialized<BPoint>(nu->pntsu, __func__);
+    ED_curve_bpcpy(cu->editnurb, dst, nu->bp + start, tail);
+    ED_curve_bpcpy(cu->editnurb, dst + tail, nu->bp, start);
+    MEM_delete(nu->bp);
+    nu->bp = dst;
+    BKE_curve_nurb_vert_active_set(cu, nu, dst);
+  }
+  DEG_id_tag_update(&cu->id, ID_RECALC_GEOMETRY);
+  WM_event_add_notifier(C, NC_GEOM | ND_DATA, &cu->id);
+  return OPERATOR_FINISHED;
+}
+
+void CURVE_OT_axismeld_move_seam(wmOperatorType *ot)
+{
+  ot->name = "Move Seam";
+  ot->description = "Make the selected point the start of a cyclic Poly or Bézier spline";
+  ot->idname = "CURVE_OT_axismeld_move_seam";
+  ot->poll = axismeld_seam_poll;
+  ot->exec = axismeld_seam_exec;
+  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
 }
 
 /** \} */

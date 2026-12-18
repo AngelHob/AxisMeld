@@ -98,6 +98,10 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    'mesh.cleanup_selection': 'Use one complete edit mesh in Vertex, Edge or Face mode',
+    'curve.move_seam': 'Select one new start point on a closed Poly or Bézier spline',
+    'display.modeling_toolkit': 'Use a Maya 3D view without a separate Modeling Toolkit tab',
+    'display.show_modeling_toolkit': 'Use a Maya 3D view without a separate Modeling Toolkit tab',
     'curve.fillet_segments': 'Select two open, two-point Poly curves with one shared endpoint',
     'mesh.transfer_attributes': 'Select two meshes with matching color attributes. The active mesh is the source',
     'tool.mesh_target_weld': 'Use Vertex mode on a single local mesh without X-Ray, Local View or shape keys',
@@ -111,8 +115,8 @@ _SELECTION_HINTS = {
 }
 
 
-def available(context, command, *, cache=None):
-    """Optional cache belongs to one read-only catalog construction, never dispatch."""
+def available(context, command, *, cache=None, panel_preview=False):
+    """Per-draw cache and cheap topology preview must never be used for dispatch."""
     if command in sculpt_brushes.BRUSHES:
         if not sculpt_brushes.available(context, command):
             return False, 'Requires a sculpt mesh in Sculpt Mode'
@@ -124,9 +128,16 @@ def available(context, command, *, cache=None):
     if not context.scene or not context.scene.is_editable:
         return False, 'Requires an editable scene'
     spec = SPECS[command]
+    if panel_preview and context.mode == 'EDIT_MESH' and cache is not None and 'mesh_selection' not in cache:
+        # A persistent sidebar redraw should not scan every element on every mouse move.
+        cache['mesh_selection'] = [(ob.data.total_vert_sel, ob.data.total_edge_sel, ob.data.total_face_sel)
+                                   for ob in context.objects_in_mode_unique_data
+                                   if ob.type == 'MESH' and ob.is_editable and ob.data.is_editable]
     if not _requirement(context, spec.requires, cache):
         return False, _SELECTION_HINTS.get(command, 'Select eligible editable targets or components for this operation')
     for module in _modules():
+        if panel_preview and command in {'mesh.bridge', 'mesh.connect_path'}:
+            break  # Count here. Check connectivity and hidden geometry when clicked.
         predicate = getattr(module, 'COMMAND_POLLS', {}).get(command)
         if predicate is not None and not _cached(cache, ('predicate', predicate), lambda: predicate(context)):
             return False, _SELECTION_HINTS.get(command, 'Select the required editable source and target objects')

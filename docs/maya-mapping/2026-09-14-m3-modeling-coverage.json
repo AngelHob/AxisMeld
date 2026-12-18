@@ -9,18 +9,18 @@
     "planned": 197,
     "dynamic_dependency": 3
   },
-  "command_count": 594,
+  "command_count": 598,
   "category_commands": {
     "Select": 94,
     "Modify": 89,
     "Display": 76,
     "Edit": 25,
     "Create": 31,
-    "Mesh": 46,
+    "Mesh": 47,
     "Edit Mesh": 59,
-    "Mesh Tools": 31,
+    "Mesh Tools": 33,
     "Mesh Display": 55,
-    "Curves": 34,
+    "Curves": 35,
     "Surfaces": 16,
     "Deform": 38
   },
@@ -14288,6 +14288,41 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.cleanup_selection",
+      "label": "Select Problem Components",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.cleanup_selection",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Clean Up"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select problem components only. No geometry is removed. Use one mesh without hidden components or Local View.",
+      "source": "scripts/startup/bl_ui/space_view3d.py:4571-4628,5201-5222; scripts/startup/bl_ui/properties_data_modifier.py:143-198; Maya2026/scripts/startup/PolygonsMeshMenu.mel",
+      "maya": [
+        "CleanupPolygon"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.transfer_attributes",
       "label": "Transfer Attributes",
       "category": "Mesh",
@@ -17866,6 +17901,88 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "display.modeling_toolkit",
+      "label": "Toggle Modeling Toolkit",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.m3_modeling_toolkit",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "toggle",
+              true
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show or hide the Modeling Toolkit in the viewport sidebar.",
+      "source": "scripts/startup/bl_ui/space_axismeld_dock.py",
+      "maya": [
+        "ToggleModelingToolkit"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_modeling_toolkit",
+      "label": "Show Modeling Toolkit",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.m3_modeling_toolkit",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "toggle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Open the Modeling Toolkit in the viewport sidebar without hiding it.",
+      "source": "scripts/startup/bl_ui/space_axismeld_dock.py",
+      "maya": [
+        "OpenModelingToolkit"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "display.modeling_toolbar",
       "label": "Show Modeling Toolbar",
       "category": "Mesh Tools",
@@ -17887,12 +18004,10 @@
       ],
       "requires": "",
       "replayable": false,
-      "classification": "adapted",
-      "difference": "Toggle the current Blender 3D View toolbar; does not reproduce the Maya Modeling Toolkit panel.",
+      "classification": "blender",
+      "difference": "Toggle the native Blender toolbar on the left of the current 3D View.",
       "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
-      "maya": [
-        "ToggleModelingToolkit"
-      ],
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -21035,6 +21150,41 @@
       "difference": "Native Blender control-point operation; NURBS parameterization follows Blender.",
       "source": "scripts/startup/bl_ui/space_view3d.py:5317; source/blender/editors/curve/",
       "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.move_seam",
+      "label": "Move Seam",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "curve.axismeld_move_seam",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Move the seam to one selected control point on a cyclic Poly or Bézier spline. Keep the direction and handles.",
+      "source": "source/blender/editors/curve/editcurve.cc",
+      "maya": [
+        "MoveCurveSeam"
+      ],
       "key": null,
       "ctrl": false,
       "shift": false,
