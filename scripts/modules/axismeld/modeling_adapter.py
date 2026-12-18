@@ -98,6 +98,10 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    'curve.fillet_segments': 'Select two open, two-point Poly curves with one shared endpoint',
+    'mesh.transfer_attributes': 'Select two meshes with matching color attributes. The active mesh is the source',
+    'tool.mesh_target_weld': 'Use Vertex mode on a single local mesh without X-Ray, Local View or shape keys',
+    'normals.set_vector': 'Select vertices of a single mesh with all adjacent faces visible',
     'mesh.separate_shells': 'Select a complete editable mesh in Object Mode',
     'mesh.flip_triangle_edge': 'Select one interior edge shared by two triangles',
     'mesh.delete_edge_vertex': 'Select one interior vertex or one interior edge',

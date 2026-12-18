@@ -68,8 +68,9 @@ def modeling_menus(node):
                 command(merge, 'distance' if index == 0 else 'collapse', 'NE' if index == 0 else 'E',
                         'Merge Vertices' if index == 0 else 'Collapse Edge',
                         'mesh.merge_distance' if index == 0 else 'mesh.collapse'),
-                gap(merge, 'target_weld', 'S', 'Target Weld Tool',
-                    'M2d-P04.TargetWeld / M3-P-TOOLS.MergeVertexTool: Target Weld and boundary pairing adapter not implemented'),
+                (command(merge, 'target_weld', 'S', 'Target Weld Tool', 'tool.mesh_target_weld') if index == 0 else
+                 gap(merge, 'target_weld', 'S', 'Target Weld Tool',
+                     'M2d-P04.TargetWeld / M3-P-TOOLS.MergeVertexTool: Target Weld and boundary pairing adapter not implemented')),
             ), 'N'))
             if index == 1:
                 children[-1]['children'] = list(children[-1]['children']) + [

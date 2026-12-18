@@ -23,6 +23,7 @@ set(SRC
   editmesh_automerge.cc
   editmesh_axismeld_merge.cc
   editmesh_axismeld_partition.cc
+  editmesh_axismeld_weld.cc
   editmesh_bevel.cc
   editmesh_bisect.cc
   editmesh_circularize.cc

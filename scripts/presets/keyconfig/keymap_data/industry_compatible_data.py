@@ -3906,6 +3906,9 @@ def keymap_transform_tool_mmb(keymap):
         r".*\bTweak$)",
     )
     for km_name, _km_args, km_content in keymap:
+        # Target Weld needs both ends of the primary-button drag for vertex picking.
+        if km_name == "3D View Tool: Edit Mesh, Target Weld":
+            continue
         if re_fallback_tool.match(km_name):
             km_items = km_content["items"]
             km_items_new = []

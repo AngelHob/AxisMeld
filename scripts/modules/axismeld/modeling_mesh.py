@@ -112,6 +112,9 @@ for name, operator, props, requires in (
     _edit('mesh.' + name, name.replace('_', ' ').title(), operator, category='Mesh',
           section=('Clean Up',), requires=requires, kwargs=props, maya=('CleanupPolygon',),
           difference='One explicit Blender cleanup operation; does not implement all Maya Cleanup checks.')
+_add('mesh.transfer_attributes', 'Transfer Attributes', 'Mesh', 'axismeld.transfer_attributes',
+     requires='two_mesh', section=('Transfer',), maya=('TransferAttributes',), invoke=True, replayable=False,
+     difference='Replace the matching color layer on the other mesh from the active mesh. Requires identical indexed topology.')
 for suffix, label, data_type in (
         ('normals', 'Transfer Custom Normals', 'CUSTOM_NORMAL'),
         ('point_colors', 'Transfer Point Colors', 'COLOR_VERTEX'),
@@ -249,6 +252,10 @@ for name, label, tool, identity in (
                     'Poly Build is not the complete Maya Quad Draw/Append/Target Weld workflow.',
          **({'key': 'Q' if name == 'poly_build' else 'X', 'ctrl': True, 'shift': True}
             if name in ('poly_build', 'knife') else {}))
+_add('tool.mesh_target_weld', 'Target Weld', 'Mesh Tools', 'wm.tool_set_by_id', modes=_M,
+     requires='mesh', section=('Tools',), kwargs={'name': 'builtin.axismeld_target_weld'}, undo=False,
+     replayable=False, maya=('MergeVertexTool',),
+     difference='Drag a visible vertex to another in a single mesh. Disable X-Ray and Local View. No shape keys or shared mesh data.')
 for name, label, operator, requires, props in (
         ('knife', 'Knife Cut', 'mesh.knife_tool', 'mesh', {'use_occlude_geometry': True, 'only_selected': False}),
         ('loopcut', 'Insert Loop Cut and Slide', 'mesh.loopcut_slide', 'mesh', {'TRANSFORM_OT_edge_slide': {'release_confirm': False}}),
@@ -291,6 +298,9 @@ for name, value in (('custom', 'CUSTOM_NORMAL'), ('area', 'FACE_AREA'), ('corner
     _edit('normals.average_' + name, 'Average Normals: ' + name.title(), 'mesh.average_normals',
           category='Mesh Display', section=('Average Normals',), kwargs={'average_type': value},
           maya=('AveragePolygonNormals',), difference='Blender custom-normal, face-area or corner-angle weighting.')
+_edit('normals.set_vector', 'Set Vertex Normal', 'axismeld.set_vertex_normal', category='Mesh Display',
+      section=('Edit Normals',), invoke=True, replayable=False, maya=('SetVertexNormal',),
+      difference='Set all normals of the selected vertices to one local direction. Keep adjacent faces visible.')
 for name, operator in (('rotate', 'transform.rotate_normal'), ('point_to_target', 'mesh.point_normals')):
     _edit('normals.' + name, name.replace('_', ' ').title(), operator, category='Mesh Display',
           section=('Edit Normals',), invoke=True, maya=('PolygonNormalEditTool', 'SetVertexNormal'),

@@ -211,6 +211,7 @@ inline constexpr ModelingCommand modeling_commands[] = {
     {"mesh.average_vertices", 1},
     {"mesh.bevel_vertices", 1},
     {"tool.mesh_knife", 7},
+    {"tool.mesh_target_weld", 1},
     {"selection.paint", 7},
     {"display.vertex_normals", 1},
     {"normals.average_custom", 1},

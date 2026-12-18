@@ -3,7 +3,7 @@
 import bpy
 from bpy.props import EnumProperty, FloatProperty, IntProperty
 from mathutils import Matrix, Vector
-from . import surface_loft
+from . import curve_fillet, surface_loft
 
 
 def _source(context):
@@ -475,6 +475,7 @@ for _id in ('spline_bezier', 'spline_nurbs', 'spline_poly', 'smooth_tilt', 'smoo
             'decimate', 'dissolve_points', 'delete_segments'):
     COMMAND_POLLS['curve.' + _id] = _selected_points
 COMMAND_POLLS.update(surface_loft.COMMAND_POLLS)
+COMMAND_POLLS.update(curve_fillet.COMMAND_POLLS)
 COMMAND_POLLS['surface.open_close_v'] = _selected_points
 COMMAND_POLLS['surface.revolve'] = lambda c: bool(c.active_object and c.active_object.type == 'SURFACE') and _selected_points(c) and any(
     s.type == 'NURBS' and s.point_count_v == 1 and any(p.select for p in s.points)
@@ -491,5 +492,5 @@ for _id, _kind, _action in (
 for _id in ('curve.bevel_geometry', 'curve.resolution', 'surface.resolution'):
     COMMAND_POLLS[_id] = lambda c, kind='SURFACE' if _id.startswith('surface') else 'CURVE': bool(
         c.active_object and c.active_object.type == kind and c.active_object.data.is_editable)
-classes = (*surface_loft.classes, AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
+classes = (*curve_fillet.classes, *surface_loft.classes, AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
            AXISMELD_OT_m3_shape_targets, AXISMELD_OT_m3_hook, AXISMELD_OT_m3_deform_manage)

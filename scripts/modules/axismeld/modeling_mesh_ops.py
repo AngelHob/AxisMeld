@@ -9,6 +9,8 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProp
 from bpy.types import Operator
 from mathutils import Color
 
+from . import transfer_attributes, vertex_normal
+
 
 def _editable_mesh(context, modes=('OBJECT',)):
     obj = context.object
@@ -763,7 +765,14 @@ def _boolean_poll(context, reverse=False):
     return not _depends_on(operand, target)
 
 
+def _target_weld(context):
+    return (not context.preferences.view.use_axismeld_blender_ui and
+            tuple(context.objects_in_mode) == (context.edit_object,) and
+            bpy.ops.mesh.axismeld_target_weld.poll())
+
+
 COMMAND_POLLS = {
+    'tool.mesh_target_weld': _target_weld,
     **{identifier: _edit_overlay for identifier in
        ('display.crease_marks', 'display.sharp_edges', 'display.component_indices')},
     'display.face_centers': _face_centers,
@@ -792,4 +801,4 @@ COMMAND_POLLS = {
 classes = (AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
            AXISMELD_OT_m3_normal_length, AXISMELD_OT_m3_modeling_toolbar, AXISMELD_OT_m3_mesh_distortion,
            *_color_classes, AXISMELD_OT_m3_color_display, AXISMELD_OT_m3_separate_shells,
-           *_component_classes)
+           *_component_classes, *vertex_normal.classes, *transfer_attributes.classes)

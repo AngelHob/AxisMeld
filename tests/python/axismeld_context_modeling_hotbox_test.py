@@ -130,7 +130,7 @@ class ModelingMenuTest(unittest.TestCase):
     def test_subrings_keep_source_directions_and_existing_requirements(self):
         nodes = {node['id']: node for node in walk(hotbox_catalog.default_catalog())}
         expected = {
-            ROOTS[0] + '.merge': {'N': 'mesh.merge_center', 'NE': 'mesh.merge_distance'},
+            ROOTS[0] + '.merge': {'N': 'mesh.merge_center', 'NE': 'mesh.merge_distance', 'S': 'tool.mesh_target_weld'},
             ROOTS[1] + '.merge': {'N': 'mesh.merge_center', 'E': 'mesh.collapse'},
             ROOTS[1] + '.spin': {'N': 'mesh.flip_triangle_edge', 'E': 'mesh.edge_rotate_cw', 'W': 'mesh.edge_rotate_ccw'},
             ROOTS[0] + '.normals': {'S': 'display.vertex_normals', 'NE': 'normals.average_custom',

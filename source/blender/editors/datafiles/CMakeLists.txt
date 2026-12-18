@@ -174,6 +174,8 @@ set_property(GLOBAL PROPERTY ICON_GEOM_NAMES
   ops.transform.vertex_random
   ops.view3d.ruler
   # END ICON_GEOM_NAMES
+  # Kept outside the list regenerated from the stock .blend icon sources.
+  ops.mesh.axismeld_target_weld
 )
 
 data_to_c_simple(../../../../release/datafiles/bfont.pfb SRC)

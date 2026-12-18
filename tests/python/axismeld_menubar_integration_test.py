@@ -61,6 +61,12 @@ class MenubarIsolationTests(unittest.TestCase):
             'surface.choose_open_close': ('surfaces.open_close',
                                           'Surface direction and selected-boundary adaptation not implemented'),
             'surface.loft_linear': ('surfaces.loft', 'Maya command adapter not implemented'),
+            'curve.fillet_segments': ('curves.fillet', 'Maya command adapter not implemented'),
+            'mesh.transfer_attributes': ('mesh.transfer_attributes',
+                                         'Attribute-set and source/target transfer adaptation not implemented'),
+            'tool.mesh_target_weld': ('mesh_tools.target_weld', 'Maya command adapter not implemented'),
+            'normals.set_vector': ('mesh_display.set_vertex_normal',
+                                   'Absolute vertex-normal vector settings not implemented'),
             **{'sculpt.' + key: ('mesh_tools.sculpting_tools.' + key + '_tool', 'Maya command adapter not implemented')
                for key in ('sculpt', 'smooth', 'grab', 'pinch', 'flatten', 'scrape', 'fill')},
         }
@@ -76,6 +82,8 @@ class MenubarIsolationTests(unittest.TestCase):
                 option['id'] = node['id'] + '.options'
         added_commands.update(edits)
         for identifier, command, reason in (
+                ('context.modeling_vertex.merge.target_weld', 'tool.mesh_target_weld',
+                 'M2d-P04.TargetWeld / M3-P-TOOLS.MergeVertexTool: Target Weld and boundary pairing adapter not implemented'),
                 ('context.modeling_vertex.delete', 'mesh.delete_edge_vertex',
                  'M2d-P03.DeleteVertex: Maya vertex topology cleanup adapter not implemented'),
                 ('context.modeling_edge.spin.flip', 'mesh.flip_triangle_edge',

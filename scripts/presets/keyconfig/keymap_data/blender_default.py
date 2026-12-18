@@ -8104,6 +8104,16 @@ def km_3d_view_tool_edit_mesh_rip_region(params):
     )
 
 
+def km_3d_view_tool_edit_mesh_target_weld(_params):
+    return (
+        "3D View Tool: Edit Mesh, Target Weld",
+        {"space_type": 'VIEW_3D', "region_type": 'WINDOW'},
+        {"items": [
+            ("mesh.axismeld_target_weld", {"type": 'LEFTMOUSE', "value": 'CLICK_DRAG'}, None),
+        ]},
+    )
+
+
 def km_3d_view_tool_edit_mesh_rip_edge(params):
     return (
         "3D View Tool: Edit Mesh, Rip Edge",
@@ -9292,6 +9302,7 @@ def generate_keymaps(params=None):
         km_3d_view_tool_edit_mesh_to_sphere(params),
         km_3d_view_tool_edit_mesh_rip_region(params),
         km_3d_view_tool_edit_mesh_rip_edge(params),
+        km_3d_view_tool_edit_mesh_target_weld(params),
         km_3d_view_tool_edit_curve_draw(params),
         km_3d_view_tool_edit_curve_pen(params),
         km_3d_view_tool_edit_curve_radius(params),

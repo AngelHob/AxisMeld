@@ -3507,11 +3507,13 @@
       "group": "菜单 · Mesh 网格",
       "steps": [
         "Mesh：两网格Combine，再Edit Separate Loose Parts；在临时细分网格执行Triangulate、Quadrangulate、Reduce/Subdivision与Remesh代表项",
-        "在物体模式选择一个有两个独立面壳的本地网格，执行网格 → 分离。"
+        "在物体模式选择一个有两个独立面壳的本地网格，执行网格 → 分离。",
+        "选拓扑和索引一致的两个网格，激活颜色源。通过网格的传递属性核对源、目标和同名颜色层，明确勾选后确认，再撤销。"
       ],
       "expected": [
         "对象数量/拓扑确实变化；Undo可还原；Remesh遵循原生数据损失提示与输入限制，不把仅增加modifier当结果",
-        "两个面壳成为位置不变的独立物体。原有按选择、按材质和松散块分离仍可用。"
+        "两个面壳成为位置不变的独立物体。原有按选择、按材质和松散块分离仍可用。",
+        "只覆盖同名同域同类型的颜色。目标其他颜色层和当前活动层保留，撤销恢复。未确认或拓扑不匹配时不写入。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -3695,11 +3697,13 @@
       "group": "菜单 · Mesh Tools 网格工具",
       "steps": [
         "Mesh Tools：通过目录激活Knife、Loop Cut、Poly Build，再在视口实际切割/添面；也试Ctrl+Shift+X与Ctrl+Shift+Q",
-        "在雕刻模式通过网格工具轮换七支内置笔刷，检查平面类笔刷与当前指示。"
+        "在雕刻模式通过网格工具轮换七支内置笔刷，检查平面类笔刷与当前指示。",
+        "单个编辑网格点模式从网格工具或点标记菜单的合并子环选目标焊接。拖两相邻点、撤销，再从空白起拖，拖动中按 Q。"
       ],
       "expected": [
         "切换的是已注册原生工具，后续实际操作可用；工具选择不提前写几何成功Recent；Poly Build差异保持可见，不宣称完整Quad Draw",
-        "每次切换到目标资源，不落笔。其他模式不强行进入雕刻。"
+        "每次切换到目标资源，不落笔。其他模式不强行进入雕刻。",
+        "目标点保留，旁边的选点不参与焊接。撤销恢复。空白起拖遵循选择工具，交接不提交未释放的焊接。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -3907,10 +3911,12 @@
       "title": "Mesh Display：临时封闭网格先Reverse再Recalculate Outside；选部分边Mark/Clear Sharp并切平滑显示，查看法线overlay",
       "group": "菜单 · Mesh Display 网格显示",
       "steps": [
-        "Mesh Display：临时封闭网格先Reverse再Recalculate Outside；选部分边Mark/Clear Sharp并切平滑显示，查看法线overlay"
+        "Mesh Display：临时封闭网格先Reverse再Recalculate Outside；选部分边Mark/Clear Sharp并切平滑显示，查看法线overlay",
+        "选一个有锐边的共用顶点，在网格显示的设置顶点法线中输入局部方向 (0,3,4)，再撤销。"
       ],
       "expected": [
-        "法线方向/锐边确实改变对应数据；未选区域符合原生命令范围；不将sharp标记当作持久锁定所有custom normals"
+        "法线方向/锐边确实改变对应数据；未选区域符合原生命令范围；不将sharp标记当作持久锁定所有custom normals",
+        "该点的所有分裂角均朝 (0,0.6,0.8)，其它顶点、锐边和法线剪贴板不变。撤销恢复。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -3983,10 +3989,12 @@
       "title": "Curves：创建Bezier，Edit选择部分控制点，执行Subdivide、Smooth、Reverse、Handle Auto/Vector/Free；清空控制点选择再查看菜单",
       "group": "菜单 · Curves 曲线",
       "steps": [
-        "Curves：创建Bezier，Edit选择部分控制点，执行Subdivide、Smooth、Reverse、Handle Auto/Vector/Free；清空控制点选择再查看菜单"
+        "Curves：创建Bezier，Edit选择部分控制点，执行Subdivide、Smooth、Reverse、Handle Auto/Vector/Free；清空控制点选择再查看菜单",
+        "选择两条共端点、长度为 1 的直角开放两点多段线。在曲线菜单执行倒圆，输入半径 0.25。撤销，改用半径 2。"
       ],
       "expected": [
-        "真实Curve控制点改变，Bezier句柄行为与标签一致；空选编辑项灰显，Handle项不在无Bezier点的NURBS上假启用"
+        "真实Curve控制点改变，Bezier句柄行为与标签一致；空选编辑项灰显，Handle项不在无Bezier点的NURBS上假启用",
+        "新曲线的两个切点各离公共端点 0.25，原件完整。撤销或半径过大时无新增对象或临时节点组。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",

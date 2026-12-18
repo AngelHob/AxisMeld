@@ -850,6 +850,17 @@ class _defs_edit_mesh:
         )
 
     @ToolDef.from_fn
+    def target_weld():
+        return dict(
+            idname="builtin.axismeld_target_weld",
+            label="Target Weld",
+            description="Drag one visible vertex onto another, keeping the destination vertex",
+            icon="ops.mesh.axismeld_target_weld",
+            options={'KEYMAP_FALLBACK'},
+            keymap=(),
+        )
+
+    @ToolDef.from_fn
     def poly_build():
         def draw_settings(_context, layout, tool):
             props = tool.operator_properties("mesh.polybuild_face_at_cursor_move")
@@ -3821,6 +3832,9 @@ class VIEW3D_PT_tools_active(ToolSelectPanelHelper, Panel):
             mode = context.mode
         for tools in (cls._tools[None], cls._tools.get(mode, ())):
             for item in tools:
+                if (item is _defs_edit_mesh.target_weld and context and
+                        context.preferences.view.use_axismeld_blender_ui):
+                    continue
                 if not (type(item) is ToolDef) and callable(item):
                     yield from item(context)
                 else:
@@ -4013,6 +4027,7 @@ class VIEW3D_PT_tools_active(ToolSelectPanelHelper, Panel):
                 _defs_edit_mesh.rip_region,
                 _defs_edit_mesh.rip_edge,
             ),
+            _defs_edit_mesh.target_weld,
         ],
         'EDIT_CURVE': [
             *_tools_default,

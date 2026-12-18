@@ -46,6 +46,11 @@ for _surface in (False, True):
     _curve('delete_points', 'Delete Selected Control Points', 'curve.delete', surface=_surface,
            kwargs={'type': 'VERT'}, section='Topology')
 
+_specs.append(op('curve.fillet_segments', 'Fillet Two Touching Segments', 'Curves',
+                 'axismeld.curve_fillet_segments', requires='two_objects', section=('Construct',),
+                 maya=('CurveFillet',), invoke=True, replayable=False,
+                 difference='Create a separate cubic Bézier arc between two touching Poly segments. The source curves are not trimmed.',
+                 source='source/blender/nodes/geometry/nodes/node_geo_curve_fillet.cc'))
 _specs.append(op('surface.loft_linear', 'Linear Loft from Two Open NURBS Profiles', 'Surfaces',
                  'axismeld.surface_loft_linear', requires='two_objects', section=('Construct',), maya=('Loft',),
                  difference='Create a linear NURBS surface from two compatible open profiles on parallel planes.',

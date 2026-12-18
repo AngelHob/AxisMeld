@@ -333,6 +333,7 @@ void MESH_OT_delete_edgeloop(wmOperatorType *ot);
 void MESH_OT_edge_face_add(wmOperatorType *ot);
 void MESH_OT_duplicate(wmOperatorType *ot);
 void MESH_OT_merge(wmOperatorType *ot);
+void MESH_OT_axismeld_target_weld(wmOperatorType *ot);
 void MESH_OT_remove_doubles(wmOperatorType *ot);
 void MESH_OT_poke(wmOperatorType *ot);
 void MESH_OT_point_normals(wmOperatorType *ot);

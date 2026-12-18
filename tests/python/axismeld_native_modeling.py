@@ -6,7 +6,7 @@ from pathlib import Path
 import os
 import sys
 
-CASES = ('components', 'shells', 'loft', 'direction', 'brushes')
+CASES = ('components', 'shells', 'loft', 'direction', 'brushes', 'normal', 'weld', 'weld_select', 'transfer', 'fillet')
 
 
 def launch():
@@ -159,14 +159,278 @@ def direction(win, area, region):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
+def _edit_fixture(name, verts, faces):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = (20, 0, 0)
+    ctx.collection.objects.link(obj)
+    select(obj)
+    ctx.tool_settings.mesh_select_mode = (True, False, False)
+    assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+    bpy.ops.mesh.select_all(action='DESELECT')
+    return obj
+
+
+def _press(win, where, key):
+    for state in ('PRESS', 'RELEASE'):
+        win.event_simulate(type=key, value=state, x=where[0], y=where[1])
+        yield
+
+
+def normal(win, area, region):
+    import bmesh
+    obj = _edit_fixture('Normals', [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)],
+                        [(0, 1, 2), (1, 0, 3)])
+    bm = bmesh.from_edit_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    vert = bm.verts[0]
+    vert.select_set(True)
+    bm.edges.get((vert, bm.verts[1])).smooth = False
+    bmesh.update_edit_mesh(obj.data)
+    key = 'normals.set_vector'
+    assert adapter.available(ctx, key)[0], adapter.available(ctx, key)
+    set_normal = bpy.ops.axismeld.set_vertex_normal
+    ctx.tool_settings.normal_vector = (-.25, .5, .125)
+    saved = tuple(ctx.tool_settings.normal_vector)
+    assert adapter.run(ctx, key) in ({'RUNNING_MODAL'}, {'INTERFACE'})
+    yield
+    yield from _press(win, (region.x+region.width//2, region.y+region.height//2), 'ESC')
+    assert set_normal(direction=(0, 0, 0)) == {'CANCELLED'}
+    vert.link_faces[0].hide = True
+    assert set_normal(direction=(1, 2, 3)) == {'CANCELLED'}
+    vert.link_faces[0].hide = False
+    assert obj.update_from_editmode()
+    assert not obj.data.has_custom_normals
+    before = [n.vector.copy() for n in obj.data.corner_normals]
+    sharp = [e.use_edge_sharp for e in obj.data.edges]
+    assert bpy.ops.ed.undo_push(message='Before Set Vertex Normal') == {'FINISHED'}
+    assert set_normal('EXEC_DEFAULT', True, direction=(0, 3, 4)) == {'FINISHED'}
+    assert tuple(ctx.tool_settings.normal_vector) == saved
+    assert obj.update_from_editmode()
+    mesh = obj.data
+    assert mesh.has_custom_normals and [e.use_edge_sharp for e in mesh.edges] == sharp
+    assert [v.index for v in mesh.vertices if v.select] == [0]
+    assert len(before) == len(mesh.corner_normals) == 6
+    for i, n in enumerate(mesh.corner_normals):
+        expected = before[i] if mesh.loops[i].vertex_index else Vector((0, .6, .8))
+        assert (n.vector - expected).length < .001, (i, tuple(n.vector), tuple(expected))
+    assert bpy.ops.ed.undo() == {'FINISHED'}
+    assert ctx.edit_object.update_from_editmode() and not ctx.edit_object.data.has_custom_normals
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def weld(win, area, region, *, blank_drag=False):
+    import bmesh
+    from bpy_extras.view3d_utils import location_3d_to_region_2d
+    preset = next(Path(p)/'AxisMeld_Maya_2026.py' for p in bpy.utils.preset_paths('keyconfig')
+                  if (Path(p)/'AxisMeld_Maya_2026.py').exists())
+    assert bpy.utils.keyconfig_set(str(preset))
+    win.workspace['axismeld_maya_layout'] = 1
+    yield
+    points = [(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)]
+    obj = _edit_fixture('Weld', points, [(0, 1, 2, 3)])
+    bm = bmesh.from_edit_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    marker = bm.verts.layers.int.new('point_id')
+    for n, vert in enumerate(bm.verts):
+        vert[marker] = 10 + n
+    bm.verts[3].select_set(True)
+    bmesh.update_edit_mesh(obj.data)
+    key = 'tool.mesh_target_weld'
+    view = ctx.space_data
+    view.shading.type = 'SOLID'
+    view.shading.show_xray = True
+    assert not adapter.available(ctx, key)[0]
+    view.shading.show_xray = False
+    rv = view.region_3d
+    rv.view_distance = 6
+    rv.view_location = obj.location
+    rv.view_rotation = (1, 0, 0, 0)
+    rv.view_perspective = 'ORTHO'
+    rv.update()
+    area.tag_redraw()
+    yield
+    assert bpy.ops.ed.undo_push(message='Before Target Weld') == {'FINISHED'}
+    run(key)
+    yield
+    tool_id = 'builtin.axismeld_target_weld'
+
+    def active():
+        return ctx.workspace.tools.from_space_view3d_mode('EDIT_MESH').idname
+
+    def coord(point):
+        local = location_3d_to_region_2d(region, rv, obj.matrix_world @ Vector(point))
+        assert local and 0 < local.x < region.width and 0 < local.y < region.height
+        return int(local.x)+region.x, int(local.y)+region.y
+
+    def vertices():
+        mesh = bmesh.from_edit_mesh(ctx.edit_object.data)
+        layer = mesh.verts.layers.int.get('point_id')
+        return {v[layer]: (tuple(v.co), v.select) for v in mesh.verts}
+
+    assert active() == tool_id, active()
+    keymap = ctx.window_manager.keyconfigs.user.keymaps['3D View Tool: Edit Mesh, Target Weld']
+    bindings = [(k.idname, k.type, k.value) for k in keymap.keymap_items if k.active]
+    assert bindings == [('mesh.axismeld_target_weld', 'LEFTMOUSE', 'CLICK_DRAG')], bindings
+    a, b, c = map(coord, points[:3])
+    empty = coord((0, 0, 0))
+    before = vertices()
+    assert len(before) == 4
+
+    if blank_drag:
+        tool = ctx.workspace.tools.from_space_view3d_mode('EDIT_MESH')
+        state = ctx.tool_settings.workspace_tool_type, tool.idname_fallback
+        assert state == ('FALLBACK', 'builtin.select_box'), state
+        far = coord((-1.25, -1.25, 0))
+        for typ, value, where in (('MOUSEMOVE', 'NOTHING', empty), ('LEFTMOUSE', 'PRESS', empty),
+                                  ('MOUSEMOVE', 'NOTHING', a), ('MOUSEMOVE', 'NOTHING', far),
+                                  ('LEFTMOUSE', 'RELEASE', far)):
+            win.event_simulate(type=typ, value=value, x=where[0], y=where[1])
+            yield
+        result = vertices()
+        assert result == {i: (point, i == 10) for i, (point, _) in before.items()}, result
+        assert active() == tool_id
+        bpy.ops.object.mode_set(mode='OBJECT')
+        return
+
+    def drag(end, abort=None):
+        for typ, value, where in (('MOUSEMOVE', 'NOTHING', a), ('LEFTMOUSE', 'PRESS', a),
+                                  ('MOUSEMOVE', 'NOTHING', empty), ('MOUSEMOVE', 'NOTHING', end)):
+            win.event_simulate(type=typ, value=value, x=where[0], y=where[1])
+            yield
+        if abort:
+            yield from _press(win, end, abort)
+        win.event_simulate(type='LEFTMOUSE', value='RELEASE', x=end[0], y=end[1])
+        yield
+
+    yield from drag(empty)
+    assert vertices() == before, 'empty destination'
+    yield from drag(c)
+    assert vertices() == before, ('quad diagonal', vertices())
+    yield from drag(b, 'Q')
+    assert vertices() == before and active() != tool_id, ('handoff', active(), vertices())
+    run(key)
+    yield
+    yield from drag(b)
+    assert vertices() == {i: v for i, v in before.items() if i != 10}, ('weld', active(), vertices())
+    assert bpy.ops.ed.undo() == {'FINISHED'}
+    assert vertices() == before, 'undo'
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def weld_select(win, area, region):
+    yield from weld(win, area, region, blank_drag=True)
+
+
+def _confirm(win, region, key, cls, prop, value):
+    # Inspect the live operator and set its RNA field. Let the real dialog handle Return.
+    opened = []
+    original = cls.invoke
+
+    def capture(op, context, event):
+        opened.append(op)
+        return original(op, context, event)
+
+    cls.invoke = capture
+    try:
+        assert adapter.available(ctx, key)[0], (key, adapter.available(ctx, key))
+        result = adapter.run(ctx, key)
+        assert result in ({'RUNNING_MODAL'}, {'INTERFACE'}) and len(opened) == 1, result
+        yield
+        setattr(opened[0], prop, value)
+        yield
+        yield from _press(win, (region.x+region.width//2, region.y+region.height//2), 'RET')
+    finally:
+        cls.invoke = original
+
+
+def transfer(win, area, region):
+    from axismeld.transfer_attributes import AXISMELD_OT_transfer_attributes as op
+    key = 'mesh.transfer_attributes'
+    for domain, kind, prop in [('POINT', 'FLOAT_COLOR', 'color'), ('CORNER', 'BYTE_COLOR', 'color_srgb')]:
+        def build(name, red, active):
+            mesh = bpy.data.meshes.new(name)
+            mesh.from_pydata([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], [], [(0, 1, 2), (0, 2, 3)])
+            obj = bpy.data.objects.new(name, mesh)
+            ctx.collection.objects.link(obj)
+            for label in ('Ink', 'Keep'):
+                attr = mesh.color_attributes.new(name=label, type=kind, domain=domain)
+                for i, cell in enumerate(attr.data):
+                    setattr(cell, prop, (red, i / 10, 0.5, 1))
+            mesh.color_attributes.active_color_index = active
+            mesh.color_attributes.render_color_index = active
+            return obj
+
+        def read(obj):
+            return {attr.name: [tuple(getattr(c, prop)) for c in attr.data] for attr in obj.data.color_attributes}
+
+        src, dst = build('Source', .75, 0), build('Destination', .25, 1)
+        select(src, dst)
+        name = dst.name
+        src_before, dst_before = read(src), read(dst)
+        assert adapter.run(ctx, key, invoke=False) == {'CANCELLED'}
+        assert bpy.ops.ed.undo_push(message='Before Transfer') == {'FINISHED'}
+        yield from _confirm(win, region, key, op, 'confirm_color', True)
+        assert read(src) == src_before
+        assert read(dst) == dict(dst_before, Ink=src_before['Ink']), (kind, read(dst)['Ink'][0])
+        assert dst.data.color_attributes.active_color_name == 'Keep'
+        assert dst.data.color_attributes.default_color_name == 'Keep'
+        assert bpy.ops.ed.undo() == {'FINISHED'}
+        assert read(bpy.data.objects[name]) == dst_before
+        yield
+
+
+def fillet(win, area, region):
+    from axismeld.curve_fillet import AXISMELD_OT_curve_fillet_segments as op
+    key = 'curve.fillet_segments'
+
+    def build(name, end):
+        data = bpy.data.curves.new(name, 'CURVE')
+        data.dimensions = '3D'
+        row = data.splines.new('POLY')
+        row.points.add(1)
+        row.points[0].co = (0, 0, 0, 1)
+        row.points[1].co = (*end, 1)
+        obj = bpy.data.objects.new(name, data)
+        obj.location = (1, 2, 3)
+        ctx.collection.objects.link(obj)
+        return obj
+
+    def counts():
+        return len(bpy.data.node_groups), len(bpy.data.curves), len(bpy.data.objects)
+
+    a, b = build('Line X', (1, 0, 0)), build('Line Y', (0, 1, 0))
+    select(a, b)
+    before = counts()
+    assert adapter.available(ctx, key)[0], adapter.available(ctx, key)
+    assert bpy.ops.axismeld.curve_fillet_segments(radius=2) == {'CANCELLED'}
+    assert counts() == before and ctx.active_object == a
+    assert bpy.ops.ed.undo_push(message='Before Fillet') == {'FINISHED'}
+    yield from _confirm(win, region, key, op, 'radius', .25)
+    arc = ctx.active_object
+    assert arc not in (a, b) and tuple(arc.location) == (1, 2, 3) and not arc.modifiers, arc
+    assert counts() == (before[0], before[1]+1, before[2]+1)
+    points = arc.data.splines[0].bezier_points
+    assert len(points) == 2
+    for i, axis in enumerate((Vector((1, 0, 0)), Vector((0, 1, 0)))):
+        co = points[i].co
+        handle = points[i].handle_left if i else points[i].handle_right
+        assert (co - axis*.25).length < 1e-5 and (co-handle).normalized().dot(axis) > .9999, (co, handle)
+        assert tuple((a, b)[i].data.splines[0].points[1].co) == (*axis, 1)
+    assert bpy.ops.ed.undo() == {'FINISHED'} and counts() == before
+
+
 def suite():
     for case in os.environ['AXISMELD_MODEL_CASES'].split():
         print('MODEL_BEGIN', case, flush=True)
         win = ctx.window_manager.windows[0]
         area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
         region = next(r for r in area.regions if r.type == 'WINDOW')
-        if case == 'direction':
-            events = direction(win, area, region)
+        interactive = {'direction': direction, 'normal': normal, 'weld': weld,
+                       'weld_select': weld_select, 'transfer': transfer, 'fillet': fillet}
+        if case in interactive:
+            events = interactive[case](win, area, region)
             while True:
                 try:
                     with ctx.temp_override(window=win, area=area, region=region):

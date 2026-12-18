@@ -9,18 +9,18 @@
     "planned": 197,
     "dynamic_dependency": 3
   },
-  "command_count": 590,
+  "command_count": 594,
   "category_commands": {
     "Select": 94,
     "Modify": 89,
     "Display": 76,
     "Edit": 25,
     "Create": 31,
-    "Mesh": 45,
+    "Mesh": 46,
     "Edit Mesh": 59,
-    "Mesh Tools": 30,
-    "Mesh Display": 54,
-    "Curves": 33,
+    "Mesh Tools": 31,
+    "Mesh Display": 55,
+    "Curves": 34,
     "Surfaces": 16,
     "Deform": 38
   },
@@ -14288,6 +14288,41 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.transfer_attributes",
+      "label": "Transfer Attributes",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.transfer_attributes",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transfer"
+      ],
+      "requires": "two_mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Replace the matching color layer on the other mesh from the active mesh. Requires identical indexed topology.",
+      "source": "scripts/startup/bl_ui/space_view3d.py:4571-4628,5201-5222; scripts/startup/bl_ui/properties_data_modifier.py:143-198; Maya2026/scripts/startup/PolygonsMeshMenu.mel",
+      "maya": [
+        "TransferAttributes"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.transfer_normals",
       "label": "Transfer Custom Normals",
       "category": "Mesh",
@@ -17499,6 +17534,46 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "tool.mesh_target_weld",
+      "label": "Target Weld",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "wm.tool_set_by_id",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "name",
+              "builtin.axismeld_target_weld"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Tools"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Drag a visible vertex to another in a single mesh. Disable X-Ray and Local View. No shape keys or shared mesh data.",
+      "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
+      "maya": [
+        "MergeVertexTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.interactive_knife",
       "label": "Knife Cut",
       "category": "Mesh Tools",
@@ -18418,6 +18493,41 @@
       "source": "scripts/startup/bl_ui/space_view3d.py:5002-5190,7530-7555; Maya2026/scripts/startup/ModelingMeshDisplayMenu.mel",
       "maya": [
         "AveragePolygonNormals"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "normals.set_vector",
+      "label": "Set Vertex Normal",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "axismeld.set_vertex_normal",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit Normals"
+      ],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set all normals of the selected vertices to one local direction. Keep adjacent faces visible.",
+      "source": "scripts/startup/bl_ui/space_view3d.py:5002-5190,7530-7555; Maya2026/scripts/startup/ModelingMeshDisplayMenu.mel",
+      "maya": [
+        "SetVertexNormal"
       ],
       "key": null,
       "ctrl": false,
@@ -20925,6 +21035,41 @@
       "difference": "Native Blender control-point operation; NURBS parameterization follows Blender.",
       "source": "scripts/startup/bl_ui/space_view3d.py:5317; source/blender/editors/curve/",
       "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.fillet_segments",
+      "label": "Fillet Two Touching Segments",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_fillet_segments",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construct"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create a separate cubic Bézier arc between two touching Poly segments. The source curves are not trimmed.",
+      "source": "source/blender/nodes/geometry/nodes/node_geo_curve_fillet.cc",
+      "maya": [
+        "CurveFillet"
+      ],
       "key": null,
       "ctrl": false,
       "shift": false,
