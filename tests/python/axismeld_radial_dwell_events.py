@@ -107,7 +107,11 @@ def suite():
             symmetry, _ = observe('symmetry-' + str(deliberate), ('N', 'NE', 'E', 'SE', 'S', 'SW', 'W'))
             event('MOUSEMOVE', 'NOTHING', midpoint(symmetry['rects']['W']))
             yield from settle()
-            corner = (symmetry['rects']['W'][2] + 8 * scale, symmetry['center'][1] - 19 * scale)
+            west = symmetry['rects']['W']
+            southwest = symmetry['rects']['SW']
+            # Follow the visible gap even when the rows get more compact.
+            assert west[1] - southwest[3] >= 3 * scale, (west, southwest)
+            corner = (west[2] + 8 * scale, (west[1] + southwest[3]) / 2)
             event('MOUSEMOVE', 'NOTHING', corner)
             yield from settle()
             assert observe('returned-' + str(deliberate)) == (root, columns)

@@ -33,6 +33,7 @@ struct AxisMeldSnapState {
   bool absolute_angle_applied;
   bool enabled;
   bool mode_reset_pending;
+  bool refresh_on_motion;
   AxisMeldSnapSettings base;
   AxisMeldSnapKey keys[4];
   int size;

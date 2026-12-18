@@ -85,6 +85,50 @@ class MayaRootCatalogTest(unittest.TestCase):
 
     def check_root(self, case, root, companion):
         ring, rows = self.native_root(case)
+        # Keep the Maya captures literal. Pin the few different radial actions to
+        # their directions and compare the ordered rows including every option cell.
+        radial = {
+            '12-w-first-lmb': {'SE': ('Keep Spacing', 'Keep Spacing (X Grid)')},
+            '12-e-first-lmb': {'SE': ('Discrete Rotate', 'Affect Rotate')},
+            '12-r-first-lmb': {'E': ('Snap Scale', 'Affect Scale'),
+                               'SE': ('Relative', 'Relative Scale Factor (This View)')},
+            **{key: {'SW': ('Vertex Face', 'Pick Face Corners…')} for key in MESH_RMB},
+        }
+        for direction, (original, adapted) in radial.get(case, {}).items():
+            self.assertEqual(ring[direction], Item(original))
+            ring[direction] = Item(adapted)
+        labels = {
+            **{key: {'Make Live': 'Set Snap Target (Move)'} for key in MESH_RMB},
+            '12-e-first-lmb': {
+                'Rotate Center': 'Rotate Center (Shared Tool Settings)',
+                'Relative': 'Relative Angle (This View)',
+            },
+            '12-r-first-lmb': {
+                'Scale Center': 'Scale Center (Shared Tool Settings)',
+                'Prevent Negative Scale': 'Prevent Flip While Scaling',
+            },
+            '18-create-shift-rmb': {
+                'Spherical Harmonics': 'Spherical Harmonics (Four Waves)',
+                'Ultra Shape': 'Ultra Shape (Superformula)',
+                'SVG': 'Import SVG…',
+            },
+            '19-object-shift-rmb': {
+                'Unsmooth': 'Unsmooth...',
+                'Subdiv Proxy': 'Create Independent Smooth Wire Preview',
+                'Project Curve on mesh': 'Curve Shrinkwrap Projection',
+                'Split mesh with projected curve': 'Split Mesh with Projected Curve on Copy...',
+                'Retopologize': 'Retopologize as Wire Copy',
+                'Transfer Vertex Order': 'Transfer Vertex Order to Copy',
+            },
+            '20-face-shift-rmb': {
+                'Assign Invisible Faces': 'Subdivision Hole Copy',
+                'Remesh': 'Remesh Selected Faces as Wire Copy...',
+                'Mirror': 'Mirror Faces',
+            },
+        }
+        for original, adapted in labels.get(case, {}).items():
+            index, = (i for i, item in enumerate(rows) if item and item.label == original)
+            rows[index] = rows[index]._replace(label=adapted)
         if case in MESH_RMB:
             # Only the captured name is redacted. The native operator replaces
             # this exact placeholder with the target's name before drawing.
@@ -137,12 +181,27 @@ class MayaRootCatalogTest(unittest.TestCase):
                 if r['label'] == 'Exit On Completion')
         self.assertEqual((row['enabled']['value'], row['checkbox']['value']), (False, True))
         item = self.nodes['context.create_menu.exit_on_completion']
-        self.assertEqual((item['enabled'], item['indicator'], item['checked']), (False, 'checkbox', True))
+        # The capture predates interactive creation. AxisMeld has a command
+        # whose availability depends on Interactive Creation at runtime.
+        self.assertEqual((item['kind'], item['command'], item['enabled'], item['indicator'], item['checked']),
+                         ('command', 'mesh.primitive_exit', True, 'checkbox', True))
 
     def test_missing_adapters_keep_distinct_body_and_options_gaps(self):
+        for identifier, label, command in (
+                ('context.modeling_object_menu.project_curve', 'Curve Shrinkwrap Projection', 'curve.project_mesh'),
+                ('context.modeling_face_menu.invisible', 'Subdivision Hole Copy', 'mesh.subdiv_hole_copy')):
+            with self.subTest(identifier=identifier):
+                main = self.nodes[identifier]
+                self.assertEqual(self.axis_item(main), Item(label, options=True))
+                for suffix in ('', '.options'):
+                    item = self.nodes[identifier + suffix]
+                    self.assertEqual((item['kind'], item['enabled'], item['command']),
+                                     ('command', True, command + suffix))
+
+        # For unimplemented pairs both gaps still need distinct explanations.
         for identifier, label in (
-                ('context.modeling_object_menu.project_curve', 'Project Curve on mesh'),
-                ('context.modeling_face_menu.invisible', 'Assign Invisible Faces')):
+                ('context.modeling_object_menu.mapping.planar', 'Planar Map'),
+                ('context.modeling_object_menu.mapping.camera', 'Camera-Based Map')):
             with self.subTest(identifier=identifier):
                 main = self.nodes[identifier]
                 self.assertEqual(self.axis_item(main), Item(label, options=True))
@@ -176,7 +235,9 @@ class MayaRootCatalogTest(unittest.TestCase):
         self.assertTrue(all(r['enabled']['value'] is True for r in native['root_sequence']))
 
         menus = hotbox_catalog.default_catalog(include_empty_rmb=True)
-        snapshot = hotbox_runtime.make_snapshot(generation=1, menus=menus)
+        settings = dict(hotbox_runtime.DEFAULT_SETTINGS)
+        settings.pop('zone_buttons')
+        snapshot = hotbox_runtime.make_snapshot(generation=1, menus=menus, settings=settings)
         serialized = json.loads(hotbox_runtime.serialize_snapshot(snapshot))
         nodes = {node['id']: node for node in walk(serialized['menus'])}
         root = nodes['context.empty']

@@ -420,10 +420,13 @@ def bridge_suite(win, area, region):
         while pending:
             child=pending.pop();pending.extend(child['children'])
             if child['kind'] not in {'menu','separator'}:leaves.append(child)
-        reviewed = {'maya.common.file.open_scene': 'file.open',
-                    'maya.common.file.save_scene_as': 'file.save_as'}
-        check({node['id']: node.get('command') for node in leaves if node['enabled']} == reviewed,
-              'File selector admission differs from the two reviewed bodies')
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from axismeld_expected_hotbox import FILE, WINDOWS
+        reviewed = FILE | WINDOWS
+        bindings = {node['id']: node.get('command') for node in leaves if node.get('command')}
+        check(bindings == reviewed, f'Unexpected bindings {bindings.items() ^ reviewed.items()}')
+        check({'file.open', 'file.save_as'} <= {node['command'] for node in leaves if node['enabled']},
+              'File selectors were not enabled')
         check(leaves and all(not node['enabled'] and not node.get('command')
                              for node in leaves if node['id'] not in reviewed),
               'unadapted file/window action became operational')
@@ -435,7 +438,7 @@ def bridge_suite(win, area, region):
         bpy.ops.axismeld.hotbox_setting(setting='row.pane', value='toggle')
         bpy.ops.axismeld.hotbox_refresh()
         changed = json.loads(wm.axismeld_hotbox_snapshot)
-        check(changed['settings'] == {'style': 'center', 'transparency': 75,
+        check(changed['settings'] == {'style': 'center', 'transparency': 75, 'center_rmb_popups': False,
               'appearance': {'theme_background': True, 'background': [64, 64, 64], 'brightness': -13,
                              'text': [160, 160, 160], 'placeholder': [0, 0, 0],
                              'theme_hover_text': True, 'hover_text': [255, 255, 255]},
@@ -457,6 +460,8 @@ def bridge_suite(win, area, region):
             'schema_version': True, 'settings': {'style': 'center'}})
         check(hotbox_runtime.diagnostics, 'invalid reload omitted diagnostics')
         preserved = json.loads(hotbox_runtime.snapshot(bpy.context))['settings']
+        check(preserved['zone_buttons'] == first['settings']['zone_buttons'],
+              'Returning to zones must restore all zone button mappings')
         check(preserved['style'] == 'zones' and preserved['rows'] == ['pane'],
               'invalid layer replaced the previous valid session')
         hotbox_runtime.reload_settings(

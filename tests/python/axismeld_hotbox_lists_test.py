@@ -23,7 +23,10 @@ class HotboxLists(unittest.TestCase):
     def test_only_fixed_rows_added(self):
         catalog = runtime.default_catalog()
         actions.insert_lists(None, catalog)
-        snapshot = runtime.make_snapshot(generation=1, menus=catalog)
+        from copy import deepcopy
+        menus = deepcopy(catalog)
+        runtime.hotbox_zones.attach(None, menus, runtime.DEFAULT_SETTINGS)
+        snapshot = runtime.make_snapshot(generation=1, menus=menus)
         runtime.serialize_snapshot(snapshot)
         nodes = {n['id']: n for n in walk(catalog)}
         show = nodes['pane.show']['children']

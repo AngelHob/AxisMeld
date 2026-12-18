@@ -11,6 +11,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts' / 'modules'))
 
 from axismeld.commands import COMMANDS
+from axismeld_expected_hotbox import FILE, WINDOWS
 from axismeld import hotbox_catalog
 from axismeld import hotbox_runtime
 from axismeld.hotbox_catalog import default_catalog
@@ -41,15 +42,18 @@ class HotboxCatalogTest(unittest.TestCase):
         catalog = default_catalog()
         file_menu = node_by_id(catalog, 'common.file')
         bound = {n['id']: n['command'] for n in nodes((file_menu,)) if n['command']}
-        self.assertEqual(bound, {
-            'maya.common.file.open_scene': 'file.open',
-            'maya.common.file.save_scene_as': 'file.save_as',
-        })
+        self.assertEqual(bound, FILE)
+        windows = node_by_id(catalog, 'common.windows')
+        self.assertEqual({n['id']: n['command'] for n in nodes((windows,)) if n['command']}, WINDOWS)
         for identifier, command in bound.items():
-            self.assertIsNone(COMMANDS[command].key)
+            if command in COMMANDS:
+                self.assertIsNone(COMMANDS[command].key)
             self.assertIn(command, hotbox_runtime.SUPPORTED_COMMANDS)
             self.assertEqual(hotbox_catalog.command_policy(command), (True, False))
-            self.assertFalse(node_by_id(catalog, identifier + '.options')['enabled'])
+            for option in nodes((file_menu,)):
+                if option['id'] == identifier + '.options':
+                    self.assertFalse(option['enabled'])
+                    self.assertFalse(option['command'])
         self.assertNotIn('wm.open_mainfile', hotbox_runtime.SUPPORTED_COMMANDS)
         self.assertNotIn('file.new', hotbox_runtime.SUPPORTED_COMMANDS)
 
@@ -129,10 +133,16 @@ class HotboxCatalogTest(unittest.TestCase):
             self.assertEqual(node_by_id(catalog, 'maya.common.modify.transformation_tools.' +
                                         tool + '_tool')['command'], 'transform.' + tool)
         self.assertEqual([node['command'] for node in node_by_id(catalog, 'pane.view')['children']
-                          if node['kind'] == 'command'], ['view.select_camera', 'view.frame_all', 'view.focus_selected'])
+                          if node['kind'] == 'command'], [
+            'view.select_camera', 'view.create_camera_from_view', 'view.cycle_through_cameras',
+            'view.undo_view_change', 'view.redo_view_change', 'view.default_view',
+            'view.look_at_selection', 'view.center_selected', 'view.frame_all', 'view.focus_selected',
+            'view.frame_children', 'view.align_camera_to_polygon', 'view.camera_attribute_editor'])
         self.assertEqual([node['command'] for node in node_by_id(catalog, 'pane.shading')['children']
-                          if node['kind'] == 'command'], ['view.wireframe', 'view.shaded', 'display.wire_overlay',
-                                                         'display.xray', 'display.backface_culling'])
+                          if node['kind'] == 'command'], [
+            'view.wireframe', 'view.shaded', 'view.use_default_material', 'display.wire_overlay',
+            'display.xray', 'view.x_ray_joints', 'display.backface_culling', 'view.hardware_texturing',
+            'view.depth_of_field', 'view.apply_shading'])
         uv = node_by_id(catalog, 'modeling.uv')
         self.assertEqual(uv['kind'], 'menu')
         self.assertTrue(uv['enabled'])
@@ -171,7 +181,8 @@ class HotboxCatalogTest(unittest.TestCase):
                 ('Zones and Menu Rows', 'style', 'rows'),
                 ('Zones Only', 'style', 'zones'),
                 ('Center Zone Only', 'style', 'center'),
-            ])
+            ] + ([('Center Zone RMB Popups', 'center_rmb_popups', 'toggle')]
+                 if identifier == 'center.controls.style' else []))
         self.assertEqual([n['kind'] for n in node_by_id(catalog, 'views.style')['children']],
                          ['setting', 'setting', 'setting'])
         self.assertEqual([n['id'] for n in node_by_id(catalog, 'center.controls.style')['children'][3:]],
@@ -270,7 +281,10 @@ class HotboxCatalogTest(unittest.TestCase):
         ]
         original = copy.deepcopy(layers)
         value, errors = resolve_hotbox(layers)
+        defaults = resolve_hotbox([])[0]['settings']
         self.assertEqual(value['settings'], {
+            'center_rmb_popups': False, 'zone_buttons': defaults['zone_buttons'],
+            'marking_menus': defaults['marking_menus'],
             'style': 'zones',
             'transparency': 75,
             'appearance': {'theme_background': True, 'background': [64, 64, 64],
@@ -413,7 +427,9 @@ class HotboxCatalogTest(unittest.TestCase):
 
         too_large = hotbox_runtime.make_snapshot(generation=1)
         node_by_id(too_large['menus'], 'common.file')['reason'] = 'x' * (1024 * 1024)
-        with self.assertRaisesRegex(ValueError, '1 MiB'):
+        self.assertEqual(hotbox_runtime.MAX_JSON_BYTES, 1024 * 1024)
+        self.assertEqual(hotbox_runtime.MAX_WORKFLOW_BYTES, 1024 * 1024)
+        with self.assertRaisesRegex(ValueError, 'active hotbox menu budget'):
             hotbox_runtime.serialize_snapshot(too_large)
 
 

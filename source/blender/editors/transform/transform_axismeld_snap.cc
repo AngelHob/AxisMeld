@@ -58,6 +58,9 @@ static void apply_settings(TransInfo *t, const AxisMeldSnapSettings settings)
   t->tsnap.source_type = SCE_SNAP_TO_NONE;
   t->tsnap.target_type = SCE_SNAP_TO_NONE;
   t->tsnap.last = 0.0;
+  /* The key itself evaluates at the previous pointer location. The first motion may
+   * arrive in the same event batch, inside the normal snapping throttle interval. */
+  t->axismeld_snap.refresh_on_motion = true;
   t->redraw |= TREDRAW_HARD;
 }
 
@@ -212,6 +215,10 @@ bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event)
   AxisMeldSnapState &state = t->axismeld_snap;
   if (!state.enabled) {
     return false;
+  }
+  if (state.refresh_on_motion && event->type == MOUSEMOVE) {
+    state.refresh_on_motion = false;
+    t->tsnap.last = 0.0;
   }
   if (event->type == WINDEACTIVATE && state.active() != AxisMeldSnapKey::None) {
     axismeld_transform_snap_finish(t);

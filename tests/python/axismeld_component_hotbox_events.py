@@ -164,20 +164,27 @@ def suite():
     yield from gesture('W', via_uv=True)
     check(bpy.context.mode == 'EDIT_MESH' and tuple(bpy.context.tool_settings.mesh_select_mode) == (True, False, False),
           'RMB via UV must still select vertices on W')
-    for delta, cancel in [('SE', False), ((0, 0), False), ('NE', True)]:
+    def check_multi(origin):
+        check(bpy.context.mode == 'EDIT_MESH' and all(bpy.context.tool_settings.mesh_select_mode),
+              f'{origin} should enter Multi, got {bpy.context.mode}, '
+              f'{tuple(bpy.context.tool_settings.mesh_select_mode)}')
+    yield from gesture('SE', via_uv=True)
+    check_multi('SE after UV')
+    yield from gesture('W')
+    for delta, cancel in [('NW-outer', False), ((0, 0), False), ('NE', True)]:
         yield from gesture(delta, via_uv=True, cancel=cancel)
         check(bpy.context.mode == 'EDIT_MESH' and tuple(bpy.context.tool_settings.mesh_select_mode) == (True, False, False),
-              'Disabled, origin or Esc after UV must not change component mode')
+              'Empty NW, origin or Esc after UV must not change component mode')
     yield from gesture('NE-outer', via_uv=True, release_only=True)
     check(bpy.context.mode == 'OBJECT', 'RMB via UV to outer NE on release must enter Object Mode')
-    print('PASS UV list to visible and outer sibling, final release, origin, disabled and Esc', flush=True)
+    print('PASS UV list to visible and outer sibling, final release, origin, Multi, missing NW and Esc', flush=True)
     yield from gesture('N')
     check(bpy.context.mode == 'EDIT_MESH', 'N must restore mesh edit mode')
     yield from gesture('NE')
     check(bpy.context.mode == 'OBJECT', 'NE must enter Object Mode')
     yield from gesture('NE')
     check(bpy.context.mode == 'OBJECT', 'NE must remain Object Mode on repeated gesture')
-    for delta, cancel in [((0,0),False), ('N',True), ('E',False), ('SW',False), ('SE',False)]:
+    for delta, cancel in [((0,0),False), ('N',True), ('E',False), ('SW',False)]:
         yield from gesture(delta,cancel)
         check(bpy.context.mode == 'OBJECT', 'center/Esc/disabled directions must not execute')
     print('PASS RMB component directions, consecutive gestures, Object Mode idempotence, center/Esc/placeholders', flush=True)
@@ -208,10 +215,22 @@ def suite():
           'companion separator must cancel instead of falling through to S')
     yield from gesture('NE-outer')
     check(bpy.context.mode == 'OBJECT', 'RMB outer NE stroke must enter Object Mode')
-    for delta in ['NW-outer', 'E-outer', 'SW-outer', 'SE-outer']:
+    for delta in ['NW-outer', 'E-outer', 'SW-outer']:
         yield from gesture(delta)
         check(bpy.context.mode == 'OBJECT', 'RMB missing/disabled outer direction must not select neighbour')
     print('PASS RMB unobstructed extended directions, S main-row release, companion separator cancellation and missing NW occlusion', flush=True)
+    yield from gesture('SE-outer')
+    check_multi('SE outer from object')
+    yield from gesture('N')
+    check(tuple(bpy.context.tool_settings.mesh_select_mode) == (False, True, False), 'Expected edges')
+    event('MOUSEMOVE', 'NOTHING', (0, 0))
+    event('F7')
+    event('F7', 'RELEASE')
+    yield from settle()
+    check_multi('F7')
+    yield from gesture('NE')
+    check(bpy.context.mode == 'OBJECT' and not modals(), 'Object mode after Multi')
+    print('PASS Multi via UV, object mode and F7', flush=True)
     cube = bpy.context.active_object
     # M2b: the factory cube is under the pointer, while another mesh is active.
     with override():

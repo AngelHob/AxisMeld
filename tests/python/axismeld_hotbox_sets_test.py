@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/modules'))
-from axismeld import hotbox_runtime as runtime, hotbox_sets as sets
+from axismeld import hotbox_runtime as runtime, hotbox_sets as sets, menubar_runtime
 from axismeld.commands import PRESET_NAME
 
 
@@ -35,7 +35,7 @@ class Tests(unittest.TestCase):
         bar = NS(_MENU_NAMES={'maya.common.select.quick_select_sets': 'AXISMELD_MT_native'})
         modules = {'axismeld.adapter': NS(), 'bpy': NS(ops=self.ops), 'bl_ui': NS(space_axismeld_menubar=bar)}
         for change in (patch.dict(sys.modules, modules),
-                       patch.object(sets.menubar_runtime, 'source_token', return_value='source-handle'),
+                       patch.object(menubar_runtime, 'source_token', return_value='source-handle'),
                        patch.object(runtime, 'recent', runtime.RecentCommands())):
             change.start()
             self.addCleanup(change.stop)
@@ -57,20 +57,40 @@ class Tests(unittest.TestCase):
             anchor = 'maya.common.select.quick_select_sets'
             self.assertEqual(rows[anchor]['kind'], 'menu')
             self.assertEqual(rows[anchor]['children'][0]['label'], '选择集成员…')
+            runtime.hotbox_zones.attach(None, menus, runtime.DEFAULT_SETTINGS)
             value = runtime.make_snapshot(generation=1, menus=menus)
             value['settings']['center_buttons']['LEFTMOUSE'] = anchor
             self.assertNotIn('source-handle', runtime.serialize_snapshot(value))
         self.assertEqual(runtime.default_catalog(), original)
 
+    @patch('axismeld.translations.iface', lambda message: message)
     def test_complete_snapshot_and_forged_commands(self):
         import axismeld
         self.context.scene.transform_orientation_slots = [NS(use=False, type='GLOBAL') for _ in range(4)]
         self.context.workspace = NS(tools=NS(from_space_view3d_mode=lambda *args, **kwargs: None))
-        self.context.active_object = NS(name='Cube')
-        adapter = NS(available=lambda *args, **kwargs: (False, 'Unavailable mode'))
+        self.context.preferences = NS(view=NS(show_developer_ui=False))
+        self.context.active_object = NS(name='Cube', type='MESH')
+        self.context.selected_objects = (self.context.active_object,)
+        from axismeld import surface_axis
+        adapter = NS(surface_axis=surface_axis, available=lambda *args, **kwargs: (False, 'Unavailable mode'))
         adapter.modeling_adapter = NS(available=adapter.available, command_state=lambda *args: None)
-        with (patch.object(axismeld, 'adapter', adapter, create=True),
-              patch.object(runtime, 'object_modeling_targets', return_value=()),
+        # Keep catalog construction and resolution live, stub only host-dependent providers.
+        polygon = NS(allowed=lambda *a: False, unavailable_reason=lambda *a: 'Unavailable mode',
+                     state=lambda *a: None)
+        attach = runtime.hotbox_zones.attach
+        with (patch.object(runtime.hotbox_zones, 'attach', lambda ctx, menus, cfg: attach(None, menus, cfg)),
+              patch.object(axismeld, 'adapter', adapter, create=True),
+              patch.object(axismeld, 'polygon_display', polygon, create=True),
+              patch.object(axismeld, 'svg_creation', NS(label=lambda ctx: 'Import SVG…'), create=True),
+              patch.dict(sys.modules, {'bl_ui.space_axismeld_layout': NS(_t=lambda ctx, en, zh: en)}),
+              patch.object(runtime, 'target_provider', return_value=adapter),
+              patch.object(runtime, 'snapshot_targets', return_value=()),
+              patch.multiple(runtime.tool_actions, available=adapter.available, state=lambda *a: None),
+              patch.multiple(runtime.custom_axis, available=adapter.available, state=lambda *a: None),
+              patch.object(runtime.menubar_visibility, '_query', return_value=(False, 'Source window is unavailable', False)),
+              patch.object(runtime.window_preferences, 'available', adapter.available),
+              patch.object(runtime.menubar_actions, 'available', adapter.available),
+              patch.multiple(runtime.viewport_actions, available=adapter.available, command_state=lambda *a: None),
               patch.object(runtime.viewport_hud, 'command_state', return_value=None)):
             snapshot = json.loads(runtime.snapshot(self.context))
         launchers = [n for n in walk(snapshot['menus']) if n['command'] in sets.COMMANDS]
@@ -90,6 +110,10 @@ class Tests(unittest.TestCase):
             self.assertEqual(runtime.dispatch(self.context, sets.EDITOR), {'FINISHED'})
             self.ops.axismeld.set_editor.assert_called_with('INVOKE_DEFAULT', source='source-handle')
         self.context.mode = 'POSE'
+        owner = dict(is_editable=True, library=None, override_library=None)
+        self.context.object = NS(type='ARMATURE', mode='POSE', data=NS(users=1, **owner),
+                                 selection_sets=[], **owner)
+        self.context.selected_pose_bones_from_active_object = ()
         self.assertEqual(runtime.dispatch(self.context, sets.CREATE), {'FINISHED'})
         self.ops.pose.selection_set_add_and_assign.assert_called_once_with('INVOKE_DEFAULT', True)
         self.assertEqual(runtime.dispatch(self.context, sets.SELECT), {'INTERFACE'})

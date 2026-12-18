@@ -9,7 +9,7 @@ from types import SimpleNamespace as NS
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/modules'))
-from axismeld import hotbox_catalog, hotbox_runtime
+from axismeld import hotbox_catalog, hotbox_runtime, surface_axis
 
 
 def walk(nodes):
@@ -19,18 +19,22 @@ def walk(nodes):
 
 
 class CompositionTest(unittest.TestCase):
-    def test_retopologize_and_options_are_honest_disabled_pinned_confirmation_gap(self):
+    def test_retopologize_and_options_are_separate_copy_confirmations(self):
         from axismeld.object_modeling_hotbox import OBJECT_MENU_COMMANDS, OBJECT_OPTION_COMMANDS
+        from axismeld.modeling_registry import SPECS
         row = next(n for n in walk(hotbox_catalog.default_catalog())
                    if n['id'] == 'context.modeling_object_menu.retopologize')
-        for node in (row, row['children'][0]):
-            self.assertEqual(node['kind'], 'disabled')
-            self.assertFalse(node['enabled'])
-            self.assertEqual(node['command'], '')
-            self.assertIn('Target-pinned QuadriFlow confirmation not implemented', node['reason'])
-            self.assertIn('native entry remains in Mesh menu', node['reason'])
-            self.assertNotIn(node['id'], OBJECT_MENU_COMMANDS)
-            self.assertNotIn(node['id'], OBJECT_OPTION_COMMANDS)
+        option, = row['children']
+        self.assertEqual(option['id'], row['id'] + '.options')
+        for node, mapping, show in ((row, OBJECT_MENU_COMMANDS, False), (option, OBJECT_OPTION_COMMANDS, True)):
+            command = 'mesh.retopologize_copy' + ('.options' if show else '')
+            self.assertEqual((node['kind'], node['enabled'], node['command']), ('command', True, command))
+            self.assertEqual(mapping[node['id']], command)
+            spec = SPECS[command]
+            self.assertFalse(spec.replayable)
+            call, = spec.calls
+            self.assertTrue(call.invoke)
+            self.assertEqual(dict(call.kwargs), {'show_options': show})
         native = [n for n in walk(hotbox_catalog.default_catalog()) if n['command'] == 'mesh.quad_remesh']
         self.assertTrue(native)
         self.assertTrue(all(not n['id'].startswith('context.modeling_object_menu.') for n in native))
@@ -65,32 +69,54 @@ class CompositionTest(unittest.TestCase):
         # Runtime state now reads real tool orientation and Marquee state, while
         # component companion availability must observe an explicit Object context.
         context = NS(area=NS(type='VIEW_3D'), region=NS(type='WINDOW'), mode='OBJECT',
-                     active_object=None,
+                     active_object=None, selected_objects=(),
                      scene=NS(is_editable=True, transform_orientation_slots=[
                          NS(use=False, type='GLOBAL') for _ in range(4)]),
                      workspace=NS(tools=NS(from_space_view3d_mode=lambda *args, **kw: None)))
         for reason in hotbox_runtime._CAPABILITY_REASONS:
-            adapter = NS(available=lambda context, command, *, source_id=None: (False, reason),
+            adapter = NS(surface_axis=surface_axis, available=lambda context, command, **kw: (False, reason),
                          modeling_adapter=NS(available=lambda *args, **kw: (False, reason),
                                              command_state=command_state))
-            with patch.object(axismeld, 'adapter', adapter, create=True), patch.object(hotbox_runtime, 'recent', recent), \
-                 patch.object(hotbox_runtime, 'object_modeling_targets', return_value=()):
+            # Keep catalog construction and resolution live, stub only host-dependent providers.
+            polygon = NS(allowed=lambda *a: False, unavailable_reason=lambda *a: 'Unavailable mode',
+                         state=lambda *a: None)
+            with (patch.object(axismeld, 'adapter', adapter, create=True),
+                  patch.object(hotbox_runtime, 'recent', recent),
+                  patch.object(axismeld, 'polygon_display', polygon, create=True),
+                  patch.object(axismeld, 'svg_creation', NS(label=lambda ctx: 'Import SVG…'), create=True),
+                  patch.dict(sys.modules, {'bl_ui.space_axismeld_layout': NS(_t=lambda ctx, en, zh: en)}),
+                  patch.object(hotbox_runtime, 'target_provider', return_value=adapter),
+                  patch.object(hotbox_runtime, 'snapshot_targets', return_value=()),
+                  patch.multiple(hotbox_runtime.tool_actions, available=adapter.available, state=lambda *a: None),
+                  patch.multiple(hotbox_runtime.custom_axis, available=adapter.available, state=lambda *a: None),
+                  patch.object(hotbox_runtime.menubar_visibility, '_query', return_value=(False, 'Source window is unavailable', False)),
+                  patch.object(hotbox_runtime.window_preferences, 'available', adapter.available),
+                  patch.object(hotbox_runtime.menubar_actions, 'available', adapter.available),
+                  patch.multiple(hotbox_runtime.viewport_actions, available=adapter.available, command_state=lambda *a: None),
+                  patch.object(hotbox_runtime.viewport_hud, 'command_state', return_value=None)):
                 # Pointer snapshots also carry the empty-background fallback.
                 menus = hotbox_runtime._catalog_with_recent(include_empty_rmb=True)
                 gaps = {n['id']: n['reason'] for n in walk(menus) if n['kind'] == 'disabled'}
+                # Only these four placeholders acquire an explanatory runtime reason.
+                for tool in ('select', 'move', 'rotate', 'scale'):
+                    key = f'tools.{tool}.symmetry.world'
+                    self.assertIn(key, gaps)
+                    gaps[key] = 'Mesh symmetry uses object axes only'
                 hotbox_runtime._apply_runtime_capabilities(context, menus)
                 self.assertEqual({n['id']: n['reason'] for n in walk(menus) if n['kind'] == 'disabled'}, gaps)
-                snapshot = hotbox_runtime.make_snapshot(generation=1, menus=menus)
+                settings = dict(hotbox_runtime.DEFAULT_SETTINGS)
+                settings.pop('zone_buttons')
+                snapshot = hotbox_runtime.make_snapshot(generation=1, menus=menus, settings=settings)
                 payload = hotbox_runtime.serialize_snapshot(snapshot)
                 self.assertLess(len(payload.encode('utf-8')), hotbox_runtime.MAX_JSON_BYTES, reason)
 
     def test_unknown_capability_error_is_preserved_exactly(self):
         import axismeld
         reason = 'Specific plugin failure: preserve this full diagnostic exactly'
-        adapter = NS(available=lambda *args: (False, reason))
+        adapter = NS(available=lambda *args, **kw: (False, reason))
         node = hotbox_catalog._node('probe', 'command', 'Probe', command='tool.select')
         with patch.object(axismeld, 'adapter', adapter, create=True):
-            hotbox_runtime._apply_runtime_capabilities(NS(), [node])
+            hotbox_runtime._apply_runtime_capabilities(NS(mode='OBJECT', selected_objects=()), [node])
         self.assertEqual(node['reason'], reason)
 
     def companion(self):
@@ -102,10 +128,10 @@ class CompositionTest(unittest.TestCase):
         companion = self.companion()
         self.assertEqual(companion['presentation'], 'list')
         self.assertEqual([n['label'] for n in companion['children'] if n['kind'] != 'separator'], [
-            'Offset Edge Loop Tool', 'Smooth', 'Unsmooth', 'Subdiv Proxy', 'Crease Tool',
-            'Project Curve on mesh', 'Split mesh with projected curve', 'Mirror', 'Mapping',
-            'Triangulate', 'Quadrangulate', 'Reduce', 'Remesh', 'Retopologize',
-            'Transfer Vertex Order', 'Separate', 'Combine', 'Booleans', 'Cleanup...',
+            'Offset Edge Loop Tool', 'Smooth', 'Unsmooth...', 'Create Independent Smooth Wire Preview', 'Crease Tool',
+            'Curve Shrinkwrap Projection', 'Split Mesh with Projected Curve on Copy...', 'Mirror', 'Mapping',
+            'Triangulate', 'Quadrangulate', 'Reduce', 'Remesh', 'Retopologize as Wire Copy',
+            'Transfer Vertex Order to Copy', 'Separate', 'Combine', 'Booleans', 'Cleanup...',
             'Connect Tool', 'Quad Draw Tool', 'Polygon Display'])
         before = []
         last = None
@@ -114,8 +140,8 @@ class CompositionTest(unittest.TestCase):
                 before.append(last)
             else:
                 last = row['label']
-        self.assertEqual(before, ['Crease Tool', 'Split mesh with projected curve', 'Mapping',
-                                  'Retopologize', 'Transfer Vertex Order', 'Booleans', 'Quad Draw Tool'])
+        self.assertEqual(before, ['Crease Tool', 'Split Mesh with Projected Curve on Copy...', 'Mapping',
+                                  'Retopologize as Wire Copy', 'Transfer Vertex Order to Copy', 'Booleans', 'Quad Draw Tool'])
         # MayaStrings + contextPolyToolsObjectMM.mel:442 preserve punctuation.
         difference = next(n for n in walk([companion]) if n['id'].endswith('.booleans.difference'))
         self.assertEqual(difference['label'], 'Difference (A - B)')
@@ -149,7 +175,10 @@ class ModifierActionTest(unittest.TestCase):
     def setUp(self):
         from axismeld_object_modeling_hotbox_test import ObjectToolTransactionTest
         fixture = ObjectToolTransactionTest()
-        fixture.setUp()
+        import axismeld
+        # Isolate registration-only classes that require the host RNA metaclass.
+        with patch.object(axismeld, 'modeling_tool_settings', NS(classes=()), create=True):
+            fixture.setUp()
         self.fixture = fixture
         self.context = context = fixture.ctx
         context.scene.session_uid = 100

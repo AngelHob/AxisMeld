@@ -46,9 +46,11 @@ struct PivotMesh {
 };
 
 using PositionStamp = std::array<uint32_t, 4>;
+using PositionSample = std::array<float3, 3>;
 struct PivotRecord {
   PivotMesh mesh;
   PositionStamp positions;
+  PositionSample sample;
   float offset[3];
   int serial;
 };
@@ -74,11 +76,22 @@ static PositionStamp position_stamp(const Object &ob)
   return stamp;
 }
 
-/* Menu draws check IDs only. On invocation and on confirmation, require identical coordinates.
- * Matching by contents lets native undo and redo return to an earlier offset. */
+static PositionSample position_sample(const Object &ob)
+{
+  const Span<float3> points = id_cast<Mesh *>(ob.data)->vert_positions();
+  if (points.is_empty()) {
+    return {float3(0), float3(0), float3(0)};
+  }
+  return {points.first(), points[points.size() / 2], points.last()};
+}
+
+/* A D translation moves the entire mesh. A few local positions distinguish its undo states
+ * in menu polls without hashing the full mesh every redraw. Invocation and confirmation
+ * always require a full match, including any edits outside the sample. */
 static const PivotRecord *lookup(const PivotMesh &mesh, const Object &ob, const bool check_positions)
 {
   PositionStamp stamp{};
+  PositionSample sample{};
   bool stamped = false;
   for (size_t i = 0; i < records.size(); i++) {
     const PivotRecord &item = records[(cursor + records.size() - i - 1) % records.size()];
@@ -86,8 +99,13 @@ static const PivotRecord *lookup(const PivotMesh &mesh, const Object &ob, const 
       continue;
     }
     if (!check_positions) {
-      if (!is_zero_v3(item.offset)) {
-        return &item;
+      if (!stamped) {
+        sample = position_sample(ob);
+        stamped = true;
+      }
+      if (sample == item.sample) {
+        /* A confirmed reset supersedes all older offsets at these coordinates. */
+        return is_zero_v3(item.offset) ? nullptr : &item;
       }
       continue;
     }
@@ -224,6 +242,7 @@ void axismeld_pivot_finish(bContext *C, const AxisMeldPivotStart &start)
   cursor = (cursor + 1) % records.size();
   item.mesh = identity(*CTX_data_scene(C), *ob);
   item.positions = position_stamp(*ob);
+  item.sample = position_sample(*ob);
   if (start.reset) {
     zero_v3(item.offset);
   }
