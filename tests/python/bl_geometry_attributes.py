@@ -116,6 +116,22 @@ class MeshObjectTest(unittest.TestCase):
         del self.mesh
 
 
+class TestMeshUVLayers(MeshObjectTest):
+    def test_new_uv_maps_in_edit_mode(self):
+        # The edit mesh can have more UV layers than the original mesh.
+        self.mesh.uv_layers.new(name="Base")
+        self.obj.select_set(True)
+        bpy.ops.object.mode_set(mode='EDIT')
+        try:
+            layers = self.mesh.uv_layers
+            self.assertEqual(layers.new(name="Detail", do_init=False).name, "Detail")
+            self.assertEqual(layers.new(name="Detail").name, "Detail.001")
+            self.assertEqual(layers.active.name, "Base")
+        finally:
+            bpy.ops.object.mode_set(mode='OBJECT')
+        self.assertEqual(self.mesh.uv_layers.keys(), ["Base", "Detail", "Detail.001"])
+
+
 class TestMeshVertexGroupNameClash(MeshObjectTest):
     def test_add_attribute(self):
         self.obj.vertex_groups.new(name="UVMap")

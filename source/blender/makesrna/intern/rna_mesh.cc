@@ -1926,14 +1926,20 @@ static PointerRNA rna_Mesh_uv_layers_new(Mesh *mesh,
   if (index == -1) {
     return {};
   }
-  const StringRef used_name = mesh->uv_map_names()[index];
+  /* The index belongs to the edit mesh when present. Count all layers like ED_mesh_uv_add. */
+  AttributeOwner owner = AttributeOwner::from_id(&mesh->id);
+  const std::optional<StringRef> used_name = BKE_attribute_from_index(
+      owner, index, ATTR_DOMAIN_MASK_CORNER, CD_MASK_PROP_FLOAT2, true);
+  if (!used_name) {
+    return {};
+  }
   PointerRNA attr_ptr = rna_AttributeGroup_lookup_string(
-      RNA_id_pointer_create(&mesh->id), used_name, ATTR_DOMAIN_MASK_CORNER, CD_MASK_PROP_FLOAT2);
+      RNA_id_pointer_create(&mesh->id), *used_name, ATTR_DOMAIN_MASK_CORNER, CD_MASK_PROP_FLOAT2);
   if (mesh->active_uv_map_name().is_empty()) {
-    mesh->uv_maps_active_set(used_name);
+    mesh->uv_maps_active_set(*used_name);
   }
   if (mesh->default_uv_map_name().is_empty()) {
-    mesh->uv_maps_default_set(used_name);
+    mesh->uv_maps_default_set(*used_name);
   }
   attr_ptr.type = RNA_MeshUVLoopLayer;
   return attr_ptr;
