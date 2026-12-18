@@ -8,7 +8,7 @@ import sys
 import tempfile
 from types import SimpleNamespace as NS
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from axismeld_max_read_test import Runtime, worker
@@ -74,7 +74,11 @@ class MaxMeshInstances(unittest.TestCase):
         warnings = set()
         output = self.folder / (case + '.json')
         with patch.object(self.api, '_read_node', side_effect=lambda n, *_: records[n.handle]):
-            self.api._read(list(reversed(self.rt.nodes)), output, warnings, shared=shared)
+            subobjects = NS(read=Mock(return_value=[]))
+            with patch.dict(sys.modules, max_subobject_sets=subobjects):
+                self.api._read(list(reversed(self.rt.nodes)), output, warnings, shared=shared)
+            subobjects.read.assert_called_once()
+        self.assertNotIn('maxComponentSets', json.loads(output.read_text(encoding='utf8')))
         data = json.loads(output.read_text(encoding='utf8'))
         self.assertEqual(data['nodes'], list(reversed(list(records.values()))))
         return data, warnings

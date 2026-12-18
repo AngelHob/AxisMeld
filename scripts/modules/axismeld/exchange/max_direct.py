@@ -332,6 +332,12 @@ def _read(nodes, payload, warnings, *, shared=(), reference_stamp=None, views=()
             scene['meshInstances'] = instances
     if reference_stamp is not None:
         scene['referenceStamp'] = reference_stamp
+    # Activating a sub-object set changes the live modifier panel. Only inspect
+    # this disposable READ scene, after geometry, animation and object sets.
+    import max_subobject_sets
+    local = max_subobject_sets.read(rt, nodes, warnings)
+    if local:
+        scene.update(maxComponentSetsVersion=1, maxComponentSets=local)
     with Path(payload).open('x', encoding='utf8') as stream:
         json.dump(scene, stream, allow_nan=False, ensure_ascii=False, separators=(',', ':'))
     return len(previews), sum(row['type'] == 'MESH' for row in previews)

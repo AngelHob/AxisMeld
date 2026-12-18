@@ -128,14 +128,21 @@ def _preview_id(uid):
     return isinstance(uid, str) and uid.startswith('max-xref:')
 
 
+_MAX_LOCAL = {'maxComponentSets', 'maxComponentSetsVersion'}
+
+
 def validate_max_sets(data, *, reading=False, patch=False):
-    """Check the object-only wire format before any host write or Blender data creation."""
+    """Keep the native object-set receipt separate from read-only component observations."""
     def require(ok):
         if not ok:
             raise ValueError('Invalid 3ds Max named object set / 3ds Max 命名物体集数据无效')
 
     require(not {'isolateSets', 'isolateSetsVersion', 'quickSetMeshes',
                  'faceBookmarks', 'faceBookmarksVersion'}.intersection(data))
+    if _MAX_LOCAL.intersection(data):
+        require(reading and not patch and 'quickSets' in data and
+                type(data.get('maxComponentSetsVersion')) is int and data['maxComponentSetsVersion'] == 1 and
+                isinstance(data.get('maxComponentSets'), list))
     for node in data.get('nodes', ()):
         uid = node['id']
         if _preview_id(uid):
@@ -331,6 +338,8 @@ def read(path):
         validate(data)
         if source.suffix.lower() == '.max':
             validate_max_sets(data, reading=True)
+        elif _MAX_LOCAL.intersection(data):
+            raise ValueError('Max component sets require a .max source')
         if 'referenceStamp' in data:
             host = 'MAX' if source.suffix.lower() == '.max' else 'MAYA'
             stamp = native_references.validate(data['referenceStamp'], host)
@@ -359,6 +368,8 @@ def publish(staged, destination, *, expected=None):
 
 
 def write(destination, data, *, source=None, sha=None):
+    if _MAX_LOCAL.intersection(data):
+        raise ValueError('Max component sets are import-only / 3ds Max 组件集仅支持导入')
     suffix = destination.suffix.lower()
     if suffix not in _FORMATS or not destination.is_absolute() or not destination.parent.is_dir():
         raise ValueError('Invalid output path / 目标路径无效')

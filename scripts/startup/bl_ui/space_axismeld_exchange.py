@@ -167,7 +167,11 @@ _PATCH = ('PATCH', 'Update a copy', 'Reopen the original and update only edited 
 def _set_count(context, summary, scene_ext='.ma'):
     if scene_ext == '.max':
         count = summary.get('quick_sets')
-        return '  ·  ' + _t(context, 'Named Selection Sets', '命名选择集') + f'  {count}' if count else ''
+        text = '  ·  ' + _t(context, 'Named Selection Sets', '命名选择集') + f'  {count}' if count else ''
+        local = summary.get('max_component_sets')
+        if type(local) is int and local > 0:
+            text += '  ·  ' + _t(context, 'Local component sets', '本地组件集') + f'  {local}'
+        return text
     faces = summary.get('face_bookmarks')
     fields = (('quick_sets', 'Quick sets', '快速选择集'),
               ('isolate_sets', 'Isolate Select bookmarks', '独立显示书签'))
@@ -241,7 +245,8 @@ _MAX_SET_ERRORS = {
     'MEMBERS': ('Missing or duplicate members', '成员丢失或重复'),
     'REFERENCE': ('Check references and missing or duplicate members', '请检查外部引用、缺失或重复的成员'),
     'SOURCE_UNTRACKED': ('Reimport the original to track named sets', '请重新导入原件以跟踪命名选择集来源'),
-    'MAX_COMPONENT_UNSUPPORTED': ('Only whole objects transfer to Max', '本次 Max 直传仅包含完整对象'),
+    'MAX_COMPONENT_UNSUPPORTED': ('Local component sets cannot be written to .max',
+                                  '本地组件集无法写入 .max 文件'),
     'MAX_POSE_UNSUPPORTED': ('This transfer skips pose sets', '本次直传跳过姿态集'),
     'MAX_ISOLATE_UNSUPPORTED': ('This transfer skips Isolate Select bookmarks', '本次直传跳过独立显示书签'),
     'SOURCE': ('Cannot verify the original set', '无法核对原始集合'),
@@ -266,6 +271,62 @@ _MAX_SET_ERRORS = {
 }
 
 
+_MAX_COMPONENT_ERRORS = {
+    'VERSION': ('Requires 3ds Max 2026', '需要 3ds Max 2026'),
+    'STACK_OR_TYPE': ('Requires Editable Poly without modifiers', '需要不带修改器的可编辑多边形'),
+    'IDENTITY': ('Cannot identify the object', '无法确认物体身份'),
+    'XREF': ('Externally referenced object', '外部引用物体'),
+    'SHARED': ('Multiple objects share this mesh', '多个物体共用此网格'),
+    'HIDDEN_OR_FROZEN': ('Object hidden or frozen', '物体已隐藏或冻结'),
+    'VISIBILITY': ('Cannot verify hidden components', '无法核对隐藏组件'),
+    'EMPTY_OR_UNAVAILABLE': ('Empty or unavailable set', '集合为空或无法读取'),
+    'INDICES': ('Invalid or repeated component index', '组件序号无效或重复'),
+    'AMBIGUOUS_EDGE': ('Multiple edges share the same endpoints', '多条边共用相同端点'),
+    'RING': ('Invalid polygon boundary', '多边形边界无效'),
+    'FOCUS': ('Cannot confirm the active Max object', '无法确认 Max 活动物体'),
+    'LEVEL': ('Cannot switch sub-object level', '无法切换子对象层级'),
+    'LABEL': ('Invalid or duplicate component set name', '组件集名称无效或重复'),
+    'CLEAR': ('Cannot clear the temporary selection', '无法清空临时选择'),
+    'PINNED': ('Modifier stack is pinned', '修改器堆栈已固定'),
+    'ACTIVE_LEVEL': ('Cannot verify the active sub-object level', '无法核验当前子对象层级'),
+    'RESTORE_FAILED': ('Could not restore the import session state', '导入进程未能恢复隐藏状态或选区'),
+    'PRIVATE_READ_REQUIRED': ('Requires an isolated import session', '需要独立的导入进程'),
+    'ENDPOINTS': ('Invalid edge endpoints', '边端点无效'),
+    'MISSING_MESH': _BOOKMARK_ERRORS['MISSING_MESH'],
+    'UNSUPPORTED_MESH': _BOOKMARK_ERRORS['UNSUPPORTED_MESH'],
+    'INDEX': _BOOKMARK_ERRORS['INDEX'],
+    'ORDER': ('Repeated or unordered members', '成员重复或顺序无效'),
+    'UNAVAILABLE': ('Cannot read component sets', '无法读取组件集'),
+}
+_MAX_COMPONENT_ERRORS['STANDALONE_REQUIRED'] = _MAX_COMPONENT_ERRORS['PRIVATE_READ_REQUIRED']
+_MAX_COMPONENT_ERRORS['EDGE_ENDPOINTS'] = _MAX_COMPONENT_ERRORS['ENDPOINTS']
+_MAX_COMPONENT_ERRORS['FACE_RING'] = _MAX_COMPONENT_ERRORS['DUPLICATE_FACE'] = _MAX_COMPONENT_ERRORS['RING']
+_MAX_COMPONENT_ERRORS['INSTANCE'] = _MAX_COMPONENT_ERRORS['SHARED']
+_MAX_COMPONENT_ERRORS['NAME_OR_DOMAIN'] = ('Invalid set name or component type', '集合名称或组件类型无效')
+
+
+def _max_component_message(context, raw):
+    worker = 'Max sub-object sets skipped / 已跳过 Max 子对象命名集  '
+    local = '3ds Max component set skipped / 已跳过 3ds Max 组件集  '
+    if raw.startswith(worker):
+        code, _, address = raw[len(worker):].partition(' ')
+        handle, _, domain = address.partition('/')
+        name = _t(context, f'Object #{handle}', f'物体 #{handle}') if handle.isdecimal() else ''
+        level = {'POINT': ('vertices', '点'), 'EDGE': ('edges', '边'), 'FACE': ('faces', '面')}.get(domain)
+        if name and level:
+            name += ' · ' + _t(context, *level)
+    elif raw.startswith(local) and raw.endswith(')'):
+        name, sep, code = raw[len(local):-1].rpartition('  (')
+        if not sep:
+            return None
+    else:
+        return None
+    reason = _MAX_COMPONENT_ERRORS.get(code) or _MAX_SET_ERRORS.get(code) or _SET_ERRORS.get(code)
+    detail = _t(context, *(reason or _MAX_COMPONENT_ERRORS['UNAVAILABLE']))
+    heading = _t(context, 'Component sets skipped', '已跳过组件集')
+    return ' · '.join(filter(None, (heading, name, detail)))
+
+
 def _max_set_message(context, message):
     # The shared binding layer calls object groups quick sets. The Max worker
     # reports its own native label. Only split the final reason after a known prefix.
@@ -280,6 +341,8 @@ def _max_set_message(context, message):
         return _t(context, 'Reimport the original to verify Named Selection Sets', '命名选择集来源不符，请重新导入原件')
     prefix = 'Max named selection set / Max 命名选择集  '
     raw = message.removeprefix('3ds Max: ')
+    if component := _max_component_message(context, raw):
+        return component
     if raw.startswith(prefix):
         code = raw[len(prefix):]
         reason = _MAX_SET_ERRORS.get(code) or _SET_ERRORS.get(code)

@@ -139,7 +139,8 @@ def _plan(rt, mapping, native, groups, *, patch):
 def _validate_domains(data):
     """Reject unsupported roles before geometry edits, even for empty directories."""
     _require(isinstance(data, dict) and not {'isolateSets', 'isolateSetsVersion', 'quickSetMeshes',
-                                            'faceBookmarks', 'faceBookmarksVersion'}.intersection(data), 'DOMAIN')
+                                            'faceBookmarks', 'faceBookmarksVersion',
+                                            'maxComponentSets', 'maxComponentSetsVersion'}.intersection(data), 'DOMAIN')
     groups = data.get('quickSets', [])
     if 'quickSets' in data or 'quickSetsVersion' in data:
         _require(type(data.get('quickSetsVersion')) is int and data['quickSetsVersion'] == 1 and

@@ -11,7 +11,7 @@ import sys
 import tempfile
 from types import SimpleNamespace as NS
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 WORKER = Path(__file__).resolve().parents[2] / 'scripts/modules/axismeld/exchange/max_direct.py'
@@ -123,7 +123,11 @@ class MaxReadTest(unittest.TestCase):
         warnings = set()
         with patch.object(api, '__file__', str(self.root / 'max_direct.py')), \
                 patch.object(api, '_read_node', defer), patch.object(api, '_mesh_normals', lambda values, offset: values):
-            api._read(rt.nodes, payload, warnings)
+            subobjects = NS(read=Mock(return_value=[]))
+            with patch.dict(sys.modules, max_subobject_sets=subobjects):
+                api._read(rt.nodes, payload, warnings)
+            subobjects.read.assert_called_once()
+        self.assertNotIn('maxComponentSets', json.loads(payload.read_text(encoding='utf8')))
         self.assertFalse(warnings)
         return json.loads(payload.read_text(encoding='utf8'))['nodes']
 

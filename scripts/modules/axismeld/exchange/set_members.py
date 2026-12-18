@@ -270,13 +270,15 @@ def _store(session, groups):
                         candidates = ((row[0], row[4]) for row in quick)
                         record = evidence.capture(bm, token, part, candidates)
                         component_local.stamp(bm, token, record, part)
-                        record['origin'] = token
+                        if kind != 'MAX_COMPONENT':
+                            record['origin'] = token
                         if mixed:
                             record['group'] = 'MIXED'
                         rows = quick
                     rows.append([token, name, slot, len(selected), record])
                     verify[uid].append((token, record, part))
-            bindings.append(dict(id=group['id'], name=name, kind=kind, token=token, origin=token))
+            bindings.append(dict(id=group['id'], name=name, kind=kind, token=token,
+                                 origin='' if kind == 'MAX_COMPONENT' else token))
         changes, pins = _object_changes(session.scene, plans)
         for uid, (quick, bookmarks) in records.items():
             obj = session.mapping[uid]
@@ -372,22 +374,81 @@ def _check_groups(session, groups, ids, valid, warnings, *, isolate, face=False,
             warnings.append(problem)
 
 
+def _max_local_groups(session, data, valid, warnings):
+    """Translate Max's owner/domain namespace without granting a writable source identity."""
+    def key(row):
+        if isinstance(row, dict) and all(isinstance(row.get(k), str) for k in ('handle', 'domain', 'name')):
+            return row['handle'], row['domain'], row['name']
+        return None
+
+    rows = data['maxComponentSets']
+    counts = Counter(map(key, rows))
+    nodes = {node['id'] for node in data.get('nodes', ()) if node.get('type') == 'MESH'}
+    shared = {uid for group in data.get('meshInstances', ()) for uid in group}
+    reserved = {name for _, name, _ in objects.rows(session.scene)}
+    reserved.update(group['name'] for group, _ in valid)
+    for obj in session.scene.objects:
+        if obj.type == 'MESH' and getattr(obj, components.DIRECTORY, ''):
+            try:
+                reserved.update(row[1] for row in components._read(obj))
+            except ValueError:
+                pass  # An unrelated damaged local catalog cannot identify these new owners.
+    for row in rows:
+        identity = key(row)
+        try:
+            _require(identity and row.keys() == {'handle', 'domain', 'name', 'items'}, 'DATA')
+            uid, domain, name = identity
+            _require(uid.isascii() and uid.isdecimal() and not uid.startswith('0') and uid in nodes
+                     and uid in session.mapping, 'MISSING_OBJECT')
+            _require(uid not in shared, 'INSTANCE')
+            _require(domain in ('POINT', 'EDGE', 'FACE') and _identifier(name), 'NAME_OR_DOMAIN')
+            _require(counts[identity] == 1, 'DUPLICATE')
+            items = row['items']
+            _require(isinstance(items, list), 'DATA')
+            if domain == 'EDGE':
+                _require(all(isinstance(pair, list) and len(pair) == 2 and
+                             all(type(i) is int for i in pair) for pair in items), 'EDGE_ENDPOINTS')
+            else:
+                _require(all(type(i) is int for i in items), 'INDEX')
+            owner = session.mapping[uid].name
+            display = owner if len(owner) <= 32 else owner[:20] + '…' + owner[-11:]
+            label = f'[{domain}] {display} · {name}'[:80].rstrip()
+            number, base = 1, label
+            while label in reserved:
+                # Leave .001 etc. free for a second import of the native object set.
+                suffix = f' #{number}'
+                label = base[:80 - len(suffix)] + suffix
+                number += 1
+            group = dict(id='', name=label, members=[dict(id=uid, domain=domain, items=sorted(items))])
+            _require(_validate(group, session.topology) == 'COMPONENT')
+            reserved.add(label)
+            valid.append((group, 'MAX_COMPONENT'))
+        except ValueError as exc:
+            warnings.append(dict(id='', name=identity[2] if identity and _identifier(identity[2]) else '',
+                                 kind='MAX_COMPONENT', reason=str(exc)))
+
+
 def install(context, data, mapping, *, objects_only=False):
     """Install complete sets and bookmarks in one transaction. Return (bindings, warnings)."""
     if objects_only:
         from .direct import validate_max_sets
         _require('faceBookmarks' not in data and 'faceBookmarksVersion' not in data, 'MAX_OBJECT_ONLY')
         validate_max_sets(data, reading=True)
+    else:
+        _require('maxComponentSets' not in data and 'maxComponentSetsVersion' not in data, 'MAX_ONLY')
+    local = data.get('maxComponentSets')
     quick, isolated = _groups(data, 'quickSets'), _groups(data, 'isolateSets')
     bookmarks = _groups(data, 'faceBookmarks')
-    if not quick and not isolated and not bookmarks:
+    if not quick and not isolated and not bookmarks and not local:
         return [], []
     valid, warnings = [], []
     ids = Counter(g['id'] for groups in (quick, isolated, bookmarks) for g in groups
                   if isinstance(g, dict) and isinstance(g.get('id'), str))
     with ExitStack() as stack:
-        session = _Session(context, data, mapping, stack, writing=True, objects_only=objects_only)
+        session = _Session(context, data, mapping, stack, writing=True, objects_only=objects_only and not local)
         _check_groups(session, quick, ids, valid, warnings, isolate=False)
+        if local:
+            _max_local_groups(session, data, valid, warnings)
         if isolated or bookmarks:
             names = Counter(g['name'] for group in (isolated, bookmarks) for g in group
                             if isinstance(g, dict) and isinstance(g.get('name'), str))

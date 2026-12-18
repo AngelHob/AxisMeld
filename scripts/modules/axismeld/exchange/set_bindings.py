@@ -24,6 +24,8 @@ _WIRE_KEYS = {'ISOLATE': 'isolateSets', 'FACE_BOOKMARK': 'faceBookmarks'}
 
 def _warnings(rows):
     def label(item):
+        if item.get('kind') == 'MAX_COMPONENT':
+            return '3ds Max component set skipped / 已跳过 3ds Max 组件集'
         if item.get('kind') == 'FACE_BOOKMARK':
             if item.get('owner') or item['reason'] == 'MAX_FACE_BOOKMARK_UNSUPPORTED':
                 return 'Skipped face bookmarks on object / 已跳过下列物体上的面书签'
@@ -43,13 +45,19 @@ def _warnings(rows):
 def install(context, data, mapping, common, *, objects_only=False, stats=None):
     """Include the manifest hash in existing source tags. Keep all names in hidden RNA."""
     if not any(k in data for k in ('quickSetsVersion', 'quickSets', 'isolateSetsVersion', 'isolateSets',
-                                   'faceBookmarksVersion', 'faceBookmarks', 'referenceStamp')):
+                                   'faceBookmarksVersion', 'faceBookmarks', 'referenceStamp',
+                                   'maxComponentSetsVersion', 'maxComponentSets')):
         return 0, 0, []
     bindings, problems = set_members.install(context, data, mapping, objects_only=objects_only)
     groups = {(key, group['id']): group for key in ('quickSets', 'isolateSets', 'faceBookmarks')
               for group in data.get(key, ()) if isinstance(group, dict) and isinstance(group.get('id'), str)}
     rows, faces = [], []
+    local_count = 0
     for binding in bindings:
+        if binding['kind'] == 'MAX_COMPONENT':
+            _require(objects_only and not binding['origin'])
+            local_count += 1
+            continue
         group = groups[_WIRE_KEYS.get(binding['kind'], 'quickSets'), binding['id']]
         _require(group['name'] == group.get('sourceName') and
                  direct.fingerprint(group['members']) == group.get('sourceHash'))
@@ -78,6 +86,8 @@ def install(context, data, mapping, common, *, objects_only=False, stats=None):
     isolated = sum(row['kind'] == 'ISOLATE' for row in rows)
     if stats is not None and faces:
         stats['face_bookmarks'] = len(faces)
+    if stats is not None and 'maxComponentSets' in data:
+        stats['max_component_sets'] = local_count
     return len(rows) - isolated, isolated, _warnings(problems)
 
 
