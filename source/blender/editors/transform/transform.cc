@@ -25,6 +25,7 @@
 #include "ED_clip.hh"
 #include "ED_image.hh"
 #include "ED_screen.hh"
+#include "ED_view3d.hh"
 #include "ED_space_api.hh"
 #include "ED_uvedit.hh"
 
@@ -2125,6 +2126,19 @@ bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
     }
   }
 
+  if (mode == TFM_TRANSLATION &&
+      (prop = RNA_struct_find_property(op->ptr, "axismeld_pivot_owner")) &&
+      RNA_property_is_set(op->ptr, prop))
+  {
+    const int owner = RNA_property_int_get(op->ptr, prop);
+    if (owner != 0) {
+      if (options != 0 || ED_view3d_axismeld_pivot_target(C) != uint(owner)) {
+        return false;
+      }
+      /* Affect only this translate invocation. No transient scene tool settings. */
+      options |= CTX_OBMODE_XFORM_OBDATA | CTX_NO_PET;
+    }
+  }
   t->options = eTContext(options);
 
   t->mode = eTfmMode(mode);

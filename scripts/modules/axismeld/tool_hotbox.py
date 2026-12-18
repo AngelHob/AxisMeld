@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Maya 2026 tool menu content; unavailable Maya state is never inferred."""
-from . import soft_selection, symmetry, tool_snap
+from . import custom_axis, preselection, selection_depth, soft_selection, symmetry, tool_snap
 
 TOOL_ROOTS = {'tool.select': 'tools.select', 'transform.move': 'tools.move',
               'transform.rotate': 'tools.rotate', 'transform.scale': 'tools.scale'}
@@ -63,9 +63,9 @@ COMPANION_ROOTS['tools.move.snap'] = 'tools.move.snap_menu'
 UNAVAILABLE_INDICATORS = {}
 for _tool in _TOOLS:
     _p = 'tools.' + _tool
-    for _suffix in ('symmetry.world', 'select.options', 'select.closest',
-                    'select.backfaces', 'select.container', 'select.camera',
-                    'select.soft.global', 'select.soft.color', 'select_menu.automatic'):
+    for _suffix in ('symmetry.world',
+                    'select.backfaces', 'select.container',
+                    'select.soft.global'):
         UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
     _menu = _p + '_menu'
     for _suffix in ('off', 'angle', 'border', 'loop', 'ring', 'shell', 'uv_loop'):
@@ -74,8 +74,8 @@ for _tool in _TOOLS:
         UNAVAILABLE_INDICATORS[_menu + '.transform_constraints.' + _suffix] = 'radio'
     UNAVAILABLE_INDICATORS[_menu + '.transform_constraints.normals'] = 'checkbox'
     if _tool != 'select':
-        for _suffix in (('axis.custom',) if _tool == 'rotate' else
-                        ('axis.normal', 'axis.parent', 'axis.rotation', 'axis.live', 'axis.custom.custom')):
+        for _suffix in (() if _tool == 'rotate' else
+                        ('axis.normal', 'axis.parent', 'axis.rotation', 'axis.live')):
             UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
         for _suffix in {'move': ('spacing',), 'rotate': (), 'scale': ('relative',)}[_tool]:
             UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
@@ -83,26 +83,19 @@ for _tool in _TOOLS:
                         *({'move': ('update_triad',), 'rotate': ('free_rotate', 'relative'),
                            'scale': ('negative',)}[_tool])):
             UNAVAILABLE_INDICATORS[_menu + '.' + _suffix] = 'checkbox'
-        if _tool != 'move':
-            for _suffix in ('default', 'object', 'manip', *(('selection',) if _tool == 'rotate' else ())):
-                UNAVAILABLE_INDICATORS[_menu + '.center.' + _suffix] = 'radio'
 
 # M1 tool plan, section 4. Paths are relative to each tool ring or companion.
 # Specific rows take precedence over their group, e.g. UV Edge Loop is P09.
 _DISABLED_REASONS = {
     'symmetry': 'M1-P01: Maya symmetry settings are unavailable here',
-    'select.camera': 'M1-P03: Camera-based selection is unavailable here',
-    'select_menu.automatic': 'M1-P03: Automatic camera-based selection is unavailable here',
     'spacing': 'M1-P04: Preserving spacing while snapping is unavailable',
     'relative': 'M1-P05: Independent relative rotation and scale switches are unavailable',
     'axis': 'M1-P06: Maya axis alignment is unavailable here',
     'select': 'M1-P07: Preselection highlighting is unavailable here',
     'select.container': 'M1-P07: Asset-centric selection is unavailable here',
     'select.soft.global': 'Global influence outside the edited meshes is unavailable.',
-    'select.soft.color': 'Soft selection color feedback is unavailable.',
     'selection_constraints': 'M1-P08: Maya selection constraints are unavailable here',
     'transform_constraints': 'M1-P08: Maya transform constraints are unavailable here',
-    'center': 'M1-P08: Maya pivot settings are unavailable here',
     'extrude': 'M1-P08: Shift-drag extrusion is unavailable here',
     'duplicate': 'M1-P08: Shift-drag duplication is unavailable here',
     'preserve_children': 'M1-P08: Preserving child positions is unavailable in this menu',
@@ -161,10 +154,19 @@ def tool_menus(node):
         return radial(p, 'symmetry', 'Symmetry', 'N', children)
 
     def custom(p):
-        return pending(p, (('custom', 'Custom', 'E'), ('component', 'Set to Component', 'W'),
-                           ('point', 'Set To Point', 'SW'), ('edge', 'Set To Edge', 'S'),
-                           ('face', 'Set To Face', 'SE'), ('object', 'Set To Object', 'N'),
-                           ('reset', 'Reset', 'NW')))
+        children = []
+        for suffix, direction in (('custom', 'E'), ('component', 'W'), ('point', 'SW'),
+                                  ('edge', 'S'), ('face', 'SE'), ('object', 'N'), ('reset', 'NW')):
+            if suffix == 'point':
+                children.append(_disabled(node, p + '.point', 'Set To Point', direction))
+                continue
+            key = custom_axis.ROWS[p + '.' + suffix]
+            label, reason = custom_axis.COMMANDS[key]
+            item = node(p + '.' + suffix, 'command', label, command=key, reason=reason, direction=direction)
+            if suffix == 'custom':
+                item.update(indicator='checkbox', checked=False)
+            children.append(item)
+        return children
 
     roots = []
     for tool in _TOOLS:
@@ -172,17 +174,20 @@ def tool_menus(node):
         children = [
             mirror(p),
             radial(p, 'select', 'Select', 'S', [
-                *pending(p + '.select', (('options', 'Preselection Highlight', 'N'),
-                    ('closest', 'Highlight Nearest Component', 'NE'),
-                    ('backfaces', 'Highlight Backfaces', 'E'), ('container', 'Asset Centric', 'SE'))),
+                action(p + '.select', 'options', 'Preselection Highlight', preselection.TOGGLE, 'N'),
+                action(p + '.select', 'closest', 'Highlight Nearest Component', preselection.CLOSEST, 'NE'),
+                *pending(p + '.select', (('backfaces', 'Highlight Backfaces', 'E'),
+                                         ('container', 'Asset Centric', 'SE'))),
                 action(p + '.select', 'marquee', 'Marquee', 'selection.marquee', 'NW'),
-                _disabled(node, p + '.select.camera', 'Camera-Based Selection', 'W'),
+                action(p + '.select', 'camera', selection_depth.COMMANDS[selection_depth.TOGGLE][0],
+                       selection_depth.TOGGLE, 'W'),
                 action(p + '.select', 'clear', 'Clear Selection', 'selection.clear', 'SW'),
                 radial(p + '.select', 'soft', 'Soft Select', 'S', [
                     *(action(p + '.select.soft', name, label, soft_selection.ROWS[name], direction)
                       for name, label, direction in (('object', 'Object', 'N'), ('toggle', 'Soft Select', 'S'),
-                                                     ('volume', 'Volume', 'SW'), ('surface', 'Surface', 'W'))),
-                    *pending(p + '.select.soft', (('global', 'Global', 'NW'), ('color', 'Color Feedback', 'E')))])]),
+                                                     ('volume', 'Volume', 'SW'), ('surface', 'Surface', 'W'),
+                                                     ('color', 'Color Feedback', 'E'))),
+                    *pending(p + '.select.soft', (('global', 'Global', 'NW'),))])]),
         ]
         if tool == 'select':
             # Maya 2026.2 selectToolOptionsPopup: Marquee and Clear live under Select.
@@ -213,6 +218,16 @@ def tool_menus(node):
                 children += pending(p, (('relative', 'Relative', 'SE'),))
         roots.append(node(p, 'menu', tool.title() + ' Tool', children=children, presentation='radial'))
     return roots
+
+
+# Preserve the original row IDs while naming Blender's shared pivot modes explicitly.
+_CENTERS = (
+    ('default', 'Median Point', 'pivot.median'),
+    ('object', 'Individual Origins', 'pivot.individual'),
+    ('manip', '3D Cursor', 'pivot.cursor'),
+    ('selection', 'Bounding Box Center', 'pivot.bounds'),
+    ('active', 'Active Element', 'pivot.active'),
+)
 
 
 def tool_companions(node):
@@ -246,11 +261,10 @@ def tool_companions(node):
             children += [sep(p, 'shift'), disabled(p, 'extrude', 'Shift Extrude'),
                          disabled(p, 'duplicate', 'Shift Duplicate'), sep(p, 'settings')]
             if tool != 'move':
-                choices = [('default', 'Default'), ('object', 'Object'), ('manip', 'Manip')]
-                if tool == 'rotate':
-                    choices.append(('selection', 'Selection'))
-                children.append(menu(p, 'center', tool.title() + ' Center', [
-                    disabled(p + '.center', name, label) for name, label in choices]))
+                title = 'Rotate Center (Shared Tool Settings)' if tool == 'rotate' else 'Scale Center (Shared Tool Settings)'
+                children.append(menu(p, 'center', title, [
+                    node(p + '.center.' + name, 'command', label, command=command)
+                    for name, label, command in _CENTERS]))
                 name, label = ('free_rotate', 'Free Rotate') if tool == 'rotate' else ('negative', 'Prevent Negative Scale')
                 children.append(disabled(p, name, label))
             children += [disabled(p, 'preserve_uv', 'Preserve UVs'),
@@ -265,7 +279,9 @@ def tool_companions(node):
     for tool in _TOOLS:
         p = 'tools.' + tool + '.select_menu'
         roots.append(node(p, 'menu', 'Select Menu', presentation='list',
-                          children=[disabled(p, 'automatic', 'Automatic Camera-Based Selection')]))
+                          children=[node(p + '.automatic', 'command',
+                                         selection_depth.COMMANDS[selection_depth.AUTOMATIC][0],
+                                         command=selection_depth.AUTOMATIC)]))
     # Maya2026 translateMarkingMenuImpl.mel:133-138: ordinary lower row,
     # unlike the three Snap directions. No fabricated South direction.
     p = 'tools.move.snap_menu'

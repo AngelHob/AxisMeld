@@ -8,6 +8,7 @@
  * Interactive editmesh knife tool.
  */
 
+#include <cmath>
 #include <memory>
 #include <optional>
 #include <string>
@@ -900,8 +901,84 @@ static void knifetool_draw_dist_angle(const KnifeTool_OpData *kcd)
   }
 }
 
+/* Draw in pixel space. The paint cursor uses window coordinates, the running knife uses
+ * region coordinates. Measure the actual cage segment, never its perspective projection. */
+static void knife_draw_edge_percent(const KnifeTool_OpData &data, const float2 &offset)
+{
+  const KnifePosData &hit = data.curr;
+  const KnifeEdge *edge = hit.edge;
+  if (!data.axismeld_edge_snap || data.ignore_edge_snapping || data.is_drag_hold || hit.vert ||
+      !edge || edge->is_invalid || edge->v1->is_invalid || edge->v2->is_invalid)
+  {
+    return;
+  }
+  const float3 delta = edge->v2->cageco - edge->v1->cageco;
+  const float length_sq = math::length_squared(delta);
+  if (!(length_sq > 0.0f) || !std::isfinite(length_sq)) {
+    return;
+  }
+  const float3 rel = hit.cage - edge->v1->cageco;
+  const float t = math::dot(rel, delta) / length_sq;
+  if (!(t > 0.0f && t < 1.0f) || math::length_squared(rel - delta * t) > 1e-6f * length_sq) {
+    return;
+  }
+
+  float2 start, point;
+  if (ED_view3d_project_float_global(
+          data.region, edge->v1->cageco, start, V3D_PROJ_TEST_CLIP_NEAR) != V3D_PROJ_RET_OK ||
+      ED_view3d_project_float_global(
+          data.region, hit.cage, point, V3D_PROJ_TEST_CLIP_NEAR) != V3D_PROJ_RET_OK)
+  {
+    return;
+  }
+  const float scale = UI_SCALE_FAC;
+  const float extent = math::length(start - point);
+  const float width = data.region->winx, height = data.region->winy;
+  if (!(extent > 8 * scale && point.x >= 0 && point.x < width && point.y >= 0 && point.y < height)) {
+    return;
+  }
+
+  char label[16];
+  SNPRINTF_UTF8(label, "%.1f%%", double(t) * 100.0);
+  BLF_size(blf_mono_font, 12.0f * scale);
+  float w, h;
+  BLF_width_and_height(blf_mono_font, label, sizeof(label), &w, &h);
+  const float pad = 4 * scale, gap = 16 * scale;
+  /* Keep the label away from the short tick toward the zero end. */
+  const float2 dir = (start - point) / extent;
+  const bool right = (dir.x <= 0 && point.x + gap + w + pad < width) ||
+                     point.x - gap - w < pad;
+  const float x = right ? point.x + gap : point.x - gap - w;
+  const float y = point.y + gap + h + pad < height ? point.y + gap : point.y - gap - h;
+  if (x < pad || y < pad || x + w + pad > width || y + h + pad > height) {
+    return;
+  }
+  const float2 origin = offset + float2(x, y);
+  const float2 a = offset + point + dir * (6 * scale);
+  const float2 b = offset + point + dir * std::min(extent, 15 * scale);
+  const GPUBlend old_blend = GPU_blend_get();
+  const float old_width = GPU_line_width_get();
+  GPU_blend(GPU_BLEND_ALPHA);
+  const uint pos = GPU_vertformat_attr_add(immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+  immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
+  immUniformColor4ub(16, 16, 16, 215);
+  immRectf(pos, origin.x - pad, origin.y - pad, origin.x + w + pad, origin.y + h + pad);
+  GPU_line_width(3.0f * scale);
+  immUniformColor3ub(255, 220, 112);
+  immBegin(GPU_PRIM_LINES, 2);
+  immVertex2fv(pos, a);
+  immVertex2fv(pos, b);
+  immEnd();
+  immUnbindProgram();
+  GPU_line_width(old_width);
+  BLF_color3ub(blf_mono_font, 255, 220, 112);
+  BLF_position(blf_mono_font, origin.x, origin.y, 0.0f);
+  BLF_draw(blf_mono_font, label, sizeof(label));
+  GPU_blend(old_blend);
+}
+
 /* Modal loop selection drawing callback. */
-static void knifetool_draw(const bContext * /*C*/, ARegion * /*region*/, void *arg)
+static void knifetool_draw(const bContext *C, ARegion *region, void *arg)
 {
   const KnifeTool_OpData *kcd = static_cast<const KnifeTool_OpData *>(arg);
   GPU_depth_test(GPU_DEPTH_NONE);
@@ -1119,6 +1196,21 @@ static void knifetool_draw(const bContext * /*C*/, ARegion * /*region*/, void *a
   }
 
   GPU_matrix_pop_projection();
+
+  const wmWindow *win = kcd->axismeld_edge_snap && C ? CTX_wm_window(C) : nullptr;
+  if (win && win->active && region == kcd->region && CTX_wm_area(C) && kcd->curr.edge &&
+      kcd->mode != MODE_PANNING && !(kcd->vc.rv3d->rflag & RV3D_NAVIGATING) &&
+      win->runtime->eventstate &&
+      BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, win->runtime->eventstate->xy) == region)
+  {
+    GPU_matrix_push_projection();
+    GPU_matrix_push();
+    GPU_matrix_identity_set();
+    wmOrtho2_region_pixelspace(region);
+    knife_draw_edge_percent(*kcd, float2(0.0f));
+    GPU_matrix_pop();
+    GPU_matrix_pop_projection();
+  }
 
   /* Reset default. */
   GPU_depth_test(GPU_DEPTH_LESS_EQUAL);
@@ -5133,6 +5225,7 @@ static void knife_preview_draw(bContext *C,
   const float2 offset(data.region->winrct.xmin, data.region->winrct.ymin);
   knife_start_cut(&data, float2(xy) - offset);
   knife_preview_marker(data, offset);
+  knife_draw_edge_percent(data, offset);
 
   BLI_mempool_destroy(data.refs);
   BLI_mempool_destroy(data.kverts);

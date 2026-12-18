@@ -1343,6 +1343,43 @@ static void rna_SpaceView3D_axismeld_fast_interaction_set(PointerRNA *ptr, bool 
   SET_FLAG_FROM_TEST(view->runtime.flag, value, V3D_RUNTIME_AXIS_FAST_INTERACTION);
 }
 
+static bool rna_SpaceView3D_axismeld_soft_colors_supported(View3D *view, bContext *C)
+{
+  return ed::transform::axismeld_soft_colors_supported(C, view);
+}
+
+static bool rna_SpaceView3D_axismeld_soft_colors_get(PointerRNA *ptr)
+{
+  return (static_cast<View3D *>(ptr->data)->runtime.flag & V3D_RUNTIME_AXIS_SOFT_COLORS) != 0;
+}
+
+static void rna_SpaceView3D_axismeld_soft_colors_set(PointerRNA *ptr, bool value)
+{
+  SET_FLAG_FROM_TEST(
+      static_cast<View3D *>(ptr->data)->runtime.flag, value, V3D_RUNTIME_AXIS_SOFT_COLORS);
+}
+
+static bool rna_SpaceView3D_axismeld_preselection_get(PointerRNA *ptr)
+{
+  return (static_cast<View3D *>(ptr->data)->runtime.flag & V3D_RUNTIME_AXIS_PRESELECT) != 0;
+}
+
+static void rna_SpaceView3D_axismeld_preselection_set(PointerRNA *ptr, bool value)
+{
+  SET_FLAG_FROM_TEST(static_cast<View3D *>(ptr->data)->runtime.flag, value, V3D_RUNTIME_AXIS_PRESELECT);
+}
+
+static bool rna_SpaceView3D_axismeld_preselection_closest_get(PointerRNA *ptr)
+{
+  return (static_cast<View3D *>(ptr->data)->runtime.flag & V3D_RUNTIME_AXIS_PRESELECT_DIRECT) == 0;
+}
+
+static void rna_SpaceView3D_axismeld_preselection_closest_set(PointerRNA *ptr, bool value)
+{
+  SET_FLAG_FROM_TEST(
+      static_cast<View3D *>(ptr->data)->runtime.flag, !value, V3D_RUNTIME_AXIS_PRESELECT_DIRECT);
+}
+
 static int rna_SpaceView3D_axismeld_isolate_session_get(PointerRNA *ptr)
 {
   return ED_axismeld_isolate_session_get(static_cast<View3D *>(ptr->data));
@@ -6081,6 +6118,44 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(
       prop, "Fast Interaction", "Reduce overlays while navigating this viewport in Solid mode");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  func = RNA_def_function(srna,
+                          "axismeld_soft_colors_supported",
+                          "rna_SpaceView3D_axismeld_soft_colors_supported");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Check whether transform weights can be displayed here");
+  prop = RNA_def_boolean(func, "supported", false, "", "Transform color feedback is available");
+  RNA_def_function_return(func, prop);
+
+  prop = RNA_def_property(srna, "axismeld_soft_colors", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_soft_colors_get",
+                                 "rna_SpaceView3D_axismeld_soft_colors_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Color Feedback During Transform",
+                           "Show proportional weights while moving, rotating or scaling a mesh");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_preselection", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_preselection_get",
+                                 "rna_SpaceView3D_axismeld_preselection_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Preselection Highlight", "Preview mesh components under the pointer");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_preselection_closest", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_preselection_closest_get",
+                                 "rna_SpaceView3D_axismeld_preselection_closest_set");
+  RNA_def_property_boolean_default(prop, true);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Highlight Nearest Component", "Use the viewport pick radius");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_isolate_session", PROP_INT, PROP_NONE);

@@ -8,6 +8,7 @@ from mathutils import Matrix, Vector
 
 from .duplicate_special import AXISMELD_OT_m3_duplicate_special
 from .object_annotation import AXISMELD_OT_m3_object_annotation
+from . import custom_axis_ops
 from . import object_picking
 from . import default_manipulator
 from .match_pivots import AXISMELD_OT_m3_match_pivots
@@ -1638,7 +1639,7 @@ for spec in SPECS:
                                                                 context.tool_settings.mesh_select_mode[domain])
 
 
-classes = (window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
+classes = (*custom_axis_ops.classes, window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
            AXISMELD_OT_m3_object_annotation,
            object_picking.AXISMELD_OT_m3_object_picking,
            nurbs_primitives.AXISMELD_OT_nurbs_workflow,

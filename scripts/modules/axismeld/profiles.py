@@ -49,7 +49,7 @@ def event_signature(event):
 # Existing profiles may already own newly introduced panel keys. Only the
 # implicit defaults yield. Two explicitly assigned shortcuts must still fail.
 _PANEL_DEFAULTS = frozenset({*VIEW_STEP_KEYS, 'display.viewport_curve', 'display.viewport_mesh',
-                            'display.wire_overlay', 'view.persportho', 'selection.soft'})
+                            'display.wire_overlay', 'view.persportho', 'selection.soft', 'transform.edit_pivot'})
 
 
 def _apply(bindings, document, implicit, follow_frame):
@@ -64,8 +64,8 @@ def _apply(bindings, document, implicit, follow_frame):
     for command, event in changes.items():
         candidate[command] = (normalize_event(event, keyboard_only=command == 'hotbox.open')
                               if event is not None else None)
-        if command == 'selection.soft' and candidate[command] and candidate[command]['type'].endswith('MOUSE'):
-            raise ValueError('Soft Select requires a keyboard shortcut')
+        if command in {'selection.soft', 'transform.edit_pivot'} and candidate[command] and candidate[command]['type'].endswith('MOUSE'):
+            raise ValueError('The held gesture requires a keyboard shortcut')
         if command == COMPONENT_HOTBOX and candidate[command] and any(
                 candidate[command][key] for key in MODIFIERS):
             raise ValueError('Component hotbox requires an unmodified PRESS event')

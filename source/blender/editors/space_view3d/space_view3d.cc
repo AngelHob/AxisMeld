@@ -83,6 +83,7 @@
 #include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_build.hh"
 
+#include "view3d_axismeld.hh"
 #include "view3d_intern.hh" /* own include */
 #include "view3d_navigate.hh"
 
@@ -492,6 +493,7 @@ static void view3d_main_region_init(wmWindowManager *wm, ARegion *region)
   lb = WM_dropboxmap_find("View3D", SPACE_VIEW3D, RGN_TYPE_WINDOW);
 
   WM_event_add_dropbox_handler(&region->runtime->handlers, lb);
+  axismeld_preselection_init(region);
 }
 
 static void view3d_main_region_exit(wmWindowManager *wm, ARegion *region)
@@ -651,6 +653,13 @@ static void view3d_main_region_listener(const wmRegionListenerParams *params)
   RegionView3D *rv3d = static_cast<RegionView3D *>(region->regiondata);
   wmGizmoMap *gzmap = region->runtime->gizmo_map;
 
+  if ((wmn->category == NC_SPACE && wmn->data == ND_SPACE_VIEW3D) ||
+      ((v3d->runtime.flag & V3D_RUNTIME_AXIS_PRESELECT) &&
+       (ELEM(wmn->category, NC_GEOM, NC_OBJECT, NC_SCENE, NC_SCREEN) ||
+        (wmn->category == NC_WM && wmn->data == ND_UNDO))))
+  {
+    axismeld_preselection_clear(region);
+  }
   if (v3d->runtime.axismeld_view_cache) {
     ED_view3d_axismeld_live_scene(v3d, scene);
   }
@@ -1780,6 +1789,7 @@ void ED_spacetype_view3d()
   art->regionid = RGN_TYPE_WINDOW;
   art->keymapflag = ED_KEYMAP_GIZMO | ED_KEYMAP_TOOL | ED_KEYMAP_GPENCIL;
   art->draw = view3d_main_region_draw;
+  art->draw_overlay = axismeld_preselection_draw;
   art->init = view3d_main_region_init;
   art->exit = view3d_main_region_exit;
   art->free = view3d_main_region_free;

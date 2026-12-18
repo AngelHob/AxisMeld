@@ -88,6 +88,8 @@ COMMANDS = MappingProxyType({command.id: command for command in (
     Command('mode.object', 'Object Mode',
             difference='Idempotently exits mesh Edit Mode on the active selected editable mesh.'),
     Command(soft_selection.TOGGLE, 'Soft Select', 'B', difference=soft_selection.COMMANDS[soft_selection.TOGGLE][1]),
+    Command('transform.edit_pivot', 'Edit Pivot Position', 'D',
+            difference='Hold and drag to move the origin of a single static mesh and keep its world geometry.'),
     Command('selection.toggle_component', 'Object / Component', 'F8'),
     Command('selection.vertex_mode', 'Vertex', 'F9'),
     Command('selection.edge_mode', 'Edge', 'F10'),
@@ -143,7 +145,7 @@ COMMANDS = MappingProxyType({command.id: command for command in (
 )})
 
 # No approximate stand-in for hold/release behavior or UV/smoothing semantics.
-RESERVED_KEYS = ('D', 'X', 'C', 'V', 'J', 'F12', 'ONE', 'TWO', 'THREE')
+RESERVED_KEYS = ('X', 'C', 'V', 'J', 'F12', 'ONE', 'TWO', 'THREE')
 
 
 def baseline_bindings():

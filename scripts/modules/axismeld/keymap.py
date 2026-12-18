@@ -20,6 +20,11 @@ CONTEXT_TARGETS = {COMPONENT_HOTBOX: ('Object Mode', 'Mesh'),
                    CURRENT_TOOL_HOTBOX: ('Object Mode', 'Mesh'),
                    CREATE_HOTBOX: ('Object Mode',), MODEL_HOTBOX: ('Object Mode', 'Mesh')}
 CONTEXT_HOTBOXES = frozenset(CONTEXT_TARGETS)
+HELD_GESTURES = {
+    SOFT_SELECT: 'view3d.axismeld_soft_selection',
+    'transform.edit_pivot': 'view3d.axismeld_pivot',
+}
+_GESTURE_COMMANDS = {value: key for key, value in HELD_GESTURES.items()}
 BONE_MAPS = ('Armature', 'Pose')
 SELECTION_MAPS = ('Object Mode', 'Mesh', *BONE_MAPS)
 SELECTION_COMMANDS = frozenset({'view.swap_attribute_channel', 'selection.select_all'})
@@ -31,8 +36,8 @@ DRAG_SELECTION_OPERATORS = {
 
 
 def command_operator(command, keymap):
-    if command == SOFT_SELECT:
-        return 'view3d.axismeld_soft_selection'
+    if command in HELD_GESTURES:
+        return HELD_GESTURES[command]
     if command in PANEL_DISPLAY_COMMANDS:
         return 'axismeld.panel_display'
     if command in MENU_SET_COMMANDS:
@@ -69,7 +74,7 @@ def command_targets(command):
         return ('AxisMeld Hotbox',)
     if command in MODELING_SPECS:
         return keymap_targets(command)
-    if command in OBJECT_BOUND_COMMANDS:
+    if command in OBJECT_BOUND_COMMANDS or command == 'transform.edit_pivot':
         return ('Object Mode',)
     if command in CONTEXT_TARGETS:
         return CONTEXT_TARGETS[command]
@@ -199,7 +204,7 @@ def generate_keymaps(base, bindings):
                     and not any(event.get(mod) for mod in MODIFIERS)}
     # Context sessions must retain the native fallback for rejected contexts and rebinds.
     scoped = CONTEXT_HOTBOXES.union(MODELING_SPECS, OBJECT_BOUND_COMMANDS, MENU_SET_COMMANDS,
-                                    SELECTION_COMMANDS, PANEL_DISPLAY_COMMANDS, VIEW_MODE_KEYS, {SOFT_SELECT})
+                                    SELECTION_COMMANDS, PANEL_DISPLAY_COMMANDS, VIEW_MODE_KEYS, HELD_GESTURES)
     owned = [event for layer in (baseline_bindings(), bindings) for key, event in layer.items()
              if event and key not in scoped]
     owned.extend({'type': key} for key in RESERVED_KEYS)
@@ -252,7 +257,7 @@ def generate_keymaps(base, bindings):
         if mode_map and name != 'Pose':
             local_owned.extend(event for key, event in bindings.items() if event and key in SELECTION_COMMANDS)
         content['items'] = [item for item in content['items']
-                             if item[0] not in {'view3d.axismeld_soft_selection', 'axismeld.menu_set', 'axismeld.swap_attribute_channel',
+                             if item[0] not in {*_GESTURE_COMMANDS, 'axismeld.menu_set', 'axismeld.swap_attribute_channel',
                                                 'axismeld.select_all_bones', 'axismeld.panel_display'}
                              and not (item[0] == 'axismeld.command' and item[2] and
                                      any(('command', command) in item[2].get('properties', ())
@@ -271,8 +276,8 @@ def generate_keymaps(base, bindings):
             target = command_targets(command)
             if name in target and event is not None:
                 operator = command_operator(command, name)
-                # The radius gesture must see the real key PRESS, including user remaps.
-                if command == SOFT_SELECT:
+                # Held gestures must see the real key PRESS, including user remaps.
+                if command in HELD_GESTURES:
                     if mode_map:
                         content['items'].insert(0, (operator, dict(event), None))
                     continue
@@ -282,6 +287,11 @@ def generate_keymaps(base, bindings):
                     content['items'].insert(0, item)
                 else:
                     content['items'].append(item)
+        if (name == '3D View' and args.get('space_type') == 'VIEW_3D' and
+                args.get('region_type', 'WINDOW') == 'WINDOW'):
+            gesture = {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG'}
+            if not any(overlaps(event, gesture) for _, event, _ in content['items']):
+                content['items'].append(('axismeld.channel_scrub', gesture, None))
         if name in {'3D View Tool: Move', '3D View Tool: Rotate', '3D View Tool: Scale'}:
             content['items'][0:0] = [
                 ('axismeld.axis_drag', {'type': 'MIDDLEMOUSE', 'value': 'PRESS'}, None),
@@ -446,8 +456,8 @@ def live_conflicts(keyconfigs):
             if not item.active or (not user_changes and item.type not in addon_keys):
                 continue
             command = None
-            if item.idname == 'view3d.axismeld_soft_selection':
-                command = SOFT_SELECT
+            if item.idname in _GESTURE_COMMANDS:
+                command = _GESTURE_COMMANDS[item.idname]
             elif item.idname.startswith('axismeld.'):
                 command = getattr(item.properties, 'command', None)
                 if command not in COMMANDS or item.idname != command_operator(command, km.name):

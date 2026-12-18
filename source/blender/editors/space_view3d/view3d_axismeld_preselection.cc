@@ -1,0 +1,276 @@
+/* SPDX-FileCopyrightText: 2026 AxisMeld Authors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** Passive edit-mesh hover. Never register a keymap, a modal operator or a selectable gizmo. */
+
+#include "MEM_guardedalloc.h"
+
+#include "BKE_context.hh"
+#include "BKE_editmesh.hh"
+#include "BKE_global.hh"
+#include "BKE_layer.hh"
+#include "BKE_mesh.hh"
+#include "BKE_mesh_wrapper.hh"
+#include "BKE_object.hh"
+#include "BKE_screen.hh"
+#include "BKE_wm_runtime.hh"
+#include "BLI_listbase.hh"
+#include "BLI_math_matrix_c.hh"
+#include "BLI_string.hh"
+#include "DEG_depsgraph.hh"
+#include "DEG_depsgraph_query.hh"
+#include "DNA_object_types.h"
+#include "DNA_scene_types.h"
+#include "DNA_screen_types.h"
+#include "DNA_space_types.h"
+#include "DNA_userdef_types.h"
+#include "DNA_view3d_types.h"
+#include "DNA_windowmanager_types.h"
+#include "DNA_workspace_types.h"
+#include "ED_axismeld_isolate.hh"
+#include "ED_mesh.hh"
+#include "ED_screen.hh"
+#include "ED_view3d.hh"
+#include "GPU_matrix.hh"
+#include "GPU_state.hh"
+#include "UI_axismeld_dock.hh"
+#include "UI_interface.hh"
+#include "UI_interface_c.hh"
+#include "WM_api.hh"
+#include "WM_event_types.hh"
+#include "WM_toolsystem.hh"
+#include "WM_types.hh"
+
+#include "bmesh.hh"
+#include "view3d_axismeld.hh"
+#include "wm_event_system.hh"
+
+namespace blender {
+namespace {
+
+/* Region handler owns the copied display coordinates, never a borrowed BMesh or element. */
+struct Hover {
+  EditMesh_PreSelElem *outline = nullptr;
+  float world[4][4], projection[4][4];
+  int xy[2], domain, session;
+  bool visible = false;
+
+  ~Hover()
+  {
+    if (outline) {
+      EDBM_preselect_elem_destroy(outline);
+    }
+  }
+};
+
+static bool hover_allowed(const bContext *C, ARegion *region, const int xy[2])
+{
+  const wmWindow *win = CTX_wm_window(C);
+  const View3D *view = CTX_wm_view3d(C);
+  const RegionView3D *rv = CTX_wm_region_view3d(C);
+  const bScreen *screen = CTX_wm_screen(C);
+  if (!view || !(view->runtime.flag & V3D_RUNTIME_AXIS_PRESELECT) ||
+      !rv || !win || !win->active || !screen || screen->active_region != region ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !screen_maya_layout(win) ||
+      G.moving || rv->smooth_timer || (rv->rflag & RV3D_NAVIGATING) ||
+      RV3D_CLIPPING_ENABLED(view, rv) || view->shading.type != OB_SOLID ||
+      XRAY_FLAG_ENABLED(view) || (view->flag2 & V3D_HIDE_OVERLAYS) ||
+      CTX_wm_manager(C)->runtime->is_interface_locked ||
+      CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH ||
+      !ELEM(CTX_data_scene(C)->toolsettings->selectmode, SCE_SELECT_VERTEX, SCE_SELECT_EDGE, SCE_SELECT_FACE) ||
+      BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, xy) != region ||
+      ui::region_block_find_mouse_over(region, xy, true))
+  {
+    return false;
+  }
+  for (const wmEventHandler &handler : win->runtime->modalhandlers) {
+    if (!(handler.flag & WM_HANDLER_DO_FREE) &&
+        ELEM(handler.type, WM_HANDLER_TYPE_OP, WM_HANDLER_TYPE_UI))
+    {
+      return false;
+    }
+  }
+  const bToolRef *tool = WM_toolsystem_ref_from_context(C);
+  return tool && STR_ELEM(tool->idname,
+                          "builtin.select",
+                          "builtin.select_box",
+                          "builtin.select_lasso",
+                          "builtin.select_circle",
+                          "builtin.move",
+                          "builtin.rotate",
+                          "builtin.scale");
+}
+
+static bool hover_sample(bContext *C, const int xy[2], Hover &hit)
+{
+  ARegion *region = CTX_wm_region(C);
+  if (!hover_allowed(C, region, xy) || !WM_draw_region_get_viewport(region)) {
+    return false;
+  }
+  view3d_operator_needs_gpu(C);
+  ViewContext vc = em_setup_viewcontext(C);
+  if (!vc.em || !vc.em->bm) {
+    return false;
+  }
+  vc.mval[0] = xy[0] - region->winrct.xmin;
+  vc.mval[1] = xy[1] - region->winrct.ymin;
+  const Vector<Base *> bases = BKE_view_layer_array_from_bases_in_edit_mode(
+      *vc.bmain, vc.scene, vc.view_layer, vc.v3d);
+  if (bases.is_empty()) {
+    return false;
+  }
+  hit.session = ed::mesh::isolate::active_session(vc.v3d);
+  const auto *mask = hit.session ? ed::mesh::isolate::current_mask(C, vc.v3d) : nullptr;
+  if (hit.session && (!mask || bases.size() != 1 || bases[0]->object != vc.obedit)) {
+    return false;
+  }
+
+  /* Unified picking also advances WM click cycling. A hover must never do that. */
+  const bool direct = vc.v3d->runtime.flag & V3D_RUNTIME_AXIS_PRESELECT_DIRECT;
+  float dist = direct ? 2.0f * U.pixelsize : ED_view3d_select_dist_px();
+  uint index = 0;
+  BMElem *elem = nullptr;
+  hit.domain = vc.scene->toolsettings->selectmode;
+  switch (hit.domain) {
+    case SCE_SELECT_VERTEX:
+      elem = reinterpret_cast<BMElem *>(
+          EDBM_vert_find_nearest_ex(&vc, &dist, false, false, bases, &index));
+      break;
+    case SCE_SELECT_EDGE:
+      elem = reinterpret_cast<BMElem *>(
+          EDBM_edge_find_nearest_ex(&vc, &dist, nullptr, false, false, nullptr, bases, &index));
+      break;
+    case SCE_SELECT_FACE:
+      elem = reinterpret_cast<BMElem *>(EDBM_face_find_nearest_ex(
+          &vc, &dist, nullptr, direct, false, false, nullptr, bases, &index));
+      break;
+    default:
+      return false;
+  }
+  if (!elem || index >= bases.size() || BM_elem_flag_test(elem, BM_ELEM_HIDDEN)) {
+    return false;
+  }
+  Object *object = bases[index]->object;
+  BMEditMesh *em = BKE_editmesh_from_object(object);
+  if (!em || !em->bm) {
+    return false;
+  }
+  BMesh *bm = em->bm;
+  if (mask) {
+    BM_mesh_elem_index_ensure(bm, elem->head.htype);
+    const auto &bits = hit.domain == SCE_SELECT_VERTEX ? mask->verts :
+                       hit.domain == SCE_SELECT_EDGE   ? mask->edges : mask->faces;
+    const int i = BM_elem_index_get(elem);
+    if (i < 0 || i >= bits.size() || !bits[i]) {
+      return false;
+    }
+  }
+  const Object *eval = DEG_get_evaluated(vc.depsgraph, object);
+  const Mesh *cage = eval ? BKE_object_get_editmesh_eval_cage(eval) : nullptr;
+  if (!cage || BKE_mesh_wrapper_vert_len(cage) != bm->totvert) {
+    return false;
+  }
+  if (!hit.outline) {
+    hit.outline = EDBM_preselect_elem_create();
+  }
+  EDBM_preselect_elem_update_from_single(
+      hit.outline, bm, elem, BKE_mesh_wrapper_vert_coords(cage));
+  copy_m4_m4(hit.world, object->object_to_world().ptr());
+  copy_m4_m4(hit.projection, vc.rv3d->persmat);
+  hit.xy[0] = xy[0];
+  hit.xy[1] = xy[1];
+  return true;
+}
+
+static int hover_event(bContext *C, const wmEvent *event, void *user_data)
+{
+  Hover &hit = *static_cast<Hover *>(user_data);
+  const bool old = hit.visible;
+  hit.visible = event->type == MOUSEMOVE && hover_sample(C, event->xy, hit);
+  if (old || hit.visible) {
+    ED_region_tag_redraw_cursor(CTX_wm_region(C));
+  }
+  return WM_UI_HANDLER_CONTINUE;
+}
+
+static void hover_free(bContext * /*C*/, void *user_data)
+{
+  MEM_delete(static_cast<Hover *>(user_data));
+}
+
+static Hover *hover_get(ARegion *region)
+{
+  for (const wmEventHandler &base : region->runtime->handlers) {
+    if (base.type == WM_HANDLER_TYPE_UI) {
+      const auto &handler = reinterpret_cast<const wmEventHandler_UI &>(base);
+      if (handler.handle_fn == hover_event) {
+        return static_cast<Hover *>(handler.user_data);
+      }
+    }
+  }
+  return nullptr;
+}
+
+}  // namespace
+
+void axismeld_preselection_init(ARegion *region)
+{
+  auto *handlers = &region->runtime->handlers;
+  WM_event_free_ui_handler_all(nullptr, handlers, hover_event, hover_free);
+  wmEventHandler_UI *handler = WM_event_add_ui_handler(
+      nullptr, handlers, hover_event, hover_free, MEM_new<Hover>(__func__), eWM_EventHandlerFlag(0));
+  /* In particular do not enter UI wheel handling, which can suppress subsequent handlers. */
+  handler->head.poll = [](const wmWindow *, const ScrArea *area, const ARegion *, const wmEvent *e) {
+    return area && area->spacetype == SPACE_VIEW3D &&
+           (area->spacedata.first_as<View3D>()->runtime.flag & V3D_RUNTIME_AXIS_PRESELECT) &&
+           (ELEM(e->type, MOUSEMOVE, WINDEACTIVATE) ||
+            (e->val == KM_PRESS && (ISKEYBOARD(e->type) || ISMOUSE_BUTTON(e->type))));
+  };
+}
+
+void axismeld_preselection_clear(ARegion *region)
+{
+  if (Hover *hit = hover_get(region); hit && hit->visible) {
+    hit->visible = false;
+    ED_region_tag_redraw_cursor(region);
+  }
+}
+
+void axismeld_preselection_draw(const bContext *C, ARegion *region)
+{
+  const View3D *view = CTX_wm_view3d(C);
+  if (!view || !(view->runtime.flag & V3D_RUNTIME_AXIS_PRESELECT)) {
+    return;
+  }
+  Hover *hit = hover_get(region);
+  if (!hit || !hit->visible) {
+    return;
+  }
+  const wmWindow *win = CTX_wm_window(C);
+  const wmEvent *event = win ? win->runtime->eventstate : nullptr;
+  const RegionView3D *rv = CTX_wm_region_view3d(C);
+  if (!event || !hover_allowed(C, region, event->xy) ||
+      event->xy[0] != hit->xy[0] || event->xy[1] != hit->xy[1] ||
+      hit->domain != CTX_data_scene(C)->toolsettings->selectmode ||
+      hit->session != ed::mesh::isolate::active_session(view) ||
+      !equals_m4m4(hit->projection, rv->persmat))
+  {
+    hit->visible = false;
+    return;
+  }
+  const GPUDepthTest depth = GPU_depth_test_get();
+  const float width = GPU_line_width_get();
+  GPU_matrix_push_projection();
+  GPU_matrix_push();
+  GPU_matrix_projection_set(rv->winmat);
+  GPU_matrix_set(rv->viewmat);
+  EDBM_preselect_elem_draw(hit->outline, hit->world);
+  GPU_matrix_pop();
+  GPU_matrix_pop_projection();
+  GPU_depth_test(depth);
+  GPU_line_width(width);
+  GPU_point_size(1.0f);
+}
+
+}  // namespace blender

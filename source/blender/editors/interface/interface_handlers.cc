@@ -307,6 +307,8 @@ struct uiSelectContextStore {
   /* An explicit re-entry of the displayed value counts, undo to initial text does not. */
   int channel_edits = 0;
   bool channel_skip_active = false;
+  /* On an explicit relative text commit, val_f holds each preflighted destination. */
+  bool channel_relative = false;
 };
 
 static bool selectcontext_begin(bContext *C, Button *but, uiSelectContextStore *selctx_data);
@@ -1446,6 +1448,112 @@ static void apply_but_TAB(bContext *C, Button *but, HandleButtonData *data)
   data->applied = true;
 }
 
+#ifdef USE_ALLSELECT
+/* Accept one finite decimal, optionally with an ordinary unit suffix for addition/subtraction.
+ * Do not build or run a separate expression for each selected object. */
+static bool axismeld_channel_operand(
+    bContext *C, Button *but, const char op, StringRef text, double &operand)
+{
+  if (text.is_empty() || text.size() > 64) {
+    return false;
+  }
+  if (text[0] == '+') {
+    text = text.drop_prefix(1);
+    if (text.is_empty() || text[0] == '-') {
+      return false;
+    }
+  }
+  const auto parsed = std::from_chars(text.begin(), text.end(), operand);
+  if (parsed.ec != std::errc() || !std::isfinite(operand) || std::abs(operand) > FLT_MAX) {
+    return false;
+  }
+  if (ELEM(op, '*', '/')) {
+    return parsed.ptr == text.end() && (op != '/' || std::abs(operand) >= FLT_MIN);
+  }
+  if (!button_is_unit(but)) {
+    return parsed.ptr == text.end();
+  }
+  const StringRef suffix = StringRef(parsed.ptr, text.end() - parsed.ptr).trim();
+  if (!suffix.is_empty()) {
+    const int type = RNA_SUBTYPE_UNIT_VALUE(button_unit_type_get(but));
+    if (!ELEM(suffix, "mm", "cm", "m", "km", "in", "ft", "deg", "rad", "°") ||
+        !BKE_unit_string_contains_unit(text.str().c_str(), type))
+    {
+      return false;
+    }
+  }
+  return button_string_eval_number(C, but, text.str().c_str(), &operand) &&
+         std::isfinite(operand) && std::abs(operand) <= FLT_MAX;
+}
+
+static bool axismeld_channel_relative_apply(bContext *C,
+                                           Button *but,
+                                           HandleButtonData *data,
+                                           const StringRef text)
+{
+  uiSelectContextStore &selection = data->select_others;
+  const char op = text[0];
+  double operand;
+  if (!axismeld_channel_operand(C, but, op, text.drop_prefix(2).trim(), operand)) {
+    return false;
+  }
+
+  float lower, upper;
+  RNA_property_float_range(&but->rnapoin, but->rnaprop, &lower, &upper);
+  lower = std::max(lower, float(but->hardmin));
+  upper = std::min(upper, float(but->hardmax));
+  auto result = [&](const double base) {
+    switch (op) {
+      case '+':
+        return base + operand;
+      case '-':
+        return base - operand;
+      case '*':
+        return base * operand;
+      default:
+        return base / operand;
+    }
+  };
+  auto valid = [&](const double value) {
+    return std::isfinite(value) && value >= lower && value <= upper;
+  };
+  const double active = button_value_get(but);
+  const double next = selection.channel_skip_active ? active : result(active);
+  if (!selection.channel_skip_active && !valid(next)) {
+    return false;
+  }
+  for (const uiSelectContextElem &other : selection.elems) {
+    if (!valid(result(other.val_f))) {
+      return false;
+    }
+  }
+
+  /* Only keep actual changes for the existing RNA and auto-key loops. A zero source
+   * multiplied by two may remain unchanged while its neighbors still need updating. */
+  selection.channel_skip_active |= float(next) == float(active);
+  selection.elems.remove_if(
+      [&](const uiSelectContextElem &other) { return float(result(other.val_f)) == other.val_f; });
+  for (uiSelectContextElem &other : selection.elems) {
+    other.val_f = float(result(other.val_f));
+  }
+  selection.channel_relative = true;
+  selection.is_copy = true;
+  if (selection.channel_skip_active && selection.elems.is_empty()) {
+    data->cancel = true;
+    return true;
+  }
+  data->value = next;
+  if (!selection.channel_skip_active) {
+    button_value_set(but, next);
+    button_update_edited(but);
+    apply_but_func(C, but);
+    data->retval = but->retval;
+  }
+  data->applied = true;
+  return true;
+}
+#endif
+
 static void apply_but_NUM(bContext *C, Button *but, HandleButtonData *data)
 {
   if (data->text_edit.edit_string) {
@@ -1467,6 +1575,19 @@ static void apply_but_NUM(bContext *C, Button *but, HandleButtonData *data)
 #endif
 
 #ifdef USE_ALLSELECT
+    if (data->select_others.channel_text && !data->cancel && !(but->flag & BUT_DRIVEN)) {
+      const StringRef text = StringRef(data->text_edit.edit_string).trim();
+      if (text.size() >= 2 && text[1] == '=' && ELEM(text[0], '+', '-', '*', '/')) {
+        if (!axismeld_channel_relative_apply(C, but, data, text)) {
+          BKE_report(CTX_wm_reports(C),
+                     RPT_ERROR,
+                     RPT_("Invalid channel offset, factor, divisor or result. No values changed"));
+          WM_report_banner_show(CTX_wm_manager(C), CTX_wm_window(C));
+          data->cancel = true;
+        }
+        return;
+      }
+    }
     if (data->select_others.channel_skip_active) {
       /* Parse once, without ever assigning or keying a locked source channel. */
       double value;
@@ -2245,7 +2366,9 @@ static void selectcontext_apply(bContext *C,
       PointerRNA lptr = other.ptr;
 
       if (rna_type == PROP_FLOAT) {
-        float other_value = std::get<float>(delta) + (use_delta ? other.val_f : 0.0f);
+        float other_value = selctx_data->channel_relative ?
+                                other.val_f :
+                                std::get<float>(delta) + (use_delta ? other.val_f : 0.0f);
         CLAMP(other_value, std::get<float>(min), std::get<float>(max));
         if (is_array) {
           RNA_property_float_set_index(&lptr, lprop, index, other_value);

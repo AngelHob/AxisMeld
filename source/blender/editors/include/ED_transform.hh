@@ -34,6 +34,9 @@ namespace ed::transform {
 void keymap_transform(wmKeyConfig *keyconf);
 void transform_operatortypes();
 
+/** Query this viewport without enabling proportional editing or starting a transform. */
+bool axismeld_soft_colors_supported(const bContext *C, const View3D *view);
+
 /* ******************** Macros & Prototypes *********************** */
 
 /* MODE AND NUMINPUT FLAGS */
@@ -232,4 +235,7 @@ bool snap_sequencer_calc_drag_drop(Scene *scene,
 void snap_sequencer_draw_drag_drop(Scene *scene, ARegion *region, const float2 snap_point);
 
 }  // namespace ed::transform
+/** Read a move handle already highlighted or armed by the user, without selecting a new axis. */
+int ED_transform_axismeld_pivot_axis(const bContext *C, bool middle_mouse);
+
 }  // namespace blender

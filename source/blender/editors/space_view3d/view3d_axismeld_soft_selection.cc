@@ -137,23 +137,7 @@ static void soft_cancel(bContext *C, wmOperator *op)
     if (CTX_wm_window(C) == data->window && data->window->modalcursor == WM_CURSOR_EW_SCROLL) {
       WM_cursor_modal_restore(data->window);
     }
-    /* Do not clear the destination workspace's prompt during a layout change. */
-    if (Main *main = CTX_data_main(C)) {
-      for (WorkSpace &workspace : main->workspaces) {
-        if (workspace.id.session_uid != data->workspace_uid || !workspace.runtime) {
-          continue;
-        }
-        const auto &items = workspace.runtime->status;
-        if (std::any_of(items.begin(), items.end(), [&](const auto &item) {
-              return item.text == data->status;
-            }))
-        {
-          BKE_workspace_status_clear(&workspace);
-          WM_event_add_notifier(C, NC_SPACE | ND_SPACE_INFO, nullptr);
-        }
-        break;
-      }
-    }
+    axismeld_clear_gesture_prompt(C, data->workspace_uid, data->status);
   }
   MEM_delete(data);
   op->customdata = nullptr;
@@ -162,24 +146,8 @@ static void soft_cancel(bContext *C, wmOperator *op)
 static wmOperatorStatus soft_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   wmWindow *win = CTX_wm_window(C);
-  if (!ISKEYBOARD(event->type) || ISKEYMODIFIER(event->type) || event->type == EVT_ESCKEY ||
-      event->val != KM_PRESS || (event->flag & WM_EVENT_IS_REPEAT) ||
-      !WM_cursor_modal_is_set_ok(win) || !soft_inside(C, event))
-  {
+  if (!axismeld_adjust_gesture_ready(C, event)) {
     return OPERATOR_PASS_THROUGH;
-  }
-  for (const wmEventHandler &handler : win->runtime->modalhandlers) {
-    if (handler.flag & WM_HANDLER_DO_FREE) {
-      continue;
-    }
-    if (handler.type == WM_HANDLER_TYPE_UI &&
-        ui::panel_handler_is_animating(reinterpret_cast<const wmEventHandler_UI &>(handler)))
-    {
-      continue;
-    }
-    if (ELEM(handler.type, WM_HANDLER_TYPE_OP, WM_HANDLER_TYPE_UI)) {
-      return OPERATOR_PASS_THROUGH;
-    }
   }
   Scene *scene = CTX_data_scene(C);
   PointerRNA ptr = soft_settings(scene);
@@ -300,6 +268,53 @@ static wmOperatorStatus soft_modal(bContext *C, wmOperator *op, const wmEvent *e
   return OPERATOR_PASS_THROUGH;
 }
 }  // namespace
+
+bool axismeld_adjust_gesture_ready(bContext *C, const wmEvent *event)
+{
+  wmWindow *win = CTX_wm_window(C);
+  if (!ISKEYBOARD(event->type) || ISKEYMODIFIER(event->type) || event->type == EVT_ESCKEY ||
+      event->val != KM_PRESS || (event->flag & WM_EVENT_IS_REPEAT) ||
+      !WM_cursor_modal_is_set_ok(win) || !soft_inside(C, event))
+  {
+    return false;
+  }
+  for (const wmEventHandler &handler : win->runtime->modalhandlers) {
+    if (handler.flag & WM_HANDLER_DO_FREE) {
+      continue;
+    }
+    if (handler.type == WM_HANDLER_TYPE_UI &&
+        ui::panel_handler_is_animating(reinterpret_cast<const wmEventHandler_UI &>(handler)))
+    {
+      continue;
+    }
+    if (ELEM(handler.type, WM_HANDLER_TYPE_OP, WM_HANDLER_TYPE_UI)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+
+void axismeld_clear_gesture_prompt(bContext *C, unsigned int owner, const char *message)
+{
+  /* Do not clear the destination workspace's prompt during a layout change. */
+  if (Main *main = CTX_data_main(C)) {
+    for (WorkSpace &workspace : main->workspaces) {
+      if (workspace.id.session_uid != owner || !workspace.runtime) {
+        continue;
+      }
+      const auto &items = workspace.runtime->status;
+      if (std::any_of(items.begin(), items.end(), [&](const auto &item) {
+            return item.text == message;
+          }))
+      {
+        BKE_workspace_status_clear(&workspace);
+        WM_event_add_notifier(C, NC_SPACE | ND_SPACE_INFO, nullptr);
+      }
+      break;
+    }
+  }
+}
 
 void VIEW3D_OT_axismeld_soft_selection(wmOperatorType *ot)
 {

@@ -6,16 +6,26 @@ TOGGLE = 'selection.soft'
 OBJECT = 'selection.soft_object'
 VOLUME = 'selection.soft_volume'
 SURFACE = 'selection.soft_surface'
+COLOR = 'selection.soft_color'
 COMMANDS = {
+    COLOR: ('Color Feedback During Transform',
+            'Color affected vertices during a proportional move, rotation or scale.'),
     TOGGLE: ('Soft Select', 'Toggle proportional editing in the current mode. Hold the shortcut and drag to adjust radius.'),
     OBJECT: ('Object Falloff', 'Enable proportional editing of whole objects in Object Mode.'),
     VOLUME: ('Volume Falloff', 'Use 3D distance within the meshes being edited. Turn off projected editing.'),
     SURFACE: ('Surface Falloff', 'Limit proportional editing to connected geometry along the mesh surface.'),
 }
-ROWS = {'toggle': TOGGLE, 'object': OBJECT, 'volume': VOLUME, 'surface': SURFACE}
+ROWS = {'toggle': TOGGLE, 'object': OBJECT, 'volume': VOLUME, 'surface': SURFACE, 'color': COLOR}
 
 
 def available(context, command):
+    if command == COLOR:
+        view = getattr(context, 'space_data', None)
+        if getattr(view, 'axismeld_soft_colors', False):
+            return True, ''
+        if not getattr(view, 'axismeld_soft_colors_supported', lambda: False)():
+            return False, 'Use an opaque Solid view of one plain edit mesh with up to 200,000 vertices.'
+        return True, ''
     if (command not in COMMANDS or context.mode not in {'OBJECT', 'EDIT_MESH'} or
             getattr(context.space_data, 'type', '') != 'VIEW_3D' or
             getattr(context.region, 'type', '') != 'WINDOW' or not context.tool_settings or
@@ -31,6 +41,8 @@ def available(context, command):
 def state(context, command):
     if not available(context, command)[0]:
         return 'checkbox', False
+    if command == COLOR:
+        return 'checkbox', context.space_data.axismeld_soft_colors
     settings = context.tool_settings
     if context.mode == 'OBJECT':
         return 'checkbox', settings.use_proportional_edit_objects
@@ -44,6 +56,11 @@ def state(context, command):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
+    if command == COLOR:
+        view = context.space_data
+        view.axismeld_soft_colors = not view.axismeld_soft_colors
+        context.area.tag_redraw()
+        return {'FINISHED'}
     settings = context.tool_settings
     if context.mode == 'OBJECT':
         settings.use_proportional_edit_objects = command == OBJECT or not settings.use_proportional_edit_objects

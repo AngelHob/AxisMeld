@@ -167,7 +167,7 @@ def _partial_nla_rotation(obj, channels, protected):
             any((path, i) not in channels or (path, i) in protected or _readonly(obj, path, i) for i in range(4)))
 
 
-def apply_selected(context, operation, channels):
+def apply_selected(context, operation, channels, *, preview=None):
     """Apply the channel menu's keying policy. None means an incompatible active keying set."""
     from bpy_extras.anim_utils import AutoKeying
     if context.mode == 'POSE':
@@ -181,22 +181,24 @@ def apply_selected(context, operation, channels):
     options = None
     if operation == 'KEY':
         options = AutoKeying.keying_options(context)
-    elif operation in {'PASTE', 'RESET'}:
+    elif operation in {'PASTE', 'RESET', 'OFFSET'}:
         try:
             options = AutoKeying.autokeying_options(context)
         except RuntimeError:
             return None
-    return apply(targets, operation, channels, options=options,
+    return apply(targets, operation, channels, options=options, preview=preview,
                  frame=context.scene.frame_current + context.scene.frame_subframe)
 
 
-def apply(objects, operation, channels, *, frame=0, options=None):
+def apply(objects, operation, channels, *, frame=0, options=None, preview=None):
     """Apply one undoable UI action. Return counts of changes and protected/failed fields.
 
-    Paste channels map (property, component) to scalar values, the other operations
-    consume an iterable of fields. Only transform fields visible on each object are used.
+    Paste and offset channels map (property, component) to scalar values. For an
+    offset preview, collect editable starting values without assigning or keying.
     """
-    if operation not in {'KEY', 'RESET', 'PASTE', 'LOCK', 'UNLOCK'}:
+    if operation not in {'KEY', 'RESET', 'PASTE', 'LOCK', 'UNLOCK', 'OFFSET'}:
+        raise ValueError(operation)
+    if preview is not None and operation != 'OFFSET':
         raise ValueError(operation)
     result = Result()
     locking = operation in {'LOCK', 'UNLOCK'}
@@ -264,7 +266,17 @@ def apply(objects, operation, channels, *, frame=0, options=None):
                 if locked or _readonly(obj, path, index):
                     result.skipped += 1
                     continue
-                if operation != 'KEY':
+                if operation == 'OFFSET':
+                    original = getattr(obj, path)[index]
+                    if preview is not None:
+                        preview[owner.session_uid, path, index] = original
+                        continue
+                    value = original + channels[path, index]
+                    if original == value:
+                        continue
+                    getattr(obj, path)[index] = value
+                    result.changed += 1
+                elif operation != 'KEY':
                     value = (channels[path, index] if operation == 'PASTE' else
                              obj.bl_rna.properties[path].default_array[index])
                     if getattr(obj, path)[index] == value:

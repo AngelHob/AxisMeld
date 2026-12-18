@@ -27,7 +27,9 @@ set(SRC
   view3d_axismeld_hotbox_icons.cc
   view3d_axismeld_hotbox_model.cc
   view3d_axismeld_hotbox_release.cc
+  view3d_axismeld_preselection.cc
   view3d_axismeld_soft_selection.cc
+  view3d_axismeld_pivot.cc
   view3d_axismeld_views.cc
   view3d_buttons.cc
   view3d_camera_control.cc

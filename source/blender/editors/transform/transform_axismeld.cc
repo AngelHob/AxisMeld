@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 AxisMeld Authors
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
+#include "ED_transform.hh"
 #include "WM_api.hh"
 #include "WM_types.hh"
 #include "transform_gizmo.hh"
@@ -72,3 +73,11 @@ void axismeld_transform_operatortypes()
 }
 
 }  // namespace blender::ed::transform
+
+namespace blender {
+int ED_transform_axismeld_pivot_axis(const bContext *C, const bool middle_mouse)
+{
+  return middle_mouse ? ed::transform::axismeld_gizmo_selected_axis(C) :
+                        ed::transform::axismeld_gizmo_highlight_axis(C);
+}
+}  // namespace blender

@@ -224,6 +224,8 @@ def _target(context):
 
 _channel_selection = {}
 _channel_clipboard = {}
+_scrub_targets = {}
+_scrub_preview = {}
 
 
 def _channel_token(context):
@@ -253,6 +255,10 @@ class AXISMELD_OT_select_channel(Operator):
         from .space_axismeld_layout import _t
         if properties.row < 0:
             return _t(context, 'Change the channel selection only', '仅更改通道选择')
+        if context.mode == 'OBJECT':
+            return _t(context, 'Ctrl toggles, Shift selects a range, right-click edits. With Select active, '
+                      'middle-drag horizontally in this view to offset channels. Shift: fine, Ctrl: fast',
+                      'Ctrl 增减，Shift 连选，右键编辑。使用选择工具时在本视区中键横拖调值，Shift 微调，Ctrl 加速')
         return _t(context, 'Select channel. Ctrl toggles, Shift selects a range. Right-click to edit',
                   '单击选择通道，Ctrl 增减，Shift 连选，右键编辑')
 
@@ -270,8 +276,13 @@ class AXISMELD_OT_select_channel(Operator):
             mask, anchor = _channel_selection.get(self.token, (0, -1))
             selection = channel_actions.select(mask, anchor, self.row, shift=event.shift, ctrl=event.ctrl)
         if len(_channel_selection) >= 64 and self.token not in _channel_selection:
-            _channel_selection.pop(next(iter(_channel_selection)))
+            old = next(iter(_channel_selection))
+            _channel_selection.pop(old)
+            _scrub_targets.pop(old, None)
         _channel_selection[self.token] = selection
+        _scrub_targets.pop(self.token, None)
+        if context.mode == 'OBJECT' and self.row >= 0 and selection[0]:
+            _scrub_targets[self.token] = _channel_targets(context)
         context.area.tag_redraw()
         return {'FINISHED'}
 
@@ -353,40 +364,168 @@ class AXISMELD_OT_channel_action(Operator):
         if not channels:
             return {'CANCELLED'}
         result = channel_actions.apply_selected(context, self.operation, channels)
-        if result is None:
-            self.report({'WARNING'}, _t(context, 'Active keying set prevents channel editing',
-                                        '当前自动关键帧集不支持单独编辑通道'))
-            return {'CANCELLED'}
-        if result.skipped:
-            self.report({'INFO'}, _t(context, f'Skipped {result.skipped} protected or incompatible channels',
-                                    f'已跳过 {result.skipped} 个受保护或不兼容的通道'))
-        if result.unkeyable:
-            count = result.unkeyable
-            self.report({'WARNING'}, _t(context, f'Skipped {count} channels with samples or locked groups',
-                                        f'已跳过 {count} 个通道，曲线已采样或目标组已锁定'))
-        if result.shared_nla:
-            count = result.shared_nla
-            self.report({'WARNING'}, _t(context, f'Skipped {count} channels sharing an action slot with an NLA strip',
-                                        f'已跳过 {count} 个与 NLA 条带共用动作槽位的通道'))
-        if result.shared_constraint:
-            count = result.shared_constraint
-            self.report({'WARNING'}, _t(context, f'Skipped {count} channels sharing an action slot with a constraint',
-                                        f'已跳过 {count} 个与约束共用动作槽位的通道'))
-        if result.unsupported_locks:
-            self.report({'WARNING'}, _t(context, 'Skipped individual rotation locks where 4D locking is off',
-                                        '已跳过未启用 4D 锁定的旋转分量'))
-        if result.grouped_rotation:
-            self.report({'WARNING'}, _t(context, 'NLA blending requires all four editable quaternion channels',
-                                        'NLA 混合设帧需要同时选择四个可编辑的四元数分量'))
-        if result.failed_keys:
-            count = result.failed_keys
-            if self.operation == 'KEY':
-                message = _t(context, f'No key inserted for {count} channels', f'{count} 个通道未插入关键帧')
+        return _channel_result(self, context, self.operation, result)
+
+
+def _channel_result(operator, context, operation, result):
+    from .space_axismeld_layout import _t
+    if result is None:
+        operator.report({'WARNING'}, _t(context, 'Active keying set prevents channel editing',
+                                    '当前自动关键帧集不支持单独编辑通道'))
+        return {'CANCELLED'}
+    if result.skipped:
+        operator.report({'INFO'}, _t(context, f'Skipped {result.skipped} protected or incompatible channels',
+                                f'已跳过 {result.skipped} 个受保护或不兼容的通道'))
+    if result.unkeyable:
+        count = result.unkeyable
+        operator.report({'WARNING'}, _t(context, f'Skipped {count} channels with samples or locked groups',
+                                    f'已跳过 {count} 个通道，曲线已采样或目标组已锁定'))
+    if result.shared_nla:
+        count = result.shared_nla
+        operator.report({'WARNING'}, _t(context, f'Skipped {count} channels sharing an action slot with an NLA strip',
+                                    f'已跳过 {count} 个与 NLA 条带共用动作槽位的通道'))
+    if result.shared_constraint:
+        count = result.shared_constraint
+        operator.report({'WARNING'}, _t(context, f'Skipped {count} channels sharing an action slot with a constraint',
+                                    f'已跳过 {count} 个与约束共用动作槽位的通道'))
+    if result.unsupported_locks:
+        operator.report({'WARNING'}, _t(context, 'Skipped individual rotation locks where 4D locking is off',
+                                    '已跳过未启用 4D 锁定的旋转分量'))
+    if result.grouped_rotation:
+        operator.report({'WARNING'}, _t(context, 'NLA blending requires all four editable quaternion channels',
+                                    'NLA 混合设帧需要同时选择四个可编辑的四元数分量'))
+    if result.failed_keys:
+        count = result.failed_keys
+        if operation == 'KEY':
+            message = _t(context, f'No key inserted for {count} channels', f'{count} 个通道未插入关键帧')
+        else:
+            message = _t(context, f'Values changed without automatic keys on {count} channels',
+                         f'{count} 个通道的值已更改，但未自动插入关键帧')
+        operator.report({'WARNING'}, message)
+    return {'FINISHED'} if result.changed else {'CANCELLED'}
+
+
+def _scrub_source(context):
+    if (context.mode != 'OBJECT' or not context.area or context.area.type != 'VIEW_3D' or
+            not context.region or context.region.type != 'WINDOW' or
+            context.window_manager.keyconfigs.active.name != 'AxisMeld_Maya_2026' or
+            not context.scene.is_editable or context.screen.is_animation_playing or
+            context.area.axismeld_channel_detached or _current(context.area) != _CHANNEL):
+        return ''
+    tool = context.workspace.tools.from_space_view3d_mode('OBJECT', create=False)
+    if not tool or tool.idname not in {'builtin.select', 'builtin.select_box',
+                                      'builtin.select_circle', 'builtin.select_lasso'}:
+        return ''
+    token = _channel_token(context)
+    return token if token in _scrub_targets else ''
+
+
+def _scrub_snapshot(context, token, mask, fields):
+    if (_scrub_source(context) != token or _channel_selection[token][0] != mask or
+            _scrub_targets[token] != _channel_targets(context)):
+        return None
+    values = {}
+    if channel_actions.apply_selected(context, 'OFFSET', fields, preview=values) is None or not values:
+        return None
+    scene = context.scene
+    units = scene.unit_settings
+    return (values, scene.frame_current, scene.frame_subframe, scene.tool_settings.use_keyframe_insert_auto,
+            units.system, units.scale_length, units.system_rotation)
+
+
+def _scrub_number(units, path, value):
+    if path == 'location' and units.system != 'NONE':
+        return bpy.utils.units.to_string(units.system, 'LENGTH', value * units.scale_length, precision=4)
+    if path == 'rotation_euler':
+        from math import degrees
+        return f'{degrees(value):.4g}°' if units.system_rotation == 'DEGREES' else f'{value:.4g} rad'
+    return f'{value:.4g}'
+
+
+class AXISMELD_OT_channel_scrub(Operator):
+    """Preview selected channel offsets in their rows and write only on middle release"""
+    bl_idname = 'axismeld.channel_scrub'
+    bl_label = 'Adjust Selected Channels'
+    bl_options = {'INTERNAL', 'BLOCKING', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return bool(_scrub_source(context))
+
+    def invoke(self, context, event):
+        if (event.type != 'MIDDLEMOUSE' or event.value != 'CLICK_DRAG' or
+                event.ctrl or event.alt or event.shift or event.oskey or
+                abs(event.mouse_x - event.mouse_prev_press_x) <= abs(event.mouse_y - event.mouse_prev_press_y)):
+            return {'PASS_THROUGH'}
+        self._token = _scrub_source(context)
+        if not self._token or self._token in _scrub_preview:
+            return {'PASS_THROUGH'}
+        self._mask = _channel_selection[self._token][0]
+        self._fields = channel_actions.fields(context.active_object, self._mask)
+        if any(path not in {'location', 'rotation_euler', 'scale'} for path, _ in self._fields):
+            return {'PASS_THROUGH'}
+        self._start = _scrub_snapshot(context, self._token, self._mask, self._fields)
+        if self._start is None:
+            return {'PASS_THROUGH'}
+        self._last = event.mouse_prev_press_x
+        self._ticks = 0
+        self._scale = context.preferences.system.ui_scale
+        self._move(context, event)
+        context.window_manager.modal_handler_add(self)
+        return {'RUNNING_MODAL'}
+
+    def _move(self, context, event):
+        from math import radians
+        from .space_axismeld_layout import _t
+        # Integrate each segment separately so releasing a modifier never jumps the preview.
+        speed = (1 if event.ctrl else 10) if event.shift else (1000 if event.ctrl else 100)
+        self._ticks += (event.mouse_x - self._last) * speed
+        self._last = event.mouse_x
+        step = self._ticks / (10000 * self._scale)
+        units = context.scene.unit_settings
+        uid = context.active_object.session_uid
+        self._offsets = {}
+        labels = {}
+        for path, index in self._fields:
+            delta = radians(step * 10) if path == 'rotation_euler' else step
+            self._offsets[path, index] = delta
+            value = self._start[0].get((uid, path, index))
+            if value is None:
+                labels[path, index] = _t(context, 'Skipped', '已跳过')
             else:
-                message = _t(context, f'Values changed without automatic keys on {count} channels',
-                             f'{count} 个通道的值已更改，但未自动插入关键帧')
-            self.report({'WARNING'}, message)
-        return {'FINISHED'} if result.changed else {'CANCELLED'}
+                sign = ' + ' if delta >= 0 else ' − '
+                labels[path, index] = (_scrub_number(units, path, value) + sign +
+                                       _scrub_number(units, path, abs(delta)))
+        _scrub_preview[self._token] = labels
+        context.area.tag_redraw()
+
+    def cancel(self, context):
+        _scrub_preview.pop(self._token, None)
+        if context.area:
+            context.area.tag_redraw()
+
+    def modal(self, context, event):
+        if (event.type in {'ESC', 'RIGHTMOUSE', 'WINDOW_DEACTIVATE'} or event.alt or event.oskey or
+                _scrub_source(context) != self._token):
+            self.cancel(context)
+            return {'CANCELLED'}
+        release = event.type == 'MIDDLEMOUSE' and event.value == 'RELEASE'
+        if event.type == 'MOUSEMOVE' or release:
+            self._move(context, event)
+        if not release:
+            return {'RUNNING_MODAL'}
+        self.cancel(context)
+        if (not self._ticks or
+                _scrub_snapshot(context, self._token, self._mask, self._fields) != self._start):
+            return {'CANCELLED'}
+        from math import isfinite
+        for (_, path, index), base in self._start[0].items():
+            result = base + self._offsets[path, index]
+            prop = context.active_object.bl_rna.properties[path]
+            if not isfinite(result) or not prop.hard_min <= result <= prop.hard_max:
+                return {'CANCELLED'}
+        result = channel_actions.apply_selected(context, 'OFFSET', self._offsets)
+        return _channel_result(self, context, 'OFFSET', result)
 
 
 def _channel_menu(layout, context, clicked=None):
@@ -494,7 +633,11 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
                     value = split.row(align=True)
                     if context.mode == 'OBJECT':
                         value.context_string_set('axismeld_channel', prop)
-                    value.prop(target, prop, index=index, text='')
+                    preview = _scrub_preview.get(token, {}).get((prop, index))
+                    if preview is None:
+                        value.prop(target, prop, index=index, text='')
+                    else:
+                        value.label(text=preview, translate=False)
                     value.prop_decorator(target, prop, index=index)
                     number += 1
                 else:
@@ -507,6 +650,8 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
                     lock.prop(target, locks, index='XYZ'.index(axis), text='', emboss=False)
         if target == context.active_object:
             layout.prop(target, 'hide_viewport', text='Visibility', invert_checkbox=True)
+            if 'SHAPE' in _attribute_pages(context):
+                _channel_shape(layout, context, target)
 
 
 def _layer_token(layer):
@@ -629,6 +774,33 @@ def _attribute_token(context):
     return f'{_panel_token(context, context.area)}:{context.active_object.session_uid}:{context.mode}'
 
 
+def _shape_source(context):
+    area = context.area
+    if (not context.region or context.region.type != 'UI' or _current(area) != _CHANNEL or
+            context.region.is_property_readonly('active_panel_category') or
+            area.axismeld_channel_detached or area.axismeld_attribute_detached):
+        return ''
+    return f'{context.scene.session_uid}:{context.active_object.data.session_uid}:{context.view_layer.name}'
+
+
+def _channel_shape(layout, context, obj):
+    from .space_axismeld_layout import _t
+    data = obj.data
+    icon = bpy.types.Object.bl_rna.properties['type'].enum_items[obj.type].icon
+    title = _t(context, 'Shape', '形状')
+    if data.users > 1:
+        title += _t(context, f' ({data.users} users)', f'（{data.users} 用户）')
+    label = f'{title}  {data.name}'
+    source = _shape_source(context)
+    if not source:
+        layout.label(text=label, icon=icon, translate=False)
+        return
+    row = layout.row()
+    row.operator_context = 'EXEC_DEFAULT'
+    op = row.operator('axismeld.attribute_tab', text=label, icon=icon, translate=False)
+    op.page, op.token, op.shape_source = 'SHAPE', _attribute_token(context), source
+
+
 def _attribute_page(context, pages):
     if not pages:
         return None
@@ -650,10 +822,14 @@ class AXISMELD_OT_attribute_tab(Operator):
 
     page: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    shape_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, properties):
         from .space_axismeld_layout import _t
+        if properties.shape_source:
+            return _t(context, 'Show this data-block in the Shape tab of this Attribute Editor',
+                      '在本视区的属性编辑器中查看此形状数据块')
         en, zh, _ = _ATTRIBUTE_LABELS.get(properties.page, ('Attribute Editor', '属性编辑器', ''))
         return _t(context, en, zh)
 
@@ -661,6 +837,15 @@ class AXISMELD_OT_attribute_tab(Operator):
         if (not context.area or context.area.type != 'VIEW_3D' or not is_maya(context) or
                 self.page not in _attribute_pages(context) or self.token != _attribute_token(context)):
             return {'CANCELLED'}
+        if self.shape_source:
+            if self.page != 'SHAPE' or self.shape_source != _shape_source(context):
+                return {'CANCELLED'}
+            # Only switch an existing, visible sidebar. Do not queue a deferred change
+            # that could run after a page has been detached or the object replaced.
+            if not _activate(context.area, _ATTRIBUTE):
+                return {'CANCELLED'}
+            _pending.pop((context.window.as_pointer(), context.screen.as_pointer(),
+                          context.area.as_pointer(), context.space_data.as_pointer()), None)
         key = _attribute_view(context)
         if key not in _attribute_tabs:
             # Discard views closed since the previous selection, including inactive editor tabs.
@@ -1361,6 +1546,8 @@ def _reset(_unused):
     _panel_requests.clear()
     _attribute_tabs.clear()
     _channel_selection.clear()
+    _scrub_targets.clear()
+    _scrub_preview.clear()
     _channel_clipboard.clear()
 
 
@@ -1394,6 +1581,7 @@ classes = (
     AXISMELD_OT_attribute_tab,
     AXISMELD_OT_layer_members,
     AXISMELD_OT_select_channel,
+    AXISMELD_OT_channel_scrub,
     AXISMELD_OT_copy_channels,
     AXISMELD_OT_channel_action,
     VIEW3D_MT_axismeld_channel_actions,

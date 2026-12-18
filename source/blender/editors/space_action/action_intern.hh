@@ -84,6 +84,7 @@ enum eActKeys_ColumnSelect_Mode {
 /* `action_edit.cc` */
 
 void ACTION_OT_previewrange_set(wmOperatorType *ot);
+void ACTION_OT_axismeld_preview_visible(wmOperatorType *ot);
 void ACTION_OT_view_all(wmOperatorType *ot);
 void ACTION_OT_view_selected(wmOperatorType *ot);
 void ACTION_OT_view_frame(wmOperatorType *ot);

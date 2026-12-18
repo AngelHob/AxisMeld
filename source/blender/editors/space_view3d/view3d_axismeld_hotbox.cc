@@ -838,6 +838,7 @@ static bool tool_command_rearms(const std::string_view command)
       "orientation.rotate.normal", "orientation.rotate.view", "orientation.rotate.gimbal",
       "orientation.scale.world", "orientation.scale.object", "orientation.scale.normal",
       "orientation.scale.view", "selection.marquee", "selection.lasso", "selection.paint",
+      "pivot.median", "pivot.individual", "pivot.cursor", "pivot.bounds", "pivot.active",
       "selection.clear", "selection.select_all", "snap.enabled"};
   return std::find(std::begin(commands), std::end(commands), command) != std::end(commands);
 }

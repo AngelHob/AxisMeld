@@ -77,6 +77,11 @@ enum eView3D_Runtime_Flag : int {
   V3D_RUNTIME_OFS_LAST_CENTER_IS_VALID = (1 << 3),
   /** Reduce overlays while a region of this viewport is navigating. */
   V3D_RUNTIME_AXIS_FAST_INTERACTION = (1 << 4),
+  /** Passive edit-cage hover, per viewport. Use the native pick tolerance by default. */
+  V3D_RUNTIME_AXIS_PRESELECT = (1 << 5),
+  V3D_RUNTIME_AXIS_PRESELECT_DIRECT = (1 << 6),
+  /** Display actual mesh proportional influence during a transform. */
+  V3D_RUNTIME_AXIS_SOFT_COLORS = (1 << 7),
 };
 ENUM_OPERATORS(eView3D_Runtime_Flag)
 

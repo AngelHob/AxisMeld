@@ -439,7 +439,7 @@ class _RecallPreview:
 
 
 class ACTION_OT_axismeld_before_selection(_RecallPreview, Operator):
-    """Restore the preview in effect before applying the highlighted time range"""
+    """Restore the playback range from before applying a selection, bookmark, visible keys or sound"""
     bl_idname = "action.axismeld_before_selection"
     bl_label = "Restore Preview Before Selection"
     _ranges = _before_selection
@@ -531,6 +531,61 @@ class TIME_MT_axismeld_loop(Menu):
             op.value = mode
 
 
+def _active_sound_range(scene):
+    editor = scene.sequence_editor
+    if editor is None or editor.meta_stack:
+        return None
+    strip = editor.active_strip
+    if (not strip or strip.type != 'SOUND' or not strip.select or not strip.sound or
+            editor.strips.get(strip.name) != strip):
+        return None
+    # Strip handles are half-open, scene playback includes the last frame.
+    first, last = strip.frame_final_start, strip.frame_final_end - 1
+    bounds = scene.bl_rna.properties['frame_current']
+    if not bounds.hard_min <= first <= last <= bounds.hard_max:
+        return None
+    token = repr((strip.as_pointer(), strip.sound.session_uid, strip.name, first, last))
+    return token, first, last, strip.name
+
+
+class ACTION_OT_axismeld_source_range(Operator):
+    """Use filtered timeline keys or the active sound strip without changing animation data"""
+    bl_idname = "action.axismeld_source_range"
+    bl_label = "Set Playback Range"
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    owner: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    source: EnumProperty(items=(('KEYS', "Visible Keys", ""), ('SOUND', "Sound Strip", "")),
+                         options={'HIDDEN', 'SKIP_SAVE'})
+    sound_token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return _bookmark_context(context)
+
+    def execute(self, context):
+        scene = context.scene
+        if not self.poll(context) or self.owner != str(scene.session_uid):
+            return {'CANCELLED'}
+        previous = ACTION_OT_axismeld_preview_range._state(scene)
+        if self.source == 'SOUND':
+            sound = _active_sound_range(scene)
+            if not sound or sound[0] != self.sound_token:
+                return {'CANCELLED'}
+            target = (True, sound[1], sound[2])
+            if previous == target:
+                return {'CANCELLED'}
+            ACTION_OT_axismeld_preview_range._write(scene, target)
+        else:
+            if 'axismeld_preview_visible' not in dir(bpy.ops.action):
+                return {'CANCELLED'}
+            native = bpy.ops.action.axismeld_preview_visible
+            if not native.poll() or 'FINISHED' not in native('EXEC_DEFAULT', False):
+                return {'CANCELLED'}
+        _before_selection[scene.session_uid] = previous
+        return {'FINISHED'}
+
+
 class TIME_MT_axismeld_range(Menu):
     bl_label = "Set Range To"
 
@@ -547,6 +602,21 @@ class TIME_MT_axismeld_range(Menu):
         layout.operator("action.axismeld_use_time_selection", text=label, translate=False)
         layout.operator("action.previewrange_set", translate=False,
                         text=_t(context, "Selected Keys", "选中的关键帧"))
+        scene = context.scene
+        row = layout.row()
+        row.enabled = 'axismeld_preview_visible' in dir(bpy.ops.action)
+        op = row.operator("action.axismeld_source_range", translate=False,
+                          text=_t(context, "All Visible Timeline Keys", "时间轴全部可见关键帧"))
+        op.source, op.owner = 'KEYS', str(scene.session_uid)
+        sound = _active_sound_range(scene)
+        label = _t(context, "Active Sound Strip", "活动声音条")
+        if sound:
+            label += f"  {sound[1]} – {sound[2]}  {sound[3]}"
+        row = layout.row()
+        row.enabled = bool(sound and (True, sound[1], sound[2]) != ACTION_OT_axismeld_preview_range._state(scene))
+        op = row.operator("action.axismeld_source_range", text=label, translate=False)
+        op.source, op.owner = 'SOUND', str(scene.session_uid)
+        op.sound_token = sound[0] if sound else ''
         layout.separator()
         for op, label in (
                 (ACTION_OT_axismeld_before_selection, _t(context, "Before Selection", "套用选段前")),
@@ -1114,6 +1184,7 @@ classes = (
     ACTION_OT_axismeld_select_time,
     ACTION_OT_axismeld_clear_time_selection,
     ACTION_OT_axismeld_use_time_selection,
+    ACTION_OT_axismeld_source_range,
     ACTION_OT_axismeld_before_selection,
     ACTION_OT_axismeld_loaded_preview,
     ACTION_OT_axismeld_reset_playback_range,

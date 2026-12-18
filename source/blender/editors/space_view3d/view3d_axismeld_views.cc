@@ -907,6 +907,35 @@ static ViewCache *live_cache(bContext *C)
   return cache->live_object ? cache : nullptr;
 }
 
+unsigned int ED_view3d_axismeld_pivot_target(bContext *C)
+{
+  if (!CTX_wm_window(C) || !axismeld_view_context_poll(C) ||
+      CTX_data_mode_enum(C) != CTX_MODE_OBJECT || !screen_maya_layout(CTX_wm_window(C)))
+  {
+    return 0;
+  }
+  Scene *scene = CTX_data_scene(C);
+  Object *ob = CTX_data_active_object(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  if (!scene || !ob || !layer || !ID_IS_EDITABLE(scene) || !scene->toolsettings ||
+      animrig::is_autokey_on(scene) || !U.undosteps || !(U.uiflag & USER_GLOBALUNDO) ||
+      (scene->toolsettings->transform_flag & SCE_XFORM_AXIS_ALIGN) ||
+      !together_static(C, ob))
+  {
+    return 0;
+  }
+  bool selected = false;
+  for (const Base &base : *BKE_view_layer_object_bases_get(layer)) {
+    if ((base.flag & BASE_SELECTED) && BASE_VISIBLE(CTX_wm_view3d(C), &base)) {
+      if (base.object != ob) {
+        return 0;
+      }
+      selected = true;
+    }
+  }
+  return selected ? ob->id.session_uid : 0;
+}
+
 unsigned int ED_view3d_axismeld_live_target(bContext *C)
 {
   View3D *view = CTX_wm_view3d(C);

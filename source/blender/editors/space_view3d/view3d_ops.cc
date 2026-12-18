@@ -196,6 +196,7 @@ void view3d_operatortypes()
   WM_operatortype_append(VIEW3D_OT_axismeld_view);
   WM_operatortype_append(VIEW3D_OT_axismeld_snap_together);
   WM_operatortype_append(VIEW3D_OT_axismeld_soft_selection);
+  WM_operatortype_append(VIEW3D_OT_axismeld_pivot);
   WM_operatortype_append(VIEW3D_OT_axismeld_live);
   WM_operatortype_append(VIEW3D_OT_axismeld_live_clear);
   WM_operatortype_append(VIEW3D_OT_axismeld_view_back);

@@ -6,16 +6,23 @@
  * \ingroup edtransform
  */
 
+#include <cmath>
+
 #include "MEM_guardedalloc.h"
 
 #include "DNA_curve_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
+#include "DNA_screen_types.h"
+#include "DNA_userdef_types.h"
 
+#include "BLI_listbase.hh"
+#include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_string.hh"
 #include "BLI_utildefines.hh"
 
+#include "BLT_lang.hh"
 #include "BLT_translation.hh"
 
 #include "BKE_context.hh"
@@ -23,6 +30,8 @@
 #include "BKE_report.hh"
 #include "BKE_scene.hh"
 #include "BKE_screen.hh"
+
+#include "DEG_depsgraph.hh"
 
 #include "RNA_access.hh"
 #include "RNA_define.hh"
@@ -292,6 +301,76 @@ static wmOperatorStatus create_orientation_exec(bContext *C, wmOperator *op)
   WM_event_add_notifier(C, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   return OPERATOR_FINISHED;
+}
+
+/* Keep the default and sibling slots intact, even during notification and undo. */
+static wmOperatorStatus axismeld_create_orientation_exec(bContext *C, wmOperator *op)
+{
+  Scene *scene = CTX_data_scene(C);
+  const int slot_index = RNA_int_get(op->ptr, "slot");
+  if (!scene || scene->id.lib || !ID_IS_EDITABLE(scene) || ID_IS_OVERRIDE_LIBRARY(scene) ||
+      !CTX_wm_view3d(C) || !CTX_wm_region_view3d(C) || !CTX_data_active_object(C) ||
+      !ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH) ||
+      !(U.uiflag & USER_GLOBALUNDO) || !U.undosteps || WM_operator_is_repeat(C, op) ||
+      !ELEM(slot_index, SCE_ORIENT_TRANSLATE, SCE_ORIENT_ROTATE, SCE_ORIENT_SCALE))
+  {
+    return OPERATOR_CANCELLED;
+  }
+
+  const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
+  const std::string name = RNA_string_get(op->ptr, "name");
+  int unused;
+  if (name.empty() || name.size() >= sizeof(TransformOrientation::name) || name == "DEFAULT" ||
+      RNA_enum_value_from_id(rna_enum_transform_orientation_items, name.c_str(), &unused))
+  {
+    BKE_report(op->reports, RPT_WARNING, zh ? "方向名称无效或已保留" : "Invalid or reserved orientation name");
+    return OPERATOR_CANCELLED;
+  }
+  int index = 0;
+  for (const TransformOrientation &item : scene->transform_spaces) {
+    if (name == item.name) {
+      BKE_report(op->reports, RPT_WARNING, zh ? "此方向名已存在" : "Orientation name already exists");
+      return OPERATOR_CANCELLED;
+    }
+    index++;
+  }
+
+  /* With overwrite and activate both off, the native builder only appends a new entry. */
+  if (!BIF_createTransformOrientation(C, op->reports, name.c_str(), false, false, false)) {
+    return OPERATOR_CANCELLED;
+  }
+  TransformOrientation *created = BKE_scene_transform_orientation_find(scene, index);
+  if (!created) {
+    return OPERATOR_CANCELLED;
+  }
+  const float determinant = determinant_m3_array(created->mat);
+  if (name != created->name || !std::isfinite(determinant) || std::abs(determinant - 1.0f) > 1e-5f) {
+    BLI_remlink(&scene->transform_spaces, created);
+    MEM_delete(created);
+    BKE_report(op->reports, RPT_WARNING, zh ? "无法创建有效方向" : "Cannot create a valid orientation");
+    return OPERATOR_CANCELLED;
+  }
+  TransformOrientationSlot &slot = scene->orientation_slots[slot_index];
+  BKE_scene_orientation_slot_set_index(&slot, V3D_ORIENT_CUSTOM + index);
+  slot.flag |= SELECT;
+  DEG_id_tag_update(&scene->id, ID_RECALC_SYNC_TO_EVAL);
+  wmMsgBus *mbus = CTX_wm_message_bus(C);
+  WM_msg_publish_rna_prop(mbus, &scene->id, scene, Scene, transform_orientation_slots);
+  WM_event_add_notifier(C, NC_SCENE | NA_EDITED, scene);
+  WM_event_add_notifier(C, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+  return OPERATOR_FINISHED;
+}
+
+static void TRANSFORM_OT_axismeld_create_orientation(wmOperatorType *ot)
+{
+  ot->name = "Create Tool Orientation";
+  ot->description = "Create a named orientation from selection for one transform tool";
+  ot->idname = "TRANSFORM_OT_axismeld_create_orientation";
+  ot->flag = OPTYPE_UNDO | OPTYPE_INTERNAL;
+  ot->exec = axismeld_create_orientation_exec;
+  ot->poll = ED_operator_areaactive;
+  RNA_def_string(ot->srna, "name", nullptr, 0, "Name", "New orientation name");
+  RNA_def_int(ot->srna, "slot", 1, 1, 3, "Tool Slot", "Transform orientation slot", 1, 3);
 }
 
 static void TRANSFORM_OT_create_orientation(wmOperatorType *ot)
@@ -898,6 +977,16 @@ static void TRANSFORM_OT_translate(wmOperatorType *ot)
                       P_ORIENT_MATRIX | P_CONSTRAINT | P_PROPORTIONAL | P_MIRROR | P_ALIGN_SNAP |
                           P_OPTIONS | P_GPENCIL_EDIT | P_CURSOR_EDIT | P_VIEW2D_EDGE_PAN |
                           P_POST_TRANSFORM | P_TRANSLATE_ORIGIN);
+  PropertyRNA *pivot_owner = RNA_def_int(ot->srna,
+                                         "axismeld_pivot_owner",
+                                         0,
+                                         0,
+                                         INT_MAX,
+                                         "Pivot Owner",
+                                         "Session identity of the mesh for this origin-only move",
+                                         0,
+                                         INT_MAX);
+  RNA_def_property_flag(pivot_owner, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 static void TRANSFORM_OT_resize(wmOperatorType *ot)
@@ -1572,6 +1661,7 @@ void transform_operatortypes()
 
   WM_operatortype_append(TRANSFORM_OT_select_orientation);
   WM_operatortype_append(TRANSFORM_OT_create_orientation);
+  WM_operatortype_append(TRANSFORM_OT_axismeld_create_orientation);
   WM_operatortype_append(TRANSFORM_OT_delete_orientation);
 
   WM_operatortype_append(TRANSFORM_OT_from_gizmo);

@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Fixed, synchronous tool settings shared by the Q, W, E and R marking menus."""
-from . import soft_selection, symmetry, tool_snap
+from . import preselection, selection_depth, soft_selection, symmetry, tool_snap
 
-_PROVIDERS = (soft_selection, symmetry, tool_snap)
+_PROVIDERS = (preselection, selection_depth, soft_selection, symmetry, tool_snap)
 COMMANDS = {key: module for module in _PROVIDERS for key in module.COMMANDS}
 
 

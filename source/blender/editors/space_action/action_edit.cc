@@ -17,6 +17,7 @@
 #include "BLI_string.hh"
 #include "BLI_utildefines.hh"
 
+#include "BLT_lang.hh"
 #include "BLT_translation.hh"
 
 #include "DEG_depsgraph.hh"
@@ -39,6 +40,7 @@
 #include "BKE_nla.hh"
 #include "BKE_report.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface_icons.hh"
 #include "UI_view2d.hh"
 
@@ -164,7 +166,11 @@ void ACTION_OT_markers_make_local(wmOperatorType *ot)
  * \{ */
 
 /* Get the min/max keyframes. */
-static bool get_keyframe_extents(bAnimContext *ac, float *min, float *max, const short onlySel)
+static bool get_keyframe_extents(bAnimContext *ac,
+                                 float *min,
+                                 float *max,
+                                 const short onlySel,
+                                 const bool pad_single = true)
 {
   ListBaseT<bAnimListElem> anim_data = {nullptr, nullptr};
   eAnimFilter_Flags filter;
@@ -238,7 +244,7 @@ static bool get_keyframe_extents(bAnimContext *ac, float *min, float *max, const
       }
     }
 
-    if (fabsf(*max - *min) < 0.001f) {
+    if (pad_single && fabsf(*max - *min) < 0.001f) {
       *min -= 0.0005f;
       *max += 0.0005f;
     }
@@ -266,6 +272,55 @@ static bool get_keyframe_extents(bAnimContext *ac, float *min, float *max, const
 /* -------------------------------------------------------------------- */
 /** \name View: Automatic Preview-Range Operator
  * \{ */
+
+static bool axismeld_preview_visible_poll(bContext *C)
+{
+  const wmWindow *win = CTX_wm_window(C);
+  const SpaceAction *space = CTX_wm_space_action(C);
+  const Scene *scene = CTX_data_scene(C);
+  return win && screen_maya_layout(win) && space && space->mode == SACTCONT_TIMELINE &&
+         scene && ID_IS_EDITABLE(scene) && !ED_screen_animation_playing(CTX_wm_manager(C));
+}
+
+static wmOperatorStatus axismeld_preview_visible_exec(bContext *C, wmOperator *op)
+{
+  bAnimContext ac;
+  if (!ANIM_animdata_get_context(C, &ac) || !ac.scene || ac.scene != CTX_data_scene(C)) {
+    return OPERATOR_CANCELLED;
+  }
+  float first, last;
+  if (!get_keyframe_extents(&ac, &first, &last, false, false) || !std::isfinite(first) ||
+      !std::isfinite(last) || first > last || first < MINAFRAMEF || last > MAXFRAMEF)
+  {
+    BKE_report(op->reports,
+               RPT_WARNING,
+               BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh") ?
+                   "可见通道中没有可用的关键帧范围" :
+                   "No usable keyframe range in the visible channels");
+    return OPERATOR_CANCELLED;
+  }
+  const int start = int(floorf(first));
+  const int end = int(ceilf(last));
+  RenderData &r = ac.scene->r;
+  if ((r.flag & SCER_PRV_RANGE) && r.psfra == start && r.pefra == end) {
+    return OPERATOR_CANCELLED;
+  }
+  r.flag |= SCER_PRV_RANGE;
+  r.psfra = start;
+  r.pefra = end;
+  WM_event_add_notifier(C, NC_SCENE | ND_FRAME, ac.scene);
+  return OPERATOR_FINISHED;
+}
+
+void ACTION_OT_axismeld_preview_visible(wmOperatorType *ot)
+{
+  ot->name = "Set Preview Range to All Visible Keys";
+  ot->idname = "ACTION_OT_axismeld_preview_visible";
+  ot->description = "Include unselected keys in all channels passing the timeline filters";
+  ot->exec = axismeld_preview_visible_exec;
+  ot->poll = axismeld_preview_visible_poll;
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
+}
 
 static wmOperatorStatus actkeys_previewrange_exec(bContext *C, wmOperator * /*op*/)
 {
