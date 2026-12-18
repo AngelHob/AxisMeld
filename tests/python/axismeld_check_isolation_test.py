@@ -64,7 +64,12 @@ class Isolation(unittest.TestCase):
         self.assertFalse(self.output.exists())
         self.assertEqual(checks.parse(self.args).plan, list(checks.QUICK))
         self.assertEqual(checks.parse(self.args + ['--all']).plan, list(checks.CHECKS))
-        for bad in (['--only', 'bogus'], ['--only', 'menu', '--all']):
+        self.assertEqual(checks.parse(['--list', '--group', 'isolation']).plan, list(checks.ISOLATION))
+        self.assertEqual(checks.parse(['--list', '--group', 'join']).plan, list(checks.JOIN))
+        self.assertEqual(checks.parse(['--list', '--only', 'join-scale', 'menu', 'join-scale']).plan,
+                         ['join-scale', 'menu'])
+        for bad in (['--only', 'bogus'], ['--only', 'menu', '--all'], ['--group', 'join', '--all'],
+                    ['--group', 'join', '--only', 'join-members']):
             with self.assertRaises(SystemExit):
                 checks.parse(self.args + bad)
         self.child.assert_not_called()
@@ -128,10 +133,166 @@ class Isolation(unittest.TestCase):
         with self.assertRaises(ValueError):
             json.loads('{"passed":false,"passed":true}', object_pairs_hook=checks.unique)
 
+    def test_join_receipts(self):
+        def check(name, **fields):
+            checks.verify('join-' + name, dict(OK, binary='exe', script='script', **fields), 'exe', 'script')
+
+        members = dict(mode='candidate', candidate_passed=True, failures={},
+                       steps=['initial', 'split', 'joined', 'reopen'])
+        history = dict(stages=['initial', 'join', 'undo', 'redo', 'undo-again', 'branch',
+                               'branch-undo', 'branch-redo'], errors={})
+        external = dict(OK, steps=['before', 'join', 'joined', 'reopen', 'done'], errors={}, blend='1'*64)
+        runs = {k: dict(OK, status=['ERROR'], trace=[v], errors=[]) for k, v in
+                [('label', 'LABEL'), ('bookmark', 'LABEL'), ('shared', 'SHARED'),
+                 ('damaged', 'DATA'), ('damaged-prefix', 'DATA')]}
+        for case in ('unrelated', 'tagged', 'artist'):
+            runs[case] = dict(OK, status=['FINISHED'], errors=[],
+                              trace=['READY', 'COMMITTED'] if case == 'tagged' else [])
+        after = dict(sha256='c'*64, layers=6)
+        measurement = dict(pieces=64, columns=1, joined=after, reopened=after,
+                           handoff=dict(old=0, layers=0, unexpected=0, payload_bytes=0), file_sha256='0'*64)
+        scale = dict(pieces=64, columns=1, measurement=measurement)
+        check('members', **members)
+        check('history', **history)
+        check('external', cases=dict(external=external, collision=external))
+        check('limits', runs=runs)
+        check('scale', **scale)
+        for key in measurement['handoff']:
+            for value in (False, 1):
+                bad = dict(measurement['handoff'], **{key: value})
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    check('scale', **dict(scale, measurement=dict(measurement, handoff=bad)))
+        for left, right in [(6.0, 6), (6, 6.0), (5, 5)]:
+            bad = dict(measurement, joined=dict(after, layers=left), reopened=dict(after, layers=right))
+            with self.assertRaises(ValueError):
+                check('scale', **dict(scale, measurement=bad))
+        for name, fields in [
+                ('members', dict(members, mode='baseline')),
+                ('members', dict(members, candidate_passed=False)),
+                ('members', dict(members, failures={'split': ['bad']})),
+                ('history', dict(history, stages=history['stages'][:-1])),
+                ('external', dict(cases={'external': external})),
+                ('external', dict(cases=dict(external=external, collision=dict(external, samples=False)))),
+                ('limits', dict(runs={k: v for k, v in runs.items() if k != 'damaged-prefix'})),
+                ('limits', dict(runs=dict(runs, shared=runs['artist']))),
+                ('limits', dict(runs=dict(runs, tagged=dict(runs['tagged'], foreground=1)))),
+                ('scale', dict(scale, columns=True)),
+                ('scale', dict(scale, measurement=dict(measurement, pieces=256))),
+                ('scale', dict(scale, measurement=dict(measurement, reopened={'sha256': 'd'*64})))]:
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                check(name, **fields)
+
+    def test_join_host_files(self):
+        def supply(row):
+            work = self.output / 'join-history'
+            row.update(stages=['initial', 'join', 'undo', 'redo', 'undo-again', 'branch',
+                               'branch-undo', 'branch-redo'], errors={})
+            (work / 'events.log').write_bytes(b'JOIN_HISTORY_DONE\nBlender quit\n')
+            rows = [dict(stage=step, errors=[]) for step in row['stages']]
+            if self.output.name == 'partial':
+                rows.pop()
+            (work / 'states.jsonl').write_text('\n'.join(map(json.dumps, rows)), encoding='utf8')
+
+        self.transform = supply
+        args = checks.parse([*self.args, '--only', 'join-history'])
+        self.assertTrue(checks.run(args))
+        args.output = self.output = self.output.parent / 'partial'
+        self.calls.clear()
+        self.assertFalse(checks.run(args))
+        self.assertIn('invalid host stages', self.report()['runs'][0]['error'])
+
+    def test_chain_evidence(self):
+        root = self.output
+        root.mkdir()
+        origin = 'a' * 32
+        ids = {'A': [1, 2], 'B': [3, 4], 'D': [5, 6]}
+        hashes = {}
+        for name, file in [('source', 'synthetic.ma'), ('blend', 'restored.blend')]:
+            (root / file).write_bytes(file.encode())
+            hashes[name] = checks.digest(root / file)
+        runs = {}
+        for phase in ('window', 'reopen'):
+            (root / phase).mkdir()
+            (root / phase / 'events.log').write_bytes(f'JOIN_CHAIN_DONE {phase}\nBlender quit\n'.encode())
+            runs[phase] = dict(OK, **hashes)
+        data = dict(passed=True, binary='b', script='s', stages=checks.CHAIN, runs=runs, errors={})
+        rows = []
+        for step, index in zip(checks.CHAIN, [0, 1, 2, 3, 2, 1, 0, 1, 2, 3, 2, 1, 0, 0, 0], strict=True):
+            labels = ('AB', 'A', 'AD', 'A')[index]
+            token = 'abbc'[index] * 32
+            actual = {k: ids[k] for k in labels} if step != 'reopen' else {'A': [7, 8], 'B': [9, 10]}
+            state = dict(objects={k: {} for k in labels}, links={token: origin},
+                         rows=[[token, 'Pair', ['Panel', 'Panel.001'][:len(labels)]]])
+            rows.append(dict(stage=step, state=state, ids=actual, members=[v[0] for v in actual.values()], errors=[]))
+        ref = [dict(origin=origin, checksum=hashes['source'], ids=ids), rows[0]['state']]
+        (root / 'reference.json').write_text(json.dumps(ref), encoding='utf8')
+
+        def check():
+            (root / 'states.jsonl').write_text('\n'.join(map(json.dumps, rows)), encoding='utf8')
+            checks.verify('join-chain', data, 'b', 's')
+            checks.verify_join_files('join-chain', data, root, fixtures)
+
+        check()
+        for obj, change in [(runs['reopen'], dict(foreground=1)), (runs['window'], dict(source='c'*64)),
+                            (rows[6], dict(members=[1, 5])), (rows[-1], dict(state=rows[2]['state'])),
+                            (rows[10], dict(errors=['bad']))]:
+            with patch.dict(obj, change), self.assertRaises(ValueError):
+                check()
+        (root / 'restored.blend').write_bytes(b'changed')
+        with self.assertRaises(ValueError):
+            check()
+
+    def test_active_cases(self):
+        self.assertEqual(checks.parse(['--list', '--group', 'active']).plan,
+                         ['copy-active', 'separate-active-plain', 'separate-active-tagged', 'separate-active-selected'])
+        self.assertEqual(checks.parse(['--list', '--only', 'copy-active', 'join-chain', 'copy-active']).plan,
+                         ['copy-active', 'join-chain'])
+        self.output.mkdir()
+        artist = dict(edit=True, active='ArtistFace', index=1, names=['ArtistPoint', 'ArtistFace'])
+        copy = dict(OK, mode='candidate', case='all', candidate_passed=True, differences=[], binary='b', script='s')
+        checks.verify('copy-active', copy, 'b', 's')
+        with self.assertRaises(ValueError):
+            checks.verify('copy-active', dict(copy, mode='baseline'), 'b', 's')
+        record = dict(case='existing', path='copy', source=artist, target=dict(artist, edit=False),
+                      expected='ArtistFace', expected_index=1, values=dict(ArtistPoint=list(range(6)), ArtistFace=[101, 202]))
+        checks.verify_copy(record, 'existing')
+        with self.assertRaises(ValueError):
+            checks.verify_copy(dict(record, target=dict(artist, edit=False, index=0)), 'existing')
+        for name in list(checks.ACTIVE)[1:]:
+            _, _, case, _, mode = checks.ACTIVE[name]
+            steps = [s for s in checks.SEPARATE if case == 'tagged' or not s.startswith('create-')]
+            data = dict(OK, binary='b', script='s', case=case, stages=steps, errors=[], separate=mode,
+                        active='ArtistFace', inspect_only=False, separation_verified=True)
+            checks.verify(name, data, 'b', 's')
+            for bad in [dict(inspect_only=True), dict(separate='MATERIAL'), dict(stages=steps[:-1])]:
+                with self.assertRaises(ValueError):
+                    checks.verify(name, dict(data, **bad), 'b', 's')
+            log = self.output / 'events.log'
+            log.write_bytes(f'SEPARATE_ACTIVE_OK {case} run\nBlender quit\n'.encode())
+            states = []
+            for step in steps:
+                edit = step not in ('object-before', 'object-after')
+                panel = dict(active='ArtistFace', indexed='ArtistFace', index=1, order=artist['names'], edit=edit)
+                objects = {'Panels': panel}
+                if step in steps[-2:]:
+                    objects['Panels.001'] = dict(panel, edit=False)
+                states.append(dict(step=step, mode='EDIT_MESH' if edit else 'OBJECT', objects=objects, errors=[]))
+            path = self.output / 'states.jsonl'
+            path.write_text('\n'.join(map(json.dumps, states)), encoding='utf8')
+            checks.verify_join_files(name, data, self.output, fixtures)
+            states[-1]['objects']['Panels.001']['indexed'] = 'ArtistPoint'
+            path.write_text('\n'.join(map(json.dumps, states)), encoding='utf8')
+            with self.assertRaises(ValueError):
+                checks.verify_join_files(name, data, self.output, fixtures)
+
     def test_checkout_contract(self):
         # Parse the static CLI without importing modules that auto-launch outside bpy.
-        self.assertEqual(len(checks.CHECKS), 41)
-        self.assertEqual(len({spec[0] for spec in checks.CHECKS.values()}), 25)
+        self.assertEqual(len(checks.ISOLATION), 41)
+        self.assertEqual(len({spec[0] for spec in checks.ISOLATION.values()}), 25)
+        self.assertEqual(list(checks.JOIN), ['join-members', 'join-external', 'join-history',
+                                             'join-limits', 'join-scale', 'join-chain'])
+        self.assertEqual(list(checks.CHECKS), [*checks.ISOLATION, *checks.JOIN, *checks.ACTIVE])
+        self.assertEqual(len({spec[0] for spec in checks.CHECKS.values()}), 33)
         for name, (module, *flags) in checks.CHECKS.items():
             with self.subTest(name=name):
                 source = (fixtures / ('axismeld_' + module + '.py')).read_text('utf-8-sig')
@@ -174,7 +335,11 @@ class Isolation(unittest.TestCase):
                         if kw.arg == 'required' and ast.literal_eval(kw.value):
                             self.assertIn(option, opts)
                         if kw.arg == 'choices' and option in opts:
-                            self.assertIn(flags[flags.index(option)+1], choices(kw.value))
+                            arg = flags[flags.index(option)+1]
+                            if any(k.arg == 'type' and isinstance(k.value, ast.Name) and k.value.id == 'int'
+                                   for k in call.keywords):
+                                arg = int(arg)
+                            self.assertIn(arg, choices(kw.value))
                 self.assertLessEqual(opts, known)
 
 

@@ -17,7 +17,10 @@
 #  include "BKE_report.hh"
 #  include "BLI_listbase.hh"
 #  include "BLI_map.hh"
+#  include "BLI_string.hh"
 #  include "BLI_vector.hh"
+#  include "BLT_lang.hh"
+#  include "BLT_translation.hh"
 #  include "BPY_extern_run.hh"
 #  include "DNA_object_types.h"
 #  include "ED_axismeld_sets.hh"
@@ -107,20 +110,15 @@ struct Partition::Data {
   }
 };
 
-static bool has_directory(ID &id)
-{
-  return directory.matches(directory.get(id)) || face_bookmarks.matches(face_bookmarks.get(id));
-}
-
 static bool has_participants(bContext *C, Object &source)
 {
-  if (has_directory(source.id)) {
+  if (has_component_data(source.id)) {
     return true;
   }
   if (source.data && source.data->us > 1) {
     /* The active object can be an untagged user of an edited mesh. */
     for (Object &other : CTX_data_main(C)->objects) {
-      if (other.data == source.data && has_directory(other.id)) {
+      if (other.data == source.data && has_component_data(other.id)) {
         return true;
       }
     }
@@ -219,7 +217,9 @@ void Partition::finish(bContext *C, BMesh *remaining, ReportList *reports)
     BKE_report(
         reports,
         RPT_WARNING,
-        "Separated geometry. Could not verify all set members. Undo to restore the original");
+        BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh") ?
+            "已分离几何体，部分集合未能核对。请撤销以恢复原件" :
+            "Separated geometry. Could not verify all set members. Undo to restore the original");
   }
 }
 #else

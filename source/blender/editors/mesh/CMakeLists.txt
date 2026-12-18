@@ -53,12 +53,14 @@ set(SRC
   editmesh_undo.cc
   editmesh_utils.cc
   mesh_data.cc
+  mesh_axismeld_join.cc
   mesh_join.cc
   mesh_mirror.cc
   mesh_ops.cc
   meshtools.cc
 
   editmesh_axismeld_partition.hh
+  mesh_axismeld_join.hh
   mesh_intern.hh
 )
 

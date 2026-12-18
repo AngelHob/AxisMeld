@@ -25,6 +25,7 @@
 
 #include "BLT_translation.hh"
 
+#include "BKE_attribute.h"
 #include "BKE_curves.hh"
 #include "BKE_deform.hh"
 #include "BKE_displist.h"
@@ -896,9 +897,9 @@ static Mesh *mesh_new_from_mesh_object(Depsgraph *depsgraph,
         depsgraph, object, preserve_origindex, use_subdivision);
   }
   const Mesh *mesh_input = id_cast<const Mesh *>(object->data);
-  /* If we are in edit mode, use evaluated mesh from edit structure, matching to what
-   * viewport is using for visualization. */
-  if (mesh_input->runtime->edit_mesh != nullptr) {
+  /* Only evaluated objects can provide the final edit mesh. Requests on the
+   * original object must continue to use its own data, as in the all-layers path. */
+  if (mesh_input->runtime->edit_mesh != nullptr && !DEG_is_original(object)) {
     if (const Mesh *editmesh_eval_final = BKE_object_get_editmesh_eval_final(object)) {
       mesh_input = editmesh_eval_final;
     }
@@ -947,7 +948,10 @@ Mesh *BKE_mesh_new_from_object(Depsgraph *depsgraph,
    * Here we are constructing a mesh which is supposed to be independent, which means no shared
    * ownership is allowed, so we make sure edit mesh is reset to nullptr (which is similar to as if
    * one duplicates the objects and applies all the modifiers). */
-  new_mesh->runtime->edit_mesh = nullptr;
+  if (new_mesh->runtime->edit_mesh) {
+    new_mesh->attributes_active_index = BKE_mesh_active_attribute_storage_index(*new_mesh);
+    new_mesh->runtime->edit_mesh = nullptr;
+  }
 
   return new_mesh;
 }

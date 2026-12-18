@@ -55,6 +55,18 @@ inline constexpr Field directory = {"axismeld_component_sets", "AMCS1:"};
 inline constexpr Field face_bookmarks = {"axismeld_face_bookmarks", "AMFB1:"};
 inline constexpr Field order = {"axismeld_merge_proof", "AMMP1:"};
 
+/* A broken prefix still needs preflight. Never inspect user-defined ID properties here. */
+inline bool has_component_data(ID &id)
+{
+  for (const Field &field : {directory, face_bookmarks}) {
+    const IDProperty *prop = field.get(id);
+    if (prop && (prop->type != IDP_STRING || prop->len > 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /* Validate ownership before saving or replacing a face bookmark undo snapshot. */
 bool face_bookmarks_valid(const IDProperty *prop);
 

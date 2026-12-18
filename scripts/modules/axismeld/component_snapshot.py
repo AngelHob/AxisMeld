@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Operation-local point membership by BMesh iteration index, never by persistent ID."""
 
+from array import array
 import base64
 from itertools import chain, compress
 
@@ -23,15 +24,23 @@ def eligible(total, count):
 
 
 def _bits(indices, total):
-    mask = evidence._mask(range(total), indices)
     try:
         import numpy as np
     except ImportError:
+        mask = evidence._mask(range(total), indices)
         data = bytearray((total + 7) // 8)
         for i, flag in enumerate(mask):
             if flag:
                 data[i >> 3] |= 1 << (i & 7)
         return bytes(data)
+    if type(indices) is array and indices.typecode == 'I' and indices.itemsize == 4:
+        items = np.frombuffer(indices, dtype=np.uint32)
+        _require(len(items) and items.max() < total)
+        mask = np.zeros(total, dtype=np.uint8)
+        mask[items] = 1
+        _require(np.count_nonzero(mask) == len(items))
+    else:
+        mask = evidence._mask(range(total), indices)
     return np.packbits(np.frombuffer(mask, dtype=np.uint8), bitorder='little').tobytes()
 
 

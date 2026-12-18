@@ -171,11 +171,16 @@ def _encode(ids, selected):
             if flag:
                 identity = ids[i]
                 data[identity >> 3] |= 1 << (identity & 7)
-        compressed = zlib.compress(data, level=1)
-        if len(compressed) < size:
-            codec, data = 'zip', compressed
-        else:
-            codec = 'bits'
+        return _encode_bits(data, count)
+    return dict(count=count, codec=codec, data=base64.b64encode(data).decode('ascii'))
+
+
+def _encode_bits(data, count):
+    compressed = zlib.compress(data, level=1)
+    if len(compressed) < len(data):
+        codec, data = 'zip', compressed
+    else:
+        codec = 'bits'
     return dict(count=count, codec=codec, data=base64.b64encode(data).decode('ascii'))
 
 

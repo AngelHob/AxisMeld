@@ -51,6 +51,7 @@
 #include "WM_api.hh"
 #include "WM_types.hh"
 
+#include "mesh_axismeld_join.hh"
 #include "mesh_intern.hh"
 
 namespace blender::ed::mesh {
@@ -320,6 +321,7 @@ static bool try_join_single_value_attribute(const Span<const Object *> objects_t
 }
 
 static void join_generic_attributes(const Span<const Object *> objects_to_join,
+                                    const set_data::Join &sets,
                                     const VectorSet<std::string> &all_vertex_group_names,
                                     const OffsetIndices<int> vert_ranges,
                                     const OffsetIndices<int> edge_ranges,
@@ -342,7 +344,10 @@ static void join_generic_attributes(const Span<const Object *> objects_to_join,
     for (const int i : objects_to_join.index_range()) {
       const Mesh &mesh = *id_cast<const Mesh *>(objects_to_join[i]->data);
       mesh.attributes().foreach_attribute([&](const bke::AttributeIter &attr) {
-        if (skip_names.contains(attr.name) || all_vertex_group_names.contains(attr.name)) {
+        const Set<int> *replaced = sets.replaced_sources(attr.name);
+        if (skip_names.contains(attr.name) || all_vertex_group_names.contains(attr.name) ||
+            (replaced && replaced->contains(i)))
+        {
           return;
         }
         attr_info.add(attr.name, {attr.domain, attr.data_type});
@@ -363,7 +368,9 @@ static void join_generic_attributes(const Span<const Object *> objects_to_join,
     const bke::AttrDomain domain = kinds[attr_i].domain;
     const bke::AttrType data_type = kinds[attr_i].data_type;
 
-    if (try_join_single_value_attribute(objects_to_join, name, domain, data_type, dst_attributes))
+    const Set<int> *replaced = sets.replaced_sources(name);
+    if (!replaced &&
+        try_join_single_value_attribute(objects_to_join, name, domain, data_type, dst_attributes))
     {
       continue;
     }
@@ -373,8 +380,6 @@ static void join_generic_attributes(const Span<const Object *> objects_to_join,
     for (const int i : objects_to_join.index_range()) {
       const Mesh &src_mesh = *id_cast<const Mesh *>(objects_to_join[i]->data);
       const bke::AttributeAccessor src_attributes = src_mesh.attributes();
-      const GVArray src = *src_attributes.lookup_or_default(name, domain, data_type);
-
       const IndexRange dst_range = [&]() {
         switch (domain) {
           case bke::AttrDomain::Point:
@@ -391,6 +396,10 @@ static void join_generic_attributes(const Span<const Object *> objects_to_join,
         }
       }();
 
+      /* An identically named tracking layer isn't a value for an artist's attribute. */
+      const GVArray src = replaced && replaced->contains(i) ?
+                              GVArray::from_single_default(dst.span.type(), dst_range.size()) :
+                              *src_attributes.lookup_or_default(name, domain, data_type);
       src.materialize(dst.span.slice(dst_range).data());
     }
     dst.finish();
@@ -579,6 +588,13 @@ wmOperatorStatus join_objects_exec(bContext *C, wmOperator *op)
   const OffsetIndices<int> corner_ranges = offset_indices::accumulate_counts_to_offsets(
       corner_offset_data);
 
+  set_data::Join sets;
+  if (!sets.prepare(
+          C, objects_to_join, vert_offset_data, edge_offset_data, face_offset_data, op->reports))
+  {
+    return OPERATOR_CANCELLED;
+  }
+
   /* Apply parent transform if the active object's parent was joined to it.
    * NOTE: This doesn't apply recursive parenting. */
   if (objects_to_join.contains(active_object->parent)) {
@@ -682,6 +698,7 @@ wmOperatorStatus join_objects_exec(bContext *C, wmOperator *op)
       objects_to_join, vert_ranges, *dst_mesh);
 
   join_generic_attributes(objects_to_join,
+                          sets,
                           vertex_group_names,
                           vert_ranges,
                           edge_ranges,
@@ -788,6 +805,7 @@ wmOperatorStatus join_objects_exec(bContext *C, wmOperator *op)
 
   /* Due to dependency cycle some other object might access old derived data. */
   BKE_object_free_derived_caches(active_object);
+  sets.finish(C, active_object, op->reports);
 
   DEG_relations_tag_update(bmain); /* removed objects, need to rebuild dag */
 

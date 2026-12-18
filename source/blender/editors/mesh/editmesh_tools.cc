@@ -34,6 +34,7 @@
 #include "BLI_sort_utils.hh"
 
 #include "BKE_attribute.h"
+#include "BKE_attribute.hh"
 #include "BKE_context.hh"
 #include "BKE_customdata.hh"
 #include "BKE_deform.hh"
@@ -4650,6 +4651,21 @@ enum {
   MESH_SEPARATE_LOOSE = 2,
 };
 
+/* The duplicate has object-mode storage but may still have a BMesh attribute index.
+ * Resolve by name after conversion, including attributes created since entering edit mode. */
+static void mesh_separate_convert(Main *bmain, Mesh &source, BMesh *bm, Mesh &piece)
+{
+  AttributeOwner owner = AttributeOwner::from_id(&source.id);
+  const std::string name = BKE_attributes_active_name_get(owner).value_or("");
+  AttributeOwner result = AttributeOwner::from_id(&piece.id);
+  BKE_attributes_active_clear(result);
+  BMeshToMeshParams params{};
+  BM_mesh_bm_to_me(bmain, bm, &piece, &params);
+  if (!name.empty() && bke::allow_procedural_attribute_access(name)) {
+    BKE_attributes_active_set(result, name);
+  }
+}
+
 /** TODO: Use #mesh_separate_arrays since it's more efficient. */
 static Base *mesh_separate_tagged(Main *bmain,
                                   Scene *scene,
@@ -4708,8 +4724,8 @@ static Base *mesh_separate_tagged(Main *bmain,
     BM_mesh_normals_update(bm_new);
   }
 
-  BMeshToMeshParams to_mesh_params{};
-  BM_mesh_bm_to_me(bmain, bm_new, id_cast<Mesh *>(base_new->object->data), &to_mesh_params);
+  mesh_separate_convert(
+      bmain, *id_cast<Mesh *>(obedit->data), bm_new, *id_cast<Mesh *>(base_new->object->data));
 
   BM_mesh_free(bm_new);
   (id_cast<Mesh *>(base_new->object->data))->runtime->edit_mesh = nullptr;
@@ -4778,8 +4794,8 @@ static Base *mesh_separate_arrays(Main *bmain,
   for (uint i = 0; i < verts_len; i++) {
     BM_vert_kill(bm_old, verts[i]);
   }
-  BMeshToMeshParams to_mesh_params{};
-  BM_mesh_bm_to_me(bmain, bm_new, id_cast<Mesh *>(base_new->object->data), &to_mesh_params);
+  mesh_separate_convert(
+      bmain, *id_cast<Mesh *>(obedit->data), bm_new, *id_cast<Mesh *>(base_new->object->data));
 
   BM_mesh_free(bm_new);
   (id_cast<Mesh *>(base_new->object->data))->runtime->edit_mesh = nullptr;
