@@ -1,0 +1,233 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Face projections and quad grids without modifying mesh topology."""
+from collections import defaultdict
+from math import cos, sin, tau
+
+from mathutils import Vector
+
+from . import translate as t
+from .geometry import apply, bounds, maps
+
+
+def _plane(context, points, faces, best):
+    if best:
+        import numpy as np
+
+        xyz = np.asarray([tuple(p) for p in points], dtype=np.float64)
+        xyz -= xyz.mean(axis=0)
+        values, axes = np.linalg.eigh(xyz.T @ xyz)
+        if values[1] <= 1e-14 * values[2]:
+            raise ValueError(t(context, 'Choose a surface, not a line', '请选择有面积的曲面'))
+        normal = Vector(axes[:, 0])
+    else:
+        normal = sum((f.normal * f.calc_area() for f in faces), Vector())
+        if not normal.length_squared:
+            normal = faces[0].normal.copy()
+    if normal.dot(faces[0].normal) < 0:
+        normal.negate()
+    normal.normalize()
+    up = Vector((0, 1, 0)) if abs(normal.z) > .95 else Vector((0, 0, 1))
+    u = up.cross(normal).normalized()
+    v = normal.cross(u)
+    result = [Vector((p.dot(u), p.dot(v))) for p in points]
+    lo, hi = bounds(result)
+    size = hi - lo
+    if min(size) < 1e-10:
+        raise ValueError(t(context, 'Projection has no area', '投影面积为零'))
+    factor = Vector((1 / size.x, 1 / size.y))
+    return [(co - lo) * factor for co in result]
+
+
+def _camera(context, obj, loops):
+    from bpy_extras.object_utils import world_to_camera_view
+
+    camera = context.scene.camera
+    if camera is None or camera.type != 'CAMERA':
+        raise ValueError(t(context, 'Set the scene camera first', '请先设置场景摄影机'))
+    coords = [world_to_camera_view(context.scene, camera, obj.matrix_world @ l.vert.co) for l in loops]
+    if any(p.z <= 0 for p in coords):
+        raise ValueError(t(context, 'Some UVs are behind the camera', '部分 UV 位于摄影机后方'))
+    return [p.to_2d() for p in coords]
+
+
+def _unit_face(n):
+    if n == 4:
+        return [(0., 0.), (1., 0.), (1., 1.), (0., 1.)]
+    if n == 3:
+        return [(0., 0.), (1., 0.), (.5, 1.)]
+    return [(.5 + .5 * cos(i * tau / n), .5 + .5 * sin(i * tau / n)) for i in range(n)]
+
+
+def _square(t):
+    if t < 1:
+        return Vector((t, 0))
+    if t < 2:
+        return Vector((1, t - 1))
+    if t < 3:
+        return Vector((3 - t, 1))
+    return Vector((0, 4 - t))
+
+
+def _contour(context, m, loops):
+    """Map a single open patch by arc length, then relax its interior."""
+    boundary = {}
+    graph = defaultdict(set)
+    patch = {l.face for l in loops}
+    error = t(context, 'Choose one open patch without holes', '请选择一块无孔的开放曲面')
+    world = m.obj.matrix_world.to_3x3()
+    for l in loops:
+        a, b = l.vert, l.link_loop_next.vert
+        graph[a].add(b)
+        graph[b].add(a)
+        if sum(f in patch for f in l.edge.link_faces) == 1:
+            if a in boundary:
+                raise ValueError(error)
+            boundary[a] = b
+    if not boundary:
+        raise ValueError(error)
+    lengths = {}
+    total = 0
+    start = point = next(iter(boundary))
+    while point in boundary and point not in lengths:
+        lengths[point] = total
+        other = boundary[point]
+        total += (world @ (other.co - point.co)).length
+        point = other
+    if point != start or len(lengths) != len(boundary) or total <= 1e-12:
+        raise ValueError(error)
+    coords = {}
+    if len(lengths) >= 4:
+        points = list(lengths)
+
+        def corner(i):
+            co = points[i].co
+            incoming = world @ (co - points[i - 1].co)
+            outgoing = world @ (boundary[points[i]].co - co)
+            return incoming.normalized().dot(outgoing.normalized())
+
+        corners = sorted(sorted(range(len(points)), key=corner)[:4])
+        for side, a in enumerate(corners):
+            b = corners[side + 1] if side < 3 else corners[0] + len(points)
+            arc = [points[i % len(points)] for i in range(a, b + 1)]
+            distances = [lengths[p] + (total if lengths[p] < lengths[arc[0]] else 0) for p in arc]
+            span = distances[-1] - distances[0]
+            if span <= 1e-12:
+                raise ValueError(error)
+            for p, d in zip(arc, distances):
+                coords[p] = _square(side + (d - distances[0]) / span)
+    else:
+        coords = {p: _square(4 * d / total) for p, d in lengths.items()}
+    interior = [p for p in graph if p not in boundary]
+    reachable = set(boundary)
+    visit = list(reachable)
+    for p in visit:
+        for q in graph[p]:
+            if q not in reachable:
+                reachable.add(q)
+                visit.append(q)
+    if len(reachable) != len(graph):
+        raise ValueError(error)
+    for p in interior:
+        coords[p] = Vector((.5, .5))
+    for _ in range(100):
+        change = 0.
+        for p in interior:
+            co = sum((coords[q] for q in graph[p]), Vector((0, 0))) / len(graph[p])
+            change = max(change, (coords[p] - co).length_squared)
+            coords[p] = co
+        if change < 1e-12:
+            break
+    return [coords[l.vert] for l in loops]
+
+
+def project(context, key, value):
+    changes = []
+    for m in maps(context):
+        faces = [f for f in m.faces if m.face(f)]
+        if not faces:
+            continue
+        loops = [l for f in faces for l in f.loops]
+        if key == 'camera':
+            coords = _camera(context, m.obj, loops)
+        elif key == 'unitize':
+            coords = [co for f in faces for co in _unit_face(len(f.loops))]
+        elif key == 'contour':
+            coords = _contour(context, m, loops)
+        else:
+            coords = _plane(context, [l.vert.co for l in loops], faces, key == 'best_plane')
+        changes.extend((m, l, p) for l, p in zip(loops, coords))
+    if not changes:
+        raise ValueError(t(context, 'Select complete UV faces', '请选择完整的 UV 面'))
+    return apply(context, changes)
+
+
+def grid_coords(context, m, loops, *, straighten):
+    """Propagate the two shared corners across a strip or sheet of quads."""
+    faces = {l.face for l in loops}
+    if any(len(f.loops) != 4 for f in faces):
+        raise ValueError(t(context, 'Choose quad faces for a grid', '栅格需要四边面'))
+    error = t(context, 'Use a connected quad grid with no folds or poles', '需要相连且无折叠或极点的四边面网格')
+    first = loops[0].face
+    todo = [first]
+    seen = {first}
+    coords = {l: Vector(p) for l, p in zip(first.loops, _unit_face(4))}
+    for f in todo:
+        for l in f.loops:
+            others = m.edges[m.segment(l)] if straighten else l.edge.link_loops
+            for opposite in others:
+                if opposite.face == f or opposite.face not in faces:
+                    continue
+                if l.vert != opposite.link_loop_next.vert:
+                    raise ValueError(error)
+                a, b = coords[l.link_loop_next], coords[l]
+                x, y = b - a
+                step = Vector((-y, x))
+                side = opposite
+                for p in (a, b, b + step, a + step):
+                    if side in coords and coords[side] != p:
+                        raise ValueError(error)
+                    coords[side] = p
+                    side = side.link_loop_next
+                if opposite.face not in seen:
+                    todo.append(opposite.face)
+                    seen.add(opposite.face)
+    if len(seen) != len(faces):
+        raise ValueError(error)
+    low, high = bounds(coords.values())
+    if straighten:
+        start, end = bounds(m.co(l) for l in loops)
+    else:
+        start, end = Vector((0, 0)), Vector((1, 1))
+    size = high - low
+    factor = (end - start) * Vector((1 / size.x, 1 / size.y))
+    return [(m, l, start + (coords[l] - low) * factor) for l in loops]
+
+
+def grid(context, key, value):
+    changes, seams = [], set()
+    meshes = maps(context)
+    for m in meshes:
+        if key == 'straight_shell':
+            for loops in m.selected_shells():
+                changes.extend(grid_coords(context, m, loops, straighten=True))
+        else:
+            faces = {f for f in m.faces if m.face(f)}
+            loops = [l for l in m.loops if l.face in faces]
+            if not loops:
+                continue
+            changes.extend(grid_coords(context, m, loops, straighten=False))
+            seams.update(l.edge for l in loops if any(f not in faces for f in l.edge.link_faces))
+    result = apply(context, changes)
+    for edge in seams:
+        edge.seam = True
+    if seams:
+        for m in meshes:
+            m.update()
+    return result
+
+
+COMMANDS = {
+    **dict.fromkeys(('planar', 'camera', 'best_plane', 'contour', 'unitize'), project),
+    'grid_shell': grid, 'straight_shell': grid,
+}
