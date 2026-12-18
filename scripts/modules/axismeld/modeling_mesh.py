@@ -35,6 +35,22 @@ def _edit(identifier, label, operator, *, category='Edit Mesh', requires='vertic
     _add(identifier, label, category, operator, modes=_M, requires=requires, **kw)
 
 
+FACE_MATERIAL_COMMANDS = {
+    'mesh.copy_face_material': ('PolygonCopy', 'Copy Face Material',
+                                'Copy the material of one visible selected face outside Local View.'),
+    'mesh.paste_face_material': ('PolygonPaste', 'Paste Face Material',
+                                 'Assign the copied face material to selected faces. Requires one matching slot outside Local View.'),
+    'mesh.clear_face_material': ('PolygonClearClipboard', 'Clear Face Material Clipboard',
+                                 'Clear only the face material copied in this file.'),
+}
+for _key, (_identity, _label, _hint) in FACE_MATERIAL_COMMANDS.items():
+    _add(_key, _label, 'Mesh', 'axismeld.' + _key.removeprefix('mesh.'),
+         section=('Clipboard Actions',), maya=(_identity,), replayable=False,
+         modes=('OBJECT', 'EDIT_MESH') if _identity == 'PolygonClearClipboard' else _M,
+         undo=_identity == 'PolygonPaste', difference=_hint,
+         source='scripts/modules/axismeld/face_material_clipboard.py')
+
+
 # Whole meshes, targeted modifiers and non-UV data transfer.
 _add('mesh.separate_shells', 'Separate Polygon Shells', 'Mesh', 'axismeld.m3_separate_shells',
      section=('Combine',), requires='mesh', maya=('SeparatePolygon',),
@@ -346,6 +362,30 @@ for name, value in (('custom', 'CUSTOM_NORMAL'), ('area', 'FACE_AREA'), ('corner
     _edit('normals.average_' + name, 'Average Normals: ' + name.title(), 'mesh.average_normals',
           category='Mesh Display', section=('Average Normals',), kwargs={'average_type': value},
           maya=('AveragePolygonNormals',), difference='Blender custom-normal, face-area or corner-angle weighting.')
+NORMAL_OPTIONS = {
+    'normals.average_custom': ('average', 'AveragePolygonNormals', 'Average Normals Options', 'vertices'),
+    'normals.reverse': ('reverse', 'ReversePolygonNormals', 'Reverse Normals Options', 'faces'),
+    'normals.set_from_faces': ('set_to_face', 'SetToFaceNormals', 'Set to Face Options', 'faces'),
+    'normals.harden_by_angle': ('soften_harden_edges', 'PolygonSoftenHarden', 'Sharpness by Angle Options', 'edges'),
+}
+for _body, (_slug, _maya, _title, _requires) in NORMAL_OPTIONS.items():
+    _edit(_body + '.options', _title, 'axismeld.normal_options', category='Mesh Display',
+          requires=_requires, section=('Normals',), kwargs={'action': _slug}, invoke=True,
+          replayable=False, maya=(_maya + 'Options',), source='scripts/modules/axismeld/normal_options.py',
+          difference='Adjust Blender normal settings before applying to the edit selection.')
+
+
+def normal_option(reference, command):
+    if command in NORMAL_OPTIONS:
+        slug, identity, _, _ = NORMAL_OPTIONS[command]
+        row = 'maya.modeling.mesh_display.' + slug
+        option = reference.get('options') or {}
+        if (reference.get('id') == row and reference.get('maya_command') == identity and
+                option.get('id') == row + '.options' and option.get('maya_command') == identity + 'Options'):
+            return command + '.options'
+    return None
+
+
 _edit('normals.set_vector', 'Set Vertex Normal', 'axismeld.set_vertex_normal', category='Mesh Display',
       section=('Edit Normals',), invoke=True, replayable=False, maya=('SetVertexNormal',),
       difference='Set all normals of the selected vertices to one local direction. Keep adjacent faces visible.')

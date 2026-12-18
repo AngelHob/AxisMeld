@@ -929,7 +929,9 @@ static bool but_equals_old(const Button *but, const Button *oldbut)
     const auto tab = button_context_string_get(but, "axismeld_shelf_tab");
     const auto old_tab = button_context_string_get(oldbut, "axismeld_shelf_tab");
     if (tab != old_tab ||
-        (tab && (RNA_int_get(but->opptr, "axismeld_shelf_index") !=
+        (tab && (button_context_string_get(but, "axismeld_shelf_drag") !=
+                     button_context_string_get(oldbut, "axismeld_shelf_drag") ||
+                 RNA_int_get(but->opptr, "axismeld_shelf_index") !=
                      RNA_int_get(oldbut->opptr, "axismeld_shelf_index") ||
                  RNA_string_get(but->opptr, "axismeld_shelf_key") !=
                      RNA_string_get(oldbut->opptr, "axismeld_shelf_key"))))
@@ -2354,6 +2356,18 @@ void block_end_ex(const bContext *C,
     /* temp? Proper check for graying out */
     if (but.optype) {
       wmOperatorType *ot = but.optype;
+
+      /* The native icon overlay is four UTF-8 bytes plus NUL. Keep presentation
+       * local to shelf items, never to shared toolbox or menu operators. */
+      if (but.context &&
+          STR_ELEM(ot->idname, "AXISMELD_OT_shelf_action", "AXISMELD_OT_open_editor",
+                   "AXISMELD_OT_menubar_execute") &&
+          button_context_string_get(&but, "axismeld_shelf_tab"))
+      {
+        if (const auto badge = button_context_string_get(&but, "axismeld_shelf_badge")) {
+          button_icon_indicator_set(&but, badge->c_str());
+        }
+      }
 
       if (ot == nullptr || !button_context_poll_operator(const_cast<bContext *>(C), ot, &but)) {
         but.flag |= BUT_DISABLED;

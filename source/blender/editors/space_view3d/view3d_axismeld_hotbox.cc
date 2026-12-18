@@ -1106,6 +1106,7 @@ struct PanelArrangement {
   const char *command, *row, *op;
 };
 static constexpr PanelArrangement arrangements[] = {
+    {"panel.tear_off", "maya.pane.panels.tear_off", "VIEW3D_OT_axismeld_detach_panel"},
     {"panel.two_panes_side_by_side", "maya.pane.panels.layouts.two_panes_side_by_side", "VIEW3D_OT_axismeld_side_by_side"},
     {"panel.two_panes_stacked", "maya.pane.panels.layouts.two_panes_stacked", "VIEW3D_OT_axismeld_stacked"},
     {"panel.three_panes_split_top", "maya.pane.panels.layouts.three_panes_split_top", "VIEW3D_OT_axismeld_split_top"},

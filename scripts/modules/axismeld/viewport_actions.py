@@ -23,6 +23,7 @@ IMAGE_HINT = 'Add a viewport reference to one local, unshared camera in Camera V
 CREATE_CAMERA = 'view.create_camera_from_view'
 CYCLE_CAMERAS = 'view.cycle_through_cameras'
 LOOK_THROUGH = 'view.look_through_selected'
+DETACH_PANEL = 'panel.tear_off'
 COPY_PANEL = 'panel.tear_off_copy'
 PANEL_EDITORS = MappingProxyType({
     'panel.outliner': 'OUTLINER',
@@ -62,6 +63,7 @@ PANEL_ROWS = MappingProxyType({
     **{key: 'maya.pane.panels.layouts.' + key.split('.')[1] for key in PANEL_LAYOUTS},
     **{key: 'maya.pane.panels.' + key for key in PANEL_EDITORS},
     LOOK_THROUGH: 'maya.pane.panels.look_through_selected',
+    DETACH_PANEL: 'maya.pane.panels.tear_off',
     COPY_PANEL: 'maya.pane.panels.tear_off_copy',
 })
 PERSP_ORTHO = 'view.persportho'
@@ -90,7 +92,9 @@ AXIS_ROWS = MappingProxyType({row: key for key, (_, _, row) in AXIS_VIEWS.items(
 LOOK_AT_SELECTION = 'view.look_at_selection'
 ALIGN_TO_FACE = 'view.align_camera_to_polygon'
 GATE_MASK = 'view.gate_mask'
+FILM_GATE = 'view.film_gate'
 SAFE_AREAS = 'view.safe_areas'
+_CAMERA_GUIDES = MappingProxyType({FILM_GATE: 'show_sensor', SAFE_AREAS: 'show_safe_areas'})
 DEFAULT_MATERIAL = 'view.use_default_material'
 TEXTURES = 'view.hardware_texturing'
 SOLID_COLORS = MappingProxyType({DEFAULT_MATERIAL: 'SINGLE', TEXTURES: 'TEXTURE'})
@@ -103,6 +107,7 @@ SHADING_ROWS = MappingProxyType({DEFAULT_MATERIAL: 'maya.pane.shading.use_defaul
                                  DEPTH_OF_FIELD: 'maya.pane.shading.depth_of_field',
                                  APPLY_SHADING: 'maya.pane.shading.apply_current_to_all'})
 CAMERA_ROWS = MappingProxyType({CAMERA_ATTRIBUTES: 'maya.pane.view.camera_attribute_editor',
+                                FILM_GATE: 'maya.pane.view.camera_settings.film_gate',
                                 GATE_MASK: 'maya.pane.view.camera_settings.gate_mask',
                                 SAFE_AREAS: 'maya.pane.view.camera_settings.safe_action'})
 AUTO_LOAD = MappingProxyType({
@@ -156,6 +161,8 @@ COMMANDS = MappingProxyType({
                         'Aim a single free perspective view at the selection without moving the eye or changing the lens.'),
     ALIGN_TO_FACE: (ALIGN_TO_FACE, ('View', 'Align Camera To Polygon'),
                     'Face one selected polygon from its normal side in a single unlocked free view. Use Face Select on one mesh without modifiers or shape keys.'),
+    FILM_GATE: (FILM_GATE, ('View', 'Camera Settings', 'Film Gate (Sensor, Shared Camera)'),
+                'Toggle the shared camera sensor outline without changing framing. Requires Object Mode, camera view, overlays, camera guides and editable local camera data without animation.'),
     GATE_MASK: (GATE_MASK, ('View', 'Camera Settings', 'Gate Mask'),
                 'Requires camera view with camera Passepartout enabled and opacity above 0.000001. Only this viewport changes.'),
     SAFE_AREAS: (SAFE_AREAS, ('View', 'Camera Settings', 'Safe Action and Title (Shared Camera)'),
@@ -203,6 +210,12 @@ def insert_lists(context, menus):
     settings = parents.get('maya.pane.view.camera_settings')
     if settings:
         rows = settings[0]['children']
+        # Native sensor guides are independent of the always-present camera frame.
+        for row in rows:
+            if row['id'] == CAMERA_ROWS[FILM_GATE] and row['kind'] == 'disabled':
+                row.update(kind='command', command=FILM_GATE, enabled=True, reason='',
+                           label=COMMANDS[FILM_GATE][1][-1], indicator='checkbox', checked=False)
+                break
         for i, (action, title) in enumerate(zip(rows, rows[1:])):
             if (action['id'] == CAMERA_ROWS[SAFE_AREAS] and
                     title['id'] == 'maya.pane.view.camera_settings.safe_title' and
@@ -311,10 +324,12 @@ def _camera_display(context, command):
         # The viewport mask is drawn independently of the overlays master switch.
         if data.show_passepartout and data.passepartout_alpha > 0.000001:
             return overlay, 'show_camera_passepartout'
-    elif (context.mode == 'OBJECT' and overlay.show_overlays and overlay.show_camera_guides and
-          all(id_.is_editable and not id_.library and not id_.override_library for id_ in (camera, data)) and
-          not data.animation_data and not data.is_property_readonly('show_safe_areas')):
-        return data, 'show_safe_areas'
+    elif command in _CAMERA_GUIDES:
+        key = _CAMERA_GUIDES[command]
+        if (context.mode == 'OBJECT' and overlay.show_overlays and overlay.show_camera_guides and
+                all(id_.is_editable and not id_.library and not id_.override_library for id_ in (camera, data)) and
+                not data.animation_data and not data.is_property_readonly(key)):
+            return data, key
     return None
 
 
@@ -398,15 +413,16 @@ def _call(context, command, *, execute):
         if current != value:
             setattr(shading, key, value)
         return {'FINISHED'} if getattr(shading, key) == value else {'CANCELLED'}
-    if command in {GATE_MASK, SAFE_AREAS}:
+    if command == GATE_MASK or command in _CAMERA_GUIDES:
         target = _camera_display(context, command)
         if not execute:
             return target is not None
         if not target:
             return {'CANCELLED'}
-        if command == SAFE_AREAS:
+        if command in _CAMERA_GUIDES:
             import bpy
-            return bpy.ops.wm.context_toggle('EXEC_DEFAULT', True, data_path='space_data.camera.data.show_safe_areas')
+            return bpy.ops.wm.context_toggle('EXEC_DEFAULT', True,
+                                             data_path='space_data.camera.data.' + _CAMERA_GUIDES[command])
         overlay, key = target
         setattr(overlay, key, not getattr(overlay, key))
         return {'FINISHED'}
@@ -467,7 +483,7 @@ def command_state(context, command):
     if command in SHADING_ROWS:
         target = _shading_property(context, command)
         return ('checkbox', getattr(*target)) if target else None
-    if command in {GATE_MASK, SAFE_AREAS}:
+    if command == GATE_MASK or command in _CAMERA_GUIDES:
         target = _camera_display(context, command)
         return ('checkbox', getattr(*target)) if target else None
     if command in _LIGHTING_COMMANDS:
@@ -576,6 +592,14 @@ def available(context, command):
         if command in PANEL_LAYOUTS:
             return _layout_available(context, command)
         from bl_ui import space_axismeld_dock as dock
+        if command == DETACH_PANEL:
+            import bpy
+            from bl_ui import space_axismeld_workspaces as workspaces
+            if (context.window.as_pointer() not in workspaces._pending and
+                    dock._panel_enabled(context, allow_hotbox=True) and
+                    bpy.ops.view3d.axismeld_detach_panel.poll()):
+                return True, ''
+            return False, 'Requires one free 3D viewport in an unlocked main window in Object Mode.'
         if command == COPY_PANEL:
             return (True, '') if dock.panel_copy_available(context, hotbox=True) else (
                 False, 'Requires an unlocked single view without local, rendered or XR display')
@@ -606,7 +630,7 @@ def available(context, command):
 
 
 def run(context, command):
-    if command == COPY_PANEL or command in PANE_ACTIONS:
+    if command in {COPY_PANEL, DETACH_PANEL} or command in PANE_ACTIONS:
         return {'CANCELLED'}  # Window creation is restricted to the native release handler.
     if command in PANEL_LAYOUTS:
         if not available(context, command)[0]:

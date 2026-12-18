@@ -23,6 +23,9 @@ _generation = 0
 _problem = ''
 # Keep one removal per tab, independent of the scene's undo stack.
 _removed = {}
+_edited = {}
+# One cross-page operation (or an explicit copy), separate from scene undo.
+_last_transfer = None
 
 
 def path():
@@ -33,7 +36,7 @@ def path():
 
 
 def _reload():
-    global _pages, _revision, _problem, _generation
+    global _pages, _revision, _problem, _generation, _last_transfer
     try:
         _pages, _revision = shelf_config.load_snapshot(path(), _DEFAULTS, _ALLOWED)
     except (OSError, ValueError) as error:
@@ -46,6 +49,8 @@ def _reload():
     _problem = ''
     _generation += 1
     _removed.clear()
+    _edited.clear()
+    _last_transfer = None
 
 
 def pages():
@@ -78,7 +83,7 @@ def _redraw(context):
 
 
 def _save(op, context, value, tab):
-    global _pages, _revision, _generation
+    global _pages, _revision, _generation, _last_transfer
     try:
         if _problem:
             raise ValueError(_problem)
@@ -98,9 +103,12 @@ def _save(op, context, value, tab):
     _pages, _revision = value, revision
     # A drag can change both its origin and its destination. Discard only
     # records for changed or missing tabs (including a rename or deletion).
-    for name, (_, _, snapshot) in list(_removed.items()):
-        if value.get(name) != snapshot:
-            del _removed[name]
+    for records in (_removed, _edited):
+        for name, (_, _, snapshot) in list(records.items()):
+            if value.get(name) != snapshot:
+                del records[name]
+    if _last_transfer and any(value.get(name) != items for name, items in _last_transfer['after'].items()):
+        _last_transfer = None
     context.window_manager.axismeld_shelf = tab
     _redraw(context)
     return {'FINISHED'}
@@ -123,6 +131,55 @@ class _Shelf:
         return is_maya(context)
 
 
+def _transfer(op, context, tab):
+    global _last_transfer
+    origin = active(context)
+    current = pages()
+    if (_problem or op.drag_token != _drag_token(origin) or op.origin or
+            op.route not in {'copy', 'move', 'add'} or op.copy_index >= 0):
+        return {'CANCELLED'}
+    if op.route == 'add':
+        if op.source != -1 or op.index != -1 or not op.destination:
+            return {'CANCELLED'}
+        source = None
+    else:
+        if op.source < 0 or (op.route == 'move' and origin == tab):
+            return {'CANCELLED'}
+        if op.index != -1 and (origin != tab or op.index != op.source + 1):
+            return {'CANCELLED'}
+        source = (origin, op.source)
+    index = len(current[tab]) if op.index == -1 else op.index
+    value = shelf_config.insert(current, tab, index, op.key, source, copy=op.route == 'copy')
+    affected = {origin, tab}
+    record = {
+        'origin': origin,
+        'route': op.route,
+        'before': {name: current[name].copy() for name in affected},
+        'after': {name: value[name].copy() for name in affected},
+        'removed': {name: _removed[name] for name in affected if name in _removed},
+        'edited': {name: _edited[name] for name in affected if name in _edited},
+    }
+    result = _save(op, context, value, tab)
+    if result == {'FINISHED'}:
+        _last_transfer = record
+    return result
+
+
+def _undo_transfer(op, context, value, tab):
+    global _last_transfer
+    record = _last_transfer
+    if (not record or not op.revision or tab not in record['after'] or
+            any(value.get(name) != items for name, items in record['after'].items())):
+        return {'CANCELLED'}
+    value.update(record['before'])
+    result = _save(op, context, value, record['origin'])
+    if result == {'FINISHED'}:
+        _last_transfer = None
+        _removed.update(record['removed'])
+        _edited.update(record['edited'])
+    return result
+
+
 class AXISMELD_OT_shelf_drop(_Shelf, Operator):
     bl_idname = 'axismeld.shelf_drop'
     bl_label = 'Add to Shelf'
@@ -132,6 +189,18 @@ class AXISMELD_OT_shelf_drop(_Shelf, Operator):
     origin: StringProperty(options=_hidden)
     destination: StringProperty(options=_hidden)
     drag_token: StringProperty(options=_hidden)
+    copy_index: IntProperty(default=-1, options=_hidden)
+    route: StringProperty(options=_hidden)
+
+    @classmethod
+    def description(cls, context, properties):
+        if getattr(properties, 'route', '') == 'move':
+            return _t(context, 'Move to the end of this shelf', '移动到此页末尾')
+        if getattr(properties, 'route', '') == 'copy':
+            if properties.index >= 0:
+                return _t(context, 'Duplicate after this item', '在此项后复制一份')
+            return _t(context, 'Copy to the end of this shelf', '复制到此页末尾')
+        return _t(context, 'Add to Shelf', '添加到工具架')
 
     def execute(self, context):
         tab = self.destination or active(context)
@@ -142,9 +211,17 @@ class AXISMELD_OT_shelf_drop(_Shelf, Operator):
         if self.drag_token and self.drag_token != _drag_token(active(context)):
             return {'CANCELLED'}
         try:
+            if getattr(self, 'route', ''):
+                return _transfer(self, context, tab)
             index = len(pages()[tab]) if self.index == -1 else self.index
             source = (self.origin or active(context), self.source) if self.source >= 0 else None
-            value = shelf_config.insert(pages(), tab, index, self.key, source)
+            if getattr(self, 'copy_index', -1) >= 0:
+                if source or not self.drag_token or not self.origin or self.origin == tab:
+                    return {'CANCELLED'}
+                source = (self.origin, self.copy_index)
+                value = shelf_config.insert(pages(), tab, index, self.key, source, copy=True)
+            else:
+                value = shelf_config.insert(pages(), tab, index, self.key, source)
         except ValueError as error:
             self.report({'WARNING'}, str(error))
             return {'CANCELLED'}
@@ -196,26 +273,32 @@ class AXISMELD_OT_shelf_file(_Shelf, Operator):
     filter_glob: StringProperty(default='*' + shelf_config.PAGE_SUFFIX, options=_hidden)
 
     def invoke(self, context, event):
-        if self.action == 'export':
+        if self.action in {'export', 'export_v1'}:
             if not self.filepath:
                 name = bpy.path.clean_name(self.tab).strip(' .') or 'Shelf'
-                self.filepath = 'Shelf_' + name + shelf_config.PAGE_SUFFIX
+                suffix = '_v1' if self.action == 'export_v1' else ''
+                self.filepath = 'Shelf_' + name + suffix + shelf_config.PAGE_SUFFIX
         context.window_manager.fileselect_add(self)
         return {'RUNNING_MODAL'}
 
     def execute(self, context):
         if (_problem or self.tab != active(context) or self.revision != _revision_token() or
-                self.action not in {'import', 'export'}):
+                self.action not in {'import', 'export', 'export_v1'}):
             return {'CANCELLED'}
         try:
-            if self.action == 'export':
+            if self.action in {'export', 'export_v1'}:
                 if shelf_config.load_snapshot(path(), _DEFAULTS, _ALLOWED)[1] != _revision:
                     raise shelf_config.ShelfChangedError()
                 name = self.filepath
                 if name and not name.endswith(('\\', '/')) and not Path(name).suffix:
                     name += shelf_config.PAGE_SUFFIX
-                shelf_config.export_page(name, self.tab, pages()[self.tab], _ALLOWED)
-                self.report({'INFO'}, _t(context, 'Shelf exported', '已导出工具架'))
+                if self.action == 'export_v1':
+                    shelf_config.export_page(name, self.tab, pages()[self.tab], _ALLOWED, legacy=True)
+                    self.report({'INFO'}, _t(context, 'Exported a v1 copy without button styles',
+                                            '已导出不含按钮外观的 v1 副本'))
+                else:
+                    shelf_config.export_page(name, self.tab, pages()[self.tab], _ALLOWED)
+                    self.report({'INFO'}, _t(context, 'Shelf exported', '已导出工具架'))
             else:
                 name, items, digest = shelf_config.read_page(self.filepath, _ALLOWED)
                 bars = items.count('|')
@@ -223,12 +306,92 @@ class AXISMELD_OT_shelf_file(_Shelf, Operator):
                 result = bpy.ops.axismeld.shelf_edit(
                     'INVOKE_DEFAULT', action='import_page', tab=self.tab, revision=self.revision,
                     source_path=self.filepath, expected=digest, name=name, source_tab=name,
-                    buttons=len(items)-bars, separators=bars)
+                    buttons=len(items)-bars, separators=bars,
+                    styled=sum(isinstance(item, dict) for item in items))
                 if 'CANCELLED' in result:
                     return {'CANCELLED'}
         except (OSError, ValueError, RuntimeError) as error:
             return _page_error(self, context, error)
         return {'FINISHED'}
+
+
+class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
+    bl_idname = 'axismeld.shelf_appearance'
+    bl_label = 'Edit Shelf Button'
+    tab: StringProperty(options=_hidden)
+    revision: StringProperty(options=_hidden)
+    index: IntProperty(default=-1, options=_hidden)
+    expected: StringProperty(options=_hidden)
+    caption: StringProperty(options={'SKIP_SAVE'})
+    hint: StringProperty(options={'SKIP_SAVE'})
+    badge: StringProperty(options={'SKIP_SAVE'})
+    icon: bpy.props.EnumProperty(
+        items=[('DEFAULT', 'Default', '', 'FILE_REFRESH', 0)] + [
+            (key, key.replace('_', ' ').title(), '', key, n)
+            for n, key in enumerate(shelf_config.ICONS, 1)],
+        default='DEFAULT', options={'SKIP_SAVE'})
+    reset: bpy.props.BoolProperty(options={'SKIP_SAVE'})
+
+    def _current(self, context):
+        if (_problem or self.tab != active(context) or self.revision != _revision_token() or
+                self.expected == '|' or self.expected not in _ALLOWED):
+            return None
+        items = pages()[self.tab]
+        if 0 <= self.index < len(items) and shelf_config.action(items[self.index]) == self.expected:
+            return items[self.index]
+        return None
+
+    def invoke(self, context, event):
+        item = self._current(context)
+        if item is None:
+            return {'CANCELLED'}
+        style = item if isinstance(item, dict) else {}
+        self.caption = style.get('label', '')
+        self.hint = style.get('tip', '')
+        self.icon = style.get('icon') or 'DEFAULT'
+        self.badge = style.get('badge', '')
+        self.reset = False
+        return context.window_manager.invoke_props_dialog(
+            self, width=390, title=_t(context, 'Edit Shelf Button', '编辑工具架按钮'),
+            confirm_text=_t(context, 'Apply', '应用'))
+
+    def draw(self, context):
+        layout = self.layout
+        layout.label(text=_t(context, 'Action', '原操作') + ' · ' + _label(self.expected, context),
+                     translate=False)
+        col = layout.column()
+        col.enabled = not self.reset
+        col.prop(self, 'caption', text=_t(context, 'Display Name', '显示名'), translate=False)
+        col.prop(self, 'hint', text=_t(context, 'Tooltip', '悬停提示'), translate=False)
+        col.prop(self, 'icon', text=_t(context, 'Icon', '图标'), translate=False)
+        badge = col.row()
+        badge.enabled = self.icon != 'DEFAULT' or bool(self.badge)
+        badge.prop(self, 'badge', text=_t(context, 'Icon Label', '图标角标'), translate=False)
+        col.label(text=_t(context, 'Icon badge · 1 Han character or 1–2 letters/digits',
+                          '选定图标后可标注 1 个汉字或 1–2 个英文字母、数字'), translate=False)
+        layout.prop(self, 'reset', text=_t(context, 'Restore Default Appearance', '恢复默认外观'),
+                    translate=False)
+
+    def execute(self, context):
+        item = self._current(context)
+        if item is None:
+            return {'CANCELLED'}
+        try:
+            replacement = self.expected if self.reset else shelf_config.appearance(
+                self.expected, self.caption.strip(), self.hint.strip(),
+                '' if self.icon == 'DEFAULT' else self.icon, self.badge.strip())
+        except ValueError:
+            self.report({'WARNING'}, _t(context, 'Check the button text, icon and badge.',
+                                       '请检查按钮文字、图标和角标。'))
+            return {'CANCELLED'}
+        if replacement == item:
+            return {'CANCELLED'}
+        value = {tab: items.copy() for tab, items in pages().items()}
+        value[self.tab][self.index] = replacement
+        result = _save(self, context, value, self.tab)
+        if result == {'FINISHED'}:
+            _edited[self.tab] = (self.index, item, value[self.tab].copy())
+        return result
 
 
 class AXISMELD_OT_shelf_edit(_Shelf, Operator):
@@ -239,6 +402,7 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
     source_tab: StringProperty(options=_hidden)
     buttons: IntProperty(options=_hidden)
     separators: IntProperty(options=_hidden)
+    styled: IntProperty(options=_hidden)
     name: StringProperty(name='Name', options={'SKIP_SAVE'}, maxlen=shelf_config.MAX_NAME)
     index: IntProperty(default=-1, options=_hidden)
     tab: StringProperty(options=_hidden)
@@ -251,6 +415,8 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
                 self.layout.label(text=self.source_tab, icon='IMPORT', translate=False)
                 self.layout.label(text=_t(context, f'{self.buttons} buttons, {self.separators} separators',
                                           f'{self.buttons} 个按钮，{self.separators} 条分隔线'), translate=False)
+                self.layout.label(text=_t(context, f'Buttons with custom styles: {self.styled}',
+                                          f'自定义外观按钮 · {self.styled}'), translate=False)
             row = self.layout.row()
             row.activate_init = True
             row.context_string_set('axismeld_shelf_name', '1')
@@ -336,20 +502,31 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
             return _save(self, context, value, tab)
         elif self.action == 'separator':
             value[tab].append('|')
+        elif self.action == 'undo_transfer':
+            return _undo_transfer(self, context, value, tab)
+        elif self.action == 'undo_appearance':
+            if not self.revision or tab not in _edited:
+                return {'CANCELLED'}
+            index, item, snapshot = _edited[tab]
+            if self.index != index or snapshot != value[tab] or self.expected != shelf_config.action(item):
+                return {'CANCELLED'}
+            value[tab][index] = item
         elif self.action == 'restore':
             if _problem or tab != active(context) or tab not in _removed:
                 return {'CANCELLED'}
             index, key, snapshot = _removed[tab]
             if snapshot != value[tab]:
                 return {'CANCELLED'}
-            if (self.index >= 0 and self.index != index) or (self.expected and self.expected != key):
+            if ((self.index >= 0 and self.index != index) or
+                    (self.expected and self.expected != shelf_config.action(key))):
                 return {'CANCELLED'}
             value[tab].insert(index, key)
         elif self.action in {'remove', 'left', 'right', 'separator_before', 'separator_after',
                              'remove_before', 'remove_after'}:
             items = value[tab]
             i = self.index
-            if tab != active(context) or not 0 <= i < len(items) or items[i] != self.expected:
+            if (tab != active(context) or not 0 <= i < len(items) or
+                    shelf_config.action(items[i]) != self.expected):
                 return {'CANCELLED'}
             if self.action == 'remove':
                 return _remove_item(self, context, value, tab, i)
@@ -373,6 +550,8 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
 
 
 def _label(key, context):
+    if isinstance(key, dict):
+        return key['label'] or _label(key['key'], context)
     if key == '|':
         return _t(context, 'Separator', '分隔线')
     if key.startswith('#'):
@@ -383,6 +562,21 @@ def _label(key, context):
 
 
 def _restore_option(layout, context, tab):
+    if not _problem and _last_transfer and tab in _last_transfer['after']:
+        en, zh = {
+            'move': ('Undo Move to Shelf', '撤回工具架移动'),
+            'copy': ('Undo Shelf Item Copy', '撤回工具架单项复制'),
+            'add': ('Undo Add to Shelf Tab', '撤回拖入工具架页签'),
+        }[_last_transfer['route']]
+        op = layout.operator('axismeld.shelf_edit', text=_t(context, en, zh),
+                             translate=False, icon='LOOP_BACK')
+        op.action, op.tab, op.revision = 'undo_transfer', tab, _revision_token()
+    if not _problem and tab in _edited:
+        index, item, _ = _edited[tab]
+        label = _t(context, 'Undo Button Appearance', '撤回按钮外观修改')
+        op = layout.operator('axismeld.shelf_edit', text=label, translate=False, icon='LOOP_BACK')
+        op.action, op.tab, op.index = 'undo_appearance', tab, index
+        op.expected, op.revision = shelf_config.action(item), _revision_token()
     if not _problem and tab in _removed:
         index, key, _ = _removed[tab]
         if key == '|':
@@ -390,8 +584,70 @@ def _restore_option(layout, context, tab):
         else:
             label = _t(context, 'Restore Removed Button', '恢复刚移除的按钮') + ' · ' + _label(key, context)
         op = layout.operator('axismeld.shelf_edit', text=label, translate=False, icon='LOOP_BACK')
-        op.action, op.tab, op.index, op.expected = 'restore', tab, index, key
+        op.action, op.tab, op.index, op.expected = 'restore', tab, index, shelf_config.action(key)
         op.revision = _revision_token()
+
+
+def _appearance_button(layout, tab, index, key, text):
+    cell = layout.row(align=True)
+    cell.operator_context = 'INVOKE_DEFAULT'
+    cell.enabled = not _problem
+    op = cell.operator('axismeld.shelf_appearance', text=text, translate=False, icon='GREASEPENCIL')
+    op.tab, op.index, op.expected, op.revision = tab, index, key, _revision_token()
+
+
+class AXISMELD_OT_shelf_targets(_Shelf, Operator):
+    bl_idname = 'axismeld.shelf_targets'
+    bl_label = 'Copy or Move Shelf Item'
+    index: IntProperty(default=-1, options=_hidden)
+    key: StringProperty(options=_hidden)
+    stamp: StringProperty(options=_hidden)
+
+    @classmethod
+    def description(cls, context, properties):
+        return _t(context, 'Duplicate here or copy or move to another shelf',
+                  '在本项后方复制，或复制、移动到其他工具架页')
+
+    def invoke(self, context, event):
+        origin = active(context)
+        index, key, stamp = self.index, self.key, self.stamp
+        items = pages()[origin]
+        if (_problem or stamp != _drag_token(origin) or not 0 <= index < len(items) or
+                shelf_config.action(items[index]) != key):
+            return {'CANCELLED'}
+
+        def draw(menu, ctx):
+            if _problem or active(ctx) != origin or _drag_token(origin) != stamp:
+                return
+            layout = menu.layout
+            layout.operator_context = 'EXEC_DEFAULT'
+            cell = layout.row()
+            cell.enabled = len(pages()[origin]) < shelf_config.MAX_ITEMS
+            op = cell.operator('axismeld.shelf_drop', text=_t(ctx, 'Duplicate After This Item',
+                               '在此项后复制一份'), icon='DUPLICATE', translate=False)
+            op.route, op.key, op.source, op.index, op.drag_token = 'copy', key, index, index + 1, stamp
+            layout.separator()
+            column = layout.column()
+            for tab, target in pages().items():
+                if tab == origin:
+                    continue
+                row = column.row(align=True)
+                row.enabled = len(target) < shelf_config.MAX_ITEMS
+                row.label(text=_title(ctx, tab), translate=False)
+                for route, en, zh in (('copy', 'Copy', '复制'), ('move', 'Move', '移动')):
+                    op = row.operator('axismeld.shelf_drop', text=_t(ctx, en, zh), translate=False)
+                    op.route, op.key, op.source, op.destination, op.drag_token = route, key, index, tab, stamp
+
+        context.window_manager.popup_menu(draw, title=_label(items[index], context))
+        return {'FINISHED'}
+
+
+def _target_button(layout, tab, index, key, text=''):
+    cell = layout.row(align=True)
+    cell.enabled = not _problem
+    cell.operator_context = 'INVOKE_DEFAULT'
+    op = cell.operator('axismeld.shelf_targets', text=text, icon='DUPLICATE', translate=False)
+    op.index, op.key, op.stamp = index, key, _drag_token(tab)
 
 
 class AXISMELD_MT_shelf_button(Menu):
@@ -404,7 +660,7 @@ class AXISMELD_MT_shelf_button(Menu):
         i = getattr(context, 'axismeld_shelf_index', -1)
         key = getattr(context, 'axismeld_shelf_key', None)
         items = pages()[tab]
-        if not 0 <= i < len(items) or items[i] != key:
+        if not 0 <= i < len(items) or shelf_config.action(items[i]) != key:
             return
 
         def option(action, en, zh, icon):
@@ -415,8 +671,10 @@ class AXISMELD_MT_shelf_button(Menu):
 
         self.layout.enabled = not _problem
         option('remove', 'Remove from Shelf', '从工具架移除', 'X')
+        target_text = _t(context, 'Copy or Move To…', '复制或移动到…')
         if key == '|':
             _restore_option(self.layout, context, tab)
+            _target_button(self.layout, tab, i, key, target_text)
             self.layout.separator()
             return
         if i > 0 and items[i - 1] == '|':
@@ -427,7 +685,9 @@ class AXISMELD_MT_shelf_button(Menu):
             option('remove_after', 'Remove Separator After', '移除后方分隔线', 'REMOVE')
         else:
             option('separator_after', 'Insert Separator After', '在后方插入分隔线', 'GRIP_V')
+        _appearance_button(self.layout, tab, i, key, _t(context, 'Edit Button…', '编辑按钮…'))
         _restore_option(self.layout, context, tab)
+        _target_button(self.layout, tab, i, key, target_text)
         self.layout.separator()
 
 
@@ -458,9 +718,14 @@ class AXISMELD_MT_shelf_items(Menu):
         # Nested cells must share the row's alignment group. Otherwise popup
         # sizing treats each button as a new column and pushes later rows offscreen.
         column = self.layout.column()
-        for i, key in enumerate(items):
+        for i, item in enumerate(items):
+            key = shelf_config.action(item)
             row = column.row(align=True)
-            row.label(text=_label(key, context), translate=False)
+            if key == '|':
+                row.label(text=_label(key, context), translate=False)
+            else:
+                _appearance_button(row, tab, i, key, _label(item, context))
+            _target_button(row, tab, i, key)
             for action, icon, allowed in (('left', 'TRIA_LEFT', i > 0), ('right', 'TRIA_RIGHT', i+1 < len(items)),
                                            ('remove', 'X', True)):
                 cell = row.row(align=True)
@@ -479,13 +744,15 @@ class AXISMELD_MT_shelf_copy(Menu):
         for tab, items in pages().items():
             if tab == active(context):
                 continue
-            keys = [k for k in items if k != '|']
+            keys = [(i, k) for i, k in enumerate(items) if k != '|']
             if not keys:
                 continue
             self.layout.label(text=_title(context, tab), translate=False)
-            for key in keys:
-                op = self.layout.operator('axismeld.shelf_drop', text=_label(key, context), translate=False)
-                op.key = key
+            for index, item in keys:
+                op = self.layout.operator('axismeld.shelf_drop', text=_label(item, context), translate=False)
+                op.key = shelf_config.action(item)
+                if isinstance(item, dict):
+                    op.origin, op.copy_index = tab, index
                 op.drag_token = _drag_token(active(context))
 
 
@@ -575,9 +842,12 @@ class AXISMELD_MT_shelf(Menu):
         layout.separator()
         for action, en, zh, icon in (
                 ('export', 'Export This Shelf (.axmshelf)…', '导出本页 (.axmshelf)…', 'EXPORT'),
+                ('export_v1', 'Export v1 Copy Without Styles…', '导出旧版 v1 副本（不含外观）…', 'DUPLICATE'),
                 ('import', 'Import as New Shelf…', '导入为新工具架…', 'IMPORT')):
+            if action == 'export_v1' and not any(isinstance(item, dict) for item in pages()[tab]):
+                continue
             row = layout.row()
-            row.enabled = not _problem and (action == 'export' or len(pages()) < shelf_config.MAX_TABS)
+            row.enabled = not _problem and (action != 'import' or len(pages()) < shelf_config.MAX_TABS)
             op = row.operator('axismeld.shelf_file', text=_t(context, en, zh), translate=False, icon=icon)
             op.action, op.tab, op.revision = action, tab, _revision_token()
         option('reload', 'Reload Shelves', '重新加载工具架', 'FILE_REFRESH')
@@ -606,8 +876,10 @@ def draw_rail(layout, context):
 def draw_tabs(layout, context):
     current = active(context)
     row = layout.row(align=True)
+    row.context_string_set('axismeld_shelf_destination', _drag_token(current))
     row.scale_x = 1.08
     for name in pages():
+        row.context_string_set('axismeld_shelf_target', name)
         op = row.operator('axismeld.shelf_tab', text=_title(context, name),
                           translate=False, depress=current == name)
         op.tab = name
@@ -624,7 +896,10 @@ def draw_items(layout, context, source):
     items = pages()[tab]
     if not items:
         row.label(text=_t(context, 'Middle-drag tools here', '用鼠标中键将工具拖到这里'), icon='ADD')
-    for index, key in enumerate(items):
+    for index, item in enumerate(items):
+        key = shelf_config.action(item)
+        style = item if isinstance(item, dict) else {}
+        custom = '\n'.join(filter(None, (style.get('label'), style.get('tip'))))
         if key == '|':
             # A separator has no operator. Scope the context to its own slot
             # so other separators and the neighboring buttons keep their identity.
@@ -639,16 +914,32 @@ def draw_items(layout, context, source):
             available, reason = menubar_runtime.available(context, kind, command, token)
             cell = row.row(align=True)
             cell.enabled = available
-            title = _label(key, context)
-            cell.context_string_set('axismeld_help', title)
-            op = cell.operator('axismeld.menubar_execute', text=title, translate=False)
+            title = _label(item, context)
+            if style.get('badge'):
+                cell.context_string_set('axismeld_shelf_badge', style['badge'])
+            help_text = style.get('tip') or title
+            if style and not available and reason:
+                help_text = bar.tip(reason, 'Operator')
+            cell.context_string_set('axismeld_help', help_text)
+            op = cell.operator('axismeld.menubar_execute', text=title, translate=False,
+                               icon=style.get('icon') or 'NONE')
             op.kind, op.key, op.token, op.reason = kind, command, token, reason or node.get('reason', '')
             op.axismeld_shelf_index, op.axismeld_shelf_key = index, key
+            if style:
+                op.axismeld_shelf_tip = '\n'.join(filter(None, (_label(key, context), custom)))
         else:
-            _button(row, context, source, key, index=index)
+            if style:
+                cell = row.row(align=True)
+                if style['badge']:
+                    cell.context_string_set('axismeld_shelf_badge', style['badge'])
+                _button(cell, context, source, key, index=index, appearance=style, custom_tip=custom)
+            else:
+                _button(row, context, source, key, index=index)
 
 
 classes = (AXISMELD_OT_shelf_tab, AXISMELD_OT_shelf_drop, AXISMELD_OT_shelf_edit, AXISMELD_OT_shelf_file,
+           AXISMELD_OT_shelf_appearance,
+           AXISMELD_OT_shelf_targets,
            *(_add_menu(i) for i in range(len(_ADD_GROUPS))), AXISMELD_MT_shelf_add,
            AXISMELD_MT_shelf_button, AXISMELD_MT_shelf_items, AXISMELD_MT_shelf_copy, AXISMELD_MT_shelf_pages,
            AXISMELD_MT_shelf_navigation, AXISMELD_MT_shelf)

@@ -7,7 +7,7 @@ import blf
 from bpy.types import Menu, Operator
 from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 from axismeld.commands import PRESET_NAME
-from axismeld.tool_hotbox import TRANSFORM_OPTIONS
+from axismeld.maya_options import OPTION_COMMANDS
 from axismeld.workflows import SET_LABELS as _SET_LABELS, SET_HINTS as _SET_HINTS
 from axismeld.workflows.animation import NATIVE_MENUS as _ANIMATION_MENUS
 from axismeld.workflows import rendering as _rendering
@@ -214,7 +214,7 @@ def draw_camera_display(layout, context):
     projection = layout.row()
     _shortcut_context(projection, source)
     projection.operator("view3d.view_persportho", text="Perspective/Orthographic")
-    for key in (actions.GATE_MASK, actions.SAFE_AREAS):
+    for key in (actions.FILM_GATE, actions.GATE_MASK, actions.SAFE_AREAS):
         _view_command(layout, context, key, token, checked=True)
     layout.separator()
 
@@ -519,6 +519,7 @@ class AXISMELD_OT_menubar_execute(Operator):
     reason: StringProperty(options={'SKIP_SAVE'})
     axismeld_shelf_index: IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_shelf_tip: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_tool_target: BoolProperty(
         options={'HIDDEN', 'SKIP_SAVE'},
         get=lambda props: menubar_runtime.is_tool_target(bpy.context, props.kind, props.key, props.token),
@@ -526,8 +527,10 @@ class AXISMELD_OT_menubar_execute(Operator):
 
     @classmethod
     def description(cls, context, properties):
-        return tip(properties.reason or 'Run this menu command in its captured source viewport',
-                   'Operator')
+        original = tip(properties.reason or 'Run this menu command in its captured source viewport',
+                       'Operator')
+        extra = getattr(properties, 'axismeld_shelf_tip', '')
+        return original + '\n' + extra if extra else original
 
     def execute(self, context):
         try:
@@ -1075,8 +1078,7 @@ def _draw_item(layout, context, node):
     option = node.get('options')
     if option:
         cell = row.row(align=True)
-        if (option.get('command') == 'edit.duplicate_special.options' or
-                option.get('command') in TRANSFORM_OPTIONS):
+        if option.get('kind') == 'command' and option.get('command') in OPTION_COMMANDS:
             token = menubar_runtime.source_token(context)
             cell.enabled, reason = menubar_runtime.available(context, 'command', option['command'], token)
             op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, text='', icon='PREFERENCES')

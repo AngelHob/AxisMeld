@@ -4,23 +4,23 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 325,
+    "adapted": 333,
     "deferred": 262,
-    "planned": 173,
+    "planned": 165,
     "dynamic_dependency": 3
   },
-  "command_count": 646,
+  "command_count": 690,
   "category_commands": {
     "Select": 98,
-    "Modify": 96,
-    "Display": 90,
+    "Modify": 97,
+    "Display": 91,
     "Edit": 27,
-    "Create": 34,
-    "Mesh": 52,
+    "Create": 61,
+    "Mesh": 55,
     "Edit Mesh": 60,
     "Mesh Tools": 37,
-    "Mesh Display": 57,
-    "Curves": 39,
+    "Mesh Display": 61,
+    "Curves": 47,
     "Surfaces": 18,
     "Deform": 38
   },
@@ -7310,6 +7310,41 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "transform.match_pivots",
+      "label": "Match Pivots",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.m3_match_pivots",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Match Transformations"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Match one static mesh origin to the active origin. Rotation and scale share this position.",
+      "source": "scripts/modules/axismeld/match_pivots.py; native axismeld.m3_match_pivots; Maya MatchPivots",
+      "maya": [
+        "MatchPivots"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "pivot.origin_geometry",
       "label": "Center Origin to Geometry",
       "category": "Modify",
@@ -9534,6 +9569,58 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.create_pipe.options",
+      "label": "Pipe Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "PIPE"
+            ],
+            [
+              "height",
+              2.0
+            ],
+            [
+              "segments",
+              20
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set dimensions before creating a polygon primitive at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonPipeOptions",
+      "maya": [
+        "CreatePolygonPipeOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.create_helix",
       "label": "Helix",
       "category": "Create",
@@ -9572,6 +9659,58 @@
       "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonHelix",
       "maya": [
         "CreatePolygonHelix"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_helix.options",
+      "label": "Helix Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "HELIX"
+            ],
+            [
+              "height",
+              2.0
+            ],
+            [
+              "segments",
+              8
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set dimensions before creating a polygon primitive at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonHelixOptions",
+      "maya": [
+        "CreatePolygonHelixOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -9630,6 +9769,770 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.create_gear.options",
+      "label": "Gear Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "GEAR"
+            ],
+            [
+              "height",
+              1.0
+            ],
+            [
+              "segments",
+              20
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set dimensions before creating a polygon primitive at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonGearOptions",
+      "maya": [
+        "CreatePolygonGearOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_soccer_ball",
+      "label": "Soccer Ball",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "SOCCER_BALL"
+            ],
+            [
+              "height",
+              2.0
+            ],
+            [
+              "segments",
+              20
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Truncated icosahedron with 12 pentagons and 20 hexagons at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonSoccerBall",
+      "maya": [
+        "CreatePolygonSoccerBall"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_soccer_ball.options",
+      "label": "Soccer Ball Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "SOCCER_BALL"
+            ],
+            [
+              "height",
+              2.0
+            ],
+            [
+              "segments",
+              20
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set dimensions before creating a polygon primitive at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonSoccerBallOptions",
+      "maya": [
+        "CreatePolygonSoccerBallOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_sphere.options",
+      "label": "Sphere Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "SPHERE"
+            ],
+            [
+              "height",
+              2.0
+            ],
+            [
+              "segments",
+              20
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set dimensions before creating a polygon primitive at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonSphereOptions",
+      "maya": [
+        "CreatePolygonSphereOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_platonic",
+      "label": "Platonic Solid",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "PLATONIC"
+            ],
+            [
+              "solid",
+              "DODECA"
+            ],
+            [
+              "size_by",
+              "RADIUS"
+            ],
+            [
+              "radius",
+              1.0
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Create a regular dodecahedron at the 3D Cursor. Choose one of four regular solids in Options.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonPlatonic",
+      "maya": [
+        "CreatePolygonPlatonic"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_platonic.options",
+      "label": "Platonic Solid Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "PLATONIC"
+            ],
+            [
+              "solid",
+              "DODECA"
+            ],
+            [
+              "size_by",
+              "RADIUS"
+            ],
+            [
+              "radius",
+              1.0
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create a regular dodecahedron at the 3D Cursor. Choose one of four regular solids in Options.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonPlatonicOptions",
+      "maya": [
+        "CreatePolygonPlatonicOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_cube.options",
+      "label": "Cube Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "CUBE"
+            ],
+            [
+              "show_options",
+              true
+            ],
+            [
+              "width",
+              1.0
+            ],
+            [
+              "depth",
+              1.0
+            ],
+            [
+              "height",
+              1.0
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set dimensions before creating a polygon primitive at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonCubeOptions",
+      "maya": [
+        "CreatePolygonCubeOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_plane.options",
+      "label": "Plane Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "PLANE"
+            ],
+            [
+              "show_options",
+              true
+            ],
+            [
+              "width",
+              1.0
+            ],
+            [
+              "height",
+              1.0
+            ],
+            [
+              "columns",
+              10
+            ],
+            [
+              "rows",
+              10
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set dimensions before creating a polygon primitive at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonPlaneOptions",
+      "maya": [
+        "CreatePolygonPlaneOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_cylinder.options",
+      "label": "Cylinder Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "CYLINDER"
+            ],
+            [
+              "show_options",
+              true
+            ],
+            [
+              "radius",
+              1.0
+            ],
+            [
+              "height",
+              2.0
+            ],
+            [
+              "sides",
+              20
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set dimensions before creating a polygon primitive at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonCylinderOptions",
+      "maya": [
+        "CreatePolygonCylinderOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_cone.options",
+      "label": "Cone Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "CONE"
+            ],
+            [
+              "show_options",
+              true
+            ],
+            [
+              "radius",
+              1.0
+            ],
+            [
+              "height",
+              2.0
+            ],
+            [
+              "sides",
+              20
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set dimensions before creating a polygon primitive at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonConeOptions",
+      "maya": [
+        "CreatePolygonConeOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_torus.options",
+      "label": "Torus Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "TORUS"
+            ],
+            [
+              "show_options",
+              true
+            ],
+            [
+              "radius",
+              1.0
+            ],
+            [
+              "wire",
+              0.5
+            ],
+            [
+              "sides",
+              20
+            ],
+            [
+              "rings",
+              20
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set dimensions before creating a polygon primitive at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonTorusOptions",
+      "maya": [
+        "CreatePolygonTorusOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_disc.options",
+      "label": "Disc Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "DISC"
+            ],
+            [
+              "show_options",
+              true
+            ],
+            [
+              "radius",
+              1.0
+            ],
+            [
+              "sides",
+              32
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set dimensions before creating a polygon primitive at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonDiscOptions",
+      "maya": [
+        "CreatePolygonDiscOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_pyramid.options",
+      "label": "Pyramid Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "PYRAMID"
+            ],
+            [
+              "show_options",
+              true
+            ],
+            [
+              "side_length",
+              1.0
+            ],
+            [
+              "base_sides",
+              4
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set dimensions before creating a polygon primitive at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonPyramidOptions",
+      "maya": [
+        "CreatePolygonPyramidOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_prism.options",
+      "label": "Prism Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "PRISM"
+            ],
+            [
+              "show_options",
+              true
+            ],
+            [
+              "side_length",
+              1.0
+            ],
+            [
+              "sides",
+              3
+            ],
+            [
+              "height",
+              2.0
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set dimensions before creating a polygon primitive at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonPrismOptions",
+      "maya": [
+        "CreatePolygonPrismOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.create_icosphere",
       "label": "Icosphere",
       "category": "Create",
@@ -9655,12 +10558,10 @@
       ],
       "requires": "",
       "replayable": true,
-      "classification": "adapted",
+      "classification": "blender",
       "difference": "Creates a native Blender primitive at the 3D Cursor with native dimensions, Z-up and topology.",
-      "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_create; Maya CreatePolygonPlatonic",
-      "maya": [
-        "CreatePolygonPlatonic"
-      ],
+      "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_create; Blender extension",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -10282,6 +11183,478 @@
       "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_create; Maya CreateNURBSTorus",
       "maya": [
         "CreateNURBSTorus"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.create_cone",
+      "label": "NURBS Cone",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_primitive",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "CONE"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Primitives"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Uncapped NURBS cone with a collapsed top row and a circular base.",
+      "source": "scripts/modules/axismeld/nurbs_primitives.py; native axismeld.nurbs_primitive; Maya CreateNURBSCone",
+      "maya": [
+        "CreateNURBSCone"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.create_cone.options",
+      "label": "NURBS Cone Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_primitive",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "CONE"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Uncapped NURBS cone with a collapsed top row and a circular base.",
+      "source": "scripts/modules/axismeld/nurbs_primitives.py; native axismeld.nurbs_primitive; Maya CreateNURBSConeOptions",
+      "maya": [
+        "CreateNURBSConeOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.create_nurbs_square",
+      "label": "NURBS Square",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_primitive",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "SQUARE"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Primitives"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Four separate clamped cubic NURBS splines in one curve object.",
+      "source": "scripts/modules/axismeld/nurbs_primitives.py; native axismeld.nurbs_primitive; Maya CreateNURBSSquare",
+      "maya": [
+        "CreateNURBSSquare"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.create_nurbs_square.options",
+      "label": "NURBS Square Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_primitive",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "SQUARE"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Four separate clamped cubic NURBS splines in one curve object.",
+      "source": "scripts/modules/axismeld/nurbs_primitives.py; native axismeld.nurbs_primitive; Maya CreateNURBSSquareOptions",
+      "maya": [
+        "CreateNURBSSquareOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.create_cube",
+      "label": "NURBS Cube",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_primitive",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "CUBE"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Primitives"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Six independent cubic NURBS patches in one surface object.",
+      "source": "scripts/modules/axismeld/nurbs_primitives.py; native axismeld.nurbs_primitive; Maya CreateNURBSCube",
+      "maya": [
+        "CreateNURBSCube"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.create_cube.options",
+      "label": "NURBS Cube Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_primitive",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "CUBE"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Six independent cubic NURBS patches in one surface object.",
+      "source": "scripts/modules/axismeld/nurbs_primitives.py; native axismeld.nurbs_primitive; Maya CreateNURBSCubeOptions",
+      "maya": [
+        "CreateNURBSCubeOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.create_surface.options",
+      "label": "NURBS Plane Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_primitive",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "PLANE"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set the dimensions of a flat NURBS patch with clamped boundaries.",
+      "source": "scripts/modules/axismeld/nurbs_primitives.py; native axismeld.nurbs_primitive; Maya CreateNURBSPlaneOptions",
+      "maya": [
+        "CreateNURBSPlaneOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.create_cylinder.options",
+      "label": "NURBS Cylinder Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_primitive",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "CYLINDER"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set the radius and height of an open NURBS cylinder.",
+      "source": "scripts/modules/axismeld/nurbs_primitives.py; native axismeld.nurbs_primitive; Maya CreateNURBSCylinderOptions",
+      "maya": [
+        "CreateNURBSCylinderOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.create_nurbs_circle.options",
+      "label": "NURBS Circle Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_primitive",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "CIRCLE"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set the radius of a native NURBS primitive.",
+      "source": "scripts/modules/axismeld/nurbs_primitives.py; native axismeld.nurbs_primitive; Maya CreateNURBSCircleOptions",
+      "maya": [
+        "CreateNURBSCircleOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.create_sphere.options",
+      "label": "NURBS Sphere Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_primitive",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "SPHERE"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set the radius of a native NURBS primitive.",
+      "source": "scripts/modules/axismeld/nurbs_primitives.py; native axismeld.nurbs_primitive; Maya CreateNURBSSphereOptions",
+      "maya": [
+        "CreateNURBSSphereOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.create_torus.options",
+      "label": "NURBS Torus Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_primitive",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "TORUS"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set the outer radius of a native NURBS torus with fixed proportions.",
+      "source": "scripts/modules/axismeld/nurbs_primitives.py; native axismeld.nurbs_primitive; Maya CreateNURBSTorusOptions",
+      "maya": [
+        "CreateNURBSTorusOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -11963,6 +13336,57 @@
       "alt": false,
       "manual_status": "待人工测试",
       "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.viewport_curve",
+      "label": "Curves (NURBS, Bézier, Poly)",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "CURVE"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Changes visibility in this viewport only. All and None affect object types only.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": "ONE",
+      "ctrl": false,
+      "shift": false,
+      "alt": true,
+      "manual_status": "待人工测试",
+      "default_bindings": [
+        {
+          "type": "ONE",
+          "value": "PRESS",
+          "alt": true,
+          "ctrl": false,
+          "shift": false,
+          "oskey": false
+        }
+      ],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -14075,6 +15499,112 @@
       "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_relationship; Maya DeleteAllWires",
       "maya": [
         "DeleteAllWires"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.copy_face_material",
+      "label": "Copy Face Material",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.copy_face_material",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Clipboard Actions"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Copy the material of one visible selected face outside Local View.",
+      "source": "scripts/modules/axismeld/face_material_clipboard.py",
+      "maya": [
+        "PolygonCopy"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.paste_face_material",
+      "label": "Paste Face Material",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.paste_face_material",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Clipboard Actions"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Assign the copied face material to selected faces. Requires one matching slot outside Local View.",
+      "source": "scripts/modules/axismeld/face_material_clipboard.py",
+      "maya": [
+        "PolygonPaste"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.clear_face_material",
+      "label": "Clear Face Material Clipboard",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.clear_face_material",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Clipboard Actions"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Clear only the face material copied in this file.",
+      "source": "scripts/modules/axismeld/face_material_clipboard.py",
+      "maya": [
+        "PolygonClearClipboard"
       ],
       "key": null,
       "ctrl": false,
@@ -20114,6 +21644,166 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "normals.average_custom.options",
+      "label": "Average Normals Options",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "axismeld.normal_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "average"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Normals"
+      ],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust Blender normal settings before applying to the edit selection.",
+      "source": "scripts/modules/axismeld/normal_options.py",
+      "maya": [
+        "AveragePolygonNormalsOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "normals.reverse.options",
+      "label": "Reverse Normals Options",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "axismeld.normal_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "reverse"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Normals"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust Blender normal settings before applying to the edit selection.",
+      "source": "scripts/modules/axismeld/normal_options.py",
+      "maya": [
+        "ReversePolygonNormalsOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "normals.set_from_faces.options",
+      "label": "Set to Face Options",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "axismeld.normal_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "set_to_face"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Normals"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust Blender normal settings before applying to the edit selection.",
+      "source": "scripts/modules/axismeld/normal_options.py",
+      "maya": [
+        "SetToFaceNormalsOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "normals.harden_by_angle.options",
+      "label": "Sharpness by Angle Options",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "axismeld.normal_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "soften_harden_edges"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Normals"
+      ],
+      "requires": "edges",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust Blender normal settings before applying to the edit selection.",
+      "source": "scripts/modules/axismeld/normal_options.py",
+      "maya": [
+        "PolygonSoftenHardenOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "normals.set_vector",
       "label": "Set Vertex Normal",
       "category": "Mesh Display",
@@ -22827,6 +24517,258 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "curve.bend",
+      "label": "Bend",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_span",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "BEND"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Control Points"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Bend one open 3D Poly or NURBS control span through the last point. Preserve segment lengths.",
+      "source": "scripts/modules/axismeld/curve_smoothing.py",
+      "maya": [
+        "BendCurves"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.bend.options",
+      "label": "Bend Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_span",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "BEND"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Control Points"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set parameters before modifying the selected curve control points.",
+      "source": "scripts/modules/axismeld/curve_smoothing.py",
+      "maya": [
+        "BendCurvesOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.curl",
+      "label": "Curl",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_span",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "CURL"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Control Points"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Curl one open 3D Poly or NURBS control span through the last point. Segment lengths may change.",
+      "source": "scripts/modules/axismeld/curve_smoothing.py",
+      "maya": [
+        "CurlCurves"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.curl.options",
+      "label": "Curl Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_span",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "CURL"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Control Points"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set parameters before modifying the selected curve control points.",
+      "source": "scripts/modules/axismeld/curve_smoothing.py",
+      "maya": [
+        "CurlCurvesOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.scale_curvature",
+      "label": "Scale Curvature",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_span",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "CURVATURE"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Control Points"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Scale turns of one open 3D Poly or NURBS control span through the last point. Preserve segment lengths.",
+      "source": "scripts/modules/axismeld/curve_smoothing.py",
+      "maya": [
+        "ScaleCurvature"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.scale_curvature.options",
+      "label": "Scale Curvature Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_span",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "CURVATURE"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Control Points"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set parameters before modifying the selected curve control points.",
+      "source": "scripts/modules/axismeld/curve_smoothing.py",
+      "maya": [
+        "ScaleCurvatureOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "curve.smooth_span",
       "label": "Smooth Selected Span",
       "category": "Curves",
@@ -22867,6 +24809,50 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "curve.smooth_span.options",
+      "label": "Smooth Selected Span Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_span",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SMOOTH"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Control Points"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set parameters before modifying the selected curve control points.",
+      "source": "scripts/modules/axismeld/curve_smoothing.py",
+      "maya": [
+        "SmoothHairCurvesOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "curve.straighten",
       "label": "Straighten",
       "category": "Curves",
@@ -22897,6 +24883,50 @@
       "source": "scripts/modules/axismeld/curve_smoothing.py",
       "maya": [
         "StraightenCurves"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.straighten.options",
+      "label": "Straighten Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_span",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "STRAIGHTEN"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Control Points"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set parameters before modifying the selected curve control points.",
+      "source": "scripts/modules/axismeld/curve_smoothing.py",
+      "maya": [
+        "StraightenCurvesOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -31445,12 +33475,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-INDEPENDENT-PIVOTS.MatchPivots",
-      "reason": "Blender has one object origin. Maya independent rotate/scale pivots, custom pivot baking and selection handles cannot be represented by toggling that origin.",
-      "dependency": "Separate pivot/handle storage, transform compensation and viewport gizmos.",
-      "acceptance": "MatchPivots: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-INDEPENDENT-PIVOTS.MatchPivots",
+        "reason": "Blender has one object origin. Maya independent rotate/scale pivots, custom pivot baking and selection handles cannot be represented by toggling that origin.",
+        "dependency": "Separate pivot/handle storage, transform compensation and viewport gizmos.",
+        "acceptance": "MatchPivots: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "transform.match_pivots",
+      "reason": "Match one static mesh origin to the active origin. Rotation and scale share this position.",
+      "commands": [
+        "transform.match_pivots"
+      ],
+      "actual_menu_paths": [
+        "Modify > Match Transformations > Match Pivots"
+      ]
     },
     {
       "menu": "Modify",
@@ -38631,12 +40671,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-NURBS-PRIMITIVES.CreateNURBSCube",
-      "reason": "Native Blender NURBS plane/cylinder/sphere/torus are implemented. Core has no matching ready-made NURBS cube/cone/square operator.",
-      "dependency": "NURBS control-net/patch generation preserving the named primitive and supported seams; no polygon substitute.",
-      "acceptance": "CreateNURBSCube: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-NURBS-PRIMITIVES.CreateNURBSCube",
+        "reason": "Native Blender NURBS plane/cylinder/sphere/torus are implemented. Core has no matching ready-made NURBS cube/cone/square operator.",
+        "dependency": "NURBS control-net/patch generation preserving the named primitive and supported seams; no polygon substitute.",
+        "acceptance": "CreateNURBSCube: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "surface.create_cube",
+      "reason": "Six independent cubic NURBS patches in one surface object.",
+      "commands": [
+        "surface.create_cube"
+      ],
+      "actual_menu_paths": [
+        "Create > NURBS Primitives > Cube"
+      ]
     },
     {
       "menu": "Create",
@@ -38751,12 +40801,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-NURBS-PRIMITIVES.CreateNURBSCone",
-      "reason": "Native Blender NURBS plane/cylinder/sphere/torus are implemented. Core has no matching ready-made NURBS cube/cone/square operator.",
-      "dependency": "NURBS control-net/patch generation preserving the named primitive and supported seams; no polygon substitute.",
-      "acceptance": "CreateNURBSCone: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-NURBS-PRIMITIVES.CreateNURBSCone",
+        "reason": "Native Blender NURBS plane/cylinder/sphere/torus are implemented. Core has no matching ready-made NURBS cube/cone/square operator.",
+        "dependency": "NURBS control-net/patch generation preserving the named primitive and supported seams; no polygon substitute.",
+        "acceptance": "CreateNURBSCone: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "surface.create_cone",
+      "reason": "Uncapped NURBS cone with a collapsed top row and a circular base.",
+      "commands": [
+        "surface.create_cone"
+      ],
+      "actual_menu_paths": [
+        "Create > NURBS Primitives > Cone"
+      ]
     },
     {
       "menu": "Create",
@@ -38993,12 +41053,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-NURBS-PRIMITIVES.CreateNURBSSquare",
-      "reason": "Native Blender NURBS plane/cylinder/sphere/torus are implemented. Core has no matching ready-made NURBS cube/cone/square operator.",
-      "dependency": "NURBS control-net/patch generation preserving the named primitive and supported seams; no polygon substitute.",
-      "acceptance": "CreateNURBSSquare: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-NURBS-PRIMITIVES.CreateNURBSSquare",
+        "reason": "Native Blender NURBS plane/cylinder/sphere/torus are implemented. Core has no matching ready-made NURBS cube/cone/square operator.",
+        "dependency": "NURBS control-net/patch generation preserving the named primitive and supported seams; no polygon substitute.",
+        "acceptance": "CreateNURBSSquare: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "curve.create_nurbs_square",
+      "reason": "Four separate clamped cubic NURBS splines in one curve object.",
+      "commands": [
+        "curve.create_nurbs_square"
+      ],
+      "actual_menu_paths": [
+        "Create > NURBS Primitives > Square"
+      ]
     },
     {
       "menu": "Create",
@@ -39556,13 +41626,17 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "mesh.create_icosphere"
+        "mesh.create_icosphere",
+        "mesh.create_platonic"
       ],
-      "reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "reason": "Create a regular dodecahedron at the 3D Cursor. Choose one of four regular solids in Options.",
       "classification": "adapted",
       "actual_menu_paths": [
-        "Create > Additional Primitives > Icosphere"
-      ]
+        "Create > Additional Primitives > Icosphere",
+        "Create > Polygon Primitives > Platonic Solid"
+      ],
+      "previous_reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "primary_command": "mesh.create_platonic"
     },
     {
       "menu": "Create",
@@ -39933,12 +42007,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYGON-PRIMITIVES.CreatePolygonSoccerBall",
-      "reason": "No matching generator is registered in the bundled Blender core. A torus, cylinder or icosphere is not the named parameterized mesh generator.",
-      "dependency": "A dedicated generator and native parameters/topology tests, or a separately approved bundled extension dependency.",
-      "acceptance": "CreatePolygonSoccerBall: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYGON-PRIMITIVES.CreatePolygonSoccerBall",
+        "reason": "No matching generator is registered in the bundled Blender core. A torus, cylinder or icosphere is not the named parameterized mesh generator.",
+        "dependency": "A dedicated generator and native parameters/topology tests, or a separately approved bundled extension dependency.",
+        "acceptance": "CreatePolygonSoccerBall: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "mesh.create_soccer_ball",
+      "reason": "Truncated icosahedron with 12 pentagons and 20 hexagons at the 3D Cursor.",
+      "commands": [
+        "mesh.create_soccer_ball"
+      ],
+      "actual_menu_paths": [
+        "Create > Polygon Primitives > Soccer Ball"
+      ]
     },
     {
       "menu": "Create",
@@ -52121,11 +54205,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-MESH.PolygonCopy",
-      "reason": "The Maya polygon clipboard stores/pastes mesh attributes. Blender object copybuffer copies entire objects; native Data Transfer already covers direct selected-source transfer but is not an attribute clipboard.",
-      "dependency": "M3-P-MESH-02; bounded typed color/normal clipboard, element correspondence and lifetime; UV portion remains deferred.",
-      "acceptance": "Copy, paste and clear only declared attribute domains; reject incompatible topology; preserve geometry and unrelated layers; paste one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-MESH.PolygonCopy",
+        "reason": "The Maya polygon clipboard stores/pastes mesh attributes. Blender object copybuffer copies entire objects; native Data Transfer already covers direct selected-source transfer but is not an attribute clipboard.",
+        "dependency": "M3-P-MESH-02; bounded typed color/normal clipboard, element correspondence and lifetime; UV portion remains deferred.",
+        "acceptance": "Copy, paste and clear only declared attribute domains; reject incompatible topology; preserve geometry and unrelated layers; paste one undo."
+      },
+      "primary_command": "mesh.copy_face_material",
+      "reason": "Copy the material of one visible selected face outside Local View.",
+      "commands": [
+        "mesh.copy_face_material"
+      ],
+      "actual_menu_paths": [
+        "Mesh > Clipboard Actions > Copy Face Material"
+      ]
     },
     {
       "menu": "Mesh",
@@ -52179,11 +54273,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-MESH.PolygonPaste",
-      "reason": "The Maya polygon clipboard stores/pastes mesh attributes. Blender object copybuffer copies entire objects; native Data Transfer already covers direct selected-source transfer but is not an attribute clipboard.",
-      "dependency": "M3-P-MESH-02; bounded typed color/normal clipboard, element correspondence and lifetime; UV portion remains deferred.",
-      "acceptance": "Copy, paste and clear only declared attribute domains; reject incompatible topology; preserve geometry and unrelated layers; paste one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-MESH.PolygonPaste",
+        "reason": "The Maya polygon clipboard stores/pastes mesh attributes. Blender object copybuffer copies entire objects; native Data Transfer already covers direct selected-source transfer but is not an attribute clipboard.",
+        "dependency": "M3-P-MESH-02; bounded typed color/normal clipboard, element correspondence and lifetime; UV portion remains deferred.",
+        "acceptance": "Copy, paste and clear only declared attribute domains; reject incompatible topology; preserve geometry and unrelated layers; paste one undo."
+      },
+      "primary_command": "mesh.paste_face_material",
+      "reason": "Assign the copied face material to selected faces. Requires one matching slot outside Local View.",
+      "commands": [
+        "mesh.paste_face_material"
+      ],
+      "actual_menu_paths": [
+        "Mesh > Clipboard Actions > Paste Face Material"
+      ]
     },
     {
       "menu": "Mesh",
@@ -52237,11 +54341,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-MESH.PolygonClearClipboard",
-      "reason": "The Maya polygon clipboard stores/pastes mesh attributes. Blender object copybuffer copies entire objects; native Data Transfer already covers direct selected-source transfer but is not an attribute clipboard.",
-      "dependency": "M3-P-MESH-02; bounded typed color/normal clipboard, element correspondence and lifetime; UV portion remains deferred.",
-      "acceptance": "Copy, paste and clear only declared attribute domains; reject incompatible topology; preserve geometry and unrelated layers; paste one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-MESH.PolygonClearClipboard",
+        "reason": "The Maya polygon clipboard stores/pastes mesh attributes. Blender object copybuffer copies entire objects; native Data Transfer already covers direct selected-source transfer but is not an attribute clipboard.",
+        "dependency": "M3-P-MESH-02; bounded typed color/normal clipboard, element correspondence and lifetime; UV portion remains deferred.",
+        "acceptance": "Copy, paste and clear only declared attribute domains; reject incompatible topology; preserve geometry and unrelated layers; paste one undo."
+      },
+      "primary_command": "mesh.clear_face_material",
+      "reason": "Clear only the face material copied in this file.",
+      "commands": [
+        "mesh.clear_face_material"
+      ],
+      "actual_menu_paths": [
+        "Mesh > Clipboard Actions > Clear Face Material Clipboard"
+      ]
     },
     {
       "menu": "Mesh",

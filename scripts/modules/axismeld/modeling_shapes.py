@@ -47,15 +47,44 @@ for _surface in (False, True):
            kwargs={'type': 'VERT'}, section='Topology')
 
 # The earlier Smooth beside Straighten is a distinct command from SmoothCurve above.
+CURVE_OPTIONS = {}
 for _id, _label, _action, _maya, _difference in (
+        ('curve.bend', 'Bend', 'BEND', 'BendCurves',
+         'Bend one open 3D Poly or NURBS control span through the last point. Preserve segment lengths.'),
+        ('curve.curl', 'Curl', 'CURL', 'CurlCurves',
+         'Curl one open 3D Poly or NURBS control span through the last point. Segment lengths may change.'),
+        ('curve.scale_curvature', 'Scale Curvature', 'CURVATURE', 'ScaleCurvature',
+         'Scale turns of one open 3D Poly or NURBS control span through the last point. Preserve segment lengths.'),
         ('curve.smooth_span', 'Smooth Selected Span', 'SMOOTH', 'SmoothHairCurves',
          'Select a continuous span of at least three points on a single open Poly or NURBS spline. Five passes keep both ends fixed.'),
         ('curve.straighten', 'Straighten', 'STRAIGHTEN', 'StraightenCurves',
          'Select at least three consecutive points through the end of one open Poly or NURBS spline. Keeps local control segment lengths along the first segment.')):
-    _specs.append(op(_id, _label, 'Curves', 'axismeld.curve_span', modes=('EDIT_CURVE',),
-                     kwargs={'action': _action}, section=('Control Points',), maya=(_maya,),
-                     difference=_difference, replayable=False,
-                     source='scripts/modules/axismeld/curve_smoothing.py'))
+    _key = _id + '.options'
+    _row = 'maya.modeling.curves.' + ('smooth' if _action == 'SMOOTH' else _id.split('.')[1])
+    CURVE_OPTIONS[_key] = (_id, _row, _maya)
+    for _options in (False, True):
+        _specs.append(op(_key if _options else _id, _label + (' Options' if _options else ''),
+                         'Curves', 'axismeld.curve_span', modes=('EDIT_CURVE',),
+                         kwargs={'action': _action, **({'show_options': True} if _options else {})},
+                         section=('Control Points',), maya=(_maya + ('Options' if _options else ''),),
+                         invoke=_options, replayable=False,
+                         difference=('Set parameters before modifying the selected curve control points.'
+                                     if _options else _difference),
+                         source='scripts/modules/axismeld/curve_smoothing.py'))
+
+
+def curve_option(reference, command):
+    if not command:
+        return None
+    key = command + '.options'
+    if key in CURVE_OPTIONS:
+        body, row, identity = CURVE_OPTIONS[key]
+        option = reference.get('options') or {}
+        if (command == body and reference.get('id') == row and reference.get('maya_command') == identity and
+                option.get('id') == row + '.options' and option.get('maya_command') == identity + 'Options'):
+            return key
+    return None
+
 
 _specs.append(op('curve.even_anchor_tangents', 'Even Anchor Tangents', 'Curves',
                  'curve.axismeld_even_tangents', modes=('EDIT_CURVE',), section=('Bezier Handles',),

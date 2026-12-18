@@ -968,7 +968,7 @@ def hotbox_change_panel(context, editor):
     return _after_hotbox_release(context, change)
 
 
-def _after_hotbox_release(context, action):
+def _after_hotbox_release(context, action, *, defer=False):
     # Changing the area can discard the source region; opening a window can take focus.
     # Retain only fixed actions and identities until the source owns no modal handler.
     win = context.window.as_pointer()
@@ -977,7 +977,7 @@ def _after_hotbox_release(context, action):
     token = _panel_token(context, context.area)
     source = menubar_runtime.source_token(context)
     workspace = context.workspace.session_uid
-    if not context.window.modal_operators:
+    if not defer and not context.window.modal_operators:
         return action(context, token)
 
     from time import monotonic
@@ -1061,6 +1061,51 @@ def panel_copy_available(context, *, hotbox=False):
             not view.local_view and not view.use_local_collections and
             not getattr(view, 'mirror_xr_session', False) and view.shading.type != 'RENDERED' and
             bpy.ops.screen.area_dupli.poll())
+
+
+class AXISMELD_OT_return_panel(Operator):
+    bl_idname = 'axismeld.return_panel'
+    bl_label = 'Dock Panel Back'
+    bl_description = 'Replace this temporary view with the detached panel and close its window'
+    bl_options = {'INTERNAL'}
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return _panel_enabled(context) and bpy.ops.view3d.axismeld_return_panel.poll()
+
+    def execute(self, context):
+        # A native drag already identified its target. Menu items carry the original token.
+        if self.token and _panel_token(context, context.area) != self.token:
+            return {'CANCELLED'}
+        if context.window.parent:
+            if not self.poll(context):
+                return {'CANCELLED'}
+            owner = context.window.parent
+            areas = [area for area in owner.screen.areas if area.type == 'VIEW_3D']
+            if len(areas) != 1:
+                return {'CANCELLED'}
+            region = next((r for r in areas[0].regions if r.type == 'WINDOW'), None)
+            if not region:
+                return {'CANCELLED'}
+            # Schedule on the original window. The floating context must no longer be on
+            # the override stack when Blender closes the child.
+            with context.temp_override(window=owner, area=areas[0], region=region):
+                if not self.poll(context):
+                    return {'CANCELLED'}
+                return self._schedule(context)
+        return self._schedule(context)
+
+    @staticmethod
+    def _schedule(context):
+        # The temporary menu's region will be freed with the child. Let UI dispatch unwind.
+        def restore(ctx, _token):
+            from .space_axismeld_workspaces import _pending
+            if ctx.window.as_pointer() not in _pending and AXISMELD_OT_return_panel.poll(ctx):
+                return bpy.ops.view3d.axismeld_return_panel('EXEC_DEFAULT', False)
+            return {'CANCELLED'}
+
+        return _after_hotbox_release(context, restore, defer=True)
 
 
 class AXISMELD_OT_panel_copy(Operator):
@@ -1239,6 +1284,18 @@ class VIEW3D_MT_axismeld_panels(Menu):
                           translate=False, icon='FULLSCREEN_ENTER').command = 'view.maximize_panel'
             view.operator('axismeld.panel_display', text=_t(context, 'Focus Panel', '专注模式'),
                           translate=False, icon='ZOOM_IN').command = 'view.focus_panel'
+        from .space_axismeld_workspaces import _pending as pending_workspaces
+        tear = view.column()
+        tear.operator_context = 'EXEC_REGION_WIN'
+        tear.enabled = _panel_enabled(context) and context.window.as_pointer() not in pending_workspaces
+        tear.operator('view3d.axismeld_detach_panel', text=_t(context, 'Tear Off...', '脱离面板…'),
+                      translate=False, icon='WINDOW')
+        if not context.window.parent or bpy.ops.view3d.axismeld_return_panel.poll():
+            restore = tear.operator('axismeld.return_panel',
+                                    text=_t(context, 'Dock Panel Back (Close Floating Window)',
+                                            '停靠回原位（关闭对应浮窗）'),
+                                    translate=False, icon='AREA_DOCK')
+            restore.token = _panel_token(context, context.area)
         view.operator('axismeld.panel_copy', text=iface('Tear Off Copy...'), translate=False,
                       icon='WINDOW').token = _panel_token(context, context.area)
         layout.separator()
@@ -1326,6 +1383,7 @@ def unregister_props():
 
 classes = (
     AXISMELD_OT_change_panel,
+    AXISMELD_OT_return_panel,
     AXISMELD_OT_panel_copy,
     AXISMELD_OT_look_through_selected,
     *_panel_groups(),

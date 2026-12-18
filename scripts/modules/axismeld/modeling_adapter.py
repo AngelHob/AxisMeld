@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Resolve fixed modeling calls, preserving native modal handlers and undo ownership."""
 import bpy
+from .maya_options import DIALOGS
 from .modeling_registry import SPECS
 from .modeling_common import WORKSPACE_BARS, WINDOW_UI_COMMANDS, UI_GROUPS
 from .modeling_schema import NativeCall
@@ -142,6 +143,7 @@ _SELECTION_HINTS = {
     'mesh.separate_shells': 'Select a complete editable mesh in Object Mode',
     'snap.two_points': 'Pick two vertices in order on each independent static mesh. Align anchor and direction without scaling.',
     'snap.three_points': 'Pick three vertices in order on each independent static mesh. Align the first point, axis and plane without scaling.',
+    'transform.match_pivots': 'Select two independent static meshes. The active origin is the target.',
     'snap.point_to_point': 'Select one vertex on each of two independent static meshes. Confirm which whole object moves.',
     'mesh.flip_triangle_edge': 'Select one interior edge shared by two triangles',
     'mesh.delete_edge_vertex': 'Select one interior vertex or one interior edge',
@@ -217,9 +219,11 @@ def run(context, command, *, invoke=True):
     valid, reason = available(context, command)
     if not valid:
         raise ValueError(reason)
+    if not invoke and command in DIALOGS:
+        return {'CANCELLED'}
     if not invoke and command in {'surface.choose_open_close', 'selection.similar', 'mesh.remesh_surface',
                                   'curve.fit_bspline', 'snap.point_to_point', 'snap.two_points', 'snap.three_points',
-                                  'modify.search_replace_names', 'modify.prefix_hierarchy_names'}:
+                                  'transform.match_pivots', 'modify.search_replace_names', 'modify.prefix_hierarchy_names'}:
         # These commands require a choice from a native popup.
         return {'CANCELLED'}
     call = resolve(context, command)

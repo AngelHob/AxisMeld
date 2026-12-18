@@ -2,6 +2,13 @@
 
 ## 2026-12-19 · 开发中，按功能集中验收
 
+- 工具架支持[跨页移动、复制和单步撤回](development/2026-12-19-shelf-transfer.md)。主菜单与热盒[共用选项解析](development/2026-12-19-option-dispatch.md)。
+- 创建补充[正多面体](development/2026-12-19-platonic.md)、[NURBS 圆锥、方框和立方体](development/2026-12-19-nurbs-primitives.md)。保留原棱角球命令。建模补充[曲线段变形](development/2026-12-19-curve-actions.md)、[法线参数](development/2026-12-19-mesh-normal-options.md)、[面材质复制粘贴](development/2026-12-19-face-material-clipboard.md)、[匹配枢轴](development/2026-12-19-match-pivots.md)。所有新入口待验。
+
+- [面板脱离](development/2026-12-18-pane-detach.md)支持在主窗或对应浮窗发起回停，也可拖回原位。保留“脱离副本”和普通页签合并。
+- [工具架单项外观](development/2026-12-19-shelf-button.md)支持名字、提示、原生图标、短角标和外观撤回。提供[旧版单页副本](development/2026-12-19-shelf-portable.md)。接入相机胶片门、曲线显示和 Alt＋1。
+- 创建菜单增加多边形足球及 13 组创建前选项，原命令保留。整组改动尚未验证。
+
 - 文件菜单和热盒共用[查看图像及序列](development/2026-12-18-view-media.md)。增加[面板编辑器](development/2026-12-19-panel-editors.md)、[同步视窗着色](development/2026-12-19-pane-shading.md)，保留原有原生编辑器选择与其他场景状态。
 - 变换中[按住 C 临时吸附曲线](development/2026-12-19-curve-snap.md)，复用 Blender 的曲线求值和投影距离，保留 V 控制点吸附。上述新增入口待验。
 

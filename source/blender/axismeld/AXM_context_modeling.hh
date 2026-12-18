@@ -124,18 +124,28 @@ inline bool creation_allows_command(const std::string_view id, const std::string
       {"context.create.cone", "mesh.create_cone"},
       {"context.create.cylinder", "mesh.create_cylinder"},
       {"context.create.plane", "mesh.create_plane"},
-      {"context.create_menu.platonic", "mesh.create_icosphere"},
+      {"context.create_menu.platonic", "mesh.create_platonic"},
       {"context.create_menu.pyramid", "mesh.create_pyramid"},
       {"context.create_menu.prism", "mesh.create_prism"},
       {"context.create_menu.pipe", "mesh.create_pipe"},
       {"context.create_menu.helix", "mesh.create_helix"},
       {"context.create_menu.gear", "mesh.create_gear"},
+      {"context.create_menu.soccer_ball", "mesh.create_soccer_ball"},
       {"context.create_menu.type", "object.create_text"},
       { "context.create_menu.polygon_display_all.backface_culling_on", "display.backface_culling_on"},
       {"context.create_menu.polygon_display_all.backface_culling_off", "display.backface_culling_off"},
   };
+  constexpr std::string_view suffix = ".options";
+  const bool option = id.ends_with(suffix);
+  if (option != command.ends_with(suffix)) {
+    return false;
+  }
+  const std::string_view source = option ? id.substr(0, id.size() - suffix.size()) : id;
+  const std::string_view body = option ? command.substr(0, command.size() - suffix.size()) : command;
   for (const auto &[row, allowed] : entries) {
-    if (id == row && command == allowed) { return true; }
+    if (source == row && body == allowed) {
+      return !option || (allowed.starts_with("mesh.create_") && allowed != "mesh.create_polygon");
+    }
   }
   return false;
 }

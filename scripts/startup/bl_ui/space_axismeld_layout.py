@@ -240,11 +240,14 @@ class AXISMELD_OT_open_editor(Operator):
     editor: StringProperty(options={'SKIP_SAVE'})
     axismeld_shelf_index: bpy.props.IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_shelf_tip: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, properties):
         en, zh, _ = _TARGETS.get(properties.editor, ('Editor', '编辑器', None))
-        return _t(context, 'Open ' + en + ' in a separate window', '在独立窗口中打开' + zh)
+        original = _t(context, 'Open ' + en + ' in a separate window', '在独立窗口中打开' + zh)
+        extra = getattr(properties, 'axismeld_shelf_tip', '')
+        return extra + '\n' + original if extra else original
 
     def execute(self, context):
         if self.editor not in _TARGETS:
@@ -286,13 +289,17 @@ class AXISMELD_OT_open_editor(Operator):
             return {'CANCELLED'}
 
 
-def _editor(layout, context, key, *, icon_only=False, index=-1):
+def _editor(layout, context, key, *, icon_only=False, index=-1, appearance=None, custom_tip=''):
     en, zh, icon = _TARGETS[key]
     if index >= 0:
-        layout.context_string_set('axismeld_help', _t(context, en, zh))
+        style = appearance or {}
+        icon = style.get('icon') or icon
+        layout.context_string_set('axismeld_help', style.get('tip') or style.get('label') or _t(context, en, zh))
     op = layout.operator('axismeld.open_editor', text='' if icon_only else _t(context, en, zh),
                          icon=icon, translate=False)
     op.editor, op.axismeld_shelf_index, op.axismeld_shelf_key = key, index, '@' + key
+    if custom_tip:
+        op.axismeld_shelf_tip = custom_tip
 
 
 def _group(index):
@@ -512,6 +519,7 @@ class AXISMELD_OT_shelf_action(Operator):
     key: StringProperty(options={'SKIP_SAVE'})
     axismeld_shelf_index: bpy.props.IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_shelf_tip: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_toolbox_button: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_show_settings: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     recent: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -534,7 +542,8 @@ class AXISMELD_OT_shelf_action(Operator):
             title = _t(context, *values[:2]) if values else ''
         if properties.axismeld_toolbox_button:
             title += _t(context, '\nDouble-click for Tool Settings', '\n双击显示工具设置')
-        return title
+        extra = getattr(properties, 'axismeld_shelf_tip', '')
+        return extra + '\n' + title if extra else title
 
     def execute(self, context):
         source = _source(context)
@@ -563,13 +572,14 @@ class AXISMELD_OT_shelf_action(Operator):
             return op('EXEC_DEFAULT', True)
 
 
-def _button(layout, context, source, key, *, index=-1):
+def _button(layout, context, source, key, *, index=-1, appearance=None, custom_tip=''):
     from bl_ui.space_toolsystem_common import ToolSelectPanelHelper
     if key == '|':
         layout.separator(type='LINE')
         return
     if key.startswith('@'):
-        _editor(layout, context, key[1:], icon_only=True, index=index)
+        _editor(layout, context, key[1:], icon_only=True, index=index, appearance=appearance,
+                custom_tip=custom_tip)
         return
     # A nested row collapses an isolated icon to 20 px even in a wide toolbox.
     cell = layout.column(align=True) if context.region.type == 'TOOLS' else layout.row(align=True)
@@ -593,10 +603,16 @@ def _button(layout, context, source, key, *, index=-1):
     title = _t(context, *(_TOOLS.get(key) or _PRIMITIVES[key])[:2])
     if primary:
         title += _t(context, ' · Double-click for Tool Settings', ' · 双击显示工具设置')
+    if appearance:
+        if appearance['icon']:
+            icon = {'icon': appearance['icon']}
+        title = appearance['tip'] or appearance['label'] or title
     cell.context_string_set('axismeld_help', title)
     op = cell.operator('axismeld.shelf_action', text='', depress=depressed, **icon)
     op.key, op.axismeld_shelf_key, op.axismeld_shelf_index = key, key, index
     op.axismeld_toolbox_button = primary
+    if custom_tip:
+        op.axismeld_shelf_tip = custom_tip
 
 
 def _recent_button(layout, context, source):

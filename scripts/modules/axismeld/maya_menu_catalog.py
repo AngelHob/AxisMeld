@@ -11,9 +11,11 @@ from .context_hotbox import COMPONENT_ROOT
 from .context_modeling_hotbox import MODEL_ROOTS
 from .creation_hotbox import CREATE_ROOT
 from .object_modeling_hotbox import OBJECT_ROOT
-from .tool_hotbox import TOOL_ROOTS, transform_option, OPTION_REASON
+from .tool_hotbox import TOOL_ROOTS
+from . import maya_options
+from .modeling_mesh import FACE_MATERIAL_COMMANDS
 from .modeling_registry import SPECS
-from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
+from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DETACH_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
                                ATTRIBUTES_HINT, IMAGE_ATTRIBUTES, IMAGE_HINT, IMAGE_ROWS,
                                PANE_ACTIONS, PANEL_LAYOUTS, PANEL_ROWS)
 from .viewport_hud import COMMANDS as HUD_COMMANDS
@@ -102,7 +104,7 @@ PATH_BINDINGS = {
        for command, label in ISOLATE_ACTIONS.values()},
     **{('pane.show', ('Show', 'Viewport', label) if attribute else ('Show', label)):
        ('display.viewport_' + action.lower(), FILTER_REASON)
-       for action, (label, attribute) in VIEWPORT_FILTERS.items()},
+       for action, (label, attribute) in VIEWPORT_FILTERS.items() if action != 'CURVE'},
     ('pane.shading', ('Shading', 'Smooth Shade All')):
         ('view.shaded', 'Blender Solid viewport; uses Blender object shading'),
     ('pane.shading', ('Shading', 'Wireframe on Shaded')):
@@ -214,6 +216,8 @@ def rebuild_maya_menus(roots, node):
                                        'Split this viewport in half. Restore from the right or upper pane.')
                     if reference.get('maya_command') != PANEL_LAYOUTS[command][1]:
                         command, unavailable = '', 'Maya command adapter not implemented'
+                elif command == DETACH_PANEL:
+                    unavailable = 'Move this view to a window. Dock it back from either panel'
                 elif command == COPY_PANEL:
                     unavailable = 'Open a copy of this 3D viewport in a new window'
                 elif command == 'panel.content_browser':
@@ -233,6 +237,12 @@ def rebuild_maya_menus(roots, node):
                                    if command == LOOK_THROUGH else 'Show the editor in this panel')
             elif action:
                 command, unavailable = action, ACTIONS[action]['reason']
+            elif (root_id == 'pane.show' and identifier == 'maya.pane.show.viewport.nurbs_curves' and
+                  tuple(reference.get('path', ())) == ('Show', 'Viewport', 'NURBS Curves') and
+                  reference.get('maya_command') == 'ToggleNurbsCurvesOptionCmd'):
+                # Keep the scope visible. The native type bit affects every spline in a Curve.
+                label = VIEWPORT_FILTERS['CURVE'][0]
+                command, unavailable = 'display.viewport_curve', FILTER_REASON
             elif (root_id == 'common.edit' and identifier == 'maya.common.edit.repeat' and
                   reference.get('maya_command') == 'RepeatLast'):
                 # Hotbox only. The menubar keeps its native row and draggable shelf source.
@@ -241,6 +251,8 @@ def rebuild_maya_menus(roots, node):
             else:
                 command, unavailable = _binding(reference, root_id, candidates)
             if command in SPECS:
+                if command in FACE_MATERIAL_COMMANDS:
+                    label = SPECS[command].label
                 stable = 'm3.' + command
                 if stable not in used_ids:
                     identifier = stable
@@ -255,18 +267,12 @@ def rebuild_maya_menus(roots, node):
                 result.update(indicator=indicator, checked=False)
                 MAYA_ROW_INDICATORS[identifier] = indicator
             options = reference.get('options')
-            tool_option = transform_option(reference, command) if root_id == 'common.modify' else None
-            if tool_option:
-                used_commands.add(tool_option)
-                result['children'] = [
-                    node(identifier + '.options', 'command', 'Options',
-                         command=tool_option, enabled=True, reason=OPTION_REASON),
-                ]
-            elif options and command == 'edit.duplicate_special':
-                key = 'edit.duplicate_special.options'
+            resolved = maya_options.resolve(root_id, reference, command)
+            if resolved:
+                key, hint = resolved
                 used_commands.add(key)
                 result['children'] = [node(identifier + '.options', 'command', 'Options',
-                                           command=key, enabled=True, reason=SPECS[key].difference)]
+                                           command=key, enabled=True, reason=hint)]
             elif options:
                 # A real options affordance is never the main action a second time.
                 result['children'] = [node(identifier + '.options', 'disabled', 'Options',

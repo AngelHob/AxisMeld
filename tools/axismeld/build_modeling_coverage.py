@@ -108,12 +108,23 @@ def sync_native(check):
 REVIEWED = {
     'SelectSimilar': 'selection.similar',
     'SelectContiguousEdges': 'selection.contiguous_edges',
+    'MatchPivots': 'transform.match_pivots',
     'SnapPointToPoint': 'snap.point_to_point',
     'Snap2PointsTo2Points': 'snap.two_points',
     'Snap3PointsTo3Points': 'snap.three_points',
     'CreatePolygonPipe': 'mesh.create_pipe',
     'CreatePolygonHelix': 'mesh.create_helix',
     'CreatePolygonGear': 'mesh.create_gear',
+    'CreatePolygonSoccerBall': 'mesh.create_soccer_ball',
+    'CreatePolygonPlatonic': 'mesh.create_platonic',
+    'CreateNURBSCone': 'surface.create_cone',
+    'CreateNURBSCube': 'surface.create_cube',
+    'CreateNURBSSquare': 'curve.create_nurbs_square',
+    'PolygonCopy': 'mesh.copy_face_material',
+    'PolygonPaste': 'mesh.paste_face_material',
+    'PolygonClearClipboard': 'mesh.clear_face_material',
+    # Legacy CURVE editing is listed in the native inventory. Do not count that
+    # subset as completion of the independent hair / CURVES sculpt workflow.
     'GrowLoopPolygonSelectionRegion': 'selection.grow_along_loop',
     'ShrinkLoopPolygonSelectionRegion': 'selection.shrink_along_loop',
     'PrefixHierarchyNames': 'modify.prefix_hierarchy_names',

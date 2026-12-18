@@ -317,7 +317,14 @@ struct PaneForward {
   PanePose copy, extra;
 };
 
+struct DetachedPanel {
+  int owner, child;
+  unsigned int workspace, screen, floating;
+  uintptr_t source, target;
+};
+
 struct ViewCache {
+  std::shared_ptr<DetachedPanel> detached;
   eV3DShadingColorType last_color = V3D_SHADING_MATERIAL_COLOR;
   eV3DShadingColorType before_single = V3D_SHADING_MATERIAL_COLOR;
   eV3DShadingColorType before_texture = V3D_SHADING_MATERIAL_COLOR;
@@ -900,6 +907,147 @@ static bool free_pane(ScrArea *area)
   const auto &rv = *static_cast<const RegionView3D *>(regions[0]->regiondata);
   return !rv.sms && !rv.smooth_timer && !(rv.rflag & RV3D_NAVIGATING) &&
          navigation_supported(*view, rv);
+}
+
+static bool panel_source(bContext *C)
+{
+  return axismeld_view_context_poll(C) && CTX_data_mode_enum(C) == CTX_MODE_OBJECT &&
+         screen_maya_panel_ready(C, nullptr) && free_pane(CTX_wm_area(C)) &&
+         CTX_wm_view3d(C) == CTX_wm_area(C)->spacedata.first_as<View3D>() &&
+         CTX_wm_region(C) == BKE_area_find_region_type(CTX_wm_area(C), RGN_TYPE_WINDOW);
+}
+
+static bool detach_poll(bContext *C)
+{
+  if (!panel_source(C)) {
+    return false;
+  }
+  const auto *cache = static_cast<ViewCache *>(CTX_wm_view3d(C)->runtime.axismeld_view_cache);
+  /* Closing the child manually releases its half of the shared identity. */
+  return !cache || cache->detached.use_count() < 2;
+}
+
+static wmOperatorStatus detach_exec(bContext *C, wmOperator * /*op*/)
+{
+  if (!detach_poll(C)) {
+    return OPERATOR_CANCELLED;
+  }
+  ScrArea *source = CTX_wm_area(C);
+  PanePose pose;
+  pose.capture(source);
+  wmWindow *child = screen_maya_float_panel(C);
+  if (!child) {
+    return OPERATOR_CANCELLED;
+  }
+  bScreen *screen = WM_window_get_active_screen(child);
+  ScrArea *target = screen->areabase.first();
+  pose.apply(source);
+  auto pair = std::make_shared<DetachedPanel>(DetachedPanel{
+      CTX_wm_window(C)->winid, child->winid, CTX_wm_workspace(C)->id.session_uid,
+      CTX_wm_screen(C)->id.session_uid, screen->id.session_uid, uintptr_t(source), uintptr_t(target)});
+  for (ScrArea *area : {source, target}) {
+    cache_ensure(C, area->spacedata.first_as<View3D>(), area).detached = pair;
+  }
+  return OPERATOR_FINISHED;
+}
+
+bool screen_maya_panel_pair(wmWindow *owner, ScrArea *area, wmWindow *child, ScrArea *floating)
+{
+  if (!owner || !child || child->parent != owner || !area || !floating ||
+      area->spacedata.is_empty() || floating->spacedata.is_empty() ||
+      area->spacetype != SPACE_VIEW3D || floating->spacetype != SPACE_VIEW3D ||
+      !screen_maya_layout(owner) || (!child->workspace_hook || !WM_window_get_active_screen(child)) ||
+      WM_window_get_active_workspace(owner) != WM_window_get_active_workspace(child) ||
+      WM_window_get_active_scene(owner) != WM_window_get_active_scene(child))
+  {
+    return false;
+  }
+  const auto *left = static_cast<ViewCache *>(
+      area->spacedata.first_as<View3D>()->runtime.axismeld_view_cache);
+  const auto *right = static_cast<ViewCache *>(
+      floating->spacedata.first_as<View3D>()->runtime.axismeld_view_cache);
+  if (!left || !right || !left->detached || left->detached != right->detached) {
+    return false;
+  }
+  const DetachedPanel &pair = *left->detached;
+  return pair.owner == owner->winid && pair.child == child->winid &&
+         pair.workspace == WM_window_get_active_workspace(owner)->id.session_uid &&
+         pair.screen == WM_window_get_active_screen(owner)->id.session_uid &&
+         pair.floating == WM_window_get_active_screen(child)->id.session_uid &&
+         pair.source == uintptr_t(area) && pair.target == uintptr_t(floating) &&
+         left->scene_uid == WM_window_get_active_scene(owner)->id.session_uid &&
+         left->scene_uid == right->scene_uid && left->topology == topology(area) &&
+         right->topology == topology(floating);
+}
+
+static wmWindow *return_target(bContext *C)
+{
+  if (!panel_source(C)) {
+    return nullptr;
+  }
+  wmWindow *owner = CTX_wm_window(C);
+  for (wmWindow &child : CTX_wm_manager(C)->windows) {
+    if (child.parent != owner || !screen_maya_panel_ready(C, &child)) {
+      continue;
+    }
+    ScrArea *floating = WM_window_get_active_screen(&child)->areabase.first();
+    if (screen_maya_panel_pair(owner, CTX_wm_area(C), &child, floating) && free_pane(floating)) {
+      return &child;
+    }
+  }
+  return nullptr;
+}
+
+static bool panel_return_poll(bContext *C)
+{
+  wmWindow *child = CTX_wm_window(C);
+  wmWindow *owner = child ? child->parent : nullptr;
+  if (!owner) {
+    return return_target(C) != nullptr;
+  }
+  if (!axismeld_view_context_poll(C) || CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
+      !screen_maya_layout(owner) ||
+      (!child->workspace_hook || !WM_window_get_active_screen(child)) || !WM_window_get_active_screen(child)->areabase.is_single())
+  {
+    return false;
+  }
+  for (ScrArea &area : WM_window_get_active_screen(owner)->areabase) {
+    if (screen_maya_panel_pair(owner, &area, child, CTX_wm_area(C))) {
+      return free_pane(&area) && free_pane(CTX_wm_area(C));
+    }
+  }
+  return false;
+}
+
+void VIEW3D_OT_axismeld_detach_panel(wmOperatorType *ot)
+{
+  ot->name = "Tear Off Panel";
+  ot->idname = "VIEW3D_OT_axismeld_detach_panel";
+  ot->description = "Move this view to a window. Dock it back from either panel";
+  ot->poll = detach_poll;
+  ot->exec = detach_exec;
+  ot->flag = OPTYPE_INTERNAL;
+}
+
+void VIEW3D_OT_axismeld_return_panel(wmOperatorType *ot)
+{
+  ot->name = "Dock Panel Back";
+  ot->idname = "VIEW3D_OT_axismeld_return_panel";
+  ot->description = "Replace this temporary view with the detached panel and close its window";
+  ot->poll = panel_return_poll;
+  ot->exec = [](bContext *C, wmOperator *) -> wmOperatorStatus {
+    wmWindow *child = return_target(C);
+    if (!child || !screen_maya_return_panel(C, child)) {
+      return OPERATOR_CANCELLED;
+    }
+    auto *cache = static_cast<ViewCache *>(
+        CTX_wm_area(C)->spacedata.first_as<View3D>()->runtime.axismeld_view_cache);
+    if (cache) {
+      cache->detached.reset();
+    }
+    return OPERATOR_FINISHED;
+  };
+  ot->flag = OPTYPE_INTERNAL;
 }
 
 enum class PaneAction { Side, Stack, Top, Bottom, Left, Right, Restore, Next };

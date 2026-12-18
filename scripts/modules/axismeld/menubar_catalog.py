@@ -9,10 +9,11 @@ from copy import deepcopy
 from hashlib import sha256
 
 from .maya_menu_catalog import _binding, UNAVAILABLE_BINDINGS
-from .tool_hotbox import transform_option, OPTION_REASON
 from .menubar_actions import ACTIONS, PANEL_ROWS
 from .menubar_native import NATIVE_KEYS
 from .menubar_reference import MENU_SETS, REFERENCE_MENUS
+from . import maya_options
+from .modeling_mesh import FACE_MATERIAL_COMMANDS
 from .modeling_registry import SPECS
 
 CATEGORY_ROOTS = {
@@ -222,6 +223,7 @@ KEY_ICONS = {
     'file.import': 'IMPORT', 'file.export': 'EXPORT', 'file.quit': 'QUIT',
     'file.view_image': 'IMAGE_DATA', 'file.view_sequence': 'FILE_MOVIE',
     'mesh.create_pipe': 'MOD_SOLIDIFY', 'mesh.create_helix': 'MOD_SCREW', 'mesh.create_gear': 'SETTINGS',
+    'mesh.create_soccer_ball': 'MESH_ICOSPHERE', 'mesh.create_platonic': 'MESH_DATA',
     'snap.point_to_point': 'SNAP_VERTEX', 'snap.two_points': 'SNAP_EDGE', 'snap.three_points': 'SNAP_FACE',
     'edit.undo': 'LOOP_BACK', 'edit.redo': 'LOOP_FORWARDS', 'edit.undo_history': 'LOOP_BACK',
     'edit.repeat_last': 'FILE_REFRESH', 'edit.search': 'VIEWZOOM',
@@ -345,12 +347,12 @@ def build_menubar():
         if reference['kind'] not in {'menu', 'separator'}:
             command, reason = _binding(reference, root_id, candidates)
             result.update(kind='command' if command else 'disabled', command=command, reason=reason)
-            tool_option = transform_option(reference, command) if root_id == 'common.modify' else None
-            if tool_option:
-                result['options'].update(kind='command', command=tool_option, reason=OPTION_REASON)
-            elif command == 'edit.duplicate_special' and result.get('options'):
-                key = 'edit.duplicate_special.options'
-                result['options'].update(kind='command', command=key, reason=SPECS[key].difference)
+            if command in FACE_MATERIAL_COMMANDS:
+                result['label'] = SPECS[command].label
+            resolved = maya_options.resolve(root_id, reference, command)
+            if resolved:
+                key, hint = resolved
+                result['options'].update(kind='command', command=key, reason=hint)
             if reference['id'] in _PANEL_ROWS:
                 key = _PANEL_ROWS[reference['id']]
                 result.update(kind='action', action_key=key, icon=ACTIONS[key]['icon'],

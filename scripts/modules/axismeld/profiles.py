@@ -48,7 +48,8 @@ def event_signature(event):
 
 # Existing profiles may already own newly introduced panel keys. Only the
 # implicit defaults yield. Two explicitly assigned shortcuts must still fail.
-_PANEL_DEFAULTS = frozenset({*VIEW_STEP_KEYS, 'display.viewport_mesh', 'display.wire_overlay', 'view.persportho'})
+_PANEL_DEFAULTS = frozenset({*VIEW_STEP_KEYS, 'display.viewport_curve', 'display.viewport_mesh',
+                            'display.wire_overlay', 'view.persportho'})
 
 
 def _apply(bindings, document, implicit, follow_frame):

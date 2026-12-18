@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Ordered Maya shelf tabs containing only registered action identifiers."""
+"""Ordered shelves. Presentation belongs to one slot and never changes its action."""
 import hashlib
 import json
 import os
@@ -17,6 +17,59 @@ MAX_ITEMS = 160
 MAX_NAME = 64
 MAX_BYTES = 1024 * 1024
 PAGE_SUFFIX = '.axmshelf'
+MAX_LABEL = 48
+MAX_TIP = 160
+ICONS = (
+    'MESH_CUBE', 'MESH_UVSPHERE', 'CURVE_DATA', 'MODIFIER', 'OBJECT_DATA', 'BONE_DATA',
+    'BRUSH_DATA', 'MATERIAL', 'LIGHT', 'CAMERA_DATA', 'RENDER_STILL', 'NODE_MATERIAL',
+    'ACTION', 'TIME', 'SNAP_ON', 'TOOL_SETTINGS', 'OUTLINER', 'FILE_FOLDER',
+    'GREASEPENCIL', 'CHECKMARK', 'ERROR', 'SOLO_ON',
+)
+
+
+def action(item):
+    return item['key'] if isinstance(item, dict) else item
+
+
+def appearance(key, label='', tip='', icon='', badge=''):
+    """Build a canonical item. Always replace whole records, including after a page copy."""
+    if not isinstance(key, str) or not key or key == '|':
+        raise ValueError('Invalid button')
+    for text, limit in ((label, MAX_LABEL), (tip, MAX_TIP)):
+        if (not isinstance(text, str) or len(text) > limit or text.strip() != text or
+                any(unicodedata.category(c) in {'Cc', 'Cf', 'Cs', 'Zl', 'Zp'} for c in text)):
+            raise ValueError('Invalid button text')
+    if not isinstance(icon, str) or (icon and icon not in ICONS):
+        raise ValueError('Invalid shelf icon')
+    if not isinstance(badge, str) or (badge and (not icon or not (
+            (len(badge) <= 2 and badge.isascii() and badge.isalnum()) or
+            (len(badge) == 1 and '\u4e00' <= badge <= '\u9fff')))):
+        raise ValueError('Invalid shelf badge')
+    if not (label or tip or icon):
+        return key
+    return {
+        'key': key,
+        'label': label,
+        'tip': tip,
+        'icon': icon,
+        'badge': badge,
+    }
+
+
+def _version(shelves):
+    return 2 if any(isinstance(item, dict) for items in shelves.values() for item in items) else 1
+
+
+def _item(item, allowed, version):
+    if isinstance(item, str) and item in allowed:
+        return item
+    if (version == 2 and isinstance(item, dict) and
+            item.keys() == {'key', 'label', 'tip', 'icon', 'badge'} and
+            isinstance(item['key'], str) and item['key'] in allowed):
+        value = appearance(**item)
+        if value == item:
+            return value
+    raise ValueError('Unregistered shelf action')
 
 
 class ShelfChangedError(ValueError):
@@ -36,7 +89,7 @@ def _unique_object(pairs):
     return result
 
 
-def _validate(shelves, defaults, allowed):
+def _validate(shelves, defaults, allowed, *, version=2):
     if not isinstance(shelves, dict) or not 1 <= len(shelves) <= MAX_TABS:
         raise ValueError('Expected 1 to 32 shelf tabs')
     if not defaults.keys() <= shelves.keys():
@@ -53,9 +106,7 @@ def _validate(shelves, defaults, allowed):
         names.add(identity)
         if not isinstance(items, list) or len(items) > MAX_ITEMS:
             raise ValueError('Expected a list of at most 160 shelf items')
-        if any(not isinstance(item, str) or item not in allowed for item in items):
-            raise ValueError('Unregistered shelf action')
-        result[tab] = items.copy()
+        result[tab] = [_item(item, allowed, version) for item in items]
     return result
 
 
@@ -77,9 +128,13 @@ def _read(path, defaults, allowed):
     except FileNotFoundError:
         return None, None
     if (not isinstance(document, dict) or document.keys() != {'schema_version', 'shelves'} or
-            type(document['schema_version']) is not int or document['schema_version'] != 1):
+            type(document['schema_version']) is not int or document['schema_version'] not in (1, 2)):
         raise ValueError('Unsupported shelf configuration')
-    return _validate(document['shelves'], defaults, allowed), data
+    version = document['schema_version']
+    pages = _validate(document['shelves'], defaults, allowed, version=version)
+    if _version(pages) != version:
+        raise ValueError('Unsupported shelf configuration')
+    return pages, data
 
 
 def load_snapshot(path, defaults, allowed):
@@ -123,7 +178,8 @@ def save(path, shelves, defaults, allowed, *, expected=...):
     """
     path = Path(path)
     value = _validate(shelves, defaults, allowed)
-    data = (json.dumps({'schema_version': 1, 'shelves': value}, ensure_ascii=False, indent=2) + '\n').encode()
+    data = (json.dumps({'schema_version': _version(value), 'shelves': value},
+                       ensure_ascii=False, indent=2) + '\n').encode()
     if len(data) > MAX_BYTES:
         raise ValueError('Shelf configuration exceeds 1 MiB')
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -207,20 +263,32 @@ def read_page(filepath, allowed, *, expected=None):
     if expected is not None and expected != digest:
         raise ShelfChangedError('Shelf source changed')
     if (not isinstance(document, dict) or document.keys() != {'schema_version', 'name', 'items'} or
-            type(document['schema_version']) is not int or document['schema_version'] != 1 or
+            type(document['schema_version']) is not int or document['schema_version'] not in (1, 2) or
             not isinstance(document['name'], str)):
         raise ValueError('Unsupported shelf page')
     tab = document['name']
-    items = _validate({tab: document['items']}, {}, allowed)[tab]
+    version = document['schema_version']
+    items = _validate({tab: document['items']}, {}, allowed, version=version)[tab]
+    if _version({tab: items}) != version:
+        raise ValueError('Unsupported shelf page')
     return tab, items, digest
 
 
-def export_page(filepath, tab, items, allowed):
+def export_page(filepath, tab, items, allowed, *, legacy=False):
     """Atomically publish a new file. Never replace a destination, even after a race."""
     path = _page_path(filepath)
     items = _validate({tab: items}, {}, allowed)[tab]
-    data = (json.dumps({'schema_version': 1, 'name': tab, 'items': items},
-                       ensure_ascii=False, indent=2) + '\n').encode()
+    if type(legacy) is not bool:
+        raise ValueError('Invalid shelf export mode')
+    if legacy:
+        # Validate decorated records first. Never strip malformed data into a valid action.
+        items = [action(item) for item in items]
+    document = {
+        'schema_version': _version({tab: items}),
+        'name': tab,
+        'items': items,
+    }
+    data = (json.dumps(document, ensure_ascii=False, indent=2) + '\n').encode()
     if len(data) > MAX_BYTES:
         raise ValueError('Shelf page exceeds 1 MiB')
     if os.path.lexists(path):
@@ -239,7 +307,7 @@ def position_tab(shelves, tab, index):
     return {name: shelves[name].copy() for name in names}
 
 
-def insert(shelves, tab, index, key, source=None):
+def insert(shelves, tab, index, key, source=None, *, copy=False):
     """Copy or move to a gap in the original target list, including len(items) for append."""
     if (not isinstance(tab, str) or tab not in shelves or type(index) is not int or
             not 0 <= index <= len(shelves[tab]) or not isinstance(key, str) or not key):
@@ -250,11 +318,15 @@ def insert(shelves, tab, index, key, source=None):
             raise ValueError('Invalid shelf drag source')
         origin, position = source
         if (not isinstance(origin, str) or origin not in result or type(position) is not int or
-                not 0 <= position < len(result[origin]) or result[origin][position] != key):
+                not 0 <= position < len(result[origin]) or action(result[origin][position]) != key):
             raise ValueError('Shelf item changed during drag')
-        result[origin].pop(position)
-        if origin == tab and position < index:
-            index -= 1
+        key = result[origin][position]
+        if isinstance(key, dict):
+            key = key.copy()
+        if not copy:
+            result[origin].pop(position)
+            if origin == tab and position < index:
+                index -= 1
     if len(result[tab]) >= MAX_ITEMS:
         raise ValueError('Shelf is full')
     result[tab].insert(index, key)

@@ -20,10 +20,14 @@ def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwarg
               'scripts/startup/bl_ui/space_view3d.py' + (':' + str(line) if line else ''))
     if operator in {'mesh.axismeld_loop_step', 'mesh.axismeld_contiguous_edges'}:
         source = 'source/blender/editors/mesh/editmesh_select.cc'
+    if operator == 'axismeld.nurbs_primitive':
+        source = 'scripts/modules/axismeld/nurbs_primitives.py'
     if operator == 'axismeld.m3_polygon_extra':
         source = 'scripts/modules/axismeld/polygon_extras.py'
     if operator == 'axismeld.m3_duplicate_special':
         source = 'scripts/modules/axismeld/duplicate_special.py'
+    if operator == 'axismeld.m3_match_pivots':
+        source = 'scripts/modules/axismeld/match_pivots.py'
     if operator in {'axismeld.m3_point_to_point', 'axismeld.m3_two_points', 'axismeld.m3_three_points'}:
         source = 'scripts/modules/axismeld/point_to_point.py'
     return op(identifier, label, category, operator, maya=maya,
@@ -323,6 +327,9 @@ for kind, label, maya in (('ALL', 'Match All Transforms', 'MatchTransform'), ('L
                         'axismeld.m3_match', kwargs={'action': kind}, requires='two_objects',
                         section=('Match Transformations',), maya=(maya,),
                         difference='Matches selected editable objects to the active object in world space; partial matches decompose shear.'))
+_specs.append(_entry('transform.match_pivots', 'Match Pivots', 'Modify', 'axismeld.m3_match_pivots',
+                     invoke=True, requires='two_objects', section=('Match Transformations',), maya=('MatchPivots',),
+                     difference='Match one static mesh origin to the active origin. Rotation and scale share this position.'))
 for kind, label, maya in (('ORIGIN_GEOMETRY', 'Center Origin to Geometry', 'CenterPivot'),
                          ('ORIGIN_CURSOR', 'Origin to 3D Cursor', ''), ('GEOMETRY_ORIGIN', 'Geometry to Origin', ''),
                          ('ORIGIN_CENTER_OF_MASS', 'Origin to Surface Center of Mass', ''),
@@ -456,14 +463,49 @@ for kind, label, hint in (
         ('PIPE', 'Pipe', 'Closed hollow cylinder at the 3D Cursor. Adjust wall thickness and radius in Adjust Last Operation.'),
         ('HELIX', 'Helix', 'Capped polygon coil at the 3D Cursor. Keep the pitch larger than the wire diameter.'),
         ('GEAR', 'Gear', 'Straight polygon teeth with a central bore at the 3D Cursor. For modeling only.'),
+        ('SOCCER_BALL', 'Soccer Ball', 'Truncated icosahedron with 12 pentagons and 20 hexagons at the 3D Cursor.'),
+        ('SPHERE', 'Sphere', ''),
 ):
-    _specs.append(_entry('mesh.create_' + kind.lower(), label, 'Create', 'axismeld.m3_polygon_extra',
-                        kwargs={'kind': kind, 'height': 1.0 if kind == 'GEAR' else 2.0,
-                                'segments': 8 if kind == 'HELIX' else 20},
-                        maya=('CreatePolygon' + label,), section=('Additional Primitives',),
-                        difference=hint))
+    body = 'mesh.create_' + kind.lower()
+    identity = 'CreatePolygon' + label.replace(' ', '')
+    values = {'kind': kind, 'height': 1.0 if kind == 'GEAR' else 2.0,
+              'segments': 8 if kind == 'HELIX' else 20}
+    if kind != 'SPHERE':  # The native Sphere body is already in creation_hotbox.
+        _specs.append(_entry(body, label, 'Create', 'axismeld.m3_polygon_extra',
+                             kwargs=values, maya=(identity,), section=('Additional Primitives',),
+                             difference=hint))
+    _specs.append(_entry(body + '.options', label + ' Options', 'Create', 'axismeld.m3_polygon_extra',
+                         kwargs={**values, 'show_options': True}, invoke=True, replayable=False,
+                         maya=(identity + 'Options',), section=('Additional Primitives',),
+                         difference='Set dimensions before creating a polygon primitive at the 3D Cursor.'))
+for show_options in (False, True):
+    _specs.append(_entry('mesh.create_platonic' + ('.options' if show_options else ''),
+                         'Platonic Solid' + (' Options' if show_options else ''), 'Create',
+                         'axismeld.m3_polygon_extra',
+                         kwargs={'kind': 'PLATONIC', 'solid': 'DODECA', 'size_by': 'RADIUS',
+                                 'radius': 1.0, 'show_options': show_options},
+                         invoke=show_options, replayable=not show_options,
+                         maya=('CreatePolygonPlatonic' + ('Options' if show_options else ''),),
+                         section=('Additional Primitives',),
+                         difference='Create a regular dodecahedron at the 3D Cursor. Choose one of four regular solids in Options.'))
+for label, settings in (
+        ('Cube', {'width': 1.0, 'depth': 1.0, 'height': 1.0}),
+        ('Plane', {'width': 1.0, 'height': 1.0, 'columns': 10, 'rows': 10}),
+        ('Cylinder', {'radius': 1.0, 'height': 2.0, 'sides': 20}),
+        ('Cone', {'radius': 1.0, 'height': 2.0, 'sides': 20}),
+        ('Torus', {'radius': 1.0, 'wire': 0.5, 'sides': 20, 'rings': 20}),
+        ('Disc', {'radius': 1.0, 'sides': 32}),
+        ('Pyramid', {'side_length': 1.0, 'base_sides': 4}),
+        ('Prism', {'side_length': 1.0, 'sides': 3, 'height': 2.0}),
+):
+    _specs.append(_entry('mesh.create_' + label.lower() + '.options', label + ' Options', 'Create',
+                         'axismeld.m3_polygon_extra',
+                         kwargs={'kind': label.upper(), 'show_options': True, **settings},
+                         invoke=True, replayable=False, maya=('CreatePolygon' + label + 'Options',),
+                         section=('Additional Primitives',),
+                         difference='Set dimensions before creating a polygon primitive at the 3D Cursor.'))
 for suffix, label, native, values, maya in (
-        ('icosphere', 'Icosphere', 'mesh.primitive_ico_sphere_add', {}, ('CreatePolygonPlatonic',)),
+        ('icosphere', 'Icosphere', 'mesh.primitive_ico_sphere_add', {}, ()),
         ('grid', 'Grid', 'mesh.primitive_grid_add', {}, ()),
         ('circle', 'Circle (Unfilled)', 'mesh.primitive_circle_add', {'fill_type': 'NOTHING'}, ()),
         ('monkey', 'Suzanne', 'mesh.primitive_monkey_add', {}, ()),
@@ -488,6 +530,45 @@ for suffix, label, maya in (('curve', 'NURBS Curve Surface', ''), ('circle', 'NU
     _specs.append(_entry('surface.create_' + suffix, label, 'Create', 'axismeld.m3_create',
                         kwargs={'kind': 'SURFACE_' + suffix.upper()}, maya=(maya,) if maya else (), section=('NURBS Primitives',), line=2563,
                         difference='Uses Blender native NURBS control points, dimensions and tessellation at the 3D Cursor.'))
+# Keep the existing five primitive bodies and their native defaults.
+NURBS_OPTIONS = {}
+for _name, _command in (
+        ('Cone', 'surface.create_cone'), ('Square', 'curve.create_nurbs_square'),
+        ('Cube', 'surface.create_cube'), ('Plane', 'surface.create_surface'),
+        ('Cylinder', 'surface.create_cylinder'), ('Circle', 'curve.create_nurbs_circle'),
+        ('Sphere', 'surface.create_sphere'), ('Torus', 'surface.create_torus')):
+    _rtc = 'CreateNURBS' + _name
+    _row = 'maya.common.create.nurbs_primitives.' + _name.lower()
+    _key = _command + '.options'
+    NURBS_OPTIONS[_key] = (_command, _row, _rtc)
+    _hint = {
+        'Square': 'Four separate clamped cubic NURBS splines in one curve object.',
+        'Cube': 'Six independent cubic NURBS patches in one surface object.',
+        'Cone': 'Uncapped NURBS cone with a collapsed top row and a circular base.',
+        'Plane': 'Set the dimensions of a flat NURBS patch with clamped boundaries.',
+        'Cylinder': 'Set the radius and height of an open NURBS cylinder.',
+        'Torus': 'Set the outer radius of a native NURBS torus with fixed proportions.',
+    }.get(_name, 'Set the radius of a native NURBS primitive.')
+    if _name in {'Cone', 'Square', 'Cube'}:
+        _specs.append(_entry(_command, 'NURBS ' + _name, 'Create', 'axismeld.nurbs_primitive',
+                             kwargs={'kind': _name.upper()}, maya=(_rtc,),
+                             section=('NURBS Primitives',), difference=_hint))
+    _specs.append(_entry(_key, 'NURBS ' + _name + ' Options', 'Create', 'axismeld.nurbs_primitive',
+                         kwargs={'kind': _name.upper(), 'show_options': True}, maya=(_rtc + 'Options',),
+                         section=('NURBS Primitives',), difference=_hint, invoke=True, replayable=False))
+
+
+def nurbs_option(reference, command):
+    key = command + '.options' if command else ''
+    if key in NURBS_OPTIONS:
+        body, row, rtc = NURBS_OPTIONS[key]
+        options = reference.get('options') or {}
+        if (command == body and reference.get('id') == row and reference.get('maya_command') == rtc and
+                options.get('id') == row + '.options' and options.get('maya_command') == rtc + 'Options'):
+            return key
+    return None
+
+
 for suffix, label, maya in (('locator', 'Locator (Empty)', 'CreateLocator'), ('empty_group', 'Empty Group', 'CreateEmptyGroup'),
                           ('text', 'Text', 'CreatePolygonType'), ('lattice', 'Lattice Object', '')):
     _specs.append(_entry('object.create_' + suffix, label, 'Create', 'axismeld.m3_create',
@@ -552,6 +633,8 @@ VIEWPORT_FILTERS = {
     'SURF': ('NURBS Surfaces', 'show_object_viewport_surf'),
     'JOINTS': ('Joints', 'show_bones'),
     'MOTION_TRAILS': ('Motion Trails', 'show_motion_paths'),
+    # One legacy Curve object may contain a mix of all three spline types.
+    'CURVE': ('Curves (NURBS, Bézier, Poly)', 'show_object_viewport_curve'),
 }
 ISOLATE_VIEW_REASON = ('Toggle isolation in this viewport. To save the group with the scene, '
                        'choose Bookmark Current Objects.')
@@ -562,9 +645,10 @@ for action, (identifier, label) in ISOLATE_ACTIONS.items():
                      kwargs={'action': action}, section=('Viewport', 'Isolate Select'), undo=False, replayable=False,
                      source='scripts/startup/bl_ui/space_axismeld_view.py', difference=ISOLATE_REASON))
 for action, (label, _attribute) in VIEWPORT_FILTERS.items():
+    panel_key = {'CURVE': 'ONE', 'MESH': 'TWO'}.get(action)
     _specs.append(op('display.viewport_' + action.lower(), label, 'Display', 'axismeld.viewport_filter',
                      modes=ALL, kwargs={'action': action}, section=('Viewport',), undo=False, replayable=False,
-                     key='TWO' if action == 'MESH' else None, alt=action == 'MESH',
+                     key=panel_key, alt=panel_key is not None,
                      source='scripts/modules/axismeld/modeling_common_ops.py', difference=FILTER_REASON))
 
 _specs.extend((

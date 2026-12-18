@@ -7,7 +7,9 @@ from bpy.types import Operator
 from mathutils import Matrix, Vector
 
 from .duplicate_special import AXISMELD_OT_m3_duplicate_special
+from .match_pivots import AXISMELD_OT_m3_match_pivots
 from .polygon_extras import AXISMELD_OT_m3_polygon_extra
+from . import nurbs_primitives
 from .point_to_point import (
     AXISMELD_OT_m3_point_to_point, AXISMELD_OT_m3_two_points, AXISMELD_OT_m3_three_points,
 )
@@ -1532,7 +1534,9 @@ for identifier in ('display.nurbs_hull', 'display.nurbs_rough', 'display.nurbs_m
 for spec in SPECS:
     call = spec.calls[0]
     values = dict(call.kwargs)
-    if call.operator == 'axismeld.m3_create':
+    if call.operator == 'axismeld.nurbs_primitive':
+        COMMAND_POLLS[spec.id] = lambda context, kind=values['kind']: nurbs_primitives.available(context, kind)
+    elif call.operator == 'axismeld.m3_create':
         COMMAND_POLLS[spec.id] = lambda context, kind=values['kind']: _creation_poll(context, kind)
     elif call.operator == 'axismeld.m3_object_display':
         COMMAND_POLLS[spec.id] = lambda context, action=values['action']: _display_poll(context, action)
@@ -1550,9 +1554,10 @@ for spec in SPECS:
 
 
 classes = (window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
-           AXISMELD_OT_m3_polygon_extra,
+           AXISMELD_OT_m3_polygon_extra, nurbs_primitives.AXISMELD_OT_nurbs_primitive,
            AXISMELD_OT_m3_two_points, AXISMELD_OT_m3_three_points,
-           AXISMELD_OT_m3_group, AXISMELD_OT_m3_ungroup, AXISMELD_OT_m3_match, AXISMELD_OT_m3_cut,
+           AXISMELD_OT_m3_group, AXISMELD_OT_m3_ungroup, AXISMELD_OT_m3_match, AXISMELD_OT_m3_match_pivots,
+           AXISMELD_OT_m3_cut,
            AXISMELD_OT_m3_duplicate_special, AXISMELD_OT_m3_duplicate_repeat, AXISMELD_OT_m3_delete_components, AXISMELD_OT_m3_select,
            AXISMELD_OT_viewport_filter, AXISMELD_OT_m3_setting, AXISMELD_OT_m3_create, AXISMELD_OT_m3_object_display, AXISMELD_OT_m3_frame_all,
            AXISMELD_OT_m3_selection_convert, AXISMELD_OT_m3_rotation_order, AXISMELD_OT_m3_custom_property,

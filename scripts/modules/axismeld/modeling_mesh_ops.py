@@ -11,6 +11,8 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProp
 from bpy.types import Operator
 from mathutils import Color
 
+from . import normal_options
+from . import face_material_clipboard
 from . import cleanup_selection, connect_edges, transfer_attributes, vertex_normal
 
 
@@ -971,9 +973,9 @@ COMMAND_POLLS = {
     'mesh.colors_reverse': lambda c: bool(_edit_meshes(c)) and _active_color(c) is not None,
 }
 
-classes = (AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
+classes = (*face_material_clipboard.classes, AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
            AXISMELD_OT_m3_vertex_size, AXISMELD_OT_m3_remesh_surface,
            AXISMELD_OT_m3_normal_length, AXISMELD_OT_m3_modeling_toolbar, AXISMELD_OT_m3_mesh_distortion,
            *_color_classes, AXISMELD_OT_m3_color_display, AXISMELD_OT_m3_separate_shells,
-           *_component_classes, *vertex_normal.classes, *transfer_attributes.classes,
+           *_component_classes, *normal_options.classes, *vertex_normal.classes, *transfer_attributes.classes,
            AXISMELD_OT_m3_modeling_toolkit, *cleanup_selection.classes, *connect_edges.classes)

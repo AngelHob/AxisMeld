@@ -10744,6 +10744,30 @@ static int shelf_insertion_index(ARegion *region, const wmEvent *event)
   return index;
 }
 
+/* The independently scrolled tab header immediately precedes the item row.
+ * Do not infer a destination from the nearest X position or the translated title. */
+static const Button *shelf_tab_at(ARegion *shelf, const wmEvent *event)
+{
+  ARegion *tabs = shelf ? shelf->prev : nullptr;
+  if (!tabs || tabs->regiontype != RGN_TYPE_HEADER || !tabs->runtime || !tabs->runtime->visible ||
+      (tabs->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL)) ||
+      !BLI_rcti_isect_pt_v(&tabs->winrct, event->xy))
+  {
+    return nullptr;
+  }
+  const Button *but = button_find_mouse_over_ex(tabs, event->xy, true, false, nullptr, nullptr);
+  if (!but || !but->optype || !but->opptr || (but->flag & (BUT_DISABLED | UI_HIDDEN)) ||
+      !STREQ(but->optype->idname, "AXISMELD_OT_shelf_tab"))
+  {
+    return nullptr;
+  }
+  const auto tab = button_context_string_get(but, "axismeld_shelf_target");
+  if (!tab || tab->is_empty() || RNA_string_get(but->opptr, "tab") != tab->c_str()) {
+    return nullptr;
+  }
+  return but;
+}
+
 static void shelf_drag_remove(bContext *C, void *data)
 {
   if (wmWindow *win = CTX_wm_window(C)) {
@@ -10758,14 +10782,17 @@ static int shelf_drag_event(bContext *C, const wmEvent *event, void *data)
   ARegion *shelf = shelf_region(win);
   const bool release = event->type == MIDDLEMOUSE && event->val == KM_RELEASE;
   const bool inside = shelf && BLI_rcti_isect_pt_v(&shelf->winrct, event->xy);
+  const Button *tab = !inside && (release || ISMOUSE_MOTION(event->type)) ?
+                          shelf_tab_at(shelf, event) :
+                          nullptr;
   if (!release && !ELEM(event->type, WINDEACTIVATE, EVT_ESCKEY, RIGHTMOUSE) && shelf) {
     if (ISMOUSE_MOTION(event->type)) {
-      WM_cursor_modal_set(win, inside ? WM_CURSOR_EDIT : WM_CURSOR_MOVE);
+      WM_cursor_modal_set(win, (inside || tab) ? WM_CURSOR_EDIT : WM_CURSOR_MOVE);
     }
     return ISTIMER(event->type) ? WM_UI_HANDLER_CONTINUE : WM_UI_HANDLER_BREAK;
   }
   const auto &drag = *static_cast<ShelfDrag *>(data);
-  if (release && inside && (abs(drag.start[0] - event->xy[0]) +
+  if (release && (inside || tab) && (abs(drag.start[0] - event->xy[0]) +
                             abs(drag.start[1] - event->xy[1]) > WM_event_drag_threshold(event)))
   {
     if (wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_shelf_drop", true)) {
@@ -10775,8 +10802,21 @@ static int shelf_drag_event(bContext *C, const wmEvent *event, void *data)
         RNA_string_set(&props, "drag_token", drag.token.c_str());
       }
       RNA_int_set(&props, "source", drag.source);
-      RNA_int_set(&props, "index", shelf_insertion_index(shelf, event));
-      WM_operator_name_call_ptr(C, ot, wm::OpCallContext::ExecDefault, &props, event);
+      if (tab) {
+        const auto stamp = button_context_string_get(tab, "axismeld_shelf_destination");
+        if (stamp && !stamp->is_empty() && (drag.source < 0 || drag.token == stamp->c_str()) &&
+            RNA_struct_find_property(&props, "route"))
+        {
+          RNA_string_set(&props, "route", drag.source < 0 ? "add" : "move");
+          RNA_string_set(&props, "drag_token", stamp->c_str());
+          RNA_string_set(&props, "destination", RNA_string_get(tab->opptr, "tab").c_str());
+          WM_operator_name_call_ptr(C, ot, wm::OpCallContext::ExecDefault, &props, event);
+        }
+      }
+      else {
+        RNA_int_set(&props, "index", shelf_insertion_index(shelf, event));
+        WM_operator_name_call_ptr(C, ot, wm::OpCallContext::ExecDefault, &props, event);
+      }
       WM_operator_properties_free(&props);
     }
   }
@@ -10833,6 +10873,20 @@ static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
     after->opcontext = wm::OpCallContext::ExecDefault;
     after->opptr = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
     RNA_string_set(after->opptr, "key", key.c_str());
+    /* A shelf button may have its own appearance. Copy that slot, never reconstruct
+     * it from just the action key. Other menu additions keep their original route. */
+    const auto stamp = button_context_string_get(but, "axismeld_shelf_drag");
+    if (stamp && !stamp->is_empty() && but->opptr &&
+        RNA_struct_find_property(but->opptr, "axismeld_shelf_index") &&
+        RNA_struct_find_property(after->opptr, "route"))
+    {
+      const int source = RNA_int_get(but->opptr, "axismeld_shelf_index");
+      if (source >= 0) {
+        RNA_int_set(after->opptr, "source", source);
+        RNA_string_set(after->opptr, "route", "copy");
+        RNA_string_set(after->opptr, "drag_token", stamp->c_str());
+      }
+    }
   }
   else {
     auto *drag = MEM_new<ShelfDrag>(__func__);

@@ -116,7 +116,8 @@ def dispatch(context, command, *, file_release_token=0):
             command in viewport_actions.NAVIGATION_ROWS or
             command in viewport_actions.IMAGE_ROWS or
             command in viewport_actions.PANE_ACTIONS or
-            command in {viewport_actions.COPY_PANEL, viewport_actions.CAMERA_ATTRIBUTES}):
+            command in {viewport_actions.COPY_PANEL, viewport_actions.DETACH_PANEL,
+                        viewport_actions.CAMERA_ATTRIBUTES}):
         return {'CANCELLED'}
     from . import adapter
     config = context.window_manager.keyconfigs.active
@@ -497,6 +498,8 @@ def validate_snapshot(value):
                     raise ValueError('Invalid Look at Selection row')
             elif node['command'] in cameras or identifier in cameras.values():
                 if (cameras.get(node['command']) != identifier or children or
+                        (node['command'] == viewport_actions.FILM_GATE and
+                         parent_id != 'maya.pane.view.camera_settings') or
                         (node['command'] == viewport_actions.CAMERA_ATTRIBUTES and parent_id != 'pane.view')):
                     raise ValueError('Invalid camera display row')
             elif node['command'] in creates or identifier in creates.values():
@@ -505,7 +508,8 @@ def validate_snapshot(value):
                     raise ValueError('Invalid Create row')
             elif node['command'] in views or identifier in views.values():
                 if (views.get(node['command']) != identifier or
-                        (node['command'] == viewport_actions.COPY_PANEL and parent_id != 'pane.panels') or
+                        (node['command'] in {viewport_actions.COPY_PANEL, viewport_actions.DETACH_PANEL}
+                         and parent_id != 'pane.panels') or
                         (node['command'] in viewport_actions.PANEL_EDITOR_LABELS and
                          parent_id != 'maya.pane.panels.panel') or
                         (node['command'] in viewport_actions.PANE_ACTIONS and parent_id != 'maya.pane.panels.layouts') or
@@ -672,6 +676,9 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
             continue
         if node['command'] in viewport_hud.COMMANDS:
             node['label'] = viewport_hud.COMMANDS[node['command']][1]
+        if node['command'] == viewport_actions.DETACH_PANEL:
+            from bl_ui.space_axismeld_layout import _t
+            node['label'] = _t(context, 'Tear Off...', '脱离面板…')
         if node['command'] == 'panel.previous_arrangement':
             from .translations import iface
             count = sum(a.type == 'VIEW_3D' for a in context.screen.areas) if getattr(context, 'screen', None) else 0
@@ -747,6 +754,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
             # The reference supplies the affordance, never Maya's captured state.
             # Blender-only state embellishments do not belong on plain Maya rows.
             indicator = MAYA_ROW_INDICATORS.get(identifier)
+            if node['command'] == viewport_actions.FILM_GATE:
+                indicator = 'checkbox'
             if not indicator:
                 node.pop('indicator', None)
                 node.pop('checked', None)

@@ -13,6 +13,10 @@ struct wmEventHandler_UI;
 
 /** Main Maya workspace with the AxisMeld interface and a regular screen. */
 bool screen_maya_layout(const wmWindow *win);
+bool screen_maya_panel_ready(bContext *C, wmWindow *child);
+bool screen_maya_panel_pair(wmWindow *owner, ScrArea *area, wmWindow *child, ScrArea *floating);
+wmWindow *screen_maya_float_panel(bContext *C);
+bool screen_maya_return_panel(bContext *C, wmWindow *child);
 struct MayaPaneSplit {
   bool side_by_side;
   bool three;

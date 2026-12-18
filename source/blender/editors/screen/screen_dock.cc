@@ -459,6 +459,116 @@ static const char *dock_return_page(const ScrArea *area, const SpaceLink *tab)
   return nullptr;
 }
 
+bool screen_maya_panel_ready(bContext *C, wmWindow *child)
+{
+  wmWindow *owner = CTX_wm_window(C);
+  ScrArea *area = CTX_wm_area(C);
+  const auto single = [](ScrArea *a) {
+    return a && a->spacetype == SPACE_VIEW3D && !a->butspacetype && !a->global &&
+           !screen_dock_collapsed(a) && screen_dock_tabs(a).size() == 1 &&
+           !screen_dock_rank(a->spacedata.first());
+  };
+  if (!owner || !screen_maya_layout(owner) || screen_maya_layout_locked(owner) ||
+      CTX_wm_screen(C) != WM_window_get_active_screen(owner) || !single(area))
+  {
+    return false;
+  }
+  bool found = false;
+  for (ScrArea &other : CTX_wm_screen(C)->areabase) {
+    found |= &other == area;
+    if (&other != area && other.spacetype == SPACE_VIEW3D) {
+      return false;
+    }
+  }
+  if (!found) {
+    return false;
+  }
+  if (!child) {
+    return true;
+  }
+  if (child->parent != owner || !screen_dock_enabled(child) ||
+      WM_window_get_active_screen(child)->animtimer ||
+      WM_window_get_active_workspace(child) != WM_window_get_active_workspace(owner) ||
+      WM_window_get_active_scene(child) != WM_window_get_active_scene(owner) ||
+      !STREQ(child->view_layer_name, owner->view_layer_name) ||
+      !child->global_areas.areabase.is_empty())
+  {
+    return false;
+  }
+  /* Closing a window also recursively closes its children. */
+  for (const wmWindow &other : CTX_wm_manager(C)->windows) {
+    if (other.parent == child) {
+      return false;
+    }
+  }
+  bScreen *screen = WM_window_get_active_screen(child);
+  ScrArea *floating = screen->areabase.first();
+  return screen->areabase.is_single() && single(floating) && floating->spacedata.is_single() &&
+         !dock_return_page(floating, nullptr);
+}
+
+/* Only the active View3D travels. The owner's other editors never enter the disposable window. */
+static void dock_exchange_panel(bContext *C, wmWindow *child)
+{
+  wmWindow *owner = CTX_wm_window(C);
+  ScrArea *area = CTX_wm_area(C);
+  ScrArea *floating = WM_window_get_active_screen(child)->areabase.first();
+  dock_context(C, owner, area);
+  ED_area_exit(C, area);
+  dock_context(C, child, floating);
+  ED_area_exit(C, floating);
+  SpaceLink *a = area->spacedata.first();
+  SpaceLink *b = floating->spacedata.first();
+  BLI_remlink(&area->spacedata, a);
+  BLI_remlink(&floating->spacedata, b);
+  BLI_addhead(&area->spacedata, b);
+  BLI_addhead(&floating->spacedata, a);
+  std::swap(area->regionbase, floating->regionbase);
+  ED_area_init(C, child, floating);
+  dock_refresh(child);
+  dock_context(C, owner, area);
+  ED_area_init(C, owner, area);
+  dock_refresh(owner);
+  WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
+}
+
+wmWindow *screen_maya_float_panel(bContext *C)
+{
+  wmWindow *owner = CTX_wm_window(C);
+  ScrArea *area = CTX_wm_area(C);
+  if (!screen_maya_panel_ready(C, nullptr) || dock_busy(owner, area, nullptr)) {
+    return nullptr;
+  }
+  const int x = owner->posx + area->totrct.xmin;
+  const int y = owner->posy + area->totrct.ymin;
+  const rcti rect = {x, x + area->winx, y, y + area->winy};
+  wmWindow *child = WM_window_open(
+      C, nullptr, &rect, SPACE_VIEW3D, false, false, false, WIN_ALIGN_ABSOLUTE, nullptr, nullptr);
+  dock_context(C, owner, area);
+  if (!child) {
+    return nullptr;
+  }
+  dock_exchange_panel(C, child);
+  return child;
+}
+
+bool screen_maya_return_panel(bContext *C, wmWindow *child)
+{
+  wmWindow *owner = CTX_wm_window(C);
+  ScrArea *area = CTX_wm_area(C);
+  /* Menu and drag handlers have released the child by the time we commit. */
+  if (!child || !screen_maya_panel_ready(C, child) || dock_busy(owner, area, nullptr) ||
+      !child->runtime->modalhandlers.is_empty())
+  {
+    return false;
+  }
+  dock_exchange_panel(C, child);
+  dock_context(C, child, nullptr);
+  wm_window_close_request(C, CTX_wm_manager(C), child);
+  dock_context(C, owner, area);
+  return true;
+}
+
 static bool dock_sidebar_rect(ScrArea *area, rcti &rect)
 {
   if (area->spacetype != SPACE_VIEW3D || screen_dock_collapsed(area)) {
@@ -519,6 +629,32 @@ static DockTarget dock_target(wmWindow *source,
   }
   int local[2];
   wmWindow *win = WM_window_find_under_cursor(source, xy, local);
+  /* A torn-off view commonly covers the original panel. Target only its own placeholder
+   * through the center of the child, leaving edge splits and ordinary tabs alone. */
+  if (win == source && source->parent && origin && action == Drag &&
+      screen_maya_layout(source->parent) && !screen_maya_layout_locked(source->parent) &&
+      WM_window_get_active_screen(source)->areabase.is_single() && origin->spacedata.is_single() &&
+      screen_dock_strip_hit(source, origin, local) == -2 &&
+      (WM_capabilities_flag() & WM_CAPABILITY_WINDOW_POSITION))
+  {
+    wmWindow *owner = source->parent;
+    int point[2] = {local[0], local[1]};
+    wm_cursor_position_to_ghost_screen_coords(source, &point[0], &point[1]);
+    wm_cursor_position_from_ghost_screen_coords(owner, &point[0], &point[1]);
+    ScrArea *area = BKE_screen_find_area_xy(WM_window_get_active_screen(owner), SPACE_VIEW3D, point);
+    if (dock_valid_area(owner, area) && !dock_busy(owner, area, op) &&
+        screen_maya_panel_pair(owner, area, source, const_cast<ScrArea *>(origin)))
+    {
+      const auto in_center = [](const ScrArea *pane, const int pos[2]) {
+        const rcti &r = pane->totrct;
+        return std::min(pos[0] - r.xmin, r.xmax - pos[0]) > 0.22f * pane->winx &&
+               std::min(pos[1] - r.ymin, r.ymax - pos[1]) > 0.22f * pane->winy;
+      };
+      if (in_center(area, point) && in_center(origin, local)) {
+        return {owner, area, Merge};
+      }
+    }
+  }
   if (win && action == Drag && dock_return_page(origin, tab)) {
     /* A floating category often covers the exact spot it came from. Only
      * look through that one-page child, and only for a real parent sidebar. */
@@ -849,6 +985,22 @@ static wmOperatorStatus dock_run(
     const bool panel = RNA_string_length(op->ptr, "page") != 0;
     const DockTarget to = dock_target(
         win, panel ? nullptr : area, group ? nullptr : sl, op, xy, action);
+    if (!panel && action == Drag && to.action == Merge && to.win == win->parent && to.win &&
+        screen_maya_panel_pair(to.win, to.area, win, area))
+    {
+      /* Reuse the menu's deferred return, never close the modal operator's own window. */
+      ARegion *region = CTX_wm_region(C);
+      dock_context(C, to.win, to.area);
+      CTX_wm_region_set(C, BKE_area_find_region_type(to.area, RGN_TYPE_WINDOW));
+      wmOperatorStatus result = OPERATOR_CANCELLED;
+      if (WM_operatortype_find("AXISMELD_OT_return_panel", true)) {
+        result = WM_operator_name_call(
+            C, "AXISMELD_OT_return_panel", wm::OpCallContext::ExecRegionWin, nullptr, nullptr);
+      }
+      dock_context(C, win, area);
+      CTX_wm_region_set(C, region);
+      return result;
+    }
     return dock_transfer(C, op, win, area, tabs, group ? nullptr : sl, to, xy) ?
                OPERATOR_FINISHED :
                OPERATOR_CANCELLED;

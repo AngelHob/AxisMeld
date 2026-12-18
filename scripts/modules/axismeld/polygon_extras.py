@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Closed polygon solids using Blender's swept mesh profiles."""
 
-from math import atan2, hypot, isfinite, tau
+from math import atan2, hypot, isfinite, sin, sqrt, tau
 
 import bpy
 import bmesh
@@ -67,8 +67,73 @@ def _helix(bm, op):
     return (steps + 1) * op.segments, steps * op.segments + 2
 
 
+# The side-to-circumradius ratio and the expected vertex/face counts.
+_SOLIDS = {
+    'DODECA': (4 / (sqrt(3) * (1 + sqrt(5))), 20, 12),
+    'ICOSA': (4 / sqrt(10 + 2 * sqrt(5)), 12, 20),
+    'OCTA': (sqrt(2), 6, 8),
+    'TETRA': (sqrt(8 / 3), 4, 4),
+}
+
+
+def _dodecahedron(bm):
+    # The native dual of a one-step ico sphere has 12 uninterrupted pentagons.
+    # Walk each face fan via BMLoop links so the result needs no angle sorting.
+    ico = bmesh.new()
+    try:
+        bmesh.ops.create_icosphere(ico, subdivisions=1, radius=1.0, matrix=Matrix.Identity(4))
+        centers = {face: bm.verts.new(face.calc_center_median()) for face in ico.faces}
+        for vertex in ico.verts:
+            start = next(iter(vertex.link_loops))
+            corner, polygon = start, []
+            for _ in range(5):
+                polygon.append(centers[corner.face])
+                corner = corner.link_loop_radial_next.link_loop_next
+            if corner != start or len(set(polygon)) != 5:
+                raise ValueError
+            bm.faces.new(polygon)
+    finally:
+        ico.free()
+
+
+def _platonic(bm, op):
+    ratio, vertices, faces = _SOLIDS[op.solid]
+    radius = op.side_length / ratio if op.size_by == 'EDGE' else op.radius
+    if op.solid == 'DODECA':
+        _dodecahedron(bm)
+    elif op.solid == 'ICOSA':
+        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0, matrix=Matrix.Identity(4))
+    elif op.solid == 'OCTA':
+        bmesh.ops.create_uvsphere(bm, u_segments=4, v_segments=2, radius=1.0, matrix=Matrix.Identity(4))
+    else:
+        # The tetrahedron's center is one quarter of its height above its base.
+        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=3,
+                              radius1=sqrt(8) / 3, radius2=0.0, depth=4 / 3,
+                              matrix=Matrix.Translation((0, 0, 1 / 3)))
+    for vertex in bm.verts:
+        vertex.co = vertex.co.normalized() * radius
+    if (len(bm.edges) != vertices + faces - 2 or
+            any(abs(edge.calc_length() / radius - ratio) > 0.0002 for edge in bm.edges)):
+        raise ValueError
+    return vertices, faces
+
+
 def _build(bm, op):
-    expected = _helix(bm, op) if op.kind == 'HELIX' else _annulus(bm, op)
+    if op.kind == 'PLATONIC':
+        expected = _platonic(bm, op)
+    elif op.kind == 'SOCCER_BALL':
+        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0, matrix=Matrix.Identity(4))
+        bmesh.ops.bevel(bm, geom=list(bm.verts), affect='VERTICES', offset_type='PERCENT',
+                        offset=100.0 / 3.0, segments=1, profile=0.5)
+        for vertex in bm.verts:
+            vertex.co = vertex.co.normalized() * op.radius
+        if (len(bm.edges) != 90 or sum(len(f.verts) == 5 for f in bm.faces) != 12 or
+                sum(len(f.verts) == 6 for f in bm.faces) != 20 or
+                any(abs(e.calc_length() / op.radius - 0.40355) > 0.0002 for e in bm.edges)):
+            raise ValueError
+        expected = (60, 32)
+    else:
+        expected = _helix(bm, op) if op.kind == 'HELIX' else _annulus(bm, op)
     if (len(bm.verts), len(bm.faces)) != expected:
         raise ValueError
     # Moving the tooth tips invalidates spin's face normals. The winding operator
@@ -122,8 +187,28 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
     bl_label = 'Create Polygon Primitive'
     bl_options = {'REGISTER', 'UNDO'}
 
-    kind: EnumProperty(items=(('PIPE', 'Pipe', ''), ('HELIX', 'Helix', ''), ('GEAR', 'Gear', '')),
+    kind: EnumProperty(items=(('PIPE', 'Pipe', ''), ('HELIX', 'Helix', ''), ('GEAR', 'Gear', ''),
+                              ('SOCCER_BALL', 'Soccer Ball', ''), ('SPHERE', 'Sphere', ''),
+                              ('CUBE', 'Cube', ''), ('PLANE', 'Plane', ''),
+                              ('CYLINDER', 'Cylinder', ''), ('CONE', 'Cone', ''),
+                              ('TORUS', 'Torus', ''), ('DISC', 'Disc', ''),
+                              ('PYRAMID', 'Pyramid', ''), ('PRISM', 'Prism', ''),
+                              ('PLATONIC', 'Platonic Solid', '')),
                        options={'HIDDEN', 'SKIP_SAVE'})
+    show_options: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
+    solid: EnumProperty(items=(
+        ('DODECA', 'Dodecahedron', ''), ('ICOSA', 'Icosahedron', ''),
+        ('OCTA', 'Octahedron', ''), ('TETRA', 'Tetrahedron', '')), default='DODECA')
+    size_by: EnumProperty(items=(
+        ('RADIUS', 'Circumradius', ''), ('EDGE', 'Edge Length', '')), default='RADIUS')
+    width: FloatProperty(default=1.0, min=0.001, max=10000, subtype='DISTANCE')
+    depth: FloatProperty(default=1.0, min=0.001, max=10000, subtype='DISTANCE')
+    side_length: FloatProperty(default=1.0, min=0.001, max=10000, subtype='DISTANCE')
+    columns: IntProperty(default=10, min=1, max=256)
+    rows: IntProperty(default=10, min=1, max=256)
+    sides: IntProperty(default=20, min=3, max=256)
+    base_sides: IntProperty(default=4, min=3, max=5)
+    rings: IntProperty(default=20, min=3, max=64)
     radius: FloatProperty(default=1.0, min=0.001, max=10000, subtype='DISTANCE')
     height: FloatProperty(default=2.0, min=0.001, max=10000, subtype='DISTANCE')
     wall: FloatProperty(default=0.5, min=0.0001, max=10000, subtype='DISTANCE')
@@ -146,9 +231,69 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
                     view.show_object_select_mesh and not col.hide_select and not col.hide_viewport and
                     (col == context.scene.collection or context.layer_collection.is_visible))
 
+    def invoke(self, context, event):
+        if not self.show_options:
+            return self.execute(context)
+        from . import menubar_runtime
+        self._source_token = menubar_runtime.source_token(context)
+        self._target = (self.kind, context.collection.session_uid, tuple(context.scene.cursor.location))
+        titles = {'PLATONIC': ('Platonic Solid', '柏拉图多面体'),
+                  'SOCCER_BALL': ('Soccer Ball', '足球'), 'SPHERE': ('Sphere', '球体'),
+                  'GEAR': ('Gear', '齿轮'), 'HELIX': ('Helix', '螺旋体'), 'PIPE': ('Pipe', '管'),
+                  'CUBE': ('Cube', '立方体'), 'PLANE': ('Plane', '平面'),
+                  'CYLINDER': ('Cylinder', '圆柱体'), 'CONE': ('Cone', '圆锥体'),
+                  'TORUS': ('Torus', '圆环'), 'DISC': ('Disc (Single Face)', '圆盘（单面）'),
+                  'PRISM': ('Prism', '棱柱'), 'PYRAMID': ('Regular Pyramid', '等棱棱锥')}
+        return context.window_manager.invoke_props_dialog(
+            self, width=320, title=_text(context, *titles[self.kind]),
+            confirm_text=_text(context, 'Create', '创建'), translate=False)
+
     def draw(self, context):
         def field(key, en, zh):
             self.layout.prop(self, key, text=_text(context, en, zh), translate=False)
+        if self.kind in {'CUBE', 'PLANE'}:
+            field('width', 'Width', '宽度')
+            if self.kind == 'CUBE':
+                field('depth', 'Depth', '深度')
+            field('height', 'Height', '高度')
+            if self.kind == 'PLANE':
+                field('columns', 'Width Divisions', '宽度分段')
+                field('rows', 'Height Divisions', '高度分段')
+            return
+        if self.kind in {'CYLINDER', 'CONE', 'DISC'}:
+            field('radius', 'Radius', '半径')
+            if self.kind != 'DISC':
+                field('height', 'Height', '高度')
+            field('sides', 'Sides', '周向边数')
+            return
+        if self.kind == 'TORUS':
+            field('radius', 'Major Radius', '主半径')
+            field('wire', 'Section Radius', '截面半径')
+            field('sides', 'Major Segments', '主环分段')
+            field('rings', 'Section Segments', '截面分段')
+            return
+        if self.kind in {'PRISM', 'PYRAMID'}:
+            field('side_length', 'Side Length', '底边长')
+            if self.kind == 'PRISM':
+                field('height', 'Length', '长度')
+                field('sides', 'Base Sides', '底边数')
+            else:
+                field('base_sides', 'Base Sides', '底边数')
+            return
+        if self.kind == 'PLATONIC':
+            field('solid', 'Solid Type', '多面体类型')
+            field('size_by', 'Size By', '尺寸依据')
+            if self.size_by == 'EDGE':
+                field('side_length', 'Edge Length', '边长')
+            else:
+                field('radius', 'Circumradius', '外接球半径')
+            return
+        if self.kind in {'SOCCER_BALL', 'SPHERE'}:
+            field('radius', 'Radius', '半径')
+            if self.kind == 'SPHERE':
+                field('segments', 'Segments', '经向分段')
+                field('rings', 'Rings', '纬向分段')
+            return
         if self.kind == 'GEAR':
             field('radius', 'Root Radius', '齿根半径')
             field('bore', 'Bore Radius', '轴孔半径')
@@ -167,10 +312,67 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
         field('height', 'Height', '高度')
 
     def execute(self, context):
+        if not self.show_options:
+            return self._create(context)
+        from . import menubar_runtime
+        source = menubar_runtime._from_token(context, getattr(self, '_source_token', ''), True)
+        if not source:
+            return {'CANCELLED'}
+        with menubar_runtime._override(source):
+            current = bpy.context
+            if (not self.poll(current) or
+                    (self.kind, current.collection.session_uid, tuple(current.scene.cursor.location)) != self._target):
+                return {'CANCELLED'}
+            return self._create(current)
+
+    def _create(self, context):
+        placement = dict(align='WORLD', location=tuple(context.scene.cursor.location), rotation=(0, 0, 0))
+
+        def add(operator, **values):
+            return operator('EXEC_DEFAULT', False, **placement, enter_editmode=False, **values)
+
+        mesh = bpy.ops.mesh
+        if self.kind == 'SPHERE':
+            return add(mesh.primitive_uv_sphere_add, radius=self.radius, segments=self.segments,
+                       ring_count=self.rings)
+        if self.kind == 'CUBE':
+            return add(mesh.primitive_cube_add, size=1.0, scale=(self.width, self.depth, self.height))
+        if self.kind == 'CYLINDER':
+            return add(mesh.primitive_cylinder_add, vertices=self.sides, radius=self.radius,
+                       depth=self.height, end_fill_type='NGON')
+        if self.kind == 'CONE':
+            return add(mesh.primitive_cone_add, vertices=self.sides, radius1=self.radius,
+                       radius2=0.0, depth=self.height, end_fill_type='NGON')
+        if self.kind == 'DISC':
+            return add(mesh.primitive_circle_add, vertices=self.sides, radius=self.radius, fill_type='NGON')
+        if self.kind in {'PRISM', 'PYRAMID'}:
+            pyramid = self.kind == 'PYRAMID'
+            sides = self.base_sides if pyramid else self.sides
+            radius = self.side_length / (2 * sin(tau / (2 * sides)))
+            depth = sqrt(self.side_length ** 2 - radius ** 2) if pyramid else self.height
+            return add(mesh.primitive_cone_add, vertices=sides, radius1=radius,
+                       radius2=0.0 if pyramid else radius, depth=depth, end_fill_type='NGON')
+        if self.kind == 'TORUS':
+            if self.wire >= self.radius:
+                self.report({'WARNING'}, _text(context, 'Section radius must be smaller than the major radius',
+                                               '截面半径须小于主半径'))
+                return {'CANCELLED'}
+            # Torus is an AddObjectHelper operator without enter_editmode.
+            return mesh.primitive_torus_add(
+                'EXEC_DEFAULT', False, **placement, mode='MAJOR_MINOR', major_radius=self.radius,
+                minor_radius=self.wire, major_segments=self.sides, minor_segments=self.rings)
         bm = bmesh.new()
         try:
-            _build(bm, self)
-            _link(context, bm, self.kind.title())
+            if self.kind == 'PLANE':
+                # The Grid operator ignores scale. Supply dimensions to its native BMesh operation.
+                bmesh.ops.create_grid(bm, x_segments=self.columns, y_segments=self.rows, size=0.5,
+                                      matrix=Matrix.Diagonal((self.width, self.height, 1.0, 1.0)))
+                bm.normal_update()
+            else:
+                _build(bm, self)
+            name = {'DODECA': 'Dodecahedron', 'ICOSA': 'Icosahedron',
+                    'OCTA': 'Octahedron', 'TETRA': 'Tetrahedron'}.get(self.solid)
+            _link(context, bm, name if self.kind == 'PLATONIC' else self.kind.replace('_', ' ').title())
         except (ValueError, RuntimeError, OverflowError):
             self.report({'WARNING'}, _text(context, 'Check dimensions, turn clearance and the destination collection',
                                           '请检查尺寸、螺距间隙和目标集合'))

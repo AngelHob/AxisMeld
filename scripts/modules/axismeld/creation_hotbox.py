@@ -5,10 +5,10 @@ CREATE_ROOT = 'context.create'
 CREATE_HOTBOX = 'context.create_hotbox'
 CREATE_MENU = 'context.create_menu'
 CREATE_MENU_COMMANDS = {
-    CREATE_MENU + '.platonic': 'mesh.create_icosphere',
+    CREATE_MENU + '.platonic': 'mesh.create_platonic',
     CREATE_MENU + '.pyramid': 'mesh.create_pyramid',
     CREATE_MENU + '.prism': 'mesh.create_prism',
-    **{CREATE_MENU + '.' + kind: 'mesh.create_' + kind for kind in ('pipe', 'helix', 'gear')},
+    **{CREATE_MENU + '.' + kind: 'mesh.create_' + kind for kind in ('pipe', 'helix', 'gear', 'soccer_ball')},
     CREATE_MENU + '.type': 'object.create_text',
     CREATE_MENU + '.polygon_display_all.backface_culling_on': 'display.backface_culling_on',
     CREATE_MENU + '.polygon_display_all.backface_culling_off': 'display.backface_culling_off',
@@ -32,8 +32,34 @@ CREATE_OPERATORS = {'mesh.create_' + name: (operator, properties)
 CREATE_COMMANDS = frozenset(CREATE_OPERATORS)
 
 
+POLYGON_OPTIONS = {key: key + '.options' for key in (
+    'mesh.create_pipe', 'mesh.create_helix', 'mesh.create_gear', 'mesh.create_soccer_ball', 'mesh.create_sphere',
+    'mesh.create_cube', 'mesh.create_plane', 'mesh.create_cylinder', 'mesh.create_cone', 'mesh.create_torus',
+    'mesh.create_disc', 'mesh.create_pyramid', 'mesh.create_prism', 'mesh.create_platonic')}
+POLYGON_HINT = 'Set dimensions before creating a polygon primitive at the 3D Cursor.'
+
+
+def polygon_option(reference, command):
+    key = POLYGON_OPTIONS.get(command)
+    if not key:
+        return None
+    suffix = command.removeprefix('mesh.create_')
+    item = {'disc': 'polygon_disc', 'platonic': 'platonic_solid'}.get(suffix, suffix)
+    row = 'maya.common.create.polygon_primitives.' + item
+    rtc = 'CreatePolygon' + suffix.title().replace('_', '')
+    options = reference.get('options') or {}
+    if (reference.get('id') == row and reference.get('maya_command') == rtc and
+            options.get('id') == row + '.options' and options.get('maya_command') == rtc + 'Options'):
+        return key
+    return None
+
+
 def creation_menu(node):
     def options(suffix):
+        key = POLYGON_OPTIONS.get('mesh.create_' + suffix)
+        if key:
+            return (node(CREATE_ROOT + '.' + suffix + '.options', 'command', 'Options',
+                         command=key, reason=POLYGON_HINT),)
         return (node(CREATE_ROOT + '.' + suffix + '.options', 'disabled', 'Options', enabled=False,
                      reason='M2c-P02.' + suffix + ': Read-only creation parameters not implemented'),)
     children = [node(CREATE_ROOT + '.polygon', 'command', 'Create Polygon Tool', command='mesh.create_polygon',
@@ -51,7 +77,10 @@ def creation_companion(node):
         identifier = CREATE_MENU + '.' + suffix
         command = CREATE_MENU_COMMANDS.get(identifier, '')
         children = ()
-        if options:
+        if options and command in POLYGON_OPTIONS:
+            children = (node(identifier + '.options', 'command', 'Options',
+                             command=POLYGON_OPTIONS[command], reason=POLYGON_HINT),)
+        elif options:
             children = (node(identifier + '.options', 'disabled', 'Options', enabled=False,
                              reason='M2c-P02.' + suffix + ': Read-only parameters not implemented'),)
         return node(identifier, 'command' if command else 'disabled', label,
@@ -87,7 +116,7 @@ def creation_companion(node):
     ))
     return node(CREATE_MENU, 'menu', 'Polygon Primitives', presentation='list', children=(
         row('platonic', 'Platonic Solid', options=True,
-            reason='Blender Icosphere adaptation only; not the full Maya Platonic Solid family'),
+            reason='Create a regular dodecahedron at the 3D Cursor. Choose one of four regular solids in Options.'),
         row('pyramid', 'Pyramid', options=True,
             reason='Native four-sided cone at the 3D Cursor; Blender dimensions and topology'),
         row('prism', 'Prism', options=True,
@@ -98,7 +127,8 @@ def creation_companion(node):
             reason='Capped polygon coil at the 3D Cursor. Keep the pitch larger than the wire diameter.'),
         row('gear', 'Gear', options=True,
             reason='Straight polygon teeth with a central bore at the 3D Cursor. For modeling only.'),
-        row('soccer_ball', 'Soccer Ball', options=True), sep('solids'),
+        row('soccer_ball', 'Soccer Ball', options=True,
+            reason='Truncated icosahedron with 12 pentagons and 20 hexagons at the 3D Cursor.'), sep('solids'),
         row('super_ellipse', 'Super Ellipse', options=True),
         row('spherical_harmonics', 'Spherical Harmonics', options=True),
         row('ultra_shape', 'Ultra Shape', options=True),
