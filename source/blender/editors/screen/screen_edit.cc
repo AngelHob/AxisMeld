@@ -494,39 +494,76 @@ static bool maya_panes_busy(const wmWindow *win)
   return false;
 }
 
-bool screen_maya_can_split(bContext *C, const bool side_by_side)
+bool screen_maya_can_split(bContext *C, const MayaPaneSplit split)
 {
   const wmWindow *win = CTX_wm_window(C);
   const ScrArea *area = CTX_wm_area(C);
   return win && screen_maya_layout(win) && !screen_maya_layout_locked(win) && maya_pane(area) &&
-         (side_by_side ? area->winx > 2 * std::max(float(AREAJOINTOLERANCEX), 10.0f * UI_UNIT_X) :
-                         area->winy > 2 * std::max(float(ED_area_headersize()), 6.0f * UI_UNIT_Y));
+         ((!split.three && !split.side_by_side) ||
+          area->winx > 2 * std::max(float(AREAJOINTOLERANCEX), 10.0f * UI_UNIT_X)) &&
+         ((!split.three && split.side_by_side) ||
+          area->winy > 2 * std::max(float(ED_area_headersize()), 6.0f * UI_UNIT_Y));
 }
 
-ScrArea *screen_maya_split(bContext *C, const bool side_by_side)
+static eScreenDir maya_copy_direction(const MayaPaneSplit split)
 {
-  if (!screen_maya_can_split(C, side_by_side) || maya_panes_busy(CTX_wm_window(C))) {
+  if (split.side_by_side) {
+    return split.copy_right_or_top ? SCREEN_DIR_E : SCREEN_DIR_W;
+  }
+  return split.copy_right_or_top ? SCREEN_DIR_N : SCREEN_DIR_S;
+}
+
+static void maya_panes_cleanup(bScreen *screen)
+{
+  BKE_screen_remove_double_scredges(screen);
+  BKE_screen_remove_unused_scredges(screen);
+  BKE_screen_remove_unused_scrverts(screen);
+}
+
+ScrArea *screen_maya_split(bContext *C, const MayaPaneSplit split, ScrArea *&extra)
+{
+  extra = nullptr;
+  if (!screen_maya_can_split(C, split) || maya_panes_busy(CTX_wm_window(C))) {
     return nullptr;
   }
   bScreen *screen = CTX_wm_screen(C);
   wmWindow *win = CTX_wm_window(C);
   ScrArea *area = CTX_wm_area(C);
-  ScrArea *copy = area_split(win, screen, area, side_by_side ? SCREEN_AXIS_V : SCREEN_AXIS_H, 0.5f);
-  if (copy) {
-    /* Keep the channel box on the original side. The duplicate can reopen its own sidebar. */
-    if (ARegion *sidebar = BKE_area_find_region_type(copy, RGN_TYPE_UI)) {
-      sidebar->flag |= RGN_FLAG_HIDDEN;
-    }
-    ED_area_tag_redraw(area);
-    ED_area_tag_redraw(copy);
-    BKE_icon_changed(screen->id.icon_id);
-    WM_window_title_refresh(CTX_wm_manager(C), win);
-    WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
+  /* area_split puts the copy on the high side only for a factor strictly above 0.5.
+   * The next representable float rounds to the same pixel for screen coordinates. */
+  const float factor = split.copy_right_or_top ? std::nextafter(0.5f, 1.0f) : 0.5f;
+  ScrArea *copy = area_split(
+      win, screen, area, split.side_by_side ? SCREEN_AXIS_V : SCREEN_AXIS_H, factor);
+  if (!copy) {
+    return nullptr;
   }
+  if (split.three) {
+    extra = area_split(win, screen, copy, split.side_by_side ? SCREEN_AXIS_H : SCREEN_AXIS_V, 0.5f);
+    if (!extra) {
+      /* area_split fails before changing any vertices. Undo only our first split. */
+      screen_area_join_exact(C, screen, area, copy, maya_copy_direction(split));
+      maya_panes_cleanup(screen);
+      ED_area_tag_redraw(area);
+      return nullptr;
+    }
+  }
+  for (ScrArea *added : {copy, extra}) {
+    if (added) {
+      if (ARegion *sidebar = BKE_area_find_region_type(added, RGN_TYPE_UI)) {
+        sidebar->flag |= RGN_FLAG_HIDDEN;
+      }
+      ED_area_tag_redraw(added);
+    }
+  }
+  ED_area_tag_redraw(area);
+  BKE_icon_changed(screen->id.icon_id);
+  WM_window_title_refresh(CTX_wm_manager(C), win);
+  WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
   return copy;
 }
 
-bool screen_maya_restore_pair(bContext *C, ScrArea *copy, const bool side_by_side, const bool execute)
+bool screen_maya_restore_panes(
+    bContext *C, ScrArea *copy, ScrArea *extra, const MayaPaneSplit split, const bool execute)
 {
   wmWindow *win = CTX_wm_window(C);
   bScreen *screen = CTX_wm_screen(C);
@@ -537,19 +574,34 @@ bool screen_maya_restore_pair(bContext *C, ScrArea *copy, const bool side_by_sid
   {
     return false;
   }
-  const eScreenDir dir = side_by_side ? SCREEN_DIR_W : SCREEN_DIR_S;
-  if (area_getorientation(keep, copy) != dir ||
-      (side_by_side ? (keep->v1 != copy->v4 || keep->v2 != copy->v3) :
-                      (keep->v1 != copy->v2 || keep->v4 != copy->v3)))
+  const eScreenDir dir = maya_copy_direction(split);
+  const eScreenDir inner = split.side_by_side ? SCREEN_DIR_S : SCREEN_DIR_W;
+  if (split.three != (extra != nullptr) ||
+      (extra && (ELEM(extra, keep, copy) || BLI_findindex(&screen->areabase, extra) < 0 ||
+                 !maya_pane(extra) || area_getorientation(copy, extra) != inner ||
+                 (split.side_by_side ? (copy->v1 != extra->v2 || copy->v4 != extra->v3) :
+                                       (copy->v1 != extra->v4 || copy->v2 != extra->v3)))))
+  {
+    return false;
+  }
+  /* Validate both ends of the prospective outer edge before deleting either area.
+   * extra is the lower or left member, copy the upper or right member. */
+  const ScrArea *low = extra ? extra : copy;
+  if (area_getorientation(keep, copy) != dir || (extra && area_getorientation(keep, extra) != dir) ||
+      (dir == SCREEN_DIR_W && (keep->v1 != low->v4 || keep->v2 != copy->v3)) ||
+      (dir == SCREEN_DIR_E && (keep->v4 != low->v1 || keep->v3 != copy->v2)) ||
+      (dir == SCREEN_DIR_S && (keep->v1 != low->v2 || keep->v4 != copy->v3)) ||
+      (dir == SCREEN_DIR_N && (keep->v2 != low->v1 || keep->v3 != copy->v4)))
   {
     return false;
   }
   if (execute) {
     screen->active_region = nullptr;
+    if (extra) {
+      screen_area_join_exact(C, screen, copy, extra, inner);
+    }
     screen_area_join_exact(C, screen, keep, copy, dir);
-    BKE_screen_remove_double_scredges(screen);
-    BKE_screen_remove_unused_scredges(screen);
-    BKE_screen_remove_unused_scrverts(screen);
+    maya_panes_cleanup(screen);
     ED_area_tag_redraw(keep);
     win->tag_cursor_refresh = true;
     WM_window_title_refresh(CTX_wm_manager(C), win);

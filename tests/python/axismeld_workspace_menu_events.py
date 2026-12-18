@@ -36,7 +36,9 @@ def launch():
                                                          'track', 'tumble', 'roll', 'dolly', 'zoom_box',
                                                          'view_menu',
                                                          'pane_layouts', 'contiguous', 'snap_points', 'pane_menu',
-                                                         'boolean_split', 'image_plane', 'image_movie', 'panel_maps'))
+                                                         'boolean_split', 'image_plane', 'image_movie', 'panel_maps',
+                                                         'solid_colors', 'three_panes', 'surface_cut',
+                                                         'view_manage'))
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -1152,6 +1154,18 @@ def window_controls(win, cases):
     if 'panel_maps' in cases:
         from axismeld_view_menu_cases import panel_maps
         yield from panel_maps(win, *area_region(), wait)
+    if 'surface_cut' in cases:
+        from axismeld_modeling_menu_cases import surface_cut
+        yield from surface_cut(win, *area_region(), invoke, wait)
+    if 'solid_colors' in cases:
+        from axismeld_view_menu_cases import solid_colors
+        yield from solid_colors(win, *area_region(), invoke, wait)
+    if 'three_panes' in cases:
+        from axismeld_view_menu_cases import three_panes
+        yield from three_panes(win, area_region()[0], wait, page, point, ROOT)
+    if 'view_manage' in cases:
+        from axismeld_view_menu_cases import view_manage
+        yield from view_manage(win, *area_region(), wait, dialog_click, ROOT)
     if 'bars' in cases:
         frame = ctx.scene.frame_current, ctx.scene.frame_preview_start, ctx.scene.frame_preview_end
         bits = {'display.status_line': 1, 'display.shelf': 2, 'display.command_line': 8,

@@ -1119,7 +1119,13 @@ class VIEW3D_MT_axismeld_panel_layouts(Menu):
         pair.operator('view3d.axismeld_stacked', text=iface('Two Panes Stacked'),
                       translate=False, icon='SPLIT_HORIZONTAL')
         pair.separator()
-        previous = iface('Previous Arrangement') + ' (' + iface('Close Added Pane') + ')'
+        for side in ('top', 'left', 'bottom', 'right'):
+            pair.operator('view3d.axismeld_split_' + side, text=iface('Three Panes Split ' + side.title()),
+                          translate=False)
+        pair.separator()
+        count = sum(area.type == 'VIEW_3D' for area in context.screen.areas)
+        label = 'Close Both Added Panes' if count == 3 else 'Close Added Pane'
+        previous = iface('Previous Arrangement') + ' (' + iface(label) + ')'
         pair.operator('view3d.axismeld_previous_arrangement', text=previous, translate=False, icon='BACK')
 
 

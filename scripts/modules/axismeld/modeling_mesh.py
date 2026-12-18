@@ -58,6 +58,18 @@ for name, value, label in (('selection', 'SELECTED', 'Separate Selection'),
     _edit('mesh.separate_' + name, label, 'mesh.separate', category='Mesh',
           section=('Combine',), kwargs={'type': value}, maya=('SeparatePolygon',),
           difference='Blender Edit Mesh separation; loose parts are connected shells, not Maya DAG history.')
+for suffix, label, hint in (
+        ('slice', 'Slice',
+         'Separate the active surface along its intersection with another closed shell on a new wire copy.'),
+        ('hole_punch', 'Hole Punch',
+         'Keep only the active surface outside a convex cutter on a new wire copy, without caps.'),
+        ('cut_out', 'Cut Out',
+         'Keep only the active surface inside a convex cutter on a new wire copy, without caps.'),
+):
+    _add('mesh.boolean_' + suffix, label + ' on a Wire Copy', 'Mesh', 'mesh.axismeld_split_edges_copy',
+         requires='two_mesh', section=('Booleans',), maya=('PolygonBoolean' + label.replace(' ', ''),),
+         kwargs={'operation': suffix.upper()}, source='source/blender/editors/mesh/mesh_axismeld_split_edges.cc',
+         difference=hint)
 _add('mesh.boolean_split_edges', 'Split Edges on a Wire Copy', 'Mesh', 'mesh.axismeld_split_edges_copy',
      requires='two_mesh', section=('Booleans',), maya=('PolygonBooleanSplitEdges',),
      source='source/blender/editors/mesh/mesh_axismeld_split_edges.cc',

@@ -29,12 +29,23 @@ class HotboxLists(unittest.TestCase):
         show = nodes['pane.show']['children']
         self.assertEqual(show[show.index(nodes['maya.pane.show.viewport_presets']) + 1]['command'],
                          'display.preset_list')
-        self.assertEqual(nodes['maya.pane.view.bookmarks']['children'][-1]['command'], 'view.bookmark_list')
+        bookmarks = nodes['maya.pane.view.bookmarks']['children']
+        edit, = [row for row in bookmarks if row['kind'] != 'separator']
+        self.assertEqual((edit['id'], edit['command'], edit['label']),
+                         ('panel.view.bookmark_list', 'view.bookmark_list', 'Edit Bookmarks...'))
         group = nodes['maya.pane.show.isolate_select.bookmarks']
         self.assertEqual(group['children'][-1]['command'], 'display.isolation_list')
+        # Restore the original inert Maya slot before comparing the untouched catalog.
+        baseline = runtime.default_catalog()
+        # Keep the independent panel-axis and camera settings adaptations on both sides.
+        with patch.object(actions, 'LISTS', {}):
+            actions.insert_lists(None, baseline)
+        original = next(n for n in walk(baseline) if n['id'] == 'maya.pane.view.bookmarks.edit_bookmarks')
+        self.assertEqual(original['kind'], 'disabled')
+        bookmarks[bookmarks.index(edit)] = original
         for node in nodes.values():
             node['children'][:] = [c for c in node['children'] if c['command'] not in actions.LISTS]
-        self.assertEqual(catalog, runtime.default_catalog())
+        self.assertEqual(catalog, baseline)
         self.assertEqual(len(actions.LISTS), 3)
         self.assertFalse(set(actions.LISTS).intersection(COMMANDS))
         source = (ROOT / 'source/blender/editors/space_view3d/view3d_axismeld_hotbox_model.cc').read_text('utf8')
@@ -76,7 +87,7 @@ class HotboxLists(unittest.TestCase):
         catalog = runtime.default_catalog()
         actions.insert_lists(NS(preferences=NS(view=NS(language='zh_HANS', use_translate_interface=True))), catalog)
         self.assertEqual({n['label'] for n in walk(catalog) if n['command'] in actions.LISTS},
-                         {'载入独立显示书签…', '应用视口预设…', '恢复视图书签…'})
+                         {'载入独立显示书签…', '应用视口预设…', '编辑书签…'})
 
 
 if __name__ == '__main__':

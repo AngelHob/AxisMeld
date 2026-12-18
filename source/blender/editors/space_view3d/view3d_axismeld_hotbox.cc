@@ -1108,6 +1108,10 @@ struct PanelArrangement {
 static constexpr PanelArrangement arrangements[] = {
     {"panel.two_panes_side_by_side", "maya.pane.panels.layouts.two_panes_side_by_side", "VIEW3D_OT_axismeld_side_by_side"},
     {"panel.two_panes_stacked", "maya.pane.panels.layouts.two_panes_stacked", "VIEW3D_OT_axismeld_stacked"},
+    {"panel.three_panes_split_top", "maya.pane.panels.layouts.three_panes_split_top", "VIEW3D_OT_axismeld_split_top"},
+    {"panel.three_panes_split_bottom", "maya.pane.panels.layouts.three_panes_split_bottom", "VIEW3D_OT_axismeld_split_bottom"},
+    {"panel.three_panes_split_left", "maya.pane.panels.layouts.three_panes_split_left", "VIEW3D_OT_axismeld_split_left"},
+    {"panel.three_panes_split_right", "maya.pane.panels.layouts.three_panes_split_right", "VIEW3D_OT_axismeld_split_right"},
     {"panel.previous_arrangement", "maya.pane.panels.layouts.previous_arrangement", "VIEW3D_OT_axismeld_previous_arrangement"},
 };
 struct NavigationRelease {

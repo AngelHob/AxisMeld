@@ -13,9 +13,15 @@ struct wmEventHandler_UI;
 
 /** Main Maya workspace with the AxisMeld interface and a regular screen. */
 bool screen_maya_layout(const wmWindow *win);
-bool screen_maya_can_split(bContext *C, bool side_by_side);
-ScrArea *screen_maya_split(bContext *C, bool side_by_side);
-bool screen_maya_restore_pair(bContext *C, ScrArea *copy, bool side_by_side, bool execute);
+struct MayaPaneSplit {
+  bool side_by_side;
+  bool three;
+  bool copy_right_or_top;
+};
+bool screen_maya_can_split(bContext *C, MayaPaneSplit split);
+ScrArea *screen_maya_split(bContext *C, MayaPaneSplit split, ScrArea *&extra);
+bool screen_maya_restore_panes(
+    bContext *C, ScrArea *copy, ScrArea *extra, MayaPaneSplit split, bool execute);
 
 namespace ui {
 struct Button;

@@ -396,3 +396,173 @@ def image_plane(win, area, region, cases, wait, page, point, root):
             assert cam.name == name and not cam.data.background_images
             assert cam.data.show_background_images == hidden and set(bpy.data.images.keys()) == before
         print('IMAGE_PLANE_UNDO_OK', filename, flush=True)
+
+
+def view_manage(win, area, region, wait, dialog_click, root):
+    from axismeld import view_bookmarks as bookmarks
+    from bl_ui import space_axismeld_view as ui
+
+    ctx = bpy.context
+    x, y = region.x + region.width//2, region.y + region.height//2
+    view = area.spaces.active.region_3d
+
+    def scope():
+        return ctx.temp_override(window=win, area=area, region=region)
+
+    def names():
+        return [item.title for item in getattr(win.scene, bookmarks.BOOKMARKS)]
+
+    def popup():
+        win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
+        yield from wait(3)
+        with scope():
+            assert runtime.dispatch(ctx, 'view.bookmark_list') == {'FINISHED'}
+        yield from wait()
+
+    with scope():
+        original = win.scene
+        source = ui._view_origin(ctx)
+        edit = bpy.ops.axismeld.view_bookmark
+        for name, distance in (('Long bookmark A', 12), ('View B', 19)):
+            view.view_distance = distance
+            assert edit(action='CREATE', source=source, name=name) == {'FINISHED'}
+        token = getattr(original, bookmarks.BOOKMARKS)[0].token
+        view.view_distance = 6
+    for number, distance in (('TWO', 19), ('ONE', 12)):
+        yield from popup()
+        for key in ('PRESS', 'RELEASE'):
+            win.event_simulate(type=number, value=key, x=x, y=y)
+        yield from wait()
+        assert view.view_distance == distance, (number, view.view_distance)
+    print('VIEW_NUMBERS_OK', x, win.height-y, flush=True)
+    with scope():
+        assert edit(action='RENAME', source=source, token=token, name='View A') == {'FINISHED'}
+        assert names() == ['View A', 'View B']
+        view.view_distance = 22
+        assert edit(action='UPDATE', source=source, token=token) == {'FINISHED'}
+        view.view_distance = 7
+        assert bpy.ops.axismeld.view_recall(source=source, token=token) == {'FINISHED'}
+        assert view.view_distance == 22
+        bpy.ops.ed.undo_push(message='Before view bookmark delete')
+    yield from popup()
+    bpy.ops.screen.screenshot(filepath=str(root/'bookmarks.png'))
+    yield from dialog_click(-9, -1)
+    yield from wait(4)
+    bpy.ops.screen.screenshot(filepath=str(root/'bookmark-edit.png'))
+    yield from dialog_click(91, 54)
+    yield from dialog_click(-61, 0)
+    yield from wait()
+    assert names() == ['View B'], names()
+    with scope():
+        assert bpy.ops.ed.undo() == {'FINISHED'}
+    yield from wait(6)
+    assert names() == ['View A', 'View B'] and getattr(win.scene, bookmarks.BOOKMARKS)[0].token == token
+    print('VIEW_GEAR_DELETE_UNDO_OK', flush=True)
+    original = win.scene
+    area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
+    region = next(r for r in area.regions if r.type == 'WINDOW')
+    with scope():
+        source = ui._view_origin(ctx)
+        other = original.copy()
+    win.scene = other
+    yield from wait(5)
+    with scope():
+        assert getattr(other, bookmarks.BOOKMARKS)[0].token == token
+        assert edit(action='DELETE', token=token, source=source) == {'CANCELLED'}
+        assert bpy.ops.axismeld.view_recall(token=token, source=source) == {'CANCELLED'}
+        assert names() == ['View A', 'View B']
+    win.scene = original
+    yield from wait(4)
+    path = str(root/'bookmarks.blend')
+    bpy.data.libraries.write(path, {other})
+    with bpy.data.libraries.load(path, link=True) as (src, dest):
+        dest.scenes = [other.name]
+    win.scene = dest.scenes[0]
+    yield from wait(5)
+    with scope():
+        assert not edit.poll() and names() == ['View A', 'View B']
+        assert bpy.ops.axismeld.view_recall(token=token) == {'FINISHED'}
+    win.scene = original
+    yield from wait(5)
+    print('VIEW_ORIGIN_AND_LINK_OK', flush=True)
+
+
+def solid_colors(win, area, region, invoke, wait):
+    from axismeld import menubar_runtime, viewport_actions
+    ctx = bpy.context
+    texture = viewport_actions.TEXTURES
+    single = viewport_actions.DEFAULT_MATERIAL
+    shade = area.spaces.active.shading
+    original = tuple(shade.single_color), win.scene.render.engine
+    shade.type = 'SOLID'
+    shade.color_type = 'RANDOM'
+    assert invoke(texture, hot=True) == {'FINISHED'} and shade.color_type == 'TEXTURE'
+    assert invoke(single) == {'FINISHED'} and shade.color_type == 'SINGLE'
+    with ctx.temp_override(window=win, area=area, region=region):
+        token = menubar_runtime.source_token(ctx)
+        assert not menubar_runtime.available(ctx, 'command', texture, token)[0]
+        menus = json.loads(runtime.snapshot(ctx))['menus']
+        group = next(n for g in menus for n in g['children'] if n['id'] == 'pane.shading')
+        rows = {n['command']: n for n in group['children']}
+        assert rows[single]['checked'] and not rows[texture]['enabled']
+        assert runtime.dispatch(ctx, texture) == {'CANCELLED'}
+    assert invoke(single, hot=True) == {'FINISHED'} and shade.color_type == 'TEXTURE'
+    assert invoke(texture) == {'FINISHED'} and shade.color_type == 'RANDOM'
+    assert invoke(texture) == {'FINISHED'}
+    shade.color_type = 'OBJECT'
+    assert invoke(single) == {'FINISHED'} and invoke(single) == {'FINISHED'}
+    assert shade.color_type == 'OBJECT'
+    shade.type = 'WIREFRAME'
+    assert invoke(texture, hot=True) == {'CANCELLED'} and invoke(single, hot=True) == {'CANCELLED'}
+    shade.type = 'SOLID'
+    assert (tuple(shade.single_color), win.scene.render.engine) == original and shade.color_type == 'OBJECT'
+    yield from wait(3)
+    print('SOLID_COLOR_OK', flush=True)
+
+
+def three_panes(win, area, wait, page, point, root):
+    ctx = bpy.context
+    ops = bpy.ops.view3d
+    ctx.preferences.view.smooth_view = 0
+    source = area.as_pointer()
+    sidebar = area.spaces.active.show_region_ui
+
+    def layout():
+        return [(a.as_pointer(), a.type, a.x, a.y, a.width, a.height) for a in win.screen.areas]
+
+    def local(a):
+        return ctx.temp_override(window=win, area=a, region=next(r for r in a.regions if r.type == 'WINDOW'))
+
+    before = layout()
+    for i, side in enumerate(('top', 'left', 'bottom', 'right')):
+        if side == 'top':
+            yield from _pane_choice(win, area, wait, page, point, 'Panels', 'layouts',
+                                    'panel.three_panes_split_top')
+        else:
+            with local(area):
+                assert getattr(ops, 'axismeld_split_' + side)() == {'FINISHED'}
+        yield from wait(8)
+        added = [a for a in win.screen.areas if a.type == 'VIEW_3D' and a.as_pointer() != source]
+        assert len(added) == 2, (side, layout())
+        assert area.spaces.active.show_region_ui == sidebar
+        for a in added:
+            assert not a.spaces.active.show_region_ui
+            assert {'top': a.y > area.y, 'bottom': a.y < area.y, 'left': a.x < area.x,
+                    'right': a.x > area.x}[side], (side, layout())
+            with local(a):
+                assert not ops.axismeld_previous_arrangement.poll()
+        if not i:
+            color = area.spaces.active.shading.color_type
+            with local(added[0]):
+                assert runtime.dispatch(ctx, 'view.hardware_texturing') == {'FINISHED'}
+            assert added[0].spaces.active.shading.color_type == 'TEXTURE'
+            assert added[1].spaces.active.shading.color_type == area.spaces.active.shading.color_type == color
+            with ctx.temp_override(window=win):
+                bpy.ops.screen.screenshot(filepath=str(root / 'three.png'))
+        with local(area):
+            ctx.region_data.view_location = (i, -3, 5)
+            assert ops.axismeld_previous_arrangement.poll(), (side, layout())
+            assert ops.axismeld_previous_arrangement() == {'FINISHED'}
+        yield from wait(8)
+        assert layout() == before and tuple(area.spaces.active.region_3d.view_location) == (i, -3, 5)
+        print('THREE_PANES_OK', side, flush=True)

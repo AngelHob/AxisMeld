@@ -299,15 +299,40 @@ static wmOperatorStatus split_edges_exec(bContext *C, wmOperator *op)
     return OPERATOR_CANCELLED;
   }
   mul_m4_m4m4(relative, inverse, other_matrix);
+  const auto mode = AxisMeldSurfaceCut(RNA_enum_get(op->ptr, "operation"));
+  const char *name;
+  switch (mode) {
+    case AxisMeldSurfaceCut::Split:
+      name = "Split Edges";
+      break;
+    case AxisMeldSurfaceCut::Slice:
+      name = "Slice";
+      break;
+    case AxisMeldSurfaceCut::HolePunch:
+      name = "Hole Punch";
+      break;
+    case AxisMeldSurfaceCut::CutOut:
+      name = "Cut Out";
+      break;
+    default:
+      return OPERATOR_CANCELLED;
+  }
   Mesh *result = axismeld_split_edges_geometry(
-      *id_cast<const Mesh *>(active->data), *id_cast<const Mesh *>(other->data), relative);
+      *id_cast<const Mesh *>(active->data), *id_cast<const Mesh *>(other->data), relative, mode);
   if (!result) {
-    BKE_report(op->reports,
-               RPT_WARNING,
-               "Use two small closed triangle or planar quad meshes with a clean crossing");
+    if (mode == AxisMeldSurfaceCut::HolePunch || mode == AxisMeldSurfaceCut::CutOut) {
+      BKE_report(op->reports,
+                 RPT_WARNING,
+                 "Use two closed single shells with a clean crossing and a convex outward cutter");
+    }
+    else {
+      BKE_report(op->reports,
+                 RPT_WARNING,
+                 "Use two small closed triangle or planar quad meshes with a clean crossing");
+    }
     return OPERATOR_CANCELLED;
   }
-  return publish_wire_copy(C, result, matrix, "Split Edges");
+  return publish_wire_copy(C, result, matrix, name);
 }
 
 static wmOperatorStatus uniform_copy_exec(bContext *C, wmOperator *op)
@@ -354,6 +379,16 @@ void MESH_OT_axismeld_split_edges_copy(wmOperatorType *ot)
   ot->name = "Split Edges on a Wire Copy";
   ot->description = "Insert intersection edges on an independent wire copy of the active mesh";
   ot->idname = "MESH_OT_axismeld_split_edges_copy";
+  static const EnumPropertyItem operations[] = {
+      {int(AxisMeldSurfaceCut::Split), "SPLIT", 0, "Split Edges", "Keep the surface connected"},
+      {int(AxisMeldSurfaceCut::Slice), "SLICE", 0, "Slice", "Separate along the cut"},
+      {int(AxisMeldSurfaceCut::HolePunch), "HOLE_PUNCH", 0, "Hole Punch", "Keep outside faces"},
+      {int(AxisMeldSurfaceCut::CutOut), "CUT_OUT", 0, "Cut Out", "Keep inside faces"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  PropertyRNA *prop = RNA_def_enum(
+      ot->srna, "operation", operations, int(AxisMeldSurfaceCut::Split), "Operation", "");
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE);
   ot->poll = split_edges_poll;
   ot->exec = split_edges_exec;
   ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;

@@ -31,6 +31,10 @@ PANEL_EDITORS = MappingProxyType({
 PANE_ACTIONS = MappingProxyType({
     'panel.two_panes_side_by_side': ('axismeld_side_by_side', 'TwoSideBySideViewArrangement'),
     'panel.two_panes_stacked': ('axismeld_stacked', 'TwoStackedViewArrangement'),
+    'panel.three_panes_split_top': ('axismeld_split_top', 'ThreeTopSplitViewArrangement'),
+    'panel.three_panes_split_bottom': ('axismeld_split_bottom', 'ThreeBottomSplitViewArrangement'),
+    'panel.three_panes_split_left': ('axismeld_split_left', 'ThreeLeftSplitViewArrangement'),
+    'panel.three_panes_split_right': ('axismeld_split_right', 'ThreeRightSplitViewArrangement'),
     'panel.previous_arrangement': ('axismeld_previous_arrangement', 'PreviousViewArrangement'),
 })
 PANEL_LAYOUTS = MappingProxyType({
@@ -71,9 +75,14 @@ LOOK_AT_SELECTION = 'view.look_at_selection'
 ALIGN_TO_FACE = 'view.align_camera_to_polygon'
 GATE_MASK = 'view.gate_mask'
 SAFE_AREAS = 'view.safe_areas'
+DEFAULT_MATERIAL = 'view.use_default_material'
+TEXTURES = 'view.hardware_texturing'
+SOLID_COLORS = MappingProxyType({DEFAULT_MATERIAL: 'SINGLE', TEXTURES: 'TEXTURE'})
 XRAY_JOINTS = 'view.x_ray_joints'
 DEPTH_OF_FIELD = 'view.depth_of_field'
-SHADING_ROWS = MappingProxyType({XRAY_JOINTS: 'maya.pane.shading.x_ray_joints',
+SHADING_ROWS = MappingProxyType({DEFAULT_MATERIAL: 'maya.pane.shading.use_default_material',
+                                 XRAY_JOINTS: 'maya.pane.shading.x_ray_joints',
+                                 TEXTURES: 'maya.pane.shading.hardware_texturing',
                                  DEPTH_OF_FIELD: 'maya.pane.shading.depth_of_field'})
 CAMERA_ROWS = MappingProxyType({CAMERA_ATTRIBUTES: 'maya.pane.view.camera_attribute_editor',
                                 GATE_MASK: 'maya.pane.view.camera_settings.gate_mask',
@@ -83,6 +92,10 @@ AUTO_LOAD = MappingProxyType({
     'display.isolate_auto_selected': ('axismeld_isolate_auto_selected', 'Auto Load Selected Objects', '自动加载选定对象'),
 })
 COMMANDS = MappingProxyType({
+    DEFAULT_MATERIAL: (DEFAULT_MATERIAL, ('Shading', 'Use default material'),
+                       'Show one color in Solid mode. Toggle again to restore the previous source.'),
+    TEXTURES: (TEXTURES, ('Shading', 'Hardware Texturing'),
+               'Show active image textures in Solid mode. Turn off Use default material first.'),
     XRAY_JOINTS: (XRAY_JOINTS, ('Shading', 'X-Ray Joints'),
                   'Toggle bone selection X-Ray in Pose Mode with overlays and bones visible.'),
     DEPTH_OF_FIELD: (DEPTH_OF_FIELD, ('Shading', 'Depth of Field'),
@@ -140,7 +153,7 @@ COMMANDS = MappingProxyType({
 LISTS = MappingProxyType({
     'display.isolation_list': ('maya.pane.show.isolate_select.bookmarks', 'Recall Isolated Objects…', '载入独立显示书签…'),
     'display.preset_list': ('maya.pane.show.viewport_presets', 'Apply Viewport Preset…', '应用视口预设…'),
-    'view.bookmark_list': ('maya.pane.view.bookmarks', 'Restore View Bookmark…', '恢复视图书签…'),
+    'view.bookmark_list': ('maya.pane.view.bookmarks', 'Edit Bookmarks...', '编辑书签…'),
 })
 
 
@@ -182,7 +195,13 @@ def insert_lists(context, menus):
         child, siblings = parents[anchor]
         row = dict(id='panel.' + key, kind='command', label=zh if chinese else en,
                    command=key, enabled=True, reason='', children=[])
-        if child['kind'] == 'separator':
+        if key == 'view.bookmark_list':
+            # Reuse the single native popup and the existing launcher ID, not two menu rows.
+            for i, item in enumerate(child['children']):
+                if item['id'] == anchor + '.edit_bookmarks' and item['kind'] == 'disabled':
+                    child['children'][i] = row
+                    break
+        elif child['kind'] == 'separator':
             siblings.insert(siblings.index(child) + 1, row)
         else:
             child['children'].append(row)
@@ -326,6 +345,13 @@ def _call(context, command, *, execute):
             return {'CANCELLED'}
         return bpy.ops.view3d.view_selected('EXEC_DEFAULT', False, use_all_regions=False,
                                             use_axismeld_children=True, use_axismeld_center=command == CENTER_SELECTED)
+    if command in SOLID_COLORS:
+        import bpy
+        toggle = bpy.ops.view3d.axismeld_solid_color
+        allowed = toggle.poll() and (command != TEXTURES or context.space_data.shading.color_type != 'SINGLE')
+        if not execute:
+            return allowed
+        return toggle('EXEC_DEFAULT', False, texture=command == TEXTURES) if allowed else {'CANCELLED'}
     if command in SHADING_ROWS:
         target = _shading_property(context, command)
         allowed = target is not None and _shading_allowed(context, command)
@@ -409,6 +435,10 @@ def _call(context, command, *, execute):
 
 
 def command_state(context, command):
+    if command in SOLID_COLORS:
+        shading = getattr(getattr(context, 'space_data', None), 'shading', None)
+        return ('checkbox', getattr(shading, 'type', None) == 'SOLID' and
+                shading.color_type == SOLID_COLORS[command]) if shading else None
     if command in SHADING_ROWS:
         target = _shading_property(context, command)
         return ('checkbox', getattr(*target)) if target else None
@@ -443,7 +473,7 @@ def _layout_available(context, command):
         op = getattr(bpy.ops.view3d, PANE_ACTIONS[command][0])
         if context.window.as_pointer() not in workspaces._pending and op.poll():
             return True, ''
-        return False, ('Return from the original right or upper pane with the same layout.' if
+        return False, ('Return from the original unsplit pane with the same layout.' if
                        command == 'panel.previous_arrangement' else
                        'Requires one free 3D viewport in an unlocked main window in Object Mode.')
     view = context.space_data

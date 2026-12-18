@@ -25,9 +25,15 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Select one vertex on each of two independent static meshes. Confirm which whole object moves.':
  '请在两个独立静态网格上各选一个顶点，确认要整体移动的物体。',
  'Close Added Pane': '关闭新增视区',
- 'Return from the original right or upper pane with the same layout.': '保持分屏布局不变，从原右侧或上方视区恢复。',
+ 'Close Both Added Panes': '关闭两个新增视区',
+ 'Show one color in Solid mode. Toggle again to restore the previous source.':
+     '在实体着色中统一使用单一颜色，再次切换恢复原有颜色来源。',
+ 'Show active image textures in Solid mode. Turn off Use default material first.':
+     '在实体着色中显示活动图像纹理。请先关闭“使用默认材质”。',
+ 'Return from the original unsplit pane with the same layout.': '保持分屏布局不变，从原来的完整一侧恢复。',
+ 'Split the named side again. Restore from the opposite original pane.': '将指定一侧再拆为两个视区，从对侧保留的原视区恢复。',
  'Requires one free 3D viewport in an unlocked main window in Object Mode.': '需要物体模式下未锁定主窗口中的唯一自由三维视区。',
- 'Close the added pane and keep the original view.': '关闭新增视区，保留原视区当前视角。',
+ 'Close the added panes and keep the original view.': '关闭新增视区，保留原视区当前视角。',
  'Split this viewport in half. Restore from the right or upper pane.': '将该视区均分为两个视区，可从右侧或上方视区恢复。',
  'More View Options': '更多视图选项',
  'Face one selected polygon from its normal side in a single unlocked free view. Use Face Select on one mesh without modifiers or shape keys.':

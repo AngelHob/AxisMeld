@@ -346,3 +346,87 @@ def boolean_split(win, area, region, invoke, wait):
         win.scene.objects['Cross B'].select_set(False)
         assert not bpy.ops.mesh.axismeld_split_edges_copy.poll() and bpy.ops.mesh.axismeld_uniform_copy.poll()
     print('BOOLEAN_SPLIT_OK', flush=True)
+
+
+def surface_cut(win, area, region, invoke, wait):
+    ctx = bpy.context
+
+    def scope():
+        return ctx.temp_override(window=win, area=area, region=region)
+
+    def state():
+        return tuple((o.name, o.data.name, tuple(o.location), o.select_get(),
+                      tuple(tuple(v.co) for v in o.data.vertices), tuple(tuple(p.vertices) for p in o.data.polygons))
+                     for o in (win.scene.objects['Active surface'], win.scene.objects['Operand']))
+
+    def audit(obj, expected_area, expected_groups, borders):
+        assert obj.display_type == 'WIRE' and obj.hide_render and not obj.select_get()
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(obj.data)
+            area_sum = sum(f.calc_area() for f in bm.faces)
+            assert abs(area_sum-expected_area) < 1e-4, area_sum
+            assert all(any(all(abs(v.co[i]-c) < 1e-5 for v in f.verts)
+                           for i in range(3) for c in (-1, 1)) for f in bm.faces)
+            assert all(e.is_contiguous or e.is_boundary for e in bm.edges)
+            boundary = [tuple(sorted(tuple(v.co) for v in e.verts)) for e in bm.edges if e.is_boundary]
+            assert len(boundary) == borders, (len(boundary), borders)
+            if expected_groups > 1 and expected_area == 24:
+                assert len(set(boundary))*2 == len(boundary)
+            unvisited = set(bm.verts)
+            groups = 0
+            while unvisited:
+                groups += 1
+                todo = [unvisited.pop()]
+                while todo:
+                    v = todo.pop()
+                    for edge in v.link_edges:
+                        other = edge.other_vert(v)
+                        if other in unvisited:
+                            unvisited.remove(other)
+                            todo.append(other)
+            assert groups == expected_groups, (groups, expected_groups)
+            print('SURFACE_CUT', obj.name, round(area_sum, 4), groups, len(boundary), flush=True)
+        finally:
+            bm.free()
+
+    for slab in (False, True):
+        with scope():
+            if not slab:
+                bpy.ops.object.select_all(action='DESELECT')
+                for name, position in (('Active surface', (0, 0, 0)), ('Operand', (0.7, 0.8, 0.9))):
+                    bpy.ops.mesh.primitive_cube_add(size=2, location=position)
+                    ctx.active_object.name = name
+                a = win.scene.objects['Active surface']
+                a.select_set(True)
+                ctx.view_layer.objects.active = a
+            else:
+                cutter = win.scene.objects['Operand']
+                cutter.location = (0, 0, 0)
+                for v in cutter.data.vertices:
+                    v.co = (2*v.co.x, 2*v.co.y, 0.5*v.co.z)
+                cutter.data.update()
+            ctx.view_layer.update()
+            before = set(win.scene.objects.keys()), len(bpy.data.meshes)
+            original = state()
+            bpy.ops.ed.undo_push(message='Cutter')
+        for action, geometry in (('slice', (24, 3, 16) if slab else (24, 2, 12)),
+                                 ('hole_punch', (16, 2, 8) if slab else (19.69, 1, 6)),
+                                 ('cut_out', (8, 1, 8) if slab else (4.31, 1, 6))):
+            assert invoke('mesh.boolean_' + action, hot=action == 'slice') == {'FINISHED'}, action
+            yield from wait(3)
+            with scope():
+                name, = set(win.scene.objects.keys())-before[0]
+                assert original == state() and ctx.active_object.name == 'Active surface'
+                audit(win.scene.objects[name], *geometry)
+                assert bpy.ops.ed.undo() == {'FINISHED'}
+            yield from wait(3)
+            with scope():
+                assert (set(win.scene.objects.keys()), len(bpy.data.meshes)) == before
+                assert original == state() and ctx.active_object.name == 'Active surface'
+    with scope():
+        # A previous trim must not leak into a later direct Split Edges call.
+        assert bpy.ops.mesh.axismeld_split_edges_copy() == {'FINISHED'}
+        name, = set(win.scene.objects.keys()) - before[0]
+        audit(win.scene.objects[name], 24, 1, 0)
+    print('SURFACE_CUT_OK', flush=True)

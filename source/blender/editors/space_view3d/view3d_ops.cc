@@ -199,8 +199,13 @@ void view3d_operatortypes()
   WM_operatortype_append(VIEW3D_OT_axismeld_look_at_selection);
   WM_operatortype_append(VIEW3D_OT_axismeld_align_to_face);
   WM_operatortype_append(VIEW3D_OT_axismeld_view_forward);
+  WM_operatortype_append(VIEW3D_OT_axismeld_solid_color);
   WM_operatortype_append(VIEW3D_OT_axismeld_side_by_side);
   WM_operatortype_append(VIEW3D_OT_axismeld_stacked);
+  WM_operatortype_append(VIEW3D_OT_axismeld_split_top);
+  WM_operatortype_append(VIEW3D_OT_axismeld_split_bottom);
+  WM_operatortype_append(VIEW3D_OT_axismeld_split_left);
+  WM_operatortype_append(VIEW3D_OT_axismeld_split_right);
   WM_operatortype_append(VIEW3D_OT_axismeld_previous_arrangement);
   WM_operatortype_append(VIEW3D_OT_axismeld_show_tool_settings);
   WM_operatortype_append(VIEW3D_OT_rotate);

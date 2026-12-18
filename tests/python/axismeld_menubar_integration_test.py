@@ -57,6 +57,8 @@ class MenubarIsolationTests(unittest.TestCase):
         from axismeld.commands import COMMANDS
         edits = {
             'mesh.boolean_split_edges': ('mesh.booleans.split_edges', 'Maya command adapter not implemented'),
+            **{'mesh.boolean_' + part: ('mesh.booleans.' + part, 'Maya command adapter not implemented')
+               for part in ('slice', 'hole_punch', 'cut_out')},
             'mesh.remesh_surface': ('mesh.remesh_dd7546c78c_1',
                                     'Maya surface remesh is not equivalent to voxel-volume reconstruction'),
             'mesh.separate_shells': ('mesh.separate', 'Selected-shell separation transaction not implemented'),
@@ -188,6 +190,9 @@ class MenubarIsolationTests(unittest.TestCase):
                  'M2d-P03.DeleteVertex: Maya vertex topology cleanup adapter not implemented'),
                 ('context.modeling_edge.spin.flip', 'mesh.flip_triangle_edge',
                  'M2d-P03.FlipTriangleEdge: Dedicated triangle-edge eligibility adapter not implemented'),
+                *(('context.modeling_object_menu.booleans.' + part, 'mesh.boolean_' + part,
+                   'M3-P-MESH.' + part + ': Maya Boolean mode not implemented')
+                  for part in ('slice', 'hole_punch', 'cut_out')),
                 ('context.modeling_object_menu.booleans.split_edges', 'mesh.boolean_split_edges',
                  'M3-P-MESH.split_edges: Maya Boolean mode not implemented'),
                 ('context.modeling_object_menu.separate', 'mesh.separate_shells',
@@ -229,6 +234,8 @@ class MenubarIsolationTests(unittest.TestCase):
                 ('view.cycle_through_cameras', 'view.cycle_through_cameras', None),
                 ('shading.x_ray_joints', 'view.x_ray_joints', 'checkbox'),
                 ('shading.depth_of_field', 'view.depth_of_field', 'checkbox'),
+                ('shading.hardware_texturing', 'view.hardware_texturing', 'checkbox'),
+                ('shading.use_default_material', 'view.use_default_material', 'checkbox'),
                 ('view.center_view_of_selection', 'view.center_selected', None),
                 ('view.frame_selection_with_children', 'view.frame_children', None),
                 ('view.camera_settings.perspective_orthographic', 'view.persportho', 'checkbox'),
@@ -286,7 +293,7 @@ class MenubarIsolationTests(unittest.TestCase):
                     'view.create_camera_from_view', 'view.cycle_through_cameras', 'view.look_at_selection',
                     'view.align_camera_to_polygon', 'view.along_pos_x', 'view.along_pos_y',
                     'view.along_pos_z', 'view.along_neg_x', 'view.along_neg_y', 'view.along_neg_z',
-                    'view.x_ray_joints', 'view.depth_of_field',
+                    'view.x_ray_joints', 'view.depth_of_field', 'view.hardware_texturing', 'view.use_default_material',
                     'view.undo_view_change', 'view.redo_view_change'}
         self.assertEqual(commands, set(viewport_actions.COMMANDS))
         context = SimpleNamespace(area=SimpleNamespace(type='VIEW_3D'), region=SimpleNamespace(type='HEADER'),
@@ -344,6 +351,8 @@ class MenubarIsolationTests(unittest.TestCase):
                               'maya.pane.panels.layouts.four_panes': 'panel.four_panes'})
         dialog_leaves.update({'maya.pane.panels.layouts.' + action: 'panel.' + action for action in
                               ('two_panes_side_by_side', 'two_panes_stacked', 'previous_arrangement')})
+        dialog_leaves.update({'maya.pane.panels.layouts.three_panes_split_' + side:
+                              'panel.three_panes_split_' + side for side in ('top', 'bottom', 'left', 'right')})
         dialog_leaves['maya.pane.panels.look_through_selected'] = 'view.look_through_selected'
         dialog_leaves['maya.pane.panels.tear_off_copy'] = 'panel.tear_off_copy'
         dialog_leaves.update({'maya.common.select.components.' + domain: 'selection.' + domain + '_mode'
@@ -446,7 +455,7 @@ class MenubarIsolationTests(unittest.TestCase):
                                'view.create_camera_from_view', 'view.cycle_through_cameras', 'view.look_at_selection',
                                'view.align_camera_to_polygon', 'view.along_pos_x', 'view.along_pos_y',
                                'view.along_pos_z', 'view.along_neg_x', 'view.along_neg_y', 'view.along_neg_z',
-                               'view.x_ray_joints', 'view.depth_of_field',
+                               'view.x_ray_joints', 'view.depth_of_field', 'view.hardware_texturing', 'view.use_default_material',
                                'view.undo_view_change', 'view.redo_view_change'))
         added_commands.update('display.hud_' + name for name in HUD_ROWS)
         command_ids = set(COMMANDS)

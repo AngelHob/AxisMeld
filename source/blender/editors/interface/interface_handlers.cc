@@ -12459,7 +12459,19 @@ static int handle_menu_event(bContext *C,
             }
 
             count = 0;
+            bool view_recall_first = false;
             for (Button &but : block->buttons()) {
+              /* The hotbox lists saved views first. Number the names, leaving the inline
+               * edit gears available to the mouse and arrow keys. The panel's Add-first
+               * menu and unrelated menus keep their existing numbering. */
+              if (count == 0 && but.optype && STREQ(but.optype->idname, "AXISMELD_OT_view_recall")) {
+                view_recall_first = true;
+              }
+              if (view_recall_first && but.icon == ICON_PREFERENCES && but.str.empty() &&
+                  but.optype && STREQ(but.optype->idname, "AXISMELD_OT_view_bookmark"))
+              {
+                continue;
+              }
               bool doit = false;
 
               if (!ELEM(but.type,

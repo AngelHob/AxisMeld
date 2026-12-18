@@ -193,8 +193,10 @@ def rebuild_maya_menus(roots, node):
                 if command in PANEL_LAYOUTS:
                     unavailable = 'Switch this 3D viewport between single and quad view'
                     if command in PANE_ACTIONS:
-                        unavailable = ('Close the added pane and keep the original view.' if
+                        unavailable = ('Close the added panes and keep the original view.' if
                                        command == 'panel.previous_arrangement' else
+                                       'Split the named side again. Restore from the opposite original pane.' if
+                                       command.startswith('panel.three_panes_split_') else
                                        'Split this viewport in half. Restore from the right or upper pane.')
                     if reference.get('maya_command') != PANEL_LAYOUTS[command][1]:
                         command, unavailable = '', 'Maya command adapter not implemented'

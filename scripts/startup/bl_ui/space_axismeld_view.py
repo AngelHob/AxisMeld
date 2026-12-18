@@ -389,11 +389,23 @@ def _view_error(operator, context, error):
     return {'CANCELLED'}
 
 
+def _view_origin(context):
+    from .space_axismeld_dock import _panel_token
+    area, window = context.area, context.window
+    if (not area or area.type != 'VIEW_3D' or area.spaces.active != context.space_data or
+            not window or window.scene != context.scene or window.view_layer != context.view_layer or
+            window.screen != context.screen):
+        return ''
+    return (f'{_panel_token(context, area)}:{context.screen.session_uid}:'
+            f'{context.scene.session_uid}:{context.view_layer.as_pointer()}')
+
+
 class AXISMELD_OT_view_recall(Operator):
     bl_idname = 'axismeld.view_recall'
     bl_label = 'Restore View Bookmark'
     bl_options = {'INTERNAL'}
 
+    source: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     token: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
@@ -406,6 +418,8 @@ class AXISMELD_OT_view_recall(Operator):
                   '恢复视图，相机取景使用原相机在当前帧的状态')
 
     def execute(self, context):
+        if self.source and self.source != _view_origin(context):
+            return _view_error(self, context, 'MISSING')
         try:
             views.recall(context, self.token)
         except (ReferenceError, RuntimeError, AttributeError, TypeError, ValueError) as error:
@@ -419,6 +433,7 @@ class AXISMELD_OT_view_bookmark(Operator):
     bl_label = 'View Bookmark'
     bl_options = {'INTERNAL', 'UNDO'}
 
+    source: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     token: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     name: bpy.props.StringProperty(name='Name', options={'SKIP_SAVE'})
     action: bpy.props.EnumProperty(items=[(key, key, '') for key in ('CREATE', 'RENAME', 'UPDATE', 'DELETE')],
@@ -436,6 +451,10 @@ class AXISMELD_OT_view_bookmark(Operator):
         return _t(context, 'Save the current viewport in this scene', '将当前视图保存到场景中')
 
     def invoke(self, context, event):
+        source = _view_origin(context)
+        if not source or (self.source and self.source != source):
+            return _view_error(self, context, 'MISSING')
+        self.source = source
         rows = getattr(context.scene, views.BOOKMARKS)
         if self.token:
             try:
@@ -474,6 +493,8 @@ class AXISMELD_OT_view_bookmark(Operator):
                          translate=False, icon='QUESTION')
 
     def execute(self, context):
+        if self.source and self.source != _view_origin(context):
+            return _view_error(self, context, 'MISSING')
         try:
             views.edit(context, self.action, token=self.token, name=self.name)
             # Mesh edit undo only includes changes outside the mesh for tagged IDs.
@@ -484,26 +505,46 @@ class AXISMELD_OT_view_bookmark(Operator):
         return {'FINISHED'}
 
 
+def _draw_views(layout, context, source, *, hotbox=False):
+    if not source or source != _view_origin(context):
+        layout.label(text=_t(context, *_VIEW_ERRORS['MISSING']), translate=False, icon='INFO')
+        return
+    layout.operator_context = 'INVOKE_REGION_WIN'
+    available = views.available(context.space_data)
+    rows = getattr(context.scene, views.BOOKMARKS)
+
+    def save():
+        add = layout.row()
+        add.enabled = available and views.writable(context.scene)
+        add.operator('axismeld.view_bookmark', text=_t(context, 'Bookmark Current View', '保存当前视图'),
+                     translate=False, icon='ADD').source = source
+
+    if not hotbox:
+        save()
+        if rows:
+            layout.separator()
+    if not available:
+        layout.label(text=_t(context, *_VIEW_ERRORS['LOCK']), translate=False, icon='INFO')
+    if hotbox and not rows:
+        layout.label(text=_t(context, 'No saved bookmarks', '暂无已保存的书签'), translate=False, icon='INFO')
+
+    # The native menu measures an aligned text/gear pair as a single row.
+    for item in rows:
+        row = layout.row(align=True)
+        op = row.operator('axismeld.view_recall', text=item.title, translate=False)
+        op.token, op.source = item.token, source
+        edit = row.operator('axismeld.view_bookmark', text='', icon='PREFERENCES')
+        edit.token, edit.source = item.token, source
+    if hotbox:
+        layout.separator()
+        save()
+
+
 class VIEW3D_MT_axismeld_view_bookmarks(Menu):
     bl_label = 'View Bookmarks'
 
     def draw(self, context):
-        layout = self.layout
-        layout.operator_context = 'INVOKE_REGION_WIN'
-        available = views.available(context.space_data)
-        add = layout.row()
-        add.enabled = available
-        add.operator('axismeld.view_bookmark', text=_t(context, 'Bookmark Current View', '保存当前视图'),
-                     translate=False, icon='ADD')
-        if not available:
-            layout.label(text=_t(context, *_VIEW_ERRORS['LOCK']), translate=False, icon='INFO')
-        rows = getattr(context.scene, views.BOOKMARKS)
-        if rows:
-            layout.separator()
-        for item in rows:
-            row = layout.row(align=True)
-            row.operator('axismeld.view_recall', text=item.title, translate=False).token = item.token
-            row.operator('axismeld.view_bookmark', text='', icon='PREFERENCES').token = item.token
+        _draw_views(self.layout, context, _view_origin(context))
 
 
 def draw_view_bookmarks(layout, context):
@@ -811,6 +852,16 @@ class AXISMELD_OT_viewport_preset(Operator):
 def open_named_list(context, command):
     """Read names after the Space overlay closes. Native operators own recall."""
     _, english, chinese = viewport_actions.LISTS[command]
+    if command == 'view.bookmark_list':
+        source = _view_origin(context)
+        if not source:
+            return {'CANCELLED'}
+
+        def draw_views(menu, context):
+            _draw_views(menu.layout, context, source, hotbox=True)
+
+        context.window_manager.popup_menu(draw_views, title=_t(context, english, chinese))
+        return {'FINISHED'}
     panel = _isolation_panel(context) if command == 'display.isolation_list' else None
 
     def draw(menu, context):
@@ -819,24 +870,13 @@ def open_named_list(context, command):
         if command == 'display.preset_list':
             _draw_presets(layout, context, recall_only=True)
             return
-        if command == 'view.bookmark_list':
-            if not views.available(context.space_data):
-                layout.label(text=_t(context, *_VIEW_ERRORS['LOCK']), translate=False, icon='INFO')
-            rows = [(item.token, item.title) for item in getattr(context.scene, views.BOOKMARKS)]
-            operator = 'axismeld.view_recall'
-        else:
-            if not panel or panel != _isolation_panel(context):
-                layout.label(text=_t(context, *_ISOLATE_ERRORS['CHANGED']), translate=False, icon='INFO')
-                return
-            if not _can_isolate(context) and not face_isolation.supported(context):
-                layout.label(text=_t(context, 'Enable Isolate Select in Object Mode first',
-                                     '请先在对象模式下启用独立显示'), translate=False, icon='INFO')
-            _draw_isolation_bookmarks(layout, context, panel, manage=False)
+        if not panel or panel != _isolation_panel(context):
+            layout.label(text=_t(context, *_ISOLATE_ERRORS['CHANGED']), translate=False, icon='INFO')
             return
-        if not rows:
-            layout.label(text=_t(context, 'No saved bookmarks', '暂无已保存的书签'), translate=False, icon='INFO')
-        for token, name in rows:
-            layout.operator(operator, text=name, translate=False).token = token
+        if not _can_isolate(context) and not face_isolation.supported(context):
+            layout.label(text=_t(context, 'Enable Isolate Select in Object Mode first',
+                                 '请先在对象模式下启用独立显示'), translate=False, icon='INFO')
+        _draw_isolation_bookmarks(layout, context, panel, manage=False)
 
     context.window_manager.popup_menu(draw, title=_t(context, english, chinese))
     return {'FINISHED'}

@@ -4,19 +4,19 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 317,
+    "adapted": 320,
     "deferred": 262,
-    "planned": 181,
+    "planned": 178,
     "dynamic_dependency": 3
   },
-  "command_count": 638,
+  "command_count": 641,
   "category_commands": {
     "Select": 98,
     "Modify": 94,
     "Display": 90,
     "Edit": 27,
     "Create": 31,
-    "Mesh": 49,
+    "Mesh": 52,
     "Edit Mesh": 60,
     "Mesh Tools": 37,
     "Mesh Display": 57,
@@ -14156,6 +14156,126 @@
       "source": "scripts/startup/bl_ui/space_view3d.py:4571-4628,5201-5222; scripts/startup/bl_ui/properties_data_modifier.py:143-198; Maya2026/scripts/startup/PolygonsMeshMenu.mel",
       "maya": [
         "SeparatePolygon"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.boolean_slice",
+      "label": "Slice on a Wire Copy",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_split_edges_copy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "SLICE"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_mesh",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Separate the active surface along its intersection with another closed shell on a new wire copy.",
+      "source": "source/blender/editors/mesh/mesh_axismeld_split_edges.cc",
+      "maya": [
+        "PolygonBooleanSlice"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.boolean_hole_punch",
+      "label": "Hole Punch on a Wire Copy",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_split_edges_copy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "HOLE_PUNCH"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_mesh",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Keep only the active surface outside a convex cutter on a new wire copy, without caps.",
+      "source": "source/blender/editors/mesh/mesh_axismeld_split_edges.cc",
+      "maya": [
+        "PolygonBooleanHolePunch"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.boolean_cut_out",
+      "label": "Cut Out on a Wire Copy",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_split_edges_copy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "operation",
+              "CUT_OUT"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Booleans"
+      ],
+      "requires": "two_mesh",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Keep only the active surface inside a convex cutter on a new wire copy, without caps.",
+      "source": "source/blender/editors/mesh/mesh_axismeld_split_edges.cc",
+      "maya": [
+        "PolygonBooleanCutOut"
       ],
       "key": null,
       "ctrl": false,
@@ -50753,11 +50873,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-MESH.PolygonBooleanSlice",
-      "reason": "Maya slices only the first mesh surface into separate shells at operand intersections. Native UNION/DIFFERENCE/INTERSECT are already connected; their capped results do not reproduce this surface-preserving output.",
-      "dependency": "M3-P-MESH-01; first-operand face provenance, shell separation and operand preservation.",
-      "acceptance": "Intersecting/disjoint/tangent meshes retain the first surface, create the expected distinct shells, preserve operands and undo/redo atomically.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-MESH.PolygonBooleanSlice",
+        "reason": "Maya slices only the first mesh surface into separate shells at operand intersections. Native UNION/DIFFERENCE/INTERSECT are already connected; their capped results do not reproduce this surface-preserving output.",
+        "dependency": "M3-P-MESH-01; first-operand face provenance, shell separation and operand preservation.",
+        "acceptance": "Intersecting/disjoint/tangent meshes retain the first surface, create the expected distinct shells, preserve operands and undo/redo atomically."
+      },
+      "primary_command": "mesh.boolean_slice",
+      "reason": "Separate the active surface along its intersection with another closed shell on a new wire copy.",
+      "commands": [
+        "mesh.boolean_slice"
+      ],
+      "actual_menu_paths": [
+        "Mesh > Booleans > Slice"
+      ]
     },
     {
       "menu": "Mesh",
@@ -50811,11 +50941,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-MESH.PolygonBooleanHolePunch",
-      "reason": "Maya removes the first surface inside the cutters and leaves an open mesh. Native Difference caps the cut, so relabeling it would be incorrect.",
-      "dependency": "M3-P-MESH-01; distinguish cap faces from original surface and remove only result caps.",
-      "acceptance": "Overlapping cubes create the expected open boundary rather than a closed Difference solid; operand roles and one-step undo/redo verified.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-MESH.PolygonBooleanHolePunch",
+        "reason": "Maya removes the first surface inside the cutters and leaves an open mesh. Native Difference caps the cut, so relabeling it would be incorrect.",
+        "dependency": "M3-P-MESH-01; distinguish cap faces from original surface and remove only result caps.",
+        "acceptance": "Overlapping cubes create the expected open boundary rather than a closed Difference solid; operand roles and one-step undo/redo verified."
+      },
+      "primary_command": "mesh.boolean_hole_punch",
+      "reason": "Keep only the active surface outside a convex cutter on a new wire copy, without caps.",
+      "commands": [
+        "mesh.boolean_hole_punch"
+      ],
+      "actual_menu_paths": [
+        "Mesh > Booleans > Hole Punch"
+      ]
     },
     {
       "menu": "Mesh",
@@ -50869,11 +51009,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-MESH.PolygonBooleanCutOut",
-      "reason": "Maya keeps only the first surface inside cutters, with open boundaries. Native Intersection creates a closed combined solid.",
-      "dependency": "M3-P-MESH-01; preserve source-face provenance through intersections and omit cutter/cap faces.",
-      "acceptance": "Keep only the clipped first-input surface for overlapping/disjoint/tangent operands; no accidental cap or cutter faces; atomic undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-MESH.PolygonBooleanCutOut",
+        "reason": "Maya keeps only the first surface inside cutters, with open boundaries. Native Intersection creates a closed combined solid.",
+        "dependency": "M3-P-MESH-01; preserve source-face provenance through intersections and omit cutter/cap faces.",
+        "acceptance": "Keep only the clipped first-input surface for overlapping/disjoint/tangent operands; no accidental cap or cutter faces; atomic undo."
+      },
+      "primary_command": "mesh.boolean_cut_out",
+      "reason": "Keep only the active surface inside a convex cutter on a new wire copy, without caps.",
+      "commands": [
+        "mesh.boolean_cut_out"
+      ],
+      "actual_menu_paths": [
+        "Mesh > Booleans > Cut Out"
+      ]
     },
     {
       "menu": "Mesh",

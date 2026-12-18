@@ -666,7 +666,9 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
             node['label'] = viewport_hud.COMMANDS[node['command']][1]
         if node['command'] == 'panel.previous_arrangement':
             from .translations import iface
-            node['label'] = iface('Previous Arrangement') + ' (' + iface('Close Added Pane') + ')'
+            count = sum(a.type == 'VIEW_3D' for a in context.screen.areas) if getattr(context, 'screen', None) else 0
+            hint = 'Close Both Added Panes' if count == 3 else 'Close Added Pane'
+            node['label'] = iface('Previous Arrangement') + ' (' + iface(hint) + ')'
         if node['command'] in {'panel.content_browser', 'panel.render_view'}:
             from .translations import iface
             target = 'Asset Browser' if node['command'] == 'panel.content_browser' else 'Render Result'

@@ -22,6 +22,8 @@
 #include "DNA_mesh_types.h"
 #include "bmesh.hh"
 #include "tools/bmesh_boolean.hh"
+#include "tools/bmesh_edgesplit.hh"
+#include "MEM_guardedalloc.h"
 
 #include "mesh_intern.hh"
 
@@ -55,7 +57,8 @@ static bool closed_surface(BMesh *bm)
 static bool append_operand(BMesh *bm,
                            const Mesh &mesh,
                            const float transform[4][4],
-                           Vector<SourceFace> &origins)
+                           Vector<SourceFace> &origins,
+                           const bool require_convex = false)
 {
   for (const char *name : {".hide_vert", ".hide_edge", ".hide_poly"}) {
     const VArray<bool> hidden = *mesh.attributes().lookup<bool>(name);
@@ -113,6 +116,24 @@ static bool append_operand(BMesh *bm,
         }
       }
     }
+    if (require_convex) {
+      /* Every outward cutter face is a supporting plane. Do not infer the sign
+       * of a shell from its size or the order in which the knife returned it. */
+      const float tolerance = std::sqrt(area) * 1e-5f;
+      bool has_interior = false;
+      for (const BMVert *vert : verts) {
+        float offset[3];
+        sub_v3_v3v3(offset, vert->co, ring[0]->co);
+        const float distance = dot_v3v3(face->no, offset);
+        if (!std::isfinite(distance) || distance > tolerance) {
+          return false;
+        }
+        has_interior |= distance < -tolerance;
+      }
+      if (!has_interior) {
+        return false;
+      }
+    }
     /* No material slots in this temporary mesh. BM_face_create copies this field
      * from the original face, including for each newly cut fragment. Zero is invalid. */
     origins.append(SourceFace{float3(face->no), area});
@@ -126,7 +147,122 @@ static int side_of_face(BMFace *face, void *data)
   return face->mat_nr > *static_cast<const int *>(data) ? 1 : 0;
 }
 
-static bool extract_active(BMesh *bm, int first_count, MutableSpan<SourceFace> origins)
+/* The split operation keeps both face loops, but each gets its own edge and vertices. */
+struct CutPair {
+  BMLoop *a;
+  BMLoop *b;
+  bool a_inside;
+};
+
+static int face_shells(BMesh *bm, MutableSpan<int> shell)
+{
+  Array<int> indices(bm->totface);
+  int (*ranges)[2] = nullptr;
+  const int count = BM_mesh_calc_face_groups(
+      bm, indices.data(), &ranges, nullptr, nullptr, nullptr, 0, BM_EDGE);
+  if (!shell.is_empty()) {
+    for (int i = 0; i < count; i++) {
+      for (const int face : indices.as_span().slice(ranges[i][0], ranges[i][1])) {
+        shell[face] = i;
+      }
+    }
+  }
+  MEM_delete(ranges);
+  return count;
+}
+
+static bool valid_open_surface(BMesh *bm, const int expected_borders)
+{
+  int borders = 0;
+  BMIter iter;
+  BMEdge *edge;
+  BM_ITER_MESH (edge, &iter, bm, BM_EDGES_OF_MESH) {
+    if (BM_edge_is_boundary(edge)) {
+      borders++;
+    }
+    else if (!BM_edge_is_contiguous(edge)) {
+      return false;
+    }
+  }
+  BMVert *vert;
+  BM_ITER_MESH (vert, &iter, bm, BM_VERTS_OF_MESH) {
+    if (!BM_vert_is_manifold(vert)) {
+      return false;
+    }
+  }
+  return borders == expected_borders;
+}
+
+static bool separate_cut(BMesh *bm, const Span<CutPair> pairs, const AxisMeldSurfaceCut mode)
+{
+  const int vertices = bm->totvert;
+  const int edges = bm->totedge;
+  const int faces = bm->totface;
+  BM_mesh_elem_hflag_disable_all(bm, BM_EDGE | BM_VERT, BM_ELEM_TAG, false);
+  for (const CutPair &pair : pairs) {
+    BM_elem_flag_enable(pair.a->e, BM_ELEM_TAG);
+  }
+  BM_mesh_edgesplit(bm, false, true, false);
+  if (bm->totvert != vertices + pairs.size() || bm->totedge != edges + pairs.size() ||
+      bm->totface != faces || !valid_open_surface(bm, int(2 * pairs.size())))
+  {
+    return false;
+  }
+
+  Array<int> shell(faces, -1);
+  const int count = face_shells(bm, shell);
+  if (count < 2) {
+    return false;
+  }
+  Array<int> side(count, 0);
+  for (const CutPair &pair : pairs) {
+    BMLoop *a = pair.a;
+    BMLoop *b = pair.b;
+    const int i = shell[BM_elem_index_get(a->f)];
+    const int j = shell[BM_elem_index_get(b->f)];
+    if (i < 0 || j < 0 || i == j || a->e == b->e || !BM_edge_is_boundary(a->e) ||
+        !BM_edge_is_boundary(b->e) || a->v == b->next->v || a->next->v == b->v ||
+        !equals_v3v3(a->v->co, b->next->v->co) || !equals_v3v3(a->next->v->co, b->v->co))
+    {
+      return false;
+    }
+    if (mode == AxisMeldSurfaceCut::Slice) {
+      side[i] = side[j] = 1;
+      continue;
+    }
+    const int sign = pair.a_inside ? -1 : 1;
+    if ((side[i] && side[i] != sign) || (side[j] && side[j] != -sign)) {
+      return false;
+    }
+    side[i] = sign;
+    side[j] = -sign;
+  }
+  if (side.as_span().contains(0)) {
+    return false;
+  }
+  if (mode == AxisMeldSurfaceCut::Slice) {
+    return true;
+  }
+
+  const int keep = mode == AxisMeldSurfaceCut::HolePunch ? 1 : -1;
+  Vector<BMFace *> remove;
+  BMIter iter;
+  BMFace *face;
+  BM_ITER_MESH (face, &iter, bm, BM_FACES_OF_MESH) {
+    if (side[shell[BM_elem_index_get(face)]] != keep) {
+      remove.append(face);
+    }
+  }
+  for (BMFace *drop : remove) {
+    BM_face_kill_loose(bm, drop);
+  }
+  return valid_open_surface(bm, int(pairs.size()));
+}
+
+static bool extract_active(BMesh *bm,
+                           int first_count,
+                           MutableSpan<SourceFace> origins,
+                           const AxisMeldSurfaceCut mode)
 {
   BMIter iter;
   BMFace *face;
@@ -158,6 +294,7 @@ static bool extract_active(BMesh *bm, int first_count, MutableSpan<SourceFace> o
   BM_mesh_elem_index_ensure(bm, BM_VERT);
   Array<int> degree(bm->totvert, 0);
   int cuts = 0;
+  Vector<CutPair> pairs;
   BMEdge *edge;
   BM_ITER_MESH (edge, &iter, bm, BM_EDGES_OF_MESH) {
     BMFace *sides[2][2];
@@ -184,6 +321,24 @@ static bool extract_active(BMesh *bm, int first_count, MutableSpan<SourceFace> o
     {
       return false;
     }
+    if (mode != AxisMeldSurfaceCut::Split) {
+      BMLoop *a = BM_face_edge_share_loop(sides[0][0], edge);
+      BMLoop *b = BM_face_edge_share_loop(sides[0][1], edge);
+      if (a->v != b->next->v || a->next->v != b->v) {
+        return false;
+      }
+      /* The interior of face A lies left of its oriented loop. A negative
+       * projection onto B's outward normal points into the cutter. */
+      float tangent[3], inward[3];
+      sub_v3_v3v3(tangent, a->next->v->co, a->v->co);
+      normalize_v3(tangent);
+      cross_v3_v3v3(inward, a->f->no, tangent);
+      const float sign = dot_v3v3(inward, sides[1][0]->no);
+      if (!(std::abs(sign) > 1e-4f)) {
+        return false;
+      }
+      pairs.append(CutPair{a, b, sign < 0.0f});
+    }
     degree[BM_elem_index_get(edge->v1)]++;
     degree[BM_elem_index_get(edge->v2)]++;
     cuts++;
@@ -202,12 +357,16 @@ static bool extract_active(BMesh *bm, int first_count, MutableSpan<SourceFace> o
   BM_ITER_MESH (face, &iter, bm, BM_FACES_OF_MESH) {
     face->mat_nr = 0;
   }
-  return closed_surface(bm);
+  return closed_surface(bm) &&
+         (mode == AxisMeldSurfaceCut::Split || separate_cut(bm, pairs, mode));
 }
 
 }  // namespace
 
-Mesh *axismeld_split_edges_geometry(const Mesh &active, const Mesh &other, const float to_active[4][4])
+Mesh *axismeld_split_edges_geometry(const Mesh &active,
+                                    const Mesh &other,
+                                    const float to_active[4][4],
+                                    const AxisMeldSurfaceCut mode)
 {
   const auto bounded = [](const Mesh &mesh) {
     return mesh.faces_num > 0 && mesh.faces_num <= 4096 && mesh.corners_num <= 16384 &&
@@ -223,8 +382,10 @@ Mesh *axismeld_split_edges_geometry(const Mesh &active, const Mesh &other, const
   Vector<SourceFace> origins;
   float identity[4][4];
   unit_m4(identity);
+  const bool trim = mode == AxisMeldSurfaceCut::HolePunch || mode == AxisMeldSurfaceCut::CutOut;
   if (!append_operand(bm, active, identity, origins) ||
-      !append_operand(bm, other, to_active, origins) || !closed_surface(bm))
+      !append_operand(bm, other, to_active, origins, trim) || !closed_surface(bm) ||
+      (mode != AxisMeldSurfaceCut::Split && face_shells(bm, {}) != 2))
   {
     return nullptr;
   }
@@ -232,7 +393,7 @@ Mesh *axismeld_split_edges_geometry(const Mesh &active, const Mesh &other, const
   BM_mesh_calc_tessellation(bm, triangles);
   int first_count = active.faces_num;
   if (!BM_mesh_boolean_knife(bm, triangles, side_of_face, &first_count, 2, false, false, false, false) ||
-      !extract_active(bm, first_count, origins))
+      !extract_active(bm, first_count, origins, mode))
   {
     return nullptr;
   }

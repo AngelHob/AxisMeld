@@ -122,9 +122,11 @@ void MESH_OT_primitive_plane_add(wmOperatorType *ot);
 void MESH_OT_axismeld_create_polygon(wmOperatorType *ot);
 void MESH_OT_axismeld_uniform_copy(wmOperatorType *ot);
 void MESH_OT_axismeld_split_edges_copy(wmOperatorType *ot);
+enum class AxisMeldSurfaceCut { Split, Slice, HolePunch, CutOut };
 Mesh *axismeld_split_edges_geometry(const Mesh &active,
                                     const Mesh &other,
-                                    const float to_active[4][4]);
+                                    const float to_active[4][4],
+                                    const AxisMeldSurfaceCut mode);
 void MESH_OT_primitive_cube_add(wmOperatorType *ot);
 void MESH_OT_primitive_circle_add(wmOperatorType *ot);
 void MESH_OT_primitive_cylinder_add(wmOperatorType *ot);

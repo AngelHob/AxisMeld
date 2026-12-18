@@ -130,6 +130,8 @@ constexpr char import_image[] = "view.import_image";
 constexpr char import_movie[] = "view.import_movie";
 constexpr char gate_mask[] = "view.gate_mask";
 constexpr char safe_areas[] = "view.safe_areas";
+constexpr char default_material[] = "view.use_default_material";
+constexpr char hardware_texturing[] = "view.hardware_texturing";
 constexpr char x_ray_joints[] = "view.x_ray_joints";
 constexpr char depth_of_field[] = "view.depth_of_field";
 const std::unordered_set<std::string> commands = {"tool.select",
@@ -159,6 +161,10 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "panel.single_pane",
                                                   "panel.two_panes_side_by_side",
                                                   "panel.two_panes_stacked",
+                                                  "panel.three_panes_split_top",
+                                                  "panel.three_panes_split_bottom",
+                                                  "panel.three_panes_split_left",
+                                                  "panel.three_panes_split_right",
                                                   "panel.previous_arrangement",
                                                   "panel.four_panes",
                                                   "panel.outliner",
@@ -269,6 +275,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.walk",
                                                   gate_mask,
                                                   safe_areas,
+                                                  default_material,
+                                                  hardware_texturing,
                                                   x_ray_joints,
                                                   depth_of_field,
                                                   "view.side",
@@ -426,17 +434,26 @@ struct Parser {
              parent_id != "maya.pane.view.image_plane") ||
             !panel_matches(gate_mask, "maya.pane.view.camera_settings.gate_mask") ||
             !panel_matches(safe_areas, "maya.pane.view.camera_settings.safe_action") ||
+            !panel_matches(default_material, "maya.pane.shading.use_default_material") ||
+            !panel_matches(hardware_texturing, "maya.pane.shading.hardware_texturing") ||
             !panel_matches(x_ray_joints, "maya.pane.shading.x_ray_joints") ||
             !panel_matches(depth_of_field, "maya.pane.shading.depth_of_field") ||
-            ((out.command == x_ray_joints || out.command == depth_of_field) &&
+            ((out.command == default_material || out.command == hardware_texturing ||
+              out.command == x_ray_joints || out.command == depth_of_field) &&
              parent_id != "pane.shading") ||
             !panel_matches("panel.tear_off_copy", "maya.pane.panels.tear_off_copy") ||
             (out.command == "panel.tear_off_copy" && parent_id != "pane.panels") ||
             !panel_matches("panel.single_pane", "maya.pane.panels.layouts.single_pane") ||
             !panel_matches("panel.two_panes_side_by_side", "maya.pane.panels.layouts.two_panes_side_by_side") ||
             !panel_matches("panel.two_panes_stacked", "maya.pane.panels.layouts.two_panes_stacked") ||
+            !panel_matches("panel.three_panes_split_top", "maya.pane.panels.layouts.three_panes_split_top") ||
+            !panel_matches("panel.three_panes_split_bottom", "maya.pane.panels.layouts.three_panes_split_bottom") ||
+            !panel_matches("panel.three_panes_split_left", "maya.pane.panels.layouts.three_panes_split_left") ||
+            !panel_matches("panel.three_panes_split_right", "maya.pane.panels.layouts.three_panes_split_right") ||
             !panel_matches("panel.previous_arrangement", "maya.pane.panels.layouts.previous_arrangement") ||
             ((out.command == "panel.two_panes_side_by_side" || out.command == "panel.two_panes_stacked" ||
+              out.command == "panel.three_panes_split_top" || out.command == "panel.three_panes_split_bottom" ||
+              out.command == "panel.three_panes_split_left" || out.command == "panel.three_panes_split_right" ||
               out.command == "panel.previous_arrangement") && parent_id != "maya.pane.panels.layouts") ||
             !panel_matches("panel.four_panes", "maya.pane.panels.layouts.four_panes") ||
             !panel_matches("panel.outliner", "maya.pane.panels.panel.outliner") ||

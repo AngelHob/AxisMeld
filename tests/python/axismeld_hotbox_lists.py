@@ -227,7 +227,7 @@ def suite():
     with override():
         snapshot = runtime.snapshot(C)
         assert label not in snapshot and second not in snapshot
-        assert all(text in snapshot for text in ('载入独立显示书签…', '应用视口预设…', '恢复视图书签…'))
+        assert all(text in snapshot for text in ('载入独立显示书签…', '应用视口预设…', '编辑书签…'))
     yield from popup('view.bookmark_list', 'zh', 'TWO')
     assert view.region_3d.view_distance == 19
     print('LIST_PASS zh second view', flush=True)
@@ -236,7 +236,13 @@ def suite():
     print('LIST_PASS zh second preset', flush=True)
     yield from popup('display.isolation_list', 'zh', 'TWO')
     with override():
-        assert set(isolation.current(C)) == {bpy.data.objects['Light']} and cube.select_get()
+        # Isolate Select is a multi-check list. The second check joins the first group.
+        assert set(isolation.current(C)) == {cube, bpy.data.objects['Light']} and cube.select_get()
+        assert len(isolation.checked(C)) == 2
+    yield from popup('display.isolation_list', 'zh-remove', 'TWO')
+    with override():
+        assert set(isolation.current(C)) == {cube} and cube.select_get()
+        assert len(isolation.checked(C)) == 1
     print('LIST_PASS zh second isolation', flush=True)
     print('AXISMELD_HOTBOX_LISTS_PASS', observed, flush=True)
 
