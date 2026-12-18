@@ -14,6 +14,7 @@ from .commands import (COMMANDS, MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, PRES
                        baseline_bindings, binding_events, RESERVED_KEYS, VIEW_MODE_KEYS, VIEW_STEP_KEYS)
 from .profiles import MODIFIERS
 from .modeling_registry import SPECS as MODELING_SPECS, keymap_targets
+from .modeling_mesh import SMOOTH_KEYS
 
 CONTEXT_TARGETS = {COMPONENT_HOTBOX: ('Object Mode', 'Mesh'),
                    CONVERSION_HOTBOX: ('Object Mode', 'Mesh'),
@@ -207,7 +208,9 @@ def generate_keymaps(base, bindings):
                                     SELECTION_COMMANDS, PANEL_DISPLAY_COMMANDS, VIEW_MODE_KEYS, HELD_GESTURES)
     owned = [event for layer in (baseline_bindings(), bindings) for key, event in layer.items()
              if event and key not in scoped]
-    owned.extend({'type': key} for key in RESERVED_KEYS)
+    # Preserve the old Maya exclusions even with a disabled shortcut or no preview
+    # for this mode (notably Object Mode TWO would otherwise enter Edge mode).
+    owned.extend({'type': key} for key in (*RESERVED_KEYS, *SMOOTH_KEYS.values()))
     for name, args, content in result:
         if name in {'Time Scrub', 'Dopesheet'}:
             _timeline_bindings(name, args, content['items'])
@@ -358,6 +361,30 @@ def _map_modes(keymap):
                           '3D View', '3D View Generic', 'AxisMeld Hotbox'}:
         return _VIEW_MODES
     return frozenset({name}) if name in _VIEW_MODES else frozenset()
+
+
+def smooth_key_free(keyconfigs, mode, command):
+    """Only claim an unmodified preview digit with no other effective owner."""
+    if getattr(keyconfigs.active, 'name', '') != PRESET_NAME or not keyconfigs.user:
+        return False
+    key = SMOOTH_KEYS[command]
+    scope = {'OBJECT': 'Object Mode', 'EDIT_MESH': 'Mesh'}.get(mode)
+    if scope not in keymap_targets(command):
+        return False
+    # The merged map includes late add-ons and their user overrides. A disabled
+    # item in this map must not block the shortcut just because its source exists.
+    for km in keyconfigs.user.keymaps:
+        if scope not in _map_modes(km):
+            continue
+        for item in km.keymap_items:
+            if not item.active or item.type != key:
+                continue
+            if not item.any and (item.hyper == 1 or any(getattr(item, m) == 1 for m in MODIFIERS)):
+                continue
+            if item.idname == 'axismeld.command' and getattr(item.properties, 'command', '') == command:
+                continue
+            return False
+    return True
 
 
 def _command_modes(command, *, pose_space=False):

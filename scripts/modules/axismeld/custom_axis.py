@@ -9,6 +9,8 @@ _ACTIONS = {
                '自定义', '为当前场景中的此工具选择变换方向'),
     'component': ('Vertex Normal…', 'Name an orientation from one selected vertex normal',
                   '顶点法线…', '用一个已选顶点的法线创建命名方向'),
+    'point': ('Aim X at Last Vertex…', 'Select two vertices in order. Aim +X from the first to the last',
+              '朝向所选点…', '依次点选两个顶点，正 X 轴从首点指向末点'),
     'edge': ('Set To Edge…', 'Name an orientation from one selected edge',
              '沿所选边…', '用一条已选边创建命名方向'),
     'face': ('Set To Face…', 'Name an orientation from one selected face',
@@ -67,11 +69,28 @@ def _source(context, action):
     mesh = ob.data
     domain = tuple(context.tool_settings.mesh_select_mode)
     counts = (mesh.total_vert_sel, mesh.total_edge_sel, mesh.total_face_sel)
+    if action == 'point':
+        if (domain != (True, False, False) or counts not in {(2, 0, 0), (2, 1, 0)}
+                or (context.space_data.local_view and context.space_data.axismeld_isolate_counts())):
+            return None
+        return ob if ordered_pair(ob) else None
     if ((action == 'component' and domain == (True, False, False) and counts == (1, 0, 0)) or
             (action == 'edge' and domain == (False, True, False) and counts == (2, 1, 0)) or
             (action == 'face' and domain == (False, False, True) and counts[2] == 1)):
         return ob
     return None
+
+
+def ordered_pair(ob):
+    import bmesh
+    history = bmesh.from_edit_mesh(ob.data).select_history
+    if len(history) != 2:
+        return None
+    pair = tuple(history)
+    if any(not isinstance(v, bmesh.types.BMVert) or not v.select or v.hide for v in pair):
+        return None
+    delta = ob.matrix_world.to_3x3() @ (pair[1].co - pair[0].co)
+    return pair if isfinite(delta.length_squared) and delta.length_squared > 1e-14 else None
 
 
 def available(context, command):

@@ -28,6 +28,7 @@
 #include "BLT_translation.hh"
 
 #include "BKE_context.hh"
+#include "BKE_editmesh.hh"
 #include "BKE_global.hh"
 #include "BKE_report.hh"
 #include "BKE_scene.hh"
@@ -60,6 +61,7 @@
 #include "transform.hh"
 #include "transform_convert.hh"
 #include "transform_gizmo.hh"
+#include "transform_orientations.hh"
 
 namespace blender {
 
@@ -309,6 +311,44 @@ static wmOperatorStatus create_orientation_exec(bContext *C, wmOperator *op)
 }
 
 /* Keep the default and sibling slots intact, even during notification and undo. */
+static bool axismeld_point_orientation(bContext *C, float r_mat[3][3])
+{
+  const Object *ob = CTX_data_edit_object(C);
+  if (!ob || ob != CTX_data_active_object(C) || ob->type != OB_MESH) {
+    return false;
+  }
+  const BMesh *bm = BKE_editmesh_bmesh_get(ob);
+  if (!bm || bm->selectmode != SCE_SELECT_VERTEX || bm->totvertsel != 2 ||
+      bm->totedgesel > 1 || bm->totfacesel != 0)
+  {
+    return false;
+  }
+  const BMEditSelection *a = bm->selected.first();
+  const BMEditSelection *b = bm->selected.last();
+  if (!a || !b || a->next != b || a->htype != BM_VERT || b->htype != BM_VERT) {
+    return false;
+  }
+  const BMVert *start = reinterpret_cast<const BMVert *>(a->ele);
+  const BMVert *end = reinterpret_cast<const BMVert *>(b->ele);
+  if (!BM_elem_flag_test(start, BM_ELEM_SELECT) || !BM_elem_flag_test(end, BM_ELEM_SELECT) ||
+      BM_elem_flag_test(start, BM_ELEM_HIDDEN) || BM_elem_flag_test(end, BM_ELEM_HIDDEN))
+  {
+    return false;
+  }
+  /* Never use edge winding or vertex normals to choose the sign of the aimed axis. */
+  float direction[3], frame[3][3];
+  sub_v3_v3v3(direction, end->co, start->co);
+  mul_mat3_m4_v3(ob->object_to_world().ptr(), direction);
+  const float length_sq = len_squared_v3(direction);
+  if (!std::isfinite(length_sq) || length_sq <= 1e-14f || !createSpaceNormal(frame, direction)) {
+    return false;
+  }
+  copy_v3_v3(r_mat[0], frame[2]);
+  negate_v3_v3(r_mat[1], frame[0]);
+  negate_v3_v3(r_mat[2], frame[1]);
+  return true;
+}
+
 static wmOperatorStatus axismeld_create_orientation_exec(bContext *C, wmOperator *op)
 {
   Scene *scene = CTX_data_scene(C);
@@ -341,7 +381,13 @@ static wmOperatorStatus axismeld_create_orientation_exec(bContext *C, wmOperator
   }
 
   /* With overwrite and activate both off, the native builder only appends a new entry. */
-  if (!BIF_createTransformOrientation(C, op->reports, name.c_str(), false, false, false)) {
+  if (RNA_boolean_get(op->ptr, "toward_point")) {
+    float matrix[3][3];
+    if (!axismeld_point_orientation(C, matrix) || !addMatrixSpace(C, matrix, name.c_str(), false)) {
+      return OPERATOR_CANCELLED;
+    }
+  }
+  else if (!BIF_createTransformOrientation(C, op->reports, name.c_str(), false, false, false)) {
     return OPERATOR_CANCELLED;
   }
   TransformOrientation *created = BKE_scene_transform_orientation_find(scene, index);
@@ -376,6 +422,7 @@ static void TRANSFORM_OT_axismeld_create_orientation(wmOperatorType *ot)
   ot->poll = ED_operator_areaactive;
   RNA_def_string(ot->srna, "name", nullptr, 0, "Name", "New orientation name");
   RNA_def_int(ot->srna, "slot", 1, 1, 3, "Tool Slot", "Transform orientation slot", 1, 3);
+  RNA_def_boolean(ot->srna, "toward_point", false, "Aim X at Last Vertex", "Use two ordered vertices");
 }
 
 static void TRANSFORM_OT_create_orientation(wmOperatorType *ot)
@@ -455,6 +502,11 @@ static void transformops_exit(bContext *C, wmOperator *op)
 #endif
 
   TransInfo *t = static_cast<TransInfo *>(op->customdata);
+  if (t->mode == TFM_TRANSLATION && t->state == TRANS_CONFIRM && (t->flag & T_MODAL) &&
+      !is_zero_v3(t->axismeld_snap.individual_grid) && STREQ(op->idname, "TRANSFORM_OT_translate"))
+  {
+    RNA_float_set_array(op->ptr, "axismeld_grid_steps", t->axismeld_snap.individual_grid);
+  }
   saveTransform(C, t, op);
   MEM_delete(t);
   op->customdata = nullptr;
@@ -1005,6 +1057,17 @@ static void TRANSFORM_OT_translate(wmOperatorType *ot)
                                          0,
                                          INT_MAX);
   RNA_def_property_flag(pivot_owner, PROP_HIDDEN | PROP_SKIP_SAVE);
+  PropertyRNA *steps = RNA_def_float_vector(ot->srna,
+                                            "axismeld_grid_steps",
+                                            3,
+                                            nullptr,
+                                            0.0f,
+                                            FLT_MAX,
+                                            "Individual Grid Steps",
+                                            "Grid steps applied by the interactive Move operation",
+                                            0.0f,
+                                            FLT_MAX);
+  RNA_def_property_flag(steps, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 static void TRANSFORM_OT_resize(wmOperatorType *ot)
@@ -1612,6 +1675,89 @@ static void TRANSFORM_OT_transform(wmOperatorType *ot)
                           P_ALIGN_SNAP | P_GPENCIL_EDIT | P_CENTER | P_POST_TRANSFORM | P_OPTIONS);
 }
 
+static wmOperatorStatus surface_slide_invoke(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  if (!event || event->type != MIDDLEMOUSE || event->val != KM_PRESS || event->modifier ||
+      event->keymodifier || op->opm || (op->flag & (OP_IS_REPEAT | OP_IS_REPEAT_LAST)))
+  {
+    return OPERATOR_CANCELLED;
+  }
+  AxisMeldSlideSurface *surface = axismeld_surface_begin(C, op);
+  if (!surface) {
+    BKE_report(op->reports,
+               RPT_WARNING,
+               BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh") ?
+                   "请在单个连通、完整可见的静态网格上选择点或边，关闭镜像、软选择和自动合并" :
+                   "Select vertices or edges on one fully visible static shell. Disable symmetry, proportional editing and auto merge");
+    return OPERATOR_CANCELLED;
+  }
+  WM_operator_properties_clear(op->ptr);
+  RNA_enum_set(op->ptr, "mode", TFM_TRANSLATION);
+  RNA_boolean_set(op->ptr, "release_confirm", true);
+  RNA_boolean_set(op->ptr, "snap", false);
+  RNA_boolean_set(op->ptr, "use_proportional_edit", false);
+  RNA_boolean_set(op->ptr, "use_automerge_and_split", false);
+  RNA_boolean_set(op->ptr, "mirror", false);
+  /* Reject before installing a modal handler. transform_invoke reuses initialized data. */
+  if (!transformops_data(C, op, event)) {
+    G.moving = 0;
+    return OPERATOR_CANCELLED;
+  }
+  auto *t = static_cast<TransInfo *>(op->customdata);
+  t->options |= CTX_NO_PET;
+  if (t->data_type != &TransConvertType_Mesh || t->data_container_len != 1 ||
+      t->mode != TFM_TRANSLATION || t->axismeld_snap.live_target)
+  {
+    transform_cancel(C, op);
+    return OPERATOR_CANCELLED;
+  }
+  t->axismeld_snap.surface = surface;
+  return transform_invoke(C, op, event);
+}
+
+static wmOperatorStatus surface_slide_modal(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  if (event->type == WINDEACTIVATE) {
+    transform_cancel(C, op);
+    return OPERATOR_CANCELLED;
+  }
+  /* A generic transform mode change would discard this operator's surface and cancel policy.
+   * Leave temporary X snapping and the standard release/confirm/handoff path intact. */
+  if (event->type == EVT_MODAL_MAP &&
+      (ELEM(event->val,
+            TFM_MODAL_TRANSLATE,
+            TFM_MODAL_ROTATE,
+            TFM_MODAL_RESIZE,
+            TFM_MODAL_TRACKBALL,
+            TFM_MODAL_VERT_EDGE_SLIDE,
+            TFM_MODAL_ROTATE_NORMALS,
+            TFM_MODAL_EDIT_SNAP_SOURCE_ON) ||
+       (ELEM(event->val,
+             TFM_MODAL_AXIS_X,
+             TFM_MODAL_AXIS_Y,
+             TFM_MODAL_AXIS_Z,
+             TFM_MODAL_PLANE_X,
+             TFM_MODAL_PLANE_Y,
+             TFM_MODAL_PLANE_Z) && event->prev_type != EVT_XKEY)))
+  {
+    return OPERATOR_RUNNING_MODAL;
+  }
+  return transform_modal(C, op, event);
+}
+
+static void AXISMELD_OT_move_surface_slide(wmOperatorType *ot)
+{
+  TRANSFORM_OT_transform(ot);
+  ot->name = "Surface Slide (Nearest)";
+  ot->idname = "AXISMELD_OT_move_surface_slide";
+  ot->description = "Move selected mesh components on the surface frozen at the start of the drag";
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO | OPTYPE_BLOCKING;
+  ot->exec = nullptr;
+  ot->invoke = surface_slide_invoke;
+  ot->modal = surface_slide_modal;
+  ot->poll = ED_operator_editmesh;
+}
+
 static bool axismeld_shift_drag_poll(bContext *C)
 {
   const wmWindowManager *wm = CTX_wm_manager(C);
@@ -1777,6 +1923,7 @@ void transform_operatortypes()
 
   WM_operatortype_append(TRANSFORM_OT_from_gizmo);
   WM_operatortype_append(AXISMELD_OT_shift_drag);
+  WM_operatortype_append(AXISMELD_OT_move_surface_slide);
   axismeld_transform_operatortypes();
 }
 
@@ -1791,6 +1938,7 @@ void keymap_transform(wmKeyConfig *keyconf)
   }
   WM_modalkeymap_assign(modalmap, "TRANSFORM_OT_transform");
   WM_modalkeymap_assign(modalmap, "AXISMELD_OT_shift_drag");
+  WM_modalkeymap_assign(modalmap, "AXISMELD_OT_move_surface_slide");
 }
 
 }  // namespace ed::transform

@@ -56,7 +56,12 @@ _edit('mesh.crease_set_weight', 'Set Crease Weight by Selection Set...', 'axisme
       kwargs={'page': 'WEIGHT'}, source='scripts/modules/axismeld/crease_sets.py',
       difference='Assign an absolute crease weight to an existing vertex or edge set without a live link')
 
-# Explicit mesh display commands, not the Maya connected-proxy pair or numeric bindings.
+# The numeric display modes do not toggle a connected Maya proxy pair.
+SMOOTH_KEYS = {
+    'mesh.preview_base': 'ONE',
+    'mesh.preview_both': 'TWO',
+    'mesh.preview_smooth': 'THREE',
+}
 SMOOTH_DISPLAY = {
     'mesh.preview_base': ('BASE', 'Preview Original Mesh',
                           'Disable this session’s preview in the viewport. Keep the modifier for later use.'),
@@ -68,7 +73,8 @@ SMOOTH_DISPLAY = {
 for _key, (_mode, _label, _hint) in SMOOTH_DISPLAY.items():
     _add(_key, _label, 'Mesh', 'axismeld.smooth_display', section=('Smooth Proxy',),
          modes=_M if _mode == 'BOTH' else ('OBJECT', 'EDIT_MESH'), kwargs={'mode': _mode},
-         replayable=False, difference=_hint, source='scripts/modules/axismeld/smooth_display.py')
+         key=SMOOTH_KEYS[_key], replayable=False, difference=_hint,
+         source='scripts/modules/axismeld/smooth_display.py')
 
 
 FACE_MATERIAL_COMMANDS = {

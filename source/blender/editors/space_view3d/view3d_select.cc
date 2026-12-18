@@ -81,6 +81,9 @@
 #include "ED_select_utils.hh"
 #include "ED_uvedit.hh"
 
+#include "BKE_global.hh"
+#include "DNA_view3d_types.h"
+#include "UI_axismeld_dock.hh"
 #include "UI_interface.hh"
 #include "UI_resources.hh"
 
@@ -3584,7 +3587,7 @@ static bool ed_grease_pencil_select_pick(bContext *C,
   return true;
 }
 
-static wmOperatorStatus view3d_select_exec(bContext *C, wmOperator *op)
+static wmOperatorStatus view3d_select_impl(bContext *C, wmOperator *op, const bool primary_pick)
 {
   Scene *scene = CTX_data_scene(C);
   Object *obedit = CTX_data_edit_object(C);
@@ -3637,7 +3640,11 @@ static wmOperatorStatus view3d_select_exec(bContext *C, wmOperator *op)
 
   if (obedit && object_only == false) {
     if (obedit->type == OB_MESH) {
-      changed = EDBM_select_pick(C, mval, params);
+      const bool constraints = primary_pick && !center && !enumerate && vc.v3d &&
+                               (vc.v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK) &&
+                               STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_wm_window(C) &&
+                               screen_maya_layout(CTX_wm_window(C));
+      changed = EDBM_select_pick(C, mval, params, constraints);
     }
     else if (obedit->type == OB_ARMATURE) {
       if (enumerate) {
@@ -3701,11 +3708,17 @@ static wmOperatorStatus view3d_select_exec(bContext *C, wmOperator *op)
   return OPERATOR_PASS_THROUGH | OPERATOR_CANCELLED;
 }
 
+static wmOperatorStatus view3d_select_exec(bContext *C, wmOperator *op)
+{
+  return view3d_select_impl(C, op, false);
+}
+
 static wmOperatorStatus view3d_select_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   RNA_int_set_array(op->ptr, "location", event->mval);
 
-  const wmOperatorStatus retval = view3d_select_exec(C, op);
+  const bool primary_pick = event->type == LEFTMOUSE && ELEM(event->val, KM_CLICK, KM_PRESS);
+  const wmOperatorStatus retval = view3d_select_impl(C, op, primary_pick);
 
   return WM_operator_flag_only_pass_through_on_press(retval, event);
 }

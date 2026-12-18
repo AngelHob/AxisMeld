@@ -533,6 +533,9 @@ static void applyFaceNearest(TransInfo *t, TransDataContainer *tc, TransData *td
 
 bool transform_snap_project_individual_is_active(const TransInfo *t)
 {
+  if (t->axismeld_snap.surface) {
+    return true;
+  }
   if (!transform_snap_is_active(t)) {
     return false;
   }
@@ -542,6 +545,12 @@ bool transform_snap_project_individual_is_active(const TransInfo *t)
 
 void transform_snap_project_individual_apply(TransInfo *t)
 {
+  if (t->axismeld_snap.surface) {
+    if (!axismeld_surface_project(t)) {
+      t->state = TRANS_CANCEL;
+    }
+    return;
+  }
   if (!transform_snap_project_individual_is_active(t)) {
     return;
   }

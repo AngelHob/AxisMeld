@@ -26,6 +26,9 @@ def _snapshot(context, command):
              slot.use, slot.type)
     if action == 'object':
         return stamp
+    if action == 'point':
+        pair = axis.ordered_pair(ob)
+        return stamp + tuple((hash(v), tuple(v.co)) for v in pair) if pair else None
     mesh = bmesh.from_edit_mesh(ob.data)
     elements = {'component': mesh.verts, 'edge': mesh.edges, 'face': mesh.faces}[action]
     item = next((element for element in elements if element.select), None)
@@ -84,7 +87,8 @@ class AXISMELD_OT_custom_axis_name(bpy.types.Operator):
             return {'CANCELLED'}
         try:
             return bpy.ops.transform.axismeld_create_orientation(
-                'EXEC_DEFAULT', True, slot=axis.SLOTS[self.command.split('.')[1]], name=name)
+                'EXEC_DEFAULT', True, slot=axis.SLOTS[self.command.split('.')[1]], name=name,
+                toward_point=self.command.endswith('.point'))
         except RuntimeError as exc:
             self.report({'WARNING'}, str(exc))
             return {'CANCELLED'}

@@ -144,8 +144,8 @@ COMMANDS = MappingProxyType({command.id: command for command in (
             difference='Uses the AxisMeld bottom orthographic view.'),
 )})
 
-# No approximate stand-in for hold/release behavior or UV/smoothing semantics.
-RESERVED_KEYS = ('X', 'C', 'V', 'J', 'F12', 'ONE', 'TWO', 'THREE')
+# Inputs still reserved outside the regular command bindings.
+RESERVED_KEYS = ('X', 'C', 'V', 'J', 'F12')
 
 
 def baseline_bindings():

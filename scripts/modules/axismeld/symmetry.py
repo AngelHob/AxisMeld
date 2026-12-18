@@ -6,7 +6,8 @@ _AXES = ('x', 'y', 'z')
 _TOPOLOGY = 'use_mirror_topology'
 _FIELDS = {**{'symmetry.' + axis: 'use_mirror_' + axis for axis in _AXES},
            'symmetry.object': _TOPOLOGY, 'symmetry.topology': _TOPOLOGY}
-COMMANDS = frozenset(_FIELDS)
+OPTIONS = 'symmetry.options'
+COMMANDS = frozenset((*_FIELDS, OPTIONS))
 _ROOTS = tuple('tools.' + tool + '.symmetry.' for tool in ('select', 'move', 'rotate', 'scale'))
 ROWS = {root + command.split('.')[1]: command for root in _ROOTS for command in COMMANDS}
 _SUMMARY = frozenset(root + 'options' for root in _ROOTS)
@@ -21,12 +22,15 @@ def _text(context, english, chinese):
                        getattr(prefs, 'language', '').startswith('zh')) else english
 
 
-def _targets(context):
+def _edited_meshes(context):
     if (getattr(context, 'mode', None) != 'EDIT_MESH' or
-            getattr(getattr(context, 'area', None), 'type', '') != 'VIEW_3D' or
-            getattr(getattr(context, 'region', None), 'type', '') != 'WINDOW'):
+            getattr(getattr(context, 'area', None), 'type', '') != 'VIEW_3D'):
         return ()
     return tuple(obj.data for obj in context.objects_in_mode_unique_data if obj.type == 'MESH')
+
+
+def _targets(context):
+    return _edited_meshes(context) if getattr(getattr(context, 'region', None), 'type', '') == 'WINDOW' else ()
 
 
 def _writable(mesh, field):
@@ -50,7 +54,8 @@ def _read(context):
 def _available(context, command, reading):
     if not reading or command not in COMMANDS:
         return False, _text(context, 'Requires Mesh Edit Mode in a 3D view', '需要在三维视图编辑网格')
-    if not reading[_FIELDS[command]][1]:
+    fields = reading if command == OPTIONS else (_FIELDS[command],)
+    if not all(reading[field][1] for field in fields):
         return False, _text(context, 'Every edited mesh must be locally writable', '所有编辑网格都必须在本地可写')
     return True, ''
 
@@ -65,7 +70,7 @@ def _checked(command, values):
 
 def state(context, command):
     reading = _read(context)
-    if not reading or command not in COMMANDS:
+    if not reading or command not in _FIELDS:
         return None
     return 'checkbox', _checked(command, reading[_FIELDS[command]][0])
 
@@ -87,16 +92,17 @@ def decorate(context, node, cache):
         cache['symmetry'] = _read(context)
     reading = cache['symmetry']
     if identifier in _SUMMARY:
+        enabled, reason = _available(context, OPTIONS, reading)
+        node.update(enabled=enabled, reason=reason, label=_text(context, 'Mirror Options…', '镜像选项…'))
         if reading:
             axes = [reading['use_mirror_' + axis][0] for axis in _AXES]
             suffix = (_text(context, 'Mixed', '混合') if any(map(_mixed, axes)) else
                       '+'.join(axis.upper() for axis, values in zip(_AXES, axes) if all(values)) or
                       _text(context, 'Off', '关闭'))
-            node['label'] = _text(context, 'Symmetry', '对称') + ' · ' + suffix
-            node['reason'] = _text(context, 'Set each axis separately. Shared meshes share these settings.',
-                                   '分别切换各轴。共用网格数据的物体共享这些设置。')
-        else:
-            node['reason'] = _available(context, 'symmetry.x', reading)[1]
+            node['label'] += ' · ' + suffix
+        if enabled:
+            node['reason'] = _text(context, 'Set local mirror axes and topology matching per mesh',
+                                   '逐网格设置局部镜像轴和拓扑配对方式')
         return True
     enabled, reason = _available(context, command, reading)
     node.update(enabled=enabled, reason=reason, indicator='checkbox', checked=False)
@@ -119,7 +125,37 @@ def decorate(context, node, cache):
     return True
 
 
+def draw_options(context, layout):
+    # The popover owns its own region. Only the invoking command requires WINDOW.
+    meshes = _edited_meshes(context)
+    if not meshes or not all(_writable(mesh, field) for mesh in meshes for field in set(_FIELDS.values())):
+        layout.label(text=_text(context, 'Requires locally writable edit meshes', '需要本地可写的编辑网格'),
+                     icon='INFO', translate=False)
+        return
+    layout.use_property_decorate = False
+    layout.label(text=_text(context, 'Mesh Mirror · Local Axes', '网格镜像 · 物体局部轴'), translate=False)
+    layout.label(text=_text(context, 'Objects sharing a mesh share its settings', '共用同一网格的物体共享设置'),
+                 icon='INFO', translate=False)
+    layout.label(text=_text(context, 'Topology requires unique matching sides', '拓扑镜像要求两侧拓扑能唯一配对'),
+                 translate=False)
+    for mesh in meshes:
+        layout.separator()
+        layout.label(text=mesh.name, icon='MESH_DATA', translate=False)
+        row = layout.row(align=True)
+        for axis in _AXES:
+            row.prop(mesh, 'use_mirror_' + axis, text=axis.upper(), toggle=True, translate=False)
+        topology = row.row(align=True)
+        topology.active = any(getattr(mesh, 'use_mirror_' + axis) for axis in _AXES)
+        topology.prop(mesh, _TOPOLOGY, text=_text(context, 'Topology', '拓扑'), toggle=True, translate=False)
+
+
 def run(context, command):
+    if command == OPTIONS:
+        if not available(context, command)[0]:
+            return {'CANCELLED'}
+        import bpy
+        status = bpy.ops.wm.call_panel('EXEC_DEFAULT', name='VIEW3D_PT_axismeld_mesh_mirror', keep_open=True)
+        return {'FINISHED'} if 'INTERFACE' in status else status
     if command not in COMMANDS:
         return {'CANCELLED'}
     field = _FIELDS[command]

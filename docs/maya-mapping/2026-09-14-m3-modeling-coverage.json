@@ -16796,12 +16796,21 @@
       "difference": "Disable this session’s preview in the viewport. Keep the modifier for later use.",
       "source": "scripts/modules/axismeld/smooth_display.py",
       "maya": [],
-      "key": null,
+      "key": "ONE",
       "ctrl": false,
       "shift": false,
       "alt": false,
       "manual_status": "待人工测试",
-      "default_bindings": [],
+      "default_bindings": [
+        {
+          "type": "ONE",
+          "value": "PRESS",
+          "alt": false,
+          "ctrl": false,
+          "shift": false,
+          "oskey": false
+        }
+      ],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -16834,12 +16843,21 @@
       "difference": "Edit Mode with overlays. Display the original cage over the subdivision result.",
       "source": "scripts/modules/axismeld/smooth_display.py",
       "maya": [],
-      "key": null,
+      "key": "TWO",
       "ctrl": false,
       "shift": false,
       "alt": false,
       "manual_status": "待人工测试",
-      "default_bindings": [],
+      "default_bindings": [
+        {
+          "type": "TWO",
+          "value": "PRESS",
+          "alt": false,
+          "ctrl": false,
+          "shift": false,
+          "oskey": false
+        }
+      ],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -16873,12 +16891,21 @@
       "difference": "Use one mesh without modifiers. Add or enable a viewport-only subdivision modifier.",
       "source": "scripts/modules/axismeld/smooth_display.py",
       "maya": [],
-      "key": null,
+      "key": "THREE",
       "ctrl": false,
       "shift": false,
       "alt": false,
       "manual_status": "待人工测试",
-      "default_bindings": [],
+      "default_bindings": [
+        {
+          "type": "THREE",
+          "value": "PRESS",
+          "alt": false,
+          "ctrl": false,
+          "shift": false,
+          "oskey": false
+        }
+      ],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {

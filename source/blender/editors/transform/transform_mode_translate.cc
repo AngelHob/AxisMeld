@@ -6,7 +6,17 @@
  * \ingroup edtransform
  */
 
+#include <cmath>
 #include <cstdlib>
+
+#include "DNA_mesh_types.h"
+#include "DNA_object_types.h"
+#include "DNA_scene_types.h"
+#include "DNA_screen_types.h"
+#include "DNA_userdef_types.h"
+#include "DNA_view3d_types.h"
+#include "DNA_windowmanager_types.h"
+#include "DNA_workspace_types.h"
 
 #include "MEM_guardedalloc.h"
 
@@ -14,10 +24,13 @@
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_string.hh"
 #include "BLI_string_utf8.hh"
 #include "BLI_string_utils.hh"
 #include "BLI_task.hh"
 
+#include "BKE_context.hh"
+#include "BKE_global.hh"
 #include "BKE_image.hh"
 #include "BKE_report.hh"
 #include "BKE_unit.hh"
@@ -26,6 +39,9 @@
 
 #include "BLT_translation.hh"
 
+#include "RNA_access.hh"
+#include "WM_types.hh"
+#include "UI_axismeld_dock.hh"
 #include "UI_interface_types.hh"
 #include "UI_view2d.hh"
 
@@ -59,6 +75,8 @@ struct TranslateCustomData {
   } prev;
 
   float3 snap_target_grid;
+  bool individual_grid_drag;
+  float redo_grid[3];
 };
 
 /** \} */
@@ -401,9 +419,116 @@ static bool translate_snap_increment(const TransInfo *t, float *r_val)
 /** \name Transform (Translation)
  * \{ */
 
+static void individual_grid_init(const TransInfo *t, const wmOperator *op, TranslateCustomData &data)
+{
+  const bContext *C = t->context;
+  if (t->spacetype != SPACE_VIEW3D || t->data_type != &TransConvertType_Mesh ||
+      !C || !op || op->opm || !STREQ(op->idname, "TRANSFORM_OT_translate") ||
+      t->data_container_len != 1 || (t->flag & (T_ORIGIN | T_2D_EDIT)) ||
+      !CTX_wm_window(C) || !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
+      !screen_maya_layout(CTX_wm_window(C)) || CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH)
+  {
+    return;
+  }
+  const View3D *view = CTX_wm_view3d(C);
+  const TransDataContainer &tc = t->data_container[0];
+  if (!view || view != t->view || view->localvd || !CTX_wm_region_view3d(C) ||
+      !t->area || !t->region || t->region->regiontype != RGN_TYPE_WINDOW ||
+      !tc.use_local_mat || tc.use_mirror_axis_any || !tc.obedit || tc.obedit->type != OB_MESH ||
+      !tc.obedit->modifiers.is_empty() || !tc.obedit->data || !t->settings ||
+      (t->settings->automerge & AUTO_MERGE))
+  {
+    return;
+  }
+  const Mesh *mesh = id_cast<Mesh *>(tc.obedit->data);
+  const float det = determinant_m3_array(tc.mat3_unit);
+  if (mesh->symmetry || mesh->key || !std::isfinite(det) || std::abs(det) < 1e-6f) {
+    return;
+  }
+  /* F9 edits the actual last operation, independent of later zoom and tool changes. */
+  if ((op->flag & OP_IS_REPEAT) && !(op->flag & OP_IS_REPEAT_LAST)) {
+    RNA_float_get_array(op->ptr, "axismeld_grid_steps", data.redo_grid);
+    return;
+  }
+  const bToolRef *tool = t->area->runtime.tool;
+  data.individual_grid_drag = (view->runtime.flag & V3D_RUNTIME_AXIS_DISABLE_KEEP_SPACING) &&
+                              tool && STREQ(tool->idname, "builtin.move") &&
+                              (t->flag & T_MODAL) && (op->flag & OP_IS_INVOKE) &&
+                              !(op->flag & OP_IS_REPEAT_LAST) &&
+                              ELEM(t->launch_event, LEFTMOUSE, MIDDLEMOUSE) &&
+                              !RNA_struct_property_is_set(op->ptr, "value");
+}
+
+static void individual_grid_steps(TransInfo *t, const TranslateCustomData &data)
+{
+  float *steps = t->axismeld_snap.individual_grid;
+  zero_v3(steps);
+  if ((!data.individual_grid_drag && is_zero_v3(data.redo_grid)) ||
+      (t->flag & (T_PROP_EDIT | T_AUTOMERGE | T_AUTOSPLIT)) ||
+      (t->con.mode & CON_SELECT) ||
+      ((t->con.mode & CON_APPLY) && t->orient[t->orient_curr].type != V3D_ORIENT_GLOBAL))
+  {
+    return;
+  }
+  if (data.individual_grid_drag) {
+    if (t->axismeld_snap.active() != AxisMeldSnapKey::Grid ||
+        t->tsnap.target_type != SCE_SNAP_TO_GRID || !transform_snap_is_active(t) ||
+        !validSnap(t) || (t->tsnap.status & SNAP_MULTI_POINTS) ||
+        (t->modifiers & (MOD_EDIT_SNAP_SOURCE | MOD_SNAP_FORCED)) ||
+        (t->flag & T_INPUT_IS_VALUES_FINAL) || hasNumInput(&t->num) ||
+        (usingSnappingNormal(t) && validSnappingNormal(t)))
+    {
+      return;
+    }
+    const float step = t->snap_spatial[0] *
+                       ((t->modifiers & MOD_PRECISION) ? t->snap_spatial_precision : 1.0f);
+    if (!std::isfinite(step) || step <= 0.0f) {
+      return;
+    }
+    copy_v3_fl(steps, step);
+    const auto *rv3d = static_cast<const RegionView3D *>(t->region->regiondata);
+    if (!rv3d->is_persp && RV3D_VIEW_IS_AXIS(rv3d->view)) {
+      /* Native axis-view grid projection preserves the depth of the source. */
+      const int depth = ELEM(rv3d->view, RV3D_VIEW_LEFT, RV3D_VIEW_RIGHT) ? 0 :
+                        ELEM(rv3d->view, RV3D_VIEW_FRONT, RV3D_VIEW_BACK) ? 1 : 2;
+      steps[depth] = 0.0f;
+    }
+  }
+  else {
+    copy_v3_v3(steps, data.redo_grid);
+  }
+  if (t->con.mode & CON_APPLY) {
+    for (int axis = 0; axis < 3; axis++) {
+      if (!(t->con.mode & (CON_AXIS0 << axis))) {
+        steps[axis] = 0.0f;
+      }
+    }
+  }
+}
+
+static void individual_grid_apply(const TransDataContainer *tc, TransData *td, const float steps[3])
+{
+  if (!td->loc || !(td->flag & TD_SELECTED) || td->protectflag || td->factor != 1.0f) {
+    return;
+  }
+  float world[3], correction[3] = {};
+  mul_v3_m4v3(world, tc->mat, td->loc);
+  for (int axis = 0; axis < 3; axis++) {
+    if (steps[axis] > 0.0f) {
+      correction[axis] = std::round(world[axis] / steps[axis]) * steps[axis] - world[axis];
+    }
+  }
+  /* Convert only the grid correction, retaining the native constrained translation. */
+  mul_m3_v3(tc->imat3, correction);
+  if (is_finite_v3(correction)) {
+    add_v3_v3(td->loc, correction);
+  }
+}
+
 static void applyTranslationValue(TransInfo *t, const float vec[3])
 {
   TranslateCustomData *custom_data = static_cast<TranslateCustomData *>(t->custom.mode.data);
+  const bool individual = !is_zero_v3(t->axismeld_snap.individual_grid);
 
   enum eTranslateRotateMode rotate_mode = TRANSLATE_ROTATE_OFF;
 
@@ -446,6 +571,9 @@ static void applyTranslationValue(TransInfo *t, const float vec[3])
           continue;
         }
         transdata_elem_translate(t, tc, td, td_ext, snap_source_local, vec, rotate_mode);
+        if (individual) {
+          individual_grid_apply(tc, td, t->axismeld_snap.individual_grid);
+        }
       }
     });
   }
@@ -556,6 +684,7 @@ static void applyTranslation(TransInfo *t)
     }
   }
 
+  individual_grid_steps(t, *static_cast<TranslateCustomData *>(t->custom.mode.data));
   applyTranslationValue(t, global_dir);
 
   /* Evil hack - redo translation if clipping needed. */
@@ -588,7 +717,7 @@ static void applyTranslationMatrix(TransInfo *t, float mat_xform[4][4])
   add_v3_v3(mat_xform[3], delta);
 }
 
-static void initTranslation(TransInfo *t, wmOperator * /*op*/)
+static void initTranslation(TransInfo *t, wmOperator *op)
 {
   if (t->spacetype == SPACE_ACTION) {
     /* This space uses time translate. */
@@ -641,6 +770,7 @@ static void initTranslation(TransInfo *t, wmOperator * /*op*/)
 
   TranslateCustomData *custom_data = MEM_new_zeroed<TranslateCustomData>(__func__);
   custom_data->prev.rotate_mode = TRANSLATE_ROTATE_OFF;
+  individual_grid_init(t, op, *custom_data);
   t->custom.mode.data = custom_data;
   t->custom.mode.use_free = true;
 

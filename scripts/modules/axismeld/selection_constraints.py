@@ -1,0 +1,84 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Only pick expansion is common to Q/W/E/R. W also has independent drag settings."""
+
+SLIDE_OFF = 'transform.slide_off'
+SLIDE_EDGE = 'transform.slide_edge'
+SLIDE_SURFACE = 'transform.slide_surface'
+SPACING = 'transform.keep_spacing'
+PICKS = {
+    'off': ('Off', 'Stop expanding mesh picks in this view.'),
+    'angle': ('Angle', 'Pick linked faces using the last Select Linked Flat Faces angle.'),
+    'border': ('Border', 'Pick a connected mesh boundary. Interior edges keep the previous selection.'),
+    'loop': ('Edge Loop', 'Expand edge picks along the native edge loop.'),
+    'ring': ('Edge Ring', 'Expand edge picks across faces to an edge ring.'),
+    'shell': ('Shell', 'Expand a pick to the connected shell in the current component mode.'),
+}
+PICK_ROWS = {key: 'selection.constraint_' + key for key in PICKS}
+_MODES = {command: key.upper() for key, command in PICK_ROWS.items()}
+COMMANDS = {
+    SLIDE_SURFACE: ('Surface Slide (W Middle Drag)',
+                    'Middle-drag points or edges on one connected mesh along its original surface. Nearby thin walls may capture the pick.'),
+    **{PICK_ROWS[key]: value for key, value in PICKS.items()},
+    SLIDE_OFF: ('Off',
+                 'Turn off the Move tool middle-drag constraint in this view.'),
+    SLIDE_EDGE: ('Edge Slide (W Middle Drag)',
+                 'Slide selected vertices or edges on a fully visible mesh with unconstrained Move middle-drag.'),
+    SPACING: ('Keep Spacing (X Grid)',
+                 'Turn off to align individual points of a static mesh when using X grid snapping during a Move drag.'),
+}
+
+
+def available(context, command):
+    view = context.space_data
+    if (command not in COMMANDS or getattr(view, 'type', None) != 'VIEW_3D' or
+            getattr(context.region, 'type', None) != 'WINDOW'):
+        return False, 'Requires a 3D View.'
+    field = ('axismeld_selection_constraint' if command in _MODES else
+             'axismeld_keep_spacing' if command == SPACING else
+             'axismeld_move_surface_slide' if command == SLIDE_SURFACE else 'axismeld_move_edge_slide')
+    if not hasattr(view, field):
+        return False, 'This gesture requires the matching AxisMeld interaction build.'
+    if command in {SLIDE_OFF, SPACING, PICK_ROWS['off']}:
+        return True, ''
+    if (context.mode != 'EDIT_MESH' or len(context.objects_in_mode) != 1 or
+            view.axismeld_isolate_session or sum(context.tool_settings.mesh_select_mode) != 1):
+        return False, 'Edit one mesh in a single component mode outside component isolation.'
+    _, edges, faces = context.tool_settings.mesh_select_mode
+    if command in {SLIDE_EDGE, SLIDE_SURFACE} and faces:
+        return False, 'Choose Vertex or Edge mode for Move middle-drag sliding.'
+    if command == PICK_ROWS['angle'] and not faces:
+        return False, 'Choose Face mode to pick by angle.'
+    if not edges and _MODES.get(command) in {'LOOP', 'RING', 'BORDER'}:
+        return False, 'Choose Edge mode for loop, ring or boundary picks.'
+    return True, ''
+
+
+def state(context, command):
+    view = context.space_data
+    if command == SPACING:
+        return 'checkbox', getattr(view, 'axismeld_keep_spacing', False)
+    if command in _MODES:
+        return 'radio', getattr(view, 'axismeld_selection_constraint', None) == _MODES[command]
+    active = (SLIDE_SURFACE if getattr(view, 'axismeld_move_surface_slide', False) else
+              SLIDE_EDGE if getattr(view, 'axismeld_move_edge_slide', False) else SLIDE_OFF)
+    return 'radio', active == command
+
+
+def run(context, command):
+    if not available(context, command)[0]:
+        return {'CANCELLED'}
+    view = context.space_data
+    if command == SPACING:
+        view.axismeld_keep_spacing = not view.axismeld_keep_spacing
+    elif command in _MODES:
+        view.axismeld_selection_constraint = _MODES[command]
+    elif command == SLIDE_OFF:
+        view.axismeld_move_edge_slide = False
+        view.axismeld_move_surface_slide = False
+    elif command == SLIDE_EDGE:
+        view.axismeld_move_edge_slide = True
+    else:
+        view.axismeld_move_surface_slide = True
+    context.area.tag_redraw()
+    return {'FINISHED'}

@@ -1,20 +1,46 @@
 /* SPDX-FileCopyrightText: 2026 AxisMeld Authors
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
+#include <algorithm>
+#include <cfloat>
+#include <climits>
+#include <cmath>
+
+#include "MEM_guardedalloc.h"
+#include "BKE_bvhutils.hh"
 #include "BKE_context.hh"
+#include "BKE_editmesh.hh"
 #include "BKE_global.hh"
 #include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
+#include "BKE_report.hh"
 #include "BKE_wm_runtime.hh"
+#include "BLI_array.hh"
+#include "BLI_index_mask.hh"
+#include "BLI_math_geom_c.hh"
+#include "BLI_math_matrix.hh"
+#include "BLI_math_matrix_c.hh"
+#include "BLI_math_vector_c.hh"
+#include "BLI_string.hh"
 #include "BLI_utildefines.hh"
+#include "BLT_translation.hh"
+#include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
+#include "DNA_userdef_types.h"
+#include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
+#include "DNA_view3d_types.h"
+#include "DNA_windowmanager_types.h"
 #include "DNA_workspace_types.h"
+#include "ED_axismeld_isolate.hh"
+#include "ED_screen.hh"
 #include "ED_transform.hh"
 #include "ED_view3d.hh"
 #include "RNA_access.hh"
+#include "UI_axismeld_dock.hh"
 #include "WM_api.hh"
 #include "WM_types.hh"
+#include "transform.hh"
 #include "transform_gizmo.hh"
 
 namespace blender::ed::transform {
@@ -40,10 +66,285 @@ static wmOperatorStatus axis_clear_invoke(bContext *C, wmOperator *, const wmEve
   return OPERATOR_FINISHED;
 }
 
-static wmOperatorStatus axis_drag_invoke(bContext *C, wmOperator *, const wmEvent *event)
+static bool tweak_poll(bContext *C);
+
+static bool move_slide_enabled(bContext *C)
 {
-  // The nested native transform owns modal events, cancel and undo, including MMB release.
-  return axismeld_gizmo_drag_axis(C, event) ? OPERATOR_FINISHED : OPERATOR_PASS_THROUGH;
+  const View3D *view = CTX_wm_view3d(C);
+  const wmWindowManager *wm = CTX_wm_manager(C);
+  return view && (view->runtime.flag & (V3D_RUNTIME_AXIS_MOVE_EDGE_SLIDE |
+                                        V3D_RUNTIME_AXIS_MOVE_SURFACE_SLIDE)) && tweak_poll(C) &&
+         CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH &&
+         STREQ(CTX_wm_area(C)->runtime.tool->idname, "builtin.move") &&
+         screen_maya_layout(CTX_wm_window(C)) && wm && !wm->runtime->axismeld_tweak &&
+         !CTX_wm_window(C)->runtime->axismeld_tweak_held;
+}
+
+static bool axis_drag_poll(bContext *C)
+{
+  return axis_selected_poll(C) || move_slide_enabled(C);
+}
+
+static const char *move_slide_operator(bContext *C)
+{
+  const View3D *view = CTX_wm_view3d(C);
+  if (ed::mesh::isolate::active_session(view)) {
+    return nullptr;
+  }
+  const Vector<Object *> objects = BKE_view_layer_array_from_objects_in_edit_mode(
+      *CTX_data_main(C), CTX_data_scene(C), CTX_data_view_layer(C), view);
+  if (objects.size() != 1 || objects[0] != CTX_data_active_object(C)) {
+    return nullptr;
+  }
+
+  /* Native slide can traverse the entire cage or skip part of the selection. Only inspect
+   * the mesh on the initiating press, never while polling a keymap. */
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(objects[0]);
+  if (!bm || !bm->totvertsel || !ELEM(bm->selectmode, SCE_SELECT_VERTEX, SCE_SELECT_EDGE) ||
+      (bm->selectmode == SCE_SELECT_EDGE && !bm->totedgesel))
+  {
+    return nullptr;
+  }
+  BMIter iter;
+  BMVert *vert;
+  BM_ITER_MESH (vert, &iter, bm, BM_VERTS_OF_MESH) {
+    if (BM_elem_flag_test(vert, BM_ELEM_HIDDEN) ||
+        (!vert->e && BM_elem_flag_test(vert, BM_ELEM_SELECT)))
+    {
+      return nullptr;
+    }
+  }
+  if (BM_iter_mesh_count_flag(BM_EDGES_OF_MESH, bm, BM_ELEM_HIDDEN, true) ||
+      BM_iter_mesh_count_flag(BM_FACES_OF_MESH, bm, BM_ELEM_HIDDEN, true))
+  {
+    return nullptr;
+  }
+  return bm->selectmode == SCE_SELECT_VERTEX ? "TRANSFORM_OT_vert_slide" :
+                                               "TRANSFORM_OT_edge_slide";
+}
+
+/* World-space, immutable triangle soup. No BMesh pointer or editable element index survives
+ * initialization. The BVH callbacks reference only the arrays owned by this gesture. */
+struct AxisMeldSlideSurface {
+  Array<float3> positions;
+  Array<int> corners;
+  Array<int3> triangles;
+  bke::BVHTreeFromMesh tree;
+  uint object_uid;
+  uint mesh_uid;
+  int steps;
+
+  explicit AxisMeldSlideSurface(const int count)
+      : positions(count * 3), corners(count * 3), triangles(count)
+  {
+  }
+};
+
+static bool slide_one_shell(BMesh *bm)
+{
+  BMIter iter;
+  BMVert *vert;
+  BM_ITER_MESH (vert, &iter, bm, BM_VERTS_OF_MESH) {
+    if (!vert->e || !BM_vert_is_manifold(vert)) {
+      return false;
+    }
+  }
+  auto *seed = static_cast<BMFace *>(BM_iter_at_index(bm, BM_FACES_OF_MESH, nullptr, 0));
+  if (!seed) {
+    return false;
+  }
+  BMWalker walker;
+  BMW_init(&walker,
+           bm,
+           BMW_ISLAND,
+           BMW_MASK_NOP,
+           BMW_MASK_NOP,
+           BMW_MASK_NOP,
+           BMW_FLAG_TEST_HIDDEN,
+           BMW_NIL_LAY,
+           BMW_DELIMIT_NONE);
+  int count = 0;
+  BMFace *face;
+  BMW_ITER (face, &walker, seed) {
+    count++;
+  }
+  BMW_end(&walker);
+  return count == bm->totface;
+}
+
+static bool slide_build_tree(AxisMeldSlideSurface &surface, const BMEditMesh &em, const Object &ob)
+{
+  Array<int> offsets(em.looptris.size() + 1);
+  for (const int i : em.looptris.index_range()) {
+    const int base = 3 * i;
+    offsets[i] = base;
+    for (int j = 0; j < 3; j++) {
+      const float3 co = math::transform_point(ob.object_to_world(), float3(em.looptris[i][j]->v->co));
+      if (!is_finite_v3(co)) {
+        return false;
+      }
+      surface.positions[base + j] = co;
+      surface.corners[base + j] = base + j;
+    }
+    const float3 *p = &surface.positions[base];
+    float normal[3];
+    const float area = normal_tri_v3(normal, p[0], p[1], p[2]);
+    if (!std::isfinite(area) || area <= 0.0f) {
+      return false;
+    }
+    surface.triangles[i] = int3(base, base + 1, base + 2);
+  }
+  offsets.last() = surface.positions.size();
+  surface.tree = bke::bvhtree_from_mesh_corner_tris_ex(surface.positions,
+                                                      OffsetIndices<int>(offsets.as_span()),
+                                                      surface.corners,
+                                                      surface.triangles,
+                                                      IndexMask(em.looptris.index_range()));
+  return surface.tree.tree && surface.tree.nearest_callback;
+}
+
+AxisMeldSlideSurface *axismeld_surface_begin(bContext *C, wmOperator *op)
+{
+  const View3D *view = CTX_wm_view3d(C);
+  Scene *scene = CTX_data_scene(C);
+  if (!view || !scene || !(view->runtime.flag & V3D_RUNTIME_AXIS_MOVE_SURFACE_SLIDE) ||
+      !move_slide_enabled(C) || axis_selected_poll(C) || view->localvd ||
+      ED_view3d_axismeld_live_target(C) || ED_screen_animation_playing(CTX_wm_manager(C)) ||
+      !U.undosteps || (scene->toolsettings->proportional_edit & PROP_EDIT_USE) ||
+      (scene->toolsettings->automerge & AUTO_MERGE) || !move_slide_operator(C))
+  {
+    return nullptr;
+  }
+  Object *ob = CTX_data_edit_object(C);
+  if (!ob || ob != CTX_data_active_object(C) || !ob->data || ob->data->us != 1 ||
+      ob->parent || ob->adt || ob->rigidbody_object || ob->rigidbody_constraint ||
+      !ob->modifiers.is_empty() || !ob->constraints.is_empty() ||
+      ID_IS_OVERRIDE_LIBRARY(ob) || ID_IS_OVERRIDE_LIBRARY(ob->data))
+  {
+    return nullptr;
+  }
+  const Mesh *mesh = id_cast<Mesh *>(ob->data);
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(ob);
+  const float det = determinant_m4(ob->object_to_world().ptr());
+  if (!std::isfinite(det) || det == 0.0f || mesh->key || mesh->adt || mesh->symmetry ||
+      !bm->totface || !slide_one_shell(bm))
+  {
+    return nullptr;
+  }
+  BMEditMesh *em = BKE_editmesh_from_object(ob);
+  BKE_editmesh_looptris_calc(em, bm);
+  if (em->looptris.is_empty() || em->looptris.size() > INT_MAX / 3) {
+    return nullptr;
+  }
+  auto *surface = MEM_new<AxisMeldSlideSurface>(__func__, int(em->looptris.size()));
+  surface->object_uid = ob->id.session_uid;
+  surface->mesh_uid = mesh->id.session_uid;
+  surface->steps = std::max(1, int(scene->toolsettings->snap_face_nearest_steps));
+  if (!slide_build_tree(*surface, *em, *ob) ||
+      !WM_operator_completion_callback_set(
+          op, [](bContext *, void *, bool) {}, surface, [](void *data) {
+            MEM_delete(static_cast<AxisMeldSlideSurface *>(data));
+          }))
+  {
+    MEM_delete(surface);
+    return nullptr;
+  }
+  return surface;
+}
+
+/* Match nearest_world_tree's Face Nearest substeps on the frozen, single target.
+ * A future ray-based variant belongs here, not in the scene-wide snap search. */
+static bool surface_slide_project_point(AxisMeldSlideSurface &surface,
+                                        const TransDataContainer &tc,
+                                        TransData &td)
+{
+  if (!td.loc || !is_finite_v3(td.loc)) {
+    return false;
+  }
+  if (equals_v3v3(td.iloc, td.loc)) {
+    return true;
+  }
+  float3 point = math::transform_point(float4x4(tc.mat), float3(td.iloc));
+  const float3 target = math::transform_point(float4x4(tc.mat), float3(td.loc));
+  const float3 delta = (target - point) / float(surface.steps);
+  auto &tree = surface.tree;
+  for (int step = 0; step < surface.steps; step++) {
+    point += delta;
+    BVHTreeNearest nearest{};
+    nearest.index = -1;
+    nearest.dist_sq = FLT_MAX;
+    if (!is_finite_v3(point) ||
+        BLI_bvhtree_find_nearest(tree.tree, point, &nearest, tree.nearest_callback, &tree) < 0)
+    {
+      return false;
+    }
+    point = float3(nearest.co);
+  }
+  const float3 local = math::transform_point(float4x4(tc.imat), point);
+  if (!is_finite_v3(local)) {
+    return false;
+  }
+  copy_v3_v3(td.loc, local);
+  return true;
+}
+
+bool axismeld_surface_project(TransInfo *t)
+{
+  AxisMeldSlideSurface &surface = *t->axismeld_snap.surface;
+  if (t->mode != TFM_TRANSLATION || t->data_container_len != 1 ||
+      (t->flag & (T_PROP_EDIT | T_AUTOMERGE | T_AUTOSPLIT)))
+  {
+    return false;
+  }
+  const TransDataContainer &tc = t->data_container[0];
+  if (!tc.obedit || tc.obedit->id.session_uid != surface.object_uid || !tc.obedit->data ||
+      tc.obedit->data->session_uid != surface.mesh_uid || !tc.use_local_mat || tc.use_mirror_axis_any)
+  {
+    return false;
+  }
+  for (int i = 0; i < tc.data_len; i++) {
+    TransData &td = tc.data[i];
+    if ((td.flag & TD_SKIP) || !(td.flag & TD_SELECTED) || td.protectflag ||
+        !surface_slide_project_point(surface, tc, td))
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
+static wmOperatorStatus axis_drag_invoke(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  if (axis_selected_poll(C)) {
+    return axismeld_gizmo_drag_axis(C, event) ? OPERATOR_FINISHED : OPERATOR_PASS_THROUGH;
+  }
+  if (event->type != MIDDLEMOUSE || event->val != KM_PRESS || event->modifier ||
+      event->keymodifier || !move_slide_enabled(C) || ED_view3d_axismeld_live_target(C))
+  {
+    return OPERATOR_PASS_THROUGH;
+  }
+
+  /* Once a slide is requested, never turn an invalid selection into free translation. */
+  const bool surface = CTX_wm_view3d(C)->runtime.flag & V3D_RUNTIME_AXIS_MOVE_SURFACE_SLIDE;
+  const char *id = surface ? "AXISMELD_OT_move_surface_slide" : move_slide_operator(C);
+  if (!id) {
+    const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
+    BKE_report(op->reports,
+               RPT_WARNING,
+               zh ? "请退出面独显，在单个无隐藏几何的编辑网格中选择相连的点或可滑移的边" :
+                    "Select connected vertices or slideable edges on one fully visible edit mesh");
+    return OPERATOR_CANCELLED;
+  }
+  PointerRNA props = WM_operator_properties_create(id);
+  RNA_boolean_set(&props, "release_confirm", true);
+  if (!surface) {
+    RNA_boolean_set(&props, "use_clamp", true);
+  }
+  const wmOperatorStatus result = WM_operator_name_call(
+      C, id, wm::OpCallContext::InvokeDefault, &props, event);
+  WM_operator_properties_free(&props);
+  return (result & (OPERATOR_RUNNING_MODAL | OPERATOR_FINISHED)) ? OPERATOR_FINISHED :
+                                                                  OPERATOR_CANCELLED;
 }
 
 static void AXISMELD_OT_axis_select(wmOperatorType *ot)
@@ -71,7 +372,7 @@ static void AXISMELD_OT_axis_drag(wmOperatorType *ot)
   ot->name = "Drag Selected Transform Axis";
   ot->idname = "AXISMELD_OT_axis_drag";
   ot->description = "Use the selected transform axis from anywhere in this viewport";
-  ot->poll = axis_selected_poll;
+  ot->poll = axis_drag_poll;
   ot->invoke = axis_drag_invoke;
   ot->flag = OPTYPE_INTERNAL;
 }

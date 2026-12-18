@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Maya 2026 tool menu content; unavailable Maya state is never inferred."""
-from . import custom_axis, preselection, selection_depth, soft_selection, symmetry, tool_snap, transform_gestures
+from . import custom_axis, preselection, selection_constraints, selection_depth, soft_selection, symmetry, tool_snap, transform_gestures
 
 TOOL_ROOTS = {'tool.select': 'tools.select', 'transform.move': 'tools.move',
               'transform.rotate': 'tools.rotate', 'transform.scale': 'tools.scale'}
@@ -72,17 +72,16 @@ for _tool in _TOOLS:
                     'select.soft.global'):
         UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
     _menu = _p + '_menu'
-    for _suffix in ('off', 'angle', 'border', 'loop', 'ring', 'shell', 'uv_loop'):
-        UNAVAILABLE_INDICATORS[_menu + '.selection_constraints.' + _suffix] = 'radio'
-    for _suffix in ('off', 'edge', 'surface'):
+    UNAVAILABLE_INDICATORS[_menu + '.selection_constraints.uv_loop'] = 'radio'
+    for _suffix in (() if _tool == 'move' else ('off', 'edge', 'surface')):
         UNAVAILABLE_INDICATORS[_menu + '.transform_constraints.' + _suffix] = 'radio'
     UNAVAILABLE_INDICATORS[_menu + '.transform_constraints.normals'] = 'checkbox'
     if _tool != 'select':
         for _suffix in (() if _tool == 'rotate' else
                         ('axis.normal', 'axis.live')):
             UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
-        for _suffix in {'move': ('spacing',), 'rotate': (), 'scale': ('relative',)}[_tool]:
-            UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
+        if _tool == 'scale':
+            UNAVAILABLE_INDICATORS[_p + '.relative'] = 'checkbox'
         for _suffix in ('preserve_uv', 'preserve_children',
                         *({'move': ('update_triad',), 'rotate': ('relative',), 'scale': ()}[_tool])):
             UNAVAILABLE_INDICATORS[_menu + '.' + _suffix] = 'checkbox'
@@ -91,13 +90,11 @@ for _tool in _TOOLS:
 # Specific rows take precedence over their group, e.g. UV Edge Loop is P09.
 _DISABLED_REASONS = {
     'symmetry': 'M1-P01: Maya symmetry settings are unavailable here',
-    'spacing': 'M1-P04: Preserving spacing while snapping is unavailable',
     'relative': 'M1-P05: Independent relative rotation and scale switches are unavailable',
     'axis': 'M1-P06: Maya axis alignment is unavailable here',
     'select': 'M1-P07: Preselection highlighting is unavailable here',
     'select.container': 'M1-P07: Asset-centric selection is unavailable here',
     'select.soft.global': 'Global influence outside the edited meshes is unavailable.',
-    'selection_constraints': 'M1-P08: Maya selection constraints are unavailable here',
     'transform_constraints': 'M1-P08: Maya transform constraints are unavailable here',
     'preserve_children': 'M1-P08: Preserving child positions is unavailable in this menu',
     'update_triad': 'M1-P08: Live triad updates are unavailable here',
@@ -142,7 +139,8 @@ def tool_menus(node):
 
     def mirror(p):
         root = p + '.symmetry'
-        children = pending(root, (('options', 'Symmetry', 'N'), ('world', 'World', 'W')))
+        children = [action(root, 'options', 'Mirror Options…', symmetry.OPTIONS, 'N'),
+                    _disabled(node, root + '.world', 'World', 'W')]
         for suffix, title, direction in (('object', 'Object', 'E'), ('topology', 'Topology', 'NE'),
                                          ('x', 'X Axis', 'SW'), ('y', 'Y Axis', 'S'), ('z', 'Z Axis', 'SE')):
             command = symmetry.ROWS[root + '.' + suffix]
@@ -155,9 +153,6 @@ def tool_menus(node):
         children = []
         for suffix, direction in (('custom', 'E'), ('component', 'W'), ('point', 'SW'),
                                   ('edge', 'S'), ('face', 'SE'), ('object', 'N'), ('reset', 'NW')):
-            if suffix == 'point':
-                children.append(_disabled(node, p + '.point', 'Set To Point', direction))
-                continue
             key = custom_axis.ROWS[p + '.' + suffix]
             label, reason = custom_axis.COMMANDS[key]
             item = node(p + '.' + suffix, 'command', label, command=key, reason=reason, direction=direction)
@@ -212,7 +207,7 @@ def tool_menus(node):
                     _snap(node, p + '.snap', 'vertex', tool_snap.VERTEX, 'SE'),
                     _snap(node, p + '.snap', 'face', tool_snap.FACE_CENTER, 'SW'),
                 ]))
-                children += pending(p, (('spacing', 'Keep Spacing', 'SE'),))
+                children.append(action(p, 'spacing', 'Keep Spacing (X Grid)', selection_constraints.SPACING, 'SE'))
             else:
                 children.append(_snap(node, p, 'discrete', tool_snap.SCALE, 'E'))
                 children += pending(p, (('relative', 'Relative', 'SE'),))
@@ -244,13 +239,20 @@ def tool_companions(node):
     def constraints(p):
         selection = p + '.selection_constraints'
         transform = p + '.transform_constraints'
+        def slide(name, label, command):
+            if p != 'tools.move_menu':
+                return disabled(transform, name, label)
+            return node(transform + '.' + name, 'command', selection_constraints.COMMANDS[command][0],
+                        command=command)
+
         return [menu(p, 'selection_constraints', 'Selection Constraints', [
-            disabled(selection, name, label) for name, label in (
-                ('off', 'Off'), ('angle', 'Angle'), ('border', 'Border'), ('loop', 'Edge Loop'),
-                ('ring', 'Edge Ring'), ('shell', 'Shell'), ('uv_loop', 'UV Edge Loop'))]),
+            *(node(selection + '.' + name, 'command', selection_constraints.COMMANDS[command][0],
+                   command=command) for name, command in selection_constraints.PICK_ROWS.items()),
+            disabled(selection, 'uv_loop', 'UV Edge Loop')]),
             menu(p, 'transform_constraints', 'Transform Constraints', [
-                disabled(transform, 'off', 'Off'), disabled(transform, 'edge', 'Edge Slide'),
-                disabled(transform, 'surface', 'Surface Slide'), sep(transform, 'normals'),
+                slide('off', 'Off', selection_constraints.SLIDE_OFF),
+                slide('edge', 'Edge Slide', selection_constraints.SLIDE_EDGE),
+                slide('surface', 'Surface Slide', selection_constraints.SLIDE_SURFACE), sep(transform, 'normals'),
                 disabled(transform, 'normals', 'Along Normals')])]
 
     roots = []

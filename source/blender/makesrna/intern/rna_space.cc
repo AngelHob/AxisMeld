@@ -1404,6 +1404,18 @@ static void rna_SpaceView3D_axismeld_prevent_negative_scale_set(PointerRNA *ptr,
   SET_FLAG_FROM_TEST(view->runtime.flag, value, V3D_RUNTIME_AXIS_PREVENT_NEGATIVE_SCALE);
 }
 
+static bool rna_SpaceView3D_axismeld_keep_spacing_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.flag & V3D_RUNTIME_AXIS_DISABLE_KEEP_SPACING) == 0;
+}
+
+static void rna_SpaceView3D_axismeld_keep_spacing_set(PointerRNA *ptr, bool value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, !value, V3D_RUNTIME_AXIS_DISABLE_KEEP_SPACING);
+}
+
 static bool rna_SpaceView3D_axismeld_free_rotate_get(PointerRNA *ptr)
 {
   const auto *view = static_cast<const View3D *>(ptr->data);
@@ -1414,6 +1426,49 @@ static void rna_SpaceView3D_axismeld_free_rotate_set(PointerRNA *ptr, bool value
 {
   auto *view = static_cast<View3D *>(ptr->data);
   SET_FLAG_FROM_TEST(view->runtime.flag, !value, V3D_RUNTIME_AXIS_DISABLE_FREE_ROTATE);
+}
+
+static bool rna_SpaceView3D_axismeld_move_edge_slide_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.flag & V3D_RUNTIME_AXIS_MOVE_EDGE_SLIDE) != 0;
+}
+
+static void rna_SpaceView3D_axismeld_move_edge_slide_set(PointerRNA *ptr, bool value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, value, V3D_RUNTIME_AXIS_MOVE_EDGE_SLIDE);
+  if (value) {
+    view->runtime.flag &= ~V3D_RUNTIME_AXIS_MOVE_SURFACE_SLIDE;
+  }
+}
+
+static bool rna_SpaceView3D_axismeld_move_surface_slide_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.flag & V3D_RUNTIME_AXIS_MOVE_SURFACE_SLIDE) != 0;
+}
+
+static void rna_SpaceView3D_axismeld_move_surface_slide_set(PointerRNA *ptr, bool value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, value, V3D_RUNTIME_AXIS_MOVE_SURFACE_SLIDE);
+  if (value) {
+    view->runtime.flag &= ~V3D_RUNTIME_AXIS_MOVE_EDGE_SLIDE;
+  }
+}
+
+static int rna_SpaceView3D_axismeld_selection_constraint_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return view->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK;
+}
+
+static void rna_SpaceView3D_axismeld_selection_constraint_set(PointerRNA *ptr, int value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  view->runtime.flag = (view->runtime.flag & ~V3D_RUNTIME_AXIS_PICK_MASK) |
+                       (value & V3D_RUNTIME_AXIS_PICK_MASK);
 }
 
 static int rna_SpaceView3D_axismeld_isolate_session_get(PointerRNA *ptr)
@@ -6175,6 +6230,25 @@ static void rna_def_space_view3d(BlenderRNA *brna)
                            "Show proportional weights while moving, rotating or scaling a mesh");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
+  static const EnumPropertyItem axismeld_pick_items[] = {
+      {V3D_AXIS_PICK_OFF, "OFF", 0, "Off", "Pick a single component"},
+      {V3D_AXIS_PICK_ANGLE, "ANGLE", 0, "Angle", "Pick linked faces within the flat faces angle"},
+      {V3D_AXIS_PICK_BORDER, "BORDER", 0, "Border", "Pick a mesh boundary"},
+      {V3D_AXIS_PICK_LOOP, "LOOP", 0, "Edge Loop", "Pick an edge loop"},
+      {V3D_AXIS_PICK_RING, "RING", 0, "Edge Ring", "Pick an edge ring"},
+      {V3D_AXIS_PICK_SHELL, "SHELL", 0, "Shell", "Pick linked geometry"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  prop = RNA_def_property(srna, "axismeld_selection_constraint", PROP_ENUM, PROP_NONE);
+  RNA_def_property_enum_items(prop, axismeld_pick_items);
+  RNA_def_property_enum_funcs(prop,
+                              "rna_SpaceView3D_axismeld_selection_constraint_get",
+                              "rna_SpaceView3D_axismeld_selection_constraint_set",
+                              nullptr);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Selection Constraints", "Expand individual mesh picks in this view");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
   prop = RNA_def_property(srna, "axismeld_preselection", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_funcs(prop,
                                  "rna_SpaceView3D_axismeld_preselection_get",
@@ -6217,6 +6291,18 @@ static void rna_def_space_view3d(BlenderRNA *brna)
                            "Keep drag ratios non-negative while allowing typed negative values");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
+  prop = RNA_def_property(srna, "axismeld_keep_spacing", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_keep_spacing_get",
+                                 "rna_SpaceView3D_axismeld_keep_spacing_set");
+  RNA_def_property_boolean_default(prop, true);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Keep Spacing",
+                           "Keep mesh vertices together during X grid snapping with the Move tool");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
   prop = RNA_def_property(srna, "axismeld_free_rotate", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_funcs(prop,
                                  "rna_SpaceView3D_axismeld_free_rotate_get",
@@ -6227,6 +6313,28 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_ui_text(prop,
                            "Free Rotate",
                            "Drag inside the rotation gizmo between the rings to use trackball rotation");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_move_surface_slide", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_move_surface_slide_get",
+                                 "rna_SpaceView3D_axismeld_move_surface_slide_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Surface Slide (Move Middle Drag, Nearest)",
+                           "Slide vertices or edges on the original mesh surface by nearest point");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_move_edge_slide", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_move_edge_slide_get",
+                                 "rna_SpaceView3D_axismeld_move_edge_slide_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Edge Slide (Move Middle Drag)",
+                           "Slide selected vertices or edges with a free middle drag in Move");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_isolate_session", PROP_INT, PROP_NONE);

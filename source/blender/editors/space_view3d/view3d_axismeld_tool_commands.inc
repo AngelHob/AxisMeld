@@ -1,6 +1,16 @@
 /* SPDX-FileCopyrightText: 2026 AxisMeld Authors
  * SPDX-License-Identifier: GPL-2.0-or-later */
 /* Synchronous actions that leave the current marking menu and viewport valid. */
+"selection.constraint_off",
+"selection.constraint_angle",
+"selection.constraint_border",
+"selection.constraint_loop",
+"selection.constraint_ring",
+"selection.constraint_shell",
+"transform.slide_off",
+"transform.slide_edge",
+"transform.slide_surface",
+"transform.keep_spacing",
 "selection.camera_depth",
 "selection.auto_depth",
 "selection.preselection",

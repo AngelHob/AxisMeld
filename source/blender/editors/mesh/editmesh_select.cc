@@ -58,6 +58,7 @@
 #include "DNA_mesh_types.h"
 #include "DNA_meshdata_types.h"
 #include "DNA_object_types.h"
+#include "DNA_view3d_types.h"
 
 #include "bmesh_tools.hh"
 
@@ -3240,7 +3241,92 @@ void MESH_OT_select_interior_faces(wmOperatorType *ot)
  * Gets called via generic mouse select operator.
  * \{ */
 
-bool EDBM_select_pick(bContext *C, const int mval[2], const SelectPick_Params &params)
+static bool edbm_select_linked_pick_ex(bContext *C,
+                                       Object *obedit,
+                                       BMesh *bm,
+                                       short selectmode,
+                                       BMElem *ele,
+                                       bool sel,
+                                       int delimit);
+
+/* Use the same normal test and last threshold as Select Linked Flat Faces. The seed is
+ * this click only, so existing islands in an extended selection remain untouched. */
+static void axismeld_pick_flat(BMesh *bm, BMFace *seed, const bool select)
+{
+  float angle = DEG2RADF(1.0f);
+  if (wmOperatorType *ot = WM_operatortype_find("MESH_OT_faces_select_linked_flat", true)) {
+    PointerRNA last;
+    WM_operator_last_properties_ensure(ot, &last);
+    angle = RNA_float_get(&last, "sharpness");
+  }
+  const float threshold = cosf(angle);
+  Set<BMFace *> seen;
+  Vector<BMFace *> pending;
+  pending.append(seed);
+  seen.add(seed);
+  while (!pending.is_empty()) {
+    BMFace *face = pending.pop_last();
+    BM_face_select_set(bm, face, select);
+    BMIter loops, radial;
+    BMLoop *loop, *other;
+    BM_ITER_ELEM (loop, &loops, face, BM_LOOPS_OF_FACE) {
+      if (BM_elem_flag_test(loop->e, BM_ELEM_HIDDEN)) {
+        continue;
+      }
+      BM_ITER_ELEM (other, &radial, loop, BM_LOOPS_OF_LOOP) {
+        BMFace *next = other->f;
+        if (!BM_elem_flag_test(next, BM_ELEM_HIDDEN) && dot_v3v3(face->no, next->no) > threshold &&
+            seen.add(next))
+        {
+          pending.append(next);
+        }
+      }
+    }
+  }
+}
+
+static void axismeld_expand_pick(bContext *C,
+                                 Object *object,
+                                 BMesh *bm,
+                                 const short mode,
+                                 const int constraint,
+                                 BMVert *vert,
+                                 BMEdge *edge,
+                                 BMFace *face)
+{
+  BMElem *seed = face ? reinterpret_cast<BMElem *>(face) :
+                 edge ? reinterpret_cast<BMElem *>(edge) :
+                        reinterpret_cast<BMElem *>(vert);
+  if (!seed || !ELEM(mode, SCE_SELECT_VERTEX, SCE_SELECT_EDGE, SCE_SELECT_FACE)) {
+    return;
+  }
+  /* The regular pick above already resolved extend/subtract/toggle and the active element. */
+  const bool select = BM_elem_flag_test(seed, BM_ELEM_SELECT);
+  if (constraint == V3D_AXIS_PICK_SHELL) {
+    edbm_select_linked_pick_ex(C, object, bm, mode, seed, select, 0);
+  }
+  else if (mode == SCE_SELECT_FACE && face && constraint == V3D_AXIS_PICK_ANGLE) {
+    axismeld_pick_flat(bm, face, select);
+  }
+  else if (mode == SCE_SELECT_EDGE && edge &&
+           ELEM(constraint, V3D_AXIS_PICK_BORDER, V3D_AXIS_PICK_LOOP, V3D_AXIS_PICK_RING))
+  {
+    const int walker = constraint == V3D_AXIS_PICK_LOOP ? BMW_EDGELOOP :
+                       constraint == V3D_AXIS_PICK_RING ? BMW_EDGERING :
+                                                          BMW_EDGEBOUNDARY;
+    walker_select(bm, walker, edge, select, BMW_FLAG_TEST_HIDDEN, BMW_DELIMIT_NONE, nullptr);
+  }
+  else {
+    return;
+  }
+  BM_select_history_validate(bm);
+  EDBM_uvselect_clear(bm);
+}
+
+bool EDBM_select_pick(bContext *C,
+                      const int mval[2],
+                      const SelectPick_Params &params,
+                      const bool use_view_constraints)
 {
   int base_index_active = -1;
   BMVert *eve = nullptr;
@@ -3257,6 +3343,16 @@ bool EDBM_select_pick(bContext *C, const int mval[2], const SelectPick_Params &p
 
   bool changed = false;
   bool found = unified_findnearest(&vc, bases, &base_index_active, &eve, &eed, &efa);
+  const int constraint = use_view_constraints && found && bases.size() == 1 && vc.v3d &&
+                                 !ed::mesh::isolate::active_session(vc.v3d) ?
+                             (vc.v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK) :
+                             V3D_AXIS_PICK_OFF;
+  /* Interior edges must not clear a previous boundary selection on a plain click. */
+  if (constraint == V3D_AXIS_PICK_BORDER && eed &&
+      vc.scene->toolsettings->selectmode == SCE_SELECT_EDGE && !BM_edge_is_boundary(eed))
+  {
+    return false;
+  }
 
   if (params.sel_op == SEL_OP_SET) {
     BMElem *ele = efa ? reinterpret_cast<BMElem *>(efa) :
@@ -3450,6 +3546,9 @@ bool EDBM_select_pick(bContext *C, const int mval[2], const SelectPick_Params &p
       }
     }
 
+    if (constraint != V3D_AXIS_PICK_OFF) {
+      axismeld_expand_pick(C, obedit, bm, em->selectmode, constraint, eve, eed, efa);
+    }
     EDBM_selectmode_flush(bm, em->selectmode);
 
     if (efa) {

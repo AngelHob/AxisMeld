@@ -3,10 +3,14 @@
 #pragma once
 
 namespace blender {
+struct bContext;
+struct wmOperator;
 struct wmEvent;
 }
 
 namespace blender::ed::transform {
+
+struct AxisMeldSlideSurface;
 
 enum class AxisMeldSnapKey { None, Grid, Vertex, Increment, Curve };
 
@@ -18,6 +22,10 @@ struct AxisMeldSnapSettings {
 
 /* TransInfo uses MEM_new_zeroed: preserve a trivial, zero-initializable member. */
 struct AxisMeldSnapState {
+  /** Borrowed only by the dedicated Move surface gesture. */
+  AxisMeldSlideSurface *surface;
+  /** Final per-axis world steps for Adjust Last Operation, not part of the temporary key stack. */
+  float individual_grid[3];
   unsigned int live_target;
   bool live_applying;
   bool enabled;
@@ -86,6 +94,8 @@ struct AxisMeldSnapState {
 };
 
 struct TransInfo;
+AxisMeldSlideSurface *axismeld_surface_begin(bContext *C, wmOperator *op);
+bool axismeld_surface_project(TransInfo *t);
 void axismeld_transform_snap_init(TransInfo *t, const wmEvent *event);
 bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event);
 void axismeld_transform_snap_after_event(TransInfo *t);

@@ -13,6 +13,7 @@ from axismeld.context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from axismeld.object_modeling_hotbox import OBJECT_ROOT
 from axismeld import object_modeling_ops
 from axismeld.commands import PRESET_NAME, VIEW_MODE_KEYS
+from axismeld.modeling_mesh import SMOOTH_KEYS
 from axismeld.hotbox_catalog import registered_menu_choices
 from axismeld.media_preview import AXISMELD_OT_view_media
 from axismeld.hotbox_profiles import DEFAULT_APPEARANCE
@@ -176,6 +177,14 @@ class AXISMELD_OT_command(Operator):
         return self._run(context, False)
 
     def invoke(self, context, event):
+        if (event.type == SMOOTH_KEYS.get(self.command) and
+                not (event.ctrl or event.shift or event.alt or event.oskey or event.hyper)):
+            from axismeld.keymap import smooth_key_free
+            from bl_ui.space_axismeld_layout import is_maya_panel
+            if (event.value != 'PRESS' or event.is_repeat or not is_maya_panel(context)
+                    or context.window.modal_operators or not adapter.available(context, self.command)[0]
+                    or not smooth_key_free(context.window_manager.keyconfigs, context.mode, self.command)):
+                return {'PASS_THROUGH'}
         if self.command in VIEW_MODE_KEYS and not adapter.available(context, self.command)[0]:
             return {'PASS_THROUGH'}
         if self.command in {CONVERSION_HOTBOX, CURRENT_TOOL_HOTBOX} and (

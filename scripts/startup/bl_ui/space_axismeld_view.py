@@ -1066,7 +1066,22 @@ class AXISMELD_OT_camera_from_view(Operator):
         return camera_views.create(context, self)
 
 
-classes = (AXISMELD_OT_camera_from_view,
+class VIEW3D_PT_axismeld_mesh_mirror(bpy.types.Panel):
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'HEADER'
+    bl_label = 'Mirror Options'
+    bl_ui_units_x = 21
+
+    @classmethod
+    def poll(cls, context):
+        return context.mode == 'EDIT_MESH' and context.area and context.area.type == 'VIEW_3D'
+
+    def draw(self, context):
+        from axismeld import symmetry
+        symmetry.draw_options(context, self.layout)
+
+
+classes = (VIEW3D_PT_axismeld_mesh_mirror, AXISMELD_OT_camera_from_view,
            AXISMELD_PG_view_bookmark, AXISMELD_OT_view_recall, AXISMELD_OT_view_bookmark,
            VIEW3D_MT_axismeld_view_bookmarks, AXISMELD_OT_view_header, AXISMELD_OT_isolate_members, AXISMELD_OT_isolation_recall,
            AXISMELD_OT_isolation_bookmark, VIEW3D_MT_axismeld_isolation_bookmarks, VIEW3D_MT_axismeld_isolate,
