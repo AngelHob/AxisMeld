@@ -123,6 +123,7 @@ PATH_BINDINGS = {
 # session or viewport state that would otherwise have no visible feedback.
 LIVE_INDICATORS = {
     'display.surface_hulls': 'checkbox',
+    'display.surface_origin': 'checkbox',
     'display.surface_cvs': 'checkbox',
     'display.lattice_points': 'checkbox',
     'display.transform_center': 'checkbox',
@@ -198,6 +199,7 @@ ADAPTED_LABELS = frozenset({
     'display.transform_center', 'selection.hook_targets', 'mesh.crease_set_weight',
     'display.fast_interaction', 'curve.intersect_poly', 'curve.cut_poly', 'surface.boundary_linear',
     'mesh.make_hole_copy', 'color.select_shared_instances', 'object.generate_lods', 'transform.bake_pivot',
+    'deform.cluster_curve', 'display.surface_origin',
 })
 
 

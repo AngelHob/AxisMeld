@@ -24,6 +24,12 @@ def _snapshot(context, command):
     stamp = (command, token, context.scene.session_uid, ob.session_uid,
              ob.data.session_uid if ob.data else 0, tuple(map(tuple, ob.matrix_world)),
              slot.use, slot.type)
+    if action == 'live':
+        target = axis._source(context, action)
+        if target is None:
+            return None
+        return stamp + (target.session_uid, target.data.session_uid, target.name,
+                        tuple(map(tuple, target.matrix_world)))
     if action == 'object':
         return stamp
     if action == 'point':
@@ -88,7 +94,7 @@ class AXISMELD_OT_custom_axis_name(bpy.types.Operator):
         try:
             return bpy.ops.transform.axismeld_create_orientation(
                 'EXEC_DEFAULT', True, slot=axis.SLOTS[self.command.split('.')[1]], name=name,
-                toward_point=self.command.endswith('.point'))
+                toward_point=self.command.endswith('.point'), from_live_object=self.command.endswith('.live'))
         except RuntimeError as exc:
             self.report({'WARNING'}, str(exc))
             return {'CANCELLED'}

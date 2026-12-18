@@ -27,6 +27,8 @@
 "symmetry.x",
 "symmetry.y",
 "symmetry.z",
+"tool_snap.rotate_relative",
+"tool_snap.scale_relative",
 "tool_snap.grid",
 "tool_snap.vertex",
 "tool_snap.face_center",

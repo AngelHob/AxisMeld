@@ -292,6 +292,12 @@ def generate_keymaps(base, bindings):
                     content['items'].insert(0, item)
                 else:
                     content['items'].append(item)
+        if mode_map and name == 'Mesh':
+            for arrow in ('LEFT_ARROW', 'RIGHT_ARROW'):
+                gesture = {'type': arrow, 'value': 'PRESS'}
+                if not any(overlaps(event, gesture) for _, event, _ in content['items']) and not any(
+                        event and overlaps(event, gesture) for _, event in binding_events(bindings)):
+                    content['items'].append(('axismeld.pick_walk_loop', gesture, None))
         if (name == '3D View' and args.get('space_type') == 'VIEW_3D' and
                 args.get('region_type', 'WINDOW') == 'WINDOW'):
             gesture = {'type': 'MIDDLEMOUSE', 'value': 'CLICK_DRAG'}

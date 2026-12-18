@@ -188,7 +188,9 @@ static void applyResize(TransInfo *t)
     copy_v3_fl(t->values_final, ratio);
     add_v3_v3(t->values_final, t->values_modal_offset);
 
-    transform_snap_increment(t, t->values_final);
+    if (!axismeld_absolute_increment(t, nullptr, t->values_final)) {
+      transform_snap_increment(t, t->values_final);
+    }
 
     if (applyNumInput(&t->num, t->values_final)) {
       constraintNumInput(t, t->values_final);

@@ -16,6 +16,7 @@ class _View:
     defaults: frozenset = frozenset()
     exceptions: dict = field(default_factory=dict)
     cache: dict = field(default_factory=dict)
+    tangent_cache: tuple | None = None
     limit: bool = True
     preset: tuple = ()
     revision: int = 0
@@ -29,6 +30,8 @@ class _View:
 
     def change(self, flag, objects, value=None):
         self.revision += 1
+        if not flag or (flag == 'tangents' and value is False):
+            self.tangent_cache = None
         if value is None:
             value = not _checked(self, flag, objects)
 
@@ -50,6 +53,8 @@ class _View:
 _views = {}
 _handle = None
 _colors = {
+    'tangents': (1.0, 0.12, 0.08, 1.0),
+    'bitangents': (0.14, 1.0, 0.18, 1.0),
     'border_edges': (0.10, 0.87, 0.99, 1.0),
     'hard_edges': (1.0, 0.53, 0.08, 1.0),
     'soft_edges': (0.21, 0.35, 0.47, 0.80),
@@ -88,6 +93,8 @@ def _checked(view, flag, targets):
 
 
 def applies(context, command):
+    if command == 'display.tangents':
+        return context.mode == 'EDIT_MESH'
     return (command in POLYGON_COMMANDS and
             (context.mode == 'OBJECT' or (context.mode == 'EDIT_MESH' and command in POLYGON_ACTIONS)))
 
@@ -103,12 +110,73 @@ def can_draw(context):
     return bool(not view.local_view and view.overlay.show_overlays and view.show_object_viewport_mesh)
 
 
+def _tangent_problem(context):
+    import bmesh
+    obj = context.edit_object
+    if (context.mode != 'EDIT_MESH' or obj is None or tuple(context.objects_in_mode) != (obj,) or
+            not hasattr(bmesh.types.BMesh, '_axm_tangents')):
+        return 'Tangent guides require a single mesh in Edit Mode.'
+    if not obj.data.uv_layers.active:
+        return 'Tangent guides require an active UV map.'
+    if any(m.show_viewport and m.show_in_editmode for m in obj.modifiers):
+        return 'Tangent guides require an unmodified edit cage.'
+    if not context.region_data or context.region_data.use_clip_planes or not can_draw(context):
+        return 'Tangent guides require overlays outside Local View and clipping regions.'
+    return ''
+
+
+def _tangent_batch(context, obj):
+    import bmesh
+    import gpu
+    import numpy as np
+    from gpu_extras.batch import batch_for_shader
+    bm = bmesh.from_edit_mesh(obj.data)
+    samples = np.frombuffer(bm._axm_tangents(), dtype=np.float32).reshape((-1, 3, 3))
+    if not len(samples):
+        raise ValueError('No visible corners for tangent guides.')
+    matrix = obj.matrix_world.to_3x3()
+    inverse = np.asarray(matrix.inverted(), dtype=np.float32)
+    scale = np.asarray(matrix, dtype=np.float32)
+    length = context.space_data.overlay.normals_length
+    result = []
+    for index, kind in ((1, 'tangents'), (2, 'bitangents')):
+        world = samples[:, index] @ scale.T
+        sizes = np.linalg.norm(world, axis=1, keepdims=True)
+        if not np.isfinite(sizes).all() or not (sizes > 0).all() or length <= 0:
+            raise ValueError('Tangents require valid directions and a positive normal display length.')
+        lines = np.empty((len(samples) * 2, 3), dtype=np.float32)
+        lines[::2] = samples[:, 0]
+        lines[1::2] = samples[:, 0] + (world / sizes * length) @ inverse.T
+        if not np.isfinite(lines).all():
+            raise ValueError('Invalid tangent transforms.')
+        shader = gpu.shader.from_builtin('POLYLINE_UNIFORM_COLOR')
+        batch = batch_for_shader(shader, 'LINES', {'pos': lines})
+        result.append((kind, False, shader, batch))
+    return result
+
+
+def _tangent_parts(context, view, obj, *, enabling=False):
+    token = (obj.session_uid, obj.data.session_uid, obj.data.uv_layers.active.name,
+             context.space_data.overlay.normals_length, tuple(map(tuple, obj.matrix_world.to_3x3())))
+    if view.tangent_cache is None or view.tangent_cache[0] != token or enabling:
+        try:
+            parts = _tangent_batch(context, obj)
+        except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError, OverflowError, MemoryError):
+            if enabling:
+                raise
+            parts = []
+        view.tangent_cache = token, parts
+    return view.tangent_cache[1]
+
+
 def allowed(context, command, scope='AUTO'):
     if not applies(context, command) or not in_maya(context):
         return False
     targets = _targets(context, scope)
     if targets is None:
         return False
+    if command == 'display.tangents':
+        return _checked(_views.get(_key(context)), 'tangents', targets) or not _tangent_problem(context)
     if command == RESET:
         view = _views.get(_key(context))
         return bool(view and view.active and (not targets or any(view.flags(uid) for uid in targets)))
@@ -116,6 +184,8 @@ def allowed(context, command, scope='AUTO'):
 
 
 def unavailable_reason(context, command, scope='AUTO'):
+    if command == 'display.tangents' and in_maya(context):
+        return _tangent_problem(context) or 'Tangent guides are unavailable here.'
     if in_maya(context) and _targets(context, scope) is None:
         return 'Select a mesh or turn off Limit to Selected.'
     if command == RESET:
@@ -178,6 +248,8 @@ def _draw_view(context, view):
             not context.region_data or context.region_data.use_clip_planes or
             context.mode not in {'OBJECT', 'EDIT_MESH'}):
         return
+    if context.mode != 'EDIT_MESH':
+        view.tangent_cache = None
     depsgraph = context.view_layer.depsgraph
     if not depsgraph:
         return
@@ -203,6 +275,12 @@ def _draw_view(context, view):
                 if not flags:
                     continue
                 edit = original.data.is_editmode
+                if 'tangents' in flags:
+                    if edit and original == context.edit_object and not _tangent_problem(context):
+                        _draw_batch(context, original, _tangent_parts(context, view, original))
+                    flags = flags.difference(('tangents',))
+                    if not flags:
+                        continue
                 if edit:
                     # Normals and dots in Edit Mode still belong to Blender's overlay engine.
                     flags = flags.intersection({'border_edges', 'hard_edges', 'soft_hard_edges', 'face_triangles'})
@@ -258,6 +336,8 @@ def _changed(scene, depsgraph):
                 changed.add(data.session_uid)
     if changed:
         for key, view in _views.items():
+            if view.tangent_cache and not changed.isdisjoint(view.tangent_cache[0][:2]):
+                view.tangent_cache = None
             if key[2] == scene.session_uid:
                 for uid, (token, _) in tuple(view.cache.items()):
                     if uid in changed or token[2] in changed:
@@ -287,6 +367,7 @@ def _reset(_unused):
 def _forget_geometry(_unused):
     for view in _views.values():
         view.cache.clear()
+        view.tangent_cache = None
 
 
 def _hooks():
@@ -332,6 +413,18 @@ class AXISMELD_OT_polygon_guides(bpy.types.Operator):
         if not allowed(context, self.command, self.scope):
             return {'CANCELLED'}
         view = _views.get(_key(context)) or _View()
-        view.change(None if self.command == RESET else self.command[8:], _targets(context, self.scope))
+        targets = _targets(context, self.scope)
+        if self.command == 'display.tangents':
+            enable = not _checked(view, 'tangents', targets)
+            if enable:
+                try:
+                    _tangent_parts(context, view, context.edit_object, enabling=True)
+                except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError,
+                        OverflowError, MemoryError) as error:
+                    self.report({'WARNING'}, str(error) or 'Unable to build tangent guides.')
+                    return {'CANCELLED'}
+            view.change('tangents', targets, enable)
+        else:
+            view.change(None if self.command == RESET else self.command[8:], targets)
         commit(context, view)
         return {'FINISHED'}

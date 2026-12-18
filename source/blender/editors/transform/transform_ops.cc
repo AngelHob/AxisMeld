@@ -57,6 +57,7 @@
 /** For #USE_LOOPSLIDE_HACK only. */
 #include "ED_mesh.hh"
 #include "ED_sequencer.hh"
+#include "ED_view3d.hh"
 
 #include "transform.hh"
 #include "transform_convert.hh"
@@ -381,7 +382,21 @@ static wmOperatorStatus axismeld_create_orientation_exec(bContext *C, wmOperator
   }
 
   /* With overwrite and activate both off, the native builder only appends a new entry. */
-  if (RNA_boolean_get(op->ptr, "toward_point")) {
+  if (RNA_boolean_get(op->ptr, "from_live_object")) {
+    const Object *target = ED_view3d_axismeld_live_object(C);
+    if (!target || slot_index == SCE_ORIENT_ROTATE || RNA_boolean_get(op->ptr, "toward_point")) {
+      return OPERATOR_CANCELLED;
+    }
+    float matrix[3][3];
+    copy_m3_m4(matrix, target->object_to_world().ptr());
+    normalize_m3(matrix);
+    if (!is_orthonormal_m3(matrix) || !(determinant_m3_array(matrix) > 0.0f) ||
+        !addMatrixSpace(C, matrix, name.c_str(), false))
+    {
+      return OPERATOR_CANCELLED;
+    }
+  }
+  else if (RNA_boolean_get(op->ptr, "toward_point")) {
     float matrix[3][3];
     if (!axismeld_point_orientation(C, matrix) || !addMatrixSpace(C, matrix, name.c_str(), false)) {
       return OPERATOR_CANCELLED;
@@ -423,6 +438,7 @@ static void TRANSFORM_OT_axismeld_create_orientation(wmOperatorType *ot)
   RNA_def_string(ot->srna, "name", nullptr, 0, "Name", "New orientation name");
   RNA_def_int(ot->srna, "slot", 1, 1, 3, "Tool Slot", "Transform orientation slot", 1, 3);
   RNA_def_boolean(ot->srna, "toward_point", false, "Aim X at Last Vertex", "Use two ordered vertices");
+  RNA_def_boolean(ot->srna, "from_live_object", false, "Live Object Axis", "Copy the live mesh's axes");
 }
 
 static void TRANSFORM_OT_create_orientation(wmOperatorType *ot)

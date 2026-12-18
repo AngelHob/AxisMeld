@@ -5,6 +5,8 @@ from math import isfinite
 
 SLOTS = {'move': 1, 'rotate': 2, 'scale': 3}
 _ACTIONS = {
+    'live': ('Capture Live Object Axis…', 'Name a copy of the unselected live mesh axes',
+             '提取活动吸附物体轴向…', '为未选中的吸附目标创建命名轴向，方向不随物体更新'),
     'custom': ('Custom', 'Choose an orientation for this tool in the current scene',
                '自定义', '为当前场景中的此工具选择变换方向'),
     'component': ('Vertex Normal…', 'Name an orientation from one selected vertex normal',
@@ -22,8 +24,9 @@ _ACTIONS = {
 }
 ROWS = {
     'tools.' + tool + ('.axis.' if tool == 'rotate' else '.axis.custom.') + action:
-    'custom_axis.' + tool + '.' + action for tool in SLOTS for action in _ACTIONS
+    'custom_axis.' + tool + '.' + action for tool in SLOTS for action in _ACTIONS if action != 'live'
 }
+ROWS.update({f'tools.{tool}.axis.live': f'custom_axis.{tool}.live' for tool in ('move', 'scale')})
 COMMANDS = {key: _ACTIONS[key.split('.')[2]][:2] for key in ROWS.values()}
 
 
@@ -57,11 +60,24 @@ def _source(context, action):
     ob = context.active_object
     if not ob or not ob.visible_get(view_layer=context.view_layer, viewport=context.space_data):
         return None
+    if action == 'live':
+        getter = getattr(context.space_data, 'axismeld_live_object', None)
+        if not getter or not ob.select_get(view_layer=context.view_layer):
+            return None
+        if context.mode == 'EDIT_MESH' and any(
+                mesh.use_mirror_x or mesh.use_mirror_y or mesh.use_mirror_z
+                for mesh in (item.data for item in context.objects_in_mode_unique_data)):
+            return None
+        ob = getter()
+        if not ob:
+            return None
     # Reject singular, reflected and sheared frames before Blender normalizes the columns.
     basis = ob.matrix_world.to_3x3().normalized()
     det = basis.determinant()
     if not isfinite(det) or abs(det - 1) > 1e-6:
         return None
+    if action == 'live':
+        return ob
     if action == 'object':
         return ob if context.mode == 'OBJECT' and tuple(context.selected_objects) == (ob,) else None
     if (context.mode != 'EDIT_MESH' or ob.type != 'MESH' or tuple(context.objects_in_mode) != (ob,)):

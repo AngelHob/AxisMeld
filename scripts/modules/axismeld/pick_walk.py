@@ -1,0 +1,147 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Edit-mesh edge loop pick walking, limited to unambiguous quad strips."""
+
+import bmesh
+import bpy
+
+from . import keymap
+
+
+def _free_key(context, event):
+    configs = context.window_manager.keyconfigs
+    if (getattr(configs.active, 'name', '') != keymap.PRESET_NAME or not configs.user or
+            event.type not in {'LEFT_ARROW', 'RIGHT_ARROW'} or event.value != 'PRESS' or
+            event.ctrl or event.shift or event.alt or event.oskey or getattr(event, 'hyper', False)):
+        return False
+    for km in configs.user.keymaps:
+        if 'Mesh' not in keymap._map_modes(km):
+            continue
+        for item in km.keymap_items:
+            if not item.active or item.type != event.type:
+                continue
+            if not item.any and (item.hyper == 1 or any(getattr(item, m) == 1 for m in keymap.MODIFIERS)):
+                continue
+            if item.idname != 'axismeld.pick_walk_loop':
+                return False
+    return True
+
+
+def _regular(v, degree, boundary):
+    # An open strip terminates on boundary vertices, never at an interior pole.
+    end = degree == 1
+    return (not v.hide and v.is_manifold and v.is_boundary == (end or boundary) and
+            len(v.link_edges) == 4 - int(end) - int(boundary) and
+            all(not f.hide and len(f.verts) == 4 for f in v.link_faces) and
+            all(not e.hide and (e.is_boundary or e.is_contiguous) for e in v.link_edges))
+
+
+def _chain(edges):
+    """Return vertices in walking order, repeating the first for a closed cycle."""
+    incident = {}
+    boundary = edges[0].is_boundary
+    for edge in edges:
+        if edge.is_boundary != boundary:
+            return None
+        for v in edge.verts:
+            incident.setdefault(v, []).append(edge)
+    if any(len(group) > 2 or not _regular(v, len(group), boundary)
+           for v, group in incident.items()):
+        return None
+    ends = [v for v, group in incident.items() if len(group) == 1]
+    if len(ends) not in {0, 2}:
+        return None
+    vertices = [ends[0] if ends else edges[0].verts[0]]
+    previous = None
+    for _ in edges:
+        v = vertices[-1]
+        edge = next((e for e in incident[v] if e != previous), None)
+        if edge is None:
+            return None
+        vertices.append(edge.other_vert(v))
+        if vertices[-1] == vertices[0] and len(vertices) <= len(edges):
+            return None
+        previous = edge
+    return vertices
+
+
+def _adjacent(bm, edges, right):
+    vertices = _chain(edges)
+    if not vertices:
+        return None
+    # Use the last adjacent pair for direction, including across the seam.
+    history = list(bm.select_history)
+    if len(history) >= 2 and history[-1] in edges and history[-2] in edges:
+        previous, last = history[-2:]
+        joint = next((v for v in last.verts if v in tuple(previous.verts)), None)
+        if joint is not None:
+            index = vertices.index(joint)
+            if vertices[index + 1] != last.other_vert(joint):
+                vertices.reverse()
+    target = []
+    mapped = {}
+    for a, b in zip(vertices, vertices[1:]):
+        edge = bm.edges.get((a, b))
+        loop = next((l for l in edge.link_loops if (l.vert == a) == right), None)
+        if loop is None:
+            return None
+        opposite = loop.link_loop_next.link_loop_next
+        for source, dest in ((loop.vert, loop.link_loop_prev.vert),
+                             (loop.link_loop_next.vert, opposite.vert)):
+            if mapped.setdefault(source, dest) != dest:
+                return None
+        target.append(opposite.edge)
+    if (len(set(mapped.values())) != len(mapped) or not set(mapped).isdisjoint(mapped.values()) or
+            len(set(target)) != len(edges) or not _chain(target)):
+        return None
+    return target
+
+
+class AXISMELD_OT_pick_walk_loop(bpy.types.Operator):
+    bl_idname = 'axismeld.pick_walk_loop'
+    bl_label = 'Walk Edge Loop'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return (context.mode == 'EDIT_MESH' and context.area and context.area.type == 'VIEW_3D' and
+                context.region and context.region.type == 'WINDOW' and not context.space_data.local_view and
+                context.workspace.get('axismeld_maya_layout') == 1 and
+                tuple(context.tool_settings.mesh_select_mode) == (False, True, False))
+
+    def invoke(self, context, event):
+        skip = {'PASS_THROUGH'}
+        obj = context.edit_object
+        if not obj or tuple(context.objects_in_mode) != (obj,) or not _free_key(context, event):
+            return skip
+        mesh = obj.data
+        if mesh.total_edge_sel == 0 or mesh.total_face_sel:
+            return skip
+        bm = bmesh.from_edit_mesh(mesh)
+        edges = [e for e in bm.edges if e.select]
+        if not edges or mesh.total_vert_sel != len({v for e in edges for v in e.verts}):
+            return skip
+        if len(edges) == 1:
+            edge = edges[0]
+            if (not edge.is_contiguous or
+                    not all(_regular(v, 1 if v.is_boundary else 2, False) for v in edge.verts) or
+                    all(v.is_boundary for v in edge.verts)):
+                return skip
+            bpy.ops.mesh.select_edge_loop_multi('EXEC_DEFAULT', False)
+            return {'FINISHED'} if mesh.total_edge_sel > 1 else skip
+
+        target = _adjacent(bm, edges, event.type == 'RIGHT_ARROW')
+        if not target:
+            return skip
+        bm.select_history.clear()
+        for edge in edges:
+            edge.select_set(False)
+            for v in edge.verts:
+                v.select_set(False)
+        for edge in target:
+            edge.select_set(True)
+        bm.select_flush_mode()
+        bm.select_history.add(target[0])
+        bm.select_history.add(target[1])
+        bmesh.update_edit_mesh(mesh, loop_triangles=False, destructive=False)
+        return {'FINISHED'}

@@ -482,9 +482,14 @@ for _command, _label, _action, _maya, _hint in (
          difference=_hint, source='scripts/modules/axismeld/polygon_preferences.py')
 for _command, (_label, _maya) in POLYGON_ACTIONS.items():
     _add(_command, _label, 'Display', 'axismeld.polygon_guides', section=('Polygons',),
-         modes=('OBJECT', 'EDIT_MESH'), kwargs={'command': _command}, maya=(_maya,),
+         modes=_M if _command == 'display.tangents' else ('OBJECT', 'EDIT_MESH'),
+         kwargs={'command': _command}, maya=(_maya,),
          undo=False, replayable=False, difference=RESET_HINT if _command == RESET else POLYGON_HINT,
          source='scripts/modules/axismeld/polygon_display.py')
+_add('display.surface_origin', 'Surface Origin Curves', 'Display', 'axismeld.surface_origin',
+     modes=('OBJECT', 'EDIT_SURFACE'), section=('NURBS',), maya=('ToggleSurfaceOrigin',),
+     undo=False, replayable=False, difference='Draw U and V origins of the selected single NURBS patch in this view.',
+     source='scripts/modules/axismeld/surface_display.py')
 _add('display.edge_width', 'Edge Width...', 'Display', 'axismeld.m3_edge_width',
      modes=('OBJECT', 'EDIT_MESH'), section=('Polygons',), invoke=True, undo=False,
      maya=('ChangeEdgeWidth',), replayable=False,

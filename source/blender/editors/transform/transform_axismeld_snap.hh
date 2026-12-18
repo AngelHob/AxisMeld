@@ -28,6 +28,9 @@ struct AxisMeldSnapState {
   float individual_grid[3];
   unsigned int live_target;
   bool live_applying;
+  bool absolute_rotate;
+  bool absolute_scale;
+  bool absolute_angle_applied;
   bool enabled;
   bool mode_reset_pending;
   AxisMeldSnapSettings base;
@@ -96,6 +99,7 @@ struct AxisMeldSnapState {
 struct TransInfo;
 AxisMeldSlideSurface *axismeld_surface_begin(bContext *C, wmOperator *op);
 bool axismeld_surface_project(TransInfo *t);
+bool axismeld_absolute_increment(const TransInfo *t, const float *rotation_axis, float *values);
 void axismeld_transform_snap_init(TransInfo *t, const wmEvent *event);
 bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event);
 void axismeld_transform_snap_after_event(TransInfo *t);

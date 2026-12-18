@@ -1,7 +1,15 @@
 /* SPDX-FileCopyrightText: 2026 AxisMeld Authors
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
+#include <cmath>
+
 #include "BKE_context.hh"
+#include "BLI_math_vector_c.hh"
+#include "DNA_scene_types.h"
+#include "DNA_view3d_types.h"
+#include "ED_numinput.hh"
+#include "UI_axismeld_dock.hh"
+#include "transform_convert.hh"
 #include "BLI_string.hh"
 #include "DNA_object_types.h"
 #include "DNA_userdef_types.h"
@@ -60,6 +68,113 @@ static void apply_temporary(TransInfo *t)
   apply_settings(t, t->axismeld_snap.effective(SCE_SNAP_TO_GRID, point, SCE_SNAP_TO_INCREMENT));
 }
 
+/* Capture the viewport choice only at the start of an eligible modal operation. */
+static void absolute_snap_init(TransInfo *t, const Object *object)
+{
+  const auto *view = static_cast<const View3D *>(t->view);
+  if (!view || !(view->runtime.flag &
+                 (V3D_RUNTIME_AXIS_ABSOLUTE_ROTATE | V3D_RUNTIME_AXIS_ABSOLUTE_SCALE)) ||
+      !ELEM(t->mode, TFM_ROTATION, TFM_RESIZE) || !(t->flag & T_MODAL) ||
+      (t->flag & (T_INPUT_IS_VALUES_FINAL | T_PROP_EDIT | T_ORIGIN)) ||
+      (t->options & CTX_AUTOCONFIRM) || t->data_type != &TransConvertType_Object ||
+      t->data_len_all != 1 || t->data_container_len != 1 || !t->settings ||
+      t->settings->snap_mode != SCE_SNAP_TO_INCREMENT || !(t->settings->snap_flag & SCE_SNAP) ||
+      (t->settings->transform_flag &
+       (SCE_XFORM_DATA_ORIGIN | SCE_XFORM_AXIS_ALIGN | SCE_XFORM_SKIP_CHILDREN)) ||
+      !object || object->mode != OB_MODE_OBJECT || object->id.lib || object->id.override_library ||
+      object->parent || object->constraints.first || object->adt || object->rigidbody_object ||
+      object->rotmode != ROT_MODE_XYZ || !is_zero_v3(object->dloc) || !is_zero_v3(object->drot) ||
+      !CTX_wm_window(t->context) || !screen_maya_layout(CTX_wm_window(t->context)))
+  {
+    return;
+  }
+  int selected = 0;
+  CTX_DATA_BEGIN (t->context, Object *, item, selected_objects) {
+    selected += item == object ? 1 : 2;
+  }
+  CTX_DATA_END;
+  if (selected != 1 || !t->data_container[0].data_ext ||
+      t->data_container[0].data[0].extra != object)
+  {
+    return;
+  }
+  const int affect = t->settings->snap_transform_mode_flag;
+  t->axismeld_snap.absolute_rotate = t->mode == TFM_ROTATION &&
+                                     (affect & SCE_SNAP_TRANSFORM_MODE_ROTATE) &&
+                                     (view->runtime.flag & V3D_RUNTIME_AXIS_ABSOLUTE_ROTATE);
+  t->axismeld_snap.absolute_scale = t->mode == TFM_RESIZE &&
+                                    (affect & SCE_SNAP_TRANSFORM_MODE_SCALE) &&
+                                    (view->runtime.flag & V3D_RUNTIME_AXIS_ABSOLUTE_SCALE);
+}
+
+bool axismeld_absolute_increment(const TransInfo *t, const float *rotation_axis, float *values)
+{
+  const bool rotate = rotation_axis != nullptr;
+  if (!(rotate ? t->axismeld_snap.absolute_rotate : t->axismeld_snap.absolute_scale) ||
+      t->axismeld_snap.size || t->axismeld_snap.mode_reset_pending ||
+      t->tsnap.mode != SCE_SNAP_TO_INCREMENT || (t->modifiers & (MOD_SNAP_FORCED | MOD_SNAP_INVERT)) ||
+      !transform_snap_is_active(t) || validSnap(t) || hasNumInput(&t->num) ||
+      (t->flag & (T_INPUT_IS_VALUES_FINAL | T_PROP_EDIT | T_ORIGIN)) ||
+      !(t->con.mode & CON_APPLY) || t->orient[t->orient_curr].type != V3D_ORIENT_LOCAL ||
+      t->data_len_all != 1 || t->data_container_len != 1 || !t->data_container[0].data_ext)
+  {
+    return false;
+  }
+  const int axes = t->con.mode & (CON_AXIS0 | CON_AXIS1 | CON_AXIS2);
+  if (!ELEM(axes, CON_AXIS0, CON_AXIS1, CON_AXIS2)) {
+    return false;
+  }
+  const int axis = axes == CON_AXIS0 ? 0 : (axes == CON_AXIS1 ? 1 : 2);
+  const TransData &td = t->data_container[0].data[0];
+  const TransDataExtension &ext = t->data_container[0].data_ext[0];
+  if ((td.flag & TD_SKIP) || (td.protectflag & (rotate ? OB_LOCK_ROT : OB_LOCK_SCALE)) ||
+      !equals_v3v3(t->center_global, td.center) || !ext.scale || !ext.rot)
+  {
+    return false;
+  }
+  for (int i = 0; i < 3; i++) {
+    if (!std::isfinite(ext.iscale[i]) || ext.iscale[i] <= 1.0e-6f || ext.dscale[i] != 1.0f ||
+        !std::isfinite(ext.irot[i]) || (rotate && i != axis && ext.irot[i] != 0.0f))
+    {
+      return false;
+    }
+  }
+  /* Initial redraw before any displacement must not quantize the original channel. */
+  if (rotate ? values[0] == 0.0f : values[axis] == 1.0f) {
+    return false;
+  }
+  const float step = transform_snap_increment_get(t);
+  if (!(step > 0.0f) || !std::isfinite(step)) {
+    return false;
+  }
+  if (rotate) {
+    if (std::abs(rotation_axis[axis]) < 0.999999f) {
+      return false;
+    }
+    const float sign = rotation_axis[axis] < 0.0f ? -1.0f : 1.0f;
+    const float initial = ext.irot[axis];
+    const float target = std::round((initial + sign * values[0]) / step) * step;
+    if (!std::isfinite(target)) {
+      return false;
+    }
+    values[0] = sign * (target - initial);
+  }
+  else {
+    const float initial = ext.iscale[axis];
+    const float raw = initial * values[axis];
+    if (!(raw > 0.0f)) {
+      return false;
+    }
+    const float snapped = std::round(raw / step) * step;
+    const float factor = (snapped > 0.0f ? snapped : step) / initial;
+    if (!std::isfinite(factor)) {
+      return false;
+    }
+    copy_v3_fl(values, factor);
+  }
+  return true;
+}
+
 void axismeld_transform_snap_init(TransInfo *t, const wmEvent *event)
 {
   const Object *object = CTX_data_active_object(t->context);
@@ -73,6 +188,7 @@ void axismeld_transform_snap_init(TransInfo *t, const wmEvent *event)
   if (!t->axismeld_snap.enabled || event->modifier & (KM_ALT | KM_OSKEY)) {
     return;
   }
+  absolute_snap_init(t, object);
   if (t->mode == TFM_TRANSLATION && (t->flag & T_MODAL) &&
       !(t->modifiers & MOD_SNAP_FORCED) &&
       !((t->options & CTX_OBJECT) && (t->flag & T_PROP_EDIT)))

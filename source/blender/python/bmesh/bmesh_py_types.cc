@@ -6,6 +6,7 @@
  * \ingroup pybmesh
  */
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 
@@ -13,6 +14,7 @@
 #include "BLI_math_geom_c.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_math_vector.hh"
 #include "BLI_sort.hh"
 #include "BLI_string_utils.hh"
 
@@ -25,6 +27,7 @@
 #include "BKE_global.hh"
 #include "BKE_lib_id.hh"
 #include "BKE_mesh.h"
+#include "BKE_mesh_tangent.hh"
 #include "BKE_mesh_runtime.hh"
 #include "BKE_mesh_types.hh"
 #include "BKE_object.hh"
@@ -4034,7 +4037,102 @@ static PyObject *bpy_bmelemseq_sort(BPy_BMElemSeq *self, PyObject *args, PyObjec
 #  endif
 #endif
 
+/* MikkTSpace from read-only corner snapshots. Avoid both temporary mesh layers and
+ * BM_mesh_copy(), which assigns indices to the original edit mesh. */
+static PyObject *bpy_bmesh_axm_tangents(BPy_BMesh *self)
+{
+  BPY_BM_CHECK_OBJ(self);
+  BMesh *bm = self->bm;
+  const char *name = CustomData_get_active_layer_name(&bm->ldata, CD_PROP_FLOAT2);
+  const int offset = name ? CustomData_get_offset_named(&bm->ldata, CD_PROP_FLOAT2, name) : -1;
+  if (offset < 0 || !bm->totface || bm->totloop > 100000 || bm->totvert > 100000) {
+    PyErr_SetString(PyExc_ValueError, "Tangents need an active UV map, faces and at most 100000 corners and vertices");
+    return nullptr;
+  }
+  if (CustomData_has_layer_named(&bm->vdata, CD_PROP_FLOAT3, "custom_normal") ||
+      CustomData_has_layer_named(&bm->pdata, CD_PROP_FLOAT3, "custom_normal") ||
+      CustomData_has_layer_named(&bm->ldata, CD_PROP_FLOAT3, "custom_normal") ||
+      CustomData_has_layer_named(&bm->ldata, CD_PROP_INT16_2D, "custom_normal"))
+  {
+    PyErr_SetString(PyExc_ValueError, "Custom normals are not supported for tangent guides");
+    return nullptr;
+  }
+
+  const int count = bm->totloop;
+  const auto finite3 = [](const float3 v) {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+  };
+  Array<int> offsets(bm->totface + 1), indices(count);
+  Array<float3> positions(count), normals(count);
+  Array<float2> coords(count);
+  Array<bool> visible(count);
+  int corner = 0;
+  bool smooth = false;
+  BMFace *face;
+  BMIter iter;
+  int i;
+  BM_ITER_MESH_INDEX (face, &iter, bm, BM_FACES_OF_MESH, i) {
+    const bool shading = BM_elem_flag_test(face, BM_ELEM_SMOOTH);
+    if (face->len < 3 || face->len > 4 || (i && shading != smooth)) {
+      PyErr_SetString(PyExc_ValueError, "Use uniformly shaded triangles or quads for tangent guides");
+      return nullptr;
+    }
+    smooth = shading;
+    offsets[i] = corner;
+    BMLoop *loop = BM_FACE_FIRST_LOOP(face);
+    do {
+      if (smooth && !BM_elem_flag_test(loop->e, BM_ELEM_SMOOTH)) {
+        PyErr_SetString(PyExc_ValueError, "Smooth tangent guides require no sharp edges");
+        return nullptr;
+      }
+      positions[corner] = float3(loop->v->co);
+      normals[corner] = smooth ? float3(loop->v->no) : float3(face->no);
+      coords[corner] = float2(static_cast<const float *>(BM_ELEM_CD_GET_VOID_P(loop, offset)));
+      if (!finite3(positions[corner]) || !finite3(normals[corner]) ||
+          !std::isfinite(coords[corner].x) || !std::isfinite(coords[corner].y) || math::is_zero(normals[corner]))
+      {
+        PyErr_SetString(PyExc_ValueError, "Invalid positions, normals or texture coordinates");
+        return nullptr;
+      }
+      indices[corner] = corner;
+      visible[corner] = !BM_elem_flag_test(face, BM_ELEM_HIDDEN) &&
+                        !BM_elem_flag_test(loop->v, BM_ELEM_HIDDEN);
+      corner++;
+      loop = loop->next;
+    } while (loop != BM_FACE_FIRST_LOOP(face));
+    for (int j = offsets[i]; j < corner; j++) {
+      const int next = j + 1 == corner ? offsets[i] : j + 1;
+      const int prev = j == offsets[i] ? corner - 1 : j - 1;
+      const float2 a = coords[next] - coords[j];
+      const float2 b = coords[prev] - coords[j];
+      if (a.x * b.y == a.y * b.x ||
+          math::is_zero(math::cross(positions[next] - positions[j], positions[prev] - positions[j])))
+      {
+        PyErr_SetString(PyExc_ValueError, "Degenerate face or texture coordinates");
+        return nullptr;
+      }
+    }
+  }
+  offsets[bm->totface] = count;
+  Array<float4> tangents(count, float4(0.0f));
+  bke::mesh::calc_uv_tangent_tris_quads(
+      positions, OffsetIndices<int>(offsets), indices, normals, coords, tangents, nullptr);
+
+  Array<float3> result(count * 3);
+  int written = 0;
+  for (const int j : positions.index_range()) {
+    if (visible[j]) {
+      result[written++] = positions[j];
+      result[written++] = tangents[j].xyz();
+      result[written++] = math::cross(normals[j], tangents[j].xyz()) * tangents[j].w;
+    }
+  }
+  return PyBytes_FromStringAndSize(reinterpret_cast<const char *>(result.data()),
+                                   written * sizeof(float3));
+}
+
 static PyMethodDef bpy_bmesh_methods[] = {
+    {"_axm_tangents", reinterpret_cast<PyCFunction>(bpy_bmesh_axm_tangents), METH_NOARGS, nullptr},
     {"_axm_layer_user_v1",
      reinterpret_cast<PyCFunction>(bpy_bmesh_axm_layer_user_v1),
      METH_O,

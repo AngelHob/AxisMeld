@@ -1257,6 +1257,11 @@ static void rna_SpaceView3D_camera_update(Main *bmain, Scene *scene, PointerRNA 
   }
 }
 
+static Object *rna_SpaceView3D_axismeld_live_object(View3D *view, bContext *C)
+{
+  return C && CTX_wm_view3d(C) == view ? ED_view3d_axismeld_live_object(C) : nullptr;
+}
+
 static bool rna_SpaceView3D_axismeld_component_isolation_supported(View3D *view, bContext *C)
 {
   return ed::mesh::isolate::supported(C, view);
@@ -1426,6 +1431,28 @@ static void rna_SpaceView3D_axismeld_preselection_backfaces_set(PointerRNA *ptr,
 {
   auto *view = static_cast<View3D *>(ptr->data);
   SET_FLAG_FROM_TEST(view->runtime.flag, !value, V3D_RUNTIME_AXIS_PRESELECT_FRONT_ONLY);
+}
+
+static bool rna_SpaceView3D_axismeld_rotate_relative_get(PointerRNA *ptr)
+{
+  return !(static_cast<View3D *>(ptr->data)->runtime.flag & V3D_RUNTIME_AXIS_ABSOLUTE_ROTATE);
+}
+
+static void rna_SpaceView3D_axismeld_rotate_relative_set(PointerRNA *ptr, bool value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, !value, V3D_RUNTIME_AXIS_ABSOLUTE_ROTATE);
+}
+
+static bool rna_SpaceView3D_axismeld_scale_relative_get(PointerRNA *ptr)
+{
+  return !(static_cast<View3D *>(ptr->data)->runtime.flag & V3D_RUNTIME_AXIS_ABSOLUTE_SCALE);
+}
+
+static void rna_SpaceView3D_axismeld_scale_relative_set(PointerRNA *ptr, bool value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, !value, V3D_RUNTIME_AXIS_ABSOLUTE_SCALE);
 }
 
 static bool rna_SpaceView3D_axismeld_prevent_negative_scale_get(PointerRNA *ptr)
@@ -6229,6 +6256,12 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   prop = RNA_def_boolean(func, "supported", false, "", "Face isolation is available here");
   RNA_def_function_return(func, prop);
 
+  func = RNA_def_function(srna, "axismeld_live_object", "rna_SpaceView3D_axismeld_live_object");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Get this view's eligible unselected snap target");
+  prop = RNA_def_pointer(func, "object", "Object", "", "Live mesh, or None if unavailable");
+  RNA_def_function_return(func, prop);
+
   func = RNA_def_function(
       srna, "axismeld_isolate_faces", "rna_SpaceView3D_axismeld_isolate_faces");
   RNA_def_function_ui_description(func, "Face indices isolated in this active edit viewport");
@@ -6369,6 +6402,26 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_ui_text(prop,
                            "Highlight Backfaces",
                            "Allow back-facing components in the hover preview without changing selection");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_rotate_relative", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_rotate_relative_get",
+                                 "rna_SpaceView3D_axismeld_rotate_relative_set");
+  RNA_def_property_boolean_default(prop, true);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Relative rotate increments", "Use native increments in this view");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_scale_relative", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_scale_relative_get",
+                                 "rna_SpaceView3D_axismeld_scale_relative_set");
+  RNA_def_property_boolean_default(prop, true);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Relative scale increments", "Use native increments in this view");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_prevent_negative_scale", PROP_BOOLEAN, PROP_NONE);

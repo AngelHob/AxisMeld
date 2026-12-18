@@ -936,17 +936,17 @@ unsigned int ED_view3d_axismeld_pivot_target(bContext *C)
   return selected ? ob->id.session_uid : 0;
 }
 
-unsigned int ED_view3d_axismeld_live_target(bContext *C)
+Object *ED_view3d_axismeld_live_object(bContext *C)
 {
   View3D *view = CTX_wm_view3d(C);
   if (!view || !view->runtime.axismeld_view_cache || view->localvd ||
       !axismeld_view_context_poll(C) || !screen_maya_layout(CTX_wm_window(C)))
   {
-    return 0;
+    return nullptr;
   }
   ViewCache *cache = live_cache(C);
   if (!cache) {
-    return 0;
+    return nullptr;
   }
   ViewLayer *layer = CTX_data_view_layer(C);
   BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
@@ -955,12 +955,18 @@ unsigned int ED_view3d_axismeld_live_target(bContext *C)
       continue;
     }
     if (live_surface(view, &base) && base.object->data->session_uid == cache->live_mesh) {
-      return (base.flag & BASE_SELECTED) ? 0 : cache->live_object;
+      return (base.flag & BASE_SELECTED) ? nullptr : base.object;
     }
     break;
   }
   cache->live_object = cache->live_mesh = 0;
-  return 0;
+  return nullptr;
+}
+
+unsigned int ED_view3d_axismeld_live_target(bContext *C)
+{
+  const Object *target = ED_view3d_axismeld_live_object(C);
+  return target ? target->id.session_uid : 0;
 }
 
 static bool live_clear_poll(bContext *C)

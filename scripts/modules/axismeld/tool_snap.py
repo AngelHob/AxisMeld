@@ -10,7 +10,16 @@ TRANSLATE = 'tool_snap.translate'
 ROTATE = 'tool_snap.rotate'
 SCALE = 'tool_snap.scale'
 
+ROTATE_RELATIVE = 'tool_snap.rotate_relative'
+SCALE_RELATIVE = 'tool_snap.scale_relative'
+
+_RELATIVE = {ROTATE_RELATIVE: 'axismeld_rotate_relative', SCALE_RELATIVE: 'axismeld_scale_relative'}
+
 COMMANDS = {
+    ROTATE_RELATIVE: ('Relative Angle (This View)',
+                      'Off snaps the final XYZ angle on one local axis of a single static object with the other angles zero. Requires Rotate and Increment snapping. Otherwise native.'),
+    SCALE_RELATIVE: ('Relative Scale Factor (This View)',
+                     'Off snaps positive scale on one local axis of a single static object to 0.1 or 0.01. Requires Scale and Increment snapping. Otherwise native.'),
     GRID: ('Absolute Grid (Shared)', 'Use the absolute grid for moves. Change the shared target only.'),
     VERTEX: ('Vertex (Shared)', 'Use eligible vertices as the shared target. Live Move still takes priority.'),
     FACE_CENTER: ('Face Center (Shared)', 'Use mesh face centers as the shared target. Live Move still takes priority.'),
@@ -30,6 +39,10 @@ def available(context, command):
             getattr(context.region, 'type', '') != 'WINDOW' or not context.tool_settings or
             not context.scene or not context.scene.is_editable):
         return False, 'Requires an editable 3D view in Object or Mesh Edit Mode.'
+    if command in _RELATIVE:
+        if context.mode != 'OBJECT' or not hasattr(context.space_data, _RELATIVE[command]):
+            return False, 'Requires Object Mode and per-view snap support.'
+        return True, ''
     if command in _TARGETS:
         selected = context.tool_settings.snap_elements
         if len(selected) != 1 or not selected.issubset(_TARGETS.values()):
@@ -38,6 +51,8 @@ def available(context, command):
 
 
 def state(context, command):
+    if command in _RELATIVE:
+        return 'checkbox', bool(getattr(context.space_data, _RELATIVE[command], True))
     kind = 'radio' if command in _TARGETS else 'checkbox'
     if not available(context, command)[0]:
         return kind, False
@@ -50,6 +65,12 @@ def state(context, command):
 def run(context, command):
     if not available(context, command)[0]:
         return {'CANCELLED'}
+    if command in _RELATIVE:
+        prop = _RELATIVE[command]
+        view = context.space_data
+        setattr(view, prop, not getattr(view, prop))
+        context.area.tag_redraw()
+        return {'FINISHED'}
     settings = context.tool_settings
     if command in _TARGETS:
         target = {_TARGETS[command]}

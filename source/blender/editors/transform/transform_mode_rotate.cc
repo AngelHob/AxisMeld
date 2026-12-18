@@ -328,6 +328,7 @@ static void applyRotation(TransInfo *t)
 
   float final;
   bool is_large_rotation_limited = false;
+  t->axismeld_snap.absolute_angle_applied = false;
   if (applyNumInput(&t->num, &final)) {
     /* We have to limit the amount of turns to a reasonable number here,
      * to avoid things getting *very* slow, see how applyRotationValue() handles those... */
@@ -345,14 +346,17 @@ static void applyRotation(TransInfo *t)
     }
     transform_snap_mixed_apply(t, &final);
     if (!(transform_snap_is_active(t) && validSnap(t))) {
-      transform_snap_increment(t, &final);
+      t->axismeld_snap.absolute_angle_applied = axismeld_absolute_increment(t, axis_final, &final);
+      if (!t->axismeld_snap.absolute_angle_applied) {
+        transform_snap_increment(t, &final);
+      }
     }
   }
 
   t->values_final[0] = final;
 
   const std::optional<int> quadrant = transform_angle_to_quadrant_or_null(
-      t, is_large_rotation_limited);
+      t, is_large_rotation_limited || t->axismeld_snap.absolute_angle_applied);
 
   const bool is_large_rotation = hasNumInput(&t->num);
   applyRotationValue(t, final, axis_final, is_large_rotation, quadrant);
@@ -385,7 +389,7 @@ static void applyRotationMatrix(TransInfo *t, float mat_xform[4][4])
   /* NOTE: is_large_rotation_limited state from applyRotation is not available here,
    * but values_final was already set by applyRotation which skips quadrant in that case. */
   axis_angle_normalized_to_mat3_with_quadrant(
-      mat3, axis_final, t->values_final[0], transform_angle_to_quadrant_or_null(t, false));
+      mat3, axis_final, t->values_final[0], transform_angle_to_quadrant_or_null(t, t->axismeld_snap.absolute_angle_applied));
   copy_m4_m3(mat4, mat3);
   transform_pivot_set_m4(mat4, t->center_global);
   mul_m4_m4m4(mat_xform, mat4, mat_xform);

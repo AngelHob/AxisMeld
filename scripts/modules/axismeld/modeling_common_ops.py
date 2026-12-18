@@ -9,6 +9,7 @@ from mathutils import Matrix, Vector
 from .duplicate_special import AXISMELD_OT_m3_duplicate_special
 from .object_annotation import AXISMELD_OT_m3_object_annotation
 from .construction_visibility import AXISMELD_OT_m3_construction_visibility
+from . import cluster_curve
 from . import custom_axis_ops
 from . import model_lods
 from . import surface_border
@@ -1728,7 +1729,7 @@ for spec in SPECS:
                                                                 context.tool_settings.mesh_select_mode[domain])
 
 
-classes = (*model_lods.classes, *surface_border.classes, AXISMELD_OT_m3_construction_visibility, *custom_axis_ops.classes, window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
+classes = (*cluster_curve.classes, *model_lods.classes, *surface_border.classes, AXISMELD_OT_m3_construction_visibility, *custom_axis_ops.classes, window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
            AXISMELD_OT_m3_object_annotation,
            object_picking.AXISMELD_OT_m3_object_picking,
            nurbs_primitives.AXISMELD_OT_nurbs_workflow,

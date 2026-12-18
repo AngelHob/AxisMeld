@@ -79,19 +79,16 @@ for _tool in _TOOLS:
         UNAVAILABLE_INDICATORS[_menu + '.transform_constraints.normals'] = 'checkbox'
     if _tool != 'select':
         for _suffix in (() if _tool == 'rotate' else
-                        ('axis.normal', 'axis.live')):
+                        ('axis.normal',)):
             UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
-        if _tool == 'scale':
-            UNAVAILABLE_INDICATORS[_p + '.relative'] = 'checkbox'
         for _suffix in ('preserve_uv', 'preserve_children',
-                        *({'move': ('update_triad',), 'rotate': ('relative',), 'scale': ()}[_tool])):
+                        *({'move': ('update_triad',), 'rotate': (), 'scale': ()}[_tool])):
             UNAVAILABLE_INDICATORS[_menu + '.' + _suffix] = 'checkbox'
 
 # M1 tool plan, section 4. Paths are relative to each tool ring or companion.
 # Specific rows take precedence over their group, e.g. UV Edge Loop is P09.
 _DISABLED_REASONS = {
     'symmetry': 'M1-P01: Maya symmetry settings are unavailable here',
-    'relative': 'M1-P05: Independent relative rotation and scale switches are unavailable',
     'axis': 'M1-P06: Maya axis alignment is unavailable here',
     'select': 'M1-P07: Preselection highlighting is unavailable here',
     'select.container': 'M1-P07: Asset-centric selection is unavailable here',
@@ -196,7 +193,7 @@ def tool_menus(node):
                 _disabled(node, axis + '.normal', 'Normal', 'NW'),
                 action(axis, 'parent', 'Parent', f'orientation.{tool}.parent', 'W'),
                 action(axis, 'rotation', 'Along Rotation Axis (Gimbal)', f'orientation.{tool}.gimbal', 'NE'),
-                _disabled(node, axis + '.live', 'Live Object Axis', 'N'),
+                action(axis, 'live', 'Capture Live Object Axis…', f'custom_axis.{tool}.live', 'N'),
                 radial(axis, 'custom', 'Custom', 'SW', custom(axis + '.custom'))]
             children.append(radial(p, 'axis', 'Custom' if tool == 'rotate' else 'Axis', 'SW', axis_children))
             if tool == 'rotate':
@@ -211,7 +208,7 @@ def tool_menus(node):
                 children.append(action(p, 'spacing', 'Keep Spacing (X Grid)', selection_constraints.SPACING, 'SE'))
             else:
                 children.append(_snap(node, p, 'discrete', tool_snap.SCALE, 'E'))
-                children += pending(p, (('relative', 'Relative', 'SE'),))
+                children.append(_snap(node, p, 'relative', tool_snap.SCALE_RELATIVE, 'SE'))
         roots.append(node(p, 'menu', tool.title() + ' Tool', children=children, presentation='radial'))
     return roots
 
@@ -280,7 +277,7 @@ def tool_companions(node):
             if tool == 'move':
                 children.append(disabled(p, 'update_triad', 'Update Triad'))
             elif tool == 'rotate':
-                children.append(disabled(p, 'relative', 'Relative'))
+                children.append(_snap(node, p, 'relative', tool_snap.ROTATE_RELATIVE))
             children += [sep(p, 'options'),
                          node(p + '.options', 'command', tool.title() + ' Options', command=TOOL_SETTINGS)]
         roots.append(node(p, 'menu', tool.title() + ' Tool Menu', children=children, presentation='list'))

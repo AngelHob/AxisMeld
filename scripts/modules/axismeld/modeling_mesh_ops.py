@@ -11,9 +11,10 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProp
 from bpy.types import Operator
 from mathutils import Color
 
-from . import normal_options, polygon_display, polygon_preferences, smooth_display
+from . import normal_options, polygon_display, polygon_preferences, smooth_display, surface_display
 from . import face_material_clipboard
 from . import primitive_workflow
+from .pick_walk import AXISMELD_OT_pick_walk_loop
 from .make_hole_copy import AXISMELD_OT_m3_make_hole_copy
 from . import crease_sets
 from . import cleanup_selection, connect_edges, transfer_attributes, vertex_normal
@@ -636,6 +637,8 @@ class AXISMELD_OT_m3_color_display(Operator):
 
 
 def command_state(context, command):
+    if command == surface_display.COMMAND:
+        return surface_display.state(context, command)
     if command == polygon_display.LIMIT or command in polygon_display.POLYGON_COMMANDS:
         state = polygon_display.state(context, command)
         if state is not None:
@@ -981,6 +984,7 @@ def _target_weld(context):
 
 COMMAND_POLLS = {
     **smooth_display.COMMAND_POLLS,
+    surface_display.COMMAND: surface_display.allowed,
     primitive_workflow.EXIT_AFTER: primitive_workflow.interactive,
     'tool.mesh_target_weld': _target_weld,
     **{identifier: _edit_overlay for identifier in
@@ -1010,7 +1014,8 @@ COMMAND_POLLS = {
     'mesh.colors_reverse': lambda c: bool(_edit_meshes(c)) and _active_color(c) is not None,
 }
 
-classes = (AXISMELD_OT_m3_make_hole_copy, *crease_sets.classes, polygon_display.AXISMELD_OT_polygon_guides, polygon_preferences.AXISMELD_OT_polygon_display_preferences,
+classes = (*surface_display.classes, AXISMELD_OT_pick_walk_loop,
+           AXISMELD_OT_m3_make_hole_copy, *crease_sets.classes, polygon_display.AXISMELD_OT_polygon_guides, polygon_preferences.AXISMELD_OT_polygon_display_preferences,
            *face_material_clipboard.classes, AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
            *primitive_workflow.classes, smooth_display.AXISMELD_OT_smooth_display,
            AXISMELD_OT_m3_vertex_size, AXISMELD_OT_m3_edge_width, AXISMELD_OT_m3_remesh_surface,

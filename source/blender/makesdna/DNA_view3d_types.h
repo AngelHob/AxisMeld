@@ -83,6 +83,9 @@ enum eView3D_Runtime_Flag : int {
   V3D_RUNTIME_AXIS_HIDE_LATTICE_POINTS = (1 << 22),
   /** Non-interactive shared rotation/scale center in this viewport only. */
   V3D_RUNTIME_AXIS_TRANSFORM_CENTER = (1 << 23),
+  /** Per-view opt-in. Unset keeps native relative increments. */
+  V3D_RUNTIME_AXIS_ABSOLUTE_ROTATE = (1 << 24),
+  V3D_RUNTIME_AXIS_ABSOLUTE_SCALE = (1 << 25),
   /** The 3D view which the XR session was created in is flagged with this. */
   V3D_RUNTIME_XR_SESSION_ROOT = (1 << 0),
   /** Some operators override the depth buffer for dedicated occlusion operations. */
