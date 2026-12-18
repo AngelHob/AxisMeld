@@ -73,10 +73,6 @@ for _tool in _TOOLS:
         UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
     _menu = _p + '_menu'
     UNAVAILABLE_INDICATORS[_menu + '.selection_constraints.uv_loop'] = 'radio'
-    for _suffix in (() if _tool == 'move' else ('off', 'edge', 'surface')):
-        UNAVAILABLE_INDICATORS[_menu + '.transform_constraints.' + _suffix] = 'radio'
-    if _tool != 'move':
-        UNAVAILABLE_INDICATORS[_menu + '.transform_constraints.normals'] = 'checkbox'
     if _tool != 'select':
         for _suffix in (() if _tool == 'rotate' else
                         ('axis.normal',)):
@@ -237,9 +233,7 @@ def tool_companions(node):
     def constraints(p):
         selection = p + '.selection_constraints'
         transform = p + '.transform_constraints'
-        def slide(name, label, command):
-            if p != 'tools.move_menu':
-                return disabled(transform, name, label)
+        def slide(name, command):
             return node(transform + '.' + name, 'command', selection_constraints.COMMANDS[command][0],
                         command=command)
 
@@ -248,10 +242,10 @@ def tool_companions(node):
                    command=command) for name, command in selection_constraints.PICK_ROWS.items()),
             disabled(selection, 'uv_loop', 'UV Edge Loop')]),
             menu(p, 'transform_constraints', 'Transform Constraints', [
-                slide('off', 'Off', selection_constraints.SLIDE_OFF),
-                slide('edge', 'Edge Slide', selection_constraints.SLIDE_EDGE),
-                slide('surface', 'Surface Slide', selection_constraints.SLIDE_SURFACE), sep(transform, 'normals'),
-                slide('normals', 'Along Normals', selection_constraints.NORMALS)])]
+                slide('off', selection_constraints.SLIDE_OFF),
+                slide('edge', selection_constraints.SLIDE_EDGE),
+                slide('surface', selection_constraints.SLIDE_SURFACE), sep(transform, 'normals'),
+                slide('normals', selection_constraints.NORMALS)])]
 
     roots = []
     for tool in _TOOLS:

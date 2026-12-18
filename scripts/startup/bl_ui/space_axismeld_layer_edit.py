@@ -3,7 +3,7 @@
 """Edit direct collection membership from the Maya workspace's Layer Editor."""
 
 import bpy
-from bpy.props import EnumProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, StringProperty
 from bpy.types import Menu, Operator
 
 from .space_axismeld_layout import _t, is_maya_panel
@@ -76,6 +76,96 @@ def _apply(changes):
         raise
 
 
+def _source(context):
+    return (context.window.as_pointer(), context.screen.session_uid, context.area.as_pointer(),
+            context.space_data.as_pointer(), context.scene.session_uid, context.view_layer.as_pointer())
+
+
+def _members(context):
+    view = context.space_data
+    if view.local_view or view.use_local_collections:
+        return ()
+    layer = context.view_layer
+    selected = tuple(obj for obj in layer.objects if obj.select_get(view_layer=layer))
+    if not selected or not set(selected).issubset(context.selectable_objects):
+        return ()
+    # Reject even indirect instance chains rather than introducing another route to an ancestor.
+    if any(obj.instance_collection or obj.library or obj.override_library or not obj.is_editable or
+           obj.hide_select or not obj.visible_get(view_layer=layer, viewport=view) for obj in selected):
+        return ()
+    return selected
+
+
+class AXISMELD_OT_layer_create(Operator):
+    bl_idname = 'axismeld.layer_create'
+    bl_label = 'New Scene Collection'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    name: StringProperty(options={'SKIP_SAVE'})
+    include_selected: BoolProperty(default=False, options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        scene = context.scene
+        return (context.area and context.area.type == 'VIEW_3D' and is_maya_panel(context) and
+                context.mode == 'OBJECT' and scene and scene.is_editable and not scene.library and
+                not scene.override_library and _writable(scene.collection))
+
+    @classmethod
+    def description(cls, context, properties):
+        return _t(context, 'New empty scene collection or link selected objects',
+                  '在场景中新建空集合，可同时链接选中物体')
+
+    def invoke(self, context, event):
+        self._source = _source(context)
+        self._members = frozenset(obj.session_uid for obj in _members(context))
+        self.name = _t(context, 'Collection', '集合')
+        self.include_selected = False
+        return context.window_manager.invoke_props_dialog(
+            self, width=420, title=_t(context, 'New Scene Collection', '新建场景集合'),
+            confirm_text=_t(context, 'Create', '创建'))
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(self, 'name', text=_t(context, 'Name', '名称'), translate=False)
+        row = layout.row()
+        row.enabled = bool(self._members)
+        row.prop(self, 'include_selected', translate=False,
+                 text=_t(context, 'Link selected objects', '链接选中物体') + f' ({len(self._members)})')
+        if not self._members:
+            layout.label(text=_t(context, 'Select visible, selectable local objects without instances',
+                                 '请选择可见、未锁定选择的本地物体，不含集合实例'), translate=False, icon='INFO')
+            if context.space_data.local_view or context.space_data.use_local_collections:
+                layout.label(text=_t(context, 'Leave local view and local collections to link objects',
+                                     '链接物体需退出局部视图并关闭局部集合'), translate=False)
+        elif self.include_selected:
+            layout.label(text=_t(context, 'Keep existing memberships and visibility settings',
+                                 '保留原有集合归属及显隐设置'), translate=False)
+            layout.label(text=_t(context, 'A new path can change view layer visibility and rendering',
+                                 '新增归属可能改变视图层可见性和渲染结果'), translate=False, icon='INFO')
+
+    def execute(self, context):
+        name = self.name.strip()
+        if not name or not self.poll(context) or getattr(self, '_source', None) != _source(context):
+            return {'CANCELLED'}
+        items = _members(context) if self.include_selected else ()
+        if self.include_selected and (not items or self._members != {obj.session_uid for obj in items}):
+            self.report({'WARNING'}, _t(context, 'Selection changed or unavailable', '选择已变化或不可用'))
+            return {'CANCELLED'}
+        collection = None
+        try:
+            collection = bpy.data.collections.new(name)
+            for obj in items:
+                collection.objects.link(obj)
+            context.scene.collection.children.link(collection)
+        except (RuntimeError, ValueError, TypeError) as exc:
+            if collection is not None:
+                bpy.data.collections.remove(collection, do_unlink=True)
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
 class AXISMELD_OT_layer_edit(Operator):
     bl_idname = 'axismeld.layer_edit'
     bl_label = 'Edit Collection Membership'
@@ -140,6 +230,76 @@ class AXISMELD_OT_layer_edit(Operator):
         return {'FINISHED'}
 
 
+_COLOR_ITEMS = tuple(
+    (item.identifier, item.name, item.description, item.icon, item.value)
+    for item in bpy.types.Collection.bl_rna.properties['color_tag'].enum_items
+)
+
+
+class AXISMELD_OT_layer_properties(Operator):
+    bl_idname = 'axismeld.layer_properties'
+    bl_label = 'Collection Name and Color Tag'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    collection_name: StringProperty(options={'SKIP_SAVE'})
+    color_tag: EnumProperty(items=_COLOR_ITEMS, options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return AXISMELD_OT_layer_edit.poll(context)
+
+    def _snapshot(self, context):
+        if not self.poll(context):
+            return None
+        collection = _target(context, self.token)
+        if (not collection or not _writable(collection) or
+                collection.is_property_readonly('name') or collection.is_property_readonly('color_tag')):
+            return None
+        return (_source(context), context.workspace.session_uid, collection.session_uid,
+                collection.name, collection.color_tag)
+
+    def invoke(self, context, event):
+        self._original = self._snapshot(context)
+        if not self._original:
+            return {'CANCELLED'}
+        self.collection_name, self.color_tag = self._original[-2:]
+        return context.window_manager.invoke_props_dialog(
+            self, width=390, title=_t(context, 'Collection Name and Color Tag', '集合名称与颜色标签'),
+            confirm_text=_t(context, 'Apply', '应用'))
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(self, 'collection_name', text=_t(context, 'Name', '名称'), translate=False)
+        layout.label(text=_t(context, 'Collection tag only, no object color change', '颜色标签仅用于集合，不改变物体颜色'),
+                     translate=False)
+        layout.row(align=True).prop(self, 'color_tag', expand=True, icon_only=True)
+        layout.label(text=_t(context, 'Shared across all scenes using this collection', '所有引用此集合的场景会同步更新'),
+                     translate=False, icon='INFO')
+
+    def execute(self, context):
+        state = self._snapshot(context)
+        if not state or state != getattr(self, '_original', None):
+            self.report({'WARNING'}, _t(context, 'Collection or view changed', '集合或视图已变化'))
+            return {'CANCELLED'}
+        old_name, old_tag = state[-2:]
+        name = old_name if self.collection_name == old_name else self.collection_name.strip()
+        if not name or len(name.encode('utf-8')) > 255:
+            self.report({'WARNING'}, _t(context, 'Enter a name of 1–255 UTF-8 bytes', '名称需占 1–255 个 UTF-8 字节'))
+            return {'CANCELLED'}
+        if (name, self.color_tag) == (old_name, old_tag):
+            return {'CANCELLED'}
+        collection = _target(context, self.token)
+        if name != old_name:
+            # The native name setter resolves collisions without renaming the other ID.
+            collection.name = name
+        if self.color_tag != old_tag:
+            collection.color_tag = self.color_tag
+        if collection.name != name:
+            self.report({'INFO'}, _t(context, 'Assigned name: ', '实际名称为 ') + collection.name)
+        return {'FINISHED'}
+
+
 class VIEW3D_MT_axismeld_layer_edit(Menu):
     bl_label = 'Edit Collection Membership'
 
@@ -149,6 +309,11 @@ class VIEW3D_MT_axismeld_layer_edit(Menu):
         collection = _target(context, token)
         if not collection or not _writable(collection):
             return
+        row = layout.row()
+        row.operator_context = 'INVOKE_DEFAULT'
+        row.operator('axismeld.layer_properties', icon='OUTLINER_COLLECTION', translate=False,
+                     text=_t(context, 'Name and Color Tag...', '名称与颜色标签…')).token = token
+        layout.separator()
         direct = set(collection.objects)
         selected = set(context.selected_objects)
         for action, label, icon, enabled in (
@@ -168,10 +333,14 @@ def draw_actions(row, layer):
     button = row.row(align=True)
     button.enabled = _writable(layer.collection) and AXISMELD_OT_layer_edit.poll(bpy.context)
     button.context_string_set('axismeld_layer_token', str(layer.collection.session_uid))
-    button.menu('VIEW3D_MT_axismeld_layer_edit', text='', icon='DOWNARROW_HLT')
+    tag = layer.collection.color_tag
+    icon = 'DOWNARROW_HLT' if tag == 'NONE' else 'COLLECTION_' + tag
+    button.menu('VIEW3D_MT_axismeld_layer_edit', text='', icon=icon)
 
 
 classes = (
+    AXISMELD_OT_layer_create,
     AXISMELD_OT_layer_edit,
+    AXISMELD_OT_layer_properties,
     VIEW3D_MT_axismeld_layer_edit,
 )

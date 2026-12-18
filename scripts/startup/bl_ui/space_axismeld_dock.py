@@ -243,12 +243,23 @@ def _channel_token(context):
                               context.mode, obj.name if context.mode == 'POSE' else '', obj.rotation_mode)))
 
 
+def _channel_groups(target, mask):
+    rows = channel_actions.rows(target)
+    for path, en, zh in (('location', 'Translate', '平移'),
+                         (channel_actions.rotation_path(target), 'Rotate', '旋转'),
+                         ('scale', 'Scale', '缩放')):
+        yield path, en, zh, sum(1 << i for i, (prop, _) in enumerate(rows) if prop == path)
+    yield 'INVERT', 'Invert Channel Selection', '反选通道', ((1 << len(rows)) - 1) & ~mask
+
+
 class AXISMELD_OT_select_channel(Operator):
     bl_idname = 'axismeld.select_channel'
     bl_label = 'Select Channels'
     bl_options = {'INTERNAL'}
     token: StringProperty(options={'SKIP_SAVE'})
-    row: IntProperty(min=-2, max=9, options={'SKIP_SAVE'})
+    row: IntProperty(min=-3, max=9, options={'SKIP_SAVE'})
+    group: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    expected_mask: IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, properties):
@@ -268,7 +279,16 @@ class AXISMELD_OT_select_channel(Operator):
         count = len(channel_actions.rows(_target(context)))
         if self.row >= count:
             return {'CANCELLED'}
-        if self.row == -2:
+        if self.row == -3:
+            mask = _channel_selection.get(self.token, (0, -1))[0]
+            if mask != self.expected_mask:
+                return {'CANCELLED'}
+            new = next((bits for key, _, _, bits in _channel_groups(_target(context), mask)
+                        if key == self.group), None)
+            if new is None or new == mask:
+                return {'CANCELLED'}
+            selection = (new, (new & -new).bit_length() - 1)
+        elif self.row == -2:
             selection = (0, -1)
         elif self.row == -1:
             selection = ((1 << count) - 1, 0)
@@ -577,11 +597,38 @@ def _channel_menu(layout, context, clicked=None):
                  _t(context, '4D Rotation Locks (Active Object)', '4D 旋转锁定（活动物体）'))
         layout.prop(target, 'lock_rotations_4d', translate=False, text=label)
     layout.separator()
+    groups = layout.row()
+    groups.context_string_set('axismeld_group_source', token)
+    groups.context_string_set('axismeld_group_mask', str(selected))
+    groups.menu('VIEW3D_MT_axismeld_channel_groups', text=_t(context, 'Select Transform Channels', '选择变换通道'),
+                translate=False)
     for index, en, zh in ((-1, 'Select All Channels', '选择全部通道'), (-2, 'Clear Channel Selection', '清除通道选择')):
         row = layout.row()
         row.enabled = index == -1 or bool(selected)
         op = row.operator('axismeld.select_channel', text=_t(context, en, zh), translate=False)
         op.token, op.row = token, index
+
+
+class VIEW3D_MT_axismeld_channel_groups(Menu):
+    bl_label = 'Select Transform Channels'
+
+    def draw(self, context):
+        from .space_axismeld_layout import _t
+        token = _channel_token(context)
+        if not token or token != getattr(context, 'axismeld_group_source', None):
+            return
+        mask = _channel_selection.get(token, (0, -1))[0]
+        if str(mask) != getattr(context, 'axismeld_group_mask', None):
+            return
+        layout = self.layout
+        layout.operator_context = 'INVOKE_REGION_WIN'
+        for group, en, zh, bits in _channel_groups(_target(context), mask):
+            if group == 'INVERT':
+                layout.separator()
+            row = layout.row()
+            row.enabled = bits != mask
+            op = row.operator('axismeld.select_channel', text=_t(context, en, zh), translate=False)
+            op.token, op.row, op.group, op.expected_mask = token, -3, group, mask
 
 
 class VIEW3D_MT_axismeld_channel_actions(Menu):
@@ -772,6 +819,9 @@ def _draw_layer_members(row, layer, icon):
 class VIEW3D_PT_axismeld_layers(_DockPanel, Panel):
     bl_category = _CHANNEL
     bl_label = 'Layer Editor'
+
+    def draw_header_preset(self, context):
+        self.layout.operator('axismeld.layer_create', text='', icon='COLLECTION_NEW')
 
     def _draw_collection(self, *args):
         from .space_view3d import VIEW3D_PT_collections
@@ -1693,6 +1743,7 @@ classes = (
     AXISMELD_OT_channel_scrub,
     AXISMELD_OT_copy_channels,
     AXISMELD_OT_channel_action,
+    VIEW3D_MT_axismeld_channel_groups,
     VIEW3D_MT_axismeld_channel_actions,
     VIEW3D_PT_axismeld_channels,
     VIEW3D_PT_axismeld_layers,

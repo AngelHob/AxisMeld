@@ -1173,6 +1173,46 @@ static bool view_along_axis_poll(bContext *C)
          navigation_supported(*CTX_wm_view3d(C), rv) && window_regions(CTX_wm_area(C)).size() == 1;
 }
 
+static bool view_home_poll(bContext *C)
+{
+  return view_along_axis_poll(C) && CTX_wm_region_view3d(C)->persp == RV3D_PERSP;
+}
+
+static wmOperatorStatus view_home_exec(bContext *C, wmOperator * /*op*/)
+{
+  if (!view_home_poll(C)) {
+    return OPERATOR_CANCELLED;
+  }
+  ARegion &region = *CTX_wm_region(C);
+  RegionView3D &rv = *CTX_wm_region_view3d(C);
+  NavigationPose home(rv);
+  /* Match the initial Z-up view in workspace_edit.cc and workspace_axismeld.cc.
+   * A pane's last perspective and its lens are not a saved home camera. */
+  home.quat = float4(0.800103f, -0.461940f, 0.191342f, 0.331414f);
+  home.ofs = float3(0.0f);
+  home.dist = 18.0f;
+  home.view = RV3D_VIEW_USER;
+  home.roll = RV3D_VIEW_AXIS_ROLL_0;
+  if (home == NavigationPose(rv)) {
+    return OPERATOR_FINISHED;
+  }
+  navigation_record(C, region, false);
+  home.apply(rv);
+  navigation_record(C, region, false);
+  ED_region_tag_redraw(&region);
+  return OPERATOR_FINISHED;
+}
+
+void VIEW3D_OT_axismeld_view_home(wmOperatorType *ot)
+{
+  ot->name = "Default View";
+  ot->description = "Restore the initial AxisMeld perspective without changing the lens";
+  ot->idname = "VIEW3D_OT_axismeld_view_home";
+  ot->poll = view_home_poll;
+  ot->exec = view_home_exec;
+  ot->flag = OPTYPE_INTERNAL;
+}
+
 static wmOperatorStatus view_along_axis_exec(bContext *C, wmOperator *op)
 {
   ARegion *region = CTX_wm_region(C);

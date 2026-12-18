@@ -12648,6 +12648,10 @@ static int handle_menu_event(bContext *C,
             count = 0;
             const char *bookmark_editor = nullptr;
             for (Button &but : block->buttons()) {
+              /* A long list may begin with a search shortcut. Keep all existing number keys. */
+              if (but.optype && STREQ(but.optype->idname, "AXISMELD_OT_find_view_bookmark")) {
+                continue;
+              }
               /* The hotbox lists saved views or isolation entries first. Number the names, leaving the inline
                * edit gears available to the mouse and arrow keys. The panel's Add-first
                * menu and unrelated menus keep their existing numbering. */

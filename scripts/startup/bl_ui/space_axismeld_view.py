@@ -318,6 +318,7 @@ class AXISMELD_OT_isolation_bookmark(Operator):
 
 @bpy.app.handlers.persistent
 def _reset_isolation(_file):
+    _view_searches.clear()
     isolation.clear_previous()
     face_isolation.reset()
     presets.forget()
@@ -326,6 +327,7 @@ def _reset_isolation(_file):
 
 @bpy.app.handlers.persistent
 def _reset_checks(_scene):
+    _view_searches.clear()
     isolation.clear_checks()
     face_isolation.reset()
 
@@ -429,6 +431,78 @@ class AXISMELD_OT_view_recall(Operator):
         return {'FINISHED'}
 
 
+# Keep dynamic EnumProperty strings alive, without keeping any window, camera or row alive.
+_view_searches = {}
+
+
+def _view_signature(row):
+    return row.title, row.payload, row.camera.session_uid if row.camera else None
+
+
+class AXISMELD_OT_find_view_bookmark(Operator):
+    bl_idname = 'axismeld.find_view_bookmark'
+    bl_label = 'Find View Bookmark'
+    bl_options = {'INTERNAL'}
+    bl_property = 'choice'
+
+    source: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    request: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return views.available(context.space_data)
+
+    def items(self, _context):
+        entry = _view_searches.get(self.request)
+        return entry[3] if entry else ()
+
+    choice: bpy.props.EnumProperty(items=items, translation_context='AXISMELD_VIEW_NAME',
+                                   options={'SKIP_SAVE'})
+
+    def invoke(self, context, event):
+        from collections import Counter
+        from uuid import uuid4
+
+        if not self.source or self.source != _view_origin(context):
+            return _view_error(self, context, 'MISSING')
+        rows = getattr(context.scene, views.BOOKMARKS)
+        records = {row.token: _view_signature(row) for row in rows}
+        if not records or '' in records or len(records) != len(rows):
+            return _view_error(self, context, 'DATA')
+        heads = Counter(name[:12] for name, _, _ in records.values())
+        items = []
+        for number, (token, (name, _, _)) in enumerate(records.items(), 1):
+            label = name
+            if len(name) > 12 and heads[name[:12]] > 1:
+                label = f'[{number}] {name[-4:]} · {name}'
+            items.append((token, label, name, number))
+        window = context.window.as_pointer()
+        for ticket, entry in tuple(_view_searches.items()):
+            if entry[0] == window:
+                del _view_searches[ticket]
+        if len(_view_searches) >= 16:
+            del _view_searches[next(iter(_view_searches))]
+        self.request = uuid4().hex
+        _view_searches[self.request] = (window, self.source, records, tuple(items))
+        context.window_manager.invoke_search_popup(self)
+        return {'INTERFACE'}
+
+    def execute(self, context):
+        entry = _view_searches.get(self.request)
+        if not entry or entry[1] != self.source or self.source != _view_origin(context):
+            return _view_error(self, context, 'MISSING')
+        # Resolve the enum while its original order and labels are still available.
+        token = self.choice
+        del _view_searches[self.request]
+        try:
+            _, row = views.find(getattr(context.scene, views.BOOKMARKS), token)
+            if entry[2].get(token) != _view_signature(row):
+                return _view_error(self, context, 'MISSING')
+        except (ReferenceError, RuntimeError, AttributeError, TypeError, ValueError) as error:
+            return _view_error(self, context, error)
+        return bpy.ops.axismeld.view_recall('EXEC_DEFAULT', source=self.source, token=token)
+
+
 class AXISMELD_OT_view_bookmark(Operator):
     bl_idname = 'axismeld.view_bookmark'
     bl_label = 'View Bookmark'
@@ -528,6 +602,13 @@ def _draw_views(layout, context, source, *, hotbox=False):
         layout.label(text=_t(context, *_VIEW_ERRORS['LOCK']), translate=False, icon='INFO')
     if hotbox and not rows:
         layout.label(text=_t(context, 'No saved bookmarks', '暂无已保存的书签'), translate=False, icon='INFO')
+
+    if len(rows) >= 10:
+        search = layout.operator('axismeld.find_view_bookmark',
+                                 text=_t(context, 'Find View Bookmark...', '查找视图书签…'),
+                                 translate=False, icon='VIEWZOOM')
+        search.source = source
+        layout.separator()
 
     # The native menu measures an aligned text/gear pair as a single row.
     for item in rows:
@@ -1082,7 +1163,8 @@ class VIEW3D_PT_axismeld_mesh_mirror(bpy.types.Panel):
 
 
 classes = (VIEW3D_PT_axismeld_mesh_mirror, AXISMELD_OT_camera_from_view,
-           AXISMELD_PG_view_bookmark, AXISMELD_OT_view_recall, AXISMELD_OT_view_bookmark,
+           AXISMELD_PG_view_bookmark, AXISMELD_OT_view_recall, AXISMELD_OT_find_view_bookmark,
+           AXISMELD_OT_view_bookmark,
            VIEW3D_MT_axismeld_view_bookmarks, AXISMELD_OT_view_header, AXISMELD_OT_isolate_members, AXISMELD_OT_isolation_recall,
            AXISMELD_OT_isolation_bookmark, VIEW3D_MT_axismeld_isolation_bookmarks, VIEW3D_MT_axismeld_isolate,
            AXISMELD_OT_viewport_preset, VIEW3D_MT_axismeld_viewport, VIEW3D_MT_axismeld_show,

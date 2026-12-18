@@ -204,6 +204,7 @@ void view3d_operatortypes()
   WM_operatortype_append(VIEW3D_OT_axismeld_look_at_selection);
   WM_operatortype_append(VIEW3D_OT_axismeld_align_to_face);
   WM_operatortype_append(VIEW3D_OT_axismeld_view_forward);
+  WM_operatortype_append(VIEW3D_OT_axismeld_view_home);
   WM_operatortype_append(VIEW3D_OT_axismeld_solid_color);
   WM_operatortype_append(VIEW3D_OT_axismeld_north_shader);
   WM_operatortype_append(VIEW3D_OT_axismeld_north_shader_outliner);

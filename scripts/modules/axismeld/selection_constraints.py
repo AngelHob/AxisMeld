@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Only pick expansion is common to Q/W/E/R. W also has independent drag settings."""
+"""Q/W/E/R share component selection and transform constraints in one viewport."""
 
 SLIDE_OFF = 'transform.slide_off'
 SLIDE_EDGE = 'transform.slide_edge'
@@ -19,14 +19,14 @@ PICK_ROWS = {key: 'selection.constraint_' + key for key in PICKS}
 _MODES = {command: key.upper() for key, command in PICK_ROWS.items()}
 COMMANDS = {
     NORMALS: ('Along Normals (Surface Slide)',
-              'During W surface slide, project both ways along the original vertex normals. Missed vertices remain in place.'),
-    SLIDE_SURFACE: ('Surface Slide (W Middle Drag)',
+              'During W/E/R surface slide, project both ways along the original vertex normals. Missed vertices remain in place.'),
+    SLIDE_SURFACE: ('Surface Slide (W/E/R Middle Drag)',
                     'Middle-drag points or edges on one connected mesh along its original surface. Nearby thin walls may capture the pick.'),
     **{PICK_ROWS[key]: value for key, value in PICKS.items()},
     SLIDE_OFF: ('Off',
-                 'Turn off the Move tool middle-drag constraint in this view.'),
-    SLIDE_EDGE: ('Edge Slide (W Middle Drag)',
-                 'Slide selected vertices or edges on a fully visible mesh with unconstrained Move middle-drag.'),
+                 'Turn off W/E/R middle-drag constraints in this view.'),
+    SLIDE_EDGE: ('Edge Slide (W/E/R Middle Drag)',
+                 'W uses native vertex or edge slide. E/R slide on edges to unselected neighbors of a static mesh. Hold Ctrl+Shift and middle-drag for one gesture.'),
     SPACING: ('Keep Spacing (X Grid)',
                  'Turn off to align individual points of a static mesh when using X grid snapping during a Move drag.'),
 }
@@ -50,7 +50,7 @@ def available(context, command):
         return False, 'Edit one mesh in a single component mode outside component isolation.'
     _, edges, faces = context.tool_settings.mesh_select_mode
     if command in {SLIDE_EDGE, SLIDE_SURFACE} and faces:
-        return False, 'Choose Vertex or Edge mode for Move middle-drag sliding.'
+        return False, 'Choose Vertex or Edge mode for W/E/R middle-drag sliding.'
     if command == PICK_ROWS['angle'] and not faces:
         return False, 'Choose Face mode to pick by angle.'
     if not edges and _MODES.get(command) in {'LOOP', 'RING', 'BORDER'}:

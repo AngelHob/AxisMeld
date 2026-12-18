@@ -157,6 +157,47 @@ for _id, _label, _rtc, _row, _hint in (
                          source='scripts/modules/axismeld/surface_rails.py'))
 
 
+for _id, _label, _rtc, _row, _mode, _hint in (
+        ('offset_mesh', 'Offset Static Triangle Mesh Copy', 'OffsetSurfaces', 'offset', 'OFFSET',
+         'Offset evaluated vertices along their world normals. Geometry only. Self-intersections are possible.'),
+        ('align', 'Align Surface Edge on a Copy', 'AlignSurfaces', 'align', 'ALIGN',
+         'Copy the other surface and match its specified edge to the active surface. Position only.'),
+        ('global_stitch', 'Batch Stitch Complete Edges on Copies', 'GlobalStitch',
+         'stitch.global_stitch', 'BATCH',
+         'Select 2–16 compatible patches. Match full edges within a world gap and average shared corners. '
+         'Position only. No welding or tangent matching.'),
+        ('stitch_edges', 'Stitch Surface Edges on Copies', 'StitchEdgesTool', 'stitch.stitch_edges_tool', 'EDGE',
+         'Move matching edges to their midpoint on two independent copies. No welding or tangent matching.'),
+        ('stitch_corners', 'Stitch Surface Corners on Copies', 'StitchSurfacePoints',
+         'stitch.stitch_surface_points', 'CORNER',
+         'Move one specified corner per surface to the midpoint on independent copies. No welding.')):
+    _cmd = 'surface.' + _id
+    CURVE_OPTIONS[_cmd + '.options'] = (_cmd, 'maya.modeling.surfaces.' + _row, _rtc)
+    for _options in (False, True):
+        _specs.append(op(_cmd + ('.options' if _options else ''),
+                         _label + (' Options' if _options else ''), 'Surfaces', 'axismeld.surface_seams',
+                         kwargs={'action': _mode},
+                         requires='selection' if _mode == 'BATCH' else 'object' if _mode == 'OFFSET' else 'two_objects',
+                         section=('Stitch',) if _row.startswith('stitch.') else ('Edit',),
+                         invoke=True, replayable=False, maya=(_rtc + ('Options' if _options else ''),),
+                         difference=_hint + ' Keep original open NURBS surfaces.',
+                         source='scripts/modules/axismeld/surface_seams.py'))
+
+
+CURVE_OPTIONS['curve.project_tangent.options'] = (
+    'curve.project_tangent', 'maya.modeling.curves.project_tangent', 'ProjectTangent')
+for _options in (False, True):
+    _specs.append(op('curve.project_tangent' + ('.options' if _options else ''),
+                     'Align Curve Copy to Surface Tangent' + (' Options' if _options else ''),
+                     'Curves', 'axismeld.surface_tangent', kwargs={'show_options': _options},
+                     requires='two_objects', section=('Edit',), invoke=_options, replayable=False,
+                     maya=('ProjectTangent' + ('Options' if _options else ''),),
+                     difference='Select a clamped surface, then a clamped NURBS curve with at least four controls. '
+                                'Its endpoint must touch a surface corner or a 2 by 2 parallelogram. '
+                                'Tangent only. Keep both originals.',
+                     source='scripts/modules/axismeld/surface_tangent.py'))
+
+
 def curve_option(reference, command):
     if not command:
         return None

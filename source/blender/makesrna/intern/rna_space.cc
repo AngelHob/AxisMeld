@@ -6500,7 +6500,7 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop,
-                           "Surface Slide (Move Middle Drag)",
+                           "Surface Slide (W/E/R Middle Drag)",
                            "Slide vertices or edges on the original mesh surface");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
@@ -6513,7 +6513,7 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_ui_text(prop,
                            "Along Normals",
                            "Project in both directions along the original vertex normals during "
-                           "Move surface slide. Vertices without a hit stay at their initial positions");
+                           "surface slide. Vertices without a hit stay at their initial positions");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_move_edge_slide", PROP_BOOLEAN, PROP_NONE);
@@ -6523,8 +6523,8 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop,
-                           "Edge Slide (Move Middle Drag)",
-                           "Slide selected vertices or edges with a free middle drag in Move");
+                           "Edge Slide (W/E/R Middle Drag)",
+                           "Use free middle drag to slide in Move or follow adjacent edges in Rotate and Scale");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_isolate_session", PROP_INT, PROP_NONE);

@@ -243,7 +243,7 @@ def draw_compact_view(layout, context):
     for key in (actions.SELECT_CAMERA, actions.CREATE_CAMERA, actions.CYCLE_CAMERAS):
         _view_command(layout, context, key, token)
     layout.separator()
-    for key in actions.VIEW_STEPS:
+    for key in (*actions.VIEW_STEPS, actions.VIEW_HOME):
         _view_command(layout, context, key, token)
     layout.menu('AXISMELD_MT_view_along_axis', text=iface('View Along Axis'), translate=False)
     layout.separator()
@@ -283,7 +283,7 @@ def draw_viewport_menu_choice(layout, context, *, additional=False):
             layout.separator()
             _view_camera_editors(layout, context, source)
             layout.menu('AXISMELD_MT_view_along_axis', text=iface('View Along Axis'), translate=False)
-            for key in (actions.CREATE_CAMERA, actions.CYCLE_CAMERAS, *actions.VIEW_STEPS,
+            for key in (actions.CREATE_CAMERA, actions.CYCLE_CAMERAS, *actions.VIEW_STEPS, actions.VIEW_HOME,
                         actions.LOOK_AT_SELECTION, actions.ALIGN_TO_FACE):
                 _view_command(layout, context, key, token)
     if AXISMELD_OT_mesh_context_menu.poll(context):

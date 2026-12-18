@@ -22,7 +22,7 @@ struct AxisMeldSnapSettings {
 
 /* TransInfo uses MEM_new_zeroed: preserve a trivial, zero-initializable member. */
 struct AxisMeldSnapState {
-  /** Borrowed only by the dedicated Move surface gesture. */
+  /** Borrowed only by the dedicated constrained mesh gesture. */
   AxisMeldSlideSurface *surface;
   /** Final per-axis world steps for Adjust Last Operation, not part of the temporary key stack. */
   float individual_grid[3];
@@ -97,7 +97,10 @@ struct AxisMeldSnapState {
 };
 
 struct TransInfo;
-AxisMeldSlideSurface *axismeld_surface_begin(bContext *C, wmOperator *op);
+AxisMeldSlideSurface *axismeld_surface_begin(bContext *C,
+                                              wmOperator *op,
+                                              bool temporary_edge,
+                                              int &r_mode);
 bool axismeld_surface_project(TransInfo *t);
 bool axismeld_absolute_increment(const TransInfo *t, const float *rotation_axis, float *values);
 void axismeld_transform_snap_init(TransInfo *t, const wmEvent *event);

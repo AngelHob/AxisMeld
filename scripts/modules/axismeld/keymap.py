@@ -340,6 +340,8 @@ def generate_keymaps(base, bindings):
         if name in {'3D View Tool: Move', '3D View Tool: Rotate', '3D View Tool: Scale'}:
             content['items'][0:0] = [
                 ('axismeld.axis_drag', {'type': 'MIDDLEMOUSE', 'value': 'PRESS'}, None),
+                ('axismeld.edge_drag', {'type': 'MIDDLEMOUSE', 'value': 'PRESS',
+                                         'ctrl': True, 'shift': True}, None),
                 ('axismeld.axis_clear', {'type': 'ESC', 'value': 'PRESS'}, None),
             ]
     hotbox_items = []

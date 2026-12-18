@@ -1759,13 +1759,19 @@ static void AXISMELD_OT_bake_pivot_axis(wmOperatorType *ot)
 
 static wmOperatorStatus surface_slide_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
-  if (!event || event->type != MIDDLEMOUSE || event->val != KM_PRESS || event->modifier ||
-      event->keymodifier || op->opm || (op->flag & (OP_IS_REPEAT | OP_IS_REPEAT_LAST)))
+  const bool temporary_edge = event && event->modifier == (KM_CTRL | KM_SHIFT);
+  if (!event || event->type != MIDDLEMOUSE || event->val != KM_PRESS ||
+      (event->modifier && !temporary_edge) || event->keymodifier || op->opm ||
+      (op->flag & (OP_IS_REPEAT | OP_IS_REPEAT_LAST)))
   {
     return OPERATOR_CANCELLED;
   }
-  AxisMeldSlideSurface *surface = axismeld_surface_begin(C, op);
+  int mode;
+  AxisMeldSlideSurface *surface = axismeld_surface_begin(C, op, temporary_edge, mode);
   if (!surface) {
+    if (temporary_edge) {
+      return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
+    }
     if (BKE_reports_contain(op->reports, RPT_WARNING)) {
       return OPERATOR_CANCELLED;
     }
@@ -1777,27 +1783,30 @@ static wmOperatorStatus surface_slide_invoke(bContext *C, wmOperator *op, const 
     return OPERATOR_CANCELLED;
   }
   WM_operator_properties_clear(op->ptr);
-  RNA_enum_set(op->ptr, "mode", TFM_TRANSLATION);
+  RNA_enum_set(op->ptr, "mode", mode);
   RNA_boolean_set(op->ptr, "release_confirm", true);
   RNA_boolean_set(op->ptr, "snap", false);
   RNA_boolean_set(op->ptr, "use_proportional_edit", false);
   RNA_boolean_set(op->ptr, "use_automerge_and_split", false);
   RNA_boolean_set(op->ptr, "mirror", false);
+  /* Ctrl+Shift selects this gesture. Do not initialize precision or inverted snapping. */
+  wmEvent start_event = *event;
+  start_event.modifier = wmEventModifierFlag(0);
   /* Reject before installing a modal handler. transform_invoke reuses initialized data. */
-  if (!transformops_data(C, op, event)) {
+  if (!transformops_data(C, op, &start_event)) {
     G.moving = 0;
     return OPERATOR_CANCELLED;
   }
   auto *t = static_cast<TransInfo *>(op->customdata);
   t->options |= CTX_NO_PET;
   if (t->data_type != &TransConvertType_Mesh || t->data_container_len != 1 ||
-      t->mode != TFM_TRANSLATION || t->axismeld_snap.live_target)
+      t->mode != mode || t->axismeld_snap.live_target)
   {
     transform_cancel(C, op);
     return OPERATOR_CANCELLED;
   }
   t->axismeld_snap.surface = surface;
-  return transform_invoke(C, op, event);
+  return transform_invoke(C, op, &start_event);
 }
 
 static wmOperatorStatus surface_slide_modal(bContext *C, wmOperator *op, const wmEvent *event)
@@ -1833,9 +1842,9 @@ static wmOperatorStatus surface_slide_modal(bContext *C, wmOperator *op, const w
 static void AXISMELD_OT_move_surface_slide(wmOperatorType *ot)
 {
   TRANSFORM_OT_transform(ot);
-  ot->name = "Surface Slide";
+  ot->name = "Constrained Component Transform";
   ot->idname = "AXISMELD_OT_move_surface_slide";
-  ot->description = "Move selected mesh components on the surface frozen at the start of the drag";
+  ot->description = "Constrain selected mesh components to their original surface or edges";
   ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO | OPTYPE_BLOCKING;
   ot->exec = nullptr;
   ot->invoke = surface_slide_invoke;

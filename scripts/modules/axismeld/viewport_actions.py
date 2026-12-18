@@ -70,6 +70,7 @@ PANEL_ROWS = MappingProxyType({
 PERSP_ORTHO = 'view.persportho'
 VIEW_BACK = 'view.undo_view_change'
 VIEW_FORWARD = 'view.redo_view_change'
+VIEW_HOME = 'view.default_view'
 VIEW_STEPS = MappingProxyType({VIEW_BACK: 'axismeld_view_back', VIEW_FORWARD: 'axismeld_view_forward'})
 DRAG_NAVIGATION = MappingProxyType({'view.tumble': 'Tumble Tool', 'view.track': 'Track Tool',
                                     'view.dolly': 'Dolly Tool', 'view.zoom_box': 'Zoom Tool',
@@ -151,6 +152,8 @@ COMMANDS = MappingProxyType({
                 'Go back one step in this free view without undoing scene edits.'),
     VIEW_FORWARD: (VIEW_FORWARD, ('View', 'Redo View Change'),
                    'Go forward one step in this free view without redoing scene edits.'),
+    VIEW_HOME: (VIEW_HOME, ('View', 'Default View'),
+                'Restore the initial AxisMeld angle and distance in one unlocked free perspective view. Keep the lens.'),
     FRAME_CHILDREN: (FRAME_CHILDREN, ('View', 'Frame Selection with Children'),
                      'Include visible object descendants in this viewport. Edit Mode uses selected components.'),
     CENTER_SELECTED: (CENTER_SELECTED, ('View', 'Center View of Selection'),
@@ -351,7 +354,7 @@ def _call(context, command, *, execute):
             getattr(getattr(context, 'area', None), 'type', None) != 'VIEW_3D' or
             getattr(getattr(context, 'region', None), 'type', None) != 'WINDOW'):
         return {'CANCELLED'} if execute else False
-    if command in VIEW_STEPS or command in {LOOK_AT_SELECTION, ALIGN_TO_FACE} or command in AXIS_VIEWS:
+    if command in VIEW_STEPS or command in {VIEW_HOME, LOOK_AT_SELECTION, ALIGN_TO_FACE} or command in AXIS_VIEWS:
         if getattr(context, 'mode', None) not in {'OBJECT', 'EDIT_MESH'}:
             return {'CANCELLED'} if execute else False
         import bpy
@@ -360,6 +363,8 @@ def _call(context, command, *, execute):
             if command in AXIS_VIEWS:
                 op = bpy.ops.view3d.axismeld_view_along_axis
                 kwargs['axis'] = AXIS_VIEWS[command][1]
+            elif command == VIEW_HOME:
+                op = bpy.ops.view3d.axismeld_view_home
             elif command == ALIGN_TO_FACE:
                 op = bpy.ops.view3d.axismeld_align_to_face
             elif command == LOOK_AT_SELECTION:

@@ -3,7 +3,8 @@
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 from mathutils import Matrix, Vector
-from . import shape_swap, surface_boundary, surface_copy, surface_rails
+from . import surface_tangent
+from . import shape_swap, surface_boundary, surface_copy, surface_rails, surface_seams
 from . import curve_align, curve_fillet, curve_intersections, curve_smoothing, point_on_curve, project_curve, surface_bevel, surface_loft, surface_planar
 
 
@@ -673,12 +674,14 @@ for _id in ('spline_bezier', 'spline_nurbs', 'spline_poly', 'smooth_tilt', 'smoo
             'smooth_weight', 'tilt', 'clear_tilt', 'recalculate_handles', 'radius', 'weight',
             'decimate', 'dissolve_points', 'delete_segments'):
     COMMAND_POLLS['curve.' + _id] = _selected_points
+COMMAND_POLLS.update(surface_seams.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_copy.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_rails.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_boundary.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_loft.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_planar.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_bevel.COMMAND_POLLS)
+COMMAND_POLLS.update(surface_tangent.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_align.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_fillet.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_intersections.COMMAND_POLLS)
@@ -699,8 +702,8 @@ for _id, _kind, _action in (
 for _id in ('curve.bevel_geometry', 'curve.resolution', 'surface.resolution'):
     COMMAND_POLLS[_id] = lambda c, kind='SURFACE' if _id.startswith('surface') else 'CURVE': bool(
         c.active_object and c.active_object.type == kind and c.active_object.data.is_editable)
-classes = (*shape_swap.classes, *surface_copy.classes, *curve_align.classes, *curve_intersections.classes, *point_on_curve.classes, *project_curve.classes, *surface_bevel.classes, *curve_fillet.classes, *curve_smoothing.classes,
-           *surface_rails.classes, *surface_boundary.classes, *surface_loft.classes, *surface_planar.classes,
+classes = (*shape_swap.classes, *surface_copy.classes, *surface_tangent.classes, *curve_align.classes, *curve_intersections.classes, *point_on_curve.classes, *project_curve.classes, *surface_bevel.classes, *curve_fillet.classes, *curve_smoothing.classes,
+           *surface_seams.classes, *surface_rails.classes, *surface_boundary.classes, *surface_loft.classes, *surface_planar.classes,
            AXISMELD_OT_convert_curve_triples, AXISMELD_OT_fit_bspline, AXISMELD_OT_rebuild_curve,
            AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
            AXISMELD_OT_m3_shape_targets, AXISMELD_OT_m3_hook, AXISMELD_OT_m3_deform_manage)

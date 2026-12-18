@@ -32,6 +32,7 @@ void VIEW3D_OT_axismeld_view_along_axis(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_look_at_selection(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_align_to_face(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_view_forward(wmOperatorType *ot);
+void VIEW3D_OT_axismeld_view_home(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_solid_color(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_north_shader(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_north_shader_outliner(wmOperatorType *ot);
