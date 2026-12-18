@@ -332,7 +332,8 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
             raise ValueError('Component hotbox requires an invoke event')
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
-            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False), tool_menu=COMPONENT_ROOT)
+            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(
+                context, include_workflows=False, component_actions=True), tool_menu=COMPONENT_ROOT)
     if command == 'mode.object':
         if context.mode == 'OBJECT':
             return {'FINISHED'}

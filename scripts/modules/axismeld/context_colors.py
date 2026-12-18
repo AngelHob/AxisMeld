@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Open native mesh color controls after the object menu checks its target."""
+
+from . import modeling_adapter
+
+
+EDITOR = 'context.color_editor'
+SETS = 'context.color_sets'
+COMMANDS = frozenset({EDITOR, SETS})
+_PANEL = 'VIEW3D_PT_slots_color_attributes'
+_CHOOSE = 'color.attribute_active'
+
+
+def available(context, command, *, cache=None):
+    if command not in COMMANDS:
+        return False, 'Unknown AxisMeld command'
+    obj = context.active_object
+    if not (modeling_adapter.menu_context(context) and context.mode == 'OBJECT' and
+            obj and obj == context.object and obj.type == 'MESH' and obj.mode == 'OBJECT' and
+            obj.select_get(view_layer=context.view_layer) and not obj.hide_select and
+            obj.visible_get(view_layer=context.view_layer, viewport=context.space_data)):
+        return False, 'Select an active visible mesh object'
+
+    # Both the active and the default render color belong to the Mesh, not an instance.
+    mesh = obj.data
+    if (not mesh or mesh.users != 1 or len(obj.users_scene) != 1 or
+            any(not data.is_editable or data.library or data.override_library
+                for data in (context.scene, obj, mesh))):
+        return False, 'Color Sets require a local single-user mesh in one editable scene'
+    if command == SETS:
+        if mesh.color_attributes.active_color is None:
+            return False, 'Choose or create a color attribute in the Color Set Editor first'
+        return modeling_adapter.available(context, _CHOOSE)
+
+    import bpy
+    if not hasattr(bpy.types, _PANEL) or not bpy.ops.wm.call_panel.poll():
+        return False, 'Native operation is unavailable'
+    return True, ''
+
+
+def run(context, command):
+    valid, reason = available(context, command)
+    if not valid:
+        raise ValueError(reason)
+    if command == SETS:
+        return modeling_adapter.run(context, _CHOOSE, invoke=True)
+
+    import bpy
+    status = bpy.ops.wm.call_panel('EXEC_DEFAULT', name=_PANEL, keep_open=True)
+    return {'FINISHED'} if 'INTERFACE' in status else status

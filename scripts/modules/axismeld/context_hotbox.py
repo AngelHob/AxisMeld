@@ -24,11 +24,10 @@ def component_menu(node):
                     ('vertex', 'Vertex', 'selection.vertex_mode', 'W'),
                     ('face', 'Face', 'selection.face_mode', 'S'),
                     ('object', 'Object Mode', 'mode.object', 'NE'))]
-    children += [node(COMPONENT_ROOT + '.' + name, 'disabled', label, enabled=False,
-                      reason=reason + ': Not implemented', direction=direction)
-                 for name, label, direction, reason in (
-                     ('vertex_face', 'Vertex Face', 'SW', 'M2-vertex-face'),
-                     ('multi', 'Multi', 'SE', 'M2-multi-component'))]
+    children.append(node(COMPONENT_ROOT + '.vertex_face', 'disabled', 'Vertex Face', enabled=False,
+                         reason='M2-vertex-face: Not implemented', direction='SW'))
+    children.append(node(COMPONENT_ROOT + '.multi', 'command', 'Multi',
+                         command='selection.multi_component', direction='SE'))
     children.insert(4, node(COMPONENT_ROOT + '.uv', 'menu', 'UV', direction='E',
                             presentation='list', children=[
         node(COMPONENT_ROOT + '.uv.' + suffix, 'disabled', label, enabled=False,
@@ -42,20 +41,46 @@ def component_menu(node):
 # Only these fixed rows can dispatch. Source/target eligibility remains runtime-owned.
 COMPONENT_MENU = 'context.component_menu'
 COMPONENT_MENU_COMMANDS = {COMPONENT_MENU + '.' + suffix: command for suffix, command in (
+    ('object', 'context.object_attributes'),
+    ('select', 'context.select_target'),
+    ('make_live', 'snap.live_target'),
+    ('dg_traversal.nodes', 'context.modifier_links'),
+    ('inputs.nodes', 'context.modifier_inputs'),
+    ('outputs.nodes', 'context.modifier_outputs'),
+    ('paint.select', 'selection.paint'),
+    ('paint.3d', 'context.object.paint_3d'),
+    ('metadata.edit', 'context.mesh_attributes'),
+    ('actions.bounds', 'context.object.bounds'),
+    ('color_sets.editor', 'context.color_editor'),
+    ('color_sets.data', 'context.color_sets'),
+    ('material_attributes', 'context.material_attributes'),
+    ('assign_new_material.new', 'context.assign_new_material'),
+    ('assign_existing_material.data', 'context.assign_existing_material'),
     ('select_all', 'selection.select_all'), ('deselect_all', 'selection.clear'),
     ('select_hierarchy', 'selection.hierarchy'), ('invert_selection', 'selection.invert'),
     ('select_similar', 'selection.similar'),
     ('actions.template', 'display.template'), ('actions.untemplate', 'display.untemplate'),
     ('actions.unparent', 'edit.unparent'),
 )}
+TARGET_SELECTION = frozenset({'context.select_target', 'selection.hierarchy'})
+TARGET_COMMANDS = frozenset(command for command in COMPONENT_MENU_COMMANDS.values()
+                            if command.startswith('context.') and command not in TARGET_SELECTION)
 UNAVAILABLE_INDICATORS = {COMPONENT_MENU + '.metadata.visualize': 'checkbox'}
+
+
+def target_provider(command):
+    # The menu catalog is also built outside Blender. Import the operators only on demand.
+    from . import context_attributes, context_colors, context_history, context_materials, context_object_actions
+    return next((module for module in (context_attributes, context_colors, context_history,
+                                       context_materials, context_object_actions)
+                 if command in module.COMMANDS), None)
 
 
 def component_companion(node):
     """Screenshot's 22 main rows and seven visible group separators.
 
-    Dynamic DG, material, UV/color and plugin entries require a target-bound data
-    bridge; placeholders describe that boundary instead of inventing scene nodes.
+    Keep unavailable DG, UV and plug-in entries separate from the supported
+    Blender object, material, modifier, paint and attribute operations.
     """
     def row(suffix, label, reason='', *, options=False, checked=None):
         identifier = COMPONENT_MENU + '.' + suffix
@@ -66,7 +91,7 @@ def component_companion(node):
                              reason='Target-bound parameter editor not implemented'),)
         item = node(identifier, 'command' if command else 'disabled', label,
                     command=command, enabled=bool(command), children=children,
-                    reason=reason or 'Target-bound Maya operation not implemented')
+                    reason=reason or ('' if command else 'Target-bound Maya operation not implemented'))
         if checked is not None:
             item.update(indicator='checkbox', checked=checked)
         return item
@@ -87,7 +112,7 @@ def component_companion(node):
             row(suffix+'.select_all', 'Select All '+label),
             row(suffix+'.enable_all', 'Enable All '+label),
             row(suffix+'.disable_all', 'Disable All '+label), sep(suffix),
-            dynamic(suffix+'.nodes', 'History nodes unavailable'),
+            row(suffix+'.nodes', 'Modifier Inputs…' if suffix == 'inputs' else 'Modifier Users…'),
             row(suffix+'.all', 'All '+label+'...'),
         ))
 
@@ -99,21 +124,21 @@ def component_companion(node):
         for parent, label in (('exclude_parent', 'Exclude Parent'), ('include_parent', 'Include Parent'))))
     return node(
         COMPONENT_MENU, 'menu', 'Object Context', presentation='list', children=(
-            row('object', 'Object...', 'Captured object attribute editor not implemented'), sep('object'),
-            row('select', 'Select', 'Captured-target selection transaction not implemented'),
+            row('object', 'Object...'), sep('object'),
+            row('select', 'Select'),
             row('select_all', 'Select All', 'Select all in the current Blender selection domain'),
             row('deselect_all', 'Deselect All', 'Clear the current Blender selection domain'),
-            row('select_hierarchy', 'Select Hierarchy', 'Selected Object hierarchy only; no preselection commit'),
+            row('select_hierarchy', 'Select Hierarchy'),
             row('invert_selection', 'Invert Selection', 'Invert the current Blender selection domain'), sep('selection'),
             row('select_similar', 'Select Similar', 'Choose a criterion for the current Mesh selection',
                 options=True), sep('similar'),
-            row('make_live', 'Make Live', 'Maya live-surface selection and snapping workflow not implemented'), sep('live'),
-            menu('dg_traversal', 'DG Traversal', (dynamic('dg_traversal.nodes', 'DG nodes unavailable'),)),
+            row('make_live', 'Set Snap Target (Move)'), sep('live'),
+            menu('dg_traversal', 'DG Traversal', (row('dg_traversal.nodes', 'Direct Modifier Links…'),)),
             history('inputs', 'Inputs'), history('outputs', 'Outputs'),
-            menu('paint', 'Paint', (row('paint.select', 'Paint Select'), row('paint.3d', '3D Paint'),
+            menu('paint', 'Paint', (row('paint.select', 'Paint Select'), row('paint.3d', '3D Paint (Texture Paint)'),
                                   dynamic('paint.attributes', 'Paintable attributes unavailable'))),
             menu('metadata', 'Metadata', (
-                row('metadata.edit', 'Edit Metadata...'),
+                row('metadata.edit', 'Mesh Attributes…'),
                 row('metadata.visualize', 'Visualize Metadata', options=True, checked=False),
                 menu('metadata.stream', 'Select Stream', (dynamic('metadata.stream.data', 'Metadata streams unavailable'),)),
             )),
@@ -121,20 +146,20 @@ def component_companion(node):
                 row('actions.template', 'Template', 'Selected Object display only; no preselection commit'),
                 row('actions.untemplate', 'Untemplate', 'Existing Object selection required; target identity checked before dispatch'),
                 row('actions.unparent', 'Unparent', 'Blender Keep Transform on current Object selection only'),
-                row('actions.bounds', 'Bounding Box', 'Maya toggle not implemented; existing Blender bounds commands are one-way'),
+                row('actions.bounds', 'Bounding Box'),
             )),
             menu('uv_sets', 'UV Sets', (row('uv_sets.linking', 'UV Linking...'),
                 row('uv_sets.editor', 'UV Set Editor'), sep('uv_sets'), dynamic('uv_sets.data', 'UV sets unavailable'))),
             menu('color_sets', 'Color Sets', (row('color_sets.editor', 'Color Set Editor'),
-                sep('color_sets'), dynamic('color_sets.data', 'Color sets unavailable'))),
+                sep('color_sets'), row('color_sets.data', 'Choose Color Set…'))),
             menu('time_editor', 'Time Editor', (clips,)), sep('time_editor'),
             menu('scene_assembly', 'Scene Assembly', (dynamic('scene_assembly.data', 'Scene Assembly unavailable'),)),
-            sep('assembly'), row('material_attributes', 'Material Attributes...', 'Captured-target material editor not implemented'),
+            sep('assembly'), row('material_attributes', 'Material Attributes...'),
             sep('material'),
             menu('assign_new_material', 'Assign New Material', (row('assign_new_material.new', 'New Material...'),
                 dynamic('assign_new_material.plugins', 'Material provider entries unavailable'))),
             menu('assign_favorite_material', 'Assign Favorite Material',
                  (dynamic('assign_favorite_material.data', 'Material favorites unavailable'),)),
             menu('assign_existing_material', 'Assign Existing Material',
-                 (dynamic('assign_existing_material.data', 'Scene materials unavailable'),)),
+                 (row('assign_existing_material.data', 'Choose Scene Material…'),)),
         ))

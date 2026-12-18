@@ -15,7 +15,8 @@ from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
                          COMPANION_ROOTS as TOOL_COMPANION_ROOTS,
                          UNAVAILABLE_INDICATORS as TOOL_UNAVAILABLE_INDICATORS)
 from .creation_hotbox import CREATE_COMMANDS, CREATE_ROOT, CREATE_MENU, CREATE_WORKFLOW_INDICATORS
-from .context_hotbox import COMPONENT_MENU, UNAVAILABLE_INDICATORS as COMPONENT_UNAVAILABLE_INDICATORS
+from .context_hotbox import (COMPONENT_MENU, COMPONENT_MENU_COMMANDS, TARGET_COMMANDS, TARGET_SELECTION,
+                             target_provider, UNAVAILABLE_INDICATORS as COMPONENT_UNAVAILABLE_INDICATORS)
 from .context_conversion_hotbox import CONVERSION_MENU, CONVERSION_ROOT
 from .history_hotbox import HISTORY_ROOT
 from .context_modeling_hotbox import (modeling_root, MODEL_ROOTS, MODEL_COMPANION_MAP,
@@ -78,7 +79,7 @@ SUPPORTED_COMMANDS = frozenset({
     *viewport_actions.IMAGE_ROWS,
     viewport_actions.CAMERA_ATTRIBUTES,
     *hotbox_sets.COMMANDS, *tool_actions.COMMANDS, *custom_axis.COMMANDS,
-    *menubar_visibility.COMMANDS, hotbox_custom.COMMAND,
+    *menubar_visibility.COMMANDS, hotbox_custom.COMMAND, *TARGET_COMMANDS,
     *menubar_actions.HOTBOX_WINDOWS,
     *menubar_actions.HOTBOX_CREATES,
     *WORKSPACE_COMMANDS,
@@ -146,6 +147,11 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
     try:
         if command.startswith(hotbox_workflow.PREFIX):
             return hotbox_workflow.run(context, command, _settings)
+        if command in TARGET_COMMANDS:
+            provider = target_provider(command)
+            if not provider or context.mode != 'OBJECT':
+                return {'CANCELLED'}
+            return provider.run(context, command)
         if command == hotbox_custom.COMMAND:
             if hotbox_custom.ROW not in _settings['rows']:
                 return {'CANCELLED'}
@@ -546,6 +552,12 @@ def validate_snapshot(value):
                 if (not target or node['command'] != identifier or target.parent != parent_id or
                         target.row != current_row):
                     raise ValueError('Invalid workflow command placement')
+            elif (identifier.startswith(COMPONENT_MENU + '.') or node['command'] in TARGET_COMMANDS or
+                  node['command'] == 'context.select_target'):
+                if (COMPONENT_MENU_COMMANDS.get(identifier) != node['command'] or
+                        identifier.rpartition('.')[0] != parent_id or
+                        (children and identifier != COMPONENT_MENU + '.select_similar')):
+                    raise ValueError('Invalid target command placement')
             elif node['command'] in menubar_visibility.COMMANDS or identifier in {
                     'center.controls.window.main', 'center.controls.window.pane'}:
                 wanted = {'center.controls.window.main': menubar_visibility.MAIN,
@@ -745,7 +757,7 @@ _CAPABILITY_REASONS = {
 }
 
 
-def _apply_runtime_capabilities(context, menus, *, preselection=None):
+def _apply_runtime_capabilities(context, menus, *, preselection=None, component_actions=False):
     # Importing adapter imports bpy, so keep it out of module initialization and pure tests.
     from . import adapter
 
@@ -777,6 +789,24 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
         if (node['kind'] != 'command' or not node['enabled'] or
                 node['command'] in WORKSPACE_COMMANDS):
             continue
+        if identifier in COMPONENT_MENU_COMMANDS:
+            command = node['command']
+            if command in TARGET_SELECTION:
+                # The native session resolves the object under the cursor after parsing the catalog.
+                node['enabled'] = component_actions and context.mode == 'OBJECT'
+                node['reason'] = '' if node['enabled'] else 'Requires Object Mode'
+                continue
+            if command in TARGET_COMMANDS:
+                if not component_actions or context.mode != 'OBJECT':
+                    node.update(enabled=False, reason='Requires Object Mode')
+                    continue
+                provider = target_provider(command)
+                if provider:
+                    node['enabled'], node['reason'] = provider.available(
+                        context, command, cache=capability_cache)
+                else:
+                    node.update(enabled=False, reason='Native operation is unavailable')
+                continue
         if node['command'] in menubar_visibility.COMMANDS:
             command = node['command']
             node['enabled'], node['reason'] = menubar_visibility.available(context, command)
@@ -871,6 +901,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
                      adapter.modeling_adapter.command_state(context, node['command']))
             if state is not None:
                 node['indicator'], node['checked'] = state
+                if identifier == COMPONENT_MENU + '.make_live' and state[1]:
+                    node['label'] = 'Clear Snap Target (Move)'
                 if node['command'] == 'display.modeling_toolkit':
                     node['label'] = 'Hide Modeling Toolkit' if state[1] else 'Show Modeling Toolkit'
         elif node['command'] in ORIENTATIONS:
@@ -917,12 +949,14 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
     return menus
 
 
-def snapshot(context, *, preselection=None, include_empty_rmb=False, include_workflows=True):
+def snapshot(context, *, preselection=None, include_empty_rmb=False, include_workflows=True,
+             component_actions=False):
     """Return a capability-resolved snapshot for a live Blender context."""
     catalog = _catalog_with_recent(include_empty_rmb=include_empty_rmb)
     viewport_actions.insert_lists(context, catalog)
     hotbox_sets.insert(context, catalog)
-    menus = _apply_runtime_capabilities(context, catalog, preselection=preselection)
+    menus = _apply_runtime_capabilities(context, catalog, preselection=preselection,
+                                        component_actions=component_actions)
     settings = _settings
     if include_workflows and not preselection and not include_empty_rmb:
         menus = [*menus, *hotbox_workflow.groups(context, settings)]

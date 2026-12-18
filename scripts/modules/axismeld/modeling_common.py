@@ -791,7 +791,7 @@ for action, label, maya in (
                         section=('Convert Selection',),
                         difference='Converts selected Blender mesh elements by containment or selected-region boundary.'))
 _specs.append(_entry('selection.multi_component', 'Multi-Component', 'Select', 'axismeld.m3_selection_convert',
-                    modes=M, kwargs={'action': 'MULTI'}, requires='mesh', maya=('SelectMultiComponentMask',),
+                    modes=O + M, kwargs={'action': 'MULTI'}, requires='mesh', maya=('SelectMultiComponentMask',),
                     key='F7', section=('Convert Selection',), difference='Enables Blender vertex, edge and face domains together; face-corner selection is separate data, not an interactive domain.'))
 _specs.append(_entry('selection.surface_cv_boundary', 'Selected Surface CV Boundary', 'Select',
                     'axismeld.m3_selection_convert', modes=('EDIT_SURFACE',),

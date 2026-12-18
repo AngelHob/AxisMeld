@@ -10,6 +10,7 @@
 #include "ED_object.hh"
 #include "ED_mesh.hh"
 #include "ED_outliner.hh"
+#include "ED_undo.hh"
 #include "ED_view3d.hh"
 #include "BKE_report.hh"
 #include "BKE_screen.hh"
@@ -53,6 +54,7 @@
 #include <bit>
 #include <memory>
 #include <unordered_set>
+#include <unordered_map>
 
 namespace blender {
 namespace {
@@ -994,20 +996,82 @@ static void component_selection_signature(
   std::sort(selection.begin(), selection.end());
 }
 
-static bool component_selected_context(bContext *C, const HotboxData &data)
+/** Resolve again at release. Neither the display label nor the previous Base pointer is an ID. */
+static Base *component_captured_base(bContext *C, const HotboxData &data)
 {
-  if (!data.component_selected_target || CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
+  if (!data.component_target_uid || !data.component_data_uid ||
+      CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
       CTX_data_view_layer(C) != data.component_view_layer) {
-    return false;
+    return nullptr;
   }
   std::vector<std::pair<unsigned int, unsigned int>> selection;
   unsigned int active_uid = 0;
   component_selection_signature(C, selection, active_uid);
-  Base *active = CTX_data_active_base(C);
-  return active_uid == data.component_target_uid && active_uid == data.component_active_uid &&
-         selection == data.component_selection && component_target_valid(C, active) &&
-         (active->flag & BASE_SELECTED) && BASE_VISIBLE(CTX_wm_view3d(C), active) &&
-         static_cast<ID *>(active->object->data)->session_uid == data.component_data_uid;
+  if (active_uid != data.component_active_uid || selection != data.component_selection) {
+    return nullptr;
+  }
+  for (Base &base : *BKE_view_layer_object_bases_get(data.component_view_layer)) {
+    if (base.object->id.session_uid == data.component_target_uid) {
+      return component_target_valid(C, &base) && BASE_VISIBLE(CTX_wm_view3d(C), &base) &&
+                     static_cast<ID *>(base.object->data)->session_uid == data.component_data_uid ?
+                 &base : nullptr;
+    }
+  }
+  return nullptr;
+}
+
+static bool component_selected_context(bContext *C, const HotboxData &data)
+{
+  Base *target = data.component_selected_target ? component_captured_base(C, data) : nullptr;
+  return target && target == CTX_data_active_base(C) && (target->flag & BASE_SELECTED);
+}
+
+static bool select_captured_object(bContext *C, const HotboxData &data, const bool hierarchy)
+{
+  Base *target = component_captured_base(C, data);
+  if (!target) {
+    return false;
+  }
+  View3D *view = CTX_wm_view3d(C);
+  bool changed = target != CTX_data_active_base(C);
+  std::unordered_map<const Object *, bool> included;
+  included[target->object] = true;
+  std::vector<const Object *> path;
+  for (Base &base : *BKE_view_layer_object_bases_get(data.component_view_layer)) {
+    if (!BASE_VISIBLE(view, &base) || !BASE_SELECTABLE(view, &base)) {
+      continue;
+    }
+    bool wanted = &base == target;
+    if (hierarchy && !wanted) {
+      // Follow parents through excluded collections, but only select accessible bases.
+      path.clear();
+      for (const Object *parent = base.object; parent; parent = parent->parent) {
+        const auto [it, inserted] = included.emplace(parent, false);
+        if (!inserted) {
+          wanted = it->second;
+          break;
+        }
+        path.push_back(parent);
+      }
+      if (wanted) {
+        for (const Object *item : path) {
+          included[item] = true;
+        }
+      }
+    }
+    if (wanted != bool(base.flag & BASE_SELECTED)) {
+      ed::object::base_select(&base, wanted ? ed::object::BA_SELECT : ed::object::BA_DESELECT);
+      changed = true;
+    }
+  }
+  if (changed) {
+    ed::object::base_activate(C, target);
+    DEG_id_tag_update(&CTX_data_scene(C)->id, ID_RECALC_SELECT);
+    WM_event_add_notifier(C, NC_SCENE | ND_OB_SELECT, CTX_data_scene(C));
+    ED_outliner_select_sync_from_object_tag(C);
+    ED_undo_push(C, hierarchy ? "Select Hierarchy" : "Select Object");
+  }
+  return true;
 }
 
 static HistorySelectionSignature history_context(bContext *C)
@@ -1047,7 +1111,8 @@ static wmOperatorStatus dispatch_object_modeling(bContext *C,
 static bool component_command(const std::string &command)
 {
   return command == "selection.vertex_mode" || command == "selection.edge_mode" ||
-         command == "selection.face_mode" || command == "mode.object";
+         command == "selection.face_mode" || command == "selection.multi_component" ||
+         command == "mode.object";
 }
 
 static void enable_component_target_commands(std::vector<MenuNode> &nodes)
@@ -1072,18 +1137,8 @@ static bool commit_component_target(bContext *C, const HotboxData &data)
     return true;  // Edit Mesh keeps its existing native editing set.
   }
   ViewLayer *view_layer = CTX_data_view_layer(C);
-  if (view_layer != data.component_view_layer) {
-    return false;
-  }
-  BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), view_layer);
-  Base *target = nullptr;
-  for (Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
-    if (base.object->id.session_uid == data.component_target_uid) {
-      target = &base;
-      break;
-    }
-  }
-  if (!component_target_valid(C, target)) {
+  Base *target = component_captured_base(C, data);
+  if (!target) {
     return false;
   }
   if (!(target->flag & BASE_SELECTED)) {
@@ -1575,6 +1630,12 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
       return OPERATOR_FINISHED;
     }
     if (component_menu_allows_command(leaf.id, command)) {
+      if (component_captured_selection(command)) {
+        const bool selected = !setting && source_context(C, data) &&
+                              select_captured_object(C, data, command == "selection.hierarchy");
+        cleanup(C, op);
+        return selected ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+      }
       if (setting || !source_context(C, data) ||
           (!component_menu_selection_wide(command) && !component_selected_context(C, data))) {
         cleanup(C, op);
@@ -2057,7 +2118,8 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
           node.label += "...";
         }
         if (node.kind == MenuKind::Command && component_menu_allows_command(node.id, node.command) &&
-            !component_menu_selection_wide(node.command) && !data->component_selected_target) {
+            !component_menu_selection_wide(node.command) &&
+            !component_captured_selection(node.command) && !data->component_selected_target) {
           node.enabled = false;
           node.reason = "Requires the captured target to be the selected active Object; selection is not changed on open";
         }

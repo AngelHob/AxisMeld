@@ -883,9 +883,17 @@ class AXISMELD_OT_m3_selection_convert(Operator):
 
     @classmethod
     def poll(cls, context):
+        if context.mode == 'OBJECT':
+            obj = context.active_object
+            return bool(obj and obj.type == 'MESH' and obj.select_get() and
+                        obj.is_editable and obj.data.is_editable and
+                        obj.visible_get(view_layer=context.view_layer) and bpy.ops.object.mode_set.poll())
         return context.mode in {'EDIT_MESH', 'EDIT_SURFACE'} and context.edit_object.data.is_editable
 
     def execute(self, context):
+        if context.mode == 'OBJECT':
+            if self.action != 'MULTI' or bpy.ops.object.mode_set('EXEC_DEFAULT', mode='EDIT') != {'FINISHED'}:
+                return {'CANCELLED'}
         if self.action == 'SURFACE_CV_BOUNDARY':
             if context.mode != 'EDIT_SURFACE':
                 return {'CANCELLED'}

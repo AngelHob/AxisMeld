@@ -426,6 +426,14 @@ struct Parser {
         return false;
       if (kind == "command") {
         out.kind = MenuKind::Command;
+        const bool companion = out.id.starts_with("context.component_menu.");
+        if (companion || out.command.starts_with("context.")) {
+          if (!component_menu_allows_command(out.id, out.command) ||
+              out.id.substr(0, out.id.rfind('.')) != parent_id ||
+              (!children->elements().is_empty() && out.id != "context.component_menu.select_similar")) {
+            return false;
+          }
+        }
         const bool workflow = !workflow_prefix.empty();
         if (workflow_prefix == "custom." || out.id == "custom.quick_favorites" ||
             out.command == "hotbox.quick_favorites") {
@@ -605,7 +613,7 @@ struct Parser {
         else if (!tool_settings_owner(out.id).empty()) {
           return false;
         }
-        if ((!workflow && !bars && !create_action && !drag_action &&
+        if ((!workflow && !companion && !bars && !create_action && !drag_action &&
              out.command != "view.tool_settings" && !commands.contains(out.command) &&
              !modeling_root_allows_command(object_modeling_root, out.command) &&
              !object_menu_command_registered(out.command) &&

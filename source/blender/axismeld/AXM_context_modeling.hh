@@ -355,6 +355,21 @@ inline std::string_view unavailable_indicator(const std::string_view id)
 inline bool component_menu_allows_command(const std::string_view id, const std::string_view command)
 {
   constexpr std::pair<std::string_view, std::string_view> entries[] = {
+      {"context.component_menu.object", "context.object_attributes"},
+      {"context.component_menu.select", "context.select_target"},
+      {"context.component_menu.make_live", "snap.live_target"},
+      {"context.component_menu.dg_traversal.nodes", "context.modifier_links"},
+      {"context.component_menu.inputs.nodes", "context.modifier_inputs"},
+      {"context.component_menu.outputs.nodes", "context.modifier_outputs"},
+      {"context.component_menu.paint.select", "selection.paint"},
+      {"context.component_menu.paint.3d", "context.object.paint_3d"},
+      {"context.component_menu.metadata.edit", "context.mesh_attributes"},
+      {"context.component_menu.actions.bounds", "context.object.bounds"},
+      {"context.component_menu.color_sets.editor", "context.color_editor"},
+      {"context.component_menu.color_sets.data", "context.color_sets"},
+      {"context.component_menu.material_attributes", "context.material_attributes"},
+      {"context.component_menu.assign_new_material.new", "context.assign_new_material"},
+      {"context.component_menu.assign_existing_material.data", "context.assign_existing_material"},
       {"context.component_menu.select_all", "selection.select_all"},
       {"context.component_menu.deselect_all", "selection.clear"},
       {"context.component_menu.select_hierarchy", "selection.hierarchy"},
@@ -368,6 +383,11 @@ inline bool component_menu_allows_command(const std::string_view id, const std::
     if (id == row && command == allowed) { return true; }
   }
   return false;
+}
+
+inline bool component_captured_selection(const std::string_view command)
+{
+  return command == "context.select_target" || command == "selection.hierarchy";
 }
 
 inline bool component_menu_selection_wide(const std::string_view command)
