@@ -81,6 +81,8 @@ enum eView3D_Runtime_Flag : int {
   /** Suppress only edit points in Maya views, never their wires or stored selection. */
   V3D_RUNTIME_AXIS_HIDE_SURFACE_CVS = (1 << 21),
   V3D_RUNTIME_AXIS_HIDE_LATTICE_POINTS = (1 << 22),
+  /** Non-interactive shared rotation/scale center in this viewport only. */
+  V3D_RUNTIME_AXIS_TRANSFORM_CENTER = (1 << 23),
   /** The 3D view which the XR session was created in is flagged with this. */
   V3D_RUNTIME_XR_SESSION_ROOT = (1 << 0),
   /** Some operators override the depth buffer for dedicated occlusion operations. */

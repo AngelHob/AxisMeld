@@ -14,6 +14,7 @@ from mathutils import Color
 from . import normal_options, polygon_display, polygon_preferences, smooth_display
 from . import face_material_clipboard
 from . import primitive_workflow
+from .make_hole_copy import AXISMELD_OT_m3_make_hole_copy
 from . import crease_sets
 from . import cleanup_selection, connect_edges, transfer_attributes, vertex_normal
 
@@ -474,6 +475,20 @@ class AXISMELD_OT_m3_modeling_toolbar(Operator):
 
 def _active_color(context):
     return context.object.data.color_attributes.active_color
+
+
+def _shared_color_instances(context):
+    if not _editable_mesh(context) or len(context.selected_objects) != 1:
+        return False
+    obj = context.object
+    if context.active_object != obj or context.selected_objects[0] != obj or obj.data.users < 2:
+        return False
+    color = _active_color(context)
+    if color is None or color.is_internal:
+        return False
+    # Match native OBDATA. Equal names, materials or color values never imply sharing.
+    return any(other != obj and other.type == 'MESH' and other.data == obj.data
+               for other in context.selectable_objects)
 
 
 class _ColorAction(Operator):
@@ -987,6 +1002,7 @@ COMMAND_POLLS = {
     'mesh.project_cut': _projection,
     **{('color.set_value' if cls.action == 'set' else 'color.attribute_' + cls.action): cls.poll
        for cls in _color_classes},
+    'color.select_shared_instances': _shared_color_instances,
     'color.display_active': AXISMELD_OT_m3_color_display.poll,
     'color.attribute_convert': lambda c: _editable_mesh(c) and _active_color(c) is not None,
     'color.paint_mode': lambda c: _editable_mesh(c) and bool(c.object.data.polygons),
@@ -994,7 +1010,7 @@ COMMAND_POLLS = {
     'mesh.colors_reverse': lambda c: bool(_edit_meshes(c)) and _active_color(c) is not None,
 }
 
-classes = (*crease_sets.classes, polygon_display.AXISMELD_OT_polygon_guides, polygon_preferences.AXISMELD_OT_polygon_display_preferences,
+classes = (AXISMELD_OT_m3_make_hole_copy, *crease_sets.classes, polygon_display.AXISMELD_OT_polygon_guides, polygon_preferences.AXISMELD_OT_polygon_display_preferences,
            *face_material_clipboard.classes, AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
            *primitive_workflow.classes, smooth_display.AXISMELD_OT_smooth_display,
            AXISMELD_OT_m3_vertex_size, AXISMELD_OT_m3_edge_width, AXISMELD_OT_m3_remesh_surface,

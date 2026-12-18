@@ -155,6 +155,8 @@ _SELECTION_HINTS = {
     'curve.move_seam': 'Select one new start point on a closed Poly or Bézier spline',
     'display.modeling_toolkit': 'Use a Maya 3D view without a separate Modeling Toolkit tab',
     'display.show_modeling_toolkit': 'Use a Maya 3D view without a separate Modeling Toolkit tab',
+    'curve.intersect_poly': 'Select two static open 3D Poly curves with 2 to 65 points each and enable Empty selection',
+    'curve.cut_poly': 'Select two static open 3D Poly curves with 2 to 65 points each',
     'curve.fillet_segments': 'Select two open, two-point Poly curves with one shared endpoint',
     'curve.nurbs_to_bezier': 'Select all points of one open cubic NURBS with Bézier knots and unit weights',
     'curve.bezier_to_nurbs': 'Select every anchor and handle of one open Bézier spline',
@@ -176,6 +178,7 @@ _SELECTION_HINTS = {
     'selection.shrink_along_loop': 'Select adjacent vertices or faces, or one edge, on a fully visible quad strip',
     'surface.move_seam': 'Select a complete nonzero column or row along a uniform periodic direction',
     'surface.choose_open_close': 'Select control points on visible two-dimensional NURBS patches',
+    'surface.boundary_linear': 'Choose two matching open profiles and two straight sides with shared endpoints. Make a profile active.',
     'surface.loft_linear': 'Select two compatible open NURBS profiles on separate parallel planes',
 }
 

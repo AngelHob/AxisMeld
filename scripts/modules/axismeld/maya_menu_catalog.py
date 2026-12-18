@@ -125,6 +125,7 @@ LIVE_INDICATORS = {
     'display.surface_hulls': 'checkbox',
     'display.surface_cvs': 'checkbox',
     'display.lattice_points': 'checkbox',
+    'display.transform_center': 'checkbox',
     'display.fast_interaction': 'checkbox',
     **{key: 'checkbox' for key in POLYGON_COMMANDS if key != RESET_POLYGON},
     **{'transform.default_manipulator_' + choice: 'radio'
@@ -182,6 +183,24 @@ def _binding(reference, root_id, candidates):
     return command, spec.difference or 'Uses Blender operation semantics'
 
 
+# The two Maya commands use one Blender setting. Keep both names in menu search.
+def visible_children(reference):
+    children = reference.get('children', ())
+    if not any(child.get('maya_command') == 'ToggleRotationPivots' for child in children):
+        return children
+    return tuple(child for child in children if child.get('maya_command') != 'ToggleScalePivots')
+
+
+# The label must describe the result actually produced by the Blender operation.
+ADAPTED_LABELS = frozenset({
+    *FACE_MATERIAL_COMMANDS,
+    'snap.live_target', 'display.surface_hulls', 'display.surface_cvs', 'display.lattice_points',
+    'display.transform_center', 'selection.hook_targets', 'mesh.crease_set_weight',
+    'display.fast_interaction', 'curve.intersect_poly', 'curve.cut_poly', 'surface.boundary_linear',
+    'mesh.make_hole_copy', 'color.select_shared_instances',
+})
+
+
 def rebuild_maya_menus(roots, node):
     """Replace 22 visible menus; retain marking and Blender-only access separately."""
     from .maya_menu_reference import REFERENCE_MENUS
@@ -213,7 +232,7 @@ def rebuild_maya_menus(roots, node):
         if not isinstance(reason, str):
             reason = 'Dynamic Maya members are not connected to Blender'
         if kind == 'menu':
-            children = [convert(child, root_id) for child in reference.get('children', ())]
+            children = [convert(child, root_id) for child in visible_children(reference)]
             extra = {'maya.modeling.mesh.smooth_proxy': SMOOTH_DISPLAY,
                      'modeling.edit_mesh': ('mesh.create_crease_set',)}.get(identifier)
             if extra:
@@ -283,10 +302,7 @@ def rebuild_maya_menus(roots, node):
             else:
                 command, unavailable = _binding(reference, root_id, candidates)
             if command in SPECS:
-                if command in FACE_MATERIAL_COMMANDS or command in {
-                        'snap.live_target', 'display.surface_hulls', 'display.surface_cvs',
-                        'display.lattice_points', 'selection.hook_targets',
-                        'mesh.crease_set_weight', 'display.fast_interaction'}:
+                if command in ADAPTED_LABELS:
                     label = SPECS[command].label
                 stable = 'm3.' + command
                 if stable not in used_ids:

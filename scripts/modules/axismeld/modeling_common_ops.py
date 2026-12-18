@@ -8,6 +8,7 @@ from mathutils import Matrix, Vector
 
 from .duplicate_special import AXISMELD_OT_m3_duplicate_special
 from .object_annotation import AXISMELD_OT_m3_object_annotation
+from .construction_visibility import AXISMELD_OT_m3_construction_visibility
 from . import custom_axis_ops
 from . import object_picking
 from . import default_manipulator
@@ -529,6 +530,14 @@ def _edit_points_available(context, identifier):
 
 
 def _setting_available(context, identifier):
+    if identifier == 'display.transform_center':
+        from bl_ui.space_axismeld_layout import is_maya_panel
+        view = _setting_owner(context, 'SPACE')
+        if (context.mode != 'OBJECT' or not hasattr(view, 'axismeld_transform_center') or
+                not is_maya_panel(context)):
+            return False
+        return view.axismeld_transform_center or (
+            view.overlay.show_overlays and context.tool_settings.transform_pivot_point != 'INDIVIDUAL_ORIGINS')
     if identifier in {'display.surface_cvs', 'display.lattice_points'}:
         return _edit_points_available(context, identifier)
     if identifier == 'display.fast_interaction':
@@ -1716,7 +1725,7 @@ for spec in SPECS:
                                                                 context.tool_settings.mesh_select_mode[domain])
 
 
-classes = (*custom_axis_ops.classes, window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
+classes = (AXISMELD_OT_m3_construction_visibility, *custom_axis_ops.classes, window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
            AXISMELD_OT_m3_object_annotation,
            object_picking.AXISMELD_OT_m3_object_picking,
            nurbs_primitives.AXISMELD_OT_nurbs_workflow,

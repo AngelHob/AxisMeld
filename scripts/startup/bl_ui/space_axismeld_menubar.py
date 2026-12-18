@@ -941,6 +941,8 @@ def _search_names(row, node, caption, *, options=False):
     names = []
     if identity and identity.isascii() and identity.isidentifier():
         names.append(identity)
+    if not options and node.get('command') == 'display.transform_center':
+        names.extend(('ToggleRotationPivots', 'ToggleScalePivots', 'Rotate Pivots', 'Scale Pivots'))
     if caption and caption.isascii():
         if options:
             names.append(caption + ' Options')

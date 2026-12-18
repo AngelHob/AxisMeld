@@ -47,6 +47,10 @@ def _edit(identifier, label, operator, *, category='Edit Mesh', requires='vertic
     _add(identifier, label, category, operator, modes=_M, requires=requires, **kw)
 
 
+_edit('mesh.make_hole_copy', 'Make Hole Copy from Two Faces', 'axismeld.m3_make_hole_copy',
+      category='Mesh Tools', requires='two_faces', invoke=True, replayable=False, maya=('MakeHoleTool',),
+      source='scripts/modules/axismeld/make_hole_copy.py',
+      difference='Select two nested coplanar faces. Creates a separate triangulated surface with rendering disabled.')
 _edit('mesh.create_crease_set', 'Create Crease Selection Set...', 'axismeld.crease_set',
       requires='', section=('Creases',), invoke=True, replayable=False, maya=('CreateCreaseSet',),
       kwargs={'page': 'CREATE'}, source='scripts/modules/axismeld/crease_sets.py',
@@ -539,6 +543,12 @@ for name, label, identity, invoke in (
          invoke=invoke, maya=(identity,),
          difference='Blender POINT/CORNER color attributes, not Maya per-instance color sets. '
                     'Management uses Object mode; Set Color affects the active object or selected Edit-domain elements.')
+_add('color.select_shared_instances', 'Select Mesh Instances Sharing the Active Color', 'Mesh Display',
+     'object.select_linked', requires='mesh', section=('Per Instance Sharing',), replayable=False,
+     kwargs={'type': 'OBDATA', 'extend': True}, maya=('SelectSharedColorInstances',),
+     source='source/blender/editors/object/object_select.cc; Maya polyColorSelectSharedInstances.mel',
+     difference='Select visible selectable objects sharing the entire mesh and its active color attribute. '
+                'Separate per-instance color sets are unavailable.')
 _add('color.display_active', 'Display Active Vertex Colors', 'Mesh Display', 'axismeld.m3_color_display',
      modes=('OBJECT', 'EDIT_MESH'), requires='mesh', section=('Vertex Colors',), undo=False,
      replayable=False, maya=('ToggleDisplayColorsAttr',),

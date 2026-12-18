@@ -8,12 +8,12 @@ text is provenance, never code. This tree is separate from the hotbox protocol.
 from copy import deepcopy
 from hashlib import sha256
 
-from .maya_menu_catalog import LIVE_INDICATORS, _binding, UNAVAILABLE_BINDINGS
+from .maya_menu_catalog import (ADAPTED_LABELS, LIVE_INDICATORS, _binding, UNAVAILABLE_BINDINGS,
+                                visible_children)
 from .menubar_actions import ACTIONS, PANEL_ROWS
 from .menubar_native import NATIVE_KEYS
 from .menubar_reference import MENU_SETS, REFERENCE_MENUS
 from . import maya_options
-from .modeling_mesh import FACE_MATERIAL_COMMANDS
 from .modeling_registry import SPECS
 
 CATEGORY_ROOTS = {
@@ -338,7 +338,7 @@ def build_menubar():
 
     def convert(reference, root_id):
         result = deepcopy(reference)
-        result['children'] = [convert(child, root_id) for child in reference.get('children', ())]
+        result['children'] = [convert(child, root_id) for child in visible_children(reference)]
         result['origin'] = 'maya'
         result['reason'] = reference.get('dynamic', '') or ''
         if reference.get('options'):
@@ -356,10 +356,7 @@ def build_menubar():
                     'transform.show_manipulator', 'selection.hook_targets', 'mesh.crease_set_weight',
                     'display.fast_interaction'}:
                 result['reason'] = SPECS[command].difference
-            if command in FACE_MATERIAL_COMMANDS or command in {
-                    'snap.live_target', 'display.surface_hulls', 'display.surface_cvs',
-                    'display.lattice_points', 'selection.hook_targets',
-                    'mesh.crease_set_weight', 'display.fast_interaction'}:
+            if command in ADAPTED_LABELS:
                 result['label'] = SPECS[command].label
             resolved = maya_options.resolve(root_id, reference, command)
             if resolved:

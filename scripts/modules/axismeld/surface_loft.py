@@ -74,58 +74,64 @@ class AXISMELD_OT_surface_loft_linear(bpy.types.Operator):
                              for o in layer.objects):
             self.report({'WARNING'}, 'Select two compatible open NURBS profiles on separate parallel planes')
             return {'CANCELLED'}
-        sources, (order, endpoint), (a, b) = inputs
-        data = result = None
+        return build_rows(self, context, inputs, 'Linear Loft')
+
+
+def build_rows(self, context, inputs, title):
+    """Create an independent two-row surface. The caller validates all source edges."""
+    layer = context.view_layer
+    sources, (order, endpoint), (a, b) = inputs
+    data = result = None
+    try:
+        data = bpy.data.curves.new(title, 'SURFACE')
+        data.dimensions = '3D'
+        row = data.splines.new('NURBS')
+        row.points.add(len(a) - 1)
+        row.order_u, row.use_endpoint_u = order, endpoint
+        for p, (co, weight) in zip(row.points, a):
+            p.co[:3], p.weight, p.select = co, weight, True
+        result = bpy.data.objects.new(data.name, data)
+        context.collection.objects.link(result)
+        layer.update()
+        if not result.visible_get(view_layer=layer, viewport=context.space_data):
+            raise RuntimeError('The new surface is not visible in the active collection')
+        for obj in sources:
+            obj.select_set(False, view_layer=layer)
+        result.select_set(True, view_layer=layer)
+        layer.objects.active = result
+        if layer.objects.active != result or not result.select_get(view_layer=layer):
+            raise RuntimeError('Cannot activate the new surface')
+        _mode(result, 'EDIT')
+        if tuple(context.objects_in_mode) != (result,) or bpy.ops.curve.extrude('EXEC_DEFAULT', False) != {'FINISHED'}:
+            raise RuntimeError('Cannot extrude a single profile')
+        _mode(result, 'OBJECT')
+        patch, = data.splines
+        if (patch.type != 'NURBS' or patch.point_count_u != len(a) or patch.point_count_v != 2
+                or patch.order_u != order or patch.order_v != 2 or patch.use_endpoint_u != endpoint
+                or patch.use_cyclic_u or patch.use_cyclic_v):
+            raise RuntimeError('Unexpected surface topology')
+        for index, (co, weight) in enumerate(b, len(a)):
+            p = patch.points[index]
+            p.co[:3], p.weight = co, weight
+        if tuple((tuple(p.co[:3]), p.weight) for p in patch.points) != a + b:
+            raise RuntimeError('Unexpected surface control points or weights')
+    except Exception as error:
         try:
-            data = bpy.data.curves.new('Linear Loft', 'SURFACE')
-            data.dimensions = '3D'
-            row = data.splines.new('NURBS')
-            row.points.add(len(a) - 1)
-            row.order_u, row.use_endpoint_u = order, endpoint
-            for p, (co, weight) in zip(row.points, a):
-                p.co[:3], p.weight, p.select = co, weight, True
-            result = bpy.data.objects.new(data.name, data)
-            context.collection.objects.link(result)
-            layer.update()
-            if not result.visible_get(view_layer=layer, viewport=context.space_data):
-                raise RuntimeError('The new surface is not visible in the active collection')
+            if result is not None:
+                if result.mode == 'EDIT':
+                    _mode(result, 'OBJECT')
+                bpy.data.objects.remove(result, do_unlink=True)
+            if data is not None and not data.users:
+                bpy.data.curves.remove(data)
             for obj in sources:
-                obj.select_set(False, view_layer=layer)
-            result.select_set(True, view_layer=layer)
-            layer.objects.active = result
-            if layer.objects.active != result or not result.select_get(view_layer=layer):
-                raise RuntimeError('Cannot activate the new surface')
-            _mode(result, 'EDIT')
-            if tuple(context.objects_in_mode) != (result,) or bpy.ops.curve.extrude('EXEC_DEFAULT', False) != {'FINISHED'}:
-                raise RuntimeError('Cannot extrude a single profile')
-            _mode(result, 'OBJECT')
-            patch, = data.splines
-            if (patch.type != 'NURBS' or patch.point_count_u != len(a) or patch.point_count_v != 2
-                    or patch.order_u != order or patch.order_v != 2 or patch.use_endpoint_u != endpoint
-                    or patch.use_cyclic_u or patch.use_cyclic_v):
-                raise RuntimeError('Unexpected surface topology')
-            for index, (co, weight) in enumerate(b, len(a)):
-                p = patch.points[index]
-                p.co[:3], p.weight = co, weight
-            if tuple((tuple(p.co[:3]), p.weight) for p in patch.points) != a + b:
-                raise RuntimeError('Unexpected surface control points or weights')
-        except Exception as error:
-            try:
-                if result is not None:
-                    if result.mode == 'EDIT':
-                        _mode(result, 'OBJECT')
-                    bpy.data.objects.remove(result, do_unlink=True)
-                if data is not None and not data.users:
-                    bpy.data.curves.remove(data)
-                for obj in sources:
-                    obj.select_set(True, view_layer=layer)
-                layer.objects.active = sources[0]
-            except Exception as cleanup:
-                self.report({'WARNING'}, f'Loft cleanup incomplete, undo required: {cleanup}')
-                return {'FINISHED'}
-            self.report({'WARNING'}, str(error))
-            return {'CANCELLED'}
-        return {'FINISHED'}
+                obj.select_set(True, view_layer=layer)
+            layer.objects.active = sources[0]
+        except Exception as cleanup:
+            self.report({'WARNING'}, f'{title} cleanup incomplete, undo required: {cleanup}')
+            return {'FINISHED'}
+        self.report({'WARNING'}, str(error))
+        return {'CANCELLED'}
+    return {'FINISHED'}
 
 
 classes = (AXISMELD_OT_surface_loft_linear,)

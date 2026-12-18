@@ -36,6 +36,8 @@ def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwarg
         source = 'source/blender/editors/mesh/editmesh_select.cc'
     if operator == 'axismeld.nurbs_primitive':
         source = 'scripts/modules/axismeld/nurbs_primitives.py'
+    if operator == 'axismeld.m3_construction_visibility':
+        source = 'scripts/modules/axismeld/construction_visibility.py'
     if operator == 'axismeld.m3_object_annotation':
         source = 'scripts/modules/axismeld/object_annotation.py'
     if operator == 'axismeld.m3_polygon_extra':
@@ -225,6 +227,7 @@ SETTINGS = {
     'display.wire_overlay': ('OVERLAY', 'show_wireframes', None, 'checkbox'),
     'display.face_orientation': ('OVERLAY', 'show_face_orientation', None, 'checkbox'),
     'display.origins': ('OVERLAY', 'show_object_origins', None, 'checkbox'),
+    'display.transform_center': ('SPACE', 'axismeld_transform_center', None, 'checkbox'),
     'display.relationships': ('OVERLAY', 'show_relationship_lines', None, 'checkbox'),
     'display.surface_hulls': ('OVERLAY', 'show_surface_hulls', None, 'checkbox'),
     'display.surface_cvs': ('SPACE', 'axismeld_surface_cvs', None, 'checkbox'),
@@ -264,6 +267,15 @@ for kind, maya in (('mesh', 'PolygonSurfaces'), ('curve', 'NURBSCurves'), ('surf
     for verb in ('hide', 'show'):
         _setting_maya['display.' + verb + '_type_' + kind] = (verb.title() + maya,)
 for identifier in SETTINGS:
+    if identifier == 'display.transform_center':
+        _specs.append(op(identifier, 'Transform Center (Rotation and Scale)',
+                         'Display', 'axismeld.m3_setting', modes=O, kwargs={'action': identifier},
+                         undo=False, replayable=False, section=('Transform Display',),
+                         maya=('ToggleRotationPivots', 'ToggleScalePivots'),
+                         source='source/blender/editors/space_view3d/view3d_draw.cc; Maya buildDisplayMenu.mel',
+                         difference='Mark the shared object pivot when transform gizmos are hidden. '
+                                    'Individual Origins has no single center.'))
+        continue
     if identifier == 'display.fast_interaction':
         _specs.append(op(identifier, 'Fast Interaction (Reduce Overlays During Navigation)',
                          'Display', 'axismeld.m3_setting', modes=ALL, kwargs={'action': identifier},
@@ -827,6 +839,12 @@ for kind in ('SPHERE', 'CUBE', 'CYLINDER', 'CONE', 'PLANE', 'TORUS'):
                         'axismeld.m3_create', kwargs={'kind': 'SUBDIV_' + kind},
                         maya=('CreateSubdiv' + kind.title(),), section=('Subdivision Primitives',),
                         difference='Creates a Blender polygon primitive with a level-2 Catmull-Clark modifier; Maya hierarchical subdivision components are not reproduced.'))
+for verb in ('Hide', 'Show'):
+    _specs.append(_entry('display.' + verb.lower() + '_construction_planes', verb + ' Construction Planes',
+                         'Display', 'axismeld.m3_construction_visibility', section=('Object Visibility',),
+                         kwargs={'show': verb == 'Show'}, maya=(verb + 'Planes',),
+                         invoke=verb == 'Show', replayable=False,
+                         difference='Only marked construction planes in this view layer. Show requires confirmation and includes manually hidden planes.'))
 for action, label, maya in (('HIDE_ALL', 'Hide All Objects', 'HideAll'),
                           ('HIDE_GEOMETRY', 'Hide All Geometry', 'HideGeometry'),
                           ('SHOW_GEOMETRY', 'Show All Geometry', 'ShowGeometry'),

@@ -4,24 +4,24 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 373,
+    "adapted": 382,
     "deferred": 262,
-    "planned": 125,
+    "planned": 116,
     "dynamic_dependency": 3
   },
-  "command_count": 744,
+  "command_count": 752,
   "category_commands": {
     "Select": 102,
     "Modify": 105,
-    "Display": 104,
+    "Display": 107,
     "Edit": 27,
     "Create": 75,
+    "Mesh Tools": 38,
     "Edit Mesh": 64,
     "Mesh": 58,
-    "Mesh Tools": 37,
-    "Mesh Display": 61,
-    "Curves": 49,
-    "Surfaces": 22,
+    "Mesh Display": 62,
+    "Curves": 51,
+    "Surfaces": 23,
     "Deform": 40
   },
   "native_commands": [
@@ -4615,6 +4615,47 @@
       "difference": "Edits only the named Blender viewport/tool setting; no geometry or temporary hold-key emulation.",
       "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_setting; Blender extension",
       "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.transform_center",
+      "label": "Transform Center (Rotation and Scale)",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_setting",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "display.transform_center"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transform Display"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Mark the shared object pivot when transform gizmos are hidden. Individual Origins has no single center.",
+      "source": "source/blender/editors/space_view3d/view3d_draw.cc; Maya buildDisplayMenu.mel",
+      "maya": [
+        "ToggleRotationPivots",
+        "ToggleScalePivots"
+      ],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -14561,6 +14602,7 @@
         {
           "operator": "axismeld.m3_selection_convert",
           "modes": [
+            "OBJECT",
             "EDIT_MESH"
           ],
           "kwargs": [
@@ -15457,6 +15499,86 @@
       "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_create; Maya CreateSubdivTorus",
       "maya": [
         "CreateSubdivTorus"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.hide_construction_planes",
+      "label": "Hide Construction Planes",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_construction_visibility",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Only marked construction planes in this view layer. Show requires confirmation and includes manually hidden planes.",
+      "source": "scripts/modules/axismeld/construction_visibility.py; native axismeld.m3_construction_visibility; Maya HidePlanes",
+      "maya": [
+        "HidePlanes"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_construction_planes",
+      "label": "Show Construction Planes",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_construction_visibility",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Only marked construction planes in this view layer. Show requires confirmation and includes manually hidden planes.",
+      "source": "scripts/modules/axismeld/construction_visibility.py; native axismeld.m3_construction_visibility; Maya ShowPlanes",
+      "maya": [
+        "ShowPlanes"
       ],
       "key": null,
       "ctrl": false,
@@ -16757,6 +16879,39 @@
       "source": "scripts/modules/axismeld/primitive_workflow.py",
       "maya": [
         "TogglePolyPrimitivesAsToolExitOnComplete"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.make_hole_copy",
+      "label": "Make Hole Copy from Two Faces",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.m3_make_hole_copy",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "two_faces",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select two nested coplanar faces. Creates a separate triangulated surface with rendering disabled.",
+      "source": "scripts/modules/axismeld/make_hole_copy.py",
+      "maya": [
+        "MakeHoleTool"
       ],
       "key": null,
       "ctrl": false,
@@ -24944,6 +25099,50 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "color.select_shared_instances",
+      "label": "Select Mesh Instances Sharing the Active Color",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "object.select_linked",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "type",
+              "OBDATA"
+            ],
+            [
+              "extend",
+              true
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Per Instance Sharing"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select visible selectable objects sharing the entire mesh and its active color attribute. Separate per-instance color sets are unavailable.",
+      "source": "source/blender/editors/object/object_select.cc; Maya polyColorSelectSharedInstances.mel",
+      "maya": [
+        "SelectSharedColorInstances"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "color.display_active",
       "label": "Display Active Vertex Colors",
       "category": "Mesh Display",
@@ -27261,6 +27460,86 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "curve.intersect_poly",
+      "label": "Mark Static Poly Intersection",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.poly_crossing",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "MARK"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create one static Empty at a single interior 3D crossing of two open Poly curves. No history.",
+      "source": "source/blender/python/mathutils/mathutils_geometry.cc",
+      "maya": [
+        "IntersectCurve"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.cut_poly",
+      "label": "Cut Poly Copies at Intersection",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.poly_crossing",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "CUT"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Split copies of two open Poly curves at a single interior 3D crossing. Keep both sources and select four pieces.",
+      "source": "source/blender/python/mathutils/mathutils_geometry.cc",
+      "maya": [
+        "CutCurve"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "curve.fillet_segments",
       "label": "Fillet Two Touching Segments",
       "category": "Curves",
@@ -27286,6 +27565,41 @@
       "source": "source/blender/nodes/geometry/nodes/node_geo_curve_fillet.cc",
       "maya": [
         "CurveFillet"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.boundary_linear",
+      "label": "Four-Curve Boundary with Straight Sides",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_boundary_linear",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Create"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose four exactly connected curves. The active and opposite Poly or clamped NURBS profiles must match in order, point count and weights. Two straight sides close the loop.",
+      "source": "scripts/modules/axismeld/surface_loft.py; source/blender/editors/curve/editcurve.cc",
+      "maya": [
+        "Boundary"
       ],
       "key": null,
       "ctrl": false,
@@ -47787,12 +48101,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-INDEPENDENT-PIVOTS.ToggleRotationPivots",
-      "reason": "Blender has one object origin. Maya independent rotate/scale pivots, custom pivot baking and selection handles cannot be represented by toggling that origin.",
-      "dependency": "Separate pivot/handle storage, transform compensation and viewport gizmos.",
-      "acceptance": "ToggleRotationPivots: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-INDEPENDENT-PIVOTS.ToggleRotationPivots",
+        "reason": "Blender has one object origin. Maya independent rotate/scale pivots, custom pivot baking and selection handles cannot be represented by toggling that origin.",
+        "dependency": "Separate pivot/handle storage, transform compensation and viewport gizmos.",
+        "acceptance": "ToggleRotationPivots: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.transform_center",
+      "reason": "Mark the shared object pivot when transform gizmos are hidden. Individual Origins has no single center.",
+      "commands": [
+        "display.transform_center"
+      ],
+      "actual_menu_paths": [
+        "Display > Transform Display > Transform Center (Rotation and Scale)"
+      ]
     },
     {
       "menu": "Display",
@@ -47842,12 +48166,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-INDEPENDENT-PIVOTS.ToggleScalePivots",
-      "reason": "Blender has one object origin. Maya independent rotate/scale pivots, custom pivot baking and selection handles cannot be represented by toggling that origin.",
-      "dependency": "Separate pivot/handle storage, transform compensation and viewport gizmos.",
-      "acceptance": "ToggleScalePivots: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-INDEPENDENT-PIVOTS.ToggleScalePivots",
+        "reason": "Blender has one object origin. Maya independent rotate/scale pivots, custom pivot baking and selection handles cannot be represented by toggling that origin.",
+        "dependency": "Separate pivot/handle storage, transform compensation and viewport gizmos.",
+        "acceptance": "ToggleScalePivots: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.transform_center",
+      "reason": "Mark the shared object pivot when transform gizmos are hidden. Individual Origins has no single center.",
+      "commands": [
+        "display.transform_center"
+      ],
+      "actual_menu_paths": [
+        "Display > Transform Display > Transform Center (Rotation and Scale)"
+      ]
     },
     {
       "menu": "Display",
@@ -49478,12 +49812,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORMER-DISPLAY.HidePlanes",
-      "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
-      "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
-      "acceptance": "HidePlanes: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORMER-DISPLAY.HidePlanes",
+        "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
+        "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
+        "acceptance": "HidePlanes: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.hide_construction_planes",
+      "reason": "Only marked construction planes in this view layer. Show requires confirmation and includes manually hidden planes.",
+      "commands": [
+        "display.hide_construction_planes"
+      ],
+      "actual_menu_paths": [
+        "Display > Hide > Construction Planes"
+      ]
     },
     {
       "menu": "Display",
@@ -51426,12 +51770,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORMER-DISPLAY.ShowPlanes",
-      "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
-      "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
-      "acceptance": "ShowPlanes: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORMER-DISPLAY.ShowPlanes",
+        "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
+        "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
+        "acceptance": "ShowPlanes: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.show_construction_planes",
+      "reason": "Only marked construction planes in this view layer. Show requires confirmation and includes manually hidden planes.",
+      "commands": [
+        "display.show_construction_planes"
+      ],
+      "actual_menu_paths": [
+        "Display > Show > Construction Planes"
+      ]
     },
     {
       "menu": "Display",
@@ -59695,11 +60049,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-TOOLS.MakeHoleTool",
-      "reason": "Maya selects a face then a second face to define its hole (MayaStrings:17486). Blender Knife/Inset/Delete are available individually but do not implement that two-face continuous tool contract.",
-      "dependency": "M3-P-TOOLS-01; face-loop correspondence and valid hole topology.",
-      "acceptance": "Two face picks produce the specified hole, with invalid/noncoplanar input handling, visible preview, cancel and atomic undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-TOOLS.MakeHoleTool",
+        "reason": "Maya selects a face then a second face to define its hole (MayaStrings:17486). Blender Knife/Inset/Delete are available individually but do not implement that two-face continuous tool contract.",
+        "dependency": "M3-P-TOOLS-01; face-loop correspondence and valid hole topology.",
+        "acceptance": "Two face picks produce the specified hole, with invalid/noncoplanar input handling, visible preview, cancel and atomic undo."
+      },
+      "primary_command": "mesh.make_hole_copy",
+      "reason": "Select two nested coplanar faces. Creates a separate triangulated surface with rendering disabled.",
+      "commands": [
+        "mesh.make_hole_copy"
+      ],
+      "actual_menu_paths": [
+        "Mesh Tools > Make Hole Copy from Two Faces"
+      ]
     },
     {
       "menu": "Mesh Tools",
@@ -63263,11 +63627,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-COLOR.SelectSharedColorInstances",
-      "reason": "Maya per-instance color-set membership is independent of mesh sharing (polyColorSelectSharedInstances.mel:11-35). Blender color attributes live on shared Mesh data; linking Object data would also link all geometry and is not a safe substitute.",
-      "dependency": "M3-P-COLOR-01; per-instance color-set ownership/membership independent of mesh geometry.",
-      "acceptance": "Share/select only the intended color set across chosen instances, leave geometry and other sets independent, preserve on save/reopen and undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-COLOR.SelectSharedColorInstances",
+        "reason": "Maya per-instance color-set membership is independent of mesh sharing (polyColorSelectSharedInstances.mel:11-35). Blender color attributes live on shared Mesh data; linking Object data would also link all geometry and is not a safe substitute.",
+        "dependency": "M3-P-COLOR-01; per-instance color-set ownership/membership independent of mesh geometry.",
+        "acceptance": "Share/select only the intended color set across chosen instances, leave geometry and other sets independent, preserve on save/reopen and undo."
+      },
+      "primary_command": "color.select_shared_instances",
+      "reason": "Select visible selectable objects sharing the entire mesh and its active color attribute. Separate per-instance color sets are unavailable.",
+      "commands": [
+        "color.select_shared_instances"
+      ],
+      "actual_menu_paths": [
+        "Mesh Display > Per Instance Sharing > Select Mesh Instances Sharing the Active Color"
+      ]
     },
     {
       "menu": "Mesh Display",
@@ -64289,11 +64663,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-CURVE-01.CutCurve",
-      "reason": "Native endpoint connect, subdivide and 2D output offset are available and separately adapted; they do not implement this curve-parameter/tangent/surface relation.",
-      "dependency": "Spline evaluation, parameter-space points, intersections and tangent continuity.",
-      "acceptance": "CutCurve: Verify the named operation on Bezier and NURBS fixtures with tolerance, endpoints, surface relation where applicable, and one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-CURVE-01.CutCurve",
+        "reason": "Native endpoint connect, subdivide and 2D output offset are available and separately adapted; they do not implement this curve-parameter/tangent/surface relation.",
+        "dependency": "Spline evaluation, parameter-space points, intersections and tangent continuity.",
+        "acceptance": "CutCurve: Verify the named operation on Bezier and NURBS fixtures with tolerance, endpoints, surface relation where applicable, and one undo."
+      },
+      "primary_command": "curve.cut_poly",
+      "reason": "Split copies of two open Poly curves at a single interior 3D crossing. Keep both sources and select four pieces.",
+      "commands": [
+        "curve.cut_poly"
+      ],
+      "actual_menu_paths": [
+        "Curves > Cut Poly Copies at Intersection"
+      ]
     },
     {
       "menu": "Curves",
@@ -64345,11 +64729,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-CURVE-01.IntersectCurve",
-      "reason": "Native endpoint connect, subdivide and 2D output offset are available and separately adapted; they do not implement this curve-parameter/tangent/surface relation.",
-      "dependency": "Spline evaluation, parameter-space points, intersections and tangent continuity.",
-      "acceptance": "IntersectCurve: Verify the named operation on Bezier and NURBS fixtures with tolerance, endpoints, surface relation where applicable, and one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-CURVE-01.IntersectCurve",
+        "reason": "Native endpoint connect, subdivide and 2D output offset are available and separately adapted; they do not implement this curve-parameter/tangent/surface relation.",
+        "dependency": "Spline evaluation, parameter-space points, intersections and tangent continuity.",
+        "acceptance": "IntersectCurve: Verify the named operation on Bezier and NURBS fixtures with tolerance, endpoints, surface relation where applicable, and one undo."
+      },
+      "primary_command": "curve.intersect_poly",
+      "reason": "Create one static Empty at a single interior 3D crossing of two open Poly curves. No history.",
+      "commands": [
+        "curve.intersect_poly"
+      ],
+      "actual_menu_paths": [
+        "Curves > Mark Static Poly Intersection"
+      ]
     },
     {
       "menu": "Curves",
@@ -65890,11 +66284,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-01.Boundary",
-      "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
-      "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
-      "acceptance": "Boundary: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-01.Boundary",
+        "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
+        "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
+        "acceptance": "Boundary: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result."
+      },
+      "primary_command": "surface.boundary_linear",
+      "reason": "Choose four exactly connected curves. The active and opposite Poly or clamped NURBS profiles must match in order, point count and weights. Two straight sides close the loop.",
+      "commands": [
+        "surface.boundary_linear"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Four-Curve Boundary with Straight Sides"
+      ]
     },
     {
       "menu": "Surfaces",

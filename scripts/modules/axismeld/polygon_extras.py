@@ -165,6 +165,8 @@ def _link(context, bm, name, *, guide=False):
             raise ValueError
         obj.location = context.scene.cursor.location
         if guide:
+            from .construction_visibility import GUIDE
+            obj[GUIDE] = True
             # Make Live ray casts skip wire-only objects in visible-surface mode.
             obj.hide_render = True
             obj.display_type = 'SOLID'

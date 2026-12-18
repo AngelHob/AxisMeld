@@ -3,7 +3,8 @@
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 from mathutils import Matrix, Vector
-from . import curve_fillet, curve_smoothing, point_on_curve, project_curve, surface_bevel, surface_loft, surface_planar
+from . import surface_boundary
+from . import curve_fillet, curve_intersections, curve_smoothing, point_on_curve, project_curve, surface_bevel, surface_loft, surface_planar
 
 
 def _source(context):
@@ -672,10 +673,12 @@ for _id in ('spline_bezier', 'spline_nurbs', 'spline_poly', 'smooth_tilt', 'smoo
             'smooth_weight', 'tilt', 'clear_tilt', 'recalculate_handles', 'radius', 'weight',
             'decimate', 'dissolve_points', 'delete_segments'):
     COMMAND_POLLS['curve.' + _id] = _selected_points
+COMMAND_POLLS.update(surface_boundary.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_loft.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_planar.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_bevel.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_fillet.COMMAND_POLLS)
+COMMAND_POLLS.update(curve_intersections.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_smoothing.COMMAND_POLLS)
 COMMAND_POLLS['surface.open_close_v'] = _selected_points
 COMMAND_POLLS['surface.revolve'] = lambda c: bool(c.active_object and c.active_object.type == 'SURFACE') and _selected_points(c) and any(
@@ -693,8 +696,8 @@ for _id, _kind, _action in (
 for _id in ('curve.bevel_geometry', 'curve.resolution', 'surface.resolution'):
     COMMAND_POLLS[_id] = lambda c, kind='SURFACE' if _id.startswith('surface') else 'CURVE': bool(
         c.active_object and c.active_object.type == kind and c.active_object.data.is_editable)
-classes = (*point_on_curve.classes, *project_curve.classes, *surface_bevel.classes, *curve_fillet.classes, *curve_smoothing.classes,
-           *surface_loft.classes, *surface_planar.classes,
+classes = (*curve_intersections.classes, *point_on_curve.classes, *project_curve.classes, *surface_bevel.classes, *curve_fillet.classes, *curve_smoothing.classes,
+           *surface_boundary.classes, *surface_loft.classes, *surface_planar.classes,
            AXISMELD_OT_convert_curve_triples, AXISMELD_OT_fit_bspline, AXISMELD_OT_rebuild_curve,
            AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
            AXISMELD_OT_m3_shape_targets, AXISMELD_OT_m3_hook, AXISMELD_OT_m3_deform_manage)

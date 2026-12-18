@@ -15,6 +15,7 @@
 #include "BLI_math_half.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_rotation_c.hh"
+#include "BLI_math_vector_c.hh"
 #include "BLI_rect.hh"
 #include "BLI_string_utf8.hh"
 #include "BLI_string_utils.hh"
@@ -29,6 +30,7 @@
 #include "BKE_customdata.hh"
 #include "BKE_global.hh"
 #include "BKE_grease_pencil.hh"
+#include "BKE_idprop.hh"
 #include "BKE_image.hh"
 #include "BKE_image_gpu.hh"
 #include "BKE_key.hh"
@@ -49,11 +51,14 @@
 #include "DNA_armature_types.h"
 #include "DNA_camera_types.h"
 #include "DNA_key_types.h"
+#include "DNA_layer_types.h"
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
+#include "DNA_scene_types.h"
 #include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
+#include "DNA_workspace_types.h"
 
 #include "DRW_engine.hh"
 #include "DRW_select_buffer.hh"
@@ -64,6 +69,7 @@
 #include "ED_info.hh"
 #include "ED_scene.hh"
 #include "ED_screen.hh"
+#include "ED_transform.hh"
 #include "ED_util.hh"
 #include "ED_view3d.hh"
 #include "ED_view3d_offscreen.hh"
@@ -1663,6 +1669,84 @@ static void draw_axismeld_readouts(const bContext *C,
   }
 }
 
+static bool axismeld_transform_gizmo_visible(const ScrArea &area, const View3D &view)
+{
+  if (view.gizmo_flag & V3D_GIZMO_HIDE) {
+    return false;
+  }
+  const bToolRef *tool = area.runtime.tool;
+  if (tool && tool->runtime && tool->runtime->gizmo_group[0]) {
+    return !(view.gizmo_flag & V3D_GIZMO_HIDE_TOOL) &&
+           STRPREFIX(tool->runtime->gizmo_group, "VIEW3D_GGT_xform");
+  }
+  return !(view.gizmo_flag & V3D_GIZMO_HIDE_CONTEXT) &&
+         (view.gizmo_show_object & (V3D_GIZMO_SHOW_OBJECT_TRANSLATE |
+                                    V3D_GIZMO_SHOW_OBJECT_ROTATE | V3D_GIZMO_SHOW_OBJECT_SCALE));
+}
+
+static void draw_axismeld_transform_center(const bContext *C,
+                                           const View3D &view,
+                                           const ARegion *region,
+                                           const rcti &visible)
+{
+  /* Object mode only: the native edit/pose gizmo paths may update edit caches or scan vertices. */
+  const ScrArea *area = CTX_wm_area(C);
+  const WorkSpace *workspace = CTX_wm_workspace(C);
+  const bScreen *screen = CTX_wm_screen(C);
+  const wmWindow *window = CTX_wm_window(C);
+  if (!window || !area || !workspace || !screen || screen->temp || region != CTX_wm_region(C) ||
+      (window->parent && WM_window_get_active_workspace(window->parent) != workspace) ||
+      CTX_data_mode_enum(C) != CTX_MODE_OBJECT || G.moving ||
+      (G.factory_startup ? !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") :
+                           (U.flag & USER_AXISMELD_BLENDER_UI)) ||
+      axismeld_transform_gizmo_visible(*area, view))
+  {
+    return;
+  }
+  const IDProperty *tag = IDP_GetPropertyFromGroup_null(workspace->id.properties,
+                                                       "axismeld_maya_layout");
+  if (!tag || tag->type != IDP_INT || IDP_int_get(tag) != 1) {
+    return;
+  }
+  const short pivot = CTX_data_scene(C)->toolsettings->transform_pivot_point;
+  const Base *active = BKE_view_layer_active_base_get(CTX_data_view_layer(C));
+  if (pivot == V3D_AROUND_LOCAL_ORIGINS || !active || !BASE_SELECTED_EDITABLE(&view, active)) {
+    return;
+  }
+
+  float co[3], xy[2];
+  if (!ed::transform::calc_pivot_pos(C, pivot, co) || !is_finite_v3(co) ||
+      ED_view3d_project_float_global(
+          region, co, xy, V3D_PROJ_TEST_CLIP_DEFAULT | V3D_PROJ_TEST_CLIP_FAR) != V3D_PROJ_RET_OK)
+  {
+    return;
+  }
+  const float radius = 10.0f * UI_SCALE_FAC;
+  if (!(xy[0] - radius >= visible.xmin && xy[0] + radius <= visible.xmax &&
+        xy[1] - radius >= visible.ymin && xy[1] + radius <= visible.ymax))
+  {
+    return;
+  }
+  /* Hollow center leaves the native origin dot clear. Filled strips avoid changing line state. */
+  const uint pos = GPU_vertformat_attr_add(
+      immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+  immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
+  auto diamond = [&](float outer, float inner) {
+    constexpr float corners[5][2] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}, {0, 1}};
+    immBegin(GPU_PRIM_TRI_STRIP, 10);
+    for (const auto &d : corners) {
+      immVertex2f(pos, xy[0] + outer * d[0], xy[1] + outer * d[1]);
+      immVertex2f(pos, xy[0] + inner * d[0], xy[1] + inner * d[1]);
+    }
+    immEnd();
+  };
+  immUniformColor3f(0.04f, 0.04f, 0.04f);
+  diamond(radius, 6.0f * UI_SCALE_FAC);
+  immUniformThemeColor(TH_SELECT);
+  diamond(9.0f * UI_SCALE_FAC, 7.0f * UI_SCALE_FAC);
+  immUnbindProgram();
+}
+
 void view3d_draw_region_info(const bContext *C, ARegion *region)
 {
   RegionView3D *rv3d = static_cast<RegionView3D *>(region->regiondata);
@@ -1707,6 +1791,12 @@ void view3d_draw_region_info(const bContext *C, ARegion *region)
 
   view3d_draw_border(C, region);
   view3d_draw_grease_pencil(C);
+
+  if ((v3d->runtime.flag & V3D_RUNTIME_AXIS_TRANSFORM_CENTER) &&
+      !(v3d->flag2 & V3D_HIDE_OVERLAYS) && !(rv3d->rflag & RV3D_NAVIGATING))
+  {
+    draw_axismeld_transform_center(C, *v3d, region, *rect);
+  }
 
   BLF_batch_draw_begin();
 

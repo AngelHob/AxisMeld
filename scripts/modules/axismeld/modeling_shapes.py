@@ -143,11 +143,25 @@ _specs.append(op('curve.fit_bspline', 'Fit B-spline', 'Curves', 'axismeld.fit_bs
                  difference='Fit a new cubic NURBS curve to one open Poly or uniform linear NURBS '
                             'spline. Keep the original.',
                  source='source/blender/editors/curve/curve_fit_bspline.cc'))
+for _action, _id, _label, _maya, _difference in (
+        ('MARK', 'curve.intersect_poly', 'Mark Static Poly Intersection', 'IntersectCurve',
+         'Create one static Empty at a single interior 3D crossing of two open Poly curves. No history.'),
+        ('CUT', 'curve.cut_poly', 'Cut Poly Copies at Intersection', 'CutCurve',
+         'Split copies of two open Poly curves at a single interior 3D crossing. Keep both sources and select four pieces.')):
+    _specs.append(op(_id, _label, 'Curves', 'axismeld.poly_crossing', requires='two_objects',
+                     kwargs={'action': _action}, section=('Edit',), maya=(_maya,), replayable=False,
+                     difference=_difference, source='source/blender/python/mathutils/mathutils_geometry.cc'))
 _specs.append(op('curve.fillet_segments', 'Fillet Two Touching Segments', 'Curves',
                  'axismeld.curve_fillet_segments', requires='two_objects', section=('Construct',),
                  maya=('CurveFillet',), invoke=True, replayable=False,
                  difference='Create a separate cubic Bézier arc between two touching Poly segments. The source curves are not trimmed.',
                  source='source/blender/nodes/geometry/nodes/node_geo_curve_fillet.cc'))
+_specs.append(op('surface.boundary_linear', 'Four-Curve Boundary with Straight Sides', 'Surfaces',
+                 'axismeld.surface_boundary_linear', requires='selection', section=('Create',),
+                 maya=('Boundary',), replayable=False,
+                 difference='Choose four exactly connected curves. The active and opposite Poly or clamped NURBS '
+                            'profiles must match in order, point count and weights. Two straight sides close the loop.',
+                 source='scripts/modules/axismeld/surface_loft.py; source/blender/editors/curve/editcurve.cc'))
 _specs.append(op('surface.loft_linear', 'Linear Loft from Two Open NURBS Profiles', 'Surfaces',
                  'axismeld.surface_loft_linear', requires='two_objects', section=('Construct',), maya=('Loft',),
                  difference='Create a linear NURBS surface from two compatible open profiles on parallel planes.',
