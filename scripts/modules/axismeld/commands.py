@@ -4,6 +4,7 @@
 from dataclasses import dataclass
 from types import MappingProxyType
 from .tool_hotbox import CURRENT_TOOL_HOTBOX, ORIENTATIONS, TOOL_SETTINGS
+from . import soft_selection
 from .context_conversion_hotbox import CONVERSION_HOTBOX
 from .creation_hotbox import CREATE_HOTBOX, PRIMITIVES, PLACEMENT, PLACEMENT_HINT
 from .context_modeling_hotbox import MODEL_HOTBOX
@@ -86,6 +87,7 @@ COMMANDS = MappingProxyType({command.id: command for command in (
             difference='Context component menu with Object-mode pointer targeting; unsupported entries remain disabled.'),
     Command('mode.object', 'Object Mode',
             difference='Idempotently exits mesh Edit Mode on the active selected editable mesh.'),
+    Command(soft_selection.TOGGLE, 'Soft Select', 'B', difference=soft_selection.COMMANDS[soft_selection.TOGGLE][1]),
     Command('selection.toggle_component', 'Object / Component', 'F8'),
     Command('selection.vertex_mode', 'Vertex', 'F9'),
     Command('selection.edge_mode', 'Edge', 'F10'),

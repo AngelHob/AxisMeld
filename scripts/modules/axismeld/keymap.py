@@ -6,6 +6,7 @@ from copy import deepcopy
 from .context_hotbox import COMPONENT_HOTBOX
 from .context_conversion_hotbox import CONVERSION_HOTBOX
 from .tool_hotbox import CURRENT_TOOL_HOTBOX
+from .soft_selection import TOGGLE as SOFT_SELECT
 from .creation_hotbox import CREATE_HOTBOX
 from .context_modeling_hotbox import MODEL_HOTBOX
 from .object_modeling_hotbox import OBJECT_BOUND_COMMANDS
@@ -30,6 +31,8 @@ DRAG_SELECTION_OPERATORS = {
 
 
 def command_operator(command, keymap):
+    if command == SOFT_SELECT:
+        return 'view3d.axismeld_soft_selection'
     if command in PANEL_DISPLAY_COMMANDS:
         return 'axismeld.panel_display'
     if command in MENU_SET_COMMANDS:
@@ -196,7 +199,7 @@ def generate_keymaps(base, bindings):
                     and not any(event.get(mod) for mod in MODIFIERS)}
     # Context sessions must retain the native fallback for rejected contexts and rebinds.
     scoped = CONTEXT_HOTBOXES.union(MODELING_SPECS, OBJECT_BOUND_COMMANDS, MENU_SET_COMMANDS,
-                                    SELECTION_COMMANDS, PANEL_DISPLAY_COMMANDS, VIEW_MODE_KEYS)
+                                    SELECTION_COMMANDS, PANEL_DISPLAY_COMMANDS, VIEW_MODE_KEYS, {SOFT_SELECT})
     owned = [event for layer in (baseline_bindings(), bindings) for key, event in layer.items()
              if event and key not in scoped]
     owned.extend({'type': key} for key in RESERVED_KEYS)
@@ -249,7 +252,7 @@ def generate_keymaps(base, bindings):
         if mode_map and name != 'Pose':
             local_owned.extend(event for key, event in bindings.items() if event and key in SELECTION_COMMANDS)
         content['items'] = [item for item in content['items']
-                             if item[0] not in {'axismeld.menu_set', 'axismeld.swap_attribute_channel',
+                             if item[0] not in {'view3d.axismeld_soft_selection', 'axismeld.menu_set', 'axismeld.swap_attribute_channel',
                                                 'axismeld.select_all_bones', 'axismeld.panel_display'}
                              and not (item[0] == 'axismeld.command' and item[2] and
                                      any(('command', command) in item[2].get('properties', ())
@@ -268,6 +271,11 @@ def generate_keymaps(base, bindings):
             target = command_targets(command)
             if name in target and event is not None:
                 operator = command_operator(command, name)
+                # The radius gesture must see the real key PRESS, including user remaps.
+                if command == SOFT_SELECT:
+                    if mode_map:
+                        content['items'].insert(0, (operator, dict(event), None))
+                    continue
                 item = (operator, dict(event), {'properties': [('command', command)]})
                 # Generic also serves non-content regions. Keep the native asset shelf after our poll.
                 if command in CONTEXT_HOTBOXES or command in PANEL_DISPLAY_COMMANDS or name == 'Pose':
@@ -438,7 +446,9 @@ def live_conflicts(keyconfigs):
             if not item.active or (not user_changes and item.type not in addon_keys):
                 continue
             command = None
-            if item.idname.startswith('axismeld.'):
+            if item.idname == 'view3d.axismeld_soft_selection':
+                command = SOFT_SELECT
+            elif item.idname.startswith('axismeld.'):
                 command = getattr(item.properties, 'command', None)
                 if command not in COMMANDS or item.idname != command_operator(command, km.name):
                     continue

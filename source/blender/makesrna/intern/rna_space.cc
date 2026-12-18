@@ -1331,6 +1331,18 @@ static bool rna_SpaceView3D_axismeld_clear_isolated_faces(View3D *view, bContext
   return true;
 }
 
+static bool rna_SpaceView3D_axismeld_fast_interaction_get(PointerRNA *ptr)
+{
+  const View3D *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.flag & V3D_RUNTIME_AXIS_FAST_INTERACTION) != 0;
+}
+
+static void rna_SpaceView3D_axismeld_fast_interaction_set(PointerRNA *ptr, bool value)
+{
+  View3D *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, value, V3D_RUNTIME_AXIS_FAST_INTERACTION);
+}
+
 static int rna_SpaceView3D_axismeld_isolate_session_get(PointerRNA *ptr)
 {
   return ED_axismeld_isolate_session_get(static_cast<View3D *>(ptr->data));
@@ -6060,6 +6072,16 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_function_ui_description(func, "Return to the current whole-object local view");
   prop = RNA_def_boolean(func, "success", false, "", "Removed the active face filter");
   RNA_def_function_return(func, prop);
+
+  prop = RNA_def_property(srna, "axismeld_fast_interaction", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_fast_interaction_get",
+                                 "rna_SpaceView3D_axismeld_fast_interaction_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(
+      prop, "Fast Interaction", "Reduce overlays while navigating this viewport in Solid mode");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_isolate_session", PROP_INT, PROP_NONE);
   RNA_def_property_int_funcs(prop, "rna_SpaceView3D_axismeld_isolate_session_get", nullptr, nullptr);

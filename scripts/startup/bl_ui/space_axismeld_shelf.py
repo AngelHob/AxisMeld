@@ -650,6 +650,37 @@ def _target_button(layout, tab, index, key, text=''):
     op.index, op.key, op.stamp = index, key, _drag_token(tab)
 
 
+# Built-in slots predate drag-in menu IDs. Map only equivalent tools, never
+# labels or user-provided text (e.g. the unfilled circle is not a Disc).
+_OPTION_ROWS = {
+    **{key: 'maya.common.create.polygon_primitives.' + key
+       for key in ('sphere', 'cube', 'cylinder', 'cone', 'torus', 'plane')},
+    'nurbs_circle': 'maya.common.create.nurbs_primitives.circle',
+    'surface_sphere': 'maya.common.create.nurbs_primitives.sphere',
+    'surface_cylinder': 'maya.common.create.nurbs_primitives.cylinder',
+    **{key: 'maya.common.modify.transformation_tools.' + key + '_tool'
+       for key in ('move', 'rotate', 'scale')},
+}
+
+
+def _command_options(layout, context, key):
+    node = _COMMANDS.get(key) or bar._NODES.get(_OPTION_ROWS.get(key))
+    if not node or node.get('kind') != 'command':
+        return
+    option = node.get('options') or {}
+    command = option.get('command')
+    if option.get('kind') != 'command' or command not in bar.OPTION_COMMANDS:
+        return
+    token = menubar_runtime.source_token(context)
+    enabled, reason = menubar_runtime.available(context, 'command', command, token)
+    layout.separator()
+    row = layout.row()
+    row.enabled = bool(token and enabled)
+    title = _label(key, context) + _t(context, ' · Command Options…', ' · 命令选项…')
+    op = row.operator('axismeld.menubar_execute', text=title, translate=False, icon='PREFERENCES')
+    op.kind, op.key, op.token, op.reason = 'command', command, token, reason or option['reason']
+
+
 class AXISMELD_MT_shelf_button(Menu):
     bl_label = 'Edit Shelf'
 
@@ -688,6 +719,7 @@ class AXISMELD_MT_shelf_button(Menu):
         _appearance_button(self.layout, tab, i, key, _t(context, 'Edit Button…', '编辑按钮…'))
         _restore_option(self.layout, context, tab)
         _target_button(self.layout, tab, i, key, target_text)
+        _command_options(self.layout, context, key)
         self.layout.separator()
 
 

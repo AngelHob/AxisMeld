@@ -12,7 +12,7 @@ from .context_modeling_hotbox import MODEL_ROOTS
 from .creation_hotbox import CREATE_ROOT, PLACEMENT, PLACEMENT_HINT
 from .object_modeling_hotbox import OBJECT_ROOT
 from .tool_hotbox import TOOL_ROOTS
-from . import maya_options
+from . import hotbox_sets, maya_options
 from .modeling_mesh import FACE_MATERIAL_COMMANDS, SMOOTH_DISPLAY
 from .polygon_display_keys import POLYGON_COMMANDS, RESET as RESET_POLYGON
 from .modeling_registry import SPECS
@@ -123,6 +123,7 @@ PATH_BINDINGS = {
 # session or viewport state that would otherwise have no visible feedback.
 LIVE_INDICATORS = {
     'display.surface_hulls': 'checkbox',
+    'display.fast_interaction': 'checkbox',
     **{key: 'checkbox' for key in POLYGON_COMMANDS if key != RESET_POLYGON},
     **{'transform.default_manipulator_' + choice: 'radio'
        for choice in ('none', 'move', 'rotate', 'scale', 'transform')},
@@ -146,6 +147,9 @@ def _walk(nodes):
 
 def _binding(reference, root_id, candidates):
     identity = reference.get('maya_command', '')
+    selection_set = hotbox_sets.BINDINGS.get((root_id, reference.get('id'), identity))
+    if selection_set:
+        return selection_set
     if root_id == 'common.windows':
         destination = PREFERENCE_BINDINGS.get((reference.get('id'), identity))
         if destination:
@@ -208,9 +212,11 @@ def rebuild_maya_menus(roots, node):
             reason = 'Dynamic Maya members are not connected to Blender'
         if kind == 'menu':
             children = [convert(child, root_id) for child in reference.get('children', ())]
-            if identifier == 'maya.modeling.mesh.smooth_proxy':
-                # Keep the original proxy commands intact and mark these as Blender extensions.
-                for command in SMOOTH_DISPLAY:
+            extra = {'maya.modeling.mesh.smooth_proxy': SMOOTH_DISPLAY,
+                     'modeling.edit_mesh': ('mesh.create_crease_set',)}.get(identifier)
+            if extra:
+                # Retain the captured Maya entries; append explicit Blender extensions.
+                for command in extra:
                     spec = SPECS[command]
                     key = 'm3.' + command
                     children.append(node(key, 'command', spec.label, command=command, reason=spec.difference))
@@ -275,7 +281,9 @@ def rebuild_maya_menus(roots, node):
             else:
                 command, unavailable = _binding(reference, root_id, candidates)
             if command in SPECS:
-                if command in FACE_MATERIAL_COMMANDS or command in {'snap.live_target', 'display.surface_hulls', 'selection.hook_targets'}:
+                if command in FACE_MATERIAL_COMMANDS or command in {
+                        'snap.live_target', 'display.surface_hulls', 'selection.hook_targets',
+                        'mesh.crease_set_weight', 'display.fast_interaction'}:
                     label = SPECS[command].label
                 stable = 'm3.' + command
                 if stable not in used_ids:

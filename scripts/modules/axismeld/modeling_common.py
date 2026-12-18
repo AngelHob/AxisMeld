@@ -227,6 +227,7 @@ SETTINGS = {
     'display.origins': ('OVERLAY', 'show_object_origins', None, 'checkbox'),
     'display.relationships': ('OVERLAY', 'show_relationship_lines', None, 'checkbox'),
     'display.surface_hulls': ('OVERLAY', 'show_surface_hulls', None, 'checkbox'),
+    'display.fast_interaction': ('SPACE', 'axismeld_fast_interaction', None, 'checkbox'),
     'display.curve_normals': ('OVERLAY', 'show_curve_normals', None, 'checkbox'),
     'display.statistics': ('OVERLAY', 'show_stats', None, 'checkbox'),
     'display.backface_culling': ('SHADING', 'show_backface_culling', None, 'checkbox'),
@@ -261,6 +262,13 @@ for kind, maya in (('mesh', 'PolygonSurfaces'), ('curve', 'NURBSCurves'), ('surf
     for verb in ('hide', 'show'):
         _setting_maya['display.' + verb + '_type_' + kind] = (verb.title() + maya,)
 for identifier in SETTINGS:
+    if identifier == 'display.fast_interaction':
+        _specs.append(op(identifier, 'Fast Interaction (Reduce Overlays During Navigation)',
+                         'Display', 'axismeld.m3_setting', modes=ALL, kwargs={'action': identifier},
+                         undo=False, replayable=False, section=('Object Display',), maya=('ToggleFastInteraction',),
+                         source='source/blender/draw/engines/overlay/overlay_instance.cc; Maya buildDisplayMenu.mel',
+                         difference='Reduce overlays while navigating this Solid viewport. Geometry detail stays unchanged.'))
+        continue
     if identifier == 'display.surface_hulls':
         _specs.append(op(identifier, 'Surface Hulls', 'Display', 'axismeld.m3_setting',
                          modes=('EDIT_SURFACE',), kwargs={'action': identifier},

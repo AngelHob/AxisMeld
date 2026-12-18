@@ -62,7 +62,20 @@ void Instance::init()
     //                      BKE_scene_uses_blender_workbench(state.scene);
     state.use_in_front = true;
     state.is_wireframe_mode = (state.v3d->shading.type == OB_WIRE);
-    state.hide_overlays = (state.v3d->flag2 & V3D_HIDE_OVERLAYS) != 0;
+    /* Only suppress this region's interactive overlay pass. Never change the user's
+     * overlay setting, selection passes, depth queries or offscreen drawing. */
+    const bool reduce_overlays = (state.v3d->runtime.flag & V3D_RUNTIME_AXIS_FAST_INTERACTION) &&
+                                 ctx->mode == DRWContext::VIEWPORT && !resources.is_selection() &&
+                                 state.rv3d && (state.rv3d->rflag & RV3D_NAVIGATING) &&
+                                 state.v3d->shading.type == OB_SOLID &&
+                                 !(state.v3d->overlay.edit_flag & V3D_OVERLAY_EDIT_RETOPOLOGY) &&
+                                 ELEM(state.ctx_mode,
+                                      CTX_MODE_OBJECT,
+                                      CTX_MODE_EDIT_MESH,
+                                      CTX_MODE_EDIT_CURVE,
+                                      CTX_MODE_EDIT_SURFACE,
+                                      CTX_MODE_EDIT_LATTICE);
+    state.hide_overlays = reduce_overlays || (state.v3d->flag2 & V3D_HIDE_OVERLAYS) != 0;
     state.xray_enabled = XRAY_ACTIVE(state.v3d) && !state.is_depth_only_drawing;
     state.xray_enabled_and_not_wire = state.xray_enabled && (state.v3d->shading.type > OB_WIRE);
     state.xray_opacity = state.xray_enabled ? XRAY_ALPHA(state.v3d) : 1.0f;

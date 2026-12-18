@@ -17,6 +17,7 @@ void VIEW3D_OT_axismeld_hotbox(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_hotbox_release_guard(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_view(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_snap_together(wmOperatorType *ot);
+void VIEW3D_OT_axismeld_soft_selection(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_live(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_live_clear(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_view_back(wmOperatorType *ot);

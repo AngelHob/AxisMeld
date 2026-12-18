@@ -4,24 +4,24 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 363,
+    "adapted": 369,
     "deferred": 262,
-    "planned": 135,
+    "planned": 129,
     "dynamic_dependency": 3
   },
-  "command_count": 729,
+  "command_count": 738,
   "category_commands": {
     "Select": 102,
     "Modify": 105,
-    "Display": 101,
+    "Display": 102,
     "Edit": 27,
     "Create": 75,
+    "Edit Mesh": 62,
     "Mesh": 58,
-    "Edit Mesh": 60,
     "Mesh Tools": 37,
     "Mesh Display": 61,
-    "Curves": 47,
-    "Surfaces": 18,
+    "Curves": 49,
+    "Surfaces": 22,
     "Deform": 38
   },
   "native_commands": [
@@ -4696,6 +4696,50 @@
       "source": "source/blender/draw/engines/overlay/overlay_curve.hh; Maya ToggleHulls",
       "maya": [
         "ToggleHulls"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.fast_interaction",
+      "label": "Fast Interaction (Reduce Overlays During Navigation)",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_setting",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "display.fast_interaction"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Display"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Reduce overlays while navigating this Solid viewport. Geometry detail stays unchanged.",
+      "source": "source/blender/draw/engines/overlay/overlay_instance.cc; Maya buildDisplayMenu.mel",
+      "maya": [
+        "ToggleFastInteraction"
       ],
       "key": null,
       "ctrl": false,
@@ -16642,6 +16686,86 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.create_crease_set",
+      "label": "Create Crease Selection Set...",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.crease_set",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "page",
+              "CREATE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Creases"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Save selected vertices or edges as a component set without changing crease weights",
+      "source": "scripts/modules/axismeld/crease_sets.py",
+      "maya": [
+        "CreateCreaseSet"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.crease_set_weight",
+      "label": "Set Crease Weight by Selection Set...",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.crease_set",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "page",
+              "WEIGHT"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Creases"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Assign an absolute crease weight to an existing vertex or edge set without a live link",
+      "source": "scripts/modules/axismeld/crease_sets.py",
+      "maya": [
+        "OpenCreaseEditor"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.preview_base",
       "label": "Preview Original Mesh",
       "category": "Mesh",
@@ -26537,6 +26661,278 @@
       "source": "scripts/modules/axismeld/curve_smoothing.py",
       "maya": [
         "StraightenCurvesOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.bevel",
+      "label": "Bevel",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_bevel",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ],
+            [
+              "capped",
+              false
+            ],
+            [
+              "height",
+              1.0
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construct"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create an open polygon wall with bevels at both ends from one convex local XY curve.",
+      "source": "scripts/modules/axismeld/surface_bevel.py",
+      "maya": [
+        "Bevel"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.bevel.options",
+      "label": "Bevel Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_bevel",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ],
+            [
+              "capped",
+              false
+            ],
+            [
+              "height",
+              1.0
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construct"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create an open polygon wall with bevels at both ends from one convex local XY curve.",
+      "source": "scripts/modules/axismeld/surface_bevel.py",
+      "maya": [
+        "BevelOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.bevel_plus",
+      "label": "Bevel Plus",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_bevel",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ],
+            [
+              "capped",
+              true
+            ],
+            [
+              "height",
+              0.25
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construct"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create a capped polygon solid with bevels at both ends from one convex local XY curve.",
+      "source": "scripts/modules/axismeld/surface_bevel.py",
+      "maya": [
+        "BevelPlus"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.bevel_plus.options",
+      "label": "Bevel Plus Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_bevel",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ],
+            [
+              "capped",
+              true
+            ],
+            [
+              "height",
+              0.25
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construct"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create a capped polygon solid with bevels at both ends from one convex local XY curve.",
+      "source": "scripts/modules/axismeld/surface_bevel.py",
+      "maya": [
+        "BevelPlusOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.rebuild",
+      "label": "Rebuild Curve",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.rebuild_curve",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Approximate an open curve with uniform NURBS spans. Keep the source and both endpoints.",
+      "source": "source/blender/editors/curve/curve_fit_bspline.cc",
+      "maya": [
+        "RebuildCurve"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.rebuild.options",
+      "label": "Rebuild Curve Options",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.rebuild_curve",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Approximate an open curve with uniform NURBS spans. Keep the source and both endpoints.",
+      "source": "source/blender/editors/curve/curve_fit_bspline.cc",
+      "maya": [
+        "RebuildCurveOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -45862,12 +46258,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SETS.CreateQuickSelectSet",
-      "reason": "Blender Collection creation is adapted for Create Set. Exclusive Maya partitions and quick-selection membership/recall menus are distinct behaviors.",
-      "dependency": "Selection-set membership and recall UI, and exclusivity rules for partitions.",
-      "acceptance": "CreateQuickSelectSet: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SETS.CreateQuickSelectSet",
+        "reason": "Blender Collection creation is adapted for Create Set. Exclusive Maya partitions and quick-selection membership/recall menus are distinct behaviors.",
+        "dependency": "Selection-set membership and recall UI, and exclusivity rules for partitions.",
+        "acceptance": "CreateQuickSelectSet: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "sets.quick_create",
+      "reason": "Create a quick selection set for objects, mesh components or pose bones in the current view.",
+      "commands": [
+        "sets.quick_create"
+      ],
+      "actual_menu_paths": [
+        "Create > Sets > Quick Select Set..."
+      ]
     },
     {
       "menu": "Create",
@@ -47011,12 +47417,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-OBJECT-GEOMETRY-DISPLAY.ToggleFastInteraction",
-      "reason": "Object visibility, bounds, wire and template modes are implemented. Maya selected-shape geometry suppression and its interactive fast-draw policy are not native per-shape Blender flags.",
-      "dependency": "A draw override that separates geometry from auxiliary object displays and a well-defined temporary interaction policy.",
-      "acceptance": "ToggleFastInteraction: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-OBJECT-GEOMETRY-DISPLAY.ToggleFastInteraction",
+        "reason": "Object visibility, bounds, wire and template modes are implemented. Maya selected-shape geometry suppression and its interactive fast-draw policy are not native per-shape Blender flags.",
+        "dependency": "A draw override that separates geometry from auxiliary object displays and a well-defined temporary interaction policy.",
+        "acceptance": "ToggleFastInteraction: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.fast_interaction",
+      "reason": "Reduce overlays while navigating this Solid viewport. Geometry detail stays unchanged.",
+      "commands": [
+        "display.fast_interaction"
+      ],
+      "actual_menu_paths": [
+        "Display > Object Display > Fast Interaction (Reduce Overlays During Navigation)"
+      ]
     },
     {
       "menu": "Display",
@@ -56865,11 +57281,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-MESH.CreateCreaseSet",
-      "reason": "Native edge/vertex crease editing is available, but a Maya named crease-set membership/weight container is not the same as a single crease attribute.",
-      "dependency": "M3-P-MESH-03; stable named membership and crease-value ownership.",
-      "acceptance": "Create/edit reusable sets, preserve unrelated crease values, handle overlapping memberships and undo atomically.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-MESH.CreateCreaseSet",
+        "reason": "Native edge/vertex crease editing is available, but a Maya named crease-set membership/weight container is not the same as a single crease attribute.",
+        "dependency": "M3-P-MESH-03; stable named membership and crease-value ownership.",
+        "acceptance": "Create/edit reusable sets, preserve unrelated crease values, handle overlapping memberships and undo atomically."
+      },
+      "primary_command": "mesh.create_crease_set",
+      "reason": "Save selected vertices or edges as a component set without changing crease weights",
+      "commands": [
+        "mesh.create_crease_set"
+      ],
+      "actual_menu_paths": [
+        "Edit Mesh > Create Crease Selection Set..."
+      ]
     },
     {
       "menu": "Edit Mesh",
@@ -64637,11 +65063,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-CURVE-02.RebuildCurve",
-      "reason": "Native spline-type conversion and decimation are available; neither provides prescribed-degree knot reconstruction with shape-error guarantees.",
-      "dependency": "Degree/knot rebuilding and parameterization policy.",
-      "acceptance": "RebuildCurve: Measure shape deviation, resulting degree/control count and parameterization; preserve endpoints and undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-CURVE-02.RebuildCurve",
+        "reason": "Native spline-type conversion and decimation are available; neither provides prescribed-degree knot reconstruction with shape-error guarantees.",
+        "dependency": "Degree/knot rebuilding and parameterization policy.",
+        "acceptance": "RebuildCurve: Measure shape deviation, resulting degree/control count and parameterization; preserve endpoints and undo."
+      },
+      "primary_command": "curve.rebuild",
+      "reason": "Approximate an open curve with uniform NURBS spans. Keep the source and both endpoints.",
+      "commands": [
+        "curve.rebuild"
+      ],
+      "actual_menu_paths": [
+        "Curves > Rebuild"
+      ]
     },
     {
       "menu": "Curves",
@@ -65288,11 +65724,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-01.Bevel",
-      "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
-      "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
-      "acceptance": "Bevel: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-01.Bevel",
+        "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
+        "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
+        "acceptance": "Bevel: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result."
+      },
+      "primary_command": "surface.bevel",
+      "reason": "Create an open polygon wall with bevels at both ends from one convex local XY curve.",
+      "commands": [
+        "surface.bevel"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Bevel"
+      ]
     },
     {
       "menu": "Surfaces",
@@ -65344,11 +65790,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-01.BevelPlus",
-      "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
-      "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
-      "acceptance": "BevelPlus: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-01.BevelPlus",
+        "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
+        "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
+        "acceptance": "BevelPlus: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result."
+      },
+      "primary_command": "surface.bevel_plus",
+      "reason": "Create a capped polygon solid with bevels at both ends from one convex local XY curve.",
+      "commands": [
+        "surface.bevel_plus"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Bevel Plus"
+      ]
     },
     {
       "menu": "Surfaces",

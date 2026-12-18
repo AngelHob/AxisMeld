@@ -301,6 +301,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.left",
                                                   "view.back",
                                                   "view.bottom",
+#include "view3d_axismeld_tool_commands.inc"
 #include "view3d_axismeld_modeling_commands.inc"
 };
 

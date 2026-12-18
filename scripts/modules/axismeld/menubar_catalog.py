@@ -95,7 +95,7 @@ CHAPTER_EXTENSIONS = {
     'common.display': {'Viewport': ('Viewport Settings', 'Viewport')},
     'modeling.mesh': {'Combine': ('Combine Tools',), 'Remesh': ('Remesh',),
                       'Transfer': ('Transfer', 'Element Order'), 'Optimize': ('Cleanup Tools',)},
-    'modeling.edit_mesh': {'Components': ('Extrusion Tools', 'Components', 'Merge Tools', 'Topology', 'Interactive Topology'),
+    'modeling.edit_mesh': {'Components': ('Extrusion Tools', 'Components', 'Merge Tools', 'Topology', 'Interactive Topology', 'Creases'),
                            'Face': ('Face Boolean',)},
     'modeling.mesh_tools': {'Tools': ('Tools', 'Immediate Tools')},
     'modeling.mesh_display': {'Normals': ('Normals', 'Average Normal Tools', 'Edit Normals', 'Face Strength', 'Shading', 'Normal Modifiers'),
@@ -348,11 +348,17 @@ def build_menubar():
         if reference['kind'] not in {'menu', 'separator'}:
             command, reason = _binding(reference, root_id, candidates)
             result.update(kind='command' if command else 'disabled', command=command, reason=reason)
+            if command in {'sets.quick_create', 'sets.editor'}:
+                result['icon'] = 'ADD' if command == 'sets.quick_create' else 'GROUP'
             if command in LIVE_INDICATORS:
                 result['indicator'] = LIVE_INDICATORS[command]
-            if command.startswith('transform.default_manipulator_') or command in {'transform.show_manipulator', 'selection.hook_targets'}:
+            if command.startswith('transform.default_manipulator_') or command in {
+                    'transform.show_manipulator', 'selection.hook_targets', 'mesh.crease_set_weight',
+                    'display.fast_interaction'}:
                 result['reason'] = SPECS[command].difference
-            if command in FACE_MATERIAL_COMMANDS or command in {'snap.live_target', 'display.surface_hulls', 'selection.hook_targets'}:
+            if command in FACE_MATERIAL_COMMANDS or command in {
+                    'snap.live_target', 'display.surface_hulls', 'selection.hook_targets',
+                    'mesh.crease_set_weight', 'display.fast_interaction'}:
                 result['label'] = SPECS[command].label
             resolved = maya_options.resolve(root_id, reference, command)
             if resolved:

@@ -6,7 +6,7 @@ import bpy
 from .context_hotbox import COMPONENT_HOTBOX, COMPONENT_ROOT
 from .context_conversion_hotbox import CONVERSION_HOTBOX, CONVERSION_ROOT
 from .creation_hotbox import CREATE_HOTBOX, CREATE_OPERATORS, CREATE_ROOT
-from . import primitive_workflow
+from . import primitive_workflow, soft_selection
 from .context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from .object_modeling_hotbox import OBJECT_ROOT, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS, object_modeling_targets
 from .commands import COMMANDS, MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, PRESET_NAME
@@ -81,6 +81,8 @@ def available(context, command, *, source_id=None):
     if (command not in COMMANDS or command in MENU_SET_COMMANDS or command in PANEL_DISPLAY_COMMANDS or
             command == 'view.swap_attribute_channel'):
         return False, 'Unknown AxisMeld command'
+    if command == soft_selection.TOGGLE:
+        return soft_selection.available(context, command)
     if command in MODELING_SPECS:
         return modeling_adapter.available(context, command)
     if command == 'hotbox.open':
@@ -226,6 +228,8 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
     valid, reason = available(context, command)
     if not valid:
         raise ValueError(reason)
+    if command == soft_selection.TOGGLE:
+        return soft_selection.run(context, command)
     if command in TRANSFORM_OPTIONS:
         return _activate_with_settings(context, TRANSFORM_OPTIONS[command][0])
     if command in viewport_hud.COMMANDS:

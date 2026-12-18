@@ -75,6 +75,8 @@ enum eView3D_Runtime_Flag : int {
   V3D_RUNTIME_LOCAL_MAYBE_EMPTY = (1 << 2),
   /** Last offset is valid. */
   V3D_RUNTIME_OFS_LAST_CENTER_IS_VALID = (1 << 3),
+  /** Reduce overlays while a region of this viewport is navigating. */
+  V3D_RUNTIME_AXIS_FAST_INTERACTION = (1 << 4),
 };
 ENUM_OPERATORS(eView3D_Runtime_Flag)
 

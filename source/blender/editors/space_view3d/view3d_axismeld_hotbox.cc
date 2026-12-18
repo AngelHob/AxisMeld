@@ -24,6 +24,8 @@
 #include "DNA_userdef_types.h"
 #include "DNA_workspace_types.h"
 #include "BLI_string.hh"
+#include "BLT_lang.hh"
+#include "BLT_translation.hh"
 #include "ED_screen.hh"
 #include "ED_buttons.hh"
 #include "ED_space_api.hh"
@@ -104,6 +106,7 @@ struct HotboxData : HotboxVisual {
   unsigned int scene_uid;
   unsigned int background_camera_uid = 0, background_data_uid = 0;
   bool navigation_consumed = false;
+  bool reported_menu_space = false;
   bool menu_entered_on_press = false;
   bool mouse_moved_since_press = false;
   int menu_press_xy[2] = {};
@@ -829,12 +832,13 @@ static bool tool_command_rearms(const std::string_view command)
   // These adapters execute synchronously without changing the mode or viewport topology.
   // Keep the default close-before-dispatch policy for all other and future commands.
   constexpr std::string_view commands[] = {
+#include "view3d_axismeld_tool_commands.inc"
       "orientation.move.world", "orientation.move.object", "orientation.move.normal",
       "orientation.move.view", "orientation.rotate.world", "orientation.rotate.object",
       "orientation.rotate.normal", "orientation.rotate.view", "orientation.rotate.gimbal",
       "orientation.scale.world", "orientation.scale.object", "orientation.scale.normal",
       "orientation.scale.view", "selection.marquee", "selection.lasso", "selection.paint",
-      "selection.clear", "selection.select_all"};
+      "selection.clear", "selection.select_all", "snap.enabled"};
   return std::find(std::begin(commands), std::end(commands), command) != std::end(commands);
 }
 
@@ -1566,42 +1570,82 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
   return OPERATOR_RUNNING_MODAL;
 }
 
-static void open_menu(HotboxData &data, const MenuRect &rect)
+/* Only for navigation within one snapshot. Never retain an old layout across refresh(). */
+static bool try_menu_path(bContext *C,
+                          HotboxData &data,
+                          std::vector<std::string> path,
+                          std::vector<std::string> companion,
+                          const bool marking)
+{
+  auto previous = std::move(data.menu_layout);
+  data.open_path.swap(path);
+  data.companion_path.swap(companion);
+  const bool previous_marking = data.marking;
+  data.marking = marking;
+  hotbox_layout(data);  /* Includes the same-window overflow attempt. */
+  if (data.menu_layout.supported) {
+    return true;
+  }
+
+  data.menu_layout = std::move(previous);
+  data.open_path.swap(path);
+  data.companion_path.swap(companion);
+  data.marking = previous_marking;
+  data.pending_leaf.clear();
+  data.candidate = HotboxAction::None;
+  data.dwell.park(data.pointer_position[0], data.pointer_position[1]);
+  if (!data.reported_menu_space && !CTX_wm_reports(C)->reporttimer) {
+    data.reported_menu_space = true;
+    const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
+    BKE_report(CTX_wm_reports(C),
+               RPT_WARNING,
+               zh ? "窗口不足以展开完整菜单，请放大窗口后重试" :
+                    "Not enough space for the full menu. Enlarge the window and try again");
+    WM_report_banner_show(CTX_wm_manager(C), CTX_wm_window(C));
+  }
+  return false;
+}
+
+static bool open_menu(bContext *C, HotboxData &data, const MenuRect &rect)
 {
   if (rect.companion) {
-    if (data.companion_path.empty()) { data.companion_path = {rect.owner}; }
+    if (data.companion_path.empty()) {
+      return try_menu_path(C, data, data.open_path, {rect.owner, rect.id}, data.marking);
+    }
     const auto owner = std::find(data.companion_path.begin(), data.companion_path.end(), rect.owner);
-    if (owner == data.companion_path.end()) { return; }
+    if (owner == data.companion_path.end()) { return false; }
     const size_t index = size_t(owner - data.companion_path.begin()) + 1;
-    if (index < data.companion_path.size() && data.companion_path[index] == rect.id) { return; }
-    data.companion_path.resize(index);
-    data.companion_path.push_back(rect.id);
-    hotbox_layout(data);
-    return;
-  }
-  if (const auto companion = companion_root(rect.id); !companion.empty() &&
-      (data.companion_path.empty() || data.companion_path.front() != companion)) {
-    data.companion_path = {std::string(companion)};
+    if (index < data.companion_path.size() && data.companion_path[index] == rect.id) { return true; }
+    std::vector<std::string> next(data.companion_path.begin(), owner + 1);
+    next.push_back(rect.id);
+    return try_menu_path(C, data, data.open_path, std::move(next), data.marking);
   }
   const size_t prefix = !data.open_path.empty() && data.open_path.front() == "center" ? 1 : 0;
   if (rect.depth == 0) {
     if (rect.id == "views") {
-      return;
+      return true;
     }
     if (!prefix && !data.open_path.empty() && data.open_path.front() == rect.id) {
-      return;  // Returning to a parent retains the deeper path.
+      return true;  // Returning to a parent retains the deeper path.
     }
-    data.open_path = {rect.id};
-  }
-  else {
-    const size_t index = prefix + rect.depth;
-    if (index < data.open_path.size() && data.open_path[index] == rect.id) {
-      return;
+    const auto companion = companion_root(rect.id);
+    if (!companion.empty() &&
+        (data.companion_path.empty() || data.companion_path.front() != companion))
+    {
+      return try_menu_path(C, data, {rect.id}, {std::string(companion)}, data.marking);
     }
-    data.open_path.resize(index);
-    data.open_path.push_back(rect.id);
+    return try_menu_path(C, data, {rect.id}, data.companion_path, data.marking);
   }
-  hotbox_layout(data);
+  const size_t index = prefix + rect.depth;
+  if (index > data.open_path.size()) {
+    return false;
+  }
+  if (index < data.open_path.size() && data.open_path[index] == rect.id) {
+    return true;
+  }
+  std::vector<std::string> next(data.open_path.begin(), data.open_path.begin() + index);
+  next.push_back(rect.id);
+  return try_menu_path(C, data, std::move(next), data.companion_path, data.marking);
 }
 
 /* The companion shares the original held mouse and keeps genuine submenu navigation. */
@@ -2130,7 +2174,7 @@ static const MenuRect *radial_hover(const HotboxData &data, const float x, const
   return owner ? hit_marking_menu_rect(data.menu_layout, owner->id, x, y) : nullptr;
 }
 
-static void track_menu_motion(HotboxData &data, const MenuRect &rect, const MenuNode *node)
+static void track_menu_motion(bContext *C, HotboxData &data, const MenuRect &rect, const MenuNode *node)
 {
   const bool directory = node && node->enabled && node->kind == MenuKind::Menu;
   if (directory && rect.direction_label && node->presentation == "radial") {
@@ -2143,11 +2187,11 @@ static void track_menu_motion(HotboxData &data, const MenuRect &rect, const Menu
   }
   data.dwell.clear();
   if (directory) {
-    open_menu(data, rect);
+    open_menu(C, data, rect);
   }
 }
 
-static void check_radial_dwell(HotboxData &data)
+static void check_radial_dwell(bContext *C, HotboxData &data)
 {
   /* Recheck the last processed motion against the current ring. A timer is not a new
    * stroke: don't arm center return, enter another layer or select a leaf here. */
@@ -2158,7 +2202,7 @@ static void check_radial_dwell(HotboxData &data)
   }
   if (data.dwell.consume(hit->id, hit->depth, BLI_time_now_seconds())) {
     const MenuRect rect = *hit;
-    open_menu(data, rect);
+    open_menu(C, data, rect);
     data.dwell.park(data.pointer_position[0], data.pointer_position[1]);
     data.hover_id.clear();
     data.hover_depth = -1;
@@ -2253,7 +2297,7 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
     data.hover_depth = hover ? rect.depth : -1;
     const MenuNode *node = hotbox_find_node(data.snapshot.menus, data.hover_id);
     if (!blocked && !returned && ISMOUSE_MOTION(event->type)) {
-      track_menu_motion(data, rect, node);
+      track_menu_motion(C, data, rect, node);
     }
     if (event->type == owned && event->val == KM_RELEASE) {
       data.active_mouse = 0;
@@ -2312,7 +2356,7 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
   if (event->type == TIMER && event->customdata == data.timer && data.active_mouse &&
       data.dwell.pending() && (data.tool_root.empty() || event->modifier == data.required_modifiers))
   {
-    check_radial_dwell(data);
+    check_radial_dwell(C, data);
     return OPERATOR_RUNNING_MODAL;
   }
   if (ELEM(event->type, WHEELUPMOUSE, WHEELDOWNMOUSE, WHEELINMOUSE, WHEELOUTMOUSE,
@@ -2320,6 +2364,17 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     // Fully visible menus have no scrolling. Retain ownership so wheels/trackpads
     // cannot zoom the source view or close a QWER session through another pane.
     data.tap_eligible = false;
+    return OPERATOR_RUNNING_MODAL;
+  }
+  /* A failed press must not navigate or activate the restored layout. Still honor
+   * the original trigger release and all of the source/cancellation checks above. */
+  if (data.navigation_consumed && event->type != data.trigger) {
+    if (event->type == data.active_mouse && event->val == KM_RELEASE) {
+      data.active_mouse = 0;
+      data.navigation_consumed = false;
+      data.dwell.clear();
+      ED_region_tag_redraw(data.region);
+    }
     return OPERATOR_RUNNING_MODAL;
   }
   if (companion_navigation(data, event)) { return OPERATOR_RUNNING_MODAL; }
@@ -2406,23 +2461,29 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     if ((item == "views" && rect.depth == 0) || blank_center) {
       const int button = event->type == LEFTMOUSE ? 0 : event->type == MIDDLEMOUSE ? 1 : 2;
       const std::string &mapping = data.snapshot.center_buttons[button];
-      data.open_path.clear();
-      if (mapping == "views") {
-        data.marking = true;
-        data.open_path = {"center", "views"};
-        data.origin[0] = x;
-        data.origin[1] = y;
-        data.candidate = HotboxAction::None;
+      if (!mapping.empty()) {
+        const bool views = mapping == "views";
+        if (views) {
+          /* Only an active Views stroke reads origin. Each new one initializes it here. */
+          data.origin[0] = x;
+          data.origin[1] = y;
+          data.candidate = HotboxAction::None;
+        }
+        if (try_menu_path(C, data, {"center", mapping}, data.companion_path, views)) {
+          data.menu_entered_on_press = !views;
+        }
+        else {
+          data.navigation_consumed = true;
+        }
       }
-      else if (!mapping.empty()) {
-        data.menu_entered_on_press = true;
-        data.open_path = {"center", mapping};
+      else {
+        data.open_path.clear();
+        hotbox_layout(data);
       }
-      hotbox_layout(data);
     }
     else if (node && node->kind == MenuKind::Menu) {
-      data.menu_entered_on_press = true;
-      open_menu(data, rect);
+      data.menu_entered_on_press = open_menu(C, data, rect);
+      data.navigation_consumed = !data.menu_entered_on_press;
     }
   }
   if (data.active_mouse && data.menu_entered_on_press && !data.mouse_moved_since_press &&
@@ -2454,21 +2515,15 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     ED_region_tag_redraw(data.region);
     return OPERATOR_RUNNING_MODAL;
   }
-  // These controls execute on press and rebuild the ring immediately. Their release still
-  // belongs to that control, even when it becomes disabled or exposes a different parent item.
-  // Ordinary menu-title presses intentionally retain held-drag-to-leaf behavior below.
+  // The rest of an unsuccessful press is consumed before navigation on subsequent events.
   if (data.navigation_consumed) {
-    if (event->type == data.active_mouse && event->val == KM_RELEASE) {
-      data.active_mouse = 0;
-      data.navigation_consumed = false;
-    }
     ED_region_tag_redraw(data.region);
     return OPERATOR_RUNNING_MODAL;
   }
   if (!blocked && !returned && ISMOUSE_MOTION(event->type) && data.active_mouse &&
       !data.open_path.empty())
   {
-    track_menu_motion(data, rect, node);
+    track_menu_motion(C, data, rect, node);
   }
   if (data.active_mouse && (ISMOUSE_MOTION(event->type) ||
                             (event->type == data.active_mouse && event->val == KM_RELEASE)))
@@ -2484,10 +2539,10 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
       // Short blind strokes retain cardinal gestures. Outside the central hole, use
       // displayed geometry instead of unrelated 45-degree sectors. Style still wins.
       const std::array<float, 2> gesture_origin = {data.origin[0], data.origin[1]};
-      const MenuRect *nearest = !returned && !hover && data.open_path.size() == 2 ?
+      const MenuRect *nearest = !blocked && !returned && !hover && data.open_path.size() == 2 ?
                                     nearest_marking_rect(data.menu_layout, x, y, &gesture_origin) :
                                     nullptr;
-      data.candidate = returned || hover || data.open_path.size() > 2 ?
+      data.candidate = blocked || returned || hover || data.open_path.size() > 2 ?
                            HotboxAction::None :
                            hotbox_direction(dx, dy, 12);
       data.pending_leaf = dx * dx + dy * dy <= 12 * 12 ? "" :

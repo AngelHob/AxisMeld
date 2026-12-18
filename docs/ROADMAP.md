@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · 功能先行
+
+本轮开发以[集中待验清单](development/2026-12-19-feature-queue.md)为准。先接主界面、热盒、键鼠与工具连续操作，再补建模菜单和参数入口。优先提供 Blender 现成能力，对应范围不同则明确说明。UV 模块由独立开发者负责，Maya 和 Max 文件兼容留到统一处理。开发过程中不启动验收、打包与整机长测。功能阶段完成后按命令和使用场景逐个验收，首个可用版本再处理[整包长测](compatibility/2026-12-18-deferred-package.md)。
+
 ## 编辑网格与密集选择集 · 2026-12-18
 
 [Selection 验收](compatibility/2026-12-18-selection-acceptance.md)记录[编辑网格复制](development/2026-12-18-duplicate-command.md)、[组件识别](development/2026-12-18-edit-duplicate.md)、[集合页撤销](development/2026-12-18-set-focus.md)、[稀疏复制](development/2026-12-18-sparse-duplicate.md)、[密集快照](development/2026-12-18-compact-snapshot.md)与[集合写入复核](development/2026-12-18-set-publication.md)。按 M3-07、PR-04、PR-05、PR-08、PR-09、RET-17、MB-21 接续验收。下一步对照 Maya 保存的面书签，在独立工程中核验回写、视窗内过滤、拾取及多窗编辑。当前预览包仅支持对象书签。

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Maya 2026 tool menu content; unavailable Maya state is never inferred."""
+from . import soft_selection, symmetry, tool_snap
 
 TOOL_ROOTS = {'tool.select': 'tools.select', 'transform.move': 'tools.move',
               'transform.rotate': 'tools.rotate', 'transform.scale': 'tools.scale'}
@@ -62,10 +63,8 @@ COMPANION_ROOTS['tools.move.snap'] = 'tools.move.snap_menu'
 UNAVAILABLE_INDICATORS = {}
 for _tool in _TOOLS:
     _p = 'tools.' + _tool
-    for _suffix in ('symmetry.options', 'symmetry.world', 'symmetry.object', 'symmetry.topology',
-                    'symmetry.x', 'symmetry.y', 'symmetry.z', 'select.options', 'select.closest',
-                    'select.backfaces', 'select.container', 'select.camera', 'select.soft.object',
-                    'select.soft.toggle', 'select.soft.volume', 'select.soft.surface',
+    for _suffix in ('symmetry.world', 'select.options', 'select.closest',
+                    'select.backfaces', 'select.container', 'select.camera',
                     'select.soft.global', 'select.soft.color', 'select_menu.automatic'):
         UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
     _menu = _p + '_menu'
@@ -78,9 +77,7 @@ for _tool in _TOOLS:
         for _suffix in (('axis.custom',) if _tool == 'rotate' else
                         ('axis.normal', 'axis.parent', 'axis.rotation', 'axis.live', 'axis.custom.custom')):
             UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
-        for _suffix in (('spacing', 'snap.options', 'snap.vertex', 'snap.face')
-                        if _tool == 'move' else ('discrete',) if _tool == 'rotate'
-                        else ('discrete', 'relative')):
+        for _suffix in {'move': ('spacing',), 'rotate': (), 'scale': ('relative',)}[_tool]:
             UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
         for _suffix in ('extrude', 'duplicate', 'preserve_uv', 'preserve_children', 'tweak',
                         *({'move': ('update_triad',), 'rotate': ('free_rotate', 'relative'),
@@ -90,9 +87,6 @@ for _tool in _TOOLS:
             for _suffix in ('default', 'object', 'manip', *(('selection',) if _tool == 'rotate' else ())):
                 UNAVAILABLE_INDICATORS[_menu + '.center.' + _suffix] = 'radio'
 
-UNAVAILABLE_INDICATORS['tools.move.snap_menu.relative'] = 'checkbox'
-
-
 # M1 tool plan, section 4. Paths are relative to each tool ring or companion.
 # Specific rows take precedence over their group, e.g. UV Edge Loop is P09.
 _DISABLED_REASONS = {
@@ -100,13 +94,12 @@ _DISABLED_REASONS = {
     'select.camera': 'M1-P03: Camera-based selection is unavailable here',
     'select_menu.automatic': 'M1-P03: Automatic camera-based selection is unavailable here',
     'spacing': 'M1-P04: Preserving spacing while snapping is unavailable',
-    'discrete': 'M1-P05: Per-tool snap increments are unavailable here',
-    'snap': 'M1-P05: Move tool snapping is unavailable in this menu',
-    'relative': 'M1-P05: Relative snapping is unavailable in this menu',
+    'relative': 'M1-P05: Independent relative rotation and scale switches are unavailable',
     'axis': 'M1-P06: Maya axis alignment is unavailable here',
     'select': 'M1-P07: Preselection highlighting is unavailable here',
     'select.container': 'M1-P07: Asset-centric selection is unavailable here',
-    'select.soft': 'M1-P07: Maya soft selection is unavailable here',
+    'select.soft.global': 'Global influence outside the edited meshes is unavailable.',
+    'select.soft.color': 'Soft selection color feedback is unavailable.',
     'selection_constraints': 'M1-P08: Maya selection constraints are unavailable here',
     'transform_constraints': 'M1-P08: Maya transform constraints are unavailable here',
     'center': 'M1-P08: Maya pivot settings are unavailable here',
@@ -120,8 +113,6 @@ _DISABLED_REASONS = {
     'preserve_uv': 'M1-P09: Preserving UVs is unavailable in this menu',
     'selection_constraints.uv_loop': 'M1-P09: UV edge loop selection is unavailable in this menu',
 }
-_DISABLED_REASONS['snap.options'] = _DISABLED_REASONS['discrete']
-_DISABLED_REASONS['snap_menu.relative'] = _DISABLED_REASONS['relative']
 
 
 def _disabled_reason(identifier):
@@ -142,6 +133,11 @@ def _disabled(node, identifier, label, direction=None):
     return result
 
 
+def _snap(node, prefix, name, command, direction=None):
+    label, hint = tool_snap.COMMANDS[command]
+    return node(prefix + '.' + name, 'command', label, command=command, direction=direction, reason=hint)
+
+
 def tool_menus(node):
     def action(p, name, label, command, direction):
         return node(p + '.' + name, 'command', label, command=command, direction=direction)
@@ -153,6 +149,17 @@ def tool_menus(node):
         return node(p + '.' + name, 'menu', label, children=children,
                     direction=direction, presentation='radial')
 
+    def mirror(p):
+        root = p + '.symmetry'
+        children = pending(root, (('options', 'Symmetry', 'N'), ('world', 'World', 'W')))
+        for suffix, title, direction in (('object', 'Object', 'E'), ('topology', 'Topology', 'NE'),
+                                         ('x', 'X Axis', 'SW'), ('y', 'Y Axis', 'S'), ('z', 'Z Axis', 'SE')):
+            command = symmetry.ROWS[root + '.' + suffix]
+            item = action(root, suffix, title, command, direction)
+            item.update(indicator='checkbox', checked=False)
+            children.append(item)
+        return radial(p, 'symmetry', 'Symmetry', 'N', children)
+
     def custom(p):
         return pending(p, (('custom', 'Custom', 'E'), ('component', 'Set to Component', 'W'),
                            ('point', 'Set To Point', 'SW'), ('edge', 'Set To Edge', 'S'),
@@ -163,10 +170,7 @@ def tool_menus(node):
     for tool in _TOOLS:
         p = 'tools.' + tool
         children = [
-            radial(p, 'symmetry', 'Symmetry', 'N', pending(p + '.symmetry', (
-                ('options', 'Symmetry', 'N'), ('world', 'World', 'W'), ('object', 'Object', 'E'),
-                ('topology', 'Topology', 'NE'), ('x', 'X Axis', 'SW'),
-                ('y', 'Y Axis', 'S'), ('z', 'Z Axis', 'SE')))),
+            mirror(p),
             radial(p, 'select', 'Select', 'S', [
                 *pending(p + '.select', (('options', 'Preselection Highlight', 'N'),
                     ('closest', 'Highlight Nearest Component', 'NE'),
@@ -174,9 +178,11 @@ def tool_menus(node):
                 action(p + '.select', 'marquee', 'Marquee', 'selection.marquee', 'NW'),
                 _disabled(node, p + '.select.camera', 'Camera-Based Selection', 'W'),
                 action(p + '.select', 'clear', 'Clear Selection', 'selection.clear', 'SW'),
-                radial(p + '.select', 'soft', 'Soft Select', 'S', pending(p + '.select.soft', (
-                    ('object', 'Object', 'N'), ('toggle', 'Soft Select', 'S'), ('volume', 'Volume', 'SW'),
-                    ('surface', 'Surface', 'W'), ('global', 'Global', 'NW'), ('color', 'Color Feedback', 'E'))))]),
+                radial(p + '.select', 'soft', 'Soft Select', 'S', [
+                    *(action(p + '.select.soft', name, label, soft_selection.ROWS[name], direction)
+                      for name, label, direction in (('object', 'Object', 'N'), ('toggle', 'Soft Select', 'S'),
+                                                     ('volume', 'Volume', 'SW'), ('surface', 'Surface', 'W'))),
+                    *pending(p + '.select.soft', (('global', 'Global', 'NW'), ('color', 'Color Feedback', 'E')))])]),
         ]
         if tool == 'select':
             # Maya 2026.2 selectToolOptionsPopup: Marquee and Clear live under Select.
@@ -194,14 +200,17 @@ def tool_menus(node):
             children.append(radial(p, 'axis', 'Custom' if tool == 'rotate' else 'Axis', 'SW', axis_children))
             if tool == 'rotate':
                 children.append(action(p, 'gimbal', 'Gimbal', 'orientation.rotate.gimbal', 'E'))
-                children += pending(p, (('discrete', 'Discrete Rotate', 'SE'),))
+                children.append(_snap(node, p, 'discrete', tool_snap.ROTATE, 'SE'))
             elif tool == 'move':
-                children.append(radial(p, 'snap', 'Snap', 'E', pending(p + '.snap', (
-                    ('options', 'Discrete Move', 'E'), ('vertex', 'Vertex', 'SE'),
-                    ('face', 'Face Center', 'SW')))))
+                children.append(radial(p, 'snap', 'Snap', 'E', [
+                    _snap(node, p + '.snap', 'options', tool_snap.GRID, 'E'),
+                    _snap(node, p + '.snap', 'vertex', tool_snap.VERTEX, 'SE'),
+                    _snap(node, p + '.snap', 'face', tool_snap.FACE_CENTER, 'SW'),
+                ]))
                 children += pending(p, (('spacing', 'Keep Spacing', 'SE'),))
             else:
-                children += pending(p, (('discrete', 'Snap Scale', 'E'), ('relative', 'Relative', 'SE')))
+                children.append(_snap(node, p, 'discrete', tool_snap.SCALE, 'E'))
+                children += pending(p, (('relative', 'Relative', 'SE'),))
         roots.append(node(p, 'menu', tool.title() + ' Tool', children=children, presentation='radial'))
     return roots
 
@@ -259,6 +268,10 @@ def tool_companions(node):
                           children=[disabled(p, 'automatic', 'Automatic Camera-Based Selection')]))
     # Maya2026 translateMarkingMenuImpl.mel:133-138: ordinary lower row,
     # unlike the three Snap directions. No fabricated South direction.
-    roots.append(node('tools.move.snap_menu', 'menu', 'Snap Menu', presentation='list',
-                      children=[disabled('tools.move.snap_menu', 'relative', 'Relative Mode')]))
+    p = 'tools.move.snap_menu'
+    roots.append(node(p, 'menu', 'Snap Menu', presentation='list', children=[
+        _snap(node, p, 'relative', tool_snap.INCREMENT),
+        node(p + '.enabled', 'command', 'Shared Snapping', command='snap.enabled'),
+        _snap(node, p, 'translate', tool_snap.TRANSLATE),
+    ]))
     return roots

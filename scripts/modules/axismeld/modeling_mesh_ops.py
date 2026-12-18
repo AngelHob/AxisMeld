@@ -14,6 +14,7 @@ from mathutils import Color
 from . import normal_options, polygon_display, polygon_preferences, smooth_display
 from . import face_material_clipboard
 from . import primitive_workflow
+from . import crease_sets
 from . import cleanup_selection, connect_edges, transfer_attributes, vertex_normal
 
 
@@ -993,7 +994,7 @@ COMMAND_POLLS = {
     'mesh.colors_reverse': lambda c: bool(_edit_meshes(c)) and _active_color(c) is not None,
 }
 
-classes = (polygon_display.AXISMELD_OT_polygon_guides, polygon_preferences.AXISMELD_OT_polygon_display_preferences,
+classes = (*crease_sets.classes, polygon_display.AXISMELD_OT_polygon_guides, polygon_preferences.AXISMELD_OT_polygon_display_preferences,
            *face_material_clipboard.classes, AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
            *primitive_workflow.classes, smooth_display.AXISMELD_OT_smooth_display,
            AXISMELD_OT_m3_vertex_size, AXISMELD_OT_m3_edge_width, AXISMELD_OT_m3_remesh_surface,

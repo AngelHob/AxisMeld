@@ -17,6 +17,7 @@ from axismeld.commands import COMMANDS, baseline_bindings
 from axismeld.keymap import binding_events
 from axismeld.modeling_registry import SPECS, CATEGORIES
 from axismeld.hotbox_catalog import default_catalog
+from axismeld import hotbox_sets
 
 
 out = ROOT / 'docs/maya-mapping/2026-09-14-m3-modeling-coverage.json'
@@ -143,6 +144,12 @@ REVIEWED = {
     'CustomPolygonDisplay': 'display.custom_polygon',
     'CreateAnnotateNode': 'object.create_annotation',
     'SelectAllClusters': 'selection.hook_targets',
+    'CreateQuickSelectSet': 'sets.quick_create',
+    'Bevel': 'surface.bevel',
+    'BevelPlus': 'surface.bevel_plus',
+    'ToggleFastInteraction': 'display.fast_interaction',
+    'CreateCreaseSet': 'mesh.create_crease_set',
+    'RebuildCurve': 'curve.rebuild',
     'CreateNURBSCone': 'surface.create_cone',
     'CreateNURBSCube': 'surface.create_cube',
     'CreateNURBSSquare': 'curve.create_nurbs_square',
@@ -199,18 +206,27 @@ def write_reviewed(document, gaps):
     if len(rows) != len(by_id):
         raise ValueError('Duplicate audited Maya actions')
     pending = [(entry, ()) for group in default_catalog() for entry in group['children']]
+    # The fixed selection-set launchers intentionally retain their original menu row IDs.
+    provider = {(identity, key): (row, hint) for (_, row, identity), (key, hint) in hotbox_sets.BINDINGS.items()}
+    shared_rows = {key: row for (_, key), (row, _) in provider.items()}
     bound = {}
     while pending:
         entry, ancestors = pending.pop()
         path = (*ancestors, entry['label'])
         pending.extend((child, path) for child in entry['children'])
-        if entry['kind'] == 'command' and entry['enabled'] and entry['id'] == 'm3.' + entry['command']:
+        if (entry['kind'] == 'command' and entry['enabled'] and
+                entry['id'] == shared_rows.get(entry['command'], 'm3.' + entry['command'])):
             bound[entry['command']] = path
     retired = set()
     for identity, command in REVIEWED.items():
         row = by_id[identity]
-        spec = SPECS[command]
-        if (row['scope'] != 'in_scope' or identity not in spec.maya
+        if (identity, command) in provider:
+            _, hint = provider[identity, command]
+            declared = (identity,)
+        else:
+            spec = SPECS[command]
+            hint, declared = spec.difference, spec.maya
+        if (row['scope'] != 'in_scope' or identity not in declared
                 or command not in bound or bound[command][0] != row['menu']
                 or row['classification'] not in {'planned', 'adapted'}):
             raise ValueError(f'Recheck the menu binding for {identity} and {command}')
@@ -219,7 +235,7 @@ def write_reviewed(document, gaps):
             row['previous_gap'] = {key: row.pop(key) for key in ('plan', 'reason', 'dependency', 'acceptance')}
         elif row.get('reason') and row.get('primary_command') is None:
             row['previous_reason'] = row['reason']
-        row.update(classification='adapted', primary_command=command, reason=spec.difference)
+        row.update(classification='adapted', primary_command=command, reason=hint)
         commands = row.setdefault('commands', [])
         if command not in commands:
             commands.append(command)

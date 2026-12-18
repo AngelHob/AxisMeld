@@ -498,6 +498,12 @@ def _surface_hulls_available(context):
 
 
 def _setting_available(context, identifier):
+    if identifier == 'display.fast_interaction':
+        view = _setting_owner(context, 'SPACE')
+        if not hasattr(view, 'axismeld_fast_interaction'):
+            return False
+        return view.axismeld_fast_interaction or (
+            view.shading.type == 'SOLID' and view.overlay.show_overlays and not view.overlay.show_retopology)
     if identifier == 'display.surface_hulls':
         return _surface_hulls_available(context)
     if identifier == 'display.xray':

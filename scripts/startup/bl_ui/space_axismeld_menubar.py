@@ -619,9 +619,7 @@ class AXISMELD_MT_recent_commands(Menu):
                 op.slot, op.command, op.token, op.reason = slot, command, token, reason
 
 
-_QUICK_CREATE = 'maya.common.create.sets.quick_select_set'
 _QUICK_SELECT = 'maya.common.select.quick_select_sets'
-_SET_EDITOR = 'maya.common.windows.relationship_editors.sets'
 _QUICK_ERRORS = {
     'COMPONENT_EMPTY': ('Select vertices, edges or faces first', '请先选择顶点、边或面'),
     'PARTIAL': ('Enter edit mode with all objects in the set', '请将集内所有对象一起进入编辑模式'),
@@ -930,21 +928,9 @@ def _draw_quick_sets(layout, context):
 def _quick_entry(layout, context, node):
     row = layout.row(align=True)
     row.operator_context = 'INVOKE_DEFAULT'
-    create = node['id'] == _QUICK_CREATE
     caption = dict(text=node['label'], text_ctxt=_caption_context(node), icon=_icon(node))
-    pose = context.mode == 'POSE'
-    if pose and pose_sets.native_quick(context, create=create):
-        if create:
-            row.operator('pose.selection_set_add_and_assign', **caption)
-        else:
-            row.menu('POSE_MT_selection_sets_select', **caption)
-    elif create:
-        writable = pose_sets.writable(context) if pose else quick_sets.writable(context.scene)
-        row.enabled = writable and bool(menubar_runtime.resolve_source(context))
-        if pose:
-            row.operator_context = 'EXEC_DEFAULT'
-        op = _set_operator(row, _set_owners(context), pose=pose, **caption)
-        op.source, op.action = menubar_runtime.source_token(context), 'CREATE'
+    if context.mode == 'POSE' and pose_sets.native_quick(context, create=False):
+        row.menu('POSE_MT_selection_sets_select', **caption)
     else:
         row.menu(_MENU_NAMES[_QUICK_SELECT], **caption)
 
@@ -954,15 +940,7 @@ def _draw_item(layout, context, node):
         layout.menu(AXISMELD_MT_recent_commands.bl_idname, text=node['label'],
                     text_ctxt=_caption_context(node), icon='TIME')
         return
-    if (node.get('id') == _SET_EDITOR and enabled(context) and
-            getattr(context, 'mode', '') in {'OBJECT', 'EDIT_MESH', 'POSE'}):
-        row = layout.row(align=True)
-        row.enabled = bool(menubar_runtime.resolve_source(context))
-        op = row.operator('axismeld.set_editor', text=node['label'], text_ctxt=_caption_context(node),
-                          icon='GROUP')
-        op.source = menubar_runtime.source_token(context)
-        return
-    if node.get('id') in {_QUICK_CREATE, _QUICK_SELECT} and enabled(context) and (
+    if node.get('id') == _QUICK_SELECT and enabled(context) and (
             set_management.route(getattr(context, 'mode', '')) is not None):
         _quick_entry(layout, context, node)
         return

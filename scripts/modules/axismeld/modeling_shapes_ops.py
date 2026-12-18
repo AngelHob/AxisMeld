@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Bounded curve and deformation operations; each composite owns one undo."""
 import bpy
-from bpy.props import EnumProperty, FloatProperty, IntProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 from mathutils import Matrix, Vector
-from . import curve_fillet, curve_smoothing, surface_loft, surface_planar
+from . import curve_fillet, curve_smoothing, surface_bevel, surface_loft, surface_planar
 
 
 def _source(context):
@@ -77,6 +77,83 @@ def _fit_target(context):
             spline.material_index, obj.active_material_index,
             tuple((slot.link, slot.material.session_uid if slot.material else 0) for slot in obj.material_slots),
             tuple(mat.session_uid if mat else 0 for mat in curve.materials))
+
+
+def _rebuild_target(context):
+    obj = context.active_object
+    curve = obj.data
+    if (len(curve.splines) != 1 or obj.parent or obj.modifiers or obj.constraints or obj.animation_data or
+            curve.animation_data or curve.shape_keys or curve.bevel_object or curve.taper_object or
+            curve.extrude or curve.offset or curve.bevel_depth or curve.use_path or
+            curve.bevel_factor_start != 0 or curve.bevel_factor_end != 1 or
+            any(owner.library or owner.override_library for owner in (obj, curve))):
+        return None
+    spline = curve.splines[0]
+    bezier = spline.type == 'BEZIER'
+    points = spline.bezier_points if bezier else spline.points
+    if spline.use_cyclic_u or spline.hide or spline.point_count_v != 1 or not 2 <= len(points) <= 512:
+        return None
+    controls = tuple((tuple(p.co), p.radius, p.tilt, p.weight_softbody, p.hide,
+                      (tuple(p.handle_left), tuple(p.handle_right)) if bezier else p.weight)
+                     for p in points)
+    return (context.scene.session_uid, context.collection.session_uid,
+            context.view_layer.active_layer_collection.as_pointer(), obj.session_uid, curve.session_uid,
+            tuple(map(tuple, obj.matrix_world)), curve.dimensions, spline.type, spline.order_u,
+            spline.use_endpoint_u, spline.use_bezier_u, controls, spline.material_index, obj.active_material_index,
+            tuple((slot.link, slot.material.session_uid if slot.material else 0) for slot in obj.material_slots),
+            tuple(mat.session_uid if mat else 0 for mat in curve.materials))
+
+
+class AXISMELD_OT_rebuild_curve(bpy.types.Operator):
+    bl_idname = 'axismeld.rebuild_curve'
+    bl_label = 'Rebuild Curve'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    show_options: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
+    spans: IntProperty(default=4, min=1, max=64, options={'SKIP_SAVE'})
+    degree: EnumProperty(items=(('1', '1', ''), ('3', '3', '')), default='3', options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return bool(context.area and context.area.type == 'VIEW_3D' and
+                    bpy.ops.curve.axismeld_rebuild.poll())
+
+    def invoke(self, context, _event):
+        if not self.show_options:
+            return self.execute(context)
+        from . import menubar_runtime as runtime
+        from bl_ui.space_axismeld_layout import _t
+        self._source = runtime.source_token(context)
+        self._state = _rebuild_target(context)
+        if self._state is None or not self._source:
+            self.report({'WARNING'}, 'Select one static open Poly, Bezier or NURBS curve')
+            return {'CANCELLED'}
+        return context.window_manager.invoke_props_dialog(
+            self, title=_t(context, 'Rebuild Curve', '重建曲线'), width=320, translate=False)
+
+    def draw(self, context):
+        from bl_ui.space_axismeld_layout import _t
+        self.layout.prop(self, 'spans', text=_t(context, 'Spans', '跨数'), translate=False)
+        row = self.layout.row()
+        row.label(text=_t(context, 'Degree', '次数'), translate=False)
+        row.prop(self, 'degree', expand=True, text='')
+        self.layout.label(text=_t(context, 'Keep source and endpoints', '保留原曲线和两个端点'), translate=False)
+
+    def execute(self, context):
+        if not self.show_options:
+            return self._apply()
+        from . import menubar_runtime as runtime
+        source = runtime._from_token(context, getattr(self, '_source', ''), True)
+        if not source:
+            return {'CANCELLED'}
+        with runtime._override(source):
+            if not self.poll(bpy.context) or self._state != _rebuild_target(bpy.context):
+                self.report({'WARNING'}, 'Curve or destination changed. Open Rebuild Curve again.')
+                return {'CANCELLED'}
+            return self._apply()
+
+    def _apply(self):
+        return bpy.ops.curve.axismeld_rebuild('EXEC_DEFAULT', False, spans=self.spans, degree=int(self.degree))
 
 
 class AXISMELD_OT_fit_bspline(bpy.types.Operator):
@@ -597,6 +674,7 @@ for _id in ('spline_bezier', 'spline_nurbs', 'spline_poly', 'smooth_tilt', 'smoo
     COMMAND_POLLS['curve.' + _id] = _selected_points
 COMMAND_POLLS.update(surface_loft.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_planar.COMMAND_POLLS)
+COMMAND_POLLS.update(surface_bevel.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_fillet.COMMAND_POLLS)
 COMMAND_POLLS.update(curve_smoothing.COMMAND_POLLS)
 COMMAND_POLLS['surface.open_close_v'] = _selected_points
@@ -615,7 +693,7 @@ for _id, _kind, _action in (
 for _id in ('curve.bevel_geometry', 'curve.resolution', 'surface.resolution'):
     COMMAND_POLLS[_id] = lambda c, kind='SURFACE' if _id.startswith('surface') else 'CURVE': bool(
         c.active_object and c.active_object.type == kind and c.active_object.data.is_editable)
-classes = (*curve_fillet.classes, *curve_smoothing.classes, *surface_loft.classes, *surface_planar.classes,
-           AXISMELD_OT_convert_curve_triples, AXISMELD_OT_fit_bspline,
+classes = (*surface_bevel.classes, *curve_fillet.classes, *curve_smoothing.classes, *surface_loft.classes, *surface_planar.classes,
+           AXISMELD_OT_convert_curve_triples, AXISMELD_OT_fit_bspline, AXISMELD_OT_rebuild_curve,
            AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
            AXISMELD_OT_m3_shape_targets, AXISMELD_OT_m3_hook, AXISMELD_OT_m3_deform_manage)

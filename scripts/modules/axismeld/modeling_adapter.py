@@ -128,6 +128,7 @@ _SELECTION_HINTS = {
        for suffix in ('slice', 'hole_punch', 'cut_out')},
     'mesh.boolean_split_edges': 'Use two local meshes with uniform positive scales and no shape keys or modifiers',
     'display.surface_hulls': 'Enable overlays and edit a NURBS surface with adjacent visible control points',
+    'display.fast_interaction': 'Use Solid shading with overlays enabled and Retopology off',
     'display.vertex_dots': 'Enable overlays and select edges or faces without vertex mode',
     'display.frame_children_all': 'Select items in a free view outside a locked camera.',
     'display.time_slider': 'Use an unlocked Maya main window with one standalone bottom timeline',
@@ -142,6 +143,8 @@ _SELECTION_HINTS = {
     'modify.prefix_hierarchy_names': 'Select local editable objects in Object Mode',
     'modify.search_replace_names': 'Select editable objects to rename',
     'selection.similar': 'Select mesh components in Edit Mode outside face isolation',
+    'mesh.create_crease_set': 'Use one complete single-user edit mesh',
+    'mesh.crease_set_weight': 'Use one complete single-user edit mesh',
     'mesh.cleanup_selection': 'Use one complete edit mesh in Vertex, Edge or Face mode',
     'curve.move_seam': 'Select one new start point on a closed Poly or Bézier spline',
     'display.modeling_toolkit': 'Use a Maya 3D view without a separate Modeling Toolkit tab',
@@ -248,6 +251,8 @@ def run(context, command, *, invoke=True):
     if not valid:
         raise ValueError(reason)
     if not invoke and command == 'object.create_annotation':
+        return {'CANCELLED'}
+    if not invoke and command in {'mesh.create_crease_set', 'mesh.crease_set_weight'}:
         return {'CANCELLED'}
     if not invoke and (command in DIALOGS or command == 'display.custom_polygon'):
         return {'CANCELLED'}

@@ -9,7 +9,7 @@ from threading import Lock
 from .commands import COMMANDS, PRESET_NAME
 from .menubar_native import MEDIA_ROWS
 from .workflows.workspaces import WORKSPACE_COMMANDS, WORKSPACE_MENU
-from . import hotbox_sets, menubar_actions, viewport_actions, viewport_hud, window_preferences
+from . import hotbox_sets, menubar_actions, symmetry, tool_actions, viewport_actions, viewport_hud, window_preferences
 from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
                          TRANSFORM_OPTIONS, OPTION_ROWS, TOOL_SETTINGS, TOOL_SETTINGS_ITEMS,
                          COMPANION_ROOTS as TOOL_COMPANION_ROOTS,
@@ -71,7 +71,7 @@ SUPPORTED_COMMANDS = frozenset({
     *viewport_actions.NAVIGATION_ROWS,
     *viewport_actions.IMAGE_ROWS,
     viewport_actions.CAMERA_ATTRIBUTES,
-    *hotbox_sets.COMMANDS,
+    *hotbox_sets.COMMANDS, *tool_actions.COMMANDS,
     *menubar_actions.HOTBOX_WINDOWS,
     *menubar_actions.HOTBOX_CREATES,
     *WORKSPACE_COMMANDS,
@@ -136,6 +136,8 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
     if config is None or config.name != PRESET_NAME:
         return {'CANCELLED'}
     try:
+        if command in tool_actions.COMMANDS:
+            return tool_actions.run(context, command)
         if polygon_row:
             from .polygon_display_keys import POLYGON_COMMANDS
             if command in POLYGON_COMMANDS:
@@ -543,7 +545,7 @@ def validate_snapshot(value):
                 if panels.get(node['command']) != identifier or children:
                     raise ValueError('Invalid Windows editor row')
             elif (node['command'] not in COMMANDS and node['command'] not in viewport_actions.LISTS and
-                    node['command'] not in hotbox_sets.COMMANDS and
+                    node['command'] not in hotbox_sets.COMMANDS and node['command'] not in tool_actions.COMMANDS and
                     window_preferences.ROWS.get(node['command']) != identifier and
                     WORKSPACE_COMMANDS.get(node['command']) != identifier):
                 raise ValueError(f'unknown command ID: {node["command"]}')
@@ -684,6 +686,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
             from bl_ui import space_axismeld_workspaces
             space_axismeld_workspaces.populate_hotbox(context, node)
         pending.extend(node['children'])
+        if symmetry.decorate(context, node, capability_cache):
+            continue
         if identifier == COMPONENT_MENU + '.object':
             active = getattr(context, 'active_object', None)
             if active is not None:
@@ -696,6 +700,15 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
                 node['label'] = iface(node['label'])
         if (node['kind'] != 'command' or not node['enabled'] or
                 node['command'] in WORKSPACE_COMMANDS):
+            continue
+        if node['command'] in tool_actions.COMMANDS:
+            command = node['command']
+            allowed, reason = tool_actions.available(context, command)
+            node['enabled'] = allowed
+            node['reason'] = (node['reason'] or tool_actions.hint(command)) if allowed else reason
+            state = tool_actions.state(context, command)
+            if state is not None:
+                node['indicator'], node['checked'] = state
             continue
         if node['command'] in viewport_hud.COMMANDS:
             node['label'] = viewport_hud.COMMANDS[node['command']][1]

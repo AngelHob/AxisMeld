@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Fixed Space launchers for the existing selection set menus and dialogs."""
-from . import menubar_runtime, pose_sets, set_management
+"""Shared selection set entries for the hotbox, menu bar and user shelves."""
+from . import pose_sets, set_management
 
 
 CREATE = 'sets.quick_create'
@@ -11,6 +11,12 @@ COMMANDS = frozenset({CREATE, SELECT, EDITOR})
 _CREATE_ROW = 'maya.common.create.sets.quick_select_set'
 _SELECT_MENU = 'maya.common.select.quick_select_sets'
 _EDITOR_ROW = 'maya.common.windows.relationship_editors.sets'
+CREATE_HINT = 'Create a quick selection set for objects, mesh components or pose bones in the current view.'
+EDITOR_HINT = 'Manage selection set membership for the current object, component or pose mode.'
+BINDINGS = {
+    ('common.create', _CREATE_ROW, 'CreateQuickSelectSet'): (CREATE, CREATE_HINT),
+    ('common.windows', _EDITOR_ROW, 'SetEditor'): (EDITOR, EDITOR_HINT),
+}
 
 
 def insert(context, menus):
@@ -25,11 +31,7 @@ def insert(context, menus):
         node = pending.pop()
         pending.extend(node['children'])
         identifier = node['id']
-        if identifier == _CREATE_ROW:
-            node.update(kind='command', command=CREATE, enabled=True, reason='')
-        elif identifier == _EDITOR_ROW:
-            node.update(kind='command', command=EDITOR, enabled=True, reason='')
-        elif identifier == _SELECT_MENU:
+        if identifier == _SELECT_MENU:
             node.update(enabled=True, reason='')
             node['children'].append(dict(id='panel.' + SELECT, kind='command',
                                          label='选择集成员…' if chinese else 'Select Set Members…',
@@ -44,8 +46,15 @@ def available(context, command):
     route = set_management.route(getattr(context, 'mode', None))
     if not route or command not in COMMANDS:
         return False, 'Unavailable mode'
-    if command == CREATE and route != 'POSE' and not set_management.writable(context.scene):
-        return False, 'Scene is not editable'
+    if command == CREATE:
+        if route == 'POSE':
+            try:
+                if not pose_sets.writable(context):
+                    return False, 'The active rig is not editable'
+            except set_management.SetError:
+                return False, 'Select a pose armature'
+        elif not set_management.writable(context.scene):
+            return False, 'Scene is not editable'
     return True, ''
 
 
@@ -63,6 +72,7 @@ def run(context, command):
         from bl_ui import space_axismeld_menubar as bar
         return bpy.ops.wm.call_menu('INVOKE_DEFAULT', name=bar._MENU_NAMES[_SELECT_MENU])
 
+    from . import menubar_runtime
     source = menubar_runtime.source_token(context)
     if not source:
         return {'CANCELLED'}

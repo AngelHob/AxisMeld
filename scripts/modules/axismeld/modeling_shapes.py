@@ -73,6 +73,30 @@ for _id, _label, _action, _maya, _difference in (
                          source='scripts/modules/axismeld/curve_smoothing.py'))
 
 
+for _key, _label, _identity, _capped, _hint in (
+        ('surface.bevel', 'Bevel', 'Bevel', False,
+         'Create an open polygon wall with bevels at both ends from one convex local XY curve.'),
+        ('surface.bevel_plus', 'Bevel Plus', 'BevelPlus', True,
+         'Create a capped polygon solid with bevels at both ends from one convex local XY curve.')):
+    CURVE_OPTIONS[_key + '.options'] = (_key, 'maya.modeling.surfaces.' + _key.split('.')[1], _identity)
+    for _options in (False, True):
+        _specs.append(op(_key + ('.options' if _options else ''), _label + (' Options' if _options else ''),
+                         'Surfaces', 'axismeld.surface_bevel', section=('Construct',), requires='object',
+                         kwargs={'show_options': _options, 'capped': _capped, 'height': 0.25 if _capped else 1.0},
+                         maya=(_identity + ('Options' if _options else ''),), invoke=_options,
+                         replayable=False, difference=_hint, source='scripts/modules/axismeld/surface_bevel.py'))
+
+
+CURVE_OPTIONS['curve.rebuild.options'] = ('curve.rebuild', 'maya.modeling.curves.rebuild', 'RebuildCurve')
+for _options in (False, True):
+    _specs.append(op('curve.rebuild' + ('.options' if _options else ''),
+                     'Rebuild Curve' + (' Options' if _options else ''), 'Curves', 'axismeld.rebuild_curve',
+                     kwargs={'show_options': _options}, section=('Edit',), requires='object',
+                     invoke=_options, replayable=False, maya=('RebuildCurve' + ('Options' if _options else ''),),
+                     difference='Approximate an open curve with uniform NURBS spans. Keep the source and both endpoints.',
+                     source='source/blender/editors/curve/curve_fit_bspline.cc'))
+
+
 def curve_option(reference, command):
     if not command:
         return None

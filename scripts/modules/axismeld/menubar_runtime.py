@@ -6,7 +6,7 @@ Native File/Window/Render draw entries deliberately do not use this module.
 """
 from dataclasses import dataclass, replace
 import json
-from . import viewport_actions, viewport_hud, window_preferences
+from . import hotbox_sets, viewport_actions, viewport_hud, window_preferences
 from .modeling_common import WINDOW_UI_COMMANDS
 from .tool_hotbox import TRANSFORM_OPTIONS
 
@@ -139,6 +139,8 @@ def _from_token(context, token, needs_viewport):
 
 def _backend(kind, key):
     if kind == 'command':
+        if key in {hotbox_sets.CREATE, hotbox_sets.EDITOR}:
+            return hotbox_sets
         if key in window_preferences.COMMANDS:
             return window_preferences
         if key in viewport_hud.COMMANDS:
@@ -242,7 +244,7 @@ def state(context, kind, key, token=''):
         return None
     try:
         backend, source = _prepare(context, kind, key, token)
-        if backend is None or backend is window_preferences or source is None:
+        if backend is None or backend is window_preferences or backend is hotbox_sets or source is None:
             return None
         with _override(source):
             value = backend.command_state(bpy.context, key)

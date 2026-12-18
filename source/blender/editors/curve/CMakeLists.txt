@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 set(INC
+  ../../../../intern/eigen
   ../include
   ../../makesrna
   # RNA_prototypes.hh

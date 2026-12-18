@@ -45,6 +45,7 @@ _RESOLVERS = {
     'common.modify': transform_option,
     'common.edit': _duplicate_option,
     'modeling.curves': curve_option,
+    'modeling.surfaces': curve_option,
     'modeling.mesh_display': normal_option,
 }
 DIALOGS = frozenset({

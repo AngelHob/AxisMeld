@@ -47,6 +47,15 @@ def _edit(identifier, label, operator, *, category='Edit Mesh', requires='vertic
     _add(identifier, label, category, operator, modes=_M, requires=requires, **kw)
 
 
+_edit('mesh.create_crease_set', 'Create Crease Selection Set...', 'axismeld.crease_set',
+      requires='', section=('Creases',), invoke=True, replayable=False, maya=('CreateCreaseSet',),
+      kwargs={'page': 'CREATE'}, source='scripts/modules/axismeld/crease_sets.py',
+      difference='Save selected vertices or edges as a component set without changing crease weights')
+_edit('mesh.crease_set_weight', 'Set Crease Weight by Selection Set...', 'axismeld.crease_set',
+      requires='', section=('Creases',), invoke=True, replayable=False, maya=('OpenCreaseEditor',),
+      kwargs={'page': 'WEIGHT'}, source='scripts/modules/axismeld/crease_sets.py',
+      difference='Assign an absolute crease weight to an existing vertex or edge set without a live link')
+
 # Explicit mesh display commands, not the Maya connected-proxy pair or numeric bindings.
 SMOOTH_DISPLAY = {
     'mesh.preview_base': ('BASE', 'Preview Original Mesh',
