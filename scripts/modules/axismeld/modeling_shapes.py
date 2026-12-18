@@ -136,6 +136,27 @@ for _id, _label, _maya, _hint in (
                          source='source/blender/editors/curve/curve_surface_copy.cc'))
 
 
+for _id, _label, _rtc, _row, _hint in (
+        ('square', 'Four-Curve Coons Patch', 'SquareSurface', 'square',
+         'Select four exactly connected curves. Opposite sides must match in order and point count. Position only.'),
+        ('birail1', 'Birail with One Scaled Profile', 'Birail1', 'birail.birail_1_tool',
+         'Select two matching rails and one active start profile. Parallel rail chords scale the profile.'),
+        ('birail2', 'Parallel-Chord Birail with Two Profiles', 'Birail2', 'birail.birail_2_tool',
+         'Select two matching rails and matching end profiles. Make the start profile active. Parallel chords only.'),
+        ('birail3', 'Multi-Profile Birail on Linear Rails', 'Birail3', 'birail.birail_3_tool',
+         'Select two linear rails and at least three profiles at matching stations. Parallel chords only.')):
+    _cmd = 'surface.' + _id
+    CURVE_OPTIONS[_cmd + '.options'] = (_cmd, 'maya.modeling.surfaces.' + _row, _rtc)
+    for _options in (False, True):
+        _specs.append(op(_cmd + ('.options' if _options else ''),
+                         _label + (' Options' if _options else ''), 'Surfaces', 'axismeld.surface_rails',
+                         kwargs={'mode': _id.upper(), 'show_options': _options}, requires='selection',
+                         section=('Create',) if _id == 'square' else ('Create', 'Birail'),
+                         invoke=_options, replayable=False, maya=(_rtc + ('Options' if _options else ''),),
+                         difference=_hint + ' Active curve first. Keep the open unit-weight sources.',
+                         source='scripts/modules/axismeld/surface_rails.py'))
+
+
 def curve_option(reference, command):
     if not command:
         return None

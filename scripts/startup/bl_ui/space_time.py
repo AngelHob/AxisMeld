@@ -548,16 +548,56 @@ def _active_sound_range(scene):
     return token, first, last, strip.name
 
 
+def _enabled_nla_range(scene):
+    import hashlib
+    import math
+
+    if scene.is_nla_tweakmode:
+        return None
+    bounds = scene.bl_rna.properties['frame_current']
+    first, last = math.inf, -math.inf
+    digest = hashlib.sha256()
+    for obj in scene.objects:
+        anim = obj.animation_data
+        if not anim or not anim.use_nla:
+            continue
+        if anim.use_tweak_mode:
+            return None
+        solo = any(track.is_solo for track in anim.nla_tracks)
+        for track in anim.nla_tracks:
+            # BKE_nlatrack_is_enabled gives solo precedence over track mute.
+            if not (track.is_solo if solo else not track.mute):
+                continue
+            for strip in track.strips:
+                if strip.type != 'CLIP' or strip.mute:
+                    continue
+                action = strip.action
+                if not action or action.is_missing or not strip.action_slot:
+                    continue
+                # Scene-time endpoints include trimming, scaling and repeats.
+                start, end = strip.frame_start, strip.frame_end
+                if not bounds.hard_min <= start < end <= bounds.hard_max:
+                    return None
+                first, last = min(first, start), max(last, end)
+                digest.update(repr((obj.session_uid, track.as_pointer(), strip.as_pointer(),
+                                    action.session_uid, strip.action_slot_handle, start, end)).encode())
+    if first > last:
+        return None
+    return digest.hexdigest(), math.floor(first), math.ceil(last)
+
+
 class ACTION_OT_axismeld_source_range(Operator):
-    """Use filtered timeline keys or the active sound strip without changing animation data"""
+    """Use timeline keys, object NLA clips or the active sound strip without editing animation"""
     bl_idname = "action.axismeld_source_range"
     bl_label = "Set Playback Range"
     bl_options = {'INTERNAL', 'UNDO'}
 
     owner: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
-    source: EnumProperty(items=(('KEYS', "Visible Keys", ""), ('SOUND', "Sound Strip", "")),
+    source: EnumProperty(items=(('KEYS', "Visible Keys", ""), ('SOUND', "Sound Strip", ""),
+                                ('NLA', "Enabled Top-Level Object NLA Action Clips", "")),
                          options={'HIDDEN', 'SKIP_SAVE'})
     sound_token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    nla_token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -568,11 +608,14 @@ class ACTION_OT_axismeld_source_range(Operator):
         if not self.poll(context) or self.owner != str(scene.session_uid):
             return {'CANCELLED'}
         previous = ACTION_OT_axismeld_preview_range._state(scene)
-        if self.source == 'SOUND':
-            sound = _active_sound_range(scene)
-            if not sound or sound[0] != self.sound_token:
+        if self.source in {'SOUND', 'NLA'}:
+            if self.source == 'NLA':
+                source_range, token = _enabled_nla_range(scene), self.nla_token
+            else:
+                source_range, token = _active_sound_range(scene), self.sound_token
+            if not source_range or source_range[0] != token:
                 return {'CANCELLED'}
-            target = (True, sound[1], sound[2])
+            target = (True, source_range[1], source_range[2])
             if previous == target:
                 return {'CANCELLED'}
             ACTION_OT_axismeld_preview_range._write(scene, target)
@@ -582,7 +625,10 @@ class ACTION_OT_axismeld_source_range(Operator):
             native = bpy.ops.action.axismeld_preview_visible
             if not native.poll() or 'FINISHED' not in native('EXEC_DEFAULT', False):
                 return {'CANCELLED'}
-        _before_selection[scene.session_uid] = previous
+        if self.source == 'NLA':
+            _before_selection.setdefault(scene.session_uid, previous)
+        else:
+            _before_selection[scene.session_uid] = previous
         return {'FINISHED'}
 
 
@@ -608,6 +654,15 @@ class TIME_MT_axismeld_range(Menu):
         op = row.operator("action.axismeld_source_range", translate=False,
                           text=_t(context, "All Visible Timeline Keys", "时间轴全部可见关键帧"))
         op.source, op.owner = 'KEYS', str(scene.session_uid)
+        nla = _enabled_nla_range(scene)
+        label = _t(context, "Enabled Top-Level Object NLA Action Clips", "已启用的物体顶层 NLA 动作片段")
+        if nla:
+            label += f"  {nla[1]} – {nla[2]}"
+        row = layout.row()
+        row.enabled = bool(nla and (True, nla[1], nla[2]) != ACTION_OT_axismeld_preview_range._state(scene))
+        op = row.operator("action.axismeld_source_range", text=label, translate=False)
+        op.source, op.owner = 'NLA', str(scene.session_uid)
+        op.nla_token = nla[0] if nla else ''
         sound = _active_sound_range(scene)
         label = _t(context, "Active Sound Strip", "活动声音条")
         if sound:

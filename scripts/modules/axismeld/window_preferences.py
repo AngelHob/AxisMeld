@@ -56,4 +56,10 @@ def run(context, key):
         return bpy.ops.axismeld.marking_editor('INVOKE_DEFAULT')
     if key == 'preferences.shelf_editor':
         return bpy.ops.wm.call_menu('INVOKE_DEFAULT', name='AXISMELD_MT_shelf_items')
-    return bpy.ops.screen.userpref_show('EXEC_DEFAULT', section=COMMANDS[key][1])
+    result = bpy.ops.screen.userpref_show('EXEC_DEFAULT', section=COMMANDS[key][1])
+    if key == 'preferences.hotkey_editor' and 'FINISHED' in result:
+        from .commands import PRESET_NAME
+        active = bpy.context.window_manager.keyconfigs.active
+        if active and active.name == PRESET_NAME and active.preferences:
+            active.preferences.hotkey_keyboard = True
+    return result

@@ -142,6 +142,10 @@ _SELECTION_HINTS = {
     'object.ungroup_lods': 'Create a manual LOD group first.',
     **{key: 'Select one open local NURBS patch with up to 64 control points per direction.'
        for key in ('surface.rebuild', 'surface.rebuild.options', 'surface.extend', 'surface.extend.options')},
+    **{key: 'Select four connected sides, making the first side active'
+       for key in ('surface.square', 'surface.square.options')},
+    **{f'surface.birail{i}{suffix}': f'Select two rails and {n} profiles, making the first profile active'
+       for i, n in ((1, '1'), (2, '2'), (3, '3+')) for suffix in ('', '.options')},
     'display.surface_hulls': 'Enable overlays and edit a NURBS surface with adjacent visible control points',
     'display.surface_cvs': 'Enable overlays and edit a visible surface in the Maya viewport',
     'display.lattice_points': 'Enable overlays and edit a visible lattice in the Maya viewport',

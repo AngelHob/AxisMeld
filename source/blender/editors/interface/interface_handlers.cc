@@ -10961,8 +10961,18 @@ static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
     return false;
   }
   wmWindow *win = CTX_wm_window(C);
-  if (!shelf_region(win)) {
+  /* On a toolkit command, an explicit shelf gesture must never fall through to
+   * the modeling operation, even in a floating panel without a shelf. */
+  const auto capture = button_context_string_get(but, "axismeld_toolkit_capture");
+  const auto unavailable = [&]() {
+    if (capture && !capture->is_empty()) {
+      BKE_report(CTX_wm_reports(C), RPT_WARNING, capture->c_str());
+      return true;
+    }
     return false;
+  };
+  if (!shelf_region(win) || (capture && win->parent)) {
+    return unavailable();
   }
   std::string key;
   if (but->opptr && RNA_struct_find_property(but->opptr, "axismeld_shelf_key")) {
@@ -10984,12 +10994,12 @@ static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
     }
   }
   if (key.empty()) {
-    return false;
+    return unavailable();
   }
   if (add) {
     wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_shelf_drop", true);
     if (!ot) {
-      return false;
+      return unavailable();
     }
     AfterFunc *after = afterfunc_new();
     after->optype = ot;

@@ -77,10 +77,11 @@ class AXISMELD_OT_surface_loft_linear(bpy.types.Operator):
         return build_rows(self, context, inputs, 'Linear Loft')
 
 
-def build_rows(self, context, inputs, title):
-    """Create an independent two-row surface. The caller validates all source edges."""
+def build_rows(self, context, inputs, title, *, v_order=None):
+    """Build on the new surface only. Existing two-profile callers keep native V defaults."""
     layer = context.view_layer
-    sources, (order, endpoint), (a, b) = inputs
+    sources, (order, endpoint), rows = inputs
+    a = rows[0]
     data = result = None
     try:
         data = bpy.data.curves.new(title, 'SURFACE')
@@ -102,18 +103,27 @@ def build_rows(self, context, inputs, title):
         if layer.objects.active != result or not result.select_get(view_layer=layer):
             raise RuntimeError('Cannot activate the new surface')
         _mode(result, 'EDIT')
-        if tuple(context.objects_in_mode) != (result,) or bpy.ops.curve.extrude('EXEC_DEFAULT', False) != {'FINISHED'}:
-            raise RuntimeError('Cannot extrude a single profile')
+        for _ in range(len(rows) - 1):
+            # Native surface extrusion leaves the new terminal control row selected.
+            if (tuple(context.objects_in_mode) != (result,) or
+                    bpy.ops.curve.extrude('EXEC_DEFAULT', False) != {'FINISHED'}):
+                raise RuntimeError('Cannot extrude a single profile')
         _mode(result, 'OBJECT')
         patch, = data.splines
-        if (patch.type != 'NURBS' or patch.point_count_u != len(a) or patch.point_count_v != 2
+        if (patch.type != 'NURBS' or patch.point_count_u != len(a) or patch.point_count_v != len(rows)
                 or patch.order_u != order or patch.order_v != 2 or patch.use_endpoint_u != endpoint
                 or patch.use_cyclic_u or patch.use_cyclic_v):
             raise RuntimeError('Unexpected surface topology')
-        for index, (co, weight) in enumerate(b, len(a)):
+        if v_order is not None:
+            patch.order_v = v_order
+            patch.use_endpoint_v = True
+            if patch.order_v != v_order or not patch.use_endpoint_v:
+                raise RuntimeError('Cannot set the requested rail basis')
+        controls = tuple(point for row in rows for point in row)
+        for index, (co, weight) in enumerate(controls[len(a):], len(a)):
             p = patch.points[index]
             p.co[:3], p.weight = co, weight
-        if tuple((tuple(p.co[:3]), p.weight) for p in patch.points) != a + b:
+        if tuple((tuple(p.co[:3]), p.weight) for p in patch.points) != controls:
             raise RuntimeError('Unexpected surface control points or weights')
     except Exception as error:
         try:

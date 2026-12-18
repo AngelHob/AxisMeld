@@ -4,12 +4,12 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 407,
+    "adapted": 411,
     "deferred": 262,
-    "planned": 91,
+    "planned": 87,
     "dynamic_dependency": 3
   },
-  "command_count": 787,
+  "command_count": 795,
   "category_commands": {
     "Select": 110,
     "Modify": 106,
@@ -21,7 +21,7 @@
     "Mesh": 61,
     "Mesh Display": 64,
     "Curves": 53,
-    "Surfaces": 27,
+    "Surfaces": 35,
     "Deform": 41
   },
   "native_commands": [
@@ -28693,6 +28693,364 @@
       "source": "source/blender/editors/curve/curve_surface_copy.cc",
       "maya": [
         "ExtendSurfacesOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.square",
+      "label": "Four-Curve Coons Patch",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_rails",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "SQUARE"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Create"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select four exactly connected curves. Opposite sides must match in order and point count. Position only. Active curve first. Keep the open unit-weight sources.",
+      "source": "scripts/modules/axismeld/surface_rails.py",
+      "maya": [
+        "SquareSurface"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.square.options",
+      "label": "Four-Curve Coons Patch Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_rails",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "SQUARE"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Create"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select four exactly connected curves. Opposite sides must match in order and point count. Position only. Active curve first. Keep the open unit-weight sources.",
+      "source": "scripts/modules/axismeld/surface_rails.py",
+      "maya": [
+        "SquareSurfaceOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.birail1",
+      "label": "Birail with One Scaled Profile",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_rails",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "BIRAIL1"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Create",
+        "Birail"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select two matching rails and one active start profile. Parallel rail chords scale the profile. Active curve first. Keep the open unit-weight sources.",
+      "source": "scripts/modules/axismeld/surface_rails.py",
+      "maya": [
+        "Birail1"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.birail1.options",
+      "label": "Birail with One Scaled Profile Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_rails",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "BIRAIL1"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Create",
+        "Birail"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select two matching rails and one active start profile. Parallel rail chords scale the profile. Active curve first. Keep the open unit-weight sources.",
+      "source": "scripts/modules/axismeld/surface_rails.py",
+      "maya": [
+        "Birail1Options"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.birail2",
+      "label": "Parallel-Chord Birail with Two Profiles",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_rails",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "BIRAIL2"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Create",
+        "Birail"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select two matching rails and matching end profiles. Make the start profile active. Parallel chords only. Active curve first. Keep the open unit-weight sources.",
+      "source": "scripts/modules/axismeld/surface_rails.py",
+      "maya": [
+        "Birail2"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.birail2.options",
+      "label": "Parallel-Chord Birail with Two Profiles Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_rails",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "BIRAIL2"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Create",
+        "Birail"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select two matching rails and matching end profiles. Make the start profile active. Parallel chords only. Active curve first. Keep the open unit-weight sources.",
+      "source": "scripts/modules/axismeld/surface_rails.py",
+      "maya": [
+        "Birail2Options"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.birail3",
+      "label": "Multi-Profile Birail on Linear Rails",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_rails",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "BIRAIL3"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Create",
+        "Birail"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select two linear rails and at least three profiles at matching stations. Parallel chords only. Active curve first. Keep the open unit-weight sources.",
+      "source": "scripts/modules/axismeld/surface_rails.py",
+      "maya": [
+        "Birail3"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.birail3.options",
+      "label": "Multi-Profile Birail on Linear Rails Options",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_rails",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "BIRAIL3"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Create",
+        "Birail"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select two linear rails and at least three profiles at matching stations. Parallel chords only. Active curve first. Keep the open unit-weight sources.",
+      "source": "scripts/modules/axismeld/surface_rails.py",
+      "maya": [
+        "Birail3Options"
       ],
       "key": null,
       "ctrl": false,
@@ -67691,11 +68049,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-01.Birail1",
-      "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
-      "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
-      "acceptance": "Birail1: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-01.Birail1",
+        "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
+        "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
+        "acceptance": "Birail1: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result."
+      },
+      "primary_command": "surface.birail1",
+      "reason": "Select two matching rails and one active start profile. Parallel rail chords scale the profile. Active curve first. Keep the open unit-weight sources.",
+      "commands": [
+        "surface.birail1"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Birail > Birail with One Scaled Profile"
+      ]
     },
     {
       "menu": "Surfaces",
@@ -67749,11 +68117,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-01.Birail2",
-      "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
-      "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
-      "acceptance": "Birail2: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-01.Birail2",
+        "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
+        "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
+        "acceptance": "Birail2: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result."
+      },
+      "primary_command": "surface.birail2",
+      "reason": "Select two matching rails and matching end profiles. Make the start profile active. Parallel chords only. Active curve first. Keep the open unit-weight sources.",
+      "commands": [
+        "surface.birail2"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Birail > Parallel-Chord Birail with Two Profiles"
+      ]
     },
     {
       "menu": "Surfaces",
@@ -67807,11 +68185,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-01.Birail3",
-      "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
-      "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
-      "acceptance": "Birail3: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-01.Birail3",
+        "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
+        "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
+        "acceptance": "Birail3: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result."
+      },
+      "primary_command": "surface.birail3",
+      "reason": "Select two linear rails and at least three profiles at matching stations. Parallel chords only. Active curve first. Keep the open unit-weight sources.",
+      "commands": [
+        "surface.birail3"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Birail > Multi-Profile Birail on Linear Rails"
+      ]
     },
     {
       "menu": "Surfaces",
@@ -67988,11 +68376,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-01.SquareSurface",
-      "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
-      "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
-      "acceptance": "SquareSurface: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-01.SquareSurface",
+        "reason": "Native compatible control-row connection and curve bevel sweep are exposed separately. This full NURBS patch construction, contour/rail or bevel arrangement is not implemented by those restricted operators.",
+        "dependency": "Ordered profile/rail input, NURBS patch construction and output topology.",
+        "acceptance": "SquareSurface: Validate the named construction with legal and incompatible input sets, patch degree/orientation and one-step undo; evaluated mesh conversion is not a NURBS result."
+      },
+      "primary_command": "surface.square",
+      "reason": "Select four exactly connected curves. Opposite sides must match in order and point count. Position only. Active curve first. Keep the open unit-weight sources.",
+      "commands": [
+        "surface.square"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Four-Curve Coons Patch"
+      ]
     },
     {
       "menu": "Surfaces",

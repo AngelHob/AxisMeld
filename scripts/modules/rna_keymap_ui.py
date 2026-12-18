@@ -442,9 +442,15 @@ def _axismeld_chord(text):
     return tests
 
 
-def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld=False):
+def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld=False, visual=None):
 
-    if filter_type == 'NAME':
+    if visual is not None:
+        from axismeld.hotkey_keyboard import item_matches, map_visible
+        scope, event, modifiers = visual
+
+        def filter_func(kmi):
+            return kmi.type == event and item_matches(kmi, scope, modifiers)
+    elif filter_type == 'NAME':
         def filter_func(kmi):
             if filter_text in kmi.idname.lower() or filter_text in kmi.name.lower():
                 return True
@@ -553,6 +559,8 @@ def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld
 
     for km, kc in display_keymaps:
         km = km.active()
+        if visual is not None and not map_visible(km, scope):
+            continue
         layout.context_pointer_set("keymap", km)
 
         filtered_items = [kmi for kmi in km.keymap_items if filter_func(kmi)]
@@ -623,11 +631,18 @@ def draw_keymaps(context, layout):
     layout.separator()
     display_keymaps = keyconfig_merge(kc_user, kc_user)
     axismeld = kc_active.name == PRESET_NAME
+    visual = None
+    if axismeld:
+        from axismeld import hotkey_keyboard
+        scope = hotkey_keyboard.draw(context, col, display_keymaps)
+        current, held = hotkey_keyboard.selected(spref)
+        if current:
+            visual = (scope, current, held)
     filter_type = spref.filter_type
     filter_text = spref.filter_text.strip()
     if filter_text:
         filter_text = filter_text.lower()
-        ok = draw_filtered(display_keymaps, filter_type, filter_text, layout, axismeld=axismeld)
+        ok = draw_filtered(display_keymaps, filter_type, filter_text, layout, axismeld=axismeld, visual=visual)
     else:
         draw_hierarchy(display_keymaps, layout)
         ok = True

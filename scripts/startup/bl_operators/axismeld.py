@@ -4,7 +4,7 @@ import bpy
 from bpy.types import Operator, KeyConfigPreferences, WindowManager
 from bpy.props import StringProperty, BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty
 
-from axismeld import adapter, runtime, hotbox_runtime, marking_editor, viewport_actions
+from axismeld import adapter, runtime, hotbox_runtime, hotkey_keyboard, marking_editor, viewport_actions
 from axismeld.context_hotbox import COMPONENT_HOTBOX
 from axismeld.context_conversion_hotbox import CONVERSION_HOTBOX
 from axismeld.tool_hotbox import CURRENT_TOOL_HOTBOX
@@ -361,6 +361,17 @@ def _hotbox_update(setting, attribute=None):
 class AXISMELD_Preferences(KeyConfigPreferences):
     bl_idname = PRESET_NAME
 
+    hotkey_keyboard: BoolProperty(name='Visual Keyboard', default=False, options={'SKIP_SAVE'})
+    hotkey_scope: EnumProperty(
+        name='Keyboard Scope', default='VIEW', options={'SKIP_SAVE'},
+        items=(('VIEW', '3D View', 'Common 3D View and shared maps, excluding modal maps'),
+               ('AXIS', 'AxisMeld', 'Only AxisMeld operators in all keymaps'),
+               ('ALL', 'All', 'All keymaps, including modal maps')))
+    hotkey_ctrl: BoolProperty(options={'SKIP_SAVE'})
+    hotkey_shift: BoolProperty(options={'SKIP_SAVE'})
+    hotkey_alt: BoolProperty(options={'SKIP_SAVE'})
+    hotkey_extra: BoolProperty(name='Numpad', options={'SKIP_SAVE'})
+
     use_file_overrides: BoolProperty(
         name='Use Studio and User Profile Files', default=True, update=_update_profile,
         description='Disable to use the public Maya baseline; Blender native keymap edits remain separate')
@@ -485,7 +496,7 @@ classes = (AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_a
            AXISMELD_OT_object_transform_properties, AXISMELD_OT_modifier_properties,
            AXISMELD_OT_select_all_bones, AXISMELD_OT_command, AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch,
            AXISMELD_OT_hotbox_setting, AXISMELD_OT_hotbox_refresh, AXISMELD_OT_hotbox_reset_appearance,
-           *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
+           *hotkey_keyboard.classes, *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
            *context_attributes.classes, *context_history.classes, *context_materials.classes,
            *object_modeling_ops.classes, *skin_weight_ops.classes, *edit_preselection.classes, *crash_ui.classes)
 

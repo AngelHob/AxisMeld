@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Compact Modeling Toolkit for the Maya sidebar, backed by existing view commands."""
+from functools import cache
+
 import bpy
 from axismeld import adapter, menubar_runtime, modeling_adapter
 from .space_axismeld_layout import _t
@@ -78,6 +80,18 @@ def _selection(layout, context, status, edit):
             row.prop(context.object, 'use_mesh_mirror_' + axis, text=axis.upper(), toggle=True)
 
 
+@cache
+def _shelf_keys():
+    # Resolve once after bl_ui startup. Use the menu's actual IDs, including Maya rows
+    # which do not have a second menubar.command.* entry.
+    from .space_axismeld_shelf import _COMMANDS
+    keys = {}
+    for item, node in _COMMANDS.items():
+        if node['kind'] == 'command' and node.get('command'):
+            keys.setdefault(node['command'], item)
+    return keys
+
+
 def _group(layout, context, status, token, columns, title, commands):
     layout.label(text=_t(context, *title), translate=False)
     grid = layout.grid_flow(row_major=True, columns=columns, even_columns=True, align=True)
@@ -91,10 +105,17 @@ def _group(layout, context, status, token, columns, title, commands):
             art = {'icon_value': ToolSelectPanelHelper._icon_value_from_icon_handle(icon)}
         else:
             art = {'icon': icon}
+        cell.context_string_set('axismeld_toolkit_capture', _t(
+            context, 'Use an open shelf in the main window to add a registered menu command',
+            '请在主窗口打开工具架后添加已登记的菜单命令'))
         op = cell.operator('axismeld.menubar_execute', text=_t(context, english, chinese),
                            translate=False, depress=active, **art)
         op.kind, op.key, op.token = 'command', key, token
         op.reason = reason or modeling_adapter.SPECS[key].difference
+        op.axismeld_shelf_key = _shelf_keys().get(key, '')
+        if op.axismeld_shelf_key:
+            op.axismeld_shelf_tip = _t(context, 'Ctrl+Shift+click to add to the shelf, or middle-drag',
+                                      'Ctrl+Shift+单击添加到工具架，也可用中键拖入')
 
 
 def draw(layout, context):
