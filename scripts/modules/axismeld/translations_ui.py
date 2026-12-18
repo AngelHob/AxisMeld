@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ 'The source camera background changed.': '源摄影机的背景已改变。',
+ 'Edit existing viewport backgrounds of a local, unshared camera in Camera View. Changes apply immediately.':
+ '在本地非共享的摄影机视图中编辑已有的背景，修改立即生效。',
  'The source camera view changed. Import cancelled.': '源摄影机视图已改变，已取消导入。',
  'Cannot load this file as the requested camera background.': '无法按所选类型载入此摄影机背景文件。',
  'Add a viewport reference to one local, unshared camera in Camera View. Not rendered.':
@@ -22,6 +25,16 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Select an open chain of surface edges': '请选择一段未闭合的网格表面边链',
  'Reveal hidden geometry before selecting contiguous edges': '请先显示隐藏的几何体，再选择连续相邻边',
  'No unique continuation within the angle limits': '在转角限制内找不到唯一的延伸方向',
+ 'Pick two vertices in order on each independent static mesh. Align anchor and direction without scaling.':
+     '请在两个独立静态网格上各按顺序点选两个顶点。对齐锚点和方向，保留缩放。',
+ 'Pick three vertices in order on each independent static mesh. Align the first point, axis and plane without scaling.':
+     '请在两个独立静态网格上各按顺序点选三个顶点。对齐首点、方向和平面，保留缩放。',
+ 'Closed hollow cylinder at the 3D Cursor. Adjust wall thickness and radius in Adjust Last Operation.':
+     '在三维游标处创建封闭管壁的空心管。可在调整上一步操作中修改壁厚和半径。',
+ 'Capped polygon coil at the 3D Cursor. Keep the pitch larger than the wire diameter.':
+     '在三维游标处创建两端封口的多边形螺旋体。螺距须大于线径。',
+ 'Straight polygon teeth with a central bore at the 3D Cursor. For modeling only.':
+     '在三维游标处创建带轴孔的直齿轮，仅用于造型。',
  'Select one vertex on each of two independent static meshes. Confirm which whole object moves.':
  '请在两个独立静态网格上各选一个顶点，确认要整体移动的物体。',
  'Close Added Pane': '关闭新增视区',
@@ -34,6 +47,10 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Split the named side again. Restore from the opposite original pane.': '将指定一侧再拆为两个视区，从对侧保留的原视区恢复。',
  'Requires one free 3D viewport in an unlocked main window in Object Mode.': '需要物体模式下未锁定主窗口中的唯一自由三维视区。',
  'Close the added panes and keep the original view.': '关闭新增视区，保留原视区当前视角。',
+ 'Reopen the last merged panes with their views. Keep the current original view.':
+ '按上次回并前的布局和视角重新打开副视区，保留原视区当前视角。',
+ 'Requires a previous merge in this unchanged, unlocked layout.':
+ '需先执行“上一个布局”，保持原布局不变并解除布局锁定。',
  'Split this viewport in half. Restore from the right or upper pane.': '将该视区均分为两个视区，可从右侧或上方视区恢复。',
  'More View Options': '更多视图选项',
  'Face one selected polygon from its normal side in a single unlocked free view. Use Face Select on one mesh without modifiers or shape keys.':

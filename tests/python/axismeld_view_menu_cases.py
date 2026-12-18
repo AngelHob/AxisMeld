@@ -177,6 +177,7 @@ def _pane_choice(win, area, wait, page, point, title_label, parent_name, command
         yield from wait(4)
 
 
+
 def pane_layouts(win, area, wait, page, point, root):
     from axismeld import viewport_actions
     ctx = bpy.context
@@ -304,6 +305,67 @@ def panel_maps(win, area, region, wait):
         assert runtime.dispatch(ctx, 'panel.render_view') == {'CANCELLED'} and saved.image == other
         assert area.type == 'VIEW_3D'
     print('PANEL_PROTECTED', flush=True)
+
+
+def image_attributes(win, area, region, wait, page, point, root):
+    from axismeld import camera_background, menubar_runtime, viewport_actions
+    ctx = bpy.context
+    ctx.preferences.view.smooth_view = 0
+    x, y = region.x + region.width//2, region.y + region.height//2
+
+    def scope():
+        return ctx.temp_override(window=win, area=area, region=region)
+
+    def key(kind):
+        for state in ('PRESS', 'RELEASE'):
+            win.event_simulate(type=kind, value=state, x=x, y=y)
+        yield from wait(6)
+
+    with scope():
+        cam = win.scene.camera
+        view = ctx.space_data
+        view.use_local_camera = True
+        view.camera = cam
+        ctx.region_data.view_perspective = 'CAMERA'
+        cam.data.show_background_images = False
+        other = bpy.data.objects.new('Other camera', cam.data.copy())
+        ctx.scene.collection.objects.link(other)
+        bpy.ops.object.select_all(action='DESELECT')
+        other.select_set(True)
+        ctx.view_layer.objects.active = other
+        command = 'view.image_plane_attributes'
+        assert not viewport_actions.available(ctx, command)[0]
+        media = bpy.data.images.new('Reference sheet', width=40, height=30)
+        bg = cam.data.background_images.new()
+        bg.image, bg.alpha, bg.show_expanded = media, .25, False
+        token = camera_background._token(cam)
+        origin = menubar_runtime.source_token(ctx)
+        op = bpy.ops.axismeld.image_plane_attributes
+        assert viewport_actions.available(ctx, command)[0]
+        assert op('INVOKE_DEFAULT', camera_token=camera_background._token(other),
+                  source=origin) == {'CANCELLED'}
+    win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
+    yield from wait(4)
+    with scope():
+        assert 'RUNNING_MODAL' in op('INVOKE_DEFAULT', camera_token=token, source=origin)
+    yield from wait(6)
+    bpy.ops.screen.screenshot(filepath=str(root/'plate-off.png'))
+    yield from key('ESC')
+    assert not cam.data.show_background_images and bg.alpha == .25 and not bg.show_expanded
+    print('PLATE_HIDDEN_SOURCE_OK', flush=True)
+    with scope():
+        cam.data.show_background_images = True
+        second = cam.data.background_images.new()
+        second.image, second.alpha, second.show_expanded = media, .75, False
+        bpy.ops.ed.undo_push(message='Before camera background edit')
+    yield from _pane_choice(win, area, wait, page, point, 'View', 'image_plane', command)
+    yield from wait(5)
+    bpy.ops.screen.screenshot(filepath=str(root/'plate-choices.png'))
+    yield from key('TWO')
+    bpy.ops.screen.screenshot(filepath=str(root/'plate-edit.png'))
+    assert bg.alpha == .25 and second.alpha == .75 and not other.data.background_images
+    assert ctx.view_layer.objects.active == other
+    print('PLATE_ATTRIBUTE_CONTROLS', x, win.height-y, flush=True)
 
 
 def image_plane(win, area, region, cases, wait, page, point, root):
@@ -518,6 +580,70 @@ def solid_colors(win, area, region, invoke, wait):
     assert (tuple(shade.single_color), win.scene.render.engine) == original and shade.color_type == 'OBJECT'
     yield from wait(3)
     print('SOLID_COLOR_OK', flush=True)
+
+
+def next_panes(win, area, wait, page, point):
+    ctx = bpy.context
+    ops = bpy.ops.view3d
+
+    def local():
+        return ctx.temp_override(window=win, area=area, region=next(r for r in area.regions if r.type == 'WINDOW'))
+
+    def copies():
+        return sorted((a for a in win.screen.areas if a.type == 'VIEW_3D' and a != area),
+                      key=lambda a: (a.x, a.y))
+
+    def pose(a):
+        v = a.spaces.active
+        return (a.x, a.y, tuple(v.region_3d.view_location), v.region_3d.view_distance,
+                v.lens, v.clip_start, v.clip_end)
+
+    with local():
+        assert not ops.axismeld_next_arrangement.poll()
+    for index, split in enumerate((ops.axismeld_side_by_side, ops.axismeld_split_left), 1):
+        with local():
+            assert split() == {'FINISHED'}
+        yield from wait(6)
+        assert len(copies()) == index
+        for i, part in enumerate(copies(), 1):
+            view = part.spaces.active
+            view.region_3d.view_location = (i, i+2, i+4)
+            view.region_3d.view_distance = 10 + i
+            view.lens, view.clip_start, view.clip_end = 35 + i, .25, 320 + i
+        expected = list(map(pose, copies()))
+        with local():
+            assert ops.axismeld_previous_arrangement() == {'FINISHED'}
+        yield from wait(6)
+        assert not copies()
+        with local():
+            win.workspace['axismeld_layout_locked'] = 1
+            assert not ops.axismeld_next_arrangement.poll()
+            win.workspace['axismeld_layout_locked'] = 0
+            area.spaces.active.region_3d.view_location = (-index, 4, -5)
+            assert ops.axismeld_next_arrangement.poll()
+            original = pose(area)[2:]
+        if index == 1:
+            yield from _pane_choice(win, area, wait, page, point, 'Panels', 'layouts', 'panel.next_arrangement')
+        else:
+            with local():
+                assert ops.axismeld_next_arrangement() == {'FINISHED'}
+        yield from wait(7)
+        assert list(map(pose, copies())) == expected, (expected, list(map(pose, copies())))
+        assert pose(area)[2:] == original
+        with local():
+            assert not ops.axismeld_next_arrangement.poll()
+            assert ops.axismeld_previous_arrangement() == {'FINISHED'}
+        yield from wait(6)
+        assert not copies()
+        print('PANE_FORWARD_OK', index + 1, flush=True)
+    with local():
+        assert ops.axismeld_next_arrangement.poll()
+        assert bpy.ops.screen.area_split(direction='VERTICAL', factor=.4) == {'FINISHED'}
+    yield from wait(8)
+    assert len(copies()) == 1
+    with local():
+        assert not ops.axismeld_next_arrangement.poll()
+    print('PANE_FORWARD_STALE_OK', flush=True)
 
 
 def three_panes(win, area, wait, page, point, root):

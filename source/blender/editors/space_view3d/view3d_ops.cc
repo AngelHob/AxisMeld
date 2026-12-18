@@ -206,6 +206,7 @@ void view3d_operatortypes()
   WM_operatortype_append(VIEW3D_OT_axismeld_split_bottom);
   WM_operatortype_append(VIEW3D_OT_axismeld_split_left);
   WM_operatortype_append(VIEW3D_OT_axismeld_split_right);
+  WM_operatortype_append(VIEW3D_OT_axismeld_next_arrangement);
   WM_operatortype_append(VIEW3D_OT_axismeld_previous_arrangement);
   WM_operatortype_append(VIEW3D_OT_axismeld_show_tool_settings);
   WM_operatortype_append(VIEW3D_OT_rotate);

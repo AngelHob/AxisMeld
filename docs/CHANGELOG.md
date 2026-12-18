@@ -1,5 +1,11 @@
 # AxisMeld 修改日志
 
+## 2026-12-19 · 开发中，按功能集中验收
+
+- 新增[下一布局](development/2026-12-18-next-panes.md)、[图像平面属性](development/2026-12-18-image-plane-attributes.md)、[两点和三点配准](development/2026-12-18-snap-pairs.md)，保留单点对齐和已有参考图入口。
+- 原生 BMesh 生成[管、实心螺旋体和直齿外形](development/2026-12-18-poly-extras.md)，齿顶移动后刷新面法线。尺寸调整复用“调整上次操作”，保留 F9 顶点键。
+- [待验清单](development/2026-12-19-feature-queue.md)记录逐项回归与未覆盖边界。当前功能提交尚未整体验收。
+
 ## 2026-12-18 · 三视窗布局、视图书签与布尔切片
 
 - 热盒“面板 → 布局”支持[三视窗四向拆分](development/2026-12-18-three-panes.md)，在原视区可恢复上一布局。实测四个方向均保留原视角。实体模式[默认材质和硬件纹理](development/2026-12-18-solid-color-switches.md)可按层关闭，恢复原有颜色来源，按键 6 保留材质预览。

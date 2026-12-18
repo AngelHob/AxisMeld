@@ -1,0 +1,13 @@
+# Polygon Primitives: Pipe, Helix, Gear
+
+Maya 2026 defaultRunTimeCommands.mel:3465,3523,3635 delegates to performPolyPrimitive and performPolyGear. The defaults include 20 pipe spans, a three-turn helix with eight section vertices and 50 steps per turn, and a 16-tooth gear with a bore. Use Blender dimensions, world Z, the 3D Cursor and native Adjust Last Operation. Do not emulate Maya history, construction tools or option cells.
+
+The checkout ships no direct operator for these shapes. The legacy mapping names extra_mesh_objects, not a bundled provider. Reviewed Blender's archived [Add Mesh Extra Objects 0.3.11](https://github.com/blender/blender-addons/tree/b42d68627734cb18af0e6f41537063984313a284/add_mesh_extra_objects), GPL-2.0-or-later. add_mesh_pipe_joint.py builds junctions. add_mesh_gears.py registers mesh.primitive_gear, which writes the enter-edit-mode preference even for creation. No third-party code or user installation required.
+
+The empty-selection marking menu checks command/row pairs separately from the normal menu allowlist. Admit only the original Pipe, Helix and Gear body rows. Leave options and cross-pair dispatch disabled.
+
+Use Blender BMesh spin and its native merged seam for a rectangular annular profile, with raised outer sectors for straight spur teeth. The result is a modeling primitive, not an involute or engineering gear. For the helix spin a radial circular section with nonzero pitch, leaving distinct end rings and filling both. Width and height bound the whole mesh. Default section radius 0.2 avoids inter-turn overlap at height 2 and three turns. Reject self-contact and degenerate dimensions. Verify expected counts, closed manifold edges, winding, area and volume before linking. Preserve existing selection on failure. One registered undoable operator serves the existing menu, hotbox and empty-selection companion in Object Mode. No preference, existing mesh, or modifier writes.
+
+The initial isolated gear case stopped at BM_face_is_normal_valid in bmo_normals.cc:111. Moving the outer vertices after spin invalidates the face normals. Refresh BMesh normals before the winding operation, reject degenerate faces and refresh once more after any flips. Keep the Blender assertion intact. The AxisMeld F9 binding remains Vertex. Adjust the primitive via Edit → Adjust Last Operation or the native redo panel.
+
+Checks: pipe 80 vertices and 80 quads, open center and closed wall. Gear 256 vertices and 256 quads, 16 outer tooth sectors and open bore. Helix 1208 vertices, 1200 quads and two end caps, distinct endpoints and increasing height. Check invalid pitch and wall, cursor position, one Undo, redo properties and unchanged prior primitives.

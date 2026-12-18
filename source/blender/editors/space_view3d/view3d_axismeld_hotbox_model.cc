@@ -128,6 +128,7 @@ constexpr char align_to_face[] = "view.align_camera_to_polygon";
 constexpr char camera_attribute_editor[] = "view.camera_attribute_editor";
 constexpr char import_image[] = "view.import_image";
 constexpr char import_movie[] = "view.import_movie";
+constexpr char image_plane_attributes[] = "view.image_plane_attributes";
 constexpr char gate_mask[] = "view.gate_mask";
 constexpr char safe_areas[] = "view.safe_areas";
 constexpr char default_material[] = "view.use_default_material";
@@ -165,6 +166,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "panel.three_panes_split_bottom",
                                                   "panel.three_panes_split_left",
                                                   "panel.three_panes_split_right",
+                                                  "panel.next_arrangement",
                                                   "panel.previous_arrangement",
                                                   "panel.four_panes",
                                                   "panel.outliner",
@@ -256,6 +258,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   camera_attribute_editor,
                                                   import_image,
                                                   import_movie,
+                                                  image_plane_attributes,
                                                   "view.create_camera_from_view",
                                                   "view.cycle_through_cameras",
                                                   "view.undo_view_change",
@@ -430,7 +433,9 @@ struct Parser {
             (out.command == camera_attribute_editor && parent_id != "pane.view") ||
             !panel_matches(import_image, "maya.pane.view.image_plane.import_image") ||
             !panel_matches(import_movie, "maya.pane.view.image_plane.import_movie") ||
-            ((out.command == import_image || out.command == import_movie) &&
+            !panel_matches(image_plane_attributes, "maya.pane.view.image_plane.image_plane_attributes") ||
+            ((out.command == import_image || out.command == import_movie ||
+              out.command == image_plane_attributes) &&
              parent_id != "maya.pane.view.image_plane") ||
             !panel_matches(gate_mask, "maya.pane.view.camera_settings.gate_mask") ||
             !panel_matches(safe_areas, "maya.pane.view.camera_settings.safe_action") ||
@@ -450,11 +455,13 @@ struct Parser {
             !panel_matches("panel.three_panes_split_bottom", "maya.pane.panels.layouts.three_panes_split_bottom") ||
             !panel_matches("panel.three_panes_split_left", "maya.pane.panels.layouts.three_panes_split_left") ||
             !panel_matches("panel.three_panes_split_right", "maya.pane.panels.layouts.three_panes_split_right") ||
+            !panel_matches("panel.next_arrangement", "maya.pane.panels.layouts.next_arrangement") ||
             !panel_matches("panel.previous_arrangement", "maya.pane.panels.layouts.previous_arrangement") ||
             ((out.command == "panel.two_panes_side_by_side" || out.command == "panel.two_panes_stacked" ||
               out.command == "panel.three_panes_split_top" || out.command == "panel.three_panes_split_bottom" ||
               out.command == "panel.three_panes_split_left" || out.command == "panel.three_panes_split_right" ||
-              out.command == "panel.previous_arrangement") && parent_id != "maya.pane.panels.layouts") ||
+              out.command == "panel.next_arrangement" || out.command == "panel.previous_arrangement") &&
+             parent_id != "maya.pane.panels.layouts") ||
             !panel_matches("panel.four_panes", "maya.pane.panels.layouts.four_panes") ||
             !panel_matches("panel.outliner", "maya.pane.panels.panel.outliner") ||
             !panel_matches("panel.graph_editor", "maya.pane.panels.panel.graph_editor") ||

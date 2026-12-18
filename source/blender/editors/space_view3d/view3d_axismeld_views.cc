@@ -11,6 +11,7 @@
 #include "BKE_editmesh.hh"
 #include "BKE_layer.hh"
 #include "BKE_report.hh"
+#include "BKE_screen.hh"
 #include "BLI_bounds.hh"
 #include "BLI_listbase.hh"
 #include "BLI_math_matrix_c.hh"
@@ -281,11 +282,47 @@ struct PaneArrangement {
   std::vector<uintptr_t> layout;
 };
 
+/* Forward history holds numeric views by split role, never a closed area or its runtime. */
+struct PanePose {
+  ViewPose pose{};
+  float lens, clip_start, clip_end;
+
+  void capture(ScrArea *pane)
+  {
+    const View3D *view = pane->spacedata.first_as<View3D>();
+    const ARegion *region = BKE_area_find_region_type(pane, RGN_TYPE_WINDOW);
+    pose.capture(*static_cast<const RegionView3D *>(region->regiondata));
+    lens = view->lens;
+    clip_start = view->clip_start;
+    clip_end = view->clip_end;
+  }
+
+  void apply(ScrArea *pane) const
+  {
+    View3D *view = pane->spacedata.first_as<View3D>();
+    ARegion *region = BKE_area_find_region_type(pane, RGN_TYPE_WINDOW);
+    pose.apply(*static_cast<RegionView3D *>(region->regiondata));
+    view->lens = lens;
+    view->clip_start = clip_start;
+    view->clip_end = clip_end;
+  }
+};
+
+struct PaneForward {
+  unsigned int workspace, screen;
+  int window;
+  MayaPaneSplit split;
+  uintptr_t original;
+  std::vector<uintptr_t> layout;
+  PanePose copy, extra;
+};
+
 struct ViewCache {
   eV3DShadingColorType last_color = V3D_SHADING_MATERIAL_COLOR;
   eV3DShadingColorType before_single = V3D_SHADING_MATERIAL_COLOR;
   eV3DShadingColorType before_texture = V3D_SHADING_MATERIAL_COLOR;
   std::shared_ptr<PaneArrangement> arrangement;
+  std::shared_ptr<PaneForward> forward;
   /* Integer identities are compared only; no cached region or Scene is dereferenced. */
   unsigned int scene_uid = 0;
   std::vector<uintptr_t> topology;
@@ -854,7 +891,8 @@ static bool free_pane(ScrArea *area)
 {
   const View3D *view = area->spacedata.first_as<View3D>();
   const auto regions = window_regions(area);
-  if (!view || regions.size() != 1 || view->shading.type == OB_RENDER ||
+  if (!view || regions.size() != 1 || regions.front() != BKE_area_find_region_type(area, RGN_TYPE_WINDOW) ||
+      view->shading.type == OB_RENDER ||
       (view->flag & V3D_LOCAL_COLLECTIONS))
   {
     return false;
@@ -864,7 +902,7 @@ static bool free_pane(ScrArea *area)
          navigation_supported(*view, rv);
 }
 
-enum class PaneAction { Side, Stack, Top, Bottom, Left, Right, Restore };
+enum class PaneAction { Side, Stack, Top, Bottom, Left, Right, Restore, Next };
 
 static bool pane_change(bContext *C, const PaneAction action, const bool execute)
 {
@@ -918,12 +956,28 @@ static bool pane_change(bContext *C, const PaneAction action, const bool execute
         return false;
       }
     }
-    if (!screen_maya_restore_panes(C, copy, extra, saved.split, execute)) {
+    if (!copy || saved.split.three != (extra != nullptr)) {
       return false;
     }
-    if (execute) {
-      first->arrangement.reset();
+    if (!execute) {
+      return screen_maya_restore_panes(C, copy, extra, saved.split, false);
     }
+    auto next = std::make_shared<PaneForward>();
+    next->workspace = workspace;
+    next->screen = screen->id.session_uid;
+    next->window = window;
+    next->original = uintptr_t(area);
+    next->split = saved.split;
+    next->copy.capture(copy);
+    if (extra) {
+      next->extra.capture(extra);
+    }
+    if (!screen_maya_restore_panes(C, copy, extra, saved.split, true)) {
+      return false;
+    }
+    next->layout = pane_layout(screen);
+    first->arrangement.reset();
+    first->forward = next;
     return true;
   }
   for (ScrArea &a : screen->areabase) {
@@ -931,9 +985,26 @@ static bool pane_change(bContext *C, const PaneAction action, const bool execute
       return false;
     }
   }
-  const MayaPaneSplit split{ELEM(action, PaneAction::Side, PaneAction::Left, PaneAction::Right),
-                            !ELEM(action, PaneAction::Side, PaneAction::Stack),
-                            ELEM(action, PaneAction::Right, PaneAction::Top)};
+  MayaPaneSplit split{ELEM(action, PaneAction::Side, PaneAction::Left, PaneAction::Right),
+                      !ELEM(action, PaneAction::Side, PaneAction::Stack),
+                      ELEM(action, PaneAction::Right, PaneAction::Top)};
+  std::shared_ptr<const PaneForward> next;
+  if (action == PaneAction::Next) {
+    const auto *cache = static_cast<const ViewCache *>(view->runtime.axismeld_view_cache);
+    if (!cache || !cache->forward || cache->arrangement ||
+        cache->scene_uid != CTX_data_scene(C)->id.session_uid || cache->topology != topology(area))
+    {
+      return false;
+    }
+    next = cache->forward;
+    if (next->original != uintptr_t(area) || next->window != window ||
+        next->workspace != workspace || next->screen != screen->id.session_uid ||
+        next->layout != pane_layout(screen))
+    {
+      return false;
+    }
+    split = next->split;
+  }
   if (!execute) {
     return screen_maya_can_split(C, split);
   }
@@ -941,12 +1012,20 @@ static bool pane_change(bContext *C, const PaneAction action, const bool execute
   if (!copy) {
     return false;
   }
+  if (next) {
+    next->copy.apply(copy);
+    if (extra) {
+      next->extra.apply(extra);
+    }
+  }
   auto saved = std::make_shared<PaneArrangement>(PaneArrangement{
       workspace, screen->id.session_uid, window, split, uintptr_t(area), uintptr_t(copy),
       uintptr_t(extra), pane_layout(screen)});
   for (ScrArea *pane : {area, copy, extra}) {
     if (pane) {
-      cache_ensure(C, pane->spacedata.first_as<View3D>(), pane).arrangement = saved;
+      ViewCache &cache = cache_ensure(C, pane->spacedata.first_as<View3D>(), pane);
+      cache.forward.reset();
+      cache.arrangement = saved;
     }
   }
   return true;
@@ -1049,6 +1128,13 @@ void VIEW3D_OT_axismeld_split_right(wmOperatorType *ot)
   ot->name = "Three Panes Split Right";
   ot->idname = "VIEW3D_OT_axismeld_split_right";
   pane_operator<PaneAction::Right>(ot);
+}
+
+void VIEW3D_OT_axismeld_next_arrangement(wmOperatorType *ot)
+{
+  ot->name = "Next Arrangement";
+  ot->idname = "VIEW3D_OT_axismeld_next_arrangement";
+  pane_operator<PaneAction::Next>(ot);
 }
 
 void VIEW3D_OT_axismeld_previous_arrangement(wmOperatorType *ot)

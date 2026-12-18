@@ -14,7 +14,8 @@ from .object_modeling_hotbox import OBJECT_ROOT
 from .tool_hotbox import TOOL_ROOTS, transform_option, OPTION_REASON
 from .modeling_registry import SPECS
 from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
-                               IMAGE_HINT, IMAGE_ROWS, PANE_ACTIONS, PANEL_LAYOUTS, PANEL_ROWS)
+                               ATTRIBUTES_HINT, IMAGE_ATTRIBUTES, IMAGE_HINT, IMAGE_ROWS,
+                               PANE_ACTIONS, PANEL_LAYOUTS, PANEL_ROWS)
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
 from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS
@@ -77,7 +78,8 @@ PATH_BINDINGS = {
     **{('pane.view', ('View', 'Camera Tools', label)):
        (key, 'Drag with the left mouse button. Q switches to selection. Esc exits')
        for key, label in DRAG_NAVIGATION.items()},
-    **{('pane.view', ('View', 'Image Plane', label)): (key, IMAGE_HINT)
+    **{('pane.view', ('View', 'Image Plane', label)):
+       (key, ATTRIBUTES_HINT if key == IMAGE_ATTRIBUTES else IMAGE_HINT)
        for key, (_, label) in IMAGE_ROWS.items()},
     ('pane.view', ('View', 'Camera Attribute Editor...')):
         ('view.camera_attribute_editor', 'Show the data of this viewport camera without changing selection.'),
@@ -130,6 +132,10 @@ def _binding(reference, root_id, candidates):
             return destination
     if identity == 'SnapPointToPoint' and candidates.get(identity) != ['snap.point_to_point']:
         return '', 'Point to Point requires a whole-object translation adapter'
+    if identity in {'Snap2PointsTo2Points', 'Snap3PointsTo3Points'}:
+        expected = 'snap.two_points' if identity == 'Snap2PointsTo2Points' else 'snap.three_points'
+        if candidates.get(identity) != [expected]:
+            return '', 'Point pairs require a confirmed whole-object alignment'
     if identity == 'DuplicateSpecial' and candidates.get(identity) != ['edit.duplicate_special']:
         return '', 'Duplicate Special requires an explicit copy or instance adapter'
     if identity in UNAVAILABLE_BINDINGS:
@@ -172,6 +178,10 @@ def rebuild_maya_menus(roots, node):
         identifier = reference['id']
         label = reference['label']
         reason = reference.get('dynamic', '')
+        if (identifier == IMAGE_ROWS[IMAGE_ATTRIBUTES][0] and kind == 'menu' and
+                not reference.get('children')):
+            # The live camera slots are enumerated only after the hotbox has closed.
+            kind = 'item'
         if identifier == 'maya.pane.show.isolate_select.bookmarks':
             reason = 'Manage named bookmarks in the viewport Show menu.'
         if not isinstance(reason, str):
@@ -195,6 +205,8 @@ def rebuild_maya_menus(roots, node):
                     if command in PANE_ACTIONS:
                         unavailable = ('Close the added panes and keep the original view.' if
                                        command == 'panel.previous_arrangement' else
+                                       'Reopen the last merged panes with their views. Keep the current original view.' if
+                                       command == 'panel.next_arrangement' else
                                        'Split the named side again. Restore from the opposite original pane.' if
                                        command.startswith('panel.three_panes_split_') else
                                        'Split this viewport in half. Restore from the right or upper pane.')

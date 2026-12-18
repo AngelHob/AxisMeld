@@ -12,10 +12,13 @@ BOOKMARK = 'display.isolation_bookmark'
 SELECT_CAMERA = 'view.select_camera'
 CAMERA_ATTRIBUTES = 'view.camera_attribute_editor'
 IMAGE_PARENT = 'maya.pane.view.image_plane'
+IMAGE_ATTRIBUTES = 'view.image_plane_attributes'
 IMAGE_ROWS = MappingProxyType({
     'view.import_image': (IMAGE_PARENT + '.import_image', 'Import Image...'),
     'view.import_movie': (IMAGE_PARENT + '.import_movie', 'Import Movie...'),
+    IMAGE_ATTRIBUTES: (IMAGE_PARENT + '.image_plane_attributes', 'Image Plane Attributes'),
 })
+ATTRIBUTES_HINT = 'Edit existing viewport backgrounds of a local, unshared camera in Camera View. Changes apply immediately.'
 IMAGE_HINT = 'Add a viewport reference to one local, unshared camera in Camera View. Not rendered.'
 CREATE_CAMERA = 'view.create_camera_from_view'
 CYCLE_CAMERAS = 'view.cycle_through_cameras'
@@ -36,6 +39,7 @@ PANE_ACTIONS = MappingProxyType({
     'panel.three_panes_split_left': ('axismeld_split_left', 'ThreeLeftSplitViewArrangement'),
     'panel.three_panes_split_right': ('axismeld_split_right', 'ThreeRightSplitViewArrangement'),
     'panel.previous_arrangement': ('axismeld_previous_arrangement', 'PreviousViewArrangement'),
+    'panel.next_arrangement': ('axismeld_next_arrangement', 'NextViewArrangement'),
 })
 PANEL_LAYOUTS = MappingProxyType({
     **PANE_ACTIONS,
@@ -473,6 +477,8 @@ def _layout_available(context, command):
         op = getattr(bpy.ops.view3d, PANE_ACTIONS[command][0])
         if context.window.as_pointer() not in workspaces._pending and op.poll():
             return True, ''
+        if command == 'panel.next_arrangement':
+            return False, 'Requires a previous merge in this unchanged, unlocked layout.'
         return False, ('Return from the original unsplit pane with the same layout.' if
                        command == 'panel.previous_arrangement' else
                        'Requires one free 3D viewport in an unlocked main window in Object Mode.')
@@ -494,7 +500,7 @@ def _layout_available(context, command):
     return adapter.available(context, 'view.toggle_quad')
 
 
-def background_target(context):
+def background_target(context, *, attributes=False):
     view = getattr(context, 'space_data', None)
     camera = getattr(view, 'camera', None)
     if (getattr(context, 'mode', None) != 'OBJECT' or getattr(view, 'type', None) != 'VIEW_3D' or
@@ -505,8 +511,10 @@ def background_target(context):
             not camera.visible_get(view_layer=context.view_layer, viewport=view)):
         return None
     data = camera.data
+    if attributes and not data.background_images:
+        return None
     if (data.users != 1 or data.animation_data or data.is_property_readonly('show_background_images') or
-            (data.background_images and not data.show_background_images) or
+            (not attributes and data.background_images and not data.show_background_images) or
             any(not id_.is_editable or id_.library or id_.override_library for id_ in (camera, data))):
         return None
     return camera
@@ -514,9 +522,10 @@ def background_target(context):
 
 def available(context, command):
     if command in IMAGE_ROWS:
-        if (available(context, CAMERA_ATTRIBUTES)[0] and background_target(context)):
+        attributes = command == IMAGE_ATTRIBUTES
+        if available(context, CAMERA_ATTRIBUTES)[0] and background_target(context, attributes=attributes):
             return True, ''
-        return False, IMAGE_HINT
+        return False, ATTRIBUTES_HINT if attributes else IMAGE_HINT
     if command == CAMERA_ATTRIBUTES:
         window = getattr(context, 'window', None)
         view = getattr(context, 'space_data', None)

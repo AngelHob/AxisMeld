@@ -20,9 +20,11 @@ def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwarg
               'scripts/startup/bl_ui/space_view3d.py' + (':' + str(line) if line else ''))
     if operator in {'mesh.axismeld_loop_step', 'mesh.axismeld_contiguous_edges'}:
         source = 'source/blender/editors/mesh/editmesh_select.cc'
+    if operator == 'axismeld.m3_polygon_extra':
+        source = 'scripts/modules/axismeld/polygon_extras.py'
     if operator == 'axismeld.m3_duplicate_special':
         source = 'scripts/modules/axismeld/duplicate_special.py'
-    if operator == 'axismeld.m3_point_to_point':
+    if operator in {'axismeld.m3_point_to_point', 'axismeld.m3_two_points', 'axismeld.m3_three_points'}:
         source = 'scripts/modules/axismeld/point_to_point.py'
     return op(identifier, label, category, operator, maya=maya,
               source=(source + '; native ' + operator +
@@ -331,6 +333,12 @@ for kind, label, maya in (('ORIGIN_GEOMETRY', 'Center Origin to Geometry', 'Cent
 _specs.append(_entry('snap.point_to_point', 'Point to Point', 'Modify', 'axismeld.m3_point_to_point',
                      modes=M, invoke=True, section=('Snap Align Objects',), maya=('SnapPointToPoint',),
                      difference='Select one vertex on each of two independent static meshes. Confirm which whole object moves.'))
+_specs.append(_entry('snap.two_points', '2 Points to 2 Points', 'Modify', 'axismeld.m3_two_points',
+                     modes=M, invoke=True, section=('Snap Align Objects',), maya=('Snap2PointsTo2Points',),
+                     difference='Pick two vertices in order on each independent static mesh. Align anchor and direction without scaling.'))
+_specs.append(_entry('snap.three_points', '3 Points to 3 Points', 'Modify', 'axismeld.m3_three_points',
+                     modes=M, invoke=True, section=('Snap Align Objects',), maya=('Snap3PointsTo3Points',),
+                     difference='Pick three vertices in order on each independent static mesh. Align the first point, axis and plane without scaling.'))
 for native, label, kwargs in (
         ('snap_selected_to_grid', 'Selection to Grid', {}),
         ('snap_selected_to_cursor', 'Selection to Cursor', {'use_offset': False}),
@@ -444,6 +452,16 @@ _specs.extend((
         requires='selection', maya=('Delete',), key='DEL', section=('Delete',), line=2945),
 ))
 
+for kind, label, hint in (
+        ('PIPE', 'Pipe', 'Closed hollow cylinder at the 3D Cursor. Adjust wall thickness and radius in Adjust Last Operation.'),
+        ('HELIX', 'Helix', 'Capped polygon coil at the 3D Cursor. Keep the pitch larger than the wire diameter.'),
+        ('GEAR', 'Gear', 'Straight polygon teeth with a central bore at the 3D Cursor. For modeling only.'),
+):
+    _specs.append(_entry('mesh.create_' + kind.lower(), label, 'Create', 'axismeld.m3_polygon_extra',
+                        kwargs={'kind': kind, 'height': 1.0 if kind == 'GEAR' else 2.0,
+                                'segments': 8 if kind == 'HELIX' else 20},
+                        maya=('CreatePolygon' + label,), section=('Additional Primitives',),
+                        difference=hint))
 for suffix, label, native, values, maya in (
         ('icosphere', 'Icosphere', 'mesh.primitive_ico_sphere_add', {}, ('CreatePolygonPlatonic',)),
         ('grid', 'Grid', 'mesh.primitive_grid_add', {}, ()),

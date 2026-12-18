@@ -38,7 +38,10 @@ def launch():
                                                          'pane_layouts', 'contiguous', 'snap_points', 'pane_menu',
                                                          'boolean_split', 'image_plane', 'image_movie', 'panel_maps',
                                                          'solid_colors', 'three_panes', 'surface_cut',
-                                                         'view_manage'))
+                                                         'view_manage',
+                                                         'poly_extra',
+                                                         'gear_adjust', 'next_panes',
+                                                         'two_points', 'three_points', 'plate_attrs'))
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -1166,6 +1169,22 @@ def window_controls(win, cases):
     if 'view_manage' in cases:
         from axismeld_view_menu_cases import view_manage
         yield from view_manage(win, *area_region(), wait, dialog_click, ROOT)
+    if 'poly_extra' in cases:
+        from axismeld_modeling_menu_cases import polygon_extras
+        yield from polygon_extras(win, *area_region(), invoke, wait, ROOT)
+    if 'gear_adjust' in cases:
+        from axismeld_modeling_menu_cases import gear_adjust
+        yield from gear_adjust(win, *area_region(), invoke, wait, dialog_click)
+    if 'next_panes' in cases:
+        from axismeld_view_menu_cases import next_panes
+        yield from next_panes(win, area_region()[0], wait, page, point)
+    for n, label in ((2, 'two_points'), (3, 'three_points')):
+        if label in cases:
+            from axismeld_modeling_menu_cases import snap_pairs
+            yield from snap_pairs(win, *area_region(), invoke, wait, dialog_click, ROOT, n)
+    if 'plate_attrs' in cases:
+        from axismeld_view_menu_cases import image_attributes
+        yield from image_attributes(win, *area_region(), wait, page, point, ROOT)
     if 'bars' in cases:
         frame = ctx.scene.frame_current, ctx.scene.frame_preview_start, ctx.scene.frame_preview_end
         bits = {'display.status_line': 1, 'display.shelf': 2, 'display.command_line': 8,

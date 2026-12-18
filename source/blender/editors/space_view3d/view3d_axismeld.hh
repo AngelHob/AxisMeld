@@ -28,6 +28,7 @@ void VIEW3D_OT_axismeld_split_top(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_split_bottom(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_split_left(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_split_right(wmOperatorType *ot);
+void VIEW3D_OT_axismeld_next_arrangement(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_previous_arrangement(wmOperatorType *ot);
 void axismeld_view_history_draw(const bContext *C, const ARegion *region);
 bool axismeld_view_context_poll(bContext *C);

@@ -208,6 +208,211 @@ def contiguous(win, area, region, invoke, wait):
     print('CONTIGUOUS_OK', flush=True)
 
 
+def gear_adjust(win, area, region, invoke, wait, click):
+    ctx = bpy.context
+    x, y = region.x + region.width//2, region.y + region.height//2
+    win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
+    yield from wait(3)
+    with ctx.temp_override(window=win, area=area, region=region):
+        bpy.ops.ed.undo_push(message='Before adjusting a new gear')
+    assert invoke('mesh.create_gear') == {'FINISHED'}
+    yield from wait(4)
+    with ctx.temp_override(window=win, area=area, region=region):
+        assert len(ctx.active_object.data.vertices) == 256
+        bpy.ops.screen.redo_last('INVOKE_DEFAULT')
+    yield from wait(4)
+    yield from click(293, -93)
+    yield from wait(4)
+    # An adjustment popup keeps keyboard focus while open, even beyond its bounds.
+    # Confirm it before asking Blender for an undo or the next viewport command.
+    yield from click(-100, 30)
+    yield from wait(4)
+    with ctx.temp_override(window=win, area=area, region=region):
+        assert len(ctx.active_object.data.vertices) == 272, len(ctx.active_object.data.vertices)
+        assert ctx.active_object.name == 'Gear' and 'Gear.001' not in bpy.data.objects
+        assert bpy.ops.ed.undo() == {'FINISHED'}
+    yield from wait(6)
+    assert 'Gear' not in bpy.data.objects and 'Gear' not in bpy.data.meshes
+    print('GEAR_ADJUST_UNDO_OK', flush=True)
+
+
+def polygon_extras(win, area, region, invoke, wait, root):
+    from math import atan2, hypot, tau
+    from axismeld import modeling_adapter
+
+    ctx = bpy.context
+    center = region.x + region.width//2, region.y + region.height//2
+    win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=center[0], y=center[1])
+    yield from wait(3)
+
+    def scope():
+        return ctx.temp_override(window=win, area=area, region=region)
+
+    def state():
+        return (sorted(bpy.data.objects.keys()), sorted(bpy.data.meshes.keys()),
+                sorted(o.name for o in ctx.selected_objects), ctx.active_object.name,
+                tuple(tuple(v.co) for v in bpy.data.objects['Cube'].data.vertices),
+                ctx.preferences.edit.use_enter_edit_mode)
+
+    with scope():
+        ctx.scene.cursor.location = (2, 1.5, 0)
+        before = state()
+        bpy.ops.ed.undo_push(message='Before new polygon primitives')
+        for kind, args in (('PIPE', dict(wall=2.0)), ('HELIX', dict(wire=0.7)), ('GEAR', dict(bore=1.0))):
+            assert bpy.ops.axismeld.m3_polygon_extra(kind=kind, **args) == {'CANCELLED'}
+            assert state() == before
+    for kind, counts in (('pipe', (80, 80)), ('helix', (1208, 1202)), ('gear', (256, 256))):
+        key = 'mesh.create_' + kind
+        with scope():
+            assert modeling_adapter.available(ctx, key)[0]
+        assert invoke(key, hot=kind == 'helix') == {'FINISHED'}
+        yield from wait(5)
+        with scope():
+            obj = ctx.active_object
+            assert obj.name == kind.title() and obj.location == ctx.scene.cursor.location
+            assert ctx.selected_objects == [obj] and ctx.mode == 'OBJECT'
+            data = obj.data
+            assert (len(data.vertices), len(data.polygons)) == counts, (kind, len(data.vertices), len(data.polygons))
+            bm = bmesh.new()
+            try:
+                bm.from_mesh(data)
+                assert all(e.is_manifold and e.is_contiguous for e in bm.edges)
+                assert all(v.is_manifold for v in bm.verts) and bm.calc_volume(signed=True) > 0
+                if kind == 'helix':
+                    caps = [f for f in bm.faces if len(f.verts) != 4]
+                    assert [len(f.verts) for f in caps] == [8, 8]
+                    ends = [f.calc_center_median().z for f in caps]
+                    assert abs(abs(ends[1]-ends[0])-1.6) < 1e-4
+                else:
+                    radii = [hypot(v.co.x, v.co.y) for v in bm.verts]
+                    assert abs(min(radii) - (.5 if kind == 'pipe' else .3)) < 1e-4
+                    if kind == 'gear':
+                        assert sum(r > 1.1 for r in radii) == 64
+                        raised = {round(atan2(v.co.y, v.co.x)*64/tau) % 64 for v in bm.verts
+                                  if v.co.xy.length > 1.1}
+                        assert len(raised) == 32 and sum((i-1) % 64 not in raised for i in raised) == 16
+            finally:
+                bm.free()
+            assert state()[-2:] == before[-2:]
+            print('POLY_EXTRA_OK', kind, counts, flush=True)
+            if kind == 'gear':
+                assert bpy.ops.screen.redo_last.poll()
+                bpy.ops.screen.redo_last('INVOKE_DEFAULT')
+        if kind == 'gear':
+            yield from wait(5)
+            bpy.ops.screen.screenshot(filepath=str(root/'gear-parameters.png'))
+            for value in ('PRESS', 'RELEASE'):
+                win.event_simulate(type='ESC', value=value, x=center[0], y=center[1])
+            yield from wait(4)
+        with scope():
+            assert bpy.ops.ed.undo() == {'FINISHED'}
+        yield from wait(5)
+        with scope():
+            assert state() == before, state()
+    print('POLY_UNDO_OK', flush=True)
+
+
+def snap_pairs(win, area, region, invoke, wait, click, root, count):
+    from axismeld import point_to_point as snap
+    ctx = bpy.context
+    center = region.x + region.width//2, region.y + region.height//2
+    win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=center[0], y=center[1])
+    yield from wait(3)
+    source, target = f'Moving_{count}', f'Reference_{count}'
+    key = 'snap.two_points' if count == 2 else 'snap.three_points'
+
+    def scope():
+        return ctx.temp_override(window=win, area=area, region=region)
+
+    def select(name, order):
+        obj = win.scene.objects[name]
+        bm = bmesh.from_edit_mesh(obj.data)
+        bm.verts.ensure_lookup_table()
+        bm.select_history.clear()
+        for i in order:
+            v = bm.verts[i]
+            v.select_set(True)
+            bm.select_history.add(v)
+        bm.select_flush_mode()
+        bmesh.update_edit_mesh(obj.data, loop_triangles=False, destructive=False)
+
+    def state():
+        def mesh(obj):
+            bm = bmesh.from_edit_mesh(obj.data)
+            return (tuple(tuple(v.co) for v in bm.verts), tuple(obj.scale),
+                    tuple(tuple(obj.matrix_world @ v.co) for v in bm.verts))
+        return mesh(win.scene.objects[source]), mesh(win.scene.objects[target])
+
+    with scope():
+        bpy.ops.object.select_all(action='DESELECT')
+        for name, points in ((source, [(0,0,0), (1,0,0), (0,1,0)]),
+                             (target, [(4,0,0), (4,4,0), (4,0,3)])):
+            data = bpy.data.meshes.new(name)
+            data.from_pydata(points, [], [(0,1,2)])
+            obj = bpy.data.objects.new(name, data)
+            ctx.scene.collection.objects.link(obj)
+            if name == source:
+                obj.scale.x = 2
+                if count == 2:
+                    obj.rotation_mode = 'QUATERNION'
+            obj.select_set(True)
+            ctx.view_layer.objects.active = obj
+        ctx.view_layer.update()
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_mode(type='VERT')
+        bpy.ops.mesh.select_all(action='DESELECT')
+        for name in (source, target):
+            select(name, range(count))
+        before = state()
+        ordered = snap._ordered_snapshot(ctx, count)
+        assert ordered, (count, ctx.active_object.name, snap._pair(ctx, count))
+        pair, (a, b) = ordered[1:]
+        ambiguous = [a[0], a[0]*2 - a[1]] if count == 2 else [a[0], a[1], (a[0]+a[1])/2]
+        try:
+            snap._placement(pair[0], a, ambiguous, 'START')
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('Undefined rotation accepted')
+        select(target, ())
+        assert snap._ordered_snapshot(ctx, count) is None
+        select(target, range(count))
+        bpy.ops.ed.undo_push(message='Before whole-mesh point alignment')
+    if count == 2:
+        assert 'RUNNING_MODAL' in invoke(key)
+        yield from wait(4)
+        with scope():
+            select(target, reversed(range(count)))
+        yield from click(-72)
+        yield from wait(4)
+        with scope():
+            assert state() == before
+            select(target, range(count))
+        print('PAIR_STALE_ORDER_OK', flush=True)
+    assert 'RUNNING_MODAL' in invoke(key, hot=count == 3)
+    yield from wait(6)
+    if count == 2:
+        yield from click(0, 53)
+    bpy.ops.screen.screenshot(filepath=str(root/('align-%d.png' % count)))
+    yield from click(-72)
+    yield from wait(5)
+    with scope():
+        after = state()
+        assert after[1] == before[1] and after[0][:2] == before[0][:2]
+        expected = [(4,1,0), (4,3,0)] if count == 2 else [(4,0,0), (4,2,0), (4,0,1)]
+        assert all((Vector(v)-Vector(w)).length < 1e-5 for v, w in zip(after[0][2], expected)), after[0]
+        assert bpy.ops.ed.undo() == {'FINISHED'}
+    yield from wait(5)
+    with scope():
+        assert state() == before
+        assert bpy.ops.ed.redo() == {'FINISHED'}
+    yield from wait(5)
+    with scope():
+        assert state() == after
+        assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
+        print('PAIRS_MOVE_UNDO_OK', count, after[0][2], flush=True)
+
+
 def snap_points(win, area, region, invoke, wait, click):
     ctx = bpy.context
     names = ('Snap source', 'Snap target')

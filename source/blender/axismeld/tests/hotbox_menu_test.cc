@@ -391,6 +391,11 @@ TEST(axismeld_hotbox_menu, CreationCompanionAndRadialCommandAdmissionStayExact)
 {
   EXPECT_TRUE(creation_allows_command("context.create_menu.type", "object.create_text"));
   EXPECT_TRUE(creation_allows_command("context.create_menu.pyramid", "mesh.create_pyramid"));
+  EXPECT_TRUE(creation_allows_command("context.create_menu.pipe", "mesh.create_pipe"));
+  EXPECT_TRUE(creation_allows_command("context.create_menu.helix", "mesh.create_helix"));
+  EXPECT_TRUE(creation_allows_command("context.create_menu.gear", "mesh.create_gear"));
+  EXPECT_FALSE(creation_allows_command("context.create_menu.gear.options", "mesh.create_gear"));
+  EXPECT_FALSE(creation_allows_command("context.create_menu.pipe", "mesh.create_gear"));
   EXPECT_TRUE(creation_allows_command("context.create_menu.polygon_display_all.backface_culling_on", "display.backface_culling_on"));
   EXPECT_FALSE(creation_allows_command("context.create_menu.pyramid.options", "mesh.create_pyramid"));
   EXPECT_FALSE(creation_allows_command("context.create_menu.pyramid", "mesh.create_cube"));

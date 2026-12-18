@@ -39,11 +39,111 @@ class AXISMELD_MT_image_plane(Menu):
                 row.operator_context = 'INVOKE_REGION_WIN'
                 valid = actions.available(context, key)[0]
                 row.enabled = valid
-                op = row.operator('axismeld.camera_background', text=iface(label, MENU_CONTEXT), translate=False)
-                op.movie = key == 'view.import_movie'
+                attributes = key == actions.IMAGE_ATTRIBUTES
+                operator = 'axismeld.image_plane_attributes' if attributes else 'axismeld.camera_background'
+                op = row.operator(operator, text=iface(label, MENU_CONTEXT), translate=False)
+                if not attributes:
+                    op.movie = key == 'view.import_movie'
                 if valid:
                     op.camera_token = _token(context.space_data.camera)
                     op.source = menubar_runtime.source_token(context)
+
+
+def _slot_label(index, bg):
+    media = bg.image if bg.source == 'IMAGE' else bg.clip
+    name = media.name if media else iface('Not Set')
+    if bg.source == 'MOVIE_CLIP' and bg.use_camera_clip:
+        name = iface('Active Clip')
+    return f'{index + 1}. {name}'
+
+
+def _slot_key(origin, index, bg):
+    return f'{origin[2]}/{origin[3]}/{index}/{bg.as_pointer()}'
+
+
+def _attributes_origin(context):
+    source = menubar_runtime.resolve_source(context)
+    if not source or not source.area or source.area != context.area:
+        return None
+    with menubar_runtime._override(source):
+        camera = actions.background_target(context, attributes=True)
+        active = getattr(context.window_manager.keyconfigs, 'active', None)
+        if not camera or getattr(active, 'name', '') != PRESET_NAME:
+            return None
+        return (_token(camera), menubar_runtime.source_token(context),
+                context.workspace.session_uid, context.space_data.as_pointer())
+
+
+class AXISMELD_OT_image_plane_attributes(Operator):
+    bl_idname = 'axismeld.image_plane_attributes'
+    bl_label = 'Image Plane Attributes'
+    bl_options = {'INTERNAL'}
+
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    camera_token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    slot: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        return tip(actions.ATTRIBUTES_HINT)
+
+    def invoke(self, context, event):
+        origin = _attributes_origin(context)
+        if (not origin or self.camera_token != origin[0] or (self.source and self.source != origin[1]) or
+                not actions.available(context, actions.IMAGE_ATTRIBUTES)[0]):
+            return {'CANCELLED'}
+        slots = context.space_data.camera.data.background_images
+        if not self.slot and len(slots) > 1:
+            def draw(menu, context):
+                if _attributes_origin(context) != origin:
+                    return
+                menu.layout.operator_context = 'INVOKE_REGION_WIN'
+                for index, bg in enumerate(context.space_data.camera.data.background_images):
+                    op = menu.layout.operator('axismeld.image_plane_attributes',
+                                              text=_slot_label(index, bg), translate=False)
+                    op.camera_token, op.source = origin[:2]
+                    op.slot = _slot_key(origin, index, bg)
+
+            context.window_manager.popup_menu(draw, title=iface(self.bl_label))
+            return {'FINISHED'}
+        if not self.slot:
+            self.slot = _slot_key(origin, 0, slots[0])
+        self._origin = origin
+        if self._resolve(context) is None:
+            return {'CANCELLED'}
+        return context.window_manager.invoke_popup(self, width=360)
+
+    def _resolve(self, context):
+        if _attributes_origin(context) != self._origin:
+            return None
+        for index, bg in enumerate(context.space_data.camera.data.background_images):
+            if self.slot == _slot_key(self._origin, index, bg):
+                return index, bg
+        return None
+
+    def draw(self, context):
+        # No changes on opening. These are native camera RNA buttons, not operator defaults.
+        found = self._resolve(context)
+        if found is None:
+            self.layout.label(text=iface('The source camera background changed.'), translate=False, icon='INFO')
+            return
+        index, bg = found
+        camera = context.space_data.camera
+        layout = self.layout
+        layout.label(text=camera.name, translate=False, icon='CAMERA_DATA')
+        layout.prop(camera.data, 'show_background_images', text='Background Images')
+        box = layout.box()
+        box.active = camera.data.show_background_images
+        box.prop(bg, 'show_background_image', text=_slot_label(index, bg), translate=False)
+        box.prop(bg, 'alpha')
+        box.row().prop(bg, 'display_depth', expand=True)
+        box.row().prop(bg, 'frame_method', expand=True)
+        box.prop(bg, 'offset')
+        box.prop(bg, 'rotation')
+        box.prop(bg, 'scale')
+        row = box.row(align=True)
+        row.prop(bg, 'use_flip_x')
+        row.prop(bg, 'use_flip_y')
 
 
 class AXISMELD_OT_camera_background(Operator):

@@ -1112,8 +1112,18 @@ static constexpr PanelArrangement arrangements[] = {
     {"panel.three_panes_split_bottom", "maya.pane.panels.layouts.three_panes_split_bottom", "VIEW3D_OT_axismeld_split_bottom"},
     {"panel.three_panes_split_left", "maya.pane.panels.layouts.three_panes_split_left", "VIEW3D_OT_axismeld_split_left"},
     {"panel.three_panes_split_right", "maya.pane.panels.layouts.three_panes_split_right", "VIEW3D_OT_axismeld_split_right"},
+    {"panel.next_arrangement", "maya.pane.panels.layouts.next_arrangement", "VIEW3D_OT_axismeld_next_arrangement"},
     {"panel.previous_arrangement", "maya.pane.panels.layouts.previous_arrangement", "VIEW3D_OT_axismeld_previous_arrangement"},
 };
+struct CameraBackgroundAction {
+  const char *command, *row;
+};
+static constexpr CameraBackgroundAction background_actions[] = {
+    {"view.import_image", "maya.pane.view.image_plane.import_image"},
+    {"view.import_movie", "maya.pane.view.image_plane.import_movie"},
+    {"view.image_plane_attributes", "maya.pane.view.image_plane.image_plane_attributes"},
+};
+
 struct NavigationRelease {
   int trigger;
   bool walk;
@@ -1128,7 +1138,7 @@ struct NavigationRelease {
   const CameraDrag *drag;
   std::string tool;
   const PanelArrangement *arrangement;
-  const char *background = nullptr;
+  const CameraBackgroundAction *background = nullptr;
   bool waiting = false;
   bool entered = true;
 };
@@ -1284,28 +1294,33 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
     return WM_UI_HANDLER_BREAK;
   }
   if (pending.camera_uid) {
-    const bool movie = pending.background && STREQ(pending.background, "view.import_movie");
-    const char *row = !pending.background ? "maya.pane.view.camera_attribute_editor" :
-                      movie ? "maya.pane.view.image_plane.import_movie" :
-                              "maya.pane.view.image_plane.import_image";
+    const char *row = pending.background ? pending.background->row :
+                                           "maya.pane.view.camera_attribute_editor";
     const MenuNode *item = hotbox_find_node(current.menus, row);
     Object *camera = panel_camera(C);
     if (item && item->enabled && camera &&
-        item->command == (pending.background ? pending.background : "view.camera_attribute_editor") &&
+        item->command == (pending.background ? pending.background->command : "view.camera_attribute_editor") &&
         camera->id.session_uid == pending.camera_uid &&
         camera->data->session_uid == pending.camera_data_uid)
     {
       if (!pending.background) {
         show_camera_data(C, camera->data);
       }
-      else if (WM_operatortype_find("AXISMELD_OT_camera_background", true)) {
+      else {
+        const bool attributes = item->command == "view.image_plane_attributes";
+        const char *idname = attributes ? "AXISMELD_OT_image_plane_attributes" :
+                                          "AXISMELD_OT_camera_background";
+        if (!WM_operatortype_find(idname, true)) {
+          return WM_UI_HANDLER_BREAK;
+        }
         const std::string token = std::to_string(pending.camera_uid) + "/" +
                                   std::to_string(pending.camera_data_uid);
-        PointerRNA props = WM_operator_properties_create("AXISMELD_OT_camera_background");
+        PointerRNA props = WM_operator_properties_create(idname);
         RNA_string_set(&props, "camera_token", token.c_str());
-        RNA_boolean_set(&props, "movie", movie);
-        WM_operator_name_call(
-            C, "AXISMELD_OT_camera_background", wm::OpCallContext::InvokeDefault, &props, event);
+        if (!attributes) {
+          RNA_boolean_set(&props, "movie", item->command == "view.import_movie");
+        }
+        WM_operator_name_call(C, idname, wm::OpCallContext::InvokeDefault, &props, event);
         WM_operator_properties_free(&props);
       }
     }
@@ -1351,7 +1366,13 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
   const bool setting = leaf.kind == MenuKind::Setting;
   const bool copy_panel = command == "panel.tear_off_copy";
   const bool attributes = command == "view.camera_attribute_editor";
-  const bool background = command == "view.import_image" || command == "view.import_movie";
+  const CameraBackgroundAction *background = nullptr;
+  for (const CameraBackgroundAction &candidate : background_actions) {
+    if (command == candidate.command && leaf.id == candidate.row) {
+      background = &candidate;
+      break;
+    }
+  }
   const CameraDrag *drag = nullptr;
   for (const CameraDrag &candidate : camera_drags) {
     if (command == candidate.command && leaf.id == candidate.row) {
@@ -1405,10 +1426,7 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
                                           drag,
                                           active ? active->idname : "",
                                           arrangement};
-    if (background) {
-      pending->background = command == "view.import_movie" ? "view.import_movie" :
-                                                            "view.import_image";
-    }
+    pending->background = background;
     cleanup(C, op);
     WM_event_add_ui_handler(nullptr,
                             &window->runtime->modalhandlers,

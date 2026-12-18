@@ -89,6 +89,12 @@ class MenubarIsolationTests(unittest.TestCase):
             'curve.fillet_segments': ('curves.fillet', 'Maya command adapter not implemented'),
             'curve.fit_bspline': ('curves.fit_b_spline', 'Maya command adapter not implemented'),
             'selection.contiguous_edges': ('maya.common.select.contiguous_edges', 'Maya command adapter not implemented'),
+            **{'mesh.create_' + kind: ('maya.common.create.polygon_primitives.' + kind,
+                                       'Maya command adapter not implemented') for kind in ('pipe', 'helix', 'gear')},
+            'snap.two_points': ('maya.common.modify.snap_align_objects.2_points_to_2_points',
+                                'Maya command adapter not implemented'),
+            'snap.three_points': ('maya.common.modify.snap_align_objects.3_points_to_3_points',
+                                  'Maya command adapter not implemented'),
             'snap.point_to_point': ('maya.common.modify.snap_align_objects.point_to_point',
                                     'Whole-object translation between selected points is not implemented; Selection to Active snaps selected geometry instead'),
             'selection.grow_along_loop': ('maya.common.select.grow_along_loop', 'Maya command adapter not implemented'),
@@ -174,6 +180,8 @@ class MenubarIsolationTests(unittest.TestCase):
                  'Target-bound Maya operation not implemented'),
                 ('context.modeling_vertex.merge.target_weld', 'tool.mesh_target_weld',
                  'M2d-P04.TargetWeld / M3-P-TOOLS.MergeVertexTool: Target Weld and boundary pairing adapter not implemented'),
+                *(('context.create_menu.' + kind, 'mesh.create_' + kind,
+                   f'M2c-P03.{kind}: Maya creation workflow not implemented') for kind in ('pipe', 'helix', 'gear')),
                 ('context.create.polygon', 'mesh.create_polygon',
                  'M2c-P01: Maya interactive polygon creation adapter not implemented'),
                 ('context.modeling_edge_menu.connect_tool', 'mesh.connect_edges',
@@ -208,6 +216,11 @@ class MenubarIsolationTests(unittest.TestCase):
             row = nodes['maya.pane.show.' + key]
             self.assertEqual((row['kind'], row['enabled'], row['command']), ('command', True, command))
             row.update(kind='disabled', enabled=False, command='', reason='Maya command adapter not implemented')
+        attributes = nodes['maya.pane.view.image_plane.image_plane_attributes']
+        self.assertEqual((attributes['kind'], attributes['command'], attributes['children']),
+                         ('command', 'view.image_plane_attributes', []))
+        attributes.update(kind='menu', presentation='list', command='', enabled=False,
+                          reason='Image plane members require the live source camera')
         for suffix, command, indicator in (
                 ('view.undo_view_change', 'view.undo_view_change', None),
                 ('view.redo_view_change', 'view.redo_view_change', None),
@@ -350,7 +363,8 @@ class MenubarIsolationTests(unittest.TestCase):
                               'maya.pane.panels.layouts.single_pane': 'panel.single_pane',
                               'maya.pane.panels.layouts.four_panes': 'panel.four_panes'})
         dialog_leaves.update({'maya.pane.panels.layouts.' + action: 'panel.' + action for action in
-                              ('two_panes_side_by_side', 'two_panes_stacked', 'previous_arrangement')})
+                              ('two_panes_side_by_side', 'two_panes_stacked', 'previous_arrangement',
+                               'next_arrangement')})
         dialog_leaves.update({'maya.pane.panels.layouts.three_panes_split_' + side:
                               'panel.three_panes_split_' + side for side in ('top', 'bottom', 'left', 'right')})
         dialog_leaves['maya.pane.panels.look_through_selected'] = 'view.look_through_selected'
