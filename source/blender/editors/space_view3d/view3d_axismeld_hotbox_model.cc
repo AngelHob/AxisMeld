@@ -176,6 +176,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "display.hud_select_details",
                                                   "display.hud_symmetry",
                                                   "display.hud_viewport_renderer",
+                                                  "display.hud_particle_count",
+                                                  "display.hud_caps_lock",
                                                   "display.isolation_list",
                                                   "display.preset_list",
                                                   "view.bookmark_list",
@@ -329,6 +331,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.redo_view_change",
                                                   "view.default_view",
                                                   "view.clip_range",
+                                                  "view.find_perspective_camera",
+                                                  "view.find_orthographic_camera",
                                                   "view.camera_pan_zoom",
                                                   "view.camera_pan_zoom_values",
                                                   "view.frame_children",
@@ -546,6 +550,12 @@ struct Parser {
         }
         if (!panel_matches("view.default_view", "maya.pane.view.default_view") ||
             (out.command == "view.default_view" && parent_id != "pane.view") ||
+            !panel_matches("view.find_perspective_camera", "panel.find.perspective") ||
+            (out.command == "view.find_perspective_camera" &&
+             parent_id != "maya.pane.panels.perspective") ||
+            !panel_matches("view.find_orthographic_camera", "panel.find.orthographic") ||
+            (out.command == "view.find_orthographic_camera" &&
+             parent_id != "maya.pane.panels.orthographic") ||
             !panel_matches("view.clip_range", "panel.view.clip_range") ||
             (out.command == "view.clip_range" && parent_id != "maya.pane.view.camera_settings") ||
             ((out.command == "view.camera_pan_zoom") !=

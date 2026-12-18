@@ -11,7 +11,7 @@ from axismeld import view_isolation as isolation
 from axismeld import component_sets, face_isolation, set_management
 from axismeld import viewport_presets as presets
 from axismeld import viewport_actions
-from axismeld.modeling_common import ISOLATE_ACTIONS, VIEWPORT_FILTERS
+from axismeld.modeling_common import ADAPTED_VIEWPORT_FILTERS, ISOLATE_ACTIONS, VIEWPORT_FILTERS
 from axismeld.translations_maya import MENU_CONTEXT
 from axismeld.modeling_common_ops import viewport_filter_checked, viewport_grid_property
 from .space_axismeld_layout import is_maya_panel, _source, _t
@@ -844,7 +844,11 @@ def _filter_item(layout, context, action):
         icon = 'CHECKBOX_HLT' if checked else 'CHECKBOX_DEHLT'
     else:
         icon = 'RADIOBUT_ON' if checked else 'RADIOBUT_OFF'
-    layout.operator('axismeld.viewport_filter', text=label, icon=icon).action = action
+    if action in ADAPTED_VIEWPORT_FILTERS:
+        label = _t(context, label, ADAPTED_VIEWPORT_FILTERS[action][2])
+        layout.operator('axismeld.viewport_filter', text=label, translate=False, icon=icon).action = action
+    else:
+        layout.operator('axismeld.viewport_filter', text=label, icon=icon).action = action
 
 
 class VIEW3D_MT_axismeld_viewport(Menu):

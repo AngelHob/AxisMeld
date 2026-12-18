@@ -12648,10 +12648,11 @@ static int handle_menu_event(bContext *C,
             count = 0;
             const char *bookmark_editor = nullptr;
             for (Button &but : block->buttons()) {
-              /* Skip bookmark management shortcuts when numbering the actual views. */
+              /* Skip search and ordering shortcuts when numbering the actual views. */
               if (but.optype && STR_ELEM(but.optype->idname,
                                          "AXISMELD_OT_find_view_bookmark",
-                                         "AXISMELD_OT_order_view_bookmarks")) {
+                                         "AXISMELD_OT_order_view_bookmarks",
+                                         "AXISMELD_OT_find_panel_camera")) {
                 continue;
               }
               /* The hotbox lists saved views or isolation entries first. Number the names, leaving the inline

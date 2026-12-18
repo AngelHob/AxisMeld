@@ -1424,6 +1424,111 @@ class AXISMELD_OT_panel_camera(Operator):
         return camera_views.choose(context, self.target)
 
 
+# Keep dynamic enum labels alive. Never cache RNA wrappers across undo or screen changes.
+_camera_searches = {}
+
+
+def _camera_search_state(context):
+    from axismeld import camera_views
+    from .space_axismeld_view import _view_origin
+    view = context.space_data
+    return (_view_origin(context), menubar_runtime.source_token(context),
+            view.region_3d.as_pointer(), view.region_3d.view_perspective, view.use_local_camera,
+            camera_views.panel_identity(view.camera) if view.camera and view.camera.type == 'CAMERA' else '')
+
+
+def _camera_label(context, obj):
+    from .space_axismeld_layout import _t
+    label = obj.name_full
+    if obj == context.scene.camera:
+        label += _t(context, ' (Render)', '（渲染）')
+    if context.space_data.use_local_camera and obj == context.space_data.camera:
+        label += _t(context, ' (Local)', '（本地）')
+    return label
+
+
+class AXISMELD_OT_find_panel_camera(Operator):
+    bl_idname = 'axismeld.find_panel_camera'
+    bl_label = 'Find Camera by Name'
+    bl_options = {'INTERNAL'}
+    bl_property = 'choice'
+
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    projection: bpy.props.EnumProperty(
+        items=(('ALL', 'All', ''), ('PERSP', 'Perspective', ''), ('ORTHO', 'Orthographic', '')),
+        options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        from axismeld import camera_views
+        return camera_views._usable(context) and is_maya(context)
+
+    def items(self, context):
+        entry = _camera_searches.get(self.request)
+        return entry[2] if entry else ()
+
+    choice: bpy.props.EnumProperty(items=items, translation_context='AXISMELD_CAMERA_NAME',
+                                   options={'SKIP_SAVE'})
+
+    def invoke(self, context, event):
+        from collections import Counter
+        from uuid import uuid4
+        from axismeld import camera_views
+        from .space_axismeld_layout import _t
+        state = _camera_search_state(context)
+        if not self.source or self.source != state[0] or not state[1]:
+            return {'CANCELLED'}
+        cameras = sorted((obj for obj in camera_views.panel_targets(context)
+                          if self.projection in {'ALL', obj.data.type}),
+                         key=lambda obj: (obj.name_full.casefold(), obj.session_uid))
+        if not cameras:
+            self.report({'INFO'}, _t(context, 'No matching visible cameras', '当前没有此类可见摄影机'))
+            return {'CANCELLED'}
+        heads = Counter(obj.name_full[:12] for obj in cameras)
+        items, identities = [], {}
+        for i, obj in enumerate(cameras, 1):
+            key = str(obj.session_uid)
+            identities[key] = camera_views.panel_identity(obj)
+            label = _camera_label(context, obj)
+            if heads[obj.name_full[:12]] > 1:
+                label = f'[{i}] {obj.name_full[-4:]} · {label}'
+            kind = (_t(context, 'Perspective', '透视') if obj.data.type == 'PERSP'
+                    else _t(context, 'Orthographic', '正交'))
+            current = state[3] == 'CAMERA' and context.space_data.camera == obj
+            items.append((key, f'{label} · {kind}', obj.name_full,
+                          'CHECKMARK' if current else 'CAMERA_DATA', i))
+        window = context.window.as_pointer()
+        for ticket, entry in tuple(_camera_searches.items()):
+            if entry[0] == window:
+                del _camera_searches[ticket]
+        if len(_camera_searches) >= 16:
+            del _camera_searches[next(iter(_camera_searches))]
+        self.request = uuid4().hex
+        _camera_searches[self.request] = (window, state, tuple(items), identities)
+        context.window_manager.invoke_search_popup(self)
+        return {'INTERFACE'}
+
+    def execute(self, context):
+        from axismeld import camera_views
+        from .space_axismeld_layout import _t
+        entry = _camera_searches.get(self.request)
+        if not entry or not context.window or context.window.as_pointer() != entry[0]:
+            return {'CANCELLED'}
+        target = entry[3].get(self.choice)
+        del _camera_searches[self.request]
+        source = menubar_runtime._from_token(context, entry[1][1], True)
+        if source and target and self.source == entry[1][0]:
+            with menubar_runtime._override(source):
+                if self.poll(bpy.context) and _camera_search_state(bpy.context) == entry[1]:
+                    result = camera_views.choose(bpy.context, target)
+                    if 'FINISHED' in result:
+                        return result
+        self.report({'WARNING'}, _t(context, 'Camera or viewport changed. Search again.',
+                                   '摄影机或视区已更改，请重新查找。'))
+        return {'CANCELLED'}
+
+
 class VIEW3D_MT_axismeld_panel_cameras(Menu):
     bl_label = 'Look Through Camera'
 
@@ -1447,17 +1552,20 @@ class VIEW3D_MT_axismeld_panel_cameras(Menu):
             layout.label(text=_t(context, 'No visible perspective or orthographic cameras',
                                  '当前没有可见的透视或正交摄影机'), translate=False, icon='INFO')
             return
+        if len(cameras) >= 2:
+            search = layout.row()
+            search.operator_context = 'INVOKE_REGION_WIN'
+            search.operator('axismeld.find_panel_camera',
+                            text=_t(context, 'Find Camera by Name...', '按名查找摄影机…'),
+                            translate=False, icon='VIEWZOOM').source = source
+            layout.separator()
         for kind, en, zh in (('PERSP', 'Perspective', '透视'), ('ORTHO', 'Orthographic', '正交')):
             group = [obj for obj in cameras if obj.data.type == kind]
             if not group:
                 continue
             layout.label(text=_t(context, en, zh), translate=False)
             for obj in group:
-                label = obj.name_full
-                if obj == context.scene.camera:
-                    label += _t(context, ' (Render)', '（渲染）')
-                if view.use_local_camera and obj == view.camera:
-                    label += _t(context, ' (Local)', '（本地）')
+                label = _camera_label(context, obj)
                 current = view.region_3d.view_perspective == 'CAMERA' and view.camera == obj
                 row = layout.operator('axismeld.panel_camera', text=label, translate=False,
                                       icon='CHECKMARK' if current else 'CAMERA_DATA')
@@ -1730,6 +1838,7 @@ classes = (
     AXISMELD_OT_return_panel,
     AXISMELD_OT_panel_copy,
     AXISMELD_OT_panel_camera,
+    AXISMELD_OT_find_panel_camera,
     VIEW3D_MT_axismeld_panel_cameras,
     AXISMELD_OT_look_through_selected,
     *_panel_groups(),

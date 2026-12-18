@@ -12,10 +12,10 @@ GROUPS = (
     ('edges', 'To Edges', 'N', (
         ('edges', 'To Edges', 'N', 'selection.convert_edge'),
         ('contained', 'To Contained Edges', 'S', 'selection.contained_edges'),
-        ('contiguous', 'To Contiguous Edges', 'NW', ''),
+        ('contiguous', 'To Contiguous Edges', 'NW', 'selection.contiguous_edges'),
         ('perimeter', 'To Edge Perimeter', 'NE', 'selection.region_boundary'))),
     ('shrink', 'Shrink Selection', 'NW', (
-        ('shrink', 'Shrink', 'NW', 'selection.shrink'), ('loop', 'Shrink Loop', 'N', ''))),
+        ('shrink', 'Shrink', 'NW', 'selection.shrink'), ('loop', 'Shrink Loop', 'N', 'selection.shrink_along_loop'))),
     ('uv', 'To UVs', 'E', (
         ('uv', 'To UVs', 'E', ''), ('perimeter', 'To UV Perimeter', 'NE', ''))),
     ('loop', 'Edge Loop Utilities', 'SE', (
@@ -34,7 +34,7 @@ GROUPS = (
         ('vertices', 'To Vertices', 'W', 'selection.convert_vert'),
         ('perimeter', 'To Vertex Perimeter', 'NW', 'selection.vertex_perimeter'))),
     ('grow', 'Grow Selection', 'NE', (
-        ('grow', 'Grow', 'NE', 'selection.grow'), ('loop', 'Grow Loop', 'N', ''))),
+        ('grow', 'Grow', 'NE', 'selection.grow'), ('loop', 'Grow Loop', 'N', 'selection.grow_along_loop'))),
 )
 ROWS = (
     ('face_path', 'To Face Path', 'selection.face_path'), ('uv_shell', 'To UV Shell', ''),
@@ -42,19 +42,20 @@ ROWS = (
     ('shell_border', 'To Shell Border', 'selection.boundary_loop'),
     ('separator_border', '|', ''), ('border_tool', 'Select Border Edge Tool', ''),
     ('separator_boundary', '|', ''), ('boundary', 'Selection Boundary', ''),
-    ('constraints', 'Selection Constraints', ''),
+    ('constraints', 'Filter Polygon Components Once...', 'select.polygon_filter'),
 )
 COMMAND_ROWS = {f'{CONVERSION_ROOT}.{group}.{suffix}': command
                 for group, _, _, children in GROUPS for suffix, _, _, command in children if command}
 COMMAND_ROWS.update({f'{CONVERSION_MENU}.{suffix}': command for suffix, _, command in ROWS if command})
+COMMAND_ROWS[CONVERSION_ROOT + '.edges.contiguous.options'] = 'selection.contiguous_edges.options'
 
 
 def conversion_menus(node):
     def row(identifier, label, command, direction=None):
         children = ()
-        if identifier.endswith('.edges.contiguous'):
-            children = (node(identifier + '.options', 'disabled', 'Options', enabled=False,
-                             reason='Maya contiguous-edge options are not adapted'),)
+        if identifier == CONVERSION_ROOT + '.edges.contiguous':
+            option = identifier + '.options'
+            children = (row(option, 'Options', COMMAND_ROWS[option]),)
         difference = SPECS[command].difference if command in SPECS else ''
         return node(identifier, 'command' if command else 'disabled', label,
                     command=command, direction=direction, enabled=bool(command), children=children,

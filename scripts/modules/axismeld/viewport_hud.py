@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Native viewport HUD switches shared by the menu bar and the space hotbox."""
+import sys
 from types import MappingProxyType
 
 
@@ -25,6 +26,12 @@ COMMANDS = MappingProxyType({
     'display.hud_viewport_renderer': (
         'Viewport Renderer', 'Viewport Renderer',
         'Show the renderer used by the current viewport shading mode.'),
+    'display.hud_particle_count': (
+        'Particle Count', 'Particle Count (Active System)',
+        'Show allocated parent and child particles of the active particle system, including inactive particles.'),
+    'display.hud_caps_lock': (
+        'Caps Lock', 'Caps Lock (Windows)',
+        'Show Caps Lock status when the viewport redraws on Windows.'),
     'display.hud_camera_names': (
         'Camera Names', 'Camera Names (Camera Data)',
         'Show the camera name inside its view. This edits camera data shared by its users.'),
@@ -65,6 +72,8 @@ _READOUTS = {
     'display.hud_select_details': 1 << 3,
     'display.hud_symmetry': 1 << 4,
     'display.hud_viewport_renderer': 1 << 5,
+    'display.hud_particle_count': 1 << 6,
+    'display.hud_caps_lock': 1 << 7,
 }
 _OVERLAYS = {
     'display.hud_evaluation': 'show_performance',
@@ -90,6 +99,13 @@ def _target(context, command):
             getattr(getattr(context, 'area', None), 'type', None) != 'VIEW_3D' or
             getattr(getattr(context, 'region', None), 'type', None) != 'WINDOW'):
         return None, ()
+    if command == 'display.hud_caps_lock' and sys.platform != 'win32':
+        return None, ()
+    if command in {'display.hud_caps_lock', 'display.hud_particle_count'}:
+        # Older hosts clamp an unsupported high bit to 63, enabling unrelated readouts.
+        properties = getattr(getattr(view, 'bl_rna', None), 'properties', {})
+        if getattr(properties.get('axismeld_hud_readouts'), 'hard_max', 0) < _READOUTS[command]:
+            return None, ()
     if command in _READOUTS:
         return view, ('axismeld_hud_readouts',)
     if command in _OVERLAYS:
@@ -120,6 +136,8 @@ def command_state(context, command):
 
 
 def available(context, command):
+    if command == 'display.hud_caps_lock' and sys.platform != 'win32':
+        return False, 'Caps Lock status requires Windows'
     if command_state(context, command) is None:
         return False, ('An active camera is required' if command == 'display.hud_camera_names'
                        else 'This HUD setting requires a supported 3D viewport')

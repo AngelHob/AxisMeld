@@ -55,6 +55,14 @@ struct HotboxVisual {
   // Input and command context always remain owned by that source region.
   MenuBounds overflow_bounds = {0, 0, 0, 0};
 };
+/* An active native operation can own a minimal, visual-only background menu.
+ * No nested handler and no command string leave this interface. */
+struct CompletionRing;
+enum class CompletionPick { Stay, Resume, Confirm, Cancel };
+CompletionRing *completion_begin(bContext *C, const wmEvent *event);
+CompletionPick completion_event(bContext *C, CompletionRing &ring, const wmEvent *event);
+void completion_end(CompletionRing *&ring);
+
 void hotbox_measure(HotboxVisual &data);
 void hotbox_layout(HotboxVisual &data);
 void hotbox_draw(const bContext *C, const HotboxVisual &data,

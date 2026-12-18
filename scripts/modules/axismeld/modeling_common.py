@@ -143,6 +143,11 @@ _specs.append(_entry('selection.contiguous_edges', 'Contiguous Edges', 'Select',
                     'mesh.axismeld_contiguous_edges', modes=M, requires='mesh',
                     maya=('SelectContiguousEdges',), section=('Mesh Components',),
                     difference='Extend both ends of one edge chain. Adjust the two angles and distance in Adjust Last Operation.'))
+_specs.append(op('selection.contiguous_edges.options', 'Contiguous Edges Options', 'Select',
+                 'axismeld.contiguous_options', modes=M, requires='mesh', invoke=True, replayable=False,
+                 maya=('SelectContiguousEdgesOptions',), section=('Mesh Components',),
+                 source='scripts/modules/axismeld/contiguous_options.py',
+                 difference='Set tangent and local-space angle limits and edges per end for one visible open edge chain.'))
 
 for suffix, label, identity, shrink in (
         ('grow_along_loop', 'Grow Along Loop', 'GrowLoopPolygonSelectionRegion', False),
@@ -809,6 +814,18 @@ VIEWPORT_FILTERS = {
     'MOTION_TRAILS': ('Motion Trails', 'show_motion_paths'),
     # One legacy Curve object may contain a mix of all three spline types.
     'CURVE': ('Curves (NURBS, Bézier, Poly)', 'show_object_viewport_curve'),
+    'HAIR': ('Hair Curves (Curves Objects)', 'show_object_viewport_curves'),
+    'EMPTY': ('Empties (Including Images)', 'show_object_viewport_empty'),
+    'ANNOTATION': ('Viewport Annotations', 'show_annotation'),
+}
+# Show > Viewport identities, distinct from the same names under Playblast Display.
+ADAPTED_VIEWPORT_FILTERS = {
+    'HAIR': ('hair_systems', 'Hair Systems', '毛发曲线（Curves 物体）',
+             'Show hair curve objects in this viewport. Legacy curves and particle systems stay unchanged.'),
+    'EMPTY': ('locators', 'Locators', '空物体（含图像）',
+              'Show all empties in this viewport, including image and controller empties.'),
+    'ANNOTATION': ('blue_pencil', 'Blue Pencil', '视区批注',
+                   'Show Blender annotations when overlays are visible. Grease Pencil objects stay unchanged.'),
 }
 ISOLATE_VIEW_REASON = ('Toggle isolation in this viewport. To save the group with the scene, '
                        'choose Bookmark Current Objects.')
@@ -823,7 +840,8 @@ for action, (label, _attribute) in VIEWPORT_FILTERS.items():
     _specs.append(op('display.viewport_' + action.lower(), label, 'Display', 'axismeld.viewport_filter',
                      modes=ALL, kwargs={'action': action}, section=('Viewport',), undo=False, replayable=False,
                      key=panel_key, alt=panel_key is not None,
-                     source='scripts/modules/axismeld/modeling_common_ops.py', difference=FILTER_REASON))
+                     source='scripts/modules/axismeld/modeling_common_ops.py',
+                     difference=ADAPTED_VIEWPORT_FILTERS[action][3] if action in ADAPTED_VIEWPORT_FILTERS else FILTER_REASON))
 
 _specs.extend((
     _entry('display.isolate', 'Toggle Local View', 'Display', 'view3d.localview', modes=ALL,

@@ -22,7 +22,8 @@ from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DETACH_PAN
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
 from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS
-from .modeling_common import ISOLATE_ACTIONS, ISOLATE_REASON, ISOLATE_VIEW_REASON, VIEWPORT_FILTERS, FILTER_REASON
+from .modeling_common import (ADAPTED_VIEWPORT_FILTERS, FILTER_REASON, ISOLATE_ACTIONS, ISOLATE_REASON,
+                              ISOLATE_VIEW_REASON, VIEWPORT_FILTERS)
 
 
 # Reviewed explicitly; dictionary order is never a choice among different actions.
@@ -102,7 +103,8 @@ PATH_BINDINGS = {
        for command, label in ISOLATE_ACTIONS.values()},
     **{('pane.show', ('Show', 'Viewport', label) if attribute else ('Show', label)):
        ('display.viewport_' + action.lower(), FILTER_REASON)
-       for action, (label, attribute) in VIEWPORT_FILTERS.items() if action != 'CURVE'},
+       for action, (label, attribute) in VIEWPORT_FILTERS.items()
+       if action != 'CURVE' and action not in ADAPTED_VIEWPORT_FILTERS},
     ('pane.shading', ('Shading', 'Smooth Shade All')):
         ('view.shaded', 'Blender Solid viewport; uses Blender object shading'),
     ('pane.shading', ('Shading', 'Wireframe on Shaded')):
@@ -117,7 +119,12 @@ PATH_BINDINGS = {
 # to show only real Maya state affordances and to keep adaptation reasons visible.
 # Captured Maya rows are usually plain. The exceptions below control real, reversible
 # session or viewport state that would otherwise have no visible feedback.
+_VIEWPORT_ADAPTATIONS = {
+    ('maya.pane.show.viewport.' + suffix, ('Show', 'Viewport', original)): action
+    for action, (suffix, original, _, _) in ADAPTED_VIEWPORT_FILTERS.items()
+}
 LIVE_INDICATORS = {
+    **{'display.viewport_' + key.lower(): 'checkbox' for key in ADAPTED_VIEWPORT_FILTERS},
     'display.surface_hulls': 'checkbox',
     'display.surface_origin': 'checkbox',
     'display.surface_cvs': 'checkbox',
@@ -305,6 +312,11 @@ def rebuild_maya_menus(roots, node):
                                    if command == LOOK_THROUGH else 'Show the editor in this panel')
             elif action:
                 command, unavailable = action, ACTIONS[action]['reason']
+            elif (root_id == 'pane.show' and reference.get('maya_command') == '' and
+                  (filter_key := _VIEWPORT_ADAPTATIONS.get((identifier, tuple(reference.get('path', ())))))):
+                command = 'display.viewport_' + filter_key.lower()
+                label = VIEWPORT_FILTERS[filter_key][0]
+                unavailable = SPECS[command].difference
             elif (root_id == 'pane.show' and identifier == 'maya.pane.show.viewport.nurbs_curves' and
                   tuple(reference.get('path', ())) == ('Show', 'Viewport', 'NURBS Curves') and
                   reference.get('maya_command') == 'ToggleNurbsCurvesOptionCmd'):

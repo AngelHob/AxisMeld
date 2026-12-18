@@ -50,6 +50,7 @@
 #include "GPU_immediate.hh"
 #include "GPU_state.hh"
 
+#include "view3d_axismeld_hotbox_internal.hh"
 #include "view3d_intern.hh"
 
 namespace blender {
@@ -102,6 +103,7 @@ struct InteractivePlaceData {
 
   /** Draw object preview region draw callback. */
   void *draw_handle_view;
+  axismeld::CompletionRing *completion_ring;
 
   float co_src[3];
 
@@ -987,6 +989,9 @@ static wmToolHandoff placement_handoff(wmOperator *op, const int action)
     return wmToolHandoff::Keep;
   }
   auto *ipd = static_cast<InteractivePlaceData *>(op->customdata);
+  if (ipd && ipd->completion_ring) {
+    return wmToolHandoff::Consume;
+  }
   return ipd && placement_has_dimensions(ipd, true) ? wmToolHandoff::Confirm :
                                                    wmToolHandoff::Discard;
 }
@@ -1044,6 +1049,7 @@ static void view3d_interactive_add_exit(bContext *C, wmOperator *op)
   UNUSED_VARS(C);
 
   InteractivePlaceData *ipd = static_cast<InteractivePlaceData *>(op->customdata);
+  axismeld::completion_end(ipd->completion_ring);
   if (ipd->snap_state) {
     ED_view3d_cursor_snap_state_free(ipd->snap_state);
   }
@@ -1186,8 +1192,8 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
   ARegion *region = ipd->region;
   bool do_redraw = false;
   bool do_cursor_update = false;
-  const bool handoff_confirm = ipd->maya_handoff && event->type == EVT_MODAL_MAP &&
-                               event->val == WM_TOOL_CONFIRM;
+  bool handoff_confirm = ipd->maya_handoff && event->type == EVT_MODAL_MAP &&
+                         event->val == WM_TOOL_CONFIRM;
   if (ipd->maya_handoff &&
       ((event->type == EVT_MODAL_MAP && event->val == WM_TOOL_DISCARD) ||
        ipd->scene != CTX_data_scene(C) || ipd->area != CTX_wm_area(C) ||
@@ -1198,8 +1204,38 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
     return OPERATOR_CANCELLED;
   }
 
+  /* The placement owns its unfinished edit and receives the real release. Navigation
+   * of this tiny ring must not move the preview or send Return to the next tool. */
+  if (ipd->completion_ring) {
+    const auto choice = axismeld::completion_event(C, *ipd->completion_ring, event);
+    if (choice == axismeld::CompletionPick::Stay) {
+      return OPERATOR_RUNNING_MODAL;
+    }
+    axismeld::completion_end(ipd->completion_ring);
+    ED_region_tag_redraw(region);
+    if (choice == axismeld::CompletionPick::Cancel) {
+      view3d_interactive_add_cancel(C, op);
+      return OPERATOR_CANCELLED;
+    }
+    if (choice == axismeld::CompletionPick::Resume) {
+      return OPERATOR_RUNNING_MODAL;
+    }
+    handoff_confirm = true;
+  }
+  else if (ipd->maya_handoff && event->type == RIGHTMOUSE && event->val == KM_PRESS &&
+           placement_has_dimensions(ipd, true))
+  {
+    ipd->completion_ring = axismeld::completion_begin(C, event);
+    if (ipd->completion_ring) {
+      return OPERATOR_RUNNING_MODAL;
+    }
+  }
+
   /* Handle modal key-map. */
-  if (event->type == EVT_MODAL_MAP) {
+  if (handoff_confirm) {
+    /* The existing depth confirmation below owns dimensions, native creation and undo. */
+  }
+  else if (event->type == EVT_MODAL_MAP) {
     bool is_fallthrough = false;
     switch (event->val) {
       case PLACE_MODAL_FIXED_ASPECT_ON: {

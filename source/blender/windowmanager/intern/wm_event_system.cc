@@ -2827,6 +2827,23 @@ static wmKeyMapItem *wm_tool_binding(bContext *C, const wmEvent *event)
   return nullptr;
 }
 
+bool WM_modal_tool_command_matches(bContext *C,
+                                   const wmEvent *event,
+                                   const char *operator_id,
+                                   const char *command)
+{
+  if (!CTX_wm_window(C) || !CTX_wm_area(C) || !CTX_wm_region(C)) {
+    return false;
+  }
+  const wmKeyMapItem *item = wm_tool_binding(C, event);
+  if (!item || !item->ptr || !STREQ(item->idname, operator_id)) {
+    return false;
+  }
+  PropertyRNA *prop = RNA_struct_find_property(item->ptr, "command");
+  return prop && RNA_property_type(prop) == PROP_STRING &&
+         RNA_string_get(item->ptr, "command") == command;
+}
+
 static bool wm_tool_source(bContext *C, const wmEventHandler_Op *handler)
 {
   ScrArea *area = CTX_wm_area(C);

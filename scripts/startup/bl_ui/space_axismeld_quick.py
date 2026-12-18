@@ -139,6 +139,77 @@ class AXISMELD_OT_quick_mode(Operator):
         return {'FINISHED'}
 
 
+def _outliner_source(context):
+    from .space_axismeld_layout import is_maya
+    if not is_maya(context) or context.mode != 'OBJECT':
+        return ''
+    layer = context.view_layer
+    obj = layer.objects.active
+    if not obj or not obj.select_get(view_layer=layer):
+        return ''
+    return repr((context.window.as_pointer(), context.workspace.session_uid, context.screen.session_uid,
+                 context.scene.session_uid, layer.as_pointer(), obj.session_uid))
+
+
+def _outliners(context):
+    targets = []
+    for area in context.screen.areas:
+        if area.type != 'OUTLINER' or area.spaces.active.display_mode != 'VIEW_LAYER':
+            continue
+        region = next((r for r in area.regions if r.type == 'WINDOW'), None)
+        if not region or min(region.width, region.height) < 20 * context.preferences.system.ui_scale:
+            continue
+        token = repr((area.as_pointer(), area.spaces.active.as_pointer(), region.as_pointer(),
+                      area.x, area.y, area.width, area.height))
+        targets.append((token, area, region))
+    return sorted(targets, key=lambda item: (-item[1].y - item[1].height, item[1].x))
+
+
+class AXISMELD_OT_quick_reveal(Operator):
+    bl_idname = 'axismeld.quick_reveal'
+    bl_label = 'Reveal Active Object in Outliner'
+    bl_options = {'INTERNAL'}
+
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    target: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        return _t(context, 'Expand and scroll to the active object, keeping Outliner filters',
+                  '展开并滚动到活动物体，保留大纲筛选')
+
+    def execute(self, context):
+        if not self.source or self.source != _outliner_source(context):
+            return {'CANCELLED'}
+        for token, area, region in _outliners(context):
+            if token != self.target:
+                continue
+            with context.temp_override(area=area, region=region):
+                reveal = bpy.ops.outliner.show_active
+                if reveal.poll() and 'FINISHED' in reveal('EXEC_DEFAULT', False):
+                    return {'FINISHED'}
+            self.report({'INFO'}, _t(context, 'Object not found in this Outliner. Check search and filters',
+                                     '此大纲中未找到活动物体，请查看搜索和筛选条件'))
+            break
+        return {'CANCELLED'}
+
+
+def _draw_reveal(layout, context):
+    source = _outliner_source(context)
+    targets = _outliners(context)
+    label = _t(context, 'Reveal Active Object in Outliner', '在大纲中定位活动物体')
+    layout.separator()
+    if not source or not targets:
+        row = layout.row()
+        row.enabled = False
+        row.label(text=label, translate=False, icon='OUTLINER')
+        return
+    for index, (token, area, _) in enumerate(targets, 1):
+        text = label if len(targets) == 1 else f'{label} {index}  ({area.x}, {area.y})'
+        op = layout.operator('axismeld.quick_reveal', text=text, translate=False, icon='OUTLINER')
+        op.source, op.target = source, token
+
+
 class AXISMELD_MT_quick_mode(Menu):
     bl_label = 'Quick Input'
 
@@ -148,6 +219,7 @@ class AXISMELD_MT_quick_mode(Menu):
                 self.layout.separator()
             icon = 'RADIOBUT_ON' if i == _index(context) else 'RADIOBUT_OFF'
             self.layout.operator('axismeld.quick_mode', text=_t(context, en, zh), icon=icon, translate=False).index = i
+        _draw_reveal(self.layout, context)
 
 
 class AXISMELD_OT_quick_input(Operator):
@@ -227,4 +299,4 @@ def draw(row, context):
         fields.prop(context.window_manager, _FIELDS[3], text='', placeholder=_t(context, en, zh), translate=False)
 
 
-classes = (AXISMELD_OT_quick_mode, AXISMELD_MT_quick_mode, AXISMELD_OT_quick_input)
+classes = (AXISMELD_OT_quick_mode, AXISMELD_OT_quick_reveal, AXISMELD_MT_quick_mode, AXISMELD_OT_quick_input)

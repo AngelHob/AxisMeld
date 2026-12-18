@@ -9,11 +9,11 @@
     "planned": 78,
     "dynamic_dependency": 3
   },
-  "command_count": 816,
+  "command_count": 820,
   "category_commands": {
-    "Select": 111,
+    "Select": 112,
     "Modify": 109,
-    "Display": 118,
+    "Display": 121,
     "Edit": 32,
     "Create": 75,
     "Mesh Tools": 38,
@@ -1495,6 +1495,41 @@
       "source": "source/blender/editors/mesh/editmesh_select.cc; native mesh.axismeld_contiguous_edges; Maya SelectContiguousEdges",
       "maya": [
         "SelectContiguousEdges"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.contiguous_edges.options",
+      "label": "Contiguous Edges Options",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.contiguous_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Mesh Components"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set tangent and local-space angle limits and edges per end for one visible open edge chain.",
+      "source": "scripts/modules/axismeld/contiguous_options.py",
+      "maya": [
+        "SelectContiguousEdgesOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -14538,6 +14573,132 @@
           "oskey": false
         }
       ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.viewport_hair",
+      "label": "Hair Curves (Curves Objects)",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "HAIR"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show hair curve objects in this viewport. Legacy curves and particle systems stay unchanged.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.viewport_empty",
+      "label": "Empties (Including Images)",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "EMPTY"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show all empties in this viewport, including image and controller empties.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.viewport_annotation",
+      "label": "Viewport Annotations",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "ANNOTATION"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show Blender annotations when overlays are visible. Grease Pencil objects stay unchanged.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {

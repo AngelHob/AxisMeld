@@ -12,7 +12,7 @@ def empty_menu(node):
         node(EMPTY_ROOT + '.select_all', 'command', 'Select All',
              command='selection.select_all', direction='S'),
         node(EMPTY_ROOT + '.complete_tool', 'disabled', 'Complete Tool', enabled=False,
-             reason='Blender has no generic action to complete the current tool', direction='N'),
+             reason='Complete is available while setting a valid height for interactive creation.', direction='N'),
     ))
 
 

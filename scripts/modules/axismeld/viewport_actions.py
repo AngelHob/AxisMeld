@@ -77,7 +77,12 @@ PERSP_ORTHO = 'view.persportho'
 VIEW_BACK = 'view.undo_view_change'
 VIEW_FORWARD = 'view.redo_view_change'
 VIEW_HOME = 'view.default_view'
+CAMERA_SEARCH = MappingProxyType({
+    'view.find_perspective_camera': ('PERSP', 'perspective', 'Perspective', 'Find Perspective Camera...', '查找透视摄影机…'),
+    'view.find_orthographic_camera': ('ORTHO', 'orthographic', 'Orthographic', 'Find Orthographic Camera...', '查找正交摄影机…'),
+})
 VIEW_CONTROL_ROWS = MappingProxyType({
+    **{key: ('panel.find.' + row[1], 'maya.pane.panels.' + row[1]) for key, row in CAMERA_SEARCH.items()},
     VIEW_HOME: ('maya.pane.view.default_view', 'pane.view'),
     VIEW_CLIP: ('panel.view.clip_range', 'maya.pane.view.camera_settings'),
     PAN_ZOOM: ('maya.pane.view.camera_tools.2d_pan_zoom_tool', 'maya.pane.view.camera_tools'),
@@ -131,6 +136,9 @@ AUTO_LOAD = MappingProxyType({
     'display.isolate_auto_selected': ('axismeld_isolate_auto_selected', 'Auto Load Selected Objects', '自动加载选定对象'),
 })
 COMMANDS = MappingProxyType({
+    **{key: (key, ('Panels', row[2], row[3]),
+             'Find a visible camera by name in one unlocked viewport. Keep selection and the render camera.')
+       for key, row in CAMERA_SEARCH.items()},
     APPLY_SHADING: (APPLY_SHADING, ('Shading', 'Apply Current to All'),
                     'Apply this shading to other Solid and Wireframe viewports in the scene. Keep rendered, preview and face-isolated views unchanged.'),
     DEFAULT_MATERIAL: (DEFAULT_MATERIAL, ('Shading', 'Use default material'),
@@ -220,7 +228,12 @@ def insert_lists(context, menus):
         views = _view_items('panel.axis')
         for entry in panels['children']:
             if entry['id'] in {'maya.pane.panels.perspective', 'maya.pane.panels.orthographic'}:
-                entry['children'][:0] = views[:1] if entry['id'].endswith('.perspective') else views[1:]
+                axes = views[:1] if entry['id'].endswith('.perspective') else views[1:]
+                key = next(key for key in CAMERA_SEARCH if VIEW_CONTROL_ROWS[key][1] == entry['id'])
+                _, _, _, en, zh = CAMERA_SEARCH[key]
+                search = dict(id=VIEW_CONTROL_ROWS[key][0], kind='command', command=key,
+                              label=zh if chinese else en, enabled=True, reason=COMMANDS[key][2], children=[])
+                entry['children'][:0] = [*axes, search]
                 entry['reason'] = ''
     pending = [node for node in pane['children'] if node['id'] in {'pane.show', 'pane.view'}]
     parents = {}
@@ -471,6 +484,16 @@ def _call(context, command, *, execute):
         overlay, key = target
         setattr(overlay, key, not getattr(overlay, key))
         return {'FINISHED'}
+    if command in CAMERA_SEARCH:
+        import bpy
+        from bl_ui.space_axismeld_view import _view_origin
+        operator = bpy.ops.axismeld.find_panel_camera
+        if not execute:
+            return operator.poll()
+        source = _view_origin(context)
+        if not source or not operator.poll():
+            return {'CANCELLED'}
+        return operator('INVOKE_DEFAULT', False, source=source, projection=CAMERA_SEARCH[command][0])
     if command in {CREATE_CAMERA, CYCLE_CAMERAS}:
         from . import camera_views
         if command == CYCLE_CAMERAS:

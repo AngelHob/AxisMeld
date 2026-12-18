@@ -2,7 +2,7 @@
 
 日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。
 
-新增 816 个语义命令。Maya 去重动作分类：adapted 420；deferred 262；planned 78；dynamic_dependency 3。
+新增 820 个语义命令。Maya 去重动作分类：adapted 420；deferred 262；planned 78；dynamic_dependency 3。
 
 M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。
 
@@ -49,6 +49,7 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | selection.linked_material / Select > Linked Objects | Material / blender | OBJECT / object.select_linked EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
 | selection.linked_dupgroup / Select > Linked Objects | Collection Instance / blender | OBJECT / object.select_linked EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
 | selection.contiguous_edges / Select > Mesh Components | Contiguous Edges / adapted | EDIT_MESH / mesh.axismeld_contiguous_edges EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Extend both ends of one edge chain. Adjust the two angles and distance in Adjust Last Operation. |
+| selection.contiguous_edges.options / Select > Mesh Components | Contiguous Edges Options / adapted | EDIT_MESH / axismeld.contiguous_options INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Set tangent and local-space angle limits and edges per end for one visible open edge chain. |
 | selection.grow_along_loop / Select > Mesh Components | Grow Along Loop / adapted | EDIT_MESH / mesh.axismeld_loop_step EXEC | ctrl+shift+PERIOD / Edit > Adjust Last Operation 或原生属性 | One step at each end of one open segment on a fully visible quad strip. |
 | selection.shrink_along_loop / Select > Mesh Components | Shrink Along Loop / adapted | EDIT_MESH / mesh.axismeld_loop_step EXEC | ctrl+shift+COMMA / Edit > Adjust Last Operation 或原生属性 | One step at each end of one open segment on a fully visible quad strip. |
 | selection.edge_loop / Select > Mesh Components | Edge Loop / adapted | EDIT_MESH / mesh.select_edge_loop_multi EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Blender topology/threshold selection; use Adjust Last Operation for available parameters. |
@@ -362,6 +363,9 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | display.viewport_joints / Display > Viewport | Joints / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / axismeld.viewport_filter EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Changes visibility in this viewport only. All and None affect object types only. |
 | display.viewport_motion_trails / Display > Viewport | Motion Trails / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / axismeld.viewport_filter EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Changes visibility in this viewport only. All and None affect object types only. |
 | display.viewport_curve / Display > Viewport | Curves (NURBS, Bézier, Poly) / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / axismeld.viewport_filter EXEC | alt+ONE / Edit > Adjust Last Operation 或原生属性 | Changes visibility in this viewport only. All and None affect object types only. |
+| display.viewport_hair / Display > Viewport | Hair Curves (Curves Objects) / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / axismeld.viewport_filter EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Show hair curve objects in this viewport. Legacy curves and particle systems stay unchanged. |
+| display.viewport_empty / Display > Viewport | Empties (Including Images) / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / axismeld.viewport_filter EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Show all empties in this viewport, including image and controller empties. |
+| display.viewport_annotation / Display > Viewport | Viewport Annotations / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / axismeld.viewport_filter EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Show Blender annotations when overlays are visible. Grease Pencil objects stay unchanged. |
 | display.isolate / Display > Viewport | Toggle Local View / blender | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / view3d.localview INVOKE | ctrl+ONE / Edit > Adjust Last Operation 或原生属性 | Toggle isolation in this viewport. To save the group with the scene, choose Bookmark Current Objects. |
 | display.isolate_remove / Display > Viewport | Remove from Local View / blender | OBJECT / view3d.localview_remove_from EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
 | display.frame_selected_all / Display > Frame | Frame Selected in All Panes / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / axismeld.m3_frame_all EXEC | shift+F / Edit > Adjust Last Operation 或原生属性 | Frame the selection in free 3D views of the current window. |

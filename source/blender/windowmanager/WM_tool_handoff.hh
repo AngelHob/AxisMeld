@@ -61,6 +61,12 @@ void WM_modal_tool_retained_undo_set(const bContext *C,
                                      const char *static_idname);
 const char *WM_modal_tool_retained_undo_get(const bContext *C, const wmOperator *op);
 
+/* Read the winning binding only. The caller remains responsible for its own modal action. */
+bool WM_modal_tool_command_matches(bContext *C,
+                                   const wmEvent *event,
+                                   const char *operator_id,
+                                   const char *command);
+
 /* A live menu binding may browse over this edit, without ending it. */
 bool WM_modal_tool_browse(bContext *C, const wmEventHandler_Op *handler, const wmEvent *event);
 

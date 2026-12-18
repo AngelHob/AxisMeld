@@ -6568,7 +6568,7 @@ static void rna_def_space_view3d(BlenderRNA *brna)
                              "rna_SpaceView3D_axismeld_hud_readouts_get",
                              "rna_SpaceView3D_axismeld_hud_readouts_set",
                              nullptr);
-  RNA_def_property_range(prop, 0, 63);
+  RNA_def_property_range(prop, 0, 255);
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop, "AxisMeld HUD", "Session readouts for this viewport");

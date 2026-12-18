@@ -11,7 +11,7 @@ from .object_annotation import AXISMELD_OT_m3_object_annotation
 from .construction_visibility import (
     AXISMELD_OT_m3_construction_visibility, AXISMELD_OT_m3_control_visibility, AXISMELD_OT_m3_wrap_visibility,
 )
-from . import cluster_curve, euler_order
+from . import cluster_curve, contiguous_options, euler_order
 from .euler_order import AXISMELD_OT_m3_reorder_rotation, AXISMELD_OT_m3_rotation_order
 from . import custom_axis_ops
 from . import manual_lods, model_lods
@@ -26,7 +26,8 @@ from .point_to_point import (
     AXISMELD_OT_m3_point_to_point, AXISMELD_OT_m3_two_points, AXISMELD_OT_m3_three_points,
 )
 from . import window_elements
-from .modeling_common import ALL, SETTINGS, SPECS, VIEWPORT_FILTERS, WORKSPACE_BARS, WINDOW_UI_COMMANDS
+from .modeling_common import (ADAPTED_VIEWPORT_FILTERS, ALL, SETTINGS, SPECS, VIEWPORT_FILTERS,
+                              WORKSPACE_BARS, WINDOW_UI_COMMANDS)
 
 
 def _object_mode(context):
@@ -588,7 +589,7 @@ def viewport_grid_property(view):
 def _filter_target(view, action):
     if action == 'GRID':
         return view.overlay, viewport_grid_property(view)
-    target = view.overlay if action in {'OUTLINE', 'JOINTS', 'MOTION_TRAILS'} else view
+    target = view.overlay if action in {'OUTLINE', 'JOINTS', 'MOTION_TRAILS', 'ANNOTATION'} else view
     return target, VIEWPORT_FILTERS[action][1]
 
 
@@ -660,7 +661,8 @@ def command_state(context, identifier):
     if identifier.startswith('display.viewport_'):
         action = identifier.removeprefix('display.viewport_').upper()
         if action in VIEWPORT_FILTERS and AXISMELD_OT_viewport_filter.poll(context):
-            return 'radio', viewport_filter_checked(context.space_data, action)
+            indicator = 'checkbox' if action in ADAPTED_VIEWPORT_FILTERS else 'radio'
+            return indicator, viewport_filter_checked(context.space_data, action)
     if identifier == 'display.isolate':
         return 'checkbox', getattr(getattr(context, 'space_data', None), 'local_view', None) is not None
     if identifier == 'display.xray' and _setting_available(context, identifier):
@@ -1722,7 +1724,8 @@ for spec in SPECS:
                                                                 context.tool_settings.mesh_select_mode[domain])
 
 
-classes = (*cluster_curve.classes, *manual_lods.classes, *model_lods.classes, *surface_border.classes, AXISMELD_OT_m3_construction_visibility,
+classes = (*cluster_curve.classes, *contiguous_options.classes,
+           *manual_lods.classes, *model_lods.classes, *surface_border.classes, AXISMELD_OT_m3_construction_visibility,
            AXISMELD_OT_m3_control_visibility, AXISMELD_OT_m3_wrap_visibility, *custom_axis_ops.classes, window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
            AXISMELD_OT_m3_object_annotation,
            object_picking.AXISMELD_OT_m3_object_picking,

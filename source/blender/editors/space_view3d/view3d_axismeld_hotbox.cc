@@ -18,6 +18,7 @@
 #include "BKE_screen.hh"
 #include "BKE_wm_runtime.hh"
 #include "BLI_listbase.hh"
+#include "BLI_math_vector_c.hh"
 #include "BLI_time.hh"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
@@ -2743,6 +2744,139 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
   return OPERATOR_RUNNING_MODAL;
 }
 }  // namespace
+
+namespace axismeld {
+
+struct CompletionRing {
+  HotboxVisual visual{};
+  ARegion *region;
+  ARegionType *region_type;
+  void *draw_handle = nullptr;
+  int press[2];
+  bool moved = false;
+};
+
+static void draw_completion(const bContext *C, ARegion *region, void *arg)
+{
+  const auto &ring = *static_cast<CompletionRing *>(arg);
+  if (region == ring.region) {
+    hotbox_draw(C, ring.visual);
+  }
+}
+
+CompletionRing *completion_begin(bContext *C, const wmEvent *event)
+{
+  ARegion *region = CTX_wm_region(C);
+  ScrArea *area = CTX_wm_area(C);
+  if (!region || !area || event->type != RIGHTMOUSE || event->val != KM_PRESS ||
+      event->modifier || event->keymodifier || (event->flag & WM_EVENT_IS_REPEAT) ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !screen_maya_layout(CTX_wm_window(C)) ||
+      BKE_area_find_region_xy(area, RGN_TYPE_ANY, event->xy) != region ||
+      !WM_modal_tool_command_matches(C, event, "AXISMELD_OT_command", "context.component_hotbox") ||
+      !empty_object_selection(C))
+  {
+    return nullptr;
+  }
+  const int mval[2] = {event->xy[0] - region->winrct.xmin, event->xy[1] - region->winrct.ymin};
+  if (ED_view3d_give_nearest_selectable_base_under_cursor(C, mval)) {
+    return nullptr;
+  }
+
+  auto *ring = MEM_new<CompletionRing>(__func__);
+  ring->region = region;
+  ring->region_type = region->runtime->type;
+  copy_v2_v2_int(ring->press, event->xy);
+  HotboxVisual &data = ring->visual;
+  data.tool_root = empty_rmb_root;
+  data.open_path = {data.tool_root};
+  data.active_mouse = RIGHTMOUSE;
+  data.scale = UI_SCALE_FAC;
+  data.safe_bounds = hotbox_safe_bounds(*area, *region, data.scale);
+  for (int i = 0; i < 2; i++) {
+    data.origin[i] = data.press_position[i] = data.pointer_position[i] = data.center[i] =
+        mval[i] / data.scale;
+  }
+  MenuNode root{};
+  root.id = data.tool_root;
+  root.kind = MenuKind::Menu;
+  root.enabled = true;
+  root.presentation = "radial";
+  const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
+  MenuNode south{};
+  south.id = "context.empty.select_all";
+  south.kind = MenuKind::Disabled;
+  south.label = zh ? "全选" : "Select All";
+  south.direction = "S";
+  MenuNode north{};
+  north.id = "context.empty.complete_tool";
+  north.kind = MenuKind::Command;
+  north.label = zh ? "完成工具" : "Complete Tool";
+  north.direction = "N";
+  north.enabled = true;
+  /* This tag is used only for the renderer. No generic dispatcher accepts it. */
+  north.command = "placement.complete";
+  root.children = {std::move(south), std::move(north)};
+  data.snapshot.menus.push_back(std::move(root));
+  hotbox_measure(data);
+  hotbox_layout(data);
+  if (!data.menu_layout.supported) {
+    MEM_delete(ring);
+    return nullptr;
+  }
+  ring->draw_handle = ED_region_draw_cb_activate(
+      ring->region_type, draw_completion, ring, REGION_DRAW_POST_PIXEL);
+  ED_region_tag_redraw(region);
+  return ring;
+}
+
+CompletionPick completion_event(bContext *C, CompletionRing &ring, const wmEvent *event)
+{
+  HotboxVisual &data = ring.visual;
+  if (event->type == WINDEACTIVATE || (event->type == EVT_ESCKEY && event->val == KM_PRESS)) {
+    return CompletionPick::Cancel;
+  }
+  if (ring.region != CTX_wm_region(C) || data.scale != UI_SCALE_FAC ||
+      hotbox_safe_bounds(*CTX_wm_area(C), *ring.region, data.scale) != data.safe_bounds)
+  {
+    return CompletionPick::Resume;
+  }
+  const bool release = event->type == RIGHTMOUSE && event->val == KM_RELEASE;
+  if (!release && !ISMOUSE_MOTION(event->type)) {
+    return CompletionPick::Stay;
+  }
+  ring.moved |= WM_event_drag_test(event, ring.press);
+  const float x = (event->xy[0] - ring.region->winrct.xmin) / data.scale;
+  const float y = (event->xy[1] - ring.region->winrct.ymin) / data.scale;
+  data.pointer_position[0] = x;
+  data.pointer_position[1] = y;
+  const float dx = x - data.origin[0], dy = y - data.origin[1];
+  data.marking = ring.moved && dx * dx + dy * dy > 144.0f;
+  const MenuRect *hit = data.marking ?
+                            hit_marking_menu_rect(data.menu_layout, data.tool_root, x, y) :
+                            nullptr;
+  const bool complete = hit && hit->interactive && hit->id == "context.empty.complete_tool";
+  data.pending_leaf = complete ? hit->id : "";
+  ED_region_tag_redraw(ring.region);
+  if (!release) {
+    return CompletionPick::Stay;
+  }
+  if (!ring.moved) {
+    return CompletionPick::Cancel; /* Keep the original plain RMB cancel. */
+  }
+  return complete && !event->modifier && !event->keymodifier && empty_object_selection(C) ?
+             CompletionPick::Confirm : CompletionPick::Resume;
+}
+
+void completion_end(CompletionRing *&ring)
+{
+  if (ring) {
+    ED_region_draw_cb_exit(ring->region_type, ring->draw_handle);
+    MEM_delete(ring);
+    ring = nullptr;
+  }
+}
+
+}  // namespace axismeld
 
 static bool camera_attributes_poll(bContext *C)
 {

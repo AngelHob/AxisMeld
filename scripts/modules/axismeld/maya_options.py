@@ -39,6 +39,9 @@ def _primitive_option(reference, command):
 
 
 def _selection_option(reference, command):
+    if command == 'selection.contiguous_edges' and _fixed_pair(
+            reference, 'maya.common.select.contiguous_edges', 'SelectContiguousEdges'):
+        return command + '.options'
     if command == 'selection.surface_border' and _fixed_pair(
             reference, 'maya.common.select.surface_border', 'SelectSurfaceBorder'):
         return command + '.options'
@@ -65,6 +68,7 @@ _RESOLVERS = {
     'modeling.mesh_display': normal_option,
 }
 DIALOGS = frozenset({
+    'selection.contiguous_edges.options',
     'mesh.create_construction_plane.options', 'display.custom_polygon.options', 'selection.surface_border.options',
     *POLYGON_OPTIONS.values(), *NURBS_OPTIONS, *CURVE_OPTIONS, 'edit.duplicate_special.options',
     'object.generate_lods.options', 'object.group_lods.options', 'deform.soft_mod.options',

@@ -38,6 +38,7 @@
 #include "BKE_main.hh"
 #include "BKE_object.hh"
 #include "BKE_paint.hh"
+#include "BKE_particle.h"
 #include "BKE_scene.hh"
 #include "BKE_screen.hh"
 #include "BKE_unit.hh"
@@ -54,6 +55,7 @@
 #include "DNA_layer_types.h"
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
+#include "DNA_particle_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
@@ -105,6 +107,12 @@
 
 #include "view3d_axismeld.hh"
 #include "view3d_intern.hh" /* own include */
+
+#ifdef _WIN32
+#  include "BLI_winstuff.hh"
+#  undef near
+#  undef far
+#endif
 
 namespace blender {
 
@@ -1667,6 +1675,31 @@ static void draw_axismeld_readouts(const bContext *C,
     }
     line(fmt::format("{} {}", IFACE_("Viewport Renderer"), name));
   }
+  if (flags & HUD_PARTICLE_COUNT) {
+    Object *active = CTX_data_active_object(C);
+    ParticleSystem *current = psys_get_current(active);
+    const ParticleSystem *system = current ?
+                                       psys_eval_get(CTX_data_depsgraph_pointer(C), active, current) :
+                                       nullptr;
+    if (system) {
+      /* These are allocated counts, not a scan for live or visible particles. */
+      line(fmt::format("{} {}   {} {}",
+                       IFACE_("Parent Particles"),
+                       system->totpart,
+                       IFACE_("Child Particles"),
+                       system->totchild));
+    }
+    else {
+      line(fmt::format("{} —", IFACE_("Particle Count")));
+    }
+  }
+#ifdef _WIN32
+  if (flags & HUD_CAPS_LOCK) {
+    /* Read only the toggle bit, on the existing viewport redraw path. */
+    const bool enabled = (::GetKeyState(VK_CAPITAL) & 1) != 0;
+    line(fmt::format("{} {}", IFACE_("Caps Lock"), enabled ? IFACE_("On") : IFACE_("Off")));
+  }
+#endif
 }
 
 static bool axismeld_transform_gizmo_visible(const ScrArea &area, const View3D &view)
