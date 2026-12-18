@@ -250,10 +250,31 @@ def main():
         saved = 'portable/自定义 文本.txt'
         conflict.rename(legacy / saved)
         preserved = {saved: before[collision]}
+
+        # A local legacy inventory cannot authorize removal of old-only files.
+        # Use the current archive's module layout without relying on a particular Python version.
+        marker, = [name for name in files if name.endswith('/scripts/modules/axismeld/__init__.py')]
+        retired = marker.rsplit('/', 1)[0] + '/old_probe.py'
+        note = 'Previous-README.txt'
+        for name, content in ((retired, b'# retired module only in old ZIP'), (note, b'previous release notes')):
+            item = legacy / name
+            with item.open('xb') as stream:
+                stream.write(content)
+            older['files'].append(dict(path=name, sha256=digest(item), size=len(content)))
+        old_manifest.write_text(json.dumps(older, ensure_ascii=False), encoding='utf8')
+        before = inventory(legacy)
+        run(exe, '--install', legacy, expected=1)
+        need(inventory(legacy) == before and test_registration(key) is None and not list(root.glob('.am-*')),
+             'Unverified obsolete program file not rejected cleanly')
+        # Removing the retired entry from disk should unblock the upgrade without editing the old table.
+        moved = root / 'retired.txt'
+        (legacy / retired).rename(moved)
+        preserved[note] = before[note]
         run(exe, '--install', legacy, '--shortcut-in', shortcuts)
         installed(legacy, preserved)
         check_shortcut(link, legacy, env, customize=True)
         uninstall(legacy, preserved, keep_link=True)
+        need(digest(moved) == before[retired], 'Retired fixture changed')
         need(not list(root.glob('.am-*')), 'Staging files remain')
         need(digest(exe) == sha and digest(archive) == receipt['archiveSha256'], 'Input package changed')
     finally:
@@ -264,6 +285,7 @@ def main():
     result = dict(status='passed', sourceCommit=receipt['sourceCommit'], installerSha256=sha,
                   files=len(files), protected=True, corruptionRejected=True, shortcut=link.name,
                   uninstallerSha256=receipt['uninstallerSha256'], legacyUpgrade=True, repeatedUpgrade=True,
+                  untrustedObsoleteRejected=True, legacyNotesPreserved=True,
                   uninstall=True, lockedFileRejected=True, registryRemoved=True, customShortcutPreserved=True)
     (output / 'result.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf8')
     print(json.dumps(result))

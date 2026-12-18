@@ -1,0 +1,183 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Offline only. Simulate installation files, private registration, and command results."""
+from contextlib import redirect_stdout
+from hashlib import sha256
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import verify_upgrade as u
+
+
+def hash_bytes(value):
+    return sha256(value).hexdigest()
+
+
+class Upgrade(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.registry = {}
+        self.enterContext(patch.object(u, 'registration', side_effect=self.registry.get))
+        self.process = self.enterContext(patch.object(u.subprocess, 'run', side_effect=self.simulate))
+        self.enterContext(patch.object(u.subprocess, 'CREATE_NO_WINDOW', 0, create=True))
+        self.enterContext(patch.object(u.time, 'sleep', side_effect=AssertionError('unexpected worker wait')))
+        self.args = SimpleNamespace(output=self.root/'output')
+        self.payloads = {}
+        self.calls = []
+        self.fault = ''
+        for side in ('old', 'new'):
+            self.fixture(side)
+
+    def fixture(self, side, extra=None):
+        folder = self.root/side
+        folder.mkdir(exist_ok=True)
+        version = '2026.12.18-'+side
+        setup = folder/f'AxisMeld-{version}-Setup.exe'
+        setup.write_bytes(b'not executable '+side.encode())
+        archive = folder/'release.zip'
+        files = {u.EXE: side.encode(), 'scripts/module.py': b'example'}
+        files.update(extra or {})
+        source = hash_bytes(side.encode())[:40]
+        manifest = dict(sourceCommit=source, nativeSourceCommit=source, schemaVersion=1, executable=u.EXE,
+                        binarySha256=hash_bytes(files[u.EXE]), buildId='axismeld-'+version+'-preview',
+                        build={'rehearsal': False},
+                        files=[dict(path=k, sha256=hash_bytes(v), size=len(v)) for k, v in files.items()])
+        files[u.MANIFEST] = json.dumps(manifest).encode()
+        with zipfile.ZipFile(archive, 'w') as z:
+            for name, data in files.items():
+                z.writestr(u.PREFIX+name, data)
+        helper = b'fake helper '+side.encode()
+        receipt = dict(status='passed', installerFile=setup.name, installerSha256=u.digest(setup),
+                       installerBytes=setup.stat().st_size, archiveSha256=u.digest(archive),
+                       uninstallerSha256=hash_bytes(helper), fileCount=len(files), sourceCommit=source,
+                       binarySha256=manifest['binarySha256'])
+        (folder/'receipt.json').write_text(json.dumps(receipt), encoding='utf8')
+        self.payloads[setup] = (version, files | {u.HELPER: helper})
+        for key, value in dict(setup=setup, setup_sha256=u.digest(setup), zip=archive,
+                               zip_sha256=u.digest(archive), receipt=None).items():
+            setattr(self.args, side+'_'+key, value)
+
+    def simulate(self, command, *, env, cwd, **kw):
+        token = env['AXISMELD_INSTALL_TEST_ID']
+        self.assertRegex(token, '^[0-9a-f]{32}$')
+        self.assertEqual({env[k] for k in ('TEMP', 'TMP', 'TMPDIR')}, {str(cwd)})
+        self.assertEqual(cwd.parent, self.args.output)
+        dest = cwd/u.TARGET
+        exe = Path(command[0])
+        self.calls.append((cwd.name, token, command[1]))
+        if exe in self.payloads:
+            self.assertEqual(command[1:], ['--install', str(dest)])
+            version, files = self.payloads[exe]
+            for name, content in files.items():
+                path = dest/name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(content)
+            helper = dest/u.HELPER
+            self.registry[token] = dict(DisplayName='AxisMeld', DisplayVersion=version, InstallLocation=str(dest),
+                                        ManifestSha256=u.digest(dest/u.MANIFEST), HelperSha256=u.digest(helper),
+                                        UninstallString=f'"{helper}"', QuietUninstallString=f'"{helper}" --quiet')
+            if exe == self.args.new_setup:
+                if self.fault == 'redirect':
+                    self.registry[token]['InstallLocation'] = str(cwd)
+                if self.fault == 'user':
+                    (dest/u.USER_FILES[0]).write_bytes(b'changed')
+                if self.fault == 'helper':
+                    helper.write_bytes(b'unknown')
+                if self.fault == 'stale' and cwd.name == 'portable':
+                    (dest/'unexpected.py').write_bytes(b'stale')
+        else:
+            self.assertEqual(command, [str(dest/u.HELPER), '--quiet'])
+            self.assertEqual(self.registry[token]['InstallLocation'], str(dest))
+            worker = cwd/('AxisMeld-Uninstall-'+'f'*32+'.exe')
+            worker.write_bytes(exe.read_bytes())
+            for name in self.payloads[self.args.new_setup][1]:
+                (dest/name).unlink()
+            if self.fault != 'key':
+                del self.registry[token]
+        return SimpleNamespace(returncode=0)
+
+    def execute(self, expected):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(u.run(self.args), expected)
+        data = json.loads((self.args.output/'result.json').read_text('utf8'))
+        self.assertIs(data['passed'], expected == 0)
+        return data
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows command shape')
+    def test_both_routes(self):
+        runs = self.execute(0)['runs']
+        self.assertFalse(self.registry)
+        self.assertNotEqual(runs['registered']['testId'], runs['portable']['testId'])
+        self.assertEqual(self.calls, [(track, runs[track]['testId'], verb)
+                                     for track, count in [('registered', 2), ('portable', 1)]
+                                     for verb in ['--install']*count+['--quiet']])
+        for row in runs.values():
+            self.assertTrue(row['uninstalled'] and row['registryRemoved'])
+            self.assertEqual(row['afterUninstall']['files'], 4)
+
+    def test_wrong_pin(self):
+        self.args.new_zip_sha256 = '0'*64
+        self.assertIn('pin mismatch', self.execute(1)['error'])
+        self.process.assert_not_called()
+
+    def test_invalid_archive(self):
+        for name in ('../escape', 'text:stream', 'root/aux.txt', 'folder\\file', 'name.', 'dir//file'):
+            with self.assertRaises(ValueError):
+                u.entry_path(zipfile.ZipInfo(u.PREFIX + name))
+        self.fixture('old', {'AXISMELD.exe': b'collision'})
+        self.assertIn('Duplicate', self.execute(1)['error'])
+        self.process.assert_not_called()
+
+    def test_receipt_binding(self):
+        self.args.old_receipt = self.args.new_setup.with_name('receipt.json')
+        self.assertIn('receipt mismatch', self.execute(1)['error'])
+        self.process.assert_not_called()
+
+    def test_guard(self):
+        with self.assertRaises(ValueError):
+            u.private_key('')
+        with self.assertRaises(ValueError):
+            u.fresh(self.root)
+        self.process.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows command shape')
+    def test_failed_cleanup(self):
+        self.fault = 'key'
+        row = self.execute(1)['runs']['registered']
+        self.assertIn('cleanupError', row)
+        self.assertFalse(row['registryRemoved'])
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows command shape')
+    def test_unexpected_data(self):
+        self.fault = 'stale'
+        row = self.execute(1)['runs']['portable']
+        self.assertEqual(row['upgraded']['unexpected'], ['unexpected.py'])
+        self.assertTrue(row['registryRemoved'])
+        self.assertIn('cleanupError', row)
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows command shape')
+    def test_changed_user_file(self):
+        self.fault = 'user'
+        row = self.execute(1)['runs']['registered']
+        self.assertEqual(row['upgraded']['changed'], [u.USER_FILES[0]])
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows command shape')
+    def test_wrong_helper_or_registration(self):
+        for fault in ('helper', 'redirect'):
+            self.fault = fault
+            self.args.output = self.root/fault
+            row = self.execute(1)['runs']['registered']
+            self.assertIn('cleanupError', row)
+            self.assertNotIn('--quiet', [verb for _, _, verb in self.calls])
+
+
+if __name__ == '__main__':
+    unittest.main()

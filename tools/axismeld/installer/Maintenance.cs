@@ -188,8 +188,21 @@ internal static class Maintenance
         public string sha256 { get; set; }
     }
 
-    static Dictionary<string, string> Inventory(string dest, bool registered, bool uninstall)
+    // Verified against the Selection release ZIP (docs/compatibility/2026-12-18-selection-acceptance.md).
+    // Never infer ownership of obsolete ZIP files from a locally editable manifest alone.
+    const string SelectionManifest = "f95dd686e00f6ab42ff0e2212499d4d511392c55a0a432c3ae81c59f40fe72b3";
+
+    static bool RuntimeFile(string name)
     {
+        return Regex.IsMatch(name,
+            @"\A(?:[0-9]+\.[0-9]+|blender\.(?:shared|crt))/|\Aoculus\.json\z|\.(?:exe|dll|pyd|py|pyc|pyo)\z",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+
+    static Dictionary<string, string> Inventory(string dest, bool registered, bool uninstall,
+                                                out bool trusted)
+    {
+        trusted = registered;
         var entries = new Dictionary<string, string>(Paths);
         if (!Directory.Exists(dest)) {
             Require(!registered, "找不到已登记的安装目录。");
@@ -201,12 +214,19 @@ internal static class Maintenance
             !File.Exists(Path.Combine(dest, Launcher)) && !File.Exists(Path.Combine(dest, Helper)))
             return entries;
         const int limit = 32 * 1024 * 1024;
-        Require(File.Exists(manifest) && new FileInfo(manifest).Length < limit,
-                "该目录没有可识别的 AxisMeld 发行清单，请选择其他目录。");
-        string digest = Digest(manifest);
-        if (registered) Require(Registered("ManifestSha256") == digest, "安装清单已被修改，未更改任何文件。");
-        var json = new JavaScriptSerializer { MaxJsonLength = limit };
-        var build = json.Deserialize<Build>(File.ReadAllText(manifest));
+        Require(File.Exists(manifest), "该目录没有可识别的 AxisMeld 发行清单，请选择其他目录。");
+        string digest;
+        Build build;
+        using (var input = File.OpenRead(manifest))
+        {
+            Require(input.Length < limit, "旧版安装清单过大。");
+            digest = Hash(input);
+            if (registered) Require(Registered("ManifestSha256") == digest, "安装清单已被修改，未更改任何文件。");
+            else trusted = digest == SelectionManifest;
+            input.Position = 0;
+            var json = new JavaScriptSerializer { MaxJsonLength = limit };
+            using (var reader = new StreamReader(input)) build = json.Deserialize<Build>(reader.ReadToEnd());
+        }
         Require(build.schemaVersion == 1 && build.executable == Launcher && build.buildId.StartsWith("axismeld-") &&
                 Regex.IsMatch(build.sourceCommit, "^[0-9a-f]{40}$") &&
                 build.source == "https://github.com/AngelHob/AxisMeld/tree/" + build.sourceCommit,
@@ -262,17 +282,23 @@ internal static class Maintenance
         string installed = Registered();
         Require(installed == null ? !uninstall : Paths.Equals(installed, dest),
                 "请在已登记的目录更新，或先卸载原版：" + installed);
-        var previously = Inventory(dest, installed != null, uninstall);
+        bool trusted;
+        var previously = Inventory(dest, installed != null, uninstall, out trusted);
         var outgoing = new List<string>();
         var dirs = new HashSet<string>(Paths);
         foreach (var row in previously)
         {
             cancel.ThrowIfCancellationRequested();
-            // Legacy ZIPs have no registered manifest digest. Adopt overlapping files only.
-            if (installed == null && !incoming.ContainsKey(row.Key)) continue;
+            bool obsolete = !uninstall && !incoming.ContainsKey(row.Key);
+            bool runtime = obsolete && RuntimeFile(row.Key);
+            if (obsolete && !trusted && !runtime) continue;
             string path = SafeFile(dest, row.Key, dirs);
-            if (File.Exists(path) && Digest(path) == row.Value)
+            if (!File.Exists(path)) continue;
+            if ((!obsolete || trusted) && Digest(path) == row.Value)
                 outgoing.Add(row.Key);
+            else if (runtime)
+                throw new InvalidDataException("发现无法安全移除的旧版程序文件：" + row.Key +
+                    (installed == null ? "。请选择全新的安装目录，或先备份并移开该文件。" : "。请先备份并移开该文件。"));
         }
         var replaceable = new HashSet<string>(outgoing, Paths);
         foreach (var name in incoming.Keys)
