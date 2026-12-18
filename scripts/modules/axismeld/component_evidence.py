@@ -142,17 +142,34 @@ def layers(token, record):
     return frozenset(names)
 
 
+def user_layers(bm, names):
+    """Current edit-session replacements. Missing marks leave legacy evidence checks in force."""
+    replaced = getattr(bm, '_axm_layer_user_v1', None)
+    return {name for name in names if replaced(name) is True} if replaced is not None else set()
+
+
+def _user_base(bm, owner, record):
+    names = [tracking.layer_names(owner, 'POINT')[0]]
+    if 'witness' in record:
+        names.append(extrusion.layer_name(owner))
+    return user_layers(bm, names)
+
+
 def remove(bm, names):
+    """Recheck after any RNA callbacks, including on failed publication."""
+    skipped = user_layers(bm, names)
     targets = []
     for name in names:
         match = isinstance(name, str) and _LAYER(name)
         _check(match)
         domain = 'FACE' if match[1] == 'w' else _DOMAINS['pef'.index(match[1])]
-        targets.append((tracking._store(bm, domain)[1], name))
+        if name not in skipped:
+            targets.append((tracking._store(bm, domain)[1], name))
     for store, name in targets:
         layer = store.get(name)
         if layer is not None:
             store.remove(layer)
+    return not skipped
 
 
 def _encode(ids, selected):
@@ -259,6 +276,39 @@ def _vector_ids(vectors, salt, total):
     return ids
 
 
+def _descendant_ids(raw, salt, total, current):
+    """Decode a complete traversal including a bounded number of interpolants."""
+    if (sys.byteorder != 'little' or array('I').itemsize != 4 or
+            type(total) is not int or type(current) is not int or
+            not 100_000 <= total <= 1_000_000 or not 1 <= current - total <= 4096 or
+            type(raw) is not bytes or len(raw) != 12 * current):
+        return None
+    try:
+        import numpy as np
+    except ImportError:
+        return None
+
+    points = np.frombuffer(raw, dtype=np.float32).reshape(current, 3)
+    x, y, z = points.T
+    # As in tracking._decode, bad coordinates are never interpolants.
+    if (not np.isfinite(points).all() or not (z > 0).all() or
+            not ((x >= -2048) & (x <= 2047) & (y >= -2048) & (y <= 2047)).all()):
+        raise TrackingError('IDENTITY')
+    # A subnormal coordinate is an interpolant. Only square integer candidates,
+    # even when an add-on asks NumPy to raise on floating-point underflow.
+    xi, yi = np.trunc(x), np.trunc(y)
+    original = (x == xi) & (y == yi) & (z == xi * xi + yi * yi + 1)
+    if np.count_nonzero(original) != total:
+        raise TrackingError('IDENTITY')
+    # Exactly total candidates: _vector_ids proves uniqueness and coverage.
+    verified = _vector_ids(points[original].ravel(), salt, total)
+    values = np.full(current, tracking._LIMIT, dtype=np.uint32)
+    values[original] = np.frombuffer(verified, dtype=np.uint32)
+    ids = array('I')
+    ids.frombytes(memoryview(values).cast('B'))
+    return ids
+
+
 def _identities(bm, owner, total, *, original):
     """Use an impossible ID for descendants; a shared base cannot contain any."""
     layer = bm.verts.layers.float_vector.get(tracking.layer_names(owner, 'POINT')[0])
@@ -269,6 +319,13 @@ def _identities(bm, owner, total, *, original):
         batch = _bulk_identities(bm, layer, salt, total)
         if batch is not None:
             return batch, layer
+    elif (not original and 100_000 <= total <= 1_000_000 and
+          1 <= len(bm.verts) - total <= 4096 and sys.byteorder == 'little' and array('I').itemsize == 4):
+        read = getattr(bm, '_axm_descendants_v1', None)
+        if read is not None:
+            ids = _descendant_ids(read(layer.name, total), salt, total, len(bm.verts))
+            if ids is not None:
+                return ids, layer
     seen = bytearray(total)
     ids = array('I')
     for vert in bm.verts:
@@ -406,6 +463,8 @@ def _share(bm, candidates):
         if owner in checked or 'topology' not in record or record['total'] != len(bm.verts):
             continue
         checked.add(owner)
+        if _user_base(bm, owner, record):
+            continue
         try:
             _check_shape(bm, token, record)
             ids, points = _identities(bm, owner, record['total'], original=True)
@@ -463,7 +522,7 @@ class FreshBase:
         # Adding layers can invalidate handles. Only the scalar record and ID
         # array can be reused. The geometry has not changed during staging.
         layer = bm.verts.layers.float_vector.get(tracking.layer_names(owner, 'POINT')[0])
-        if layer is None:
+        if layer is None or _user_base(bm, owner, record):
             raise TrackingError('LAYER')
         return owner, ids, layer, record['topology'], record.get('witness'), record['shape']
 
@@ -715,9 +774,15 @@ def resolve(bm, token, record, *, batch=None):
     validate(token, record)
     token = storage(token, record)
     if record['version'] == 1:
-        if (100_000 <= record['total'] == len(bm.verts) <= 1_000_000 and array('I').itemsize == 4 and
-                getattr(bm, 'is_wrapped', False) and getattr(bm, '_axm_read_v1', None) is not None):
-            return (batch if batch is not None else ReadBatch(bm))._single(bm, token, record)
+        total = record['total']
+        if (100_000 <= total <= 1_000_000 and array('I').itemsize == 4 and
+                getattr(bm, 'is_wrapped', False)):
+            added = len(bm.verts) - total
+            intact = added == 0 and getattr(bm, '_axm_read_v1', None) is not None
+            descendants = (record['domain'] == 'POINT' and 1 <= added <= 4096 and
+                           getattr(bm, '_axm_descendants_v1', None) is not None)
+            if intact or descendants:
+                return (batch if batch is not None else ReadBatch(bm))._single(bm, token, record)
         result = tracking.resolve(bm, token, record)
         if 'islands' in record:
             (batch if batch is not None else ReadBatch(bm)).read(bm, token, record)

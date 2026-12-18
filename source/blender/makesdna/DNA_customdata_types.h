@@ -186,6 +186,10 @@ enum eCustomDataLayer_Flag : int {
   CD_FLAG_EXTERNAL = (1 << 3),
   /** Indicates external data is read into memory */
   CD_FLAG_IN_MEMORY = (1 << 4),
+  /** Edit BMesh only. A newly allocated AxisMeld tracking layer, never a file identifier. */
+  CD_FLAG_BM_AXISMELD = (1 << 7),
+  /** A reserved name explicitly assigned by the user in this edit BMesh. */
+  CD_FLAG_BM_AXISMELD_USER = (1 << 8),
 #ifdef DNA_DEPRECATED_ALLOW
   CD_FLAG_COLOR_ACTIVE = (1 << 5),
   CD_FLAG_COLOR_RENDER = (1 << 6)

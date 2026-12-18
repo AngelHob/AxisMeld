@@ -76,7 +76,10 @@ def _boundary(digest, ids):
 
 
 def _new(layers, name, created):
-    layer = layers.new(name)
+    create = getattr(layers, '_axm_new_v1', None)
+    layer = create(name) if create is not None else None
+    if layer is None:
+        layer = layers.new(name)
     created.append((layers, layer))
     if layer.name != name:
         raise TrackingError('CONFLICT')
@@ -107,6 +110,15 @@ def capture(bm, token, domain, indices):
 
     created = []
     digest = _signature(token, domain, total, count)
+    if domain == 'POINT' and 100_000 <= total <= 1_000_000 and getattr(bm, 'is_wrapped', False):
+        write = getattr(bm, '_axm_new_points_v1', None)
+        if write is not None:
+            # Allocate the return value before creating the layer. The caller
+            # owns cleanup from the moment we successfully return the record.
+            record = dict(version=1, domain=domain, total=total, count=count, digest=digest.hexdigest())
+            if write(names[0], bytes(selected)) is not True:
+                raise TrackingError('CONFLICT')
+            return record
     salt = int(token[:6], 16)
     try:
         points = _new(bm.verts.layers.float_vector, names[0], created)

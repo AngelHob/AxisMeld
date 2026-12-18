@@ -397,9 +397,13 @@ def _visible(bm, members):
     visible = {}
     missed = 0
     for domain, indices in members.items():
-        elements = _elements(bm, domain)
-        elements.ensure_lookup_table()
-        selected = [i for i in indices if not elements[i].hide]
+        flags = _point_visibility(bm) if domain == 'POINT' else None
+        if flags is not None:
+            selected = [i for i in indices if flags[i]]
+        else:
+            elements = _elements(bm, domain)
+            elements.ensure_lookup_table()
+            selected = [i for i in indices if not elements[i].hide]
         if selected:
             visible[domain] = selected
         missed += len(indices) - len(selected)
@@ -410,6 +414,11 @@ def _select(obj, bm, domains, members):
     bm.select_mode = {_MODES[_DOMAINS.index(domain)] for domain in domains}
     bm.select_history.clear()
     bm.faces.active = None
+    if (domains == {'POINT'} and members.keys() <= domains and
+            _select_points(bm, members.get('POINT', []))):
+        bm.select_flush_mode()
+        _flush(obj.data)
+        return
     # Vertex-mode flush derives every edge and face flag from the vertices.
     # Touching the other domains here allocates their Python wrapper layers.
     clear = (bm.verts,) if domains == {'POINT'} else (bm.faces, bm.edges, bm.verts)
@@ -457,7 +466,44 @@ def recall(context, token, *, member=''):
     return missed
 
 
+def _point_flags(bm, method):
+    read = getattr(bm, method, None)
+    if read is None or not 100_000 <= len(bm.verts) <= 1_000_000:
+        return None
+    raw = read()
+    if (type(raw) is not bytes or len(raw) != len(bm.verts) or
+            raw.count(0) + raw.count(1) != len(raw)):
+        return None
+    return raw
+
+
+def _point_visibility(bm):
+    return _point_flags(bm, '_axm_point_visibility_v1')
+
+
+def _select_points(bm, indices):
+    write = getattr(bm, '_axm_select_points_v1', None)
+    return (write is not None and 100_000 <= len(bm.verts) <= 1_000_000 and
+            write(indices) is True)
+
+
+def _point_selection(bm):
+    """Return iterator positions, or None when the optional native read is unavailable."""
+    raw = _point_flags(bm, '_axm_point_selection_v1')
+    if raw is None:
+        return None
+    try:
+        import numpy as np
+    except ImportError:
+        return [i for i, flag in enumerate(raw) if flag]
+    return np.flatnonzero(np.frombuffer(raw, dtype=np.uint8)).tolist()
+
+
 def _independent(bm, modes):
+    if modes == (True, False, False):
+        indices = _point_selection(bm)
+        if indices is not None:
+            return {'POINT': indices} if indices else {}
     # A selected face selects its boundary in Blender. A selected edge also
     # selects its two endpoints. Store these only in the highest enabled domain.
     _, edges, faces = modes
@@ -589,13 +635,19 @@ def _discarded(parts, records, meshes, *, directory=DIRECTORY):
     for mesh, item in removed.items():
         names = evidence.layers(item[0], item[4]) - retained[mesh]
         if names:
-            if directory == FACE_DIRECTORY or 'storage' in item[4]:
-                # UPDATE and DELETE can replace even a broken group. Its old
-                # layer names alone do not prove ownership of today's data.
+            strict = directory == FACE_DIRECTORY or 'storage' in item[4]
+            bm = meshes[mesh]
+            if strict or component_cleanup.same_layout(bm, item[4]):
+                # A user may have recreated just one attribute with its old name.
                 try:
-                    _resolve(meshes[mesh], item[0], item[4], mesh=mesh)
+                    _resolve(bm, item[0], item[4], mesh=mesh)
                 except ValueError:
-                    continue
+                    if directory == FACE_DIRECTORY:
+                        continue
+                    if 'storage' in item[4]:
+                        names = component_cleanup.surviving(bm, names, item[4])
+                    else:
+                        names -= component_cleanup.unconfirmed(bm, names, item[0], item[4])
             keep = component_cleanup.protected(meshes[mesh], names, [(item[0], item[4])], verified=True)
             discard[mesh] = names - keep
     shared = {mesh for mesh in discard if mesh.users > 1}
@@ -614,12 +666,21 @@ class CleanupWarning(RuntimeError):
         self.token = token
 
 
-def _finish(changes, active, meshes):
+def _finish(changes, active, meshes, *, live=None):
     clean = True
     for mesh, name in active.items():
         try:
             if changes.get(mesh):
-                evidence.remove(meshes[mesh], changes[mesh])
+                names = changes[mesh]
+                if live is not None and live.get(mesh):
+                    # A callback may have replaced an attribute during publication.
+                    claimed = live[mesh]
+                    lost = claimed - component_cleanup.live(meshes[mesh], claimed)
+                    if lost:
+                        clean = False
+                        names = names - lost
+                if names and not evidence.remove(meshes[mesh], names):
+                    clean = False
         except (ReferenceError, RuntimeError, TypeError, ValueError):
             clean = False
         try:
@@ -684,6 +745,7 @@ def _commit(records, parts, selected, name, meshes, *, directory=DIRECTORY):
                 record['copy'] = parts[obj][4]['copy']
             records[obj].append([token, name, slots[role], len(slots), record])
         discard = _discarded(parts, records, meshes, directory=directory)
+        live = {mesh: component_cleanup.live(meshes[mesh], names) for mesh, names in discard.items()}
         changes = [(obj, directory, _encode(records[obj], directory=directory))
                    for obj in parts.keys() | selected.keys()]
         for obj, old in parts.items():
@@ -696,7 +758,7 @@ def _commit(records, parts, selected, name, meshes, *, directory=DIRECTORY):
     except Exception:
         _finish(staged, active, meshes)
         raise
-    if not _finish(discard, active, meshes):
+    if not _finish(discard, active, meshes, live=live):
         raise CleanupWarning(token)
     return token
 

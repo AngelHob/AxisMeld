@@ -291,7 +291,14 @@ bool BKE_attribute_rename(AttributeOwner &owner,
         BKE_id_attributes_default_color_set(&mesh->id, result_name);
       }
 
-      StringRef(result_name).copy_utf8_truncated(const_cast<CustomDataLayer *>(attr.layer)->name);
+      CustomDataLayer *layer = const_cast<CustomDataLayer *>(attr.layer);
+      layer->flag &= ~CD_FLAG_BM_AXISMELD;
+      if (ELEM(layer->type, CD_PROP_FLOAT3, CD_PROP_INT32) &&
+          StringRef(result_name).startswith(".axm_"))
+      {
+        layer->flag |= CD_FLAG_BM_AXISMELD_USER;
+      }
+      StringRef(result_name).copy_utf8_truncated(layer->name);
 
       return true;
     }
@@ -418,6 +425,11 @@ CustomDataLayer *BKE_attribute_new(Mesh &mesh,
   }
   BM_data_layer_add_named(&bm, customdata, type, uniquename.c_str());
   const int index = CustomData_get_named_layer_index(customdata, type, uniquename);
+  if (index != -1 && ELEM(type, CD_PROP_FLOAT3, CD_PROP_INT32) &&
+      StringRef(uniquename).startswith(".axm_"))
+  {
+    customdata->layers[index].flag |= CD_FLAG_BM_AXISMELD_USER;
+  }
   return (index == -1) ? nullptr : &(customdata->layers[index]);
 }
 

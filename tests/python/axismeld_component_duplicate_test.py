@@ -300,6 +300,58 @@ class Rebuild(unittest.TestCase):
         for v in self.bm.verts:
             self.assertEqual(v[assigned], v[user])
 
+    def test_live_layers_require_continuity_and_surviving_identities(self):
+        self.assertTrue(self.apply(duplicate.prepare(self.owner)))
+        bm, mesh, owner = self.bm, self.owner.data, self.owner
+        _, item = groups._read(owner)
+        names = evidence.layers(item[0], item[4])
+        physical = set(names)
+        bm._axm_layer_owned_v1 = physical.__contains__
+        bm._axm_layer_user_v1 = lambda name: False
+        # Losing half the vertices prevents recall but leaves the original layer instances.
+        del bm.verts[3:], bm.edges[3:], bm.faces[1:]
+
+        def discard():
+            return groups._discarded({owner: item}, {owner: []}, {mesh: bm})
+
+        self.assertEqual(discard(), {mesh: names})
+        edge = next(n for n in names if n.endswith('_e'))
+        physical.remove(edge)
+        self.assertEqual(discard(), {mesh: names - {edge}})
+        base = next(n for n in names if n.endswith('_p'))
+        physical.remove(base)
+        self.assertEqual(discard(), {})
+        physical.add(base)
+        for v in bm.verts:
+            v[bm.verts.layers.float_vector[base]] = (0.0, 0.0, 0.0)
+        self.assertEqual(discard(), {})
+
+    def test_user_recreation_with_the_same_bytes_keeps_its_layer(self):
+        bm, owner, mesh = self.bm, self.owner, self.owner.data
+        item = self.rows[1]
+        names = evidence.layers(item[0], item[4])
+        copied = next(n for n in names if n.endswith('_f'))
+        bm._axm_layer_user_v1 = lambda name: name == copied
+        self.assertEqual(groups._discarded({owner: item}, {owner: []}, {mesh: bm}),
+                         {mesh: names - {copied}})
+
+    def test_replacement_between_publish_and_cleanup(self):
+        mesh, owner, bm = self.owner.data, self.owner, self.bm
+        item = self.rows[1]
+        physical = set(self.layers())
+        copied = next(name for name in physical if name.endswith('_f'))
+        bm._axm_layer_owned_v1 = physical.__contains__
+        bm._axm_layer_user_v1 = lambda name: False
+
+        def change(*args, **kwargs):
+            physical.remove(copied)
+
+        with (patch.object(groups.sets, 'publish', side_effect=change),
+              patch.object(groups, '_flush')):
+            with self.assertRaises(groups.CleanupWarning):
+                groups._commit({owner: []}, {owner: item}, {}, 'obsolete', {mesh: bm})
+        self.assertIn(copied, self.layers())
+
     def test_last_reference_releases_layers(self):
         self.assertTrue(self.apply(duplicate.prepare(self.owner)))
         first, second = groups._read(self.owner)
@@ -354,6 +406,121 @@ class Rebuild(unittest.TestCase):
             self.assertEqual(groups._resolve(self.bm, second[0], second[4]),
                              dict(EDGE=(2, 5), FACE=(0, 1), POINT=(0, 3)))
         self.assertTrue(duplicate.prepare(self.owner))
+
+    def _user_layer(self, name, *, extra=False):
+        seq = {'p': self.bm.verts, 'e': self.bm.edges, 'f': self.bm.faces}[name[-1]]
+        store = seq.layers.float_vector if name.endswith('_p') else seq.layers.int
+        if extra:
+            self.assertNotIn(name, store)
+            values = [42] * len(seq)
+        else:
+            old = store[name]
+            values = [elem[old] for elem in seq]
+            store.remove(old)
+        replacement = store.new(name)
+        for elem, value in zip(seq, values, strict=True):
+            elem[replacement] = value
+        self.bm._axm_layer_user_v1 = lambda key: key == name
+
+        def verify():
+            self.assertIs(store.get(name), replacement)
+            self.assertEqual([elem[replacement] for elem in seq], values)
+
+        self.addCleanup(verify)
+        return name
+
+    def test_recreated_point_not_lent_to_new_set(self):
+        token = '3' * 32
+        self._user_layer('.axm_' + self.rows[0][0] + '_p')
+        candidates = [(row[0], row[4]) for row in self.rows]
+        record = evidence.capture(self.bm, token, {'POINT': [2]}, candidates)
+        self.assertEqual(evidence.layers(token, record), {'.axm_' + token + '_p'})
+        self.assertEqual(evidence.resolve(self.bm, token, record), {'POINT': (2,)})
+        self.assertEqual(self.layers(), self.before | {'.axm_' + token + '_p'})
+        self.assertEqual(getattr(self.owner, groups.DIRECTORY), self.raw)
+
+    def test_fresh_base_refuses_recreated_point(self):
+        fresh = evidence.FreshBase(self.bm)
+        evidence.capture(self.bm, '3' * 32, {'POINT': [1]}, fresh=fresh)
+        point = self._user_layer('.axm_' + '3' * 32 + '_p')
+        with self.assertRaises(evidence.TrackingError):
+            evidence.capture(self.bm, '4' * 32, {'EDGE': [0]}, fresh=fresh)
+        self.assertEqual(self.layers(), self.before | {point})
+        self.assertEqual(getattr(self.owner, groups.DIRECTORY), self.raw)
+
+    def test_delete_unmarked_layer_replaced_during_publish(self):
+        first, second = self.rows
+        owner, mesh = self.owner, self.owner.data
+        old_face = '.axm_' + second[0] + '_f'
+        replace = groups.sets.replace
+        self.bm._axm_layer_owned_v1 = lambda key: False
+
+        def publish(changes):
+            replace(changes)
+            self._user_layer(old_face)
+
+        with patch.object(groups.sets, 'replace', publish), patch.object(groups, '_flush'):
+            with self.assertRaises(groups.CleanupWarning):
+                groups._commit({owner: [first]}, {owner: second}, {}, 'obsolete', {mesh: self.bm})
+        self.assertEqual(groups._read(owner), [first])
+        self.assertEqual(self.layers(), set(evidence.layers(first[0], first[4])) | {old_face})
+
+    def test_create_rollback_keeps_recreated_face(self):
+        owner, mesh = self.owner, self.owner.data
+        created = []
+
+        def reject(changes):
+            row = groups._decode(changes[0][2])[-1]
+            created.append(self._user_layer('.axm_' + row[0] + '_f'))
+            raise RuntimeError('reject new set')
+
+        with patch.object(groups.sets, 'replace', reject), patch.object(groups, '_flush'):
+            with self.assertRaisesRegex(RuntimeError, 'reject new set'):
+                groups._commit({owner: self.rows[:]}, {}, {owner: {'FACE': [0]}}, 'Third', {mesh: self.bm})
+        self.assertEqual(len(created), 1)
+        self.assertEqual(self.layers(), self.before | set(created))
+        self.assertEqual(getattr(owner, groups.DIRECTORY), self.raw)
+
+    def test_duplicate_keeps_face_replaced_after_publication(self):
+        old_face = '.axm_' + self.rows[1][0] + '_f'
+        replace = groups.sets.replace
+
+        def publish(changes):
+            replace(changes)
+            self._user_layer(old_face)
+
+        with patch.object(groups.sets, 'replace', publish):
+            self.assertTrue(self.apply(duplicate.prepare(self.owner)))
+        rows = groups._read(self.owner)
+        self.assertEqual([row[:4] for row in rows], [row[:4] for row in self.rows])
+        self.assertEqual(self.layers(), groups._references(rows) | {old_face})
+        self.assertEqual(groups._resolve(self.bm, rows[0][0], rows[0][4]), {'POINT': (1, 4)})
+        self.assertEqual(groups._resolve(self.bm, rows[1][0], rows[1][4])['FACE'], (0, 1))
+
+    def _duplicate_rollback_user(self, extra):
+        created = []
+
+        def reject(changes):
+            first, second = groups._decode(changes[0][2])
+            # A point-only base never allocates its reserved edge name.
+            name = '.axm_' + (first[4]['storage'] + '_e' if extra else second[4]['storage'] + '_f')
+            created.append(self._user_layer(name, extra=extra))
+            if extra:
+                # A reserved name was never allocated by capture, even on older hosts.
+                del self.bm._axm_layer_user_v1
+            raise RuntimeError('reject duplicate')
+
+        with patch.object(groups.sets, 'replace', reject):
+            self.assertFalse(self.apply(duplicate.prepare(self.owner)))
+        self.assertEqual(len(created), 1)
+        self.assertEqual(self.layers(), self.before | set(created))
+        self.assertEqual(getattr(self.owner, groups.DIRECTORY), self.raw)
+
+    def test_duplicate_rollback_keeps_recreated_face(self):
+        self._duplicate_rollback_user(False)
+
+    def test_duplicate_rollback_keeps_unallocated_edge(self):
+        self._duplicate_rollback_user(True)
 
 
 if __name__ == '__main__':

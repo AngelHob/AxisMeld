@@ -258,10 +258,10 @@ class AXISMELD_OT_isolation_bookmark(Operator):
         if properties.token:
             return _t(context, 'Rename, update or delete this bookmark', '重命名、更新或删除此书签')
         if _face_role(properties):
-            return _t(context, 'Save the faces isolated in this viewport, regardless of the current selection',
-                      '将此视窗当前隔离的面存为书签，不受当前选择影响')
-        return _t(context, 'Save the objects isolated in this viewport as a scene bookmark',
-                  '将此视窗当前隔离的对象存为场景书签')
+            return _t(context, 'Save the isolated faces with the scene, regardless of the current selection',
+                      '将此视窗当前隔离的面随场景保存，不受当前选择影响')
+        return _t(context, 'Save the isolated objects with the scene. Ctrl+1 only toggles isolation',
+                  '将此视窗当前隔离的对象随场景保存。Ctrl+1 只切换独立显示')
 
     def invoke(self, context, _event):
         try:
@@ -329,6 +329,17 @@ def _reset_checks(_scene):
     face_isolation.reset()
 
 
+def _isolation_manual():
+    # Resolve only these two operators, at help-request time, in the current UI language.
+    language = _t(bpy.context, 'ENU', 'CHS')
+    page = 'GUID-A15B3808-D3C4-482F-98DD-BC7F45E13A36'
+    paragraph = page + '__GUID-5C4AFBBE-8393-4A8F-A44D-0988BA112EDD'
+    prefix = f'https://help.autodesk.com/cloudhelp/2026/{language}/Maya-Basics/files/'
+    target = f'{page}.htm#{paragraph}'
+    return prefix, (('bpy.ops.axismeld.isolation_bookmark', target),
+                    ('bpy.ops.axismeld.isolation_recall', target))
+
+
 def register_props():
     setattr(bpy.types.Scene, views.BOOKMARKS,
             bpy.props.CollectionProperty(type=AXISMELD_PG_view_bookmark, options={'HIDDEN'}))
@@ -337,9 +348,11 @@ def register_props():
     bpy.app.handlers.load_pre.append(_reset_isolation)
     bpy.app.handlers.undo_pre.append(_reset_checks)
     bpy.app.handlers.redo_pre.append(_reset_checks)
+    bpy.utils.register_manual_map(_isolation_manual)
 
 
 def unregister_props():
+    bpy.utils.unregister_manual_map(_isolation_manual)
     delattr(bpy.types.Scene, views.BOOKMARKS)
     if _reset_isolation in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(_reset_isolation)

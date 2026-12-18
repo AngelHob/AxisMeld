@@ -11,6 +11,7 @@ set(INC_SYS
 
 set(SRC
   bmesh_py_api.cc
+  bmesh_py_axismeld.cc
   bmesh_py_geometry.cc
   bmesh_py_ops.cc
   bmesh_py_ops_call.cc
@@ -21,6 +22,7 @@ set(SRC
   bmesh_py_utils.cc
 
   bmesh_py_api.hh
+  bmesh_py_axismeld.hh
   bmesh_py_geometry.hh
   bmesh_py_ops.hh
   bmesh_py_ops_call.hh

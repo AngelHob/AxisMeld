@@ -2259,8 +2259,18 @@ static bool duplicate_layer_writes(BMesh *bm,
   const CustomData *data = point                               ? &bm->vdata :
                            domain.iterator == BM_EDGES_OF_MESH ? &bm->edata :
                                                                  &bm->pdata;
-  const int offset = CustomData_get_offset_named(
+  const int layer_index = CustomData_get_named_layer_index(
       data, point ? CD_PROP_FLOAT3 : CD_PROP_INT32, layer.name);
+  if (layer_index < 0) {
+    return false;
+  }
+  const CustomDataLayer &target_layer = data->layers[layer_index];
+  if (target_layer.flag & CD_FLAG_BM_AXISMELD_USER) {
+    /* A callback replaced this layer. Never extend it. On rollback leave its data
+     * alone and let the full rebuild issue fresh attributes from the saved map. */
+    return restore;
+  }
+  const int offset = target_layer.offset;
   if (offset < 0) {
     return false;
   }

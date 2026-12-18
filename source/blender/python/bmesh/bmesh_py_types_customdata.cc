@@ -18,6 +18,7 @@
 
 #include "bmesh.hh"
 
+#include "bmesh_py_axismeld.hh"
 #include "bmesh_py_types.hh"
 #include "bmesh_py_types_customdata.hh"
 #include "bmesh_py_types_meshdata.hh"
@@ -467,26 +468,40 @@ static PyObject *bpy_bmlayeritem_copy_from(BPy_BMLayerItem *self, BPy_BMLayerIte
   }
 
   BPY_BM_CHECK_OBJ(self);
-  BPY_BM_CHECK_SOURCE_OBJ(self->bm, error_prefix, value);
+  /* A layer is not a BMesh element. Check its owner like layers.remove(). */
+  BPY_BM_CHECK_OBJ(value);
+  if (self->bm != value->bm) {
+    PyErr_Format(PyExc_ValueError,
+                 "%s: BMesh data of type %.200s is from another mesh",
+                 error_prefix,
+                 Py_TYPE(value)->tp_name);
+    return nullptr;
+  }
 
   if ((self->htype != value->htype) || (self->type != value->type)) {
     PyErr_Format(PyExc_ValueError, "%s: layer type mismatch", error_prefix);
     return nullptr;
   }
 
+  CustomDataLayer *target = bpy_bmlayeritem_get(self);
+  if (target == nullptr || bpy_bmlayeritem_get(value) == nullptr) {
+    return nullptr;
+  }
   if (self->index == value->index) {
     Py_RETURN_NONE;
   }
 
   data = bpy_bm_customdata_get(self->bm, self->htype);
 
-  if ((bpy_bmlayeritem_get(self) == nullptr) || (bpy_bmlayeritem_get(value) == nullptr)) {
-    return nullptr;
-  }
-
   const eCustomDataType real_type = bpy_bm_layer_type_is_skin(self->type) ?
                                         CD_PROP_FLOAT2 :
                                         eCustomDataType(self->type);
+  if (ELEM(real_type, CD_PROP_FLOAT3, CD_PROP_INT32) &&
+      StringRef(target->name).startswith(".axm_"))
+  {
+    target->flag &= ~CD_FLAG_BM_AXISMELD;
+    target->flag |= CD_FLAG_BM_AXISMELD_USER;
+  }
   BM_data_layer_copy(self->bm, data, real_type, value->index, self->index);
 
   Py_RETURN_NONE;
@@ -595,7 +610,18 @@ static PyObject *bpy_bmlayercollection_new(BPy_BMLayerCollection *self, PyObject
   }
 
   if (name) {
+    const bool reserved = ELEM(self->type, CD_PROP_FLOAT3, CD_PROP_INT32) &&
+                          StringRef(name).startswith(".axm_");
+    const eCustomDataType type = eCustomDataType(self->type);
+    const int previous = reserved ? CustomData_number_of_layers(data, type) : 0;
     BM_data_layer_add_named(self->bm, data, self->type, name);
+    if (reserved && CustomData_number_of_layers(data, type) == previous + 1) {
+      /* Always mark the new layer, even if a name collision triggered renaming. */
+      const int added = CustomData_get_layer_index_n(data, type, previous);
+      if (added >= 0) {
+        data->layers[added].flag |= CD_FLAG_BM_AXISMELD_USER;
+      }
+    }
   }
   else {
     BM_data_layer_add(self->bm, data, self->type);
@@ -872,6 +898,10 @@ static PyMethodDef bpy_bmlayeritem_methods[] = {
 #endif
 
 static PyMethodDef bpy_bmelemseq_methods[] = {
+    {"_axm_new_v1",
+     reinterpret_cast<PyCFunction>(bpy_bmlayercollection_axm_new_v1),
+     METH_O,
+     nullptr},
     {"verify",
      reinterpret_cast<PyCFunction>(bpy_bmlayercollection_verify),
      METH_NOARGS,

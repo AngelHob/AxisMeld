@@ -224,9 +224,9 @@ def _stage(bm, rows, primary, members, staged):
         _require(sets.valid_token(key) and key not in reserved)
         reserved.add(key)
         record = evidence.capture(bm, key, selection, fresh=fresh[directories[token]])
-        # capture checked these four names across every layer store before
-        # allocation. Register them before any fallible validation or stamp.
-        staged.update('.axm_' + key + '_' + kind for kind in 'pefw')
+        # Only the actual layers belong to this transaction. A callback may
+        # claim an unused name even though it was reserved before capture.
+        staged.update(evidence.layers(key, record))
         component_local.stamp(bm, key, record, selection)
         rebuilt[token] = dict(record, storage=key)
         rebuilt[token]['binding'] = evidence.binding(token, rebuilt[token])
@@ -297,7 +297,8 @@ def finish(obj, snapshot, points, edges, faces, *, native=False):
         if (native and not _has_faces(rows) and obj.data.users == 1 and
                 100_000 <= before['POINT'] < after['POINT'] <= 1_000_000 and
                 all(value is None or isinstance(value, dict) for value in maps.values()) and
-                not _has_bitmap(selected)):
+                not _has_bitmap(selected) and
+                not evidence.user_layers(bm, groups._references(primary.values()))):
             from . import component_sparse
             try:
                 plan = component_sparse.propose(bm, primary, selected, before, maps)
@@ -320,6 +321,7 @@ def confirm(obj, snapshot, proposal, points, edges, faces):
                  100_000 <= before['POINT'] < after['POINT'] <= 1_000_000)
         _require(all(value is None or isinstance(value, dict) for value in maps.values()))
         _require(not _has_bitmap(selected))
+        _require(not evidence.user_layers(bm, groups._references(primary.values())))
         rebuilt = json.loads(proposal, object_pairs_hook=groups._unique)
         _require(primary.keys() == rebuilt.keys())
         for record in rebuilt.values():
