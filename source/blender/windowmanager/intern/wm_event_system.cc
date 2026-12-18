@@ -59,6 +59,7 @@
 #include "ED_geometry.hh"
 #include "ED_info.hh"
 #include "ED_markers.hh"
+#include "ED_numinput.hh"
 #include "ED_render.hh"
 #include "ED_screen.hh"
 #include "ED_undo.hh"
@@ -2935,6 +2936,7 @@ static wmToolHandoff wm_event_tool_handoff(bContext *C,
                       nullptr;
   const wmKeyMapItem *mapped = !chosen && map ? wm_eventmatch_modal_keymap_items(map, op, event) :
                                                 nullptr;
+  int modal_action = mapped ? mapped->propvalue : -1;
   if (!chosen) {
     /* Honor explicit user bindings in the current modal map before considering another tool.
      * The default map still goes through each operator's handoff policy below. */
@@ -2961,10 +2963,14 @@ static wmToolHandoff wm_event_tool_handoff(bContext *C,
         return Action::Handle;
       }
     }
+    if (!mapped && handler->tool_handoff && !item->keymodifier &&
+        ED_numinput_is_simple_event(*event))
+    {
+      modal_action = WM_TOOL_NUMERIC_INPUT;
+    }
   }
-  const Action action = handler->tool_handoff ?
-                            handler->tool_handoff(op, mapped ? mapped->propvalue : -1) :
-                            Action::Confirm;
+  const Action action = handler->tool_handoff ? handler->tool_handoff(op, modal_action) :
+                                               Action::Confirm;
   if (ELEM(action, Action::Keep, Action::Consume)) {
     return action;
   }

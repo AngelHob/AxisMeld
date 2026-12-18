@@ -541,12 +541,13 @@ static wmOperatorStatus transform_exec(bContext *C, wmOperator *op)
 }
 
 template<bool MouseDown>
-static wmToolHandoff transform_tool_handoff(wmOperator *step, int /*modal_action*/)
+static wmToolHandoff transform_tool_handoff(wmOperator *step, int modal_action)
 {
   const auto &data = *static_cast<const TransInfo *>(step->customdata);
   if (data.spacetype != SPACE_VIEW3D ||
       (data.options & (CTX_CAMERA | CTX_CURSOR | CTX_TEXTURE_SPACE)) ||
-      (data.modifiers & MOD_EDIT_SNAP_SOURCE) || ED_numinput_is_editing_expression(data.num))
+      (data.modifiers & MOD_EDIT_SNAP_SOURCE) || ED_numinput_is_editing_expression(data.num) ||
+      (modal_action == WM_TOOL_NUMERIC_INPUT && hasNumInput(&data.num)))
   {
     return wmToolHandoff::Keep;
   }

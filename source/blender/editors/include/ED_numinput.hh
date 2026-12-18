@@ -97,6 +97,8 @@ void outputNumInput(NumInput *n, char *str, const UnitSettings &unit_settings);
 bool hasNumInput(const NumInput *n);
 /** Full expression editing accepts letters for units and functions. */
 bool ED_numinput_is_editing_expression(const NumInput &input);
+/** A plain numeric character, including the decimal keys normalized by handleNumInput. */
+bool ED_numinput_is_simple_event(const wmEvent &event);
 /**
  * \warning \a vec must be set beforehand otherwise we risk uninitialized vars.
  */

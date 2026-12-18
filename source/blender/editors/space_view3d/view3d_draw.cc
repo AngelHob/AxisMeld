@@ -1786,8 +1786,15 @@ void view3d_draw_region_info(const bContext *C, ARegion *region)
           bmain, scene, view_layer, v3d_local, xoffset, &yoffset, VIEW3D_OVERLAY_LINEHEIGHT);
     }
 
-    if (region_ok && (v3d->overlay.flag & V3D_OVERLAY_HIDE_TEXT) == 0) {
-      const int flags = ED_axismeld_hud_readouts_get(v3d);
+    /* Quad view keeps the user projection in the upper right. The upper left
+     * is normally orthographic and only needs the shared readouts. */
+    const bool quad_user = region->alignment == RGN_ALIGN_QSPLIT &&
+                           region->runtime->quadview_index == bke::ARegionQuadviewIndex::TopRight;
+    if ((region_ok || quad_user) && (v3d->overlay.flag & V3D_OVERLAY_HIDE_TEXT) == 0) {
+      int flags = ED_axismeld_hud_readouts_get(v3d);
+      if (region->alignment == RGN_ALIGN_QSPLIT) {
+        flags = quad_user ? (flags & HUD_LENS) : (flags & ~HUD_LENS);
+      }
       if (flags && (G.factory_startup ? STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") :
                                        !(U.flag & USER_AXISMELD_BLENDER_UI)))
       {

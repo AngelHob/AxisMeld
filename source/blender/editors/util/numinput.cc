@@ -346,6 +346,13 @@ static bool editstr_is_simple_numinput(const char ascii)
   return false;
 }
 
+bool ED_numinput_is_simple_event(const wmEvent &event)
+{
+  return event.val == KM_PRESS && !event.modifier &&
+         (ELEM(event.type, EVT_PADPERIOD, EVT_PERIODKEY) ||
+          editstr_is_simple_numinput(WM_event_utf8_to_ascii(&event)));
+}
+
 bool handleNumInput(bContext *C, NumInput *n, const wmEvent *event)
 {
   const char *utf8_buf = nullptr;

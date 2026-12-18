@@ -72,5 +72,7 @@ bool WM_modal_tool_dispatch(bContext *C, wmOperatorType *target, PointerRNA *pro
 constexpr short WM_TOOL_CONFIRM = -1;
 constexpr short WM_TOOL_DISCARD = -2;
 constexpr short WM_TOOL_BROWSE = -3;
+/* An unmapped key supplied a numeric character. Only an active input may claim it. */
+constexpr short WM_TOOL_NUMERIC_INPUT = -4;
 
 }  // namespace blender
