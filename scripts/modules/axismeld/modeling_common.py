@@ -219,6 +219,11 @@ for identifier in SETTINGS:
                         kwargs={'action': identifier}, undo=False, replayable=False, section=section,
                         maya=_setting_maya.get(identifier, ()), line=1473,
                         difference='Edits only the named Blender viewport/tool setting; no geometry or temporary hold-key emulation.'))
+_specs.append(op('display.time_slider', 'Time Slider', 'Display', 'screen.axismeld_time_slider',
+                 modes=ALL, undo=False, replayable=False, section=('UI Elements',),
+                 maya=('ToggleTimeSlider',),
+                 difference='Toggle the timeline body and keep the playback and range controls.',
+                 source='source/blender/editors/screen/screen_dock.cc: SCREEN_OT_axismeld_time_slider'))
 _specs.append(op('display.toolbox', 'Tool Box', 'Display', 'workspace.axismeld_toolbox',
                  modes=ALL, undo=False, replayable=False, section=('UI Elements',),
                  maya=('ToggleToolbox',),
@@ -238,7 +243,21 @@ WORKSPACE_BARS = {
                           'Show or hide active tool and button hints while keeping native status messages.'),
 }
 BAR_BITS = {'TABS': 4, **{element: bit for element, bit, *_ in WORKSPACE_BARS.values()}}
-WINDOW_UI_COMMANDS = frozenset((*WORKSPACE_BARS, 'display.toolbox'))
+UI_GROUPS = {
+    'display.hide_ui': ('HIDE', 'Hide All UI Elements', 'HideUIElements',
+                        'Hide the available Maya interface elements in this window.'),
+    'display.show_ui': ('SHOW', 'Show All UI Elements', 'ShowUIElements',
+                        'Show the available Maya interface elements in this window.'),
+    'display.restore_ui': ('RESTORE', 'Restore UI Elements', 'RestoreUIElements',
+                           'Restore the visibility settings from before Hide All or Show All.'),
+}
+WINDOW_UI_COMMANDS = frozenset((*WORKSPACE_BARS, 'display.toolbox', 'display.time_slider', *UI_GROUPS))
+for _identifier, (_action, _label, _maya, _reason) in UI_GROUPS.items():
+    _specs.append(op(_identifier, _label, 'Display', 'axismeld.ui_elements', modes=ALL,
+                     kwargs={'action': _action}, undo=False, replayable=False,
+                     section=('UI Elements',), maya=(_maya,), difference=_reason,
+                     source='scripts/modules/axismeld/window_elements.py'))
+
 for _identifier, (_element, _bit, _label, _maya, _reason) in WORKSPACE_BARS.items():
     _specs.append(op(_identifier, _label, 'Display', 'screen.axismeld_bar', modes=ALL,
                      kwargs={'element': _element}, undo=False, replayable=False,

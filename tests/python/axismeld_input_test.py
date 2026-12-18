@@ -76,6 +76,7 @@ class ProfilesTest(unittest.TestCase):
         from axismeld.viewport_hud import COMMANDS as HUD_COMMANDS
         self.assertEqual(set(COMMANDS) - set(bindings) - set(MODELING_SPECS), {
             *HUD_COMMANDS,
+            'view.default_lighting', 'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho',
             'display.isolation_bookmark', 'display.isolate_auto_new', 'display.isolate_auto_selected',
             'display.preset_save', 'display.preset_reset', 'display.preset_delete',
             'file.open', 'file.save_as',

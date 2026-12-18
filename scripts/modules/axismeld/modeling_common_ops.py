@@ -7,6 +7,7 @@ from bpy.types import Operator
 from mathutils import Matrix, Vector
 
 from .duplicate_special import AXISMELD_OT_m3_duplicate_special
+from . import window_elements
 from .modeling_common import ALL, SETTINGS, SPECS, VIEWPORT_FILTERS, WORKSPACE_BARS, WINDOW_UI_COMMANDS
 
 
@@ -492,10 +493,12 @@ def _workspace_bars_editable(context):
 
 
 def command_state(context, identifier):
-    if identifier == 'display.toolbox':
+    if identifier in {'display.toolbox', 'display.time_slider'}:
         if not _workspace_bars_visible_context(context):
             return None
-        visible = getattr(context.window, 'axismeld_toolbox_visible', None)
+        prop = ('axismeld_time_slider_visible' if identifier == 'display.time_slider'
+                else 'axismeld_toolbox_visible')
+        visible = getattr(context.window, prop, None)
         return ('checkbox', visible) if type(visible) is bool else None
     if identifier in WORKSPACE_BARS:
         if not _workspace_bars_visible_context(context):
@@ -1393,6 +1396,7 @@ class AXISMELD_OT_m3_frame_all(Operator):
 
 COMMAND_POLLS = {
     **dict.fromkeys(WINDOW_UI_COMMANDS, _workspace_bars_editable),
+    'display.restore_ui': lambda context: _workspace_bars_editable(context) and window_elements.can_restore(context),
     'edit.group': lambda context: AXISMELD_OT_m3_group.poll(context),
     'edit.ungroup': _ungroupable,
     'edit.cut_objects': lambda context: AXISMELD_OT_m3_cut.poll(context),
@@ -1437,7 +1441,7 @@ for spec in SPECS:
                                                                 context.tool_settings.mesh_select_mode[domain])
 
 
-classes = (AXISMELD_OT_m3_group, AXISMELD_OT_m3_ungroup, AXISMELD_OT_m3_match, AXISMELD_OT_m3_cut,
+classes = (window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_group, AXISMELD_OT_m3_ungroup, AXISMELD_OT_m3_match, AXISMELD_OT_m3_cut,
            AXISMELD_OT_m3_duplicate_special, AXISMELD_OT_m3_duplicate_repeat, AXISMELD_OT_m3_delete_components, AXISMELD_OT_m3_select,
            AXISMELD_OT_viewport_filter, AXISMELD_OT_m3_setting, AXISMELD_OT_m3_create, AXISMELD_OT_m3_object_display, AXISMELD_OT_m3_frame_all,
            AXISMELD_OT_m3_selection_convert, AXISMELD_OT_m3_rotation_order, AXISMELD_OT_m3_custom_property,

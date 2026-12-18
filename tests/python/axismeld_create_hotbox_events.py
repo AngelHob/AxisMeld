@@ -175,6 +175,38 @@ def suite():
         elif kind == 'cylinder':
             check(sum(s > 4 for s in sizes) == 2 and 4 in sizes, 'Cylinder must have two caps and quad sides')
 
+    # The north command must own the next click, not count the release as a corner.
+    before = scene_state()
+    recent = hotbox_runtime.recent.items()
+    with override():
+        # The empty fixture was made with data.remove, which creates no undo state.
+        check(bpy.ops.ed.undo_push(message='Before polygon gesture') == {'FINISHED'}, 'no fixture baseline')
+    yield from begin()
+    event('MOUSEMOVE', 'NOTHING', outer['N'], shift=True)
+    yield from settle()
+    event('RIGHTMOUSE', 'RELEASE', shift=True)
+    event('LEFT_SHIFT', 'RELEASE')
+    yield from settle()
+    check(modals() == ['MESH_OT_axismeld_create_polygon'], 'north handoff: ' + str(modals()))
+    check(scene_state() == before, 'release must not create geometry')
+    for xy in ((-95, -65), (95, -65), (0, 85), (-95, -65)):
+        event('MOUSEMOVE', 'NOTHING', xy)
+        yield from settle(1)
+        event('LEFTMOUSE')
+        event('LEFTMOUSE', 'RELEASE')
+        yield from settle(2)
+    check(not modals(), 'closing on first point left a handler')
+    check(len(bpy.context.scene.objects) == 1 and len(bpy.context.object.data.vertices) == 3 and
+          len(bpy.context.object.data.polygons) == 1, 'north must create only the three clicks')
+    check(hotbox_runtime.recent.items() == recent, 'interactive polygon must not enter Recent')
+    with override():
+        check(bpy.ops.ed.undo() == {'FINISHED'}, 'no polygon undo')
+    yield from settle()
+    check(scene_state() == before, 'polygon undo: ' + str((before, scene_state())))
+    print('CREATE_NORTH_OK', flush=True)
+    if '--polygon-only' in sys.argv:
+        return
+
     cursor = Vector((2.25, -3.5, 1.75))
     bpy.context.preferences.edit.use_enter_edit_mode = False
     for direction, kind in [('NE', 'disc'), ('E', 'sphere'), ('SE', 'torus'), ('S', 'cube'),
@@ -221,7 +253,7 @@ def suite():
     print('PASS explicit Cube Object mode and native Torus Edit preference with one undo', flush=True)
 
     # Every cancellation happens after a real candidate is visible where possible.
-    for cancellation in ('center', 'disabled', 'shift-first', 'escape', 'focus', 'extra-modifier'):
+    for cancellation in ('center', 'shift-first', 'escape', 'focus', 'extra-modifier'):
         before = scene_state()
         recent = hotbox_runtime.recent.items()
         yield from begin()
@@ -229,9 +261,6 @@ def suite():
             event('MOUSEMOVE', 'NOTHING', targets['S'], shift=True)
             yield from settle()
             event('MOUSEMOVE', 'NOTHING', (0, 0), shift=True)
-        elif cancellation == 'disabled':
-            event('MOUSEMOVE', 'NOTHING', outer['N'], shift=True)
-            screenshot('create-disabled-n.png')
         else:
             event('MOUSEMOVE', 'NOTHING', targets['S'], shift=True)
         yield from settle()
@@ -263,7 +292,7 @@ def suite():
         # Missing modifiers on the trigger release must not leave a future guard.
         yield from begin()
         yield from finish()
-    print('PASS center, disabled, Shift-first, Esc, focus and modifier cancellation with reopen', flush=True)
+    print('PASS center, Shift-first, Esc, focus and modifier cancellation with reopen', flush=True)
 
     bpy.context.preferences.edit.use_enter_edit_mode = False
     rv3d = region.data

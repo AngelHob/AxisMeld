@@ -68,6 +68,13 @@ class MenubarIsolationTests(unittest.TestCase):
             **{'display.' + key: ('maya.common.windows.ui_elements.' + ('tool_box' if key == 'toolbox' else key),
                                   'Maya command adapter not implemented')
                for key in ('status_line', 'shelf', 'command_line', 'help_line', 'range_slider', 'toolbox')},
+            **{'display.' + key: ('maya.common.windows.ui_elements.' + suffix, 'Maya command adapter not implemented')
+               for key, suffix in (('time_slider', 'time_slider'), ('hide_ui', 'hide_all_ui_elements'),
+                                   ('show_ui', 'show_all_ui_elements'), ('restore_ui', 'restore_ui_elements'))},
+            'curve.smooth_span': ('curves.smooth', 'Maya command adapter not implemented'),
+            'curve.straighten': ('curves.straighten', 'Maya command adapter not implemented'),
+            'mesh.create_polygon': ('mesh_tools.create_polygon', 'Maya command adapter not implemented'),
+            'mesh.connect_edges': ('mesh_tools.connect', 'Maya command adapter not implemented'),
             'curve.fillet_segments': ('curves.fillet', 'Maya command adapter not implemented'),
             'selection.similar': ('maya.common.select.similar',
                                   'Object/component similarity dispatch not implemented; vertex-normal filtering is only one criterion'),
@@ -127,6 +134,10 @@ class MenubarIsolationTests(unittest.TestCase):
                  'Target-bound Maya operation not implemented'),
                 ('context.modeling_vertex.merge.target_weld', 'tool.mesh_target_weld',
                  'M2d-P04.TargetWeld / M3-P-TOOLS.MergeVertexTool: Target Weld and boundary pairing adapter not implemented'),
+                ('context.create.polygon', 'mesh.create_polygon',
+                 'M2c-P01: Maya interactive polygon creation adapter not implemented'),
+                ('context.modeling_edge_menu.connect_tool', 'mesh.connect_edges',
+                 'Maya component semantics not safely adapted; retained placeholder'),
                 ('context.modeling_edge.merge.target_weld', 'tool.mesh_target_weld',
                  'M2d-P04.TargetWeld / M3-P-TOOLS.MergeVertexTool: Target Weld and boundary pairing adapter not implemented'),
                 ('context.modeling_edge.merge.border', 'mesh.merge_border_edges',
@@ -152,10 +163,29 @@ class MenubarIsolationTests(unittest.TestCase):
             row = nodes['maya.pane.show.' + key]
             self.assertEqual((row['kind'], row['enabled'], row['command']), ('command', True, command))
             row.update(kind='disabled', enabled=False, command='', reason='Maya command adapter not implemented')
-        lights = nodes['maya.pane.lighting.use_all_lights']
-        self.assertEqual((lights['command'], lights['kind'], lights['indicator']),
-                         ('view.scene_lights', 'command', 'radio'))
-        lights.update(kind='disabled', enabled=False, command='', reason='Maya command adapter not implemented')
+        for suffix, command, indicator in (
+                ('view.select_camera', 'view.select_camera', None),
+                ('view.camera_settings.perspective_orthographic', 'view.persportho', 'checkbox'),
+                *(('view.predefined_bookmarks.' + view, 'view.' + action, None)
+                  for view, action in (('perspective', 'perspective'), ('front', 'front'), ('top', 'top'),
+                                       ('right_side', 'side'), ('left_side', 'left'), ('back', 'back'),
+                                       ('bottom', 'bottom'))),
+                ('lighting.use_all_lights', 'view.scene_lights', 'radio'),
+                ('lighting.use_default_lighting', 'view.default_lighting', 'radio'),
+                ('lighting.use_flat_lighting', 'view.flat_lighting', 'radio'),
+                ('lighting.shadows', 'view.shadows', 'checkbox'),
+                ('shading.backface_culling', 'display.backface_culling', 'checkbox'),
+                ('shading.wireframe_on_shaded', 'display.wire_overlay', 'checkbox')):
+            row = nodes['maya.pane.' + suffix]
+            self.assertEqual((row['kind'], row['command'], row.get('indicator')), ('command', command, indicator))
+            row.update(kind='disabled', enabled=False, command='', reason='Maya command adapter not implemented')
+        xray = nodes['m3.display.xray']
+        self.assertEqual((xray['command'], xray['indicator']), ('display.xray', 'checkbox'))
+        previous = dict(xray, reason='Uses the separate Blender solid/wireframe X-Ray setting in the current viewport.')
+        del previous['indicator'], previous['checked']
+        nodes['internal.blender.display.section.d4b8c85fb34d9152']['children'].insert(17, previous)
+        xray.update(id='maya.pane.shading.x_ray', kind='disabled', enabled=False,
+                    command='', reason='Maya command adapter not implemented')
         for name in HUD_ROWS:
             row = nodes['maya.common.display.heads_up_display.' + name]
             self.assertEqual((row['command'], row['enabled'], row['kind'], row['indicator']),
@@ -183,7 +213,8 @@ class MenubarIsolationTests(unittest.TestCase):
         from axismeld import hotbox_runtime, viewport_actions
         from axismeld.commands import COMMANDS
         source = (ROOT / 'source/blender/editors/space_view3d/view3d_axismeld_hotbox_model.cc').read_text()
-        commands = {*PANEL_ACTIONS.values(), 'view.scene_lights'}
+        commands = {*PANEL_ACTIONS.values(), 'view.scene_lights', 'view.default_lighting',
+                    'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho'}
         self.assertEqual(commands, set(viewport_actions.COMMANDS))
         context = SimpleNamespace(area=SimpleNamespace(type='VIEW_3D'), region=SimpleNamespace(type='HEADER'),
                                   space_data=SimpleNamespace(type='VIEW_3D'))
@@ -218,6 +249,10 @@ class MenubarIsolationTests(unittest.TestCase):
                          'maya.common.file.save_scene_as': 'file.save_as'}
         dialog_leaves.update({'maya.common.windows.settings_preferences.' + key: 'preferences.' + key
                               for key in ('hotkey_editor', 'color_settings', 'shelf_editor', 'plug_in_manager')})
+        dialog_leaves.update({'maya.common.windows.general_editors.' + suffix: 'properties.' + key
+                              for suffix, key in (('attribute_editor', 'attribute'),
+                                                  ('channel_box_layer_editor', 'channel'),
+                                                  ('tool_settings', 'tool_settings'))})
         conversion_leaves = {'m3.selection.convert_' + domain for domain in ('vert', 'edge', 'face')}
         def legacy_nodes(nodes):
             result = []
@@ -303,7 +338,8 @@ class MenubarIsolationTests(unittest.TestCase):
         added_commands.update(PANEL_ACTIONS.values())
         self.assertEqual(COMMANDS['view.material_preview'].key, 'SIX')
         self.assertNotIn('view.material_preview', SUPPORTED_COMMANDS)
-        added_commands.update(('view.scene_lights', 'view.material_preview'))
+        added_commands.update(('view.scene_lights', 'view.material_preview', 'view.default_lighting',
+                               'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho'))
         added_commands.update('display.hud_' + name for name in HUD_ROWS)
         command_ids = set(COMMANDS)
         self.assertTrue(added_commands <= command_ids)
@@ -400,7 +436,8 @@ class MenubarIsolationTests(unittest.TestCase):
         from axismeld.menubar_catalog import build_menubar
         from axismeld.hotbox_runtime import make_snapshot, validate_snapshot
         build_menubar()
-        for command in ('file.save', 'file.import', 'wm.open_mainfile', 'wm.quit_blender'):
+        for command in ('file.save', 'file.import', 'wm.open_mainfile', 'wm.quit_blender',
+                        'properties.attribute', 'properties.channel', 'properties.tool_settings'):
             snapshot = make_snapshot(generation=1)
             leaf = next(node for node in walk(snapshot['menus']) if node['kind'] == 'command')
             leaf['command'] = command

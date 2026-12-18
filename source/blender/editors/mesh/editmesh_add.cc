@@ -6,9 +6,15 @@
  * \ingroup edmesh
  */
 
+#include <climits>
 #include <cstdarg>
 
+#include "BLI_math_geom_c.hh"
 #include "BLI_math_matrix_c.hh"
+#include "BLI_math_vector.hh"
+#include "BLI_math_vector_c.hh"
+#include "BLI_rect.hh"
+#include "BLI_vector.hh"
 #include "BLI_sys_types.hh"
 
 #include "BLT_translation.hh"
@@ -18,10 +24,14 @@
 #include "BKE_lib_id.hh"
 #include "BKE_mesh.h"
 #include "BKE_paint.hh"
+#include "BKE_report.hh"
 
+#include "DNA_collection_types.h"
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
+#include "DNA_screen_types.h"
+#include "DNA_view3d_types.h"
 
 #include "DEG_depsgraph.hh"
 
@@ -29,6 +39,7 @@
 #include "ED_object.hh"
 #include "ED_screen.hh"
 #include "ED_sculpt.hh"
+#include "ED_view3d.hh"
 
 #include "GEO_join_geometries.hh"
 
@@ -36,6 +47,7 @@
 #include "RNA_define.hh"
 
 #include "WM_api.hh"
+#include "WM_tool_handoff.hh"
 #include "WM_types.hh"
 
 #include "mesh_intern.hh" /* own include */
@@ -265,6 +277,196 @@ static wmOperatorStatus add_primitive_plane_exec(bContext *C, wmOperator *op)
   make_prim_finish(C, obedit, &creation_data, enter_editmode);
 
   return OPERATOR_FINISHED;
+}
+
+/* The menu event is not the first corner. Start Blender's polyline preview on
+ * the first deliberate click and do not create any data before confirmation. */
+static bool axismeld_polygon_poll(bContext *C)
+{
+  if (!ED_operator_objectmode_with_view3d_poll_msg(C) || !ED_operator_scene_editable(C)) {
+    return false;
+  }
+  const View3D *view = CTX_wm_view3d(C);
+  const Collection *collection = CTX_data_collection(C);
+  const ARegion *region = CTX_wm_region(C);
+  return view && region && region->regiontype == RGN_TYPE_WINDOW && CTX_wm_region_view3d(C) &&
+         !view->localvd && !(view->object_type_exclude_viewport & (1 << OB_MESH)) &&
+         collection && BKE_id_is_editable(CTX_data_main(C), &collection->id);
+}
+
+static bool axismeld_polygon_simple(const Span<int2> path)
+{
+  const int size = int(path.size());
+  for (int i = 0; i < size; i++) {
+    const int2 &a = path[i];
+    const int2 &b = path[(i + 1) % size];
+    const int2 &c = path[(i + 2) % size];
+    /* Reject repeated points and straight or backtracking corners. */
+    if ((b.x - a.x) * (c.y - a.y) == (b.y - a.y) * (c.x - a.x)) {
+      return false;
+    }
+    for (int j = i + 2; j < size; j++) {
+      if ((j + 1) % size != i && isect_seg_seg_v2_int(a, b, path[j], path[(j + 1) % size]) > 0) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+static wmOperatorStatus axismeld_polygon_exec(bContext *C, wmOperator *op)
+{
+  if (!axismeld_polygon_poll(C)) {
+    return OPERATOR_CANCELLED;
+  }
+  const ARegion *region = CTX_wm_region(C);
+  const View3D *view = CTX_wm_view3d(C);
+  const float3 origin(CTX_data_scene(C)->cursor.location);
+  float2 projected;
+  if (ED_view3d_project_float_global(region, origin, projected,
+                                     eV3DProjTest(V3D_PROJ_TEST_CLIP_NEAR | V3D_PROJ_TEST_CLIP_FAR)) !=
+      V3D_PROJ_RET_OK)
+  {
+    BKE_report(op->reports, RPT_WARNING, "Move the 3D cursor inside the view depth range");
+    return OPERATOR_CANCELLED;
+  }
+  const int size = RNA_collection_length(op->ptr, "path");
+  if (size < 3 || size > 512) {
+    return OPERATOR_CANCELLED;
+  }
+  Vector<int2> path;
+  RNA_BEGIN (op->ptr, item, "path") {
+    float2 co;
+    RNA_float_get_array(&item, "loc", co);
+    if (co.x >= 0 && co.y >= 0 && co.x < region->winx && co.y < region->winy &&
+        co.x <= SHRT_MAX && co.y <= SHRT_MAX)
+    {
+      path.append(int2(co));
+    }
+  }
+  RNA_END;
+  if (path.size() != size || !axismeld_polygon_simple(path)) {
+    BKE_report(op->reports, RPT_WARNING, "Draw a simple outline without overlapping or flat corners");
+    return OPERATOR_CANCELLED;
+  }
+
+  Vector<float3> positions;
+  for (const int2 &pixel : path) {
+    float3 world;
+    ED_view3d_win_to_3d_int(view, region, origin, pixel, world);
+    const float3 local = world - origin;
+    if (!is_finite_v3(local) || positions.contains(local)) {
+      return OPERATOR_CANCELLED;
+    }
+    positions.append(local);
+  }
+  Mesh *mesh = BKE_mesh_new_nomain(size, size, 1, size);
+  mesh->vert_positions_for_write().copy_from(positions);
+  MutableSpan<int2> edges = mesh->edges_for_write();
+  MutableSpan<int> corner_verts = mesh->corner_verts_for_write();
+  MutableSpan<int> corner_edges = mesh->corner_edges_for_write();
+  mesh->face_offsets_for_write()[0] = 0;
+  mesh->face_offsets_for_write()[1] = size;
+  for (int i = 0; i < size; i++) {
+    edges[i] = {i, (i + 1) % size};
+    corner_verts[i] = corner_edges[i] = i;
+  }
+  const float3 rotation(0.0f);
+  Object *ob = ed::object::add_type(
+      C, OB_MESH, CTX_DATA_(BLT_I18NCONTEXT_ID_MESH, "Polygon"), origin, rotation, false, 0);
+  Mesh *target = id_cast<Mesh *>(ob->data);
+  BKE_mesh_nomain_to_mesh(mesh, target, ob);
+  DEG_id_tag_update(&ob->id, ID_RECALC_GEOMETRY);
+  WM_event_add_notifier(C, NC_GEOM | ND_DATA, target);
+  return OPERATOR_FINISHED;
+}
+
+static void axismeld_polygon_cancel(bContext *C, wmOperator *op)
+{
+  if (op->customdata) {
+    WM_gesture_polyline_cancel(C, op);
+  }
+  WM_cursor_modal_restore(CTX_wm_window(C));
+}
+
+static wmOperatorStatus axismeld_polygon_invoke(bContext *C, wmOperator *op, const wmEvent * /*event*/)
+{
+  WM_cursor_modal_set(CTX_wm_window(C), WM_CURSOR_CROSS);
+  WM_modal_tool_handoff_set(
+      WM_event_add_modal_handler(C, op), [](wmOperator *step, int /*action*/) {
+        const auto *gesture = static_cast<const wmGesture *>(step->customdata);
+        return gesture && gesture->points >= 3 ? wmToolHandoff::Confirm : wmToolHandoff::Discard;
+      });
+  return OPERATOR_RUNNING_MODAL;
+}
+
+static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  auto *gesture = static_cast<wmGesture *>(op->customdata);
+  const ARegion *region = CTX_wm_region(C);
+  const int action = event->type == EVT_MODAL_MAP ? int(event->val) : int(GESTURE_MODAL_NOP);
+  if (action == GESTURE_MODAL_CANCEL || !axismeld_polygon_poll(C) ||
+      (gesture && !BLI_rcti_compare(&gesture->winrct, &region->winrct)))
+  {
+    axismeld_polygon_cancel(C, op);
+    return OPERATOR_CANCELLED;
+  }
+  if (action == GESTURE_MODAL_SELECT) {
+    if (!BLI_rcti_isect_pt_v(&region->winrct, event->xy)) {
+      return OPERATOR_RUNNING_MODAL;
+    }
+    if (!gesture) {
+      op->customdata = WM_gesture_new(CTX_wm_window(C), region, event, WM_GESTURE_POLYLINE);
+      CTX_wm_screen(C)->do_draw_gesture = true;
+      return OPERATOR_RUNNING_MODAL;
+    }
+    if (gesture->points >= 512 || gesture->points == gesture->points_alloc) {
+      BKE_report(op->reports, RPT_WARNING, "Press Enter to finish the polygon");
+      return OPERATOR_RUNNING_MODAL;
+    }
+    gesture->mval = int2(event->xy[0] - region->winrct.xmin, event->xy[1] - region->winrct.ymin);
+    /* The generic close-on-click path expects a valid outline (at least three clicks). */
+    if (gesture->points == 2) {
+      auto *xy = static_cast<short (*)[2]>(gesture->customdata);
+      if (gesture->mval != int2(xy[1][0], xy[1][1]) && gesture->mval != int2(xy[0][0], xy[0][1])) {
+        xy[2][0] = short(gesture->mval.x);
+        xy[2][1] = short(gesture->mval.y);
+        gesture->points++;
+        CTX_wm_screen(C)->do_draw_gesture = true;
+      }
+      return OPERATOR_RUNNING_MODAL;
+    }
+  }
+  if (!gesture) {
+    return OPERATOR_RUNNING_MODAL;
+  }
+  if (action == GESTURE_MODAL_CONFIRM) {
+    if (gesture->points < 3) {
+      return OPERATOR_RUNNING_MODAL;
+    }
+    /* Enter confirms only committed corners, never the current hover position. */
+    const auto *xy = static_cast<const short (*)[2]>(gesture->customdata);
+    gesture->mval = int2(xy[gesture->points - 1][0], xy[gesture->points - 1][1]);
+  }
+  const wmOperatorStatus result = WM_gesture_polyline_modal(C, op, event);
+  if (!(result & OPERATOR_RUNNING_MODAL)) {
+    WM_cursor_modal_restore(CTX_wm_window(C));
+  }
+  return result;
+}
+
+void MESH_OT_axismeld_create_polygon(wmOperatorType *ot)
+{
+  ot->name = "Create Polygon";
+  ot->idname = "MESH_OT_axismeld_create_polygon";
+  ot->description = "Click corners on the view plane at the 3D cursor, Enter to create, Esc to cancel";
+  ot->poll = axismeld_polygon_poll;
+  ot->invoke = axismeld_polygon_invoke;
+  ot->modal = axismeld_polygon_modal;
+  ot->exec = axismeld_polygon_exec;
+  ot->cancel = axismeld_polygon_cancel;
+  ot->flag = OPTYPE_UNDO | OPTYPE_BLOCKING | OPTYPE_INTERNAL;
+  WM_operator_properties_gesture_polyline(ot);
 }
 
 void MESH_OT_primitive_plane_add(wmOperatorType *ot)

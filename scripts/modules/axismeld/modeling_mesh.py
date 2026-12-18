@@ -231,6 +231,18 @@ _edit('mesh.project_cut', 'Knife Project', 'mesh.knife_project', requires='face_
       difference='Project wire/boundary edges of selected non-Edit objects through the active view; '
                  'does not create Maya curve-on-mesh dependency data.')
 
+_add('mesh.connect_edges', 'Connect Selected Edges', 'Mesh Tools', 'axismeld.connect_edges',
+     modes=_M, section=('Tools',), requires='edges', invoke=True, replayable=False,
+     maya=('EnterConnectTool',), source='scripts/modules/axismeld/connect_edges.py',
+     difference='Choose equal cuts across preselected opposite edges on a single visible quad strip. '
+                'Splits the end edges too. No slide or pinch handles.')
+
+_add('mesh.create_polygon', 'Create Polygon', 'Mesh Tools', 'mesh.axismeld_create_polygon',
+     modes=('OBJECT',), section=('Tools',), invoke=True, replayable=False,
+     maya=('CreatePolygonTool',), source='source/blender/editors/mesh/editmesh_add.cc',
+     difference='Click corners on a plane through the 3D cursor facing the view. '
+                'Enter creates one new polygon object, Esc cancels. No holes or snapping.')
+
 # Registered persistent tools are distinct from immediately executing mesh operators.
 for name, label, tool, identity in (
         ('poly_build', 'Poly Build (Quad Draw Adaptation)', 'poly_build', 'QuadDrawTool'),

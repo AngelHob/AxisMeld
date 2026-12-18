@@ -42,8 +42,9 @@ _ACTION_HINTS = {
     'properties.object_transform': 'Show Object Properties in this window without changing pins',
     'properties.modifier': 'Show Modifiers in this window without changing pins',
     'properties.render': 'Open Render Properties for this scene without changing pins or searches',
-    'properties.attribute': 'Show the active object or bone in the Properties editor in this window',
-    'properties.channel': 'Show Item in the 3D View sidebar for native channels only, without Maya layers',
+    'properties.attribute': 'Show the Attribute Editor or navigate native Properties in this window',
+    'properties.channel': 'Show the Channel Box and Layer Editor or the native Item sidebar',
+    'properties.tool_settings': 'Show the active tool settings without toggling the sidebar',
 }
 _SHARED_FOOTER = frozenset({'menubar.cache', 'menubar.flow', 'menubar.arnold', 'menubar.help'})
 _COMPONENT_MENU_HOSTS = {

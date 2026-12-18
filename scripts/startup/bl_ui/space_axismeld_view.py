@@ -958,7 +958,7 @@ def draw_buttons(layout, context):
     row.prop(shading, 'type', text='', expand=True)
     xray = row.row(align=True)
     xray.active = context.mode in {'EDIT_MESH', 'POSE'} or shading.type in {'WIREFRAME', 'SOLID'}
-    xray.context_string_set('axismeld_help', _t(context, 'X-Ray', '透视显示'))
+    xray.context_string_set('axismeld_help', _t(context, 'X-Ray', 'X 射线显示'))
     _toggle_xray_operator(xray, context, text='')
     row.context_string_set('axismeld_help', _t(context, 'Wireframe on Shaded', '着色时显示线框'))
     row.prop(overlay, 'show_wireframes', text='', icon='MOD_WIREFRAME')

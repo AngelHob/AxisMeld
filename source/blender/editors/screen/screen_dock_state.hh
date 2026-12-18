@@ -14,6 +14,8 @@ struct wmWindow;
 struct bContext;
 struct wmOperatorType;
 void SCREEN_OT_axismeld_dock(wmOperatorType *ot);
+void SCREEN_OT_axismeld_time_slider(wmOperatorType *ot);
+bool screen_dock_timeline_folded(const wmWindow *win, const ScrArea *area);
 bool screen_maya_layout_locked(const wmWindow *win);
 enum class DockSide { Top, Left, Right };
 

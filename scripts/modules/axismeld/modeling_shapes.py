@@ -46,6 +46,17 @@ for _surface in (False, True):
     _curve('delete_points', 'Delete Selected Control Points', 'curve.delete', surface=_surface,
            kwargs={'type': 'VERT'}, section='Topology')
 
+# The earlier Smooth beside Straighten is a distinct command from SmoothCurve above.
+for _id, _label, _action, _maya, _difference in (
+        ('curve.smooth_span', 'Smooth Selected Span', 'SMOOTH', 'SmoothHairCurves',
+         'Select a continuous span of at least three points on a single open Poly or NURBS spline. Five passes keep both ends fixed.'),
+        ('curve.straighten', 'Straighten', 'STRAIGHTEN', 'StraightenCurves',
+         'Select at least three consecutive points through the end of one open Poly or NURBS spline. Keeps local control segment lengths along the first segment.')):
+    _specs.append(op(_id, _label, 'Curves', 'axismeld.curve_span', modes=('EDIT_CURVE',),
+                     kwargs={'action': _action}, section=('Control Points',), maya=(_maya,),
+                     difference=_difference, replayable=False,
+                     source='scripts/modules/axismeld/curve_smoothing.py'))
+
 _specs.append(op('curve.move_seam', 'Move Seam', 'Curves', 'curve.axismeld_move_seam', modes=('EDIT_CURVE',),
                  section=('Topology',), maya=('MoveCurveSeam',), replayable=False,
                  difference='Move the seam to one selected control point on a cyclic Poly or Bézier spline. Keep the direction and handles.',

@@ -9,7 +9,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProp
 from bpy.types import Operator
 from mathutils import Color
 
-from . import cleanup_selection, transfer_attributes, vertex_normal
+from . import cleanup_selection, connect_edges, transfer_attributes, vertex_normal
 
 
 def _editable_mesh(context, modes=('OBJECT',)):
@@ -828,4 +828,4 @@ classes = (AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_
            AXISMELD_OT_m3_normal_length, AXISMELD_OT_m3_modeling_toolbar, AXISMELD_OT_m3_mesh_distortion,
            *_color_classes, AXISMELD_OT_m3_color_display, AXISMELD_OT_m3_separate_shells,
            *_component_classes, *vertex_normal.classes, *transfer_attributes.classes,
-           AXISMELD_OT_m3_modeling_toolkit, *cleanup_selection.classes)
+           AXISMELD_OT_m3_modeling_toolkit, *cleanup_selection.classes, *connect_edges.classes)

@@ -2374,6 +2374,18 @@ static void area_layout_regions(const wmWindow *win, ScrArea *area, rcti bounds)
   rcti overlap = bounds;
   region_rect_recursive(area, area->regionbase.first(), &remainder, &overlap, 0,
                         screen_maya_layout(win));
+  /* Sanitizing an exhausted remainder can leave a thin interactive strip. Keep only
+   * the native transport header until the next expanded layout clears TOO_SMALL. */
+  if (screen_dock_timeline_folded(win, area)) {
+    for (ARegion &region : area->regionbase) {
+      if (region.regiontype != RGN_TYPE_HEADER) {
+        region.flag |= RGN_FLAG_TOO_SMALL;
+        region.winrct = {bounds.xmin, bounds.xmin, bounds.ymin, bounds.ymin};
+        ED_region_update_rect(&region);
+      }
+    }
+    return;
+  }
   /* A detached category uses its own native 3D space. Only its side panel is
    * visible. Retain the other regions for context and ordinary Blender layouts. */
   if (area->spacetype != SPACE_VIEW3D || !screen_dock_enabled(win)) {

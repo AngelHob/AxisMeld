@@ -9,18 +9,18 @@
     "planned": 197,
     "dynamic_dependency": 3
   },
-  "command_count": 611,
+  "command_count": 619,
   "category_commands": {
     "Select": 95,
     "Modify": 92,
-    "Display": 82,
+    "Display": 86,
     "Edit": 27,
     "Create": 31,
     "Mesh": 47,
     "Edit Mesh": 60,
-    "Mesh Tools": 33,
+    "Mesh Tools": 35,
     "Mesh Display": 55,
-    "Curves": 35,
+    "Curves": 37,
     "Surfaces": 16,
     "Deform": 38
   },
@@ -5856,6 +5856,45 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "display.time_slider",
+      "label": "Time Slider",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "screen.axismeld_time_slider",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "UI Elements"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Toggle the timeline body and keep the playback and range controls.",
+      "source": "source/blender/editors/screen/screen_dock.cc: SCREEN_OT_axismeld_time_slider",
+      "maya": [
+        "ToggleTimeSlider"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "display.toolbox",
       "label": "Tool Box",
       "category": "Display",
@@ -5885,6 +5924,138 @@
       "source": "source/blender/editors/screen/workspace_axismeld.cc: WORKSPACE_OT_axismeld_toolbox",
       "maya": [
         "ToggleToolbox"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.hide_ui",
+      "label": "Hide All UI Elements",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.ui_elements",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "HIDE"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "UI Elements"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Hide the available Maya interface elements in this window.",
+      "source": "scripts/modules/axismeld/window_elements.py",
+      "maya": [
+        "HideUIElements"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_ui",
+      "label": "Show All UI Elements",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.ui_elements",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SHOW"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "UI Elements"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show the available Maya interface elements in this window.",
+      "source": "scripts/modules/axismeld/window_elements.py",
+      "maya": [
+        "ShowUIElements"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.restore_ui",
+      "label": "Restore UI Elements",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.ui_elements",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "RESTORE"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "UI Elements"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Restore the visibility settings from before Hide All or Show All.",
+      "source": "scripts/modules/axismeld/window_elements.py",
+      "maya": [
+        "RestoreUIElements"
       ],
       "key": null,
       "ctrl": false,
@@ -17429,6 +17600,76 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.connect_edges",
+      "label": "Connect Selected Edges",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.connect_edges",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Tools"
+      ],
+      "requires": "edges",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose equal cuts across preselected opposite edges on a single visible quad strip. Splits the end edges too. No slide or pinch handles.",
+      "source": "scripts/modules/axismeld/connect_edges.py",
+      "maya": [
+        "EnterConnectTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_polygon",
+      "label": "Create Polygon",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_create_polygon",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Click corners on a plane through the 3D cursor facing the view. Enter creates one new polygon object, Esc cancels. No holes or snapping.",
+      "source": "source/blender/editors/mesh/editmesh_add.cc",
+      "maya": [
+        "CreatePolygonTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "tool.mesh_poly_build",
       "label": "Poly Build (Quad Draw Adaptation)",
       "category": "Mesh Tools",
@@ -21606,6 +21847,86 @@
       "difference": "Native Blender control-point operation; NURBS parameterization follows Blender.",
       "source": "scripts/startup/bl_ui/space_view3d.py:5317; source/blender/editors/curve/",
       "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.smooth_span",
+      "label": "Smooth Selected Span",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_span",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SMOOTH"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Control Points"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select a continuous span of at least three points on a single open Poly or NURBS spline. Five passes keep both ends fixed.",
+      "source": "scripts/modules/axismeld/curve_smoothing.py",
+      "maya": [
+        "SmoothHairCurves"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.straighten",
+      "label": "Straighten",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.curve_span",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "STRAIGHTEN"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Control Points"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select at least three consecutive points through the end of one open Poly or NURBS spline. Keeps local control segment lengths along the first segment.",
+      "source": "scripts/modules/axismeld/curve_smoothing.py",
+      "maya": [
+        "StraightenCurves"
+      ],
       "key": null,
       "ctrl": false,
       "shift": false,

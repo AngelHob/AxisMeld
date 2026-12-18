@@ -26,9 +26,11 @@
 #include "BLI_string_utf8.hh"
 #include "BLT_lang.hh"
 #include "BLT_translation.hh"
+#include "DNA_action_types.h"
 #include "DNA_userdef_types.h"
 #include "DNA_windowmanager_types.h"
 #include "DNA_workspace_types.h"
+#include "ED_axismeld_layout.hh"
 #include "ED_screen.hh"
 #include "ED_screen_types.hh"
 #include "GPU_immediate.hh"
@@ -204,6 +206,35 @@ static void dock_set_side(ScrArea *area, DockSide side)
   area->flag = eScrArea_Flag((int(area->flag) & ~dock_side_mask) | (int(side) << 10));
 }
 
+static bool dock_bottom_timeline(const wmWindow *win, const ScrArea *area)
+{
+  if (area->spacetype != SPACE_ACTION || area->global || !area->v1 ||
+      area->spacedata.is_empty())
+  {
+    return false;
+  }
+  rcti rect;
+  WM_window_screen_rect_calc(win, &rect);
+  return area->v1->vec.y == rect.ymin &&
+         area->spacedata.first_as<SpaceAction>()->mode == SACTCONT_TIMELINE;
+}
+
+static bool dock_timeline_header(const wmWindow *win, const ScrArea *area)
+{
+  if (!dock_bottom_timeline(win, area) || screen_dock_side(area) != DockSide::Top ||
+      !screen_maya_layout(win) || screen_dock_tabs(area).size() != 1)
+  {
+    return false;
+  }
+  const ARegion *header = BKE_area_find_region_type(area, RGN_TYPE_HEADER);
+  return header && !(header->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_POLL_FAILED));
+}
+
+static int dock_timeline_extent()
+{
+  return ED_area_headersize() + int(14 * UI_SCALE_FAC) + 2;
+}
+
 enum class FoldMode { Independent, Shared, Restore, Resize };
 
 /* Move only a connected internal boundary. Preserve T-junctions and leave every
@@ -212,7 +243,8 @@ enum class FoldMode { Independent, Shared, Restore, Resize };
 static bool dock_fold_axis(const wmWindow *win,
                            ScrArea *area,
                            const FoldMode mode,
-                           const bool alternate = false)
+                           const bool alternate = false,
+                           const bool timeline_only = false)
 {
   bScreen *screen = WM_window_get_active_screen(win);
   if (screen->areabase.is_single()) {
@@ -234,13 +266,18 @@ static bool dock_fold_axis(const wmWindow *win,
   const int restored = stored > minimum && stored <= span ?
                            stored :
                            std::max(minimum, std::min(int(UI_UNIT_X * 12), span));
-  const int want = mode == FoldMode::Restore ? restored : minimum;
+  const bool header = !vertical && dock_timeline_header(win, area);
+  const int folded = header ? dock_timeline_extent() : minimum;
+  const int want = mode == FoldMode::Restore ? restored : folded;
   if (mode == FoldMode::Resize && extent == want) {
     return true;
   }
   const int near = start + end > span ? 1 : 2;
   for (int attempt = 0; attempt < (saved_edge ? 1 : 2); attempt++) {
     const int side = saved_edge ? saved_edge : (attempt ? 3 - near : near);
+    if (timeline_only && side != 2) {
+      continue;
+    }
     ScrVert *a = side == 1 ? area->v1 : area->v3;
     ScrVert *b = (side == 1) == vertical ? area->v2 : area->v4;
     ScrEdge *edge = BKE_screen_find_edge(screen, a, b);
@@ -269,7 +306,9 @@ static bool dock_fold_axis(const wmWindow *win,
       }
     }
     const bool valid = internal && (!coupled || mode != FoldMode::Independent) &&
-                       (saved_edge || (extent > minimum && abs(delta) > 1));
+                       (!timeline_only || (!coupled && delta == sign * (extent - want) &&
+                                           (!saved_edge || want > folded))) &&
+                       (saved_edge || (extent > folded && abs(delta) > 1));
     ED_screen_verts_iter(win, screen, v)
     {
       if (valid && v->flag) {
@@ -1149,6 +1188,87 @@ void screen_dock_resize_strips(const wmWindow *win)
       dock_fold_axis(win, &area, FoldMode::Resize);
     }
   }
+}
+
+bool screen_dock_timeline_folded(const wmWindow *win, const ScrArea *area)
+{
+  return area->spacetype == SPACE_ACTION && (int(area->flag) & dock_collapse_mask) == (2 << 12) &&
+         dock_timeline_header(win, area);
+}
+
+static ScrArea *dock_timeline_target(const wmWindow *win)
+{
+  if (!win || !screen_maya_layout(win)) {
+    return nullptr;
+  }
+  ScrArea *target = nullptr;
+  for (ScrArea &area : WM_window_get_active_screen(win)->areabase) {
+    if (dock_bottom_timeline(win, &area)) {
+      if (target || !dock_valid_area(win, &area) || !dock_timeline_header(win, &area) ||
+          (screen_dock_collapsed(&area) && !screen_dock_timeline_folded(win, &area)))
+      {
+        return nullptr;
+      }
+      target = &area;
+    }
+  }
+  return target;
+}
+
+bool ED_axismeld_time_slider_visible(const wmWindow *win)
+{
+  const ScrArea *area = dock_timeline_target(win);
+  return area && !screen_dock_collapsed(area);
+}
+
+static bool time_slider_poll(bContext *C)
+{
+  const wmWindow *win = CTX_wm_window(C);
+  const ScrArea *area = dock_timeline_target(win);
+  if (!area || screen_maya_layout_locked(win) ||
+      CTX_wm_screen(C) != WM_window_get_active_screen(win) ||
+      (!screen_dock_collapsed(area) &&
+       area->v3->vec.y - area->v1->vec.y <= dock_timeline_extent() + 1))
+  {
+    return false;
+  }
+  /* Reject adjacent rows with the same connected top edge. A taller side dock is fine. */
+  for (const ScrArea &other : CTX_wm_screen(C)->areabase) {
+    if (&other != area && (area->v2 == other.v3 || area->v3 == other.v2)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static wmOperatorStatus time_slider_exec(bContext *C, wmOperator *op)
+{
+  wmWindow *win = CTX_wm_window(C);
+  ScrArea *area = dock_timeline_target(win);
+  if (!area || !time_slider_poll(C) || dock_busy(win, area, op)) {
+    return OPERATOR_CANCELLED;
+  }
+  const FoldMode mode = screen_dock_collapsed(area) ? FoldMode::Restore : FoldMode::Independent;
+  /* A grouped Show or Restore may just have expanded the global bars. Scale
+   * the folded strip first so their height does not shrink the restored timeline. */
+  if (mode == FoldMode::Restore && CTX_wm_screen(C)->do_refresh) {
+    screen_geom_vertices_scale(win, CTX_wm_screen(C));
+  }
+  if (!dock_fold_axis(win, area, mode, false, true)) {
+    return OPERATOR_CANCELLED;
+  }
+  dock_refresh(win);
+  WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
+  return OPERATOR_FINISHED;
+}
+
+void SCREEN_OT_axismeld_time_slider(wmOperatorType *ot)
+{
+  ot->name = "Toggle AxisMeld Time Slider";
+  ot->idname = "SCREEN_OT_axismeld_time_slider";
+  ot->poll = time_slider_poll;
+  ot->exec = time_slider_exec;
+  ot->flag = OPTYPE_INTERNAL;
 }
 
 void SCREEN_OT_axismeld_dock(wmOperatorType *ot)

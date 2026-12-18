@@ -26,12 +26,26 @@ for _key, _label, _icon in (
         'reason': 'Navigate native Blender properties in an existing editor; preserve pins and scene data',
     }
 
-_PANEL_TARGETS = {'properties.attribute': 'ATTRIBUTE', 'properties.channel': 'CHANNEL'}
+_PANEL_TARGETS = {'properties.attribute': 'ATTRIBUTE', 'properties.channel': 'CHANNEL',
+                  'properties.tool_settings': 'TOOL'}
+_PANEL_PREFIX = 'maya.common.windows.general_editors.'
+PANEL_ROWS = {
+    'properties.attribute': _PANEL_PREFIX + 'attribute_editor',
+    'properties.channel': _PANEL_PREFIX + 'channel_box_layer_editor',
+    'properties.tool_settings': _PANEL_PREFIX + 'tool_settings',
+}
+PANEL_BINDINGS = {
+    (PANEL_ROWS['properties.attribute'], 'AttributeEditor'): 'properties.attribute',
+    (PANEL_ROWS['properties.channel'], 'OpenChannelsLayers'): 'properties.channel',
+    (PANEL_ROWS['properties.tool_settings'], 'ToolSettingsWindow'): 'properties.tool_settings',
+}
 for _key, _label, _icon, _reason in (
+        ('properties.tool_settings', 'Tool Settings', 'TOOL_SETTINGS',
+         'Show the active tool settings without toggling the sidebar'),
         ('properties.attribute', 'Attribute Editor', 'PROPERTIES',
-         'Show native object or bone properties in this window'),
+         'Show the Attribute Editor or navigate native Properties in this window'),
         ('properties.channel', 'Channel Box / Layer Editor', 'PROPERTIES',
-         'Show the Item sidebar for native channels only, without Maya layer management')):
+         'Show the Channel Box and Layer Editor or the native Item sidebar')):
     ACTIONS[_key] = {
         'label': _label, 'category': 'Windows', 'section': ('General Editors',),
         'icon': _icon, 'reason': _reason,
@@ -73,7 +87,7 @@ def _live_window(context):
                 any(_identity(item) == _identity(window) for item in manager.windows))
 
 
-def available(context, key):
+def available(context, key, *, hotbox=False):
     import bpy
     if key not in ACTIONS:
         return False, 'Unknown menubar action'
@@ -82,7 +96,7 @@ def available(context, key):
             return False, 'Source window is unavailable'
         if key in _PANEL_TARGETS:
             from . import property_navigation
-            return property_navigation.panel_available(context, _PANEL_TARGETS[key])
+            return property_navigation.menu_panel(context, _PANEL_TARGETS[key], hotbox=hotbox)
         if key in _PROPERTY_TARGETS:
             from . import property_navigation
             return property_navigation.available(context, _PROPERTY_TARGETS[key])
@@ -154,13 +168,14 @@ def _open_editor(context, key):
         return {'CANCELLED'}
 
 
-def run(context, key):
+def run(context, key, *, hotbox=False):
     import bpy
-    if not available(context, key)[0]:
+    if not available(context, key, hotbox=hotbox)[0]:
         return {'CANCELLED'}
     if key in _PANEL_TARGETS:
         from . import property_navigation
-        return property_navigation.switch_panel(context, _PANEL_TARGETS[key])[0]
+        shown, _ = property_navigation.menu_panel(context, _PANEL_TARGETS[key], hotbox=hotbox, show=True)
+        return {'FINISHED'} if shown else {'CANCELLED'}
     if key in _PROPERTY_TARGETS:
         from . import property_navigation
         return property_navigation.run(context, _PROPERTY_TARGETS[key])

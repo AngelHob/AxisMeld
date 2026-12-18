@@ -3,7 +3,7 @@
 """Resolve fixed modeling calls, preserving native modal handlers and undo ownership."""
 import bpy
 from .modeling_registry import SPECS
-from .modeling_common import WORKSPACE_BARS, WINDOW_UI_COMMANDS
+from .modeling_common import WORKSPACE_BARS, WINDOW_UI_COMMANDS, UI_GROUPS
 from .modeling_schema import NativeCall
 from . import sculpt_brushes
 
@@ -111,9 +111,11 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    'display.time_slider': 'Use an unlocked Maya main window with one standalone bottom timeline',
     'display.toolbox': 'Use an unlocked Maya main window with one left Outliner tool box',
     **{key: 'Use an unlocked Maya workspace in the main window outside maximized areas'
-       for key in WORKSPACE_BARS},
+       for key in (*WORKSPACE_BARS, *UI_GROUPS)},
+    'display.restore_ui': 'Use Hide All or Show All in this unlocked workspace first',
     **{key: 'Select a single editable local root mesh in Object Mode, without modifiers, constraints, shape keys or locked transforms'
        for key in ('edit.duplicate_special', 'edit.duplicate_special.options')},
     'modify.search_replace_names': 'Select editable objects to rename',

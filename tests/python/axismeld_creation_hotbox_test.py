@@ -57,9 +57,10 @@ class CreationHotboxTest(unittest.TestCase):
         self.assertEqual((menu['label'], menu['presentation']), ('Polygon Primitives', 'radial'))
         children = {child['direction']: child for child in menu['children']}
         self.assertEqual(set(children), {'N', *EXPECTED})
-        self.assertFalse(children['N']['enabled'])
-        self.assertEqual(children['N']['command'], '')
-        self.assertIn('M2c-P01', children['N']['reason'])
+        self.assertTrue(children['N']['enabled'])
+        self.assertEqual(children['N']['command'], 'mesh.create_polygon')
+        self.assertFalse(children['N']['children'][0]['enabled'])
+        self.assertFalse(hotbox_catalog.command_policy('mesh.create_polygon')[1])
         for direction, (name, _operator) in EXPECTED.items():
             self.assertEqual(children[direction]['command'], 'mesh.create_' + name)
             self.assertTrue(children[direction]['enabled'])

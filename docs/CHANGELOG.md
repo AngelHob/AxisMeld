@@ -1,5 +1,13 @@
 # AxisMeld 修改日志
 
+## 2026-12-18 · 界面恢复、视窗菜单和交互建模
+
+- “窗口 → UI 元素”可[单独收起时间轴](development/2026-12-18-time-slider.md)，保留播放及范围控件。支持[整体隐藏、显示和还原](development/2026-12-18-ui-visibility.md)。修正还原时重复缩放导致的时间轴高度变化。
+- 窗口和热盒共用[通道盒、属性编辑器、工具设置](development/2026-12-18-window-side-entries.md)。热盒接入[预设视角、摄影机和投影](development/2026-12-18-panel-view.md)以及[着色和照明](development/2026-12-18-panel-shading.md)。[中文用语](development/2026-12-18-viewport-terms.md)按 Maya 菜单上下文调整。
+- 空白处 Shift 加右键向上可[创建多边形](development/2026-12-18-mesh-connect-entry.md)。点首点闭合、Enter 或切换工具提交，Esc 取消。边模式预选同一四边面带的对边后可设置等分切线数。保留原连接组件、图元与多边形构建。
+- 曲线补入[固定两端平滑与保长拉直](development/2026-12-18-curve-smoothing.md)，沿用三维或四维坐标接口并保留权重。原生平滑仍可用。
+- 开发版隔离窗口验证了上述操作和建模撤销，固定建模命令更新至 619 条。跨屏、重开、长时切换和整包验证统一记在[首版清单](compatibility/2026-12-18-deferred-package.md)。
+
 ## 2026-12-18 · 窗口、界面元素和着色快捷键
 
 - 主菜单与热盒的“窗口 → 界面元素”接入[状态行、工具架](development/2026-12-18-visible-bars.md)、[工具箱](development/2026-12-18-toolbox-toggle.md)、[命令行、帮助行](development/2026-12-18-bottom-lines.md)和[范围滑块](development/2026-12-18-range-slider.md)。各自保留状态，遵守布局锁。命令行用于已有控制台、搜索和信息入口。工具箱指最左侧大纲区，视窗原生工具栏仍独立可用。

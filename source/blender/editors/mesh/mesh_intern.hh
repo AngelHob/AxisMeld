@@ -118,6 +118,7 @@ BMElem *EDBM_elem_from_index_any_multi(const Main &bmain,
 /* *** `editmesh_add.cc` *** */
 
 void MESH_OT_primitive_plane_add(wmOperatorType *ot);
+void MESH_OT_axismeld_create_polygon(wmOperatorType *ot);
 void MESH_OT_primitive_cube_add(wmOperatorType *ot);
 void MESH_OT_primitive_circle_add(wmOperatorType *ot);
 void MESH_OT_primitive_cylinder_add(wmOperatorType *ot);

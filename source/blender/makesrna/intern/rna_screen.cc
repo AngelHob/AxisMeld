@@ -137,7 +137,7 @@ static const bScreen *rna_toolkit_active_screen(const wmWindow &win)
   return screen && !screen->temp ? screen : nullptr;
 }
 
-static bool rna_Area_axismeld_toolkit_detached_get(PointerRNA *ptr)
+static bool rna_area_axismeld_page_detached(PointerRNA *ptr, const char *category)
 {
   const wmWindowManager *wm = G_MAIN ? G_MAIN->wm.first() : nullptr;
   if (!wm || !ptr->owner_id || !ptr->data) {
@@ -179,7 +179,7 @@ static bool rna_Area_axismeld_toolkit_detached_get(PointerRNA *ptr)
         const auto &regions = tab == area.spacedata.first() ? area.regionbase : tab->regionbase;
         for (const ARegion &region : regions) {
           const char *page = screen_dock_page(&region);
-          if (page && STREQ(page, "Modeling Toolkit")) {
+          if (page && STREQ(page, category)) {
             return true;
           }
         }
@@ -187,6 +187,26 @@ static bool rna_Area_axismeld_toolkit_detached_get(PointerRNA *ptr)
     }
   }
   return false;
+}
+
+static bool rna_Area_axismeld_toolkit_detached_get(PointerRNA *ptr)
+{
+  return rna_area_axismeld_page_detached(ptr, "Modeling Toolkit");
+}
+
+static bool rna_Area_axismeld_attribute_detached_get(PointerRNA *ptr)
+{
+  return rna_area_axismeld_page_detached(ptr, "Attribute Editor");
+}
+
+static bool rna_Area_axismeld_channel_detached_get(PointerRNA *ptr)
+{
+  return rna_area_axismeld_page_detached(ptr, "Channel Box");
+}
+
+static bool rna_Area_axismeld_tool_settings_detached_get(PointerRNA *ptr)
+{
+  return rna_area_axismeld_page_detached(ptr, "Tool");
 }
 
 static bool rna_Area_axismeld_has_view3d_history_get(PointerRNA *ptr)
@@ -596,6 +616,24 @@ static void rna_def_area(BlenderRNA *brna)
   RNA_def_property_clear_flag(prop, PROP_EDITABLE);
   RNA_def_property_ui_text(
       prop, "Detached Modeling Toolkit", "This window family has a Modeling Toolkit tab");
+
+  prop = RNA_def_property(srna, "axismeld_attribute_detached", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop, "rna_Area_axismeld_attribute_detached_get", nullptr);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_ui_text(
+      prop, "Detached Attribute Editor", "This window family has a separate Attribute Editor tab");
+
+  prop = RNA_def_property(srna, "axismeld_channel_detached", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop, "rna_Area_axismeld_channel_detached_get", nullptr);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_ui_text(
+      prop, "Detached Channel Box", "This window family has a separate Channel Box tab");
+
+  prop = RNA_def_property(srna, "axismeld_tool_settings_detached", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop, "rna_Area_axismeld_tool_settings_detached_get", nullptr);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_ui_text(
+      prop, "Detached Tool", "This window family has a separate Tool tab");
 
   prop = RNA_def_property(srna, "axismeld_has_view3d_history", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_funcs(prop, "rna_Area_axismeld_has_view3d_history_get", nullptr);

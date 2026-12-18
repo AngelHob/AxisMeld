@@ -9,7 +9,7 @@ from copy import deepcopy
 from hashlib import sha256
 
 from .maya_menu_catalog import _binding, UNAVAILABLE_BINDINGS
-from .menubar_actions import ACTIONS
+from .menubar_actions import ACTIONS, PANEL_ROWS
 from .menubar_native import NATIVE_KEYS
 from .menubar_reference import MENU_SETS, REFERENCE_MENUS
 from .modeling_registry import SPECS
@@ -43,8 +43,7 @@ NATIVE_BINDINGS = {
     'GoToMinFrame': 'animation.start', 'GoToMaxFrame': 'animation.end',
 }
 _PANEL_ROWS = {
-    'maya.common.windows.general_editors.attribute_editor': 'properties.attribute',
-    'maya.common.windows.general_editors.channel_box_layer_editor': 'properties.channel',
+    **{row: action for action, row in PANEL_ROWS.items()},
     # The Render menu row has no runtime command in the captured Maya data.
     # Bind only this fixed row, never a dynamic test resolution by caption.
     'maya.menubar.rendering.render.render_settings_6cec3be042_1': 'properties.render',

@@ -100,6 +100,46 @@ def activate_default(window, area):
         return is_maya(bpy.context) and _show(window, area, _CHANNEL)
 
 
+_MENU_PAGES = {
+    'CHANNEL': (_CHANNEL, 'axismeld_channel_detached'),
+    'ATTRIBUTE': (_ATTRIBUTE, 'axismeld_attribute_detached'),
+    'TOOL': ('Tool', 'axismeld_tool_settings_detached'),
+}
+
+
+def menu_panel(context, destination, *, show):
+    """Windows and general hotbox entries show a page; never toggle or create a dock."""
+    area, window = context.area, context.window
+    page, detached = _MENU_PAGES[destination]
+    if getattr(area, detached, False):
+        return False, 'This page is already in a separate dock or window'
+    sidebar = _sidebar(area)
+    if not sidebar or context.region.width <= 1 or context.region.height <= 1:
+        return False, 'Requires a Maya workspace sidebar'
+    locked = context.workspace.get('axismeld_layout_locked') == 1
+    if locked and (not _current(area) or sidebar.is_property_readonly('active_panel_category')):
+        return False, 'Unlock the workspace to expand the sidebar'
+    if destination == 'TOOL':
+        tool = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
+        if not tool or not tool.idname or not bpy.ops.view3d.axismeld_show_tool_settings.poll():
+            return False, 'No active tool in this view'
+    if not show:
+        return True, ''
+    # Do not let a pending first draw from a previous page override a newer request.
+    key = (window.as_pointer(), window.screen.as_pointer(), area.as_pointer(),
+           area.spaces.active.as_pointer())
+    _pending.pop(key, None)
+    if _current(area) == page:
+        return True, ''
+    if locked:
+        # The native show-only operator can expand a tabs-only strip. Never resize here.
+        return _activate(area, page), ''
+    if destination == 'TOOL':
+        result = bpy.ops.view3d.axismeld_show_tool_settings('EXEC_DEFAULT', False)
+        return 'FINISHED' in result, ''
+    return _show(window, area, page), ''
+
+
 def switch_panel(context, destination):
     if destination == 'SWAP':
         destination = 'CHANNEL' if _current(context.area) == _ATTRIBUTE else 'ATTRIBUTE'

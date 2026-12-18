@@ -14,6 +14,7 @@ struct wmWindow;
 struct View3D;
 
 bool ED_axismeld_toolbox_visible(const wmWindow *win);
+bool ED_axismeld_time_slider_visible(const wmWindow *win);
 /* Per-viewport readouts. Keep bits in sync with axismeld.viewport_hud._READOUTS. */
 enum AxisMeldHudReadout {
   HUD_PLAYBACK = 1 << 0,

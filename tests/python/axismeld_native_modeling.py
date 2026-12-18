@@ -7,7 +7,8 @@ import os
 import sys
 
 CASES = ('components', 'shells', 'loft', 'direction', 'brushes', 'normal', 'weld', 'weld_select', 'transfer', 'fillet',
-         'cleanup', 'seam', 'special', 'rename', 'recent', 'similar', 'tool_entry', 'edge_weld', 'curve_convert')
+         'cleanup', 'seam', 'special', 'rename', 'recent', 'similar', 'tool_entry', 'edge_weld', 'curve_convert',
+         'curve_span', 'connect', 'polygon')
 
 
 def launch():
@@ -158,6 +159,10 @@ def direction(win, area, region):
     spline = ctx.active_object.data.splines[0]
     assert not spline.use_cyclic_u and not spline.use_cyclic_v
     bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def _point_xyz(point, co):
+    point.co = (*co, *point.co[3:])
 
 
 def _edit_fixture(name, verts, faces):
@@ -373,8 +378,8 @@ def fillet(win, area, region):
         data.dimensions = '3D'
         row = data.splines.new('POLY')
         row.points.add(1)
-        row.points[0].co = (0, 0, 0, 1)
-        row.points[1].co = (*end, 1)
+        _point_xyz(row.points[0], (0, 0, 0))
+        _point_xyz(row.points[1], end)
         obj = bpy.data.objects.new(name, data)
         obj.location = (1, 2, 3)
         ctx.collection.objects.link(obj)
@@ -454,12 +459,13 @@ def seam():
                 p.handle_left = (i-.3, i*i, -.25)
                 p.handle_right = (i+.4, i*i, .125)
             else:
-                p.co = (i, i*i, 0, 1)
+                _point_xyz(p, (i, i*i, 0))
             p.tilt, p.radius = i*.125, 1+i*.5
         ring.use_cyclic_u = True
         other = data.splines.new('POLY')
         other.points.add(1)
-        other.points[0].co, other.points[1].co = (8, 0, 0, 1), (9, 0, 0, 1)
+        _point_xyz(other.points[0], (8, 0, 0))
+        _point_xyz(other.points[1], (9, 0, 0))
         assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
         bpy.ops.curve.select_all(action='DESELECT')
 
@@ -820,13 +826,130 @@ def curve_convert(win, area, region):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
+def curve_span(win, area, region):
+    for key, coords, expected in (
+        ('curve.smooth_span', [(0, 0, 0), (1, 1, 0), (2, 0, 0)], [(0, 0, 0), (1, .01024, 0), (2, 0, 0)]),
+        ('curve.straighten', [(0, 0, 0), (2, 0, 0), (2, 3, 0), (2, 3, 4)],
+         [(0, 0, 0), (2, 0, 0), (5, 0, 0), (9, 0, 0)]),
+    ):
+        curve = bpy.data.curves.new('Control span', 'CURVE')
+        curve.dimensions = '3D'
+        row = curve.splines.new('NURBS')
+        row.points.add(len(coords)-1)
+        weights = [.5 + i * .25 for i in range(len(coords))]
+        for point, co, weight in zip(row.points, coords, weights):
+            _point_xyz(point, co)
+            point.weight = weight
+        obj = bpy.data.objects.new('Control span', curve)
+        ctx.collection.objects.link(obj)
+        select(obj)
+        assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+        bpy.ops.curve.select_all(action='SELECT')
+        yield
+        points = ctx.edit_object.data.splines[0].points
+        points[-1].select = False
+        assert not adapter.available(ctx, key)[0]
+        points[-1].select = True
+        assert bpy.ops.ed.undo_push(message='Original span') == {'FINISHED'}
+        run(key)
+        points = ctx.edit_object.data.splines[0].points
+        assert [p.weight for p in points] == weights
+        assert all((p.co.xyz - Vector(x)).length < 1e-5 for p, x in zip(points, expected)), [p.co[:] for p in points]
+        assert bpy.ops.ed.undo() == {'FINISHED'}
+        assert [p.co[:3] for p in ctx.edit_object.data.splines[0].points] == coords
+        assert adapter.available(ctx, 'curve.smooth')[0]
+        bpy.ops.object.mode_set(mode='OBJECT')
+        yield
+
+
+def connect(win, area, region):
+    import bmesh
+    from axismeld.connect_edges import AXISMELD_OT_connect_edges as op, _strip
+    obj = _edit_fixture('Connect', [(0, 0, 0), (2, 0, 0), (2, 2, 0), (0, 2, 0)], [(0, 1, 2, 3)])
+    bpy.ops.mesh.select_mode(type='EDGE')
+
+    def dimensions():
+        bm = bmesh.from_edit_mesh(ctx.edit_object.data)
+        return len(bm.verts), len(bm.edges), len(bm.faces)
+
+    def choose(adjacent=False):
+        bpy.ops.mesh.select_all(action='DESELECT')
+        bm = bmesh.from_edit_mesh(obj.data)
+        for e in bm.edges:
+            a, b = (v.co for v in e.verts)
+            selected = (a.x == b.x == 0 or a.y == b.y == 0) if adjacent else a.x == b.x
+            if selected:
+                e.select_set(True)
+        bmesh.update_edit_mesh(obj.data)
+
+    choose(True)
+    assert _strip(ctx) is None
+    choose()
+    yield
+    assert _strip(ctx) is not None
+    assert bpy.ops.ed.undo_push(message='Opposite edges') == {'FINISHED'}
+    yield from _confirm(win, region, 'mesh.connect_edges', op, 'cuts', 2)
+    assert dimensions() == (8, 10, 3), dimensions()
+    assert bpy.ops.ed.undo() == {'FINISHED'}
+    assert dimensions() == (4, 4, 1), dimensions()
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def polygon(win, area, region):
+    from axismeld import hotbox_runtime
+    bpy.ops.object.select_all(action='DESELECT')
+    ctx.view_layer.objects.active = None
+    ctx.scene.cursor.location = (0, 0, 0)
+    x, y = region.x + region.width//2, region.y + region.height//2
+    a, b, c, d = (x-140, y-95), (x+140, y-95), (x+140, y+95), (x-140, y+95)
+
+    def counts():
+        return len(bpy.data.objects), len(bpy.data.meshes)
+
+    def draw(points, key):
+        result = hotbox_runtime.dispatch(ctx, 'mesh.create_polygon')
+        assert result == {'RUNNING_MODAL'}, result
+        yield
+        for pixel in points:
+            win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=pixel[0], y=pixel[1])
+            yield
+            yield from _press(win, pixel, 'LEFTMOUSE')
+        win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=x, y=y)
+        yield
+        yield from _press(win, (x, y), key)
+        yield
+
+    def tool():
+        return ctx.workspace.tools.from_space_view3d_mode('OBJECT').idname
+
+    before = counts()
+    assert bpy.ops.ed.undo_push(message='No polygon') == {'FINISHED'}
+    yield from draw((a, b, c), 'ESC')
+    assert counts() == before, ('cancel', counts())
+    yield from draw((a, c, b, d), 'RET')
+    assert counts() == before, ('self-intersection', counts())
+    yield from draw((a, b, c, d), 'RET')
+    assert counts() == tuple(x+1 for x in before), ('four clicks', counts(), before)
+    mesh = ctx.object.data
+    assert (len(mesh.vertices), len(mesh.edges), len(mesh.polygons)) == (4, 4, 1)
+    assert bpy.ops.ed.undo() == {'FINISHED'} and counts() == before
+    yield
+    key = 'Q' if tool() == 'builtin.move' else 'W'
+    yield from draw((a, b, c), key)
+    assert counts() == tuple(x+1 for x in before), ('tool handoff', counts(), before)
+    assert len(ctx.object.data.vertices) == 3 and len(ctx.object.data.polygons) == 1
+    assert (tool() == 'builtin.move') == (key == 'W'), (key, tool())
+    assert bpy.ops.ed.undo() == {'FINISHED'} and counts() == before
+
+
 def suite():
     for case in os.environ['AXISMELD_MODEL_CASES'].split():
         print('MODEL_BEGIN', case, flush=True)
         win = ctx.window_manager.windows[0]
         area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
         region = next(r for r in area.regions if r.type == 'WINDOW')
-        if case in {'special', 'rename', 'recent', 'similar', 'tool_entry', 'edge_weld', 'curve_convert'}:
+        if case in {'special', 'rename', 'recent', 'similar', 'tool_entry', 'edge_weld', 'curve_convert',
+                    'curve_span', 'connect', 'polygon'}:
             preset = 'AxisMeld_Maya_2026.py'
             if ctx.window_manager.keyconfigs.active.name != preset[:-3]:
                 path = next(Path(root)/preset for root in bpy.utils.preset_paths('keyconfig')
@@ -836,6 +959,7 @@ def suite():
             yield
         interactive = {'direction': direction, 'normal': normal, 'weld': weld,
                        'tool_entry': tool_entry, 'edge_weld': edge_weld, 'curve_convert': curve_convert,
+                       'curve_span': curve_span, 'connect': connect, 'polygon': polygon,
                        'special': special, 'rename': rename, 'recent': recent, 'similar': similar,
                        'weld_select': weld_select, 'transfer': transfer, 'fillet': fillet, 'cleanup': cleanup}
         if case in interactive:

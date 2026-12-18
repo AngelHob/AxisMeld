@@ -129,9 +129,10 @@ class HotboxCatalogTest(unittest.TestCase):
             self.assertEqual(node_by_id(catalog, 'maya.common.modify.transformation_tools.' +
                                         tool + '_tool')['command'], 'transform.' + tool)
         self.assertEqual([node['command'] for node in node_by_id(catalog, 'pane.view')['children']
-                          if node['kind'] == 'command'], ['view.frame_all', 'view.focus_selected'])
+                          if node['kind'] == 'command'], ['view.select_camera', 'view.frame_all', 'view.focus_selected'])
         self.assertEqual([node['command'] for node in node_by_id(catalog, 'pane.shading')['children']
-                          if node['kind'] == 'command'], ['view.wireframe', 'view.shaded'])
+                          if node['kind'] == 'command'], ['view.wireframe', 'view.shaded', 'display.wire_overlay',
+                                                         'display.xray', 'display.backface_culling'])
         uv = node_by_id(catalog, 'modeling.uv')
         self.assertEqual(uv['kind'], 'menu')
         self.assertTrue(uv['enabled'])

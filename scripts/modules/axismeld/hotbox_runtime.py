@@ -8,7 +8,7 @@ from threading import Lock
 
 from .commands import COMMANDS, PRESET_NAME
 from .workflows.workspaces import WORKSPACE_COMMANDS, WORKSPACE_MENU
-from . import hotbox_sets, viewport_actions, viewport_hud, window_preferences
+from . import hotbox_sets, menubar_actions, viewport_actions, viewport_hud, window_preferences
 from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
                          TOOL_SETTINGS, TOOL_SETTINGS_ITEMS,
                          COMPANION_ROOTS as TOOL_COMPANION_ROOTS,
@@ -67,6 +67,7 @@ SUPPORTED_COMMANDS = frozenset({
     *viewport_actions.COMMANDS,
     *viewport_actions.LISTS,
     *hotbox_sets.COMMANDS,
+    *menubar_actions.PANEL_ROWS,
     *WORKSPACE_COMMANDS,
     *window_preferences.COMMANDS,
     'file.open', 'file.save_as',
@@ -110,6 +111,8 @@ def dispatch(context, command, *, file_release_token=0):
     if config is None or config.name != PRESET_NAME:
         return {'CANCELLED'}
     try:
+        if command in menubar_actions.PANEL_ROWS:
+            return menubar_actions.run(context, command, hotbox=True)
         if command in window_preferences.COMMANDS:
             return window_preferences.run(context, command)
         if command in WORKSPACE_COMMANDS:
@@ -119,6 +122,8 @@ def dispatch(context, command, *, file_release_token=0):
             return hotbox_sets.run(context, command)
         if command in viewport_actions.LISTS:
             return viewport_actions.run(context, command)
+        if viewport_actions.shading_block(context, command):
+            return {'CANCELLED'}
         available, _reason = adapter.available(context, command)
         if not available:
             return {'CANCELLED'}
@@ -432,7 +437,11 @@ def validate_snapshot(value):
                 raise ValueError('menu nodes cannot carry command or value')
             menu_ids.add(identifier)
         elif kind == 'command':
-            if (node['command'] not in COMMANDS and node['command'] not in viewport_actions.LISTS and
+            panels = menubar_actions.PANEL_ROWS
+            if node['command'] in panels or identifier in panels.values():
+                if panels.get(node['command']) != identifier or children:
+                    raise ValueError('Invalid General Editors row')
+            elif (node['command'] not in COMMANDS and node['command'] not in viewport_actions.LISTS and
                     node['command'] not in hotbox_sets.COMMANDS and
                     window_preferences.ROWS.get(node['command']) != identifier and
                     WORKSPACE_COMMANDS.get(node['command']) != identifier):
@@ -592,6 +601,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
         if node['command'] in MODELING_SPECS:
             enabled, reason = adapter.modeling_adapter.available(
                 context, node['command'], cache=capability_cache)
+        elif node['command'] in menubar_actions.PANEL_ROWS:
+            enabled, reason = menubar_actions.available(context, node['command'], hotbox=True)
         elif node['command'] in hotbox_sets.COMMANDS:
             enabled, reason = hotbox_sets.available(context, node['command'])
         elif node['command'] in window_preferences.COMMANDS:
@@ -612,6 +623,9 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
             menu_root = MODEL_COMPANION_MAP.get(active_model_root)
             if not menu_root or not identifier.startswith(menu_root + '.'):
                 enabled, reason = False, 'Requires the matching selected Mesh component domain'
+        blocked = viewport_actions.shading_block(context, node['command'])
+        if blocked:
+            enabled, reason = False, blocked
         node['enabled'] = bool(enabled)
         node['reason'] = (node['reason'] if identifier.startswith((OBJECT_MENU + '.', OBJECT_ROOT + '.',
                                                                   CREATE_MENU + '.', CREATE_ROOT + '.',
@@ -658,7 +672,7 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
                         expected = 'WIREFRAME' if node['command'] == 'view.wireframe' else 'SOLID'
                         state = (indicator, shading.type == expected)
                 node['indicator'] = indicator
-                node['checked'] = bool(state[1]) if state is not None else False
+                node['checked'] = bool(state[1]) if state is not None and not blocked else False
                 if state is None and node['enabled']:
                     node['enabled'] = False
                     node['reason'] = 'Maya state adapter not implemented; current state is unavailable'

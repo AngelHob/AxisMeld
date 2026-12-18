@@ -959,6 +959,11 @@ static void rna_Window_scene_update(bContext *C, PointerRNA *ptr)
   }
 }
 
+static bool rna_Window_axismeld_time_slider_visible_get(PointerRNA *ptr)
+{
+  return ED_axismeld_time_slider_visible(static_cast<const wmWindow *>(ptr->data));
+}
+
 static bool rna_Window_axismeld_toolbox_visible_get(PointerRNA *ptr)
 {
   return ED_axismeld_toolbox_visible(static_cast<const wmWindow *>(ptr->data));
@@ -2817,6 +2822,11 @@ static void rna_def_window(BlenderRNA *brna)
       prop, "rna_Window_workspace_get", "rna_Window_workspace_set", nullptr, nullptr);
   RNA_def_property_flag(prop, PROP_EDITABLE | PROP_CONTEXT_UPDATE);
   RNA_def_property_update(prop, 0, "rna_Window_workspace_update");
+
+  prop = RNA_def_property(srna, "axismeld_time_slider_visible", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop, "rna_Window_axismeld_time_slider_visible_get", nullptr);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_ui_text(prop, "Time Slider Visible", "The AxisMeld timeline body is expanded");
 
   prop = RNA_def_property(srna, "axismeld_toolbox_visible", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_funcs(prop, "rna_Window_axismeld_toolbox_visible_get", nullptr);

@@ -928,9 +928,16 @@ static wmOperatorStatus maya_bar_exec(bContext *C, wmOperator *op)
   IDProperty *group = IDP_EnsureProperties(&ws->id);
   const IDProperty *old = IDP_GetPropertyFromGroup(group, "axismeld_hidden_bars");
   const int mask = old && old->type == IDP_INT ? IDP_int_get(old) : 0;
-  const int bit = RNA_enum_get(op->ptr, "element");
-  IDP_ReplaceInGroup(group, IDP_NewInt(mask ^ bit, "axismeld_hidden_bars"));
-  if (bit == maya_bar_range) {
+  /* Maya's group commands cover the five bars but not the separate Shelf Tabs option. */
+  constexpr int group_bits = maya_bar_status | maya_bar_shelf | maya_bar_command | maya_bar_help |
+                             maya_bar_range;
+  const int hidden = RNA_int_get(op->ptr, "hidden_bars");
+  const int delta = hidden < 0 ? RNA_enum_get(op->ptr, "element") : ((mask ^ hidden) & group_bits);
+  if (delta == 0) {
+    return OPERATOR_FINISHED;
+  }
+  IDP_ReplaceInGroup(group, IDP_NewInt(mask ^ delta, "axismeld_hidden_bars"));
+  if (delta == maya_bar_range) {
     /* The slider lives in the timeline header, not in a global area. */
     for (ScrArea &area : CTX_wm_screen(C)->areabase) {
       if (area.spacetype == SPACE_ACTION) {
@@ -964,6 +971,9 @@ static void SCREEN_OT_axismeld_bar(wmOperatorType *ot)
   ot->exec = maya_bar_exec;
   ot->flag = OPTYPE_INTERNAL;
   RNA_def_enum(ot->srna, "element", items, maya_bar_tabs, "Element", "");
+  PropertyRNA *prop = RNA_def_int(
+      ot->srna, "hidden_bars", -1, -1, 63, "Hidden Bars", "Set all bar states together", -1, 63);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 static bool screen_layout_editable(bContext *C)
@@ -8139,6 +8149,7 @@ void ED_operatortypes_screen()
   WM_operatortype_append(SCREEN_OT_area_split);
   WM_operatortype_append(SCREEN_OT_area_join);
   WM_operatortype_append(SCREEN_OT_axismeld_dock);
+  WM_operatortype_append(SCREEN_OT_axismeld_time_slider);
   WM_operatortype_append(SCREEN_OT_axismeld_bar);
   WM_operatortype_append(SCREEN_OT_area_close);
   WM_operatortype_append(SCREEN_OT_area_options);

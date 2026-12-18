@@ -139,6 +139,9 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "sets.quick_create",
                                                   "sets.quick_select",
                                                   "sets.editor",
+                                                  "properties.attribute",
+                                                  "properties.channel",
+                                                  "properties.tool_settings",
                                                   "preferences.hotkey_editor",
                                                   "preferences.color_settings",
                                                   "preferences.shelf_editor",
@@ -201,9 +204,14 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.wireframe",
                                                   "view.shaded",
                                                   "view.scene_lights",
+                                                  "view.default_lighting",
+                                                  "view.flat_lighting",
+                                                  "view.shadows",
                                                   "hotbox.open",
                                                   "view.toggle_quad",
                                                   "view.perspective",
+                                                  "view.select_camera",
+                                                  "view.persportho",
                                                   "view.side",
                                                   "view.front",
                                                   "view.top",
@@ -271,6 +279,17 @@ struct Parser {
         return false;
       if (kind == "command") {
         out.kind = MenuKind::Command;
+        /* General Editors have no alternate bindings or option cells. */
+        const auto panel_matches = [&](const char *command, const char *row) {
+          return (out.command != command && out.id != row) ||
+                 (out.command == command && out.id == row && children->elements().is_empty());
+        };
+        if (!panel_matches("properties.attribute", "maya.common.windows.general_editors.attribute_editor") ||
+            !panel_matches("properties.channel", "maya.common.windows.general_editors.channel_box_layer_editor") ||
+            !panel_matches("properties.tool_settings", "maya.common.windows.general_editors.tool_settings"))
+        {
+          return false;
+        }
         constexpr std::string_view preferences_prefix = "preferences.";
         if (out.command.starts_with(preferences_prefix) &&
             out.id != "maya.common.windows.settings_preferences." +

@@ -15,7 +15,8 @@ def launch():
     parser.add_argument('--blender', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--menu-only', action='store_true')
-    parser.add_argument('--controls', nargs='+', choices=('bars', 'toolbox', 'settings', 'lights'))
+    parser.add_argument('--controls', nargs='+', choices=('bars', 'toolbox', 'settings', 'lights',
+                                                         'timeline', 'group', 'side', 'shade', 'camera'))
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -212,6 +213,164 @@ def window_controls(win, cases):
         bpy.ops.screen.screenshot(filepath=str(ROOT/'shelf-editor.png'))
         yield from tap('ESC')
         print('WINDOW_SETTINGS_OK', flush=True)
+
+    if 'timeline' in cases:
+        timeline, header = area_region('DOPESHEET_EDITOR', 'HEADER')
+        _, body = area_region('DOPESHEET_EDITOR')
+        height, header_height = timeline.height, header.height
+        assert win.axismeld_time_slider_visible, (timeline.x, timeline.y, timeline.width, height)
+        check({'display.time_slider': True})
+        assert invoke('display.time_slider') == {'FINISHED'}
+        yield from wait()
+        assert timeline.height < height and header.height == header_height and body.height <= 1, (
+            height, timeline.height, header_height, header.height, body.height)
+        assert not win.axismeld_time_slider_visible
+        check({'display.time_slider': False, 'display.range_slider': True})
+        assert invoke('display.range_slider', hot=True) == {'FINISHED'}
+        yield from wait(3)
+        with ctx.temp_override(window=win, area=timeline, region=header):
+            assert not space_time._maya_range_visible(ctx)
+        assert invoke('display.range_slider') == {'FINISHED'}
+        yield from wait(3)
+        bpy.ops.screen.screenshot(filepath=str(ROOT/'timeline.png'))
+        assert invoke('display.time_slider', hot=True) == {'FINISHED'}
+        yield from wait()
+        assert timeline.height == height and body.height > 1, (height, timeline.height, body.height)
+        print('WINDOW_TIMELINE_OK', height, header_height, flush=True)
+
+    if 'group' in cases:
+        from axismeld import window_elements
+        assert not window_elements.can_restore(ctx)
+        assert invoke('display.restore_ui', hot=True) == {'CANCELLED'}
+        assert invoke('display.command_line') == {'FINISHED'}
+        assert bpy.ops.screen.axismeld_bar(element='TABS') == {'FINISHED'}
+        yield from wait()
+        timeline, header = area_region('DOPESHEET_EDITOR', 'HEADER')
+        height = timeline.height
+        assert workspace['axismeld_hidden_bars'] == 12
+
+        def geometry():
+            return (timeline.height, timeline.y, max(a.y + a.height for a in win.screen.areas),
+                    {k: win.screen[k] for k in win.screen.keys() if k.startswith('axismeld_dock_extent')})
+
+        heights = [geometry()]
+        assert invoke('display.hide_ui', hot=True) == {'FINISHED'}
+        yield from wait()
+        assert (workspace['axismeld_hidden_bars'], win.axismeld_time_slider_visible,
+                win.axismeld_toolbox_visible) == (63, False, False)
+        assert header.height > 1
+        heights.append(geometry())
+        bpy.ops.screen.screenshot(filepath=str(ROOT/'all-hidden.png'))
+        assert invoke('display.show_ui') == {'FINISHED'}
+        yield from wait()
+        assert (workspace['axismeld_hidden_bars'], win.axismeld_time_slider_visible,
+                win.axismeld_toolbox_visible) == (4, True, True)
+        heights.append(geometry())
+        assert invoke('display.restore_ui', hot=True) == {'FINISHED'}
+        yield from wait()
+        assert workspace['axismeld_hidden_bars'] == 12 and not window_elements.can_restore(ctx)
+        assert win.axismeld_time_slider_visible and win.axismeld_toolbox_visible
+        assert height == timeline.height, (*heights, geometry())
+        # Force failure after the geometry changes. No state may leak or become the restore point.
+        original = window_elements._set_bars
+        try:
+            window_elements._set_bars = lambda _mask: {'CANCELLED'}
+            assert invoke('display.hide_ui') == {'CANCELLED'}
+        finally:
+            window_elements._set_bars = original
+        yield from wait()
+        assert not window_elements.can_restore(ctx)
+        assert workspace['axismeld_hidden_bars'] == 12 and win.axismeld_time_slider_visible
+        assert win.axismeld_toolbox_visible and timeline.height == height
+        assert invoke('display.command_line') == {'FINISHED'}
+        assert bpy.ops.screen.axismeld_bar(element='TABS') == {'FINISHED'}
+        yield from wait()
+        print('WINDOW_GROUP_OK', flush=True)
+
+    if 'side' in cases:
+        from bl_ui import space_axismeld_dock as dock
+        area, region = area_region()
+        windows = len(ctx.window_manager.windows)
+        for action, target, hot in (('attribute', 'Attribute Editor', True), ('channel', 'Channel Box', False),
+                                    ('tool_settings', 'Tool', True), ('tool_settings', 'Tool', False)):
+            with ctx.temp_override(window=win, area=area, region=region):
+                key = 'properties.' + action
+                if hot:
+                    result = runtime.dispatch(ctx, key)
+                else:
+                    result = menu.run(ctx, 'action', key, menu.source_token(ctx))
+            yield from wait(9)
+            assert result == {'FINISHED'} and dock._current(area) == target, (key, result, dock._current(area))
+        workspace['axismeld_layout_locked'] = 1
+        width = dock._sidebar(area).width
+        assert invoke('properties.channel', hot=True) == {'FINISHED'}
+        yield from wait()
+        assert width == dock._sidebar(area).width and dock._current(area) == 'Channel Box'
+        workspace['axismeld_layout_locked'] = 0
+        area.spaces.active.show_region_ui = False
+        yield from wait(10)
+        workspace['axismeld_layout_locked'] = 1
+        assert invoke('properties.attribute', hot=True) == {'CANCELLED'}
+        assert not area.spaces.active.show_region_ui and len(ctx.window_manager.windows) == windows
+        workspace['axismeld_layout_locked'] = 0
+        assert invoke('properties.channel', hot=True) == {'FINISHED'}
+        yield from wait()
+        print('WINDOW_SIDE_OK', flush=True)
+
+    if 'shade' in cases:
+        area, region = area_region()
+        view = area.spaces.active
+        shading = view.shading
+        assert shading.type == 'SOLID' and view.overlay.show_overlays
+        for key, target, prop in (('display.wire_overlay', view.overlay, 'show_wireframes'),
+                                  ('display.backface_culling', shading, 'show_backface_culling'),
+                                  ('view.shadows', shading, 'show_shadows')):
+            before = getattr(target, prop)
+            assert invoke(key, hot=True) == {'FINISHED'} and getattr(target, prop) != before, key
+            assert invoke(key, hot=True) == {'FINISHED'} and getattr(target, prop) == before
+        assert invoke('view.flat_lighting', hot=True) == {'FINISHED'} and shading.light == 'FLAT'
+        assert invoke('view.default_lighting', hot=True) == {'FINISHED'} and shading.light == 'STUDIO'
+        assert invoke('display.xray', hot=True) == {'FINISHED'} and shading.show_xray
+        assert invoke('view.shadows', hot=True) == {'CANCELLED'}
+        assert invoke('display.xray', hot=True) == {'FINISHED'} and not shading.show_xray
+        shading.type = 'WIREFRAME'
+        assert invoke('display.backface_culling', hot=True) == {'CANCELLED'}
+        assert invoke('view.default_lighting', hot=True) == {'CANCELLED'}
+        shading.type = 'SOLID'
+        yield from wait()
+        print('WINDOW_SHADE_OK', flush=True)
+
+    if 'camera' in cases:
+        area, region = area_region()
+        view = area.spaces.active
+        rv = view.region_3d
+        camera = ctx.scene.camera
+        transform = camera.matrix_world.copy()
+        rv.view_perspective = 'PERSP'
+        assert invoke('view.persportho', hot=True) == {'FINISHED'}
+        yield from wait()
+        assert rv.view_perspective == 'ORTHO'
+        assert invoke('view.side', hot=True) == {'FINISHED'}
+        yield from wait(14)
+        local = camera.copy()
+        ctx.collection.objects.link(local)
+        view.use_local_camera = True
+        view.camera = local
+        rv.view_perspective = 'CAMERA'
+        local.hide_select = True
+        yield from wait()
+        with ctx.temp_override(window=win, area=area, region=region):
+            before = set(ctx.selected_objects)
+            assert runtime.dispatch(ctx, 'view.select_camera') == {'CANCELLED'}
+            assert runtime.dispatch(ctx, 'view.persportho') == {'CANCELLED'}
+            assert set(ctx.selected_objects) == before
+        local.hide_select = False
+        yield from wait()
+        assert invoke('view.select_camera', hot=True) == {'FINISHED'}
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert set(ctx.selected_objects) == {local}, [o.name for o in ctx.selected_objects]
+        assert ctx.scene.camera == camera and camera.matrix_world == transform
+        print('WINDOW_CAMERA_OK', flush=True)
 
     if 'lights' in cases:
         area, region = area_region()

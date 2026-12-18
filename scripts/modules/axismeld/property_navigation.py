@@ -141,6 +141,28 @@ def _workspace_dock(context):
     return space_axismeld_dock if space_axismeld_dock.is_maya(context) else None
 
 
+def menu_panel(context, destination, *, hotbox=False, show=False):
+    """Use a captured 3D source; preserve the original main-menu Properties fallback."""
+    from .commands import PRESET_NAME
+    try:
+        workspace = getattr(context, 'workspace', None)
+        if (getattr(workspace, 'get', lambda *_: None)('axismeld_maya_layout') and
+                getattr(context.area, 'type', '') == 'VIEW_3D' and
+                getattr(context.region, 'type', '') == 'WINDOW' and
+                getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME):
+            from bl_ui import space_axismeld_dock as dock
+            if dock.is_maya(context):
+                return dock.menu_panel(context, destination, show=show)
+        if hotbox or destination == 'TOOL':
+            return False, 'Requires a Maya workspace sidebar'
+        if show:
+            result, reason = switch_panel(context, destination)
+            return 'FINISHED' in result, reason
+        return panel_available(context, destination)
+    except _ERRORS:
+        return False, REASONS['unavailable']
+
+
 def panel_available(context, destination):
     try:
         if _workspace_dock(context):

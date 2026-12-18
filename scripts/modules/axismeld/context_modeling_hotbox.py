@@ -158,7 +158,7 @@ _COMPANION_ROWS = {
         ('connect_components', 'Connect Components', True, ''),
         ('detach', 'Detach Components', False, 'mesh.edge_split'),
         ('transform', 'Transform Component', True, ''),
-        ('connect_tool', 'Connect Tool', True, ''),
+        ('connect_tool', 'Connect Tool', True, 'mesh.connect_edges'),
         ('sep_tools', '|', False, ''),
         ('polygon_display', 'Polygon Display', False, ''),
     ),

@@ -5,12 +5,23 @@ from types import MappingProxyType
 
 
 SCENE_LIGHTS = 'view.scene_lights'
+_LIGHTING = {'view.default_lighting': 'STUDIO', 'view.flat_lighting': 'FLAT'}
+_SHADOWS = 'view.shadows'
+_LIGHTING_COMMANDS = frozenset((*_LIGHTING, _SHADOWS, SCENE_LIGHTS))
 BOOKMARK = 'display.isolation_bookmark'
+SELECT_CAMERA = 'view.select_camera'
+PERSP_ORTHO = 'view.persportho'
 AUTO_LOAD = MappingProxyType({
     'display.isolate_auto_new': ('axismeld_isolate_auto_new', 'Auto Load New Objects', '自动加载新对象'),
     'display.isolate_auto_selected': ('axismeld_isolate_auto_selected', 'Auto Load Selected Objects', '自动加载选定对象'),
 })
 COMMANDS = MappingProxyType({
+    'view.default_lighting': ('view.default_lighting', ('Lighting', 'Use Default Lighting'),
+                              'Use the current studio light in Solid mode.'),
+    'view.flat_lighting': ('view.flat_lighting', ('Lighting', 'Use Flat Lighting'),
+                           'Use flat lighting in Solid mode.'),
+    _SHADOWS: (_SHADOWS, ('Lighting', 'Shadows'),
+               'Toggle Solid shadows outside face isolation and transparent X-Ray.'),
     SCENE_LIGHTS: (SCENE_LIGHTS, ('Lighting', 'Use All Lights'),
                    'Enable Scene Lights in Material Preview or an existing Eevee or Cycles rendered viewport.'),
     **{key: (key, ('Show', 'Isolate Select', name),
@@ -18,6 +29,10 @@ COMMANDS = MappingProxyType({
        for key, (_, name, _) in AUTO_LOAD.items()},
     BOOKMARK: ('BOOKMARK', ('Show', 'Isolate Select', 'Bookmarks', 'Bookmark Current Objects'),
                'Save the isolated objects from this viewport in an editable scene.'),
+    SELECT_CAMERA: (SELECT_CAMERA, ('View', 'Select Camera'),
+                    'Requires Object Mode and a selectable camera in the current camera view.'),
+    PERSP_ORTHO: (PERSP_ORTHO, ('View', 'Camera Settings', 'Perspective/Orthographic'),
+                  'Toggle a single unlocked free view. Checked means orthographic. Cameras stay unchanged.'),
     'display.preset_save': ('SAVE', ('Show', 'Save Current Selection...'),
                             'Save a new combination of visible object types in this viewport.'),
     'display.preset_reset': ('RESET', ('Show', 'Reset Current Preset'),
@@ -58,6 +73,44 @@ def insert_lists(context, menus):
             child['children'].append(row)
 
 
+def shading_block(context, command):
+    """Recheck existing M3 settings on hotbox release without changing their native operators."""
+    if command not in {'display.wire_overlay', 'display.xray', 'display.backface_culling'}:
+        return ''
+    view = getattr(context, 'space_data', None)
+    mode = getattr(getattr(view, 'shading', None), 'type', None)
+    if command == 'display.wire_overlay':
+        if mode not in {'SOLID', 'MATERIAL', 'RENDERED'} or not getattr(getattr(view, 'overlay', None), 'show_overlays', False):
+            return 'Enable overlays in a shaded viewport'
+    elif command == 'display.xray':
+        if mode not in {'SOLID', 'WIREFRAME'}:
+            return 'Use Solid or Wireframe mode for X-Ray'
+    elif mode != 'SOLID':
+        return 'Use Solid mode for backface culling'
+    return ''
+
+
+def _lighting_target(context, command):
+    """Return the current viewport owner, its RNA property and a fixed radio value or toggle."""
+    if command == SCENE_LIGHTS:
+        target = _scene_lights(context)
+        return (*target, True) if target else None
+    view = getattr(context, 'space_data', None)
+    shading = getattr(view, 'shading', None)
+    if getattr(shading, 'type', None) != 'SOLID':
+        return None
+    if command in _LIGHTING:
+        return (shading, 'light', _LIGHTING[command]) if hasattr(shading, 'light') else None
+    if command != _SHADOWS or not hasattr(shading, 'show_shadows'):
+        return None
+    if shading.show_xray and shading.xray_alpha != 1.0:
+        return None
+    # Shadows invalidate a live edit-face mask; don't silently reveal excluded faces.
+    if context.mode == 'EDIT_MESH' and view.local_view is not None and view.axismeld_isolate_counts():
+        return None
+    return shading, 'show_shadows', None
+
+
 def _scene_lights(context):
     # Match the two independent switches in VIEW3D_MT_axismeld_lighting.
     shading = getattr(getattr(context, 'space_data', None), 'shading', None)
@@ -76,17 +129,48 @@ def _call(context, command, *, execute):
             getattr(getattr(context, 'area', None), 'type', None) != 'VIEW_3D' or
             getattr(getattr(context, 'region', None), 'type', None) != 'WINDOW'):
         return {'CANCELLED'} if execute else False
-    if command == SCENE_LIGHTS:
-        target = _scene_lights(context)
+    if command in _LIGHTING_COMMANDS:
+        target = _lighting_target(context, command)
         if not execute:
             return target is not None
         if not target:
             return {'CANCELLED'}
-        shading, key = target
-        # Use All Lights is a radio action, not a toggle.
-        if not getattr(shading, key):
-            setattr(shading, key, True)
-        return {'FINISHED'} if getattr(shading, key) else {'CANCELLED'}
+        shading, key, value = target
+        current = getattr(shading, key)
+        if value is None:
+            value = not current
+        if current != value:
+            setattr(shading, key, value)
+        return {'FINISHED'} if getattr(shading, key) == value else {'CANCELLED'}
+    if command == SELECT_CAMERA:
+        # Match object.select_camera before it clears the old selection.
+        if (getattr(context, 'mode', None) != 'OBJECT' or
+                getattr(getattr(context, 'region_data', None), 'view_perspective', None) != 'CAMERA'):
+            return {'CANCELLED'} if execute else False
+        from . import modeling_adapter
+        space = context.space_data
+        camera = space.camera if space.use_local_camera else context.scene.camera
+        valid = (camera is not None and camera.type == 'CAMERA' and camera == space.camera and
+                 camera.visible_get(view_layer=context.view_layer, viewport=space) and
+                 camera in context.selectable_objects and
+                 modeling_adapter.available(context, 'selection.active_camera')[0])
+        if not execute:
+            return valid
+        return modeling_adapter.run(context, 'selection.active_camera', invoke=False) if valid else {'CANCELLED'}
+    if command == PERSP_ORTHO:
+        from . import view_bookmarks
+        region = getattr(context, 'region_data', None)
+        if (getattr(region, 'view_perspective', None) not in {'PERSP', 'ORTHO'} or
+                not view_bookmarks.available(context.space_data)):
+            return {'CANCELLED'} if execute else False
+        import bpy
+        op = bpy.ops.view3d.view_persportho
+        if not execute:
+            return op.poll()
+        previous = region.view_perspective
+        if op.poll() and 'FINISHED' in op('EXEC_DEFAULT') and previous != region.view_perspective:
+            return {'FINISHED'}
+        return {'CANCELLED'}
     if command in LISTS:
         if not execute:
             return True
@@ -97,10 +181,17 @@ def _call(context, command, *, execute):
 
 
 def command_state(context, command):
-    if command == SCENE_LIGHTS:
-        target = _scene_lights(context)
-        return ('radio', getattr(*target)) if target else None
+    if command in _LIGHTING_COMMANDS:
+        target = _lighting_target(context, command)
+        if not target:
+            return None
+        shading, key, value = target
+        current = getattr(shading, key)
+        return ('checkbox', current) if value is None else ('radio', current == value)
     if command not in AUTO_LOAD:
+        if command == PERSP_ORTHO:
+            region = getattr(context, 'region_data', None)
+            return ('checkbox', getattr(region, 'view_perspective', None) == 'ORTHO')
         return None
     view = getattr(context, 'space_data', None)
     value = getattr(view, AUTO_LOAD[command][0], None)

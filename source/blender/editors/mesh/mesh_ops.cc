@@ -48,6 +48,7 @@ void ED_operatortypes_mesh()
   WM_operatortype_append(MESH_OT_faces_select_linked_flat);
   WM_operatortype_append(MESH_OT_edges_select_sharp);
   WM_operatortype_append(MESH_OT_primitive_plane_add);
+  WM_operatortype_append(MESH_OT_axismeld_create_polygon);
   WM_operatortype_append(MESH_OT_primitive_cube_add);
   WM_operatortype_append(MESH_OT_primitive_circle_add);
   WM_operatortype_append(MESH_OT_primitive_cylinder_add);

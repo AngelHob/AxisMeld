@@ -16,6 +16,7 @@ from .modeling_registry import SPECS
 from .viewport_actions import COMMANDS as PANEL_ACTIONS
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
+from .menubar_actions import ACTIONS, PANEL_BINDINGS
 from .modeling_common import ISOLATE_ACTIONS, ISOLATE_REASON, ISOLATE_VIEW_REASON, VIEWPORT_FILTERS, FILTER_REASON
 
 
@@ -70,8 +71,12 @@ CORE_BINDINGS = {
        for name in ('sphere', 'cube', 'cylinder', 'cone', 'torus', 'plane', 'disc')},
 }
 PATH_BINDINGS = {
-    **{('pane.lighting' if path[0] == 'Lighting' else 'pane.show', path): (key, reason)
+    **{('pane.' + path[0].lower(), path): (key, reason)
        for key, (_, path, reason) in PANEL_ACTIONS.items()},
+    **{('pane.view', ('View', 'Predefined Bookmarks', label)):
+       ('view.' + action, 'Use the existing AxisMeld perspective or orthographic view preset.')
+       for label, action in (('Perspective', 'perspective'), ('Front', 'front'), ('Top', 'top'),
+                             ('Right Side', 'side'), ('Left Side', 'left'), ('Back', 'back'), ('Bottom', 'bottom'))},
     **{('common.display', ('Display', 'Heads Up Display', label)): (key, reason)
        for key, (label, _, reason) in HUD_COMMANDS.items()},
     ('pane.show', ('Show', 'Isolate Select', 'View Selected')):
@@ -83,6 +88,12 @@ PATH_BINDINGS = {
        for action, (label, attribute) in VIEWPORT_FILTERS.items()},
     ('pane.shading', ('Shading', 'Smooth Shade All')):
         ('view.shaded', 'Blender Solid viewport; uses Blender object shading'),
+    ('pane.shading', ('Shading', 'Wireframe on Shaded')):
+        ('display.wire_overlay', 'Toggle the wire overlay on shaded surfaces in this viewport.'),
+    ('pane.shading', ('Shading', 'X-Ray')):
+        ('display.xray', 'Toggle X-Ray for the current Solid or Wireframe mode.'),
+    ('pane.shading', ('Shading', 'Backface Culling')):
+        ('display.backface_culling', 'Toggle backface culling in Solid mode.'),
 }
 
 # Filled from the trusted reference during construction. The runtime uses these
@@ -157,7 +168,12 @@ def rebuild_maya_menus(roots, node):
         elif kind == 'separator':
             result = node(identifier, 'separator', label, enabled=False)
         else:
-            command, unavailable = _binding(reference, root_id, candidates)
+            panel = (PANEL_BINDINGS.get((identifier, reference.get('maya_command')))
+                     if root_id == 'common.windows' else None)
+            if panel:
+                command, unavailable = panel, ACTIONS[panel]['reason']
+            else:
+                command, unavailable = _binding(reference, root_id, candidates)
             if command in SPECS:
                 stable = 'm3.' + command
                 if stable not in used_ids:

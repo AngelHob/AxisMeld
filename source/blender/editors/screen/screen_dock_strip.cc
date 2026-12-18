@@ -86,7 +86,11 @@ bool screen_dock_strip_rect(const wmWindow *win, const ScrArea *area, rcti *r_re
   const int extent = horizontal ? height : width;
   int size = screen_dock_strip_size();
   if (screen_dock_collapsed(area)) {
-    size = std::min(extent, std::max(size, scaled(32)));
+    /* Preserve the transport header. Old folded layouts may only fit the tab itself. */
+    size = (horizontal && screen_dock_timeline_folded(win, area) &&
+            extent >= ED_area_headersize() + scaled(4)) ?
+               extent - ED_area_headersize() :
+               std::min(extent, std::max(size, scaled(32)));
   }
   else {
     if (horizontal && height < scaled(88)) {

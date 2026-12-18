@@ -49,7 +49,8 @@ class MenubarCatalogTest(unittest.TestCase):
                          [('Object Transform Properties', 'properties.object_transform'),
                           ('Modifier Properties', 'properties.modifier')])
         expected = {'maya.common.windows.general_editors.attribute_editor': 'properties.attribute',
-                    'maya.common.windows.general_editors.channel_box_layer_editor': 'properties.channel'}
+                    'maya.common.windows.general_editors.channel_box_layer_editor': 'properties.channel',
+                    'maya.common.windows.general_editors.tool_settings': 'properties.tool_settings'}
         found = {}
         for node in self.nodes:
             if node['id'] in expected:

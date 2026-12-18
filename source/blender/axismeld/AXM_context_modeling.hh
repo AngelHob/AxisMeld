@@ -116,6 +116,7 @@ inline bool creation_workflow_indicator(const std::string_view id)
 inline bool creation_allows_command(const std::string_view id, const std::string_view command)
 {
   constexpr std::pair<std::string_view, std::string_view> entries[] = {
+      {"context.create.polygon", "mesh.create_polygon"},
       {"context.create.disc", "mesh.create_disc"},
       {"context.create.sphere", "mesh.create_sphere"},
       {"context.create.torus", "mesh.create_torus"},
@@ -500,6 +501,7 @@ inline bool modeling_menu_allows_command(const std::string_view root,
       {"context.modeling_edge", "context.modeling_edge_menu.subdivide", "mesh.subdivide"},
       {"context.modeling_edge", "context.modeling_edge_menu.bridge", "mesh.bridge"},
       {"context.modeling_edge", "context.modeling_edge_menu.fill_hole", "mesh.fill_holes"},
+      {"context.modeling_edge", "context.modeling_edge_menu.connect_tool", "mesh.connect_edges"},
       {"context.modeling_edge", "context.modeling_edge_menu.detach", "mesh.edge_split"},
       {"context.modeling_edge", "context.modeling_edge_menu.polygon_display.backface_culling", "display.backface_culling"},
       {"context.modeling_edge", "context.modeling_edge_menu.polygon_display.soft_edges", "display.sharp_edges"},
