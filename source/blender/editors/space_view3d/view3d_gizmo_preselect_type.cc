@@ -23,6 +23,7 @@
 #include "BKE_mesh_wrapper.hh"
 #include "BKE_object.hh"
 
+#include "BLI_math_geom_c.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector_c.hh"
 
@@ -96,22 +97,92 @@ struct MeshElemGizmo3D {
   EditMesh_PreSelElem *psel;
 };
 
-/* Test the actual nearest candidate. Removing excluded faces before ranking would redirect a
- * click in empty space to the nearest remaining face, even on the other side of the mesh. */
-static bool polybuild_target_allowed(const bContext *C, Object *object, BMElem *elem)
+/* A face center can be closer to the cursor than the face under it. For isolated deletion
+ * intersect the visible edit triangles, clipping in world space as the viewport does. */
+static BMFace *polybuild_isolated_face_hit(const bContext *C,
+                                           Object *object,
+                                           const BMesh *bm,
+                                           const ed::mesh::isolate::Mask &mask,
+                                           const int mval[2])
+{
+  const BMEditMesh *em = BKE_editmesh_from_object(object);
+  if (!em || em->looptris.size() != bm->totloop - 2 * bm->totface) {
+    return nullptr;
+  }
+  const View3D *view = CTX_wm_view3d(C);
+  const Depsgraph *depsgraph = CTX_data_ensure_evaluated_depsgraph(C);
+  const float mouse[2] = {float(mval[0]), float(mval[1])};
+  float origin[3], end[3], inverse[4][4];
+  if (!ED_view3d_win_to_segment_clipped(
+          depsgraph, CTX_wm_region(C), view, mouse, origin, end, true) ||
+      !invert_m4_m4(inverse, object->object_to_world().ptr()))
+  {
+    return nullptr;
+  }
+  mul_m4_v3(inverse, origin);
+  mul_m4_v3(inverse, end);
+  float direction[3];
+  sub_v3_v3v3(direction, end, origin);
+  float closest = normalize_v3(direction);
+  if (closest == 0.0f) {
+    return nullptr;
+  }
+  IsectRayPrecalc precalc;
+  isect_ray_tri_watertight_v3_precalc(&precalc, direction);
+  const bool cull = view->shading.flag & V3D_SHADING_BACKFACE_CULLING;
+  const Mesh *cage = BKE_object_get_editmesh_eval_cage(DEG_get_evaluated(depsgraph, object));
+  if (!cage || BKE_mesh_wrapper_vert_len(cage) != bm->totvert) {
+    return nullptr;
+  }
+  const Span<float3> positions = BKE_mesh_wrapper_vert_coords(cage);
+  const auto point = [&](const BMLoop *loop) -> const float * {
+    if (positions.is_empty()) {
+      return loop->v->co;
+    }
+    return positions[BM_elem_index_get(loop->v)];
+  };
+  BMFace *hit = nullptr;
+  for (const auto &tri : em->looptris) {
+    BMFace *face = tri[0]->f;
+    if (!mask.faces[BM_elem_index_get(face)] || BM_elem_flag_test(face, BM_ELEM_HIDDEN)) {
+      continue;
+    }
+    const float *a = point(tri[0]), *b = point(tri[1]), *c = point(tri[2]);
+    float t;
+    if (isect_ray_tri_watertight_v3(origin, &precalc, a, b, c, &t, nullptr) && t < closest) {
+      if (cull) {
+        float normal[3];
+        normal_tri_v3(normal, a, b, c);
+        if (dot_v3v3(normal, direction) >= 0.0f) {
+          continue;
+        }
+      }
+      hit = face;
+      closest = t;
+    }
+  }
+  return hit;
+}
+
+/* Keep native point and edge priority. A rejected candidate must not turn into a new
+ * point or jump to a distant allowed neighbor. Only faces use depth instead of proximity. */
+static BMElem *polybuild_isolated_target(const bContext *C,
+                                          Object *object,
+                                          BMElem *elem,
+                                          const int mval[2])
 {
   if (object != CTX_data_edit_object(C) || BM_elem_flag_test(elem, BM_ELEM_HIDDEN)) {
-    return false;
+    return nullptr;
   }
   const auto *mask = ed::mesh::isolate::current_mask(C, CTX_wm_view3d(C));
   if (!mask) {
-    return false;
+    return nullptr;
   }
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(object);
   BM_mesh_elem_index_ensure(bm, BM_VERT | BM_EDGE | BM_FACE);
   const int index = BM_elem_index_get(elem);
   if (elem->head.htype == BM_FACE) {
-    return mask->faces[index];
+    return reinterpret_cast<BMElem *>(polybuild_isolated_face_hit(C, object, bm, *mask, mval));
   }
 
   /* A boundary vertex can collapse edges, or build a quad from an excluded edge pair. */
@@ -119,32 +190,32 @@ static bool polybuild_target_allowed(const bContext *C, Object *object, BMElem *
   BMFace *face;
   if (elem->head.htype == BM_VERT) {
     if (!mask->verts[index]) {
-      return false;
+      return nullptr;
     }
     BMVert *vert = reinterpret_cast<BMVert *>(elem);
     BMEdge *edge;
     BM_ITER_ELEM (edge, &iter, vert, BM_EDGES_OF_VERT) {
       if (!mask->edges[BM_elem_index_get(edge)]) {
-        return false;
+        return nullptr;
       }
     }
     BM_ITER_ELEM (face, &iter, vert, BM_FACES_OF_VERT) {
       if (!mask->faces[BM_elem_index_get(face)]) {
-        return false;
+        return nullptr;
       }
     }
-    return true;
+    return elem;
   }
   if (elem->head.htype == BM_EDGE && mask->edges[index]) {
     BMEdge *edge = reinterpret_cast<BMEdge *>(elem);
     BM_ITER_ELEM (face, &iter, edge, BM_FACES_OF_EDGE) {
       if (!mask->faces[BM_elem_index_get(face)]) {
-        return false;
+        return nullptr;
       }
     }
-    return true;
+    return elem;
   }
-  return false;
+  return nullptr;
 }
 
 static void gizmo_preselect_elem_draw(const bContext *C, wmGizmo *gz)
@@ -277,10 +348,10 @@ static int gizmo_preselect_elem_test_select(bContext *C, wmGizmo *gz, const int 
   gz_ele->face_index = -1;
 
   gz_ele->isolate_session = ed::mesh::isolate::active_session(vc.v3d);
-  gz_ele->isolate_rejected = gz_ele->isolate_session && best.ele &&
-                             !polybuild_target_allowed(C, best.ob, best.ele);
-  if (gz_ele->isolate_rejected) {
-    best.ele = nullptr;
+  gz_ele->isolate_rejected = false;
+  if (gz_ele->isolate_session && best.ele) {
+    best.ele = polybuild_isolated_target(C, best.ob, best.ele, mval);
+    gz_ele->isolate_rejected = best.ele == nullptr;
   }
 
   if (best.ele) {
@@ -679,9 +750,14 @@ bool ED_view3d_gizmo_mesh_preselect_get_active(const bContext *C,
     else if (face_index != -1) {
       *r_ele = reinterpret_cast<BMElem *>(BM_face_at_index_find(bm, face_index));
     }
-    if (polybuild && session && (!*r_ele || !polybuild_target_allowed(C, obedit, *r_ele))) {
-      *r_ele = nullptr;
-      return false;
+    if (polybuild && session) {
+      const ARegion *region = CTX_wm_region(C);
+      const wmEvent *event = CTX_wm_window(C)->runtime->eventstate;
+      const int mval[2] = {event->xy[0] - region->winrct.xmin, event->xy[1] - region->winrct.ymin};
+      if (!*r_ele || polybuild_isolated_target(C, obedit, *r_ele, mval) != *r_ele) {
+        *r_ele = nullptr;
+        return false;
+      }
     }
   }
   return true;

@@ -4411,27 +4411,109 @@ void MESH_OT_select_linked(wmOperatorType *ot)
 
 static wmOperatorStatus edbm_select_linked_pick_exec(bContext *C, wmOperator *op);
 
-static void edbm_select_linked_pick_ex(
-    BMesh *bm, const short selectmode, BMElem *ele, bool sel, int delimit)
+/* An isolated shell is the closure of the visible faces, so it contains no wire edges.
+ * BMW_LOOP_SHELL_WIRE cannot restrict faces and can cross a wire even when that wire
+ * fails its edge test. Walk visible face islands instead when delimiters are enabled. */
+static void linked_pick_delimited(BMesh *bm, BMElem *seed, const bool select)
 {
   BMWalker walker;
+  BMW_init(&walker,
+           bm,
+           BMW_ISLAND,
+           BMW_MASK_NOP,
+           BMO_ELE_TAG,
+           BMO_ELE_TAG,
+           BMW_FLAG_TEST_HIDDEN,
+           BMW_NIL_LAY,
+           BMW_DELIMIT_NONE);
+
+  /* As for the native loop shell, start on all incident faces, even on a delimiter. */
+  const bool vertex = seed->head.htype == BM_VERT;
+  const BMIterType faces = vertex ? BM_FACES_OF_VERT : BM_FACES_OF_EDGE;
+  BMIter iter;
+  BMFace *start;
+  BM_ITER_ELEM (start, &iter, seed, faces) {
+    BMFace *face;
+    BMW_ITER (face, &walker, start) {
+      BMIter corners;
+      BMLoop *loop;
+      BM_ITER_ELEM (loop, &corners, face, BM_LOOPS_OF_FACE) {
+        if (vertex) {
+          BM_vert_select_set(bm, loop->v, select);
+        }
+        else {
+          BM_edge_select_set(bm, loop->e, select);
+        }
+      }
+    }
+  }
+  BMW_end(&walker);
+}
+
+static bool edbm_select_linked_pick_ex(bContext *C,
+                                       Object *obedit,
+                                       BMesh *bm,
+                                       const short selectmode,
+                                       BMElem *ele,
+                                       bool sel,
+                                       int delimit)
+{
+  BMWalker walker;
+  const View3D *view = CTX_wm_view3d(C);
+  const bool isolated = ed::mesh::isolate::active_session(view) != 0;
+  const auto *mask = isolated ? ed::mesh::isolate::current_mask(C, view) : nullptr;
+  if (isolated) {
+    if (!mask || !ele || obedit != CTX_data_edit_object(C) ||
+        bm != BKE_editmesh_bmesh_get(obedit) || BM_elem_flag_test(ele, BM_ELEM_HIDDEN))
+    {
+      return false;
+    }
+    BM_mesh_elem_index_ensure(bm, BM_VERT | BM_EDGE | BM_FACE);
+    const auto &bits = ele->head.htype == BM_VERT ? mask->verts :
+                       ele->head.htype == BM_EDGE ? mask->edges : mask->faces;
+    const int index = BM_elem_index_get(ele);
+    if (index < 0 || index >= bits.size() || !bits[index]) {
+      return false;
+    }
+  }
 
   select_linked_delimit_validate(bm, &delimit);
-
   if (delimit) {
     select_linked_delimit_begin(bm, delimit);
+  }
+  if (mask) {
+    if (!delimit) {
+      BM_mesh_elem_toolflags_ensure(bm);
+    }
+    BMIter iter;
+    int i;
+    if (delimit || ele->head.htype == BM_FACE) {
+      BMFace *face;
+      BM_ITER_MESH_INDEX (face, &iter, bm, BM_FACES_OF_MESH, i) {
+        BMO_face_flag_set(bm, face, BMO_ELE_TAG, mask->faces[i]);
+      }
+    }
+    else {
+      BMEdge *edge;
+      BM_ITER_MESH_INDEX (edge, &iter, bm, BM_EDGES_OF_MESH, i) {
+        BMO_edge_flag_set(bm, edge, BMO_ELE_TAG, mask->edges[i]);
+      }
+    }
   }
 
   /* NOTE: logic closely matches #edbm_select_linked_exec, keep in sync. */
 
-  if (ele->head.htype == BM_VERT) {
+  if (mask && delimit && ele->head.htype != BM_FACE) {
+    linked_pick_delimited(bm, ele, sel);
+  }
+  else if (ele->head.htype == BM_VERT) {
     BMVert *eve = reinterpret_cast<BMVert *>(ele);
 
     BMW_init(&walker,
              bm,
              delimit ? BMW_LOOP_SHELL_WIRE : BMW_VERT_SHELL,
              BMW_MASK_NOP,
-             delimit ? BMO_ELE_TAG : BMW_MASK_NOP,
+             (mask || delimit) ? BMO_ELE_TAG : BMW_MASK_NOP,
              BMW_MASK_NOP,
              BMW_FLAG_TEST_HIDDEN,
              BMW_NIL_LAY,
@@ -4459,8 +4541,6 @@ static void edbm_select_linked_pick_ex(
     }
 
     BMW_end(&walker);
-
-    EDBM_selectmode_flush(bm, selectmode);
   }
   else if (ele->head.htype == BM_EDGE) {
     BMEdge *eed = reinterpret_cast<BMEdge *>(ele);
@@ -4469,7 +4549,7 @@ static void edbm_select_linked_pick_ex(
              bm,
              delimit ? BMW_LOOP_SHELL_WIRE : BMW_VERT_SHELL,
              BMW_MASK_NOP,
-             delimit ? BMO_ELE_TAG : BMW_MASK_NOP,
+             (mask || delimit) ? BMO_ELE_TAG : BMW_MASK_NOP,
              BMW_MASK_NOP,
              BMW_FLAG_TEST_HIDDEN,
              BMW_NIL_LAY,
@@ -4497,8 +4577,6 @@ static void edbm_select_linked_pick_ex(
     }
 
     BMW_end(&walker);
-
-    EDBM_selectmode_flush(bm, selectmode);
   }
   else if (ele->head.htype == BM_FACE) {
     BMFace *efa = reinterpret_cast<BMFace *>(ele);
@@ -4508,7 +4586,7 @@ static void edbm_select_linked_pick_ex(
              BMW_ISLAND,
              BMW_MASK_NOP,
              delimit ? BMO_ELE_TAG : BMW_MASK_NOP,
-             BMW_MASK_NOP,
+             mask ? BMO_ELE_TAG : BMW_MASK_NOP,
              BMW_FLAG_TEST_HIDDEN,
              BMW_NIL_LAY,
              BMW_DELIMIT_NONE);
@@ -4524,11 +4602,20 @@ static void edbm_select_linked_pick_ex(
     BMW_end(&walker);
   }
 
+  if (ele->head.htype != BM_FACE) {
+    if (mask) {
+      loop_flush_selection(bm, selectmode, ed::mesh::isolate::walk_filter(mask));
+    }
+    else {
+      EDBM_selectmode_flush(bm, selectmode);
+    }
+  }
   EDBM_uvselect_clear(bm);
 
-  if (delimit) {
+  if (mask || delimit) {
     select_linked_delimit_end(bm);
   }
+  return true;
 }
 
 static wmOperatorStatus edbm_select_linked_pick_invoke(bContext *C,
@@ -4595,7 +4682,9 @@ static wmOperatorStatus edbm_select_linked_pick_invoke(bContext *C,
 
   BMElem *ele = EDBM_elem_from_selectmode(em, eve, eed, efa);
 
-  edbm_select_linked_pick_ex(bm, em->selectmode, ele, sel, delimit);
+  if (!edbm_select_linked_pick_ex(C, basact->object, bm, em->selectmode, ele, sel, delimit)) {
+    return OPERATOR_CANCELLED;
+  }
 
   /* To support redo. */
   {
@@ -4645,7 +4734,9 @@ static wmOperatorStatus edbm_select_linked_pick_exec(bContext *C, wmOperator *op
   int delimit = RNA_enum_get(op->ptr, "delimit");
 #endif
 
-  edbm_select_linked_pick_ex(bm, em->selectmode, ele, sel, delimit);
+  if (!edbm_select_linked_pick_ex(C, obedit, bm, em->selectmode, ele, sel, delimit)) {
+    return OPERATOR_CANCELLED;
+  }
 
   DEG_id_tag_update(obedit->data, ID_RECALC_SELECT);
   WM_event_add_notifier(C, NC_GEOM | ND_SELECT, obedit->data);
