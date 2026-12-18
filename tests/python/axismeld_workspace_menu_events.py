@@ -24,7 +24,10 @@ def launch():
                                                          'frame_hierarchy', 'transform_options', 'vertex_dots',
                                                          'view_step', 'view_split',
                                                          'prefix', 'vertex_size', 'vertex_apply',
-                                                         'fly', 'walk', 'nav_cancel'))
+                                                         'fly', 'walk', 'nav_cancel',
+                                                         'camera_cycle', 'camera_from', 'camera_ortho', 'camera_duplicate',
+                                                         'panel_copy',
+                                                         'shading_details'))
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -784,6 +787,130 @@ def window_controls(win, cases):
             assert all(abs(a-b) < 1e-5 for a, b in zip((*start[0], *start[1], start[2]),
                                                        (*after[0], *after[1], after[2]))), (start, after)
             print(case.upper()+'_OK', flush=True)
+    if 'camera_cycle' in cases:
+        area, region = area_region()
+        view = area.spaces.active
+        rv = view.region_3d
+        ctx.preferences.view.smooth_view = 0
+        render = ctx.scene.camera
+        selected = win.view_layer.objects.active
+        hidden, second = render.copy(), render.copy()
+        for camera in (hidden, second):
+            ctx.collection.objects.link(camera)
+            camera.select_set(False)
+        hidden.hide_viewport = True
+        second.location.x += 3
+        yield from wait()
+        cmd = 'view.cycle_through_cameras'
+        for expected, hot in ((render, True), (second, False), (render, True)):
+            assert invoke(cmd, hot=hot) == {'FINISHED'}
+            yield from wait()
+            assert view.use_local_camera and view.camera == expected and rv.view_perspective == 'CAMERA'
+            assert ctx.scene.camera == render and win.view_layer.objects.active == selected
+            assert selected.select_get() and not expected.select_get()
+        view.lock_camera = True
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert not menu.available(ctx, 'command', cmd, menu.source_token(ctx))[0]
+        view.lock_camera = False
+        rv.view_perspective = 'PERSP'
+        view.use_local_camera = False
+        yield from wait()
+        print('CAMERA_CYCLE_OK', flush=True)
+    if {'camera_from', 'camera_ortho', 'camera_duplicate'}.intersection(cases):
+        from bpy_extras.view3d_utils import location_3d_to_region_2d
+        from mathutils import Vector
+        cmd = 'view.create_camera_from_view'
+        ctx.preferences.view.smooth_view = 0
+        for case in ('camera_from', 'camera_ortho', 'camera_duplicate'):
+            if case not in cases:
+                continue
+            area, region = area_region()
+            view = area.spaces.active
+            rv = view.region_3d
+            view.use_local_camera = False
+            render = ctx.scene.camera
+            mode = {'camera_from': 'PERSP', 'camera_ortho': 'ORTHO', 'camera_duplicate': 'CAMERA'}[case]
+            rv.view_perspective = mode
+            if mode == 'CAMERA':
+                rv.view_camera_offset = (0.03, 0.04)
+                rv.view_camera_zoom = 12
+            yield from wait()
+            sample = Vector((0.35, 0.7, 0.4))
+            screen = location_3d_to_region_2d(region, rv, sample)
+            before = set(ctx.scene.objects.keys()), len(bpy.data.cameras), win.view_layer.objects.active.name
+            matrix = render.matrix_world.copy()
+            with ctx.temp_override(window=win, area=area, region=region):
+                assert menu.available(ctx, 'command', cmd, menu.source_token(ctx))[0], mode
+                bpy.ops.ed.undo_push(message='Camera creation baseline')
+            assert invoke(cmd, hot=mode != 'ORTHO') == {'FINISHED'}, mode
+            yield from wait()
+            target = view.camera
+            assert view.use_local_camera and rv.view_perspective == 'CAMERA'
+            assert target != render and target.data != render.data
+            assert ctx.scene.camera == render and matrix == render.matrix_world
+            assert win.view_layer.objects.active.name == before[2]
+            assert target.data.type == (render.data.type if mode == 'CAMERA' else mode)
+            assert len(ctx.scene.objects) == len(before[0])+1 and len(bpy.data.cameras) == before[1]+1
+            pixel_error = (location_3d_to_region_2d(region, rv, sample) - screen).length
+            print(case, 'pixel delta', pixel_error, flush=True)
+            assert pixel_error < 0.1, (mode, screen, pixel_error)
+            with ctx.temp_override(window=win, area=area, region=region):
+                assert bpy.ops.ed.undo() == {'FINISHED'}
+            yield from wait(6)
+            assert (set(ctx.scene.objects.keys()), len(bpy.data.cameras),
+                    win.view_layer.objects.active.name) == before
+            print(case.upper()+'_OK', flush=True)
+    if 'shading_details' in cases:
+        area, region = area_region()
+        view = area.spaces.active
+        rv = view.region_3d
+        render = ctx.scene.camera
+        lens = render.data.lens
+        dof, bones = 'view.depth_of_field', 'view.x_ray_joints'
+
+        def checked(command, allowed, value):
+            with ctx.temp_override(window=win, area=area, region=region):
+                token = menu.source_token(ctx)
+                assert menu.available(ctx, 'command', command, token)[0] == allowed, (command, allowed)
+                assert menu.state(ctx, 'command', command, token) == ('checkbox', value)
+                rows = json.loads(runtime.snapshot(ctx))['menus']
+                group = next(n for g in rows for n in g['children'] if n['id'] == 'pane.shading')
+                row = next(n for n in group['children'] if n['command'] == command)
+                assert (row['enabled'], row.get('checked')) == (allowed, value), row
+
+        view.shading.type = 'SOLID'
+        view.shading.use_dof = False
+        view.shading.show_xray = False
+        rv.view_perspective = 'CAMERA'
+        render.data.dof.use_dof = False
+        checked(dof, False, False)
+        render.data.dof.use_dof = True
+        checked(dof, True, False)
+        assert invoke(dof, hot=True) == {'FINISHED'}
+        checked(dof, True, True)
+        view.shading.xray_alpha = 0.5
+        view.shading.show_xray = True
+        checked(dof, False, True)
+        view.shading.show_xray = False
+        assert invoke(dof) == {'FINISHED'}
+        assert render.data.lens == lens and render.data.dof.use_dof and not view.shading.use_dof
+        rv.view_perspective = 'PERSP'
+        view.overlay.show_overlays = view.overlay.show_bones = True
+        with ctx.temp_override(window=win, area=area, region=region):
+            bpy.ops.object.armature_add()
+            bpy.ops.object.mode_set(mode='POSE')
+        yield from wait()
+        value = view.overlay.show_xray_bone
+        checked(bones, True, value)
+        assert invoke(bones, hot=True) == {'FINISHED'}
+        checked(bones, True, not value)
+        assert invoke(bones) == {'FINISHED'}
+        with ctx.temp_override(window=win, area=area, region=region):
+            bpy.ops.object.mode_set(mode='EDIT')
+        checked(bones, False, value)
+        with ctx.temp_override(window=win, area=area, region=region):
+            bpy.ops.object.mode_set(mode='OBJECT')
+        print('SHADING_DETAILS_OK', flush=True)
     if 'bars' in cases:
         frame = ctx.scene.frame_current, ctx.scene.frame_preview_start, ctx.scene.frame_preview_end
         bits = {'display.status_line': 1, 'display.shelf': 2, 'display.command_line': 8,
@@ -886,7 +1013,7 @@ def window_controls(win, cases):
             assert tuple(ctx.active_object.location) == (2, 0, 0)
         print('WINDOW_REPEAT_TRANSFORM_OK', flush=True)
 
-    if 'open_pref' in cases or 'open_editors' in cases or 'open_outliner' in cases:
+    if {'open_pref', 'open_editors', 'open_outliner', 'panel_copy'}.intersection(cases):
         before = {w.as_pointer() for w in ctx.window_manager.windows}
         area, region = area_region()
         original = win.screen.as_pointer(), area.as_pointer(), area.spaces.active.as_pointer()
@@ -899,6 +1026,13 @@ def window_controls(win, cases):
             child = children[0]
             target, = child.screen.areas
             assert target.ui_type == expected, (expected, target.ui_type)
+            if expected == 'VIEW_3D':
+                view = target.spaces.active
+                assert child.scene == win.scene and view.as_pointer() != original[-1]
+                assert view.region_3d.view_matrix == view_matrix
+                view.region_3d.view_distance *= 0.6
+                yield from wait(3)
+                assert view.region_3d.view_matrix != view_matrix
             window = next(r for r in target.regions if r.type == 'WINDOW')
             with ctx.temp_override(window=child, area=target, region=window):
                 assert bpy.ops.wm.window_close() == {'FINISHED'}
@@ -907,6 +1041,33 @@ def window_controls(win, cases):
             assert (win.screen.as_pointer(), area.as_pointer(), area.spaces.active.as_pointer()) == original
             assert view_matrix == area.spaces.active.region_3d.view_matrix
             assert not win.modal_operators
+
+        if 'panel_copy' in cases:
+            from bl_ui import space_axismeld_dock as dock
+            with ctx.temp_override(window=win, area=area, region=region):
+                workspace['axismeld_layout_locked'] = 1
+                assert not dock.panel_copy_available(ctx)
+                workspace['axismeld_layout_locked'] = 0
+                menus = json.loads(runtime.snapshot(ctx))['menus']
+                assert runtime.dispatch(ctx, 'panel.tear_off_copy') == {'CANCELLED'}
+            group = next(n for g in menus for n in g['children'] if n['id'] == 'pane.panels')
+            assert next(n['enabled'] for n in group['children'] if n['command'] == 'panel.tear_off_copy')
+            center = region.x+region.width//2, region.y+region.height//2
+            bounds = (region.x, region.y, region.width, region.height)
+            native_fixture_surface((0, 0, win.width, win.height))
+            blf.size(0, ctx.preferences.ui_styles[0].widget.points)
+            title = primary_titles(menus, center, 1, lambda s: blf.dimensions(0, s)[0]+20)['Panels']
+            item = point(page(title, group['children'], bounds, 'maya.pane.panels.tear_off_copy'))
+            for key, value, pos in (
+                    ('MOUSEMOVE', 'NOTHING', center), ('SPACE', 'PRESS', center),
+                    ('MOUSEMOVE', 'NOTHING', point(title)), ('LEFTMOUSE', 'PRESS', point(title)),
+                    ('MOUSEMOVE', 'NOTHING', item), ('LEFTMOUSE', 'RELEASE', item)):
+                win.event_simulate(type=key, value=value, x=pos[0], y=pos[1])
+                yield from wait(4)
+            assert {w.as_pointer() for w in ctx.window_manager.windows} == before
+            win.event_simulate(type='SPACE', value='RELEASE', x=item[0], y=item[1])
+            yield from close_child('VIEW_3D')
+            print('PANEL_COPY_OK', flush=True)
 
         if 'open_pref' in cases:
             prefs = ctx.preferences

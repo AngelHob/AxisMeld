@@ -944,6 +944,36 @@ def look_through_selected(context):
     return {'CANCELLED'}
 
 
+def panel_copy_available(context, *, hotbox=False):
+    if (hotbox and not hotbox_panel_available(context)) or (
+            not hotbox and not _panel_enabled(context)):
+        return False
+    view = context.space_data
+    # Native duplication copies the entire area and resets these per-view states.
+    return (getattr(view, 'type', None) == 'VIEW_3D' and not view.region_quadviews and
+            not view.local_view and not view.use_local_collections and
+            not getattr(view, 'mirror_xr_session', False) and view.shading.type != 'RENDERED' and
+            bpy.ops.screen.area_dupli.poll())
+
+
+class AXISMELD_OT_panel_copy(Operator):
+    bl_idname = 'axismeld.panel_copy'
+    bl_label = 'Tear Off Copy...'
+    bl_description = 'Open a copy of this 3D viewport in a new window'
+    bl_options = {'INTERNAL'}
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return panel_copy_available(context)
+
+    def invoke(self, context, event):
+        if (getattr(context.region, 'type', None) != 'WINDOW' or
+                _panel_token(context, context.area) != self.token):
+            return {'CANCELLED'}
+        return bpy.ops.screen.area_dupli('INVOKE_DEFAULT', False)
+
+
 class AXISMELD_OT_look_through_selected(Operator):
     bl_idname = 'axismeld.look_through_selected'
     bl_label = 'Look Through Selected'
@@ -1063,6 +1093,8 @@ class VIEW3D_MT_axismeld_panels(Menu):
                           translate=False, icon='FULLSCREEN_ENTER').command = 'view.maximize_panel'
             view.operator('axismeld.panel_display', text=_t(context, 'Focus Panel', '专注模式'),
                           translate=False, icon='ZOOM_IN').command = 'view.focus_panel'
+        view.operator('axismeld.panel_copy', text=iface('Tear Off Copy...'), translate=False,
+                      icon='WINDOW').token = _panel_token(context, context.area)
         layout.separator()
         layout.label(text=_t(context, 'In This Panel', '在当前面板中打开'), translate=False)
         editors = layout.column()
@@ -1148,6 +1180,7 @@ def unregister_props():
 
 classes = (
     AXISMELD_OT_change_panel,
+    AXISMELD_OT_panel_copy,
     AXISMELD_OT_look_through_selected,
     *_panel_groups(),
     VIEW3D_MT_axismeld_panels,

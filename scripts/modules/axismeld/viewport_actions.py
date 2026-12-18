@@ -10,7 +10,10 @@ _SHADOWS = 'view.shadows'
 _LIGHTING_COMMANDS = frozenset((*_LIGHTING, _SHADOWS, SCENE_LIGHTS))
 BOOKMARK = 'display.isolation_bookmark'
 SELECT_CAMERA = 'view.select_camera'
+CREATE_CAMERA = 'view.create_camera_from_view'
+CYCLE_CAMERAS = 'view.cycle_through_cameras'
 LOOK_THROUGH = 'view.look_through_selected'
+COPY_PANEL = 'panel.tear_off_copy'
 PANEL_EDITORS = MappingProxyType({
     'panel.outliner': 'OUTLINER',
     'panel.graph_editor': 'GRAPH_EDITOR',
@@ -24,6 +27,7 @@ PANEL_ROWS = MappingProxyType({
     **{key: 'maya.pane.panels.layouts.' + key.split('.')[1] for key in PANEL_LAYOUTS},
     **{key: 'maya.pane.panels.' + key for key in PANEL_EDITORS},
     LOOK_THROUGH: 'maya.pane.panels.look_through_selected',
+    COPY_PANEL: 'maya.pane.panels.tear_off_copy',
 })
 PERSP_ORTHO = 'view.persportho'
 VIEW_BACK = 'view.undo_view_change'
@@ -35,6 +39,10 @@ FRAME_CHILDREN = 'view.frame_children'
 CENTER_SELECTED = 'view.center_selected'
 GATE_MASK = 'view.gate_mask'
 SAFE_AREAS = 'view.safe_areas'
+XRAY_JOINTS = 'view.x_ray_joints'
+DEPTH_OF_FIELD = 'view.depth_of_field'
+SHADING_ROWS = MappingProxyType({XRAY_JOINTS: 'maya.pane.shading.x_ray_joints',
+                                 DEPTH_OF_FIELD: 'maya.pane.shading.depth_of_field'})
 CAMERA_ROWS = MappingProxyType({GATE_MASK: 'maya.pane.view.camera_settings.gate_mask',
                                 SAFE_AREAS: 'maya.pane.view.camera_settings.safe_action'})
 AUTO_LOAD = MappingProxyType({
@@ -42,6 +50,10 @@ AUTO_LOAD = MappingProxyType({
     'display.isolate_auto_selected': ('axismeld_isolate_auto_selected', 'Auto Load Selected Objects', '自动加载选定对象'),
 })
 COMMANDS = MappingProxyType({
+    XRAY_JOINTS: (XRAY_JOINTS, ('Shading', 'X-Ray Joints'),
+                  'Toggle bone selection X-Ray in Pose Mode with overlays and bones visible.'),
+    DEPTH_OF_FIELD: (DEPTH_OF_FIELD, ('Shading', 'Depth of Field'),
+                     'Use a single Solid camera view with camera depth of field enabled and no transparent X-Ray.'),
     'view.default_lighting': ('view.default_lighting', ('Lighting', 'Use Default Lighting'),
                               'Use the current studio light in Solid mode.'),
     'view.flat_lighting': ('view.flat_lighting', ('Lighting', 'Use Flat Lighting'),
@@ -55,6 +67,10 @@ COMMANDS = MappingProxyType({
        for key, (_, name, _) in AUTO_LOAD.items()},
     BOOKMARK: ('BOOKMARK', ('Show', 'Isolate Select', 'Bookmarks', 'Bookmark Current Objects'),
                'Save the isolated objects from this viewport in an editable scene.'),
+    CREATE_CAMERA: (CREATE_CAMERA, ('View', 'Create Camera From View'),
+                    'Create a local camera from a free view or a static camera. The render camera stays unchanged.'),
+    CYCLE_CAMERAS: (CYCLE_CAMERAS, ('View', 'Cycle Through Cameras'),
+                    'Switch between visible cameras in this unlocked viewport without changing selection.'),
     SELECT_CAMERA: (SELECT_CAMERA, ('View', 'Select Camera'),
                     'Requires Object Mode and a selectable camera in the current camera view.'),
     PERSP_ORTHO: (PERSP_ORTHO, ('View', 'Camera Settings', 'Perspective/Orthographic'),
@@ -183,6 +199,26 @@ def _scene_lights(context):
     return (shading, key) if type(getattr(shading, key, None)) is bool else None
 
 
+def _shading_property(context, command):
+    view = getattr(context, 'space_data', None)
+    owner, key = ((getattr(view, 'overlay', None), 'show_xray_bone') if command == XRAY_JOINTS else
+                  (getattr(view, 'shading', None), 'use_dof'))
+    return (owner, key) if type(getattr(owner, key, None)) is bool else None
+
+
+def _shading_allowed(context, command):
+    view = context.space_data
+    if command == XRAY_JOINTS:
+        return (context.mode == 'POSE' and getattr(context.pose_object, 'type', None) == 'ARMATURE' and
+                view.overlay.show_overlays and view.overlay.show_bones)
+    shading = view.shading
+    if (shading.type != 'SOLID' or (shading.show_xray and shading.xray_alpha != 1.0) or
+            view.region_quadviews or getattr(context.region_data, 'view_perspective', None) != 'CAMERA'):
+        return False
+    camera = view.camera
+    return bool(camera and camera.type == 'CAMERA' and camera.data and camera.data.dof.use_dof)
+
+
 def _camera_display(context, command):
     view = getattr(context, 'space_data', None)
     if getattr(getattr(context, 'region_data', None), 'view_perspective', None) != 'CAMERA':
@@ -241,6 +277,16 @@ def _call(context, command, *, execute):
             return {'CANCELLED'}
         return bpy.ops.view3d.view_selected('EXEC_DEFAULT', False, use_all_regions=False,
                                             use_axismeld_children=True, use_axismeld_center=command == CENTER_SELECTED)
+    if command in SHADING_ROWS:
+        target = _shading_property(context, command)
+        allowed = target is not None and _shading_allowed(context, command)
+        if not execute:
+            return allowed
+        if not allowed:
+            return {'CANCELLED'}
+        owner, key = target
+        setattr(owner, key, not getattr(owner, key))
+        return {'FINISHED'}
     if command in _LIGHTING_COMMANDS:
         target = _lighting_target(context, command)
         if not execute:
@@ -266,6 +312,15 @@ def _call(context, command, *, execute):
         overlay, key = target
         setattr(overlay, key, not getattr(overlay, key))
         return {'FINISHED'}
+    if command in {CREATE_CAMERA, CYCLE_CAMERAS}:
+        from . import camera_views
+        if command == CYCLE_CAMERAS:
+            return camera_views.cycle(context) if execute else camera_views.next_camera(context) is not None
+        if not execute:
+            return camera_views.can_create(context)
+        import bpy
+        op = bpy.ops.axismeld.camera_from_view
+        return op('EXEC_DEFAULT', True) if op.poll() else {'CANCELLED'}
     if command == SELECT_CAMERA:
         # Match object.select_camera before it clears the old selection.
         if (getattr(context, 'mode', None) != 'OBJECT' or
@@ -305,6 +360,9 @@ def _call(context, command, *, execute):
 
 
 def command_state(context, command):
+    if command in SHADING_ROWS:
+        target = _shading_property(context, command)
+        return ('checkbox', getattr(*target)) if target else None
     if command in {GATE_MASK, SAFE_AREAS}:
         target = _camera_display(context, command)
         return ('checkbox', getattr(*target)) if target else None
@@ -366,6 +424,9 @@ def available(context, command):
         if command in PANEL_LAYOUTS:
             return _layout_available(context, command)
         from bl_ui import space_axismeld_dock as dock
+        if command == COPY_PANEL:
+            return (True, '') if dock.panel_copy_available(context, hotbox=True) else (
+                False, 'Requires an unlocked single view without local, rendered or XR display')
         if command == LOOK_THROUGH:
             return (True, '') if dock.selected_camera(context) else (
                 False, 'Select one visible camera in an unlocked single view')
@@ -384,6 +445,8 @@ def available(context, command):
 
 
 def run(context, command):
+    if command == COPY_PANEL:
+        return {'CANCELLED'}  # Window creation is restricted to the native release handler.
     if command in PANEL_LAYOUTS:
         if not available(context, command)[0]:
             return {'CANCELLED'}

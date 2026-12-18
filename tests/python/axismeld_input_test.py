@@ -78,6 +78,8 @@ class ProfilesTest(unittest.TestCase):
             *HUD_COMMANDS,
             'view.default_lighting', 'view.flat_lighting', 'view.shadows', 'view.select_camera',
             'view.gate_mask', 'view.safe_areas', 'view.center_selected', 'view.frame_children',
+            'view.create_camera_from_view', 'view.cycle_through_cameras',
+            'view.x_ray_joints', 'view.depth_of_field',
             'display.isolation_bookmark', 'display.isolate_auto_new', 'display.isolate_auto_selected',
             'display.preset_save', 'display.preset_reset', 'display.preset_delete',
             'file.open', 'file.save_as',

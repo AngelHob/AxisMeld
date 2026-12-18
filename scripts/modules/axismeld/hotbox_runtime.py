@@ -107,9 +107,9 @@ recent = RecentCommands()
 
 def dispatch(context, command, *, file_release_token=0):
     """Recheck live availability and record only synchronous successful menu commands."""
-    # Fly/Walk are native release-only rows, never generic dispatch or replay targets.
+    # Native release-only rows are never generic dispatch or replay targets.
     if (not isinstance(command, str) or command not in SUPPORTED_COMMANDS or
-            command in viewport_actions.NAVIGATION_ROWS):
+            command in viewport_actions.NAVIGATION_ROWS or command == viewport_actions.COPY_PANEL):
         return {'CANCELLED'}
     from . import adapter
     config = context.window_manager.keyconfigs.active
@@ -451,6 +451,7 @@ def validate_snapshot(value):
             creates = menubar_actions.HOTBOX_CREATES
             views = viewport_actions.PANEL_ROWS
             cameras = viewport_actions.CAMERA_ROWS
+            shading = viewport_actions.SHADING_ROWS
             navigation = viewport_actions.NAVIGATION_ROWS
             if node['command'] in TRANSFORM_OPTIONS or identifier in OPTION_ROWS:
                 if (OPTION_ROWS.get(identifier) != node['command'] or children or
@@ -461,6 +462,9 @@ def validate_snapshot(value):
                         (node['command'] == 'view.fly' and children) or
                         (node['command'] == 'view.walk' and (not children or children[0]['kind'] != 'disabled'))):
                     raise ValueError('Invalid navigation row')
+            elif node['command'] in shading or identifier in shading.values():
+                if parent_id != 'pane.shading' or shading.get(node['command']) != identifier or children:
+                    raise ValueError('Invalid Shading row')
             elif node['command'] in cameras or identifier in cameras.values():
                 if cameras.get(node['command']) != identifier or children:
                     raise ValueError('Invalid camera display row')
@@ -470,6 +474,7 @@ def validate_snapshot(value):
                     raise ValueError('Invalid Create row')
             elif node['command'] in views or identifier in views.values():
                 if (views.get(node['command']) != identifier or
+                        (node['command'] == viewport_actions.COPY_PANEL and parent_id != 'pane.panels') or
                         (children and (node['command'] != viewport_actions.LOOK_THROUGH or
                                        children[0]['kind'] != 'disabled'))):
                     raise ValueError('Invalid Panels row')

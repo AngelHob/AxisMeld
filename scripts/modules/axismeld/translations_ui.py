@@ -6,6 +6,16 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ 'Toggle bone selection X-Ray in Pose Mode with overlays and bones visible.': '姿态模式下切换骨骼选择透显。请先显示叠加层和骨骼。',
+ 'Use a single Solid camera view with camera depth of field enabled and no transparent X-Ray.': '请在单个实体着色相机视图中使用，需相机已启用景深且未开启半透明透显。',
+ 'Open a copy of this 3D viewport in a new window': '在新窗口中打开当前三维视图的副本',
+ 'Requires an unlocked single view without local, rendered or XR display': '需要未锁定的单视图，请退出局部视图、局部集合、渲染显示或 XR 镜像',
+ 'Create a local camera from a free view or a static camera. The render camera stays unchanged.':
+     '从自由视图或静态摄影机创建此视窗的摄影机，保留场景渲染摄影机。',
+ 'Switch between visible cameras in this unlocked viewport without changing selection.':
+     '在当前未锁定视窗的可见摄影机之间切换，保留当前选择。',
+ 'Could not restore all changes. Use Undo.': '未能恢复全部更改，请撤销。',
+ 'Cannot create a camera in this view': '无法在当前视图创建摄影机',
  'Go back one step in this free view without undoing scene edits.': '回到本视窗的上一个自由视图，不撤销场景编辑。',
  'Go forward one step in this free view without redoing scene edits.': '前往本视窗的下一个自由视图，不重做场景编辑。',
  'No previous view available in this viewport': '当前视窗没有可回退的视图',

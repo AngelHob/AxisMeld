@@ -193,6 +193,10 @@ class MenubarIsolationTests(unittest.TestCase):
                 ('view.camera_tools.fly_tool', 'view.fly', None),
                 ('view.camera_tools.walk_tool', 'view.walk', None),
                 ('view.select_camera', 'view.select_camera', None),
+                ('view.create_camera_from_view', 'view.create_camera_from_view', None),
+                ('view.cycle_through_cameras', 'view.cycle_through_cameras', None),
+                ('shading.x_ray_joints', 'view.x_ray_joints', 'checkbox'),
+                ('shading.depth_of_field', 'view.depth_of_field', 'checkbox'),
                 ('view.center_view_of_selection', 'view.center_selected', None),
                 ('view.frame_selection_with_children', 'view.frame_children', None),
                 ('view.camera_settings.perspective_orthographic', 'view.persportho', 'checkbox'),
@@ -247,6 +251,8 @@ class MenubarIsolationTests(unittest.TestCase):
         commands = {*PANEL_ACTIONS.values(), 'view.scene_lights', 'view.default_lighting',
                     'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho',
                     'view.gate_mask', 'view.safe_areas', 'view.frame_children', 'view.center_selected',
+                    'view.create_camera_from_view', 'view.cycle_through_cameras',
+                    'view.x_ray_joints', 'view.depth_of_field',
                     'view.undo_view_change', 'view.redo_view_change'}
         self.assertEqual(commands, set(viewport_actions.COMMANDS))
         context = SimpleNamespace(area=SimpleNamespace(type='VIEW_3D'), region=SimpleNamespace(type='HEADER'),
@@ -303,6 +309,7 @@ class MenubarIsolationTests(unittest.TestCase):
                               'maya.pane.panels.layouts.single_pane': 'panel.single_pane',
                               'maya.pane.panels.layouts.four_panes': 'panel.four_panes'})
         dialog_leaves['maya.pane.panels.look_through_selected'] = 'view.look_through_selected'
+        dialog_leaves['maya.pane.panels.tear_off_copy'] = 'panel.tear_off_copy'
         dialog_leaves.update({'maya.common.select.components.' + domain: 'selection.' + domain + '_mode'
                               for domain in ('vertex', 'edge', 'face')})
         transform_options = {'maya.common.modify.transformation_tools.' + name + '_tool.options':
@@ -400,6 +407,8 @@ class MenubarIsolationTests(unittest.TestCase):
         added_commands.update(('view.scene_lights', 'view.material_preview', 'view.default_lighting',
                                'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho',
                                'view.gate_mask', 'view.safe_areas', 'view.frame_children', 'view.center_selected',
+                               'view.create_camera_from_view', 'view.cycle_through_cameras',
+                               'view.x_ray_joints', 'view.depth_of_field',
                                'view.undo_view_change', 'view.redo_view_change'))
         added_commands.update('display.hud_' + name for name in HUD_ROWS)
         command_ids = set(COMMANDS)

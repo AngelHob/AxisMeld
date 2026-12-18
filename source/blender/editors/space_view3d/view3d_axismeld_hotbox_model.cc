@@ -118,6 +118,8 @@ bool appearance(const DictionaryValue &dict, MenuAppearance &out)
 
 constexpr char gate_mask[] = "view.gate_mask";
 constexpr char safe_areas[] = "view.safe_areas";
+constexpr char x_ray_joints[] = "view.x_ray_joints";
+constexpr char depth_of_field[] = "view.depth_of_field";
 const std::unordered_set<std::string> commands = {"tool.select",
                                                   "display.hud_camera_names",
                                                   "display.hud_current_frame",
@@ -141,6 +143,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "sets.quick_create",
                                                   "sets.quick_select",
                                                   "sets.editor",
+                                                  "panel.tear_off_copy",
                                                   "panel.single_pane",
                                                   "panel.four_panes",
                                                   "panel.outliner",
@@ -227,6 +230,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.toggle_quad",
                                                   "view.perspective",
                                                   "view.select_camera",
+                                                  "view.create_camera_from_view",
+                                                  "view.cycle_through_cameras",
                                                   "view.undo_view_change",
                                                   "view.redo_view_change",
                                                   "view.frame_children",
@@ -236,6 +241,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.walk",
                                                   gate_mask,
                                                   safe_areas,
+                                                  x_ray_joints,
+                                                  depth_of_field,
                                                   "view.side",
                                                   "view.front",
                                                   "view.top",
@@ -363,6 +370,12 @@ struct Parser {
              parent_id != "maya.pane.view.camera_tools") ||
             !panel_matches(gate_mask, "maya.pane.view.camera_settings.gate_mask") ||
             !panel_matches(safe_areas, "maya.pane.view.camera_settings.safe_action") ||
+            !panel_matches(x_ray_joints, "maya.pane.shading.x_ray_joints") ||
+            !panel_matches(depth_of_field, "maya.pane.shading.depth_of_field") ||
+            ((out.command == x_ray_joints || out.command == depth_of_field) &&
+             parent_id != "pane.shading") ||
+            !panel_matches("panel.tear_off_copy", "maya.pane.panels.tear_off_copy") ||
+            (out.command == "panel.tear_off_copy" && parent_id != "pane.panels") ||
             !panel_matches("panel.single_pane", "maya.pane.panels.layouts.single_pane") ||
             !panel_matches("panel.four_panes", "maya.pane.panels.layouts.four_panes") ||
             !panel_matches("panel.outliner", "maya.pane.panels.panel.outliner") ||

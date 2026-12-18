@@ -902,7 +902,20 @@ class VIEW3D_MT_axismeld_shading(Menu):
     bl_label = 'Shading'
 
     def draw(self, context):
+        from axismeld import menubar_runtime
+        from axismeld.translations import iface
         self.layout.prop(context.space_data.shading, 'type', expand=True)
+        self.layout.separator()
+        token = menubar_runtime.source_token(context)
+        for key in viewport_actions.SHADING_ROWS:
+            _, path, hint = viewport_actions.COMMANDS[key]
+            row = self.layout.row()
+            state = menubar_runtime.state(context, 'command', key, token)
+            row.enabled = bool(token and state and menubar_runtime.available(context, 'command', key, token)[0])
+            icon = 'CHECKBOX_HLT' if state and state[1] else 'CHECKBOX_DEHLT'
+            op = row.operator('axismeld.menubar_execute', text=iface(path[-1], MENU_CONTEXT),
+                              translate=False, icon=icon)
+            op.kind, op.key, op.token, op.reason = 'command', key, token, hint
         self.layout.separator()
         self.layout.popover(panel='VIEW3D_PT_shading', text=_t(context, 'Shading Settings', '着色设置'))
 
@@ -981,7 +994,23 @@ def draw_buttons(layout, context):
     layout.template_header()
 
 
-classes = (AXISMELD_PG_view_bookmark, AXISMELD_OT_view_recall, AXISMELD_OT_view_bookmark,
+class AXISMELD_OT_camera_from_view(Operator):
+    bl_idname = 'axismeld.camera_from_view'
+    bl_label = 'Create Camera From View'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        from axismeld import camera_views
+        return camera_views.can_create(context)
+
+    def execute(self, context):
+        from axismeld import camera_views
+        return camera_views.create(context, self)
+
+
+classes = (AXISMELD_OT_camera_from_view,
+           AXISMELD_PG_view_bookmark, AXISMELD_OT_view_recall, AXISMELD_OT_view_bookmark,
            VIEW3D_MT_axismeld_view_bookmarks, AXISMELD_OT_view_header, AXISMELD_OT_isolate_members, AXISMELD_OT_isolation_recall,
            AXISMELD_OT_isolation_bookmark, VIEW3D_MT_axismeld_isolation_bookmarks, VIEW3D_MT_axismeld_isolate,
            AXISMELD_OT_viewport_preset, VIEW3D_MT_axismeld_viewport, VIEW3D_MT_axismeld_show,

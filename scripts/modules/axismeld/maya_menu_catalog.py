@@ -13,7 +13,7 @@ from .creation_hotbox import CREATE_ROOT
 from .object_modeling_hotbox import OBJECT_ROOT
 from .tool_hotbox import TOOL_ROOTS, transform_option, OPTION_REASON
 from .modeling_registry import SPECS
-from .viewport_actions import COMMANDS as PANEL_ACTIONS, LOOK_THROUGH, PANEL_LAYOUTS, PANEL_ROWS
+from .viewport_actions import COMMANDS as PANEL_ACTIONS, COPY_PANEL, LOOK_THROUGH, PANEL_LAYOUTS, PANEL_ROWS
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
 from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS
@@ -185,6 +185,8 @@ def rebuild_maya_menus(roots, node):
                     unavailable = 'Switch this 3D viewport between single and quad view'
                     if reference.get('maya_command') != PANEL_LAYOUTS[command][1]:
                         command, unavailable = '', 'Maya command adapter not implemented'
+                elif command == COPY_PANEL:
+                    unavailable = 'Open a copy of this 3D viewport in a new window'
                 else:
                     unavailable = ('Look through the selected camera in this view only'
                                    if command == LOOK_THROUGH else 'Show the editor in this panel')

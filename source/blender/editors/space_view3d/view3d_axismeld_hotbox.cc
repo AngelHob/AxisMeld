@@ -1033,10 +1033,12 @@ static bool commit_component_target(bContext *C, const HotboxData &data)
 
 /* A closing modal operator unconditionally releases the window cursor grab. Start Fly/Walk
  * from a one-shot UI handler on the later trigger release, after the hotbox has retired.
- * As with WM's wait-for-input handler, no modal operator exits over the new navigation. */
+ * Also wait here before opening a copy so a new window cannot steal the trigger release. */
 struct NavigationRelease {
   int trigger;
   bool walk;
+  bool copy_panel;
+  eContextObjectMode mode;
   unsigned int scene_uid, screen_uid, workspace_uid;
   ScrArea *area;
   ARegion *region;
@@ -1074,7 +1076,7 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
 
   /* The handler has no saved context. Compare identities against the live pointer region,
    * never dereference the previous area or region after the hotbox has closed. */
-  if (expired || !win->active || !modeling_menu_poll(C) || CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
+  if (expired || !win->active || !modeling_menu_poll(C) || CTX_data_mode_enum(C) != pending.mode ||
       CTX_wm_area(C) != pending.area || CTX_wm_region(C) != pending.region ||
       CTX_wm_view3d(C) != pending.space || CTX_wm_screen(C)->id.session_uid != pending.screen_uid ||
       CTX_wm_workspace(C)->id.session_uid != pending.workspace_uid ||
@@ -1085,6 +1087,14 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
   MenuSnapshot current;
   std::string error;
   if (!parse_menu_snapshot(axismeld_hotbox_refresh(C), current, error)) {
+    return WM_UI_HANDLER_BREAK;
+  }
+  if (pending.copy_panel) {
+    const MenuNode *copy = hotbox_find_node(current.menus, "maya.pane.panels.tear_off_copy");
+    /* area_dupli treats any customdata as an action-zone override of the source area. */
+    if (copy && copy->enabled && copy->command == "panel.tear_off_copy" && !event->customdata) {
+      WM_operator_name_call(C, "SCREEN_OT_area_dupli", wm::OpCallContext::InvokeDefault, nullptr, event);
+    }
     return WM_UI_HANDLER_BREAK;
   }
   const MenuNode *item = hotbox_find_node(current.menus,
@@ -1109,15 +1119,18 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
   // Strings must outlive cleanup and Python rebuilding its catalog/context.
   const std::string command = leaf.command, value = leaf.value;
   const bool setting = leaf.kind == MenuKind::Setting;
-  if (!setting && (command == "view.fly" || command == "view.walk")) {
+  const bool copy_panel = command == "panel.tear_off_copy";
+  if (!setting && (command == "view.fly" || command == "view.walk" || copy_panel)) {
     if (!data.tool_root.empty() || data.active_mouse || !ISKEYBOARD(data.trigger) ||
-        data.mode != CTX_MODE_OBJECT || !source_context(C, data))
+        (!copy_panel && data.mode != CTX_MODE_OBJECT) || !source_context(C, data))
     {
       return close_guard(C, op, true);
     }
     wmWindow *window = data.window;
     auto *pending = new NavigationRelease{data.trigger,
                                           command == "view.walk",
+                                          copy_panel,
+                                          data.mode,
                                           data.scene_uid,
                                           data.screen->id.session_uid,
                                           CTX_wm_workspace(C)->id.session_uid,
