@@ -18,6 +18,8 @@ _ALLOWED = set(_PRIMITIVES) | set(_TOOLS) | {'@' + key for key in _TARGETS} | se
 _hidden = {'HIDDEN', 'SKIP_SAVE'}
 _pages = None
 _revision = None
+# Deleting and recreating a tab can restore the exact same file digest.
+_generation = 0
 _problem = ''
 # Keep one removal per tab, independent of the scene's undo stack.
 _removed = {}
@@ -31,7 +33,7 @@ def path():
 
 
 def _reload():
-    global _pages, _revision, _problem
+    global _pages, _revision, _problem, _generation
     try:
         _pages, _revision = shelf_config.load_snapshot(path(), _DEFAULTS, _ALLOWED)
     except (OSError, ValueError) as error:
@@ -42,6 +44,7 @@ def _reload():
             _pages = _DEFAULTS
         return
     _problem = ''
+    _generation += 1
     _removed.clear()
 
 
@@ -57,7 +60,8 @@ def active(context):
 
 
 def _revision_token():
-    return _revision.hex() if _revision is not None else 'defaults'
+    digest = _revision.hex() if _revision is not None else 'defaults'
+    return f'{_generation}:{digest}'
 
 
 def _drag_token(tab):
@@ -74,11 +78,11 @@ def _redraw(context):
 
 
 def _save(op, context, value, tab):
-    global _pages, _revision
+    global _pages, _revision, _generation
     try:
         if _problem:
             raise ValueError(_problem)
-        _revision = shelf_config.save(path(), value, _DEFAULTS, _ALLOWED, expected=_revision)
+        revision = shelf_config.save(path(), value, _DEFAULTS, _ALLOWED, expected=_revision)
     except shelf_config.ShelfChangedError:
         op.report({'WARNING'}, _t(context, 'File changed. Reload shelves first.', '配置已变化，请先重新加载工具架'))
         return {'CANCELLED'}
@@ -89,7 +93,9 @@ def _save(op, context, value, tab):
     except (OSError, ValueError) as error:
         op.report({'WARNING'}, _t(context, 'Shelf unchanged. ', '工具架未更改。') + str(error))
         return {'CANCELLED'}
-    _pages = value
+    if revision != _revision:
+        _generation += 1
+    _pages, _revision = value, revision
     # A drag can change both its origin and its destination. Discard only
     # records for changed or missing tabs (including a rename or deletion).
     for name, (_, _, snapshot) in list(_removed.items()):
@@ -101,10 +107,6 @@ def _save(op, context, value, tab):
 
 
 def _remove_item(op, context, value, tab, index):
-    # The same key can occupy the same slot after a removal, especially
-    # when consecutive separators are removed from a neighboring button.
-    if op.revision and op.revision != _revision_token():
-        return {'CANCELLED'}
     items = value[tab]
     key = items.pop(index)
     result = _save(op, context, value, tab)
@@ -172,9 +174,20 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
     expected: StringProperty(options=_hidden)
     revision: StringProperty(options=_hidden)
 
+    def draw(self, context):
+        if self.action in {'new', 'new_after', 'duplicate', 'rename'}:
+            row = self.layout.row()
+            row.activate_init = True
+            row.context_string_set('axismeld_shelf_name', '1')
+            row.prop(self, 'name')
+
     def invoke(self, context, event):
-        if self.action in {'new', 'new_after', 'rename'}:
+        if self.action in {'new', 'new_after', 'duplicate', 'rename'}:
             self.name = self.tab if self.action == 'rename' else ''
+            if self.action == 'duplicate':
+                return context.window_manager.invoke_props_dialog(
+                    self, width=290, title=_t(context, 'Duplicate Shelf As', '复制本页为'),
+                    confirm_text=_t(context, 'Duplicate', '复制'))
             return context.window_manager.invoke_props_dialog(self, width=290)
         if self.action in {'reset', 'delete'}:
             return context.window_manager.invoke_confirm(self, event, title=_t(
@@ -192,19 +205,28 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
             return {'FINISHED'}
         tab = self.tab or active(context)
         value = {name: items.copy() for name, items in pages().items()}
+        # A pending popup must not act on a replacement page or a reused item slot.
+        # Direct calls without a menu stamp retain their original addressing.
+        if getattr(self, 'revision', '') and (self.revision != _revision_token() or tab != active(context)):
+            return {'CANCELLED'}
         if tab not in value:
             return {'CANCELLED'}
-        if self.action in {'new_after', 'page_left', 'page_right'}:
+        if self.action in {'new_after', 'duplicate', 'page_left', 'page_right'}:
             if tab != active(context) or self.index != tuple(value).index(tab):
                 return {'CANCELLED'}
-        if self.action in {'new', 'new_after', 'rename'}:
+        if self.action in {'new', 'new_after', 'duplicate', 'rename'}:
             name = self.name.strip()
             if not name or name in value:
                 self.report({'WARNING'}, _t(context, 'Enter a unique name', '请输入未使用的工具架名称'))
                 return {'CANCELLED'}
-            if self.action in {'new', 'new_after'}:
-                value[name] = []
-                if self.action == 'new_after':
+            if self.action in {'new', 'new_after', 'duplicate'}:
+                if self.action == 'duplicate':
+                    if not self.tab or not self.revision or _problem or len(value) >= shelf_config.MAX_TABS:
+                        return {'CANCELLED'}
+                    value[name] = value[tab].copy()
+                else:
+                    value[name] = []
+                if self.action != 'new':
                     value = shelf_config.position_tab(value, name, self.index + 1)
             elif tab not in _DEFAULTS:
                 value = {(name if old == tab else old): items for old, items in value.items()}
@@ -281,6 +303,7 @@ def _restore_option(layout, context, tab):
             label = _t(context, 'Restore Removed Button', '恢复刚移除的按钮') + ' · ' + _label(key, context)
         op = layout.operator('axismeld.shelf_edit', text=label, translate=False, icon='LOOP_BACK')
         op.action, op.tab, op.index, op.expected = 'restore', tab, index, key
+        op.revision = _revision_token()
 
 
 class AXISMELD_MT_shelf_button(Menu):
@@ -300,8 +323,7 @@ class AXISMELD_MT_shelf_button(Menu):
             op = self.layout.operator('axismeld.shelf_edit', text=_t(context, en, zh),
                                       translate=False, icon=icon)
             op.action, op.tab, op.index, op.expected = action, tab, i, key
-            if action in {'remove', 'remove_before', 'remove_after'}:
-                op.revision = _revision_token()
+            op.revision = _revision_token()
 
         self.layout.enabled = not _problem
         option('remove', 'Remove from Shelf', '从工具架移除', 'X')
@@ -336,11 +358,14 @@ class AXISMELD_MT_shelf_items(Menu):
                 ('page_left', 'Move Shelf Left', '将本页左移', 'TRIA_LEFT', index > 0),
                 ('page_right', 'Move Shelf Right', '将本页右移', 'TRIA_RIGHT', index + 1 < count),
                 ('new_after', 'New Shelf After This One…', '在本页后新建工具架…', 'ADD',
+                 count < shelf_config.MAX_TABS),
+                ('duplicate', 'Duplicate Shelf As…', '复制本页为…', 'DUPLICATE',
                  count < shelf_config.MAX_TABS)):
             cell = self.layout.row()
             cell.enabled = allowed and not _problem
             op = cell.operator('axismeld.shelf_edit', text=_t(context, en, zh), translate=False, icon=icon)
             op.action, op.tab, op.index = action, tab, index
+            op.revision = _revision_token()
         self.layout.separator()
         # Nested cells must share the row's alignment group. Otherwise popup
         # sizing treats each button as a new column and pushes later rows offscreen.
@@ -354,8 +379,7 @@ class AXISMELD_MT_shelf_items(Menu):
                 cell.enabled = allowed
                 op = cell.operator('axismeld.shelf_edit', text='', icon=icon)
                 op.action, op.tab, op.index, op.expected = action, tab, i, key
-                if action == 'remove':
-                    op.revision = _revision_token()
+                op.revision = _revision_token()
         if not items:
             self.layout.label(text=_t(context, 'Empty shelf', '此工具架为空'))
 
@@ -374,6 +398,7 @@ class AXISMELD_MT_shelf_copy(Menu):
             for key in keys:
                 op = self.layout.operator('axismeld.shelf_drop', text=_label(key, context), translate=False)
                 op.key = key
+                op.drag_token = _drag_token(active(context))
 
 
 class AXISMELD_MT_shelf_pages(Menu):
@@ -415,6 +440,7 @@ def _add_menu(index):
         for key in keys:
             op = self.layout.operator('axismeld.shelf_drop', text=_label(key, context), translate=False)
             op.key, op.destination = key, active(context)
+            op.drag_token = _drag_token(active(context))
 
     return type('AXISMELD_MT_shelf_add_' + str(index), (Menu,), {
         '__module__': __name__, 'bl_label': en, 'draw': draw})
@@ -439,6 +465,7 @@ class AXISMELD_MT_shelf(Menu):
         def option(action, en, zh, icon):
             op = layout.operator('axismeld.shelf_edit', text=_t(context, en, zh), icon=icon)
             op.action, op.tab = action, tab
+            op.revision = _revision_token()
 
         from .space_axismeld_layout import _bar_switch
         _bar_switch(layout, context, 'TABS', _t(context, 'Shelf Tabs', '工具架选项卡'))

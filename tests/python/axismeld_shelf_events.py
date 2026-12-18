@@ -11,30 +11,43 @@ import traceback
 
 
 def main():
-    from axismeld_test_environment import isolated_environment
     parser = argparse.ArgumentParser()
     parser.add_argument('--blender', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--editor-only', action='store_true', help='Check just the editor and its saved order')
+    parser.add_argument('--fixtures', type=Path, default=Path(__file__).resolve().parent)
     args = parser.parse_args()
+    if not __debug__:
+        parser.error('Requires assertions')
+    sys.path.insert(0, str(args.fixtures.resolve(strict=True)))
+    from axismeld_test_environment import isolated_environment
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=False)
     env = isolated_environment(root)
     width, height = os.environ.get('AXISMELD_TEST_WINDOW_SIZE', '1920x1017').split('x')
-    startup = None
     if os.name == 'nt':
-        startup = subprocess.STARTUPINFO()
-        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        startup.wShowWindow = subprocess.SW_HIDE
-    for step in ('edit', 'reopen', 'damaged', 'retention', 'editor', 'order'):
+        from axismeld_monitor_runner import run_private
+    steps = ('editor', 'order') if args.editor_only else (
+        'edit', 'reopen', 'damaged', 'retention', 'editor', 'order')
+    for step in steps:
         env['SHELF_TEST_STEP'] = step
-        result = subprocess.run(
-            [str(args.blender), '--offline-mode', '--disable-autoexec', '--factory-startup', '--window-border',
-             '--window-geometry', '20', '20', width, height, '--enable-event-simulate',
-             '--python-exit-code', '1', '--python', str(Path(__file__).resolve())],
-            env=env, capture_output=True, startupinfo=startup, timeout=110)
-        transcript = result.stdout + result.stderr
-        (root / (step + '.log')).write_bytes(transcript)
-        if result.returncode or b'AXISMELD_SHELF_STEP_PASS' not in transcript or b'Traceback' in transcript:
+        log = root / (step + '.log')
+        command = [str(args.blender.resolve(strict=True)), '--offline-mode', '--disable-autoexec',
+                   '--factory-startup', '--window-border', '--window-geometry', '20', '20',
+                   width, height, '--enable-event-simulate', '--python-exit-code', '1', '--python',
+                   str(Path(__file__).resolve())]
+        if os.name == 'nt':
+            info = run_private(command, env, log, timeout=110)
+            (root / (step + '.json')).write_text(json.dumps(info, indent=2), encoding='utf8')
+            transcript = log.read_bytes()
+            failed = info['returncode'] or info['foreground'] or info['samples'] <= 0
+        else:
+            result = subprocess.run(command, env=env, capture_output=True, timeout=110)
+            transcript = result.stdout + result.stderr
+            log.write_bytes(transcript)
+            failed = result.returncode
+        if (failed or ('AXISMELD_SHELF_STEP_PASS ' + step).encode() not in transcript or
+                b'Traceback' in transcript or b'BLI_assert' in transcript or not transcript.rstrip().endswith(b'Blender quit')):
             sys.stdout.buffer.write(transcript[-1800:])
             raise SystemExit(1)
         print('PASS', step, flush=True)
@@ -201,7 +214,7 @@ def check_editor(shelf, click, ev):
     yield from editor()
     report('shelf-editor-hidden-tabs')
     # In the previous layout this cell was beyond the window's right edge.
-    yield from click(538, 323)
+    yield from click(538, 343)
     yield from wait()
     assert shelf.pages()[tab] == entries[:-1]
     assert edit(action='restore') == ok and shelf.pages()[tab] == entries

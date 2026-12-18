@@ -11990,6 +11990,26 @@ static int handle_menu_event(bContext *C,
 
   /* if there's an active modal button, don't check events or outside, except for search menu */
   but = region_find_active_but(region);
+  /* A shelf name is a single-field prompt. Finish native text editing first, then let the
+   * dialog handle the same Return or Escape. Composing input must stay with the editor. */
+  if (event->val == KM_PRESS && !event->modifier && !(event->flag & WM_EVENT_IS_REPEAT) &&
+      ELEM(event->type, EVT_ESCKEY, EVT_RETKEY, EVT_PADENTER) && but &&
+      but->type == ButtonType::Text && but->active->state == BUTTON_STATE_TEXT_EDITING &&
+      button_context_string_get(but, "axismeld_shelf_name"))
+  {
+#ifdef WITH_INPUT_IME
+    if (button_ime_data_get(but)) {
+      return handle_menu_button(C, event, menu);
+    }
+#endif
+    const int text_result = handle_menu_button(C, event, menu);
+    but = region_find_active_but(region);
+    if (menu->menuretval || text_result != WM_UI_HANDLER_BREAK ||
+        (but && button_modal_state(but->active->state)))
+    {
+      return text_result;
+    }
+  }
   if (inside && event->val == KM_PRESS && ELEM(event->type, MIDDLEMOUSE, LEFTMOUSE) &&
       shelf_button_event(C, event, but_find_mouse_over(region, event)))
   {
