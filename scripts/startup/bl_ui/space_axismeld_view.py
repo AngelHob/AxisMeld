@@ -260,8 +260,8 @@ class AXISMELD_OT_isolation_bookmark(Operator):
         if _face_role(properties):
             return _t(context, 'Save the isolated faces with the scene, regardless of the current selection',
                       '将此视窗当前隔离的面随场景保存，不受当前选择影响')
-        return _t(context, 'Save the isolated objects with the scene. Ctrl+1 only toggles isolation',
-                  '将此视窗当前隔离的对象随场景保存。Ctrl+1 只切换独立显示')
+        return _t(context, 'Save the isolated objects with the scene. Toggling isolation alone does not save a bookmark',
+                  '将此视窗当前隔离的对象随场景保存。仅切换独立显示不会保存书签')
 
     def invoke(self, context, _event):
         try:
@@ -270,7 +270,8 @@ class AXISMELD_OT_isolation_bookmark(Operator):
             if self.token:
                 self.name = original
                 self.action = 'RENAME'
-                title = _t(context, 'Edit Bookmark', '编辑书签')
+                title = (_t(context, 'Edit Face Isolation Bookmark', '编辑面独立显示书签') if _face_role(self)
+                         else _t(context, 'Edit Object Isolation Bookmark', '编辑对象独立显示书签'))
             else:
                 self.name = isolation.suggested_name(context.scene, _t(context, 'Bookmark', '书签'))
                 title = _t(context, 'Bookmark Current Objects', '为当前对象建立书签')
@@ -564,12 +565,13 @@ def _isolation_choice(layout, panel, tag, name, state, *, label=None):
     op.proof = proofs.get(tag, '')
 
 
-def _draw_isolation_bookmarks(layout, context, panel, *, manage):
+def _draw_isolation_bookmarks(layout, context, panel, *, hotbox=False):
     faces = context.mode == 'EDIT_MESH'
     try:
         rows = isolation.bookmarks(context.scene)
         entries = isolation.menu_entries(context.scene, chinese=_t(context, False, True))
-        if manage:
+        # The hotbox already has a separate Bookmark Current Objects command.
+        if not hotbox:
             add = layout.row()
             add.enabled = bool(panel and isolation.writable(context.scene) and _can_save_bookmark(context, faces))
             op = add.operator('axismeld.isolation_bookmark', text=_t(context, 'Bookmark Current Objects',
@@ -601,12 +603,11 @@ def _draw_isolation_bookmarks(layout, context, panel, *, manage):
         else:
             valid = valid and not faces
             _isolation_choice(row, panel, entry.token, entry.name, state, label=entry.label)
-        if manage:
-            gear = row.row(align=True)
-            gear.enabled = valid and entry.editable
-            op = gear.operator('axismeld.isolation_bookmark', text='', icon='PREFERENCES')
-            op.kind, op.token = entry.kind, entry.token
-            op.source = _isolation_source(panel, entry.token, entry.name)
+        gear = row.row(align=True)
+        gear.enabled = valid and entry.editable
+        op = gear.operator('axismeld.isolation_bookmark', text='', icon='PREFERENCES')
+        op.kind, op.token = entry.kind, entry.token
+        op.source = _isolation_source(panel, entry.token, entry.name)
 
 
 class VIEW3D_MT_axismeld_isolation_bookmarks(Menu):
@@ -615,7 +616,7 @@ class VIEW3D_MT_axismeld_isolation_bookmarks(Menu):
     def draw(self, context):
         layout = self.layout
         layout.operator_context = 'INVOKE_REGION_WIN'
-        _draw_isolation_bookmarks(layout, context, _isolation_panel(context), manage=True)
+        _draw_isolation_bookmarks(layout, context, _isolation_panel(context))
 
 
 def isolate(layout, context, *, icon_only=False):
@@ -876,7 +877,7 @@ def open_named_list(context, command):
         if not _can_isolate(context) and not face_isolation.supported(context):
             layout.label(text=_t(context, 'Enable Isolate Select in Object Mode first',
                                  '请先在对象模式下启用独立显示'), translate=False, icon='INFO')
-        _draw_isolation_bookmarks(layout, context, panel, manage=False)
+        _draw_isolation_bookmarks(layout, context, panel, hotbox=True)
 
     context.window_manager.popup_menu(draw, title=_t(context, english, chinese))
     return {'FINISHED'}

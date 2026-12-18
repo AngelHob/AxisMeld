@@ -247,6 +247,7 @@ class AXISMELD_OT_hotbox_dispatch(Operator):
     bl_options = {'INTERNAL'}
     command: StringProperty(name='Semantic command')
     file_release_token: IntProperty(default=0, min=0, options={'HIDDEN', 'SKIP_SAVE'})
+    polygon_row: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_tool_target: BoolProperty(
         options={'HIDDEN', 'SKIP_SAVE'},
         get=lambda props: adapter.is_tool_target(bpy.context, props.command, menu=True),
@@ -254,7 +255,7 @@ class AXISMELD_OT_hotbox_dispatch(Operator):
 
     def execute(self, context):
         result = hotbox_runtime.dispatch(context, self.command,
-                                        file_release_token=self.file_release_token)
+                                        file_release_token=self.file_release_token, polygon_row=self.polygon_row)
         # Only the child owns a modal handler. A running child is not successful history yet.
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 

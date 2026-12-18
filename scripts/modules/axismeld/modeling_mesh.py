@@ -3,10 +3,14 @@
 """Fixed native mesh capabilities; labels retain Blender distinctions from Maya 2026."""
 from math import pi
 from .modeling_schema import CommandSpec, NativeCall, op
+from .creation_hotbox import EXIT_AFTER, EXIT_HINT, INTERACTIVE, PLACEMENT_HINT
+from .polygon_display_keys import (CUSTOM, CUSTOM_HINT, CUSTOM_OPTION, CUSTOM_OPTION_HINT, LIMIT, LIMIT_HINT,
+                                   POLYGON_ACTIONS, RESET, POLYGON_HINT, RESET_HINT)
 from .sculpt_brushes import ASSET_PATH, BRUSHES
 
 _M = ('EDIT_MESH',)
 _SOURCE = {
+    'Display': 'scripts/modules/axismeld/polygon_display.py',
     'Mesh': 'scripts/startup/bl_ui/space_view3d.py:4571-4628,5201-5222; '
             'scripts/startup/bl_ui/properties_data_modifier.py:143-198; '
             'Maya2026/scripts/startup/PolygonsMeshMenu.mel',
@@ -21,6 +25,14 @@ _SOURCE = {
 }
 _specs = []
 
+for _key, _label, _identity, _hint in (
+        (INTERACTIVE, 'Interactive Creation', 'ToggleCreatePolyPrimitivesAsTool', PLACEMENT_HINT),
+        (EXIT_AFTER, 'Exit On Completion', 'TogglePolyPrimitivesAsToolExitOnComplete', EXIT_HINT)):
+    _specs.append(op(_key, _label, 'Create', 'axismeld.primitive_workflow',
+                     section=('Polygon Primitives',), maya=(_identity,), difference=_hint,
+                     kwargs={'setting': _key}, undo=False, replayable=False,
+                     source='scripts/modules/axismeld/primitive_workflow.py'))
+
 
 def _add(identifier, label, category, operator, *, section=(), maya=(), difference='', **kw):
     _specs.append(op(identifier, label, category, operator, section=section, maya=maya,
@@ -33,6 +45,21 @@ def _add(identifier, label, category, operator, *, section=(), maya=(), differen
 
 def _edit(identifier, label, operator, *, category='Edit Mesh', requires='vertices', **kw):
     _add(identifier, label, category, operator, modes=_M, requires=requires, **kw)
+
+
+# Explicit mesh display commands, not the Maya connected-proxy pair or numeric bindings.
+SMOOTH_DISPLAY = {
+    'mesh.preview_base': ('BASE', 'Preview Original Mesh',
+                          'Disable this session’s preview in the viewport. Keep the modifier for later use.'),
+    'mesh.preview_both': ('BOTH', 'Preview Cage and Smooth Mesh',
+                          'Edit Mode with overlays. Display the original cage over the subdivision result.'),
+    'mesh.preview_smooth': ('SMOOTH', 'Preview Smooth Mesh',
+                            'Use one mesh without modifiers. Add or enable a viewport-only subdivision modifier.'),
+}
+for _key, (_mode, _label, _hint) in SMOOTH_DISPLAY.items():
+    _add(_key, _label, 'Mesh', 'axismeld.smooth_display', section=('Smooth Proxy',),
+         modes=_M if _mode == 'BOTH' else ('OBJECT', 'EDIT_MESH'), kwargs={'mode': _mode},
+         replayable=False, difference=_hint, source='scripts/modules/axismeld/smooth_display.py')
 
 
 FACE_MATERIAL_COMMANDS = {
@@ -427,6 +454,23 @@ for name, label, attribute in (
          maya={'vertex_normals': ('ToggleVertexNormalDisplay',),
                'face_normals': ('ToggleFaceNormalDisplay',)}.get(name, ()),
          difference='Toggle one current 3D View overlay; mesh measurements/normals are visible in Edit Mesh.')
+for _command, _label, _action, _maya, _hint in (
+        (LIMIT, 'Limit to Selected', 'LIMIT', 'TogglePolyDisplayLimitToSelected', LIMIT_HINT),
+        (CUSTOM, 'Custom Polygon Display', 'APPLY', 'CustomPolygonDisplay', CUSTOM_HINT),
+        (CUSTOM_OPTION, 'Custom Polygon Display Options', 'OPTIONS', 'CustomPolygonDisplayOptions', CUSTOM_OPTION_HINT)):
+    _add(_command, _label, 'Display', 'axismeld.polygon_display_preferences', section=('Polygons',),
+         kwargs={'action': _action}, maya=(_maya,), invoke=_action != 'LIMIT', undo=False, replayable=False,
+         difference=_hint, source='scripts/modules/axismeld/polygon_preferences.py')
+for _command, (_label, _maya) in POLYGON_ACTIONS.items():
+    _add(_command, _label, 'Display', 'axismeld.polygon_guides', section=('Polygons',),
+         modes=('OBJECT', 'EDIT_MESH'), kwargs={'command': _command}, maya=(_maya,),
+         undo=False, replayable=False, difference=RESET_HINT if _command == RESET else POLYGON_HINT,
+         source='scripts/modules/axismeld/polygon_display.py')
+_add('display.edge_width', 'Edge Width...', 'Display', 'axismeld.m3_edge_width',
+     modes=('OBJECT', 'EDIT_MESH'), section=('Polygons',), invoke=True, undo=False,
+     maya=('ChangeEdgeWidth',), replayable=False,
+     source='rna_userdef.cc: ThemeView3D.edge_width',
+     difference='Change the global theme edge width for all 3D views after confirmation.')
 _add('display.vertex_size', 'Vertex Size...', 'Mesh Display', 'axismeld.m3_vertex_size',
      modes=('OBJECT', 'EDIT_MESH'), section=('Viewport Analysis',), invoke=True, undo=False,
      maya=('ChangeVertexSize',), replayable=False,

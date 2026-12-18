@@ -50,6 +50,7 @@
 #include "ED_asset_shelf.hh"
 #include "ED_axismeld_isolate.hh"
 #include "ED_axismeld_layout.hh"
+#include "ED_view3d.hh"
 #include "ED_geometry.hh"
 #include "ED_info.hh"
 #include "ED_object.hh"
@@ -649,6 +650,10 @@ static void view3d_main_region_listener(const wmRegionListenerParams *params)
   View3D *v3d = area->spacedata.first_as<View3D>();
   RegionView3D *rv3d = static_cast<RegionView3D *>(region->regiondata);
   wmGizmoMap *gzmap = region->runtime->gizmo_map;
+
+  if (v3d->runtime.axismeld_view_cache) {
+    ED_view3d_axismeld_live_scene(v3d, scene);
+  }
 
   /* context changes */
   switch (wmn->category) {

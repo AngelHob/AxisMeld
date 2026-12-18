@@ -5,6 +5,7 @@
 #include "BLI_string.hh"
 #include "DNA_object_types.h"
 #include "DNA_userdef_types.h"
+#include "ED_view3d.hh"
 #include "WM_api.hh"
 
 #include "transform.hh"
@@ -71,6 +72,12 @@ void axismeld_transform_snap_init(TransInfo *t, const wmEvent *event)
                             !(t->options & (CTX_CAMERA | CTX_CURSOR | CTX_TEXTURE_SPACE));
   if (!t->axismeld_snap.enabled || event->modifier & (KM_ALT | KM_OSKEY)) {
     return;
+  }
+  if (t->mode == TFM_TRANSLATION && (t->flag & T_MODAL) &&
+      !(t->modifiers & MOD_SNAP_FORCED) &&
+      !((t->options & CTX_OBJECT) && (t->flag & T_PROP_EDIT)))
+  {
+    t->axismeld_snap.live_target = ED_view3d_axismeld_live_target(t->context);
   }
   const AxisMeldSnapKey key = snap_key(event->keymodifier);
   /* Shift+J is Maya relative snapping, not Blender precision increments. */

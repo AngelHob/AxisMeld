@@ -7,6 +7,9 @@ from bpy.types import Operator
 from mathutils import Matrix, Vector
 
 from .duplicate_special import AXISMELD_OT_m3_duplicate_special
+from .object_annotation import AXISMELD_OT_m3_object_annotation
+from . import object_picking
+from . import default_manipulator
 from .match_pivots import AXISMELD_OT_m3_match_pivots
 from .polygon_extras import AXISMELD_OT_m3_polygon_extra
 from . import nurbs_primitives
@@ -390,18 +393,56 @@ class AXISMELD_OT_m3_delete_components(Operator):
         return bpy.ops.curve.delete('EXEC_DEFAULT', False, type='VERT')
 
 
+def _select_hook_targets(operator, context):
+    if getattr(context.space_data, 'type', '') != 'VIEW_3D':
+        return {'CANCELLED'}
+    layer = context.view_layer
+    # Like native Select Grouped > Hook, but across owners. Bone subtargets
+    # must not turn into a request to select an entire armature.
+    controllers = {mod.object for owner in layer.objects for mod in owner.modifiers
+                   if mod.type == 'HOOK' and mod.object is not None and not mod.subtarget}
+    eligible = tuple(context.selectable_objects)
+    targets = controllers.intersection(eligible)
+    if not targets:
+        view = context.preferences.view
+        zh = view.use_translate_interface and view.language.startswith('zh')
+        operator.report({'INFO'}, '当前视区没有可选的钩挂控制物体' if zh else
+                        'No selectable Hook controller objects in this viewport')
+        return {'CANCELLED'}
+    active = layer.objects.active
+    next_active = active if active in targets else next(obj for obj in eligible if obj in targets)
+    previous = set(context.selected_objects).intersection(eligible)
+    if previous == targets and active == next_active:
+        return {'CANCELLED'}
+    changed = previous ^ targets
+    try:
+        for obj in changed:
+            obj.select_set(obj in targets, view_layer=layer)
+        layer.objects.active = next_active
+    except RuntimeError as error:
+        for obj in changed:
+            obj.select_set(obj in previous, view_layer=layer)
+        layer.objects.active = active
+        operator.report({'WARNING'}, str(error))
+        return {'CANCELLED'}
+    return {'FINISHED'}
+
+
 class AXISMELD_OT_m3_select(Operator):
     bl_idname = 'axismeld.m3_select'
     bl_label = 'Select Object Collection'
     bl_options = {'REGISTER', 'UNDO'}
 
-    action: EnumProperty(items=[(key, key.title(), '') for key in ('HIERARCHY', 'GEOMETRY', 'IMAGE', 'ASSETS')])
+    action: EnumProperty(items=[(key, key.title(), '') for key in
+                                ('HIERARCHY', 'GEOMETRY', 'IMAGE', 'ASSETS', 'HOOK_TARGETS')])
 
     @classmethod
     def poll(cls, context):
         return context.mode == 'OBJECT' and context.view_layer is not None
 
     def execute(self, context):
+        if self.action == 'HOOK_TARGETS':
+            return _select_hook_targets(self, context)
         if self.action == 'HIERARCHY':
             targets = set(_selected(context))
             stack = list(targets)
@@ -432,7 +473,33 @@ def _setting_owner(context, owner):
     return {'SPACE': space, 'OVERLAY': space.overlay, 'SHADING': space.shading}[owner]
 
 
+def _surface_hulls_available(context):
+    view = context.space_data
+    if (context.mode != 'EDIT_SURFACE' or getattr(view, 'type', '') != 'VIEW_3D' or
+            not view.overlay.show_overlays or not view.show_object_viewport_surf or
+            not hasattr(view.overlay, 'show_surface_hulls')):
+        return False
+    for obj in context.objects_in_mode_unique_data:
+        if obj.type != 'SURFACE' or not obj.visible_get(view_layer=context.view_layer, viewport=view):
+            continue
+        for spline in obj.data.splines:
+            width = spline.point_count_u
+            if spline.type != 'NURBS' or width < 2 or spline.point_count_v < 2:
+                continue
+            # Match the existing cage batch. Hidden endpoints remove the entire edge.
+            points = spline.points
+            for index, point in enumerate(points):
+                if point.hide:
+                    continue
+                if ((index % width and not points[index - 1].hide) or
+                        (index >= width and not points[index - width].hide)):
+                    return True
+    return False
+
+
 def _setting_available(context, identifier):
+    if identifier == 'display.surface_hulls':
+        return _surface_hulls_available(context)
     if identifier == 'display.xray':
         return bool(context.space_data and context.space_data.type == 'VIEW_3D')
     owner, attribute, _value, _kind = SETTINGS[identifier]
@@ -501,6 +568,15 @@ def _workspace_bars_editable(context):
 
 
 def command_state(context, identifier):
+    if identifier in object_picking.COMMANDS:
+        return 'radio', object_picking.checked(context, object_picking.COMMANDS[identifier])
+    if identifier in nurbs_primitives.SETTINGS:
+        return 'checkbox', nurbs_primitives.SETTINGS[identifier]
+    if identifier.startswith('transform.default_manipulator_'):
+        choice = identifier.removeprefix('transform.default_manipulator_').upper()
+        return 'radio', default_manipulator.common_choice(context) == choice
+    if identifier == 'snap.live_target':
+        return 'checkbox', bpy.ops.view3d.axismeld_live_clear.poll()
     if identifier in {'display.toolbox', 'display.time_slider'}:
         if not _workspace_bars_visible_context(context):
             return None
@@ -1504,6 +1580,9 @@ def _frame_hierarchy(context):
 
 
 COMMAND_POLLS = {
+    **{key: (lambda context, preset=preset: object_picking.available(context, preset))
+       for key, preset in object_picking.COMMANDS.items()},
+    nurbs_primitives.EXIT_AFTER: lambda context: nurbs_primitives.SETTINGS[nurbs_primitives.INTERACTIVE],
     'display.frame_children_all': _frame_hierarchy,
     **dict.fromkeys(WINDOW_UI_COMMANDS, _workspace_bars_editable),
     'display.restore_ui': lambda context: _workspace_bars_editable(context) and window_elements.can_restore(context),
@@ -1554,6 +1633,10 @@ for spec in SPECS:
 
 
 classes = (window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
+           AXISMELD_OT_m3_object_annotation,
+           object_picking.AXISMELD_OT_m3_object_picking,
+           nurbs_primitives.AXISMELD_OT_nurbs_workflow,
+           default_manipulator.AXISMELD_OT_m3_default_manipulator,
            AXISMELD_OT_m3_polygon_extra, nurbs_primitives.AXISMELD_OT_nurbs_primitive,
            AXISMELD_OT_m3_two_points, AXISMELD_OT_m3_three_points,
            AXISMELD_OT_m3_group, AXISMELD_OT_m3_ungroup, AXISMELD_OT_m3_match, AXISMELD_OT_m3_match_pivots,

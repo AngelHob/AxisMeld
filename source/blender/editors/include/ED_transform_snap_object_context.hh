@@ -89,11 +89,24 @@ struct SnapObjectParams {
   bool ignore_editmode_filtering : 1;
   /** Temporary AxisMeld C gesture. Non-curves may occlude but are never targets. */
   bool axismeld_curve_only : 1 = false;
+  /** Non-zero limits this projection to one direct visible object. */
+  unsigned int axismeld_live_target = 0;
 };
 
 struct SnapObjectContext;
 SnapObjectContext *snap_object_context_create();
 void snap_object_context_destroy(SnapObjectContext *sctx);
+
+/** Temporary legacy-curve reading at a screen point. No settings, selection or ID changes. */
+bool snap_curve_measure(SnapObjectContext *sctx,
+                        Depsgraph *depsgraph,
+                        const ARegion *region,
+                        const View3D *v3d,
+                        const float mouse[2],
+                        float max_pixels,
+                        bool arc_length,
+                        float r_position[3],
+                        double &r_value);
 
 /** Choose which elements of meshes in edit-mode can be snapped to. */
 void snap_object_context_set_editmesh_target(SnapObjectContext *sctx, SnapEditMeshTarget target);

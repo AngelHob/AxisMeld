@@ -307,6 +307,8 @@ enum eView3DOverlay_Flag : int {
   V3D_OVERLAY_SHOW_LIGHT_COLORS = (1 << 17),
   V3D_OVERLAY_VIEWER_ATTRIBUTE_TEXT = (1 << 18),
   V3D_OVERLAY_PERFORMANCE = (1 << 19),
+  /** Keep the existing edit cage visible in older views. Control points remain separate. */
+  V3D_OVERLAY_HIDE_SURFACE_HULLS = (1 << 20),
 };
 ENUM_OPERATORS(eView3DOverlay_Flag)
 

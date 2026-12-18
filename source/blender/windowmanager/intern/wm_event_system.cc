@@ -2784,6 +2784,13 @@ static wmOperator *wm_tool_edit(const wmEventHandler_Op *handler)
     return nullptr;
   }
   wmOperator *op = handler->op->opm ? handler->op->opm : handler->op;
+  /* Placement owns only a preview. Its native mesh child, if created, owns the undo step.
+   * Accept this opt-in source without granting non-undoable operators general handoff. */
+  if (handler->tool_handoff && op == handler->op && !op->opm && !op->next &&
+      STREQ(op->type->idname, "VIEW3D_OT_interactive_add"))
+  {
+    return op;
+  }
   return !op->type->rna_ext.srna && (op->type->flag & (OPTYPE_UNDO | OPTYPE_UNDO_GROUPED)) ?
              op :
              nullptr;

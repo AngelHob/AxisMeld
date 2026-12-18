@@ -30,6 +30,14 @@
 - [选项格共用入口](2026-12-19-option-dispatch.md)覆盖[法线](2026-12-19-mesh-normal-options.md)、[曲线段](2026-12-19-curve-actions.md)、[正多面体](2026-12-19-platonic.md)和 [NURBS 基本体](2026-12-19-nurbs-primitives.md)。待验菜单、热盒、右键、创建前取消、选择变化、撤销和原有默认值。旧式曲线支持不计入独立毛发工作流。
 - [面材质剪贴板](2026-12-19-face-material-clipboard.md)和[匹配枢轴](2026-12-19-match-pivots.md)待验目标有效性、活动槽与游标恢复、跨文件及撤销。
 
+- [弧工具](2026-12-19-arc-tools.md)、[EP 曲线](2026-12-19-ep-curve.md)、[曲线测量](2026-12-19-curve-measures.md)待验两点与三点、测点与曲线参数、键鼠交接和撤销。
+- [默认操纵器](2026-12-19-default-manipulator.md)、[设为活动吸附面](2026-12-19-make-live.md)、[对齐吸附](2026-12-19-snap-together.md)与[拾取过滤](2026-12-19-object-picking.md)待验目标限制、快捷键优先级、Shift 及场景隔离。
+- [多边形交互创建](2026-12-19-interactive-primitives.md)、[曲面放置](2026-12-19-nurbs-placement.md)、[工具切换](2026-12-19-placement-handoff.md)、[构建平面](2026-12-19-construction-plane.md)与[超椭圆](2026-12-19-parametric-primitives.md)待验尺寸、坐标、创建中断和撤销。
+- [多边形显示及范围](2026-12-19-polygon-display.md)、[边宽](2026-12-19-edge-width.md)和[曲面控制网格](2026-12-19-surface-hulls.md)待验主菜单、右键、热盒、视区独立性、编辑模式和原生布局。
+
+- [物体标注](2026-12-19-object-annotation.md)、[钩挂控制物体](2026-12-19-selection-masks.md)及[平滑网格预览](2026-12-19-smooth-display.md)待验关联、隐藏、禁选、编辑笼、重开和渲染不变性。
+- [独立显示管理](2026-12-19-hotbox-parity.md)和[工具提示](2026-12-19-hotkey-labels.md)待验齿轮与数字召回、换键、用户工具架、窄窗与中英文。
+
 ## 交付
 
 本地开发提交与已验收提交分开。到功能开发完成时，按入口和操作结果逐条补测、修复、登记原测试编号。把用户可启动的预览放在独立目录，保留旧版安装与用户配置，清楚标注来源及尚待确认的部分。

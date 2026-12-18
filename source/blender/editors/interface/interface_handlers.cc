@@ -12513,16 +12513,21 @@ static int handle_menu_event(bContext *C,
             }
 
             count = 0;
-            bool view_recall_first = false;
+            const char *bookmark_editor = nullptr;
             for (Button &but : block->buttons()) {
-              /* The hotbox lists saved views first. Number the names, leaving the inline
+              /* The hotbox lists saved views or isolation entries first. Number the names, leaving the inline
                * edit gears available to the mouse and arrow keys. The panel's Add-first
                * menu and unrelated menus keep their existing numbering. */
-              if (count == 0 && but.optype && STREQ(but.optype->idname, "AXISMELD_OT_view_recall")) {
-                view_recall_first = true;
+              if (count == 0 && but.optype) {
+                if (STREQ(but.optype->idname, "AXISMELD_OT_view_recall")) {
+                  bookmark_editor = "AXISMELD_OT_view_bookmark";
+                }
+                else if (STREQ(but.optype->idname, "AXISMELD_OT_isolation_recall")) {
+                  bookmark_editor = "AXISMELD_OT_isolation_bookmark";
+                }
               }
-              if (view_recall_first && but.icon == ICON_PREFERENCES && but.str.empty() &&
-                  but.optype && STREQ(but.optype->idname, "AXISMELD_OT_view_bookmark"))
+              if (bookmark_editor && but.icon == ICON_PREFERENCES && but.str.empty() &&
+                  but.optype && STREQ(but.optype->idname, bookmark_editor))
               {
                 continue;
               }

@@ -19,11 +19,28 @@ def _duplicate_option(reference, command):
     return None
 
 
+def _fixed_pair(reference, row, rtc):
+    option = reference.get('options') or {}
+    return (reference.get('id') == row and reference.get('maya_command') == rtc and
+            option.get('id') == row + '.options' and option.get('maya_command') == rtc + 'Options')
+
+
 def _primitive_option(reference, command):
+    if command == 'mesh.create_construction_plane' and _fixed_pair(
+            reference, 'maya.common.create.construction_plane', 'CreateConstructionPlane'):
+        return command + '.options'
     return polygon_option(reference, command) or nurbs_option(reference, command)
 
 
+def _display_option(reference, command):
+    if command == 'display.custom_polygon' and _fixed_pair(
+            reference, 'maya.common.display.polygons.custom_polygon_display', 'CustomPolygonDisplay'):
+        return command + '.options'
+    return None
+
+
 _RESOLVERS = {
+    'common.display': _display_option,
     'common.create': _primitive_option,
     'common.modify': transform_option,
     'common.edit': _duplicate_option,
@@ -31,6 +48,7 @@ _RESOLVERS = {
     'modeling.mesh_display': normal_option,
 }
 DIALOGS = frozenset({
+    'mesh.create_construction_plane.options', 'display.custom_polygon.options',
     *POLYGON_OPTIONS.values(), *NURBS_OPTIONS, *CURVE_OPTIONS, 'edit.duplicate_special.options',
     *(body + '.options' for body in NORMAL_OPTIONS),
 })

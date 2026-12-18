@@ -109,7 +109,19 @@ class RecentCommands:
 recent = RecentCommands()
 
 
-def dispatch(context, command, *, file_release_token=0):
+def _polygon_scope(identifier, command):
+    if identifier.startswith((OBJECT_MENU + '.polygon_display.', CREATE_MENU + '.polygon_display_all.')):
+        from .polygon_display_keys import POLYGON_ROWS
+        prefix, _, suffix = identifier.rpartition('.')
+        if POLYGON_ROWS.get(suffix) == command:
+            if prefix == OBJECT_MENU + '.polygon_display':
+                return 'SELECTED'
+            if prefix == CREATE_MENU + '.polygon_display_all':
+                return 'ALL'
+    return None
+
+
+def dispatch(context, command, *, file_release_token=0, polygon_row=''):
     """Recheck live availability and record only synchronous successful menu commands."""
     # Native release-only rows are never generic dispatch or replay targets.
     if (not isinstance(command, str) or command not in SUPPORTED_COMMANDS or
@@ -124,6 +136,16 @@ def dispatch(context, command, *, file_release_token=0):
     if config is None or config.name != PRESET_NAME:
         return {'CANCELLED'}
     try:
+        if polygon_row:
+            from .polygon_display_keys import POLYGON_COMMANDS
+            if command in POLYGON_COMMANDS:
+                import bpy
+                scope = _polygon_scope(polygon_row, command)
+                if (not scope or context.mode != 'OBJECT' or
+                        (scope == 'SELECTED' and not object_modeling_targets(context)) or
+                        (scope == 'ALL' and context.selected_objects)):
+                    return {'CANCELLED'}
+                return bpy.ops.axismeld.polygon_guides('EXEC_DEFAULT', False, command=command, scope=scope)
         if command in MEDIA_ROWS:
             import bpy
             return bpy.ops.axismeld.view_media('INVOKE_DEFAULT', sequence=command == 'file.view_sequence')
@@ -155,7 +177,8 @@ def dispatch(context, command, *, file_release_token=0):
         logging.getLogger(__name__).error(
             'Hotbox command %s failed: %s: %s', command, type(error).__name__, error)
         return {'CANCELLED'}
-    if result == {'FINISHED'} and command not in OBJECT_TOOLS and command not in OBJECT_ACTION_COMMANDS:
+    if (result == {'FINISHED'} and command not in OBJECT_TOOLS and command not in OBJECT_ACTION_COMMANDS and
+            not (command in CREATE_COMMANDS and adapter.primitive_workflow.uses_placement(command))):
         recent.record(command)
     return result
 
@@ -688,7 +711,13 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
             from .translations import iface
             target = viewport_actions.PANEL_EDITOR_LABELS[node['command']]
             node['label'] = iface(node['label']) + ' (' + iface(target) + ')'
-        if node['command'] in MODELING_SPECS:
+        scope = _polygon_scope(identifier, node['command'])
+        if scope:
+            from . import polygon_display
+            enabled = (context.mode == 'OBJECT' and (scope != 'ALL' or not context.selected_objects) and
+                       polygon_display.allowed(context, node['command'], scope))
+            reason = '' if enabled else polygon_display.unavailable_reason(context, node['command'], scope)
+        elif node['command'] in MODELING_SPECS:
             enabled, reason = adapter.modeling_adapter.available(
                 context, node['command'], cache=capability_cache)
         elif (node['command'] in menubar_actions.HOTBOX_WINDOWS or
@@ -735,7 +764,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
                                                                   *(root + '.' for root in (*MODEL_ROOTS, *MODEL_COMPANION_ROOTS))))
                           else '') if enabled else _CAPABILITY_REASONS.get(str(reason), str(reason))
         if node['command'] in MODELING_SPECS:
-            state = adapter.modeling_adapter.command_state(context, node['command'])
+            state = (polygon_display.state(context, node['command'], scope) if scope else
+                     adapter.modeling_adapter.command_state(context, node['command']))
             if state is not None:
                 node['indicator'], node['checked'] = state
                 if node['command'] == 'display.modeling_toolkit':

@@ -11,6 +11,20 @@ C = ('EDIT_CURVE', 'EDIT_SURFACE')
 EDIT = M + C + ('EDIT_LATTICE',)
 ALL = O + EDIT
 
+PICKING_PRESETS = {
+    'MESH': ('Meshes Only', ('mesh',)),
+    'CURVE_SURFACE': ('Curves and Surfaces Only', ('curve', 'surf')),
+    'ALL': ('All Object Types', ()),
+}
+
+MANIPULATOR_TOOLS = {
+    'NONE': None,
+    'MOVE': 'builtin.move',
+    'ROTATE': 'builtin.rotate',
+    'SCALE': 'builtin.scale',
+    'TRANSFORM': 'builtin.transform',
+}
+
 
 def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwargs):
     kwargs.setdefault('difference', 'Uses Blender native selection, geometry and parameter semantics.')
@@ -22,8 +36,16 @@ def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwarg
         source = 'source/blender/editors/mesh/editmesh_select.cc'
     if operator == 'axismeld.nurbs_primitive':
         source = 'scripts/modules/axismeld/nurbs_primitives.py'
+    if operator == 'axismeld.m3_object_annotation':
+        source = 'scripts/modules/axismeld/object_annotation.py'
     if operator == 'axismeld.m3_polygon_extra':
         source = 'scripts/modules/axismeld/polygon_extras.py'
+    if operator == 'axismeld.m3_object_picking':
+        source = 'scripts/modules/axismeld/object_picking.py'
+    if operator == 'axismeld.m3_default_manipulator':
+        source = 'scripts/modules/axismeld/default_manipulator.py'
+    if operator in {'view3d.axismeld_live', 'view3d.axismeld_snap_together'}:
+        source = 'source/blender/editors/space_view3d/view3d_axismeld_views.cc'
     if operator == 'axismeld.m3_duplicate_special':
         source = 'scripts/modules/axismeld/duplicate_special.py'
     if operator == 'axismeld.m3_match_pivots':
@@ -56,6 +78,9 @@ _specs = [
            section=('Hierarchy',), difference='Selects visible selectable Blender descendants; no Maya UFE/DAG nodes.'),
     _entry('selection.geometry', 'All Geometry', 'Select', 'axismeld.m3_select',
            kwargs={'action': 'GEOMETRY'}, maya=('SelectAllGeometry',), section=('All by Type',)),
+    _entry('selection.hook_targets', 'Hook Targets', 'Select', 'axismeld.m3_select',
+           kwargs={'action': 'HOOK_TARGETS'}, maya=('SelectAllClusters',), section=('All by Type',),
+           difference='Select pickable Hook controller objects in this view layer, excluding bone targets.'),
     _entry('selection.transforms', 'All Objects', 'Select', 'object.select_all',
            kwargs={'action': 'SELECT'}, maya=('SelectAllTransforms',), section=('All by Type',),
            difference='Blender objects carry transforms; this excludes Maya transform-only DAG nodes.'),
@@ -201,6 +226,7 @@ SETTINGS = {
     'display.face_orientation': ('OVERLAY', 'show_face_orientation', None, 'checkbox'),
     'display.origins': ('OVERLAY', 'show_object_origins', None, 'checkbox'),
     'display.relationships': ('OVERLAY', 'show_relationship_lines', None, 'checkbox'),
+    'display.surface_hulls': ('OVERLAY', 'show_surface_hulls', None, 'checkbox'),
     'display.curve_normals': ('OVERLAY', 'show_curve_normals', None, 'checkbox'),
     'display.statistics': ('OVERLAY', 'show_stats', None, 'checkbox'),
     'display.backface_culling': ('SHADING', 'show_backface_culling', None, 'checkbox'),
@@ -235,6 +261,13 @@ for kind, maya in (('mesh', 'PolygonSurfaces'), ('curve', 'NURBSCurves'), ('surf
     for verb in ('hide', 'show'):
         _setting_maya['display.' + verb + '_type_' + kind] = (verb.title() + maya,)
 for identifier in SETTINGS:
+    if identifier == 'display.surface_hulls':
+        _specs.append(op(identifier, 'Surface Hulls', 'Display', 'axismeld.m3_setting',
+                         modes=('EDIT_SURFACE',), kwargs={'action': identifier},
+                         undo=False, replayable=False, section=('NURBS',), maya=('ToggleHulls',),
+                         source='source/blender/draw/engines/overlay/overlay_curve.hh; Maya ToggleHulls',
+                         difference='Display the control net in Surface Edit Mode in this viewport'))
+        continue
     category = 'Display' if identifier.startswith('display.') else 'Modify'
     section = ('Pivot',) if identifier.startswith('pivot.') else (('Snapping',) if identifier.startswith('snap.') else (
         ('Proportional Editing',) if identifier.startswith('transform.') else ('Viewport Settings',)))
@@ -337,6 +370,12 @@ for kind, label, maya in (('ORIGIN_GEOMETRY', 'Center Origin to Geometry', 'Cent
     _specs.append(_entry('pivot.' + kind.lower(), label, 'Modify', 'object.origin_set', kwargs={'type': kind},
                         requires='selection', section=('Object Origin',), maya=(maya,) if maya else (), line=2908,
                         difference='Uses one Blender origin; independent Maya rotate and scale pivots are not reproduced.'))
+_specs.append(_entry('snap.live_target', 'Set Snap Target (Move)', 'Modify', 'view3d.axismeld_live',
+                     modes=O + M, maya=('MakeLive',), replayable=False, undo=False,
+                     difference='Use one static mesh in this view when moving another selection. Click again to clear'))
+_specs.append(_entry('snap.together', 'Snap Together Tool', 'Modify', 'view3d.axismeld_snap_together',
+                     modes=O, invoke=True, maya=('SetSnapTogetherTool',),
+                     difference='Click two independent static meshes in Solid view. Shift-click target to move only. Enter confirms.'))
 _specs.append(_entry('snap.point_to_point', 'Point to Point', 'Modify', 'axismeld.m3_point_to_point',
                      modes=M, invoke=True, section=('Snap Align Objects',), maya=('SnapPointToPoint',),
                      difference='Select one vertex on each of two independent static meshes. Confirm which whole object moves.'))
@@ -464,12 +503,15 @@ for kind, label, hint in (
         ('HELIX', 'Helix', 'Capped polygon coil at the 3D Cursor. Keep the pitch larger than the wire diameter.'),
         ('GEAR', 'Gear', 'Straight polygon teeth with a central bore at the 3D Cursor. For modeling only.'),
         ('SOCCER_BALL', 'Soccer Ball', 'Truncated icosahedron with 12 pentagons and 20 hexagons at the 3D Cursor.'),
+        ('SUPER_ELLIPSE', 'Super Ellipse', 'Closed superellipsoid with mirrored or independent profile exponents.'),
         ('SPHERE', 'Sphere', ''),
 ):
     body = 'mesh.create_' + kind.lower()
     identity = 'CreatePolygon' + label.replace(' ', '')
     values = {'kind': kind, 'height': 1.0 if kind == 'GEAR' else 2.0,
               'segments': 8 if kind == 'HELIX' else 20}
+    if kind == 'SUPER_ELLIPSE':
+        values = {'kind': kind, 'radius': 1.0}
     if kind != 'SPHERE':  # The native Sphere body is already in creation_hotbox.
         _specs.append(_entry(body, label, 'Create', 'axismeld.m3_polygon_extra',
                              kwargs=values, maya=(identity,), section=('Additional Primitives',),
@@ -504,6 +546,14 @@ for label, settings in (
                          invoke=True, replayable=False, maya=('CreatePolygon' + label + 'Options',),
                          section=('Additional Primitives',),
                          difference='Set dimensions before creating a polygon primitive at the 3D Cursor.'))
+for _options in (False, True):
+    _suffix = 'Options' if _options else ''
+    _specs.append(_entry('mesh.create_construction_plane' + ('.options' if _options else ''),
+                         'Construction Plane' + (' Options' if _options else ''),
+                         'Create', 'axismeld.m3_polygon_extra',
+                         kwargs={'kind': 'CONSTRUCTION_PLANE', 'show_options': _options},
+                         maya=('CreateConstructionPlane' + _suffix,), invoke=_options,
+                         difference='Editable guide grid at the 3D Cursor, excluded from rendering. Use Make Live to snap.'))
 for suffix, label, native, values, maya in (
         ('icosphere', 'Icosphere', 'mesh.primitive_ico_sphere_add', {}, ()),
         ('grid', 'Grid', 'mesh.primitive_grid_add', {}, ()),
@@ -530,7 +580,41 @@ for suffix, label, maya in (('curve', 'NURBS Curve Surface', ''), ('circle', 'NU
     _specs.append(_entry('surface.create_' + suffix, label, 'Create', 'axismeld.m3_create',
                         kwargs={'kind': 'SURFACE_' + suffix.upper()}, maya=(maya,) if maya else (), section=('NURBS Primitives',), line=2563,
                         difference='Uses Blender native NURBS control points, dimensions and tessellation at the 3D Cursor.'))
+for _key, _label, _rtc, _arc_length, _hint in (
+        ('measure.arc_length', 'Arc Length Tool', 'ArcLengthTool', True,
+         'Measure approximate world length from the spline start to the pointer. Release to report without a locator.'),
+        ('measure.parameter', 'Parameter Tool', 'ParameterTool', False,
+         'Read the spline parameter at the pointer. Release to report without a locator.')):
+    _specs.append(op(_key, _label, 'Create', 'view3d.axismeld_curve_measure',
+                     kwargs={'arc_length': _arc_length}, invoke=True, undo=False, replayable=False,
+                     section=('Measure Tools',), maya=(_rtc,), difference=_hint,
+                     source='source/blender/editors/space_view3d/view3d_curve_measure.cc'))
+
+_specs.append(op('curve.ep_curve', 'EP Curve Tool', 'Create', 'curve.axismeld_create_ep',
+                 invoke=True, replayable=False, section=('Curve Tools',), maya=('EPCurveTool',),
+                 difference='Click points for an interpolating NURBS curve. Drag points to adjust, Enter or Q to finish.',
+                 source='source/blender/editors/curve/curve_axismeld_arc.cc'))
+for _arc, _label, _rtc, _hint in (
+        ('three_point', 'Three Point Arc Tool', 'ThreePointArcTool',
+         'Place the start, a point on the arc, and the end. Drag a handle, then press Enter or Q.'),
+        ('two_point', 'Two Point Arc Tool', 'TwoPointArcTool',
+         'Place both ends. Drag the cyan center to set the radius or click the arc to flip. Enter or Q confirms.')):
+    _specs.append(op('curve.' + _arc + '_arc', _label, 'Create', 'curve.axismeld_create_arc',
+                     kwargs={'three_points': _arc == 'three_point'}, invoke=True,
+                     section=('Curve Tools',), maya=(_rtc,), difference=_hint,
+                     source='source/blender/editors/curve/curve_axismeld_arc.cc'))
+
 # Keep the existing five primitive bodies and their native defaults.
+for _key, _label, _identity, _hint in (
+        ('surface.primitive_interactive', 'Interactive Creation', 'ToggleCreateNurbsPrimitivesAsTool',
+         'Interactively place a NURBS cube, cylinder, cone or sphere. Options still use the 3D Cursor.'),
+        ('surface.primitive_exit', 'Exit On Completion', 'ToggleNurbsPrimitivesAsToolExitOnComplete',
+         'Exit after one NURBS primitive. Otherwise keep placing until Esc or a tool switch.')):
+    _specs.append(op(_key, _label, 'Create', 'axismeld.nurbs_workflow',
+                     section=('NURBS Primitives',), maya=(_identity,), difference=_hint,
+                     kwargs={'setting': _key}, undo=False, replayable=False,
+                     source='scripts/modules/axismeld/nurbs_primitives.py'))
+
 NURBS_OPTIONS = {}
 for _name, _command in (
         ('Cone', 'surface.create_cone'), ('Square', 'curve.create_nurbs_square'),
@@ -575,6 +659,9 @@ for suffix, label, maya in (('locator', 'Locator (Empty)', 'CreateLocator'), ('e
                         kwargs={'kind': suffix.upper()}, maya=(maya,) if maya else (), section=('Objects',), line=2768,
                         difference='Creates the named native Blender object at the 3D Cursor; no Maya construction-node network.'))
 _specs.extend((
+    _entry('object.create_annotation', 'Annotation...', 'Create', 'axismeld.m3_object_annotation',
+           invoke=True, requires='object', maya=('CreateAnnotateNode',), section=('Objects',),
+           difference='Create editable non-rendering text attached to one object. Relationship lines act as leaders.'),
     _entry('object.create_collection', 'Collection from Selection...', 'Create', 'collection.create',
            invoke=True, section=('Object Collections',), line=3396, maya=('CreateSet',),
            difference='Blender Collections are organization/linking sets, not Maya transform groups or exclusive partitions.'),
@@ -690,6 +777,11 @@ _specs.append(_entry('selection.surface_cv_boundary', 'Selected Surface CV Bound
 _specs.append(_entry('selection.face_path', 'Face Path', 'Select', 'mesh.shortest_path_select',
                     modes=M, requires='two_faces', maya=('SelectFacePath',), section=('Mesh Components',),
                     difference='Uses two preselected Blender faces, not an interactive Maya path-picking context.'))
+for preset, (label, _) in PICKING_PRESETS.items():
+    _specs.append(_entry('selection.pick_' + preset.lower(), label, 'Select', 'axismeld.m3_object_picking',
+                         kwargs={'preset': preset}, section=('Object Picking',), undo=False, replayable=False,
+                         difference='Filter picking in this viewport. Click again to restore. Existing selections stay selected.'))
+
 _specs.append(_entry('selection.control_points', 'Edit Control Points', 'Select', 'object.mode_set',
                     kwargs={'mode': 'EDIT'}, requires='object', maya=('SelectCVsMask',),
                     section=('Curve and Surface Points',), difference='Enters Blender Curve, Surface or Lattice Edit Mode.'))
@@ -719,6 +811,17 @@ for action, label, maya in (('HIDE_ALL', 'Hide All Objects', 'HideAll'),
     _specs.append(_entry('display.' + action.lower(), label, 'Display', 'axismeld.m3_object_display',
                         kwargs={'action': action}, maya=(maya,), section=('Object Visibility',),
                         difference='Changes current-view-layer visibility; deforming geometry means mesh/curve/surface with enabled deformation modifiers.'))
+for choice in MANIPULATOR_TOOLS:
+    _specs.append(_entry('transform.default_manipulator_' + choice.lower(), choice.title(), 'Modify',
+                         'axismeld.m3_default_manipulator', kwargs={'choice': choice},
+                         section=('Transformation Tools', 'Default Object Manipulator'),
+                         maya=('SetDefaultManip' + choice.title(),), undo=False, replayable=False,
+                         difference='Set or clear the default tool for selected objects for this session only'))
+_specs.append(_multi('transform.show_manipulator', 'Show Manipulator Tool', 'Modify',
+                     tuple(NativeCall('wm.tool_set_by_id', O, (('name', name), ('cycle', False)), undo=False)
+                           for name in MANIPULATOR_TOOLS.values() if name),
+                     section=('Transformation Tools',), maya=('ShowManipulatorTool',), replayable=False,
+                     difference='Activate the tool shared by selected objects for this session only'))
 _specs.append(_entry('transform.universal_tool', 'Universal Transform Tool', 'Modify', 'wm.tool_set_by_id',
                     modes=ALL, kwargs={'name': 'builtin.transform'}, undo=False, replayable=False,
                     key='T', ctrl=True, maya=('UniversalManip', 'MoveRotateScaleTool'), section=('Transform Actions',),

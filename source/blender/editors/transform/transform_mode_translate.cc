@@ -497,6 +497,19 @@ static bool clip_uv_transform_translation(TransInfo *t, float vec[2])
 
 static void applyTranslation(TransInfo *t)
 {
+  /* Keep the override inside this evaluation, including recalc_data's individual
+   * projection. Native settings and the temporary key stack are never overwritten. */
+  auto &state = t->axismeld_snap;
+  const auto saved_mode = t->tsnap.mode;
+  const auto saved_flag = t->tsnap.flag;
+  state.live_applying = state.live_target && state.active() == AxisMeldSnapKey::None &&
+                        !(t->modifiers & (MOD_EDIT_SNAP_SOURCE | MOD_SNAP_FORCED)) &&
+                        !(t->flag & T_INPUT_IS_VALUES_FINAL);
+  if (state.live_applying) {
+    t->tsnap.mode = SCE_SNAP_TO_FACE;
+    t->tsnap.flag &= ~SCE_SNAP_ROTATE;
+    SET_FLAG_FROM_TEST(t->tsnap.flag, !(t->modifiers & MOD_SNAP_INVERT), SCE_SNAP);
+  }
   char str[UI_MAX_DRAW_STR] = "";
   float global_dir[3] = {0.0f};
 
@@ -560,6 +573,11 @@ static void applyTranslation(TransInfo *t)
   headerTranslation(t, (t->con.mode & CON_APPLY) ? t->values_final : global_dir, str);
 
   recalc_data(t);
+  if (state.live_applying) {
+    t->tsnap.mode = saved_mode;
+    t->tsnap.flag = saved_flag;
+    state.live_applying = false;
+  }
   ED_area_status_text(t->area, (str[0] == '\0') ? nullptr : str);
 }
 

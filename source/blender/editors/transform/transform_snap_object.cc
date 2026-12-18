@@ -651,7 +651,14 @@ static eSnapMode iter_snap_objects(SnapObjectContext *sctx, IterSnapObjsCallback
   SnapObjectContext::CopyBatch local;
   auto &batch = sctx->copy_batch ? *sctx->copy_batch : local;
   DupliList duplilist;
+  const unsigned int live = sctx->runtime.params.axismeld_live_target;
   for (Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
+    if (live && (base.object->id.session_uid != live || base.object->type != OB_MESH ||
+                 base.object->mode != OB_MODE_OBJECT || (base.flag & BASE_SELECTED) ||
+                 !BASE_VISIBLE(view, &base)))
+    {
+      continue;
+    }
     const bool is_object_active = (&base == base_act);
     const bool masked_copy = session && isolate::copy_candidate(view, base.object);
     if (masked_copy) {
@@ -738,7 +745,7 @@ static eSnapMode iter_snap_objects(SnapObjectContext *sctx, IterSnapObjsCallback
     }
 
     /* A registered copy represents one direct Base, never a dupli-list instance. */
-    if (masked_copy || (base.flag_legacy & BA_SNAP_FIX_DEPS_FIASCO)) {
+    if (live || masked_copy || (base.flag_legacy & BA_SNAP_FIX_DEPS_FIASCO)) {
       continue;
     }
 

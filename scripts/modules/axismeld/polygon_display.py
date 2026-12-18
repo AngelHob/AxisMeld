@@ -1,0 +1,337 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Per-viewport display guides; never write mesh flags or selection from a draw callback."""
+from dataclasses import dataclass, field
+
+import bpy
+from bpy.app.handlers import persistent
+from bpy.props import EnumProperty
+
+from .polygon_display_keys import LIMIT, POLYGON_ACTIONS, POLYGON_COMMANDS, RESET
+from . import polygon_display_geometry as geometry
+
+
+@dataclass
+class _View:
+    defaults: frozenset = frozenset()
+    exceptions: dict = field(default_factory=dict)
+    cache: dict = field(default_factory=dict)
+    limit: bool = True
+    preset: tuple = ()
+    revision: int = 0
+
+    @property
+    def active(self):
+        return bool(self.defaults or self.exceptions)
+
+    def flags(self, uid):
+        return self.exceptions.get(uid, self.defaults)
+
+    def change(self, flag, objects, value=None):
+        self.revision += 1
+        if value is None:
+            value = not _checked(self, flag, objects)
+
+        def adjust(flags):
+            if not flag:
+                return frozenset()
+            return flags.union((flag,)) if value else flags.difference((flag,))
+        if objects:
+            for uid in objects:
+                self.exceptions[uid] = adjust(self.flags(uid))
+                self.cache.pop(uid, None)
+        else:
+            self.defaults = adjust(self.defaults)
+            self.exceptions = {uid: adjust(flags) for uid, flags in self.exceptions.items()}
+            self.cache.clear()
+        self.exceptions = {k: v for k, v in self.exceptions.items() if v != self.defaults}
+
+
+_views = {}
+_handle = None
+_colors = {
+    'border_edges': (0.10, 0.87, 0.99, 1.0),
+    'hard_edges': (1.0, 0.53, 0.08, 1.0),
+    'soft_edges': (0.21, 0.35, 0.47, 0.80),
+    'face_triangles': (0.70, 0.73, 0.79, 0.65),
+    'face_centers': (0.41, 0.80, 1.0, 1.0),
+    'vertex_dots': (0.20, 0.96, 0.75, 1.0),
+    'face_normals': (0.12, 0.76, 1.0, 1.0),
+    'vertex_normals': (0.36, 1.0, 0.23, 1.0),
+}
+
+
+def _key(context):
+    return (context.screen.session_uid, context.space_data.as_pointer(),
+            context.scene.session_uid, context.view_layer.as_pointer())
+
+
+def limited(context):
+    view = _views.get(_key(context))
+    return view is None or view.limit
+
+
+def _targets(context, scope='AUTO'):
+    if context.mode == 'EDIT_MESH':
+        return tuple(o.session_uid for o in context.objects_in_mode if o.type == 'MESH') or None
+    if scope == 'ALL' or (scope == 'AUTO' and not limited(context)):
+        return ()
+    return tuple(sorted(o.session_uid for o in context.selected_objects if o.type == 'MESH')) or None
+
+
+def _checked(view, flag, targets):
+    if not view or not flag or targets is None:
+        return False
+    if not targets:
+        return flag in view.defaults and all(flag in flags for flags in view.exceptions.values())
+    return all(flag in view.flags(uid) for uid in targets)
+
+
+def applies(context, command):
+    return (command in POLYGON_COMMANDS and
+            (context.mode == 'OBJECT' or (context.mode == 'EDIT_MESH' and command in POLYGON_ACTIONS)))
+
+
+def in_maya(context):
+    from bl_ui.space_axismeld_layout import is_maya_panel
+    return (getattr(context.space_data, 'type', None) == 'VIEW_3D' and context.screen and
+            context.view_layer and context.scene and is_maya_panel(context))
+
+
+def can_draw(context):
+    view = context.space_data
+    return bool(not view.local_view and view.overlay.show_overlays and view.show_object_viewport_mesh)
+
+
+def allowed(context, command, scope='AUTO'):
+    if not applies(context, command) or not in_maya(context):
+        return False
+    targets = _targets(context, scope)
+    if targets is None:
+        return False
+    if command == RESET:
+        view = _views.get(_key(context))
+        return bool(view and view.active and (not targets or any(view.flags(uid) for uid in targets)))
+    return can_draw(context)
+
+
+def unavailable_reason(context, command, scope='AUTO'):
+    if in_maya(context) and _targets(context, scope) is None:
+        return 'Select a mesh or turn off Limit to Selected.'
+    if command == RESET:
+        return 'No polygon guides to reset in this scope.'
+    return 'Polygon guides require visible meshes and overlays outside Local View.'
+
+
+def state(context, command, scope='AUTO'):
+    if command == LIMIT and context.mode == 'OBJECT' and in_maya(context):
+        return 'checkbox', limited(context)
+    if command != RESET and applies(context, command) and in_maya(context):
+        return 'checkbox', _checked(_views.get(_key(context)), command[8:], _targets(context, scope))
+    return None
+
+
+def _batches(mesh, flags, length, edit, matrix):
+    import gpu
+    from gpu_extras.batch import batch_for_shader
+    parts = geometry.edit_guides(mesh, flags) if edit else geometry.object_guides(mesh, flags, length, matrix)
+    result = []
+    for kind, points, indices in parts:
+        if not len(points) or (indices is not None and not len(indices)):
+            continue
+        dots = kind in {'vertex_dots', 'face_centers'}
+        shader = gpu.shader.from_builtin('POINT_UNIFORM_COLOR' if dots else 'POLYLINE_UNIFORM_COLOR')
+        batch = batch_for_shader(shader, 'POINTS' if dots else 'LINES', {'pos': points}, indices=indices)
+        result.append((kind, dots, shader, batch))
+    return result
+
+
+def _draw_batch(context, obj, batches):
+    import gpu
+    ui_scale = context.preferences.system.ui_scale
+    theme = context.preferences.themes[0].view_3d
+    size = theme.vertex_size
+    with gpu.matrix.push_pop():
+        gpu.matrix.multiply_matrix(obj.matrix_world)
+        for kind, dots, shader, batch in batches:
+            shader.bind()
+            shader.uniform_float('color', _colors[kind])
+            if dots:
+                shader.uniform_float('size', ui_scale * (max(2.0, 2.0 * size) if kind == 'vertex_dots' else 4.0))
+                gpu.state.program_point_size_set(True)
+                try:
+                    batch.draw(shader)
+                finally:
+                    gpu.state.program_point_size_set(False)
+            else:
+                shader.uniform_float('viewportSize', gpu.state.viewport_get()[2:])
+                edge = theme.edge_width
+                width = edge + 1 if kind in {'hard_edges', 'border_edges'} else edge if kind == 'soft_edges' else 1.0
+                shader.uniform_float('lineWidth', ui_scale * width)
+                batch.draw(shader)
+
+
+def _draw_view(context, view):
+    import gpu
+    space = context.space_data
+    if (space.local_view or not space.overlay.show_overlays or not space.show_object_viewport_mesh or
+            not context.region_data or context.region_data.use_clip_planes or
+            context.mode not in {'OBJECT', 'EDIT_MESH'}):
+        return
+    depsgraph = context.view_layer.depsgraph
+    if not depsgraph:
+        return
+    blend, depth, mask = gpu.state.blend_get(), gpu.state.depth_test_get(), gpu.state.depth_mask_get()
+    xray = (space.shading.show_xray_wireframe if space.shading.type == 'WIREFRAME' else
+            space.shading.show_xray if space.shading.type == 'SOLID' else False)
+    used = set()
+    try:
+        gpu.state.blend_set('ALPHA')
+        gpu.state.depth_mask_set(False)
+        gpu.state.depth_test_set('NONE' if xray else 'LESS_EQUAL')
+        # Lift coplanar edges slightly in clip space, independent of scene units.
+        with gpu.matrix.push_pop_projection():
+            projection = gpu.matrix.get_projection_matrix()
+            for i in range(4):
+                projection[2][i] -= 0.00001 * projection[3][i]
+            gpu.matrix.load_projection_matrix(projection)
+            for original in context.visible_objects:
+                if original.type != 'MESH' or original.display_type == 'BOUNDS':
+                    continue
+                uid = original.session_uid
+                flags = view.flags(uid)
+                if not flags:
+                    continue
+                edit = original.data.is_editmode
+                if edit:
+                    # Normals and dots in Edit Mode still belong to Blender's overlay engine.
+                    flags = flags.intersection({'border_edges', 'hard_edges', 'soft_hard_edges', 'face_triangles'})
+                    if not flags or any(m.show_viewport and m.show_in_editmode and m.show_on_cage
+                                        for m in original.modifiers):
+                        continue
+                obj = original.evaluated_get(depsgraph)
+                mesh = original.data if edit else obj.data
+                if mesh is None:
+                    continue
+                normals = flags.intersection({'face_normals', 'vertex_normals'})
+                length = space.overlay.normals_length if normals else 0.0
+                matrix = obj.matrix_world.to_3x3() if normals else None
+                shape = tuple(map(tuple, matrix)) if normals else None
+                token = (flags, edit, original.data.session_uid, mesh.as_pointer(), length, shape)
+                current = view.cache.get(uid)
+                if current is None or current[0] != token:
+                    try:
+                        parts = _batches(mesh, flags, length, edit, matrix)
+                    except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError, OverflowError):
+                        # An unavailable evaluated mesh must not prevent drawing the remaining objects.
+                        parts = []
+                    view.cache[uid] = token, parts
+                used.add(uid)
+                _draw_batch(context, obj, view.cache[uid][1])
+    finally:
+        gpu.state.depth_mask_set(mask)
+        gpu.state.depth_test_set(depth)
+        gpu.state.blend_set(blend)
+    for uid in view.cache.keys() - used:
+        del view.cache[uid]
+
+
+def _draw():
+    if not _views:
+        return
+    context = bpy.context
+    if in_maya(context):
+        view = _views.get(_key(context))
+        if view and view.active:
+            _draw_view(context, view)
+
+
+@persistent
+def _changed(scene, depsgraph):
+    if not _views:
+        return
+    changed = set()
+    for item in depsgraph.updates:
+        if item.is_updated_geometry:
+            data = item.id.original
+            if isinstance(data, (bpy.types.Object, bpy.types.Mesh)):
+                changed.add(data.session_uid)
+    if changed:
+        for key, view in _views.items():
+            if key[2] == scene.session_uid:
+                for uid, (token, _) in tuple(view.cache.items()):
+                    if uid in changed or token[2] in changed:
+                        del view.cache[uid]
+
+
+def _listen():
+    global _handle
+    active = any(view.active for view in _views.values())
+    if active and _handle is None:
+        _handle = bpy.types.SpaceView3D.draw_handler_add(_draw, (), 'WINDOW', 'POST_VIEW')
+        bpy.app.handlers.depsgraph_update_post.append(_changed)
+    elif not active and _handle is not None:
+        bpy.types.SpaceView3D.draw_handler_remove(_handle, 'WINDOW')
+        _handle = None
+        if _changed in bpy.app.handlers.depsgraph_update_post:
+            bpy.app.handlers.depsgraph_update_post.remove(_changed)
+
+
+@persistent
+def _reset(_unused):
+    _views.clear()
+    _listen()
+
+
+@persistent
+def _forget_geometry(_unused):
+    for view in _views.values():
+        view.cache.clear()
+
+
+def _hooks():
+    return ((bpy.app.handlers.load_pre, _reset),
+            (bpy.app.handlers.undo_pre, _forget_geometry),
+            (bpy.app.handlers.redo_pre, _forget_geometry))
+
+
+def commit(context, view):
+    key = _key(context)
+    if view.active or not view.limit or view.preset:
+        _views[key] = view
+    else:
+        _views.pop(key, None)
+    _listen()
+    context.area.tag_redraw()
+
+
+class AXISMELD_OT_polygon_guides(bpy.types.Operator):
+    bl_idname = 'axismeld.polygon_guides'
+    bl_label = 'Polygon Display'
+    bl_options = {'INTERNAL'}
+    command: EnumProperty(items=[(key, key[8:].replace('_', ' ').title(), '') for key in sorted(POLYGON_COMMANDS)],
+                          options={'HIDDEN', 'SKIP_SAVE'})
+
+    scope: EnumProperty(items=(('AUTO', 'Menu', ''), ('SELECTED', 'Selected', ''), ('ALL', 'All', '')),
+                        default='AUTO', options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def register(cls):
+        for hooks, fn in _hooks():
+            if fn not in hooks:
+                hooks.append(fn)
+
+    @classmethod
+    def unregister(cls):
+        _reset(None)
+        for hooks, fn in _hooks():
+            if fn in hooks:
+                hooks.remove(fn)
+
+    def execute(self, context):
+        if not allowed(context, self.command, self.scope):
+            return {'CANCELLED'}
+        view = _views.get(_key(context)) or _View()
+        view.change(None if self.command == RESET else self.command[8:], _targets(context, self.scope))
+        commit(context, view)
+        return {'FINISHED'}

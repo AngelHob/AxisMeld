@@ -145,6 +145,8 @@ void CURVE_OT_smooth_tilt(wmOperatorType *ot);
 void CURVE_OT_switch_direction(wmOperatorType *ot);
 void CURVE_OT_axismeld_move_seam(wmOperatorType *ot);
 void CURVE_OT_axismeld_fit_bspline(wmOperatorType *ot);
+void CURVE_OT_axismeld_create_arc(wmOperatorType *ot);
+void CURVE_OT_axismeld_create_ep(wmOperatorType *ot);
 void CURVE_OT_axismeld_surface_seam(wmOperatorType *ot);
 void CURVE_OT_axismeld_even_tangents(wmOperatorType *ot);
 void CURVE_OT_subdivide(wmOperatorType *ot);

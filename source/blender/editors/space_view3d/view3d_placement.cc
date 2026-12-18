@@ -11,17 +11,24 @@
  * including library assets & non-mesh types.
  */
 
+#include <cmath>
+
 #include "MEM_guardedalloc.h"
 
 #include "BLI_math_geom_c.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_rotation_c.hh"
+#include "BLI_math_vector_c.hh"
+#include "BLI_string.hh"
 
 #include "BKE_context.hh"
+#include "BKE_global.hh"
 #include "BKE_lib_id.hh"
 #include "BKE_modifier.hh"
 #include "BKE_paint.hh"
 #include "BKE_screen.hh"
+#include "DNA_collection_types.h"
+#include "DNA_userdef_types.h"
 
 #include "BLT_translation.hh"
 
@@ -29,6 +36,7 @@
 #include "RNA_define.hh"
 
 #include "WM_api.hh"
+#include "WM_tool_handoff.hh"
 #include "WM_toolsystem.hh"
 
 #include "ED_gizmo_utils.hh"
@@ -36,6 +44,7 @@
 #include "ED_space_api.hh"
 #include "ED_view3d.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_resources.hh"
 
 #include "GPU_immediate.hh"
@@ -81,6 +90,8 @@ enum StepIndex {
   STEP_BASE = 0,
   STEP_DEPTH = 1,
 };
+
+enum NurbsPlacement { NURBS_DISABLED, NURBS_ONCE, NURBS_REPEAT };
 
 struct InteractivePlaceData {
   /* Window manager variables (set these even when waiting for input). */
@@ -165,6 +176,9 @@ struct InteractivePlaceData {
 
   /** When activated without a tool. */
   bool wait_for_input;
+  bool maya_handoff;
+  NurbsPlacement nurbs;
+  unsigned int collection_uid;
 
   /* WORKAROUND: We need to remove #SCE_SNAP_TO_GRID temporarily. */
   eSnapMode *snap_to_ptr;
@@ -742,7 +756,7 @@ static void view3d_interactive_add_begin(bContext *C, wmOperator *op, const wmEv
     /* For drag events, update the location since it will be set from the drag-start.
      * This is needed as cursor-drawing doesn't deal with drag events and will use
      * the current cursor location instead of the drag-start. */
-    if (event->val == KM_PRESS_DRAG) {
+    if (event->val == KM_PRESS_DRAG || (ipd->maya_handoff && ipd->wait_for_input)) {
       /* Set this flag so snapping always updated. */
       int mval[2];
       WM_event_drag_start_mval(event, ipd->region, mval);
@@ -918,6 +932,65 @@ static void view3d_interactive_add_status(wmOperator *op, bContext *C)
   status.opmodal(IFACE_("Snap"), op->type, PLACE_MODAL_SNAP_ON, ipd->use_snap);
 }
 
+static bool placement_supports_handoff(bContext *C, wmOperator *op, InteractivePlaceData *ipd)
+{
+  if (!CTX_wm_window(C) || !screen_maya_layout(CTX_wm_window(C)) ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
+      !ipd->area || !ipd->v3d || !ipd->region || ipd->region->regiontype != RGN_TYPE_WINDOW ||
+      !ipd->region->regiondata || op->opm)
+  {
+    return false;
+  }
+  if (RNA_struct_property_is_set(op->ptr, "primitive_type")) {
+    return ELEM(RNA_enum_get(op->ptr, "primitive_type"),
+                PLACE_PRIMITIVE_TYPE_CUBE,
+                PLACE_PRIMITIVE_TYPE_CYLINDER,
+                PLACE_PRIMITIVE_TYPE_CONE,
+                PLACE_PRIMITIVE_TYPE_SPHERE_UV);
+  }
+  const bToolRef *tool = ipd->area->runtime.tool;
+  return tool && STR_ELEM(tool->idname,
+                          "builtin.primitive_cube_add",
+                          "builtin.primitive_cylinder_add",
+                          "builtin.primitive_cone_add",
+                          "builtin.primitive_uv_sphere_add");
+}
+
+/* Use the preview's actual centered/constrained bounds, not raw mouse travel. */
+static bool placement_has_dimensions(InteractivePlaceData *ipd, const bool depth)
+{
+  BoundBox bounds;
+  if (ipd->wait_for_input || (depth && ipd->step_index != STEP_DEPTH) || !calc_bbox(ipd, &bounds)) {
+    return false;
+  }
+  for (const auto &point : bounds.vec) {
+    if (!is_finite_v3(point)) {
+      return false;
+    }
+  }
+  for (const int corner : {3, 1, 4}) {
+    if (!depth && corner == 4) {
+      break;
+    }
+    const float length = len_v3v3(bounds.vec[0], bounds.vec[corner]);
+    if (!std::isfinite(length) || length <= FLT_EPSILON) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static wmToolHandoff placement_handoff(wmOperator *op, const int action)
+{
+  if (action >= 0) {
+    /* Keep the placement map's snap, aspect and pivot actions. */
+    return wmToolHandoff::Keep;
+  }
+  auto *ipd = static_cast<InteractivePlaceData *>(op->customdata);
+  return ipd && placement_has_dimensions(ipd, true) ? wmToolHandoff::Confirm :
+                                                   wmToolHandoff::Discard;
+}
+
 static wmOperatorStatus view3d_interactive_add_invoke(bContext *C,
                                                       wmOperator *op,
                                                       const wmEvent *event)
@@ -931,6 +1004,19 @@ static wmOperatorStatus view3d_interactive_add_invoke(bContext *C,
   ipd->area = CTX_wm_area(C);
   ipd->region = CTX_wm_region(C);
   ipd->v3d = CTX_wm_view3d(C);
+  ipd->maya_handoff = placement_supports_handoff(C, op, ipd);
+  ipd->nurbs = NurbsPlacement(RNA_enum_get(op->ptr, "axismeld_nurbs"));
+  if (ipd->nurbs != NURBS_DISABLED) {
+    const Collection *collection = CTX_data_collection(C);
+    if (!ipd->maya_handoff || !wait_for_input || !collection ||
+        !RNA_struct_property_is_set(op->ptr, "primitive_type"))
+    {
+      MEM_delete(ipd);
+      op->customdata = nullptr;
+      return OPERATOR_CANCELLED;
+    }
+    ipd->collection_uid = collection->id.session_uid;
+  }
 
   if (wait_for_input) {
     ipd->wait_for_input = true;
@@ -943,7 +1029,10 @@ static wmOperatorStatus view3d_interactive_add_invoke(bContext *C,
     view3d_interactive_add_begin(C, op, event);
   }
 
-  WM_event_add_modal_handler(C, op);
+  wmEventHandler_Op *handler = WM_event_add_modal_handler(C, op);
+  if (ipd->maya_handoff) {
+    WM_modal_tool_handoff_set(handler, placement_handoff);
+  }
 
   view3d_interactive_add_status(op, C);
 
@@ -955,7 +1044,9 @@ static void view3d_interactive_add_exit(bContext *C, wmOperator *op)
   UNUSED_VARS(C);
 
   InteractivePlaceData *ipd = static_cast<InteractivePlaceData *>(op->customdata);
-  ED_view3d_cursor_snap_state_free(ipd->snap_state);
+  if (ipd->snap_state) {
+    ED_view3d_cursor_snap_state_free(ipd->snap_state);
+  }
 
   if (ipd->region != nullptr) {
     if (ipd->draw_handle_view != nullptr) {
@@ -969,8 +1060,93 @@ static void view3d_interactive_add_exit(bContext *C, wmOperator *op)
   MEM_delete(ipd);
 }
 
+/* No mesh operator is called on this path. Every completed primitive owns one independent
+ * native undo step. Keep the original modal handler only when awaiting another placement. */
+static wmOperatorStatus placement_add_nurbs(bContext *C,
+                                            wmOperator *op,
+                                            const float location[3],
+                                            const float rotation[3],
+                                            const float scale[3],
+                                            const bool tool_switch)
+{
+  auto *ipd = static_cast<InteractivePlaceData *>(op->customdata);
+  const auto current = [&]() {
+    const Collection *collection = CTX_data_collection(C);
+    return collection && collection->id.session_uid == ipd->collection_uid &&
+           CTX_data_scene(C) == ipd->scene && CTX_wm_area(C) == ipd->area &&
+           CTX_wm_region(C) == ipd->region && CTX_wm_view3d(C) == ipd->v3d &&
+           placement_supports_handoff(C, op, ipd);
+  };
+  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_nurbs_primitive", true);
+  if (!ot || !current() || !WM_operator_poll(C, ot)) {
+    view3d_interactive_add_exit(C, op);
+    return OPERATOR_CANCELLED;
+  }
+  const char *kind = nullptr;
+  switch (ipd->primitive_type) {
+    case PLACE_PRIMITIVE_TYPE_CUBE:
+      kind = "CUBE";
+      break;
+    case PLACE_PRIMITIVE_TYPE_CYLINDER:
+      kind = "CYLINDER";
+      break;
+    case PLACE_PRIMITIVE_TYPE_CONE:
+      kind = "CONE";
+      break;
+    case PLACE_PRIMITIVE_TYPE_SPHERE_UV:
+      kind = "SPHERE";
+      break;
+    default:
+      view3d_interactive_add_exit(C, op);
+      return OPERATOR_CANCELLED;
+  }
+  PointerRNA props = WM_operator_properties_create_ptr(ot);
+  /* Refuse older scripts rather than running the ordinary cursor command. */
+  if (!RNA_struct_find_property(&props, "placement_scale") ||
+      !RNA_struct_find_property(&props, "placement_location") ||
+      !RNA_struct_find_property(&props, "placement_rotation"))
+  {
+    WM_operator_properties_free(&props);
+    view3d_interactive_add_exit(C, op);
+    return OPERATOR_CANCELLED;
+  }
+  RNA_enum_set_identifier(C, &props, "kind", kind);
+  RNA_float_set_array(&props, "placement_location", location);
+  RNA_float_set_array(&props, "placement_rotation", rotation);
+  RNA_float_set_array(&props, "placement_scale", scale);
+  const wmOperatorStatus result = WM_operator_name_call_ptr(
+      C, ot, wm::OpCallContext::ExecDefault, &props, nullptr);
+  WM_operator_properties_free(&props);
+  const bool again = (result & OPERATOR_FINISHED) && !tool_switch &&
+                     ipd->nurbs == NURBS_REPEAT && current();
+  const unsigned int collection_uid = ipd->collection_uid;
+  view3d_interactive_add_exit(C, op);
+  if (!again) {
+    return (result & OPERATOR_FINISHED) ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+  }
+  auto *next = MEM_new_zeroed<InteractivePlaceData>(__func__);
+  op->customdata = next;
+  next->scene = CTX_data_scene(C);
+  next->area = CTX_wm_area(C);
+  next->region = CTX_wm_region(C);
+  next->v3d = CTX_wm_view3d(C);
+  next->maya_handoff = true;
+  next->nurbs = NURBS_REPEAT;
+  next->collection_uid = collection_uid;
+  next->wait_for_input = true;
+  view3d_interactive_add_status(op, C);
+  return OPERATOR_RUNNING_MODAL;
+}
+
 static void view3d_interactive_add_cancel(bContext *C, wmOperator *op)
 {
+  auto *ipd = static_cast<InteractivePlaceData *>(op->customdata);
+  if (ipd->maya_handoff && ipd->snap_to_ptr && ipd->scene == CTX_data_scene(C)) {
+    ToolSettings *ts = CTX_data_tool_settings(C);
+    if (ts && ELEM(ipd->snap_to_ptr, &ts->snap_mode, &ts->snap_mode_tools)) {
+      *ipd->snap_to_ptr = ipd->snap_to_restore;
+    }
+  }
   view3d_interactive_add_exit(C, op);
 }
 
@@ -1010,6 +1186,17 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
   ARegion *region = ipd->region;
   bool do_redraw = false;
   bool do_cursor_update = false;
+  const bool handoff_confirm = ipd->maya_handoff && event->type == EVT_MODAL_MAP &&
+                               event->val == WM_TOOL_CONFIRM;
+  if (ipd->maya_handoff &&
+      ((event->type == EVT_MODAL_MAP && event->val == WM_TOOL_DISCARD) ||
+       ipd->scene != CTX_data_scene(C) || ipd->area != CTX_wm_area(C) ||
+       ipd->region != CTX_wm_region(C) || ipd->v3d != CTX_wm_view3d(C) ||
+       CTX_data_mode_enum(C) != CTX_MODE_OBJECT))
+  {
+    view3d_interactive_add_cancel(C, op);
+    return OPERATOR_CANCELLED;
+  }
 
   /* Handle modal key-map. */
   if (event->type == EVT_MODAL_MAP) {
@@ -1052,8 +1239,14 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
     switch (event->type) {
       case EVT_ESCKEY:
       case RIGHTMOUSE: {
-        /* Restore snap mode. */
-        *ipd->snap_to_ptr = ipd->snap_to_restore;
+        /* A menu release can arrive while waiting for the first press. No snap state
+         * belongs to this operator until view3d_interactive_add_begin has run. */
+        if (ipd->maya_handoff && event->type == RIGHTMOUSE && event->val == KM_RELEASE) {
+          return OPERATOR_RUNNING_MODAL;
+        }
+        if (ipd->snap_to_ptr) {
+          *ipd->snap_to_ptr = ipd->snap_to_restore;
+        }
         view3d_interactive_add_exit(C, op);
         return OPERATOR_CANCELLED;
       }
@@ -1070,6 +1263,9 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
   if (ipd->wait_for_input) {
     if (ELEM(event->type, LEFTMOUSE)) {
       if (event->val == KM_PRESS) {
+        if (ipd->maya_handoff && BKE_area_find_region_xy(ipd->area, RGN_TYPE_ANY, event->xy) != region) {
+          return OPERATOR_RUNNING_MODAL;
+        }
         view3d_interactive_add_begin(C, op, event);
         ipd->wait_for_input = false;
         return OPERATOR_RUNNING_MODAL;
@@ -1081,6 +1277,10 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
   if (ipd->step_index == STEP_BASE) {
     if (ELEM(event->type, ipd->launch_event, LEFTMOUSE)) {
       if (event->val == KM_RELEASE) {
+        if (ipd->maya_handoff && !placement_has_dimensions(ipd, false)) {
+          view3d_interactive_add_cancel(C, op);
+          return OPERATOR_CANCELLED;
+        }
         ED_view3d_cursor_snap_state_prevpoint_set(ipd->snap_state, ipd->co_src);
         if (ipd->snap_to_restore & SCE_SNAP_TO_GRID) {
           /* Don't snap to grid in #STEP_DEPTH. */
@@ -1121,8 +1321,12 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
     }
   }
   else if (ipd->step_index == STEP_DEPTH) {
-    if (ELEM(event->type, ipd->launch_event, LEFTMOUSE)) {
-      if (event->val == KM_PRESS) {
+    if (handoff_confirm || ELEM(event->type, ipd->launch_event, LEFTMOUSE)) {
+      if (handoff_confirm || event->val == KM_PRESS) {
+        if (ipd->maya_handoff && !placement_has_dimensions(ipd, true)) {
+          view3d_interactive_add_cancel(C, op);
+          return OPERATOR_CANCELLED;
+        }
         /* Restore snap mode. */
         *ipd->snap_to_ptr = ipd->snap_to_restore;
 
@@ -1162,6 +1366,9 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
           scale[i] /= 2.0f;
         }
 
+        if (ipd->nurbs != NURBS_DISABLED) {
+          return placement_add_nurbs(C, op, location, rotation, scale, handoff_confirm);
+        }
         wmOperatorType *ot = nullptr;
         if (ipd->primitive_type == PLACE_PRIMITIVE_TYPE_CUBE) {
           ot = WM_operatortype_find("MESH_OT_primitive_cube_add", false);
@@ -1218,8 +1425,13 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
             RNA_float_set(&op_props, "radius2", 0.0f);
           }
 
-          WM_operator_name_call_ptr(C, ot, wm::OpCallContext::ExecDefault, &op_props, nullptr);
+          const wmOperatorStatus result = WM_operator_name_call_ptr(
+              C, ot, wm::OpCallContext::ExecDefault, &op_props, nullptr);
           WM_operator_properties_free(&op_props);
+          if (ipd->maya_handoff && !(result & OPERATOR_FINISHED)) {
+            view3d_interactive_add_exit(C, op);
+            return OPERATOR_CANCELLED;
+          }
         }
         else {
           BLI_assert(0);
@@ -1239,6 +1451,14 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
     WM_event_drag_start_mval_fl(event, region, mval_fl);
 
     /* Calculate the snap location on mouse-move or when toggling snap. */
+    if (ipd->maya_handoff && ipd->snap_state && event->type == EVT_MODAL_MAP &&
+        ELEM(event->val, PLACE_MODAL_SNAP_ON, PLACE_MODAL_SNAP_OFF))
+    {
+      /* A modifier change can be followed by a tool switch without a mouse move. */
+      int mval[2];
+      WM_event_drag_start_mval(event, region, mval);
+      ED_view3d_cursor_snap_data_update(ipd->snap_state, C, region, mval);
+    }
     ipd->is_snap_found = false;
     if (ipd->use_snap) {
       ipd->is_snap_found = view3d_interactive_add_calc_snap(
@@ -1354,6 +1574,15 @@ void VIEW3D_OT_interactive_add(wmOperatorType *ot)
       {PLACE_PRIMITIVE_TYPE_SPHERE_QUAD, "SPHERE_QUAD", 0, "Quad Sphere", ""},
       {0, nullptr, 0, nullptr, nullptr},
   };
+
+  static const EnumPropertyItem nurbs_output[] = {
+      {NURBS_DISABLED, "NONE", 0, "Mesh", ""},
+      {NURBS_ONCE, "ONCE", 0, "Place NURBS", ""},
+      {NURBS_REPEAT, "REPEAT", 0, "Repeat NURBS Placement", ""},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  prop = RNA_def_enum(ot->srna, "axismeld_nurbs", nurbs_output, NURBS_DISABLED, "NURBS", "");
+  RNA_def_property_flag(prop, PropertyFlag(PROP_HIDDEN | PROP_SKIP_SAVE));
 
   prop = RNA_def_property(ot->srna, "primitive_type", PROP_ENUM, PROP_NONE);
   RNA_def_property_ui_text(prop, "Primitive", "");

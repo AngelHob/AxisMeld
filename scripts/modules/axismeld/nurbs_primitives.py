@@ -4,7 +4,7 @@
 from math import isfinite
 
 import bpy
-from bpy.props import BoolProperty, EnumProperty, FloatProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty
 from mathutils import Vector
 
 from . import set_management, surface_loft
@@ -13,6 +13,57 @@ _NAMES = {
     'CONE': '圆锥', 'SQUARE': '方框', 'CUBE': '立方体', 'PLANE': '平面',
     'CYLINDER': '圆柱', 'CIRCLE': '圆', 'SPHERE': '球体', 'TORUS': '圆环',
 }
+
+
+INTERACTIVE = 'surface.primitive_interactive'
+EXIT_AFTER = 'surface.primitive_exit'
+SETTINGS = {INTERACTIVE: False, EXIT_AFTER: True}
+PLACEMENT = {'surface.create_cube': 'CUBE', 'surface.create_cylinder': 'CYLINDER',
+             'surface.create_cone': 'CONE', 'surface.create_sphere': 'SPHERE_UV'}
+
+
+def _maya(context):
+    from bl_ui.space_axismeld_layout import is_maya
+    from .commands import PRESET_NAME
+    config = context.window_manager.keyconfigs.active
+    return bool(context.mode == 'OBJECT' and context.window and context.region and
+                context.region.type == 'WINDOW' and context.region_data and
+                config and config.name == PRESET_NAME and is_maya(context) and
+                not context.screen.show_fullscreen)
+
+
+def placement(context, command):
+    if not SETTINGS[INTERACTIVE] or command not in PLACEMENT or not _maya(context):
+        return None
+    if command == 'surface.create_sphere' and context.preferences.edit.object_align == 'VIEW':
+        return None
+    return PLACEMENT[command]
+
+
+def can_place(context, primitive):
+    return (available(context, 'SPHERE' if primitive == 'SPHERE_UV' else primitive) and
+            bpy.ops.view3d.interactive_add.poll() and
+            all(op.bl_idname == 'VIEW3D_OT_axismeld_hotbox' for op in context.window.modal_operators))
+
+
+class AXISMELD_OT_nurbs_workflow(bpy.types.Operator):
+    bl_idname = 'axismeld.nurbs_workflow'
+    bl_label = 'NURBS Creation Workflow'
+    bl_options = {'INTERNAL'}
+
+    setting: EnumProperty(items=((INTERACTIVE, 'Interactive Creation', ''),
+                                 (EXIT_AFTER, 'Exit On Completion', '')),
+                          options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return _maya(context)
+
+    def execute(self, context):
+        if self.setting == EXIT_AFTER and not SETTINGS[INTERACTIVE]:
+            return {'CANCELLED'}
+        SETTINGS[self.setting] = not SETTINGS[self.setting]
+        return {'FINISHED'}
 
 
 def available(context, kind):
@@ -73,7 +124,8 @@ def _tube(row, op):
 def _surface(context, obj, op):
     count = 6 if op.kind == 'CUBE' else 1
     tube = op.kind in {'CONE', 'CYLINDER'}
-    add = (bpy.ops.surface.primitive_nurbs_surface_cylinder_add if tube else
+    add = (bpy.ops.surface.primitive_nurbs_surface_sphere_add if op.kind == 'SPHERE' else
+           bpy.ops.surface.primitive_nurbs_surface_cylinder_add if tube else
            bpy.ops.surface.primitive_nurbs_surface_surface_add)
     layer = context.view_layer
     if any(other != obj and other.type == 'SURFACE' and other.select_get(view_layer=layer)
@@ -90,7 +142,10 @@ def _surface(context, obj, op):
     rows = obj.data.splines
     if len(rows) != count:
         raise ValueError('Unexpected surface patch count')
-    if tube:
+    if op.kind == 'SPHERE':
+        if rows[0].type != 'NURBS' or min(rows[0].point_count_u, rows[0].point_count_v) < 2:
+            raise ValueError('Unexpected native NURBS sphere')
+    elif tube:
         _tube(rows[0], op)
     else:
         for i, row in enumerate(rows):
@@ -101,7 +156,18 @@ def _surface(context, obj, op):
 def _create(context, op):
     if not available(context, op.kind):
         return {'CANCELLED'}
-    location = tuple(context.scene.cursor.location)
+    placed = op.properties.is_property_set('placement_scale')
+    location = tuple(op.placement_location if placed else context.scene.cursor.location)
+    if placed:
+        if (op.show_options or not _maya(context) or op.kind not in {'SPHERE', 'CONE', 'CYLINDER', 'CUBE'}
+                or not op.properties.is_property_set('placement_location')
+                or not op.properties.is_property_set('placement_rotation')
+                or not all(map(isfinite, op.placement_rotation))
+                or not all(isfinite(s) and s > 0.0 for s in op.placement_scale)
+                or (op.kind == 'SPHERE' and context.preferences.edit.object_align == 'VIEW')):
+            return {'CANCELLED'}
+        op.width = op.depth = op.height = 2.0
+        op.radius = 1.0
     if not all(map(isfinite, location)):
         return {'CANCELLED'}
     single = {
@@ -109,7 +175,7 @@ def _create(context, op):
         'SPHERE': bpy.ops.surface.primitive_nurbs_surface_sphere_add,
         'TORUS': bpy.ops.surface.primitive_nurbs_surface_torus_add,
     }
-    if op.kind in single:
+    if op.kind in single and not placed:
         return single[op.kind]('EXEC_DEFAULT', False, align='WORLD', location=location,
                                rotation=(0, 0, 0), enter_editmode=False, radius=op.radius)
 
@@ -139,6 +205,9 @@ def _create(context, op):
                 raise ValueError('Expected a NURBS surface')
             _surface(context, obj, op)
         obj.location = location
+        if placed:
+            obj.rotation_euler = op.placement_rotation
+            obj.scale = op.placement_scale
     except Exception as error:
         try:
             if obj is not None:
@@ -166,6 +235,9 @@ class AXISMELD_OT_nurbs_primitive(bpy.types.Operator):
     kind: EnumProperty(items=tuple((name, name.title(), '') for name in _NAMES),
                        options={'HIDDEN', 'SKIP_SAVE'})
     show_options: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
+    placement_location: FloatVectorProperty(size=3, options={'HIDDEN', 'SKIP_SAVE'})
+    placement_rotation: FloatVectorProperty(size=3, options={'HIDDEN', 'SKIP_SAVE'})
+    placement_scale: FloatVectorProperty(size=3, options={'HIDDEN', 'SKIP_SAVE'})
     radius: FloatProperty(default=1.0, min=0.001, max=10000, subtype='DISTANCE', options={'SKIP_SAVE'})
     width: FloatProperty(default=1.0, min=0.001, max=10000, subtype='DISTANCE', options={'SKIP_SAVE'})
     depth: FloatProperty(default=1.0, min=0.001, max=10000, subtype='DISTANCE', options={'SKIP_SAVE'})

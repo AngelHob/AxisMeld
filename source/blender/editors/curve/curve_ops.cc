@@ -111,6 +111,8 @@ void ED_operatortypes_curve()
   WM_operatortype_append(CURVE_OT_switch_direction);
   WM_operatortype_append(CURVE_OT_axismeld_move_seam);
   WM_operatortype_append(CURVE_OT_axismeld_fit_bspline);
+  WM_operatortype_append(CURVE_OT_axismeld_create_arc);
+  WM_operatortype_append(CURVE_OT_axismeld_create_ep);
   WM_operatortype_append(CURVE_OT_axismeld_surface_seam);
   WM_operatortype_append(CURVE_OT_axismeld_even_tangents);
   WM_operatortype_append(CURVE_OT_subdivide);

@@ -139,6 +139,12 @@ struct SnapObjectContext {
 
   /* Output. */
   struct Output {
+    /* Only populated on successful path projection. Never hold a spline pointer. */
+    struct CurveLocation {
+      int spline;
+      int span;
+      float fraction;
+    } curve;
     /* Location of snapped point on target surface. */
     float3 loc;
     /* Normal of snapped point on target surface. */

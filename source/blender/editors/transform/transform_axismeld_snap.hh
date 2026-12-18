@@ -18,6 +18,8 @@ struct AxisMeldSnapSettings {
 
 /* TransInfo uses MEM_new_zeroed: preserve a trivial, zero-initializable member. */
 struct AxisMeldSnapState {
+  unsigned int live_target;
+  bool live_applying;
   bool enabled;
   bool mode_reset_pending;
   AxisMeldSnapSettings base;

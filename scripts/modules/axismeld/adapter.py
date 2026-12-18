@@ -6,6 +6,7 @@ import bpy
 from .context_hotbox import COMPONENT_HOTBOX, COMPONENT_ROOT
 from .context_conversion_hotbox import CONVERSION_HOTBOX, CONVERSION_ROOT
 from .creation_hotbox import CREATE_HOTBOX, CREATE_OPERATORS, CREATE_ROOT
+from . import primitive_workflow
 from .context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from .object_modeling_hotbox import OBJECT_ROOT, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS, object_modeling_targets
 from .commands import COMMANDS, MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, PRESET_NAME
@@ -133,6 +134,8 @@ def available(context, command, *, source_id=None):
     if command in CREATE_OPERATORS:
         if context.mode != 'OBJECT':
             return False, 'Primitive creation requires Object Mode'
+        if primitive_workflow.uses_placement(command):
+            return primitive_workflow.available(context, command)
         operator_name, _properties = CREATE_OPERATORS[command]
         operation = getattr(bpy.ops.mesh, operator_name, None)
         if operation is None or not operation.poll():
@@ -267,6 +270,10 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         return bpy.ops.axismeld.object_modeling_action(
             'INVOKE_DEFAULT' if command.endswith('_options') else 'EXEC_DEFAULT', True, command=command)
     if command in CREATE_OPERATORS:
+        if primitive_workflow.uses_placement(command):
+            if not invoke:
+                return {'CANCELLED'}
+            return primitive_workflow.start(context, command)
         operator_name, properties = CREATE_OPERATORS[command]
         # The native child owns its geometry and single undo entry; wrappers remain non-undoable.
         return getattr(bpy.ops.mesh, operator_name)(

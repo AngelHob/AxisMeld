@@ -67,6 +67,10 @@ namespace gpu {
 class Texture;
 }
 
+/** Per-View3D, runtime-only translation snap target. Zero leaves native snapping alone. */
+unsigned int ED_view3d_axismeld_live_target(bContext *C);
+void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene);
+
 /** For mesh drawing callbacks, for viewport selection, etc. */
 struct ViewContext {
   bContext *C;

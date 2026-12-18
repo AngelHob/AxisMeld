@@ -194,6 +194,9 @@ void view3d_operatortypes()
   WM_operatortype_append(VIEW3D_OT_axismeld_hotbox);
   WM_operatortype_append(VIEW3D_OT_axismeld_hotbox_release_guard);
   WM_operatortype_append(VIEW3D_OT_axismeld_view);
+  WM_operatortype_append(VIEW3D_OT_axismeld_snap_together);
+  WM_operatortype_append(VIEW3D_OT_axismeld_live);
+  WM_operatortype_append(VIEW3D_OT_axismeld_live_clear);
   WM_operatortype_append(VIEW3D_OT_axismeld_view_back);
   WM_operatortype_append(VIEW3D_OT_axismeld_view_along_axis);
   WM_operatortype_append(VIEW3D_OT_axismeld_look_at_selection);
@@ -282,6 +285,7 @@ void view3d_operatortypes()
 
   WM_operatortype_append(VIEW3D_OT_ruler_add);
   WM_operatortype_append(VIEW3D_OT_ruler_remove);
+  WM_operatortype_append(VIEW3D_OT_axismeld_curve_measure);
 
 #ifdef WITH_XR_OPENXR
   WM_operatortype_append(VIEW3D_OT_vr_location_scouting_capture_review);

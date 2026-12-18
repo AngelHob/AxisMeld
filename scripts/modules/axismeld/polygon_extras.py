@@ -121,6 +121,9 @@ def _platonic(bm, op):
 def _build(bm, op):
     if op.kind == 'PLATONIC':
         expected = _platonic(bm, op)
+    elif op.kind == 'SUPER_ELLIPSE':
+        from .parametric_primitives import super_ellipse
+        expected = super_ellipse(bm, op)
     elif op.kind == 'SOCCER_BALL':
         bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0, matrix=Matrix.Identity(4))
         bmesh.ops.bevel(bm, geom=list(bm.verts), affect='VERTICES', offset_type='PERCENT',
@@ -149,7 +152,7 @@ def _build(bm, op):
         raise ValueError
 
 
-def _link(context, bm, name):
+def _link(context, bm, name, *, guide=False):
     layer = context.view_layer
     selected, active = tuple(context.selected_objects), layer.objects.active
     mesh = bpy.data.meshes.new(name)
@@ -161,6 +164,13 @@ def _link(context, bm, name):
         if not all(map(isfinite, context.scene.cursor.location)):
             raise ValueError
         obj.location = context.scene.cursor.location
+        if guide:
+            # Make Live ray casts skip wire-only objects in visible-surface mode.
+            obj.hide_render = True
+            obj.display_type = 'SOLID'
+            obj.show_wire = True
+            obj.show_all_edges = True
+            obj.show_name = True
         context.collection.objects.link(obj)
         if (tuple(obj.users_scene) != (context.scene,) or
                 not obj.visible_get(view_layer=layer, viewport=context.space_data)):
@@ -193,9 +203,19 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
                               ('CYLINDER', 'Cylinder', ''), ('CONE', 'Cone', ''),
                               ('TORUS', 'Torus', ''), ('DISC', 'Disc', ''),
                               ('PYRAMID', 'Pyramid', ''), ('PRISM', 'Prism', ''),
-                              ('PLATONIC', 'Platonic Solid', '')),
+                              ('PLATONIC', 'Platonic Solid', ''),
+                              ('CONSTRUCTION_PLANE', 'Construction Plane', ''),
+                              ('SUPER_ELLIPSE', 'Super Ellipse', '')),
                        options={'HIDDEN', 'SKIP_SAVE'})
     show_options: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
+    horizontal_divisions: IntProperty(default=16, min=1, max=64, options={'SKIP_SAVE'})
+    vertical_divisions: IntProperty(default=16, min=1, max=64, options={'SKIP_SAVE'})
+    vertical_exponent: FloatProperty(default=1.0, min=0.1, max=5.0, options={'SKIP_SAVE'})
+    horizontal_exponent: FloatProperty(default=1.0, min=0.1, max=5.0, options={'SKIP_SAVE'})
+    mirror_exponents: BoolProperty(default=True, options={'SKIP_SAVE'})
+    guide_plane: EnumProperty(items=(('XY', 'XY', ''), ('YZ', 'YZ', ''), ('XZ', 'XZ', '')),
+                              default='XY', options={'SKIP_SAVE'})
+    guide_size: FloatProperty(default=24.0, min=0.001, max=10000, subtype='DISTANCE', options={'SKIP_SAVE'})
     solid: EnumProperty(items=(
         ('DODECA', 'Dodecahedron', ''), ('ICOSA', 'Icosahedron', ''),
         ('OCTA', 'Octahedron', ''), ('TETRA', 'Tetrahedron', '')), default='DODECA')
@@ -237,7 +257,9 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
         from . import menubar_runtime
         self._source_token = menubar_runtime.source_token(context)
         self._target = (self.kind, context.collection.session_uid, tuple(context.scene.cursor.location))
-        titles = {'PLATONIC': ('Platonic Solid', '柏拉图多面体'),
+        titles = {'SUPER_ELLIPSE': ('Super Ellipse', '超椭圆'),
+                  'CONSTRUCTION_PLANE': ('Construction Plane', '构建平面'),
+                  'PLATONIC': ('Platonic Solid', '柏拉图多面体'),
                   'SOCCER_BALL': ('Soccer Ball', '足球'), 'SPHERE': ('Sphere', '球体'),
                   'GEAR': ('Gear', '齿轮'), 'HELIX': ('Helix', '螺旋体'), 'PIPE': ('Pipe', '管'),
                   'CUBE': ('Cube', '立方体'), 'PLANE': ('Plane', '平面'),
@@ -251,6 +273,21 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
     def draw(self, context):
         def field(key, en, zh):
             self.layout.prop(self, key, text=_text(context, en, zh), translate=False)
+        if self.kind == 'SUPER_ELLIPSE':
+            field('radius', 'Radius', '半径')
+            field('horizontal_divisions', 'Horizontal per Quadrant', '每象限水平分段')
+            field('vertical_divisions', 'Vertical per Quadrant', '每象限垂直分段')
+            field('vertical_exponent', 'V Exponent', '垂直指数')
+            field('mirror_exponents', 'Mirror Exponents', '水平指数跟随垂直指数')
+            if not self.mirror_exponents:
+                field('horizontal_exponent', 'H Exponent', '水平指数')
+            return
+        if self.kind == 'CONSTRUCTION_PLANE':
+            field('guide_plane', 'Plane', '平面')
+            field('guide_size', 'Size', '边长')
+            self.layout.label(text=_text(context, 'Editable mesh, excluded from rendering',
+                                         '可编辑辅助网格，默认不参与渲染'), translate=False)
+            return
         if self.kind in {'CUBE', 'PLANE'}:
             field('width', 'Width', '宽度')
             if self.kind == 'CUBE':
@@ -363,6 +400,19 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
                 minor_radius=self.wire, major_segments=self.sides, minor_segments=self.rings)
         bm = bmesh.new()
         try:
+            if self.kind == 'CONSTRUCTION_PLANE':
+                if not isfinite(self.guide_size):
+                    raise ValueError
+                orientation = {'XY': Matrix.Identity(4),
+                               'YZ': Matrix.Rotation(tau / 4, 4, 'Y'),
+                               'XZ': Matrix.Rotation(tau / 4, 4, 'X')}[self.guide_plane]
+                bmesh.ops.create_grid(bm, x_segments=12, y_segments=12,
+                                      size=self.guide_size / 2, matrix=orientation)
+                bm.normal_update()
+                _link(context, bm, 'Construction Plane', guide=True)
+                self.report({'INFO'}, _text(context, 'Construction Plane created. Rendering disabled for this mesh.',
+                                           '已创建构建平面，此辅助网格不参与渲染。'))
+                return {'FINISHED'}
             if self.kind == 'PLANE':
                 # The Grid operator ignores scale. Supply dimensions to its native BMesh operation.
                 bmesh.ops.create_grid(bm, x_segments=self.columns, y_segments=self.rows, size=0.5,

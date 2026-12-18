@@ -42,6 +42,7 @@ class Curves : Overlay {
   PassSimple::Sub *edit_legacy_curve_handles_ = nullptr;
 
   PassSimple edit_legacy_surface_handles_ps = {"Surface Edit"};
+  bool show_surface_hulls_ = true;
   PassSimple::Sub *edit_legacy_surface_handles_ = nullptr;
   /* Handles that are below the geometry and are rendered with lower alpha. */
   PassSimple::Sub *edit_legacy_surface_xray_handles_ = nullptr;
@@ -61,6 +62,7 @@ class Curves : Overlay {
     }
 
     offset_data_ = state.offset_data_get();
+    show_surface_hulls_ = (state.overlay.flag & V3D_OVERLAY_HIDE_SURFACE_HULLS) == 0;
 
     {
       auto &pass = edit_curves_ps_;
@@ -238,7 +240,7 @@ class Curves : Overlay {
       gpu::Batch *geom = DRW_cache_curve_edge_normal_get(ob);
       edit_legacy_curve_normals_->draw_expand(geom, GPU_PRIM_LINES, 2, 1, res_handle);
     }
-    {
+    if (ob->type != OB_SURF || show_surface_hulls_) {
       gpu::Batch *geom = DRW_cache_curve_edge_overlay_get(ob);
       if (ob->type == OB_CURVES_LEGACY) {
         edit_legacy_curve_handles_->draw_expand(geom, GPU_PRIM_TRIS, 8, 1, res_handle);

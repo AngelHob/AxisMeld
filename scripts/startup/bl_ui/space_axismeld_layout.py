@@ -587,6 +587,10 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
     if key in _TOOLS:
         item = _tool_item(source, key)
         cell.enabled = item is not None
+        if item and key in {'select_box', 'move', 'rotate', 'scale'}:
+            # Only the shortcut lookup borrows the 3D source. Keep the actual
+            # shelf action, drag payload and double-click properties untouched.
+            bar._shortcut_context(cell, source)
         if item and item.icon:
             icon = {'icon_value': ToolSelectPanelHelper._icon_value_from_icon_handle(item.icon)}
         else:

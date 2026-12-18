@@ -6,6 +6,31 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ "Editable guide grid at the 3D Cursor, excluded from rendering. Use Make Live to snap.": "在三维游标处创建不参与渲染的可编辑参考网格，可手动设为移动吸附目标。",
+ "Closed superellipsoid with mirrored or independent profile exponents.": "创建闭合超椭球，水平与垂直形状指数可联动或独立设置。",
+ "Super Ellipse Options": "超椭圆选项",
+ "Construction Plane Options": "构建平面选项",
+ 'Smooth Mesh Preview': '平滑网格预览',
+ 'Preview Original Mesh': '预览原始网格',
+ 'Preview Cage and Smooth Mesh': '同时预览编辑笼与平滑网格',
+ 'Preview Smooth Mesh': '预览平滑网格',
+ 'Disable this session’s preview in the viewport. Keep the modifier for later use.': '关闭本次会话的视区预览，保留修改器供下次启用。',
+ 'Edit Mode with overlays. Display the original cage over the subdivision result.': '在开启叠加层的编辑模式下，同时显示原始编辑笼和细分结果。',
+ 'Use one mesh without modifiers. Add or enable a viewport-only subdivision modifier.': '选择一个无修改器的网格，添加或启用仅用于视区的细分修改器。',
+ 'Preview requires faces and at most 250,000 mesh corners': '预览需要有面，且面角总数不超过 25 万',
+ 'Could not change the viewport subdivision preview': '无法切换视区细分预览',
+ "Toggle guides for the current polygon display scope in this viewport.": "在当前视区按多边形显示范围切换标记。",
+ "Limit Display > Polygons to selected meshes. Right-click menus keep their own scope.": "将“显示 > 多边形”限制到选定网格。右键菜单使用各自的范围。",
+ "Apply the last combination of polygon guides in this viewport. Use the option box to edit it.": "在当前视区应用上次的多边形显示组合，点击选项框修改。",
+ "Keep, show or hide each polygon guide and remember the combination for this viewport.": "分别保持、开启或关闭各项多边形标记，并记住当前视区的组合。",
+ "Selected Meshes": "选定的网格",
+ "All Meshes in This View": "当前视区中的所有网格",
+ "Reopen Polygon Display for the current selection and view.": "选择或视图已变化，请重新打开多边形显示选项。",
+ "Choose On or Off for at least one guide.": "请为至少一项标记选择开启或关闭。",
+ "Select a mesh or turn off Limit to Selected.": "请选择网格或关闭“仅限选定对象”。",
+ "Polygon guides require visible meshes and overlays outside Local View.": "请退出独立显示并打开网格可见性与叠加层。",
+ "No polygon guides to reset in this scope.": "该范围内没有需要重置的多边形标记。",
+ "Custom Polygon Display Options": "自定义多边形显示选项",
  'Material Shader': '材质着色器',
  'Geometry / Compositing…': '几何节点 / 合成器…',
  'Text / Python Console…': '文本编辑器 / Python 控制台…',
@@ -45,6 +70,8 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Select an open chain of surface edges': '请选择一段未闭合的网格表面边链',
  'Reveal hidden geometry before selecting contiguous edges': '请先显示隐藏的几何体，再选择连续相邻边',
  'No unique continuation within the angle limits': '在转角限制内找不到唯一的延伸方向',
+ 'Click two independent static meshes in Solid view. Shift-click target to move only. Enter confirms.':
+     '在实体视图依次单击两个独立静态网格。按住 Shift 单击目标可仅移动，回车确认。',
  'Pick two vertices in order on each independent static mesh. Align anchor and direction without scaling.':
      '请在两个独立静态网格上各按顺序点选两个顶点。对齐锚点和方向，保留缩放。',
  'Pick three vertices in order on each independent static mesh. Align the first point, axis and plane without scaling.':
@@ -472,6 +499,26 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
      '请在未锁定的主窗口中仅保留一个自由三维视图，并切换到物体模式。',
  'Replace this temporary view with the detached panel and close its window':
      '用脱离的面板替换临时视图并关闭对应浮窗。',
+ 'Place the start, a point on the arc, and the end. Drag a handle, then press Enter or Q.':
+     '依次放置起点、经过点和终点。拖动控制点调整，按 Enter 或 Q 确认。',
+ 'Place both ends. Drag the cyan center to set the radius or click the arc to flip. Enter or Q confirms.':
+     '放置两端点，拖动青色圆心调整半径，点击弧线翻向，按 Enter 或 Q 确认。',
+ 'Native box select. Hold the Select Tool shortcut and press LMB for four directions. Marquee and Clear Selection are under Select.':
+     '原生框选。按住选择工具快捷键并按鼠标左键打开四向菜单，在“选择”子菜单中可框选和清空选择。',
+ 'Clear only the additional polygon guides in this view. Native edit overlays are unchanged.':
+     '清除本视区的额外多边形标记，保留原生编辑叠加设置。',
+ 'Requires viewport overlays and visible meshes outside Local View.':
+     '请退出独立显示，开启视图叠加并显示网格。可选择网格或清空选择。',
+ 'Click points for an interpolating NURBS curve. Drag points to adjust, Enter or Q to finish.':
+     '点击放置曲线经过的点，拖动落点调整 NURBS 曲线，按 Enter 或 Q 完成。',
+ 'Edge Width (Global Theme)': '边宽（全局主题）',
+ 'Theme or edge width changed. Reopen the dialog.': '主题或边宽已经更改，请重新打开此窗口。',
+ 'Change the global theme edge width for all 3D views after confirmation.':
+     '确认后修改全局主题的边宽，影响所有三维视区。',
+ 'Measure approximate world length from the spline start to the pointer. Release to report without a locator.':
+     '显示从样条起点到指针处的世界空间近似弧长。松开鼠标报告读数，不创建定位器。',
+ 'Read the spline parameter at the pointer. Release to report without a locator.':
+     '查看指针处的样条参数。松开鼠标报告读数，不创建定位器。',
  'Copy Face Material': '复制面材质',
  'Paste Face Material': '粘贴面材质',
  'Clear Face Material Clipboard': '清除面材质剪贴板',
@@ -482,6 +529,17 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Select one visible face with a material.': '请选择一个已赋材质的可见面。',
  'Select visible faces only.': '请只选择可见面。',
  'Selected faces already use this material.': '选中面已使用该材质。',
+ 'Place a cube, cylinder, cone or sphere interactively. Other shapes and Options use the 3D Cursor.':
+     '交互放置立方体、圆柱、圆锥或球体。其他形状和参数选项仍在三维游标处创建。',
+ 'End placement after one primitive. Otherwise keep the Add tool active until you switch tools.':
+     '创建一个基本体后结束放置。关闭后可连续创建，直到切换工具。',
+ 'Enable Interactive Creation first.': '请先开启交互式创建。',
+ 'Polygon Creation Workflow': '多边形创建方式',
+ 'NURBS Creation Workflow': 'NURBS 创建方式',
+ 'Interactively place a NURBS cube, cylinder, cone or sphere. Options still use the 3D Cursor.':
+     '交互放置 NURBS 立方体、圆柱、圆锥或球体。参数选项仍使用三维游标。',
+ 'Exit after one NURBS primitive. Otherwise keep placing until Esc or a tool switch.':
+     '创建一个 NURBS 基本体后退出。关闭后可连续放置，按 Esc 或切换工具结束。',
  'Average Normals: Custom': '平均法线：自定义',
  'Bake All Mesh History': '烘焙全部网格历史',
  'Bake All Mesh Non-Deformer History': '烘焙全部网格的非变形器历史',

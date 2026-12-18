@@ -4,19 +4,19 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 333,
+    "adapted": 363,
     "deferred": 262,
-    "planned": 165,
+    "planned": 135,
     "dynamic_dependency": 3
   },
-  "command_count": 690,
+  "command_count": 729,
   "category_commands": {
-    "Select": 98,
-    "Modify": 97,
-    "Display": 91,
+    "Select": 102,
+    "Modify": 105,
+    "Display": 101,
     "Edit": 27,
-    "Create": 61,
-    "Mesh": 55,
+    "Create": 75,
+    "Mesh": 58,
     "Edit Mesh": 60,
     "Mesh Tools": 37,
     "Mesh Display": 61,
@@ -191,6 +191,46 @@
       "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_select; Maya SelectAllGeometry",
       "maya": [
         "SelectAllGeometry"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.hook_targets",
+      "label": "Hook Targets",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.m3_select",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "HOOK_TARGETS"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "All by Type"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Select pickable Hook controller objects in this view layer, excluding bone targets.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_select; Maya SelectAllClusters",
+      "maya": [
+        "SelectAllClusters"
       ],
       "key": null,
       "ctrl": false,
@@ -4626,6 +4666,46 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "display.surface_hulls",
+      "label": "Surface Hulls",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_setting",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "display.surface_hulls"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Display the control net in Surface Edit Mode in this viewport",
+      "source": "source/blender/draw/engines/overlay/overlay_curve.hh; Maya ToggleHulls",
+      "maya": [
+        "ToggleHulls"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "display.curve_normals",
       "label": "Curve Normals",
       "category": "Display",
@@ -7537,6 +7617,73 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "snap.live_target",
+      "label": "Set Snap Target (Move)",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "view3d.axismeld_live",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Use one static mesh in this view when moving another selection. Click again to clear",
+      "source": "source/blender/editors/space_view3d/view3d_axismeld_views.cc; native view3d.axismeld_live; Maya MakeLive",
+      "maya": [
+        "MakeLive"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "snap.together",
+      "label": "Snap Together Tool",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "view3d.axismeld_snap_together",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Click two independent static meshes in Solid view. Shift-click target to move only. Enter confirms.",
+      "source": "source/blender/editors/space_view3d/view3d_axismeld_views.cc; native view3d.axismeld_snap_together; Maya SetSnapTogetherTool",
+      "maya": [
+        "SetSnapTogetherTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "snap.point_to_point",
       "label": "Point to Point",
       "category": "Modify",
@@ -9921,6 +10068,98 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.create_super_ellipse",
+      "label": "Super Ellipse",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "SUPER_ELLIPSE"
+            ],
+            [
+              "radius",
+              1.0
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Closed superellipsoid with mirrored or independent profile exponents.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonSuperEllipse",
+      "maya": [
+        "CreatePolygonSuperEllipse"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_super_ellipse.options",
+      "label": "Super Ellipse Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "SUPER_ELLIPSE"
+            ],
+            [
+              "radius",
+              1.0
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set dimensions before creating a polygon primitive at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonSuperEllipseOptions",
+      "maya": [
+        "CreatePolygonSuperEllipseOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.create_sphere.options",
       "label": "Sphere Options",
       "category": "Create",
@@ -10523,6 +10762,90 @@
       "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonPrismOptions",
       "maya": [
         "CreatePolygonPrismOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_construction_plane",
+      "label": "Construction Plane",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "CONSTRUCTION_PLANE"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Editable guide grid at the 3D Cursor, excluded from rendering. Use Make Live to snap.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreateConstructionPlane",
+      "maya": [
+        "CreateConstructionPlane"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_construction_plane.options",
+      "label": "Construction Plane Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "CONSTRUCTION_PLANE"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Editable guide grid at the 3D Cursor, excluded from rendering. Use Make Live to snap.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreateConstructionPlaneOptions",
+      "maya": [
+        "CreateConstructionPlaneOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -11193,6 +11516,281 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "measure.arc_length",
+      "label": "Arc Length Tool",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "view3d.axismeld_curve_measure",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "arc_length",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Measure Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Measure approximate world length from the spline start to the pointer. Release to report without a locator.",
+      "source": "source/blender/editors/space_view3d/view3d_curve_measure.cc",
+      "maya": [
+        "ArcLengthTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "measure.parameter",
+      "label": "Parameter Tool",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "view3d.axismeld_curve_measure",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "arc_length",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Measure Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Read the spline parameter at the pointer. Release to report without a locator.",
+      "source": "source/blender/editors/space_view3d/view3d_curve_measure.cc",
+      "maya": [
+        "ParameterTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.ep_curve",
+      "label": "EP Curve Tool",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "curve.axismeld_create_ep",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Curve Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Click points for an interpolating NURBS curve. Drag points to adjust, Enter or Q to finish.",
+      "source": "source/blender/editors/curve/curve_axismeld_arc.cc",
+      "maya": [
+        "EPCurveTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.three_point_arc",
+      "label": "Three Point Arc Tool",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "curve.axismeld_create_arc",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "three_points",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Curve Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Place the start, a point on the arc, and the end. Drag a handle, then press Enter or Q.",
+      "source": "source/blender/editors/curve/curve_axismeld_arc.cc",
+      "maya": [
+        "ThreePointArcTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.two_point_arc",
+      "label": "Two Point Arc Tool",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "curve.axismeld_create_arc",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "three_points",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Curve Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Place both ends. Drag the cyan center to set the radius or click the arc to flip. Enter or Q confirms.",
+      "source": "source/blender/editors/curve/curve_axismeld_arc.cc",
+      "maya": [
+        "TwoPointArcTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.primitive_interactive",
+      "label": "Interactive Creation",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_workflow",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "setting",
+              "surface.primitive_interactive"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Interactively place a NURBS cube, cylinder, cone or sphere. Options still use the 3D Cursor.",
+      "source": "scripts/modules/axismeld/nurbs_primitives.py",
+      "maya": [
+        "ToggleCreateNurbsPrimitivesAsTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.primitive_exit",
+      "label": "Exit On Completion",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_workflow",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "setting",
+              "surface.primitive_exit"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Exit after one NURBS primitive. Otherwise keep placing until Esc or a tool switch.",
+      "source": "scripts/modules/axismeld/nurbs_primitives.py",
+      "maya": [
+        "ToggleNurbsPrimitivesAsToolExitOnComplete"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "surface.create_cone",
       "label": "NURBS Cone",
       "category": "Create",
@@ -11814,6 +12412,41 @@
       "difference": "Creates the named native Blender object at the 3D Cursor; no Maya construction-node network.",
       "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_create; Blender extension",
       "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.create_annotation",
+      "label": "Annotation...",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_object_annotation",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Objects"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create editable non-rendering text attached to one object. Relationship lines act as leaders.",
+      "source": "scripts/modules/axismeld/object_annotation.py; native axismeld.m3_object_annotation; Maya CreateAnnotateNode",
+      "maya": [
+        "CreateAnnotateNode"
+      ],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -13920,6 +14553,120 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "selection.pick_mesh",
+      "label": "Meshes Only",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.m3_object_picking",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "preset",
+              "MESH"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Picking"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Filter picking in this viewport. Click again to restore. Existing selections stay selected.",
+      "source": "scripts/modules/axismeld/object_picking.py; native axismeld.m3_object_picking; Blender extension",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.pick_curve_surface",
+      "label": "Curves and Surfaces Only",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.m3_object_picking",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "preset",
+              "CURVE_SURFACE"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Picking"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Filter picking in this viewport. Click again to restore. Existing selections stay selected.",
+      "source": "scripts/modules/axismeld/object_picking.py; native axismeld.m3_object_picking; Blender extension",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.pick_all",
+      "label": "All Object Types",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.m3_object_picking",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "preset",
+              "ALL"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Picking"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Filter picking in this viewport. Click again to restore. Existing selections stay selected.",
+      "source": "scripts/modules/axismeld/object_picking.py; native axismeld.m3_object_picking; Blender extension",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "selection.control_points",
       "label": "Edit Control Points",
       "category": "Select",
@@ -14795,6 +15542,312 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "transform.default_manipulator_none",
+      "label": "None",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.m3_default_manipulator",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "choice",
+              "NONE"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transformation Tools",
+        "Default Object Manipulator"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set or clear the default tool for selected objects for this session only",
+      "source": "scripts/modules/axismeld/default_manipulator.py; native axismeld.m3_default_manipulator; Maya SetDefaultManipNone",
+      "maya": [
+        "SetDefaultManipNone"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.default_manipulator_move",
+      "label": "Move",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.m3_default_manipulator",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "choice",
+              "MOVE"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transformation Tools",
+        "Default Object Manipulator"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set or clear the default tool for selected objects for this session only",
+      "source": "scripts/modules/axismeld/default_manipulator.py; native axismeld.m3_default_manipulator; Maya SetDefaultManipMove",
+      "maya": [
+        "SetDefaultManipMove"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.default_manipulator_rotate",
+      "label": "Rotate",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.m3_default_manipulator",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "choice",
+              "ROTATE"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transformation Tools",
+        "Default Object Manipulator"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set or clear the default tool for selected objects for this session only",
+      "source": "scripts/modules/axismeld/default_manipulator.py; native axismeld.m3_default_manipulator; Maya SetDefaultManipRotate",
+      "maya": [
+        "SetDefaultManipRotate"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.default_manipulator_scale",
+      "label": "Scale",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.m3_default_manipulator",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "choice",
+              "SCALE"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transformation Tools",
+        "Default Object Manipulator"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set or clear the default tool for selected objects for this session only",
+      "source": "scripts/modules/axismeld/default_manipulator.py; native axismeld.m3_default_manipulator; Maya SetDefaultManipScale",
+      "maya": [
+        "SetDefaultManipScale"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.default_manipulator_transform",
+      "label": "Transform",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.m3_default_manipulator",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "choice",
+              "TRANSFORM"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transformation Tools",
+        "Default Object Manipulator"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set or clear the default tool for selected objects for this session only",
+      "source": "scripts/modules/axismeld/default_manipulator.py; native axismeld.m3_default_manipulator; Maya SetDefaultManipTransform",
+      "maya": [
+        "SetDefaultManipTransform"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "transform.show_manipulator",
+      "label": "Show Manipulator Tool",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "wm.tool_set_by_id",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "name",
+              "builtin.move"
+            ],
+            [
+              "cycle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        },
+        {
+          "operator": "wm.tool_set_by_id",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "name",
+              "builtin.rotate"
+            ],
+            [
+              "cycle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        },
+        {
+          "operator": "wm.tool_set_by_id",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "name",
+              "builtin.scale"
+            ],
+            [
+              "cycle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        },
+        {
+          "operator": "wm.tool_set_by_id",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "name",
+              "builtin.transform"
+            ],
+            [
+              "cycle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transformation Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the tool shared by selected objects for this session only",
+      "source": "scripts/startup/bl_ui/space_view3d.py; native wm.tool_set_by_id; Maya ShowManipulatorTool",
+      "maya": [
+        "ShowManipulatorTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "transform.universal_tool",
       "label": "Universal Transform Tool",
       "category": "Modify",
@@ -15500,6 +16553,202 @@
       "maya": [
         "DeleteAllWires"
       ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.primitive_interactive",
+      "label": "Interactive Creation",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.primitive_workflow",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "setting",
+              "mesh.primitive_interactive"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Polygon Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Place a cube, cylinder, cone or sphere interactively. Other shapes and Options use the 3D Cursor.",
+      "source": "scripts/modules/axismeld/primitive_workflow.py",
+      "maya": [
+        "ToggleCreatePolyPrimitivesAsTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.primitive_exit",
+      "label": "Exit On Completion",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.primitive_workflow",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "setting",
+              "mesh.primitive_exit"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Polygon Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "End placement after one primitive. Otherwise keep the Add tool active until you switch tools.",
+      "source": "scripts/modules/axismeld/primitive_workflow.py",
+      "maya": [
+        "TogglePolyPrimitivesAsToolExitOnComplete"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.preview_base",
+      "label": "Preview Original Mesh",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.smooth_display",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "BASE"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Smooth Proxy"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Disable this session’s preview in the viewport. Keep the modifier for later use.",
+      "source": "scripts/modules/axismeld/smooth_display.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.preview_both",
+      "label": "Preview Cage and Smooth Mesh",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.smooth_display",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "BOTH"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Smooth Proxy"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Edit Mode with overlays. Display the original cage over the subdivision result.",
+      "source": "scripts/modules/axismeld/smooth_display.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.preview_smooth",
+      "label": "Preview Smooth Mesh",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.smooth_display",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "SMOOTH"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Smooth Proxy"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Use one mesh without modifiers. Add or enable a viewport-only subdivision modifier.",
+      "source": "scripts/modules/axismeld/smooth_display.py",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -22550,6 +23799,367 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "display.limit_polygon_selected",
+      "label": "Limit to Selected",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.polygon_display_preferences",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "LIMIT"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Polygons"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Limit Display > Polygons to selected meshes. Right-click menus keep their own scope.",
+      "source": "scripts/modules/axismeld/polygon_preferences.py",
+      "maya": [
+        "TogglePolyDisplayLimitToSelected"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.custom_polygon",
+      "label": "Custom Polygon Display",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.polygon_display_preferences",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "APPLY"
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Polygons"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Apply the last combination of polygon guides in this viewport. Use the option box to edit it.",
+      "source": "scripts/modules/axismeld/polygon_preferences.py",
+      "maya": [
+        "CustomPolygonDisplay"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.custom_polygon.options",
+      "label": "Custom Polygon Display Options",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.polygon_display_preferences",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "OPTIONS"
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Polygons"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Keep, show or hide each polygon guide and remember the combination for this viewport.",
+      "source": "scripts/modules/axismeld/polygon_preferences.py",
+      "maya": [
+        "CustomPolygonDisplayOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.border_edges",
+      "label": "Border Edges",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.polygon_guides",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "display.border_edges"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Polygons"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Toggle guides for the current polygon display scope in this viewport.",
+      "source": "scripts/modules/axismeld/polygon_display.py",
+      "maya": [
+        "ToggleBorderEdges"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.face_triangles",
+      "label": "Face Triangles",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.polygon_guides",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "display.face_triangles"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Polygons"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Toggle guides for the current polygon display scope in this viewport.",
+      "source": "scripts/modules/axismeld/polygon_display.py",
+      "maya": [
+        "TogglePolygonFaceTrianglesDisplay"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.hard_edges",
+      "label": "Hard Edges",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.polygon_guides",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "display.hard_edges"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Polygons"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Toggle guides for the current polygon display scope in this viewport.",
+      "source": "scripts/modules/axismeld/polygon_display.py",
+      "maya": [
+        "TogglePolyDisplayHardEdges"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.soft_hard_edges",
+      "label": "Soft/Hard Edges",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.polygon_guides",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "display.soft_hard_edges"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Polygons"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Toggle guides for the current polygon display scope in this viewport.",
+      "source": "scripts/modules/axismeld/polygon_display.py",
+      "maya": [
+        "TogglePolyDisplaySoftEdges"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.reset_polygon_display",
+      "label": "Reset Polygon Display",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.polygon_guides",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "display.reset_polygon_display"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Polygons"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Clear only the additional polygon guides in this view. Native edit overlays are unchanged.",
+      "source": "scripts/modules/axismeld/polygon_display.py",
+      "maya": [
+        "ResetDisplay"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.edge_width",
+      "label": "Edge Width...",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_edge_width",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Polygons"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Change the global theme edge width for all 3D views after confirmation.",
+      "source": "rna_userdef.cc: ThemeView3D.edge_width",
+      "maya": [
+        "ChangeEdgeWidth"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "display.vertex_size",
       "label": "Vertex Size...",
       "category": "Mesh Display",
@@ -28262,12 +29872,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SELECT-DEFORMER-NODES.SelectAllClusters",
-      "reason": "Maya cluster and wire influence/cluster-curve nodes are not Blender object types. Selecting all Curve objects would also select ordinary geometry and is not this action.",
-      "dependency": "A persisted relationship between each adapted deformer and its influence/handle objects.",
-      "acceptance": "SelectAllClusters: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SELECT-DEFORMER-NODES.SelectAllClusters",
+        "reason": "Maya cluster and wire influence/cluster-curve nodes are not Blender object types. Selecting all Curve objects would also select ordinary geometry and is not this action.",
+        "dependency": "A persisted relationship between each adapted deformer and its influence/handle objects.",
+        "acceptance": "SelectAllClusters: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "selection.hook_targets",
+      "reason": "Select pickable Hook controller objects in this view layer, excluding bone targets.",
+      "commands": [
+        "selection.hook_targets"
+      ],
+      "actual_menu_paths": [
+        "Select > All by Type > Hook Targets"
+      ]
     },
     {
       "menu": "Select",
@@ -32641,12 +34261,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-OBJECT-MANIPULATOR.ShowManipulatorTool",
-      "reason": "The universal Blender transform tool is adapted, but per-object default manipulators and Maya node-specific manipulator handles have no equivalent object property.",
-      "dependency": "Persistent object-level tool preference and node-specific gizmo adapters.",
-      "acceptance": "ShowManipulatorTool: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-OBJECT-MANIPULATOR.ShowManipulatorTool",
+        "reason": "The universal Blender transform tool is adapted, but per-object default manipulators and Maya node-specific manipulator handles have no equivalent object property.",
+        "dependency": "Persistent object-level tool preference and node-specific gizmo adapters.",
+        "acceptance": "ShowManipulatorTool: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "transform.show_manipulator",
+      "reason": "Activate the tool shared by selected objects for this session only",
+      "commands": [
+        "transform.show_manipulator"
+      ],
+      "actual_menu_paths": [
+        "Modify > Transformation Tools > Show Manipulator Tool"
+      ]
     },
     {
       "menu": "Modify",
@@ -32696,12 +34326,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-OBJECT-MANIPULATOR.SetDefaultManipNone",
-      "reason": "The universal Blender transform tool is adapted, but per-object default manipulators and Maya node-specific manipulator handles have no equivalent object property.",
-      "dependency": "Persistent object-level tool preference and node-specific gizmo adapters.",
-      "acceptance": "SetDefaultManipNone: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-OBJECT-MANIPULATOR.SetDefaultManipNone",
+        "reason": "The universal Blender transform tool is adapted, but per-object default manipulators and Maya node-specific manipulator handles have no equivalent object property.",
+        "dependency": "Persistent object-level tool preference and node-specific gizmo adapters.",
+        "acceptance": "SetDefaultManipNone: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "transform.default_manipulator_none",
+      "reason": "Set or clear the default tool for selected objects for this session only",
+      "commands": [
+        "transform.default_manipulator_none"
+      ],
+      "actual_menu_paths": [
+        "Modify > Transformation Tools > Default Object Manipulator > None"
+      ]
     },
     {
       "menu": "Modify",
@@ -32751,12 +34391,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-OBJECT-MANIPULATOR.SetDefaultManipMove",
-      "reason": "The universal Blender transform tool is adapted, but per-object default manipulators and Maya node-specific manipulator handles have no equivalent object property.",
-      "dependency": "Persistent object-level tool preference and node-specific gizmo adapters.",
-      "acceptance": "SetDefaultManipMove: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-OBJECT-MANIPULATOR.SetDefaultManipMove",
+        "reason": "The universal Blender transform tool is adapted, but per-object default manipulators and Maya node-specific manipulator handles have no equivalent object property.",
+        "dependency": "Persistent object-level tool preference and node-specific gizmo adapters.",
+        "acceptance": "SetDefaultManipMove: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "transform.default_manipulator_move",
+      "reason": "Set or clear the default tool for selected objects for this session only",
+      "commands": [
+        "transform.default_manipulator_move"
+      ],
+      "actual_menu_paths": [
+        "Modify > Transformation Tools > Default Object Manipulator > Move"
+      ]
     },
     {
       "menu": "Modify",
@@ -32806,12 +34456,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-OBJECT-MANIPULATOR.SetDefaultManipRotate",
-      "reason": "The universal Blender transform tool is adapted, but per-object default manipulators and Maya node-specific manipulator handles have no equivalent object property.",
-      "dependency": "Persistent object-level tool preference and node-specific gizmo adapters.",
-      "acceptance": "SetDefaultManipRotate: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-OBJECT-MANIPULATOR.SetDefaultManipRotate",
+        "reason": "The universal Blender transform tool is adapted, but per-object default manipulators and Maya node-specific manipulator handles have no equivalent object property.",
+        "dependency": "Persistent object-level tool preference and node-specific gizmo adapters.",
+        "acceptance": "SetDefaultManipRotate: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "transform.default_manipulator_rotate",
+      "reason": "Set or clear the default tool for selected objects for this session only",
+      "commands": [
+        "transform.default_manipulator_rotate"
+      ],
+      "actual_menu_paths": [
+        "Modify > Transformation Tools > Default Object Manipulator > Rotate"
+      ]
     },
     {
       "menu": "Modify",
@@ -32861,12 +34521,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-OBJECT-MANIPULATOR.SetDefaultManipScale",
-      "reason": "The universal Blender transform tool is adapted, but per-object default manipulators and Maya node-specific manipulator handles have no equivalent object property.",
-      "dependency": "Persistent object-level tool preference and node-specific gizmo adapters.",
-      "acceptance": "SetDefaultManipScale: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-OBJECT-MANIPULATOR.SetDefaultManipScale",
+        "reason": "The universal Blender transform tool is adapted, but per-object default manipulators and Maya node-specific manipulator handles have no equivalent object property.",
+        "dependency": "Persistent object-level tool preference and node-specific gizmo adapters.",
+        "acceptance": "SetDefaultManipScale: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "transform.default_manipulator_scale",
+      "reason": "Set or clear the default tool for selected objects for this session only",
+      "commands": [
+        "transform.default_manipulator_scale"
+      ],
+      "actual_menu_paths": [
+        "Modify > Transformation Tools > Default Object Manipulator > Scale"
+      ]
     },
     {
       "menu": "Modify",
@@ -32916,12 +34586,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-OBJECT-MANIPULATOR.SetDefaultManipTransform",
-      "reason": "The universal Blender transform tool is adapted, but per-object default manipulators and Maya node-specific manipulator handles have no equivalent object property.",
-      "dependency": "Persistent object-level tool preference and node-specific gizmo adapters.",
-      "acceptance": "SetDefaultManipTransform: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-OBJECT-MANIPULATOR.SetDefaultManipTransform",
+        "reason": "The universal Blender transform tool is adapted, but per-object default manipulators and Maya node-specific manipulator handles have no equivalent object property.",
+        "dependency": "Persistent object-level tool preference and node-specific gizmo adapters.",
+        "acceptance": "SetDefaultManipTransform: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "transform.default_manipulator_transform",
+      "reason": "Set or clear the default tool for selected objects for this session only",
+      "commands": [
+        "transform.default_manipulator_transform"
+      ],
+      "actual_menu_paths": [
+        "Modify > Transformation Tools > Default Object Manipulator > Transform"
+      ]
     },
     {
       "menu": "Modify",
@@ -34075,12 +35755,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POINT-PAIR-ALIGNMENT.SetSnapTogetherTool",
-      "reason": "Native snapping and object alignment are connected, but Blender has no native paired-source/target point-picking context for this Maya rigid alignment workflow.",
-      "dependency": "An owned multi-pick context, correspondence validation, rigid-transform solve and cancellation rollback.",
-      "acceptance": "SetSnapTogetherTool: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POINT-PAIR-ALIGNMENT.SetSnapTogetherTool",
+        "reason": "Native snapping and object alignment are connected, but Blender has no native paired-source/target point-picking context for this Maya rigid alignment workflow.",
+        "dependency": "An owned multi-pick context, correspondence validation, rigid-transform solve and cancellation rollback.",
+        "acceptance": "SetSnapTogetherTool: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "snap.together",
+      "reason": "Click two independent static meshes in Solid view. Shift-click target to move only. Enter confirms.",
+      "commands": [
+        "snap.together"
+      ],
+      "actual_menu_paths": [
+        "Modify > Snap Together Tool"
+      ]
     },
     {
       "menu": "Modify",
@@ -35209,12 +36899,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-LIVE-CONSTRUCTION.MakeLive",
-      "reason": "Blender face snapping and cursor/grid placement are present, but no native per-object Maya live-surface or independent construction-plane state is exposed by these commands.",
-      "dependency": "Persistent snap-target filtering and a construction-plane frame that is shared by creation and transform tools.",
-      "acceptance": "MakeLive: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-LIVE-CONSTRUCTION.MakeLive",
+        "reason": "Blender face snapping and cursor/grid placement are present, but no native per-object Maya live-surface or independent construction-plane state is exposed by these commands.",
+        "dependency": "Persistent snap-target filtering and a construction-plane frame that is shared by creation and transform tools.",
+        "acceptance": "MakeLive: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "snap.live_target",
+      "reason": "Use one static mesh in this view when moving another selection. Click again to clear",
+      "commands": [
+        "snap.live_target"
+      ],
+      "actual_menu_paths": [
+        "Modify > Set Snap Target (Move)"
+      ]
     },
     {
       "menu": "Modify",
@@ -41116,12 +42816,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-INTERACTIVE-PRIMITIVES.ToggleCreateNurbsPrimitivesAsTool",
-      "reason": "Immediate cursor-based primitives are adapted. Maya persistent click-drag creation and its exit-on-completion state are not properties of those Blender EXEC operators.",
-      "dependency": "A modal creation-placement lifecycle with persistent tool preferences and gesture/undo coverage.",
-      "acceptance": "ToggleCreateNurbsPrimitivesAsTool: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-INTERACTIVE-PRIMITIVES.ToggleCreateNurbsPrimitivesAsTool",
+        "reason": "Immediate cursor-based primitives are adapted. Maya persistent click-drag creation and its exit-on-completion state are not properties of those Blender EXEC operators.",
+        "dependency": "A modal creation-placement lifecycle with persistent tool preferences and gesture/undo coverage.",
+        "acceptance": "ToggleCreateNurbsPrimitivesAsTool: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "surface.primitive_interactive",
+      "reason": "Interactively place a NURBS cube, cylinder, cone or sphere. Options still use the 3D Cursor.",
+      "commands": [
+        "surface.primitive_interactive"
+      ],
+      "actual_menu_paths": [
+        "Create > NURBS Primitives > Interactive Creation"
+      ]
     },
     {
       "menu": "Create",
@@ -41169,12 +42879,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-INTERACTIVE-PRIMITIVES.ToggleNurbsPrimitivesAsToolExitOnComplete",
-      "reason": "Immediate cursor-based primitives are adapted. Maya persistent click-drag creation and its exit-on-completion state are not properties of those Blender EXEC operators.",
-      "dependency": "A modal creation-placement lifecycle with persistent tool preferences and gesture/undo coverage.",
-      "acceptance": "ToggleNurbsPrimitivesAsToolExitOnComplete: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-INTERACTIVE-PRIMITIVES.ToggleNurbsPrimitivesAsToolExitOnComplete",
+        "reason": "Immediate cursor-based primitives are adapted. Maya persistent click-drag creation and its exit-on-completion state are not properties of those Blender EXEC operators.",
+        "dependency": "A modal creation-placement lifecycle with persistent tool preferences and gesture/undo coverage.",
+        "acceptance": "ToggleNurbsPrimitivesAsToolExitOnComplete: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "surface.primitive_exit",
+      "reason": "Exit after one NURBS primitive. Otherwise keep placing until Esc or a tool switch.",
+      "commands": [
+        "surface.primitive_exit"
+      ],
+      "actual_menu_paths": [
+        "Create > NURBS Primitives > Exit On Completion"
+      ]
     },
     {
       "menu": "Create",
@@ -42076,12 +43796,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYGON-PRIMITIVES.CreatePolygonSuperEllipse",
-      "reason": "No matching generator is registered in the bundled Blender core. A torus, cylinder or icosphere is not the named parameterized mesh generator.",
-      "dependency": "A dedicated generator and native parameters/topology tests, or a separately approved bundled extension dependency.",
-      "acceptance": "CreatePolygonSuperEllipse: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYGON-PRIMITIVES.CreatePolygonSuperEllipse",
+        "reason": "No matching generator is registered in the bundled Blender core. A torus, cylinder or icosphere is not the named parameterized mesh generator.",
+        "dependency": "A dedicated generator and native parameters/topology tests, or a separately approved bundled extension dependency.",
+        "acceptance": "CreatePolygonSuperEllipse: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "mesh.create_super_ellipse",
+      "reason": "Closed superellipsoid with mirrored or independent profile exponents.",
+      "commands": [
+        "mesh.create_super_ellipse"
+      ],
+      "actual_menu_paths": [
+        "Create > Polygon Primitives > Super Ellipse"
+      ]
     },
     {
       "menu": "Create",
@@ -42247,12 +43977,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-INTERACTIVE-PRIMITIVES.ToggleCreatePolyPrimitivesAsTool",
-      "reason": "Immediate cursor-based primitives are adapted. Maya persistent click-drag creation and its exit-on-completion state are not properties of those Blender EXEC operators.",
-      "dependency": "A modal creation-placement lifecycle with persistent tool preferences and gesture/undo coverage.",
-      "acceptance": "ToggleCreatePolyPrimitivesAsTool: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-INTERACTIVE-PRIMITIVES.ToggleCreatePolyPrimitivesAsTool",
+        "reason": "Immediate cursor-based primitives are adapted. Maya persistent click-drag creation and its exit-on-completion state are not properties of those Blender EXEC operators.",
+        "dependency": "A modal creation-placement lifecycle with persistent tool preferences and gesture/undo coverage.",
+        "acceptance": "ToggleCreatePolyPrimitivesAsTool: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "mesh.primitive_interactive",
+      "reason": "Place a cube, cylinder, cone or sphere interactively. Other shapes and Options use the 3D Cursor.",
+      "commands": [
+        "mesh.primitive_interactive"
+      ],
+      "actual_menu_paths": [
+        "Create > Polygon Primitives > Interactive Creation"
+      ]
     },
     {
       "menu": "Create",
@@ -42300,12 +44040,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-INTERACTIVE-PRIMITIVES.TogglePolyPrimitivesAsToolExitOnComplete",
-      "reason": "Immediate cursor-based primitives are adapted. Maya persistent click-drag creation and its exit-on-completion state are not properties of those Blender EXEC operators.",
-      "dependency": "A modal creation-placement lifecycle with persistent tool preferences and gesture/undo coverage.",
-      "acceptance": "TogglePolyPrimitivesAsToolExitOnComplete: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-INTERACTIVE-PRIMITIVES.TogglePolyPrimitivesAsToolExitOnComplete",
+        "reason": "Immediate cursor-based primitives are adapted. Maya persistent click-drag creation and its exit-on-completion state are not properties of those Blender EXEC operators.",
+        "dependency": "A modal creation-placement lifecycle with persistent tool preferences and gesture/undo coverage.",
+        "acceptance": "TogglePolyPrimitivesAsToolExitOnComplete: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "mesh.primitive_exit",
+      "reason": "End placement after one primitive. Otherwise keep the Add tool active until you switch tools.",
+      "commands": [
+        "mesh.primitive_exit"
+      ],
+      "actual_menu_paths": [
+        "Create > Polygon Primitives > Exit On Completion"
+      ]
     },
     {
       "menu": "Create",
@@ -43194,18 +44944,28 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-CURVE-CONSTRUCTION.EPCurveTool",
-      "classification": "planned",
+      "classification": "adapted",
       "availability": "native_model_missing",
-      "reason": "Native Pen extends existing NURBS control points, while Draw fits Bezier/Poly samples; neither exposes a legacy NURBS curve interpolated through specified edit points with degree/knot control.",
-      "dependency": "NURBS interpolation through supplied edit points, degree/knot policy and interactive point collection.",
-      "acceptance": "EPCurveTool: verify the actual resulting curve against the picked points/arc radius within tolerance; reject degenerate points, support cancel and single undo. No claim that merely selecting a native tool solves these constraints.",
       "native_evidence": [
         "source/blender/editors/curve/curve_ops.cc:85-122",
         "source/blender/editors/curve/editcurve_pen.cc:936-1090",
         "source/blender/editors/curve/editcurve_paint.cc:810-1016"
       ],
-      "owner": "shapes"
+      "owner": "shapes",
+      "previous_gap": {
+        "plan": "M3-P-CURVE-CONSTRUCTION.EPCurveTool",
+        "reason": "Native Pen extends existing NURBS control points, while Draw fits Bezier/Poly samples; neither exposes a legacy NURBS curve interpolated through specified edit points with degree/knot control.",
+        "dependency": "NURBS interpolation through supplied edit points, degree/knot policy and interactive point collection.",
+        "acceptance": "EPCurveTool: verify the actual resulting curve against the picked points/arc radius within tolerance; reject degenerate points, support cancel and single undo. No claim that merely selecting a native tool solves these constraints."
+      },
+      "primary_command": "curve.ep_curve",
+      "reason": "Click points for an interpolating NURBS curve. Drag points to adjust, Enter or Q to finish.",
+      "commands": [
+        "curve.ep_curve"
+      ],
+      "actual_menu_paths": [
+        "Create > Curve Tools > EP Curve Tool"
+      ]
     },
     {
       "menu": "Create",
@@ -43377,18 +45137,28 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-CURVE-CONSTRUCTION.ThreePointArcTool",
-      "classification": "planned",
+      "classification": "adapted",
       "availability": "native_model_missing",
-      "reason": "Native legacy CURVE registration exposes circle primitives, spin, Pen endpoint editing and Draw fitting; none exposes the named two/three picked-point circular arc construction operator. A circle primitive or freehand Bezier fit is not this constraint solver.",
-      "dependency": "Circular arc solver using the named picked-point constraints, orientation/major-minor arc choice and degeneracy handling.",
-      "acceptance": "ThreePointArcTool: verify the actual resulting curve against the picked points/arc radius within tolerance; reject degenerate points, support cancel and single undo. No claim that merely selecting a native tool solves these constraints.",
       "native_evidence": [
         "source/blender/editors/curve/curve_ops.cc:85-122",
         "source/blender/editors/curve/editcurve_pen.cc:936-1090",
         "source/blender/editors/curve/editcurve_paint.cc:810-1016"
       ],
-      "owner": "shapes"
+      "owner": "shapes",
+      "previous_gap": {
+        "plan": "M3-P-CURVE-CONSTRUCTION.ThreePointArcTool",
+        "reason": "Native legacy CURVE registration exposes circle primitives, spin, Pen endpoint editing and Draw fitting; none exposes the named two/three picked-point circular arc construction operator. A circle primitive or freehand Bezier fit is not this constraint solver.",
+        "dependency": "Circular arc solver using the named picked-point constraints, orientation/major-minor arc choice and degeneracy handling.",
+        "acceptance": "ThreePointArcTool: verify the actual resulting curve against the picked points/arc radius within tolerance; reject degenerate points, support cancel and single undo. No claim that merely selecting a native tool solves these constraints."
+      },
+      "primary_command": "curve.three_point_arc",
+      "reason": "Place the start, a point on the arc, and the end. Drag a handle, then press Enter or Q.",
+      "commands": [
+        "curve.three_point_arc"
+      ],
+      "actual_menu_paths": [
+        "Create > Curve Tools > Three Point Circular Arc"
+      ]
     },
     {
       "menu": "Create",
@@ -43440,18 +45210,28 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-CURVE-CONSTRUCTION.TwoPointArcTool",
-      "classification": "planned",
+      "classification": "adapted",
       "availability": "native_model_missing",
-      "reason": "Native legacy CURVE registration exposes circle primitives, spin, Pen endpoint editing and Draw fitting; none exposes the named two/three picked-point circular arc construction operator. A circle primitive or freehand Bezier fit is not this constraint solver.",
-      "dependency": "Circular arc solver using the named picked-point constraints, orientation/major-minor arc choice and degeneracy handling.",
-      "acceptance": "TwoPointArcTool: verify the actual resulting curve against the picked points/arc radius within tolerance; reject degenerate points, support cancel and single undo. No claim that merely selecting a native tool solves these constraints.",
       "native_evidence": [
         "source/blender/editors/curve/curve_ops.cc:85-122",
         "source/blender/editors/curve/editcurve_pen.cc:936-1090",
         "source/blender/editors/curve/editcurve_paint.cc:810-1016"
       ],
-      "owner": "shapes"
+      "owner": "shapes",
+      "previous_gap": {
+        "plan": "M3-P-CURVE-CONSTRUCTION.TwoPointArcTool",
+        "reason": "Native legacy CURVE registration exposes circle primitives, spin, Pen endpoint editing and Draw fitting; none exposes the named two/three picked-point circular arc construction operator. A circle primitive or freehand Bezier fit is not this constraint solver.",
+        "dependency": "Circular arc solver using the named picked-point constraints, orientation/major-minor arc choice and degeneracy handling.",
+        "acceptance": "TwoPointArcTool: verify the actual resulting curve against the picked points/arc radius within tolerance; reject degenerate points, support cancel and single undo. No claim that merely selecting a native tool solves these constraints."
+      },
+      "primary_command": "curve.two_point_arc",
+      "reason": "Place both ends. Drag the cyan center to set the radius or click the arc to flip. Enter or Q confirms.",
+      "commands": [
+        "curve.two_point_arc"
+      ],
+      "actual_menu_paths": [
+        "Create > Curve Tools > Two Point Circular Arc"
+      ]
     },
     {
       "menu": "Create",
@@ -43693,12 +45473,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-LIVE-CONSTRUCTION.CreateConstructionPlane",
-      "reason": "Blender face snapping and cursor/grid placement are present, but no native per-object Maya live-surface or independent construction-plane state is exposed by these commands.",
-      "dependency": "Persistent snap-target filtering and a construction-plane frame that is shared by creation and transform tools.",
-      "acceptance": "CreateConstructionPlane: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-LIVE-CONSTRUCTION.CreateConstructionPlane",
+        "reason": "Blender face snapping and cursor/grid placement are present, but no native per-object Maya live-surface or independent construction-plane state is exposed by these commands.",
+        "dependency": "Persistent snap-target filtering and a construction-plane frame that is shared by creation and transform tools.",
+        "acceptance": "CreateConstructionPlane: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "mesh.create_construction_plane",
+      "reason": "Editable guide grid at the 3D Cursor, excluded from rendering. Use Make Live to snap.",
+      "commands": [
+        "mesh.create_construction_plane"
+      ],
+      "actual_menu_paths": [
+        "Create > Construction Plane"
+      ]
     },
     {
       "menu": "Create",
@@ -43844,12 +45634,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-ANNOTATION.CreateAnnotateNode",
-      "reason": "Maya creates a persistent scene annotation node with text/leader semantics; Blender freehand viewport annotation is not that data model.",
-      "dependency": "A persistent 3D text/leader annotation object model, placement UI and export/display policy.",
-      "acceptance": "CreateAnnotateNode: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-ANNOTATION.CreateAnnotateNode",
+        "reason": "Maya creates a persistent scene annotation node with text/leader semantics; Blender freehand viewport annotation is not that data model.",
+        "dependency": "A persistent 3D text/leader annotation object model, placement UI and export/display policy.",
+        "acceptance": "CreateAnnotateNode: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "object.create_annotation",
+      "reason": "Create editable non-rendering text attached to one object. Relationship lines act as leaders.",
+      "commands": [
+        "object.create_annotation"
+      ],
+      "actual_menu_paths": [
+        "Create > Annotation..."
+      ]
     },
     {
       "menu": "Create",
@@ -44413,12 +46213,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-MEASUREMENT.ParameterTool",
-      "reason": "The viewport Measure tool handles distances. Native Blender core has no matching persistent Maya curve-parameter or arc-length measurement node/tool.",
-      "dependency": "Curve evaluation/parameter mapping, persistent measurement objects and updates after curve edits.",
-      "acceptance": "ParameterTool: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-MEASUREMENT.ParameterTool",
+        "reason": "The viewport Measure tool handles distances. Native Blender core has no matching persistent Maya curve-parameter or arc-length measurement node/tool.",
+        "dependency": "Curve evaluation/parameter mapping, persistent measurement objects and updates after curve edits.",
+        "acceptance": "ParameterTool: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "measure.parameter",
+      "reason": "Read the spline parameter at the pointer. Release to report without a locator.",
+      "commands": [
+        "measure.parameter"
+      ],
+      "actual_menu_paths": [
+        "Create > Measure Tools > Parameter Tool"
+      ]
     },
     {
       "menu": "Create",
@@ -44464,12 +46274,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-MEASUREMENT.ArcLengthTool",
-      "reason": "The viewport Measure tool handles distances. Native Blender core has no matching persistent Maya curve-parameter or arc-length measurement node/tool.",
-      "dependency": "Curve evaluation/parameter mapping, persistent measurement objects and updates after curve edits.",
-      "acceptance": "ArcLengthTool: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-MEASUREMENT.ArcLengthTool",
+        "reason": "The viewport Measure tool handles distances. Native Blender core has no matching persistent Maya curve-parameter or arc-length measurement node/tool.",
+        "dependency": "Curve evaluation/parameter mapping, persistent measurement objects and updates after curve edits.",
+        "acceptance": "ArcLengthTool: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "measure.arc_length",
+      "reason": "Measure approximate world length from the spline start to the pointer. Release to report without a locator.",
+      "commands": [
+        "measure.arc_length"
+      ],
+      "actual_menu_paths": [
+        "Create > Measure Tools > Arc Length Tool"
+      ]
     },
     {
       "menu": "Display",
@@ -50738,12 +52558,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYDISPLAY.TogglePolyDisplaySoftEdges",
-      "reason": "Native all-wire display and colored sharp-edge overlay are connected. Neither filters the visible mesh edges to only soft edges or only hard edges as these Maya options do.",
-      "dependency": "M3-P-POLYDISPLAY-02; per-edge soft/hard visibility filtering without mutating topology or sharp flags.",
-      "acceptance": "Soft-only/hard-only/all cases show the correct existing edge subsets; normals, crease values and selection are unchanged.",
       "owner": "mesh",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYDISPLAY.TogglePolyDisplaySoftEdges",
+        "reason": "Native all-wire display and colored sharp-edge overlay are connected. Neither filters the visible mesh edges to only soft edges or only hard edges as these Maya options do.",
+        "dependency": "M3-P-POLYDISPLAY-02; per-edge soft/hard visibility filtering without mutating topology or sharp flags.",
+        "acceptance": "Soft-only/hard-only/all cases show the correct existing edge subsets; normals, crease values and selection are unchanged."
+      },
+      "primary_command": "display.soft_hard_edges",
+      "reason": "Toggle guides for the current polygon display scope in this viewport.",
+      "commands": [
+        "display.soft_hard_edges"
+      ],
+      "actual_menu_paths": [
+        "Display > Polygons > Soft/Hard Edges"
+      ]
     },
     {
       "menu": "Display",
@@ -50839,12 +52669,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYDISPLAY.TogglePolyDisplayHardEdges",
-      "reason": "Native all-wire display and colored sharp-edge overlay are connected. Neither filters the visible mesh edges to only soft edges or only hard edges as these Maya options do.",
-      "dependency": "M3-P-POLYDISPLAY-02; per-edge soft/hard visibility filtering without mutating topology or sharp flags.",
-      "acceptance": "Soft-only/hard-only/all cases show the correct existing edge subsets; normals, crease values and selection are unchanged.",
       "owner": "mesh",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYDISPLAY.TogglePolyDisplayHardEdges",
+        "reason": "Native all-wire display and colored sharp-edge overlay are connected. Neither filters the visible mesh edges to only soft edges or only hard edges as these Maya options do.",
+        "dependency": "M3-P-POLYDISPLAY-02; per-edge soft/hard visibility filtering without mutating topology or sharp flags.",
+        "acceptance": "Soft-only/hard-only/all cases show the correct existing edge subsets; normals, crease values and selection are unchanged."
+      },
+      "primary_command": "display.hard_edges",
+      "reason": "Toggle guides for the current polygon display scope in this viewport.",
+      "commands": [
+        "display.hard_edges"
+      ],
+      "actual_menu_paths": [
+        "Display > Polygons > Hard Edges"
+      ]
     },
     {
       "menu": "Display",
@@ -50888,12 +52728,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYDISPLAY.ToggleBorderEdges",
-      "reason": "Native boundary selection is available, but selecting boundaries changes component selection and is not an independent boundary-edge display overlay.",
-      "dependency": "M3-P-POLYDISPLAY-02; boundary-only overlay classification and styling.",
-      "acceptance": "Show/hide all intended open boundaries without changing topology, existing component selection, UV seams or other edge overlays.",
       "owner": "mesh",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYDISPLAY.ToggleBorderEdges",
+        "reason": "Native boundary selection is available, but selecting boundaries changes component selection and is not an independent boundary-edge display overlay.",
+        "dependency": "M3-P-POLYDISPLAY-02; boundary-only overlay classification and styling.",
+        "acceptance": "Show/hide all intended open boundaries without changing topology, existing component selection, UV seams or other edge overlays."
+      },
+      "primary_command": "display.border_edges",
+      "reason": "Toggle guides for the current polygon display scope in this viewport.",
+      "commands": [
+        "display.border_edges"
+      ],
+      "actual_menu_paths": [
+        "Display > Polygons > Border Edges"
+      ]
     },
     {
       "menu": "Display",
@@ -51034,12 +52884,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYDISPLAY.ChangeEdgeWidth",
-      "reason": "Blender has theme-wide vertex/edge drawing sizes, while Maya polygon display options can target selected polygon shapes. Reusing a theme preference would also alter unrelated editors/objects and cannot honor the polygon display scope.",
-      "dependency": "M3-P-POLYDISPLAY-01; bounded viewport/polygon overlay size settings independent of the global theme.",
-      "acceptance": "Change polygon vertex/edge display dimensions at the declared scope; clamp valid sizes, preserve theme and other editor appearance, and save/reopen/reset deterministically.",
       "owner": "mesh",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYDISPLAY.ChangeEdgeWidth",
+        "reason": "Blender has theme-wide vertex/edge drawing sizes, while Maya polygon display options can target selected polygon shapes. Reusing a theme preference would also alter unrelated editors/objects and cannot honor the polygon display scope.",
+        "dependency": "M3-P-POLYDISPLAY-01; bounded viewport/polygon overlay size settings independent of the global theme.",
+        "acceptance": "Change polygon vertex/edge display dimensions at the declared scope; clamp valid sizes, preserve theme and other editor appearance, and save/reopen/reset deterministically."
+      },
+      "primary_command": "display.edge_width",
+      "reason": "Change the global theme edge width for all 3D views after confirmation.",
+      "commands": [
+        "display.edge_width"
+      ],
+      "actual_menu_paths": [
+        "Display > Polygons > Edge Width..."
+      ]
     },
     {
       "menu": "Display",
@@ -51135,12 +52995,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYDISPLAY.TogglePolygonFaceTrianglesDisplay",
-      "reason": "Native triangulation changes mesh topology, while Maya toggles display of internal face triangulation. Object wire/all-edge display does not guarantee display of tessellated diagonals for unchanged n-gons.",
-      "dependency": "M3-P-POLYDISPLAY-02; read-only evaluated face-tessellation overlay.",
-      "acceptance": "Show triangulation of quads/concave n-gons without introducing edges or changing polygon counts; transforms and tessellation updates remain correct.",
       "owner": "mesh",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYDISPLAY.TogglePolygonFaceTrianglesDisplay",
+        "reason": "Native triangulation changes mesh topology, while Maya toggles display of internal face triangulation. Object wire/all-edge display does not guarantee display of tessellated diagonals for unchanged n-gons.",
+        "dependency": "M3-P-POLYDISPLAY-02; read-only evaluated face-tessellation overlay.",
+        "acceptance": "Show triangulation of quads/concave n-gons without introducing edges or changing polygon counts; transforms and tessellation updates remain correct."
+      },
+      "primary_command": "display.face_triangles",
+      "reason": "Toggle guides for the current polygon display scope in this viewport.",
+      "commands": [
+        "display.face_triangles"
+      ],
+      "actual_menu_paths": [
+        "Display > Polygons > Face Triangles"
+      ]
     },
     {
       "menu": "Display",
@@ -51342,12 +53212,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYDISPLAY.ResetDisplay",
-      "reason": "Individual native viewport overlay toggles are connected. Maya additionally applies/reset saved polygon display options per selected shape or all shapes; Blender shared View3DOverlay flags do not provide this per-shape settings and preset ownership contract.",
-      "dependency": "M3-P-POLYDISPLAY-03; bounded polygon display preset, per-shape scope and owned defaults.",
-      "acceptance": "Apply custom/default display states to selected-only or all polygon targets, preserve unrelated viewport/theme settings, and verify preset persistence and reset scope.",
       "owner": "mesh",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYDISPLAY.ResetDisplay",
+        "reason": "Individual native viewport overlay toggles are connected. Maya additionally applies/reset saved polygon display options per selected shape or all shapes; Blender shared View3DOverlay flags do not provide this per-shape settings and preset ownership contract.",
+        "dependency": "M3-P-POLYDISPLAY-03; bounded polygon display preset, per-shape scope and owned defaults.",
+        "acceptance": "Apply custom/default display states to selected-only or all polygon targets, preserve unrelated viewport/theme settings, and verify preset persistence and reset scope."
+      },
+      "primary_command": "display.reset_polygon_display",
+      "reason": "Clear only the additional polygon guides in this view. Native edit overlays are unchanged.",
+      "commands": [
+        "display.reset_polygon_display"
+      ],
+      "actual_menu_paths": [
+        "Display > Polygons > Reset Display"
+      ]
     },
     {
       "menu": "Display",
@@ -51391,12 +53271,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYDISPLAY.TogglePolyDisplayLimitToSelected",
-      "reason": "Individual native viewport overlay toggles are connected. Maya additionally applies/reset saved polygon display options per selected shape or all shapes; Blender shared View3DOverlay flags do not provide this per-shape settings and preset ownership contract.",
-      "dependency": "M3-P-POLYDISPLAY-03; bounded polygon display preset, per-shape scope and owned defaults.",
-      "acceptance": "Apply custom/default display states to selected-only or all polygon targets, preserve unrelated viewport/theme settings, and verify preset persistence and reset scope.",
       "owner": "mesh",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYDISPLAY.TogglePolyDisplayLimitToSelected",
+        "reason": "Individual native viewport overlay toggles are connected. Maya additionally applies/reset saved polygon display options per selected shape or all shapes; Blender shared View3DOverlay flags do not provide this per-shape settings and preset ownership contract.",
+        "dependency": "M3-P-POLYDISPLAY-03; bounded polygon display preset, per-shape scope and owned defaults.",
+        "acceptance": "Apply custom/default display states to selected-only or all polygon targets, preserve unrelated viewport/theme settings, and verify preset persistence and reset scope."
+      },
+      "primary_command": "display.limit_polygon_selected",
+      "reason": "Limit Display > Polygons to selected meshes. Right-click menus keep their own scope.",
+      "commands": [
+        "display.limit_polygon_selected"
+      ],
+      "actual_menu_paths": [
+        "Display > Polygons > Limit to Selected"
+      ]
     },
     {
       "menu": "Display",
@@ -51446,12 +53336,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYDISPLAY.CustomPolygonDisplay",
-      "reason": "Individual native viewport overlay toggles are connected. Maya additionally applies/reset saved polygon display options per selected shape or all shapes; Blender shared View3DOverlay flags do not provide this per-shape settings and preset ownership contract.",
-      "dependency": "M3-P-POLYDISPLAY-03; bounded polygon display preset, per-shape scope and owned defaults.",
-      "acceptance": "Apply custom/default display states to selected-only or all polygon targets, preserve unrelated viewport/theme settings, and verify preset persistence and reset scope.",
       "owner": "mesh",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYDISPLAY.CustomPolygonDisplay",
+        "reason": "Individual native viewport overlay toggles are connected. Maya additionally applies/reset saved polygon display options per selected shape or all shapes; Blender shared View3DOverlay flags do not provide this per-shape settings and preset ownership contract.",
+        "dependency": "M3-P-POLYDISPLAY-03; bounded polygon display preset, per-shape scope and owned defaults.",
+        "acceptance": "Apply custom/default display states to selected-only or all polygon targets, preserve unrelated viewport/theme settings, and verify preset persistence and reset scope."
+      },
+      "primary_command": "display.custom_polygon",
+      "reason": "Apply the last combination of polygon guides in this viewport. Use the option box to edit it.",
+      "commands": [
+        "display.custom_polygon"
+      ],
+      "actual_menu_paths": [
+        "Display > Polygons > Custom Polygon Display"
+      ]
     },
     {
       "menu": "Display",
@@ -51593,12 +53493,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-NURBS-COMPONENT-DISPLAY.ToggleHulls",
-      "reason": "Blender curve/surface sampling and curve normals are adapted. The named independent Maya CV/hull/edit-point/patch-origin/lattice display masks do not exist as matching per-object RNA properties.",
-      "dependency": "Distinct component overlay drawing and state; preserve independent geometry and control-cage visibility.",
-      "acceptance": "ToggleHulls: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-NURBS-COMPONENT-DISPLAY.ToggleHulls",
+        "reason": "Blender curve/surface sampling and curve normals are adapted. The named independent Maya CV/hull/edit-point/patch-origin/lattice display masks do not exist as matching per-object RNA properties.",
+        "dependency": "Distinct component overlay drawing and state; preserve independent geometry and control-cage visibility.",
+        "acceptance": "ToggleHulls: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.surface_hulls",
+      "reason": "Display the control net in Surface Edit Mode in this viewport",
+      "commands": [
+        "display.surface_hulls"
+      ],
+      "actual_menu_paths": [
+        "Display > NURBS > Surface Hulls"
+      ]
     },
     {
       "menu": "Display",

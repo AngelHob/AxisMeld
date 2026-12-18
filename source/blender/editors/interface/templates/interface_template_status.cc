@@ -33,7 +33,9 @@
 #include "ED_screen_types.hh"
 
 #include "WM_api.hh"
+#include "WM_types.hh"
 
+#include "UI_interface_c.hh"
 #include "UI_interface_layout.hh"
 #include "interface_intern.hh"
 
@@ -380,6 +382,18 @@ void uiTemplateInputStatus(Layout *layout, bContext *C)
                               std::nullopt;
         if (item && item->name) {
           row.label(fmt::format("{} · {}", hint->c_str(), item->name), ICON_INFO);
+        }
+        else if (but->optype && STREQ(but->optype->idname, "AXISMELD_OT_shelf_action") &&
+                 but->context && CTX_store_ptr_lookup(but->context, "axismeld_shortcut_area"))
+        {
+          /* Same live lookup as the full tooltip. Don't cache user bindings in the button. */
+          const std::string key = button_string_get_operator_keymap(*C, *but);
+          if (key.empty()) {
+            row.label(*hint, ICON_INFO);
+          }
+          else {
+            row.label(fmt::format("{} · {}", key, hint->c_str()), ICON_INFO);
+          }
         }
         else {
           row.label(*hint, ICON_INFO);

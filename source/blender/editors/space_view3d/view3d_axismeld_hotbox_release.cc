@@ -222,7 +222,10 @@ std::string axismeld_hotbox_refresh(bContext *C)
   return RNA_string_get(&ptr, "axismeld_hotbox_snapshot");
 }
 
-wmOperatorStatus axismeld_hotbox_dispatch(bContext *C, const char *command, int *r_file_token)
+wmOperatorStatus axismeld_hotbox_dispatch(bContext *C,
+                                          const char *command,
+                                          int *r_file_token,
+                                          const char *source_row)
 {
   wmOperatorType *target = WM_operatortype_find("AXISMELD_OT_hotbox_dispatch", true);
   if (!target) {
@@ -230,6 +233,11 @@ wmOperatorStatus axismeld_hotbox_dispatch(bContext *C, const char *command, int 
   }
   PointerRNA props = WM_operator_properties_create("AXISMELD_OT_hotbox_dispatch");
   RNA_string_set(&props, "command", command);
+  if (source_row && (std::string_view(source_row).starts_with("context.modeling_object_menu.polygon_display.") ||
+                     std::string_view(source_row).starts_with("context.create_menu.polygon_display_all.")))
+  {
+    RNA_string_set(&props, "polygon_row", source_row);
+  }
   if (!WM_modal_tool_dispatch(C, target, &props)) {
     WM_operator_properties_free(&props);
     return OPERATOR_CANCELLED;

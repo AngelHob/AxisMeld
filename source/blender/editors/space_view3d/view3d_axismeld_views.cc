@@ -2,11 +2,30 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <memory>
 #include <vector>
 
+#include "BLF_api.hh"
+#include "BLI_string_utf8.hh"
+#include "ED_space_api.hh"
+#include "UI_interface.hh"
+#include "UI_resources.hh"
+#include "WM_event_types.hh"
+#include "ANIM_keyframing.hh"
+#include "BKE_lib_id.hh"
+#include "BKE_library.hh"
+#include "BKE_main.hh"
+#include "BKE_object.hh"
+#include "BKE_scene.hh"
+#include "BLT_lang.hh"
+#include "BLT_translation.hh"
+#include "DEG_depsgraph.hh"
+#include "DEG_depsgraph_query.hh"
+#include "ED_transform_snap_object_context.hh"
+#include "WM_tool_handoff.hh"
 #include "BKE_context.hh"
 #include "BKE_editmesh.hh"
 #include "BKE_layer.hh"
@@ -324,6 +343,8 @@ struct DetachedPanel {
 };
 
 struct ViewCache {
+  unsigned int live_object = 0;
+  unsigned int live_mesh = 0;
   std::shared_ptr<DetachedPanel> detached;
   eV3DShadingColorType last_color = V3D_SHADING_MATERIAL_COLOR;
   eV3DShadingColorType before_single = V3D_SHADING_MATERIAL_COLOR;
@@ -530,6 +551,466 @@ bool axismeld_boxview_clip_preserve(const ScrArea *area)
   /* Axis actions may remove a boundary contributor while retaining quad locks.
    * Preserve the region-owned last valid volume, including during native navigation. */
   return !has_xy_bounds || !has_z_bounds;
+}
+
+void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene)
+{
+  auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
+  if (cache && scene && scene->id.session_uid != cache->scene_uid) {
+    cache->live_object = cache->live_mesh = 0;
+  }
+}
+
+static bool live_surface(const View3D *view, const Base *base)
+{
+  if (!base || !BASE_VISIBLE(view, base)) {
+    return false;
+  }
+  const Object *ob = base->object;
+  if (ob->type != OB_MESH || !ob->data || ob->mode != OB_MODE_OBJECT || ob->parent ||
+      ob->adt || ob->rigidbody_object || ob->rigidbody_constraint || (ob->transflag & OB_DUPLI) ||
+      !ob->constraints.is_empty() || !ob->modifiers.is_empty())
+  {
+    return false;
+  }
+  const Mesh *mesh = id_cast<Mesh *>(ob->data);
+  return mesh->faces_num > 0 && !mesh->adt && !mesh->key && mesh->id.us == 1;
+}
+
+namespace {
+
+/* Keep no evaluated pointers between clicks. Recast both clicks before touching channels. */
+struct TogetherHit {
+  unsigned int object = 0, mesh = 0;
+  int face = -1;
+  float mouse[2], point[3], normal[3], matrix[4][4];
+  char name[MAX_ID_NAME];
+};
+
+struct TogetherState {
+  TogetherHit hits[2];
+  int count = 0;
+  bool move_only = false;
+  unsigned int scene;
+  ARegion *region;
+  ARegionType *type;
+  void *draw;
+  const ViewLayer *layer;
+};
+
+static bool together_poll(bContext *C)
+{
+  if (!axismeld_view_context_poll(C) || !screen_maya_layout(CTX_wm_window(C)) ||
+      CTX_data_mode_enum(C) != CTX_MODE_OBJECT)
+  {
+    return false;
+  }
+  const Scene *scene = CTX_data_scene(C);
+  const View3D *view = CTX_wm_view3d(C);
+  return ID_IS_EDITABLE(scene) && !animrig::is_autokey_on(scene) && U.undosteps &&
+         (U.uiflag & USER_GLOBALUNDO) &&
+         !(scene->toolsettings->transform_flag & (SCE_XFORM_DATA_ORIGIN | SCE_XFORM_AXIS_ALIGN)) &&
+         !view->localvd && !(view->object_type_exclude_viewport & (1 << OB_MESH)) &&
+         !(view->object_type_exclude_select & (1 << OB_MESH)) && view->shading.type == OB_SOLID &&
+         !(view->shading.flag & (V3D_SHADING_XRAY | V3D_SHADING_BACKFACE_CULLING)) &&
+         !(CTX_wm_region_view3d(C)->rflag & (RV3D_CLIPPING | RV3D_NAVIGATING));
+}
+
+static bool together_static(bContext *C, Object *ob)
+{
+  const View3D *view = CTX_wm_view3d(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  Main *bmain = CTX_data_main(C);
+  BKE_view_layer_synced_ensure(*bmain, CTX_data_scene(C), layer);
+  const Base *base = BKE_view_layer_base_find(layer, ob);
+  if (!live_surface(view, base) || !BASE_SELECTABLE(view, base) ||
+      !ID_IS_EDITABLE(ob) || !ID_IS_EDITABLE(ob->data) ||
+      ID_IS_OVERRIDE_LIBRARY(ob) || ID_IS_OVERRIDE_LIBRARY(ob->data) || ob->id.us != 1 ||
+      ob->dt < OB_SOLID || (ob->dtx & OB_DRAW_IN_FRONT) ||
+      (ob->protectflag & (OB_LOCK_LOC | OB_LOCK_ROT | OB_LOCK_ROTW)) ||
+      ob->rotmode == ROT_MODE_AXISANGLE || !is_zero_v3(ob->dloc) || !is_zero_v3(ob->drot) ||
+      ob->dquat[0] != 1 || !is_zero_v3(ob->dquat + 1) || !is_finite_v3(ob->scale) ||
+      !is_finite_v3(ob->loc) || !is_finite_v3(ob->rot) || !is_finite_v4(ob->quat) ||
+      (ob->rotmode == ROT_MODE_QUAT && std::abs(dot_qtqt(ob->quat, ob->quat) - 1) > 1e-6f))
+  {
+    return false;
+  }
+  for (int i = 0; i < 3; i++) {
+    if (ob->scale[i] <= 0 || ob->dscale[i] != 1) {
+      return false;
+    }
+  }
+  for (const Object &other : bmain->objects) {
+    if (other.parent == ob) {
+      return false;
+    }
+  }
+  for (Scene &scene : bmain->scenes) {
+    if (&scene != CTX_data_scene(C) && BKE_scene_object_find(*bmain, &scene, ob)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static Object *together_pick(bContext *C, const float mouse[2], TogetherHit &hit)
+{
+  using namespace ed::transform;
+  Depsgraph *graph = CTX_data_ensure_evaluated_depsgraph(C);
+  const View3D *view = CTX_wm_view3d(C);
+  float start[3], end[3], dir[3];
+  if (!ED_view3d_win_to_ray_clipped_ex(
+          graph, CTX_wm_region(C), view, mouse, false, nullptr, dir, start, end))
+  {
+    return nullptr;
+  }
+  float depth = len_v3v3(start, end);
+  const Object *eval = nullptr;
+  SnapObjectParams params{};
+  params.snap_target_select = SCE_SNAP_TARGET_ALL;
+  SnapObjectContext *snap = snap_object_context_create();
+  const bool found = snap_object_project_ray_ex(snap, graph, view, &params, start, dir, &depth,
+                                                hit.point, hit.normal, &hit.face, &eval, hit.matrix);
+  snap_object_context_destroy(snap);
+  if (!found || !eval || eval->type != OB_MESH || hit.face < 0 ||
+      !is_finite_v3(hit.point) || !is_finite_v3(hit.normal) || !normalize_v3(hit.normal) ||
+      memcmp(hit.matrix, eval->object_to_world().ptr(), sizeof(hit.matrix)) != 0)
+  {
+    return nullptr;
+  }
+  Object *ob = const_cast<Object *>(DEG_get_original(eval));
+  if (!ob || !together_static(C, ob) || hit.face >= id_cast<Mesh *>(ob->data)->faces_num ||
+      memcmp(hit.matrix, ob->object_to_world().ptr(), sizeof(hit.matrix)) != 0)
+  {
+    return nullptr;
+  }
+  hit.object = ob->id.session_uid;
+  hit.mesh = ob->data->session_uid;
+  copy_v2_v2(hit.mouse, mouse);
+  STRNCPY(hit.name, ob->id.name + 2);
+  return ob;
+}
+
+static bool together_apply(bContext *C, const TogetherState &data)
+{
+  Object *source = nullptr;
+  for (int i = 0; i < 2; i++) {
+    const TogetherHit &prev = data.hits[i];
+    TogetherHit hit;
+    Object *ob = together_pick(C, prev.mouse, hit);
+    if (!ob || hit.object != prev.object || hit.mesh != prev.mesh || hit.face != prev.face ||
+        !equals_v3v3(hit.point, prev.point) || !equals_v3v3(hit.normal, prev.normal) ||
+        memcmp(hit.matrix, prev.matrix, sizeof(hit.matrix)) != 0)
+    {
+      return false;
+    }
+    if (i == 0) {
+      source = ob;
+    }
+  }
+  const TogetherHit &a = data.hits[0], &b = data.hits[1];
+  float offset[3], loc[3], turn[4], euler[3];
+  sub_v3_v3v3(offset, source->loc, a.point);
+  float4 result;
+  if (!data.move_only) {
+    float opposite[3];
+    negate_v3_v3(opposite, b.normal);
+    rotation_between_vecs_to_quat(turn, a.normal, opposite);
+    mul_qt_v3(turn, offset);
+    const float4 old = BKE_object_rot_to_quat(*source);
+    mul_qt_qtqt(result, turn, old);
+    if (!is_finite_v4(result) || !normalize_qt(result)) {
+      return false;
+    }
+    if (source->rotmode != ROT_MODE_QUAT) {
+      quat_to_compatible_eulO(euler, source->rot, source->rotmode, result);
+      if (!is_finite_v3(euler)) {
+        return false;
+      }
+    }
+  }
+  add_v3_v3v3(loc, b.point, offset);
+  if (!is_finite_v3(loc) || (equals_v3v3(loc, source->loc) &&
+                             (data.move_only || is_zero_v3(turn + 1))))
+  {
+    return false;
+  }
+  if (!data.move_only && !is_zero_v3(turn + 1)) {
+    if (source->rotmode == ROT_MODE_QUAT) {
+      copy_qt_qt(source->quat, result);
+    }
+    else {
+      copy_v3_v3(source->rot, euler);
+    }
+  }
+  copy_v3_v3(source->loc, loc);
+  DEG_id_tag_update(&source->id, ID_RECALC_TRANSFORM);
+  WM_event_add_notifier(C, NC_OBJECT | ND_TRANSFORM, source);
+  return true;
+}
+
+static bool together_chinese()
+{
+  return BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
+}
+
+static void together_draw(const bContext *C, ARegion *region, void *arg)
+{
+  const auto &data = *static_cast<TogetherState *>(arg);
+  if (data.region != region || data.layer != CTX_data_view_layer(C) ||
+      !CTX_data_scene(C) || CTX_data_scene(C)->id.session_uid != data.scene)
+  {
+    return;
+  }
+  const int font = BLF_default();
+  for (int i = 0; i < data.count; i++) {
+    const char *label = i ? "+ 2" : "+ 1";
+    const float x = data.hits[i].mouse[0] - 4 * UI_SCALE_FAC;
+    const float y = data.hits[i].mouse[1] - 4 * UI_SCALE_FAC;
+    BLF_color4f(font, 0, 0, 0, 1);
+    BLF_draw_default(x + UI_SCALE_FAC, y - UI_SCALE_FAC, 0, label, 3);
+    BLF_color4f(font, 1, 1, 1, 1);
+    BLF_draw_default(x, y, 0, label, 3);
+  }
+}
+
+static void together_status(bContext *C, TogetherState &data)
+{
+  const bool zh = together_chinese();
+  char text[512];
+  if (!data.count) {
+    STRNCPY(text, zh ? "单击要移动的源面    Esc 取消" : "Click source face to move    Esc Cancel");
+  }
+  else if (data.count == 1) {
+    BLI_snprintf_utf8(text, sizeof(text),
+                      zh ? "%s    单击目标面    Shift 单击仅移动    Esc 取消" :
+                           "%s    Click target face    Shift-click to move only    Esc Cancel",
+                      data.hits[0].name);
+  }
+  else {
+    const char *mode = data.move_only ? (zh ? "仅移动" : "Move only") :
+                                       (zh ? "移动并旋转" : "Move and rotate");
+    BLI_snprintf_utf8(text, sizeof(text),
+                      zh ? "%s    回车确认    Esc 取消    %s → %s" :
+                           "%s    Enter Confirm    Esc Cancel    %s → %s",
+                      mode, data.hits[0].name, data.hits[1].name);
+  }
+  ED_workspace_status_text(C, text);
+  ED_region_tag_redraw(data.region);
+}
+
+static void together_cancel(bContext *C, wmOperator *op)
+{
+  auto *data = static_cast<TogetherState *>(op->customdata);
+  if (data) {
+    ED_region_draw_cb_exit(data->type, data->draw);
+    if (CTX_wm_region(C) == data->region) {
+      ED_region_tag_redraw(data->region);
+    }
+    if (CTX_wm_workspace(C)) {
+      ED_workspace_status_text(C, nullptr);
+    }
+    MEM_delete(data);
+    op->customdata = nullptr;
+  }
+}
+
+static wmToolHandoff together_handoff(wmOperator *op, const int /*action*/)
+{
+  const auto *data = static_cast<const TogetherState *>(op->customdata);
+  return data && data->count == 2 ? wmToolHandoff::Confirm : wmToolHandoff::Discard;
+}
+
+static wmOperatorStatus together_invoke(bContext *C, wmOperator *op, const wmEvent * /*event*/)
+{
+  auto *data = MEM_new<TogetherState>(__func__);
+  data->region = CTX_wm_region(C);
+  data->type = data->region->runtime->type;
+  data->layer = CTX_data_view_layer(C);
+  data->scene = CTX_data_scene(C)->id.session_uid;
+  data->draw = ED_region_draw_cb_activate(data->type, together_draw, data, REGION_DRAW_POST_PIXEL);
+  op->customdata = data;
+  WM_modal_tool_handoff_set(WM_event_add_modal_handler(C, op), together_handoff);
+  together_status(C, *data);
+  return OPERATOR_RUNNING_MODAL;
+}
+
+static wmOperatorStatus together_modal(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  auto &data = *static_cast<TogetherState *>(op->customdata);
+  if (!together_poll(C) || data.region != CTX_wm_region(C) ||
+      data.layer != CTX_data_view_layer(C) || CTX_data_scene(C)->id.session_uid != data.scene ||
+      event->type == WINDEACTIVATE ||
+      (event->type == EVT_MODAL_MAP && event->val == WM_TOOL_DISCARD) ||
+      (ELEM(event->type, EVT_ESCKEY, RIGHTMOUSE) && event->val == KM_PRESS))
+  {
+    together_cancel(C, op);
+    return OPERATOR_CANCELLED;
+  }
+  if (event->val != KM_PRESS || (event->flag & WM_EVENT_IS_REPEAT)) {
+    return OPERATOR_RUNNING_MODAL;
+  }
+  if (ELEM(event->type, EVT_RETKEY, EVT_PADENTER)) {
+    const bool success = data.count == 2 && together_apply(C, data);
+    together_cancel(C, op);
+    if (!success) {
+      BKE_report(op->reports, RPT_WARNING, together_chinese() ?
+                     "请重新选择两个有效且需要对齐的面" : "Pick two valid faces that need alignment");
+    }
+    return success ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+  }
+  if (event->type == LEFTMOUSE && !(event->modifier & ~KM_SHIFT) &&
+      BKE_area_find_region_xy(CTX_wm_area(C), RGN_TYPE_ANY, event->xy) == data.region)
+  {
+    /* A missed replacement must never leave the previous target armed for Q. */
+    if (data.count == 2) {
+      data.count = 1;
+    }
+    const float mouse[2] = {float(event->mval[0]), float(event->mval[1])};
+    TogetherHit hit{};
+    if (!together_pick(C, mouse, hit) || (data.count && hit.object == data.hits[0].object)) {
+      BKE_report(op->reports, RPT_WARNING, together_chinese() ?
+                     "请单击另一个可见、独立、未锁定的静态网格面" :
+                     "Click a different visible, independent, unlocked static mesh face");
+    }
+    else {
+      data.move_only = (event->modifier & KM_SHIFT) != 0;
+      data.hits[data.count++] = hit;
+    }
+    together_status(C, data);
+  }
+  return OPERATOR_RUNNING_MODAL;
+}
+
+}  // namespace
+
+void VIEW3D_OT_axismeld_snap_together(wmOperatorType *ot)
+{
+  ot->name = "Snap Together Tool";
+  ot->description = "Click source and target faces, Shift-click target to move only, Enter to apply";
+  ot->idname = "VIEW3D_OT_axismeld_snap_together";
+  ot->poll = together_poll;
+  ot->invoke = together_invoke;
+  ot->modal = together_modal;
+  ot->cancel = together_cancel;
+  ot->flag = OPTYPE_UNDO;
+}
+
+static ViewCache *live_cache(bContext *C)
+{
+  View3D *view = CTX_wm_view3d(C);
+  auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
+  if (!cache || !cache->live_object) {
+    return nullptr;
+  }
+  ED_view3d_axismeld_live_scene(view, CTX_data_scene(C));
+  return cache->live_object ? cache : nullptr;
+}
+
+unsigned int ED_view3d_axismeld_live_target(bContext *C)
+{
+  View3D *view = CTX_wm_view3d(C);
+  if (!view || !view->runtime.axismeld_view_cache || view->localvd ||
+      !axismeld_view_context_poll(C) || !screen_maya_layout(CTX_wm_window(C)))
+  {
+    return 0;
+  }
+  ViewCache *cache = live_cache(C);
+  if (!cache) {
+    return 0;
+  }
+  ViewLayer *layer = CTX_data_view_layer(C);
+  BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
+  for (const Base &base : *BKE_view_layer_object_bases_get(layer)) {
+    if (base.object->id.session_uid != cache->live_object) {
+      continue;
+    }
+    if (live_surface(view, &base) && base.object->data->session_uid == cache->live_mesh) {
+      return (base.flag & BASE_SELECTED) ? 0 : cache->live_object;
+    }
+    break;
+  }
+  cache->live_object = cache->live_mesh = 0;
+  return 0;
+}
+
+static bool live_clear_poll(bContext *C)
+{
+  return axismeld_view_context_poll(C) && screen_maya_layout(CTX_wm_window(C)) && live_cache(C);
+}
+
+static bool live_poll(bContext *C)
+{
+  if (!axismeld_view_context_poll(C) || !screen_maya_layout(CTX_wm_window(C))) {
+    return false;
+  }
+  if (live_cache(C)) {
+    return true;
+  }
+  View3D *view = CTX_wm_view3d(C);
+  if (view->localvd || CTX_data_mode_enum(C) != CTX_MODE_OBJECT) {
+    return false;
+  }
+  ViewLayer *layer = CTX_data_view_layer(C);
+  BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
+  const Base *base = BKE_view_layer_active_base_get(layer);
+  if (!live_surface(view, base) || !(base->flag & BASE_SELECTED)) {
+    return false;
+  }
+  for (const Base &other : *BKE_view_layer_object_bases_get(layer)) {
+    if (&other != base && (other.flag & BASE_SELECTED) && BASE_VISIBLE(view, &other)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static wmOperatorStatus live_clear_exec(bContext *C, wmOperator *op)
+{
+  ViewCache *cache = live_cache(C);
+  if (!cache) {
+    return OPERATOR_CANCELLED;
+  }
+  cache->live_object = cache->live_mesh = 0;
+  ED_area_tag_redraw(CTX_wm_area(C));
+  BKE_report(op->reports, RPT_INFO, "Move snap target cleared");
+  return OPERATOR_FINISHED;
+}
+
+static wmOperatorStatus live_exec(bContext *C, wmOperator *op)
+{
+  if (live_cache(C)) {
+    return live_clear_exec(C, op);
+  }
+  if (!live_poll(C)) {
+    return OPERATOR_CANCELLED;
+  }
+  const Object *ob = BKE_view_layer_active_object_get(CTX_data_view_layer(C));
+  auto &cache = cache_ensure(C, CTX_wm_view3d(C), CTX_wm_area(C));
+  cache.live_object = ob->id.session_uid;
+  cache.live_mesh = ob->data->session_uid;
+  ED_area_tag_redraw(CTX_wm_area(C));
+  BKE_report(op->reports, RPT_INFO, "Move another selection to snap to this mesh. Click again to clear");
+  return OPERATOR_FINISHED;
+}
+
+void VIEW3D_OT_axismeld_live(wmOperatorType *ot)
+{
+  ot->name = "Set Snap Target (Move)";
+  ot->description = "Use one static mesh in this view when moving another selection. Click again to clear";
+  ot->idname = "VIEW3D_OT_axismeld_live";
+  ot->poll = live_poll;
+  ot->exec = live_exec;
+}
+
+/* Expose the checked state via poll without a DNA property or a second menu item. */
+void VIEW3D_OT_axismeld_live_clear(wmOperatorType *ot)
+{
+  ot->name = "Clear Move Snap Target";
+  ot->idname = "VIEW3D_OT_axismeld_live_clear";
+  ot->flag = OPTYPE_INTERNAL;
+  ot->poll = live_clear_poll;
+  ot->exec = live_clear_exec;
 }
 
 static bool view_operator_poll(bContext *C)

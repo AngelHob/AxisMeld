@@ -235,6 +235,7 @@ void VIEW3D_GGT_ruler(wmGizmoGroupType *gzgt);
 void VIEW3D_GT_ruler_item(wmGizmoType *gzt);
 void VIEW3D_OT_ruler_add(wmOperatorType *ot);
 void VIEW3D_OT_ruler_remove(wmOperatorType *ot);
+void VIEW3D_OT_axismeld_curve_measure(wmOperatorType *ot);
 
 void VIEW3D_GT_navigate_rotate(wmGizmoType *gzt);
 

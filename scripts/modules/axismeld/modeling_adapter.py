@@ -3,6 +3,7 @@
 """Resolve fixed modeling calls, preserving native modal handlers and undo ownership."""
 import bpy
 from .maya_options import DIALOGS
+from .polygon_display_keys import POLYGON_COMMANDS
 from .modeling_registry import SPECS
 from .modeling_common import WORKSPACE_BARS, WINDOW_UI_COMMANDS, UI_GROUPS
 from .modeling_schema import NativeCall
@@ -17,9 +18,16 @@ def menu_context(context):
 
 
 def resolve(context, command):
+    if command == 'transform.show_manipulator':
+        from .default_manipulator import show_call
+        return show_call(context, SPECS[command].calls)
     # Window controls do not act on the current object or require an editable scene.
     if command in WINDOW_UI_COMMANDS:
         return SPECS[command].calls[0]
+    if command in POLYGON_COMMANDS:
+        from . import polygon_display
+        if polygon_display.applies(context, command) and polygon_display.in_maya(context):
+            return NativeCall('axismeld.polygon_guides', (context.mode,), (('command', command),), undo=False)
     # Keep the declared shortcut scopes unchanged. Only adapt explicit dispatch.
     if command in {'tool.mesh_knife', 'tool.mesh_target_weld'}:
         if context.mode == 'OBJECT':
@@ -112,11 +120,14 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    'surface.primitive_exit': 'Enable Interactive Creation first.',
+    'mesh.primitive_exit': 'Enable Interactive Creation first.',
     'curve.fit_bspline': 'Select one static open Poly or uniform linear NURBS curve',
     'mesh.remesh_surface': 'Use one local mesh with uniform positive scale and no shape keys or modifiers',
     **{'mesh.boolean_' + suffix: 'Use two closed single shells with uniform positive scales'
        for suffix in ('slice', 'hole_punch', 'cut_out')},
     'mesh.boolean_split_edges': 'Use two local meshes with uniform positive scales and no shape keys or modifiers',
+    'display.surface_hulls': 'Enable overlays and edit a NURBS surface with adjacent visible control points',
     'display.vertex_dots': 'Enable overlays and select edges or faces without vertex mode',
     'display.frame_children_all': 'Select items in a free view outside a locked camera.',
     'display.time_slider': 'Use an unlocked Maya main window with one standalone bottom timeline',
@@ -126,6 +137,8 @@ _SELECTION_HINTS = {
     'display.restore_ui': 'Use Hide All or Show All in this unlocked workspace first',
     **{key: 'Select a single editable local root mesh in Object Mode, without modifiers, constraints, shape keys or locked transforms'
        for key in ('edit.duplicate_special', 'edit.duplicate_special.options')},
+    'transform.show_manipulator': 'Enable active tool gizmos and select objects with the same session default tool',
+    'object.create_annotation': 'Select one local geometry object in a view that allows text and empties',
     'modify.prefix_hierarchy_names': 'Select local editable objects in Object Mode',
     'modify.search_replace_names': 'Select editable objects to rename',
     'selection.similar': 'Select mesh components in Edit Mode outside face isolation',
@@ -141,6 +154,7 @@ _SELECTION_HINTS = {
     'mesh.merge_border_edges': 'Choose two disjoint, consistently oriented boundary edges',
     'normals.set_vector': 'Select vertices of a single mesh with all adjacent faces visible',
     'mesh.separate_shells': 'Select a complete editable mesh in Object Mode',
+    'snap.together': 'Click two independent static meshes in Solid view. Shift-click target to move only. Enter confirms.',
     'snap.two_points': 'Pick two vertices in order on each independent static mesh. Align anchor and direction without scaling.',
     'snap.three_points': 'Pick three vertices in order on each independent static mesh. Align the first point, axis and plane without scaling.',
     'transform.match_pivots': 'Select two independent static meshes. The active origin is the target.',
@@ -169,6 +183,20 @@ def available(context, command, *, cache=None, panel_preview=False):
         return False, _SELECTION_HINTS.get(command, 'Unavailable in the current object or component mode')
     if command not in WINDOW_UI_COMMANDS and (not context.scene or not context.scene.is_editable):
         return False, 'Requires an editable scene'
+    if command.startswith('surface.create_'):
+        from . import nurbs_primitives
+        shape = nurbs_primitives.placement(context, command)
+        if shape and not nurbs_primitives.can_place(context, shape):
+            return False, 'Native primitive creation is unavailable in this context'
+    if call.operator in {'axismeld.polygon_guides', 'axismeld.polygon_display_preferences'}:
+        from . import polygon_display, polygon_preferences
+        if call.operator == 'axismeld.polygon_guides':
+            ok = polygon_display.allowed(context, command)
+        else:
+            ok = polygon_preferences.available(context, command)
+        if ok:
+            return True, ''
+        return False, polygon_display.unavailable_reason(context, command)
     if call.operator in {'axismeld.object_modeling_tool', 'axismeld.edit_target_weld'}:
         from . import object_modeling_ops
         if (object_modeling_ops.entry_available(context, command, preview=panel_preview)
@@ -219,10 +247,24 @@ def run(context, command, *, invoke=True):
     valid, reason = available(context, command)
     if not valid:
         raise ValueError(reason)
-    if not invoke and command in DIALOGS:
+    if not invoke and command == 'object.create_annotation':
         return {'CANCELLED'}
-    if not invoke and command in {'surface.choose_open_close', 'selection.similar', 'mesh.remesh_surface',
-                                  'curve.fit_bspline', 'snap.point_to_point', 'snap.two_points', 'snap.three_points',
+    if not invoke and (command in DIALOGS or command == 'display.custom_polygon'):
+        return {'CANCELLED'}
+    if command.startswith('surface.create_'):
+        from . import nurbs_primitives
+        shape = nurbs_primitives.placement(context, command)
+        if shape:
+            if not invoke:
+                return {'CANCELLED'}
+            repeat = not nurbs_primitives.SETTINGS[nurbs_primitives.EXIT_AFTER]
+            return bpy.ops.view3d.interactive_add('INVOKE_DEFAULT', True, primitive_type=shape,
+                                                   wait_for_input=True,
+                                                   axismeld_nurbs='REPEAT' if repeat else 'ONCE')
+    if not invoke and command in {'measure.parameter', 'measure.arc_length',
+                                  'curve.ep_curve', 'curve.two_point_arc', 'curve.three_point_arc',
+                                  'surface.choose_open_close', 'selection.similar', 'mesh.remesh_surface',
+                                  'curve.fit_bspline', 'snap.together', 'snap.point_to_point', 'snap.two_points', 'snap.three_points',
                                   'transform.match_pivots', 'modify.search_replace_names', 'modify.prefix_hierarchy_names'}:
         # These commands require a choice from a native popup.
         return {'CANCELLED'}

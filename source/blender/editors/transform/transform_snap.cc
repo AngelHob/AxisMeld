@@ -1602,6 +1602,10 @@ static eSnapMode snapObjectsTransform(
   SnapObjectParams snap_object_params{};
   snap_object_params.snap_target_select = t->tsnap.target_operation;
   snap_object_params.axismeld_curve_only = t->axismeld_snap.active() == AxisMeldSnapKey::Curve;
+  if (t->axismeld_snap.live_applying) {
+    snap_object_params.axismeld_live_target = t->axismeld_snap.live_target;
+    snap_object_params.snap_target_select = SCE_SNAP_TARGET_ALL;
+  }
   snap_object_params.grid_size = (t->modifiers & MOD_PRECISION) ?
                                      t->snap_spatial[0] * t->snap_spatial_precision :
                                      t->snap_spatial[0];

@@ -8,7 +8,7 @@ text is provenance, never code. This tree is separate from the hotbox protocol.
 from copy import deepcopy
 from hashlib import sha256
 
-from .maya_menu_catalog import _binding, UNAVAILABLE_BINDINGS
+from .maya_menu_catalog import LIVE_INDICATORS, _binding, UNAVAILABLE_BINDINGS
 from .menubar_actions import ACTIONS, PANEL_ROWS
 from .menubar_native import NATIVE_KEYS
 from .menubar_reference import MENU_SETS, REFERENCE_MENUS
@@ -224,6 +224,7 @@ KEY_ICONS = {
     'file.view_image': 'IMAGE_DATA', 'file.view_sequence': 'FILE_MOVIE',
     'mesh.create_pipe': 'MOD_SOLIDIFY', 'mesh.create_helix': 'MOD_SCREW', 'mesh.create_gear': 'SETTINGS',
     'mesh.create_soccer_ball': 'MESH_ICOSPHERE', 'mesh.create_platonic': 'MESH_DATA',
+    'snap.together': 'SNAP_FACE',
     'snap.point_to_point': 'SNAP_VERTEX', 'snap.two_points': 'SNAP_EDGE', 'snap.three_points': 'SNAP_FACE',
     'edit.undo': 'LOOP_BACK', 'edit.redo': 'LOOP_FORWARDS', 'edit.undo_history': 'LOOP_BACK',
     'edit.repeat_last': 'FILE_REFRESH', 'edit.search': 'VIEWZOOM',
@@ -347,7 +348,11 @@ def build_menubar():
         if reference['kind'] not in {'menu', 'separator'}:
             command, reason = _binding(reference, root_id, candidates)
             result.update(kind='command' if command else 'disabled', command=command, reason=reason)
-            if command in FACE_MATERIAL_COMMANDS:
+            if command in LIVE_INDICATORS:
+                result['indicator'] = LIVE_INDICATORS[command]
+            if command.startswith('transform.default_manipulator_') or command in {'transform.show_manipulator', 'selection.hook_targets'}:
+                result['reason'] = SPECS[command].difference
+            if command in FACE_MATERIAL_COMMANDS or command in {'snap.live_target', 'display.surface_hulls', 'selection.hook_targets'}:
                 result['label'] = SPECS[command].label
             resolved = maya_options.resolve(root_id, reference, command)
             if resolved:

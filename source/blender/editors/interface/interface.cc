@@ -1590,6 +1590,17 @@ static std::optional<std::string> but_event_operator_string_from_axismeld_menu(c
     }
     command = RNA_string_get(but->opptr, "key");
   }
+  else if (STREQ(but->optype->idname, "AXISMELD_OT_shelf_action")) {
+    /* Only these fixed buttons activate the same tools as the held marking keys.
+     * Never interpret a user label, recent tool, or shelf payload as a command. */
+    const std::string key = RNA_string_get(but->opptr, "key");
+    if (key == "select_box") {
+      command = "tool.select";
+    }
+    else if (key == "move" || key == "rotate" || key == "scale") {
+      command = "transform." + key;
+    }
+  }
   /* Keep the original native buttons for framing and projection. Each marked row
    * captures its own viewport. Never show the single-pane key on the quad command. */
   else if (STREQ(but->optype->idname, "VIEW3D_OT_view_selected") &&
@@ -1647,6 +1658,16 @@ static std::optional<std::string> but_event_operator_string_from_axismeld_menu(c
   BLI_SCOPED_DEFER([&]() { CTX_py_state_pop(source_context, &py_state); });
   CTX_wm_area_set(source_context, area);
   CTX_wm_region_set(source_context, region);
+  if (STREQ(but->optype->idname, "AXISMELD_OT_shelf_action") &&
+      (!STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
+       !ELEM(CTX_data_mode_enum(source_context),
+             CTX_MODE_OBJECT,
+             CTX_MODE_EDIT_MESH,
+             CTX_MODE_EDIT_ARMATURE,
+             CTX_MODE_POSE)))
+  {
+    return std::nullopt;
+  }
   IDProperty *properties = bke::idprop::create_group(__func__).release();
   BLI_SCOPED_DEFER([&]() { IDP_FreeProperty(properties); });
   IDP_AddToGroup(properties, bke::idprop::create("command", command.c_str()).release());
@@ -1665,6 +1686,7 @@ static std::optional<std::string> but_event_operator_string(const bContext *C, B
     }
     if (but->context &&
         STR_ELEM(but->optype->idname,
+                 "AXISMELD_OT_shelf_action",
                  "VIEW3D_OT_view_selected",
                  "VIEW3D_OT_view_all",
                  "VIEW3D_OT_view_persportho") &&

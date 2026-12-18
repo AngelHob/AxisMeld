@@ -48,7 +48,8 @@ struct bContext;
 std::string axismeld_hotbox_refresh(bContext *C);
 /* Caller owns UI lifetime: close-before policy, remove visuals, dispatch, then guard. */
 wmOperatorStatus axismeld_hotbox_dispatch(bContext *C, const char *command,
-                                        int *r_file_token = nullptr);
+                                        int *r_file_token = nullptr,
+                                        const char *source_row = nullptr);
 wmOperatorStatus axismeld_hotbox_setting(bContext *C, const char *setting, const char *value);
 wmOperatorStatus axismeld_hotbox_guard_begin(
     bContext *C, int trigger_type, int mouse_type, bool trigger_down, bool mouse_down,

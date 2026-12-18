@@ -1471,8 +1471,9 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
           cleanup(C, op);
           return OPERATOR_CANCELLED;
         }
+        const std::string source_row = leaf.id;
         cleanup(C, op);
-        const auto result = axismeld_hotbox_dispatch(C, command.c_str());
+        const auto result = axismeld_hotbox_dispatch(C, command.c_str(), nullptr, source_row.c_str());
         return (result & OPERATOR_RUNNING_MODAL) ? OPERATOR_FINISHED : result;
       }
       cleanup(C, op);
@@ -1492,9 +1493,10 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
       cleanup(C, op);
       return OPERATOR_CANCELLED;
     }
-    // The owned trigger release already arrived. No release guard remains to create.
+    // Remember which display scope was used before cleanup releases the menu tree.
+    const std::string source_row = leaf.id;
     cleanup(C, op);
-    const auto result = axismeld_hotbox_dispatch(C, command.c_str());
+    const auto result = axismeld_hotbox_dispatch(C, command.c_str(), nullptr, source_row.c_str());
     return (result & OPERATOR_RUNNING_MODAL) ? OPERATOR_FINISHED : result;
   }
   if (data.component_session) {

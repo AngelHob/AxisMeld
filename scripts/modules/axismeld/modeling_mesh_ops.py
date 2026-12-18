@@ -11,8 +11,9 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProp
 from bpy.types import Operator
 from mathutils import Color
 
-from . import normal_options
+from . import normal_options, polygon_display, polygon_preferences, smooth_display
 from . import face_material_clipboard
+from . import primitive_workflow
 from . import cleanup_selection, connect_edges, transfer_attributes, vertex_normal
 
 
@@ -310,21 +311,16 @@ class AXISMELD_OT_m3_remesh_surface(Operator):
                 'EXEC_DEFAULT', False, target_length=self.target_length, iterations=self.iterations)
 
 
-class AXISMELD_OT_m3_vertex_size(Operator):
-    bl_idname = 'axismeld.m3_vertex_size'
-    bl_label = 'Vertex Size (Global Theme)'
+class _ThemeDimension:
     bl_options = {'INTERNAL'}
-
-    size: IntProperty(name='Vertex Size', subtype='PIXEL', min=1, max=32, default=1, options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
         return (_view(context) and context.mode in {'OBJECT', 'EDIT_MESH'} and
                 not bpy.app.background and bool(context.preferences.themes))
 
-    @staticmethod
-    def _state(theme):
-        return theme.as_pointer(), theme.filepath, theme.view_3d.vertex_size
+    def _state(self, theme):
+        return theme.as_pointer(), theme.filepath, getattr(theme.view_3d, self.field)
 
     def invoke(self, context, _event):
         self._initial = self._state(context.preferences.themes[0])
@@ -343,12 +339,28 @@ class AXISMELD_OT_m3_vertex_size(Operator):
         theme = context.preferences.themes[0]
         if self._state(theme) != self._initial:
             from .translations import iface
-            self.report({'WARNING'}, iface('Theme or vertex size changed. Reopen the dialog.'))
+            self.report({'WARNING'}, iface(self.changed))
             return {'CANCELLED'}
         if self.size == self._initial[2]:
             return {'CANCELLED'}
-        theme.view_3d.vertex_size = self.size
+        setattr(theme.view_3d, self.field, self.size)
         return {'FINISHED'}
+
+
+class AXISMELD_OT_m3_vertex_size(_ThemeDimension, Operator):
+    bl_idname = 'axismeld.m3_vertex_size'
+    bl_label = 'Vertex Size (Global Theme)'
+    field = 'vertex_size'
+    changed = 'Theme or vertex size changed. Reopen the dialog.'
+    size: IntProperty(name='Vertex Size', subtype='PIXEL', min=1, max=32, default=1, options={'SKIP_SAVE'})
+
+
+class AXISMELD_OT_m3_edge_width(_ThemeDimension, Operator):
+    bl_idname = 'axismeld.m3_edge_width'
+    bl_label = 'Edge Width (Global Theme)'
+    field = 'edge_width'
+    changed = 'Theme or edge width changed. Reopen the dialog.'
+    size: IntProperty(name='Edge Width', subtype='PIXEL', min=1, max=32, default=1, options={'SKIP_SAVE'})
 
 
 class AXISMELD_OT_m3_normal_length(Operator):
@@ -608,6 +620,12 @@ class AXISMELD_OT_m3_color_display(Operator):
 
 
 def command_state(context, command):
+    if command == polygon_display.LIMIT or command in polygon_display.POLYGON_COMMANDS:
+        state = polygon_display.state(context, command)
+        if state is not None:
+            return state
+    if command in primitive_workflow.SETTINGS:
+        return 'checkbox', primitive_workflow.SETTINGS[command]
     if command == 'display.vertex_dots' and _view(context):
         return 'checkbox', bool(getattr(context.space_data.overlay, 'show_vertex_dots', False))
     if command in _OVERLAYS and _view(context):
@@ -946,6 +964,8 @@ def _target_weld(context):
 
 
 COMMAND_POLLS = {
+    **smooth_display.COMMAND_POLLS,
+    primitive_workflow.EXIT_AFTER: primitive_workflow.interactive,
     'tool.mesh_target_weld': _target_weld,
     **{identifier: _edit_overlay for identifier in
        ('display.crease_marks', 'display.sharp_edges', 'display.component_indices')},
@@ -973,8 +993,10 @@ COMMAND_POLLS = {
     'mesh.colors_reverse': lambda c: bool(_edit_meshes(c)) and _active_color(c) is not None,
 }
 
-classes = (*face_material_clipboard.classes, AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
-           AXISMELD_OT_m3_vertex_size, AXISMELD_OT_m3_remesh_surface,
+classes = (polygon_display.AXISMELD_OT_polygon_guides, polygon_preferences.AXISMELD_OT_polygon_display_preferences,
+           *face_material_clipboard.classes, AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
+           *primitive_workflow.classes, smooth_display.AXISMELD_OT_smooth_display,
+           AXISMELD_OT_m3_vertex_size, AXISMELD_OT_m3_edge_width, AXISMELD_OT_m3_remesh_surface,
            AXISMELD_OT_m3_normal_length, AXISMELD_OT_m3_modeling_toolbar, AXISMELD_OT_m3_mesh_distortion,
            *_color_classes, AXISMELD_OT_m3_color_display, AXISMELD_OT_m3_separate_shells,
            *_component_classes, *normal_options.classes, *vertex_normal.classes, *transfer_attributes.classes,

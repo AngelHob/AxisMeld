@@ -9,11 +9,12 @@ from hashlib import sha256
 
 from .context_hotbox import COMPONENT_ROOT
 from .context_modeling_hotbox import MODEL_ROOTS
-from .creation_hotbox import CREATE_ROOT
+from .creation_hotbox import CREATE_ROOT, PLACEMENT, PLACEMENT_HINT
 from .object_modeling_hotbox import OBJECT_ROOT
 from .tool_hotbox import TOOL_ROOTS
 from . import maya_options
-from .modeling_mesh import FACE_MATERIAL_COMMANDS
+from .modeling_mesh import FACE_MATERIAL_COMMANDS, SMOOTH_DISPLAY
+from .polygon_display_keys import POLYGON_COMMANDS, RESET as RESET_POLYGON
 from .modeling_registry import SPECS
 from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DETACH_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
                                ATTRIBUTES_HINT, IMAGE_ATTRIBUTES, IMAGE_HINT, IMAGE_ROWS,
@@ -75,6 +76,7 @@ CORE_BINDINGS = {
     'FrameSelectedWithoutChildren': ('view.focus_selected', 'Frame selected items in the source viewport'),
     **{'CreatePolygon' + name.title(): (
         'mesh.create_' + name,
+        PLACEMENT_HINT if 'mesh.create_' + name in PLACEMENT else
         'Create a Blender primitive at the 3D Cursor with Blender dimensions, topology and mode rules')
        for name in ('sphere', 'cube', 'cylinder', 'cone', 'torus', 'plane', 'disc')},
 }
@@ -117,6 +119,20 @@ PATH_BINDINGS = {
 
 # Filled from the trusted reference during construction. The runtime uses these
 # to show only real Maya state affordances and to keep adaptation reasons visible.
+# Captured Maya rows are usually plain. The exceptions below control real, reversible
+# session or viewport state that would otherwise have no visible feedback.
+LIVE_INDICATORS = {
+    'display.surface_hulls': 'checkbox',
+    **{key: 'checkbox' for key in POLYGON_COMMANDS if key != RESET_POLYGON},
+    **{'transform.default_manipulator_' + choice: 'radio'
+       for choice in ('none', 'move', 'rotate', 'scale', 'transform')},
+    'snap.live_target': 'checkbox',
+    'mesh.primitive_interactive': 'checkbox',
+    'mesh.primitive_exit': 'checkbox',
+    'surface.primitive_interactive': 'checkbox',
+    'surface.primitive_exit': 'checkbox',
+    'display.viewport_curve': 'checkbox',
+}
 MAYA_ROW_INDICATORS = {}
 MAYA_ADAPTATION_REASONS = {}
 MAYA_ROW_IDS = set()
@@ -192,6 +208,14 @@ def rebuild_maya_menus(roots, node):
             reason = 'Dynamic Maya members are not connected to Blender'
         if kind == 'menu':
             children = [convert(child, root_id) for child in reference.get('children', ())]
+            if identifier == 'maya.modeling.mesh.smooth_proxy':
+                # Keep the original proxy commands intact and mark these as Blender extensions.
+                for command in SMOOTH_DISPLAY:
+                    spec = SPECS[command]
+                    key = 'm3.' + command
+                    children.append(node(key, 'command', spec.label, command=command, reason=spec.difference))
+                    used_ids.add(key)
+                    used_commands.add(command)
             result = node(identifier, 'menu', label, children=children, presentation='list',
                           enabled=bool(children), reason=reason if reason else (
                               '' if children else 'Maya dynamic menu adapter not implemented'))
@@ -251,7 +275,7 @@ def rebuild_maya_menus(roots, node):
             else:
                 command, unavailable = _binding(reference, root_id, candidates)
             if command in SPECS:
-                if command in FACE_MATERIAL_COMMANDS:
+                if command in FACE_MATERIAL_COMMANDS or command in {'snap.live_target', 'display.surface_hulls', 'selection.hook_targets'}:
                     label = SPECS[command].label
                 stable = 'm3.' + command
                 if stable not in used_ids:
@@ -262,7 +286,7 @@ def rebuild_maya_menus(roots, node):
                           reason=unavailable)
             if command:
                 MAYA_ADAPTATION_REASONS[identifier] = unavailable
-            indicator = reference.get('indicator', '')
+            indicator = LIVE_INDICATORS.get(command) or reference.get('indicator', '')
             if indicator:
                 result.update(indicator=indicator, checked=False)
                 MAYA_ROW_INDICATORS[identifier] = indicator

@@ -5743,6 +5743,13 @@ static void rna_def_space_view3d_overlay(BlenderRNA *brna)
       prop, "Display Handles", "Limit the display of curve handles in Edit Mode");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
+  prop = RNA_def_property(srna, "show_surface_hulls", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_negative_sdna(
+      prop, nullptr, "overlay.flag", V3D_OVERLAY_HIDE_SURFACE_HULLS);
+  RNA_def_property_ui_text(
+      prop, "Surface Hulls", "Display the control net in Surface Edit Mode in this viewport");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
   prop = RNA_def_property(srna, "show_curve_normals", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_sdna(prop, nullptr, "overlay.edit_flag", V3D_OVERLAY_EDIT_CU_NORMALS);
   RNA_def_property_ui_text(prop, "Draw Normals", "Display 3D curve normals in Edit Mode");

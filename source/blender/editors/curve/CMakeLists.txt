@@ -14,6 +14,7 @@ set(INC_SYS
 
 set(SRC
   curve_fit_bspline.cc
+  curve_axismeld_arc.cc
   curve_ops.cc
   editcurve.cc
   editcurve_add.cc

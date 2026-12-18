@@ -1,15 +1,30 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Maya empty-context primitive directions and bounded native creation adapters."""
+from .polygon_display_keys import POLYGON_ROWS, POLYGON_HINT, RESET_HINT, RESET
+
 CREATE_ROOT = 'context.create'
 CREATE_HOTBOX = 'context.create_hotbox'
 CREATE_MENU = 'context.create_menu'
+INTERACTIVE = 'mesh.primitive_interactive'
+EXIT_AFTER = 'mesh.primitive_exit'
+PLACEMENT = {
+    'mesh.create_cube': ('CUBE', 'builtin.primitive_cube_add'),
+    'mesh.create_cylinder': ('CYLINDER', 'builtin.primitive_cylinder_add'),
+    'mesh.create_cone': ('CONE', 'builtin.primitive_cone_add'),
+    'mesh.create_sphere': ('SPHERE_UV', 'builtin.primitive_uv_sphere_add'),
+}
+PLACEMENT_HINT = 'Place a cube, cylinder, cone or sphere interactively. Other shapes and Options use the 3D Cursor.'
+EXIT_HINT = 'End placement after one primitive. Otherwise keep the Add tool active until you switch tools.'
 CREATE_MENU_COMMANDS = {
+    CREATE_MENU + '.interactive_creation': INTERACTIVE,
+    CREATE_MENU + '.exit_on_completion': EXIT_AFTER,
     CREATE_MENU + '.platonic': 'mesh.create_platonic',
     CREATE_MENU + '.pyramid': 'mesh.create_pyramid',
     CREATE_MENU + '.prism': 'mesh.create_prism',
-    **{CREATE_MENU + '.' + kind: 'mesh.create_' + kind for kind in ('pipe', 'helix', 'gear', 'soccer_ball')},
+    **{CREATE_MENU + '.' + kind: 'mesh.create_' + kind for kind in ('pipe', 'helix', 'gear', 'soccer_ball', 'super_ellipse')},
     CREATE_MENU + '.type': 'object.create_text',
+    **{CREATE_MENU + '.polygon_display_all.' + name: key for name, key in POLYGON_ROWS.items()},
     CREATE_MENU + '.polygon_display_all.backface_culling_on': 'display.backface_culling_on',
     CREATE_MENU + '.polygon_display_all.backface_culling_off': 'display.backface_culling_off',
 }
@@ -35,7 +50,7 @@ CREATE_COMMANDS = frozenset(CREATE_OPERATORS)
 POLYGON_OPTIONS = {key: key + '.options' for key in (
     'mesh.create_pipe', 'mesh.create_helix', 'mesh.create_gear', 'mesh.create_soccer_ball', 'mesh.create_sphere',
     'mesh.create_cube', 'mesh.create_plane', 'mesh.create_cylinder', 'mesh.create_cone', 'mesh.create_torus',
-    'mesh.create_disc', 'mesh.create_pyramid', 'mesh.create_prism', 'mesh.create_platonic')}
+    'mesh.create_super_ellipse', 'mesh.create_disc', 'mesh.create_pyramid', 'mesh.create_prism', 'mesh.create_platonic')}
 POLYGON_HINT = 'Set dimensions before creating a polygon primitive at the 3D Cursor.'
 
 
@@ -76,6 +91,8 @@ def creation_companion(node):
     def row(suffix, label, *, options=False, reason=''):
         identifier = CREATE_MENU + '.' + suffix
         command = CREATE_MENU_COMMANDS.get(identifier, '')
+        if command in POLYGON_ROWS.values():
+            reason = RESET_HINT if command == RESET else POLYGON_HINT
         children = ()
         if options and command in POLYGON_OPTIONS:
             children = (node(identifier + '.options', 'command', 'Options',
@@ -91,7 +108,7 @@ def creation_companion(node):
         return node(CREATE_MENU + '.separator_' + suffix, 'separator', '', enabled=False)
 
     def workflow(suffix, label, checked):
-        result = row(suffix, label, reason='M2c-P04.' + suffix + ': Interactive creation workflow not implemented; preferences unchanged')
+        result = row(suffix, label, reason=EXIT_HINT if checked else PLACEMENT_HINT)
         result.update(indicator='checkbox', checked=checked)
         return result
 
@@ -129,7 +146,8 @@ def creation_companion(node):
             reason='Straight polygon teeth with a central bore at the 3D Cursor. For modeling only.'),
         row('soccer_ball', 'Soccer Ball', options=True,
             reason='Truncated icosahedron with 12 pentagons and 20 hexagons at the 3D Cursor.'), sep('solids'),
-        row('super_ellipse', 'Super Ellipse', options=True),
+        row('super_ellipse', 'Super Ellipse', options=True,
+            reason='Closed superellipsoid with mirrored or independent profile exponents.'),
         row('spherical_harmonics', 'Spherical Harmonics', options=True),
         row('ultra_shape', 'Ultra Shape', options=True),
         row('type', 'Type', reason='Native Blender Text at the 3D Cursor; no Maya Type construction network'),

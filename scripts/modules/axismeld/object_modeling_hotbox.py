@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Fixed Object tool menu and read-only full view-layer selection eligibility."""
 from types import MappingProxyType
+from .polygon_display_keys import POLYGON_ROWS, POLYGON_HINT, RESET_HINT, RESET
 
 OBJECT_ROOT = 'context.modeling_object'
 OBJECT_MENU = 'context.modeling_object_menu'
@@ -29,6 +30,7 @@ OBJECT_MENU_COMMANDS = MappingProxyType({
        for suffix in ('union', 'difference', 'difference_reverse', 'intersection',
                       'slice', 'hole_punch', 'cut_out', 'split_edges')},
     OBJECT_MENU + '.polygon_display.backface_culling': 'display.backface_culling',
+    **{OBJECT_MENU + '.polygon_display.' + name: key for name, key in POLYGON_ROWS.items()},
 })
 OBJECT_OPTION_COMMANDS = MappingProxyType({
     **{OBJECT_MENU + '.' + suffix + '.options': 'object.modeling_' + suffix + '_options'
@@ -110,6 +112,8 @@ def object_modeling_companion(node):
     def row(suffix, label, *, options=False, reason=''):
         identifier = OBJECT_MENU + '.' + suffix
         command = OBJECT_MENU_COMMANDS.get(identifier, '')
+        if command in POLYGON_ROWS.values():
+            reason = RESET_HINT if command == RESET else POLYGON_HINT
         reason = reason or ('M2d-P02.' + suffix + ': Object adaptation not implemented')
         children = ()
         if options:
