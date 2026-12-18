@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cfloat>
+#include <charconv>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -10667,10 +10668,21 @@ static int shelf_insertion_index(ARegion *region, const wmEvent *event)
   float nearest = FLT_MAX;
   for (Block &block : region->runtime->uiblocks) {
     for (Button &but : block.buttons()) {
-      if (!but.opptr || !RNA_struct_find_property(but.opptr, "axismeld_shelf_index")) {
-        continue;
+      int slot = -1;
+      if (but.opptr && RNA_struct_find_property(but.opptr, "axismeld_shelf_index")) {
+        slot = RNA_int_get(but.opptr, "axismeld_shelf_index");
       }
-      const int slot = RNA_int_get(but.opptr, "axismeld_shelf_index");
+      else if (but.type == ButtonType::SeprLine &&
+               button_context_string_get(&but, "axismeld_shelf_tab"))
+      {
+        /* Shelf dividers occupy slots too, but have no operator. */
+        if (const auto index = button_context_string_get(&but, "axismeld_shelf_separator")) {
+          const auto result = std::from_chars(index->begin(), index->end(), slot);
+          if (result.ec != std::errc() || result.ptr != index->end()) {
+            continue;
+          }
+        }
+      }
       if (slot < 0) {
         continue;
       }

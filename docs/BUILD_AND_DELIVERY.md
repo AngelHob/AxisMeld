@@ -1,5 +1,7 @@
 # Windows 构建、验证与交付
 
+开发期间只验证当前改动。[整包长测清单](compatibility/2026-12-18-deferred-package.md)留到首个可用版本集中执行，以下发布步骤不随日常开发触发。
+
 ## 当前入口 · 2026-12-16
 
 开发构建使用 `blender.exe`。发行 ZIP 根目录唯一的启动程序为 `AxisMeld.exe`。两者 SHA-256 一致，发布工具同时检查 DLL、脚本、许可证和入口数量。普通首次启动必须直达 Maya，另跑 `tests/python/axismeld_interface_startup.py` 观察第一帧、偏好切换与工程重开。命令行 `--factory-startup` 仅供上游基线对照，无法代替这一检查。

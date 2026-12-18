@@ -101,6 +101,7 @@ CHECKS = (
     ("tests/python/axismeld_isolation_consistency.py",),
     ("tests/python/axismeld_view_bookmarks_test.py",),
     ("tests/python/axismeld_viewport_presets_test.py",),
+    ("tests/python/axismeld_menu_shortcut_test.py",),
     ("tests/python/axismeld_input_audit_test.py",),
     ("tools/utils/axismeld_input_audit.py", "--check"),
     ("tools/testing_site/tests/validate_site.py",),

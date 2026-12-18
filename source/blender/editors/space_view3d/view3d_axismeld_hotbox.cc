@@ -100,6 +100,7 @@ struct HotboxData : HotboxVisual {
   bool navigation_consumed = false;
   bool menu_entered_on_press = false;
   bool mouse_moved_since_press = false;
+  int menu_press_xy[2] = {};
   bool tool_shown = false;
   bool component_session = false;
   bool creation_session = false;
@@ -1982,6 +1983,8 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     data.navigation_consumed = false;
     data.menu_entered_on_press = false;
     data.mouse_moved_since_press = false;
+    data.menu_press_xy[0] = event->xy[0];
+    data.menu_press_xy[1] = event->xy[1];
     data.press_position[0] = x;
     data.press_position[1] = y;
     data.pending_leaf.clear();
@@ -2012,10 +2015,23 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
       open_menu(data, rect);
     }
   }
-  if (data.active_mouse && ISMOUSE_MOTION(event->type) &&
+  if (data.active_mouse && data.menu_entered_on_press && !data.mouse_moved_since_press &&
       (x != data.press_position[0] || y != data.press_position[1]))
   {
-    data.mouse_moved_since_press = true;
+    /* Opening a list makes its title draw-only. Keep a slightly unsteady click
+     * on that same title latched, but never mask a real row, even one pixel away. */
+    const bool title = data.open_path.size() == 1 && data.menu_layout.return_regions.empty();
+    if (ISMOUSE_MOTION(event->type) ||
+        (title && event->type == data.active_mouse && event->val == KM_RELEASE))
+    {
+      const auto &rects = data.menu_layout.rects;
+      const bool click = title && !hover && !WM_event_drag_test(event, data.menu_press_xy) &&
+                         std::any_of(rects.begin(), rects.end(), [&](const MenuRect &r) {
+                           return r.depth == 0 && r.id == data.open_path.front() && x >= r.x &&
+                                  x < r.x + r.width && y >= r.y && y < r.y + r.height;
+                         });
+      data.mouse_moved_since_press = !click;
+    }
   }
   if (event->type == data.active_mouse && event->val == KM_RELEASE && data.menu_entered_on_press &&
       !data.mouse_moved_since_press)

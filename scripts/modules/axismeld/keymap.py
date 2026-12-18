@@ -103,6 +103,38 @@ def validate_global_bindings(base, bindings):
                         continue
                     raise ValueError(f'global input conflict: {command} with {name}/{operator}')
 
+    # The shared 3D View handler runs after mode maps. A remap must not silently
+    # dispatch e.g. object.delete in place of the requested menu set.
+    defaults = baseline_bindings()
+    remaps = [(command, event) for command, event in bindings.items()
+              if command in MENU_SET_COMMANDS and event and event != defaults[command]]
+    if not remaps:
+        return
+    # Check surviving handlers only. Generation can retire a former default
+    # when a tool is rebound in the same profile. Leave the view's own map alone.
+    keys = {event['type'] for _, event in remaps}
+    earlier = []
+    for name, args, content in base:
+        if args.get('modal') or args.get('region_type', 'WINDOW') != 'WINDOW':
+            continue
+        if name == '3D View Generic':
+            if args.get('space_type') != 'VIEW_3D':
+                continue
+        elif ((name not in _VIEW_MODES and name != 'Object Non-modal') or
+              args.get('space_type', 'EMPTY') != 'EMPTY'):
+            continue
+        if any(event['type'] in keys for _, event, _ in content['items']):
+            earlier.append((name, args, content))
+    for name, _, content in generate_keymaps(earlier, bindings):
+        for operator, event, data in content['items']:
+            if ((data and not data.get('active', True)) or event.get('value') not in {'PRESS', 'ANY'} or
+                    event.get('key_modifier', 'NONE') != 'NONE' or event.get('hyper') == 1):
+                continue
+            for command, owned in remaps:
+                if overlaps(event, owned):
+                    shortcut = '+'.join([m.upper() for m in MODIFIERS if owned.get(m)] + [owned['type']])
+                    raise ValueError(f'input conflict: {command} ({shortcut}) with {name}/{operator}')
+
 
 def _timeline_bindings(name, args, items):
     if args.get('modal') or args.get('region_type') != 'WINDOW':

@@ -5,7 +5,7 @@ import bpy
 from bpy.props import IntProperty, StringProperty
 from bpy.types import Menu, Operator, Panel
 from axismeld import channel_actions, menubar_runtime
-from axismeld.translations import tip
+from axismeld.translations import iface, tip
 
 _CHANNEL = 'Channel Box'
 _ATTRIBUTE = 'Attribute Editor'
@@ -137,7 +137,8 @@ def draw_dock_buttons(layout, context):
     token = menubar_runtime.source_token(context)
     current = _current(source.area)
     row = layout.row(align=True)
-    for page, icon, _ in _BUTTONS:
+    for page, icon, hint in _BUTTONS:
+        row.context_string_set('axismeld_help', iface(hint, 'Operator'))
         op = row.operator('axismeld.dock_page', text='', icon=icon, depress=page == current)
         op.page, op.token = page, token
 
