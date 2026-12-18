@@ -52,6 +52,8 @@ UNAVAILABLE_BINDINGS = {
     'DuplicateCurve': 'Extracting curves from surface boundaries and isoparms is not implemented',
 }
 CORE_BINDINGS = {
+    'ViewImage': ('file.view_image', 'Preview one image in the built-in player'),
+    'ViewSequence': ('file.view_sequence', 'Play numbered images from the chosen file to the first gap'),
     'OpenScene': ('file.open', 'Blender native Open file selector; confirms explicitly'),
     'SaveSceneAs': ('file.save_as', 'Blender native Save As file selector; confirms explicitly'),
     'SelectAll': ('selection.select_all', ''),
@@ -218,6 +220,14 @@ def rebuild_maya_menus(roots, node):
                     unavailable = 'Browse Blender asset libraries in this panel.'
                 elif command == 'panel.render_view':
                     unavailable = 'Show the existing Render Result in this panel without rendering.'
+                elif command == 'panel.hypershade':
+                    unavailable = 'Show the material shader in this panel.'
+                elif command == 'panel.node_editor':
+                    unavailable = 'Choose Geometry Nodes or Compositor for this panel.'
+                elif command == 'panel.script_editor':
+                    unavailable = 'Choose Text Editor or Python Console for this panel.'
+                elif command == 'panel.shape_editor':
+                    unavailable = 'Show existing shape key channels in this panel.'
                 else:
                     unavailable = ('Look through the selected camera in this view only'
                                    if command == LOOK_THROUGH else 'Show the editor in this panel')

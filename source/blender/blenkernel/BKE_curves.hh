@@ -929,6 +929,14 @@ void calculate_knots(
  */
 Vector<int> calculate_multiplicity_sequence(Span<float> knots);
 
+/** Evaluate a single non-empty knot span, using the same weights as the curve cache. */
+void calculate_basis_for_point(Span<float> knots,
+                               int degree,
+                               float parameter,
+                               int span_index,
+                               MutableSpan<float> r_weights,
+                               int &r_start_index);
+
 /**
  * Based on the knots, the order, and other properties of a NURBS curve, calculate a cache that can
  * be used to more simply interpolate attributes to the evaluated points later. The cache includes

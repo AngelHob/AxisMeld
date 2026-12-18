@@ -849,9 +849,39 @@ def hotbox_open_editor(context, command):
     return _after_hotbox_release(context, open_window)
 
 
+_PANEL_CHOICES = {
+    'NODE_CHOICES': ('Node Editor', ('GeometryNodeTree', 'CompositorNodeTree')),
+    'SCRIPT_CHOICES': ('Script Editor', ('TEXT_EDITOR', 'CONSOLE')),
+}
+
+
 def panel_target_id(context, editor):
     """Do not redirect another editor in this area's native history."""
-    if editor == 'ASSETS':
+    if editor in _PANEL_CHOICES:
+        if not any(panel_target_id(context, key) is not None for key in _PANEL_CHOICES[editor][1]):
+            return None
+    elif editor in {'ShaderNodeTree', 'GeometryNodeTree', 'CompositorNodeTree'}:
+        for page in context.area.spaces:
+            if page.type != 'NODE_EDITOR':
+                continue
+            if page.tree_type != editor or page.pin:
+                return None
+            if editor == 'ShaderNodeTree' and (page.shader_type != 'OBJECT' or len(page.path) > 1):
+                return None
+        if editor == 'ShaderNodeTree':
+            obj = context.active_object
+            material = getattr(obj, 'active_material', None)
+            if not material:
+                return None
+            return obj.session_uid, material.session_uid
+    elif editor == 'SHAPEKEY':
+        obj = context.active_object
+        keys = getattr(getattr(obj, 'data', None), 'shape_keys', None)
+        if not keys or any(s.type == 'DOPESHEET_EDITOR' and s.mode != 'SHAPEKEY'
+                           for s in context.area.spaces):
+            return None
+        return obj.session_uid, keys.session_uid
+    elif editor == 'ASSETS':
         if any(s.type == 'FILE_BROWSER' and s.browse_mode != 'ASSETS' for s in context.area.spaces):
             return None
     elif editor == 'RENDER_RESULT':
@@ -862,6 +892,32 @@ def panel_target_id(context, editor):
             return None
         return image.session_uid
     return 0
+
+
+def _choice_origin(context):
+    return f'{context.workspace.session_uid}:{menubar_runtime.source_token(context)}'
+
+
+def _choose_panel(context, token, editor):
+    from .space_axismeld_layout import _TARGETS, _t
+    title, choices = _PANEL_CHOICES[editor]
+    origin = _choice_origin(context)
+
+    def draw(menu, ctx):
+        if (not _panel_enabled(ctx) or getattr(ctx.area, 'type', '') != 'VIEW_3D' or
+                _panel_token(ctx, ctx.area) != token or
+                _choice_origin(ctx) != origin):
+            return
+        menu.layout.operator_context = 'EXEC_REGION_WIN'
+        for key in choices:
+            en, zh, icon = _TARGETS[key]
+            row = menu.layout.row()
+            row.enabled = panel_target_id(ctx, key) is not None
+            op = row.operator('axismeld.change_panel', text=_t(ctx, en, zh), translate=False, icon=icon)
+            op.editor, op.token, op.choice_origin = key, token, origin
+
+    context.window_manager.popup_menu(draw, title=iface(title))
+    return {'FINISHED'}
 
 
 def hotbox_change_panel(context, editor):
@@ -875,8 +931,23 @@ def hotbox_change_panel(context, editor):
         if not hotbox_panel_available(ctx) or panel_target_id(ctx, editor) != expected:
             return {'CANCELLED'}
         area = ctx.area
-        target = 'IMAGE_EDITOR' if editor == 'RENDER_RESULT' else editor
+        if editor in _PANEL_CHOICES:
+            return _choose_panel(ctx, token, editor)
+        target = {'RENDER_RESULT': 'IMAGE_EDITOR', 'SHAPEKEY': 'DOPESHEET_EDITOR'}.get(editor, editor)
         result = bpy.ops.axismeld.change_panel('EXEC_DEFAULT', False, editor=target, token=token)
+        if editor == 'SHAPEKEY' and 'FINISHED' in result:
+            try:
+                page = area.spaces.active
+                if page.type == 'DOPESHEET_EDITOR' and _has_view(area):
+                    if page.mode != 'SHAPEKEY':
+                        page.mode = 'SHAPEKEY'
+                    if page.mode == 'SHAPEKEY':
+                        return result
+            except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
+                pass
+            if area.type == 'DOPESHEET_EDITOR' and _has_view(area):
+                area.type = 'VIEW_3D'
+            return {'CANCELLED'}
         if editor != 'RENDER_RESULT' or 'FINISHED' not in result:
             return result
         try:
@@ -1036,6 +1107,7 @@ class AXISMELD_OT_change_panel(Operator):
     bl_options = {'INTERNAL'}
     editor: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    choice_origin: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, properties):
@@ -1048,6 +1120,11 @@ class AXISMELD_OT_change_panel(Operator):
     def execute(self, context):
         from .space_axismeld_layout import _TARGETS
         if self.editor not in _TARGETS or not _panel_enabled(context):
+            return {'CANCELLED'}
+        if self.choice_origin and (
+                not hotbox_panel_available(context) or self.choice_origin != _choice_origin(context) or
+                not any(self.editor in keys for _, keys in _PANEL_CHOICES.values()) or
+                panel_target_id(context, self.editor) is None):
             return {'CANCELLED'}
         area = next((a for a in context.screen.areas if _panel_token(context, a) == self.token), None)
         if area is None:

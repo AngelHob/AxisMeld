@@ -947,15 +947,31 @@ class VIEW3D_MT_axismeld_shading(Menu):
         self.layout.prop(context.space_data.shading, 'type', expand=True)
         self.layout.separator()
         token = menubar_runtime.source_token(context)
-        for key in viewport_actions.SHADING_ROWS:
-            _, path, hint = viewport_actions.COMMANDS[key]
+        toggles = {
+            'display.wire_overlay': ('Wireframe on Shaded', 'Toggle the wire overlay on shaded surfaces in this viewport.'),
+            'display.xray': ('X-Ray', 'Toggle X-Ray for the current Solid or Wireframe mode.'),
+            'display.backface_culling': ('Backface Culling', 'Toggle backface culling in Solid mode.'),
+        }
+        for key in (viewport_actions.DEFAULT_MATERIAL, 'display.wire_overlay', 'display.xray',
+                    viewport_actions.XRAY_JOINTS, 'display.backface_culling',
+                    viewport_actions.TEXTURES, viewport_actions.DEPTH_OF_FIELD, viewport_actions.APPLY_SHADING):
+            if key in toggles:
+                label, hint = toggles[key]
+            else:
+                _, path, hint = viewport_actions.COMMANDS[key]
+                label = path[-1]
+            apply = key == viewport_actions.APPLY_SHADING
+            if apply:
+                self.layout.separator()
             row = self.layout.row()
-            state = menubar_runtime.state(context, 'command', key, token)
-            row.enabled = bool(token and state and menubar_runtime.available(context, 'command', key, token)[0])
-            icon = 'CHECKBOX_HLT' if state and state[1] else 'CHECKBOX_DEHLT'
-            op = row.operator('axismeld.menubar_execute', text=iface(path[-1], MENU_CONTEXT),
+            state = None if apply else menubar_runtime.state(context, 'command', key, token)
+            blocked = viewport_actions.shading_block(context, key)
+            row.enabled = bool(token and not blocked and (apply or state) and
+                               menubar_runtime.available(context, 'command', key, token)[0])
+            icon = 'DUPLICATE' if apply else ('CHECKBOX_HLT' if state and state[1] else 'CHECKBOX_DEHLT')
+            op = row.operator('axismeld.menubar_execute', text=iface(label, MENU_CONTEXT),
                               translate=False, icon=icon)
-            op.kind, op.key, op.token, op.reason = 'command', key, token, hint
+            op.kind, op.key, op.token, op.reason = 'command', key, token, blocked or hint
         self.layout.separator()
         self.layout.popover(panel='VIEW3D_PT_shading', text=_t(context, 'Shading Settings', '着色设置'))
 

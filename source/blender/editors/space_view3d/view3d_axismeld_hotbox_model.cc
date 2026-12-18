@@ -127,12 +127,15 @@ constexpr char look_at_selection[] = "view.look_at_selection";
 constexpr char align_to_face[] = "view.align_camera_to_polygon";
 constexpr char camera_attribute_editor[] = "view.camera_attribute_editor";
 constexpr char import_image[] = "view.import_image";
+constexpr char view_image[] = "file.view_image";
+constexpr char view_sequence[] = "file.view_sequence";
 constexpr char import_movie[] = "view.import_movie";
 constexpr char image_plane_attributes[] = "view.image_plane_attributes";
 constexpr char gate_mask[] = "view.gate_mask";
 constexpr char safe_areas[] = "view.safe_areas";
 constexpr char default_material[] = "view.use_default_material";
 constexpr char hardware_texturing[] = "view.hardware_texturing";
+constexpr char apply_shading[] = "view.apply_shading";
 constexpr char x_ray_joints[] = "view.x_ray_joints";
 constexpr char depth_of_field[] = "view.depth_of_field";
 const std::unordered_set<std::string> commands = {"tool.select",
@@ -174,6 +177,10 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "panel.dope_sheet",
                                                   "panel.content_browser",
                                                   "panel.render_view",
+                                                  "panel.hypershade",
+                                                  "panel.node_editor",
+                                                  "panel.script_editor",
+                                                  "panel.shape_editor",
                                                   "view.look_through_selected",
                                                   "editor.outliner",
                                                   "editor.graph",
@@ -201,6 +208,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "display.preset_reset",
                                                   "display.preset_delete",
                                                   "file.open",
+                                                  view_image,
+                                                  view_sequence,
                                                   "file.save_as",
                                                   "mesh.create_disc",
                                                   "mesh.create_sphere",
@@ -280,6 +289,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   safe_areas,
                                                   default_material,
                                                   hardware_texturing,
+                                                  apply_shading,
                                                   x_ray_joints,
                                                   depth_of_field,
                                                   "view.side",
@@ -431,6 +441,10 @@ struct Parser {
             (out.command == align_to_face && parent_id != "pane.view") ||
             !panel_matches(camera_attribute_editor, "maya.pane.view.camera_attribute_editor") ||
             (out.command == camera_attribute_editor && parent_id != "pane.view") ||
+            !panel_matches(view_image, "maya.common.file.view_image") ||
+            !panel_matches(view_sequence, "maya.common.file.view_sequence") ||
+            ((out.command == view_image || out.command == view_sequence) &&
+             parent_id != "common.file") ||
             !panel_matches(import_image, "maya.pane.view.image_plane.import_image") ||
             !panel_matches(import_movie, "maya.pane.view.image_plane.import_movie") ||
             !panel_matches(image_plane_attributes, "maya.pane.view.image_plane.image_plane_attributes") ||
@@ -441,10 +455,11 @@ struct Parser {
             !panel_matches(safe_areas, "maya.pane.view.camera_settings.safe_action") ||
             !panel_matches(default_material, "maya.pane.shading.use_default_material") ||
             !panel_matches(hardware_texturing, "maya.pane.shading.hardware_texturing") ||
+            !panel_matches(apply_shading, "maya.pane.shading.apply_current_to_all") ||
             !panel_matches(x_ray_joints, "maya.pane.shading.x_ray_joints") ||
             !panel_matches(depth_of_field, "maya.pane.shading.depth_of_field") ||
             ((out.command == default_material || out.command == hardware_texturing ||
-              out.command == x_ray_joints || out.command == depth_of_field) &&
+              out.command == x_ray_joints || out.command == depth_of_field || out.command == apply_shading) &&
              parent_id != "pane.shading") ||
             !panel_matches("panel.tear_off_copy", "maya.pane.panels.tear_off_copy") ||
             (out.command == "panel.tear_off_copy" && parent_id != "pane.panels") ||
@@ -468,7 +483,13 @@ struct Parser {
             !panel_matches("panel.dope_sheet", "maya.pane.panels.panel.dope_sheet") ||
             !panel_matches("panel.content_browser", "maya.pane.panels.panel.content_browser") ||
             !panel_matches("panel.render_view", "maya.pane.panels.panel.render_view") ||
-            ((out.command == "panel.content_browser" || out.command == "panel.render_view") &&
+            !panel_matches("panel.hypershade", "maya.pane.panels.panel.hypershade") ||
+            !panel_matches("panel.node_editor", "maya.pane.panels.panel.node_editor") ||
+            !panel_matches("panel.script_editor", "maya.pane.panels.panel.script_editor") ||
+            !panel_matches("panel.shape_editor", "maya.pane.panels.panel.shape_editor") ||
+            ((out.command == "panel.content_browser" || out.command == "panel.render_view" ||
+              out.command == "panel.hypershade" || out.command == "panel.node_editor" ||
+              out.command == "panel.script_editor" || out.command == "panel.shape_editor") &&
              parent_id != "maya.pane.panels.panel") ||
             ((out.command == "view.look_through_selected") !=
              (out.id == "maya.pane.panels.look_through_selected")))

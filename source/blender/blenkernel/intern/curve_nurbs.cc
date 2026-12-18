@@ -202,12 +202,12 @@ Vector<int> calculate_multiplicity_sequence(const Span<float> knots)
 
 /* Basis function calculation, implementation based on 'The NURBS Book' p. 70, ISBN: 3540615458.
  */
-static void calculate_basis_for_point(const Span<float> knots,
-                                      const int degree,
-                                      const float parameter,
-                                      const int span_index,
-                                      MutableSpan<float> r_weights,
-                                      int &r_start_index)
+void calculate_basis_for_point(const Span<float> knots,
+                               const int degree,
+                               const float parameter,
+                               const int span_index,
+                               MutableSpan<float> r_weights,
+                               int &r_start_index)
 {
   BLI_assert(degree >= 1);
   BLI_assert(span_index >= degree);

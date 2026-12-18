@@ -26,6 +26,7 @@ CATEGORY_ROOTS = {
 
 # Exact reviewed runtime-command identities. Similar Maya tools remain disabled.
 NATIVE_BINDINGS = {
+    'ViewImage': 'file.view_image', 'ViewSequence': 'file.view_sequence',
     'NewScene': 'file.new_scene', 'OpenScene': 'file.open', 'SaveScene': 'file.save',
     'SaveSceneAs': 'file.save_as', 'IncrementAndSave': 'file.save_incremental',
     'SavePreferences': 'file.save_preferences', 'Import': 'file.import',
@@ -219,6 +220,9 @@ KEY_ICONS = {
     'file.new': 'FILE_NEW', 'file.new_scene': 'FILE_NEW', 'file.open': 'FILE_FOLDER',
     'file.save': 'FILE_TICK', 'file.save_as': 'FILE_TICK', 'file.save_copy': 'DUPLICATE',
     'file.import': 'IMPORT', 'file.export': 'EXPORT', 'file.quit': 'QUIT',
+    'file.view_image': 'IMAGE_DATA', 'file.view_sequence': 'FILE_MOVIE',
+    'mesh.create_pipe': 'MOD_SOLIDIFY', 'mesh.create_helix': 'MOD_SCREW', 'mesh.create_gear': 'SETTINGS',
+    'snap.point_to_point': 'SNAP_VERTEX', 'snap.two_points': 'SNAP_EDGE', 'snap.three_points': 'SNAP_FACE',
     'edit.undo': 'LOOP_BACK', 'edit.redo': 'LOOP_FORWARDS', 'edit.undo_history': 'LOOP_BACK',
     'edit.repeat_last': 'FILE_REFRESH', 'edit.search': 'VIEWZOOM',
     'mesh.duplicate_whole': 'DUPLICATE', 'mesh.duplicate_components': 'MESH_DATA', 'mesh.duplicate_faces': 'FACESEL',
@@ -352,10 +356,12 @@ def build_menubar():
                 result.update(kind='action', action_key=key, icon=ACTIONS[key]['icon'],
                               reason=ACTIONS[key]['reason'])
             elif identity in NATIVE_BINDINGS:
-                if identity == 'PreferencesWindow':
+                if identity in {'PreferencesWindow', 'ViewImage', 'ViewSequence'}:
                     result['command'] = ''  # The hotbox action shares this native destination.
+                hint = {'ViewImage': 'Preview one image in the built-in player',
+                        'ViewSequence': 'Play numbered images from the chosen file to the first gap'}.get(identity)
                 result.update(kind='native', native_key=NATIVE_BINDINGS[identity],
-                              reason='Uses the corresponding native Blender operation and file format')
+                              reason=hint or 'Uses the corresponding native Blender operation and file format')
             elif identity in ACTION_BINDINGS:
                 key = ACTION_BINDINGS[identity]
                 result.update(kind='action', action_key=key, icon=ACTIONS[key]['icon'],

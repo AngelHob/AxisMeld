@@ -7,6 +7,7 @@ import logging
 from threading import Lock
 
 from .commands import COMMANDS, PRESET_NAME
+from .menubar_native import MEDIA_ROWS
 from .workflows.workspaces import WORKSPACE_COMMANDS, WORKSPACE_MENU
 from . import hotbox_sets, menubar_actions, viewport_actions, viewport_hud, window_preferences
 from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
@@ -76,6 +77,7 @@ SUPPORTED_COMMANDS = frozenset({
     *WORKSPACE_COMMANDS,
     *window_preferences.COMMANDS,
     'file.open', 'file.save_as',
+    *MEDIA_ROWS,
     *OBJECT_TOOLS,
     *OBJECT_ACTION_COMMANDS,
     *MODELING_SPECS,
@@ -121,6 +123,9 @@ def dispatch(context, command, *, file_release_token=0):
     if config is None or config.name != PRESET_NAME:
         return {'CANCELLED'}
     try:
+        if command in MEDIA_ROWS:
+            import bpy
+            return bpy.ops.axismeld.view_media('INVOKE_DEFAULT', sequence=command == 'file.view_sequence')
         if command in menubar_actions.WINDOW_EDITOR_ROWS:
             from bl_ui import space_axismeld_dock
             return space_axismeld_dock.hotbox_open_editor(context, command)
@@ -458,7 +463,10 @@ def validate_snapshot(value):
             cameras = viewport_actions.CAMERA_ROWS
             shading = viewport_actions.SHADING_ROWS
             navigation = viewport_actions.NAVIGATION_ROWS
-            if node['command'] in TRANSFORM_OPTIONS or identifier in OPTION_ROWS:
+            if node['command'] in MEDIA_ROWS or identifier in MEDIA_ROWS.values():
+                if parent_id != 'common.file' or children or MEDIA_ROWS.get(node['command']) != identifier:
+                    raise ValueError('Invalid media preview row')
+            elif node['command'] in TRANSFORM_OPTIONS or identifier in OPTION_ROWS:
                 if (OPTION_ROWS.get(identifier) != node['command'] or children or
                         TRANSFORM_OPTIONS[node['command']][0] != parent_command):
                     raise ValueError('Invalid transformation option cell')
@@ -498,7 +506,7 @@ def validate_snapshot(value):
             elif node['command'] in views or identifier in views.values():
                 if (views.get(node['command']) != identifier or
                         (node['command'] == viewport_actions.COPY_PANEL and parent_id != 'pane.panels') or
-                        (node['command'] in {'panel.content_browser', 'panel.render_view'} and
+                        (node['command'] in viewport_actions.PANEL_EDITOR_LABELS and
                          parent_id != 'maya.pane.panels.panel') or
                         (node['command'] in viewport_actions.PANE_ACTIONS and parent_id != 'maya.pane.panels.layouts') or
                         (children and (node['command'] != viewport_actions.LOOK_THROUGH or
@@ -669,9 +677,9 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
             count = sum(a.type == 'VIEW_3D' for a in context.screen.areas) if getattr(context, 'screen', None) else 0
             hint = 'Close Both Added Panes' if count == 3 else 'Close Added Pane'
             node['label'] = iface('Previous Arrangement') + ' (' + iface(hint) + ')'
-        if node['command'] in {'panel.content_browser', 'panel.render_view'}:
+        if node['command'] in viewport_actions.PANEL_EDITOR_LABELS:
             from .translations import iface
-            target = 'Asset Browser' if node['command'] == 'panel.content_browser' else 'Render Result'
+            target = viewport_actions.PANEL_EDITOR_LABELS[node['command']]
             node['label'] = iface(node['label']) + ' (' + iface(target) + ')'
         if node['command'] in MODELING_SPECS:
             enabled, reason = adapter.modeling_adapter.available(
@@ -682,6 +690,9 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
                 from .translations import iface
                 node['label'] = iface(node['label']) + ' (' + iface('New Window') + ')'
             enabled, reason = menubar_actions.available(context, node['command'], hotbox=True)
+        elif node['command'] in MEDIA_ROWS:
+            enabled = getattr(context, 'window', None) is not None
+            reason = '' if enabled else 'Source window is unavailable'
         elif node['command'] in hotbox_sets.COMMANDS:
             enabled, reason = hotbox_sets.available(context, node['command'])
         elif node['command'] in window_preferences.COMMANDS:

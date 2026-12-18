@@ -87,6 +87,8 @@ struct SnapObjectParams {
    * See #148788.
    */
   bool ignore_editmode_filtering : 1;
+  /** Temporary AxisMeld C gesture. Non-curves may occlude but are never targets. */
+  bool axismeld_curve_only : 1 = false;
 };
 
 struct SnapObjectContext;

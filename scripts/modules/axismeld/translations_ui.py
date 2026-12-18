@@ -6,6 +6,26 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ 'Material Shader': '材质着色器',
+ 'Geometry / Compositing…': '几何节点 / 合成器…',
+ 'Text / Python Console…': '文本编辑器 / Python 控制台…',
+ 'Shape Key Editor': '形态键编辑器',
+ 'Requires an active material and a free material editor in this panel.': '需要活动材质，且本面板没有其他或已固定的节点页。',
+ 'Requires existing shape keys and no other Dope Sheet mode in this panel.': '需要已有形态键，且本面板没有其他摄影表模式。',
+ 'Keep the existing node editor in this panel.': '保留本面板已有的节点编辑器。',
+ 'Show the material shader in this panel.': '在当前面板显示材质着色器。',
+ 'Choose Geometry Nodes or Compositor for this panel.': '在当前面板选择几何节点或合成器。',
+ 'Choose Text Editor or Python Console for this panel.': '在当前面板选择文本编辑器或 Python 控制台。',
+ 'Show existing shape key channels in this panel.': '在当前面板显示已有形态键通道。',
+ 'Apply this shading to other Solid and Wireframe viewports in the scene. Keep rendered, preview and face-isolated views unchanged.':
+ '将当前着色应用于同场景其他实体和线框视区。渲染、材质预览及面独显视区保持不变。',
+ 'Could not restore all viewport settings': '未能还原所有视区的设置',
+ 'View Image or Sequence': '查看图像或序列',
+ 'Preview one image in the built-in player': '在内置播放器中查看单张图像',
+ 'Play numbered images from the chosen file to the first gap': '从所选图像开始按编号播放，到首处缺帧为止',
+ 'Select a readable numbered image with a readable next frame.': '请选择连续编号的图像，当前帧和下一帧均须可读。',
+ 'Select a readable still image.': '请选择可读取的静态图像。',
+ 'Cannot start the built-in player.': '无法启动内置播放器。',
  'The source camera background changed.': '源摄影机的背景已改变。',
  'Edit existing viewport backgrounds of a local, unshared camera in Camera View. Changes apply immediately.':
  '在本地非共享的摄影机视图中编辑已有的背景，修改立即生效。',

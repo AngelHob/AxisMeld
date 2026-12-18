@@ -22,6 +22,8 @@ static AxisMeldSnapKey snap_key(const wmEventType type)
   switch (type) {
     case EVT_XKEY:
       return AxisMeldSnapKey::Grid;
+    case EVT_CKEY:
+      return AxisMeldSnapKey::Curve;
     case EVT_VKEY:
       return AxisMeldSnapKey::Vertex;
     case EVT_JKEY:
@@ -52,9 +54,9 @@ static void apply_settings(TransInfo *t, const AxisMeldSnapSettings settings)
 
 static void apply_temporary(TransInfo *t)
 {
-  apply_settings(t,
-                 t->axismeld_snap.effective(
-                     SCE_SNAP_TO_GRID, SCE_SNAP_TO_VERTEX, SCE_SNAP_TO_INCREMENT));
+  const auto point = t->axismeld_snap.active() == AxisMeldSnapKey::Curve ? SCE_SNAP_TO_POINT :
+                                                                          SCE_SNAP_TO_VERTEX;
+  apply_settings(t, t->axismeld_snap.effective(SCE_SNAP_TO_GRID, point, SCE_SNAP_TO_INCREMENT));
 }
 
 void axismeld_transform_snap_init(TransInfo *t, const wmEvent *event)
@@ -72,7 +74,9 @@ void axismeld_transform_snap_init(TransInfo *t, const wmEvent *event)
   }
   const AxisMeldSnapKey key = snap_key(event->keymodifier);
   /* Shift+J is Maya relative snapping, not Blender precision increments. */
-  if (key == AxisMeldSnapKey::Increment && (event->modifier & KM_SHIFT)) {
+  if ((key == AxisMeldSnapKey::Increment && (event->modifier & KM_SHIFT)) ||
+      (key == AxisMeldSnapKey::Curve && (event->modifier & (KM_CTRL | KM_SHIFT))))
+  {
     return;
   }
   if (t->axismeld_snap.press(key, current_settings(t))) {
@@ -126,6 +130,10 @@ bool axismeld_transform_snap_event(TransInfo *t, const wmEvent *event)
   if (value == KM_RELEASE && state.release(key)) {
     apply_temporary(t);
     return true;
+  }
+  /* Keep units such as "cm" available. An earlier C press still owns its release. */
+  if (key == AxisMeldSnapKey::Curve && (hasNumInput(&t->num) || (event->modifier & KM_SHIFT))) {
+    return false;
   }
   if (value != KM_PRESS || !supported_mode(t) ||
       (event->modifier & (KM_CTRL | KM_ALT | KM_OSKEY)) ||

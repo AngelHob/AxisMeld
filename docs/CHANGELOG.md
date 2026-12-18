@@ -2,6 +2,9 @@
 
 ## 2026-12-19 · 开发中，按功能集中验收
 
+- 文件菜单和热盒共用[查看图像及序列](development/2026-12-18-view-media.md)。增加[面板编辑器](development/2026-12-19-panel-editors.md)、[同步视窗着色](development/2026-12-19-pane-shading.md)，保留原有原生编辑器选择与其他场景状态。
+- 变换中[按住 C 临时吸附曲线](development/2026-12-19-curve-snap.md)，复用 Blender 的曲线求值和投影距离，保留 V 控制点吸附。上述新增入口待验。
+
 - 新增[下一布局](development/2026-12-18-next-panes.md)、[图像平面属性](development/2026-12-18-image-plane-attributes.md)、[两点和三点配准](development/2026-12-18-snap-pairs.md)，保留单点对齐和已有参考图入口。
 - 原生 BMesh 生成[管、实心螺旋体和直齿外形](development/2026-12-18-poly-extras.md)，齿顶移动后刷新面法线。尺寸调整复用“调整上次操作”，保留 F9 顶点键。
 - [待验清单](development/2026-12-19-feature-queue.md)记录逐项回归与未覆盖边界。当前功能提交尚未整体验收。

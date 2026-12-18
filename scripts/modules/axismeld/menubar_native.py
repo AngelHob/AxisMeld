@@ -6,6 +6,11 @@
 import sys
 from types import SimpleNamespace
 
+MEDIA_ROWS = {
+    'file.view_image': 'maya.common.file.view_image',
+    'file.view_sequence': 'maya.common.file.view_sequence',
+}
+
 _MENUS = {
     'file.new': 'TOPBAR_MT_file_new',
     'file.recent': 'TOPBAR_MT_file_open_recent',
@@ -21,6 +26,7 @@ _MENUS = {
     'help.system': 'TOPBAR_MT_blender_system',
 }
 _OPERATORS = {
+    **dict.fromkeys(MEDIA_ROWS, 'axismeld.view_media'),
     'file.new_scene': 'wm.read_homefile',
     'file.save_preferences': 'wm.save_userpref',
     'file.open': 'wm.open_mainfile',
@@ -180,6 +186,8 @@ def draw_native(layout, context, key, *, text, icon, text_ctxt=None):
         if key in {'edit.repeat_last', 'edit.adjust_last'}:
             row.context_string_set('axismeld_history', key)
         props = row.operator(_OPERATORS[key], **kwargs)
+        if key in MEDIA_ROWS:
+            props.sequence = key == 'file.view_sequence'
         if key == 'windows.preferences':
             props.section = 'INTERFACE'
         if key == 'modify.rename':

@@ -198,6 +198,19 @@ bool SnapData::snap_boundbox(const float3 &min, const float3 &max)
   return true;
 }
 
+float SnapData::projected_point_distance_sq(const float3 &co) const
+{
+  BVHTreeNearest probe{};
+  probe.dist_sq = FLT_MAX;
+  test_projected_vert_dist(&this->nearest_precalc,
+                           reinterpret_cast<const float (*)[4]>(this->clip_planes.data()),
+                           this->clip_planes.size(),
+                           this->is_persp,
+                           co,
+                           &probe);
+  return probe.dist_sq;
+}
+
 bool SnapData::snap_point(const float3 &co, int index)
 {
   if (test_projected_vert_dist(&this->nearest_precalc,
@@ -1160,6 +1173,15 @@ static eSnapMode snap_obj_fn(SnapObjectContext *sctx,
                              bool use_hide,
                              SnapTargetTrees *copy_trees)
 {
+  if (sctx->runtime.params.axismeld_curve_only) {
+    /* An unevaluated control cage is not a valid target for a deformed curve. */
+    if (ob_eval->type != OB_CURVES_LEGACY || ob_eval->dt == OB_BOUNDBOX ||
+        BKE_object_is_in_editmode(ob_eval) || !ob_eval->modifiers.is_empty())
+    {
+      return SCE_SNAP_TO_NONE;
+    }
+    return snapCurve(sctx, ob_eval, obmat);
+  }
 
   eSnapMode retval = SCE_SNAP_TO_NONE;
 
@@ -1707,7 +1729,8 @@ eSnapMode snap_object_project_view3d_ex(SnapObjectContext *sctx,
        * Edge' will be returned instead.
        * This is because the same point can be tested in `snapObjectsRay` and fail this time due to
        * a mismatched snap distance, also resulting in snapping to the edge instead. */
-      elem_test = snap_polygon(sctx, sctx->runtime.snap_to_flag);
+      elem_test = params->axismeld_curve_only ? SCE_SNAP_TO_NONE :
+                                               snap_polygon(sctx, sctx->runtime.snap_to_flag);
       if (elem_test) {
         elem = elem_test;
       }

@@ -223,6 +223,7 @@ class SnapData {
                           const Object *ob_eval,
                           bool skip_occlusion_plane = false);
   bool snap_boundbox(const float3 &min, const float3 &max);
+  float projected_point_distance_sq(const float3 &co) const;
   bool snap_point(const float3 &co, int index = -1);
   bool snap_edge(const float3 &va, const float3 &vb, int edge_index = -1);
   eSnapMode snap_edge_points_impl(SnapObjectContext *sctx, int edge_index, float dist_px_sq_orig);

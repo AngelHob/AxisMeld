@@ -8,7 +8,7 @@ struct wmEvent;
 
 namespace blender::ed::transform {
 
-enum class AxisMeldSnapKey { None, Grid, Vertex, Increment };
+enum class AxisMeldSnapKey { None, Grid, Vertex, Increment, Curve };
 
 struct AxisMeldSnapSettings {
   int mode;
@@ -21,7 +21,7 @@ struct AxisMeldSnapState {
   bool enabled;
   bool mode_reset_pending;
   AxisMeldSnapSettings base;
-  AxisMeldSnapKey keys[3];
+  AxisMeldSnapKey keys[4];
   int size;
 
   AxisMeldSnapKey active() const
@@ -72,6 +72,7 @@ struct AxisMeldSnapState {
       case AxisMeldSnapKey::Grid:
         return {grid, true, false};
       case AxisMeldSnapKey::Vertex:
+      case AxisMeldSnapKey::Curve:
         return {vertex, true, false};
       case AxisMeldSnapKey::Increment:
         return {increment, !(base.enabled != base.invert), false};

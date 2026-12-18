@@ -30,6 +30,18 @@ PANEL_EDITORS = MappingProxyType({
     'panel.dope_sheet': 'DOPESHEET_EDITOR',
     'panel.content_browser': 'ASSETS',
     'panel.render_view': 'RENDER_RESULT',
+    'panel.hypershade': 'ShaderNodeTree',
+    'panel.node_editor': 'NODE_CHOICES',
+    'panel.script_editor': 'SCRIPT_CHOICES',
+    'panel.shape_editor': 'SHAPEKEY',
+})
+PANEL_EDITOR_LABELS = MappingProxyType({
+    'panel.content_browser': 'Asset Browser',
+    'panel.render_view': 'Render Result',
+    'panel.hypershade': 'Material Shader',
+    'panel.node_editor': 'Geometry / Compositing…',
+    'panel.script_editor': 'Text / Python Console…',
+    'panel.shape_editor': 'Shape Key Editor',
 })
 PANE_ACTIONS = MappingProxyType({
     'panel.two_panes_side_by_side': ('axismeld_side_by_side', 'TwoSideBySideViewArrangement'),
@@ -84,10 +96,12 @@ TEXTURES = 'view.hardware_texturing'
 SOLID_COLORS = MappingProxyType({DEFAULT_MATERIAL: 'SINGLE', TEXTURES: 'TEXTURE'})
 XRAY_JOINTS = 'view.x_ray_joints'
 DEPTH_OF_FIELD = 'view.depth_of_field'
+APPLY_SHADING = 'view.apply_shading'
 SHADING_ROWS = MappingProxyType({DEFAULT_MATERIAL: 'maya.pane.shading.use_default_material',
                                  XRAY_JOINTS: 'maya.pane.shading.x_ray_joints',
                                  TEXTURES: 'maya.pane.shading.hardware_texturing',
-                                 DEPTH_OF_FIELD: 'maya.pane.shading.depth_of_field'})
+                                 DEPTH_OF_FIELD: 'maya.pane.shading.depth_of_field',
+                                 APPLY_SHADING: 'maya.pane.shading.apply_current_to_all'})
 CAMERA_ROWS = MappingProxyType({CAMERA_ATTRIBUTES: 'maya.pane.view.camera_attribute_editor',
                                 GATE_MASK: 'maya.pane.view.camera_settings.gate_mask',
                                 SAFE_AREAS: 'maya.pane.view.camera_settings.safe_action'})
@@ -96,6 +110,8 @@ AUTO_LOAD = MappingProxyType({
     'display.isolate_auto_selected': ('axismeld_isolate_auto_selected', 'Auto Load Selected Objects', '自动加载选定对象'),
 })
 COMMANDS = MappingProxyType({
+    APPLY_SHADING: (APPLY_SHADING, ('Shading', 'Apply Current to All'),
+                    'Apply this shading to other Solid and Wireframe viewports in the scene. Keep rendered, preview and face-isolated views unchanged.'),
     DEFAULT_MATERIAL: (DEFAULT_MATERIAL, ('Shading', 'Use default material'),
                        'Show one color in Solid mode. Toggle again to restore the previous source.'),
     TEXTURES: (TEXTURES, ('Shading', 'Hardware Texturing'),
@@ -349,6 +365,9 @@ def _call(context, command, *, execute):
             return {'CANCELLED'}
         return bpy.ops.view3d.view_selected('EXEC_DEFAULT', False, use_all_regions=False,
                                             use_axismeld_children=True, use_axismeld_center=command == CENTER_SELECTED)
+    if command == APPLY_SHADING:
+        from .pane_shading import apply_current
+        return apply_current(context, execute=execute)
     if command in SOLID_COLORS:
         import bpy
         toggle = bpy.ops.view3d.axismeld_solid_color
@@ -439,6 +458,8 @@ def _call(context, command, *, execute):
 
 
 def command_state(context, command):
+    if command == APPLY_SHADING:
+        return None
     if command in SOLID_COLORS:
         shading = getattr(getattr(context, 'space_data', None), 'shading', None)
         return ('checkbox', getattr(shading, 'type', None) == 'SOLID' and
@@ -561,10 +582,15 @@ def available(context, command):
         if command == LOOK_THROUGH:
             return (True, '') if dock.selected_camera(context) else (
                 False, 'Select one visible camera in an unlocked single view')
-        if command in {'panel.content_browser', 'panel.render_view'} and dock.hotbox_panel_available(context):
+        if command in PANEL_EDITOR_LABELS and dock.hotbox_panel_available(context):
             if dock.panel_target_id(context, PANEL_EDITORS[command]) is None:
-                return False, ('Keep the existing file browser in this panel.' if command == 'panel.content_browser'
-                               else 'Requires an existing Render Result and no other image in this panel.')
+                return False, {
+                    'panel.content_browser': 'Keep the existing file browser in this panel.',
+                    'panel.render_view': 'Requires an existing Render Result and no other image in this panel.',
+                    'panel.hypershade': 'Requires an active material and a free material editor in this panel.',
+                    'panel.shape_editor': 'Requires existing shape keys and no other Dope Sheet mode in this panel.',
+                    'panel.node_editor': 'Keep the existing node editor in this panel.',
+                }.get(command, 'Requires an unlocked panel outside modal editing')
         return (True, '') if dock.hotbox_panel_available(context) else (
             False, 'Requires an unlocked panel outside modal editing')
     if command in LISTS:
