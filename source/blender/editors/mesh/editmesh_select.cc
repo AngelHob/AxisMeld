@@ -2418,6 +2418,197 @@ void MESH_OT_axismeld_loop_step(wmOperatorType *ot)
   RNA_def_boolean(ot->srna, "shrink", false, "Shrink", "Remove both ends of the segment");
 }
 
+/* A selected chain has two tips. Never infer direction from selection history or view space. */
+struct AxisMeldEdgeTip {
+  BMEdge *edge;
+  BMVert *vert;
+
+  bool find_tip(Set<BMVert *> &seen)
+  {
+    while (seen.add(vert)) {
+      BMIter iter;
+      BMEdge *incident;
+      BMEdge *next = nullptr;
+      BM_ITER_ELEM (incident, &iter, vert, BM_EDGES_OF_VERT) {
+        if (incident != edge && BM_elem_flag_test(incident, BM_ELEM_SELECT)) {
+          if (next) {
+            return false;
+          }
+          next = incident;
+        }
+      }
+      if (!next) {
+        return true;
+      }
+      vert = BM_edge_other_vert(next, vert);
+      edge = next;
+    }
+    return false;
+  }
+
+  BMEdge *continuation(const float angle_2d, const float angle_3d) const
+  {
+    float normal[3], incoming[3], tangent[3];
+    if (!BM_vert_is_manifold(vert) || !BM_vert_calc_normal(vert, normal) ||
+        !(normalize_v3(normal) > 0.0f))
+    {
+      return nullptr;
+    }
+    sub_v3_v3v3(incoming, vert->co, BM_edge_other_vert(edge, vert)->co);
+    if (!(normalize_v3(incoming) > 0.0f)) {
+      return nullptr;
+    }
+    project_plane_normalized_v3_v3v3(tangent, incoming, normal);
+    if (!(normalize_v3(tangent) > 1e-6f)) {
+      return nullptr;
+    }
+
+    BMIter iter;
+    BMEdge *incident;
+    BMEdge *next = nullptr;
+    BM_ITER_ELEM (incident, &iter, vert, BM_EDGES_OF_VERT) {
+      if (!BM_edge_is_boundary(incident) && !BM_edge_is_contiguous(incident)) {
+        return nullptr;
+      }
+      if (incident == edge) {
+        continue;
+      }
+      float outgoing[3], projected[3];
+      sub_v3_v3v3(outgoing, BM_edge_other_vert(incident, vert)->co, vert->co);
+      if (!(normalize_v3(outgoing) > 0.0f)) {
+        return nullptr;
+      }
+      project_plane_normalized_v3_v3v3(projected, outgoing, normal);
+      if (!(normalize_v3(projected) > 1e-6f)) {
+        return nullptr;
+      }
+      /* Inclusive thresholds, with roundoff allowance in radians. */
+      if (angle_normalized_v3v3(incoming, outgoing) <= angle_3d + 1e-6f &&
+          angle_normalized_v3v3(tangent, projected) <= angle_2d + 1e-6f)
+      {
+        if (next) {
+          return nullptr;
+        }
+        next = incident;
+      }
+    }
+    return next;
+  }
+};
+
+static bool axismeld_contiguous_edges_poll(bContext *C)
+{
+  return axismeld_loop_step_poll(C) &&
+         BKE_editmesh_from_object(CTX_data_edit_object(C))->selectmode == SCE_SELECT_EDGE;
+}
+
+static wmOperatorStatus axismeld_contiguous_edges_exec(bContext *C, wmOperator *op)
+{
+  const Vector<Object *> objects = BKE_view_layer_array_from_objects_in_edit_mode(
+      *CTX_data_main(C), CTX_data_scene(C), CTX_data_view_layer(C), nullptr);
+  Object *object = CTX_data_edit_object(C);
+  if (objects.size() != 1 || objects.first() != object) {
+    BKE_report(op->reports, RPT_INFO, "Edit one mesh at a time");
+    return OPERATOR_CANCELLED;
+  }
+
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(object);
+  if (BM_mesh_elem_hflag_count_enabled(bm, BM_VERT | BM_EDGE | BM_FACE, BM_ELEM_HIDDEN, false)) {
+    BKE_report(op->reports, RPT_INFO, "Reveal hidden geometry before selecting contiguous edges");
+    return OPERATOR_CANCELLED;
+  }
+
+  BMIter iter;
+  BMEdge *edge;
+  BMEdge *seed = nullptr;
+  BM_ITER_MESH (edge, &iter, bm, BM_EDGES_OF_MESH) {
+    if (BM_elem_flag_test(edge, BM_ELEM_SELECT)) {
+      if (!BM_edge_is_boundary(edge) && !BM_edge_is_contiguous(edge)) {
+        BKE_report(op->reports, RPT_INFO, "Select an open chain of surface edges");
+        return OPERATOR_CANCELLED;
+      }
+      seed = edge;
+    }
+  }
+  if (!seed) {
+    return OPERATOR_CANCELLED;
+  }
+  AxisMeldEdgeTip tips[2] = {{seed, seed->v1}, {seed, seed->v2}};
+  Set<BMVert *> seen;
+  if (!tips[0].find_tip(seen) || !tips[1].find_tip(seen) || seen.size() != bm->totedgesel + 1) {
+    BKE_report(op->reports, RPT_INFO, "Select an open chain of surface edges");
+    return OPERATOR_CANCELLED;
+  }
+
+  const float angle_2d = RNA_float_get(op->ptr, "max_2d_angle");
+  const float angle_3d = RNA_float_get(op->ptr, "max_3d_angle");
+  const int distance = RNA_int_get(op->ptr, "edge_distance");
+  Vector<BMEdge *> additions;
+  for (int side = 0; side < 2 && tips[0].vert != tips[1].vert; side++) {
+    AxisMeldEdgeTip &tip = tips[side];
+    for (int step = 0; !distance || step < distance; step++) {
+      BMEdge *next = tip.continuation(angle_2d, angle_3d);
+      if (!next) {
+        break;
+      }
+      BMVert *target = BM_edge_other_vert(next, tip.vert);
+      if (target != tips[1 - side].vert && !seen.add(target)) {
+        break;
+      }
+      additions.append(next);
+      tip = {next, target};
+      if (tips[0].vert == tips[1].vert) {
+        break;
+      }
+    }
+  }
+  if (additions.is_empty()) {
+    BKE_report(op->reports, RPT_INFO, "No unique continuation within the angle limits");
+    return OPERATOR_CANCELLED;
+  }
+  for (BMEdge *addition : additions) {
+    BM_edge_select_set(bm, addition, true);
+  }
+  BM_mesh_select_mode_flush_ex(bm, SCE_SELECT_EDGE, BMSelectFlushFlag_All);
+  DEG_id_tag_update(object->data, ID_RECALC_SELECT);
+  WM_event_add_notifier(C, NC_GEOM | ND_SELECT, object->data);
+  return OPERATOR_FINISHED;
+}
+
+void MESH_OT_axismeld_contiguous_edges(wmOperatorType *ot)
+{
+  ot->name = "Contiguous Edges";
+  ot->description = "Extend one edge chain while tangent and spatial turns stay within limits";
+  ot->idname = "MESH_OT_axismeld_contiguous_edges";
+  ot->poll = axismeld_contiguous_edges_poll;
+  ot->exec = axismeld_contiguous_edges_exec;
+  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
+
+  PropertyRNA *prop = RNA_def_float_rotation(ot->srna,
+                                            "max_2d_angle",
+                                            0,
+                                            nullptr,
+                                            0.0f,
+                                            DEG2RADF(180.0f),
+                                            "Maximum 2D Angle",
+                                            "Turn in the vertex tangent plane",
+                                            0.0f,
+                                            DEG2RADF(180.0f));
+  RNA_def_property_float_default(prop, DEG2RADF(30.0f));
+  prop = RNA_def_float_rotation(ot->srna,
+                               "max_3d_angle",
+                               0,
+                               nullptr,
+                               0.0f,
+                               DEG2RADF(180.0f),
+                               "Maximum 3D Angle",
+                               "Turn in mesh local space",
+                               0.0f,
+                               DEG2RADF(180.0f));
+  RNA_def_property_float_default(prop, DEG2RADF(90.0f));
+  RNA_def_int(ot->srna, "edge_distance", 0, 0, 100000, "Edges per End", "Zero for unlimited", 0, 50);
+}
+
 /**
  * Core loop selection logic, shared by invoke and exec.
  */

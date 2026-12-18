@@ -20,7 +20,13 @@ PANEL_EDITORS = MappingProxyType({
     'panel.graph_editor': 'GRAPH_EDITOR',
     'panel.dope_sheet': 'DOPESHEET_EDITOR',
 })
+PANE_ACTIONS = MappingProxyType({
+    'panel.two_panes_side_by_side': ('axismeld_side_by_side', 'TwoSideBySideViewArrangement'),
+    'panel.two_panes_stacked': ('axismeld_stacked', 'TwoStackedViewArrangement'),
+    'panel.previous_arrangement': ('axismeld_previous_arrangement', 'PreviousViewArrangement'),
+})
 PANEL_LAYOUTS = MappingProxyType({
+    **PANE_ACTIONS,
     'panel.single_pane': (1, 'SingleViewArrangement'),
     'panel.four_panes': (4, 'FourViewArrangement'),
 })
@@ -423,6 +429,15 @@ def _layout_available(context, command):
     from bl_ui import space_axismeld_dock as dock
     if not dock.hotbox_panel_available(context) or context.mode not in {'OBJECT', 'EDIT_MESH'}:
         return False, 'Requires an unlocked panel outside modal editing'
+    if command in PANE_ACTIONS:
+        import bpy
+        from bl_ui import space_axismeld_workspaces as workspaces
+        op = getattr(bpy.ops.view3d, PANE_ACTIONS[command][0])
+        if context.window.as_pointer() not in workspaces._pending and op.poll():
+            return True, ''
+        return False, ('Return from the original right or upper pane with the same layout.' if
+                       command == 'panel.previous_arrangement' else
+                       'Requires one free 3D viewport in an unlocked main window in Object Mode.')
     view = context.space_data
     source = context.region_data
     if (not source or view != context.area.spaces.active or view.local_view is not None or
@@ -492,7 +507,7 @@ def available(context, command):
 
 
 def run(context, command):
-    if command == COPY_PANEL:
+    if command == COPY_PANEL or command in PANE_ACTIONS:
         return {'CANCELLED'}  # Window creation is restricted to the native release handler.
     if command in PANEL_LAYOUTS:
         if not available(context, command)[0]:

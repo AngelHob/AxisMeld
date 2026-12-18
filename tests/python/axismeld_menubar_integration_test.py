@@ -85,6 +85,9 @@ class MenubarIsolationTests(unittest.TestCase):
             'mesh.connect_edges': ('mesh_tools.connect', 'Maya command adapter not implemented'),
             'curve.fillet_segments': ('curves.fillet', 'Maya command adapter not implemented'),
             'curve.fit_bspline': ('curves.fit_b_spline', 'Maya command adapter not implemented'),
+            'selection.contiguous_edges': ('maya.common.select.contiguous_edges', 'Maya command adapter not implemented'),
+            'snap.point_to_point': ('maya.common.modify.snap_align_objects.point_to_point',
+                                    'Whole-object translation between selected points is not implemented; Selection to Active snaps selected geometry instead'),
             'selection.grow_along_loop': ('maya.common.select.grow_along_loop', 'Maya command adapter not implemented'),
             'selection.shrink_along_loop': ('maya.common.select.shrink_along_loop', 'Maya command adapter not implemented'),
             'selection.similar': ('maya.common.select.similar',
@@ -334,6 +337,8 @@ class MenubarIsolationTests(unittest.TestCase):
                               'maya.common.create.lights.area_light': 'create.light_area',
                               'maya.pane.panels.layouts.single_pane': 'panel.single_pane',
                               'maya.pane.panels.layouts.four_panes': 'panel.four_panes'})
+        dialog_leaves.update({'maya.pane.panels.layouts.' + action: 'panel.' + action for action in
+                              ('two_panes_side_by_side', 'two_panes_stacked', 'previous_arrangement')})
         dialog_leaves['maya.pane.panels.look_through_selected'] = 'view.look_through_selected'
         dialog_leaves['maya.pane.panels.tear_off_copy'] = 'panel.tear_off_copy'
         dialog_leaves.update({'maya.common.select.components.' + domain: 'selection.' + domain + '_mode'
@@ -490,18 +495,18 @@ class MenubarIsolationTests(unittest.TestCase):
         extension = nodes['internal.blender']
         extension_nodes = {node['id']: node for node in walk((extension,))}
         for maya_id, native_id, label, command in (
-                ('maya.common.modify.snap_align_objects.point_to_point',
-                 'snap.selected_to_active', 'Selection to Active', ''),
+                ('m3.snap.point_to_point', 'snap.selected_to_active', 'Selection to Active', 'snap.point_to_point'),
                 ('m3.edit.duplicate_special', 'edit.duplicate_linked', 'Duplicate Linked', 'edit.duplicate_special')):
             row = nodes[maya_id]
-            self.assertEqual(row['kind'], 'command' if command else 'disabled')
-            self.assertEqual(row['enabled'], bool(command))
+            self.assertEqual(row['kind'], 'command')
+            self.assertTrue(row['enabled'])
             self.assertEqual(row['command'], command)
             self.assertEqual([child['id'] for child in row['children']], [maya_id + '.options'])
             option = row['children'][0]
-            self.assertEqual(option['kind'], row['kind'])
-            self.assertEqual(option['enabled'], bool(command))
-            self.assertEqual(option['command'], command + '.options' if command else '')
+            has_options = command == 'edit.duplicate_special'
+            self.assertEqual(option['kind'], 'command' if has_options else 'disabled')
+            self.assertEqual(option['enabled'], has_options)
+            self.assertEqual(option['command'], command + '.options' if has_options else '')
             native = extension_nodes['m3.' + native_id]
             self.assertEqual(native['kind'], 'command')
             self.assertEqual(native['command'], native_id)

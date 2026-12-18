@@ -6,6 +6,19 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ 'Select an open edge chain on one fully visible edit mesh': '请在单个完全可见的编辑网格上选择一段未闭合的边链',
+ 'Extend both ends of one edge chain. Adjust the two angles and distance in Adjust Last Operation.':
+     '从单段边链的两端扩选。可在调整上一步操作中设置两个转角和每端边数。',
+ 'Select an open chain of surface edges': '请选择一段未闭合的网格表面边链',
+ 'Reveal hidden geometry before selecting contiguous edges': '请先显示隐藏的几何体，再选择连续相邻边',
+ 'No unique continuation within the angle limits': '在转角限制内找不到唯一的延伸方向',
+ 'Select one vertex on each of two independent static meshes. Confirm which whole object moves.':
+ '请在两个独立静态网格上各选一个顶点，确认要整体移动的物体。',
+ 'Close Added Pane': '关闭新增视区',
+ 'Return from the original right or upper pane with the same layout.': '保持分屏布局不变，从原右侧或上方视区恢复。',
+ 'Requires one free 3D viewport in an unlocked main window in Object Mode.': '需要物体模式下未锁定主窗口中的唯一自由三维视区。',
+ 'Close the added pane and keep the original view.': '关闭新增视区，保留原视区当前视角。',
+ 'Split this viewport in half. Restore from the right or upper pane.': '将该视区均分为两个视区，可从右侧或上方视区恢复。',
  'More View Options': '更多视图选项',
  'Face one selected polygon from its normal side in a single unlocked free view. Use Face Select on one mesh without modifiers or shape keys.':
  '从法线一侧正对选中的面，仅调整未锁定的单个自由视图。请用面选择模式在一个无修改器和形态键的网格上选择一个面。',

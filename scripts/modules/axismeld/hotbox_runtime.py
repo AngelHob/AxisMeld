@@ -111,6 +111,7 @@ def dispatch(context, command, *, file_release_token=0):
     # Native release-only rows are never generic dispatch or replay targets.
     if (not isinstance(command, str) or command not in SUPPORTED_COMMANDS or
             command in viewport_actions.NAVIGATION_ROWS or
+            command in viewport_actions.PANE_ACTIONS or
             command in {viewport_actions.COPY_PANEL, viewport_actions.CAMERA_ATTRIBUTES}):
         return {'CANCELLED'}
     from . import adapter
@@ -490,6 +491,7 @@ def validate_snapshot(value):
             elif node['command'] in views or identifier in views.values():
                 if (views.get(node['command']) != identifier or
                         (node['command'] == viewport_actions.COPY_PANEL and parent_id != 'pane.panels') or
+                        (node['command'] in viewport_actions.PANE_ACTIONS and parent_id != 'maya.pane.panels.layouts') or
                         (children and (node['command'] != viewport_actions.LOOK_THROUGH or
                                        children[0]['kind'] != 'disabled'))):
                     raise ValueError('Invalid Panels row')
@@ -653,6 +655,9 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
             continue
         if node['command'] in viewport_hud.COMMANDS:
             node['label'] = viewport_hud.COMMANDS[node['command']][1]
+        if node['command'] == 'panel.previous_arrangement':
+            from .translations import iface
+            node['label'] = iface('Previous Arrangement') + ' (' + iface('Close Added Pane') + ')'
         if node['command'] in MODELING_SPECS:
             enabled, reason = adapter.modeling_adapter.available(
                 context, node['command'], cache=capability_cache)

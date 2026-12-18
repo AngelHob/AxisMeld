@@ -34,7 +34,8 @@ def launch():
                                                          'loop_steps', 'fit_curve',
                                                          'view_axis', 'view_face',
                                                          'track', 'tumble', 'roll', 'dolly', 'zoom_box',
-                                                         'view_menu'))
+                                                         'view_menu',
+                                                         'pane_layouts', 'contiguous', 'snap_points', 'pane_menu'))
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -1104,12 +1105,16 @@ def window_controls(win, cases):
     if {'track', 'tumble', 'roll', 'dolly', 'zoom_box'}.intersection(cases):
         from axismeld_view_menu_cases import navigation
         yield from navigation(win, *area_region(), cases, wait, page, point)
-    if 'view_menu' in cases:
+    if {'view_menu', 'pane_menu'}.intersection(cases):
         area, region = area_region()
         view = ctx.preferences.view
         language, translate = view.language, view.use_translate_interface
-        for name in ('VIEW3D_MT_view', 'AXISMELD_MT_view_more', 'AXISMELD_MT_camera_tools',
-                     'VIEW3D_MT_view_cameras', 'AXISMELD_MT_view_along_axis'):
+        names = ('VIEW3D_MT_view', 'VIEW3D_MT_view_cameras')
+        if 'view_menu' in cases:
+            names += ('AXISMELD_MT_view_more', 'AXISMELD_MT_camera_tools', 'AXISMELD_MT_view_along_axis')
+        if 'pane_menu' in cases:
+            names += ('VIEW3D_MT_axismeld_panel_layouts',)
+        for name in names:
             view.language = 'zh_HANS'
             view.use_translate_interface = True
             win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=region.x+region.width//2,
@@ -1123,6 +1128,15 @@ def window_controls(win, cases):
             yield from tap('ESC')
         view.language, view.use_translate_interface = language, translate
         print('VIEW_MENU_OK', flush=True)
+    if 'pane_layouts' in cases:
+        from axismeld_view_menu_cases import pane_layouts
+        yield from pane_layouts(win, area_region()[0], wait, page, point, ROOT)
+    if 'contiguous' in cases:
+        from axismeld_modeling_menu_cases import contiguous
+        yield from contiguous(win, *area_region(), invoke, wait)
+    if 'snap_points' in cases:
+        from axismeld_modeling_menu_cases import snap_points
+        yield from snap_points(win, *area_region(), invoke, wait, dialog_click)
     if 'bars' in cases:
         frame = ctx.scene.frame_current, ctx.scene.frame_preview_start, ctx.scene.frame_preview_end
         bits = {'display.status_line': 1, 'display.shelf': 2, 'display.command_line': 8,

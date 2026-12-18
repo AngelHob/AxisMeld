@@ -7,6 +7,7 @@ from bpy.types import Operator
 from mathutils import Matrix, Vector
 
 from .duplicate_special import AXISMELD_OT_m3_duplicate_special
+from .point_to_point import AXISMELD_OT_m3_point_to_point
 from . import window_elements
 from .modeling_common import ALL, SETTINGS, SPECS, VIEWPORT_FILTERS, WORKSPACE_BARS, WINDOW_UI_COMMANDS
 
@@ -1545,7 +1546,8 @@ for spec in SPECS:
                                                                 context.tool_settings.mesh_select_mode[domain])
 
 
-classes = (window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_group, AXISMELD_OT_m3_ungroup, AXISMELD_OT_m3_match, AXISMELD_OT_m3_cut,
+classes = (window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
+           AXISMELD_OT_m3_group, AXISMELD_OT_m3_ungroup, AXISMELD_OT_m3_match, AXISMELD_OT_m3_cut,
            AXISMELD_OT_m3_duplicate_special, AXISMELD_OT_m3_duplicate_repeat, AXISMELD_OT_m3_delete_components, AXISMELD_OT_m3_select,
            AXISMELD_OT_viewport_filter, AXISMELD_OT_m3_setting, AXISMELD_OT_m3_create, AXISMELD_OT_m3_object_display, AXISMELD_OT_m3_frame_all,
            AXISMELD_OT_m3_selection_convert, AXISMELD_OT_m3_rotation_order, AXISMELD_OT_m3_custom_property,

@@ -148,3 +148,93 @@ def navigation(win, area, region, cases, wait, page, point):
             yield from send('Q', 'RELEASE', center)
         assert before == (win.scene.camera, win.scene.camera.matrix_world, win.view_layer.objects.active)
         print('CAMERA_TOOL_OK', case, step+1, flush=True)
+
+
+def pane_layouts(win, area, wait, page, point, root):
+    from axismeld import viewport_actions
+    ctx = bpy.context
+    ops = bpy.ops.view3d
+    ctx.preferences.view.smooth_view = 0
+    original = area.as_pointer()
+    original_size = area.width, area.height
+    sidebar = area.spaces.active.show_region_ui
+    camera = win.scene.camera
+
+    def others():
+        return {(a.as_pointer(), a.type, a.x, a.y, a.width, a.height)
+                for a in win.screen.areas if a.type != 'VIEW_3D'}
+
+    def local(a):
+        return ctx.temp_override(window=win, area=a, region=next(r for r in a.regions if r.type == 'WINDOW'))
+
+    def views():
+        return [a for a in win.screen.areas if a.type == 'VIEW_3D']
+
+    def hotbox(command):
+        region = next(r for r in area.regions if r.type == 'WINDOW')
+        center = region.x + region.width//2, region.y + region.height//2
+        bounds = (region.x, region.y, region.width, region.height)
+        native_fixture_surface((0, 0, win.width, win.height))
+        blf.size(0, ctx.preferences.ui_styles[0].widget.points)
+        with local(area):
+            menus = json.loads(runtime.snapshot(ctx))['menus']
+            assert runtime.dispatch(ctx, command) == {'CANCELLED'}
+        group = next(n for g in menus for n in g['children'] if n['id'] == 'pane.panels')
+        title = primary_titles(menus, center, 1, lambda s: blf.dimensions(0, s)[0]+20)['Panels']
+        parent_id = 'maya.pane.panels.layouts'
+        items = next(n['children'] for n in group['children'] if n['id'] == parent_id)
+        parent = page(title, group['children'], bounds, parent_id)
+        row = next(n for n in items if n['command'] == command)
+        assert row['enabled'], row
+        item = point(page(parent, items, bounds, row['id']))
+        for kind, state, pos in (
+                ('MOUSEMOVE', 'NOTHING', center), ('SPACE', 'PRESS', center),
+                ('MOUSEMOVE', 'NOTHING', point(title)), ('LEFTMOUSE', 'PRESS', point(title)),
+                ('MOUSEMOVE', 'NOTHING', point(parent)), ('MOUSEMOVE', 'NOTHING', item),
+                ('LEFTMOUSE', 'RELEASE', item), ('SPACE', 'RELEASE', item)):
+            win.event_simulate(type=kind, value=state, x=pos[0], y=pos[1])
+            yield from wait(4)
+
+    assert len(views()) == 1
+    before = others()
+    with local(area):
+        win.workspace['axismeld_layout_locked'] = 1
+        assert not ops.axismeld_side_by_side.poll()
+        win.workspace['axismeld_layout_locked'] = 0
+        assert ops.axismeld_side_by_side.poll() and ops.axismeld_stacked.poll()
+        assert not ops.axismeld_previous_arrangement.poll()
+    for side in (True, False):
+        if side:
+            yield from hotbox('panel.two_panes_side_by_side')
+        else:
+            with local(area):
+                assert ops.axismeld_stacked() == {'FINISHED'}
+        yield from wait(9)
+        assert len(views()) == 2 and others() == before, (len(views()), others() ^ before)
+        copy, = (a for a in views() if a.as_pointer() != original)
+        assert (area.x > copy.x if side else area.y > copy.y)
+        assert area.spaces.active.show_region_ui == sidebar and not copy.spaces.active.show_region_ui
+        with local(copy):
+            assert not ops.axismeld_previous_arrangement.poll()
+            assert not ops.axismeld_side_by_side.poll()
+            ctx.region_data.view_location = (1, 3, 5)
+        with local(area):
+            ctx.region_data.view_location = (2, 6, 4) if side else (7, 0, 3)
+            expected = tuple(ctx.region_data.view_location)
+            assert ops.axismeld_previous_arrangement.poll(), viewport_actions.available(ctx, 'panel.previous_arrangement')
+            win.workspace['axismeld_layout_locked'] = 1
+            assert not ops.axismeld_previous_arrangement.poll()
+            win.workspace['axismeld_layout_locked'] = 0
+        yield from wait(4)
+        if side:
+            with ctx.temp_override(window=win):
+                bpy.ops.screen.screenshot(filepath=str(root / 'panes.png'))
+            with local(area):
+                assert ops.axismeld_previous_arrangement() == {'FINISHED'}
+        else:
+            yield from hotbox('panel.previous_arrangement')
+        yield from wait(10)
+        assert len(views()) == 1 and area.as_pointer() == original
+        assert (area.width, area.height) == original_size and others() == before
+        assert tuple(area.spaces.active.region_3d.view_location) == expected and win.scene.camera == camera
+        print('PANE_RESTORE_OK', side, expected, flush=True)

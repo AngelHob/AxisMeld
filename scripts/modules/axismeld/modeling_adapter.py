@@ -137,9 +137,11 @@ _SELECTION_HINTS = {
     'mesh.merge_border_edges': 'Choose two disjoint, consistently oriented boundary edges',
     'normals.set_vector': 'Select vertices of a single mesh with all adjacent faces visible',
     'mesh.separate_shells': 'Select a complete editable mesh in Object Mode',
+    'snap.point_to_point': 'Select one vertex on each of two independent static meshes. Confirm which whole object moves.',
     'mesh.flip_triangle_edge': 'Select one interior edge shared by two triangles',
     'mesh.delete_edge_vertex': 'Select one interior vertex or one interior edge',
     'mesh.detach_components': 'Select a shared vertex, interior edge chain or connected faces',
+    'selection.contiguous_edges': 'Select an open edge chain on one fully visible edit mesh',
     'selection.grow_along_loop': 'Select adjacent vertices or faces, or one edge, on a fully visible quad strip',
     'selection.shrink_along_loop': 'Select adjacent vertices or faces, or one edge, on a fully visible quad strip',
     'surface.move_seam': 'Select a complete nonzero column or row along a uniform periodic direction',
@@ -211,7 +213,7 @@ def run(context, command, *, invoke=True):
     if not valid:
         raise ValueError(reason)
     if not invoke and command in {'surface.choose_open_close', 'selection.similar', 'mesh.remesh_surface',
-                                  'curve.fit_bspline',
+                                  'curve.fit_bspline', 'snap.point_to_point',
                                   'modify.search_replace_names', 'modify.prefix_hierarchy_names'}:
         # These commands require a choice from a native popup.
         return {'CANCELLED'}

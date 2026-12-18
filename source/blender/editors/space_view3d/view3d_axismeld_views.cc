@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <vector>
 
 #include "BKE_context.hh"
@@ -23,6 +24,9 @@
 #include "DNA_screen_types.h"
 #include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
+#include "DNA_windowmanager_types.h"
+#include "DNA_workspace_types.h"
+#include "UI_axismeld_dock.hh"
 #include "ED_screen.hh"
 #include "ED_transform.hh"
 #include "ED_view3d.hh"
@@ -269,7 +273,16 @@ struct NavigationHistory {
   }
 };
 
+struct PanePair {
+  unsigned int workspace, screen;
+  int window;
+  bool side_by_side;
+  uintptr_t original;
+  std::vector<uintptr_t> layout;
+};
+
 struct ViewCache {
+  std::shared_ptr<PanePair> pair;
   /* Integer identities are compared only; no cached region or Scene is dereferenced. */
   unsigned int scene_uid = 0;
   std::vector<uintptr_t> topology;
@@ -815,6 +828,131 @@ void VIEW3D_OT_axismeld_view_back(wmOperatorType *ot)
   ot->poll = view_step_poll<false>;
   ot->exec = view_step_exec<false>;
   ot->flag = OPTYPE_INTERNAL;
+}
+
+/* Active editors, hidden editor histories and exact screen rectangles. UI-only identity,
+ * never dereference captured addresses. Both original View3D runtimes must also survive. */
+static std::vector<uintptr_t> pane_layout(const bScreen *screen)
+{
+  std::vector<uintptr_t> result;
+  for (const ScrArea &area : screen->areabase) {
+    result.insert(result.end(), {uintptr_t(&area), uintptr_t(area.spacetype),
+                                 uintptr_t(area.v1->vec.x), uintptr_t(area.v1->vec.y),
+                                 uintptr_t(area.v3->vec.x), uintptr_t(area.v3->vec.y)});
+    for (const SpaceLink &space : area.spacedata) {
+      result.push_back(uintptr_t(&space));
+    }
+    result.push_back(0);
+  }
+  return result;
+}
+
+static bool free_pane(ScrArea *area)
+{
+  const View3D *view = area->spacedata.first_as<View3D>();
+  const auto regions = window_regions(area);
+  if (!view || regions.size() != 1 || view->shading.type == OB_RENDER ||
+      (view->flag & V3D_LOCAL_COLLECTIONS))
+  {
+    return false;
+  }
+  const auto &rv = *static_cast<const RegionView3D *>(regions[0]->regiondata);
+  return !rv.sms && !rv.smooth_timer && !(rv.rflag & RV3D_NAVIGATING) &&
+         navigation_supported(*view, rv);
+}
+
+enum class PaneAction { Side, Stack, Restore };
+
+static bool pane_change(bContext *C, const PaneAction action, const bool execute)
+{
+  if (!axismeld_view_context_poll(C) || CTX_data_mode_enum(C) != CTX_MODE_OBJECT) {
+    return false;
+  }
+  ScrArea *area = CTX_wm_area(C);
+  bScreen *screen = CTX_wm_screen(C);
+  ScrArea *other = nullptr;
+  for (ScrArea &a : screen->areabase) {
+    if (a.spacetype == SPACE_VIEW3D && &a != area) {
+      if (other) {
+        return false;
+      }
+      other = &a;
+    }
+  }
+  if (!free_pane(area) || (other != nullptr) != (action == PaneAction::Restore)) {
+    return false;
+  }
+  View3D *view = CTX_wm_view3d(C);
+  const int window = CTX_wm_window(C)->winid;
+  const unsigned int workspace = CTX_wm_workspace(C)->id.session_uid;
+  if (other) {
+    if (!free_pane(other)) {
+      return false;
+    }
+    auto *first = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
+    const View3D *peer = other->spacedata.first_as<View3D>();
+    const auto *second = static_cast<const ViewCache *>(peer->runtime.axismeld_view_cache);
+    if (!first || !second || !first->pair || first->pair != second->pair ||
+        first->scene_uid != CTX_data_scene(C)->id.session_uid || second->scene_uid != first->scene_uid ||
+        first->topology != topology(area) || second->topology != topology(other))
+    {
+      return false;
+    }
+    const PanePair &pair = *first->pair;
+    if (pair.original != uintptr_t(area) || pair.window != window || pair.workspace != workspace ||
+        pair.screen != screen->id.session_uid || pair.layout != pane_layout(screen) ||
+        !screen_maya_restore_pair(C, other, pair.side_by_side, execute))
+    {
+      return false;
+    }
+    if (execute) {
+      first->pair.reset();
+    }
+    return true;
+  }
+  const bool side = action == PaneAction::Side;
+  if (!execute) {
+    return screen_maya_can_split(C, side);
+  }
+  ScrArea *copy = screen_maya_split(C, side);
+  if (!copy) {
+    return false;
+  }
+  auto pair = std::make_shared<PanePair>(
+      PanePair{workspace, screen->id.session_uid, window, side, uintptr_t(area), pane_layout(screen)});
+  cache_ensure(C, view, area).pair = pair;
+  cache_ensure(C, copy->spacedata.first_as<View3D>(), copy).pair = pair;
+  return true;
+}
+
+template<PaneAction Action> static void pane_operator(wmOperatorType *ot)
+{
+  ot->poll = [](bContext *C) { return pane_change(C, Action, false); };
+  ot->exec = [](bContext *C, wmOperator *) -> wmOperatorStatus {
+    return pane_change(C, Action, true) ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+  };
+  ot->flag = OPTYPE_INTERNAL;
+}
+
+void VIEW3D_OT_axismeld_side_by_side(wmOperatorType *ot)
+{
+  ot->name = "Two Panes Side by Side";
+  ot->idname = "VIEW3D_OT_axismeld_side_by_side";
+  pane_operator<PaneAction::Side>(ot);
+}
+
+void VIEW3D_OT_axismeld_stacked(wmOperatorType *ot)
+{
+  ot->name = "Two Panes Stacked";
+  ot->idname = "VIEW3D_OT_axismeld_stacked";
+  pane_operator<PaneAction::Stack>(ot);
+}
+
+void VIEW3D_OT_axismeld_previous_arrangement(wmOperatorType *ot)
+{
+  ot->name = "Previous Arrangement";
+  ot->idname = "VIEW3D_OT_axismeld_previous_arrangement";
+  pane_operator<PaneAction::Restore>(ot);
 }
 
 void VIEW3D_OT_axismeld_view_forward(wmOperatorType *ot)

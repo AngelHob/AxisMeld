@@ -155,6 +155,9 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "sets.editor",
                                                   "panel.tear_off_copy",
                                                   "panel.single_pane",
+                                                  "panel.two_panes_side_by_side",
+                                                  "panel.two_panes_stacked",
+                                                  "panel.previous_arrangement",
                                                   "panel.four_panes",
                                                   "panel.outliner",
                                                   "panel.graph_editor",
@@ -420,6 +423,11 @@ struct Parser {
             !panel_matches("panel.tear_off_copy", "maya.pane.panels.tear_off_copy") ||
             (out.command == "panel.tear_off_copy" && parent_id != "pane.panels") ||
             !panel_matches("panel.single_pane", "maya.pane.panels.layouts.single_pane") ||
+            !panel_matches("panel.two_panes_side_by_side", "maya.pane.panels.layouts.two_panes_side_by_side") ||
+            !panel_matches("panel.two_panes_stacked", "maya.pane.panels.layouts.two_panes_stacked") ||
+            !panel_matches("panel.previous_arrangement", "maya.pane.panels.layouts.previous_arrangement") ||
+            ((out.command == "panel.two_panes_side_by_side" || out.command == "panel.two_panes_stacked" ||
+              out.command == "panel.previous_arrangement") && parent_id != "maya.pane.panels.layouts") ||
             !panel_matches("panel.four_panes", "maya.pane.panels.layouts.four_panes") ||
             !panel_matches("panel.outliner", "maya.pane.panels.panel.outliner") ||
             !panel_matches("panel.graph_editor", "maya.pane.panels.panel.graph_editor") ||

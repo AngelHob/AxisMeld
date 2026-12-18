@@ -1101,6 +1101,14 @@ static bool show_camera_data(bContext *C, ID *data)
 /* A closing modal operator unconditionally releases the window cursor grab. Start Fly/Walk
  * from a one-shot UI handler on the later trigger release, after the hotbox has retired.
  * Also wait here before opening a copy so a new window cannot steal the trigger release. */
+struct PanelArrangement {
+  const char *command, *row, *op;
+};
+static constexpr PanelArrangement arrangements[] = {
+    {"panel.two_panes_side_by_side", "maya.pane.panels.layouts.two_panes_side_by_side", "VIEW3D_OT_axismeld_side_by_side"},
+    {"panel.two_panes_stacked", "maya.pane.panels.layouts.two_panes_stacked", "VIEW3D_OT_axismeld_stacked"},
+    {"panel.previous_arrangement", "maya.pane.panels.layouts.previous_arrangement", "VIEW3D_OT_axismeld_previous_arrangement"},
+};
 struct NavigationRelease {
   int trigger;
   bool walk;
@@ -1114,6 +1122,7 @@ struct NavigationRelease {
   double deadline;
   const CameraDrag *drag;
   std::string tool;
+  const PanelArrangement *arrangement;
   bool waiting = false;
   bool entered = true;
 };
@@ -1279,6 +1288,14 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
     }
     return WM_UI_HANDLER_BREAK;
   }
+  if (pending.arrangement) {
+    const auto &layout = *pending.arrangement;
+    const MenuNode *row = hotbox_find_node(current.menus, layout.row);
+    if (row && row->enabled && row->command == layout.command) {
+      WM_operator_name_call(C, layout.op, wm::OpCallContext::ExecDefault, nullptr, nullptr);
+    }
+    return WM_UI_HANDLER_BREAK;
+  }
   if (pending.copy_panel) {
     const MenuNode *copy = hotbox_find_node(current.menus, "maya.pane.panels.tear_off_copy");
     /* area_dupli treats any customdata as an action-zone override of the source area. */
@@ -1318,7 +1335,14 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
       break;
     }
   }
-  if (!setting && (command == "view.fly" || command == "view.walk" || copy_panel || attributes || drag)) {
+  const PanelArrangement *arrangement = nullptr;
+  for (const auto &candidate : arrangements) {
+    if (command == candidate.command && leaf.id == candidate.row) {
+      arrangement = &candidate;
+      break;
+    }
+  }
+  if (!setting && (command == "view.fly" || command == "view.walk" || copy_panel || attributes || drag || arrangement)) {
     if (!data.tool_root.empty() || data.active_mouse || !ISKEYBOARD(data.trigger) ||
         (!copy_panel && data.mode != CTX_MODE_OBJECT) || !source_context(C, data))
     {
@@ -1347,7 +1371,8 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
                                           data.space,
                                           BLI_time_now_seconds() + 5.0,
                                           drag,
-                                          active ? active->idname : ""};
+                                          active ? active->idname : "",
+                                          arrangement};
     cleanup(C, op);
     WM_event_add_ui_handler(nullptr,
                             &window->runtime->modalhandlers,

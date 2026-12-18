@@ -1060,6 +1060,33 @@ def _panel_groups():
     return tuple(_panel_group(i, name) for i, (name, _, _) in enumerate(_GROUPS))
 
 
+class VIEW3D_MT_axismeld_panel_layouts(Menu):
+    bl_label = 'Layouts'
+
+    @classmethod
+    def poll(cls, context):
+        return is_maya(context) and getattr(context.area, 'type', None) == 'VIEW_3D'
+
+    def draw(self, context):
+        from .space_axismeld_layout import _t
+        from .space_axismeld_workspaces import _pending as pending_workspaces
+        view = self.layout
+        view.operator_context = 'INVOKE_REGION_WIN'
+        label = ('Single View', '单视图') if context.space_data.region_quadviews else ('Four View', '四视图')
+        view.operator('screen.region_quadview', text=_t(context, *label), translate=False, icon='AREA_DOCK')
+        view.separator()
+        pair = view.column()
+        pair.enabled = context.window.as_pointer() not in pending_workspaces
+        pair.operator_context = 'EXEC_REGION_WIN'
+        pair.operator('view3d.axismeld_side_by_side', text=iface('Two Panes Side by Side'),
+                      translate=False, icon='SPLIT_VERTICAL')
+        pair.operator('view3d.axismeld_stacked', text=iface('Two Panes Stacked'),
+                      translate=False, icon='SPLIT_HORIZONTAL')
+        pair.separator()
+        previous = iface('Previous Arrangement') + ' (' + iface('Close Added Pane') + ')'
+        pair.operator('view3d.axismeld_previous_arrangement', text=previous, translate=False, icon='BACK')
+
+
 class VIEW3D_MT_axismeld_panels(Menu):
     bl_label = 'Panels'
 
@@ -1084,8 +1111,8 @@ class VIEW3D_MT_axismeld_panels(Menu):
                            translate=False, icon='VIEW_CAMERA')
         op.token = _panel_token(context, context.area)
         op.camera_uid = str(camera.session_uid) if camera else ''
-        label = ('Single View', '单视图') if context.space_data.region_quadviews else ('Four View', '四视图')
-        view.operator('screen.region_quadview', text=_t(context, *label), translate=False, icon='AREA_DOCK')
+        view.menu('VIEW3D_MT_axismeld_panel_layouts', text=_t(context, 'Layouts', '布局'),
+                  translate=False, icon='AREA_DOCK')
         if context.screen.show_fullscreen:
             view.operator('screen.back_to_previous', icon='SCREEN_BACK')
         else:
@@ -1183,6 +1210,7 @@ classes = (
     AXISMELD_OT_panel_copy,
     AXISMELD_OT_look_through_selected,
     *_panel_groups(),
+    VIEW3D_MT_axismeld_panel_layouts,
     VIEW3D_MT_axismeld_panels,
     AXISMELD_OT_dock_page,
     AXISMELD_OT_properties_window,

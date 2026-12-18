@@ -52,19 +52,19 @@ class MayaSnapBindingTest(unittest.TestCase):
             self.assertTrue(native)
             self.assertTrue(all(node['label'] == 'Duplicate Linked' for node in native))
 
-    def test_both_surfaces_preserve_placeholder_and_independent_native_action(self):
+    def test_both_surfaces_use_whole_object_translation_and_keep_independent_native_action(self):
         for name, roots in (('hotbox', default_catalog()),
                             ('menubar', build_menubar()['menus'])):
             nodes = list(walk(roots))
             with self.subTest(surface=name):
                 row = next(node for node in nodes if node['label'] == 'Point to Point')
                 self.assertEqual(row['label'], 'Point to Point')
-                self.assertEqual(row['kind'], 'disabled')
-                self.assertFalse(row.get('command'))
+                self.assertEqual((row['kind'], row['command']), ('command', 'snap.point_to_point'))
                 self.assertTrue(row['reason'])
-                for option in row['children']:
-                    self.assertEqual(option['kind'], 'disabled')
-                    self.assertFalse(option.get('command'))
+                self.assertEqual(SPECS[row['command']].calls[0].operator, 'axismeld.m3_point_to_point')
+                option, = row['children'] or (row['options'],)
+                self.assertEqual(option['kind'], 'disabled')
+                self.assertFalse(option.get('command'))
                 native = [node for node in nodes
                           if node.get('command') == 'snap.selected_to_active']
                 self.assertTrue(native)

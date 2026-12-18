@@ -1,0 +1,9 @@
+# Select Contiguous Edges
+
+Maya 2026 defaultRunTimeCommands.mel calls performSelContiguousEdges 0. In others/performSelContiguousEdges.mel (26-30, 169-184), polySelectConstraint uses edge propagation 4, tangent-plane 30 degrees, spatial 90 degrees, no length cap by default (optional 10 per end). See [polySelectConstraint](https://help.autodesk.com/cloudhelp/2026/ENU/Maya-Tech-Docs/Commands/polySelectConstraint.html) and [selection limits](https://help.autodesk.com/cloudhelp/2016/ENU/MayaLT/files/GUID-DD5E8828-B794-4523-B019-76DEE06AC918.htm).
+
+Blender Sharp Edges compares adjacent face normals. Loop Select follows topology. The [colinear edges add-on](https://github.com/varkenvarken/blenderaddons/blob/master/select_colinear_edges.py) lacks the second angular comparison. No external code imported. Use native BMesh disk iteration, angle-weighted vertex normals, normalized plane projection and direction angles. Measure consecutive turns in mesh local space, never screen space.
+
+One editable mesh, edge-only mode, fully visible, no component isolation. One seed edge or one connected unbranched open chain. Extend both tips while exactly one incident continuation meets both inclusive limits. Stop at forks, singular projections, invalid fans or prior path vertices. Allow the last edge joining the tips exactly once. Plan before marking; no change means cancellation. Preserve seed and history. Native Undo and Adjust Last Operation expose both angular limits and per-end distance (0 unlimited). No new key or Maya option box.
+
+Verify a strip bending 20 then 40 degrees, a folded strip with projected 0 and spatial 60, a cylinder, a two-way fork, disconnected seeds and hidden geometry. Check 1 edge per end, retry from the resulting chain, redo parameter changes and Undo from menu and hotbox. Integration refreshes generated command lists separately.

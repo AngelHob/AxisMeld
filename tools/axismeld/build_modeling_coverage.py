@@ -107,6 +107,8 @@ def sync_native(check):
 # similar label, a disabled item or an extension entry with no Maya binding.
 REVIEWED = {
     'SelectSimilar': 'selection.similar',
+    'SelectContiguousEdges': 'selection.contiguous_edges',
+    'SnapPointToPoint': 'snap.point_to_point',
     'GrowLoopPolygonSelectionRegion': 'selection.grow_along_loop',
     'ShrinkLoopPolygonSelectionRegion': 'selection.shrink_along_loop',
     'PrefixHierarchyNames': 'modify.prefix_hierarchy_names',

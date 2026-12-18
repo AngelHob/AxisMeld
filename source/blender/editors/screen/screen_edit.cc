@@ -36,6 +36,9 @@
 #include "BKE_screen.hh"
 #include "BKE_sound.hh"
 #include "BKE_workspace.hh"
+#include "BKE_wm_runtime.hh"
+#include "DNA_windowmanager_types.h"
+#include "wm_event_system.hh"
 
 #include "WM_api.hh"
 #include "WM_types.hh"
@@ -50,6 +53,7 @@
 #include "RNA_enum_types.hh"
 
 #include "UI_interface.hh"
+#include "UI_axismeld_dock.hh"
 
 #include "WM_message.hh"
 #include "WM_toolsystem.hh"
@@ -420,17 +424,10 @@ static bool screen_areas_align(bContext *C,
   return true;
 }
 
-/* Simple join of two areas without any splitting. Will return false if not possible. */
-static bool screen_area_join_aligned(
-    bContext *C, ReportList *reports, bScreen *screen, ScrArea *sa1, ScrArea *sa2)
+/* The two areas already share their entire edge. */
+static void screen_area_join_exact(
+    bContext *C, bScreen *screen, ScrArea *sa1, ScrArea *sa2, const eScreenDir dir)
 {
-  const eScreenDir dir = area_getorientation(sa1, sa2);
-
-  /* Ensure that the area edges are exactly aligned. */
-  if (!screen_areas_align(C, reports, screen, sa1, sa2, dir)) {
-    return false;
-  }
-
   if (dir == SCREEN_DIR_W) { /* sa1 to right of sa2 = West. */
     sa1->v1 = sa2->v1;       /* BL */
     sa1->v2 = sa2->v2;       /* TL */
@@ -461,6 +458,103 @@ static bool screen_area_join_aligned(
   BKE_screen_remove_double_scrverts(screen);
   /* Update preview thumbnail */
   BKE_icon_changed(screen->id.icon_id);
+}
+
+static bool screen_area_join_aligned(
+    bContext *C, ReportList *reports, bScreen *screen, ScrArea *sa1, ScrArea *sa2)
+{
+  const eScreenDir dir = area_getorientation(sa1, sa2);
+  if (!screen_areas_align(C, reports, screen, sa1, sa2, dir)) {
+    return false;
+  }
+  screen_area_join_exact(C, screen, sa1, sa2, dir);
+  return true;
+}
+
+static bool maya_pane(const ScrArea *area)
+{
+  return area && area->spacetype == SPACE_VIEW3D && !area->butspacetype && !area->global &&
+         !screen_dock_collapsed(area) && screen_dock_tabs(area).size() == 1;
+}
+
+/* The Python capability check can run inside the hotbox. At execution even that modal
+ * operator must have handed the area back. This also protects direct operator calls. */
+static bool maya_panes_busy(const wmWindow *win)
+{
+  if (G.moving) {
+    return true;
+  }
+  for (const wmEventHandler &handler : win->runtime->modalhandlers) {
+    if (handler.type == WM_HANDLER_TYPE_OP && !(handler.flag & WM_HANDLER_DO_FREE) &&
+        reinterpret_cast<const wmEventHandler_Op &>(handler).op)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool screen_maya_can_split(bContext *C, const bool side_by_side)
+{
+  const wmWindow *win = CTX_wm_window(C);
+  const ScrArea *area = CTX_wm_area(C);
+  return win && screen_maya_layout(win) && !screen_maya_layout_locked(win) && maya_pane(area) &&
+         (side_by_side ? area->winx > 2 * std::max(float(AREAJOINTOLERANCEX), 10.0f * UI_UNIT_X) :
+                         area->winy > 2 * std::max(float(ED_area_headersize()), 6.0f * UI_UNIT_Y));
+}
+
+ScrArea *screen_maya_split(bContext *C, const bool side_by_side)
+{
+  if (!screen_maya_can_split(C, side_by_side) || maya_panes_busy(CTX_wm_window(C))) {
+    return nullptr;
+  }
+  bScreen *screen = CTX_wm_screen(C);
+  wmWindow *win = CTX_wm_window(C);
+  ScrArea *area = CTX_wm_area(C);
+  ScrArea *copy = area_split(win, screen, area, side_by_side ? SCREEN_AXIS_V : SCREEN_AXIS_H, 0.5f);
+  if (copy) {
+    /* Keep the channel box on the original side. The duplicate can reopen its own sidebar. */
+    if (ARegion *sidebar = BKE_area_find_region_type(copy, RGN_TYPE_UI)) {
+      sidebar->flag |= RGN_FLAG_HIDDEN;
+    }
+    ED_area_tag_redraw(area);
+    ED_area_tag_redraw(copy);
+    BKE_icon_changed(screen->id.icon_id);
+    WM_window_title_refresh(CTX_wm_manager(C), win);
+    WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
+  }
+  return copy;
+}
+
+bool screen_maya_restore_pair(bContext *C, ScrArea *copy, const bool side_by_side, const bool execute)
+{
+  wmWindow *win = CTX_wm_window(C);
+  bScreen *screen = CTX_wm_screen(C);
+  ScrArea *keep = CTX_wm_area(C);
+  if (!win || !screen_maya_layout(win) || screen_maya_layout_locked(win) ||
+      !maya_pane(keep) || !copy || copy == keep || BLI_findindex(&screen->areabase, copy) < 0 ||
+      !maya_pane(copy) || (execute && maya_panes_busy(win)))
+  {
+    return false;
+  }
+  const eScreenDir dir = side_by_side ? SCREEN_DIR_W : SCREEN_DIR_S;
+  if (area_getorientation(keep, copy) != dir ||
+      (side_by_side ? (keep->v1 != copy->v4 || keep->v2 != copy->v3) :
+                      (keep->v1 != copy->v2 || keep->v4 != copy->v3)))
+  {
+    return false;
+  }
+  if (execute) {
+    screen->active_region = nullptr;
+    screen_area_join_exact(C, screen, keep, copy, dir);
+    BKE_screen_remove_double_scredges(screen);
+    BKE_screen_remove_unused_scredges(screen);
+    BKE_screen_remove_unused_scrverts(screen);
+    ED_area_tag_redraw(keep);
+    win->tag_cursor_refresh = true;
+    WM_window_title_refresh(CTX_wm_manager(C), win);
+    WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
+  }
 
   return true;
 }

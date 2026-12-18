@@ -1578,10 +1578,31 @@ static std::optional<std::string> but_event_operator_string_from_panel(const bCo
 static std::optional<std::string> but_event_operator_string_from_axismeld_menu(const bContext *C,
                                                                               Button *but)
 {
-  if (!but->opptr || !but->context || RNA_string_get(but->opptr, "kind") != "command") {
+  if (!but->opptr || !but->context) {
     return std::nullopt;
   }
-  const std::string command = RNA_string_get(but->opptr, "key");
+  std::string command;
+  if (STREQ(but->optype->idname, "AXISMELD_OT_menubar_execute")) {
+    if (RNA_string_get(but->opptr, "kind") != "command") {
+      return std::nullopt;
+    }
+    command = RNA_string_get(but->opptr, "key");
+  }
+  /* Keep the original native buttons for framing and projection. Each marked row
+   * captures its own viewport. Never show the single-pane key on the quad command. */
+  else if (STREQ(but->optype->idname, "VIEW3D_OT_view_selected") &&
+           !RNA_boolean_get(but->opptr, "use_all_regions"))
+  {
+    command = "view.focus_selected";
+  }
+  else if (STREQ(but->optype->idname, "VIEW3D_OT_view_all") &&
+           !RNA_boolean_get(but->opptr, "use_all_regions") && !RNA_boolean_get(but->opptr, "center"))
+  {
+    command = "view.frame_all";
+  }
+  else if (STREQ(but->optype->idname, "VIEW3D_OT_view_persportho")) {
+    command = "view.persportho";
+  }
   if (command.empty()) {
     return std::nullopt;
   }
@@ -1639,6 +1660,17 @@ static std::optional<std::string> but_event_operator_string(const bContext *C, B
   if (but->optype != nullptr) {
     if (STREQ(but->optype->idname, "AXISMELD_OT_menubar_execute")) {
       return but_event_operator_string_from_axismeld_menu(C, but);
+    }
+    if (but->context &&
+        STR_ELEM(but->optype->idname,
+                 "VIEW3D_OT_view_selected",
+                 "VIEW3D_OT_view_all",
+                 "VIEW3D_OT_view_persportho") &&
+        CTX_store_ptr_lookup(but->context, "axismeld_shortcut_area"))
+    {
+      if (const auto shortcut = but_event_operator_string_from_axismeld_menu(C, but)) {
+        return shortcut;
+      }
     }
     wmOperatorCallParams params = {};
     params.optype = but->optype;

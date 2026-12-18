@@ -140,3 +140,139 @@ def loop_steps(win, area, region, invoke, wait):
     with ctx.temp_override(window=win, area=area, region=region):
         bpy.ops.object.mode_set(mode='OBJECT')
     print('LOOP_STEPS_OK', flush=True)
+
+
+def contiguous(win, area, region, invoke, wait):
+    ctx = bpy.context
+
+    def select(*pairs):
+        data = ctx.edit_object.data
+        bm = bmesh.from_edit_mesh(data)
+        bpy.ops.mesh.select_all(action='DESELECT')
+        for edge in bm.edges:
+            ids = tuple(sorted(v.index for v in edge.verts))
+            if ids in pairs:
+                edge.select_set(True)
+        bm.select_flush_mode()
+        bmesh.update_edit_mesh(data, loop_triangles=False, destructive=False)
+
+    def selected():
+        bm = bmesh.from_edit_mesh(ctx.edit_object.data)
+        return {tuple(sorted(v.index for v in e.verts)) for e in bm.edges if e.select}
+
+    def match():
+        return ctx.temp_override(window=win, area=area, region=region)
+
+    with match():
+        bpy.ops.object.select_all(action='DESELECT')
+        data = bpy.data.meshes.new('Strip')
+        data.from_pydata([(x, y, 0) for y in (0, 1) for x in range(8)], [],
+                         [(x, x+1, x+9, x+8) for x in range(7)])
+        obj = bpy.data.objects.new('Strip', data)
+        ctx.scene.collection.objects.link(obj)
+        ctx.view_layer.objects.active = obj
+        obj.select_set(True)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_mode(type='EDGE')
+        select((3, 4))
+        assert selected() == {(3, 4)}
+        bpy.ops.ed.undo_push(message='Strip seed')
+    assert invoke('selection.contiguous_edges', hot=True) == {'FINISHED'}
+    yield from wait(3)
+    with match():
+        assert selected() == {(i, i+1) for i in range(7)}, selected()
+        assert bpy.ops.ed.undo() == {'FINISHED'}
+    yield from wait(3)
+    with match():
+        assert selected() == {(3, 4)}
+        op = bpy.ops.mesh.axismeld_contiguous_edges
+        assert op(edge_distance=1) == {'FINISHED'}
+        assert selected() == {(2, 3), (3, 4), (4, 5)}
+        select((0, 1), (3, 4))
+        assert op() == {'CANCELLED'} and selected() == {(0, 1), (3, 4)}
+        select((3, 4))
+        bm = bmesh.from_edit_mesh(ctx.edit_object.data)
+        for v in bm.verts:
+            if v.co.x > 4:
+                v.co.z = v.co.x-4
+                v.co.x = 4
+        bm.normal_update()
+        bmesh.update_edit_mesh(ctx.edit_object.data, loop_triangles=True, destructive=False)
+        assert op(max_3d_angle=0.4) == {'FINISHED'}
+        assert selected() == {(i, i+1) for i in range(4)}, selected()
+        select((3, 4))
+    assert invoke('selection.contiguous_edges') == {'FINISHED'}
+    with match():
+        assert selected() == {(i, i+1) for i in range(7)}, selected()
+        bpy.ops.object.mode_set(mode='OBJECT')
+    print('CONTIGUOUS_OK', flush=True)
+
+
+def snap_points(win, area, region, invoke, wait, click):
+    ctx = bpy.context
+    names = ('Snap source', 'Snap target')
+
+    def match():
+        return ctx.temp_override(window=win, area=area, region=region)
+
+    def state():
+        assert ctx.mode == 'EDIT_MESH' and ctx.active_object.name == names[1]
+        result = []
+        for name in names:
+            obj = win.scene.objects[name]
+            bm = bmesh.from_edit_mesh(obj.data)
+            vert, = [v for v in bm.verts if v.select]
+            result.append((obj.location.copy(), obj.matrix_world @ vert.co, tuple(tuple(v.co) for v in bm.verts)))
+        return result
+
+    win.event_simulate(type='MOUSEMOVE', value='NOTHING',
+                       x=region.x+region.width//2, y=region.y+region.height//2)
+    yield from wait(4)
+    with match():
+        bpy.ops.object.select_all(action='DESELECT')
+        for i, name in enumerate(names):
+            data = bpy.data.meshes.new(name)
+            data.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [], [(0, 1, 2)])
+            obj = bpy.data.objects.new(name, data)
+            ctx.scene.collection.objects.link(obj)
+            obj.location = (i*4-2, i, 3-i)
+            obj.rotation_euler.z = i+0.25
+            obj.scale = (1+i, 2-i, 1)
+            obj.select_set(True)
+            ctx.view_layer.objects.active = obj
+        ctx.view_layer.update()
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_mode(type='VERT')
+        bpy.ops.mesh.select_all(action='DESELECT')
+        for i, name in enumerate(names):
+            obj = win.scene.objects[name]
+            bm = bmesh.from_edit_mesh(obj.data)
+            bm.verts.ensure_lookup_table()
+            bm.verts[1+i].select_set(True)
+            bm.select_flush_mode()
+            bmesh.update_edit_mesh(obj.data, loop_triangles=False, destructive=False)
+        before = state()
+        assert before[0][1] != before[1][1]
+        assert bpy.ops.axismeld.m3_point_to_point.poll()
+        bpy.ops.ed.undo_push(message='Snap pair')
+    assert 'RUNNING_MODAL' in invoke('snap.point_to_point')
+    yield from wait(4)
+    yield from click(-52)
+    yield from wait(4)
+    with match():
+        after = state()
+        assert after[1] == before[1] and after[0][2] == before[0][2]
+        assert (after[0][1]-before[1][1]).length < 1e-5, (after[0][1], before[1][1])
+        assert bpy.ops.ed.undo() == {'FINISHED'}
+    yield from wait(4)
+    with match():
+        assert state() == before, (state(), before)
+        assert bpy.ops.ed.redo() == {'FINISHED'}
+    yield from wait(4)
+    with match():
+        assert state() == after
+        ctx.active_object.lock_location[0] = True
+        assert not bpy.ops.axismeld.m3_point_to_point.poll()
+        ctx.active_object.lock_location[0] = False
+        bpy.ops.object.mode_set(mode='OBJECT')
+    print('SNAP_POINTS_OK', flush=True)

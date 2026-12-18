@@ -18,10 +18,12 @@ def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwarg
     source = ('scripts/modules/axismeld/modeling_shapes_ops.py' if operator == 'axismeld.m3_curve_geometry' else
               'scripts/modules/axismeld/modeling_common_ops.py') if operator.startswith('axismeld.m3_') else (
               'scripts/startup/bl_ui/space_view3d.py' + (':' + str(line) if line else ''))
-    if operator == 'mesh.axismeld_loop_step':
+    if operator in {'mesh.axismeld_loop_step', 'mesh.axismeld_contiguous_edges'}:
         source = 'source/blender/editors/mesh/editmesh_select.cc'
     if operator == 'axismeld.m3_duplicate_special':
         source = 'scripts/modules/axismeld/duplicate_special.py'
+    if operator == 'axismeld.m3_point_to_point':
+        source = 'scripts/modules/axismeld/point_to_point.py'
     return op(identifier, label, category, operator, maya=maya,
               source=(source + '; native ' + operator +
                       ('; Maya ' + ', '.join(maya) if maya else '; Blender extension')), **kwargs)
@@ -87,6 +89,11 @@ for kind, label in (('CHILDREN_RECURSIVE', 'Children Recursive'), ('CHILDREN', '
 for kind, label in (('OBDATA', 'Object Data'), ('MATERIAL', 'Material'), ('DUPGROUP', 'Collection Instance')):
     _specs.append(_entry('selection.linked_' + kind.lower(), label, 'Select', 'object.select_linked',
                         kwargs={'type': kind}, requires='object', section=('Linked Objects',)))
+
+_specs.append(_entry('selection.contiguous_edges', 'Contiguous Edges', 'Select',
+                    'mesh.axismeld_contiguous_edges', modes=M, requires='mesh',
+                    maya=('SelectContiguousEdges',), section=('Mesh Components',),
+                    difference='Extend both ends of one edge chain. Adjust the two angles and distance in Adjust Last Operation.'))
 
 for suffix, label, identity, shrink in (
         ('grow_along_loop', 'Grow Along Loop', 'GrowLoopPolygonSelectionRegion', False),
@@ -321,6 +328,9 @@ for kind, label, maya in (('ORIGIN_GEOMETRY', 'Center Origin to Geometry', 'Cent
     _specs.append(_entry('pivot.' + kind.lower(), label, 'Modify', 'object.origin_set', kwargs={'type': kind},
                         requires='selection', section=('Object Origin',), maya=(maya,) if maya else (), line=2908,
                         difference='Uses one Blender origin; independent Maya rotate and scale pivots are not reproduced.'))
+_specs.append(_entry('snap.point_to_point', 'Point to Point', 'Modify', 'axismeld.m3_point_to_point',
+                     modes=M, invoke=True, section=('Snap Align Objects',), maya=('SnapPointToPoint',),
+                     difference='Select one vertex on each of two independent static meshes. Confirm which whole object moves.'))
 for native, label, kwargs in (
         ('snap_selected_to_grid', 'Selection to Grid', {}),
         ('snap_selected_to_cursor', 'Selection to Cursor', {'use_offset': False}),

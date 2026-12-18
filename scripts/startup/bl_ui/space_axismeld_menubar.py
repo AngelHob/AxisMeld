@@ -155,6 +155,13 @@ class AXISMELD_MT_view_along_axis(Menu):
             op.reason = reason or viewport_actions.COMMANDS[key][2]
 
 
+def _shortcut_context(row, source):
+    # Native UI checks ownership and live list membership before using these identities.
+    if source is not None:
+        for name in ('window', 'screen', 'scene', 'view_layer', 'area', 'region'):
+            row.context_pointer_set('axismeld_shortcut_' + name, getattr(source, name))
+
+
 def _view_command(layout, context, key, token, *, checked=False, label=None):
     from axismeld import viewport_actions
     _, path, hint = viewport_actions.COMMANDS[key]
@@ -164,7 +171,8 @@ def _view_command(layout, context, key, token, *, checked=False, label=None):
     if checked:
         state = menubar_runtime.state(context, 'command', key, token)
         kwargs['icon'] = 'CHECKBOX_HLT' if state and state[1] else 'CHECKBOX_DEHLT'
-    op = row.operator(AXISMELD_OT_menubar_execute.bl_idname, text=iface(label or path[-1]),
+    _shortcut_context(row, menubar_runtime.shortcut_source(context, 'command', key, token))
+    op = row.operator(AXISMELD_OT_menubar_execute.bl_idname, text=iface(label or path[-1], MENU_CONTEXT),
                       translate=False, **kwargs)
     op.kind, op.key, op.token, op.reason = 'command', key, token, reason or hint
 
@@ -179,10 +187,10 @@ def _view_camera_editors(layout, context, source):
         row.enabled = valid
         row.operator_context = 'INVOKE_REGION_WIN'
         op = row.operator('view3d.axismeld_camera_attributes',
-                          text=iface('Camera Attribute Editor...'), translate=False)
+                          text=iface('Camera Attribute Editor...', MENU_CONTEXT), translate=False)
         if camera:
             op.camera_token = f'{camera.session_uid}/{camera.data.session_uid}'
-        layout.menu('AXISMELD_MT_camera_tools', text=iface('Camera Tools'), translate=False)
+        layout.menu('AXISMELD_MT_camera_tools', text=iface('Camera Tools', MENU_CONTEXT), translate=False)
 
 
 def _compact_view_source(context):
@@ -196,10 +204,13 @@ def _compact_view_source(context):
 
 def draw_camera_display(layout, context):
     from axismeld import viewport_actions as actions
-    if not _compact_view_source(context):
+    source = _compact_view_source(context)
+    if not source:
         return
     token = menubar_runtime.source_token(context)
-    layout.operator("view3d.view_persportho", text="Perspective/Orthographic")
+    projection = layout.row()
+    _shortcut_context(projection, source)
+    projection.operator("view3d.view_persportho", text="Perspective/Orthographic")
     for key in (actions.GATE_MASK, actions.SAFE_AREAS):
         _view_command(layout, context, key, token, checked=True)
     layout.separator()
@@ -230,18 +241,20 @@ def draw_compact_view(layout, context):
     layout.separator()
     for key in (actions.LOOK_AT_SELECTION, actions.CENTER_SELECTED):
         _view_command(layout, context, key, token)
-    layout.operator("view3d.view_all", text=iface('Frame All'), translate=False).center = False
-    layout.operator("view3d.view_selected", text=iface('Frame Selection'), translate=False)
+    frame = layout.column()
+    _shortcut_context(frame, source)
+    frame.operator("view3d.view_all", text=iface('Frame All', MENU_CONTEXT), translate=False).center = False
+    frame.operator("view3d.view_selected", text=iface('Frame Selection', MENU_CONTEXT), translate=False)
     if context.space_data.region_quadviews:
         layout.operator("view3d.view_selected", text="Frame Selected (Quad View)").use_all_regions = True
     _view_command(layout, context, actions.FRAME_CHILDREN, token)
     if context.mode == 'EDIT_MESH':
         _view_command(layout, context, actions.ALIGN_TO_FACE, token)
     layout.separator()
-    layout.menu("VIEW3D_MT_view_viewpoint")
+    layout.menu("VIEW3D_MT_view_viewpoint", text=iface('Predefined Bookmarks', MENU_CONTEXT), translate=False)
     draw_view_bookmarks(layout, context)
     layout.separator()
-    layout.menu('VIEW3D_MT_view_cameras', text=iface('Camera Settings'), translate=False)
+    layout.menu('VIEW3D_MT_view_cameras', text=iface('Camera Settings', MENU_CONTEXT), translate=False)
     _view_camera_editors(layout, context, source)
     layout.separator()
     layout.menu('AXISMELD_MT_view_more', text=iface('More View Options'), translate=False)
@@ -1046,12 +1059,7 @@ def _draw_item(layout, context, node):
             state_cell.label(text='', icon=('RADIOBUT_ON' if checked else 'RADIOBUT_OFF') if indicator == 'radio' else ('CHECKBOX_HLT' if checked else 'CHECKBOX_DEHLT'))
         body = row.row(align=True)
         body.enabled = available
-        source = menubar_runtime.shortcut_source(context, kind, key, token)
-        if source is not None:
-            # Keep lookup identities separate from operator execution. Native
-            # UI validates all owners and list membership before using them.
-            for name in ('window', 'screen', 'scene', 'view_layer', 'area', 'region'):
-                body.context_pointer_set('axismeld_shortcut_' + name, getattr(source, name))
+        _shortcut_context(body, menubar_runtime.shortcut_source(context, kind, key, token))
         caption = viewport_hud.COMMANDS[key][1] if key in viewport_hud.COMMANDS else node['label']
         op = body.operator(AXISMELD_OT_menubar_execute.bl_idname, text=caption,
                            text_ctxt=_caption_context(node), icon=_icon(node))

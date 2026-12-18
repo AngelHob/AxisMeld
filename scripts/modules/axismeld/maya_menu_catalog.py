@@ -14,7 +14,7 @@ from .object_modeling_hotbox import OBJECT_ROOT
 from .tool_hotbox import TOOL_ROOTS, transform_option, OPTION_REASON
 from .modeling_registry import SPECS
 from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DRAG_NAVIGATION, LOOK_THROUGH,
-                               PANEL_LAYOUTS, PANEL_ROWS)
+                               PANE_ACTIONS, PANEL_LAYOUTS, PANEL_ROWS)
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
 from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS
@@ -45,7 +45,6 @@ PREFERRED_BINDINGS = {
     'CleanupPolygon': 'mesh.cleanup_selection',
 }
 UNAVAILABLE_BINDINGS = {
-    'SnapPointToPoint': 'Whole-object translation between selected points is not implemented; Selection to Active snaps selected geometry instead',
     'ReorderRotationDialog': 'Rotation-order dialog adaptation not implemented',
     'PolygonSelectionConstraints': 'Selection-constraint dialog not implemented; non-manifold selection is only one filter',
     'EditMembershipTool': 'Interactive deformer membership tool not implemented; assigning vertex weights is a different action',
@@ -127,6 +126,8 @@ def _binding(reference, root_id, candidates):
         destination = PREFERENCE_BINDINGS.get((reference.get('id'), identity))
         if destination:
             return destination
+    if identity == 'SnapPointToPoint' and candidates.get(identity) != ['snap.point_to_point']:
+        return '', 'Point to Point requires a whole-object translation adapter'
     if identity == 'DuplicateSpecial' and candidates.get(identity) != ['edit.duplicate_special']:
         return '', 'Duplicate Special requires an explicit copy or instance adapter'
     if identity in UNAVAILABLE_BINDINGS:
@@ -189,6 +190,10 @@ def rebuild_maya_menus(roots, node):
                 command = panel_commands[identifier]
                 if command in PANEL_LAYOUTS:
                     unavailable = 'Switch this 3D viewport between single and quad view'
+                    if command in PANE_ACTIONS:
+                        unavailable = ('Close the added pane and keep the original view.' if
+                                       command == 'panel.previous_arrangement' else
+                                       'Split this viewport in half. Restore from the right or upper pane.')
                     if reference.get('maya_command') != PANEL_LAYOUTS[command][1]:
                         command, unavailable = '', 'Maya command adapter not implemented'
                 elif command == COPY_PANEL:
