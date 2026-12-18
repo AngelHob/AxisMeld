@@ -90,6 +90,7 @@ class MenubarIsolationTests(unittest.TestCase):
                                             'Maya search/replace naming operation and target scope adaptation not implemented'),
             'mesh.cleanup_selection': ('mesh.cleanup', 'Complete cleanup selection and options not implemented'),
             'curve.move_seam': ('curves.move_seam', 'Maya command adapter not implemented'),
+            'surface.move_seam': ('surfaces.move_seam', 'Maya command adapter not implemented'),
             'display.show_modeling_toolkit': ('maya.common.windows.modeling_editors.modeling_toolkit',
                                               'Maya command adapter not implemented'),
             'mesh.transfer_attributes': ('mesh.transfer_attributes',
@@ -180,6 +181,7 @@ class MenubarIsolationTests(unittest.TestCase):
         for suffix, command, indicator in (
                 ('view.select_camera', 'view.select_camera', None),
                 ('view.camera_settings.perspective_orthographic', 'view.persportho', 'checkbox'),
+                ('view.camera_settings.gate_mask', 'view.gate_mask', 'checkbox'),
                 *(('view.predefined_bookmarks.' + view, 'view.' + action, None)
                   for view, action in (('perspective', 'perspective'), ('front', 'front'), ('top', 'top'),
                                        ('right_side', 'side'), ('left_side', 'left'), ('back', 'back'),
@@ -228,7 +230,8 @@ class MenubarIsolationTests(unittest.TestCase):
         from axismeld.commands import COMMANDS
         source = (ROOT / 'source/blender/editors/space_view3d/view3d_axismeld_hotbox_model.cc').read_text()
         commands = {*PANEL_ACTIONS.values(), 'view.scene_lights', 'view.default_lighting',
-                    'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho'}
+                    'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho',
+                    'view.gate_mask', 'view.safe_areas'}
         self.assertEqual(commands, set(viewport_actions.COMMANDS))
         context = SimpleNamespace(area=SimpleNamespace(type='VIEW_3D'), region=SimpleNamespace(type='HEADER'),
                                   space_data=SimpleNamespace(type='VIEW_3D'))
@@ -273,6 +276,13 @@ class MenubarIsolationTests(unittest.TestCase):
                                                   ('tool_settings', 'tool_settings'))})
         dialog_leaves.update({'maya.pane.panels.panel.' + key: 'panel.' + key
                               for key in ('outliner', 'graph_editor', 'dope_sheet')})
+        dialog_leaves.update({'maya.common.create.cameras.camera': 'create.camera',
+                              'maya.common.create.lights.directional_light': 'create.light_sun',
+                              'maya.common.create.lights.point_light': 'create.light_point',
+                              'maya.common.create.lights.spot_light': 'create.light_spot',
+                              'maya.common.create.lights.area_light': 'create.light_area',
+                              'maya.pane.panels.layouts.single_pane': 'panel.single_pane',
+                              'maya.pane.panels.layouts.four_panes': 'panel.four_panes'})
         dialog_leaves['maya.pane.panels.look_through_selected'] = 'view.look_through_selected'
         dialog_leaves.update({'maya.common.select.components.' + domain: 'selection.' + domain + '_mode'
                               for domain in ('vertex', 'edge', 'face')})
@@ -362,7 +372,8 @@ class MenubarIsolationTests(unittest.TestCase):
         self.assertEqual(COMMANDS['view.material_preview'].key, 'SIX')
         self.assertNotIn('view.material_preview', SUPPORTED_COMMANDS)
         added_commands.update(('view.scene_lights', 'view.material_preview', 'view.default_lighting',
-                               'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho'))
+                               'view.flat_lighting', 'view.shadows', 'view.select_camera', 'view.persportho',
+                               'view.gate_mask', 'view.safe_areas'))
         added_commands.update('display.hud_' + name for name in HUD_ROWS)
         command_ids = set(COMMANDS)
         self.assertTrue(added_commands <= command_ids)
@@ -464,7 +475,8 @@ class MenubarIsolationTests(unittest.TestCase):
         build_menubar()
         for command in ('file.save', 'file.import', 'wm.open_mainfile', 'wm.quit_blender',
                         'properties.attribute', 'properties.channel', 'properties.tool_settings',
-                        'editor.outliner', 'editor.graph', 'editor.dopesheet', 'preferences.preferences'):
+                        'editor.outliner', 'editor.graph', 'editor.dopesheet', 'preferences.preferences',
+                        'create.camera', 'create.light_area', 'panel.four_panes', 'view.safe_areas', 'view.gate_mask'):
             snapshot = make_snapshot(generation=1)
             leaf = next(node for node in walk(snapshot['menus']) if node['kind'] == 'command')
             leaf['command'] = command

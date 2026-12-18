@@ -41,6 +41,14 @@ WINDOW_EDITOR_ROWS = {
     'editor.dopesheet': 'maya.common.windows.animation_editors.dope_sheet',
 }
 HOTBOX_WINDOWS = {**PANEL_ROWS, **WINDOW_EDITOR_ROWS}
+HOTBOX_CREATES = {
+    'create.camera': 'maya.common.create.cameras.camera',
+    'create.light_sun': 'maya.common.create.lights.directional_light',
+    'create.light_point': 'maya.common.create.lights.point_light',
+    'create.light_spot': 'maya.common.create.lights.spot_light',
+    'create.light_area': 'maya.common.create.lights.area_light',
+}
+CREATE_BINDINGS = {(row, ACTIONS[key]['maya_command']): key for key, row in HOTBOX_CREATES.items()}
 PANEL_BINDINGS = {
     (WINDOW_EDITOR_ROWS['editor.outliner'], 'OutlinerWindow'): 'editor.outliner',
     (WINDOW_EDITOR_ROWS['editor.graph'], 'GraphEditor'): 'editor.graph',
@@ -110,7 +118,7 @@ def available(context, key, *, hotbox=False):
         if key in _PROPERTY_TARGETS:
             from . import property_navigation
             return property_navigation.available(context, _PROPERTY_TARGETS[key])
-        if hotbox:
+        if hotbox and key not in HOTBOX_CREATES:
             if key not in WINDOW_EDITOR_ROWS:
                 return False, 'Unknown menubar action'
             from bl_ui import space_axismeld_dock

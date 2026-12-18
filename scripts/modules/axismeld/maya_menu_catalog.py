@@ -13,10 +13,10 @@ from .creation_hotbox import CREATE_ROOT
 from .object_modeling_hotbox import OBJECT_ROOT
 from .tool_hotbox import TOOL_ROOTS
 from .modeling_registry import SPECS
-from .viewport_actions import COMMANDS as PANEL_ACTIONS, LOOK_THROUGH, PANEL_ROWS
+from .viewport_actions import COMMANDS as PANEL_ACTIONS, LOOK_THROUGH, PANEL_LAYOUTS, PANEL_ROWS
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
-from .menubar_actions import ACTIONS, PANEL_BINDINGS
+from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS
 from .modeling_common import ISOLATE_ACTIONS, ISOLATE_REASON, ISOLATE_VIEW_REASON, VIEWPORT_FILTERS, FILTER_REASON
 
 
@@ -172,14 +172,21 @@ def rebuild_maya_menus(roots, node):
         elif kind == 'separator':
             result = node(identifier, 'separator', label, enabled=False)
         else:
-            panel = (PANEL_BINDINGS.get((identifier, reference.get('maya_command')))
-                     if root_id == 'common.windows' else None)
+            action = None
+            if root_id in {'common.windows', 'common.create'}:
+                bindings = PANEL_BINDINGS if root_id == 'common.windows' else CREATE_BINDINGS
+                action = bindings.get((identifier, reference.get('maya_command')))
             if root_id == 'pane.panels' and identifier in panel_commands:
                 command = panel_commands[identifier]
-                unavailable = ('Look through the selected camera in this view only'
-                               if command == LOOK_THROUGH else 'Show the editor in this panel')
-            elif panel:
-                command, unavailable = panel, ACTIONS[panel]['reason']
+                if command in PANEL_LAYOUTS:
+                    unavailable = 'Switch this 3D viewport between single and quad view'
+                    if reference.get('maya_command') != PANEL_LAYOUTS[command][1]:
+                        command, unavailable = '', 'Maya command adapter not implemented'
+                else:
+                    unavailable = ('Look through the selected camera in this view only'
+                                   if command == LOOK_THROUGH else 'Show the editor in this panel')
+            elif action:
+                command, unavailable = action, ACTIONS[action]['reason']
             elif (root_id == 'common.edit' and identifier == 'maya.common.edit.repeat' and
                   reference.get('maya_command') == 'RepeatLast'):
                 # Hotbox only. The menubar keeps its native row and draggable shelf source.

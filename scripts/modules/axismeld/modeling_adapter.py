@@ -135,6 +135,7 @@ _SELECTION_HINTS = {
     'mesh.flip_triangle_edge': 'Select one interior edge shared by two triangles',
     'mesh.delete_edge_vertex': 'Select one interior vertex or one interior edge',
     'mesh.detach_components': 'Select a shared vertex, interior edge chain or connected faces',
+    'surface.move_seam': 'Select a complete nonzero column or row along a uniform periodic direction',
     'surface.choose_open_close': 'Select control points on visible two-dimensional NURBS patches',
     'surface.loft_linear': 'Select two compatible open NURBS profiles on separate parallel planes',
 }

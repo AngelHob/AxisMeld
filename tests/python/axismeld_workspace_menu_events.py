@@ -19,7 +19,8 @@ def launch():
                                                          'timeline', 'group', 'side', 'shade', 'camera',
                                                          'filters', 'through', 'panels', 'panel_stroke',
                                                          'lock', 'masks', 'display_keys', 'repeat', 'repeat_transform',
-                                                         'open_pref', 'open_editors', 'open_outliner'))
+                                                         'open_pref', 'open_editors', 'open_outliner', 'quick',
+                                                         'quick_pick', 'arrange', 'gate', 'create_lights'))
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -139,6 +140,249 @@ def window_controls(win, cases):
         for kind, value in (('MOUSEMOVE', 'NOTHING'), (key, 'PRESS'), (key, 'RELEASE')):
             win.event_simulate(type=kind, value=value, x=x, y=y)
             yield from wait(3)
+
+    if 'quick' in cases:
+        from bl_ui import space_axismeld_quick as quick
+        from axismeld import quick_names, quick_transform
+        from math import degrees, radians
+
+        # Coordinates are in the isolated 1920 x 1017 factory status line.
+        def event(key, x=719, char='', **kwargs):
+            for value in (('NOTHING',) if key == 'MOUSEMOVE' else ('PRESS', 'RELEASE')):
+                options = {'unicode': char} if char and value == 'PRESS' else {}
+                win.event_simulate(type=key, value=value, x=x, y=win.height-40, **options, **kwargs)
+                yield from wait(2)
+
+        def focus(x):
+            yield from event('MOUSEMOVE', x)
+            yield from event('LEFTMOUSE', x)
+
+        def active():
+            return win.view_layer.objects.active
+
+        def mode(index):
+            assert bpy.ops.axismeld.quick_mode(index=index) == {'FINISHED'}
+            yield from wait(5)
+            assert quick._index(ctx) == index and quick._state(ctx)
+
+        area, region = area_region()
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert active().name == 'Cube' and quick._index(ctx) == 0
+            assert bpy.ops.ed.undo_push(message='Before Quick Input') == {'FINISHED'}
+        bpy.ops.screen.screenshot(filepath=str(ROOT/'quick.png'))
+        yield from focus(719)
+        yield from event('FOUR', char='4')
+        yield from event('TAB')
+        assert tuple(active().location) == (0, 0, 0)
+        assert ctx.window_manager.axismeld_quick_x == '4', quick._state(ctx)
+        yield from event('TWO', char='2')
+        yield from event('RET')
+        yield from wait(4)
+        assert tuple(active().location) == (4, 2, 0), (tuple(active().location), quick._state(ctx))
+        assert not any(quick._state(ctx).values.values())
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert bpy.ops.ed.undo() == {'FINISHED'}
+        yield from wait(6)
+        assert tuple(active().location) == (0, 0, 0)
+        print('QUICK_MOVE_UNDO_OK', flush=True)
+        yield from mode(2)
+        assert ctx.window_manager.axismeld_quick_text == 'Cube'
+        yield from focus(734)
+        yield from event('A', 734, ctrl=True)
+        yield from event('P', 734, 'p')
+        yield from event('ESC', 734)
+        assert active().name == 'Cube' and ctx.window_manager.axismeld_quick_text == 'Cube'
+        yield from focus(734)
+        yield from event('A', 734, ctrl=True)
+        yield from event('D', 734, 'd')
+        yield from event('NUMPAD_ENTER', 734)
+        yield from wait()
+        assert active().name == 'd' and active().data.name == 'Cube', (active().name, quick._state(ctx))
+        print('QUICK_RENAME_ESCAPE_OK', flush=True)
+        yield from mode(3)
+        yield from focus(734)
+        yield from event('L', 734, 'L', shift=True)
+        yield from event('EIGHT', 734, '*', shift=True)
+        yield from event('RET', 734)
+        yield from wait(4)
+        assert active().name == 'Light' and not ctx.window_manager.axismeld_quick_text, (
+            active().name, quick._state(ctx))
+        print('QUICK_SELECT_OK', flush=True)
+        yield from mode(2)
+        stale = quick._state(ctx).token
+        with ctx.temp_override(window=win, area=area, region=region):
+            obj = bpy.data.objects['d']
+            obj.select_set(True)
+            ctx.view_layer.objects.active = obj
+            assert bpy.ops.axismeld.quick_input(token=stale, field='axismeld_quick_text',
+                                                text='Stale') == {'CANCELLED'}
+            assert active().name == 'd' and 'Light' in ctx.scene.objects
+            assert not quick_names.apply(ctx, 'RENAME', 'Camera')[0]
+            assert quick_names.apply(ctx, 'RENAME', '零 件09')[0]
+            assert {o.name for o in ctx.selected_objects} == {'零_件09', '零_件10'}
+            assert not quick_names.apply(ctx, 'SELECT', 'missing?')[0] and len(ctx.selected_objects) == 2
+            obj.name = 'A[1]'
+            assert quick_names.apply(ctx, 'SELECT', 'A[1]')[0] and ctx.selected_objects == [obj]
+        print('QUICK_GUARDS_OK', flush=True)
+        yield from mode(1)
+        yield from tap('R')
+        with ctx.temp_override(window=win, area=area, region=region):
+            obj = active()
+            obj.scale = (2, 3, 4)
+            assert quick_transform.apply(ctx, 'REL', ('4', '', '')) and tuple(obj.scale) == (8, 3, 4)
+            assert quick_transform.apply(ctx, 'ABS', ('4', '', '')) and tuple(obj.scale) == (4, 3, 4)
+            obj.lock_scale[1] = True
+            for values in (('2', '1', ''), ('3', '', '1e-999'), ('nan', '', '')):
+                try:
+                    quick_transform.apply(ctx, 'REL', values)
+                except ValueError:
+                    assert tuple(obj.scale) == (4, 3, 4)
+                else:
+                    raise AssertionError(values)
+        yield from tap('E')
+        with ctx.temp_override(window=win, area=area, region=region):
+            obj = active()
+            obj.rotation_euler = tuple(map(radians, (10, 20, 30)))
+            assert quick_transform.apply(ctx, 'REL', ('20', '', ''))
+            expected = (27.463505, 9.247349, 34.46083)
+            assert all(abs(degrees(a)-b) < 0.0001 for a, b in zip(obj.rotation_euler, expected))
+        print('QUICK_NUMERIC_OK', flush=True)
+
+    if 'quick_pick' in cases:
+        from bl_ui import space_axismeld_quick as quick
+        for key, value in (('MOUSEMOVE', 'NOTHING'), ('LEFTMOUSE', 'PRESS'), ('LEFTMOUSE', 'RELEASE')):
+            win.event_simulate(type=key, value=value, x=649, y=win.height-40)
+            yield from wait(3)
+        bpy.ops.screen.screenshot(filepath=str(ROOT/'quick-mode.png'))
+        for value in ('PRESS', 'RELEASE'):
+            win.event_simulate(type='ESC', value=value, x=649, y=win.height-40)
+            yield from wait(3)
+        assert bpy.ops.axismeld.quick_mode(index=3) == {'FINISHED'}
+        yield from wait()
+        draft = quick._state(ctx)
+        assert bpy.ops.axismeld.quick_input(token=draft.token, field='axismeld_quick_text',
+                                            text='Cube') == {'CANCELLED'}
+        yield from wait()
+        assert not ctx.window_manager.axismeld_quick_text and quick._state(ctx).token != draft.token
+        ctx.window_manager.axismeld_quick_text = 'draft'
+        assert bpy.ops.axismeld.status_group(index=6) == {'FINISHED'}
+        yield from wait()
+        assert quick._state(ctx) is None and not ctx.window_manager.axismeld_quick_text
+        assert bpy.ops.axismeld.status_group(index=6) == {'FINISHED'}
+        yield from wait()
+        assert quick._index(ctx) == 3 and not ctx.window_manager.axismeld_quick_text
+        assert bpy.ops.axismeld.quick_mode(index=0) == {'FINISHED'}
+        print('QUICK_PICK_OK', flush=True)
+
+    if 'arrange' in cases:
+        area, region = area_region()
+        view = area.spaces.active
+        source = (area.as_pointer(), win.view_layer.objects.active.name, ctx.scene.camera.name)
+        with ctx.temp_override(window=win, area=area, region=region):
+            menus = json.loads(runtime.snapshot(ctx))['menus']
+            assert runtime.dispatch(ctx, 'panel.single_pane') == {'CANCELLED'}
+        panels = next(n for group in menus for n in group['children'] if n['id'] == 'pane.panels')
+        parent_id = 'maya.pane.panels.layouts'
+        items = next(n['children'] for n in panels['children'] if n['id'] == parent_id)
+        assert next(n for n in items if n['command'] == 'panel.four_panes')['enabled'], items
+        center = region.x+region.width//2, region.y+region.height//2
+        bounds = (region.x, region.y, region.width, region.height)
+        native_fixture_surface((0, 0, win.width, win.height))
+        blf.size(0, ctx.preferences.ui_styles[0].widget.points)
+        title = primary_titles(menus, center, 1, lambda s: blf.dimensions(0, s)[0]+20)['Panels']
+        parent = page(title, panels['children'], bounds, parent_id)
+        target = page(parent, items, bounds, parent_id+'.four_panes')
+        for key, value, pos in (
+                ('MOUSEMOVE', 'NOTHING', center), ('SPACE', 'PRESS', center),
+                ('MOUSEMOVE', 'NOTHING', point(title)), ('LEFTMOUSE', 'PRESS', point(title)),
+                ('MOUSEMOVE', 'NOTHING', point(parent)), ('MOUSEMOVE', 'NOTHING', point(target)),
+                ('LEFTMOUSE', 'RELEASE', point(target)), ('SPACE', 'RELEASE', point(target))):
+            win.event_simulate(type=key, value=value, x=pos[0], y=pos[1])
+            yield from wait(5)
+        windows = [r for r in area.regions if r.type == 'WINDOW']
+        assert len(windows) == len(view.region_quadviews) == 4, (len(windows), len(view.region_quadviews))
+        source_region = min(windows, key=lambda r: (r.x, -r.y))
+        with ctx.temp_override(window=win, area=area, region=source_region):
+            rotation = ctx.region_data.view_rotation.copy()
+            assert runtime.dispatch(ctx, 'panel.four_panes') == {'CANCELLED'}
+            assert runtime.dispatch(ctx, 'panel.single_pane') == {'FINISHED'}
+        yield from wait(6)
+        assert not view.region_quadviews and view.region_3d.view_rotation == rotation
+        assert source == (area.as_pointer(), win.view_layer.objects.active.name, ctx.scene.camera.name)
+        workspace['axismeld_layout_locked'] = 1
+        assert invoke('panel.four_panes', hot=True) == {'CANCELLED'}
+        workspace['axismeld_layout_locked'] = 0
+        print('PANEL_ARRANGE_OK', flush=True)
+
+    if 'gate' in cases:
+        area, region = area_region()
+        view = area.spaces.active
+        camera = ctx.scene.camera
+        local = camera.copy()
+        local.data = camera.data.copy()
+        ctx.collection.objects.link(local)
+        data = local.data
+        view.use_local_camera = True
+        view.camera = local
+        view.region_3d.view_perspective = 'CAMERA'
+        view.overlay.show_camera_guides = view.overlay.show_overlays = True
+        data.show_passepartout, data.passepartout_alpha = True, 0.6
+        data.show_safe_areas = False
+        before = (camera.data.show_safe_areas, camera.data.show_passepartout, data.show_safe_center)
+        yield from wait()
+        with ctx.temp_override(window=win, area=area, region=region):
+            menus = json.loads(runtime.snapshot(ctx))['menus']
+            entry = next(row for group in menus for row in group['children'] if row['id'] == 'pane.view')
+            rows = next(n['children'] for n in entry['children'] if n['id'] == 'maya.pane.view.camera_settings')
+            safe, = [n for n in rows if n['id'].endswith(('.safe_title', '.safe_action'))]
+            assert safe['enabled'] and safe['command'] == 'view.safe_areas' and not safe['checked'], safe
+            assert 'Shared Camera' in safe['label']
+            visible = view.overlay.show_camera_passepartout
+            assert runtime.dispatch(ctx, 'view.gate_mask') == {'FINISHED'}
+            assert view.overlay.show_camera_passepartout != visible and data.show_passepartout
+            data.passepartout_alpha = 0
+            assert runtime.dispatch(ctx, 'view.gate_mask') == {'CANCELLED'}
+            data.passepartout_alpha = 0.6
+            view.overlay.show_camera_guides = False
+            assert runtime.dispatch(ctx, 'view.safe_areas') == {'CANCELLED'} and not data.show_safe_areas
+            view.overlay.show_camera_guides = True
+            assert bpy.ops.ed.undo_push(message='Before Safe Areas') == {'FINISHED'}
+            assert runtime.dispatch(ctx, 'view.safe_areas') == {'FINISHED'} and data.show_safe_areas
+            assert (camera.data.show_safe_areas, camera.data.show_passepartout, data.show_safe_center) == before
+            assert bpy.ops.ed.undo() == {'FINISHED'}
+        yield from wait()
+        area, region = area_region()
+        view = area.spaces.active
+        assert view.camera != ctx.scene.camera and not view.camera.data.show_safe_areas
+        view.region_3d.view_perspective = 'PERSP'
+        view.use_local_camera = False
+        assert invoke('view.safe_areas', hot=True) == {'CANCELLED'}
+        print('CAMERA_DISPLAY_OK', flush=True)
+
+    if 'create_lights' in cases:
+        from axismeld.menubar_actions import HOTBOX_CREATES
+        area, region = area_region()
+        with ctx.temp_override(window=win, area=area, region=region):
+            menus = json.loads(runtime.snapshot(ctx))['menus']
+            create = next(n for group in menus for n in group['children'] if n['id'] == 'common.create')
+            links = {n['id']: n for group in create['children'] for n in group['children']}
+            for command, identifier in HOTBOX_CREATES.items():
+                entry = links[identifier]
+                assert entry['command'] == command and entry['enabled'] and entry['children'][0]['kind'] == 'disabled'
+            assert bpy.ops.ed.undo_push(message='Before Camera and Lights') == {'FINISHED'}
+        old = {o.name for o in ctx.scene.objects}
+        original_camera = ctx.scene.camera.name
+        for kind in ('SUN', 'POINT', 'SPOT', 'AREA', 'CAMERA'):
+            area, region = area_region()
+            with ctx.temp_override(window=win, area=area, region=region):
+                command = 'create.' + ('' if kind == 'CAMERA' else 'light_') + kind.lower()
+                assert runtime.dispatch(ctx, command) == {'FINISHED'}
+                obj = ctx.active_object
+                assert obj.name not in old and (obj.type if kind == 'CAMERA' else obj.data.type) == kind
+                assert ctx.scene.camera.name == original_camera
+                assert bpy.ops.ed.undo() == {'FINISHED'} and {o.name for o in ctx.scene.objects} == old
+            yield from wait(2)
+        print('CREATE_CAMERA_LIGHTS_OK', flush=True)
 
     if 'bars' in cases:
         frame = ctx.scene.frame_current, ctx.scene.frame_preview_start, ctx.scene.frame_preview_end

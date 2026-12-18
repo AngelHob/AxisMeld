@@ -89,6 +89,7 @@ _modules = [
     "space_text",
     "space_time",
     "space_axismeld_menubar",
+    "space_axismeld_quick",
     "space_axismeld_layout",
     "space_axismeld_workspaces",
     "space_axismeld_shelf",

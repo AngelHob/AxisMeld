@@ -69,6 +69,7 @@ SUPPORTED_COMMANDS = frozenset({
     *viewport_actions.PANEL_ROWS,
     *hotbox_sets.COMMANDS,
     *menubar_actions.HOTBOX_WINDOWS,
+    *menubar_actions.HOTBOX_CREATES,
     *WORKSPACE_COMMANDS,
     *window_preferences.COMMANDS,
     'file.open', 'file.save_as',
@@ -115,7 +116,7 @@ def dispatch(context, command, *, file_release_token=0):
         if command in menubar_actions.WINDOW_EDITOR_ROWS:
             from bl_ui import space_axismeld_dock
             return space_axismeld_dock.hotbox_open_editor(context, command)
-        if command in menubar_actions.PANEL_ROWS:
+        if command in menubar_actions.PANEL_ROWS or command in menubar_actions.HOTBOX_CREATES:
             return menubar_actions.run(context, command, hotbox=True)
         if command in window_preferences.COMMANDS:
             return window_preferences.run(context, command)
@@ -442,8 +443,17 @@ def validate_snapshot(value):
             menu_ids.add(identifier)
         elif kind == 'command':
             panels = menubar_actions.HOTBOX_WINDOWS
+            creates = menubar_actions.HOTBOX_CREATES
             views = viewport_actions.PANEL_ROWS
-            if node['command'] in views or identifier in views.values():
+            cameras = viewport_actions.CAMERA_ROWS
+            if node['command'] in cameras or identifier in cameras.values():
+                if cameras.get(node['command']) != identifier or children:
+                    raise ValueError('Invalid camera display row')
+            elif node['command'] in creates or identifier in creates.values():
+                if (creates.get(node['command']) != identifier or not children or
+                        children[0]['kind'] != 'disabled'):
+                    raise ValueError('Invalid Create row')
+            elif node['command'] in views or identifier in views.values():
                 if (views.get(node['command']) != identifier or
                         (children and (node['command'] != viewport_actions.LOOK_THROUGH or
                                        children[0]['kind'] != 'disabled'))):
@@ -611,7 +621,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
         if node['command'] in MODELING_SPECS:
             enabled, reason = adapter.modeling_adapter.available(
                 context, node['command'], cache=capability_cache)
-        elif node['command'] in menubar_actions.HOTBOX_WINDOWS:
+        elif (node['command'] in menubar_actions.HOTBOX_WINDOWS or
+              node['command'] in menubar_actions.HOTBOX_CREATES):
             if node['command'] in menubar_actions.WINDOW_EDITOR_ROWS:
                 from .translations import iface
                 node['label'] = iface(node['label']) + ' (' + iface('New Window') + ')'

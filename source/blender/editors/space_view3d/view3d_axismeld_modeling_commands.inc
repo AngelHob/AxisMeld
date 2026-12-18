@@ -547,6 +547,7 @@
 "surface.duplicate",
 "surface.extrude",
 "surface.loft_linear",
+"surface.move_seam",
 "surface.open_close",
 "surface.open_close_v",
 "surface.planar_polygon",

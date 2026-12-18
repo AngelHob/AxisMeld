@@ -446,6 +446,7 @@ struct HandleButtonData {
   bool changed_cursor = false;
   bool changed_wokspace_status = false;
   bool axismeld_toolbox_double_click = false;
+  std::string axismeld_quick_token;
   wmTimer *flashtimer = nullptr;
 
   TextEdit text_edit;
@@ -3933,9 +3934,33 @@ static void button_edit_unit_hint_refresh(bContext *C, Button *but, HandleButton
   data->text_edit_unit_hint = " " + name_short;
 }
 
+/* The status-line text properties hold drafts. Only an explicit Return may change a scene.
+ * Capture the original editor/selection generation before a redraw can replace the button. */
+static void axismeld_quick_input(Button *but, HandleButtonData *data, const bool discard)
+{
+  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_quick_input", true);
+  if (!ot || !but->rnaprop) {
+    return;
+  }
+  PointerRNA *props = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
+  RNA_string_set(props, "token", data->axismeld_quick_token.c_str());
+  RNA_string_set(props, "field", RNA_property_identifier(but->rnaprop));
+  RNA_string_set(props, "text", discard ? "" : data->text_edit.edit_string);
+  RNA_boolean_set(props, "discard", discard);
+  handle_afterfunc_add_operator_ex(ot, &props, wm::OpCallContext::ExecDefault, nullptr);
+}
+
 static void textedit_begin(bContext *C, Button *but, HandleButtonData *data)
 {
   TextEdit &text_edit = data->text_edit;
+  data->axismeld_quick_token.clear();
+  if (but->type == ButtonType::Text && but->rnaprop && but->rnapoin.type == RNA_WindowManager &&
+      data->area && data->area->spacetype == SPACE_TOPBAR)
+  {
+    if (const auto token = button_context_string_get(but, "axismeld_quick_token")) {
+      data->axismeld_quick_token = token->c_str();
+    }
+  }
   wmWindow *win = data->window;
   const bool is_num_but = ELEM(but->type, ButtonType::Num, ButtonType::NumSlider);
   const bool is_textbox = ELEM(but->type, ButtonType::TextBox);
@@ -4101,6 +4126,12 @@ static void textedit_end(bContext *C, Button *but, HandleButtonData *data)
   ED_workspace_status_text(C, nullptr);
 
   if (but) {
+    if (!data->axismeld_quick_token.empty()) {
+      const auto current = button_context_string_get(but, "axismeld_quick_token");
+      if (!current || *current != StringRef(data->axismeld_quick_token)) {
+        data->cancel = true;
+      }
+    }
     if (but_is_utf8(but)) {
       const int strip = BLI_str_utf8_invalid_strip(but->editstr, strlen(but->editstr));
       /* Strip non-UTF8 characters unless buttons support this.
@@ -4317,6 +4348,9 @@ static int do_but_textedit(
           break;
         }
 #endif
+        if (event->type == EVT_ESCKEY && !data->axismeld_quick_token.empty()) {
+          axismeld_quick_input(but, data, true);
+        }
         data->cancel = true;
         data->escapecancel = true;
         button_activate_state(C, but, BUTTON_STATE_EXIT);
@@ -4509,6 +4543,15 @@ static int do_but_textedit(
         break;
       case EVT_PADENTER:
       case EVT_RETKEY:
+        if (!data->axismeld_quick_token.empty()) {
+          if (!event->modifier && !(event->flag & WM_EVENT_IS_REPEAT)) {
+            axismeld_quick_input(but, data, false);
+            data->cancel = true;
+            button_activate_state(C, but, BUTTON_STATE_EXIT);
+          }
+          retval = WM_UI_HANDLER_BREAK;
+          break;
+        }
         if (but->type == ButtonType::TextBox && event->modifier & KM_SHIFT) {
           char utf8_buf[2] = "\n";
           textedit_insert_buf(but, text_edit, utf8_buf, 1);
@@ -4576,8 +4619,11 @@ static int do_but_textedit(
         retval = WM_UI_HANDLER_BREAK;
         break;
       case EVT_YKEY:
-        /* The Maya sidebar's Ctrl-Y must stay inside the focused text field. */
-        if (event->modifier != KM_CTRL || !button_context_string_get(but, "axismeld_sidebar")) {
+        /* Keep Ctrl-Y inside the focused sidebar or status-line text field. */
+        if (event->modifier != KM_CTRL ||
+            (!button_context_string_get(but, "axismeld_sidebar") &&
+             data->axismeld_quick_token.empty()))
+        {
           break;
         }
         ATTR_FALLTHROUGH;

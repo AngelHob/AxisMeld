@@ -6,6 +6,20 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ 'Safe Action and Title (Shared Camera)': '动作和标题安全框（相机共享）',
+ 'Requires camera view with camera Passepartout enabled and opacity above 0.000001. Only this viewport changes.':
+     '请进入相机视图，先在相机属性中开启门遮罩并将不透明度设为大于 0.000001。此处仅切换当前视窗。',
+ 'Requires Object Mode, camera view, overlays, camera guides and editable local camera data without animation.':
+     '请在物体模式的相机视图中开启叠加和相机辅助线，并使用可编辑、相机数据无动画的本地相机。',
+ 'Switch this 3D viewport between single and quad view': '在当前三维视窗中切换单视图和四视图',
+ 'This panel layout is already active': '当前面板已使用此布局',
+ 'Leave Local View, camera view or XR before changing the panel layout': '切换面板布局前请先退出局部视图、摄影机视图或 XR',
+ 'Quick Input': '快速输入',
+ 'Move the seam by whole spans on a uniform periodic NURBS surface. Select a complete control column for U or row for V.': '沿均匀周期 NURBS 曲面按整数跨度移动接缝。选择完整控制列移动 U 向接缝，选择完整控制行移动 V 向接缝。',
+ 'Select a complete nonzero column or row along a uniform periodic direction': '请在均匀周期方向选择完整控制列或行，跳过已有接缝',
+ 'Another data-block depends on this surface': '其他数据块依赖此曲面',
+ 'Move Surface Seam': '移动曲面接缝',
+ 'Shift a uniform cyclic surface by the selected control row or column': '按选中的控制行或列移动均匀周期曲面的接缝',
  'Open Interface preferences': '打开界面偏好设置',
  'Select one handle of a free or aligned pair on an interior Bézier anchor. Match the opposite handle length once in local space, keeping both directions.': '选择贝塞尔曲线内部锚点的一侧自由或对齐手柄。在局部空间将另一侧调到等长，保留两侧方向。',
  'Match the opposite handle to the selected handle\'s local length once': '将对侧手柄调整到所选手柄的局部长度',

@@ -9,7 +9,7 @@ from axismeld.modeling_common import BAR_BITS as _BAR_BITS
 from axismeld.workflows import PRIMITIVES as _PRIMITIVES, TOOLS as _TOOLS, SHELVES as _SHELVES, SETS_ZH as _SETS_ZH
 from axismeld.workflows.shared import TOOLBOX
 from axismeld.workflows import validate_shortcuts
-from bl_ui import space_axismeld_menubar as bar
+from bl_ui import space_axismeld_menubar as bar, space_axismeld_quick as quick
 
 
 def _tagged(workspace):
@@ -133,6 +133,7 @@ def _apply_interface(context, *, switching=False):
 
 @bpy.app.handlers.persistent
 def _load_interface(_filepath):
+    quick.reset()
     _interface_pending.clear()
     _interface_workspaces.clear()
     _recent_tools.clear()
@@ -175,6 +176,7 @@ class AXISMELD_OT_interface_mode(Operator):
             self.report({'WARNING'}, _t(context, 'Check the window size and keymap',
                                         '请检查主窗口大小和键位预设'))
             return {'CANCELLED'}
+        quick.reset()
         for window in context.window_manager.windows:
             for area in window.screen.areas:
                 area.tag_redraw()
@@ -642,7 +644,7 @@ class OUTLINER_PT_axismeld_toolbox(Panel):
 
 _STATUS_GROUPS = (
     ('File', '文件'), ('History', '历史记录'), ('Selection', '选择'),
-    ('Snapping', '捕捉'), ('Transform', '变换'), ('Rendering', '渲染'),
+    ('Snapping', '捕捉'), ('Transform', '变换'), ('Rendering', '渲染'), ('Quick Input', '快速输入'),
 )
 
 # Persist names, not positions or labels. Snap elements use their native RNA identifiers.
@@ -661,6 +663,7 @@ _STATUS_BUTTONS = (
      ('proportional', 'Proportional Editing', '衰减编辑')),
     (('shader', *_TARGETS['ShaderNodeTree'][:2]), ('view_render', 'View Render', '查看渲染结果'),
      ('render', 'Render', '渲染')),
+    (('quick', 'Quick Input', '快速输入'),),
 )
 _STATUS_LABELS = {key: (en, zh) for group in _STATUS_BUTTONS for key, en, zh in group}
 _STATUS_KEYS = {key: index for index, group in enumerate(_STATUS_BUTTONS) for key, _, _ in group}
@@ -918,7 +921,10 @@ def _status(layout, context):
         if 'render' not in hidden:
             row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['render']))
             row.operator('render.render', text='', icon='RENDER_STILL')
-
+    if _status_group(row, context, 6, visible):
+        quick.draw(row, context)
+    else:
+        quick.dismiss(context)
 
 
 def draw_topbar(layout, context):
@@ -1086,6 +1092,7 @@ def _workspaces(self, context):
 
 def register_props():
     validate_shortcuts(_TARGETS)
+    quick.register_props()
     if _load_interface not in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.append(_load_interface)
     bpy.types.WindowManager.axismeld_shelf = StringProperty(
@@ -1106,6 +1113,7 @@ def register_props():
 
 
 def unregister_props():
+    quick.unregister_props()
     _interface_pending.clear()
     if bpy.app.timers.is_registered(_next_interface_window):
         bpy.app.timers.unregister(_next_interface_window)

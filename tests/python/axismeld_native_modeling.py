@@ -7,7 +7,7 @@ import os
 import sys
 
 CASES = ('components', 'shells', 'loft', 'direction', 'brushes', 'normal', 'weld', 'weld_select', 'transfer', 'fillet',
-         'cleanup', 'seam', 'special', 'rename', 'recent', 'similar', 'tool_entry', 'edge_weld', 'curve_convert',
+         'cleanup', 'seam', 'surface_seam', 'special', 'rename', 'recent', 'similar', 'tool_entry', 'edge_weld', 'curve_convert',
          'curve_span', 'connect', 'polygon', 'planar', 'planar_profiles', 'even')
 
 
@@ -442,6 +442,43 @@ def cleanup(win, area, region):
     assert selected() == [5], selected()
     assert bpy.ops.ed.undo() == {'FINISHED'} and selected() == [4]
     bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def surface_seam():
+    key = 'surface.move_seam'
+    for axis in ('u', 'v'):
+        assert bpy.ops.surface.primitive_nurbs_surface_surface_add() == {'FINISHED'}
+        spline = ctx.active_object.data.splines[0]
+        u, v = spline.point_count_u, spline.point_count_v
+        assert min(u, v) >= 3
+        setattr(spline, 'use_endpoint_' + axis, False)
+        setattr(spline, 'use_bezier_' + axis, False)
+        setattr(spline, 'use_cyclic_' + axis, True)
+        for i, p in enumerate(spline.points):
+            p.weight = 1.0 + i / 32
+        assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+        bpy.ops.curve.select_all(action='DESELECT')
+        points = ctx.edit_object.data.splines[0].points
+        indices = list(range(1, u*v, u) if axis == 'u' else range(2*u, 3*u))
+        points[indices[0]].select = True
+        assert not adapter.available(ctx, key)[0]
+        for i in indices[1:]:
+            points[i].select = True
+
+        def snapshot():
+            patch, = ctx.edit_object.data.splines
+            assert (patch.use_cyclic_u, patch.use_cyclic_v) == (axis == 'u', axis == 'v')
+            return [(tuple(p.co), p.weight, p.select) for p in patch.points]
+
+        before = snapshot()
+        after = [before[y*u + (x+1) % u if axis == 'u' else ((y+2) % v)*u + x]
+                 for y in range(v) for x in range(u)]
+        assert bpy.ops.ed.undo_push(message='Before Surface Seam') == {'FINISHED'}
+        run(key)
+        assert snapshot() == after and not adapter.available(ctx, key)[0]
+        assert bpy.ops.ed.undo() == {'FINISHED'} and snapshot() == before
+        assert bpy.ops.ed.redo() == {'FINISHED'} and snapshot() == after
+        bpy.ops.object.mode_set(mode='OBJECT')
 
 
 def seam():
@@ -1107,7 +1144,8 @@ def suite():
             runpy.run_path(str(Path(__file__).with_name('axismeld_native_components.py')))['check']()
         else:
             with ctx.temp_override(window=win, area=area, region=region):
-                {'shells': shells, 'loft': loft, 'brushes': brushes, 'seam': seam}[case]()
+                {'shells': shells, 'loft': loft, 'brushes': brushes, 'seam': seam,
+                 'surface_seam': surface_seam}[case]()
         print('MODEL_OK', case, flush=True)
         yield
     print('MODEL_PASS', os.environ['AXISMELD_MODEL_CASES'], flush=True)

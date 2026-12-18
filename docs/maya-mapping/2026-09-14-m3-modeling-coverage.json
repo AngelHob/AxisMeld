@@ -9,7 +9,7 @@
     "planned": 197,
     "dynamic_dependency": 3
   },
-  "command_count": 626,
+  "command_count": 627,
   "category_commands": {
     "Select": 95,
     "Modify": 92,
@@ -21,7 +21,7 @@
     "Mesh Tools": 37,
     "Mesh Display": 55,
     "Curves": 38,
-    "Surfaces": 17,
+    "Surfaces": 18,
     "Deform": 38
   },
   "native_commands": [
@@ -22236,6 +22236,41 @@
       "source": "source/blender/editors/curve/editcurve.cc",
       "maya": [
         "MoveCurveSeam"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.move_seam",
+      "label": "Move Seam",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "curve.axismeld_surface_seam",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Move the seam by whole spans on a uniform periodic NURBS surface. Select a complete control column for U or row for V.",
+      "source": "source/blender/editors/curve/editcurve.cc: CURVE_OT_axismeld_surface_seam",
+      "maya": [
+        "MoveSurfaceSeam"
       ],
       "key": null,
       "ctrl": false,

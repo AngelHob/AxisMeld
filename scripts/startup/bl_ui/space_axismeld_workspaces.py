@@ -22,7 +22,7 @@ _pending = {}
 _live = {}
 _presets = {}
 _carry = {}
-_flags = ('axismeld_layout_locked', 'axismeld_hidden_bars', 'axismeld_status_collapsed')
+_flags = ('axismeld_layout_locked', 'axismeld_hidden_bars', 'axismeld_status_collapsed', 'axismeld_quick_mode')
 _errors = (OSError, RuntimeError, ReferenceError, ValueError, KeyError, TypeError, AttributeError)
 
 
@@ -151,7 +151,7 @@ def _geometry(item):
 
 
 def _settings(workspace, settings):
-    for key, mask in zip(_flags, (1, sum(BAR_BITS.values()), 0x7fffffff)):
+    for key, mask in zip(_flags, (1, sum(BAR_BITS.values()), 0x7fffffff, 3)):
         value = settings.get(key)
         if type(value) is int:
             workspace[key] = value & mask

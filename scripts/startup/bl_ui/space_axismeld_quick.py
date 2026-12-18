@@ -1,0 +1,230 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Status-line drafts live in one window. Only explicit Return commits a change."""
+from dataclasses import dataclass, field
+from itertools import count
+
+import bpy
+from bpy.props import BoolProperty, IntProperty, StringProperty
+from bpy.types import Menu, Operator
+
+from axismeld import menubar_runtime as runtime, quick_names, quick_transform, tool_hotbox
+
+
+_MODES = (
+    ('ABS', 'Absolute Transform', '绝对变换', 'Abs', '绝对'),
+    ('REL', 'Relative Transform', '相对变换', 'Rel', '相对'),
+    ('RENAME', 'Rename', '重命名', 'Name', '改名'),
+    ('SELECT', 'Select by Name', '按名称选择', 'Find', '选择'),
+)
+_FIELDS = ('axismeld_quick_x', 'axismeld_quick_y', 'axismeld_quick_z', 'axismeld_quick_text')
+_tokens = count(1)
+_windows = {}
+
+
+@dataclass
+class _Draft:
+    identity: tuple
+    token: str = field(default_factory=lambda: str(next(_tokens)))
+    values: dict = field(default_factory=dict)
+
+
+def _t(context, en, zh):
+    view = context.preferences.view
+    return zh if view.use_translate_interface and view.language.startswith('zh') else en
+
+
+def _index(context):
+    value = context.workspace.get('axismeld_quick_mode', 0)
+    return value if type(value) is int and 0 <= value < len(_MODES) else 0
+
+
+def _state(context):
+    return _windows.get(context.window.as_pointer()) if context.window else None
+
+
+def _property(key):
+    def read(_manager):
+        draft = _state(bpy.context)
+        return draft.values.get(key, '') if draft else ''
+
+    def write(_manager, value):
+        draft = _state(bpy.context)
+        if draft:
+            draft.values[key] = value
+
+    # Do not truncate long pasted names into a different, potentially valid target.
+    return StringProperty(name='Quick Input', get=read, set=write, options={'SKIP_SAVE'})
+
+
+def reset(*_args):
+    _windows.clear()
+
+
+def dismiss(context):
+    _windows.pop(context.window.as_pointer(), None)
+
+
+def register_props():
+    for key in _FIELDS:
+        setattr(bpy.types.WindowManager, key, _property(key))
+
+
+def unregister_props():
+    reset()
+    for key in _FIELDS:
+        delattr(bpy.types.WindowManager, key)
+
+
+def _binding(context, source_key, mode):
+    """Called under the resolved 3D view, including its local visibility."""
+    active = context.active_object
+    key = (source_key, context.workspace.session_uid, mode, context.mode)
+    if context.mode != 'OBJECT':
+        return key, '', _t(context, 'Use Object Mode', '请在物体模式下使用')
+    if mode == 'SELECT':
+        return key, '', ''
+    if mode == 'RENAME':
+        names = tuple((obj.session_uid, obj.name) for obj in context.selected_objects)
+        uid = active.session_uid if active else None
+        label = active.name if active and any(k == uid for k, _ in names) else ''
+        return (*key, uid, names), label, '' if names else _t(context, 'Select objects to rename', '请选择要重命名的物体')
+    allowed, message = quick_transform.available(context, mode)
+    return (*key, tool_hotbox.current_tool_root(context), active.session_uid if active else None, allowed), '', message
+
+
+def _refresh(context, mode):
+    source_key = runtime.source_token(context)
+    source = runtime._from_token(context, source_key, True)
+    if source:
+        with runtime._override(source):
+            key, name, reason = _binding(context, source_key, mode)
+    else:
+        key, name, reason = (source_key, mode), '', _t(context, 'Open a 3D View', '请先打开三维视图')
+    draft = _state(context)
+    if not draft or key != draft.identity:
+        window = context.window.as_pointer()
+        if window not in _windows:
+            live = {w.as_pointer() for w in context.window_manager.windows}
+            for old in _windows.keys() - live:
+                del _windows[old]
+        draft = _windows[window] = _Draft(key)
+        if name:
+            draft.values[_FIELDS[3]] = name
+    return draft, reason
+
+
+def _redraw(context):
+    from .space_axismeld_shelf import _redraw
+    _redraw(context)
+
+
+class AXISMELD_OT_quick_mode(Operator):
+    bl_idname = 'axismeld.quick_mode'
+    bl_label = 'Quick Input'
+    bl_options = {'INTERNAL'}
+    index: IntProperty(min=0, max=len(_MODES) - 1, options={'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        return _t(context, *_MODES[properties.index][1:3])
+
+    def execute(self, context):
+        from .space_axismeld_layout import is_maya
+        if not is_maya(context):
+            return {'CANCELLED'}
+        context.workspace['axismeld_quick_mode'] = self.index
+        dismiss(context)
+        _redraw(context)
+        return {'FINISHED'}
+
+
+class AXISMELD_MT_quick_mode(Menu):
+    bl_label = 'Quick Input'
+
+    def draw(self, context):
+        for i, (_, en, zh, *_) in enumerate(_MODES):
+            if i == 2:
+                self.layout.separator()
+            icon = 'RADIOBUT_ON' if i == _index(context) else 'RADIOBUT_OFF'
+            self.layout.operator('axismeld.quick_mode', text=_t(context, en, zh), icon=icon, translate=False).index = i
+
+
+class AXISMELD_OT_quick_input(Operator):
+    bl_idname = 'axismeld.quick_input'
+    bl_label = 'Quick Input'
+    bl_options = {'INTERNAL', 'UNDO'}
+    token: StringProperty(options={'SKIP_SAVE'})
+    field: StringProperty(options={'SKIP_SAVE'})
+    text: StringProperty(options={'SKIP_SAVE'})
+    discard: BoolProperty(options={'SKIP_SAVE'})
+
+    def execute(self, context):
+        from .space_axismeld_layout import is_maya
+        draft = _state(context)
+        if not draft or draft.token != self.token or not is_maya(context):
+            return {'CANCELLED'}
+        window = context.window.as_pointer()
+        if self.discard:
+            _windows.pop(window, None)
+            _redraw(context)
+            return {'CANCELLED'}
+        mode = _MODES[_index(context)][0]
+        numeric = mode in ('ABS', 'REL')
+        if self.field not in (_FIELDS[:3] if numeric else _FIELDS[3:]):
+            return {'CANCELLED'}
+        source_key = draft.identity[0]
+        source = runtime._from_token(context, source_key, True)
+        if not source:
+            _windows.pop(window, None)
+            return {'CANCELLED'}
+        with runtime._override(source):
+            key, _, reason = _binding(context, source_key, mode)
+            if key != draft.identity or reason:
+                _windows.pop(window, None)
+                self.report({'WARNING'}, reason or _t(context, 'Target changed. Input discarded', '目标已改变，已放弃输入'))
+                return {'CANCELLED'}
+            draft.values[self.field] = self.text
+            if numeric:
+                try:
+                    changed = quick_transform.apply(context, mode, [draft.values.get(k, '') for k in _FIELDS[:3]])
+                except ValueError as error:
+                    self.report({'WARNING'}, str(error))
+                    return {'CANCELLED'}
+            else:
+                changed, en, zh = quick_names.apply(context, mode, self.text)
+                self.report({'WARNING'} if changed is False else {'INFO'}, _t(context, en, zh))
+                if changed is False:
+                    return {'CANCELLED'}
+        _windows.pop(window, None)
+        _redraw(context)
+        return {'FINISHED'} if changed else {'CANCELLED'}
+
+
+def draw(row, context):
+    mode, en, zh, short, compact = _MODES[_index(context)]
+    draft, reason = _refresh(context, mode)
+    choice = row.row(align=True)
+    choice.ui_units_x = 3.55
+    choice.context_string_set('axismeld_help', _t(context, en, zh))
+    choice.menu('AXISMELD_MT_quick_mode', text=_t(context, short, compact), translate=False)
+    fields = row.row(align=True)
+    fields.enabled = not reason
+    fields.context_string_set('axismeld_quick_token', draft.token)
+    if mode in ('ABS', 'REL'):
+        hint = _t(context, 'Q/W move · E degrees · R scale. Tab changes axis, Enter applies',
+                  'Q/W 移动、E 旋转（度）、R 缩放。Tab 换轴，回车应用')
+        fields.context_string_set('axismeld_help', reason or hint)
+        for axis, key in zip('XYZ', _FIELDS):
+            cell = fields.row(align=True)
+            cell.ui_units_x = 3.0
+            cell.prop(context.window_manager, key, text=axis, translate=False)
+    else:
+        hint = (_t(context, 'Rename selected objects, active first. Enter to apply', '活动物体优先，回车重命名所选物体')
+                if mode == 'RENAME' else _t(context, 'Select by name with * and ?. Press Enter', '支持 * 和 ?，回车按名称选择'))
+        fields.context_string_set('axismeld_help', reason or hint)
+        fields.ui_units_x = 9.0
+        fields.prop(context.window_manager, _FIELDS[3], text='', placeholder=_t(context, en, zh), translate=False)
+
+
+classes = (AXISMELD_OT_quick_mode, AXISMELD_MT_quick_mode, AXISMELD_OT_quick_input)

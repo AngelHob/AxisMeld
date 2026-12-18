@@ -16,11 +16,20 @@ PANEL_EDITORS = MappingProxyType({
     'panel.graph_editor': 'GRAPH_EDITOR',
     'panel.dope_sheet': 'DOPESHEET_EDITOR',
 })
+PANEL_LAYOUTS = MappingProxyType({
+    'panel.single_pane': (1, 'SingleViewArrangement'),
+    'panel.four_panes': (4, 'FourViewArrangement'),
+})
 PANEL_ROWS = MappingProxyType({
+    **{key: 'maya.pane.panels.layouts.' + key.split('.')[1] for key in PANEL_LAYOUTS},
     **{key: 'maya.pane.panels.' + key for key in PANEL_EDITORS},
     LOOK_THROUGH: 'maya.pane.panels.look_through_selected',
 })
 PERSP_ORTHO = 'view.persportho'
+GATE_MASK = 'view.gate_mask'
+SAFE_AREAS = 'view.safe_areas'
+CAMERA_ROWS = MappingProxyType({GATE_MASK: 'maya.pane.view.camera_settings.gate_mask',
+                                SAFE_AREAS: 'maya.pane.view.camera_settings.safe_action'})
 AUTO_LOAD = MappingProxyType({
     'display.isolate_auto_new': ('axismeld_isolate_auto_new', 'Auto Load New Objects', '自动加载新对象'),
     'display.isolate_auto_selected': ('axismeld_isolate_auto_selected', 'Auto Load Selected Objects', '自动加载选定对象'),
@@ -43,6 +52,10 @@ COMMANDS = MappingProxyType({
                     'Requires Object Mode and a selectable camera in the current camera view.'),
     PERSP_ORTHO: (PERSP_ORTHO, ('View', 'Camera Settings', 'Perspective/Orthographic'),
                   'Toggle a single unlocked free view. Checked means orthographic. Cameras stay unchanged.'),
+    GATE_MASK: (GATE_MASK, ('View', 'Camera Settings', 'Gate Mask'),
+                'Requires camera view with camera Passepartout enabled and opacity above 0.000001. Only this viewport changes.'),
+    SAFE_AREAS: (SAFE_AREAS, ('View', 'Camera Settings', 'Safe Action and Title (Shared Camera)'),
+                 'Requires Object Mode, camera view, overlays, camera guides and editable local camera data without animation.'),
     'display.preset_save': ('SAVE', ('Show', 'Save Current Selection...'),
                             'Save a new combination of visible object types in this viewport.'),
     'display.preset_reset': ('RESET', ('Show', 'Reset Current Preset'),
@@ -82,6 +95,18 @@ def insert_lists(context, menus):
             parents[child['id']] = (child, children)
             if child['kind'] == 'menu':
                 pending.append(child)
+    # Blender has one shared flag. Replace only the pair of unbound Maya rows.
+    settings = parents.get('maya.pane.view.camera_settings')
+    if settings:
+        rows = settings[0]['children']
+        for i, (action, title) in enumerate(zip(rows, rows[1:])):
+            if (action['id'] == CAMERA_ROWS[SAFE_AREAS] and
+                    title['id'] == 'maya.pane.view.camera_settings.safe_title' and
+                    action['kind'] == title['kind'] == 'disabled'):
+                action.update(kind='command', command=SAFE_AREAS, enabled=True, reason='',
+                              label=COMMANDS[SAFE_AREAS][1][-1])
+                del rows[i + 1]
+                break
     for key, (anchor, en, zh) in LISTS.items():
         child, siblings = parents[anchor]
         row = dict(id='panel.' + key, kind='command', label=zh if chinese else en,
@@ -143,6 +168,26 @@ def _scene_lights(context):
     return (shading, key) if type(getattr(shading, key, None)) is bool else None
 
 
+def _camera_display(context, command):
+    view = getattr(context, 'space_data', None)
+    if getattr(getattr(context, 'region_data', None), 'view_perspective', None) != 'CAMERA':
+        return None
+    camera = getattr(view, 'camera', None)
+    if getattr(camera, 'type', None) != 'CAMERA' or camera.data is None:
+        return None
+    data = camera.data
+    overlay = view.overlay
+    if command == GATE_MASK:
+        # The viewport mask is drawn independently of the overlays master switch.
+        if data.show_passepartout and data.passepartout_alpha > 0.000001:
+            return overlay, 'show_camera_passepartout'
+    elif (context.mode == 'OBJECT' and overlay.show_overlays and overlay.show_camera_guides and
+          all(id_.is_editable and not id_.library and not id_.override_library for id_ in (camera, data)) and
+          not data.animation_data and not data.is_property_readonly('show_safe_areas')):
+        return data, 'show_safe_areas'
+    return None
+
+
 def _call(context, command, *, execute):
     if ((command not in COMMANDS and command not in LISTS) or getattr(getattr(context, 'space_data', None), 'type', None) != 'VIEW_3D' or
             getattr(getattr(context, 'area', None), 'type', None) != 'VIEW_3D' or
@@ -161,6 +206,18 @@ def _call(context, command, *, execute):
         if current != value:
             setattr(shading, key, value)
         return {'FINISHED'} if getattr(shading, key) == value else {'CANCELLED'}
+    if command in {GATE_MASK, SAFE_AREAS}:
+        target = _camera_display(context, command)
+        if not execute:
+            return target is not None
+        if not target:
+            return {'CANCELLED'}
+        if command == SAFE_AREAS:
+            import bpy
+            return bpy.ops.wm.context_toggle('EXEC_DEFAULT', True, data_path='space_data.camera.data.show_safe_areas')
+        overlay, key = target
+        setattr(overlay, key, not getattr(overlay, key))
+        return {'FINISHED'}
     if command == SELECT_CAMERA:
         # Match object.select_camera before it clears the old selection.
         if (getattr(context, 'mode', None) != 'OBJECT' or
@@ -200,6 +257,9 @@ def _call(context, command, *, execute):
 
 
 def command_state(context, command):
+    if command in {GATE_MASK, SAFE_AREAS}:
+        target = _camera_display(context, command)
+        return ('checkbox', getattr(*target)) if target else None
     if command in _LIGHTING_COMMANDS:
         target = _lighting_target(context, command)
         if not target:
@@ -217,10 +277,35 @@ def command_state(context, command):
     return ('checkbox', value) if type(value) is bool else None
 
 
+def _layout_available(context, command):
+    from . import adapter
+    from bl_ui import space_axismeld_dock as dock
+    if not dock.hotbox_panel_available(context) or context.mode not in {'OBJECT', 'EDIT_MESH'}:
+        return False, 'Requires an unlocked panel outside modal editing'
+    view = context.space_data
+    source = context.region_data
+    if (not source or view != context.area.spaces.active or view.local_view is not None or
+            view.lock_camera or getattr(view, 'mirror_xr_session', False)):
+        return False, 'Leave Local View, camera view or XR before changing the panel layout'
+    # Query the live source. A stale target must never invert a completed request.
+    panes = tuple(view.region_quadviews) or (view.region_3d,)
+    windows = tuple(r for r in context.area.regions if r.type == 'WINDOW')
+    if (len(panes) not in {1, 4} or len(panes) != len(windows) or
+            context.region not in windows or source not in panes):
+        return False, 'Requires a 3D viewport'
+    if any(pane.view_perspective == 'CAMERA' for pane in panes):
+        return False, 'Leave Local View, camera view or XR before changing the panel layout'
+    if len(panes) == PANEL_LAYOUTS[command][0]:
+        return False, 'This panel layout is already active'
+    return adapter.available(context, 'view.toggle_quad')
+
+
 def available(context, command):
     if command in PANEL_ROWS:
         if not getattr(context, 'window', None) or not getattr(context, 'area', None):
             return False, 'Requires a 3D viewport'
+        if command in PANEL_LAYOUTS:
+            return _layout_available(context, command)
         from bl_ui import space_axismeld_dock as dock
         if command == LOOK_THROUGH:
             return (True, '') if dock.selected_camera(context) else (
@@ -235,6 +320,11 @@ def available(context, command):
 
 
 def run(context, command):
+    if command in PANEL_LAYOUTS:
+        if not available(context, command)[0]:
+            return {'CANCELLED'}
+        from . import adapter
+        return adapter.run(context, 'view.toggle_quad', invoke=False)
     if command in PANEL_ROWS:
         from bl_ui import space_axismeld_dock as dock
         if command == LOOK_THROUGH:

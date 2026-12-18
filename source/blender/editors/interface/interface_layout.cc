@@ -3075,11 +3075,12 @@ void Layout::menu(MenuType *mt, const std::optional<StringRef> name_opt, int ico
     icon = ICON_BLANK1;
   }
 
-  /* These two header menus show a current value. Give them the same right-side arrow
+  /* These header menus show a current value. Give them the same right-side arrow
    * and text padding as an enum field, leaving ordinary menu titles flat. */
   const bool selector = root_->type == LayoutType::Header &&
                         STR_ELEM(mt->idname,
                                  "AXISMELD_MT_menu_set",
+                                 "AXISMELD_MT_quick_mode",
                                  "AXISMELD_MT_general_workspace") &&
                         CTX_wm_window(C) && screen_maya_layout(CTX_wm_window(C));
   item_menu(this,

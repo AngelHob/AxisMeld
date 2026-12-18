@@ -67,6 +67,12 @@ _specs.append(op('curve.move_seam', 'Move Seam', 'Curves', 'curve.axismeld_move_
                  section=('Topology',), maya=('MoveCurveSeam',), replayable=False,
                  difference='Move the seam to one selected control point on a cyclic Poly or Bézier spline. Keep the direction and handles.',
                  source='source/blender/editors/curve/editcurve.cc'))
+_specs.append(op('surface.move_seam', 'Move Seam', 'Surfaces', 'curve.axismeld_surface_seam',
+                 modes=('EDIT_SURFACE',), section=('Topology',), maya=('MoveSurfaceSeam',),
+                 replayable=False,
+                 difference='Move the seam by whole spans on a uniform periodic NURBS surface. '
+                            'Select a complete control column for U or row for V.',
+                 source='source/blender/editors/curve/editcurve.cc: CURVE_OT_axismeld_surface_seam'))
 _specs.append(op('curve.fillet_segments', 'Fillet Two Touching Segments', 'Curves',
                  'axismeld.curve_fillet_segments', requires='two_objects', section=('Construct',),
                  maya=('CurveFillet',), invoke=True, replayable=False,

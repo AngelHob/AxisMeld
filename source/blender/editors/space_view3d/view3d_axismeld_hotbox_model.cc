@@ -116,6 +116,8 @@ bool appearance(const DictionaryValue &dict, MenuAppearance &out)
   return true;
 }
 
+constexpr char gate_mask[] = "view.gate_mask";
+constexpr char safe_areas[] = "view.safe_areas";
 const std::unordered_set<std::string> commands = {"tool.select",
                                                   "display.hud_camera_names",
                                                   "display.hud_current_frame",
@@ -139,6 +141,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "sets.quick_create",
                                                   "sets.quick_select",
                                                   "sets.editor",
+                                                  "panel.single_pane",
+                                                  "panel.four_panes",
                                                   "panel.outliner",
                                                   "panel.graph_editor",
                                                   "panel.dope_sheet",
@@ -221,6 +225,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.perspective",
                                                   "view.select_camera",
                                                   "view.persportho",
+                                                  gate_mask,
+                                                  safe_areas,
                                                   "view.side",
                                                   "view.front",
                                                   "view.top",
@@ -276,6 +282,7 @@ struct Parser {
         (!text(*dict, "presentation", out.presentation) || kind != "menu" ||
          (out.presentation != "radial" && out.presentation != "list")))
       return false;
+    bool create_action = false;
     if (kind == "menu") {
       out.kind = MenuKind::Menu;
       menu_ids.insert(out.id);
@@ -288,7 +295,23 @@ struct Parser {
         return false;
       if (kind == "command") {
         out.kind = MenuKind::Command;
-        /* General Editors have no alternate bindings or option cells. */
+        /* Only the five shared Create bodies, each with its inactive options cell. */
+        const auto create_matches = [&](const char *command, const char *row) {
+          if (out.command != command && out.id != row) {
+            return true;
+          }
+          create_action = true;
+          return out.command == command && out.id == row && children->elements().size() == 1;
+        };
+        if (!create_matches("create.camera", "maya.common.create.cameras.camera") ||
+            !create_matches("create.light_sun", "maya.common.create.lights.directional_light") ||
+            !create_matches("create.light_point", "maya.common.create.lights.point_light") ||
+            !create_matches("create.light_spot", "maya.common.create.lights.spot_light") ||
+            !create_matches("create.light_area", "maya.common.create.lights.area_light"))
+        {
+          return false;
+        }
+        /* These fixed rows have no alternate bindings or option cells. */
         const auto panel_matches = [&](const char *command, const char *row) {
           return (out.command != command && out.id != row) ||
                  (out.command == command && out.id == row && children->elements().is_empty());
@@ -305,7 +328,11 @@ struct Parser {
         {
           return false;
         }
-        if (!panel_matches("panel.outliner", "maya.pane.panels.panel.outliner") ||
+        if (!panel_matches(gate_mask, "maya.pane.view.camera_settings.gate_mask") ||
+            !panel_matches(safe_areas, "maya.pane.view.camera_settings.safe_action") ||
+            !panel_matches("panel.single_pane", "maya.pane.panels.layouts.single_pane") ||
+            !panel_matches("panel.four_panes", "maya.pane.panels.layouts.four_panes") ||
+            !panel_matches("panel.outliner", "maya.pane.panels.panel.outliner") ||
             !panel_matches("panel.graph_editor", "maya.pane.panels.panel.graph_editor") ||
             !panel_matches("panel.dope_sheet", "maya.pane.panels.panel.dope_sheet") ||
             ((out.command == "view.look_through_selected") !=
@@ -334,7 +361,7 @@ struct Parser {
         else if (!tool_settings_owner(out.id).empty()) {
           return false;
         }
-        if ((out.command != "view.tool_settings" && !commands.contains(out.command) &&
+        if ((!create_action && out.command != "view.tool_settings" && !commands.contains(out.command) &&
              !modeling_root_allows_command(object_modeling_root, out.command) &&
              !object_menu_command_registered(out.command) &&
              !creation_allows_command(out.id, out.command)) ||
@@ -367,7 +394,8 @@ struct Parser {
         return false;
       if (out.kind != MenuKind::Menu &&
           (next.id != out.id + ".options" ||
-           (out.command == "view.look_through_selected" && next.kind != MenuKind::Disabled) ||
+           ((create_action || out.command == "view.look_through_selected") &&
+            next.kind != MenuKind::Disabled) ||
            (next.kind != MenuKind::Command && next.kind != MenuKind::Disabled) ||
            !next.children.empty() || !next.direction.empty() || !next.presentation.empty()))
         return false;

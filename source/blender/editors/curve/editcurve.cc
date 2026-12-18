@@ -7,6 +7,7 @@
  */
 
 #include <algorithm>
+#include <climits>
 #include <cmath>
 
 #include "DNA_anim_types.h"
@@ -2749,11 +2750,8 @@ void CURVE_OT_axismeld_even_tangents(wmOperatorType *ot)
 /** \name AxisMeld Move Seam
  * \{ */
 
-static Nurb *axismeld_seam_target(bContext *C, int &start)
+static Curve *axismeld_seam_data(bContext *C)
 {
-  if (!ED_operator_editcurve(C)) {
-    return nullptr;
-  }
   Main *bmain = CTX_data_main(C);
   Object *ob = CTX_data_edit_object(C);
   Curve *cu = id_cast<Curve *>(ob->data);
@@ -2773,6 +2771,15 @@ static Nurb *axismeld_seam_target(bContext *C, int &start)
     return nullptr;
   }
 
+  return cu;
+}
+
+static Nurb *axismeld_seam_target(bContext *C, int &start)
+{
+  Curve *cu = ED_operator_editcurve(C) ? axismeld_seam_data(C) : nullptr;
+  if (!cu) {
+    return nullptr;
+  }
   Nurb *target = nullptr;
   for (Nurb &nu : cu->editnurb->nurbs) {
     for (int i = 0; i < nu.pntsu * nu.pntsv; i++) {
@@ -2885,6 +2892,113 @@ void CURVE_OT_axismeld_move_seam(wmOperatorType *ot)
   ot->poll = axismeld_seam_poll;
   ot->exec = axismeld_seam_exec;
   ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
+}
+
+/* A complete column or row specifies an integer shift of the knot origin. */
+static Nurb *axismeld_surface_seam_target(bContext *C, int &du, int &dv)
+{
+  Curve *cu = ED_operator_editsurf(C) ? axismeld_seam_data(C) : nullptr;
+  if (!cu) {
+    return nullptr;
+  }
+  Nurb *nu = cu->editnurb->nurbs.first();
+  if (!nu || nu->next || nu->hide || nu->type != CU_NURBS || !nu->bp || nu->pntsu < 2 ||
+      nu->pntsv < 2 || int64_t(nu->pntsu) * nu->pntsv > INT_MAX || !nu->knotsu ||
+      !nu->knotsv || !BKE_nurb_check_valid_uv(nu))
+  {
+    return nullptr;
+  }
+  int selected = 0;
+  bool column = true, row = true;
+  for (int i = 0; i < nu->pntsu * nu->pntsv; i++) {
+    const BPoint &bp = nu->bp[i];
+    if (bp.hide) {
+      return nullptr;
+    }
+    if (bp.f1 & SELECT) {
+      if (selected == 0) {
+        du = i % nu->pntsu;
+        dv = i / nu->pntsu;
+      }
+      column &= du == i % nu->pntsu;
+      row &= dv == i / nu->pntsu;
+      selected++;
+    }
+  }
+  if (column && selected == nu->pntsv && du > 0) {
+    dv = 0;
+  }
+  else if (row && selected == nu->pntsu && dv > 0) {
+    du = 0;
+  }
+  else {
+    return nullptr;
+  }
+  if ((column ? nu->flagu : nu->flagv) != CU_NURB_CYCLIC) {
+    return nullptr;
+  }
+  const float *knots = column ? nu->knotsu : nu->knotsv;
+  const int count = column ? KNOTSU(nu) : KNOTSV(nu);
+  const float interval = knots[1] - knots[0];
+  if (!std::isfinite(interval) || interval <= 0) {
+    return nullptr;
+  }
+  for (int i = 2; i < count; i++) {
+    if (knots[i] - knots[i - 1] != interval) {
+      return nullptr;
+    }
+  }
+  return nu;
+}
+
+static bool axismeld_surface_seam_poll(bContext *C)
+{
+  int du = 0, dv = 0;
+  return axismeld_surface_seam_target(C, du, dv) != nullptr;
+}
+
+static wmOperatorStatus axismeld_surface_seam_exec(bContext *C, wmOperator *op)
+{
+  int du = 0, dv = 0;
+  Nurb *nu = axismeld_surface_seam_target(C, du, dv);
+  if (!nu) {
+    return OPERATOR_CANCELLED;
+  }
+  Object *ob = CTX_data_edit_object(C);
+  Curve *cu = id_cast<Curve *>(ob->data);
+  if (axismeld_seam_has_dependencies(*CTX_data_main(C), *ob, *cu)) {
+    BKE_report(op->reports, RPT_WARNING, "Another data-block depends on this surface");
+    return OPERATOR_CANCELLED;
+  }
+
+  const int u = nu->pntsu, v = nu->pntsv;
+  BPoint *dst = MEM_new_array_uninitialized<BPoint>(u * v, __func__);
+  for (int j = 0; j < v; j++) {
+    BPoint *src = nu->bp + ((j + dv) % v) * u;
+    ED_curve_bpcpy(cu->editnurb, dst + j * u, src + du, u - du);
+    if (du) {
+      ED_curve_bpcpy(cu->editnurb, dst + j * u + (u - du), src, du);
+    }
+  }
+  if (cu->actnu == 0 && cu->actvert >= 0 && cu->actvert < u * v) {
+    const int a = cu->actvert;
+    cu->actvert = ((a / u + v - dv) % v) * u + (a % u + u - du) % u;
+  }
+  MEM_delete(nu->bp);
+  nu->bp = dst;
+  DEG_id_tag_update(&cu->id, ID_RECALC_GEOMETRY);
+  WM_event_add_notifier(C, NC_GEOM | ND_DATA, &cu->id);
+  return OPERATOR_FINISHED;
+}
+
+void CURVE_OT_axismeld_surface_seam(wmOperatorType *ot)
+{
+  ot->name = "Move Surface Seam";
+  ot->description = "Shift a uniform cyclic surface by the selected control row or column";
+  ot->idname = "CURVE_OT_axismeld_surface_seam";
+  ot->poll = axismeld_surface_seam_poll;
+  ot->exec = axismeld_surface_seam_exec;
+  ot->flag = OPTYPE_UNDO;
 }
 
 /** \} */
