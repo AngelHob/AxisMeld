@@ -20,6 +20,11 @@ from .modeling_common import ISOLATE_ACTIONS, ISOLATE_REASON, ISOLATE_VIEW_REASO
 
 # Reviewed explicitly; dictionary order is never a choice among different actions.
 PREFERRED_BINDINGS = {
+    'FlipTriangleEdge': 'mesh.flip_triangle_edge',
+    'DetachComponent': 'mesh.detach_components',
+    'DeletePolyElements': 'mesh.delete_edge_vertex',
+    'SeparatePolygon': 'mesh.separate_shells',
+    'OpenCloseSurfaces': 'surface.choose_open_close',
     'FillHole': 'mesh.fill_holes',
     'ReducePolygon': 'mesh.reduce_modifier',
     'SmoothPolygon': 'mesh.subdivision_modifier',
@@ -33,15 +38,10 @@ UNAVAILABLE_BINDINGS = {
     'SnapPointToPoint': 'Whole-object translation between selected points is not implemented; Selection to Active snaps selected geometry instead',
     'DuplicateSpecial': 'Copy/instance choice and Duplicate Special transform settings are not implemented; Duplicate Linked always shares object data',
     'ReorderRotationDialog': 'Rotation-order dialog adaptation not implemented',
-    'SeparatePolygon': 'Selected-shell separation transaction not implemented',
     'PolyRemesh': 'Maya surface remesh is not equivalent to voxel-volume reconstruction',
     'CleanupPolygon': 'Complete cleanup selection and options not implemented',
     'TransferAttributes': 'Attribute-set and source/target transfer adaptation not implemented',
-    'DetachComponent': 'Component-domain detach dispatch not implemented',
-    'DeletePolyElements': 'Maya edge and vertex deletion semantics not implemented',
-    'FlipTriangleEdge': 'Triangle-only edge flip eligibility not implemented',
     'SetVertexNormal': 'Absolute vertex-normal vector settings not implemented',
-    'OpenCloseSurfaces': 'Surface direction and selected-boundary adaptation not implemented',
     'PolygonSelectionConstraints': 'Selection-constraint dialog not implemented; non-manifold selection is only one filter',
     'PrefixHierarchyNames': 'Hierarchy prefix naming and target scope adaptation not implemented',
     'SearchAndReplaceNames': 'Maya search/replace naming operation and target scope adaptation not implemented',

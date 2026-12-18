@@ -14,6 +14,11 @@ from axismeld.modeling_registry import SPECS
 
 # Deliberately independent of the binder's preferred/unavailable constants.
 EXPECTED_PREFERRED = {
+    'FlipTriangleEdge': 'mesh.flip_triangle_edge',
+    'DetachComponent': 'mesh.detach_components',
+    'DeletePolyElements': 'mesh.delete_edge_vertex',
+    'SeparatePolygon': 'mesh.separate_shells',
+    'OpenCloseSurfaces': 'surface.choose_open_close',
     'FillHole': 'mesh.fill_holes',
     'ReducePolygon': 'mesh.reduce_modifier',
     'SmoothPolygon': 'mesh.subdivision_modifier',
@@ -24,9 +29,7 @@ EXPECTED_PREFERRED = {
     'PolygonNormalEditTool': 'normals.rotate',
 }
 EXPECTED_DISABLED = {
-    'ReorderRotationDialog', 'SeparatePolygon', 'PolyRemesh', 'CleanupPolygon',
-    'TransferAttributes', 'DetachComponent', 'DeletePolyElements', 'FlipTriangleEdge',
-    'SetVertexNormal', 'OpenCloseSurfaces',
+    'ReorderRotationDialog', 'PolyRemesh', 'CleanupPolygon', 'TransferAttributes', 'SetVertexNormal',
 }
 EXPECTED_UNAVAILABLE_SINGLETONS = {
     'PolygonSelectionConstraints', 'PrefixHierarchyNames', 'SearchAndReplaceNames',
@@ -63,8 +66,8 @@ def walk(nodes):
 class BindingDecisionTest(unittest.TestCase):
     def test_review_explicitly_covers_all_eighteen_current_ambiguities(self):
         ambiguous = {rtc for rtc, commands in candidates().items() if len(commands) > 1}
-        self.assertEqual(len(EXPECTED_PREFERRED), 8)
-        self.assertEqual(len(EXPECTED_DISABLED), 10)
+        self.assertEqual(len(EXPECTED_PREFERRED), 13)
+        self.assertEqual(len(EXPECTED_DISABLED), 5)
         self.assertEqual(ambiguous, set(EXPECTED_PREFERRED) | EXPECTED_DISABLED)
 
     def test_preferred_binding_is_independent_of_candidate_order(self):
@@ -141,7 +144,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         cls.reference = REFERENCE_MENUS
 
     def test_all_specs_remain_reachable_from_maya_or_blender_extensions(self):
-        self.assertEqual(len(SPECS), 577, 'Re-audit a deliberate capability inventory change')
+        self.assertEqual(len(SPECS), 590, 'Re-audit a deliberate capability inventory change')
         self.assertIn('internal.blender', self.by_id, 'Maya hierarchy has not been wired yet')
         extension = self.by_id['internal.blender']
         self.assertEqual(extension['kind'], 'menu')

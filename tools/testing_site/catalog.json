@@ -3506,10 +3506,12 @@
       "title": "Mesh：两网格Combine，再Edit Separate Loose Parts；在临时细分网格执行Triangulate、Quadrangulate、Reduce/Subdivision与Remesh代表项",
       "group": "菜单 · Mesh 网格",
       "steps": [
-        "Mesh：两网格Combine，再Edit Separate Loose Parts；在临时细分网格执行Triangulate、Quadrangulate、Reduce/Subdivision与Remesh代表项"
+        "Mesh：两网格Combine，再Edit Separate Loose Parts；在临时细分网格执行Triangulate、Quadrangulate、Reduce/Subdivision与Remesh代表项",
+        "在物体模式选择一个有两个独立面壳的本地网格，执行网格 → 分离。"
       ],
       "expected": [
-        "对象数量/拓扑确实变化；Undo可还原；Remesh遵循原生数据损失提示与输入限制，不把仅增加modifier当结果"
+        "对象数量/拓扑确实变化；Undo可还原；Remesh遵循原生数据损失提示与输入限制，不把仅增加modifier当结果",
+        "两个面壳成为位置不变的独立物体。原有按选择、按材质和松散块分离仍可用。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -3596,10 +3598,12 @@
       "title": "Edit Mesh：选面Duplicate Faces和Extract Faces，再试Split、Dissolve和Delete Edge Loop；另在点/边/面域分别按Ctrl+Backspace与Ctrl+Delete，每次单Undo",
       "group": "菜单 · Edit Mesh 编辑网格",
       "steps": [
-        "Edit Mesh：选面Duplicate Faces和Extract Faces，再试Split、Dissolve和Delete Edge Loop；另在点/边/面域分别按Ctrl+Backspace与Ctrl+Delete，每次单Undo"
+        "Edit Mesh：选面Duplicate Faces和Extract Faces，再试Split、Dissolve和Delete Edge Loop；另在点/边/面域分别按Ctrl+Backspace与Ctrl+Delete，每次单Undo",
+        "在单网格选择两个三角形的共享边翻边。在四边形平面内部分别试脱离、删除边/顶点。"
       ],
       "expected": [
-        "重复、分离和删除产生各自不同结果，未选区域不被误删；两快捷键沿用Blender按当前域Dissolve语义，本批Maya DeletePolyElements只提供边域近似，不冒充其顶点删除/面删除与边界选择路由；一次Undo恢复本次拓扑"
+        "重复、分离和删除产生各自不同结果，未选区域不被误删；两快捷键沿用Blender按当前域Dissolve语义，本批Maya DeletePolyElements只提供边域近似，不冒充其顶点删除/面删除与边界选择路由；一次Undo恢复本次拓扑",
+        "翻边切换对角线。脱离在原网格分开，不额外移动。删除内部元素合面，边界删除和四边形翻三角边拒绝。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -3690,10 +3694,12 @@
       "title": "Mesh Tools：通过目录激活Knife、Loop Cut、Poly Build，再在视口实际切割/添面；也试Ctrl+Shift+X与Ctrl+Shift+Q",
       "group": "菜单 · Mesh Tools 网格工具",
       "steps": [
-        "Mesh Tools：通过目录激活Knife、Loop Cut、Poly Build，再在视口实际切割/添面；也试Ctrl+Shift+X与Ctrl+Shift+Q"
+        "Mesh Tools：通过目录激活Knife、Loop Cut、Poly Build，再在视口实际切割/添面；也试Ctrl+Shift+X与Ctrl+Shift+Q",
+        "在雕刻模式通过网格工具轮换七支内置笔刷，检查平面类笔刷与当前指示。"
       ],
       "expected": [
-        "切换的是已注册原生工具，后续实际操作可用；工具选择不提前写几何成功Recent；Poly Build差异保持可见，不宣称完整Quad Draw"
+        "切换的是已注册原生工具，后续实际操作可用；工具选择不提前写几何成功Recent；Poly Build差异保持可见，不宣称完整Quad Draw",
+        "每次切换到目标资源，不落笔。其他模式不强行进入雕刻。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -4039,10 +4045,12 @@
       "title": "Surfaces：创建NURBS Surface Curve，Edit选完整控制行执行Spin Selected NURBS Row；另在曲面选控制行测试Extrude、Subdivide、Cyclic U/V与Reverse",
       "group": "菜单 · Surfaces 曲面",
       "steps": [
-        "Surfaces：创建NURBS Surface Curve，Edit选完整控制行执行Spin Selected NURBS Row；另在曲面选控制行测试Extrude、Subdivide、Cyclic U/V与Reverse"
+        "Surfaces：创建NURBS Surface Curve，Edit选完整控制行执行Spin Selected NURBS Row；另在曲面选控制行测试Extrude、Subdivide、Cyclic U/V与Reverse",
+        "选择两条同向、同阶、匹配权重的开放 NURBS 曲线，在平行平面间放样并撤销。另在曲面编辑中打开开放/闭合再取消。"
       ],
       "expected": [
-        "实际生成/改变SURFACE控制网格；Spin只在合法行可用，方向和参数符合说明；不切Mesh伪造NURBS结果"
+        "实际生成/改变SURFACE控制网格；Spin只在合法行可用，方向和参数符合说明；不切Mesh伪造NURBS结果",
+        "放样保留源曲线和控制点权重，一次撤销移除生成面。开放/闭合可选 U 或 V，取消不改变方向。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",

@@ -482,6 +482,196 @@ def _bridge(context):
     return False
 
 
+class AXISMELD_OT_m3_separate_shells(Operator):
+    """Split one complete mesh into objects by its disconnected parts"""
+    bl_idname = 'axismeld.m3_separate_shells'
+    bl_label = 'Separate Polygon Shells'
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        if (not _editable_mesh(context) or len(context.selected_objects) != 1 or
+                context.object != context.active_object or getattr(context.space_data, 'type', '') != 'VIEW_3D' or
+                context.space_data.local_view is not None):
+            return False
+        mesh = context.object.data
+        return (mesh.users == 1 and not mesh.shape_keys and not mesh.library and
+                not mesh.override_library and len(mesh.polygons) > 1 and bpy.ops.mesh.separate.poll())
+
+    def execute(self, context):
+        # Don't build a second BMesh or walk the whole mesh while drawing a menu.
+        # Loose geometry would otherwise be turned into extra, non-polygon objects.
+        import numpy as np
+        mesh = context.object.data
+        for name in ('.hide_vert', '.hide_edge', '.hide_poly'):
+            attr = mesh.attributes.get(name)
+            if attr is not None:
+                hidden = np.empty(len(attr.data), dtype=np.bool_)
+                attr.data.foreach_get('value', hidden)
+                if hidden.any():
+                    self.report({'WARNING'}, 'Reveal all mesh components before separating shells')
+                    return {'CANCELLED'}
+        indices = np.empty(len(mesh.loops), dtype=np.int32)
+        for key, size in (('vertex_index', len(mesh.vertices)), ('edge_index', len(mesh.edges))):
+            mesh.loops.foreach_get(key, indices)
+            used = np.zeros(size, dtype=np.bool_)
+            used[indices] = True
+            if not used.all():
+                self.report({'WARNING'}, 'Use Separate by Loose Parts for loose edges or vertices')
+                return {'CANCELLED'}
+        del indices, used
+        result = bpy.ops.mesh.separate('EXEC_DEFAULT', False, type='LOOSE')
+        if result == {'CANCELLED'}:
+            self.report({'INFO'}, 'No separate polygon shells were found')
+        return result
+
+
+def _component_patch(bm, domain, count):
+    '''Collect one bounded selection, not the entire edit mesh on every menu draw.'''
+    seq = (bm.verts, bm.edges, bm.faces)[domain]
+    kind = (bmesh.types.BMVert, bmesh.types.BMEdge, bmesh.types.BMFace)[domain]
+    first = bm.select_history.active
+    if domain == 2 and not isinstance(first, kind):
+        first = bm.faces.active
+    if not isinstance(first, kind) or not first.select:
+        if len(seq) > 4096:
+            return set()
+        first = next((item for item in seq if item.select), None)
+    if first is None:
+        return set()
+    patch = {first}
+    todo = [first]
+    while todo and len(patch) < count:
+        item = todo.pop()
+        neighbors = ((edge for v in item.verts for edge in v.link_edges) if domain == 1 else
+                     (face for e in item.edges for face in e.link_faces))
+        for other in neighbors:
+            if other.select and other not in patch:
+                patch.add(other)
+                todo.append(other)
+    return patch if len(patch) == count else set()
+
+
+def _clear_fan(v):
+    return (not v.hide and v.is_manifold and
+            all(not f.hide for f in v.link_faces) and
+            all(not e.hide and (e.is_boundary or e.is_contiguous) for e in v.link_edges))
+
+
+def _flip_pair(edge, faces):
+    if any(len(f.verts) != 3 for f in faces):
+        return False
+    a, b = edge.verts
+    c, d = (next(v for v in f.verts if v not in (a, b)) for f in faces)
+    if any(e.other_vert(c) == d for e in c.link_edges):
+        return False
+    # Reject folded, concave and degenerate pairs, including the prospective diagonal.
+    def opposite(p, q, x, y):
+        axis = q.co - p.co
+        return axis.cross(x.co - p.co).dot(axis.cross(y.co - p.co)) < 0
+
+    return opposite(a, b, c, d) and opposite(c, d, a, b)
+
+
+def _component_operation(context, action):
+    if (not _editable_mesh(context, ('EDIT_MESH',)) or len(context.objects_in_mode) != 1 or
+            context.object.data.users != 1 or getattr(context.space_data, 'type', '') != 'VIEW_3D' or
+            context.space_data.local_view is not None):
+        return None
+    mode = tuple(context.tool_settings.mesh_select_mode)
+    if sum(mode) != 1:
+        return None
+    domain = mode.index(True)
+    detach = action == 'detach_components'
+    flip = action == 'flip_triangle_edge'
+    mesh = context.object.data
+    counts = tuple(mesh.count_selected_items())
+    count = counts[domain]
+    if (not count or count > 256 or (count != 1 and (not detach or domain == 0)) or
+            (flip and domain != 1) or (not detach and domain == 2)):
+        return None
+    bm = bmesh.from_edit_mesh(mesh)
+    patch = _component_patch(bm, domain, count)
+    if not patch:
+        return None
+    faces = patch if domain == 2 else set()
+    edges = patch if domain == 1 else {e for f in faces for e in f.edges}
+    verts = patch if domain == 0 else {v for e in edges for v in e.verts}
+    # Hidden/scripted selections still count, and split accepts all three domains.
+    if (counts != (len(verts), len(edges), len(faces)) or
+            not all(v.select and _clear_fan(v) for v in verts) or not all(e.select for e in edges)):
+        return None
+    if detach:
+        if domain == 2:
+            if any(f not in faces for e in edges for f in e.link_faces):
+                return bpy.ops.mesh.split, {}
+        elif domain == 0:
+            if len(next(iter(verts)).link_faces) > 1:
+                return bpy.ops.mesh.edge_split, {'type': 'VERT'}
+        elif count > 1 and all(e.is_manifold for e in edges):
+            # Both ends of a single internal edge rejoin in BM_vert_separate_hflag.
+            # A path ending on a mesh boundary would instead split its endpoint.
+            for v in verts:
+                degree = sum(e.select for e in v.link_edges)
+                if degree > 2 or (degree == 1 and v.is_boundary):
+                    return None
+            return bpy.ops.mesh.edge_split, {'type': 'EDGE'}
+        return None
+
+    item = next(iter(patch))
+    adjacent = tuple(item.link_faces)
+    rim = {v for f in adjacent for v in f.verts}
+    if not all(_clear_fan(v) for v in rim - verts):
+        return None
+    if domain == 1:
+        if not item.is_manifold or len(rim) != sum(len(f.verts) for f in adjacent) - 2:
+            return None
+        if flip:
+            if _flip_pair(item, adjacent):
+                return bpy.ops.mesh.edge_rotate, {'use_ccw': False}
+            return None
+        if any(not v.is_boundary and len(v.link_edges) < 4 for v in verts):
+            return None
+    else:
+        if item.is_boundary or len(adjacent) < 3:
+            return None
+        rim.remove(item)
+        if len(rim) != sum(len(f.verts) - 2 for f in adjacent):
+            return None
+    # Joining faces into an already existing face can silently delete a whole shell.
+    if any(set(f.verts) == rim for f in next(iter(rim)).link_faces):
+        return None
+    if domain == 0:
+        return bpy.ops.mesh.dissolve_verts, {'use_face_split': False, 'use_boundary_tear': False}
+    return bpy.ops.mesh.dissolve_edges, {'use_verts': False, 'use_face_split': False}
+
+
+class _MeshComponentAction(Operator):
+    bl_options = {'REGISTER', 'UNDO'}
+    action = ''
+
+    @classmethod
+    def poll(cls, context):
+        operation = _component_operation(context, cls.action)
+        return operation is not None and operation[0].poll()
+
+    def execute(self, context):
+        operation = _component_operation(context, self.action)
+        if operation is None or not operation[0].poll():
+            return {'CANCELLED'}
+        operator, kwargs = operation
+        return operator('EXEC_DEFAULT', False, **kwargs)
+
+
+_component_classes = tuple(type('AXISMELD_OT_m3_' + name, (_MeshComponentAction,), {
+    'bl_idname': 'axismeld.m3_' + name,
+    'bl_label': label,
+    'action': name,
+}) for name, label in (('flip_triangle_edge', 'Flip Triangle Edge'),
+                       ('detach_components', 'Detach'),
+                       ('delete_edge_vertex', 'Delete Edge/Vertex')))
+
+
 def _edge_rotate(context):
     return any(edge.select and not edge.hide and len(edge.link_faces) == 2
                for bm in _edit_meshes(context) for edge in bm.edges)
@@ -601,4 +791,5 @@ COMMAND_POLLS = {
 
 classes = (AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
            AXISMELD_OT_m3_normal_length, AXISMELD_OT_m3_modeling_toolbar, AXISMELD_OT_m3_mesh_distortion,
-           *_color_classes, AXISMELD_OT_m3_color_display)
+           *_color_classes, AXISMELD_OT_m3_color_display, AXISMELD_OT_m3_separate_shells,
+           *_component_classes)

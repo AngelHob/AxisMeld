@@ -7,7 +7,7 @@
 | L01 | Windows 候选、默认启动和兼容入口 | windows_delivery.py、原生 CTest、axismeld_interface_startup.py、check_interface_inventory.py。记录源码、程序、脚本和文件清单摘要，普通启动进入 AxisMeld，首选项可回到 Blender，原生入口和插件菜单可达。比较增加的文件与压缩体积 |
 | L02 | 主页面与连续输入 | 解包版工具交接、工具返回、切换工具、修饰、手势、工具入口、连续操作、统一输入和界面。check_interactions.py 核对热盒、标记菜单、工具架、停靠和视口。含标题轻微抖动、菜单集改键冲突、数字连续输入、四视图焦距、菜单拖入分隔线间、工具架编辑器和恢复顺序 |
 | L03 | 窗口与显示环境 | 双语、窄窗口与缩放、工作区和浮窗回停、状态栏边缘与点击、侧栏输入。用已有 bilingual_ui、dock_roundtrip、statusbar_edges、statusbar_click、shelf_events 入口。实体笔、输入法候选及副屏移除需单列实测状态 |
-| L04 | 建模与选择 | check_knife.py、check_isolation.py、check_masked.py、check_topology_edges.py。多切割中 Ctrl+D、Q 和一步撤销，组件独显、选择集、拓扑变化、遮挡和非破坏恢复。首批新启用灰项按动作补进对应路径，避免再起同一条场景 |
+| L04 | 建模与选择 | check_knife.py、check_isolation.py、check_masked.py、check_topology_edges.py。多切割中 Ctrl+D、Q 和一步撤销，组件独显、选择集、拓扑变化、遮挡和非破坏恢复。补查首批建模菜单的热盒入口、每项撤销与重做、共享和隐藏数据、方向确认、放样逆向与异常恢复。只补本轮未覆盖的路径 |
 | L05 | 工程和常用插件 | [生产工程增量表](../development/2026-12-18-release-matrix.md)。Tide07 副本合并与变形、书签说明和窗口、删除影响、编辑态复制和菜单、稀疏与异常输入、LoopTools 和渲染输出。保存、重开、撤销及原件不变 |
 | L06 | 连续使用与崩溃恢复 | axismeld_knife_soak.py 的 120 轮及持续使用场景按同一计划去重。跟踪启动、图形后端、内存、句柄和驱动事件，记录实际完成轮数。核对异常退出后的本地脱敏记录和授权开关，不发公开测试 Issue |
 | L07 | 安装、升级与卸载 | 同一 ZIP 制作安装包。隔离目录和私有注册信息核对旧版便携及注册安装升级、重复安装、占用和损坏拒绝、个人配置与其他文件保留、快捷方式、卸载与残留。正式发布再核对远端两种文件回读、下载链接、测试站历史 ID 和已有结果 |

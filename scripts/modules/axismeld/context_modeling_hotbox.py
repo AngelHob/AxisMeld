@@ -82,13 +82,11 @@ def modeling_menus(node):
                              command(root, 'bevel', 'E', 'Chamfer Vertex', 'mesh.bevel_vertices'),
                              gap(root, 'extrude', 'S', 'Extrude Vertex',
                                  'M2d-P03.VertexExtrude: Maya vertex width/length/divisions adapter not implemented'),
-                             gap(root, 'delete', 'SW', 'Delete Vertex',
-                                 'M2d-P03.DeleteVertex: Maya vertex topology cleanup adapter not implemented')))
+                             command(root, 'delete', 'SW', 'Delete Vertex', 'mesh.delete_edge_vertex')))
         elif index == 1:
             spin = root + '.spin'
             children.extend((ring(spin, 'Flip/Spin Edge', (
-                gap(spin, 'flip', 'N', 'Flip Triangle Edge',
-                    'M2d-P03.FlipTriangleEdge: Dedicated triangle-edge eligibility adapter not implemented'),
+                command(spin, 'flip', 'N', 'Flip Triangle Edge', 'mesh.flip_triangle_edge'),
                 command(spin, 'cw', 'E', 'Spin Forward', 'mesh.edge_rotate_cw'),
                 command(spin, 'ccw', 'W', 'Spin Backward', 'mesh.edge_rotate_ccw'),
             ), 'NE'), command(root, 'bevel', 'E', 'Bevel Edge', 'mesh.bevel_edges'),

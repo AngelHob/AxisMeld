@@ -3,6 +3,7 @@
 """Resolve fixed modeling calls, preserving native modal handlers and undo ownership."""
 import bpy
 from .modeling_registry import SPECS
+from . import sculpt_brushes
 
 MODES = frozenset({'OBJECT', 'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'})
 
@@ -96,25 +97,38 @@ def _requirement(context, requirement, cache=None):
     raise ValueError('Unknown modeling requirement: ' + requirement)
 
 
+_SELECTION_HINTS = {
+    'mesh.separate_shells': 'Select a complete editable mesh in Object Mode',
+    'mesh.flip_triangle_edge': 'Select one interior edge shared by two triangles',
+    'mesh.delete_edge_vertex': 'Select one interior vertex or one interior edge',
+    'mesh.detach_components': 'Select a shared vertex, interior edge chain or connected faces',
+    'surface.choose_open_close': 'Select control points on visible two-dimensional NURBS patches',
+    'surface.loft_linear': 'Select two compatible open NURBS profiles on separate parallel planes',
+}
+
+
 def available(context, command, *, cache=None):
     """Optional cache belongs to one read-only catalog construction, never dispatch."""
-    if not menu_context(context):
+    if command in sculpt_brushes.BRUSHES:
+        if not sculpt_brushes.available(context, command):
+            return False, 'Requires a sculpt mesh in Sculpt Mode'
+    elif not menu_context(context):
         return False, 'Requires a supported modeling mode in a 3D View window'
     call = resolve(context, command)
     if call is None:
-        return False, 'Unavailable in the current object or component mode'
+        return False, _SELECTION_HINTS.get(command, 'Unavailable in the current object or component mode')
     if not context.scene or not context.scene.is_editable:
         return False, 'Requires an editable scene'
     spec = SPECS[command]
     if not _requirement(context, spec.requires, cache):
-        return False, 'Select eligible editable targets or components for this operation'
+        return False, _SELECTION_HINTS.get(command, 'Select eligible editable targets or components for this operation')
     for module in _modules():
         predicate = getattr(module, 'COMMAND_POLLS', {}).get(command)
         if predicate is not None and not _cached(cache, ('predicate', predicate), lambda: predicate(context)):
-            return False, 'Select the required editable source and target objects'
+            return False, _SELECTION_HINTS.get(command, 'Select the required editable source and target objects')
     try:
         if not operation(call).poll():
-            return False, 'Native operation requires a valid target or selection'
+            return False, _SELECTION_HINTS.get(command, 'Native operation requires a valid target or selection')
     except (AttributeError, RuntimeError):
         return False, 'Native operation is unavailable'
     return True, ''
@@ -126,6 +140,8 @@ def _modules():
 
 
 def command_state(context, command):
+    if command in sculpt_brushes.BRUSHES:
+        return 'radio', sculpt_brushes.active(context, command)
     for module in _modules():
         reader = getattr(module, 'command_state', None)
         if reader is not None:
@@ -139,6 +155,9 @@ def run(context, command, *, invoke=True):
     valid, reason = available(context, command)
     if not valid:
         raise ValueError(reason)
+    if command == 'surface.choose_open_close' and not invoke:
+        # EXEC_DEFAULT would silently choose U without presenting the native axis picker.
+        return {'CANCELLED'}
     call = resolve(context, command)
     kwargs = dict(call.kwargs)
     conversion_domains = {'selection.convert_vert': 0, 'selection.convert_edge': 1,
@@ -155,4 +174,8 @@ def run(context, command, *, invoke=True):
     check_scope = (command == 'edit.delete' and context.mode == 'EDIT_MESH' and
                    getattr(context.space_data, 'local_view', None) is not None)
     interactive = invoke and (call.invoke or check_scope)
-    return operation(call)('INVOKE_DEFAULT' if interactive else 'EXEC_DEFAULT', call.undo, **kwargs)
+    result = operation(call)('INVOKE_DEFAULT' if interactive else 'EXEC_DEFAULT', call.undo, **kwargs)
+    if (command in sculpt_brushes.BRUSHES and 'FINISHED' in result and
+            not sculpt_brushes.active(context, command)):
+        return {'CANCELLED'}
+    return result

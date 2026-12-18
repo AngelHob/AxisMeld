@@ -202,7 +202,7 @@ def generate_keymaps(base, bindings):
         legacy_map = modeling_keymap(name, args)
         mode_map = (name in SELECTION_MAPS and not args.get('modal') and
                     args.get('space_type', 'EMPTY') == 'EMPTY' and args.get('region_type', 'WINDOW') == 'WINDOW')
-        extra_map = mode_map or (name in {'Curve', 'Lattice'} and not args.get('modal', False))
+        extra_map = mode_map or (name in {'Curve', 'Lattice', 'Sculpt'} and not args.get('modal', False))
         if not legacy_map and not extra_map:
             continue
         local_owned = list(owned) if legacy_map else []

@@ -9,19 +9,19 @@
     "planned": 197,
     "dynamic_dependency": 3
   },
-  "command_count": 577,
+  "command_count": 590,
   "category_commands": {
     "Select": 94,
     "Modify": 89,
     "Display": 76,
     "Edit": 25,
     "Create": 31,
-    "Mesh": 44,
-    "Edit Mesh": 56,
-    "Mesh Tools": 23,
+    "Mesh": 45,
+    "Edit Mesh": 59,
+    "Mesh Tools": 30,
     "Mesh Display": 54,
     "Curves": 33,
-    "Surfaces": 14,
+    "Surfaces": 16,
     "Deform": 38
   },
   "native_commands": [
@@ -12884,6 +12884,146 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.separate_shells",
+      "label": "Separate Polygon Shells",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.m3_separate_shells",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Combine"
+      ],
+      "requires": "mesh",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Separate a single local mesh by loose parts in Object Mode. Use a complete mesh without loose edges or vertices.",
+      "source": "scripts/startup/bl_ui/space_view3d.py:4571-4628,5201-5222; scripts/startup/bl_ui/properties_data_modifier.py:143-198; Maya2026/scripts/startup/PolygonsMeshMenu.mel",
+      "maya": [
+        "SeparatePolygon"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.flip_triangle_edge",
+      "label": "Flip Triangle Edge",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.m3_flip_triangle_edge",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Flip a single interior edge joining two triangles in Edge mode.",
+      "source": "scripts/startup/bl_ui/space_view3d.py:4851-5280; source/blender/editors/mesh/mesh_ops.cc:263-310; Maya2026/scripts/startup/PolygonsBuildMenu.mel",
+      "maya": [
+        "FlipTriangleEdge"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.detach_components",
+      "label": "Detach",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.m3_detach_components",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Split one shared vertex, an interior edge chain or a connected face patch in place.",
+      "source": "scripts/startup/bl_ui/space_view3d.py:4851-5280; source/blender/editors/mesh/mesh_ops.cc:263-310; Maya2026/scripts/startup/PolygonsBuildMenu.mel",
+      "maya": [
+        "DetachComponent"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.delete_edge_vertex",
+      "label": "Delete Edge/Vertex",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.m3_delete_edge_vertex",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Dissolve one interior edge or vertex, keeping the surface and boundary.",
+      "source": "scripts/startup/bl_ui/space_view3d.py:4851-5280; source/blender/editors/mesh/mesh_ops.cc:263-310; Maya2026/scripts/startup/PolygonsBuildMenu.mel",
+      "maya": [
+        "DeletePolyElements"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.combine_objects",
       "label": "Combine Mesh Objects",
       "category": "Mesh",
@@ -19738,6 +19878,342 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "sculpt.sculpt",
+      "label": "Sculpt Tool",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "brush.asset_activate",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "asset_library_type",
+              "ESSENTIALS"
+            ],
+            [
+              "relative_asset_identifier",
+              "brushes/essentials_brushes-mesh_sculpt.blend/Brush/Draw"
+            ],
+            [
+              "use_toggle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
+      "maya": [
+        "SetMeshSculptTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.smooth",
+      "label": "Smooth Tool",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "brush.asset_activate",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "asset_library_type",
+              "ESSENTIALS"
+            ],
+            [
+              "relative_asset_identifier",
+              "brushes/essentials_brushes-mesh_sculpt.blend/Brush/Smooth"
+            ],
+            [
+              "use_toggle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
+      "maya": [
+        "SetMeshSmoothTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.grab",
+      "label": "Grab Tool",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "brush.asset_activate",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "asset_library_type",
+              "ESSENTIALS"
+            ],
+            [
+              "relative_asset_identifier",
+              "brushes/essentials_brushes-mesh_sculpt.blend/Brush/Grab"
+            ],
+            [
+              "use_toggle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
+      "maya": [
+        "SetMeshGrabTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.pinch",
+      "label": "Pinch Tool",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "brush.asset_activate",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "asset_library_type",
+              "ESSENTIALS"
+            ],
+            [
+              "relative_asset_identifier",
+              "brushes/essentials_brushes-mesh_sculpt.blend/Brush/Pinch/Magnify"
+            ],
+            [
+              "use_toggle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
+      "maya": [
+        "SetMeshPinchTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.flatten",
+      "label": "Flatten Tool",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "brush.asset_activate",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "asset_library_type",
+              "ESSENTIALS"
+            ],
+            [
+              "relative_asset_identifier",
+              "brushes/essentials_brushes-mesh_sculpt.blend/Brush/Flatten/Contrast"
+            ],
+            [
+              "use_toggle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
+      "maya": [
+        "SetMeshFlattenTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.scrape",
+      "label": "Scrape Tool",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "brush.asset_activate",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "asset_library_type",
+              "ESSENTIALS"
+            ],
+            [
+              "relative_asset_identifier",
+              "brushes/essentials_brushes-mesh_sculpt.blend/Brush/Scrape/Fill"
+            ],
+            [
+              "use_toggle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
+      "maya": [
+        "SetMeshScrapeTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.fill",
+      "label": "Fill Tool",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "brush.asset_activate",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "asset_library_type",
+              "ESSENTIALS"
+            ],
+            [
+              "relative_asset_identifier",
+              "brushes/essentials_brushes-mesh_sculpt.blend/Brush/Fill/Deepen"
+            ],
+            [
+              "use_toggle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
+      "maya": [
+        "SetMeshFillTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "curve.duplicate",
       "label": "Duplicate Control Points",
       "category": "Curves",
@@ -20449,6 +20925,76 @@
       "difference": "Native Blender control-point operation; NURBS parameterization follows Blender.",
       "source": "scripts/startup/bl_ui/space_view3d.py:5317; source/blender/editors/curve/",
       "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.loft_linear",
+      "label": "Linear Loft from Two Open NURBS Profiles",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_loft_linear",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construct"
+      ],
+      "requires": "two_objects",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Create a linear NURBS surface from two compatible open profiles on parallel planes.",
+      "source": "source/blender/editors/curve/editcurve.cc: extrudeflagNurb",
+      "maya": [
+        "Loft"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.choose_open_close",
+      "label": "Toggle Cyclic U or V",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "curve.cyclic_toggle",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Topology"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose U or V to toggle the selected NURBS surfaces. Each selected patch is affected as a whole.",
+      "source": "scripts/startup/bl_ui/space_view3d.py:5317; source/blender/editors/curve/",
+      "maya": [
+        "OpenCloseSurfaces"
+      ],
       "key": null,
       "ctrl": false,
       "shift": false,

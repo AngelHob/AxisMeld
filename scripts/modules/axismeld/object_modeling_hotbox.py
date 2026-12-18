@@ -22,6 +22,7 @@ OBJECT_BOUND_COMMANDS = frozenset((*OBJECT_TOOLS, *OBJECT_ACTION_COMMANDS))
 OBJECT_MENU_COMMANDS = MappingProxyType({
     OBJECT_MENU + '.offset_loop': 'tool.object_mesh_offset_loop',
     **{OBJECT_MENU + '.' + suffix: 'object.modeling_' + suffix for suffix in ('smooth', 'mirror', 'reduce', 'remesh')},
+    OBJECT_MENU + '.separate': 'mesh.separate_shells',
     OBJECT_MENU + '.combine': 'mesh.combine_objects',
     OBJECT_MENU + '.quad_draw': 'tool.object_mesh_poly_build',
     **{OBJECT_MENU + '.booleans.' + suffix: 'mesh.boolean_' + suffix
@@ -167,7 +168,8 @@ def object_modeling_companion(node):
             row('remesh', 'Remesh', options=True, reason='Add Voxel Remesh modifier to active Mesh; original mesh remains'),
             row('retopologize', 'Retopologize', options=True, reason='M2d-P02.Retopologize: Target-pinned QuadriFlow confirmation not implemented; native entry remains in Mesh menu'),
             sep('retopologize'), row('transfer_order', 'Transfer Vertex Order'), sep('transfer'),
-            row('separate', 'Separate'), row('combine', 'Combine', options=True, reason='Join selected editable Meshes into the active Mesh'), booleans,
+            row('separate', 'Separate', reason='Separate one local mesh by loose polygon shells'),
+            row('combine', 'Combine', options=True, reason='Join selected editable Meshes into the active Mesh'), booleans,
             sep('booleans'), row('cleanup', 'Cleanup...', reason='M2d-P02.Cleanup: Whole-object cleanup parameters are not implemented; individual Edit cleanup actions remain in Mesh menus'),
             row('connect', 'Connect Tool', options=True),
             row('quad_draw', 'Quad Draw Tool', options=True, reason='Blender Poly Build adaptation; not Maya Quad Draw algorithm'),

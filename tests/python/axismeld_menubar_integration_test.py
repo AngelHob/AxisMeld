@@ -48,6 +48,44 @@ HUD_ROWS = ('camera_names', 'current_frame', 'evaluation', 'frame_rate', 'object
 
 
 class MenubarIsolationTests(unittest.TestCase):
+    def _restore_legacy_modeling_rows(self, tree, added_commands):
+        """Pin the original labels, positions, indicators and independent option cells."""
+        from axismeld.modeling_registry import SPECS
+        from axismeld.commands import COMMANDS
+        edits = {
+            'mesh.separate_shells': ('mesh.separate', 'Selected-shell separation transaction not implemented'),
+            'mesh.detach_components': ('edit_mesh.detach', 'Component-domain detach dispatch not implemented'),
+            'mesh.delete_edge_vertex': ('edit_mesh.delete_edge_vertex',
+                                        'Maya edge and vertex deletion semantics not implemented'),
+            'mesh.flip_triangle_edge': ('edit_mesh.flip_triangle_edge', 'Triangle-only edge flip eligibility not implemented'),
+            'surface.choose_open_close': ('surfaces.open_close',
+                                          'Surface direction and selected-boundary adaptation not implemented'),
+            'surface.loft_linear': ('surfaces.loft', 'Maya command adapter not implemented'),
+            **{'sculpt.' + key: ('mesh_tools.sculpting_tools.' + key + '_tool', 'Maya command adapter not implemented')
+               for key in ('sculpt', 'smooth', 'grab', 'pinch', 'flatten', 'scrape', 'fill')},
+        }
+        index = {node['id']: node for node in walk(tree)}
+        for command, (old, reason) in edits.items():
+            node = index['m3.' + command]
+            self.assertEqual((node['command'], node['kind'], node['enabled'], node['reason']),
+                             (command, 'command', True, SPECS[command].difference))
+            self.assertIsNone(COMMANDS[command].key)
+            node.update(id='maya.modeling.' + old, kind='disabled', command='', enabled=False, reason=reason)
+            for option in node['children']:
+                self.assertEqual(option['id'], 'm3.' + command + '.options')
+                option['id'] = node['id'] + '.options'
+        added_commands.update(edits)
+        for identifier, command, reason in (
+                ('context.modeling_vertex.delete', 'mesh.delete_edge_vertex',
+                 'M2d-P03.DeleteVertex: Maya vertex topology cleanup adapter not implemented'),
+                ('context.modeling_edge.spin.flip', 'mesh.flip_triangle_edge',
+                 'M2d-P03.FlipTriangleEdge: Dedicated triangle-edge eligibility adapter not implemented'),
+                ('context.modeling_object_menu.separate', 'mesh.separate_shells',
+                 'M2d-P02.separate: Object adaptation not implemented')):
+            node = index[identifier]
+            self.assertEqual((node['command'], node['kind'], node['enabled']), (command, 'command', True))
+            node.update(kind='disabled', enabled=False, command='', reason=reason)
+
     def _restore_legacy_isolate_rows(self, tree):
         # Recreate only the verified earlier positions and disabled bodies.
         nodes = {node['id']: node for node in walk(tree)}
@@ -206,6 +244,7 @@ class MenubarIsolationTests(unittest.TestCase):
             self.assertEqual(set(COMMANDS), command_ids)
             normalized = legacy_nodes(default_catalog())
             self._restore_legacy_isolate_rows(normalized)
+            self._restore_legacy_modeling_rows(normalized, added_commands)
             serialized = json.dumps(normalized, sort_keys=True, separators=(',', ':')).encode()
             self.assertEqual(hashlib.sha256(serialized).hexdigest(), expected_tree)
             self.assertEqual(hashlib.sha256('\n'.join(sorted(command_ids - added_commands)).encode()).hexdigest(),

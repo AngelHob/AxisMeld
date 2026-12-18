@@ -132,7 +132,7 @@ class ModelingMenuTest(unittest.TestCase):
         expected = {
             ROOTS[0] + '.merge': {'N': 'mesh.merge_center', 'NE': 'mesh.merge_distance'},
             ROOTS[1] + '.merge': {'N': 'mesh.merge_center', 'E': 'mesh.collapse'},
-            ROOTS[1] + '.spin': {'E': 'mesh.edge_rotate_cw', 'W': 'mesh.edge_rotate_ccw'},
+            ROOTS[1] + '.spin': {'N': 'mesh.flip_triangle_edge', 'E': 'mesh.edge_rotate_cw', 'W': 'mesh.edge_rotate_ccw'},
             ROOTS[0] + '.normals': {'S': 'display.vertex_normals', 'NE': 'normals.average_custom',
                                    'E': 'normals.rotate', 'SE': 'normals.set_from_faces'},
             ROOTS[1] + '.normals': {'NE': 'normals.soften_edges', 'E': 'normals.harden_by_angle',
@@ -150,7 +150,8 @@ class ModelingMenuTest(unittest.TestCase):
     def test_roots_directions_fixed_commands_and_honest_gaps(self):
         nodes = {node['id']: node for node in walk(hotbox_catalog.default_catalog())}
         expected = (
-            {'NE': 'mesh.average_vertices', 'E': 'mesh.bevel_vertices', 'W': 'tool.mesh_knife', 'NW': 'selection.paint'},
+            {'NE': 'mesh.average_vertices', 'E': 'mesh.bevel_vertices', 'SW': 'mesh.delete_edge_vertex',
+             'W': 'tool.mesh_knife', 'NW': 'selection.paint'},
             {'E': 'mesh.bevel_edges', 'S': 'mesh.extrude_edges', 'SW': 'mesh.dissolve_edges', 'W': 'tool.mesh_knife', 'NW': 'selection.paint'},
             {'N': 'mesh.merge_center', 'NE': 'mesh.poke_faces', 'S': 'mesh.extrude_region', 'W': 'tool.mesh_knife', 'NW': 'selection.paint'},
         )

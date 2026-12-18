@@ -3,6 +3,7 @@
 """Fixed native mesh capabilities; labels retain Blender distinctions from Maya 2026."""
 from math import pi
 from .modeling_schema import CommandSpec, NativeCall, op
+from .sculpt_brushes import ASSET_PATH, BRUSHES
 
 _M = ('EDIT_MESH',)
 _SOURCE = {
@@ -35,6 +36,19 @@ def _edit(identifier, label, operator, *, category='Edit Mesh', requires='vertic
 
 
 # Whole meshes, targeted modifiers and non-UV data transfer.
+_add('mesh.separate_shells', 'Separate Polygon Shells', 'Mesh', 'axismeld.m3_separate_shells',
+     section=('Combine',), requires='mesh', maya=('SeparatePolygon',),
+     difference='Separate a single local mesh by loose parts in Object Mode. Use a complete mesh without loose edges or vertices.')
+for _name, _label, _maya, _hint in (
+        ('flip_triangle_edge', 'Flip Triangle Edge', 'FlipTriangleEdge',
+         'Flip a single interior edge joining two triangles in Edge mode.'),
+        ('detach_components', 'Detach', 'DetachComponent',
+         'Split one shared vertex, an interior edge chain or a connected face patch in place.'),
+        ('delete_edge_vertex', 'Delete Edge/Vertex', 'DeletePolyElements',
+         'Dissolve one interior edge or vertex, keeping the surface and boundary.')):
+    _edit('mesh.' + _name, _label, 'axismeld.m3_' + _name, section=('Topology',),
+          requires='', maya=(_maya,), difference=_hint)
+
 _add('mesh.combine_objects', 'Combine Mesh Objects', 'Mesh', 'object.join', requires='two_mesh',
      section=('Combine',), maya=('CombinePolygons',),
      difference='Join selected editable meshes into the active object; uses its transform and material slots.')
@@ -380,6 +394,13 @@ for domain in ('edge', 'face'):
               ('Clear' if clear else 'Mark') + ' Freestyle ' + domain.title(),
               'mesh.mark_freestyle_' + domain, category='Mesh Display', section=('Data Marks',),
               requires='edges' if domain == 'edge' else 'faces', kwargs={'clear': clear})
+
+for _id, (_label, _brush, _kind) in BRUSHES.items():
+    _add(_id, _label + ' Tool', 'Mesh Tools', 'brush.asset_activate',
+         modes=('SCULPT',), section=('Sculpting Tools',), undo=False, replayable=False,
+         kwargs={'asset_library_type': 'ESSENTIALS', 'relative_asset_identifier': ASSET_PATH + _brush,
+                 'use_toggle': False}, maya=('SetMesh' + _label + 'Tool',),
+         difference='Sculpt Mode only. Activate the built-in brush without applying a stroke.')
 
 SPECS = tuple(_specs)
 del _specs

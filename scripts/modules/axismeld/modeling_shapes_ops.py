@@ -3,6 +3,7 @@
 import bpy
 from bpy.props import EnumProperty, FloatProperty, IntProperty
 from mathutils import Matrix, Vector
+from . import surface_loft
 
 
 def _source(context):
@@ -289,6 +290,37 @@ class AXISMELD_OT_m3_shape_targets(bpy.types.Operator):
             return {'CANCELLED'}
 
 
+def _valid_cyclic_axis(count, order, bezier, endpoint):
+    # Both outcomes must satisfy BKE's nurb_check_valid, regardless of current state.
+    return (2 <= order <= count and
+            (not bezier or (count % (order - 1) == 0 and (endpoint or count > order))))
+
+
+def _can_choose_open_close(context):
+    active = context.edit_object
+    if context.mode != 'EDIT_SURFACE' or not active or active != context.active_object:
+        return False
+    # Invoke inspects only the active object, but exec visits every edited data-block.
+    # A selected one-row NURBS would silently toggle U even when the user chooses V.
+    active_selected = False
+    for obj in context.objects_in_mode:
+        if obj.type != 'SURFACE' or obj.mode != 'EDIT' or not obj.is_editable or not obj.data.is_editable:
+            return False
+        for spline in obj.data.splines:
+            if spline.type != 'NURBS':
+                return False
+            if not any(point.select for point in spline.points):
+                continue
+            u, v = spline.point_count_u, spline.point_count_v
+            if (spline.hide or len(spline.points) != u * v or any(point.hide for point in spline.points)
+                    or not _valid_cyclic_axis(u, spline.order_u, spline.use_bezier_u, spline.use_endpoint_u)
+                    or not _valid_cyclic_axis(v, spline.order_v, spline.use_bezier_v, spline.use_endpoint_v)):
+                return False
+            if obj == active:
+                active_selected = True
+    return active_selected
+
+
 def _selected_points(context):
     obj = context.active_object
     if not obj or not obj.is_editable or obj.mode != 'EDIT' or not obj.data or not obj.data.is_editable:
@@ -424,6 +456,7 @@ COMMAND_POLLS.update({
     'deform.shape_key_join': _shape_targets,
     'deform.hook_selected': _selected_points,
     'surface.sweep_profile': _can_profile,
+    'surface.choose_open_close': _can_choose_open_close,
     'curve.offset_geometry': lambda c: bool(c.active_object and c.active_object.type == 'CURVE'
                                             and c.active_object.data.is_editable and c.active_object.data.dimensions == '2D'),
 })
@@ -441,6 +474,7 @@ for _id in ('spline_bezier', 'spline_nurbs', 'spline_poly', 'smooth_tilt', 'smoo
             'smooth_weight', 'tilt', 'clear_tilt', 'recalculate_handles', 'radius', 'weight',
             'decimate', 'dissolve_points', 'delete_segments'):
     COMMAND_POLLS['curve.' + _id] = _selected_points
+COMMAND_POLLS.update(surface_loft.COMMAND_POLLS)
 COMMAND_POLLS['surface.open_close_v'] = _selected_points
 COMMAND_POLLS['surface.revolve'] = lambda c: bool(c.active_object and c.active_object.type == 'SURFACE') and _selected_points(c) and any(
     s.type == 'NURBS' and s.point_count_v == 1 and any(p.select for p in s.points)
@@ -457,5 +491,5 @@ for _id, _kind, _action in (
 for _id in ('curve.bevel_geometry', 'curve.resolution', 'surface.resolution'):
     COMMAND_POLLS[_id] = lambda c, kind='SURFACE' if _id.startswith('surface') else 'CURVE': bool(
         c.active_object and c.active_object.type == kind and c.active_object.data.is_editable)
-classes = (AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
+classes = (*surface_loft.classes, AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
            AXISMELD_OT_m3_shape_targets, AXISMELD_OT_m3_hook, AXISMELD_OT_m3_deform_manage)

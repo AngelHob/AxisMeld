@@ -46,6 +46,13 @@ for _surface in (False, True):
     _curve('delete_points', 'Delete Selected Control Points', 'curve.delete', surface=_surface,
            kwargs={'type': 'VERT'}, section='Topology')
 
+_specs.append(op('surface.loft_linear', 'Linear Loft from Two Open NURBS Profiles', 'Surfaces',
+                 'axismeld.surface_loft_linear', requires='two_objects', section=('Construct',), maya=('Loft',),
+                 difference='Create a linear NURBS surface from two compatible open profiles on parallel planes.',
+                 source='source/blender/editors/curve/editcurve.cc: extrudeflagNurb'))
+_curve('choose_open_close', 'Toggle Cyclic U or V', 'curve.cyclic_toggle', surface=True,
+       section='Topology', invoke=True, maya=('OpenCloseSurfaces',),
+       difference='Choose U or V to toggle the selected NURBS surfaces. Each selected patch is affected as a whole.')
 _curve('open_close_v', 'Toggle Cyclic V', 'curve.cyclic_toggle', surface=True,
        kwargs={'direction': 'CYCLIC_V'}, section='Topology', maya=('OpenCloseSurfaces',))
 _curve('revolve', 'Spin Selected NURBS Row', 'curve.spin', surface=True, section='Construct',
