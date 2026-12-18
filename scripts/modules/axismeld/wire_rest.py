@@ -17,6 +17,7 @@ class Rest:
     settings: tuple
     shape: tuple
     reference: tuple = ()
+    parent_uid: int = 0
 
 
 _records = {}
@@ -31,14 +32,26 @@ def _local(item):
     return item and item.is_editable and not item.library and not item.override_library
 
 
-def _static(obj):
-    return (_local(obj) and _local(obj.data) and obj.mode == 'OBJECT' and not obj.parent and
+def _parent_ok(obj, uid):
+    parent = obj.parent
+    if not uid:
+        return not parent
+    return (parent and parent.session_uid == uid and parent.type == 'EMPTY' and
+            _local(parent) and not parent.parent and not parent.constraints and
+            not parent.animation_data and parent.instance_type == 'NONE' and
+            obj.parent_type == 'OBJECT' and obj.matrix_parent_inverse == Matrix.Identity(4) and
+            abs(parent.matrix_world.determinant()) > 1e-9 and
+            all(isfinite(x) for row in parent.matrix_world for x in row))
+
+
+def _static(obj, parent_uid=0):
+    return (_local(obj) and _local(obj.data) and obj.mode == 'OBJECT' and _parent_ok(obj, parent_uid) and
             not obj.constraints and not obj.animation_data and not obj.data.animation_data and
             not obj.data.shape_keys and obj.instance_type == 'NONE' and not obj.rigid_body)
 
 
-def _curve(obj):
-    if not obj or obj.type != 'CURVE' or not _static(obj) or obj.modifiers:
+def _curve(obj, parent_uid=0):
+    if not obj or obj.type != 'CURVE' or not _static(obj, parent_uid) or obj.modifiers:
         return None
     data = obj.data
     if (len(data.splines) != 1 or data.dimensions != '3D' or data.taper_object or
@@ -51,7 +64,7 @@ def _curve(obj):
         return None
     attributes = tuple((p.weight, p.radius, p.tilt) for p in spline.points)
     coords = tuple(tuple(p.co) for p in spline.points)
-    matrix = tuple(tuple(row) for row in obj.matrix_world)
+    matrix = tuple(map(tuple, obj.matrix_basis if parent_uid else obj.matrix_world))
     if (abs(obj.matrix_world.determinant()) < 1e-9 or
             any(p.hide for p in spline.points) or
             any(not isfinite(x) for row in (*attributes, *coords, *matrix) for x in row) or
@@ -117,11 +130,11 @@ def _snapshot(context):
                 not item.visible_get(view_layer=layer, viewport=context.space_data)
                 for item in (obj, target))):
         return None
-    current = _curve(target)
+    current = _curve(target, rest.parent_uid)
     if not current or current[0] != rest.settings:
         return None
     return (rest, current[1], obj.name, mod.name, target.name, context.collection.session_uid,
-            layer.as_pointer())
+            layer.as_pointer(), tuple(map(tuple, target.matrix_world)))
 
 
 def _at_rest(current, rest):
@@ -131,8 +144,8 @@ def _at_rest(current, rest):
         for row, saved in zip(matrix, rest[1]) for a, b in zip(row, saved))
 
 
-def _reference(obj):
-    return (obj.name, obj.session_uid, obj.data.session_uid, _curve(obj))
+def _reference(obj, parent_uid=0):
+    return (obj.name, obj.session_uid, obj.data.session_uid, _curve(obj, parent_uid))
 
 
 def _apply(context, action, state):
@@ -147,7 +160,7 @@ def _apply(context, action, state):
     if action == 'SHOW' and rest.reference:
         ref = layer.objects.get(rest.reference[0])
         if (not ref or ref.type != 'CURVE' or ref.hide_select or not ref.hide_render or
-                _reference(ref) != rest.reference or
+                _reference(ref, rest.parent_uid) != rest.reference or
                 not ref.visible_get(view_layer=layer, viewport=context.space_data)):
             raise ValueError('Reference changed or hidden. Manage it in the Outliner.')
         ref.select_set(True, view_layer=layer)
@@ -168,17 +181,23 @@ def _apply(context, action, state):
         copy.display_type = 'WIRE'
         copy.show_in_front = action == 'SHOW'
         context.collection.objects.link(copy)
-        copy.matrix_world = Matrix(matrix)
+        expected = Matrix(matrix)
+        if rest.parent_uid:
+            copy.parent = old.parent
+            copy.matrix_basis = expected
+            expected = old.parent.matrix_world @ expected
+        else:
+            copy.matrix_world = expected
         layer.update()
         if (not copy.visible_get(view_layer=layer, viewport=context.space_data) or
                 any(abs(a - b) > 1e-5 * max(1.0, abs(b))
-                    for row, saved in zip(copy.matrix_world, matrix) for a, b in zip(row, saved))):
+                    for row, saved in zip(copy.matrix_world, expected) for a, b in zip(row, saved))):
             raise ValueError('Cannot place a visible curve in the current collection')
         if action == 'SHOW':
             copy.select_set(True, view_layer=layer)
             if not copy.select_get(view_layer=layer):
                 raise ValueError('Reference is not selectable in this collection')
-            updated = replace(rest, reference=_reference(copy))
+            updated = replace(rest, reference=_reference(copy, rest.parent_uid))
         else:
             mod.object = copy
             if mod.object != copy:

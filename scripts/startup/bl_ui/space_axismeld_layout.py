@@ -4,7 +4,7 @@
 import bpy
 from bpy.types import Menu, Operator, Panel
 from bpy.props import StringProperty, BoolProperty
-from axismeld import menubar_runtime
+from axismeld import menubar_runtime, toolbox_recent
 from axismeld.modeling_common import BAR_BITS as _BAR_BITS
 from axismeld.workflows import PRIMITIVES as _PRIMITIVES, TOOLS as _TOOLS, SHELVES as _SHELVES, SETS_ZH as _SETS_ZH
 from axismeld.workflows.shared import TOOLBOX
@@ -139,6 +139,7 @@ def _load_interface(_filepath):
     _interface_pending.clear()
     _interface_workspaces.clear()
     _recent_tools.clear()
+    toolbox_recent.subscribe()
     from .space_axismeld_workspaces import rebind
     rebind(_filepath)
     # Command-line factory startup is the upstream clean-room diagnostic mode.
@@ -510,13 +511,23 @@ def _recent_item(source, *, remember=False):
         if remember:
             active = workspace.tools.from_space_view3d_mode(context.mode, create=False)
             name = active.idname if active else ''
-            if name.startswith('builtin.') and name not in _toolbox_fixed:
+            if (name.startswith('builtin.') and name not in _toolbox_fixed and
+                    not toolbox_recent.held(context, name)):
                 item = item_from_id(context, 'VIEW_3D', name)
                 if item and item.icon:
                     _recent_tools[slot] = name
                     return item
         name = _recent_tools.get(slot)
         return item_from_id(context, 'VIEW_3D', name) if name else None
+
+
+def _recent_title(context, item):
+    label = bpy.app.translations.pgettext_iface(item.label)
+    if item.idname == 'builtin.knife':
+        alias = _t(context, 'Multi-Cut', '多切割')
+        if alias != label:
+            label = f'{alias} ({label})'
+    return _t(context, 'Recent Tool', '最近工具') + ' · ' + label
 
 
 def _target(key, recent=''):
@@ -549,7 +560,7 @@ class AXISMELD_OT_shelf_action(Operator):
         if properties.recent:
             item = _recent_item(_source(context))
             if item and item.idname == properties.recent:
-                title = _t(context, 'Recent Tool', '最近工具') + ' · ' + bpy.app.translations.pgettext_iface(item.label)
+                title = _recent_title(context, item)
             else:
                 return _t(context, 'No recent tool', '暂无最近工具')
         else:
@@ -642,8 +653,7 @@ def _recent_button(layout, context, source):
         cell.operator('axismeld.shelf_action', text='', icon='TIME').key = 'recent_empty'
         return
     active = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
-    cell.context_string_set('axismeld_help', _t(context, 'Recent Tool', '最近工具') + ' · ' +
-                            bpy.app.translations.pgettext_iface(item.label))
+    cell.context_string_set('axismeld_help', _recent_title(context, item))
     op = cell.operator('axismeld.shelf_action', text='',
                        icon_value=ToolSelectPanelHelper._icon_value_from_icon_handle(item.icon),
                        depress=active is not None and active.idname == item.idname)
@@ -1222,6 +1232,7 @@ def _control_context(self, context):
 def register_props():
     validate_shortcuts(_TARGETS)
     quick.register_props()
+    toolbox_recent.subscribe()
     command.register_props()
     if _load_interface not in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.append(_load_interface)
@@ -1247,6 +1258,7 @@ def register_props():
 
 def unregister_props():
     command.unregister_props()
+    toolbox_recent.unsubscribe()
     quick.unregister_props()
     _interface_pending.clear()
     if bpy.app.timers.is_registered(_next_interface_window):

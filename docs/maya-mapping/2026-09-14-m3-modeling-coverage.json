@@ -4,12 +4,12 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 482,
+    "adapted": 489,
     "deferred": 262,
-    "planned": 16,
+    "planned": 9,
     "dynamic_dependency": 3
   },
-  "command_count": 962,
+  "command_count": 970,
   "category_commands": {
     "Select": 125,
     "Display": 143,
@@ -22,7 +22,7 @@
     "Mesh Display": 65,
     "Curves": 63,
     "Surfaces": 71,
-    "Deform": 50
+    "Deform": 58
   },
   "native_commands": [
     {
@@ -37246,6 +37246,41 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "deform.rigid_translation_copy",
+      "label": "Rigid Group Copy (Translation Only, No Rotation)...",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.rigid_translation_copy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Nonlinear and Smooth"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Keep one binary group rigid on a non-rendering Simple Deform copy. Follow mean displacement only, without following rotation or separate islands.",
+      "source": "scripts/modules/axismeld/rigid_translation.py",
+      "maya": [
+        "Solidify"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "deform.add_tweak",
       "label": "Add Relative Tweak Shape Key...",
       "category": "Deform",
@@ -37341,6 +37376,76 @@
       "source": "scripts/modules/axismeld/weight_io.py",
       "maya": [
         "ImportDeformerWeights"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.bake_topology_targets",
+      "label": "Bake Subdivision to a Shape Key Copy…",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.bake_topology_targets",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Shape Keys"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Apply the same fixed subdivision to Basis and each static relative target. A non-rendering copy contains only geometry and keys, offset along world X.",
+      "source": "scripts/modules/axismeld/shape_bake.py",
+      "maya": [
+        "BakeTopologyToTargets"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.shape_mask_groups",
+      "label": "Shape Key Mask Groups and Manual Normalization...",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.shape_mask_groups",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Shape Keys"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Assign group numbers to static relative shape keys with separate masks. Normalize a chosen group once per vertex on copies. No slider or animation edits.",
+      "source": "scripts/modules/axismeld/shape_mask_groups.py",
+      "maya": [
+        "EditNormalizationGroups"
       ],
       "key": null,
       "ctrl": false,
@@ -38642,6 +38747,206 @@
       "source": "source/blender/editors/curve/curve_surface_copy.cc",
       "maya": [
         "SmoothTangent"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.shrinkwrap_inner",
+      "label": "Project a Copy Toward Inner Object…",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.inner_shrinkwrap",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "CREATE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "ShrinkWrap"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select a matching inner mesh and an active outer mesh with one Shrinkwrap modifier. Make a zero-offset wire copy with live rays and render disabled.",
+      "source": "scripts/modules/axismeld/inner_shrinkwrap.py",
+      "maya": [
+        "SetShrinkWrapInnerObject"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.shrinkwrap_inner_clear",
+      "label": "Disable Inner Projection…",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.inner_shrinkwrap",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "DISABLE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "ShrinkWrap"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Disable the modifier on this session’s projection copy. Nodes and object links stay intact. Re-enable in the modifier panel.",
+      "source": "scripts/modules/axismeld/inner_shrinkwrap.py",
+      "maya": [
+        "RemoveShrinkWrapInnerObject"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.wire_parent",
+      "label": "Group Control Curve and Reference Copy…",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.wire_controls",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "GROUP"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Wire"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Use Show Curve Deform Reference Copy first. Group the two independent curves under a new Empty. Only the control curve drives the original mesh.",
+      "source": "scripts/modules/axismeld/wire_controls.py",
+      "maya": [
+        "ParentBaseWire"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.wire_falloff",
+      "label": "Bake Axial Curve Falloff to New Vertex Group…",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.wire_controls",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "MASK"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Wire"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "This session only. Bake a static mask for an unmasked Curve modifier using deformation bounds. Up to 200000 visible vertices. No live locator.",
+      "source": "scripts/modules/axismeld/wire_controls.py",
+      "maya": [
+        "WireDropoffLocator"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.wire_falloff.options",
+      "label": "Bake Axial Curve Falloff to New Vertex Group Options…",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.wire_controls",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "MASK"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Wire"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "This session only. Bake a static mask for an unmasked Curve modifier using deformation bounds. Up to 200000 visible vertices. No live locator.",
+      "source": "scripts/modules/axismeld/wire_controls.py",
+      "maya": [
+        "WireDropoffLocatorOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -77772,11 +78077,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-01.Solidify",
-      "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
-      "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
-      "acceptance": "Solidify: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-01.Solidify",
+        "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
+        "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
+        "acceptance": "Solidify: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success."
+      },
+      "primary_command": "deform.rigid_translation_copy",
+      "reason": "Keep one binary group rigid on a non-rendering Simple Deform copy. Follow mean displacement only, without following rotation or separate islands.",
+      "commands": [
+        "deform.rigid_translation_copy"
+      ],
+      "actual_menu_paths": [
+        "Deform > Rigid Group Copy (Translation Only, No Rotation)..."
+      ]
     },
     {
       "menu": "Deform",
@@ -79288,11 +79603,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-02.BakeTopologyToTargets",
-      "reason": "Native shape-key target creation and vertex-group weights are exposed. This named target-topology, normalization-group or file interchange protocol requires additional semantics beyond copying indexed coordinates.",
-      "dependency": "Stable vertex/key identities, topology correspondence, normalization or weight file format as named.",
-      "acceptance": "BakeTopologyToTargets: Round-trip or update the named data with matching and mismatching topology fixtures, no silent loss, and atomic undo where applicable.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-02.BakeTopologyToTargets",
+        "reason": "Native shape-key target creation and vertex-group weights are exposed. This named target-topology, normalization-group or file interchange protocol requires additional semantics beyond copying indexed coordinates.",
+        "dependency": "Stable vertex/key identities, topology correspondence, normalization or weight file format as named.",
+        "acceptance": "BakeTopologyToTargets: Round-trip or update the named data with matching and mismatching topology fixtures, no silent loss, and atomic undo where applicable."
+      },
+      "primary_command": "deform.bake_topology_targets",
+      "reason": "Apply the same fixed subdivision to Basis and each static relative target. A non-rendering copy contains only geometry and keys, offset along world X.",
+      "commands": [
+        "deform.bake_topology_targets"
+      ],
+      "actual_menu_paths": [
+        "Deform > Blend Shape > Bake Subdivision to a Shape Key Copy…"
+      ]
     },
     {
       "menu": "Deform",
@@ -79340,11 +79665,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-02.EditNormalizationGroups",
-      "reason": "Native shape-key target creation and vertex-group weights are exposed. This named target-topology, normalization-group or file interchange protocol requires additional semantics beyond copying indexed coordinates.",
-      "dependency": "Stable vertex/key identities, topology correspondence, normalization or weight file format as named.",
-      "acceptance": "EditNormalizationGroups: Round-trip or update the named data with matching and mismatching topology fixtures, no silent loss, and atomic undo where applicable.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-02.EditNormalizationGroups",
+        "reason": "Native shape-key target creation and vertex-group weights are exposed. This named target-topology, normalization-group or file interchange protocol requires additional semantics beyond copying indexed coordinates.",
+        "dependency": "Stable vertex/key identities, topology correspondence, normalization or weight file format as named.",
+        "acceptance": "EditNormalizationGroups: Round-trip or update the named data with matching and mismatching topology fixtures, no silent loss, and atomic undo where applicable."
+      },
+      "primary_command": "deform.shape_mask_groups",
+      "reason": "Assign group numbers to static relative shape keys with separate masks. Normalize a chosen group once per vertex on copies. No slider or animation edits.",
+      "commands": [
+        "deform.shape_mask_groups"
+      ],
+      "actual_menu_paths": [
+        "Deform > Blend Shape > Shape Key Mask Groups and Manual Normalization..."
+      ]
     },
     {
       "menu": "Deform",
@@ -79681,11 +80016,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-01.RemoveShrinkWrapInnerObject",
-      "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
-      "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
-      "acceptance": "RemoveShrinkWrapInnerObject: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-01.RemoveShrinkWrapInnerObject",
+        "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
+        "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
+        "acceptance": "RemoveShrinkWrapInnerObject: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success."
+      },
+      "primary_command": "deform.shrinkwrap_inner_clear",
+      "reason": "Disable the modifier on this session’s projection copy. Nodes and object links stay intact. Re-enable in the modifier panel.",
+      "commands": [
+        "deform.shrinkwrap_inner_clear"
+      ],
+      "actual_menu_paths": [
+        "Deform > ShrinkWrap > Disable Inner Projection…"
+      ]
     },
     {
       "menu": "Deform",
@@ -79843,11 +80188,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-01.SetShrinkWrapInnerObject",
-      "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
-      "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
-      "acceptance": "SetShrinkWrapInnerObject: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-01.SetShrinkWrapInnerObject",
+        "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
+        "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
+        "acceptance": "SetShrinkWrapInnerObject: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success."
+      },
+      "primary_command": "deform.shrinkwrap_inner",
+      "reason": "Select a matching inner mesh and an active outer mesh with one Shrinkwrap modifier. Make a zero-offset wire copy with live rays and render disabled.",
+      "commands": [
+        "deform.shrinkwrap_inner"
+      ],
+      "actual_menu_paths": [
+        "Deform > ShrinkWrap > Project a Copy Toward Inner Object…"
+      ]
     },
     {
       "menu": "Deform",
@@ -80075,11 +80430,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-01.ParentBaseWire",
-      "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
-      "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
-      "acceptance": "ParentBaseWire: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-01.ParentBaseWire",
+        "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
+        "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
+        "acceptance": "ParentBaseWire: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success."
+      },
+      "primary_command": "deform.wire_parent",
+      "reason": "Use Show Curve Deform Reference Copy first. Group the two independent curves under a new Empty. Only the control curve drives the original mesh.",
+      "commands": [
+        "deform.wire_parent"
+      ],
+      "actual_menu_paths": [
+        "Deform > Wire > Group Control Curve and Reference Copy…"
+      ]
     },
     {
       "menu": "Deform",
@@ -80331,11 +80696,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-01.WireDropoffLocator",
-      "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
-      "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
-      "acceptance": "WireDropoffLocator: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-01.WireDropoffLocator",
+        "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
+        "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
+        "acceptance": "WireDropoffLocator: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success."
+      },
+      "primary_command": "deform.wire_falloff",
+      "reason": "This session only. Bake a static mask for an unmasked Curve modifier using deformation bounds. Up to 200000 visible vertices. No live locator.",
+      "commands": [
+        "deform.wire_falloff"
+      ],
+      "actual_menu_paths": [
+        "Deform > Wire > Bake Axial Curve Falloff to New Vertex Group…"
+      ]
     },
     {
       "menu": "Deform",

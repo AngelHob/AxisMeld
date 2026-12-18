@@ -513,6 +513,12 @@ for _id, _label, _kind, _maya, _difference in (
                      section=('Targets and Binding',) if _kind in {'LATTICE', 'SHRINKWRAP', 'CURVE', 'SURFACE_DEFORM', 'MESH_DEFORM', 'WARP'} else ('Nonlinear and Smooth',),
                      difference=_difference + ' Parameters: Edit > Adjust Last Operation and native Modifier properties.',
                      source='source/blender/makesrna/intern/rna_modifier.cc; scripts/startup/bl_ui/properties_data_modifier.py'))
+_specs.append(op('deform.rigid_translation_copy', 'Rigid Group Copy (Translation Only, No Rotation)...', 'Deform',
+                 'axismeld.rigid_translation_copy', requires='mesh', section=('Nonlinear and Smooth',),
+                 maya=('Solidify',), invoke=True, replayable=False,
+                 difference='Keep one binary group rigid on a non-rendering Simple Deform copy. '
+                            'Follow mean displacement only, without following rotation or separate islands.',
+                 source='scripts/modules/axismeld/rigid_translation.py'))
 _specs.append(op('deform.add_tweak', 'Add Relative Tweak Shape Key...', 'Deform',
                  'axismeld.add_tweak', requires='mesh', section=('Shape Keys',),
                  maya=('AddTweak',), invoke=True, replayable=False,
@@ -529,6 +535,18 @@ for _action, _label, _rtc in (
                                 'Import to a new group or replace the matching unlocked active group. '
                                 'AxisMeld snapshots only, no Maya file support.',
                      source='scripts/modules/axismeld/weight_io.py'))
+_specs.append(op('deform.bake_topology_targets', 'Bake Subdivision to a Shape Key Copy…', 'Deform',
+                 'axismeld.bake_topology_targets', requires='mesh', section=('Shape Keys',),
+                 maya=('BakeTopologyToTargets',), invoke=True, replayable=False,
+                 difference='Apply the same fixed subdivision to Basis and each static relative target. '
+                            'A non-rendering copy contains only geometry and keys, offset along world X.',
+                 source='scripts/modules/axismeld/shape_bake.py'))
+_specs.append(op('deform.shape_mask_groups', 'Shape Key Mask Groups and Manual Normalization...', 'Deform',
+                 'axismeld.shape_mask_groups', requires='mesh', section=('Shape Keys',),
+                 maya=('EditNormalizationGroups',), invoke=True, replayable=False,
+                 difference='Assign group numbers to static relative shape keys with separate masks. '
+                            'Normalize a chosen group once per vertex on copies. No slider or animation edits.',
+                 source='scripts/modules/axismeld/shape_mask_groups.py'))
 _specs.append(op('deform.shape_key_swap', 'Swap Shape Key Target Geometry...', 'Deform',
                  'axismeld.shape_swap', requires='selection', section=('Shape Keys',),
                  maya=('SwapBlendShape',), invoke=True, replayable=False,
@@ -641,5 +659,40 @@ for _suffix, _label, _rtc, _hint in (
                      replayable=False, maya=(_rtc,),
                      difference=_hint + ' One clamped NURBS patch with equal weights along the chosen direction.',
                      source='source/blender/editors/curve/curve_surface_copy.cc'))
+
+_specs.append(op('deform.shrinkwrap_inner', 'Project a Copy Toward Inner Object…', 'Deform',
+                 'axismeld.inner_shrinkwrap', kwargs={'action': 'CREATE'}, requires='mesh',
+                 invoke=True, replayable=False, maya=('SetShrinkWrapInnerObject',),
+                 section=('ShrinkWrap',),
+                 difference='Select a matching inner mesh and an active outer mesh with one Shrinkwrap '
+                            'modifier. Make a zero-offset wire copy with live rays and render disabled.',
+                 source='scripts/modules/axismeld/inner_shrinkwrap.py'))
+_specs.append(op('deform.shrinkwrap_inner_clear', 'Disable Inner Projection…', 'Deform',
+                 'axismeld.inner_shrinkwrap', kwargs={'action': 'DISABLE'}, requires='mesh',
+                 invoke=True, replayable=False, maya=('RemoveShrinkWrapInnerObject',),
+                 section=('ShrinkWrap',),
+                 difference='Disable the modifier on this session’s projection copy. Nodes and '
+                            'object links stay intact. Re-enable in the modifier panel.',
+                 source='scripts/modules/axismeld/inner_shrinkwrap.py'))
+
+_specs.append(op('deform.wire_parent', 'Group Control Curve and Reference Copy…', 'Deform',
+                 'axismeld.wire_controls', kwargs={'action': 'GROUP'}, requires='mesh',
+                 invoke=True, replayable=False, maya=('ParentBaseWire',), section=('Wire',),
+                 difference='Use Show Curve Deform Reference Copy first. Group the two independent '
+                            'curves under a new Empty. Only the control curve drives the original mesh.',
+                 source='scripts/modules/axismeld/wire_controls.py'))
+
+CURVE_OPTIONS['deform.wire_falloff.options'] = (
+    'deform.wire_falloff', 'maya.modeling.deform.wire_10bc1ffd33_1.wire_dropoff_locator', 'WireDropoffLocator')
+for _options in (False, True):
+    _specs.append(op('deform.wire_falloff' + ('.options' if _options else ''),
+                     'Bake Axial Curve Falloff to New Vertex Group' + (' Options…' if _options else '…'),
+                     'Deform', 'axismeld.wire_controls', kwargs={'action': 'MASK'},
+                     requires='mesh', invoke=True, replayable=False, section=('Wire',),
+                     maya=('WireDropoffLocator' + ('Options' if _options else ''),),
+                     difference='This session only. Bake a static mask for an unmasked Curve modifier '
+                                'using deformation bounds. Up to 200000 visible vertices. No live locator.',
+                     source='scripts/modules/axismeld/wire_controls.py'))
+
 
 SPECS = tuple(replace(spec, classification='adapted' if spec.maya else 'blender') for spec in _specs)
