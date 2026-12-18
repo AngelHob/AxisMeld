@@ -123,10 +123,11 @@ def _chains(context, sources):
     return paths
 
 
-def _publish(context, sources, paths, keep_selection):
+def _publish(context, sources, paths, keep_selection, *, projection=None):
     layer = context.view_layer
     result = None
-    data = bpy.data.curves.new('Surface Section', 'CURVE')
+    title = 'Surface Projection' if projection is not None else 'Surface Section'
+    data = bpy.data.curves.new(title, 'CURVE')
     try:
         data.dimensions = '3D'
         for coords, cyclic in paths:
@@ -137,7 +138,10 @@ def _publish(context, sources, paths, keep_selection):
                 if tuple(point.co) != co:
                     raise _Issue('Section coordinates could not be stored', '无法完整写入交线坐标')
             line.use_cyclic_u = cyclic
-        result = bpy.data.objects.new('Surface Section', data)
+        result = bpy.data.objects.new(title, data)
+        if projection is not None:
+            result.hide_render = True
+            result.show_in_front = True
         context.collection.objects.link(result)
         layer.update()
         if not result.visible_get(view_layer=layer, viewport=context.space_data):
@@ -149,6 +153,10 @@ def _publish(context, sources, paths, keep_selection):
             for obj in sources:
                 obj.select_set(False, view_layer=layer)
             layer.objects.active = result
+        if projection is not None:
+            if not result.hide_render or not result.show_in_front or layer.objects.active != result:
+                raise ValueError('Could not activate the non-rendering projection')
+            projection(result)
     except Exception:
         if result:
             bpy.data.objects.remove(result, do_unlink=True)

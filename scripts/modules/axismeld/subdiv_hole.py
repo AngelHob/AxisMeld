@@ -48,6 +48,17 @@ def _binding(obj):
             nodes.show_in_editmode or sub.show_in_editmode or sub.subdivision_type != 'CATMULL_CLARK' or
             not 1 <= sub.levels <= 3 or len(tree.interface.items_tree) != 2):
         return None
+    name = delete_mask_name(tree, _PREFIX)
+    if not name:
+        return None
+    return name, tree.session_uid, nodes.persistent_uid, sub.persistent_uid, sub.levels
+
+
+def delete_mask_name(tree, prefix):
+    """Recognize one local, unedited four-node face mask, never by modifier name alone."""
+    if (not _local(tree) or tree.users != 1 or tree.animation_data or len(tree.nodes) != 4 or
+            len(tree.links) != 3 or len(tree.interface.items_tree) != 2):
+        return None
     kinds = {n.bl_idname: n for n in tree.nodes}
     if (set(kinds) != {'NodeGroupInput', 'NodeGroupOutput', 'GeometryNodeInputNamedAttribute',
                        'GeometryNodeDeleteGeometry'} or any(n.mute for n in tree.nodes)):
@@ -57,8 +68,8 @@ def _binding(obj):
     attr = kinds['GeometryNodeInputNamedAttribute']
     cut = kinds['GeometryNodeDeleteGeometry']
     name = attr.inputs['Name'].default_value
-    token = name.removeprefix(_PREFIX)
-    if (not name.startswith(_PREFIX) or len(token) != 32 or set(token) - set('0123456789abcdef') or
+    token = name.removeprefix(prefix)
+    if (not name.startswith(prefix) or len(token) != 32 or set(token) - set('0123456789abcdef') or
             not output.is_active_output or cut.domain != 'FACE' or cut.mode != 'ALL' or
             attr.data_type != 'BOOLEAN' or not all(link.is_valid and not link.is_muted for link in tree.links)):
         return None
@@ -67,7 +78,7 @@ def _binding(obj):
                  (attr.outputs['Attribute'], cut.inputs['Selection']),
                  (cut.outputs['Geometry'], output.inputs[0])}:
         return None
-    return name, tree.session_uid, nodes.persistent_uid, sub.persistent_uid, sub.levels
+    return name
 
 
 def _read(context):

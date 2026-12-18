@@ -114,6 +114,7 @@ void ED_operatortypes_curve()
   WM_operatortype_append(CURVE_OT_axismeld_move_seam);
   WM_operatortype_append(CURVE_OT_axismeld_rebuild);
   WM_operatortype_append(CURVE_OT_axismeld_surface_copy);
+  WM_operatortype_append(CURVE_OT_axismeld_surface_tangent_edit);
   WM_operatortype_append(CURVE_OT_axismeld_duplicate_isoparm);
   WM_operatortype_append(CURVE_OT_axismeld_fit_bspline);
   WM_operatortype_append(CURVE_OT_axismeld_create_arc);

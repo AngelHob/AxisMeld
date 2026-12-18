@@ -19,6 +19,7 @@ MAX_BYTES = 1024 * 1024
 PAGE_SUFFIX = '.axmshelf'
 MAX_LABEL = 48
 MAX_TIP = 160
+MAX_POPUP = 4
 ICONS = (
     'MESH_CUBE', 'MESH_UVSPHERE', 'CURVE_DATA', 'MODIFIER', 'OBJECT_DATA', 'BONE_DATA',
     'BRUSH_DATA', 'MATERIAL', 'LIGHT', 'CAMERA_DATA', 'RENDER_STILL', 'NODE_MATERIAL',
@@ -56,17 +57,44 @@ def appearance(key, label='', tip='', icon='', badge=''):
     }
 
 
+def popup(item):
+    return tuple(item.get('popup', ())) if isinstance(item, dict) else ()
+
+
+def with_popup(item, commands, allowed):
+    """Replace the entire slot. Do not mutate a copied page or its undo snapshot."""
+    key = action(item)
+    if key == '|' or key not in allowed:
+        raise ValueError('Invalid button')
+    choices = getattr(allowed, 'popup_choices', None)
+    if commands and (not choices or len(commands) > MAX_POPUP or
+                     any(type(cmd) is not str or cmd not in choices(key) for cmd in commands) or
+                     len(set(commands)) != len(commands)):
+        raise ValueError('Invalid popup commands')
+    style = item if isinstance(item, dict) else {}
+    base = appearance(key, *(style.get(k, '') for k in ('label', 'tip', 'icon', 'badge')))
+    if not commands:
+        return base
+    if isinstance(base, str):
+        base = dict(key=key, label='', tip='', icon='', badge='')
+    return dict(base, popup=list(commands))
+
+
 def _version(shelves):
+    if any(popup(item) for items in shelves.values() for item in items):
+        return 3
     return 2 if any(isinstance(item, dict) for items in shelves.values() for item in items) else 1
 
 
 def _item(item, allowed, version):
     if isinstance(item, str) and item in allowed:
         return item
-    if (version == 2 and isinstance(item, dict) and
-            item.keys() == {'key', 'label', 'tip', 'icon', 'badge'} and
+    if (version in (2, 3) and isinstance(item, dict) and
+            (item.keys() == {'key', 'label', 'tip', 'icon', 'badge'} or
+             (version == 3 and item.keys() == {'key', 'label', 'tip', 'icon', 'badge', 'popup'} and
+              type(item['popup']) is list and item['popup'])) and
             isinstance(item['key'], str) and item['key'] in allowed):
-        value = appearance(**item)
+        value = with_popup(item, item.get('popup', ()), allowed)
         if value == item:
             return value
     raise ValueError('Unregistered shelf action')
@@ -89,7 +117,7 @@ def _unique_object(pairs):
     return result
 
 
-def _validate(shelves, defaults, allowed, *, version=2):
+def _validate(shelves, defaults, allowed, *, version=3):
     if not isinstance(shelves, dict) or not 1 <= len(shelves) <= MAX_TABS:
         raise ValueError('Expected 1 to 32 shelf tabs')
     if not defaults.keys() <= shelves.keys():
@@ -128,7 +156,7 @@ def _read(path, defaults, allowed):
     except FileNotFoundError:
         return None, None
     if (not isinstance(document, dict) or document.keys() != {'schema_version', 'shelves'} or
-            type(document['schema_version']) is not int or document['schema_version'] not in (1, 2)):
+            type(document['schema_version']) is not int or document['schema_version'] not in (1, 2, 3)):
         raise ValueError('Unsupported shelf configuration')
     version = document['schema_version']
     pages = _validate(document['shelves'], defaults, allowed, version=version)
@@ -263,7 +291,7 @@ def read_page(filepath, allowed, *, expected=None):
     if expected is not None and expected != digest:
         raise ShelfChangedError('Shelf source changed')
     if (not isinstance(document, dict) or document.keys() != {'schema_version', 'name', 'items'} or
-            type(document['schema_version']) is not int or document['schema_version'] not in (1, 2) or
+            type(document['schema_version']) is not int or document['schema_version'] not in (1, 2, 3) or
             not isinstance(document['name'], str)):
         raise ValueError('Unsupported shelf page')
     tab = document['name']
@@ -323,6 +351,8 @@ def insert(shelves, tab, index, key, source=None, *, copy=False):
         key = result[origin][position]
         if isinstance(key, dict):
             key = key.copy()
+            if 'popup' in key:
+                key['popup'] = key['popup'].copy()
         if not copy:
             result[origin].pop(position)
             if origin == tab and position < index:

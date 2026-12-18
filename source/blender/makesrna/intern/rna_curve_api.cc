@@ -284,7 +284,7 @@ static void rna_Nurb_axismeld_parameter_samples(ID *id,
   }
   const ListBaseT<Nurb> *splines = BKE_curve_nurbs_get_for_read(cu);
   const bool surface = nu->pntsv > 1;
-  if (!splines || splines->first != nu || splines->last != nu || nu->type != CU_NURBS ||
+  if (!splines || splines->first() != nu || splines->last() != nu || nu->type != CU_NURBS ||
       nu->hide || !nu->bp || !nu->knotsu || nu->pntsu < 2 || nu->pntsv < 1 ||
       nu->pntsu > (surface ? 256 : 4096) || nu->pntsv > 256 || nu->pntsu * nu->pntsv > 4096 ||
       nu->orderu < 2 || nu->orderu > 6 || nu->orderu > nu->pntsu ||

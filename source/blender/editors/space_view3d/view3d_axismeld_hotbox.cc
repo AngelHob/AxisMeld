@@ -1971,10 +1971,11 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
       return OPERATOR_PASS_THROUGH;
     }
   }
-  else if (CTX_data_mode_enum(C) == CTX_MODE_EDIT_SURFACE && !tool_root.empty()) {
-    /* Curves share the keymap but not the mesh component or object marking menus. */
-    if ((tool_root != "tools.move" && tool_root != "tools.scale") || !from_key || direct_context ||
-        !modeling_menu_poll(C))
+  else if (!tool_root.empty() &&
+           ELEM(CTX_data_mode_enum(C), CTX_MODE_EDIT_CURVE, CTX_MODE_EDIT_SURFACE, CTX_MODE_EDIT_LATTICE))
+  {
+    /* Only held transform/select keys and the active tool popup. No object or mesh sessions. */
+    if (!tool || from_key == direct_context || !modeling_menu_poll(C))
     {
       return OPERATOR_PASS_THROUGH;
     }

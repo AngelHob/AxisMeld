@@ -54,6 +54,8 @@ PREFERRED_BINDINGS = {
     'CleanupPolygon': 'mesh.cleanup_selection',
 }
 UNAVAILABLE_BINDINGS = {
+    'ShareColorInstances': ('Blender color attributes follow mesh data. Use Duplicate Linked for a new shared '
+                            'mesh instance. Existing objects cannot share only a color set.'),
 }
 CORE_BINDINGS = {
     'ViewImage': ('file.view_image', 'Preview one image in the built-in player'),
@@ -254,6 +256,11 @@ ADAPTED_LABELS = frozenset({
     'display.fast_interaction', 'curve.intersect_poly', 'curve.cut_poly', 'surface.boundary_linear',
     'mesh.make_hole_copy', 'color.select_shared_instances', 'object.generate_lods', 'transform.bake_pivot',
     'deform.cluster_curve', 'display.surface_origin',
+    'surface.break_tangent', 'surface.smooth_tangent', 'curve.cv_hardness',
+    'surface.project_curve', 'curve.offset_on_surface', 'curve.extend_on_surface', 'surface.trim',
+    'surface.untrim', 'deform.import_weights', 'deform.export_weights',
+    'surface.from_subdiv', 'deform.wrap_add_influence', 'deform.wrap_remove_influence',
+    'modify.pause_modifiers', 'modify.resume_modifiers',
     'selection.curve_point', 'selection.edit_point', 'selection.surface_point',
     'selection.isoparm', 'display.hide_position_markers', 'display.show_position_markers',
     'deform.add_tweak', 'surface.subdiv_copy',

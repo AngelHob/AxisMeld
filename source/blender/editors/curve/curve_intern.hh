@@ -146,6 +146,7 @@ void CURVE_OT_switch_direction(wmOperatorType *ot);
 void CURVE_OT_axismeld_move_seam(wmOperatorType *ot);
 void CURVE_OT_axismeld_rebuild(wmOperatorType *ot);
 void CURVE_OT_axismeld_surface_copy(wmOperatorType *ot);
+void CURVE_OT_axismeld_surface_tangent_edit(wmOperatorType *ot);
 void CURVE_OT_axismeld_duplicate_isoparm(wmOperatorType *ot);
 void CURVE_OT_axismeld_fit_bspline(wmOperatorType *ot);
 void CURVE_OT_axismeld_create_arc(wmOperatorType *ot);

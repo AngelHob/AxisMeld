@@ -78,11 +78,13 @@ def _source(context, mode):
 
 def _geometry(obj):
     points = obj.data.splines[0].points
-    xyz = array('f', [0.0]) * (len(points) * 4)
+    xyz = array('f', [0.0]) * (len(points) * 3)
+    weights = array('f', [0.0]) * len(points)
     points.foreach_get('co', xyz)
+    points.foreach_get('weight', weights)
     if any(p.hide for p in points):
         raise ValueError('Hidden control points')
-    return xyz.tobytes()
+    return xyz.tobytes(), weights.tobytes()
 
 
 def _group(mode):

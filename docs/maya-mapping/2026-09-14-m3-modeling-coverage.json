@@ -4,25 +4,25 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 461,
+    "adapted": 476,
     "deferred": 262,
-    "planned": 37,
+    "planned": 22,
     "dynamic_dependency": 3
   },
-  "command_count": 929,
+  "command_count": 951,
   "category_commands": {
     "Select": 125,
     "Display": 142,
-    "Modify": 111,
+    "Modify": 115,
     "Edit": 32,
     "Create": 81,
     "Mesh": 76,
     "Edit Mesh": 90,
     "Mesh Tools": 51,
     "Mesh Display": 65,
-    "Curves": 57,
-    "Surfaces": 53,
-    "Deform": 46
+    "Curves": 63,
+    "Surfaces": 61,
+    "Deform": 50
   },
   "native_commands": [
     {
@@ -18879,6 +18879,86 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "modify.resume_modifiers",
+      "label": "Restore Paused Viewport Modifiers...",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.node_evaluation",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "restore",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Evaluate Nodes"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Only supported static modifier stacks on selected meshes. Restore only modifiers paused here during the current session. All views, render unchanged.",
+      "source": "scripts/modules/axismeld/node_evaluation.py",
+      "maya": [
+        "EnableAll"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "modify.pause_modifiers",
+      "label": "Pause Selected Viewport Modifiers...",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.node_evaluation",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "restore",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Evaluate Nodes"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Only supported static modifier stacks on selected meshes. Restore only modifiers paused here during the current session. All views, render unchanged.",
+      "source": "scripts/modules/axismeld/node_evaluation.py",
+      "maya": [
+        "DisableAll"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.primitive_interactive",
       "label": "Interactive Creation",
       "category": "Create",
@@ -32439,6 +32519,86 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "curve.cv_hardness",
+      "label": "Harden Center CV (Reshape Copy)",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.cv_hardness",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Reshape a copy by changing knot multiplicity. Keep the open clamped NURBS original. Center CV only. Five quadratic or seven cubic controls. Use Options to restore simple knots.",
+      "source": "scripts/modules/axismeld/curve_hardness.py",
+      "maya": [
+        "CVHardness"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.cv_hardness.options",
+      "label": "Center CV Hardness (Reshape Copy)…",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.cv_hardness",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Reshape a copy by changing knot multiplicity. Keep the open clamped NURBS original. Center CV only. Five quadratic or seven cubic controls. Use Options to restore simple knots.",
+      "source": "scripts/modules/axismeld/curve_hardness.py",
+      "maya": [
+        "CVHardnessOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "curve.align",
       "label": "Align Curve Copy",
       "category": "Curves",
@@ -33923,6 +34083,396 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "curve.extend_on_surface",
+      "label": "Extend on Surface (Parameter Copy)...",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.surface_curve_edit",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "EXTEND"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Extend"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select an open patch and its registered projected curve. Distance is in normalized surface parameters. Create a static polyline.",
+      "source": "scripts/modules/axismeld/surface_curve_edit.py",
+      "maya": [
+        "ExtendCurveOnSurface"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.extend_on_surface.options",
+      "label": "Extend on Surface (Parameter Copy) Options...",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.surface_curve_edit",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "EXTEND"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Extend"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select an open patch and its registered projected curve. Distance is in normalized surface parameters. Create a static polyline.",
+      "source": "scripts/modules/axismeld/surface_curve_edit.py",
+      "maya": [
+        "ExtendCurveOnSurfaceOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.offset_on_surface",
+      "label": "Offset on Surface (Parameter Copy)...",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.surface_curve_edit",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "OFFSET"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Offset"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select an open patch and its registered projected curve. Distance is in normalized surface parameters. Create a static polyline.",
+      "source": "scripts/modules/axismeld/surface_curve_edit.py",
+      "maya": [
+        "OffsetCurveOnSurface"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.offset_on_surface.options",
+      "label": "Offset on Surface (Parameter Copy) Options...",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "axismeld.surface_curve_edit",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "OFFSET"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Offset"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select an open patch and its registered projected curve. Distance is in normalized surface parameters. Create a static polyline.",
+      "source": "scripts/modules/axismeld/surface_curve_edit.py",
+      "maya": [
+        "OffsetCurveOnSurfaceOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.trim",
+      "label": "Trim Mesh Copy or Resume Trim...",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_trim",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "pause",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Mask an independent tessellated patch using one closed projected curve. Pause or resume the viewport modifier on a trim copy. Keep the original.",
+      "source": "scripts/modules/axismeld/surface_trim.py",
+      "maya": [
+        "TrimTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.trim.options",
+      "label": "Trim Mesh Copy or Resume Trim Options...",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_trim",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "pause",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Mask an independent tessellated patch using one closed projected curve. Pause or resume the viewport modifier on a trim copy. Keep the original.",
+      "source": "scripts/modules/axismeld/surface_trim.py",
+      "maya": [
+        "TrimToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.untrim",
+      "label": "Pause Viewport Trim...",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_trim",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "pause",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Mask an independent tessellated patch using one closed projected curve. Pause or resume the viewport modifier on a trim copy. Keep the original.",
+      "source": "scripts/modules/axismeld/surface_trim.py",
+      "maya": [
+        "UntrimSurfaces"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.untrim.options",
+      "label": "Pause Viewport Trim Options...",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_trim",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "pause",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Mask an independent tessellated patch using one closed projected curve. Pause or resume the viewport modifier on a trim copy. Keep the original.",
+      "source": "scripts/modules/axismeld/surface_trim.py",
+      "maya": [
+        "UntrimSurfacesOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.project_curve",
+      "label": "Project Curve onto NURBS as 3D Polyline...",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_project",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Create"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Parallel projection onto one open equal-weight patch. Only sampled points lie on the surface. Static polyline, no construction history.",
+      "source": "scripts/modules/axismeld/surface_project.py",
+      "maya": [
+        "ProjectCurveOnSurface"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.project_curve.options",
+      "label": "Project Curve onto NURBS as 3D Polyline Options...",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_project",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Create"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Parallel projection onto one open equal-weight patch. Only sampled points lie on the surface. Static polyline, no construction history.",
+      "source": "scripts/modules/axismeld/surface_project.py",
+      "maya": [
+        "ProjectCurveOnSurfaceOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "curve.project_tangent",
       "label": "Align Curve Copy to Surface Tangent",
       "category": "Curves",
@@ -33993,6 +34543,76 @@
       "source": "scripts/modules/axismeld/surface_tangent.py",
       "maya": [
         "ProjectTangentOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.from_subdiv",
+      "label": "Subdivision Cage to Approximate NURBS Copy...",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.subdiv_surface_copy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Use one rectangular Catmull-Clark cage without creases. Copy the controls into a single approximate NURBS patch. Keep the source.",
+      "source": "scripts/modules/axismeld/subdiv_surface.py",
+      "maya": [
+        "SubdivToNURBS"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.from_subdiv.options",
+      "label": "Subdivision Cage to Approximate NURBS Copy Options...",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.subdiv_surface_copy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Use one rectangular Catmull-Clark cage without creases. Copy the controls into a single approximate NURBS patch. Keep the source.",
+      "source": "scripts/modules/axismeld/subdiv_surface.py",
+      "maya": [
+        "SubdivToNURBSOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -36250,6 +36870,76 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "deform.export_weights",
+      "label": "Export Active Vertex Group (Local Snapshot)...",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.export_weights",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "One Blender vertex group on identical indexed local geometry. Import to a new group or replace the matching unlocked active group. AxisMeld snapshots only, no Maya file support.",
+      "source": "scripts/modules/axismeld/weight_io.py",
+      "maya": [
+        "ExportDeformerWeights"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.import_weights",
+      "label": "Import Vertex Group (Local Snapshot)...",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.import_weights",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Weights"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "One Blender vertex group on identical indexed local geometry. Import to a new group or replace the matching unlocked active group. AxisMeld snapshots only, no Maya file support.",
+      "source": "scripts/modules/axismeld/weight_io.py",
+      "maya": [
+        "ImportDeformerWeights"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "deform.shape_key_swap",
       "label": "Swap Shape Key Target Geometry...",
       "category": "Deform",
@@ -37381,6 +38071,166 @@
       "source": "scripts/modules/axismeld/wire_rest.py",
       "maya": [
         "RemoveWire"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.wrap_add_influence",
+      "label": "Add Serial Surface Deform Layer…",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.wrap_influence",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "remove",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Wrap"
+      ],
+      "requires": "two_mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Bind one additional driver after the original Surface Deform. Select the active driven mesh and one driver. Session only. Serial Blender modifiers do not blend Maya influence weights.",
+      "source": "scripts/modules/axismeld/wrap_influences.py",
+      "maya": [
+        "AddWrapInfluence"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.wrap_remove_influence",
+      "label": "Unbind Additional Surface Deform Layer…",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.wrap_influence",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "remove",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Wrap"
+      ],
+      "requires": "two_mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Unbind only the added layer. Keep both modifiers and targets. Select the active driven mesh and one driver. Session only. Serial Blender modifiers do not blend Maya influence weights.",
+      "source": "scripts/modules/axismeld/wrap_influences.py",
+      "maya": [
+        "RemoveWrapInfluence"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.break_tangent",
+      "label": "Break Midpoint Tangent on a Copy…",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_tangent_edit",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "smooth",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Surface Editing"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Split a single cubic span at its midpoint without changing the surface shape. One clamped NURBS patch with equal weights along the chosen direction.",
+      "source": "source/blender/editors/curve/curve_surface_copy.cc",
+      "maya": [
+        "BreakTangent"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.smooth_tangent",
+      "label": "Restore Midpoint Tangent on a Copy…",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_tangent_edit",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "smooth",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Surface Editing"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Remove a triple midpoint knot only if the original cubic span can be recovered. One clamped NURBS patch with equal weights along the chosen direction.",
+      "source": "source/blender/editors/curve/curve_surface_copy.cc",
+      "maya": [
+        "SmoothTangent"
       ],
       "key": null,
       "ctrl": false,
@@ -43944,12 +44794,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DG-EVALUATION.EnableAll",
-      "reason": "Maya dependency-node evaluation and Global Stitch nodes are not Blender modifier-visibility state. Toggling viewport modifiers would not preserve the named evaluation semantics.",
-      "dependency": "A dependency-node correspondence model and a decision about disabled-node output persistence.",
-      "acceptance": "EnableAll: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DG-EVALUATION.EnableAll",
+        "reason": "Maya dependency-node evaluation and Global Stitch nodes are not Blender modifier-visibility state. Toggling viewport modifiers would not preserve the named evaluation semantics.",
+        "dependency": "A dependency-node correspondence model and a decision about disabled-node output persistence.",
+        "acceptance": "EnableAll: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "modify.resume_modifiers",
+      "reason": "Only supported static modifier stacks on selected meshes. Restore only modifiers paused here during the current session. All views, render unchanged.",
+      "commands": [
+        "modify.resume_modifiers"
+      ],
+      "actual_menu_paths": [
+        "Modify > Evaluate Nodes > Restore Paused Viewport Modifiers..."
+      ]
     },
     {
       "menu": "Modify",
@@ -43997,12 +44857,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DG-EVALUATION.DisableAll",
-      "reason": "Maya dependency-node evaluation and Global Stitch nodes are not Blender modifier-visibility state. Toggling viewport modifiers would not preserve the named evaluation semantics.",
-      "dependency": "A dependency-node correspondence model and a decision about disabled-node output persistence.",
-      "acceptance": "DisableAll: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DG-EVALUATION.DisableAll",
+        "reason": "Maya dependency-node evaluation and Global Stitch nodes are not Blender modifier-visibility state. Toggling viewport modifiers would not preserve the named evaluation semantics.",
+        "dependency": "A dependency-node correspondence model and a decision about disabled-node output persistence.",
+        "acceptance": "DisableAll: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "modify.pause_modifiers",
+      "reason": "Only supported static modifier stacks on selected meshes. Restore only modifiers paused here during the current session. All views, render unchanged.",
+      "commands": [
+        "modify.pause_modifiers"
+      ],
+      "actual_menu_paths": [
+        "Modify > Evaluate Nodes > Pause Selected Viewport Modifiers..."
+      ]
     },
     {
       "menu": "Modify",
@@ -45508,12 +46378,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SUBDIV-CONVERSION.SubdivToNURBS",
-      "reason": "Polygon meshes with Catmull-Clark modifiers are adapted. Blender has no Maya hierarchical Subdiv object or exact conversion between that representation and NURBS patches.",
-      "dependency": "NURBS tessellation plus an explicitly adapted subdivision workflow, or a new patch-reconstruction implementation.",
-      "acceptance": "SubdivToNURBS: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SUBDIV-CONVERSION.SubdivToNURBS",
+        "reason": "Polygon meshes with Catmull-Clark modifiers are adapted. Blender has no Maya hierarchical Subdiv object or exact conversion between that representation and NURBS patches.",
+        "dependency": "NURBS tessellation plus an explicitly adapted subdivision workflow, or a new patch-reconstruction implementation.",
+        "acceptance": "SubdivToNURBS: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "surface.from_subdiv",
+      "reason": "Use one rectangular Catmull-Clark cage without creases. Copy the controls into a single approximate NURBS patch. Keep the source.",
+      "commands": [
+        "surface.from_subdiv"
+      ],
+      "actual_menu_paths": [
+        "Modify > Convert > Subdivision Cage to Approximate NURBS Copy..."
+      ]
     },
     {
       "menu": "Modify",
@@ -72456,11 +73336,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-CURVE-01.ExtendCurveOnSurface",
-      "reason": "Native endpoint connect, subdivide and 2D output offset are available and separately adapted; they do not implement this curve-parameter/tangent/surface relation.",
-      "dependency": "Spline evaluation, parameter-space points, intersections and tangent continuity.",
-      "acceptance": "ExtendCurveOnSurface: Verify the named operation on Bezier and NURBS fixtures with tolerance, endpoints, surface relation where applicable, and one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-CURVE-01.ExtendCurveOnSurface",
+        "reason": "Native endpoint connect, subdivide and 2D output offset are available and separately adapted; they do not implement this curve-parameter/tangent/surface relation.",
+        "dependency": "Spline evaluation, parameter-space points, intersections and tangent continuity.",
+        "acceptance": "ExtendCurveOnSurface: Verify the named operation on Bezier and NURBS fixtures with tolerance, endpoints, surface relation where applicable, and one undo."
+      },
+      "primary_command": "curve.extend_on_surface",
+      "reason": "Select an open patch and its registered projected curve. Distance is in normalized surface parameters. Create a static polyline.",
+      "commands": [
+        "curve.extend_on_surface"
+      ],
+      "actual_menu_paths": [
+        "Curves > Extend > Extend on Surface (Parameter Copy)..."
+      ]
     },
     {
       "menu": "Curves",
@@ -72634,11 +73524,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-CURVE-01.OffsetCurveOnSurface",
-      "reason": "Native endpoint connect, subdivide and 2D output offset are available and separately adapted; they do not implement this curve-parameter/tangent/surface relation.",
-      "dependency": "Spline evaluation, parameter-space points, intersections and tangent continuity.",
-      "acceptance": "OffsetCurveOnSurface: Verify the named operation on Bezier and NURBS fixtures with tolerance, endpoints, surface relation where applicable, and one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-CURVE-01.OffsetCurveOnSurface",
+        "reason": "Native endpoint connect, subdivide and 2D output offset are available and separately adapted; they do not implement this curve-parameter/tangent/surface relation.",
+        "dependency": "Spline evaluation, parameter-space points, intersections and tangent continuity.",
+        "acceptance": "OffsetCurveOnSurface: Verify the named operation on Bezier and NURBS fixtures with tolerance, endpoints, surface relation where applicable, and one undo."
+      },
+      "primary_command": "curve.offset_on_surface",
+      "reason": "Select an open patch and its registered projected curve. Distance is in normalized surface parameters. Create a static polyline.",
+      "commands": [
+        "curve.offset_on_surface"
+      ],
+      "actual_menu_paths": [
+        "Curves > Offset > Offset on Surface (Parameter Copy)..."
+      ]
     },
     {
       "menu": "Curves",
@@ -72690,11 +73590,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "classification": "planned",
-      "reason": "Native Bezier vector/aligned/free handles are exposed; NURBS CV knot hardness and enforced equal handle lengths are distinct constraints and are not claimed by those operations.",
-      "plan": "M3-P-CURVE-01.CVHardness",
-      "dependency": "Explicit knot multiplicity or equal handle-length constraint as named.",
-      "acceptance": "CVHardness: verify the named constraint with edited adjacent control points and one undo."
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-CURVE-01.CVHardness",
+        "reason": "Native Bezier vector/aligned/free handles are exposed; NURBS CV knot hardness and enforced equal handle lengths are distinct constraints and are not claimed by those operations.",
+        "dependency": "Explicit knot multiplicity or equal handle-length constraint as named.",
+        "acceptance": "CVHardness: verify the named constraint with edited adjacent control points and one undo."
+      },
+      "primary_command": "curve.cv_hardness",
+      "reason": "Reshape a copy by changing knot multiplicity. Keep the open clamped NURBS original. Center CV only. Five quadratic or seven cubic controls. Use Options to restore simple knots.",
+      "commands": [
+        "curve.cv_hardness"
+      ],
+      "actual_menu_paths": [
+        "Curves > Harden Center CV (Reshape Copy)"
+      ]
     },
     {
       "menu": "Curves",
@@ -74673,11 +75583,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-02.ProjectCurveOnSurface",
-      "reason": "Blender legacy SURFACE control nets have no verified native trimmed-surface/intersection relation for this operation; mesh boolean/conversion is not a substitute.",
-      "dependency": "True NURBS evaluation and persistent trim/intersection/offset representation.",
-      "acceptance": "ProjectCurveOnSurface: Verify the named surface operation and resulting boundary/trim data, tolerance, retained input and one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-02.ProjectCurveOnSurface",
+        "reason": "Blender legacy SURFACE control nets have no verified native trimmed-surface/intersection relation for this operation; mesh boolean/conversion is not a substitute.",
+        "dependency": "True NURBS evaluation and persistent trim/intersection/offset representation.",
+        "acceptance": "ProjectCurveOnSurface: Verify the named surface operation and resulting boundary/trim data, tolerance, retained input and one undo."
+      },
+      "primary_command": "surface.project_curve",
+      "reason": "Parallel projection onto one open equal-weight patch. Only sampled points lie on the surface. Static polyline, no construction history.",
+      "commands": [
+        "surface.project_curve"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Project Curve onto NURBS as 3D Polyline..."
+      ]
     },
     {
       "menu": "Surfaces",
@@ -74729,11 +75649,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-02.TrimTool",
-      "reason": "Blender legacy SURFACE control nets have no verified native trimmed-surface/intersection relation for this operation; mesh boolean/conversion is not a substitute.",
-      "dependency": "True NURBS evaluation and persistent trim/intersection/offset representation.",
-      "acceptance": "TrimTool: Verify the named surface operation and resulting boundary/trim data, tolerance, retained input and one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-02.TrimTool",
+        "reason": "Blender legacy SURFACE control nets have no verified native trimmed-surface/intersection relation for this operation; mesh boolean/conversion is not a substitute.",
+        "dependency": "True NURBS evaluation and persistent trim/intersection/offset representation.",
+        "acceptance": "TrimTool: Verify the named surface operation and resulting boundary/trim data, tolerance, retained input and one undo."
+      },
+      "primary_command": "surface.trim",
+      "reason": "Mask an independent tessellated patch using one closed projected curve. Pause or resume the viewport modifier on a trim copy. Keep the original.",
+      "commands": [
+        "surface.trim"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Trim Mesh Copy or Resume Trim..."
+      ]
     },
     {
       "menu": "Surfaces",
@@ -74785,11 +75715,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-02.UntrimSurfaces",
-      "reason": "Blender legacy SURFACE control nets have no verified native trimmed-surface/intersection relation for this operation; mesh boolean/conversion is not a substitute.",
-      "dependency": "True NURBS evaluation and persistent trim/intersection/offset representation.",
-      "acceptance": "UntrimSurfaces: Verify the named surface operation and resulting boundary/trim data, tolerance, retained input and one undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-02.UntrimSurfaces",
+        "reason": "Blender legacy SURFACE control nets have no verified native trimmed-surface/intersection relation for this operation; mesh boolean/conversion is not a substitute.",
+        "dependency": "True NURBS evaluation and persistent trim/intersection/offset representation.",
+        "acceptance": "UntrimSurfaces: Verify the named surface operation and resulting boundary/trim data, tolerance, retained input and one undo."
+      },
+      "primary_command": "surface.untrim",
+      "reason": "Mask an independent tessellated patch using one closed projected curve. Pause or resume the viewport modifier on a trim copy. Keep the original.",
+      "commands": [
+        "surface.untrim"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Pause Viewport Trim..."
+      ]
     },
     {
       "menu": "Surfaces",
@@ -75573,11 +76513,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-03.BreakTangent",
-      "reason": "Native make_segment joins compatible rows but does not provide this requested multi-patch tangent, stitch or fillet continuity operation.",
-      "dependency": "G0/G1/G2 boundary continuity and multi-patch ownership.",
-      "acceptance": "BreakTangent: Verify the named operation with adjacent patches, explicit continuity/tolerance, no cracks, cancellation and undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-03.BreakTangent",
+        "reason": "Native make_segment joins compatible rows but does not provide this requested multi-patch tangent, stitch or fillet continuity operation.",
+        "dependency": "G0/G1/G2 boundary continuity and multi-patch ownership.",
+        "acceptance": "BreakTangent: Verify the named operation with adjacent patches, explicit continuity/tolerance, no cracks, cancellation and undo."
+      },
+      "primary_command": "surface.break_tangent",
+      "reason": "Split a single cubic span at its midpoint without changing the surface shape. One clamped NURBS patch with equal weights along the chosen direction.",
+      "commands": [
+        "surface.break_tangent"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Surface Editing > Break Midpoint Tangent on a Copy…"
+      ]
     },
     {
       "menu": "Surfaces",
@@ -75625,11 +76575,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-03.SmoothTangent",
-      "reason": "Native make_segment joins compatible rows but does not provide this requested multi-patch tangent, stitch or fillet continuity operation.",
-      "dependency": "G0/G1/G2 boundary continuity and multi-patch ownership.",
-      "acceptance": "SmoothTangent: Verify the named operation with adjacent patches, explicit continuity/tolerance, no cracks, cancellation and undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-03.SmoothTangent",
+        "reason": "Native make_segment joins compatible rows but does not provide this requested multi-patch tangent, stitch or fillet continuity operation.",
+        "dependency": "G0/G1/G2 boundary continuity and multi-patch ownership.",
+        "acceptance": "SmoothTangent: Verify the named operation with adjacent patches, explicit continuity/tolerance, no cracks, cancellation and undo."
+      },
+      "primary_command": "surface.smooth_tangent",
+      "reason": "Remove a triple midpoint knot only if the original cubic span can be recovered. One clamped NURBS patch with equal weights along the chosen direction.",
+      "commands": [
+        "surface.smooth_tangent"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Surface Editing > Restore Midpoint Tangent on a Copy…"
+      ]
     },
     {
       "menu": "Surfaces",
@@ -78071,11 +79031,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-01.AddWrapInfluence",
-      "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
-      "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
-      "acceptance": "AddWrapInfluence: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-01.AddWrapInfluence",
+        "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
+        "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
+        "acceptance": "AddWrapInfluence: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success."
+      },
+      "primary_command": "deform.wrap_add_influence",
+      "reason": "Bind one additional driver after the original Surface Deform. Select the active driven mesh and one driver. Session only. Serial Blender modifiers do not blend Maya influence weights.",
+      "commands": [
+        "deform.wrap_add_influence"
+      ],
+      "actual_menu_paths": [
+        "Deform > Wrap > Add Serial Surface Deform Layer…"
+      ]
     },
     {
       "menu": "Deform",
@@ -78123,11 +79093,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-01.RemoveWrapInfluence",
-      "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
-      "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
-      "acceptance": "RemoveWrapInfluence: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-01.RemoveWrapInfluence",
+        "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
+        "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
+        "acceptance": "RemoveWrapInfluence: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success."
+      },
+      "primary_command": "deform.wrap_remove_influence",
+      "reason": "Unbind only the added layer. Keep both modifiers and targets. Select the active driven mesh and one driver. Session only. Serial Blender modifiers do not blend Maya influence weights.",
+      "commands": [
+        "deform.wrap_remove_influence"
+      ],
+      "actual_menu_paths": [
+        "Deform > Wrap > Unbind Additional Surface Deform Layer…"
+      ]
     },
     {
       "menu": "Deform",
@@ -79722,11 +80702,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-02.ExportDeformerWeights",
-      "reason": "Native shape-key target creation and vertex-group weights are exposed. This named target-topology, normalization-group or file interchange protocol requires additional semantics beyond copying indexed coordinates.",
-      "dependency": "Stable vertex/key identities, topology correspondence, normalization or weight file format as named.",
-      "acceptance": "ExportDeformerWeights: Round-trip or update the named data with matching and mismatching topology fixtures, no silent loss, and atomic undo where applicable.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-02.ExportDeformerWeights",
+        "reason": "Native shape-key target creation and vertex-group weights are exposed. This named target-topology, normalization-group or file interchange protocol requires additional semantics beyond copying indexed coordinates.",
+        "dependency": "Stable vertex/key identities, topology correspondence, normalization or weight file format as named.",
+        "acceptance": "ExportDeformerWeights: Round-trip or update the named data with matching and mismatching topology fixtures, no silent loss, and atomic undo where applicable."
+      },
+      "primary_command": "deform.export_weights",
+      "reason": "One Blender vertex group on identical indexed local geometry. Import to a new group or replace the matching unlocked active group. AxisMeld snapshots only, no Maya file support.",
+      "commands": [
+        "deform.export_weights"
+      ],
+      "actual_menu_paths": [
+        "Deform > Export Active Vertex Group (Local Snapshot)..."
+      ]
     },
     {
       "menu": "Deform",
@@ -79772,11 +80762,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-02.ImportDeformerWeights",
-      "reason": "Native shape-key target creation and vertex-group weights are exposed. This named target-topology, normalization-group or file interchange protocol requires additional semantics beyond copying indexed coordinates.",
-      "dependency": "Stable vertex/key identities, topology correspondence, normalization or weight file format as named.",
-      "acceptance": "ImportDeformerWeights: Round-trip or update the named data with matching and mismatching topology fixtures, no silent loss, and atomic undo where applicable.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-02.ImportDeformerWeights",
+        "reason": "Native shape-key target creation and vertex-group weights are exposed. This named target-topology, normalization-group or file interchange protocol requires additional semantics beyond copying indexed coordinates.",
+        "dependency": "Stable vertex/key identities, topology correspondence, normalization or weight file format as named.",
+        "acceptance": "ImportDeformerWeights: Round-trip or update the named data with matching and mismatching topology fixtures, no silent loss, and atomic undo where applicable."
+      },
+      "primary_command": "deform.import_weights",
+      "reason": "One Blender vertex group on identical indexed local geometry. Import to a new group or replace the matching unlocked active group. AxisMeld snapshots only, no Maya file support.",
+      "commands": [
+        "deform.import_weights"
+      ],
+      "actual_menu_paths": [
+        "Deform > Import Vertex Group (Local Snapshot)..."
+      ]
     },
     {
       "menu": "Deform",

@@ -129,6 +129,7 @@ DIALOGS = frozenset({
     'mesh.wedge_face.options', 'mesh.extrude_vertex_faces.options', 'mesh.bevel_region_boundary.options',
     *(body + '.options' for body in mesh_parameter_entries.ENTRIES),
     *(body + '.options' for body in modeling_tool_entries.ENTRIES),
+    'surface.from_subdiv.options',
     'selection.similar.options',
     'selection.object_partition.options',
     'selection.contiguous_edges.options', 'mesh.subdiv_hole_copy.options',
@@ -171,6 +172,11 @@ def resolve(root, reference, command):
         row = {'common.modify': 'maya.common.modify.transformation_tools.soft_modification_tool',
                'modeling.deform': 'maya.modeling.deform.soft_modification_tool'}.get(root)
         if row and _fixed_pair(reference, row, 'SoftModTool'):
+            return command + '.options', SPECS[command].difference
+        return None
+    if command == 'surface.from_subdiv':
+        if root == 'common.modify' and _fixed_pair(
+                reference, 'maya.common.modify.convert.subdiv_to_nurbs', 'SubdivToNURBS'):
             return command + '.options', SPECS[command].difference
         return None
     key = factory(reference, command)

@@ -178,9 +178,9 @@ class AXISMELD_OT_command(Operator):
         return self._run(context, False)
 
     def invoke(self, context, event):
-        # The curve and surface maps are shared. Only claim these keys in a surface view.
-        if self.command in {'transform.move', 'transform.scale'} and context.mode in {'EDIT_CURVE', 'EDIT_SURFACE'}:
-            if (context.mode != 'EDIT_SURFACE' or event.value != 'PRESS' or
+        # Keep native Curve and Lattice actions available when the Maya tool cannot run.
+        if self.command in TOOL_ROOTS and context.mode in adapter.CONTROL_MODES:
+            if (event.value != 'PRESS' or
                     event.type in {'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE', 'BUTTON4MOUSE', 'BUTTON5MOUSE'} or
                     not adapter.available(context, self.command)[0]):
                 return {'PASS_THROUGH'}

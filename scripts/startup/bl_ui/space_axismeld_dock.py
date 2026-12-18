@@ -243,19 +243,140 @@ def _channel_token(context):
                               context.mode, obj.name if context.mode == 'POSE' else '', obj.rotation_mode)))
 
 
-def _channel_groups(target, mask):
+_channel_filters = {}
+_FILTERS = (
+    ('ALL', 'Show All Transform Channels', '显示全部变换通道'),
+    ('SELECTED', 'Only Selected Rows', '仅所选行'),
+    ('KEYED', 'Keys or Samples in Active Action', '当前动作中有键或采样的行'),
+    ('UNLOCKED', 'Unlocked Rows', '未锁定行'),
+)
+
+
+def _shown(target, rows, mode, pinned):
+    if mode == 'ALL':
+        return (1 << len(rows)) - 1
+    if mode == 'SELECTED':
+        return pinned
+    if mode == 'KEYED':
+        from bpy_extras.anim_utils import action_get_channelbag_for_slot
+        data = target.id_data.animation_data
+        bag = data and action_get_channelbag_for_slot(data.action, data.action_slot)
+        if not bag:
+            return 0
+        paths = {prop: target.path_from_id(prop) if hasattr(target, 'bone') else prop
+                 for prop in dict(rows)}
+        mask = 0
+        for i, (prop, index) in enumerate(rows):
+            curve = bag.fcurves.find(paths[prop], index=index)
+            if curve and (curve.keyframe_points or curve.sampled_points):
+                mask |= 1 << i
+        return mask
+    result = 0
+    for i, (prop, index) in enumerate(rows):
+        lock, axis = channel_actions.lock_field(prop, index)
+        value = getattr(target, lock)
+        if (value if axis is None else value[axis]):
+            continue
+        if (prop in {'rotation_quaternion', 'rotation_axis_angle'} and
+                not target.lock_rotations_4d and all(target.lock_rotation)):
+            continue
+        result |= 1 << i
+    return result
+
+
+def _channel_view(context, token):
+    target = _target(context)
+    mode, pinned = _channel_filters.get(token, ('ALL', 0))
+    shown = _shown(target, channel_actions.rows(target), mode, pinned)
+    mask, anchor = _channel_selection.get(token, (0, -1))
+    return mode, shown, mask & shown, anchor if anchor >= 0 and shown & (1 << anchor) else -1
+
+
+def _channel_stamp(context, token):
+    return repr(_channel_view(context, token)) if token else ''
+
+
+def _paste_values(context, view):
+    mode, shown, _, _ = view
+    if mode == 'ALL':
+        return _channel_clipboard
+    return {key: _channel_clipboard[key] for key in channel_actions.fields(_target(context), shown)
+            if key in _channel_clipboard}
+
+
+class AXISMELD_OT_channel_filter(Operator):
+    bl_idname = 'axismeld.channel_filter'
+    bl_label = 'Show Transform Channels'
+    bl_options = {'INTERNAL'}
+
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    display: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    mode: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, context):
+        if (not self.token or self.token != _channel_token(context) or
+                self.mode not in {key for key, _, _ in _FILTERS}):
+            return {'CANCELLED'}
+        view = _channel_view(context, self.token)
+        _, _, mask, anchor = view
+        if self.display != repr(view) or (self.mode == 'SELECTED' and not mask):
+            return {'CANCELLED'}
+        target = _target(context)
+        pinned = mask if self.mode == 'SELECTED' else 0
+        shown = _shown(target, channel_actions.rows(target), self.mode, pinned)
+        if self.mode == 'ALL':
+            _channel_filters.pop(self.token, None)
+        else:
+            if len(_channel_filters) >= 64 and self.token not in _channel_filters:
+                old = next(iter(_channel_filters))
+                _channel_filters.pop(old)
+                _scrub_targets.pop(old, None)
+            _channel_filters[self.token] = self.mode, pinned
+        if self.token in _channel_selection:
+            _channel_selection[self.token] = mask & shown, anchor if anchor >= 0 and shown & (1 << anchor) else -1
+        _scrub_targets.pop(self.token, None)
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
+def _filter_button(layout, token, view, mode, text, icon):
+    op = layout.operator('axismeld.channel_filter', text=text, translate=False, icon=icon)
+    op.token, op.display, op.mode = token, repr(view), mode
+
+
+class VIEW3D_MT_axismeld_channel_filter(Menu):
+    bl_label = 'Show Transform Channels'
+
+    def draw(self, context):
+        from .space_axismeld_layout import _t
+        token = _channel_token(context)
+        if not token or token != getattr(context, 'axismeld_group_source', None):
+            return
+        view = _channel_view(context, token)
+        if repr(view) != getattr(context, 'axismeld_channel_view', None):
+            return
+        self.layout.operator_context = 'INVOKE_REGION_WIN'
+        for mode, en, zh in _FILTERS:
+            row = self.layout.row()
+            row.enabled = mode != 'SELECTED' or bool(view[2])
+            icon = 'RADIOBUT_ON' if view[0] == mode else 'RADIOBUT_OFF'
+            _filter_button(row, token, view, mode, _t(context, en, zh), icon)
+
+
+def _channel_groups(target, mask, shown=1023):
     rows = channel_actions.rows(target)
     for path, en, zh in (('location', 'Translate', '平移'),
                          (channel_actions.rotation_path(target), 'Rotate', '旋转'),
                          ('scale', 'Scale', '缩放')):
-        yield path, en, zh, sum(1 << i for i, (prop, _) in enumerate(rows) if prop == path)
-    yield 'INVERT', 'Invert Channel Selection', '反选通道', ((1 << len(rows)) - 1) & ~mask
+        yield path, en, zh, shown & sum(1 << i for i, (prop, _) in enumerate(rows) if prop == path)
+    yield 'INVERT', 'Invert Channel Selection', '反选通道', ((1 << len(rows)) - 1) & shown & ~mask
 
 
 class AXISMELD_OT_select_channel(Operator):
     bl_idname = 'axismeld.select_channel'
     bl_label = 'Select Channels'
     bl_options = {'INTERNAL'}
+    display: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     token: StringProperty(options={'SKIP_SAVE'})
     row: IntProperty(min=-3, max=9, options={'SKIP_SAVE'})
     group: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -276,25 +397,26 @@ class AXISMELD_OT_select_channel(Operator):
     def invoke(self, context, event):
         if not self.token or self.token != _channel_token(context):
             return {'CANCELLED'}
-        count = len(channel_actions.rows(_target(context)))
-        if self.row >= count:
+        view = _channel_view(context, self.token)
+        _, shown, mask, anchor = view
+        if ((self.display and self.display != repr(view)) or
+                (self.row >= 0 and not shown & (1 << self.row))):
             return {'CANCELLED'}
         if self.row == -3:
-            mask = _channel_selection.get(self.token, (0, -1))[0]
             if mask != self.expected_mask:
                 return {'CANCELLED'}
-            new = next((bits for key, _, _, bits in _channel_groups(_target(context), mask)
+            new = next((bits for key, _, _, bits in _channel_groups(_target(context), mask, shown)
                         if key == self.group), None)
-            if new is None or new == mask:
+            if new is None or new == mask or (not new and self.group != 'INVERT'):
                 return {'CANCELLED'}
             selection = (new, (new & -new).bit_length() - 1)
         elif self.row == -2:
             selection = (0, -1)
         elif self.row == -1:
-            selection = ((1 << count) - 1, 0)
+            selection = (shown, (shown & -shown).bit_length() - 1)
         else:
-            mask, anchor = _channel_selection.get(self.token, (0, -1))
-            selection = channel_actions.select(mask, anchor, self.row, shift=event.shift, ctrl=event.ctrl)
+            bits, anchor = channel_actions.select(mask, anchor, self.row, shift=event.shift, ctrl=event.ctrl)
+            selection = bits & shown, anchor
         if len(_channel_selection) >= 64 and self.token not in _channel_selection:
             old = next(iter(_channel_selection))
             _channel_selection.pop(old)
@@ -311,6 +433,7 @@ class AXISMELD_OT_copy_channels(Operator):
     bl_idname = 'axismeld.copy_channels'
     bl_label = 'Copy Selected Attribute Values'
     bl_options = {'INTERNAL'}
+    display: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     token: StringProperty(options={'SKIP_SAVE'})
     mask: IntProperty(min=0, max=1023, options={'SKIP_SAVE'})
 
@@ -323,6 +446,9 @@ class AXISMELD_OT_copy_channels(Operator):
 
     def execute(self, context):
         if not self.token or self.token != _channel_token(context):
+            return {'CANCELLED'}
+        view = _channel_view(context, self.token)
+        if (self.display and self.display != repr(view)) or self.mask & ~view[1]:
             return {'CANCELLED'}
         values = channel_actions.snapshot(_target(context), self.mask)
         if not values:
@@ -363,6 +489,7 @@ class AXISMELD_OT_channel_action(Operator):
     bl_idname = 'axismeld.channel_action'
     bl_label = 'Edit Channels'
     bl_options = {'INTERNAL', 'UNDO'}
+    display: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     token: StringProperty(options={'SKIP_SAVE'})
     operation: StringProperty(options={'SKIP_SAVE'})
     targets: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -388,6 +515,9 @@ class AXISMELD_OT_channel_action(Operator):
         from .space_axismeld_layout import _t
         if not self.token or self.token != _channel_token(context) or self.operation not in _CHANNEL_ACTIONS:
             return {'CANCELLED'}
+        view = _channel_view(context, self.token)
+        if self.display and self.display != repr(view):
+            return {'CANCELLED'}
         if self.operation == 'KEY_ALL':
             if self.targets != _all_key_targets(context, _channel_targets(context)):
                 return {'CANCELLED'}
@@ -396,7 +526,9 @@ class AXISMELD_OT_channel_action(Operator):
             # Legacy direct calls have no menu snapshot and operate on the current selection.
             if self.targets and self.targets != _channel_targets(context):
                 return {'CANCELLED'}
-            channels = (_channel_clipboard if self.operation == 'PASTE' else
+            if self.operation != 'PASTE' and self.mask & ~view[1]:
+                return {'CANCELLED'}
+            channels = (_paste_values(context, view) if self.operation == 'PASTE' else
                         channel_actions.fields(_target(context), self.mask))
             if not channels:
                 return {'CANCELLED'}
@@ -454,7 +586,11 @@ def _scrub_source(context):
                                       'builtin.select_circle', 'builtin.select_lasso'}:
         return ''
     token = _channel_token(context)
-    return token if token in _scrub_targets else ''
+    if token not in _scrub_targets:
+        return ''
+    if token in _channel_filters and _channel_selection[token][0] != _channel_view(context, token)[2]:
+        return ''
+    return token
 
 
 def _scrub_snapshot(context, token, mask, fields):
@@ -571,7 +707,12 @@ def _channel_menu(layout, context, clicked=None):
     if not token:
         return
     targets = _channel_targets(context)
-    selected = _channel_selection.get(token, (0, -1))[0]
+    view = _channel_view(context, token)
+    mode, shown, selected, _ = view
+    if clicked is not None and (not shown & (1 << clicked) or
+                                getattr(context, 'axismeld_channel_token', token) != token or
+                                getattr(context, 'axismeld_channel_view', repr(view)) != repr(view)):
+        return
     mask = selected
     if clicked is not None and not selected & (1 << clicked):
         mask = 1 << clicked
@@ -580,16 +721,20 @@ def _channel_menu(layout, context, clicked=None):
         if action in {'COPY', 'LOCK'}:
             layout.separator()
         row = layout.row()
-        row.enabled = action == 'KEY_ALL' or bool(_channel_clipboard if action == 'PASTE' else mask)
+        row.enabled = action == 'KEY_ALL' or bool(_paste_values(context, view) if action == 'PASTE' else mask)
         if action == 'COPY':
             op = row.operator('axismeld.copy_channels', icon='COPYDOWN', translate=False,
                               text=_t(context, 'Copy Selected Attribute Values', '复制所选属性值'))
         else:
             en, zh, icon = _CHANNEL_ACTIONS[action]
+            if mode != 'ALL' and action == 'KEY_ALL':
+                en, zh = 'Key All Transforms (Including Hidden Rows)', '为全部变换设帧（含隐藏行）'
+            if mode != 'ALL' and action == 'PASTE':
+                en, zh = 'Paste into Visible Channels', '粘贴至可见通道'
             op = row.operator('axismeld.channel_action', text=_t(context, en, zh), icon=icon, translate=False)
             op.operation = action
             op.targets = _all_key_targets(context, targets) if action == 'KEY_ALL' else targets
-        op.token, op.mask = token, mask
+        op.token, op.mask, op.display = token, mask, repr(view)
     target = _target(context)
     if target.rotation_mode in {'QUATERNION', 'AXIS_ANGLE'}:
         label = (_t(context, '4D Rotation Locks (Active Bone)', '4D 旋转锁定（活动骨骼）')
@@ -597,16 +742,24 @@ def _channel_menu(layout, context, clicked=None):
                  _t(context, '4D Rotation Locks (Active Object)', '4D 旋转锁定（活动物体）'))
         layout.prop(target, 'lock_rotations_4d', translate=False, text=label)
     layout.separator()
+    filters = layout.row()
+    filters.context_string_set('axismeld_group_source', token)
+    filters.context_string_set('axismeld_channel_view', repr(view))
+    filters.menu('VIEW3D_MT_axismeld_channel_filter', icon='FILTER',
+                 text=_t(context, 'Show Transform Channels', '显示变换通道'), translate=False)
     groups = layout.row()
+    groups.context_string_set('axismeld_channel_view', repr(view))
     groups.context_string_set('axismeld_group_source', token)
     groups.context_string_set('axismeld_group_mask', str(selected))
     groups.menu('VIEW3D_MT_axismeld_channel_groups', text=_t(context, 'Select Transform Channels', '选择变换通道'),
                 translate=False)
     for index, en, zh in ((-1, 'Select All Channels', '选择全部通道'), (-2, 'Clear Channel Selection', '清除通道选择')):
         row = layout.row()
-        row.enabled = index == -1 or bool(selected)
+        row.enabled = bool(shown) if index == -1 else bool(selected)
+        if mode != 'ALL' and index == -1:
+            en, zh = 'Select Visible Channels', '选择可见通道'
         op = row.operator('axismeld.select_channel', text=_t(context, en, zh), translate=False)
-        op.token, op.row = token, index
+        op.token, op.row, op.display = token, index, repr(view)
 
 
 class VIEW3D_MT_axismeld_channel_groups(Menu):
@@ -617,18 +770,21 @@ class VIEW3D_MT_axismeld_channel_groups(Menu):
         token = _channel_token(context)
         if not token or token != getattr(context, 'axismeld_group_source', None):
             return
-        mask = _channel_selection.get(token, (0, -1))[0]
-        if str(mask) != getattr(context, 'axismeld_group_mask', None):
+        view = _channel_view(context, token)
+        _, shown, mask, _ = view
+        if (str(mask) != getattr(context, 'axismeld_group_mask', None) or
+                repr(view) != getattr(context, 'axismeld_channel_view', None)):
             return
         layout = self.layout
         layout.operator_context = 'INVOKE_REGION_WIN'
-        for group, en, zh, bits in _channel_groups(_target(context), mask):
+        for group, en, zh, bits in _channel_groups(_target(context), mask, shown):
             if group == 'INVERT':
                 layout.separator()
             row = layout.row()
-            row.enabled = bits != mask
+            row.enabled = bits != mask and (bool(bits) or group == 'INVERT')
             op = row.operator('axismeld.select_channel', text=_t(context, en, zh), translate=False)
             op.token, op.row, op.group, op.expected_mask = token, -3, group, mask
+            op.display = repr(view)
 
 
 class VIEW3D_MT_axismeld_channel_actions(Menu):
@@ -653,9 +809,11 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
         from .space_axismeld_layout import _t
         token = _channel_token(context)
         if token:
-            count = _channel_selection.get(token, (0, -1))[0].bit_count()
+            mode, _, selected, _ = _channel_view(context, token)
+            count = selected.bit_count()
             label = _t(context, 'Edit', '编辑') + (f' ({count})' if count else '')
-            self.layout.menu('VIEW3D_MT_axismeld_channel_actions', text=label, translate=False)
+            self.layout.menu('VIEW3D_MT_axismeld_channel_actions', text=label, translate=False,
+                             icon='NONE' if mode == 'ALL' else 'FILTER')
 
     def draw(self, context):
         layout = self.layout
@@ -675,7 +833,13 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
             return
         rotation = channel_actions.rotation_path(target)
         token = _channel_token(context)
-        mask = _channel_selection.get(token, (0, -1))[0]
+        if token:
+            view = _channel_view(context, token)
+            _, shown, mask, _ = view
+            if not shown:
+                from .space_axismeld_layout import _t
+                _filter_button(layout, token, view, 'ALL', _t(
+                    context, 'No Matches · Show All Channels', '无匹配项 · 显示全部通道'), 'FILTER')
         number = 0
         col = layout.column(align=True)
         col.use_property_split = True
@@ -684,6 +848,9 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
                                   ('Scale', 'scale', 'lock_scale')):
             axes = {'rotation_quaternion': 'WXYZ', 'rotation_axis_angle': 'AXYZ'}.get(prop, 'XYZ')
             for index, axis in enumerate(axes):
+                if token and not shown & (1 << number):
+                    number += 1
+                    continue
                 row = col.row(align=True)
                 if token:
                     row.use_property_split = False
@@ -691,10 +858,12 @@ class VIEW3D_PT_axismeld_channels(_DockPanel, Panel):
                     split = row.split(factor=.40, align=True)
                     label = split.row(align=True)
                     label.context_string_set('axismeld_channel_row', str(number))
+                    label.context_string_set('axismeld_channel_view', repr(view))
+                    label.context_string_set('axismeld_channel_token', token)
                     selected = bool(mask & (1 << number))
                     op = label.operator('axismeld.select_channel', text=name + ' ' + axis, text_ctxt='AxisMeld',
                                         emboss=selected, depress=selected)
-                    op.token, op.row = token, number
+                    op.token, op.row, op.display = token, number, repr(view)
                     value = split.row(align=True)
                     if context.mode == 'OBJECT':
                         value.context_string_set('axismeld_channel', prop)
@@ -1811,6 +1980,7 @@ def _reset(_unused):
     _panel_requests.clear()
     _attribute_tabs.clear()
     _channel_selection.clear()
+    _channel_filters.clear()
     _scrub_targets.clear()
     _scrub_preview.clear()
     _channel_clipboard.clear()
@@ -1848,6 +2018,8 @@ classes = (
     AXISMELD_OT_properties_window,
     AXISMELD_OT_attribute_tab,
     AXISMELD_OT_layer_members,
+    AXISMELD_OT_channel_filter,
+    VIEW3D_MT_axismeld_channel_filter,
     AXISMELD_OT_select_channel,
     AXISMELD_OT_channel_scrub,
     AXISMELD_OT_copy_channels,

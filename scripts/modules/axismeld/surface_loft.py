@@ -77,7 +77,7 @@ class AXISMELD_OT_surface_loft_linear(bpy.types.Operator):
         return build_rows(self, context, inputs, 'Linear Loft')
 
 
-def build_rows(self, context, inputs, title, *, v_order=None):
+def build_rows(self, context, inputs, title, *, v_order=None, preview_matrix=None):
     """Build on the new surface only. Existing two-profile callers keep native V defaults."""
     layer = context.view_layer
     sources, (order, endpoint), rows = inputs
@@ -86,12 +86,17 @@ def build_rows(self, context, inputs, title, *, v_order=None):
     try:
         data = bpy.data.curves.new(title, 'SURFACE')
         data.dimensions = '3D'
+        if preview_matrix is not None:
+            data.resolution_u = data.resolution_v = 6
         row = data.splines.new('NURBS')
         row.points.add(len(a) - 1)
         row.order_u, row.use_endpoint_u = order, endpoint
         for p, (co, weight) in zip(row.points, a):
             p.co[:3], p.weight, p.select = co, weight, True
         result = bpy.data.objects.new(data.name, data)
+        if preview_matrix is not None:
+            result.hide_render = True
+            result.matrix_world = preview_matrix
         context.collection.objects.link(result)
         layer.update()
         if not result.visible_get(view_layer=layer, viewport=context.space_data):
@@ -119,6 +124,10 @@ def build_rows(self, context, inputs, title, *, v_order=None):
             patch.use_endpoint_v = True
             if patch.order_v != v_order or not patch.use_endpoint_v:
                 raise RuntimeError('Cannot set the requested rail basis')
+        if preview_matrix is not None:
+            patch.resolution_u = patch.resolution_v = 6
+            if not result.hide_render:
+                raise RuntimeError('Could not exclude the surface copy from rendering')
         controls = tuple(point for row in rows for point in row)
         for index, (co, weight) in enumerate(controls[len(a):], len(a)):
             p = patch.points[index]

@@ -48,18 +48,27 @@ def bone_tool_context(context):
                 getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME)
 
 
-def _surface_tool_command(context, command):
-    if (context.mode != 'EDIT_SURFACE' or not modeling_adapter.menu_context(context) or
+CONTROL_MODES = {'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'}
+
+
+def _control_tool_command(context, command):
+    if (context.mode not in CONTROL_MODES or not modeling_adapter.menu_context(context) or
             getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME):
         return False
-    if command in {'transform.move', 'transform.scale', TOOL_SETTINGS}:
+    from bl_ui.space_axismeld_layout import is_maya_panel
+    if not is_maya_panel(context):
+        return False
+    if command in TOOLS or command in {TOOL_SETTINGS, CURRENT_TOOL_HOTBOX,
+                                       'selection.select_all', 'selection.clear'}:
         return True
-    return bool(command in ORIENTATIONS and command.startswith(('orientation.move.', 'orientation.scale.')) and
-                command not in AXIS_ORIENTATIONS and context.scene and
-                context.scene.is_editable and not context.scene.override_library)
+    return bool(command in ORIENTATIONS and command not in AXIS_ORIENTATIONS and
+                context.scene and context.scene.is_editable and not context.scene.override_library)
 
 
 def _selection_operation(context, command):
+    if command in {'selection.select_all', 'selection.clear'} and context.mode in CONTROL_MODES:
+        operation = bpy.ops.lattice.select_all if context.mode == 'EDIT_LATTICE' else bpy.ops.curve.select_all
+        return operation, {'action': 'DESELECT' if command == 'selection.clear' else 'SELECT'}
     if command in {'selection.select_all', 'selection.clear'} and context.mode in {'EDIT_ARMATURE', 'POSE'}:
         operation = bpy.ops.armature.select_all if context.mode == 'EDIT_ARMATURE' else bpy.ops.pose.select_all
         return operation, {'action': 'DESELECT' if command == 'selection.clear' else 'SELECT'}
@@ -104,7 +113,7 @@ def available(context, command, *, source_id=None, cache=None):
     bone_command = (command in TOOLS or command in ORIENTATIONS or
                     command in {'selection.select_all', 'selection.clear', TOOL_SETTINGS})
     if (not modeling_context(context) and not (bone_command and bone_tool_context(context))
-            and not _surface_tool_command(context, command)):
+            and not _control_tool_command(context, command)):
         return False, 'Requires a 3D View window in Object or mesh Edit Mode'
     if command in AXIS_ORIENTATIONS:
         scene = getattr(context, 'scene', None)

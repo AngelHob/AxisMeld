@@ -7,6 +7,7 @@
  */
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 
 #include "eigen_capi.h"
@@ -443,7 +444,140 @@ static wmOperatorStatus extract_curves(bContext *C, wmOperator *op, Object *ob, 
   return OPERATOR_FINISHED;
 }
 
-static wmOperatorStatus execute_copy(bContext *C, wmOperator *op, const bool extract)
+/* Cubic midpoint knot insertion in a single direction. With constant weights along
+ * each lane, polynomial subdivision also preserves the rational tensor product. */
+static void split_cubic(const double3 p[4], double3 q[7])
+{
+  const double3 mid = (p[1] + p[2]) * 0.5;
+  q[0] = p[0];
+  q[1] = (p[0] + p[1]) * 0.5;
+  q[2] = (q[1] + mid) * 0.5;
+  q[6] = p[3];
+  q[5] = (p[2] + p[3]) * 0.5;
+  q[4] = (q[5] + mid) * 0.5;
+  q[3] = (q[2] + q[4]) * 0.5;
+}
+
+static bool tangent_lane(const BPoint *src, int stride, BPoint *dst, int out_stride, bool smooth)
+{
+  double3 input[7], p[4], q[7];
+  for (int i = 0; i < (smooth ? 7 : 4); i++) {
+    const BPoint &point = src[i * stride];
+    if (point.hide || !is_finite_v4(point.vec) || point.vec[3] < 1e-6f ||
+        point.vec[3] > 1e6f || point.vec[3] != src->vec[3] || point.tilt != src->tilt ||
+        point.weight != src->weight || point.radius != src->radius ||
+        !std::isfinite(point.tilt) || !std::isfinite(point.weight) || !std::isfinite(point.radius))
+    {
+      return false;
+    }
+    input[i] = double3(float3(point.vec));
+  }
+  if (smooth) {
+    p[0] = input[0];
+    p[1] = input[1] * 2.0 - input[0];
+    p[2] = input[5] * 2.0 - input[6];
+    p[3] = input[6];
+    /* Compare against the actual float controls that the result can store. */
+    for (double3 &point : p) {
+      for (int axis = 0; axis < 3; axis++) {
+        if (std::abs(point[axis]) > FLT_MAX) {
+          return false;
+        }
+      }
+      point = double3(float3(point));
+    }
+  }
+  else {
+    std::copy_n(input, 4, p);
+  }
+  split_cubic(p, q);
+  if (smooth) {
+    for (int axis = 0; axis < 3; axis++) {
+      double scale = 0.0, extent = 0.0;
+      for (const double3 &point : input) {
+        scale = std::max(scale, std::abs(point[axis]));
+        extent = std::max(extent, std::abs(point[axis] - input[0][axis]));
+      }
+      for (int i = 0; i < 7; i++) {
+        if (std::abs(q[i][axis] - input[i][axis]) > std::min(4.0 * FLT_EPSILON * scale, 1e-5 * extent)) {
+          return false;
+        }
+      }
+    }
+  }
+  for (int i = 0; i < (smooth ? 4 : 7); i++) {
+    BPoint &point = dst[i * out_stride];
+    point = *src;
+    point.f1 = 0;
+    copy_v3_v3(point.vec, float3(smooth ? p[i] : q[i]));
+    if (!is_finite_v4(point.vec)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static Nurb *tangent_patch(const Nurb &src, const bool v, const bool smooth)
+{
+  if (src.type != CU_NURBS || !src.bp || src.hide || !src.knotsu || !src.knotsv ||
+      src.pntsu < 2 || src.pntsu > 64 || src.pntsv < 2 || src.pntsv > 64 ||
+      src.orderu < 2 || src.orderu > 6 || src.orderv < 2 || src.orderv > 6 ||
+      (v ? src.flagu : src.flagv) != CU_NURB_ENDPOINT ||
+      (v ? src.flagv : src.flagu) != (smooth ? CU_NURB_ENDPOINT | CU_NURB_BEZIER : CU_NURB_ENDPOINT) ||
+      !BKE_nurb_check_valid_uv(&src))
+  {
+    return nullptr;
+  }
+  const Axis axis(src, v);
+  if (axis.degree != 3 || axis.count != (smooth ? 7 : 4) || !standard_axis(Axis(src, !v))) {
+    return nullptr;
+  }
+  for (int i = 0; i < axis.knots.size(); i++) {
+    const float wanted = i < 4 ? 0.0f : (smooth && i >= 7 ? 2.0f : 1.0f);
+    if (axis.knots[i] != wanted) {
+      return nullptr;
+    }
+  }
+  if (!smooth && !valid(src)) {
+    return nullptr;
+  }
+  const int count = smooth ? 4 : 7;
+  Nurb *out = make_patch(src, v ? src.pntsu : count, v ? count : src.pntsv,
+                         src.orderu - 1, src.orderv - 1);
+  out->resolu = src.resolu;
+  out->resolv = src.resolv;
+  out->radius_interp = src.radius_interp;
+  out->tilt_interp = src.tilt_interp;
+  if (!smooth) {
+    if (v) {
+      out->flagv |= CU_NURB_BEZIER;
+      BKE_nurb_knot_calc_v(out);
+    }
+    else {
+      out->flagu |= CU_NURB_BEZIER;
+      BKE_nurb_knot_calc_u(out);
+    }
+  }
+  for (int lane = 0; lane < (v ? src.pntsu : src.pntsv); lane++) {
+    if (!tangent_lane(src.bp + (v ? lane : lane * src.pntsu),
+                      v ? src.pntsu : 1,
+                      out->bp + (v ? lane : lane * out->pntsu),
+                      v ? out->pntsu : 1,
+                      smooth))
+    {
+      BKE_nurb_free(out);
+      return nullptr;
+    }
+  }
+  if (!out->knotsu || !out->knotsv || !BKE_nurb_check_valid_uv(out) || (smooth && !valid(*out))) {
+    BKE_nurb_free(out);
+    return nullptr;
+  }
+  return out;
+}
+
+static wmOperatorStatus execute_copy(bContext *C, wmOperator *op, const bool extract,
+                                     const bool tangent = false)
 {
   Object *ob = CTX_data_active_object(C);
   const Curve *cu = id_cast<Curve *>(ob->data);
@@ -463,6 +597,36 @@ static wmOperatorStatus execute_copy(bContext *C, wmOperator *op, const bool ext
     }
   }
   const Nurb &src = *cu->nurb.first();
+  if (tangent) {
+    const float determinant = determinant_m4(matrix);
+    if (!std::isfinite(determinant) || determinant == 0.0f || cu->totcol || ob->totcol) {
+      BKE_report(op->reports, RPT_WARNING, "Use a nonsingular surface without material slots");
+      return OPERATOR_CANCELLED;
+    }
+    const bool smooth = RNA_boolean_get(op->ptr, "smooth");
+    Nurb *patch = tangent_patch(src, RNA_boolean_get(op->ptr, "fixed_v"), smooth);
+    if (!patch) {
+      BKE_report(op->reports, RPT_WARNING, smooth ?
+                     "The cubic midpoint knot cannot be removed without changing the surface" :
+                     "Use an open clamped cubic span with equal weights along the chosen direction");
+      return OPERATOR_CANCELLED;
+    }
+    Object *result = ed::object::add_type(
+        C, OB_SURF, smooth ? "Smooth Midpoint" : "Break Midpoint", ob->loc, nullptr, false, 0);
+    result->rotmode = ob->rotmode;
+    BKE_object_tfm_copy(result, ob);
+    Curve *data = id_cast<Curve *>(result->data);
+    data->flag |= CU_3D;
+    data->resolu = cu->resolu;
+    data->resolv = cu->resolv;
+    data->resolu_ren = cu->resolu_ren;
+    data->resolv_ren = cu->resolv_ren;
+    BLI_addtail(&data->nurb, patch);
+    DEG_id_tag_update(&data->id, ID_RECALC_GEOMETRY);
+    DEG_id_tag_update(&result->id, ID_RECALC_TRANSFORM | ID_RECALC_GEOMETRY);
+    WM_event_add_notifier(C, NC_GEOM | ND_DATA, data);
+    return OPERATOR_FINISHED;
+  }
   if (src.pntsu > 64 || src.pntsv > 64 || !valid(src)) {
     BKE_report(op->reports, RPT_WARNING, "Expected one open NURBS patch up to 64 by 64 points");
     return OPERATOR_CANCELLED;
@@ -540,6 +704,19 @@ static wmOperatorStatus extract_exec(bContext *C, wmOperator *op)
 }
 
 }  // namespace surface_copy
+
+void CURVE_OT_axismeld_surface_tangent_edit(wmOperatorType *ot)
+{
+  ot->name = "Cubic Surface Midpoint Tangent Copy";
+  ot->idname = "CURVE_OT_axismeld_surface_tangent_edit";
+  ot->poll = surface_copy_poll;
+  ot->exec = [](bContext *C, wmOperator *op) {
+    return surface_copy::execute_copy(C, op, false, true);
+  };
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
+  RNA_def_boolean(ot->srna, "smooth", false, "Remove Midpoint Knot", "");
+  RNA_def_boolean(ot->srna, "fixed_v", false, "Fixed V", "");
+}
 
 void CURVE_OT_axismeld_duplicate_isoparm(wmOperatorType *ot)
 {

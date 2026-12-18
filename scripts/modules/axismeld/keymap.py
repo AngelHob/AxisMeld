@@ -5,7 +5,7 @@ from copy import deepcopy
 
 from .context_hotbox import COMPONENT_HOTBOX
 from .context_conversion_hotbox import CONVERSION_HOTBOX
-from .tool_hotbox import CURRENT_TOOL_HOTBOX
+from .tool_hotbox import CURRENT_TOOL_HOTBOX, TOOL_ROOTS
 from .soft_selection import TOGGLE as SOFT_SELECT
 from .creation_hotbox import CREATE_HOTBOX
 from .context_modeling_hotbox import MODEL_HOTBOX
@@ -18,7 +18,7 @@ from .modeling_mesh import SMOOTH_KEYS
 
 CONTEXT_TARGETS = {COMPONENT_HOTBOX: ('Object Mode', 'Mesh'),
                    CONVERSION_HOTBOX: ('Object Mode', 'Mesh'),
-                   CURRENT_TOOL_HOTBOX: ('Object Mode', 'Mesh'),
+                   CURRENT_TOOL_HOTBOX: ('Object Mode', 'Mesh', 'Curve', 'Lattice'),
                    CREATE_HOTBOX: ('Object Mode',), MODEL_HOTBOX: ('Object Mode', 'Mesh')}
 CONTEXT_HOTBOXES = frozenset(CONTEXT_TARGETS)
 HELD_GESTURES = {
@@ -75,9 +75,9 @@ def command_targets(command):
         return ('AxisMeld Hotbox',)
     if command in MODELING_SPECS:
         return keymap_targets(command)
-    if command in {'transform.move', 'transform.scale'}:
-        # Curve includes both EDIT_CURVE and EDIT_SURFACE. Keep the native fallback.
-        return ('Object Mode', 'Mesh', 'Curve')
+    if command in TOOL_ROOTS:
+        # Control point tools retain their native keymap as a fallback outside Maya panels.
+        return ('Object Mode', 'Mesh', 'Curve', 'Lattice')
     if command in OBJECT_BOUND_COMMANDS or command == 'transform.edit_pivot':
         return ('Object Mode',)
     if command in CONTEXT_TARGETS:
@@ -273,8 +273,8 @@ def generate_keymaps(base, bindings):
         if not legacy_map and not extra_map:
             continue
         local_owned = list(owned) if legacy_map else []
-        # M3 shortcuts have explicit targets. Surface W is placed before the shared
-        # Curve fallback, so native curve and other editor bindings remain intact.
+        # M3 shortcuts have explicit targets. Control tools are inserted in front of,
+        # and never delete, the bundled Curve / Lattice primary tool bindings.
         local_owned.extend(event for layer in (baseline_bindings(), bindings)
                            for identifier, event in binding_events(layer)
                            if event and identifier in MODELING_SPECS and
@@ -321,7 +321,7 @@ def generate_keymaps(base, bindings):
                 item = (operator, dict(event), {'properties': [('command', command)]})
                 # Generic also serves non-content regions. Keep the native asset shelf after our poll.
                 if (command in CONTEXT_HOTBOXES or command in PANEL_DISPLAY_COMMANDS or name == 'Pose'
-                        or (name == 'Curve' and command in {'transform.move', 'transform.scale'})):
+                        or (name in {'Curve', 'Lattice'} and command in TOOL_ROOTS)):
                     content['items'].insert(0, item)
                 else:
                     content['items'].append(item)

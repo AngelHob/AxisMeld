@@ -363,6 +363,12 @@ def run(context, command, *, invoke=True):
                                                    wait_for_input=True,
                                                    axismeld_nurbs='REPEAT' if repeat else 'ONCE')
     if not invoke and command in {'selection.object_partition', 'selection.vertex_face_pick', 'selection.vertex_face_convert',
+                                  'surface.break_tangent', 'surface.smooth_tangent', 'surface.project_curve',
+                                  'surface.trim', 'surface.untrim', 'curve.offset_on_surface', 'curve.extend_on_surface',
+                                  'deform.import_weights', 'deform.export_weights',
+                                  'modify.pause_modifiers', 'modify.resume_modifiers',
+                                  'surface.from_subdiv', 'surface.from_subdiv.options',
+                                  'deform.wrap_add_influence', 'deform.wrap_remove_influence',
                                   'selection.curve_point', 'selection.edit_point', 'selection.surface_point',
                                   'selection.isoparm', 'display.hide_position_markers', 'display.show_position_markers',
                                   'deform.add_tweak', 'surface.subdiv_copy', 'surface.subdiv_copy.options',

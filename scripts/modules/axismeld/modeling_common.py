@@ -1101,5 +1101,15 @@ for identifier, label, category, action, maya, difference in (
                         section=('Delete by Type',) if action.startswith('DELETE_') else ('Object Relationships',),
                         difference=difference + (' Animated/driven/NLA or override objects are unavailable; surviving modifiers retain their original instances during rollback.' if action.startswith('DELETE_') else '')))
 
+for _restore, _key, _label, _rtc in (
+        (True, 'modify.resume_modifiers', 'Restore Paused Viewport Modifiers...', 'EnableAll'),
+        (False, 'modify.pause_modifiers', 'Pause Selected Viewport Modifiers...', 'DisableAll')):
+    _specs.append(op(_key, _label, 'Modify', 'axismeld.node_evaluation',
+                     section=('Evaluate Nodes',), requires='selection', kwargs={'restore': _restore},
+                     maya=(_rtc,), invoke=True, replayable=False,
+                     difference='Only supported static modifier stacks on selected meshes. Restore only '
+                                'modifiers paused here during the current session. All views, render unchanged.',
+                     source='scripts/modules/axismeld/node_evaluation.py'))
+
 SPECS = tuple(_specs)
 del _specs

@@ -16,6 +16,7 @@ from . import cluster_curve, contiguous_options, euler_order, face_corners, simi
 from .euler_order import AXISMELD_OT_m3_reorder_rotation, AXISMELD_OT_m3_rotation_order
 from . import custom_axis_ops
 from . import manual_lods, model_lods
+from . import node_evaluation
 from . import surface_border, surface_cv_visibility, surface_hull
 from . import object_picking
 from . import default_manipulator
@@ -1726,6 +1727,8 @@ def _frame_hierarchy(context):
 
 
 COMMAND_POLLS = {
+    'modify.pause_modifiers': lambda c: node_evaluation.available(c, False),
+    'modify.resume_modifiers': lambda c: node_evaluation.available(c, True),
     **position_markers.COMMAND_POLLS,
     **face_corners.COMMAND_POLLS,
     **parameter_pick.COMMAND_POLLS,
@@ -1786,7 +1789,8 @@ for spec in SPECS:
                                                                 context.tool_settings.mesh_select_mode[domain])
 
 
-classes = (*cluster_curve.classes, *contiguous_options.classes, *face_corners.classes, *similar_options.classes,
+classes = (*node_evaluation.classes, *cluster_curve.classes, *contiguous_options.classes,
+           *face_corners.classes, *similar_options.classes,
            *parameter_pick.classes,
            *manual_lods.classes, *model_lods.classes, *surface_border.classes, *surface_hull.classes,
            *surface_cv_visibility.classes,

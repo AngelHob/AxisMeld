@@ -14,7 +14,43 @@ _DEFAULTS = {en: keys.split() for en, _, keys in _SHELVES}
 _NAMES = {en: zh for en, zh, _ in _SHELVES}
 _COMMANDS = {'#' + key: node for key, node in bar._NODES.items()
              if node.get('kind') in {'command', 'action'} and (node.get('command') or node.get('action_key'))}
-_ALLOWED = set(_PRIMITIVES) | set(_TOOLS) | {'@' + key for key in _TARGETS} | set(_COMMANDS) | {'|'}
+_POPUP = {
+    'selection.select_all': ('Select All', '全选'),
+    'selection.clear': ('Deselect All', '取消全选'),
+    'selection.grow': ('Grow Selection', '扩大选择'),
+    'selection.shrink': ('Shrink Selection', '缩小选择'),
+    'selection.toggle_component': ('Object / Component', '对象 / 组件'),
+    'selection.vertex_mode': ('Vertices', '顶点'),
+    'selection.edge_mode': ('Edges', '边'),
+    'selection.face_mode': ('Faces', '面'),
+    'transform.move': ('Move Tool', '移动工具'),
+    'transform.rotate': ('Rotate Tool', '旋转工具'),
+    'transform.scale': ('Scale Tool', '缩放工具'),
+    'mesh.create_cube': ('Create Cube', '创建立方体'),
+    'mesh.create_sphere': ('Create Sphere', '创建球体'),
+    'mesh.create_cylinder': ('Create Cylinder', '创建圆柱体'),
+    'mesh.create_cone': ('Create Cone', '创建圆锥体'),
+    'mesh.create_torus': ('Create Torus', '创建圆环'),
+    'mesh.create_plane': ('Create Plane', '创建平面'),
+    'mesh.create_disc': ('Create Disc', '创建圆盘'),
+}
+
+
+class _ShelfActions(set):
+    @staticmethod
+    def popup_choices(key):
+        primary = _COMMANDS.get(key, {}).get('command')
+        if key == 'mode':
+            primary = 'selection.toggle_component'
+        elif key in {'move', 'rotate', 'scale'}:
+            primary = 'transform.' + key
+        elif key in _PRIMITIVES:
+            primary = 'mesh.create_' + key
+        return (_POPUP.keys() & menubar_runtime.CORE_COMMANDS) - {primary}
+
+
+_ALLOWED = _ShelfActions(set(_PRIMITIVES) | set(_TOOLS) | {'@' + key for key in _TARGETS} |
+                         set(_COMMANDS) | {'|'})
 _hidden = {'HIDDEN', 'SKIP_SAVE'}
 _pages = None
 _revision = None
@@ -294,8 +330,8 @@ class AXISMELD_OT_shelf_file(_Shelf, Operator):
                     name += shelf_config.PAGE_SUFFIX
                 if self.action == 'export_v1':
                     shelf_config.export_page(name, self.tab, pages()[self.tab], _ALLOWED, legacy=True)
-                    self.report({'INFO'}, _t(context, 'Exported a v1 copy without button styles',
-                                            '已导出不含按钮外观的 v1 副本'))
+                    self.report({'INFO'}, _t(context, 'Exported v1 without styles or additional commands',
+                                            '已导出不含按钮外观和附加命令的 v1 副本'))
                 else:
                     shelf_config.export_page(name, self.tab, pages()[self.tab], _ALLOWED)
                     self.report({'INFO'}, _t(context, 'Shelf exported', '已导出工具架'))
@@ -307,12 +343,23 @@ class AXISMELD_OT_shelf_file(_Shelf, Operator):
                     'INVOKE_DEFAULT', action='import_page', tab=self.tab, revision=self.revision,
                     source_path=self.filepath, expected=digest, name=name, source_tab=name,
                     buttons=len(items)-bars, separators=bars,
-                    styled=sum(isinstance(item, dict) for item in items))
+                    styled=sum(isinstance(item, dict) and any(item[k] for k in ('label', 'icon', 'tip'))
+                               for item in items),
+                    popup_count=sum(len(shelf_config.popup(item)) for item in items))
                 if 'CANCELLED' in result:
                     return {'CANCELLED'}
         except (OSError, ValueError, RuntimeError) as error:
             return _page_error(self, context, error)
         return {'FINISHED'}
+
+
+def _popup_choices(self, context):
+    zh = context is not None and _t(context, 'en', 'zh') == 'zh'
+    available = _ALLOWED.popup_choices(self.expected)
+    # Strings belong to the module, stable enum values survive omission of the primary action.
+    return [('NONE', '无' if zh else 'None', '', 0)] + [
+        (cmd, names[int(zh)], cmd, n) for n, (cmd, names) in enumerate(_POPUP.items(), 1)
+        if cmd in available]
 
 
 class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
@@ -331,6 +378,10 @@ class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
             for n, key in enumerate(shelf_config.ICONS, 1)],
         default='DEFAULT', options={'SKIP_SAVE'})
     reset: bpy.props.BoolProperty(options={'SKIP_SAVE'})
+    popup_0: bpy.props.EnumProperty(items=_popup_choices, options={'SKIP_SAVE'})
+    popup_1: bpy.props.EnumProperty(items=_popup_choices, options={'SKIP_SAVE'})
+    popup_2: bpy.props.EnumProperty(items=_popup_choices, options={'SKIP_SAVE'})
+    popup_3: bpy.props.EnumProperty(items=_popup_choices, options={'SKIP_SAVE'})
 
     def _current(self, context):
         if (_problem or self.tab != active(context) or self.revision != _revision_token() or
@@ -350,6 +401,9 @@ class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
         self.hint = style.get('tip', '')
         self.icon = style.get('icon') or 'DEFAULT'
         self.badge = style.get('badge', '')
+        commands = shelf_config.popup(item)
+        for i in range(shelf_config.MAX_POPUP):
+            setattr(self, f'popup_{i}', commands[i] if i < len(commands) else 'NONE')
         self.reset = False
         return context.window_manager.invoke_props_dialog(
             self, width=390, title=_t(context, 'Edit Shelf Button', '编辑工具架按钮'),
@@ -371,6 +425,11 @@ class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
                           '选定图标后可标注 1 个汉字或 1–2 个英文字母、数字'), translate=False)
         layout.prop(self, 'reset', text=_t(context, 'Restore Default Appearance', '恢复默认外观'),
                     translate=False)
+        layout.separator()
+        layout.label(text=_t(context, 'Right-click commands · None removes a row',
+                             '右键附加命令 · 选“无”移除该行'), translate=False)
+        for i in range(shelf_config.MAX_POPUP):
+            layout.prop(self, f'popup_{i}', text=str(i + 1))
 
     def execute(self, context):
         item = self._current(context)
@@ -380,9 +439,14 @@ class AXISMELD_OT_shelf_appearance(_Shelf, Operator):
             replacement = self.expected if self.reset else shelf_config.appearance(
                 self.expected, self.caption.strip(), self.hint.strip(),
                 '' if self.icon == 'DEFAULT' else self.icon, self.badge.strip())
+            popup = shelf_config.popup(item)
+            if any(self.properties.is_property_set(f'popup_{i}') for i in range(shelf_config.MAX_POPUP)):
+                names = (getattr(self, f'popup_{i}') for i in range(shelf_config.MAX_POPUP))
+                popup = [k for k in names if k != 'NONE']
+            replacement = shelf_config.with_popup(replacement, popup, _ALLOWED)
         except ValueError:
-            self.report({'WARNING'}, _t(context, 'Check the button text, icon and badge.',
-                                       '请检查按钮文字、图标和角标。'))
+            self.report({'WARNING'}, _t(context, 'Check the button style and remove duplicate commands.',
+                                       '请检查按钮外观并移除重复命令。'))
             return {'CANCELLED'}
         if replacement == item:
             return {'CANCELLED'}
@@ -403,6 +467,7 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
     buttons: IntProperty(options=_hidden)
     separators: IntProperty(options=_hidden)
     styled: IntProperty(options=_hidden)
+    popup_count: IntProperty(options=_hidden)
     name: StringProperty(name='Name', options={'SKIP_SAVE'}, maxlen=shelf_config.MAX_NAME)
     index: IntProperty(default=-1, options=_hidden)
     tab: StringProperty(options=_hidden)
@@ -417,6 +482,9 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
                                           f'{self.buttons} 个按钮，{self.separators} 条分隔线'), translate=False)
                 self.layout.label(text=_t(context, f'Buttons with custom styles: {self.styled}',
                                           f'自定义外观按钮 · {self.styled}'), translate=False)
+                if self.popup_count:
+                    self.layout.label(text=_t(context, f'Right-click commands: {self.popup_count}',
+                                              f'右键附加命令 · {self.popup_count}'), translate=False)
             row = self.layout.row()
             row.activate_init = True
             row.context_string_set('axismeld_shelf_name', '1')
@@ -573,7 +641,10 @@ def _restore_option(layout, context, tab):
         op.action, op.tab, op.revision = 'undo_transfer', tab, _revision_token()
     if not _problem and tab in _edited:
         index, item, _ = _edited[tab]
-        label = _t(context, 'Undo Button Appearance', '撤回按钮外观修改')
+        if shelf_config.popup(item) != shelf_config.popup(pages()[tab][index]):
+            label = _t(context, 'Undo Button Edit', '撤回按钮修改')
+        else:
+            label = _t(context, 'Undo Button Appearance', '撤回按钮外观修改')
         op = layout.operator('axismeld.shelf_edit', text=label, translate=False, icon='LOOP_BACK')
         op.action, op.tab, op.index = 'undo_appearance', tab, index
         op.expected, op.revision = shelf_config.action(item), _revision_token()
@@ -681,6 +752,45 @@ def _command_options(layout, context, key):
     op.kind, op.key, op.token, op.reason = 'command', command, token, reason or option['reason']
 
 
+class AXISMELD_OT_shelf_popup_command(_Shelf, Operator):
+    bl_idname = 'axismeld.shelf_popup_command'
+    bl_label = 'Run Shelf Menu Command'
+    index: IntProperty(default=-1, options=_hidden)
+    tab: StringProperty(options=_hidden)
+    revision: StringProperty(options=_hidden)
+    command: StringProperty(options=_hidden)
+    token: StringProperty(options=_hidden)
+
+    def execute(self, context):
+        if (_problem or self.tab != active(context) or self.revision != _revision_token() or
+                not self.token or not 0 <= self.index < len(pages()[self.tab])):
+            return {'CANCELLED'}
+        item = pages()[self.tab][self.index]
+        if (self.command not in shelf_config.popup(item) or
+                self.command not in _ALLOWED.popup_choices(shelf_config.action(item))):
+            return {'CANCELLED'}
+        try:
+            result = menubar_runtime.run(context, 'command', self.command, self.token)
+        except (RuntimeError, ValueError) as error:
+            self.report({'WARNING'}, str(error))
+            return {'CANCELLED'}
+        return {'FINISHED'} if 'RUNNING_MODAL' in result else result
+
+
+def _popup_commands(layout, context, tab, index, item):
+    commands = shelf_config.popup(item)
+    if not commands:
+        return
+    token = menubar_runtime.source_token(context)
+    layout.separator()
+    for cmd in commands:
+        row = layout.row()
+        row.enabled = bool(token and menubar_runtime.available(context, 'command', cmd, token)[0])
+        op = row.operator('axismeld.shelf_popup_command', text=_t(context, *_POPUP[cmd]), translate=False)
+        op.tab, op.index, op.revision = tab, index, _revision_token()
+        op.command, op.token = cmd, token
+
+
 class AXISMELD_MT_shelf_button(Menu):
     bl_label = 'Edit Shelf'
 
@@ -720,6 +830,7 @@ class AXISMELD_MT_shelf_button(Menu):
         _restore_option(self.layout, context, tab)
         _target_button(self.layout, tab, i, key, target_text)
         _command_options(self.layout, context, key)
+        _popup_commands(self.layout, context, tab, i, items[i])
         self.layout.separator()
 
 
@@ -874,7 +985,8 @@ class AXISMELD_MT_shelf(Menu):
         layout.separator()
         for action, en, zh, icon in (
                 ('export', 'Export This Shelf (.axmshelf)…', '导出本页 (.axmshelf)…', 'EXPORT'),
-                ('export_v1', 'Export v1 Copy Without Styles…', '导出旧版 v1 副本（不含外观）…', 'DUPLICATE'),
+                ('export_v1', 'Export v1 Without Styles or Extra Commands…',
+                 '导出 v1 副本（不含外观和附加命令）…', 'DUPLICATE'),
                 ('import', 'Import as New Shelf…', '导入为新工具架…', 'IMPORT')):
             if action == 'export_v1' and not any(isinstance(item, dict) for item in pages()[tab]):
                 continue
@@ -970,7 +1082,7 @@ def draw_items(layout, context, source):
 
 
 classes = (AXISMELD_OT_shelf_tab, AXISMELD_OT_shelf_drop, AXISMELD_OT_shelf_edit, AXISMELD_OT_shelf_file,
-           AXISMELD_OT_shelf_appearance,
+           AXISMELD_OT_shelf_appearance, AXISMELD_OT_shelf_popup_command,
            AXISMELD_OT_shelf_targets,
            *(_add_menu(i) for i in range(len(_ADD_GROUPS))), AXISMELD_MT_shelf_add,
            AXISMELD_MT_shelf_button, AXISMELD_MT_shelf_items, AXISMELD_MT_shelf_copy, AXISMELD_MT_shelf_pages,
