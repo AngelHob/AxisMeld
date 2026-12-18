@@ -36,10 +36,33 @@ def next_camera(context):
 
 
 def cycle(context):
-    import bpy
     target = next_camera(context)
+    return _look_through(context, target) if target is not None else {'CANCELLED'}
+
+
+def panel_targets(context):
+    for obj in context.visible_objects:
+        if obj.type == 'CAMERA' and obj.data and obj.data.type in {'PERSP', 'ORTHO'}:
+            yield obj
+
+
+def panel_identity(obj):
+    return f'{obj.session_uid}:{obj.data.session_uid}:{obj.data.type}:{obj.name_full}'
+
+
+def choose(context, identity):
+    if not _usable(context) or not identity:
+        return {'CANCELLED'}
+    target = next((o for o in panel_targets(context) if panel_identity(o) == identity), None)
     if target is None:
         return {'CANCELLED'}
+    if context.space_data.camera == target and context.region_data.view_perspective == 'CAMERA':
+        return {'FINISHED'}
+    return _look_through(context, target)
+
+
+def _look_through(context, target):
+    import bpy
     view = context.space_data
     previous = view.use_local_camera, view.camera, context.region_data.view_perspective
     try:

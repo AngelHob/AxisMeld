@@ -28,6 +28,23 @@ struct HotboxVisual {
   int hover_depth = -1;
   int active_mouse = 0;
   bool marking = false;
+  bool outer_zones = false;
+  bool in_outer_zone() const
+  {
+    return outer_zones && open_path.size() >= 2 && open_path[0] == "center" &&
+           open_path[1].starts_with("zone.");
+  }
+  const MenuRect *zone_anchor() const
+  {
+    if (outer_zones && open_path.empty() && menu_layout.supported) {
+      for (const MenuRect &rect : menu_layout.rects) {
+        if (rect.depth == 0 && rect.id == "views") {
+          return &rect;
+        }
+      }
+    }
+    return nullptr;
+  }
   bool tap_eligible = true;
   HotboxAction candidate = HotboxAction::None;
   float center[2], origin[2];

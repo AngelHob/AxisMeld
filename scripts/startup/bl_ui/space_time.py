@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import bpy
-from bpy.props import EnumProperty, IntProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 from axismeld import time_bookmarks
 from axismeld.modeling_common import BAR_BITS
 from bpy.types import Menu, Operator, Panel
@@ -632,12 +632,20 @@ def _bookmark_context(context):
             not context.screen.is_animation_playing)
 
 
+def _bookmark_reserved(context, event, operator):
+    if event.type not in {'T', 'QUOTE', 'SEMI_COLON', 'BACK_SLASH'}:
+        return False  # Explicit menu action.
+    return (not context.region or context.region.type != 'WINDOW' or
+            bool(context.window.modal_operators) or _time_key_reserved(context, event, operator))
+
+
 class ACTION_OT_axismeld_add_bookmark(Operator):
     bl_idname = 'action.axismeld_add_bookmark'
     bl_label = 'Create Time Bookmark'
     bl_options = {'INTERNAL', 'UNDO'}
 
     name: StringProperty(name='Name', maxlen=63, options={'SKIP_SAVE'})
+    quick: BoolProperty(default=False, options={'SKIP_SAVE', 'HIDDEN'})
 
     @classmethod
     def poll(cls, context):
@@ -646,9 +654,13 @@ class ACTION_OT_axismeld_add_bookmark(Operator):
 
     def invoke(self, context, event):
         from bl_ui.space_axismeld_layout import _t
+        if _bookmark_reserved(context, event, 'action.axismeld_add_bookmark'):
+            return {'PASS_THROUGH'}
         self._owner = _time_owner(context)
         self._selected = _time_ranges[self._owner]
         self.name = _t(context, 'Bookmark', '书签') + ' {}–{}'.format(*self._selected)
+        if self.quick:
+            return self.execute(context)
         return context.window_manager.invoke_props_dialog(
             self, title=_t(context, 'Create Time Bookmark', '创建时间书签'))
 
@@ -681,6 +693,11 @@ class ACTION_OT_axismeld_jump_bookmark(Operator):
     @classmethod
     def poll(cls, context):
         return _bookmark_context(context)
+
+    def invoke(self, context, event):
+        if _bookmark_reserved(context, event, 'action.axismeld_jump_bookmark'):
+            return {'PASS_THROUGH'}
+        return self.execute(context)
 
     def execute(self, context):
         scene = context.scene
@@ -732,6 +749,31 @@ class ACTION_OT_axismeld_frame_bookmark(_TimeBookmarkTarget, Operator):
     bl_label = 'Set Playback to Time Bookmark'
     bl_options = {'INTERNAL'}
 
+    relative: EnumProperty(items=(('EXPLICIT', 'Menu Entry', ''), ('CURRENT', 'Current Bookmark', ''),
+                                  ('PREVIOUS', 'Previous Bookmark', ''), ('NEXT', 'Next Bookmark', '')),
+                           default='EXPLICIT', options={'SKIP_SAVE', 'HIDDEN'})
+
+    def invoke(self, context, event):
+        if _bookmark_reserved(context, event, 'action.axismeld_frame_bookmark'):
+            return {'PASS_THROUGH'}
+        if self.relative != 'EXPLICIT':
+            scene = context.scene
+            entries = time_bookmarks.intervals(scene)
+            time = scene.frame_current + scene.frame_subframe
+            if self.relative == 'CURRENT':
+                entry = time_bookmarks.current(entries, time)
+            else:
+                previous = self.relative == 'PREVIOUS'
+                # Stable sorting keeps the first marker in case of equal starts.
+                entries.sort(key=lambda item: item[0], reverse=previous)
+                entry = next((item for item in entries if (item[0] < time if previous else item[0] > time)),
+                             entries[0] if entries else None)
+            if not entry:
+                return {'CANCELLED'}
+            self.start, self.end, self.name = entry
+            self.owner = str(scene.session_uid)
+        return self.execute(context)
+
     def execute(self, context):
         scene = context.scene
         # Only a changed playback range should replace the user's redo branch.
@@ -756,7 +798,10 @@ class TIME_MT_axismeld_bookmarks(Menu):
         text = _t(context, 'Create from Selection', '从选段创建')
         if selected:
             text += '  {}–{}'.format(*selected)
-        layout.operator('action.axismeld_add_bookmark', text=text, icon='ADD', translate=False)
+        layout.operator('action.axismeld_add_bookmark', text=text, icon='ADD', translate=False).quick = False
+        layout.operator('action.axismeld_add_bookmark',
+                        text=_t(context, 'Quick Create from Selection', '从选段快速创建'),
+                        translate=False).quick = True
         entries = time_bookmarks.intervals(scene)
         if not entries:
             return

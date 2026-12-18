@@ -153,6 +153,26 @@ def validate_global_bindings(base, bindings):
                     raise ValueError(f'input conflict: {command} ({shortcut}) with {name}/{operator}')
 
 
+def _bookmark_bindings(items, keymaps):
+    # Never retire an existing shortcut, including a binding in a shared editor map.
+    shared = {'Time Scrub', 'Dopesheet', 'Dopesheet Generic', 'Animation', 'Frames',
+              'Markers', 'View2D', 'Screen', 'Screen Editing', 'Window'}
+    occupied = [event for name, args, content in keymaps
+                if not args.get('modal') and (name in shared or args.get('space_type') == 'DOPESHEET_EDITOR')
+                for _, event, _ in content['items']]
+    for operator, key, modifiers, properties in (
+            ('add', 'T', {'alt': True}, [('quick', False)]),
+            ('add', 'T', {'alt': True, 'shift': True}, [('quick', True)]),
+            ('jump', 'SEMI_COLON', {}, [('direction', 'PREVIOUS')]),
+            ('jump', 'QUOTE', {}, [('direction', 'NEXT')]),
+            ('frame', 'BACK_SLASH', {'shift': True}, [('relative', 'CURRENT')]),
+            ('frame', 'SEMI_COLON', {'shift': True}, [('relative', 'PREVIOUS')]),
+            ('frame', 'QUOTE', {'shift': True}, [('relative', 'NEXT')])):
+        gesture = {'type': key, 'value': 'PRESS', **modifiers}
+        if not any(overlaps(event, gesture) for event in occupied):
+            items.append(('action.axismeld_' + operator + '_bookmark', gesture, {'properties': properties}))
+
+
 def _timeline_bindings(name, args, items):
     if args.get('modal') or args.get('region_type') != 'WINDOW':
         return
@@ -214,6 +234,9 @@ def generate_keymaps(base, bindings):
     for name, args, content in result:
         if name in {'Time Scrub', 'Dopesheet'}:
             _timeline_bindings(name, args, content['items'])
+        if (name == 'Dopesheet' and args.get('space_type') == 'DOPESHEET_EDITOR' and
+                args.get('region_type') == 'WINDOW' and not args.get('modal')):
+            _bookmark_bindings(content['items'], result)
         select_operator = DRAG_SELECTION_OPERATORS.get(name)
         if (select_operator and not args.get('modal') and
                 args.get('space_type') == 'VIEW_3D' and args.get('region_type', 'WINDOW') == 'WINDOW'):

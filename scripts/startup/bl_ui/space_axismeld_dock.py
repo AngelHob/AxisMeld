@@ -1358,6 +1358,63 @@ class AXISMELD_OT_panel_copy(Operator):
         return bpy.ops.screen.area_dupli('INVOKE_DEFAULT', False)
 
 
+class AXISMELD_OT_panel_camera(Operator):
+    bl_idname = 'axismeld.panel_camera'
+    bl_label = 'Look Through Camera'
+    bl_description = 'Use this camera only in this viewport, without changing the scene render camera'
+    bl_options = {'INTERNAL'}
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    target: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, context):
+        from axismeld import camera_views
+        from .space_axismeld_view import _view_origin
+        if not self.source or self.source != _view_origin(context) or not is_maya(context):
+            return {'CANCELLED'}
+        return camera_views.choose(context, self.target)
+
+
+class VIEW3D_MT_axismeld_panel_cameras(Menu):
+    bl_label = 'Look Through Camera'
+
+    def draw(self, context):
+        from axismeld import camera_views, view_bookmarks
+        from .space_axismeld_layout import _t
+        from .space_axismeld_view import _view_origin
+
+        layout = self.layout
+        layout.operator_context = 'EXEC_REGION_WIN'
+        view = context.space_data
+        source = _view_origin(context)
+        if (not source or not is_maya(context) or context.mode != 'OBJECT' or
+                not view_bookmarks.available(view) or view.local_view or
+                getattr(view, 'mirror_xr_session', False)):
+            layout.label(text=_t(context, 'Use an unlocked single viewport', '请使用未锁定的单个视窗'),
+                         translate=False, icon='INFO')
+            return
+        cameras = sorted(camera_views.panel_targets(context), key=lambda obj: obj.name_full.casefold())
+        if not cameras:
+            layout.label(text=_t(context, 'No visible perspective or orthographic cameras',
+                                 '当前没有可见的透视或正交摄影机'), translate=False, icon='INFO')
+            return
+        for kind, en, zh in (('PERSP', 'Perspective', '透视'), ('ORTHO', 'Orthographic', '正交')):
+            group = [obj for obj in cameras if obj.data.type == kind]
+            if not group:
+                continue
+            layout.label(text=_t(context, en, zh), translate=False)
+            for obj in group:
+                label = obj.name_full
+                if obj == context.scene.camera:
+                    label += _t(context, ' (Render)', '（渲染）')
+                if view.use_local_camera and obj == view.camera:
+                    label += _t(context, ' (Local)', '（本地）')
+                current = view.region_3d.view_perspective == 'CAMERA' and view.camera == obj
+                row = layout.operator('axismeld.panel_camera', text=label, translate=False,
+                                      icon='CHECKMARK' if current else 'CAMERA_DATA')
+                row.source = source
+                row.target = camera_views.panel_identity(obj)
+
+
 class AXISMELD_OT_look_through_selected(Operator):
     bl_idname = 'axismeld.look_through_selected'
     bl_label = 'Look Through Selected'
@@ -1619,6 +1676,8 @@ classes = (
     AXISMELD_OT_change_panel,
     AXISMELD_OT_return_panel,
     AXISMELD_OT_panel_copy,
+    AXISMELD_OT_panel_camera,
+    VIEW3D_MT_axismeld_panel_cameras,
     AXISMELD_OT_look_through_selected,
     *_panel_groups(),
     VIEW3D_MT_axismeld_panel_layouts,

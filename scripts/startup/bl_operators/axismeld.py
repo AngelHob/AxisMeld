@@ -201,14 +201,14 @@ class AXISMELD_OT_command(Operator):
             if not root:
                 return {'PASS_THROUGH'}
             result = bpy.ops.view3d.axismeld_hotbox(
-                'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context), tool_menu=root)
+                'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False), tool_menu=root)
             return {'FINISHED'} if 'RUNNING_MODAL' in result else result
         if (self.command == MODEL_HOTBOX and context.mode == 'OBJECT' and
                 event.type in {'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE'}):
             if event.value != 'PRESS' or event.is_repeat or event.alt or event.oskey:
                 return {'PASS_THROUGH'}
             result = bpy.ops.view3d.axismeld_hotbox(
-                'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context), tool_menu=OBJECT_ROOT)
+                'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False), tool_menu=OBJECT_ROOT)
             return {'FINISHED'} if 'RUNNING_MODAL' in result else result
         if self.command in {CREATE_HOTBOX, MODEL_HOTBOX} and (
                 event.value != 'PRESS' or event.is_repeat or event.alt or event.oskey or

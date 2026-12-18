@@ -1100,9 +1100,13 @@ MenuLayout layout_menu(const MenuSnapshot &snapshot,
   if (central_path) {
     const MenuNode *target = open_path.size() > 1 ? find_node(snapshot.menus, open_path[1]) :
                                                     nullptr;
+    const bool zone = target && popup_origin && snapshot.style != "center" &&
+                      target->presentation == "radial" &&
+                      (target->id == "zone.north" || target->id == "zone.south" ||
+                       target->id == "zone.east" || target->id == "zone.west");
     if (!target || target->kind != MenuKind::Menu || !interactive(*target) ||
-        std::find(snapshot.center_buttons.begin(), snapshot.center_buttons.end(), target->id) ==
-            snapshot.center_buttons.end())
+        (!zone && std::find(snapshot.center_buttons.begin(), snapshot.center_buttons.end(),
+                            target->id) == snapshot.center_buttons.end()))
     {
       return {{}, false};
     }
@@ -1184,7 +1188,7 @@ MenuLayout layout_menu(const MenuSnapshot &snapshot,
     bool normal_rows = true;
     if (const MenuRect *anchor = build.rect("views")) {
       const MenuNode *central = find_node(snapshot.menus, "center");
-      if (central && central->children.size() == 3 && snapshot.style != "center") {
+      if (central && central->children.size() == 3 && snapshot.style == "rows") {
         normal_rows = anchor->x - center_gap - label_widths.at(central->children.front().id) -
                               padding >=
                           margin &&
@@ -1210,7 +1214,7 @@ MenuLayout layout_menu(const MenuSnapshot &snapshot,
       {
         continue;
       }
-      if (central && snapshot.style == "center") {
+      if (central && snapshot.style != "rows") {
         continue;
       }
       std::vector<const MenuNode *> nodes;
@@ -1301,7 +1305,8 @@ MenuLayout layout_menu(const MenuSnapshot &snapshot,
       break;
     }
     MenuRect popup_anchor = *anchor;
-    if (popup_origin && node->id == "views") {
+    if (popup_origin && (node->id == "views" ||
+                         (central_path && index == first && node->id.starts_with("zone.")))) {
       popup_anchor.x = (*popup_origin)[0] - anchor->width / 2;
       popup_anchor.y = (*popup_origin)[1] - anchor->height / 2;
     }

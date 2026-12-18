@@ -436,6 +436,15 @@ struct Parser {
             return false;
           }
         }
+        const bool zone = out.id.starts_with("zone.") || out.command.starts_with("zone.");
+        if (zone) {
+          const auto binding = zone_parent.find(out.id);
+          if (binding == zone_parent.end() || out.command != out.id ||
+              binding->second != parent_id || !children->elements().is_empty())
+          {
+            return false;
+          }
+        }
         const bool workflow = !workflow_prefix.empty();
         if (workflow_prefix == "custom." || out.id == "custom.quick_favorites" ||
             out.command == "hotbox.quick_favorites") {
@@ -615,7 +624,7 @@ struct Parser {
         else if (!tool_settings_owner(out.id).empty()) {
           return false;
         }
-        if ((!workflow && !companion && !bars && !create_action && !drag_action &&
+        if ((!zone && !workflow && !companion && !bars && !create_action && !drag_action &&
              out.command != "view.tool_settings" && !commands.contains(out.command) &&
              !modeling_root_allows_command(object_modeling_root, out.command) &&
              !object_menu_command_registered(out.command) &&

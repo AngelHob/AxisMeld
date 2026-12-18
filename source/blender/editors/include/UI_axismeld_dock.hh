@@ -21,6 +21,8 @@ struct MayaPaneSplit {
   bool side_by_side;
   bool three;
   bool copy_right_or_top;
+  /** Set only by North layouts, whose exact editor stack is checked by the owner. */
+  int north_editor = 0;
 };
 bool screen_maya_can_split(bContext *C, MayaPaneSplit split);
 ScrArea *screen_maya_split(bContext *C, MayaPaneSplit split, ScrArea *&extra);

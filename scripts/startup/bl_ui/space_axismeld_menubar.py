@@ -211,6 +211,11 @@ def draw_camera_display(layout, context):
     if not source:
         return
     token = menubar_runtime.source_token(context)
+    if context.mode == 'OBJECT':
+        from .space_axismeld_layout import _t
+        layout.menu('VIEW3D_MT_axismeld_panel_cameras',
+                    text=_t(context, 'Look Through Camera', '通过摄影机查看'), translate=False,
+                    icon='VIEW_CAMERA')
     projection = layout.row()
     _shortcut_context(projection, source)
     projection.operator("view3d.view_persportho", text="Perspective/Orthographic")

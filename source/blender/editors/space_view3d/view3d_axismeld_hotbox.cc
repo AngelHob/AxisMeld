@@ -1,5 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 AxisMeld Authors
  * SPDX-License-Identifier: GPL-2.0-or-later */
+#include <cmath>
+
 #include "BKE_context.hh"
 #include "BKE_editmesh.hh"
 #include "BKE_layer.hh"
@@ -776,6 +778,34 @@ static wmOperatorStatus close_guard(bContext *C, wmOperator *op, const bool trig
   return OPERATOR_FINISHED;
 }
 
+static const char *outer_zone_at(const HotboxVisual &data, const float x, const float y)
+{
+  const MenuRect *anchor = data.zone_anchor();
+  if (!anchor || x < data.safe_bounds.xmin || y < data.safe_bounds.ymin ||
+      x >= data.safe_bounds.xmax || y >= data.safe_bounds.ymax)
+  {
+    return nullptr;
+  }
+  // Empty seams between row buttons still belong to that row. Use local row extents
+  // to keep the area at either end of shorter rows available for gestures.
+  float lo = data.safe_bounds.xmax, hi = data.safe_bounds.xmin;
+  for (const MenuRect &r : data.menu_layout.rects) {
+    if (r.depth == 0 && y >= r.y - 3.0f && y <= r.y + r.height + 3.0f) {
+      lo = std::min(lo, r.x);
+      hi = std::max(hi, r.x + r.width);
+    }
+  }
+  if (x >= lo - 3.0f && x <= hi + 3.0f) {
+    return nullptr;
+  }
+  const float dx = x - (anchor->x + 0.5f * anchor->width);
+  const float dy = y - (anchor->y + 0.5f * anchor->height);
+  if (std::abs(dx) > std::abs(dy)) {
+    return dx > 0 ? "zone.east" : "zone.west";
+  }
+  return dy > 0 ? "zone.north" : "zone.south";
+}
+
 static const MenuNode *radial_root(const MenuSnapshot &snapshot, const std::string &id)
 {
   const MenuNode *root = hotbox_find_node(snapshot.menus, id);
@@ -789,6 +819,8 @@ static const MenuNode *radial_root(const MenuSnapshot &snapshot, const std::stri
 static void install_snapshot(HotboxData &data, MenuSnapshot &&snapshot)
 {
   data.snapshot = std::move(snapshot);
+  data.outer_zones = data.tool_root.empty() && data.snapshot.style != "center" &&
+                     radial_root(data.snapshot, "zone.north") != nullptr;
   data.center_popup.clear();
   data.popup_rows.clear();
   if (!data.tool_root.empty() || !data.snapshot.center_rmb_popups) {
@@ -2239,8 +2271,8 @@ static bool retract_menu(HotboxData &data, const float x, const float y, const b
       }
     }
   }
-  const float *stroke_origin = !data.tool_root.empty() || data.marking ? data.origin :
-                                                                       data.press_position;
+  const float *stroke_origin = !data.tool_root.empty() || data.marking || data.in_outer_zone() ?
+                                   data.origin : data.press_position;
   const float dx = x - stroke_origin[0], dy = y - stroke_origin[1];
   if (dx * dx + dy * dy <= 12 * 12) {
     if (!data.tool_root.empty()) {
@@ -2248,6 +2280,9 @@ static bool retract_menu(HotboxData &data, const float x, const float y, const b
     }
     else if (data.marking) {
       target = "views";
+    }
+    else if (data.in_outer_zone()) {
+      target = data.open_path[1];
     }
   }
   if (target.empty() && current_owner && current_owner->presentation == "list" &&
@@ -2578,7 +2613,16 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
                               data.snapshot.style == "center" && !hover &&
                               x >= data.safe_bounds.xmin && x < data.safe_bounds.xmax &&
                               y >= data.safe_bounds.ymin && y < data.safe_bounds.ymax;
-    if ((item == "views" && rect.depth == 0) || blank_center) {
+    const char *zone = !hover && !blocked && !returned ? outer_zone_at(data, x, y) : nullptr;
+    if (zone) {
+      // Use a real cursor origin as with Views, but route through the normal radial
+      // handling. Only Views is allowed to fall back to camera-direction shortcuts.
+      data.origin[0] = x;
+      data.origin[1] = y;
+      data.candidate = HotboxAction::None;
+      data.navigation_consumed = !try_menu_path(C, data, {"center", zone}, {}, false);
+    }
+    else if ((item == "views" && rect.depth == 0) || blank_center) {
       const int button = event->type == LEFTMOUSE ? 0 : event->type == MIDDLEMOUSE ? 1 : 2;
       const std::string &mapping = button == 2 && !data.center_popup.empty() ?
                                        data.center_popup :

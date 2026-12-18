@@ -471,9 +471,9 @@ static bool screen_area_join_aligned(
   return true;
 }
 
-static bool maya_pane(const ScrArea *area)
+static bool maya_pane(const ScrArea *area, const int expected = SPACE_VIEW3D)
 {
-  return area && area->spacetype == SPACE_VIEW3D && !area->butspacetype && !area->global &&
+  return area && area->spacetype == expected && !area->butspacetype && !area->global &&
          !screen_dock_collapsed(area) && screen_dock_tabs(area).size() == 1;
 }
 
@@ -570,7 +570,8 @@ bool screen_maya_restore_panes(
   ScrArea *keep = CTX_wm_area(C);
   if (!win || !screen_maya_layout(win) || screen_maya_layout_locked(win) ||
       !maya_pane(keep) || !copy || copy == keep || BLI_findindex(&screen->areabase, copy) < 0 ||
-      !maya_pane(copy) || (execute && maya_panes_busy(win)))
+      !maya_pane(copy, split.north_editor ? split.north_editor : SPACE_VIEW3D) ||
+      (execute && maya_panes_busy(win)))
   {
     return false;
   }
@@ -578,7 +579,8 @@ bool screen_maya_restore_panes(
   const eScreenDir inner = split.side_by_side ? SCREEN_DIR_S : SCREEN_DIR_W;
   if (split.three != (extra != nullptr) ||
       (extra && (ELEM(extra, keep, copy) || BLI_findindex(&screen->areabase, extra) < 0 ||
-                 !maya_pane(extra) || area_getorientation(copy, extra) != inner ||
+                 !maya_pane(extra, split.north_editor ? SPACE_OUTLINER : SPACE_VIEW3D) ||
+                 area_getorientation(copy, extra) != inner ||
                  (split.side_by_side ? (copy->v1 != extra->v2 || copy->v4 != extra->v3) :
                                        (copy->v1 != extra->v4 || copy->v2 != extra->v3)))))
   {

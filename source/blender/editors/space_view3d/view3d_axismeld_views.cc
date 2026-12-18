@@ -18,6 +18,9 @@
 #include "BKE_lib_id.hh"
 #include "BKE_library.hh"
 #include "BKE_main.hh"
+#include "BKE_material.hh"
+#include "DNA_space_types.h"
+#include "RNA_enum_types.hh"
 #include "BKE_object.hh"
 #include "BKE_scene.hh"
 #include "BLT_lang.hh"
@@ -1566,7 +1569,67 @@ void VIEW3D_OT_axismeld_return_panel(wmOperatorType *ot)
   ot->flag = OPTYPE_INTERNAL;
 }
 
-enum class PaneAction { Side, Stack, Top, Bottom, Left, Right, Restore, Next };
+enum class PaneAction {
+  Side, Stack, Top, Bottom, Left, Right, Restore, Next, Shader, ShaderOutliner, Graph, GraphOutliner,
+};
+
+static bool north_pending(bContext *C)
+{
+  if (!axismeld_view_context_poll(C)) {
+    return false;
+  }
+  const auto *cache = static_cast<const ViewCache *>(CTX_wm_view3d(C)->runtime.axismeld_view_cache);
+  return cache && cache->arrangement && cache->arrangement->split.north_editor;
+}
+
+static bool north_source(bContext *C, const MayaPaneSplit split)
+{
+  if (CTX_wm_region_view3d(C)->persp != RV3D_PERSP) {
+    return false;
+  }
+  /* Never repurpose a previous editor with private settings copied from the user. */
+  for (const SpaceLink &sl : CTX_wm_area(C)->spacedata) {
+    if (sl.spacetype == split.north_editor || (split.three && sl.spacetype == SPACE_OUTLINER)) {
+      return false;
+    }
+  }
+  if (split.north_editor == SPACE_NODE) {
+    Object *object = CTX_data_active_object(C);
+    return object && object->actcol > 0 && BKE_object_material_get(object, object->actcol);
+  }
+  return split.north_editor == SPACE_GRAPH;
+}
+
+static bool north_page(const ScrArea &area, const int expected)
+{
+  if (area.spacetype != expected || area.butspacetype || area.spacedata.is_empty()) {
+    return false;
+  }
+  if (expected == SPACE_NODE) {
+    const SpaceNode *node = area.spacedata.first_as<SpaceNode>();
+    return STREQ(node->tree_idname, "ShaderNodeTree") && node->shaderfrom == SNODE_SHADER_OBJECT &&
+           !(node->flag & SNODE_PIN) && node->treepath.first == node->treepath.last;
+  }
+  if (expected == SPACE_GRAPH) {
+    return area.spacedata.first_as<SpaceGraph>()->mode == SIPO_MODE_ANIMATION;
+  }
+  return expected == SPACE_OUTLINER &&
+         area.spacedata.first_as<SpaceOutliner>()->outlinevis == SO_VIEW_LAYER;
+}
+
+static void north_editor_set(bContext *C, ScrArea *area, const int editor)
+{
+  ScrArea *owner = CTX_wm_area(C);
+  ARegion *region = CTX_wm_region(C);
+  CTX_wm_area_set(C, area);
+  CTX_wm_region_set(C, nullptr);
+  area->butspacetype_subtype = editor == SPACE_NODE ?
+                                  rna_node_tree_idname_to_enum("ShaderNodeTree") :
+                                  0;
+  ED_area_newspace(C, area, editor, false);
+  CTX_wm_area_set(C, owner);
+  CTX_wm_region_set(C, region);
+}
 
 static bool pane_change(bContext *C, const PaneAction action, const bool execute)
 {
@@ -1596,28 +1659,47 @@ static bool pane_change(bContext *C, const PaneAction action, const bool execute
     {
       return false;
     }
-    for (ScrArea &a : screen->areabase) {
-      if (&a == area || a.spacetype != SPACE_VIEW3D) {
-        continue;
+    if (saved.split.north_editor) {
+      /* The full layout, including every SpaceLink identity and order, already matched.
+       * Recover the two authorized editor roles from live areas, never from cached pointers. */
+      for (ScrArea &a : screen->areabase) {
+        if (uintptr_t(&a) == saved.copy) {
+          copy = &a;
+        }
+        if (uintptr_t(&a) == saved.extra) {
+          extra = &a;
+        }
       }
-      if (!free_pane(&a)) {
-        return false;
-      }
-      const View3D *peer = a.spacedata.first_as<View3D>();
-      const auto *cache = static_cast<const ViewCache *>(peer->runtime.axismeld_view_cache);
-      if (!cache || cache->arrangement != first->arrangement || cache->scene_uid != first->scene_uid ||
-          cache->topology != topology(&a))
+      if (!copy || !north_page(*copy, saved.split.north_editor) ||
+          (extra && !north_page(*extra, SPACE_OUTLINER)))
       {
         return false;
       }
-      if (uintptr_t(&a) == saved.copy) {
-        copy = &a;
-      }
-      else if (uintptr_t(&a) == saved.extra) {
-        extra = &a;
-      }
-      else {
-        return false;
+    }
+    else {
+      for (ScrArea &a : screen->areabase) {
+        if (&a == area || a.spacetype != SPACE_VIEW3D) {
+          continue;
+        }
+        if (!free_pane(&a)) {
+          return false;
+        }
+        const View3D *peer = a.spacedata.first_as<View3D>();
+        const auto *cache = static_cast<const ViewCache *>(peer->runtime.axismeld_view_cache);
+        if (!cache || cache->arrangement != first->arrangement || cache->scene_uid != first->scene_uid ||
+            cache->topology != topology(&a))
+        {
+          return false;
+        }
+        if (uintptr_t(&a) == saved.copy) {
+          copy = &a;
+        }
+        else if (uintptr_t(&a) == saved.extra) {
+          extra = &a;
+        }
+        else {
+          return false;
+        }
       }
     }
     if (!copy || saved.split.three != (extra != nullptr)) {
@@ -1632,8 +1714,10 @@ static bool pane_change(bContext *C, const PaneAction action, const bool execute
     next->window = window;
     next->original = uintptr_t(area);
     next->split = saved.split;
-    next->copy.capture(copy);
-    if (extra) {
+    if (!saved.split.north_editor) {
+      next->copy.capture(copy);
+    }
+    if (!saved.split.north_editor && extra) {
       next->extra.capture(extra);
     }
     if (!screen_maya_restore_panes(C, copy, extra, saved.split, true)) {
@@ -1652,6 +1736,15 @@ static bool pane_change(bContext *C, const PaneAction action, const bool execute
   MayaPaneSplit split{ELEM(action, PaneAction::Side, PaneAction::Left, PaneAction::Right),
                       !ELEM(action, PaneAction::Side, PaneAction::Stack),
                       ELEM(action, PaneAction::Right, PaneAction::Top)};
+  if (north_pending(C)) {
+    return false;
+  }
+  if (ELEM(action, PaneAction::Shader, PaneAction::ShaderOutliner)) {
+    split = {true, action == PaneAction::ShaderOutliner, false, SPACE_NODE};
+  }
+  if (ELEM(action, PaneAction::Graph, PaneAction::GraphOutliner)) {
+    split = {false, action == PaneAction::GraphOutliner, false, SPACE_GRAPH};
+  }
   std::shared_ptr<const PaneForward> next;
   if (action == PaneAction::Next) {
     const auto *cache = static_cast<const ViewCache *>(view->runtime.axismeld_view_cache);
@@ -1669,6 +1762,9 @@ static bool pane_change(bContext *C, const PaneAction action, const bool execute
     }
     split = next->split;
   }
+  if (split.north_editor && !north_source(C, split)) {
+    return false;
+  }
   if (!execute) {
     return screen_maya_can_split(C, split);
   }
@@ -1676,7 +1772,22 @@ static bool pane_change(bContext *C, const PaneAction action, const bool execute
   if (!copy) {
     return false;
   }
-  if (next) {
+  if (split.north_editor) {
+    north_editor_set(C, copy, split.north_editor);
+    if (extra) {
+      north_editor_set(C, extra, SPACE_OUTLINER);
+    }
+    if (!north_page(*copy, split.north_editor) || (extra && !north_page(*extra, SPACE_OUTLINER))) {
+      north_editor_set(C, copy, SPACE_VIEW3D);
+      if (extra) {
+        north_editor_set(C, extra, SPACE_VIEW3D);
+      }
+      split.north_editor = 0;
+      screen_maya_restore_panes(C, copy, extra, split, true);
+      return false;
+    }
+  }
+  else if (next) {
     next->copy.apply(copy);
     if (extra) {
       next->extra.apply(extra);
@@ -1686,7 +1797,7 @@ static bool pane_change(bContext *C, const PaneAction action, const bool execute
       workspace, screen->id.session_uid, window, split, uintptr_t(area), uintptr_t(copy),
       uintptr_t(extra), pane_layout(screen)});
   for (ScrArea *pane : {area, copy, extra}) {
-    if (pane) {
+    if (pane && pane->spacetype == SPACE_VIEW3D) {
       ViewCache &cache = cache_ensure(C, pane->spacedata.first_as<View3D>(), pane);
       cache.forward.reset();
       cache.arrangement = saved;
@@ -1750,6 +1861,43 @@ void VIEW3D_OT_axismeld_solid_color(wmOperatorType *ot)
   ot->flag = OPTYPE_INTERNAL;
   PropertyRNA *prop = RNA_def_boolean(ot->srna, "texture", false, "Hardware Texturing", "");
   RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+}
+
+void VIEW3D_OT_axismeld_north_pending(wmOperatorType *ot)
+{
+  ot->name = "Current North Layout";
+  ot->idname = "VIEW3D_OT_axismeld_north_pending";
+  ot->poll = north_pending;
+  ot->exec = [](bContext *, wmOperator *) -> wmOperatorStatus { return OPERATOR_CANCELLED; };
+  ot->flag = OPTYPE_INTERNAL;
+}
+
+void VIEW3D_OT_axismeld_north_shader(wmOperatorType *ot)
+{
+  ot->name = "Material Shader and Perspective";
+  ot->idname = "VIEW3D_OT_axismeld_north_shader";
+  pane_operator<PaneAction::Shader>(ot);
+}
+
+void VIEW3D_OT_axismeld_north_shader_outliner(wmOperatorType *ot)
+{
+  ot->name = "Material Shader, Outliner and Perspective";
+  ot->idname = "VIEW3D_OT_axismeld_north_shader_outliner";
+  pane_operator<PaneAction::ShaderOutliner>(ot);
+}
+
+void VIEW3D_OT_axismeld_north_graph(wmOperatorType *ot)
+{
+  ot->name = "Perspective and Graph Editor";
+  ot->idname = "VIEW3D_OT_axismeld_north_graph";
+  pane_operator<PaneAction::Graph>(ot);
+}
+
+void VIEW3D_OT_axismeld_north_graph_outliner(wmOperatorType *ot)
+{
+  ot->name = "Perspective, Graph Editor and Outliner";
+  ot->idname = "VIEW3D_OT_axismeld_north_graph_outliner";
+  pane_operator<PaneAction::GraphOutliner>(ot);
 }
 
 void VIEW3D_OT_axismeld_side_by_side(wmOperatorType *ot)

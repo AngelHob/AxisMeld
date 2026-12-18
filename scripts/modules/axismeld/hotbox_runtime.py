@@ -27,7 +27,7 @@ from .modeling_registry import SPECS as MODELING_SPECS
 from .hotbox_catalog import default_catalog, command_policy, CONTROL_UNAVAILABLE_INDICATORS
 from .maya_menu_catalog import MAYA_ROW_IDS, MAYA_ROW_INDICATORS, MAYA_ADAPTATION_REASONS
 from .maya_menu_reference import UNAVAILABLE_INDICATORS as MAYA_UNAVAILABLE_INDICATORS
-from . import hotbox_custom, hotbox_workflow, menubar_visibility
+from . import hotbox_custom, hotbox_workflow, hotbox_zones, menubar_visibility
 from .hotbox_profiles import (CANONICAL_ROWS, DEFAULT_APPEARANCE, DEFAULT_SETTINGS, MENU_IDS, MENU_SET_ROWS, MOUSE_BUTTONS,
                               load_hotbox_profiles, resolve_hotbox, save_hotbox_user,
                               validate_settings)
@@ -79,7 +79,7 @@ SUPPORTED_COMMANDS = frozenset({
     *viewport_actions.IMAGE_ROWS,
     viewport_actions.CAMERA_ATTRIBUTES,
     *hotbox_sets.COMMANDS, *tool_actions.COMMANDS, *custom_axis.COMMANDS,
-    *menubar_visibility.COMMANDS, hotbox_custom.COMMAND, *TARGET_COMMANDS,
+    *menubar_visibility.COMMANDS, hotbox_custom.COMMAND, *TARGET_COMMANDS, *hotbox_zones.PARENTS,
     *menubar_actions.HOTBOX_WINDOWS,
     *menubar_actions.HOTBOX_CREATES,
     *WORKSPACE_COMMANDS,
@@ -145,6 +145,10 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
     if config is None or config.name != PRESET_NAME:
         return {'CANCELLED'}
     try:
+        if command in hotbox_zones.PARENTS:
+            if _settings['style'] == 'center' or polygon_row:
+                return {'CANCELLED'}
+            return hotbox_zones.run(context, command)
         if command.startswith(hotbox_workflow.PREFIX):
             return hotbox_workflow.run(context, command, _settings)
         if command in TARGET_COMMANDS:
@@ -552,6 +556,9 @@ def validate_snapshot(value):
                 if (not target or node['command'] != identifier or target.parent != parent_id or
                         target.row != current_row):
                     raise ValueError('Invalid workflow command placement')
+            elif identifier.startswith('zone.') or node['command'].startswith('zone.'):
+                if node['command'] != identifier or children or hotbox_zones.PARENTS.get(identifier) != parent_id:
+                    raise ValueError('Invalid hotbox zone action')
             elif (identifier.startswith(COMPONENT_MENU + '.') or node['command'] in TARGET_COMMANDS or
                   node['command'] == 'context.select_target'):
                 if (COMPONENT_MENU_COMMANDS.get(identifier) != node['command'] or
@@ -959,6 +966,8 @@ def snapshot(context, *, preselection=None, include_empty_rmb=False, include_wor
                                         component_actions=component_actions)
     settings = _settings
     if include_workflows and not preselection and not include_empty_rmb:
+        if settings['style'] != 'center':
+            hotbox_zones.attach(context, menus)
         menus = [*menus, *hotbox_workflow.groups(context, settings)]
         if hotbox_custom.ROW in settings['rows']:
             custom = hotbox_custom.root(context)

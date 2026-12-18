@@ -39,6 +39,7 @@ std::string hotbox_display_label(const MenuNode &node, const bool compact = fals
   /* Keep tool coordinate labels (e.g. Parent) separate from Maya actions and
    * Blender's default vocabulary. Both measurement and drawing use this path. */
   if (tool || node.id.starts_with("context.") || node.id.starts_with("maya.") ||
+      node.id.starts_with("zone.") ||
       node.id.starts_with("m3.") || node.id.starts_with("flow.") || node.id.starts_with("center.recent."))
   {
     const char *label = CTX_IFACE_(tool ? "AxisMeld Maya Tool" : "AxisMeld Maya", source.c_str());
@@ -146,7 +147,7 @@ static void hotbox_layout_impl(HotboxVisual &data)
                                             data.open_path,
                                             data.scroll_offsets,
                                             data.label_widths,
-                                            data.marking ? &origin : nullptr,
+                                            (data.marking || data.in_outer_zone()) ? &origin : nullptr,
                                             data.tool_root,
                                             data.companion_path);
   // A long companion can fit the viewport but move its marking ring far from
@@ -172,7 +173,7 @@ static void hotbox_layout_impl(HotboxVisual &data)
                                                 data.center[0], data.center[1],
                                                 data.open_path, data.scroll_offsets,
                                                 data.label_widths,
-                                                data.marking ? &origin : nullptr,
+                                                (data.marking || data.in_outer_zone()) ? &origin : nullptr,
                                                 data.tool_root, data.companion_path);
     if (expanded.supported && (needs_space || displacement(expanded) < shift)) {
       data.menu_layout = std::move(expanded);
@@ -253,6 +254,31 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_of
   const int font = style.uifont_id;
   const ThemeUI &theme = ui::theme::theme_get()->tui;
   GPU_blend(GPU_BLEND_ALPHA);
+  if (const MenuRect *anchor = data.zone_anchor()) {
+    // Behind the row buttons and clipped to the invoking pane, even in a quad view.
+    const float cx = anchor->x + 0.5f * anchor->width, cy = anchor->y + 0.5f * anchor->height;
+    const MenuBounds &bounds = data.safe_bounds;
+    const uint pos = GPU_vertformat_attr_add(
+        immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+    float viewport[4];
+    GPU_viewport_size_get_f(viewport);
+    immBindBuiltinProgram(GPU_SHADER_3D_POLYLINE_UNIFORM_COLOR);
+    immUniform2fv("viewportSize", &viewport[2]);
+    immUniform1f("lineWidth", std::max(1.0f, scale));
+    const uchar *line = theme.wcol_menu.text;
+    immUniformColor4ub(line[0], line[1], line[2], 46);
+    immBegin(GPU_PRIM_LINES, 8);
+    for (float sx : {-1.0f, 1.0f}) {
+      for (float sy : {-1.0f, 1.0f}) {
+        const float d = std::min(sx > 0 ? bounds.xmax - cx : cx - bounds.xmin,
+                                 sy > 0 ? bounds.ymax - cy : cy - bounds.ymin);
+        immVertex2f(pos, cx * scale + offset_x, cy * scale + offset_y);
+        immVertex2f(pos, (cx + d * sx) * scale + offset_x, (cy + d * sy) * scale + offset_y);
+      }
+    }
+    immEnd();
+    immUnbindProgram();
+  }
   if (data.active_mouse && (data.pointer_position[0] != data.press_position[0] ||
                             data.pointer_position[1] != data.press_position[1]))
   {
