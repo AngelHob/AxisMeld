@@ -8,7 +8,7 @@ from threading import Lock
 
 from .commands import COMMANDS, PRESET_NAME
 from .workflows.workspaces import WORKSPACE_COMMANDS, WORKSPACE_MENU
-from . import hotbox_sets, viewport_actions, viewport_hud
+from . import hotbox_sets, viewport_actions, viewport_hud, window_preferences
 from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
                          TOOL_SETTINGS, TOOL_SETTINGS_ITEMS,
                          COMPANION_ROOTS as TOOL_COMPANION_ROOTS,
@@ -61,13 +61,14 @@ _syncing_preferences = False
 _session_document = {'schema_version': 1, 'settings': {}}
 
 # Deliberately independent of the general adapter registry. Only the reviewed
-# file selectors and fixed workspace routes are callable from the Window and File menus.
+# selectors, preferences pages and workspace routes are callable from Window and File.
 SUPPORTED_COMMANDS = frozenset({
     *viewport_hud.COMMANDS,
     *viewport_actions.COMMANDS,
     *viewport_actions.LISTS,
     *hotbox_sets.COMMANDS,
     *WORKSPACE_COMMANDS,
+    *window_preferences.COMMANDS,
     'file.open', 'file.save_as',
     *OBJECT_TOOLS,
     *OBJECT_ACTION_COMMANDS,
@@ -109,6 +110,8 @@ def dispatch(context, command, *, file_release_token=0):
     if config is None or config.name != PRESET_NAME:
         return {'CANCELLED'}
     try:
+        if command in window_preferences.COMMANDS:
+            return window_preferences.run(context, command)
         if command in WORKSPACE_COMMANDS:
             from bl_ui import space_axismeld_workspaces
             return space_axismeld_workspaces.dispatch_hotbox(context, command)
@@ -431,6 +434,7 @@ def validate_snapshot(value):
         elif kind == 'command':
             if (node['command'] not in COMMANDS and node['command'] not in viewport_actions.LISTS and
                     node['command'] not in hotbox_sets.COMMANDS and
+                    window_preferences.ROWS.get(node['command']) != identifier and
                     WORKSPACE_COMMANDS.get(node['command']) != identifier):
                 raise ValueError(f'unknown command ID: {node["command"]}')
             if node['command'] == TOOL_SETTINGS:
@@ -590,6 +594,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
                 context, node['command'], cache=capability_cache)
         elif node['command'] in hotbox_sets.COMMANDS:
             enabled, reason = hotbox_sets.available(context, node['command'])
+        elif node['command'] in window_preferences.COMMANDS:
+            enabled, reason = window_preferences.available(context, node['command'])
         elif node['command'] in viewport_actions.LISTS:
             enabled, reason = viewport_actions.available(context, node['command'])
         elif node['command'] == TOOL_SETTINGS:
@@ -641,7 +647,7 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
                 state = None
                 if node['command'] in MODELING_SPECS:
                     state = adapter.modeling_adapter.command_state(context, node['command'])
-                elif node['command'] in viewport_actions.AUTO_LOAD:
+                elif node['command'] in viewport_actions.COMMANDS:
                     state = viewport_actions.command_state(context, node['command'])
                 elif node['command'] in viewport_hud.COMMANDS:
                     state = viewport_hud.command_state(context, node['command'])

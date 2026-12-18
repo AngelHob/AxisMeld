@@ -930,8 +930,18 @@ static wmOperatorStatus maya_bar_exec(bContext *C, wmOperator *op)
   const int mask = old && old->type == IDP_INT ? IDP_int_get(old) : 0;
   const int bit = RNA_enum_get(op->ptr, "element");
   IDP_ReplaceInGroup(group, IDP_NewInt(mask ^ bit, "axismeld_hidden_bars"));
-  CTX_wm_screen(C)->do_refresh = true;
-  ED_screen_global_areas_refresh(win);
+  if (bit == maya_bar_range) {
+    /* The slider lives in the timeline header, not in a global area. */
+    for (ScrArea &area : CTX_wm_screen(C)->areabase) {
+      if (area.spacetype == SPACE_ACTION) {
+        ED_area_tag_redraw(&area);
+      }
+    }
+  }
+  else {
+    CTX_wm_screen(C)->do_refresh = true;
+    ED_screen_global_areas_refresh(win);
+  }
   WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
   WM_event_add_mousemove(win);
   return OPERATOR_FINISHED;
@@ -943,6 +953,9 @@ static void SCREEN_OT_axismeld_bar(wmOperatorType *ot)
       {maya_bar_status, "STATUS", 0, "Status Line", ""},
       {maya_bar_shelf, "SHELF", 0, "Shelf", ""},
       {maya_bar_tabs, "TABS", 0, "Shelf Tabs", ""},
+      {maya_bar_command, "COMMAND", 0, "Command Line", ""},
+      {maya_bar_help, "HELP", 0, "Help Line", ""},
+      {maya_bar_range, "RANGE", 0, "Range Slider", ""},
       {0, nullptr, 0, nullptr, nullptr},
   };
   ot->name = "Toggle UI Element";

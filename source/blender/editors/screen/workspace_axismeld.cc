@@ -450,7 +450,10 @@ static void build_page(ScrArea *area, const Scene *scene, const Dict &page)
     area->type->space_subtype_set(area, item.subtype);
   }
 
-  if (item.type == SPACE_OUTLINER && page.lookup_bool("tools").value_or(false) &&
+  /* Capture records tools_width even for a hidden toolbox. Preserve that region on restore. */
+  if (item.type == SPACE_OUTLINER &&
+      (page.lookup_bool("tools").value_or(false) ||
+       (page.lookup_bool("tools").has_value() && page.lookup_int("tools_width").has_value())) &&
       !BKE_area_find_region_type(area, RGN_TYPE_TOOLS))
   {
     ARegion *tools = BKE_area_region_new();
@@ -683,6 +686,22 @@ static wmOperatorStatus layout_exec(bContext *C, wmOperator *op)
 }
 }  // namespace
 
+static ARegion *left_toolbox_region(const ScrArea &area, const int left)
+{
+  /* Only the active editor owns area.regionbase. Other dock tabs are not visible. */
+  if (area.spacetype != SPACE_OUTLINER || area.v1->vec.x != left || screen_dock_collapsed(&area)) {
+    return nullptr;
+  }
+  ARegion *tools = BKE_area_find_region_type(&area, RGN_TYPE_TOOLS);
+  return tools && RGN_ALIGN_ENUM_FROM_MASK(tools->alignment) == RGN_ALIGN_LEFT ? tools : nullptr;
+}
+
+static bool toolbox_drawn(const ARegion &tools)
+{
+  return !(tools.flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL | RGN_FLAG_POLL_FAILED)) &&
+         tools.runtime->visible && tools.winx > 1 && tools.winy > 1;
+}
+
 bool ED_axismeld_toolbox_visible(const wmWindow *win)
 {
   if (!win || !screen_maya_layout(win)) {
@@ -692,21 +711,73 @@ bool ED_axismeld_toolbox_visible(const wmWindow *win)
   rcti bounds;
   WM_window_screen_rect_calc(win, &bounds);
   for (const ScrArea &area : screen->areabase) {
-    /* Only the active editor owns area.regionbase. Other dock tabs are not visible. */
-    if (area.spacetype != SPACE_OUTLINER || area.v1->vec.x != bounds.xmin ||
-        screen_dock_collapsed(&area))
-    {
-      continue;
-    }
-    const ARegion *tools = BKE_area_find_region_type(&area, RGN_TYPE_TOOLS);
-    if (tools && RGN_ALIGN_ENUM_FROM_MASK(tools->alignment) == RGN_ALIGN_LEFT &&
-        !(tools->flag & (RGN_FLAG_HIDDEN | RGN_FLAG_TOO_SMALL | RGN_FLAG_POLL_FAILED)) &&
-        tools->runtime->visible && tools->winx > 1 && tools->winy > 1)
-    {
+    const ARegion *tools = left_toolbox_region(area, bounds.xmin);
+    if (tools && toolbox_drawn(*tools)) {
       return true;
     }
   }
   return false;
+}
+
+static ScrArea *toolbox_target(bContext *C)
+{
+  wmWindow *win = CTX_wm_window(C);
+  if (!win || !screen_maya_layout(win) || screen_maya_layout_locked(win) ||
+      CTX_wm_screen(C) != WM_window_get_active_screen(win))
+  {
+    return nullptr;
+  }
+  rcti bounds;
+  WM_window_screen_rect_calc(win, &bounds);
+  ScrArea *target = nullptr;
+  for (ScrArea &area : CTX_wm_screen(C)->areabase) {
+    const ARegion *tools = left_toolbox_region(area, bounds.xmin);
+    if (!tools) {
+      continue;
+    }
+    if (target || (!(tools->flag & RGN_FLAG_HIDDEN) && !toolbox_drawn(*tools))) {
+      return nullptr;
+    }
+    target = &area;
+  }
+  return target;
+}
+
+static bool toolbox_poll(bContext *C)
+{
+  return toolbox_target(C) != nullptr;
+}
+
+static wmOperatorStatus toolbox_exec(bContext *C, wmOperator * /*op*/)
+{
+  ScrArea *area = toolbox_target(C);
+  if (!area) {
+    return OPERATOR_CANCELLED;
+  }
+  ARegion *tools = BKE_area_find_region_type(area, RGN_TYPE_TOOLS);
+  const bool show = (tools->flag & RGN_FLAG_HIDDEN) != 0;
+  const short previous_width = tools->sizex;
+  set_visible(*tools, show);
+  /* The dispatch context is a View3D. Initialize the owning Outliner explicitly. */
+  ED_region_visibility_change_update(C, area, tools);
+  if (show && !toolbox_drawn(*tools)) {
+    set_visible(*tools, false);
+    tools->sizex = previous_width;
+    ED_region_visibility_change_update(C, area, tools);
+    return OPERATOR_CANCELLED;
+  }
+  WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
+  WM_event_add_mousemove(CTX_wm_window(C));
+  return OPERATOR_FINISHED;
+}
+
+void WORKSPACE_OT_axismeld_toolbox(wmOperatorType *ot)
+{
+  ot->name = "Toggle AxisMeld Tool Box";
+  ot->idname = "WORKSPACE_OT_axismeld_toolbox";
+  ot->poll = toolbox_poll;
+  ot->exec = toolbox_exec;
+  ot->flag = OPTYPE_INTERNAL;
 }
 
 bool ED_screen_axismeld_layout_validate(const char *layout)

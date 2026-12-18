@@ -5,6 +5,7 @@ import bpy
 from bpy.types import Menu, Operator, Panel
 from bpy.props import StringProperty, BoolProperty
 from axismeld import menubar_runtime
+from axismeld.modeling_common import BAR_BITS as _BAR_BITS
 from axismeld.workflows import PRIMITIVES as _PRIMITIVES, TOOLS as _TOOLS, SHELVES as _SHELVES, SETS_ZH as _SETS_ZH
 from axismeld.workflows.shared import TOOLBOX
 from axismeld.workflows import validate_shortcuts
@@ -316,10 +317,13 @@ class AXISMELD_MT_editors(Menu):
         self.layout.menu('TOPBAR_MT_window', text=_t(context, 'Window Commands', '窗口命令'))
 
 
-def _bar_switch(layout, context, element, text):
+def _hidden_bars(context):
     mask = context.workspace.get('axismeld_hidden_bars', 0)
-    bit = {'STATUS': 1, 'SHELF': 2, 'TABS': 4}[element]
-    hidden = isinstance(mask, int) and mask & bit
+    return mask if type(mask) is int else 0
+
+
+def _bar_switch(layout, context, element, text):
+    hidden = _hidden_bars(context) & _BAR_BITS[element]
     cell = layout.row()
     cell.enabled = context.workspace.get('axismeld_layout_locked') != 1
     op = cell.operator('screen.axismeld_bar', text=text, translate=False,
@@ -332,7 +336,8 @@ class AXISMELD_MT_ui_elements(Menu):
 
     def draw(self, context):
         for key, en, zh in (('STATUS', 'Status Line', '状态行'), ('SHELF', 'Shelf', '工具架'),
-                            ('TABS', 'Shelf Tabs', '工具架选项卡')):
+                            ('TABS', 'Shelf Tabs', '工具架选项卡'), ('RANGE', 'Range Slider', '范围滑块'),
+                            ('COMMAND', 'Command Line', '命令行'), ('HELP', 'Help Line', '帮助行')):
             _bar_switch(self.layout, context, key, _t(context, en, zh))
         self.layout.menu('AXISMELD_MT_status_buttons', text=_t(context, 'Status Line Buttons', '状态行按钮'),
                          translate=False)
@@ -1026,13 +1031,19 @@ def _active_tool_help(context):
 def draw_statusbar(layout, context):
     if not is_maya(context):
         return
-    row = layout.row(align=True)
-    _editor(row, context, 'CONSOLE')
-    row.operator('axismeld.status_search', icon='VIEWZOOM', text=_t(context, 'Search Commands', '搜索命令'),
-                 translate=False)
-    _editor(row, context, 'INFO', icon_only=True)
-    layout.separator(type='LINE')
-    layout.context_string_set('axismeld_active_tool', _active_tool_help(context))
+    mask = _hidden_bars(context)
+    if not mask & _BAR_BITS['COMMAND']:
+        row = layout.row(align=True)
+        _editor(row, context, 'CONSOLE')
+        row.operator('axismeld.status_search', icon='VIEWZOOM', text=_t(context, 'Search Commands', '搜索命令'),
+                     translate=False)
+        _editor(row, context, 'INFO', icon_only=True)
+        layout.separator(type='LINE')
+    # The active tool key also keeps reports beside modal measurements.
+    hide_help = mask & _BAR_BITS['HELP']
+    if hide_help:
+        layout.context_string_set('axismeld_hide_help', '1')
+    layout.context_string_set('axismeld_active_tool', '' if hide_help else _active_tool_help(context))
 
 
 _hooks = []

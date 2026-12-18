@@ -21,6 +21,9 @@ inline MayaBar screen_maya_bar(const ARegion *region)
 constexpr int maya_bar_status = 1;
 constexpr int maya_bar_shelf = 2;
 constexpr int maya_bar_tabs = 4;
+constexpr int maya_bar_command = 8;
+constexpr int maya_bar_help = 16;
+constexpr int maya_bar_range = 32;
 constexpr int maya_tab_height = 21;
 constexpr int maya_shelf_height = 45;
 constexpr int maya_rail_width = 35;

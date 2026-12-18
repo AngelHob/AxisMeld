@@ -221,6 +221,30 @@ class KeymapTest(unittest.TestCase):
             self.assertEqual(updated[1], original[1])
         self.assertEqual(base[0][2]['items'], [shelf])
 
+    def test_shading_keys_leave_other_editors_and_native_bindings_in_place(self):
+        expected = {'view.material_preview': 'SIX', 'view.scene_lights': 'SEVEN'}
+        native = ('wm.example', {'type': 'SIX', 'value': 'PRESS'}, None)
+        base = [(name, {'space_type': space, 'region_type': region}, {'items': [native]})
+                for name, space, region in [('3D View', 'VIEW_3D', 'WINDOW'), ('3D View', 'VIEW_3D', 'HEADER'),
+                                            ('Object Mode', 'EMPTY', 'WINDOW'), ('Mesh', 'EMPTY', 'WINDOW'),
+                                            ('Sequencer', 'SEQUENCE_EDITOR', 'WINDOW')]]
+
+        def assert_keys(result, commands):
+            for i, (name, args, items) in enumerate(result[:len(base)]):
+                self.assertIn(native, items['items'], (name, args))
+                found = [(key, event['type']) for op, event, props in items['items']
+                         if op == 'axismeld.command' for prop, key in props['properties']
+                         if prop == 'command' and key in expected]
+                self.assertCountEqual(found, list(commands.items()) if i == 0 else [])
+            self.assertEqual(result[4], base[4])
+
+        initial = generate_keymaps(base, baseline_bindings())
+        assert_keys(initial, expected)
+        update = dict(baseline_bindings())
+        update['view.material_preview'] = dict(update['view.material_preview'], type='EIGHT')
+        update['view.scene_lights'] = None
+        assert_keys(generate_keymaps(initial, update), {'view.material_preview': 'EIGHT'})
+
     def test_menu_set_ownership_stays_in_the_view_window(self):
         native = ('wm.example', {'type': 'F2', 'value': 'PRESS'}, None)
         base = [(name, {'space_type': space, 'region_type': region}, {'items': [native]})

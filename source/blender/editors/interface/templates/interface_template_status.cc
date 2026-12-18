@@ -363,7 +363,8 @@ void uiTemplateInputStatus(Layout *layout, bContext *C)
   /* Only the AxisMeld status layout supplies this key. Read the currently highlighted
    * button in this window, never the last active button or a cached UI pointer. */
   const auto tool = layout->context_string_get("axismeld_active_tool");
-  const bool show_help = tool && region && !CTX_wm_reports(C)->reporttimer &&
+  const bool show_help = tool && region && !layout->context_string_get("axismeld_hide_help") &&
+                         !CTX_wm_reports(C)->reporttimer &&
                          BLI_rcti_isect_pt_v(&region->winrct, win->runtime->eventstate->xy);
   if (show_help && (area->spacetype == SPACE_TOPBAR ||
                     ELEM(region->regiontype, RGN_TYPE_HEADER, RGN_TYPE_TOOL_HEADER, RGN_TYPE_TOOLS)))

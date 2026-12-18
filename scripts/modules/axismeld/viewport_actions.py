@@ -4,12 +4,15 @@
 from types import MappingProxyType
 
 
+SCENE_LIGHTS = 'view.scene_lights'
 BOOKMARK = 'display.isolation_bookmark'
 AUTO_LOAD = MappingProxyType({
     'display.isolate_auto_new': ('axismeld_isolate_auto_new', 'Auto Load New Objects', '自动加载新对象'),
     'display.isolate_auto_selected': ('axismeld_isolate_auto_selected', 'Auto Load Selected Objects', '自动加载选定对象'),
 })
 COMMANDS = MappingProxyType({
+    SCENE_LIGHTS: (SCENE_LIGHTS, ('Lighting', 'Use All Lights'),
+                   'Enable Scene Lights in Material Preview or an existing Eevee or Cycles rendered viewport.'),
     **{key: (key, ('Show', 'Isolate Select', name),
              'Requires Isolate Select in Object Mode. Auto Load Selected Objects takes priority.')
        for key, (_, name, _) in AUTO_LOAD.items()},
@@ -55,11 +58,35 @@ def insert_lists(context, menus):
             child['children'].append(row)
 
 
+def _scene_lights(context):
+    # Match the two independent switches in VIEW3D_MT_axismeld_lighting.
+    shading = getattr(getattr(context, 'space_data', None), 'shading', None)
+    mode = getattr(shading, 'type', None)
+    if mode == 'MATERIAL':
+        key = 'use_scene_lights'
+    elif mode == 'RENDERED' and getattr(context, 'engine', '') in {'BLENDER_EEVEE', 'CYCLES'}:
+        key = 'use_scene_lights_render'
+    else:
+        return None
+    return (shading, key) if type(getattr(shading, key, None)) is bool else None
+
+
 def _call(context, command, *, execute):
     if ((command not in COMMANDS and command not in LISTS) or getattr(getattr(context, 'space_data', None), 'type', None) != 'VIEW_3D' or
             getattr(getattr(context, 'area', None), 'type', None) != 'VIEW_3D' or
             getattr(getattr(context, 'region', None), 'type', None) != 'WINDOW'):
         return {'CANCELLED'} if execute else False
+    if command == SCENE_LIGHTS:
+        target = _scene_lights(context)
+        if not execute:
+            return target is not None
+        if not target:
+            return {'CANCELLED'}
+        shading, key = target
+        # Use All Lights is a radio action, not a toggle.
+        if not getattr(shading, key):
+            setattr(shading, key, True)
+        return {'FINISHED'} if getattr(shading, key) else {'CANCELLED'}
     if command in LISTS:
         if not execute:
             return True
@@ -70,6 +97,9 @@ def _call(context, command, *, execute):
 
 
 def command_state(context, command):
+    if command == SCENE_LIGHTS:
+        target = _scene_lights(context)
+        return ('radio', getattr(*target)) if target else None
     if command not in AUTO_LOAD:
         return None
     view = getattr(context, 'space_data', None)

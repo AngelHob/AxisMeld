@@ -7,7 +7,7 @@ from bpy.types import Operator
 from mathutils import Matrix, Vector
 
 from .duplicate_special import AXISMELD_OT_m3_duplicate_special
-from .modeling_common import ALL, SETTINGS, SPECS, VIEWPORT_FILTERS
+from .modeling_common import ALL, SETTINGS, SPECS, VIEWPORT_FILTERS, WORKSPACE_BARS, WINDOW_UI_COMMANDS
 
 
 def _object_mode(context):
@@ -481,7 +481,29 @@ class AXISMELD_OT_viewport_filter(Operator):
         return {'FINISHED'}
 
 
+def _workspace_bars_visible_context(context):
+    from bl_ui.space_axismeld_layout import is_maya
+    return is_maya(context) and not context.screen.show_fullscreen
+
+
+def _workspace_bars_editable(context):
+    return (_workspace_bars_visible_context(context) and context.workspace.is_editable
+            and context.workspace.get('axismeld_layout_locked') != 1)
+
+
 def command_state(context, identifier):
+    if identifier == 'display.toolbox':
+        if not _workspace_bars_visible_context(context):
+            return None
+        visible = getattr(context.window, 'axismeld_toolbox_visible', None)
+        return ('checkbox', visible) if type(visible) is bool else None
+    if identifier in WORKSPACE_BARS:
+        if not _workspace_bars_visible_context(context):
+            return None
+        # Locked workspaces still report the current state. Hidden bars remain reachable.
+        hidden = context.workspace.get('axismeld_hidden_bars', 0)
+        bit = WORKSPACE_BARS[identifier][1]
+        return 'checkbox', not (type(hidden) is int and hidden & bit)
     if identifier.startswith('display.viewport_'):
         action = identifier.removeprefix('display.viewport_').upper()
         if action in VIEWPORT_FILTERS and AXISMELD_OT_viewport_filter.poll(context):
@@ -1370,6 +1392,7 @@ class AXISMELD_OT_m3_frame_all(Operator):
 
 
 COMMAND_POLLS = {
+    **dict.fromkeys(WINDOW_UI_COMMANDS, _workspace_bars_editable),
     'edit.group': lambda context: AXISMELD_OT_m3_group.poll(context),
     'edit.ungroup': _ungroupable,
     'edit.cut_objects': lambda context: AXISMELD_OT_m3_cut.poll(context),

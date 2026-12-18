@@ -15,11 +15,14 @@ def launch():
     parser.add_argument('--blender', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--menu-only', action='store_true')
+    parser.add_argument('--controls', nargs='+', choices=('bars', 'toolbox', 'settings', 'lights'))
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
     exe, script = args.blender.resolve(strict=True), Path(__file__).resolve()
     env = isolated_environment(root)
+    if args.controls:
+        env['AXM_CONTROLS'] = ' '.join(args.controls)
     if args.menu_only:
         env['AXM_MENU_ONLY'] = '1'
     command = [str(exe), '--factory-startup', '--offline-mode', '--disable-autoexec',
@@ -94,6 +97,148 @@ def point(rect):
     return int(x+w/2), int(y+h/2)
 
 
+def window_controls(win, cases):
+    from axismeld import menubar_runtime as menu
+    from bl_ui import space_time
+    workspace = win.workspace
+
+    def area_region(kind='VIEW_3D', region_type='WINDOW'):
+        a = next(a for a in win.screen.areas if a.type == kind)
+        return a, next(r for r in a.regions if r.type == region_type)
+
+    def invoke(key, hot=False):
+        area, region = area_region()
+        with ctx.temp_override(window=win, area=area, region=region):
+            if hot:
+                return runtime.dispatch(ctx, key)
+            token = menu.source_token(ctx)
+            assert menu.available(ctx, 'command', key, token)[0], key
+            return menu.run(ctx, 'command', key, token)
+
+    def check(keys, enabled=True):
+        area, region = area_region()
+        with ctx.temp_override(window=win, area=area, region=region):
+            rows = json.loads(runtime.snapshot(ctx))['menus']
+            token = menu.source_token(ctx)
+            windows = next(n for group in rows for n in group['children'] if n['id'] == 'common.windows')
+            elements = next(n for n in windows['children'] if n['id'].endswith('.ui_elements'))
+            hot = {n['command']: n for n in elements['children'] if n['command']}
+            for key, value in keys.items():
+                node = hot[key]
+                assert (node['enabled'], node.get('checked')) == (enabled, value), node
+                assert menu.available(ctx, 'command', key, token)[0] == enabled, key
+                assert menu.state(ctx, 'command', key, token) == ('checkbox', value), key
+
+    def tap(key):
+        _area, region = area_region()
+        x, y = region.x+region.width//2, region.y+region.height//2
+        for kind, value in (('MOUSEMOVE', 'NOTHING'), (key, 'PRESS'), (key, 'RELEASE')):
+            win.event_simulate(type=kind, value=value, x=x, y=y)
+            yield from wait(3)
+
+    if 'bars' in cases:
+        frame = ctx.scene.frame_current, ctx.scene.frame_preview_start, ctx.scene.frame_preview_end
+        bits = {'display.status_line': 1, 'display.shelf': 2, 'display.command_line': 8,
+                'display.help_line': 16, 'display.range_slider': 32}
+        settings = {}
+        ws._settings(settings, {'axismeld_hidden_bars': 127})
+        assert settings['axismeld_hidden_bars'] == 63
+        mask = workspace.get('axismeld_hidden_bars', 0)
+        assert mask == 0 and workspace.get('axismeld_layout_locked') != 1
+        assert bpy.ops.screen.axismeld_bar(element='TABS') == {'FINISHED'}
+        yield from wait()
+        mask |= 4
+        for key, bit in bits.items():
+            assert invoke(key) == {'FINISHED'}, key
+            yield from wait(3)
+            mask |= bit
+            assert workspace['axismeld_hidden_bars'] == mask, key
+        check(dict.fromkeys(bits, False))
+        timeline, header = area_region('DOPESHEET_EDITOR', 'HEADER')
+        with ctx.temp_override(window=win, area=timeline, region=header):
+            assert space_time._maya_timeline(ctx) and not space_time._maya_range_visible(ctx)
+        bpy.ops.screen.screenshot(filepath=str(ROOT/'hidden.png'))
+        workspace['axismeld_layout_locked'] = 1
+        check(dict.fromkeys(bits, False), enabled=False)
+        assert invoke('display.shelf', hot=True) == {'CANCELLED'}
+        workspace['axismeld_layout_locked'] = 0
+        for key, bit in reversed(bits.items()):
+            assert invoke(key, hot=True) == {'FINISHED'}, key
+            yield from wait(3)
+            mask ^= bit
+            assert workspace['axismeld_hidden_bars'] == mask, key
+        assert mask == 4 and bpy.ops.screen.axismeld_bar(element='TABS') == {'FINISHED'}
+        yield from wait()
+        check(dict.fromkeys(bits, True))
+        timeline, header = area_region('DOPESHEET_EDITOR', 'HEADER')
+        with ctx.temp_override(window=win, area=timeline, region=header):
+            assert space_time._maya_range_visible(ctx)
+        assert frame == (ctx.scene.frame_current, ctx.scene.frame_preview_start, ctx.scene.frame_preview_end)
+        print('WINDOW_BARS_OK', flush=True)
+
+    if 'toolbox' in cases:
+        key = 'display.toolbox'
+        check({key: True})
+        _area, tools = area_region('OUTLINER', 'TOOLS')
+        width = tools.width
+        assert width > 1 and win.axismeld_toolbox_visible
+        assert invoke(key) == {'FINISHED'}
+        yield from wait()
+        check({key: False})
+        assert not win.axismeld_toolbox_visible and tools.width <= 1
+        assert invoke(key, hot=True) == {'FINISHED'}
+        yield from wait()
+        check({key: True})
+        assert win.axismeld_toolbox_visible and tools.width == width
+        bpy.ops.screen.screenshot(filepath=str(ROOT/'shown.png'))
+        print('WINDOW_TOOLBOX_OK', width, flush=True)
+
+    if 'settings' in cases:
+        before = {w.as_pointer() for w in ctx.window_manager.windows}
+        for name, section in (('hotkey_editor', 'KEYMAP'), ('color_settings', 'THEMES'),
+                              ('plug_in_manager', 'ADDONS')):
+            assert invoke('preferences.'+name, hot=(section == 'THEMES')) == {'FINISHED'}
+            yield from wait(10)
+            assert ctx.preferences.active_section == section
+            child, = [w for w in ctx.window_manager.windows if w.as_pointer() not in before]
+            area = next(a for a in child.screen.areas if a.type == 'PREFERENCES')
+            region = next(r for r in area.regions if r.type == 'WINDOW')
+            with ctx.temp_override(window=child, area=area, region=region):
+                assert bpy.ops.wm.window_close() == {'FINISHED'}
+            yield from wait()
+            assert {w.as_pointer() for w in ctx.window_manager.windows} == before
+        assert invoke('preferences.shelf_editor', hot=True) in ({'FINISHED'}, {'INTERFACE'})
+        yield from wait()
+        bpy.ops.screen.screenshot(filepath=str(ROOT/'shelf-editor.png'))
+        yield from tap('ESC')
+        print('WINDOW_SETTINGS_OK', flush=True)
+
+    if 'lights' in cases:
+        area, region = area_region()
+        shading = area.spaces.active.shading
+        engine = ctx.scene.render.engine
+        initial = shading.color_type, shading.use_scene_lights_render, shading.use_scene_world
+        for key, mode, lights in (('FOUR', 'WIREFRAME', None), ('FIVE', 'SOLID', None),
+                                  ('SIX', 'MATERIAL', False), ('SEVEN', 'MATERIAL', True),
+                                  ('SIX', 'MATERIAL', False), ('FIVE', 'SOLID', None)):
+            yield from tap(key)
+            assert shading.type == mode, (key, shading.type)
+            if lights is not None:
+                assert shading.use_scene_lights == lights
+                with ctx.temp_override(window=win, area=area, region=region):
+                    menus = json.loads(runtime.snapshot(ctx))['menus']
+                    group = next(n for g in menus for n in g['children'] if n['id'] == 'pane.lighting')
+                    row = next(n for n in group['children'] if n['command'] == 'view.scene_lights')
+                    assert row['enabled'] and row['checked'] == lights, row
+            if key == 'SEVEN':
+                assert invoke('view.scene_lights', hot=True) == {'FINISHED'} and shading.use_scene_lights
+        assert invoke('view.scene_lights', hot=True) == {'CANCELLED'}
+        assert initial == (shading.color_type, shading.use_scene_lights_render, shading.use_scene_world)
+        assert ctx.scene.render.engine == engine
+        print('WINDOW_LIGHTS_OK', flush=True)
+    print('WORKSPACE_MENU_OK', flush=True)
+
+
 def test():
     prefs = ctx.preferences
     prefs.view.show_tooltips = False
@@ -105,6 +250,9 @@ def test():
     yield from wait(12)
     assert bpy.ops.axismeld.maya_layout() == {'FINISHED'}
     yield from wait(26)
+    if os.getenv('AXM_CONTROLS'):
+        yield from window_controls(win, os.environ['AXM_CONTROLS'].split())
+        return
     original = win.workspace
     region, menus, windows, menu = window_state(win, 'GENERAL')
     center = region.x+region.width//2, region.y+region.height//2

@@ -60,6 +60,14 @@ def _selection_operation(context, command):
 
 
 def available(context, command, *, source_id=None):
+    if command == 'view.material_preview':
+        if (not modeling_adapter.menu_context(context) or context.space_data.type != 'VIEW_3D'
+                or context.engine not in {'BLENDER_EEVEE', 'CYCLES'}):
+            return False, 'Material Preview requires an Eevee or Cycles 3D viewport'
+        view = context.space_data
+        if context.mode == 'EDIT_MESH' and view.local_view is not None and view.axismeld_isolate_counts():
+            return False, 'Leave face isolation before entering Material Preview'
+        return True, ''
     if command in viewport_hud.COMMANDS:
         return viewport_hud.available(context, command)
     if command in viewport_actions.COMMANDS:
@@ -188,6 +196,14 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         return viewport_hud.run(context, command)
     if command in viewport_actions.COMMANDS:
         return viewport_actions.run(context, command)
+    if command == 'view.material_preview':
+        # ED_view3d_engine_type routes MATERIAL to Eevee for both supported engines.
+        shading = context.space_data.shading
+        if shading.type != 'MATERIAL':
+            shading.type = 'MATERIAL'
+        if shading.use_scene_lights:
+            shading.use_scene_lights = False
+        return {'FINISHED'}
     if command in FILE_SELECTORS:
         if not invoke:
             raise ValueError('File selectors require explicit invoke and user confirmation')

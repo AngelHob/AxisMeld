@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import bpy
+from axismeld.modeling_common import BAR_BITS
 from bpy.props import StringProperty
 from bpy.types import Menu, Operator
 from bpy.app.handlers import persistent
@@ -150,7 +151,7 @@ def _geometry(item):
 
 
 def _settings(workspace, settings):
-    for key, mask in zip(_flags, (1, 7, 0x7fffffff)):
+    for key, mask in zip(_flags, (1, sum(BAR_BITS.values()), 0x7fffffff)):
         value = settings.get(key)
         if type(value) is int:
             workspace[key] = value & mask

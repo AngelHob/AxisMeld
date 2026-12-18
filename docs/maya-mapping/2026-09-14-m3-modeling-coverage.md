@@ -2,7 +2,7 @@
 
 日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。
 
-新增 605 个语义命令。Maya 去重动作分类：adapted 301；deferred 262；planned 197；dynamic_dependency 3。
+新增 611 个语义命令。Maya 去重动作分类：adapted 301；deferred 262；planned 197；dynamic_dependency 3。
 
 M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。
 
@@ -158,6 +158,12 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | display.show_type_light / Display > Viewport Settings | Show Type Light / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / axismeld.m3_setting EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Edits only the named Blender viewport/tool setting; no geometry or temporary hold-key emulation. |
 | display.hide_type_camera / Display > Viewport Settings | Hide Type Camera / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / axismeld.m3_setting EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Edits only the named Blender viewport/tool setting; no geometry or temporary hold-key emulation. |
 | display.show_type_camera / Display > Viewport Settings | Show Type Camera / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / axismeld.m3_setting EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Edits only the named Blender viewport/tool setting; no geometry or temporary hold-key emulation. |
+| display.toolbox / Display > UI Elements | Tool Box / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / workspace.axismeld_toolbox EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Toggle the tool box in the left Outliner of this Maya workspace. |
+| display.range_slider / Display > UI Elements | Range Slider / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / screen.axismeld_bar EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Toggle the range slider without hiding playback controls or changing the preview range. |
+| display.status_line / Display > UI Elements | Status Line / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / screen.axismeld_bar EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Toggle the status line and dock buttons in this Maya workspace. |
+| display.shelf / Display > UI Elements | Shelf / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / screen.axismeld_bar EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Toggle the shelf in this Maya workspace and preserve the shelf tabs setting. |
+| display.command_line / Display > UI Elements | Command Line / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / screen.axismeld_bar EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Show or hide the console, command search and Info shortcuts in the status bar. |
+| display.help_line / Display > UI Elements | Help Line / adapted | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / screen.axismeld_bar EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Show or hide active tool and button hints while keeping native status messages. |
 | display.xray / Display > Viewport Settings | X-Ray / blender | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / axismeld.m3_setting EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses the separate Blender solid/wireframe X-Ray setting in the current viewport. |
 | transform.translate / Modify > Transform Actions | Move Components / Objects / blender | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / transform.translate INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
 | transform.rotate_interactive / Modify > Transform Actions | Rotate Components / Objects / blender | OBJECT,EDIT_MESH,EDIT_CURVE,EDIT_SURFACE,EDIT_LATTICE / transform.rotate INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |

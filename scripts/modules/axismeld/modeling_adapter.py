@@ -3,6 +3,7 @@
 """Resolve fixed modeling calls, preserving native modal handlers and undo ownership."""
 import bpy
 from .modeling_registry import SPECS
+from .modeling_common import WORKSPACE_BARS, WINDOW_UI_COMMANDS
 from .modeling_schema import NativeCall
 from . import sculpt_brushes
 
@@ -15,6 +16,9 @@ def menu_context(context):
 
 
 def resolve(context, command):
+    # Window controls do not act on the current object or require an editable scene.
+    if command in WINDOW_UI_COMMANDS:
+        return SPECS[command].calls[0]
     # Keep the declared shortcut scopes unchanged. Only adapt explicit dispatch.
     if command in {'tool.mesh_knife', 'tool.mesh_target_weld'}:
         if context.mode == 'OBJECT':
@@ -107,6 +111,9 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    'display.toolbox': 'Use an unlocked Maya main window with one left Outliner tool box',
+    **{key: 'Use an unlocked Maya workspace in the main window outside maximized areas'
+       for key in WORKSPACE_BARS},
     **{key: 'Select a single editable local root mesh in Object Mode, without modifiers, constraints, shape keys or locked transforms'
        for key in ('edit.duplicate_special', 'edit.duplicate_special.options')},
     'modify.search_replace_names': 'Select editable objects to rename',
@@ -136,12 +143,12 @@ def available(context, command, *, cache=None, panel_preview=False):
     if command in sculpt_brushes.BRUSHES:
         if not sculpt_brushes.available(context, command):
             return False, 'Requires a sculpt mesh in Sculpt Mode'
-    elif not menu_context(context):
+    elif command not in WINDOW_UI_COMMANDS and not menu_context(context):
         return False, 'Requires a supported modeling mode in a 3D View window'
     call = resolve(context, command)
     if call is None:
         return False, _SELECTION_HINTS.get(command, 'Unavailable in the current object or component mode')
-    if not context.scene or not context.scene.is_editable:
+    if command not in WINDOW_UI_COMMANDS and (not context.scene or not context.scene.is_editable):
         return False, 'Requires an editable scene'
     if call.operator in {'axismeld.object_modeling_tool', 'axismeld.edit_target_weld'}:
         from . import object_modeling_ops

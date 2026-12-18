@@ -5,6 +5,7 @@
 import bpy
 from bpy.props import EnumProperty, IntProperty, StringProperty
 from axismeld import time_bookmarks
+from axismeld.modeling_common import BAR_BITS
 from bpy.types import Menu, Operator, Panel
 from bpy.app.translations import (
     pgettext_n as n_,
@@ -45,6 +46,13 @@ def _maya_timeline(context):
         return False
     from bl_ui.space_axismeld_layout import is_maya
     return is_maya(context)
+
+
+def _maya_range_visible(context):
+    if not _maya_timeline(context):
+        return False
+    mask = context.workspace.get("axismeld_hidden_bars", 0)
+    return not (type(mask) is int and mask & BAR_BITS['RANGE'])
 
 
 class TIME_PT_axismeld_framerate(Panel):
@@ -94,7 +102,7 @@ class ACTION_OT_axismeld_preview_range(Operator):
             scene.use_preview_range = False
 
     def invoke(self, context, event):
-        if (event.type != 'LEFTMOUSE' or not _maya_timeline(context) or not context.scene.is_editable or
+        if (event.type != 'LEFTMOUSE' or not _maya_range_visible(context) or not context.scene.is_editable or
                 not context.region or context.region.type != 'HEADER'):
             return {'CANCELLED'}
         scene = context.scene
@@ -136,7 +144,7 @@ class ACTION_OT_axismeld_preview_range(Operator):
                 not scene or scene.session_uid != self._scene_uid or
                 (scene.frame_start, scene.frame_end) != self._bounds or
                 not context.region or context.region.as_pointer() != self._region or
-                not _maya_timeline(context)):
+                not _maya_range_visible(context)):
             self.cancel(context)
             return {'CANCELLED'}
         release = event.type == 'LEFTMOUSE' and event.value == 'RELEASE'
@@ -733,6 +741,8 @@ def _maya_ranges(layout, context):
     rate = f"{effective_fps:.3f}".rstrip("0").rstrip(".") if effective_fps >= 0.001 else f"{effective_fps:g}"
     label = rate if compact and len(rate) > 3 else rate + " fps"
     layout.popover(panel="TIME_PT_axismeld_framerate", text=label, translate=False)
+    if not _maya_range_visible(context):
+        return
     # Give the two handles a minimum width. The spacer adds all remaining header space.
     slot = layout.row(align=True)
     slot.ui_units_x = 2.2 if compact else 4.0

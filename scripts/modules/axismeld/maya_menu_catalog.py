@@ -15,6 +15,7 @@ from .tool_hotbox import TOOL_ROOTS
 from .modeling_registry import SPECS
 from .viewport_actions import COMMANDS as PANEL_ACTIONS
 from .viewport_hud import COMMANDS as HUD_COMMANDS
+from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
 from .modeling_common import ISOLATE_ACTIONS, ISOLATE_REASON, ISOLATE_VIEW_REASON, VIEWPORT_FILTERS, FILTER_REASON
 
 
@@ -69,7 +70,8 @@ CORE_BINDINGS = {
        for name in ('sphere', 'cube', 'cylinder', 'cone', 'torus', 'plane', 'disc')},
 }
 PATH_BINDINGS = {
-    **{('pane.show', path): (key, reason) for key, (_, path, reason) in PANEL_ACTIONS.items()},
+    **{('pane.lighting' if path[0] == 'Lighting' else 'pane.show', path): (key, reason)
+       for key, (_, path, reason) in PANEL_ACTIONS.items()},
     **{('common.display', ('Display', 'Heads Up Display', label)): (key, reason)
        for key, (label, _, reason) in HUD_COMMANDS.items()},
     ('pane.show', ('Show', 'Isolate Select', 'View Selected')):
@@ -98,6 +100,10 @@ def _walk(nodes):
 
 def _binding(reference, root_id, candidates):
     identity = reference.get('maya_command', '')
+    if root_id == 'common.windows':
+        destination = PREFERENCE_BINDINGS.get((reference.get('id'), identity))
+        if destination:
+            return destination
     if identity == 'DuplicateSpecial' and candidates.get(identity) != ['edit.duplicate_special']:
         return '', 'Duplicate Special requires an explicit copy or instance adapter'
     if identity in UNAVAILABLE_BINDINGS:

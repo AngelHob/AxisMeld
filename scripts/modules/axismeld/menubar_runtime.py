@@ -6,7 +6,8 @@ Native File/Window/Render draw entries deliberately do not use this module.
 """
 from dataclasses import dataclass, replace
 import json
-from . import viewport_actions, viewport_hud
+from . import viewport_actions, viewport_hud, window_preferences
+from .modeling_common import WINDOW_UI_COMMANDS
 
 # Exact non-SPECS CORE_BINDINGS used by the reviewed Maya menu catalog.
 # Do not replace this with all commands.COMMANDS: hotbox triggers and other
@@ -136,6 +137,8 @@ def _from_token(context, token, needs_viewport):
 
 def _backend(kind, key):
     if kind == 'command':
+        if key in window_preferences.COMMANDS:
+            return window_preferences
         if key in viewport_hud.COMMANDS:
             return viewport_hud
         if key in viewport_actions.COMMANDS:
@@ -157,7 +160,8 @@ def _prepare(context, kind, key, token):
     backend = _backend(kind, key)
     if backend is None:
         return None, None
-    needs_viewport = not (kind == 'action' and (key.startswith('editor.') or key == 'properties.render'))
+    needs_viewport = not (backend is window_preferences or key in WINDOW_UI_COMMANDS or
+                          (kind == 'action' and (key.startswith('editor.') or key == 'properties.render')))
     captured = token if token else source_token(context)
     return backend, _from_token(context, captured, needs_viewport)
 
@@ -178,8 +182,8 @@ def shortcut_source(context, kind, key, token):
     """
     if kind != 'command' or not token:
         return None
-    _backend, source = _prepare(context, kind, key, token)
-    return source
+    backend, source = _prepare(context, kind, key, token)
+    return None if backend is window_preferences or key in WINDOW_UI_COMMANDS else source
 
 
 def is_tool_target(context, kind, key, token):
@@ -236,7 +240,7 @@ def state(context, kind, key, token=''):
         return None
     try:
         backend, source = _prepare(context, kind, key, token)
-        if backend is None or source is None:
+        if backend is None or backend is window_preferences or source is None:
             return None
         with _override(source):
             value = backend.command_state(bpy.context, key)

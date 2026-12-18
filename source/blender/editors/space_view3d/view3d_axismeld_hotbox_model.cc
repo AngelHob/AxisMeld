@@ -139,6 +139,10 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "sets.quick_create",
                                                   "sets.quick_select",
                                                   "sets.editor",
+                                                  "preferences.hotkey_editor",
+                                                  "preferences.color_settings",
+                                                  "preferences.shelf_editor",
+                                                  "preferences.plug_in_manager",
                                                   "workspace.general",
                                                   "workspace.modeling_standard",
                                                   "workspace.rigging",
@@ -196,6 +200,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.dolly",
                                                   "view.wireframe",
                                                   "view.shaded",
+                                                  "view.scene_lights",
                                                   "hotbox.open",
                                                   "view.toggle_quad",
                                                   "view.perspective",
@@ -266,6 +271,13 @@ struct Parser {
         return false;
       if (kind == "command") {
         out.kind = MenuKind::Command;
+        constexpr std::string_view preferences_prefix = "preferences.";
+        if (out.command.starts_with(preferences_prefix) &&
+            out.id != "maya.common.windows.settings_preferences." +
+                          out.command.substr(preferences_prefix.size()))
+        {
+          return false;
+        }
         constexpr std::string_view workspace_prefix = "workspace.";
         if (out.command.starts_with(workspace_prefix) &&
             out.id != "maya.common.windows.workspaces." + out.command.substr(workspace_prefix.size()))

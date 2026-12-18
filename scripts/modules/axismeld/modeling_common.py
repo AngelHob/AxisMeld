@@ -219,6 +219,32 @@ for identifier in SETTINGS:
                         kwargs={'action': identifier}, undo=False, replayable=False, section=section,
                         maya=_setting_maya.get(identifier, ()), line=1473,
                         difference='Edits only the named Blender viewport/tool setting; no geometry or temporary hold-key emulation.'))
+_specs.append(op('display.toolbox', 'Tool Box', 'Display', 'workspace.axismeld_toolbox',
+                 modes=ALL, undo=False, replayable=False, section=('UI Elements',),
+                 maya=('ToggleToolbox',),
+                 difference='Toggle the tool box in the left Outliner of this Maya workspace.',
+                 source='source/blender/editors/screen/workspace_axismeld.cc: WORKSPACE_OT_axismeld_toolbox'))
+
+WORKSPACE_BARS = {
+    'display.range_slider': ('RANGE', 32, 'Range Slider', 'ToggleRangeSlider',
+                             'Toggle the range slider without hiding playback controls or changing the preview range.'),
+    'display.status_line': ('STATUS', 1, 'Status Line', 'ToggleStatusLine',
+                            'Toggle the status line and dock buttons in this Maya workspace.'),
+    'display.shelf': ('SHELF', 2, 'Shelf', 'ToggleShelf',
+                      'Toggle the shelf in this Maya workspace and preserve the shelf tabs setting.'),
+    'display.command_line': ('COMMAND', 8, 'Command Line', 'ToggleCommandLine',
+                             'Show or hide the console, command search and Info shortcuts in the status bar.'),
+    'display.help_line': ('HELP', 16, 'Help Line', 'ToggleHelpLine',
+                          'Show or hide active tool and button hints while keeping native status messages.'),
+}
+BAR_BITS = {'TABS': 4, **{element: bit for element, bit, *_ in WORKSPACE_BARS.values()}}
+WINDOW_UI_COMMANDS = frozenset((*WORKSPACE_BARS, 'display.toolbox'))
+for _identifier, (_element, _bit, _label, _maya, _reason) in WORKSPACE_BARS.items():
+    _specs.append(op(_identifier, _label, 'Display', 'screen.axismeld_bar', modes=ALL,
+                     kwargs={'element': _element}, undo=False, replayable=False,
+                     section=('UI Elements',), maya=(_maya,), difference=_reason,
+                     source='source/blender/editors/screen/screen_ops.cc: SCREEN_OT_axismeld_bar'))
+
 _specs.append(_entry('display.xray', 'X-Ray', 'Display', 'axismeld.m3_setting', modes=ALL,
                     kwargs={'action': 'display.xray'}, undo=False, replayable=False, section=('Viewport Settings',),
                     difference='Uses the separate Blender solid/wireframe X-Ray setting in the current viewport.'))

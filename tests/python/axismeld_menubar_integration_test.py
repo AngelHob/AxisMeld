@@ -65,6 +65,9 @@ class MenubarIsolationTests(unittest.TestCase):
                                       'Maya command adapter not implemented'),
             'curve.bezier_to_nurbs': ('maya.common.modify.convert.bezier_curve_to_nurbs',
                                       'Maya command adapter not implemented'),
+            **{'display.' + key: ('maya.common.windows.ui_elements.' + ('tool_box' if key == 'toolbox' else key),
+                                  'Maya command adapter not implemented')
+               for key in ('status_line', 'shelf', 'command_line', 'help_line', 'range_slider', 'toolbox')},
             'curve.fillet_segments': ('curves.fillet', 'Maya command adapter not implemented'),
             'selection.similar': ('maya.common.select.similar',
                                   'Object/component similarity dispatch not implemented; vertex-normal filtering is only one criterion'),
@@ -149,6 +152,10 @@ class MenubarIsolationTests(unittest.TestCase):
             row = nodes['maya.pane.show.' + key]
             self.assertEqual((row['kind'], row['enabled'], row['command']), ('command', True, command))
             row.update(kind='disabled', enabled=False, command='', reason='Maya command adapter not implemented')
+        lights = nodes['maya.pane.lighting.use_all_lights']
+        self.assertEqual((lights['command'], lights['kind'], lights['indicator']),
+                         ('view.scene_lights', 'command', 'radio'))
+        lights.update(kind='disabled', enabled=False, command='', reason='Maya command adapter not implemented')
         for name in HUD_ROWS:
             row = nodes['maya.common.display.heads_up_display.' + name]
             self.assertEqual((row['command'], row['enabled'], row['kind'], row['indicator']),
@@ -176,11 +183,12 @@ class MenubarIsolationTests(unittest.TestCase):
         from axismeld import hotbox_runtime, viewport_actions
         from axismeld.commands import COMMANDS
         source = (ROOT / 'source/blender/editors/space_view3d/view3d_axismeld_hotbox_model.cc').read_text()
-        self.assertEqual(set(PANEL_ACTIONS.values()), set(viewport_actions.COMMANDS))
+        commands = {*PANEL_ACTIONS.values(), 'view.scene_lights'}
+        self.assertEqual(commands, set(viewport_actions.COMMANDS))
         context = SimpleNamespace(area=SimpleNamespace(type='VIEW_3D'), region=SimpleNamespace(type='HEADER'),
                                   space_data=SimpleNamespace(type='VIEW_3D'))
-        for key in PANEL_ACTIONS.values():
-            self.assertIsNone(COMMANDS[key].key)
+        for key in commands:
+            self.assertEqual(COMMANDS[key].key, 'SEVEN' if key == 'view.scene_lights' else None)
             self.assertEqual(source.count('"' + key + '"'), 1)
             self.assertIn(key, hotbox_runtime.SUPPORTED_COMMANDS)
             self.assertFalse(viewport_actions.available(context, key)[0])
@@ -206,8 +214,10 @@ class MenubarIsolationTests(unittest.TestCase):
         added_commands = {'context.conversion_hotbox', 'context.tool_hotbox',
                           'file.open', 'file.save_as', 'view.tool_settings'}
         tool_settings = {f'tools.{tool}_menu.options' for tool in ('move', 'rotate', 'scale')}
-        file_leaves = {'maya.common.file.open_scene': 'file.open',
-                       'maya.common.file.save_scene_as': 'file.save_as'}
+        dialog_leaves = {'maya.common.file.open_scene': 'file.open',
+                         'maya.common.file.save_scene_as': 'file.save_as'}
+        dialog_leaves.update({'maya.common.windows.settings_preferences.' + key: 'preferences.' + key
+                              for key in ('hotkey_editor', 'color_settings', 'shelf_editor', 'plug_in_manager')})
         conversion_leaves = {'m3.selection.convert_' + domain for domain in ('vert', 'edge', 'face')}
         def legacy_nodes(nodes):
             result = []
@@ -234,11 +244,11 @@ class MenubarIsolationTests(unittest.TestCase):
                                      ('command', True, 'view.tool_settings', ''))
                     node.update(kind='disabled', enabled=False, command='',
                                 reason='M1-P08: This menu cannot open tool settings yet')
-                if node['id'] in file_leaves:
+                if node['id'] in dialog_leaves:
                     self.assertEqual(node['kind'], 'command')
                     self.assertTrue(node['enabled'])
-                    self.assertEqual(node['command'], file_leaves[node['id']])
-                    # Normalize exactly the two approved bodies; Options, label,
+                    self.assertEqual(node['command'], dialog_leaves[node['id']])
+                    # Normalize only the approved dialog bodies; Options, label,
                     # identity, placement and every other old node stay pinned.
                     node.update(kind='disabled', enabled=False, command='',
                                 reason='Maya command adapter not implemented')
@@ -291,6 +301,9 @@ class MenubarIsolationTests(unittest.TestCase):
         added_commands.update(sets)
         added_commands.update('display.' + key for key in PANEL_ROWS)
         added_commands.update(PANEL_ACTIONS.values())
+        self.assertEqual(COMMANDS['view.material_preview'].key, 'SIX')
+        self.assertNotIn('view.material_preview', SUPPORTED_COMMANDS)
+        added_commands.update(('view.scene_lights', 'view.material_preview'))
         added_commands.update('display.hud_' + name for name in HUD_ROWS)
         command_ids = set(COMMANDS)
         self.assertTrue(added_commands <= command_ids)
@@ -359,6 +372,29 @@ class MenubarIsolationTests(unittest.TestCase):
             self.assertEqual(native['kind'], 'command')
             self.assertEqual(native['command'], native_id)
             self.assertEqual(native['label'], label)
+
+    def test_preferences_are_shared_non_replayable_and_row_scoped(self):
+        from axismeld import hotbox_runtime, window_preferences
+        from axismeld.hotbox_catalog import command_policy
+        from axismeld.menubar_catalog import build_menubar
+        main = {item['id']: item for item in walk(build_menubar()['menus'])}
+        snapshot = hotbox_runtime.make_snapshot(generation=1)
+        hot = {item['id']: item for item in walk(snapshot['menus'])}
+        expected = {'hotkey_editor': 'KEYMAP', 'color_settings': 'THEMES',
+                    'shelf_editor': None, 'plug_in_manager': 'ADDONS'}
+        self.assertEqual(set(window_preferences.COMMANDS), {'preferences.' + name for name in expected})
+        for name, section in expected.items():
+            key = 'preferences.' + name
+            row = 'maya.common.windows.settings_preferences.' + name
+            self.assertEqual(window_preferences.COMMANDS[key][1], section)
+            self.assertIn(key, hotbox_runtime.SUPPORTED_COMMANDS)
+            self.assertEqual(command_policy(key), (True, False))
+            for node in (main[row], hot[row]):
+                self.assertEqual((node['kind'], node['command']), ('command', key))
+        hotbox_runtime.validate_snapshot(snapshot)
+        hot['maya.common.windows.settings_preferences.shelf_editor']['command'] = 'preferences.hotkey_editor'
+        with self.assertRaises(ValueError):
+            hotbox_runtime.validate_snapshot(snapshot)
 
     def test_native_application_actions_cannot_be_smuggled_into_hotbox_json(self):
         from axismeld.menubar_catalog import build_menubar

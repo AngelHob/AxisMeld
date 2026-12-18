@@ -9,11 +9,11 @@
     "planned": 197,
     "dynamic_dependency": 3
   },
-  "command_count": 605,
+  "command_count": 611,
   "category_commands": {
     "Select": 95,
     "Modify": 92,
-    "Display": 76,
+    "Display": 82,
     "Edit": 27,
     "Create": 31,
     "Mesh": 47,
@@ -5846,6 +5846,265 @@
       "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_setting; Maya ShowCameras",
       "maya": [
         "ShowCameras"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.toolbox",
+      "label": "Tool Box",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "workspace.axismeld_toolbox",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "UI Elements"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Toggle the tool box in the left Outliner of this Maya workspace.",
+      "source": "source/blender/editors/screen/workspace_axismeld.cc: WORKSPACE_OT_axismeld_toolbox",
+      "maya": [
+        "ToggleToolbox"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.range_slider",
+      "label": "Range Slider",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "screen.axismeld_bar",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "element",
+              "RANGE"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "UI Elements"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Toggle the range slider without hiding playback controls or changing the preview range.",
+      "source": "source/blender/editors/screen/screen_ops.cc: SCREEN_OT_axismeld_bar",
+      "maya": [
+        "ToggleRangeSlider"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.status_line",
+      "label": "Status Line",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "screen.axismeld_bar",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "element",
+              "STATUS"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "UI Elements"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Toggle the status line and dock buttons in this Maya workspace.",
+      "source": "source/blender/editors/screen/screen_ops.cc: SCREEN_OT_axismeld_bar",
+      "maya": [
+        "ToggleStatusLine"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.shelf",
+      "label": "Shelf",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "screen.axismeld_bar",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "element",
+              "SHELF"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "UI Elements"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Toggle the shelf in this Maya workspace and preserve the shelf tabs setting.",
+      "source": "source/blender/editors/screen/screen_ops.cc: SCREEN_OT_axismeld_bar",
+      "maya": [
+        "ToggleShelf"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.command_line",
+      "label": "Command Line",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "screen.axismeld_bar",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "element",
+              "COMMAND"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "UI Elements"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show or hide the console, command search and Info shortcuts in the status bar.",
+      "source": "source/blender/editors/screen/screen_ops.cc: SCREEN_OT_axismeld_bar",
+      "maya": [
+        "ToggleCommandLine"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.help_line",
+      "label": "Help Line",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "screen.axismeld_bar",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "element",
+              "HELP"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "UI Elements"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show or hide active tool and button hints while keeping native status messages.",
+      "source": "source/blender/editors/screen/screen_ops.cc: SCREEN_OT_axismeld_bar",
+      "maya": [
+        "ToggleHelpLine"
       ],
       "key": null,
       "ctrl": false,

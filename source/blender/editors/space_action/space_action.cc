@@ -15,6 +15,7 @@
 #include "DNA_collection_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_theme_types.h"
+#include "DNA_workspace_types.h"
 
 #include "DNA_screen_types.h"
 #include "MEM_guardedalloc.h"
@@ -25,6 +26,7 @@
 #include "BLI_utildefines.hh"
 
 #include "BKE_context.hh"
+#include "BKE_idprop.hh"
 #include "BKE_lib_query.hh"
 #include "BKE_lib_remap.hh"
 #include "BKE_screen.hh"
@@ -53,6 +55,7 @@
 #include "GPU_matrix.hh"
 
 #include "../interface/interface_intern.hh"
+#include "../screen/screen_maya_bar.hh"
 #include "action_intern.hh" /* own include */
 
 namespace blender {
@@ -399,6 +402,15 @@ static bool timeline_range_bounds(const bContext *C, ARegion *region, TimelineRa
   if (!space || space->mode != SACTCONT_TIMELINE || !region ||
       region->regiontype != RGN_TYPE_HEADER)
   {
+    return false;
+  }
+  /* Reject stale button positions too, before the first redraw after a toggle. */
+  const WorkSpace *workspace = CTX_wm_workspace(C);
+  const IDProperty *hidden = workspace ?
+                                 IDP_GetPropertyFromGroup_null(workspace->id.properties,
+                                                               "axismeld_hidden_bars") :
+                                 nullptr;
+  if (hidden && hidden->type == IDP_INT && (IDP_int_get(hidden) & maya_bar_range)) {
     return false;
   }
   for (ui::Block &block : region->runtime->uiblocks) {

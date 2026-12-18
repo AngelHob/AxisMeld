@@ -926,6 +926,7 @@ void ED_operatortypes_workspace()
 
   WM_operatortype_append(WORKSPACE_OT_axismeld_maya);
   WM_operatortype_append(WORKSPACE_OT_axismeld_capture);
+  WM_operatortype_append(WORKSPACE_OT_axismeld_toolbox);
   WM_operatortype_append(WORKSPACE_OT_axismeld_layout);
   WM_operatortype_append(WORKSPACE_OT_duplicate);
   WM_operatortype_append(WORKSPACE_OT_delete);

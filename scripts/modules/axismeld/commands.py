@@ -9,13 +9,14 @@ from .creation_hotbox import CREATE_HOTBOX, PRIMITIVES
 from .context_modeling_hotbox import MODEL_HOTBOX
 from .object_modeling_hotbox import OBJECT_TOOLS, OBJECT_ACTION_COMMANDS
 from .modeling_registry import SPECS as MODELING_SPECS
-from .viewport_actions import COMMANDS as PANEL_ACTIONS
+from .viewport_actions import COMMANDS as PANEL_ACTIONS, SCENE_LIGHTS
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 
 PRESET_NAME = 'AxisMeld_Maya_2026'
 _MENU_SET_KEYS = {'MODELING': 'F2', 'RIGGING': 'F3', 'ANIMATION': 'F4', 'FX': 'F5', 'RENDERING': 'F6'}
 MENU_SET_COMMANDS = MappingProxyType({'view.menu_set_' + key.lower(): key for key in _MENU_SET_KEYS})
 PANEL_DISPLAY_COMMANDS = frozenset({'view.maximize_panel', 'view.focus_panel'})
+SHADING_KEYS = MappingProxyType({'view.material_preview': 'SIX', SCENE_LIGHTS: 'SEVEN'})
 SOURCE_URL = ('https://help.autodesk.com/cloudhelp/2026/ENU/Maya-KeyboardShortcuts/files/'
               'GUID-30CACC9D-8FBE-4B85-8A8F-C5ADF32DDD4E.htm')
 
@@ -35,7 +36,8 @@ class Command:
 
 COMMANDS = MappingProxyType({command.id: command for command in (
     *(Command(key, label, difference=reason) for key, (_, label, reason) in HUD_COMMANDS.items()),
-    *(Command(key, path[-1], difference=reason) for key, (_, path, reason) in PANEL_ACTIONS.items()),
+    *(Command(key, path[-1], SHADING_KEYS.get(key), difference=reason)
+      for key, (_, path, reason) in PANEL_ACTIONS.items()),
     Command('file.open', 'Open Scene',
             difference='Open Blender native file selection; no file is loaded before explicit confirmation.'),
     Command('file.save_as', 'Save Scene As',
@@ -104,6 +106,8 @@ COMMANDS = MappingProxyType({command.id: command for command in (
     Command('view.dolly', 'Dolly', 'RIGHTMOUSE', alt=True),
     Command('view.wireframe', 'Wireframe', 'FOUR'),
     Command('view.shaded', 'Shaded', 'FIVE'),
+    Command('view.material_preview', 'Material Preview', SHADING_KEYS['view.material_preview'],
+            difference='Use Eevee Material Preview without scene lights in this viewport.'),
     *(Command(identifier, ('FX' if key == 'FX' else key.title()) + ' Menu Set', _MENU_SET_KEYS[key],
               difference='Select the menu set for this session without changing the workspace or view.')
       for identifier, key in MENU_SET_COMMANDS.items()),

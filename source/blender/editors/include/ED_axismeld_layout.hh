@@ -54,4 +54,5 @@ bool ED_screen_axismeld_layout_validate(const char *layout);
 bool ED_screen_axismeld_layout_build(bScreen *screen, const Scene *scene, const char *layout);
 void WORKSPACE_OT_axismeld_layout(wmOperatorType *ot);
 void WORKSPACE_OT_axismeld_capture(wmOperatorType *ot);
+void WORKSPACE_OT_axismeld_toolbox(wmOperatorType *ot);
 }  // namespace blender
