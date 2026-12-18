@@ -233,6 +233,10 @@ _SELECTION_HINTS = {
     'mesh.detach_components': 'Select a shared vertex, interior edge chain or connected faces',
     **{'selection.' + action: 'Select edges in one regular quad strip. Use a single editable mesh without symmetry, isolation or shape keys.'
        for action in ('loop_delete', 'loop_duplicate', 'ring_split', 'ring_collapse')},
+    'surface.fillet_blend': 'Select open projected paths on two surfaces (one to four paths per surface)',
+    'surface.fillet_blend.options': 'Select open projected paths on two surfaces (one to four paths per surface)',
+    'surface.freeform_fillet': 'Select two static clamped NURBS surfaces with matching boundaries',
+    'surface.freeform_fillet.options': 'Select two static clamped NURBS surfaces with matching boundaries',
     'surface.edit_handles': 'Select one local unshared open static NURBS patch. Enable overlays and undo.',
     'surface.edit_handles.options': 'Select one local unshared open static NURBS patch. Enable overlays and undo.',
     'selection.curve_point': 'Select one static open NURBS curve with overlays in Object Mode',
@@ -366,7 +370,8 @@ def run(context, command, *, invoke=True):
                                                    axismeld_nurbs='REPEAT' if repeat else 'ONCE')
     if not invoke and command in {'selection.object_partition', 'selection.vertex_face_pick', 'selection.vertex_face_convert',
                                   'surface.edit_handles', 'surface.break_tangent', 'surface.smooth_tangent',
-                                  'surface.project_curve',
+                                  'surface.project_curve', 'surface.circular_fillet', 'surface.freeform_fillet',
+                                  'surface.round_seam', 'surface.fillet_blend',
                                   'surface.trim', 'surface.untrim', 'curve.offset_on_surface', 'curve.extend_on_surface',
                                   'deform.import_weights', 'deform.export_weights',
                                   'modify.pause_modifiers', 'modify.resume_modifiers',

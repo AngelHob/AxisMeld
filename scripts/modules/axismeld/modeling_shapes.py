@@ -234,6 +234,42 @@ for _id, _label, _rtc, _operation in (
                          source='scripts/modules/axismeld/surface_solid.py'))
 
 
+for _cmd, _rtc, _title, _row, _hint in (
+        ('surface.round_seam', 'RoundTool', 'Round Shared Straight Edge (Static Mesh Copy)',
+         'round_tool', 'Weld and round the matching edge of two tessellated patches. '
+         'Keep the input surfaces and create a separate mesh excluded from rendering.'),
+        ('surface.freeform_fillet', 'FreeformFillet', 'Freeform Fillet Between Boundaries',
+         'surface_fillet.freeform_fillet', 'Join matching complete clamped edges with a cubic blend. '
+         'Set bias and tangent strength without trimming the source surfaces.'),
+        ('surface.fillet_blend', 'FilletBlendTool', 'Blend Projected Curve Sets',
+         'surface_fillet.fillet_blend_tool', 'Use two sets of registered open projected curves. '
+         'Sampled linear boundaries, cubic across the gap. Static NURBS copy.')):
+    CURVE_OPTIONS[_cmd + '.options'] = (_cmd, 'maya.modeling.surfaces.' + _row, _rtc)
+    _round = _cmd == 'surface.round_seam'
+    for _options in (False, True):
+        _specs.append(op(_cmd + ('.options' if _options else ''),
+                         _title + (' Options...' if _options else '...'), 'Surfaces',
+                         'axismeld.surface_round' if _round else 'axismeld.surface_blend',
+                         kwargs={} if _round else {'projected': _cmd == 'surface.fillet_blend'},
+                         requires='two_objects', section=('Edit' if _round else 'Surface Fillet',),
+                         invoke=True, replayable=False, maya=(_rtc + ('Options' if _options else ''),),
+                         difference=_hint, source='scripts/modules/axismeld/' +
+                         ('surface_round.py' if _round else 'surface_blend.py')))
+
+CURVE_OPTIONS['surface.circular_fillet.options'] = (
+    'surface.circular_fillet', 'maya.modeling.surfaces.surface_fillet.circular_fillet', 'CircularFillet')
+for _options in (False, True):
+    _specs.append(op('surface.circular_fillet' + ('.options' if _options else ''),
+                     'Circular Fillet on a Shared Edge' + (' Options...' if _options else '...'),
+                     'Surfaces', 'axismeld.surface_circular_fillet', requires='two_objects',
+                     section=('Surface Fillet',), invoke=True, replayable=False,
+                     maya=('CircularFillet' + ('Options' if _options else ''),),
+                     difference='Select two static clamped rectangular NURBS grids with unit weights '
+                                'and a shared straight edge. Create an independent constant-radius '
+                                'surface on the common interval. No trimming.',
+                     source='scripts/modules/axismeld/surface_fillet.py'))
+
+
 CURVE_OPTIONS['surface.intersect_polyline.options'] = (
     'surface.intersect_polyline', 'maya.modeling.surfaces.intersect', 'IntersectSurfaces')
 for _options in (False, True):

@@ -8,6 +8,8 @@ from bpy.app.handlers import persistent
 from bpy.props import EnumProperty
 
 from . import polygon_culling as culling
+from . import polygon_attributes as attributes
+from .polygon_display_keys import ATTRIBUTE_SAMPLES
 from .polygon_display_keys import CULLING_ACTIONS, CULLING_FLAGS, LIMIT, POLYGON_ACTIONS, POLYGON_COMMANDS, RESET
 from . import polygon_display_geometry as geometry
 
@@ -22,6 +24,7 @@ class _View:
     limit: bool = True
     preset: tuple = ()
     revision: int = 0
+    attribute_owner: tuple | None = None
 
     @property
     def active(self):
@@ -99,6 +102,8 @@ def _checked(view, flag, targets):
 
 
 def applies(context, command):
+    if command == ATTRIBUTE_SAMPLES:
+        return context.mode == 'OBJECT'
     if command in CULLING_ACTIONS:
         return context.mode == 'OBJECT'
     if command in {'display.tangents', 'display.hole_faces'}:
@@ -224,6 +229,9 @@ def _hole_triangles(mesh, name):
 def allowed(context, command, scope='AUTO'):
     if not applies(context, command) or not in_maya(context):
         return False
+    if command == ATTRIBUTE_SAMPLES:
+        view = _views.get(_key(context))
+        return bool((view and view.attribute_owner) or attributes.owner(context))
     targets = _targets(context, scope)
     if targets is None:
         return False
@@ -237,11 +245,15 @@ def allowed(context, command, scope='AUTO'):
         return _checked(_views.get(_key(context)), 'tangents', targets) or not _tangent_problem(context)
     if command == RESET:
         view = _views.get(_key(context))
-        return bool(view and view.active and (not targets or any(view.flags(uid) for uid in targets)))
+        return bool(view and ((view.active and (not targets or any(view.flags(uid) for uid in targets))) or
+                              (view.attribute_owner and (not targets or view.attribute_owner[0] in targets))))
     return can_draw(context)
 
 
 def unavailable_reason(context, command, scope='AUTO'):
+    if command == ATTRIBUTE_SAMPLES:
+        return ('Choose a public point, edge or face float, integer or boolean on a selected unmodified '
+                'solid mesh with overlays on and X-Ray, clipping and Local View off.')
     if command == 'display.hole_faces':
         return 'Edit one subdivision hole copy with overlays visible outside Local View and clipping regions.'
     if command == 'display.tangents' and in_maya(context):
@@ -256,6 +268,9 @@ def unavailable_reason(context, command, scope='AUTO'):
 
 
 def state(context, command, scope='AUTO'):
+    if command == ATTRIBUTE_SAMPLES and in_maya(context):
+        view = _views.get(_key(context))
+        return 'checkbox', bool(view and view.attribute_owner)
     if command == LIMIT and context.mode == 'OBJECT' and in_maya(context):
         return 'checkbox', limited(context)
     if command != RESET and applies(context, command) and in_maya(context):
@@ -465,6 +480,7 @@ def _changed(scene, depsgraph):
 
 def _listen():
     global _handle
+    attributes.listen(any(view.attribute_owner for view in _views.values()))
     active = any(view.active for view in _views.values())
     if active and _handle is None:
         _handle = bpy.types.SpaceView3D.draw_handler_add(_draw, (), 'WINDOW', 'POST_VIEW')
@@ -498,7 +514,7 @@ def _hooks():
 
 def commit(context, view):
     key = _key(context)
-    if view.active or not view.limit or view.preset:
+    if view.active or view.attribute_owner or not view.limit or view.preset:
         _views[key] = view
     else:
         _views.pop(key, None)
@@ -541,7 +557,10 @@ class AXISMELD_OT_polygon_guides(bpy.types.Operator):
             return {'CANCELLED'}
         view = _views.get(_key(context)) or _View()
         targets = _targets(context, self.scope)
-        if self.command in CULLING_ACTIONS:
+        if self.command == ATTRIBUTE_SAMPLES:
+            view.attribute_owner = None if view.attribute_owner else attributes.owner(context)
+            view.revision += 1
+        elif self.command in CULLING_ACTIONS:
             flag = self.command[8:]
             enable = not _checked(view, flag, targets)
             if enable:
@@ -579,6 +598,9 @@ class AXISMELD_OT_polygon_guides(bpy.types.Operator):
                     return {'CANCELLED'}
             view.change('tangents', targets, enable)
         else:
+            if self.command == RESET and view.attribute_owner and (
+                    not targets or view.attribute_owner[0] in targets):
+                view.attribute_owner = None
             view.change(None if self.command == RESET else self.command[8:], targets)
         commit(context, view)
         return {'FINISHED'}

@@ -6,7 +6,8 @@ from mathutils import Matrix, Vector
 from . import tweak_layer, weight_io, wire_rest, wrap_influences
 from . import surface_tangent, surface_tangent_edit
 from . import deformer_members, soft_mod
-from . import surface_curve_edit, surface_handles, surface_project, surface_section, surface_trim
+from . import surface_blend, surface_curve_edit, surface_fillet, surface_handles
+from . import surface_project, surface_round, surface_section, surface_trim
 from . import subdiv_copy
 from . import subdiv_surface
 from . import shape_swap, surface_boundary, surface_copy, surface_rails, surface_seams, surface_solid
@@ -690,6 +691,9 @@ for _id in ('spline_bezier', 'spline_nurbs', 'spline_poly', 'smooth_tilt', 'smoo
             'decimate', 'dissolve_points', 'delete_segments'):
     COMMAND_POLLS['curve.' + _id] = _selected_points
 COMMAND_POLLS.update(wrap_influences.COMMAND_POLLS)
+COMMAND_POLLS.update(surface_fillet.COMMAND_POLLS)
+COMMAND_POLLS.update(surface_round.COMMAND_POLLS)
+COMMAND_POLLS.update(surface_blend.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_section.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_project.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_curve_edit.COMMAND_POLLS)
@@ -731,7 +735,7 @@ for _id in ('curve.bevel_geometry', 'curve.resolution', 'surface.resolution'):
     COMMAND_POLLS[_id] = lambda c, kind='SURFACE' if _id.startswith('surface') else 'CURVE': bool(
         c.active_object and c.active_object.type == kind and c.active_object.data.is_editable)
 classes = (*wrap_influences.classes, *wire_rest.classes, *shape_swap.classes, *surface_copy.classes, *surface_tangent.classes, *surface_tangent_edit.classes, *curve_hardness.classes, *curve_align.classes, *curve_intersections.classes, *point_on_curve.classes, *project_curve.classes, *surface_bevel.classes, *curve_fillet.classes, *curve_smoothing.classes,
-           *subdiv_copy.classes, *surface_section.classes, *surface_project.classes,
+           *subdiv_copy.classes, *surface_fillet.classes, *surface_blend.classes, *surface_round.classes, *surface_section.classes, *surface_project.classes,
            *surface_curve_edit.classes, *surface_trim.classes, *surface_handles.classes, *surface_solid.classes, *surface_seams.classes, *subdiv_surface.classes, *surface_rails.classes, *surface_boundary.classes, *surface_loft.classes, *surface_planar.classes,
            AXISMELD_OT_convert_curve_triples, AXISMELD_OT_fit_bspline, AXISMELD_OT_rebuild_curve,
            AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,

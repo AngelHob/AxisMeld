@@ -19,7 +19,11 @@ CULLING_ACTIONS = {
 CULLING_FLAGS = frozenset(command[8:] for command in CULLING_ACTIONS)
 CULLING_HINT = ('Show extra guides for back-facing components in Solid Object Mode with back-face '
                 'culling enabled. Native overlays and selection stay unchanged.')
+ATTRIBUTE_SAMPLES = 'display.attribute_samples'
+ATTRIBUTE_HINT = ('Show up to 96 color samples of the active public point, edge or face scalar on '
+                  'the selected active mesh. Switch off and on again to change meshes.')
 POLYGON_ACTIONS = {
+    ATTRIBUTE_SAMPLES: ('Active Mesh Attribute Samples', 'ToggleMetadata'),
     **CULLING_ACTIONS,
     'display.hole_faces': ('Subdivision Hole Faces', 'ToggleHoleFaces'),
     'display.tangents': ('Tangents', 'ToggleTangentDisplay'),

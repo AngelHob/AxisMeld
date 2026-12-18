@@ -6,7 +6,8 @@ from .modeling_schema import CommandSpec, NativeCall, op
 from .creation_hotbox import EXIT_AFTER, EXIT_HINT, INTERACTIVE, PLACEMENT_HINT
 from .polygon_display_keys import (CULLING_ACTIONS, CULLING_HINT,
                                    CUSTOM, CUSTOM_HINT, CUSTOM_OPTION, CUSTOM_OPTION_HINT, LIMIT, LIMIT_HINT,
-                                   POLYGON_ACTIONS, RESET, POLYGON_HINT, RESET_HINT)
+                                   POLYGON_ACTIONS, RESET, POLYGON_HINT, RESET_HINT,
+                                   ATTRIBUTE_HINT, ATTRIBUTE_SAMPLES)
 from .sculpt_brushes import ASSET_PATH, BRUSHES
 
 _M = ('EDIT_MESH',)
@@ -685,6 +686,12 @@ for _command, _label, _action, _maya, _hint in (
          kwargs={'action': _action}, maya=(_maya,), invoke=_action != 'LIMIT', undo=False, replayable=False,
          difference=_hint, source='scripts/modules/axismeld/polygon_preferences.py')
 for _command, (_label, _maya) in POLYGON_ACTIONS.items():
+    if _command == ATTRIBUTE_SAMPLES:
+        _add(_command, _label, 'Display', 'axismeld.polygon_guides', section=('Polygons', 'Metadata'),
+             modes=('OBJECT',), kwargs={'command': _command}, maya=(_maya,),
+             undo=False, replayable=False, difference=ATTRIBUTE_HINT,
+             source='scripts/modules/axismeld/polygon_attributes.py')
+        continue
     if _command in CULLING_ACTIONS:
         _add(_command, _label, 'Display', 'axismeld.polygon_guides', section=('Culling Options',),
              modes=('OBJECT',), kwargs={'command': _command}, maya=(_maya,),

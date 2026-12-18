@@ -157,6 +157,12 @@ def register(surface, projected, parameters):
     _records[uid] = state, pairs
 
 
+def registered_owner_uid(projected):
+    """Only a lookup hint. A caller must re-read parameters() on the original surface."""
+    saved = _records.get(projected.session_uid)
+    return saved[0][0][0] if saved else None
+
+
 def parameters(surface, projected):
     """Return immutable pairs in spline order, or () for an unknown or stale result."""
     try:

@@ -4,15 +4,15 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 477,
+    "adapted": 482,
     "deferred": 262,
-    "planned": 21,
+    "planned": 16,
     "dynamic_dependency": 3
   },
-  "command_count": 953,
+  "command_count": 962,
   "category_commands": {
     "Select": 125,
-    "Display": 142,
+    "Display": 143,
     "Modify": 115,
     "Edit": 32,
     "Create": 81,
@@ -21,7 +21,7 @@
     "Mesh Tools": 51,
     "Mesh Display": 65,
     "Curves": 63,
-    "Surfaces": 63,
+    "Surfaces": 71,
     "Deform": 50
   },
   "native_commands": [
@@ -28850,6 +28850,47 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "display.attribute_samples",
+      "label": "Active Mesh Attribute Samples",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.polygon_guides",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "display.attribute_samples"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Polygons",
+        "Metadata"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Show up to 96 color samples of the active public point, edge or face scalar on the selected active mesh. Switch off and on again to change meshes.",
+      "source": "scripts/modules/axismeld/polygon_attributes.py",
+      "maya": [
+        "ToggleMetadata"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "display.keep_wire",
       "label": "Keep Wire",
       "category": "Display",
@@ -34003,6 +34044,306 @@
       "source": "scripts/modules/axismeld/surface_solid.py",
       "maya": [
         "SurfaceBooleanIntersectToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.round_seam",
+      "label": "Round Shared Straight Edge (Static Mesh Copy)...",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_round",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Weld and round the matching edge of two tessellated patches. Keep the input surfaces and create a separate mesh excluded from rendering.",
+      "source": "scripts/modules/axismeld/surface_round.py",
+      "maya": [
+        "RoundTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.round_seam.options",
+      "label": "Round Shared Straight Edge (Static Mesh Copy) Options...",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_round",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Edit"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Weld and round the matching edge of two tessellated patches. Keep the input surfaces and create a separate mesh excluded from rendering.",
+      "source": "scripts/modules/axismeld/surface_round.py",
+      "maya": [
+        "RoundToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.freeform_fillet",
+      "label": "Freeform Fillet Between Boundaries...",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_blend",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "projected",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Surface Fillet"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Join matching complete clamped edges with a cubic blend. Set bias and tangent strength without trimming the source surfaces.",
+      "source": "scripts/modules/axismeld/surface_blend.py",
+      "maya": [
+        "FreeformFillet"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.freeform_fillet.options",
+      "label": "Freeform Fillet Between Boundaries Options...",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_blend",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "projected",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Surface Fillet"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Join matching complete clamped edges with a cubic blend. Set bias and tangent strength without trimming the source surfaces.",
+      "source": "scripts/modules/axismeld/surface_blend.py",
+      "maya": [
+        "FreeformFilletOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.fillet_blend",
+      "label": "Blend Projected Curve Sets...",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_blend",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "projected",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Surface Fillet"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Use two sets of registered open projected curves. Sampled linear boundaries, cubic across the gap. Static NURBS copy.",
+      "source": "scripts/modules/axismeld/surface_blend.py",
+      "maya": [
+        "FilletBlendTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.fillet_blend.options",
+      "label": "Blend Projected Curve Sets Options...",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_blend",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "projected",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Surface Fillet"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Use two sets of registered open projected curves. Sampled linear boundaries, cubic across the gap. Static NURBS copy.",
+      "source": "scripts/modules/axismeld/surface_blend.py",
+      "maya": [
+        "FilletBlendToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.circular_fillet",
+      "label": "Circular Fillet on a Shared Edge...",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_circular_fillet",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Surface Fillet"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select two static clamped rectangular NURBS grids with unit weights and a shared straight edge. Create an independent constant-radius surface on the common interval. No trimming.",
+      "source": "scripts/modules/axismeld/surface_fillet.py",
+      "maya": [
+        "CircularFillet"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.circular_fillet.options",
+      "label": "Circular Fillet on a Shared Edge Options...",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_circular_fillet",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Surface Fillet"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select two static clamped rectangular NURBS grids with unit weights and a shared straight edge. Create an independent constant-radius surface on the common interval. No trimming.",
+      "source": "scripts/modules/axismeld/surface_fillet.py",
+      "maya": [
+        "CircularFilletOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -62500,12 +62841,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYDISPLAY.ToggleMetadata",
-      "reason": "Blender generic mesh attributes and the Spreadsheet expose data, but no connected native viewport overlay reproduces Maya selected metadata stream/member visualization. Vertex colors are only one typed attribute and cannot represent arbitrary metadata.",
-      "dependency": "M3-P-POLYDISPLAY-03; explicitly typed attribute visualization, stream/member selection and draw lifecycle.",
-      "acceptance": "Choose a declared attribute domain/type, render its correct element values, handle missing data, and remove only the owned visualization on toggle/reset.",
       "owner": "mesh",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYDISPLAY.ToggleMetadata",
+        "reason": "Blender generic mesh attributes and the Spreadsheet expose data, but no connected native viewport overlay reproduces Maya selected metadata stream/member visualization. Vertex colors are only one typed attribute and cannot represent arbitrary metadata.",
+        "dependency": "M3-P-POLYDISPLAY-03; explicitly typed attribute visualization, stream/member selection and draw lifecycle.",
+        "acceptance": "Choose a declared attribute domain/type, render its correct element values, handle missing data, and remove only the owned visualization on toggle/reset."
+      },
+      "primary_command": "display.attribute_samples",
+      "reason": "Show up to 96 color samples of the active public point, edge or face scalar on the selected active mesh. Switch off and on again to change meshes.",
+      "commands": [
+        "display.attribute_samples"
+      ],
+      "actual_menu_paths": [
+        "Display > Polygons > Metadata > Active Mesh Attribute Samples"
+      ]
     },
     {
       "menu": "Display",
@@ -76042,11 +76393,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-03.RoundTool",
-      "reason": "Native make_segment joins compatible rows but does not provide this requested multi-patch tangent, stitch or fillet continuity operation.",
-      "dependency": "G0/G1/G2 boundary continuity and multi-patch ownership.",
-      "acceptance": "RoundTool: Verify the named operation with adjacent patches, explicit continuity/tolerance, no cracks, cancellation and undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-03.RoundTool",
+        "reason": "Native make_segment joins compatible rows but does not provide this requested multi-patch tangent, stitch or fillet continuity operation.",
+        "dependency": "G0/G1/G2 boundary continuity and multi-patch ownership.",
+        "acceptance": "RoundTool: Verify the named operation with adjacent patches, explicit continuity/tolerance, no cracks, cancellation and undo."
+      },
+      "primary_command": "surface.round_seam",
+      "reason": "Weld and round the matching edge of two tessellated patches. Keep the input surfaces and create a separate mesh excluded from rendering.",
+      "commands": [
+        "surface.round_seam"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Round Shared Straight Edge (Static Mesh Copy)..."
+      ]
     },
     {
       "menu": "Surfaces",
@@ -76304,11 +76665,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-03.CircularFillet",
-      "reason": "Native make_segment joins compatible rows but does not provide this requested multi-patch tangent, stitch or fillet continuity operation.",
-      "dependency": "G0/G1/G2 boundary continuity and multi-patch ownership.",
-      "acceptance": "CircularFillet: Verify the named operation with adjacent patches, explicit continuity/tolerance, no cracks, cancellation and undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-03.CircularFillet",
+        "reason": "Native make_segment joins compatible rows but does not provide this requested multi-patch tangent, stitch or fillet continuity operation.",
+        "dependency": "G0/G1/G2 boundary continuity and multi-patch ownership.",
+        "acceptance": "CircularFillet: Verify the named operation with adjacent patches, explicit continuity/tolerance, no cracks, cancellation and undo."
+      },
+      "primary_command": "surface.circular_fillet",
+      "reason": "Select two static clamped rectangular NURBS grids with unit weights and a shared straight edge. Create an independent constant-radius surface on the common interval. No trimming.",
+      "commands": [
+        "surface.circular_fillet"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Surface Fillet > Circular Fillet on a Shared Edge..."
+      ]
     },
     {
       "menu": "Surfaces",
@@ -76362,11 +76733,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-03.FreeformFillet",
-      "reason": "Native make_segment joins compatible rows but does not provide this requested multi-patch tangent, stitch or fillet continuity operation.",
-      "dependency": "G0/G1/G2 boundary continuity and multi-patch ownership.",
-      "acceptance": "FreeformFillet: Verify the named operation with adjacent patches, explicit continuity/tolerance, no cracks, cancellation and undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-03.FreeformFillet",
+        "reason": "Native make_segment joins compatible rows but does not provide this requested multi-patch tangent, stitch or fillet continuity operation.",
+        "dependency": "G0/G1/G2 boundary continuity and multi-patch ownership.",
+        "acceptance": "FreeformFillet: Verify the named operation with adjacent patches, explicit continuity/tolerance, no cracks, cancellation and undo."
+      },
+      "primary_command": "surface.freeform_fillet",
+      "reason": "Join matching complete clamped edges with a cubic blend. Set bias and tangent strength without trimming the source surfaces.",
+      "commands": [
+        "surface.freeform_fillet"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Surface Fillet > Freeform Fillet Between Boundaries..."
+      ]
     },
     {
       "menu": "Surfaces",
@@ -76420,11 +76801,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SURFACE-03.FilletBlendTool",
-      "reason": "Native make_segment joins compatible rows but does not provide this requested multi-patch tangent, stitch or fillet continuity operation.",
-      "dependency": "G0/G1/G2 boundary continuity and multi-patch ownership.",
-      "acceptance": "FilletBlendTool: Verify the named operation with adjacent patches, explicit continuity/tolerance, no cracks, cancellation and undo.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SURFACE-03.FilletBlendTool",
+        "reason": "Native make_segment joins compatible rows but does not provide this requested multi-patch tangent, stitch or fillet continuity operation.",
+        "dependency": "G0/G1/G2 boundary continuity and multi-patch ownership.",
+        "acceptance": "FilletBlendTool: Verify the named operation with adjacent patches, explicit continuity/tolerance, no cracks, cancellation and undo."
+      },
+      "primary_command": "surface.fillet_blend",
+      "reason": "Use two sets of registered open projected curves. Sampled linear boundaries, cubic across the gap. Static NURBS copy.",
+      "commands": [
+        "surface.fillet_blend"
+      ],
+      "actual_menu_paths": [
+        "Surfaces > Surface Fillet > Blend Projected Curve Sets..."
+      ]
     },
     {
       "menu": "Surfaces",

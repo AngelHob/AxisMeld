@@ -256,6 +256,8 @@ ADAPTED_LABELS = frozenset({
     'display.fast_interaction', 'curve.intersect_poly', 'curve.cut_poly', 'surface.boundary_linear',
     'mesh.make_hole_copy', 'color.select_shared_instances', 'object.generate_lods', 'transform.bake_pivot',
     'deform.cluster_curve', 'display.surface_origin',
+    'surface.circular_fillet', 'surface.freeform_fillet', 'surface.fillet_blend',
+    'surface.round_seam', 'display.attribute_samples',
     'surface.edit_handles',
     'surface.break_tangent', 'surface.smooth_tangent', 'curve.cv_hardness',
     'surface.project_curve', 'curve.offset_on_surface', 'curve.extend_on_surface', 'surface.trim',
