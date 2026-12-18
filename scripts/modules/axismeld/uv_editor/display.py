@@ -9,9 +9,11 @@ from bpy.types import SpaceImageEditor
 from . import can_edit, in_editor, translate as t
 from .drawing import draw
 from .geometry import maps
+from .navigation import History
 
 _states = {}
 _handlers = []
+_history_handle = None
 _OVERLAYS = {'checker', 'dim', 'border', 'shell_border', 'stats'}
 
 
@@ -21,6 +23,30 @@ def _id(window, area):
 
 def state(context):
     return _states.get(_id(context.window, context.area), {})
+
+
+def observe(context):
+    global _history_handle
+    settings = _states.setdefault(_id(context.window, context.area), {})
+    if 'history' not in settings:
+        settings['history'] = History()
+        if _history_handle is None:
+            _history_handle = SpaceImageEditor.draw_handler_add(_record, (), 'WINDOW', 'POST_PIXEL')
+        _sync(context)
+
+
+def _record():
+    context = bpy.context
+    history = state(context).get('history')
+    if history and in_editor(context):
+        history.record(context)
+
+
+def _stop_observing():
+    global _history_handle
+    if _history_handle is not None:
+        SpaceImageEditor.draw_handler_remove(_history_handle, 'WINDOW')
+        _history_handle = None
 
 
 def _dirty(scene, depsgraph):
@@ -112,11 +138,28 @@ def _hud():
     blf.draw(0, label)
 
 
-def _sync(context):
-    live = {_id(w, a) for w in context.window_manager.windows for a in w.screen.areas if a.ui_type == 'UV'}
+def _prune():
+    # The last editor can close without another draw or command. Do not leave
+    # the global draw and depsgraph callbacks running for a closed window.
+    _sync(bpy.context, from_timer=True)
+    return 1. if _states else None
+
+
+def _sync(context, *, from_timer=False):
+    live = {_id(w, a): a.ui_type for w in context.window_manager.windows
+            for a in w.screen.areas if a.type == 'IMAGE_EDITOR'}
     for key in tuple(_states):
-        if key not in live:
+        if live.get(key) != 'UV' or context.preferences.view.use_axismeld_blender_ui:
+            _states[key].pop('history', None)
+        if key not in live or not any(_states[key].get(k) for k in _OVERLAYS | {'image', 'tiles', 'history'}):
             _states.pop(key)
+    if not any('history' in s for s in _states.values()):
+        _stop_observing()
+    if not _states:
+        clear(from_timer=from_timer)
+        return
+    if not bpy.app.timers.is_registered(_prune):
+        bpy.app.timers.register(_prune, first_interval=1.)
     enabled = any(any(s.get(k) for k in _OVERLAYS) for s in _states.values())
     if enabled and not _handlers:
         for callback, phase in ((_overlay, 'POST_VIEW'), (_hud, 'POST_PIXEL')):
@@ -124,7 +167,7 @@ def _sync(context):
         bpy.app.handlers.depsgraph_update_post.append(_dirty)
     elif not enabled:
         _remove_handlers()
-    if _states and clear not in bpy.app.handlers.load_pre:
+    if clear not in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.append(clear)
 
 
@@ -135,8 +178,11 @@ def _remove_handlers():
         bpy.app.handlers.depsgraph_update_post.remove(_dirty)
 
 
-def clear(*_args):
+def clear(*_args, from_timer=False):
+    if not from_timer and bpy.app.timers.is_registered(_prune):
+        bpy.app.timers.unregister(_prune)
     _remove_handlers()
+    _stop_observing()
     _states.clear()
     if clear in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(clear)

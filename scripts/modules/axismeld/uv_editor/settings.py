@@ -4,6 +4,7 @@
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty
 from bpy.types import PropertyGroup
 
+from .checker import size_changed
 from .display import dim_changed
 
 
@@ -53,6 +54,17 @@ class AXISMELD_PG_uv_fields(PropertyGroup):
     prevent_negative: BoolProperty(default=True)
     texture_size: IntProperty(default=512, min=16, max=65536)
     density: FloatProperty(default=32, min=.0001, precision=4)
+    surface_radius: IntProperty(default=72, min=4, max=256)
+    surface_strength: FloatProperty(default=1., min=.01, max=1., subtype='FACTOR')
+    edge_radius: IntProperty(default=10, min=2, max=36)
+    checker_size: IntProperty(default=16, min=2, max=256, update=size_changed)
+    project_angle: FloatProperty(default=66, min=1, max=89, precision=1)
+    project_margin: FloatProperty(default=.001, precision=5, min=0, max=.5)
+    project_scale: BoolProperty(default=True)
+    project_aspect: BoolProperty(default=True)
+    project_clip: BoolProperty(default=False)
+    project_turn: BoolProperty(default=False)
+    merge_threshold: FloatProperty(default=.0001, min=.000001, max=1, precision=6)
     seam_angle: FloatProperty(default=60, min=0, max=180, precision=1)
     cut_gap: FloatProperty(default=.00001, min=.000001, max=.1, precision=6)
     tolerance: FloatProperty(default=30, min=0, max=90)

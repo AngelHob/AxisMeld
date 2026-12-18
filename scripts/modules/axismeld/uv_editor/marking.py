@@ -11,7 +11,9 @@ from bpy.types import Operator, SpaceImageEditor
 from axismeld.workflows import uv
 from . import buttons, shortcuts, translate as t
 from .drawing import draw, square
+from .geometry import edit_source
 from .marking_layout import Ring
+from .navigation import visible_bounds
 
 _active = {}
 _HOVER_SECONDS = .22
@@ -49,27 +51,6 @@ def _label(context, key):
         return t(context, *entry[:2]) + '  ›'
     entry = uv.TOOLKIT_ACTIONS.get(key) or uv.EDITOR_ACTIONS[key]
     return t(context, *entry[:2])
-
-
-def _bounds(context, scale):
-    # Overlay regions share the WINDOW area. Keep the whole ring off the sidebar.
-    win = context.region
-    left, bottom, right, top = 0, 0, win.width, win.height
-    for region in context.area.regions:
-        if region.width <= 1 or region.height <= 1 or region == win:
-            continue
-        x, y = region.x - win.x, region.y - win.y
-        if region.type in {'TOOLS', 'UI'}:
-            if x < win.width / 2:
-                left = max(left, x + region.width)
-            else:
-                right = min(right, x)
-        elif region.type in {'TOOL_HEADER', 'HEADER'}:
-            if y < win.height / 2:
-                bottom = max(bottom, y + region.height)
-            else:
-                top = min(top, y)
-    return tuple(x / scale for x in (left, bottom, right, top))
 
 
 def _rect(box, scale, inset=0):
@@ -111,13 +92,14 @@ class AXISMELD_OT_uv_marking(Operator):
 
     def invoke(self, context, event):
         self.token = _token(context)
+        self.source = edit_source(context)
         self.held = next((k for _, _, k, name in uv.MARKING_KEYS if name == self.root), None)
         if not self.held or self.token in _active or shortcuts.reserved(context, event, self.held):
             return {'PASS_THROUGH'}
         self.trigger = 'LEFTMOUSE' if self.held != 'NONE' else event.type
         self.scale = context.preferences.system.ui_scale
         self.size = context.preferences.ui_styles[0].widget.points * self.scale
-        self.bounds = _bounds(context, self.scale)
+        self.bounds = visible_bounds(context, self.scale)
         self.stack = []
         self.mask = buttons.active_mask(context.tool_settings)
         self.mouse = self._mouse(event)
@@ -218,10 +200,10 @@ class AXISMELD_OT_uv_marking(Operator):
         return {'CANCELLED'} if 'CANCELLED' in result else {'FINISHED'}
 
     def modal(self, context, event):
-        if (self.token != _token(context) or not self.poll(context) or
+        if (self.token != _token(context) or not self.poll(context) or self.source != edit_source(context) or
                 event.type == 'WINDOW_DEACTIVATE' or (event.type == 'ESC' and event.value == 'PRESS') or
                 (event.type == self.held and event.value == 'RELEASE') or
-                self.bounds != _bounds(context, self.scale)):
+                self.bounds != visible_bounds(context, self.scale)):
             self.cancel(context)
             return {'CANCELLED'}
         if self.token not in _active:
@@ -241,7 +223,12 @@ class AXISMELD_OT_uv_marking(Operator):
             return {'PASS_THROUGH'}
         if event.type == 'TIMER':
             if self.hover and monotonic() - self.hover >= _HOVER_SECONDS:
-                self._open(context, self.hot.key[1:], (self.hot.x, self.hot.y))
+                try:
+                    self._open(context, self.hot.key[1:], (self.hot.x, self.hot.y))
+                except ValueError:
+                    # A submenu may need more room than the root. On release
+                    # the same entry can still open the native list.
+                    self.hover = None
                 context.area.tag_redraw()
             return {'PASS_THROUGH'}
         if event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE', self.trigger, 'LEFTMOUSE'}:

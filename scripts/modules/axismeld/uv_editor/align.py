@@ -3,6 +3,7 @@
 """Placement, snapping and UV-space alignment."""
 from math import atan2, cos, sin, tau
 
+import bmesh
 from mathutils import Vector
 from mathutils.kdtree import KDTree
 
@@ -67,6 +68,19 @@ def _circle(context, points):
             yield m, l, dest
 
 
+def cycle(context, key, value):
+    # mesh.uvs_rotate uses the mesh selection even in a UV editor. Use the
+    # same BMesh operation with explicit faces so UV-only selection is honored.
+    targets = [(m, [f for f in m.faces if m.face(f)]) for m in maps(context)]
+    if not any(faces for _, faces in targets):
+        raise ValueError(t(context, 'Select complete UV faces', '请先选择完整的 UV 面'))
+    for m, faces in targets:
+        if faces:
+            bmesh.ops.rotate_uvs(m.bm, faces=faces)
+            m.update()
+    return {'FINISHED'}
+
+
 def coordinates(context, key, value):
     fields = context.window_manager.axismeld_uv_fields
     meshes = maps(context)
@@ -114,6 +128,7 @@ def coordinates(context, key, value):
 
 
 COMMANDS = {
+    'cycle': cycle,
     **dict.fromkeys(('snap', 'snap_pair', 'snap_ab', 'snap_ba', 'snap_stack'), snap),
     **dict.fromkeys(('map_border', 'circularize', 'match_uvs', 'match_grid', 'normalize'), coordinates),
 }

@@ -10,7 +10,7 @@ from bpy.types import Operator
 
 from axismeld.workflows import uv
 from . import can_edit, in_editor, translate as t
-from .geometry import apply, maps
+from .geometry import apply, maps, mesh_busy
 
 ACTIONS = {'new_set', 'remove_set', 'active_set', 'duplicate_set', 'copy_to_set', 'unmap',
            'propagate', 'instance', 'select_instances', 'active_mesh', 'show_link', 'auto_load'}
@@ -155,11 +155,20 @@ class AXISMELD_OT_uv_sets(Operator):
 
     action: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     value: IntProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    stamp: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @staticmethod
+    def _source(context):
+        obj = context.active_object
+        layers = obj.data.uv_layers
+        return repr((context.window.as_pointer(), context.area.as_pointer(), context.mode,
+                     obj.session_uid, obj.data.session_uid, layers.active_index, tuple(layers.keys())))
 
     @classmethod
     def poll(cls, context):
         obj = context.active_object
-        return bool(in_editor(context) and obj and obj.type == 'MESH' and context.mode in {'OBJECT', 'EDIT_MESH'})
+        return bool(in_editor(context) and obj and obj.type == 'MESH' and
+                    context.mode in {'OBJECT', 'EDIT_MESH'} and not mesh_busy(context))
 
     @classmethod
     def description(cls, context, properties):
@@ -170,6 +179,7 @@ class AXISMELD_OT_uv_sets(Operator):
         layers = context.active_object.data.uv_layers
         title = _confirm(context, self.action, layers)
         if title:
+            self.stamp = self._source(context)
             if self.action == 'copy_to_set' and 0 <= self.value < len(layers):
                 name = layers[self.value].name
             elif self.action == 'instance':
@@ -181,6 +191,8 @@ class AXISMELD_OT_uv_sets(Operator):
         return self.execute(context)
 
     def execute(self, context):
+        if not self.poll(context) or (self.stamp and self.stamp != self._source(context)):
+            return {'CANCELLED'}
         try:
             return self._run(context)
         except (ValueError, RuntimeError) as error:

@@ -7,7 +7,7 @@ from bpy.types import Operator
 
 from axismeld.workflows import uv
 from . import can_edit, in_editor, translate as t
-from . import align, arrange, display, isolate, projection, seams, selection, transform, unfold
+from . import align, arrange, display, isolate, navigation, projection, seams, selection, transform, unfold
 
 
 def view(context, key, value):
@@ -31,6 +31,9 @@ def view(context, key, value):
         show_toolkit(context.area, toggle=True)
     elif key == 'pixel_snap':
         editor.pixel_round_mode = 'CORNER' if editor.pixel_round_mode == 'DISABLED' else 'DISABLED'
+    elif key == 'hotkeys':
+        from .shortcuts import show_reference
+        show_reference(context)
     elif key == 'help':
         def draw(menu, ctx):
             menu.layout.label(text=t(ctx, 'Edit a mesh with an active UV map.', '请先编辑带有 UV 图层的网格。'))
@@ -46,7 +49,7 @@ def view(context, key, value):
 
 
 VIEWS = dict.fromkeys(('wire', 'shade', 'distortion', 'grid', 'view_bar', 'toggle_tools',
-                       'pixel_snap', 'help'), view) | display.VIEWS | transform.VIEWS
+                       'pixel_snap', 'hotkeys', 'help'), view) | display.VIEWS | navigation.VIEWS | transform.VIEWS
 COMMANDS = dict.fromkeys(uv.MASKS, selection.select_mask)
 for module in (align, arrange, isolate, projection, seams, selection, transform, unfold):
     COMMANDS.update(module.COMMANDS)

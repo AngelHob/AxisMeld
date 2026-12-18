@@ -204,6 +204,7 @@ def menu_bar(self, context):
             bpy.app.timers.register(_restore_inactive)
         return
     area = context.area
+    display.observe(context)
     if context.window.parent and len(context.screen.areas) == 1:
         token = _token(context.window, area)
         if token in _defaults and token not in _activate and context.space_data.show_region_ui:

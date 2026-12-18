@@ -141,7 +141,7 @@ def _contour(context, m, loops):
     return [coords[l.vert] for l in loops]
 
 
-def project(context, key, value):
+def project(context, key, value, *, clip=False, turn=False):
     changes = []
     for m in maps(context):
         faces = [f for f in m.faces if m.face(f)]
@@ -156,6 +156,10 @@ def project(context, key, value):
             coords = _contour(context, m, loops)
         else:
             coords = _plane(context, [l.vert.co for l in loops], faces, key == 'best_plane')
+        if turn:
+            coords = [Vector((1 - p.y, p.x)) for p in coords]
+        if clip:
+            coords = [Vector(min(1., max(0., x)) for x in p) for p in coords]
         changes.extend((m, l, p) for l, p in zip(loops, coords))
     if not changes:
         raise ValueError(t(context, 'Select complete UV faces', '请选择完整的 UV 面'))

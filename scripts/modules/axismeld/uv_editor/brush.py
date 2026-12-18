@@ -13,7 +13,7 @@ from mathutils.kdtree import KDTree
 from axismeld.workflows import uv
 from . import can_edit, seams, translate as t
 from .drawing import draw, square
-from .geometry import anchor, apply, bounds, maps
+from .geometry import anchor, apply, bounds, edit_source, maps
 
 TOOLS = {'pin_tool', 'smear', 'lattice', 'edit_pivot', 'cut_brush', 'sew_tool'}
 _MINT = (.3, 1., .65, 1.)
@@ -115,6 +115,7 @@ class AXISMELD_OT_uv_stroke(Operator):
         self.region_id = context.region.as_pointer()
         if self.action not in TOOLS or self.region_id in _active:
             return {'CANCELLED'}
+        self.source = edit_source(context)
         self.meshes = maps(context)
         self.points = []
         self.stroke = None
@@ -231,8 +232,10 @@ class AXISMELD_OT_uv_stroke(Operator):
             context.area.tag_redraw()
 
     def modal(self, context, event):
-        if (event.type in {'ESC', 'RIGHTMOUSE', 'WINDOW_DEACTIVATE'} or self.region_id not in _active or
-                not can_edit(context) or any(not m.bm.is_valid for m in self.meshes)):
+        if ((event.type in {'ESC', 'RIGHTMOUSE'} and event.value == 'PRESS') or
+                event.type == 'WINDOW_DEACTIVATE' or self.region_id not in _active or
+                not context.region or self.region_id != context.region.as_pointer() or not can_edit(context) or
+                self.source != edit_source(context) or any(not m.bm.is_valid for m in self.meshes)):
             self.cancel(context)
             return {'CANCELLED'}
         self.mouse = self._mouse(event)

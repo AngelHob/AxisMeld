@@ -175,6 +175,8 @@ TOOLKIT_ACTIONS = {
     'snapshot': ('UV Snapshot…', 'UV 快照…', 'RENDER_STILL'),
     'view_all': ('Frame All', '全部框显', 'HOME'),
     'view_selected': ('Frame Selection', '框显当前选择', 'VIEWZOOM'),
+    'view_back': ('Undo View Change', '撤消视图更改', 'BACK'),
+    'view_forward': ('Redo View Change', '重做视图更改', 'FORWARD'),
     'toggle_tools': ('UV Toolkit', 'UV 工具包', 'TOOL_SETTINGS'),
     'view_bar': ('View Bar', '视图栏', 'COLLAPSEMENU'),
     'show_image': ('Display Image', '显示图像', 'IMAGE_DATA'),
@@ -195,6 +197,7 @@ TOOLKIT_ACTIONS = {
     'show_link': ('UV Links', 'UV 链接', 'MATERIAL_DATA'),
     'auto_load': ('Auto-load Textures', '自动加载纹理', 'IMAGE_DATA'),
     'remove_set': ('Remove UV Set', '移除 UV 集', 'REMOVE'),
+    'hotkeys': ('UV Hotkeys', 'UV 快捷键', 'EVENT_K'),
     'help': ('UV Toolkit Help', 'UV 工具包帮助', 'HELP'),
     'reset_ui': ('Reset UV Toolkit', '重置 UV 工具包', 'FILE_REFRESH'),
     'unmap': ('Delete UVs…', '删除 UV…', 'X'),
@@ -220,7 +223,10 @@ TOOLKIT_ACTIONS = {
     'separate': ('Split UVs', '分割 UV', 'MOD_EDGESPLIT'),
     'move_sew': ('Move and Sew', '移动并缝合', 'AUTOMERGE_ON'),
     'unitize': ('Unitize', '单位化', 'FULLSCREEN_ENTER'),
-    'circularize': ('Circularize', '循环', 'MESH_CIRCLE'),
+    'slide_vertex': ('Slide UV Vertices', '沿边滑动 UV 点', 'VERTEXSEL'),
+    'slide_edge': ('Slide UV Edges', '滑动 UV 边', 'EDGESEL'),
+    'cycle': ('Cycle', '循环面 UV', 'FILE_REFRESH'),
+    'circularize': ('Circularize', '圆形排列', 'MESH_CIRCLE'),
     'map_border': ('Map Border', '映射边界', 'UV_ISLANDSEL'),
     'straight_border': ('Straighten Border', '拉直边界', 'IPO_LINEAR'),
     'stats': ('UV Statistics', 'UV 统计信息', 'INFO'),
@@ -262,7 +268,7 @@ MENUS = {
     'cut_sew': ('Cut/Sew', '切割/缝合', ('auto_seams', 'create_shell', 'grid_shell', 'split', 'sew', 'separate', 'weld',
                                     'merge', 'move_sew', 'join', 'stitch', None, 'mark', 'clear')),
     'modify': ('Modify', '修改', ('left', 'mean_u', 'right', 'top', 'mean_v', 'bottom', 'straight', None,
-                              'circularize', 'distribute_u', 'distribute_v', 'flip_u', 'flip_v', 'match_grid',
+                              'cycle', 'circularize', 'slide_vertex', 'slide_edge', 'distribute_u', 'distribute_v', 'flip_u', 'flip_v', 'match_grid',
                               'match_uvs', 'normalize', 'rotate_left', 'rotate_right', 'mirror', 'unitize', None,
                               'orient', 'orient_edge', 'stack', 'stack_orient', 'similar', 'unstack', 'gather',
                               'randomize', 'snap_pair', 'snap_stack', 'layout', 'layout_u', 'layout_v', None,
@@ -272,18 +278,20 @@ MENUS = {
     'tools': ('Tools', '工具', ('pick', 'drag', 'tweak', None, 'cut_brush', 'sew_tool', 'cut', 'pin_tool',
                             'optimize_tool', 'unfold_tool', 'grab', 'lattice', 'pinch', 'smear')),
     'view': ('View', '视图', (*VIEW_BAR[:6], None, 'view_bar', 'toggle_tools', 'stats', 'isolation', None,
-                         'view_all', 'view_selected')),
+                         'view_all', 'view_selected', 'view_back', 'view_forward')),
     'image': ('Image', '图像', ('show_image', 'dim', 'rgb', 'rgba', 'alpha', 'repeat', 'actual', 'pixel_snap',
                             None, 'measure', 'snapshot')),
     'textures': ('Textures', '纹理', ('image_open', 'image_reload', 'checker', 'checker_more', 'checker_less')),
     'sets': ('UV Sets', 'UV 集', ('new_set', 'copy_sets', 'duplicate_set', 'propagate', 'remove_set',
                              None, 'instance', 'select_instances', 'links', 'auto_load', 'snapshot')),
-    'help': ('Help', '帮助', ('find', 'help')),
+    'help': ('Help', '帮助', ('find', 'hotkeys', 'help')),
 }
 
 # Only these conflicts or missing shortcuts need an override in the UV Editor map.
-# Keep the preset's native tools, image navigation, copy and paste.
+# Keep the preset's native tools, Alt navigation, frame selection, copy and paste.
 SHORTCUTS = (
+    ('LEFTMOUSE', 'CS', 'slide_vertex'),
+    ('A', '', 'view_all'), ('LEFT_BRACKET', '', 'view_back'), ('RIGHT_BRACKET', '', 'view_forward'),
     ('FOUR', '', 'wire'), ('FIVE', '', 'shade'), ('SIX', '', 'show_image'), ('SEVEN', '', 'distortion'),
     ('A', 'CS', 'all'), ('I', 'CS', 'inverse'), ('COMMA', 'C', 'shrink'), ('PERIOD', 'C', 'grow'),
     ('L', 'C', 'layout'), ('U', 'C', 'unfold'), ('X', 'CS', 'create_shell'), ('X', 'S', 'split'),
@@ -366,9 +374,19 @@ RING_LISTS = {
     'components': ('/select', '/cut_sew', '/modify', 'native_menu'),
     'convert': ('front', 'back', 'overlap', 'nonoverlap', '/filter', '/convert'),
     'space': ('/image', '/textures', '/help', 'toggle_tools'),
-    'uv': ('split', 'sew', 'create_shell', 'weld', 'measure'),
-    'island': ('stack', 'unstack', 'similar', 'gather', 'orient', 'pixels'),
-    'face': ('flip_u', 'flip_v', 'match_grid', 'match_uvs', 'unitize'),
-    'edge': ('mark', 'clear', 'cut_brush', 'sew_tool'),
+    'uv': ('split', 'sew', 'create_shell', 'slide_vertex', 'weld', 'measure'),
+    'island': ('cycle', 'stack', 'unstack', 'similar', 'gather', 'orient', 'pixels'),
+    'face': ('cycle', 'flip_u', 'flip_v', 'match_grid', 'match_uvs', 'unitize'),
+    'edge': ('mark', 'clear', 'slide_edge', 'cut_brush', 'sew_tool'),
 }
 CONTEXT_TAIL = ('/tools', ':pin', ':display')
+# Existing Maya rows under the Modeling UV menu. Keep the captured IDs intact.
+VIEWPORT_ACTIONS = {
+    'uv_set_editor': 'map_list', 'assign_checker_shader': 'preview',
+    'automatic': 'smart', 'best_plane': 'best_plane', 'camera_based': 'camera',
+    'contour_stretch': 'contour', 'normal_based': 'normal', 'cylindrical': 'cylinder',
+    'planar': 'planar', 'spherical': 'sphere', 'auto_seams': 'auto_seams',
+    'cut_uv_edges': 'split', 'sew_uv_edges': 'sew', 'split_uvs': 'separate',
+    'delete_uvs': 'unmap', 'merge_uvs': 'merge',
+    '3d_cut_and_sew_uv_tool': 'surface_cut', '3d_grab_uv_tool': 'surface_grab',
+}

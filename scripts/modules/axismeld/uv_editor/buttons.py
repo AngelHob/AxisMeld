@@ -8,6 +8,8 @@ NATIVE = {
     'find': ('wm.search_menu', {}),
     'native_menu': ('wm.call_menu', {'name': 'IMAGE_MT_uvs_context_menu'}),
     'shortest': ('uv.shortest_path_select', {}),
+    'slide_vertex': ('transform.vert_slide', {}),
+    'slide_edge': ('transform.edge_slide', {}),
     'actual': ('image.view_zoom_ratio', {'ratio': 1.0}),
     'all': ('uv.select_all', {'action': 'SELECT'}),
     'none': ('uv.select_all', {'action': 'DESELECT'}),
@@ -35,7 +37,6 @@ NATIVE = {
     'layout_u': ('uv.arrange_islands', {'axis': 'X', 'align': 'MIN'}),
     'layout_v': ('uv.arrange_islands', {'axis': 'Y', 'align': 'MIN'}),
     'snapshot': ('uv.export_layout', {}),
-    'view_all': ('image.view_all', {'fit_view': True}),
     'view_selected': ('image.view_selected', {}),
     'image_open': ('image.open', {}),
     'image_reload': ('image.reload', {}),
@@ -46,12 +47,13 @@ TOOLS = {
     'grab': 'sculpt.uv_sculpt_grab', 'pinch': 'sculpt.uv_sculpt_pinch', 'optimize_tool': 'sculpt.uv_sculpt_relax',
 }
 INVOKE = uv.INVOKE_ACTIONS | brush.TOOLS | {
-    'native_menu', 'layout', 'image_open', 'snapshot', 'unfold_tool', 'randomize', 'find', 'remove_set', 'unmap', 'copy_to_set', 'instance',
+    'slide_vertex', 'slide_edge', 'native_menu', 'layout', 'image_open', 'snapshot', 'unfold_tool', 'randomize', 'find', 'remove_set', 'unmap', 'copy_to_set', 'instance',
 }
 VIEW_ACTIONS = set(uv.VIEW_BAR) | (sets.ACTIONS - {'unmap'}) | {
     'toggle_tools', 'view_bar', 'show_image', 'checker', 'image_open', 'image_reload', 'image_channel',
     'reset_ui', 'stats', 'repeat', 'rgb', 'rgba', 'alpha', 'actual', 'find', 'clear_isolate',
-    'checker_more', 'checker_less', 'dim', 'pixel_snap', 'view_all', 'view_selected', 'new_set', 'remove_set', 'help',
+    'checker_more', 'checker_less', 'dim', 'pixel_snap', 'view_all', 'view_selected',
+    'view_back', 'view_forward', 'new_set', 'remove_set', 'help', 'hotkeys',
 }
 
 
@@ -91,6 +93,10 @@ def button(layout, context, key, *, text=None, icon=None, pressed=False, value=0
     elif key in {'checker_more', 'checker_less'}:
         from . import display
         cell.enabled = bool(display.state(context).get('checker'))
+    elif key in {'view_back', 'view_forward'}:
+        from . import display
+        history = display.state(context).get('history')
+        cell.enabled = bool(history and history.available(key))
     elif key == 'symmetry_select':
         cell.enabled = context.window_manager.axismeld_uv_fields.symmetry != 'OFF'
     elif key == 'pinned':

@@ -14,19 +14,24 @@ from . import translate as t
 class UVMap:
     """Read edit-mode data without changing active objects, UV maps or mesh modes."""
 
-    def __init__(self, obj, settings):
+    def __init__(self, obj, settings, *, from_mesh=False, scope=None):
         self.obj = obj
         self.bm = bmesh.from_edit_mesh(obj.data)
         self.layer = self.bm.loops.layers.uv.active
-        self.sync = settings.use_uv_select_sync
+        # F2 commands use the mesh selection in their source viewport. Do not
+        # toggle UV sync, reveal faces, or replace the separate UV selection.
+        self.sync = from_mesh or settings.use_uv_select_sync
         self.sticky = settings.uv_sticky_select_mode
-        self.mesh_selection = self.sync and (not self.bm.uv_select_sync_valid or self.sticky == 'SHARED_VERTEX')
+        self.mesh_selection = from_mesh or (
+            self.sync and (not self.bm.uv_select_sync_valid or self.sticky == 'SHARED_VERTEX'))
         if self.sync:
             v, e, _ = settings.mesh_select_mode
             self.mode = 'VERTEX' if v else 'EDGE' if e else 'FACE'
         else:
             self.mode = settings.uv_select_mode
-        self.faces = tuple(f for f in self.bm.faces if not f.hide and (self.sync or f.select))
+        self.scope = scope
+        self.faces = tuple(f for i, f in enumerate(self.bm.faces)
+                           if not f.hide and (self.sync or f.select) and (scope is None or i in scope))
 
     def co(self, loop):
         return loop[self.layer].uv.copy()
@@ -135,8 +140,37 @@ class UVMap:
         bmesh.update_edit_mesh(self.obj.data, loop_triangles=False, destructive=False)
 
 
+def edit_source(context):
+    """Remember the editable objects and active maps without holding any data pointers."""
+    return (context.window.as_pointer(), context.area.as_pointer(), context.mode,
+            tuple((ob.session_uid, ob.data.session_uid, ob.data.uv_layers.active_index,
+                   ob.data.uv_layers.active.name if ob.data.uv_layers.active else '')
+                  for ob in context.objects_in_mode_unique_data))
+
+
+def mesh_busy(context):
+    # In this Blender build even bmesh.from_edit_mesh() acquires the mesh for
+    # writing. Reading it mid-transform can detach the native cancellation
+    # buffer. Observe modal ownership in every window sharing this data.
+    return any(op.bl_idname.startswith(('TRANSFORM_OT_', 'MESH_OT_', 'UV_OT_', 'SCULPT_OT_', 'GIZMOGROUP_OT_'))
+               for window in context.window_manager.windows for op in window.modal_operators)
+
+
+def viewport_scope(context):
+    # A local AxisMeld face mask deliberately preserves selection and BMesh
+    # hide flags. Read just this view's native indices, never change the mask.
+    view = context.space_data
+    if (view.type == 'VIEW_3D' and view.local_view and hasattr(view, 'axismeld_isolate_counts')
+            and view.axismeld_isolate_counts()):
+        return frozenset(view.axismeld_isolate_faces() or ())
+    return None
+
+
 def maps(context):
-    return [UVMap(obj, context.tool_settings) for obj in context.objects_in_mode_unique_data]
+    from_mesh = context.space_data.type == 'VIEW_3D'
+    scope = viewport_scope(context) if from_mesh else None
+    return [UVMap(obj, context.tool_settings, from_mesh=from_mesh, scope=scope)
+            for obj in context.objects_in_mode_unique_data]
 
 
 class Shell:

@@ -13,7 +13,7 @@ import traceback
 
 
 SCRIPT = Path(__file__).resolve()
-SOURCES = ('startup/uv_axismeld.py', 'modules/axismeld/workflows/uv.py')
+SOURCES = ('startup/uv_axismeld.py', 'modules/axismeld/workflows/uv.py', 'startup/bl_ui/space_axismeld_menubar.py')
 
 
 def digest(path):
@@ -37,6 +37,7 @@ def launch():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--click', action='store_true', help='Test the floating UV editor at 100%% UI scale')
     parser.add_argument('--keys', action='store_true', help='Replay UV shortcuts and marking menus')
+    parser.add_argument('--menu', action='store_true', help='Test Modeling > UV and 3D brushes')
     parser.add_argument('--gpu-backend', choices=('opengl', 'vulkan', 'metal'))
     args = parser.parse_args()
     exe = args.blender.resolve(strict=True)
@@ -52,6 +53,8 @@ def launch():
     report = dict(passed=False, binary=digest(exe), script=digest(SCRIPT), stages={})
     try:
         stages = ['create', 'reopen']
+        if args.menu:
+            stages.append('menu')
         if args.keys:
             stages.append('keys')
         if args.click:
@@ -60,7 +63,7 @@ def launch():
             work = root / stage
             work.mkdir()
             flags = ['--background', '--factory-startup', '--threads', '4']
-            if stage in {'keys', 'click'}:
+            if stage in {'menu', 'keys', 'click'}:
                 flags = ['--enable-event-simulate', '--no-window-focus', '--window-border',
                          '--window-geometry', '25', '25', '1440', '960']
                 if args.gpu_backend:
@@ -101,6 +104,7 @@ from axismeld import uv_editor
 from axismeld.uv_editor import actions, brush, buttons, display, isolate, sets
 from axismeld.uv_editor.geometry import maps as edit_maps, selected_shells
 from axismeld.workflows import uv
+from bl_ui import space_axismeld_menubar as menubar_ui
 
 
 C = bpy.context
@@ -116,7 +120,7 @@ def preflight():
     assert Path(bpy.utils.user_resource('CONFIG')).resolve().is_relative_to(WORK)
     assert Path(bpy.app.tempdir).resolve().is_relative_to(WORK)
     install = Path(bpy.app.binary_path).resolve().parent
-    for module, relative in zip((ui, uv), SOURCES):
+    for module, relative in zip((ui, uv, menubar_ui), SOURCES, strict=True):
         path = Path(module.__file__).resolve(strict=True)
         source = SCRIPT.parents[2] / 'scripts' / relative
         assert path.is_relative_to(install) and path.read_text(encoding='utf8') == source.read_text(encoding='utf8')
@@ -687,6 +691,15 @@ def set_checks(base):
     reset(base)
     data = C.edit_object.data
     tool('active_set', 1)
+    other = coords('Baked')
+    select(points=((2, 0),))
+    tool('cycle', expected={'CANCELLED'})
+    select(2)
+    tool('cycle')
+    assert coords() == base and coords('Baked') == other[:8] + other[-1:] + other[8:11]
+    for _ in range(3):
+        tool('cycle')
+    assert coords('Baked') == other
     tool('new_set')
     assert len(data.uv_layers) == 3 and coords(data.uv_layers.active.name) == [(0, 0)] * len(base)
     tool('active_set', 0)
@@ -748,6 +761,8 @@ def geometry(obj):
     return dict(transform=[list(row) for row in obj.matrix_world], vertices=[list(v.co) for v in data.vertices],
                 edges=[[list(e.vertices), e.use_seam] for e in data.edges],
                 faces=[list(f.vertices) for f in data.polygons],
+                materials=[slot.name for slot in obj.material_slots],
+                assignments=[f.material_index for f in data.polygons],
                 maps=[layer.name for layer in data.uv_layers], active=data.uv_layers.active.name,
                 baked=[list(p.vector) for p in data.uv_layers['Baked'].uv])
 
@@ -873,6 +888,75 @@ def object_sets(obj):
     REPORT.update(propagate=True, rejectIncompatible=True, preserveShared=True, linkedTexture=True)
 
 
+def viewport_checks():
+    from axismeld import menubar_runtime
+    from axismeld.uv_editor import viewport
+
+    def execute(key, **options):
+        args = dict(action=key, source=menubar_runtime.source_token(C), stamp=viewport._stamp(C))
+        args.update(options)
+        return bpy.ops.axismeld.uv_viewport('EXEC_DEFAULT', **args)
+
+    nodes = menubar_ui._menu_nodes(C, 'modeling.uv')
+    disabled = {n['id'].removeprefix('maya.modeling.uv.') for n in nodes if n['kind'] == 'disabled'}
+    assert set(uv.VIEWPORT_ACTIONS) == disabled, disabled
+    obj = fixture()
+    assert viewport.ready(C, 'map_list') and not viewport.ready(C, 'smart')
+    edit()
+    C.tool_settings.mesh_select_mode = (False, False, True)
+    assert bpy.ops.mesh.select_all(action='DESELECT') == DONE
+    bm = mesh()
+    bm.faces[0].select_set(True)
+    bm.select_flush_mode()
+    # Make the UV-only selection disagree with the 3D selection.
+    select(2)
+    original, other = coords(), coords('Baked')
+    for kw in ({'source': 'old'}, {'stamp': 'old'}, {'options_only': True}):
+        assert execute('smart', **kw) == {'CANCELLED'}
+    assert coords() == original and not seams()
+    for key in ('smart', 'camera', 'contour', 'normal', 'cylinder', 'sphere',
+                'planar', 'best_plane', 'auto_seams', 'unmap'):
+        reset(original)
+        assert execute(key) == DONE, key
+        assert coords()[4:] == original[4:] and coords('Baked') == other
+        if key != 'auto_seams':
+            assert coords()[:4] != original[:4], key
+    assert coords()[:4] == [(0., 0.)] * 4
+    C.tool_settings.mesh_select_mode = (False, True, False)
+    assert bpy.ops.mesh.select_all(action='DESELECT') == DONE
+    bm = mesh()
+    edge = next(e for e in bm.edges if {v.index for v in e.verts} == {1, 4})
+    edge.select_set(True)
+    bm.select_flush_mode()
+    flush()
+    for key in ('sew', 'split', 'merge', 'separate', 'sew'):
+        before = coords()
+        assert execute(key) == DONE, key
+        assert coords()[:8] != before[:8] and coords()[8:] == original[8:]
+        assert coords('Baked') == other
+        if key in {'sew', 'split'}:
+            assert ([1, 4] in seams()) == (key == 'split')
+    # Isolation is per view. Its hidden faces intentionally stay mesh-selected.
+    C.tool_settings.mesh_select_mode = (False, False, True)
+    assert bpy.ops.mesh.select_all(action='SELECT') == DONE
+    assert bpy.ops.view3d.localview('EXEC_DEFAULT', False, frame_selected=False) == DONE
+    assert C.space_data.axismeld_restore_faces((0,))
+    kept = coords()
+    assert execute('smart') == {'CANCELLED'} and coords() == kept
+    assert execute('planar') == DONE
+    assert coords()[:4] != kept[:4] and coords()[4:] == kept[4:] and coords('Baked') == other
+    assert all(f.select and not f.hide for f in mesh().faces)
+    assert tuple(C.space_data.axismeld_isolate_faces()) == (0,)
+    assert C.space_data.axismeld_clear_isolated_faces()
+    assert bpy.ops.view3d.localview('EXEC_DEFAULT', False, frame_selected=False) == DONE
+    assert bpy.ops.object.mode_set(mode='OBJECT') == DONE
+    for layer in reversed(list(obj.data.uv_layers)):
+        obj.data.uv_layers.remove(layer)
+    assert viewport.ready(C, 'map_list') and not viewport.ready(C, 'remove_map')
+    assert execute('remove_map') == {'CANCELLED'}
+    REPORT.update(viewportRows=len(disabled), staleRejected=True, meshSelection=True)
+
+
 def create():
     panel = ui.IMAGE_PT_axismeld_uv_tools
     registration()
@@ -884,9 +968,22 @@ def create():
         assert bpy.utils.keyconfig_set(bpy.utils.preset_find('AxisMeld_Maya_2026', 'keyconfig'))
         assert panel.poll(C) and not bpy.ops.axismeld.uv_pack_pixels.poll()
         obj = fixture()
+        for name in ('Body', 'Trim'):
+            obj.data.materials.append(bpy.data.materials.new(name))
+        obj.data.polygons[1].material_index = 1
+        obj.active_material_index = 1
         C.view_layer.update()
         original = geometry(obj)
+        assert original['assignments'] == [0, 1, 0]
         edit()
+        previous = tuple(C.tool_settings.mesh_select_mode)
+        C.tool_settings.mesh_select_mode = (False, False, True)
+        assert bpy.ops.mesh.select_all(action='DESELECT') == DONE
+        assert bpy.ops.object.material_slot_select() == DONE
+        assert [f.select for f in mesh().faces] == [False, True, False]
+        C.tool_settings.mesh_select_mode = previous
+        assert bpy.ops.mesh.select_all(action='SELECT') == DONE
+        REPORT['materialSlots'] = True
         assert bpy.ops.axismeld.uv_pack_pixels.poll()
         base, baked = coords(), coords('Baked')
         for test in (cut_and_sew, unwrap_and_align, selection_checks, conversion_checks, selection_modes,
@@ -902,6 +999,9 @@ def create():
         REPORT['blend'] = digest(BLEND)
         contexts(obj)
         object_sets(obj)
+    target.ui_type = 'VIEW_3D'
+    with editor(C.window, target):
+        viewport_checks()
 
 
 def reopen():
@@ -1080,6 +1180,8 @@ def display_checks(window, target, side, screenshot):
     yield from send(window, 400, 420, 'ESC')
     with editor(window, target):
         assert len(C.edit_object.data.uv_layers) == 2
+        assert bpy.ops.axismeld.uv_sets('EXEC_REGION_WIN', action='remove_set', stamp='old-layer') == {'CANCELLED'}
+        assert len(C.edit_object.data.uv_layers) == 2
         path = WORK / 'snapshot.svg'
         assert bpy.ops.uv.export_layout('EXEC_REGION_WIN', filepath=str(path), mode='SVG', size=(512, 512)) == DONE
         assert '<svg' in path.read_text(encoding='utf8')
@@ -1116,6 +1218,11 @@ def display_checks(window, target, side, screenshot):
     C.preferences.view.ui_scale = 1.5
     yield from wait(12)
     screenshot('chinese-150')
+    with editor(window, target):
+        tool('hotkeys')
+    yield from wait(5)
+    screenshot('hotkeys-150')
+    yield from send(window, 400, 420, 'ESC')
     REPORT.update(uvModeSwitch=True, display=True, menuCount=len(uv.MENUS), submenus=len(uv.SUBMENUS))
 
 
@@ -1207,6 +1314,109 @@ def click():
     REPORT.update(shell=[4, 4, 0], cancel=True, undo=True, redo=True, measured=gap(packed, 2048))
 
 
+def menu_checks():
+    """Click the actual Modeling > UV rows in the isolated Chinese 1440 x 960 layout."""
+    from bpy_extras.view3d_utils import location_3d_to_region_2d
+    from mathutils import Vector
+    from axismeld.uv_editor import checker, surface
+
+    yield from wait(12)
+    win = next(w for w in C.window_manager.windows if not w.parent)
+    area = max((a for a in win.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)
+    assert (win.width, win.height) == (1440, 960) and abs(C.preferences.system.ui_scale - 1) < .01
+    C.preferences.view.language = 'zh_HANS'
+    C.preferences.view.use_translate_interface = True
+    with editor(win, area):
+        obj = fixture()
+        bpy.data.objects['Cube'].hide_set(True)
+        edit()
+        C.tool_settings.mesh_select_mode = (False, False, True)
+        original, other = coords(), coords('Baked')
+        C.view_layer.update()
+        before = geometry(obj)
+        assert bpy.ops.view3d.view_axis(type='TOP') == DONE
+        assert bpy.ops.view3d.view_selected() == DONE
+        assert bpy.ops.ed.undo_push(message='UV fixture') == DONE
+
+    def event(key, phase, point, **mods):
+        win.event_simulate(type=key, value=phase, x=point[0], y=point[1], **mods)
+        yield from wait(4)
+
+    def press(key, point, **mods):
+        yield from event(key, 'PRESS', point, **mods)
+        yield from event(key, 'RELEASE', point, **mods)
+
+    def capture(tag):
+        with editor(win, area):
+            path = WORK / (tag + '.png')
+            assert bpy.ops.screen.screenshot(filepath=str(path)) == DONE
+            REPORT.setdefault('screenshots', {})[tag] = digest(path)
+
+    def choose(y, *, option=False, capture_menu=False):
+        yield from send(win, 655, 948)
+        if capture_menu:
+            capture('modeling-uv')
+        yield from send(win, 880 if option else 715, win.height - y)
+
+    def point(x, y):
+        p = location_3d_to_region_2d(C.region, C.region_data, C.edit_object.matrix_world @ Vector((x, y, 0)))
+        return int(p.x + C.region.x), int(p.y + C.region.y)
+
+    yield from wait(18)
+    yield from choose(102, capture_menu=True)
+    assert checker._handle and len(checker._views) == 1
+    capture('checker')
+    for tool_name, row, cancel, ctrl in (
+            ('cancel-cut', 557, True, False), ('cut', 557, False, False), ('sew', 557, False, True),
+            ('cancel-grab', 580, True, False), ('grab', 580, False, False)):
+        with editor(win, area):
+            old = coords()
+            a, b = (point(.984, .3), point(1.02, .7)) if row == 557 else (point(.92, .92), point(1.2, .7))
+        yield from choose(row)
+        assert len(surface._handles) == 1, tool_name
+        yield from event('MOUSEMOVE', 'NOTHING', a, ctrl=ctrl)
+        yield from event('LEFTMOUSE', 'PRESS', a, ctrl=ctrl)
+        yield from event('MOUSEMOVE', 'NOTHING', b, ctrl=ctrl)
+        with editor(win, area):
+            assert coords() == old
+        if cancel:
+            yield from press('ESC', b)
+        else:
+            capture(tool_name)
+        yield from event('LEFTMOUSE', 'RELEASE', b, ctrl=ctrl)
+        with editor(win, area):
+            assert not surface._handles and not win.modal_operators
+            assert coords('Baked') == other and coords()[8:] == original[8:]
+            assert seams() == ([[1, 4]] if tool_name == 'cut' else []), tool_name
+            assert (coords() == old) == cancel, tool_name
+            if tool_name == 'grab':
+                assert [i for i, (p, q) in enumerate(zip(old, coords())) if p != q] == [2, 7]
+    yield from press('Z', b, ctrl=True)
+    with editor(win, area):
+        assert coords() == old and coords('Baked') == other and geometry(C.edit_object) == before
+        assert not C.edit_object.material_slots
+    yield from choose(102)
+    assert not checker._views and checker._handle is None
+    assert checker._dirty not in bpy.app.handlers.depsgraph_update_post
+    yield from choose(128, option=True)
+    capture('automatic-options')
+    yield from press('ESC', (880, 832))
+    with editor(win, area):
+        assert coords() == old
+    yield from choose(128)
+    with editor(win, area):
+        assert coords() != old and coords('Baked') == other
+    yield from choose(58)
+    capture('uv-sets')
+    yield from press('ESC', (715, 902))
+    with editor(win, area):
+        assert len(C.edit_object.data.uv_layers) == 2
+        assert not surface._handles and not win.modal_operators
+        assert not checker._views and not bpy.app.timers.is_registered(checker._prune)
+        assert not C.edit_object.material_slots
+    REPORT.update(brushCommit=True, cancel=True, undo=True, checker=True, automatic=True)
+
+
 def key_checks():
     """Replay in a real floating UV editor, with a new user profile and no system input."""
     from axismeld.uv_editor import marking, shortcuts
@@ -1254,6 +1464,100 @@ def key_checks():
             REPORT.setdefault('screenshots', {})[tag] = digest(path)
 
     yield from event('MOUSEMOVE', 'NOTHING')
+    with editor(win, area):
+        tool('hotkeys')
+    yield from wait(6)
+    screenshot('hotkeys')
+    yield from press('ESC')
+    from axismeld.uv_editor import navigation
+
+    def view_position():
+        with editor(win, area):
+            return navigation._position(C)[0]
+
+    def same_view(a, b):
+        return max(abs(x - y) for x, y in zip(a, b)) < .0001
+
+    with editor(win, area):
+        reset(base[:8] + [(u + 2, v) for u, v in base[8:]])
+        off_tile = coords()  # Compare Blender's stored single-precision values.
+        select(2)
+    yield from press('A')
+    yield from wait(7)
+    framed = view_position()
+    screenshot('frame-all')
+    with editor(win, area):
+        left, bottom, right, top = navigation.visible_bounds(C)
+        for point in off_tile:
+            x, y = C.region.view2d.view_to_region(*point, clip=False)
+            assert left <= x <= right and bottom <= y <= top, (x, y)
+    yield from press('F')
+    focused = view_position()
+    assert focused[0] > framed[0] and focused[1] > 2.
+    yield from press('LEFT_BRACKET')
+    assert same_view(framed, view_position())
+    yield from press('RIGHT_BRACKET')
+    assert same_view(focused, view_position())
+    yield from press('LEFT_BRACKET')
+    with editor(win, area):
+        assert bpy.ops.image.view_pan('EXEC_REGION_WIN', offset=(25.25, -34.5)) == DONE
+    yield from wait(7)
+    moved = view_position()
+    assert not same_view(moved, framed)
+    yield from press('RIGHT_BRACKET')
+    assert same_view(moved, view_position())
+    yield from press('LEFT_BRACKET')
+    assert same_view(framed, view_position())
+    with editor(win, area):
+        assert coords() == off_tile and coords('Baked') == second and selected() == [0, 0, 4]
+        reset(base)
+        select(points=((0, 0),))
+        assert bpy.ops.image.view_all(fit_view=True) == DONE
+    yield from wait(6)
+    REPORT['viewHistory'] = True
+    # Use the native slide operators away from the transform gizmo. Leave
+    # overlays on and only observe modal ownership until release. Fetching a
+    # writable BMesh mid-drag can detach the native cancel buffer.
+    yield from press('W')
+    yield from wait(8)
+    with editor(win, area):
+        tool('stats')
+        tool('border')
+    for intent, cancel in (('vert', True), ('vert', False), ('edge', True), ('edge', False)):
+        with editor(win, area):
+            if intent == 'vert':
+                select(points=((0, 0),))
+            else:
+                select(edge=True)
+            assert bpy.ops.ed.undo_push(message='UV slide') == DONE
+        yield from wait(6)
+        mods = dict(ctrl=True, shift=True)
+        yield from event('LEFT_CTRL', 'PRESS', 220, 71, ctrl=True)
+        yield from event('LEFT_SHIFT', 'PRESS', 220, 71, **mods)
+        yield from event('MOUSEMOVE', 'NOTHING', 220, 71, **mods)
+        yield from event('LEFTMOUSE', 'PRESS', 220, 71, **mods)
+        yield from event('MOUSEMOVE', 'NOTHING', 234, 72, **mods)
+        yield from event('MOUSEMOVE', 'NOTHING', 268, 72, **mods)
+        assert any(op.bl_idname == 'TRANSFORM_OT_' + intent + '_slide' for op in win.modal_operators)
+        if cancel:
+            yield from event('ESC', 'PRESS', 268, 72, **mods)
+            yield from event('ESC', 'RELEASE', 268, 72, **mods)
+        yield from event('LEFTMOUSE', 'RELEASE', 268, 72, **mods)
+        yield from event('LEFT_SHIFT', 'RELEASE', 268, 72, ctrl=True)
+        yield from event('LEFT_CTRL', 'RELEASE', 268, 72)
+        with editor(win, area):
+            assert not win.modal_operators and coords('Baked') == second
+            changes = [i for i, (x, y) in enumerate(zip(coords(), base)) if x != y]
+            assert changes == ([] if cancel else [0] if intent == 'vert' else [1, 2, 4, 7]), changes
+        if not cancel:
+            yield from press('Z', ctrl=True)
+            with editor(win, area):
+                assert coords() == base and coords('Baked') == second
+    with editor(win, area):
+        tool('stats')
+        tool('border')
+        select(points=((0, 0),))
+    REPORT['nativeSlides'] = True
     for key, name in zip('QWER', ('select_box', 'move', 'rotate', 'scale')):
         yield from event(key, 'PRESS')
         assert not marking._active
@@ -1366,6 +1670,27 @@ def key_checks():
     assert space.uv_editor.show_stretch
     yield from press('SEVEN')
     assert not space.uv_editor.show_stretch
+    # The native Image maps run after UV Editor. A real custom item on either
+    # must still receive the event. This profile is private to the subprocess.
+    configs = C.window_manager.keyconfigs
+    for cfg, name in ((configs.user, 'Image'), (configs.addon, 'Image Generic')):
+        with editor(win, area):
+            km = cfg.keymaps.get(name) or cfg.keymaps.new(name=name, space_type='IMAGE_EDITOR')
+            item = km.keymap_items.new('wm.context_toggle', 'FIVE', 'PRESS', head=True)
+            item.properties.data_path = 'space_data.uv_editor.show_stretch'
+            space.uv_editor.show_faces = space.uv_editor.show_stretch = False
+        yield from wait(4)
+        yield from press('FIVE')
+        assert not space.uv_editor.show_faces and space.uv_editor.show_stretch
+        km = cfg.keymaps[name]
+        custom = next(i for i in km.keymap_items if i.type == 'FIVE' and i.idname == 'wm.context_toggle'
+                      and i.properties.data_path == 'space_data.uv_editor.show_stretch')
+        km.keymap_items.remove(custom)
+        yield from wait(4)
+    space.uv_editor.show_stretch = False
+    yield from press('FIVE')
+    assert space.uv_editor.show_faces and not space.uv_editor.show_stretch
+    REPORT['customKeys'] = True
     fields.use_shortcuts = False
     yield from press('FOUR')
     assert C.tool_settings.use_uv_select_island and space.uv_editor.show_faces
@@ -1398,9 +1723,9 @@ def tick():
 
 
 preflight()
-if STAGE in {'click', 'keys'}:
+if STAGE in {'menu', 'click', 'keys'}:
     assert not bpy.app.background
-    steps = click() if STAGE == 'click' else key_checks()
+    steps = {'menu': menu_checks, 'click': click, 'keys': key_checks}[STAGE]()
     bpy.app.timers.register(tick, first_interval=.6)
 else:
     assert bpy.app.background

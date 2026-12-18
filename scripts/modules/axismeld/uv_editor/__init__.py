@@ -27,4 +27,5 @@ def unavailable(context):
 
 
 def can_edit(context):
-    return in_editor(context) and unavailable(context) is None
+    from .geometry import mesh_busy
+    return in_editor(context) and unavailable(context) is None and not mesh_busy(context)
