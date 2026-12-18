@@ -48,6 +48,7 @@
 #include "BKE_viewer_path.hh"
 
 #include "ED_asset_shelf.hh"
+#include "ED_axismeld_isolate.hh"
 #include "ED_axismeld_layout.hh"
 #include "ED_geometry.hh"
 #include "ED_info.hh"
@@ -1548,7 +1549,9 @@ static void space_view3d_listener(const wmSpaceTypeListenerParams *params)
       }
       break;
     case NC_WM:
-      if (wmn->data == ND_UNDO && v3d->localvd) {
+      if (wmn->data == ND_UNDO && v3d->localvd &&
+          !ed::mesh::isolate::consume_duplicate_restore(v3d))
+      {
         ED_axismeld_isolate_session_reset(v3d);
       }
       break;

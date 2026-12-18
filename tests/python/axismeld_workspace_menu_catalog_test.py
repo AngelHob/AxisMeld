@@ -120,7 +120,7 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
                         if node.get('kind') == 'item'}
         self.assertEqual(set(routes) & all_maya_ids, body_ids | option_ids)
 
-    def test_35_blender_extensions_follow_exact_component_and_purpose_routes(self):
+    def test_blender_extensions_follow_exact_component_and_purpose_routes(self):
         targets = {
             ('Vertex', 'Extrude'): ('extrude_vertices',),
             ('Vertex', 'Connect'): ('connect_pairs', 'make_edge_face'),
@@ -137,14 +137,14 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
             ('Face', 'Delete'): ('dissolve_faces',),
             ('Face', 'Inset and Shell'): ('inset', 'solidify_faces', 'wireframe_faces'),
             ('Face', 'Face Boolean'): ('boolean_faces_union', 'boolean_faces_difference', 'boolean_faces_intersection'),
-            ('Edit Mesh',): ('duplicate_whole',),
+            ('Edit Mesh',): ('duplicate_whole', 'duplicate_components'),
             ('Edit Mesh', 'Split'): ('detach_selection',),
             ('Edit Mesh', 'Merge'): ('merge_cursor', 'merge_first', 'merge_last', 'merge_collapse'),
             ('Edit Mesh', 'Transform'): ('flatten',),
         }
         original = next(root for root in self.source['menus'] if root['id'] == 'modeling.edit_mesh')
         extensions = {n['id']: n for n in walk((original,)) if n.get('origin') == 'blender_extension'}
-        self.assertEqual(len(extensions), 35)
+        self.assertEqual(len(extensions), 36)
         expected_ids = {'menubar.command.mesh.' + suffix for items in targets.values() for suffix in items}
         self.assertEqual(expected_ids, set(extensions))
         actual = {n['id']: n for label in GROUP_ITEMS
@@ -157,7 +157,7 @@ class WorkspaceMenuCatalogTests(unittest.TestCase):
                 identifier = 'menubar.command.mesh.' + suffix
                 prefix = () if purpose[0] == 'Edit Mesh' else ('Edit Mesh',)
                 self.assertEqual(actual_routes[identifier], prefix + purpose + (extensions[identifier]['label'],), identifier)
-        expected_counts = {'Vertex': 8, 'Edge': 6, 'Face': 14, 'Edit Mesh': 7}
+        expected_counts = {'Vertex': 8, 'Edge': 6, 'Face': 14, 'Edit Mesh': 8}
         actual_counts = dict.fromkeys(expected_counts, 0)
         for identifier in extensions:
             child = actual_routes[identifier][1]

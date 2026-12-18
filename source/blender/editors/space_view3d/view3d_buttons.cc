@@ -808,13 +808,16 @@ void ED_axismeld_isolate_auto_new_set(View3D *view, const bool value)
   }
 }
 
-AxisMeldNewObjectMasks ED_axismeld_isolate_new_masks(const bContext *C)
+AxisMeldNewObjectMasks ED_axismeld_isolate_new_masks(const bContext *C,
+                                                    const bool duplicate_from_edit)
 {
   AxisMeldNewObjectMasks masks;
   const wmWindowManager *wm = CTX_wm_manager(C);
   Scene *scene = CTX_data_scene(C);
   ViewLayer *layer = CTX_data_view_layer(C);
-  if (!wm || !scene || !layer || CTX_data_mode_enum(C) != CTX_MODE_OBJECT) {
+  if (!wm || !scene || !layer ||
+      CTX_data_mode_enum(C) != (duplicate_from_edit ? CTX_MODE_EDIT_MESH : CTX_MODE_OBJECT))
+  {
     return masks;
   }
   for (const wmWindow &win : wm->windows) {
@@ -831,6 +834,18 @@ AxisMeldNewObjectMasks ED_axismeld_isolate_new_masks(const bContext *C)
       }
       View3D *view = area.spacedata.first_as<View3D>();
       if (!view || !view->localvd) {
+        continue;
+      }
+      if (duplicate_from_edit) {
+        /* Keep the edit cage isolated. A complete object here would reveal all excluded
+         * faces and invalidate the single-owner check on the next undo or redo. */
+        const Object *edited = CTX_data_edit_object(C);
+        if (edited && ed::mesh::isolate::active_session(view) &&
+            BKE_view_layer_find(scene, win.view_layer_name) == layer &&
+            ed::mesh::isolate::visible_mask(view, edited, BKE_editmesh_bmesh_get(edited)))
+        {
+          masks.exclude |= view->local_view_uid;
+        }
         continue;
       }
       const int override_value = axismeld_isolate_new_override(view);

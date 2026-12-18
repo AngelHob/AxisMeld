@@ -530,6 +530,33 @@ def max_omissions(scene, scope, *, full_scene, untracked):
             yield dict(name='', kind='OBJECT', reason=str(exc))
 
 
+def _excluded_mesh_sets(scene, reverse, candidates, face_bookmarks, reject):
+    # Report only. Never add off-layer names, geometry or origins to the export.
+    catalogs = [('COMPONENT', components.DIRECTORY, 'AMCS1:')]
+    if face_bookmarks:
+        catalogs.append(('FACE_BOOKMARK', faces.DIRECTORY, 'AMFB1:'))
+    missing, damaged = defaultdict(set), Counter()
+    for obj in scene.objects:
+        if obj in reverse or obj.type != 'MESH':
+            continue
+        for kind, directory, prefix in catalogs:
+            raw = getattr(obj, directory, '')
+            if not raw.startswith(prefix):
+                continue
+            try:
+                for token, *_ in components._decode(raw, directory=directory):
+                    if (kind, token) not in candidates:  # Partial groups already get a diagnostic.
+                        missing[kind].add(token)
+            except ValueError:
+                damaged[kind] += 1
+    for kind, tokens in missing.items():
+        reject(dict(id='', kind=kind, name=f'Outside export / 导出范围外 ×{len(tokens)}', token=''),
+               ValueError('OUT_OF_SCOPE'))
+    for kind, count in damaged.items():
+        reject(dict(id='', kind=kind, name=f'Unreadable catalogs / 无法读取的目录 ×{count}', token=''),
+               ValueError('DATA'))
+
+
 def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=False,
             report_unbound=False, objects_only=False, expanding=False, face_bookmarks=False):
     """Return [(binding, wire_group)] for intersecting sets, with empty source IDs.
@@ -547,6 +574,7 @@ def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=Fa
         _require(all(kind == 'OBJECT' for kind, _ in wanted), 'MAX_OBJECT_ONLY')
     reverse = {obj: uid for uid, obj in mapping.items()}
     candidates, result = {}, []
+    report_excluded = full_scene and expanding and not objects_only and wanted is None
     links = {}
     claims = defaultdict(set)
 
@@ -559,11 +587,17 @@ def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=Fa
         tagged = {tag.partition(':')[0] for obj in reverse for tag in getattr(obj, objects.TAGS).split()}
         try:
             links = set_origins.object_links(context.scene)
+            missing = 0
             for token, name, _ in objects.rows(context.scene):
                 if token in tagged or (objects_only and full_scene):
                     candidates['OBJECT', token] = (name, None)
                     if origin := links.get(token):
                         claims[origin].add(token)
+                elif report_excluded:
+                    missing += 1
+            if missing:
+                reject(dict(id='', kind='OBJECT', name=f'No exported owners / 无导出成员 ×{missing}', token=''),
+                       ValueError('OUT_OF_SCOPE'))
         except ValueError as exc:
             reject(dict(id='', name='', kind='OBJECT', token=''), exc)
     if not objects_only and (wanted is None or any(kind == 'ISOLATE' or
@@ -607,6 +641,8 @@ def capture(context, data, mapping, *, tokens=None, warnings=None, full_scene=Fa
                             candidates.setdefault((kind, row[0]), (row[1], {}))[1][obj] = row
             except ValueError as exc:
                 reject(dict(id='', name=obj.name, kind=kind, token=''), exc)
+    if report_excluded:
+        _excluded_mesh_sets(context.scene, reverse, candidates, face_bookmarks, reject)
     _external_claims(context, reverse, claims, objects_only=objects_only)
     bookmark_roles = {'ISOLATE', 'FACE_BOOKMARK'}
     # Filtered export must not disguise a face/object bookmark conflict.

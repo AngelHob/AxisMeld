@@ -121,6 +121,10 @@ class MenubarIsolationTests(unittest.TestCase):
                 if node['id'] in added_roots:
                     continue
                 node = dict(node, children=legacy_nodes(node['children']))
+                if node['id'] == 'm3.edit.duplicate':
+                    self.assertEqual(node['reason'],
+                                     'In Mesh Edit Mode, duplicate whole objects and keep the original components selected.')
+                    node['reason'] = 'Uses Blender native selection, geometry and parameter semantics.'
                 if node['id'] == 'm3.display.isolate':
                     self.assertEqual(node['reason'],
                                      'Toggle isolation in this viewport. To save the group with the scene, '
@@ -156,15 +160,15 @@ class MenubarIsolationTests(unittest.TestCase):
                 result.append(node)
             return result
         before = default_catalog()
-        # The separate whole-object action has no new default key. Check the complete
-        # leaf and placement before excluding this sole addition from the old hashes.
+        # Check the two explicit alternatives before normalizing to the historical tree.
+        # Only the Edit command has a default shortcut.
         additions = [(owner['id'], i, owner['children']) for owner in walk(before)
                      for i, child in enumerate(owner.get('children', ()))
                      if child['id'] == 'm3.mesh.duplicate_whole']
         self.assertEqual(len(additions), 1)
         owner, index, siblings = additions[0]
         self.assertEqual(owner, 'internal.blender.edit_mesh.section.72eac5f99dc5dc6b')
-        self.assertEqual(index, len(siblings) - 1)
+        self.assertEqual(index, len(siblings) - 2)
         self.assertEqual(siblings[index - 1]['id'], 'm3.mesh.edge_split')
         self.assertEqual(siblings[index], {
             'id': 'm3.mesh.duplicate_whole', 'label': 'Duplicate Whole Objects', 'kind': 'command',
@@ -172,6 +176,14 @@ class MenubarIsolationTests(unittest.TestCase):
             'reason': ('Duplicate the entire object for each edited mesh with selected components. '
                        'Keep editing the original selection.'),
         })
+        self.assertEqual(siblings[index + 1], {
+            'id': 'm3.mesh.duplicate_components', 'label': 'Duplicate Components in Place', 'kind': 'command',
+            'command': 'mesh.duplicate_components', 'enabled': True, 'children': [],
+            'reason': 'Duplicate the selected mesh components in place and select their copies.',
+        })
+        self.assertIsNone(COMMANDS['mesh.duplicate_components'].key)
+        added_roots.add('m3.mesh.duplicate_components')
+        added_commands.add('mesh.duplicate_components')
         self.assertIsNone(COMMANDS['mesh.duplicate_whole'].key)
         added_roots.add('m3.mesh.duplicate_whole')
         added_commands.add('mesh.duplicate_whole')

@@ -321,10 +321,62 @@ class AXISMELD_OT_m3_delete_components(Operator):
     def poll(cls, context):
         return context.mode in {'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE'}
 
+    confirmation: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @staticmethod
+    def _chinese(context):
+        view = context.preferences.view
+        return view.use_translate_interface and view.language.startswith('zh')
+
+    def _changed(self, context):
+        self.report({'WARNING'}, '独立显示范围或选区已改变，请重新删除' if self._chinese(context) else
+                    'Isolation or selection changed. Choose Delete again')
+        return {'CANCELLED'}
+
+    def invoke(self, context, event):
+        from . import face_isolation
+
+        try:
+            impact = face_isolation.delete_impact(context)
+        except (AttributeError, IndexError, ReferenceError, RuntimeError, TypeError, ValueError):
+            return self._changed(context)
+        if impact is None:
+            return self.execute(context)
+        count, loose, self.confirmation = impact
+        chinese = self._chinese(context)
+        parts = []
+        if count:
+            parts.append(f'{count} 个面' if chinese else f'{count} face' + ('s' if count != 1 else ''))
+        if loose:
+            parts.append(f'{loose} 个松散元素' if chinese else
+                         f'{loose} loose element' + ('s' if loose != 1 else ''))
+        message = ('将删除范围外的' + '、'.join(parts) if chinese else
+                   'Outside this view: ' + ', '.join(parts))
+        return context.window_manager.invoke_confirm(
+            self, event, title='删除独立显示范围外的内容？' if chinese else 'Delete outside isolation?',
+            message=message, confirm_text='删除' if chinese else 'Delete', icon='WARNING', translate=False)
+
     def execute(self, context):
+        from . import face_isolation
+
+        # Screen Repeat Last goes straight to exec, reusing the prior operator.
+        # A previous confirmation never authorizes another destructive action.
+        repeat = self.options.is_repeat_last
+        if repeat or self.confirmation:
+            try:
+                impact = face_isolation.delete_impact(context)
+            except (AttributeError, IndexError, ReferenceError, RuntimeError, TypeError, ValueError):
+                return self._changed(context)
+            if repeat:
+                if impact:
+                    self.report({'WARNING'}, '重复操作会删除独立显示范围外的内容，请按 Delete 确认'
+                                if self._chinese(context) else
+                                'Repeat would delete outside isolation. Press Delete to confirm')
+                    return {'CANCELLED'}
+            elif not impact or impact[2] != self.confirmation:
+                return self._changed(context)
         if context.mode == 'EDIT_MESH':
-            mode = context.tool_settings.mesh_select_mode
-            kind = 'FACE' if mode[2] else ('EDGE' if mode[1] else 'VERT')
+            kind = face_isolation.delete_kind(context.tool_settings.mesh_select_mode)
             return bpy.ops.mesh.delete('EXEC_DEFAULT', False, type=kind)
         return bpy.ops.curve.delete('EXEC_DEFAULT', False, type='VERT')
 

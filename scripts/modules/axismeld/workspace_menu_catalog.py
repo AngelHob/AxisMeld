@@ -54,8 +54,8 @@ _EDIT_EXTENSION_GROUPS = {
         'Face Boolean': ('boolean_faces_union', 'boolean_faces_difference', 'boolean_faces_intersection'),
     },
     'modeling.edit_mesh': {
-        # The workspace has no other entries under Components. Avoid a one-row submenu.
-        None: ('duplicate_whole',),
+        # Keep both explicit copy choices adjacent in Edit Mesh.
+        None: ('duplicate_whole', 'duplicate_components'),
         'Split': ('detach_selection',),
         'Merge': ('merge_cursor', 'merge_first', 'merge_last', 'merge_collapse'),
         'Transform': ('flatten',),

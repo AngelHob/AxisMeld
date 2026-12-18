@@ -58,7 +58,23 @@ class ModelingRegistryTest(unittest.TestCase):
         self.assertEqual(whole.calls[0].modes, ('EDIT_MESH',))
         self.assertEqual(whole.calls[0].operator, 'object.axismeld_duplicate_from_edit')
         self.assertTrue(whole.calls[0].undo)
-        self.assertIn('mesh.duplicate', {call.operator for call in SPECS['edit.duplicate'].calls})
+        duplicate = SPECS['edit.duplicate']
+        self.assertEqual((duplicate.key, duplicate.ctrl, duplicate.shift, duplicate.alt), ('D', True, False, False))
+        self.assertEqual({mode: call.operator for call in duplicate.calls for mode in call.modes}, {
+            'OBJECT': 'object.duplicate', 'EDIT_MESH': 'object.axismeld_duplicate_from_edit',
+            'EDIT_CURVE': 'curve.duplicate', 'EDIT_SURFACE': 'curve.duplicate',
+        })
+        self.assertEqual(duplicate.calls[1], whole.calls[0])
+        self.assertEqual(dict(duplicate.calls[0].kwargs), {'linked': False})
+        local = SPECS['mesh.duplicate_components']
+        self.assertEqual((local.category, local.section), ('Edit Mesh', ('Components',)))
+        self.assertIsNone(local.key)
+        self.assertEqual(local.requires, 'selection')
+        self.assertEqual(len(local.calls), 1)
+        self.assertEqual(local.calls[0].operator, 'mesh.duplicate')
+        self.assertEqual(local.calls[0].modes, ('EDIT_MESH',))
+        self.assertFalse(local.calls[0].invoke)
+        self.assertTrue(local.calls[0].undo)
         self.assertEqual(SPECS['mesh.duplicate_faces'].calls[0].operator, 'mesh.duplicate')
         self.assertIn('mesh.duplicate_move', {call.operator for call in SPECS['edit.duplicate_move'].calls})
 

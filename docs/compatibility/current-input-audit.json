@@ -1504,7 +1504,7 @@
       ],
       "reference_comparison": "same_notation",
       "interaction": "PRESS dispatches declared command; result/poll/Undo remain native or adapted; see M3 and input acceptance.",
-      "difference": "Uses Blender native selection, geometry and parameter semantics.",
+      "difference": "In Mesh Edit Mode, duplicate whole objects and keep the original components selected.",
       "manual_ledger": "docs/compatibility/2026-09-14-manual-test-ledger.md"
     },
     {

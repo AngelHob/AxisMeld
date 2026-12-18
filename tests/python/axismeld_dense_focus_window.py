@@ -120,7 +120,7 @@ def suite():
     assert right > main.x + 100 and main.height > 100
     view = ((main.x + right) // 2, main.y + main.height // 2)
     yield from ui.hover(w, view)
-    # Establish a deliberate active face in the last pre-key undo state.
+    # Establish a deliberate active face in the last pre-copy undo state.
     bm = grid.mesh()
     face = grid.seq(bm, 'FACE')[faces[0]]
     bm.faces.active = face
@@ -131,7 +131,8 @@ def suite():
     yield from ui.settle()
     start = read('initial', view, groups, footprint, 0)
     assert start['active'] == faces[0]
-    yield from ctrl(w, view, 'D')
+    assert bpy.ops.axismeld.command('EXEC_DEFAULT', True, command='mesh.duplicate_components') == {'FINISHED'}
+    yield from ui.settle(10)
     copied = read('duplicate', view, groups, footprint, 1, start)
     assert start['objects'] == copied['objects']
     ui.snap(w, 'duplicate')

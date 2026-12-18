@@ -178,6 +178,7 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Draw Freehand Curve': '绘制手绘曲线',
  'Duplicate Faces in Place': '原位复制面',
  'Duplicate Whole Objects': '复制整个物体',
+ 'Duplicate Components in Place': '原位复制组件',
  'Edit Control Points': '编辑控制点',
  'Edit Custom Property...': '编辑自定义属性…',
  'Empty Context Create Hotbox': '空白上下文创建热盒',

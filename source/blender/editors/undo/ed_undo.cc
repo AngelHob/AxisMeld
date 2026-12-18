@@ -37,6 +37,7 @@
 #include "BLO_blend_validate.hh"
 
 #include "ED_asset.hh"
+#include "ED_axismeld_isolate.hh"
 #include "ED_axismeld_sets.hh"
 #include "ED_gpencil_legacy.hh"
 #include "ED_object.hh"
@@ -101,7 +102,7 @@ void ED_undo_group_end(bContext *C)
   BKE_undosys_stack_group_end(wm->runtime->undo_stack);
 }
 
-void ED_undo_push(bContext *C, const char *str, UndoEncodeHints hints)
+static void undo_push_impl(bContext *C, const char *str, UndoEncodeHints hints, bool duplicate)
 {
   CLOG_INFO(&LOG, "Push '%s'", str);
   WM_file_tag_modified();
@@ -143,6 +144,9 @@ void ED_undo_push(bContext *C, const char *str, UndoEncodeHints hints)
   }
 
   push_retval = BKE_undosys_step_push(wm->runtime->undo_stack, C, str, hints);
+  if (duplicate && (push_retval & UNDO_PUSH_RET_SUCCESS)) {
+    ed::mesh::isolate::mark_duplicate_step(wm->runtime->undo_stack->step_active);
+  }
 
   if (U.undomemory != 0) {
     const size_t memory_limit = size_t(U.undomemory) * 1024 * 1024;
@@ -156,6 +160,11 @@ void ED_undo_push(bContext *C, const char *str, UndoEncodeHints hints)
   if (push_retval & UNDO_PUSH_RET_OVERRIDE_CHANGED) {
     WM_main_add_notifier(NC_WM | ND_LIB_OVERRIDE_CHANGED, nullptr);
   }
+}
+
+void ED_undo_push(bContext *C, const char *str, UndoEncodeHints hints)
+{
+  undo_push_impl(C, str, hints, false);
 }
 
 /**
@@ -259,6 +268,16 @@ static wmOperatorStatus ed_undo_step_direction(bContext *C,
 
   ed_undo_step_pre(C, wm, step, reports);
   const ed::mesh::set_data::ActiveAttributes active_attributes(C);
+  /* Only cross one marked edit-mesh step and its internal MemFile, never a history jump. */
+  UndoStack *stack = wm->runtime->undo_stack;
+  const UndoStep *from = stack->step_active;
+  const UndoStep *to = from ? (step == STEP_UNDO ? from->prev : from->next) : nullptr;
+  while (to && to->skip && to->type == BKE_UNDOSYS_TYPE_MEMFILE) {
+    to = step == STEP_UNDO ? to->prev : to->next;
+  }
+  const bool duplicate = to && !to->skip && from->type == to->type &&
+                         ed::mesh::isolate::is_duplicate_step(step == STEP_UNDO ? from : to);
+  const auto scope = duplicate ? ed::mesh::isolate::capture_duplicate_scope(C) : nullptr;
 
   if (step == STEP_UNDO) {
     BKE_undosys_step_undo(wm->runtime->undo_stack, C);
@@ -268,6 +287,9 @@ static wmOperatorStatus ed_undo_step_direction(bContext *C,
   }
 
   active_attributes.restore(C);
+  if (scope && stack->step_active == to) {
+    ed::mesh::isolate::restore_duplicate_scope(C, *scope);
+  }
   ed_undo_step_post(C, wm, step, reports);
 
   return OPERATOR_FINISHED;
@@ -562,7 +584,8 @@ void ED_undo_push_op(bContext *C, wmOperator *op)
   UndoEncodeHints hints = undo_encode_hints_from_context(C, op->type->name);
 
   /* in future, get undo string info? */
-  ED_undo_push(C, op->type->name, hints);
+  undo_push_impl(C, op->type->name, hints,
+                 STREQ(op->type->idname, "OBJECT_OT_axismeld_duplicate_from_edit"));
 }
 
 void ED_undo_grouped_push_op(bContext *C, wmOperator *op)

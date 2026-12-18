@@ -433,7 +433,14 @@ def exercise(ui, name, before):
     if history:
         with ui.override():
             initial = history_state('initial', copied=False)
-        yield from history_key(ui, 'D')
+        ui.refresh()
+        ui.event('MOUSEMOVE', 'NOTHING', ui.origin())
+        yield from settle(4)
+        with ui.override():
+            record('history-zh-command', command='mesh.duplicate_components', area=C.area.type,
+                   region=C.region.type, bounds=ui.rect(), position=tuple(ui.position))
+            assert bpy.ops.axismeld.command('EXEC_DEFAULT', True, command='mesh.duplicate_components') == {'FINISHED'}
+        yield from settle(12)
         with ui.override():
             duplicate = history_state('copy', copied=True)
             assert duplicate['token'] == initial['token'] and duplicate['objects'] == initial['objects']

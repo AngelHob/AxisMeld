@@ -6,11 +6,18 @@
  * \ingroup spview3d
  */
 
+#include <bit>
 #include <memory>
+#include <string>
+#include <type_traits>
+#include <vector>
 
 #include "BLI_listbase.hh"
+#include "BLI_memory_utils.hh"
 #include "BLI_path_utils.hh"
 #include "BLI_string.hh"
+#include "BLI_threads.hh"
+#include "BLI_vector.hh"
 
 #include "BKE_context.hh"
 #include "BKE_customdata.hh"
@@ -18,6 +25,7 @@
 #include "BKE_layer.hh"
 #include "BKE_mesh_types.hh"
 #include "BKE_object.hh"
+#include "BKE_screen.hh"
 
 #include "DEG_depsgraph_query.hh"
 
@@ -25,10 +33,14 @@
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
+#include "DNA_screen_types.h"
 #include "DNA_view3d_types.h"
+#include "DNA_windowmanager_types.h"
 
 #include "ED_axismeld_isolate.hh"
 #include "ED_axismeld_layout.hh"
+
+#include "WM_api.hh"
 
 #include "bmesh.hh"
 
@@ -45,6 +57,7 @@ struct Session {
   int loops;
   uint64_t stamp;
   bool valid = true;
+  bool restored_by_duplicate = false;
 };
 
 static bool supported_view(const View3D &view)
@@ -307,6 +320,246 @@ int selection_cache_key(const View3D *view, const Depsgraph *depsgraph)
   }
   const Object *object = BKE_view_layer_active_object_get(DEG_get_evaluated_view_layer(depsgraph));
   return drawing_mask(view, object, depsgraph) ? ED_axismeld_isolate_session_get(view) : 0;
+}
+
+/* One synchronous step only. The edit BMesh and all of its addresses may change even
+ * for a pure object duplicate. Neither saved indices nor pointer stamps survive it. */
+struct DuplicateScope {
+  unsigned int screen_uid, scene_uid, object_uid, mesh_uid;
+  int window_id;
+  std::string layer;
+  std::vector<uint32_t> geometry;
+  struct Panel {
+    int window_id;
+    unsigned int screen_uid;
+    uintptr_t area_key, view_key;
+    ushort local_bit;
+    int session;
+    Vector<int> faces;
+  };
+  Vector<Panel> panels;
+};
+
+/* One sequence shared by every affected panel. Verify the decoded BMesh against it
+ * without allocating a second sequence or making pointer maps. Only normalize dirty
+ * vertex and edge indices at this main-thread boundary, never face or loop indices. */
+template<bool Compare>
+static bool duplicate_geometry(
+    BMesh *bm,
+    std::conditional_t<Compare, const std::vector<uint32_t> &, std::vector<uint32_t> &> words)
+{
+  static_assert(sizeof(int) == sizeof(uint32_t));
+  if (!bm || !BLI_thread_is_main()) {
+    return false;
+  }
+  const size_t size = 4 + 3ULL * bm->totvert + (size_t(bm->totvert) + 31) / 32 +
+                      2ULL * bm->totedge + bm->totface + 2ULL * bm->totloop;
+  if constexpr (Compare) {
+    if (words.size() != size) {
+      return false;
+    }
+  }
+  else {
+    words.clear();
+    words.reserve(size);
+  }
+  size_t cursor = 0;
+  const auto emit = [&](const uint32_t value) {
+    if constexpr (Compare) {
+      return cursor < words.size() && words[cursor++] == value;
+    }
+    else {
+      words.push_back(value);
+      ++cursor;
+      return true;
+    }
+  };
+  if (!emit(bm->totvert) || !emit(bm->totedge) || !emit(bm->totface) || !emit(bm->totloop)) {
+    return false;
+  }
+
+  /* No offset. Also reject a stale clean index instead of trusting the dirty flag alone. */
+  BM_mesh_elem_index_ensure(bm, BM_VERT | BM_EDGE);
+  BMIter iter;
+  BMVert *v;
+  BMEdge *e;
+  BMFace *f;
+  int i;
+  uint32_t hidden = 0;
+  BM_ITER_MESH_INDEX (v, &iter, bm, BM_VERTS_OF_MESH, i) {
+    if (BM_elem_index_get(v) != i) {
+      return false;
+    }
+    for (const float value : v->co) {
+      if (!emit(std::bit_cast<uint32_t>(value))) {
+        return false;
+      }
+    }
+    hidden |= uint32_t(BM_elem_flag_test_bool(v, BM_ELEM_HIDDEN)) << (i & 31);
+    if ((i & 31) == 31 || i + 1 == bm->totvert) {
+      if (!emit(hidden)) {
+        return false;
+      }
+      hidden = 0;
+    }
+  }
+  BM_ITER_MESH_INDEX (e, &iter, bm, BM_EDGES_OF_MESH, i) {
+    const uint32_t flag = uint32_t(BM_elem_flag_test_bool(e, BM_ELEM_HIDDEN)) << 31;
+    if (BM_elem_index_get(e) != i || !emit(uint32_t(BM_elem_index_get(e->v1)) | flag) ||
+        !emit(BM_elem_index_get(e->v2)))
+    {
+      return false;
+    }
+  }
+  BM_ITER_MESH (f, &iter, bm, BM_FACES_OF_MESH) {
+    const uint32_t flag = uint32_t(BM_elem_flag_test_bool(f, BM_ELEM_HIDDEN)) << 31;
+    if (!emit(uint32_t(f->len) | flag)) {
+      return false;
+    }
+    const BMLoop *first = BM_FACE_FIRST_LOOP(f);
+    const BMLoop *loop = first;
+    do {
+      if (!emit(BM_elem_index_get(loop->v)) || !emit(BM_elem_index_get(loop->e))) {
+        return false;
+      }
+    } while ((loop = loop->next) != first);
+  }
+  return cursor == size;
+}
+
+template<typename Fn> static void foreach_local_view(const bContext *C, Fn fn)
+{
+  wmWindowManager *wm = CTX_wm_manager(C);
+  Scene *scene = CTX_data_scene(C);
+  ViewLayer *layer = CTX_data_view_layer(C);
+  if (!wm || !scene || !layer) {
+    return;
+  }
+  for (wmWindow &win : wm->windows) {
+    if (!win.workspace_hook || WM_window_get_active_scene(&win) != scene ||
+        BKE_view_layer_find(scene, win.view_layer_name) != layer)
+    {
+      continue;
+    }
+    const bScreen *screen = WM_window_get_active_screen(&win);
+    if (!screen || screen->temp) {
+      continue;
+    }
+    for (ScrArea &area : screen->areabase) {
+      if (area.spacetype != SPACE_VIEW3D) {
+        continue;
+      }
+      View3D *view = area.spacedata.first_as<View3D>();
+      if (!view || !view->localvd || !view->local_view_uid || !session_get(view)) {
+        continue;
+      }
+      ARegion *region = BKE_area_find_region_type(&area, RGN_TYPE_WINDOW);
+      if (!region) {
+        continue;
+      }
+      /* A Python override may refer to a different viewport. Never change the caller. */
+      bContext *panel = CTX_copy(C);
+      BLI_SCOPED_DEFER([&]() { CTX_free(panel); });
+      bContext_PyState py_state;
+      CTX_py_state_push(panel, &py_state, nullptr);
+      BLI_SCOPED_DEFER([&]() { CTX_py_state_pop(panel, &py_state); });
+      CTX_wm_window_set(panel, &win);
+      CTX_wm_area_set(panel, &area);
+      CTX_wm_region_set(panel, region);
+      fn(panel, &area, view);
+    }
+  }
+}
+
+std::shared_ptr<DuplicateScope> capture_duplicate_scope(const bContext *C)
+{
+  Object *object = CTX_data_edit_object(C);
+  if (!object || !CTX_wm_window(C) || !CTX_wm_screen(C) || !CTX_data_view_layer(C) ||
+      !CTX_data_scene(C) || CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH)
+  {
+    return nullptr;
+  }
+  auto scope = std::make_shared<DuplicateScope>();
+  foreach_local_view(C, [&](bContext *panel, ScrArea *area, View3D *view) {
+    if (CTX_data_edit_object(panel) != object || CTX_data_view_layer(panel) != CTX_data_view_layer(C))
+    {
+      return;
+    }
+    const Mask *mask = current_mask(panel, view);
+    if (!mask || !supported(panel, view)) {
+      return;
+    }
+    DuplicateScope::Panel saved{CTX_wm_window(panel)->winid,
+                                CTX_wm_screen(panel)->id.session_uid,
+                                uintptr_t(area),
+                                uintptr_t(view),
+                                view->local_view_uid,
+                                active_session(view),
+                                {}};
+    for (const int i : mask->faces.index_range()) {
+      if (mask->faces[i]) {
+        saved.faces.append(i);
+      }
+    }
+    scope->panels.append(std::move(saved));
+  });
+  if (scope->panels.is_empty() ||
+      !duplicate_geometry<false>(BKE_editmesh_bmesh_get_for_write(object), scope->geometry))
+  {
+    return nullptr;
+  }
+  scope->window_id = CTX_wm_window(C)->winid;
+  scope->screen_uid = CTX_wm_screen(C)->id.session_uid;
+  scope->scene_uid = CTX_data_scene(C)->id.session_uid;
+  scope->object_uid = object->id.session_uid;
+  scope->mesh_uid = id_cast<const ID *>(object->data)->session_uid;
+  scope->layer = CTX_data_view_layer(C)->name;
+  return scope;
+}
+
+void restore_duplicate_scope(bContext *C, const DuplicateScope &scope)
+{
+  Object *object = CTX_data_edit_object(C);
+  if (!object || !CTX_wm_window(C) || CTX_wm_window(C)->winid != scope.window_id ||
+      !CTX_wm_screen(C) || CTX_wm_screen(C)->id.session_uid != scope.screen_uid ||
+      !CTX_data_scene(C) || CTX_data_scene(C)->id.session_uid != scope.scene_uid ||
+      !CTX_data_view_layer(C) || CTX_data_view_layer(C)->name != scope.layer ||
+      CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH || object->id.session_uid != scope.object_uid ||
+      !object->data || id_cast<const ID *>(object->data)->session_uid != scope.mesh_uid ||
+      !duplicate_geometry<true>(BKE_editmesh_bmesh_get_for_write(object), scope.geometry))
+  {
+    return;
+  }
+  foreach_local_view(C, [&](bContext *panel, ScrArea *area, View3D *view) {
+    for (const DuplicateScope::Panel &saved : scope.panels) {
+      if (CTX_wm_window(panel)->winid != saved.window_id ||
+          CTX_wm_screen(panel)->id.session_uid != saved.screen_uid ||
+          uintptr_t(view) != saved.view_key || uintptr_t(area) != saved.area_key ||
+          view->local_view_uid != saved.local_bit ||
+          ED_axismeld_isolate_session_get(view) != saved.session ||
+          CTX_data_edit_object(panel) != object || CTX_data_view_layer(panel) != CTX_data_view_layer(C) ||
+          !supported(panel, view))
+      {
+        continue;
+      }
+      /* Re-enter through the normal evaluated-cage, local base and mask checks. */
+      ED_axismeld_isolate_session_reset(view);
+      if (restore_faces(panel, view, saved.faces)) {
+        session_get(view)->restored_by_duplicate = true;
+      }
+      break;
+    }
+  });
+}
+
+bool consume_duplicate_restore(View3D *view)
+{
+  Session *state = session_get(view);
+  if (!state || !state->restored_by_duplicate) {
+    return false;
+  }
+  state->restored_by_duplicate = false;
+  return state->valid;
 }
 
 }  // namespace blender::ed::mesh::isolate

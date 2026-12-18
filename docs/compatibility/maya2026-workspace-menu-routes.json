@@ -7084,14 +7084,14 @@
   "source_hash_encoding": "UTF-8 with LF line endings",
   "source_files": {
     "scripts/modules/axismeld/menubar_reference.py": "7bc6e96cbbdb931bf8ee416356d00823368c503abfba7ed5ca6594e020646ded",
-    "scripts/modules/axismeld/menubar_catalog.py": "4008351765be0bfe893172b94fed3ce1d3a1f0f3d62bc79151ac6148a9bcb4ec",
-    "scripts/modules/axismeld/workspace_menu_catalog.py": "fbcdde64417e8f364324cf98dcc10b3406a8329340add372cac98dc119da14a6",
+    "scripts/modules/axismeld/menubar_catalog.py": "e1469b76921b13b5ccc0cd1157f1e599d8d290332eddda7ef19c8d7e02e998fb",
+    "scripts/modules/axismeld/workspace_menu_catalog.py": "bb8d227ef0a5209ac6bd2f3feaf237d98c4424cba7b6badbdbe2ed5163f3c2c8",
     "scripts/modules/axismeld/workspace_native_catalog.py": "4ebf7c6f5d093d41943ce572b903a0581ec8d67f77bd012fa694b3263c1e7ff5",
     "scripts/modules/axismeld/workspace_native_groups.py": "f565595812692c5fbf0f7554e66d53b7cc69d78e3db6862e913fdd607a7a4d05",
-    "scripts/startup/bl_ui/space_axismeld_native_modeling.py": "a2201518a926f765dea41ce9ffb36f35e9653c97ad61286ab07ee5b3ddb2319d",
-    "scripts/startup/bl_ui/space_axismeld_menubar.py": "feb7ed712628f3c245e96f20dd7e2051982a89ef6afd8923991659a8e0aaa61e",
-    "scripts/startup/bl_ui/space_topbar.py": "b167244d7af1d5834a8ae40c06c94c2fecd80801a8cdd55baee7116ff30585cc",
-    "scripts/startup/bl_ui/space_view3d.py": "6757fbbf32fdcd4de1d035768e8fd85301d7d71d8d5389f5496f358307822937"
+    "scripts/startup/bl_ui/space_axismeld_native_modeling.py": "ea07540e94c8a6f072640dea0901641fb234bf84693fef1842e89314a9b8023c",
+    "scripts/startup/bl_ui/space_axismeld_menubar.py": "dbf123a63dca0297afd42c26970496bbf101e7dbbd524add65770601504a43e8",
+    "scripts/startup/bl_ui/space_topbar.py": "23beb0647236744cc76f0c221e5496a51c9410802179373e809efb243adda0fa",
+    "scripts/startup/bl_ui/space_view3d.py": "427c19210b2c74829c83bc49b4ad4d8b0142df91e3cc857b4bb9655bee2da509"
   },
   "entries": [
     {

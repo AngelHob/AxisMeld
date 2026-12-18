@@ -2,7 +2,7 @@
 
 日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。
 
-新增 576 个语义命令。Maya 去重动作分类：adapted 301；deferred 262；planned 197；dynamic_dependency 3。
+新增 577 个语义命令。Maya 去重动作分类：adapted 301；deferred 262；planned 197；dynamic_dependency 3。
 
 M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。
 
@@ -219,7 +219,7 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | edit.ungroup / Edit > Hierarchy | Ungroup / adapted | OBJECT / axismeld.m3_ungroup EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Removes selected Empty parents, preserving child world transforms and the surviving parent chain. |
 | edit.parent / Edit > Hierarchy | Parent / adapted | OBJECT / object.parent_set EXEC | P / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
 | edit.unparent / Edit > Hierarchy | Unparent (Keep Transform) / adapted | OBJECT / object.parent_clear EXEC | shift+P / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
-| edit.duplicate / Edit > Duplicate | Duplicate / adapted | OBJECT / object.duplicate EXEC; EDIT_MESH / mesh.duplicate EXEC; EDIT_CURVE,EDIT_SURFACE / curve.duplicate EXEC | ctrl+D / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
+| edit.duplicate / Edit > Duplicate | Duplicate / adapted | OBJECT / object.duplicate EXEC; EDIT_MESH / object.axismeld_duplicate_from_edit EXEC; EDIT_CURVE,EDIT_SURFACE / curve.duplicate EXEC | ctrl+D / Edit > Adjust Last Operation 或原生属性 | In Mesh Edit Mode, duplicate whole objects and keep the original components selected. |
 | edit.duplicate_linked / Edit > Duplicate | Duplicate Linked / blender | OBJECT / object.duplicate EXEC | ctrl+shift+D / Edit > Adjust Last Operation 或原生属性 | Blender linked object data instance; arbitrary Maya Duplicate Special arrays/history are not implied. |
 | edit.duplicate_move / Edit > Duplicate | Duplicate and Move / blender | OBJECT / object.duplicate_move INVOKE; EDIT_MESH / mesh.duplicate_move INVOKE; EDIT_CURVE,EDIT_SURFACE / curve.duplicate_move INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Native modal duplicate/move. Cancel may retain the duplicate while cancelling movement; one undo removes it. |
 | edit.duplicate_repeat_transform / Edit > Duplicate | Repeat Duplicate Transform / adapted | OBJECT / axismeld.m3_duplicate_repeat INVOKE | shift+D / Edit > Adjust Last Operation 或原生属性 | Repeats a confirmed native Duplicate and Move as the last redoable operation; unavailable after other operations. |
@@ -389,6 +389,7 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | mesh.edge_split / Edit Mesh > Components | Split Selected Edges / adapted | EDIT_MESH / mesh.edge_split EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Blender Split Selected Edges; native topology and parameters, without Maya construction history. |
 | mesh.merge_distance / Edit Mesh > Components | Merge by Distance / adapted | EDIT_MESH / mesh.remove_doubles EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Blender Merge by Distance; native topology and parameters, without Maya construction history. |
 | mesh.duplicate_whole / Edit Mesh > Components | Duplicate Whole Objects / blender | EDIT_MESH / object.axismeld_duplicate_from_edit EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Duplicate the entire object for each edited mesh with selected components. Keep editing the original selection. |
+| mesh.duplicate_components / Edit Mesh > Components | Duplicate Components in Place / blender | EDIT_MESH / mesh.duplicate EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Duplicate the selected mesh components in place and select their copies. |
 | mesh.merge_center / Edit Mesh > Merge | Merge at Center / adapted | EDIT_MESH / mesh.merge EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Blender merge target; First/Last require visible selected vertex history. |
 | mesh.merge_cursor / Edit Mesh > Merge | Merge at Cursor / adapted | EDIT_MESH / mesh.merge EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Blender merge target; First/Last require visible selected vertex history. |
 | mesh.merge_first / Edit Mesh > Merge | Merge at First / adapted | EDIT_MESH / mesh.merge EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Blender merge target; First/Last require visible selected vertex history. |

@@ -394,7 +394,8 @@ def window():
         previous = tokens, patches
         before = verify('before-' + stage, *previous)
         if face is not None:
-            yield from tap('D', ctrl=True)
+            assert bpy.ops.axismeld.command('EXEC_DEFAULT', True, command='mesh.duplicate_components') == {'FINISHED'}
+            yield from settle()
             patches += (face,)
         elif stage == 'delete-quick':
             assert bpy.ops.axismeld.component_set('EXEC_DEFAULT', True, action='DELETE', token=tokens[0],

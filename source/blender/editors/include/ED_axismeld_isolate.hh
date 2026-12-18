@@ -15,6 +15,7 @@ struct BMesh;
 struct BMWalkFilter;
 struct Depsgraph;
 struct Object;
+struct UndoStep;
 struct View3D;
 struct bContext;
 }  // namespace blender
@@ -48,6 +49,14 @@ struct Session;
 Session *session_get(const View3D *view);
 /** Fast rejection of discarded tool previews. Does not validate a new geometry change. */
 int active_session(const View3D *view);
+
+/** A single edit-mode whole-object duplicate leaves the edited mesh untouched. */
+void mark_duplicate_step(UndoStep *step);
+bool is_duplicate_step(const UndoStep *step);
+struct DuplicateScope;
+std::shared_ptr<DuplicateScope> capture_duplicate_scope(const bContext *C);
+void restore_duplicate_scope(bContext *C, const DuplicateScope &scope);
+bool consume_duplicate_restore(View3D *view);
 
 struct Counts {
   int visible_faces = 0;

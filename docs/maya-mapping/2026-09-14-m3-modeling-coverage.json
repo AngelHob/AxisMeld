@@ -9,7 +9,7 @@
     "planned": 197,
     "dynamic_dependency": 3
   },
-  "command_count": 576,
+  "command_count": 577,
   "category_commands": {
     "Select": 94,
     "Modify": 89,
@@ -17,7 +17,7 @@
     "Edit": 25,
     "Create": 31,
     "Mesh": 44,
-    "Edit Mesh": 55,
+    "Edit Mesh": 56,
     "Mesh Tools": 23,
     "Mesh Display": 54,
     "Curves": 33,
@@ -8143,7 +8143,7 @@
           "undo": true
         },
         {
-          "operator": "mesh.duplicate",
+          "operator": "object.axismeld_duplicate_from_edit",
           "modes": [
             "EDIT_MESH"
           ],
@@ -8168,7 +8168,7 @@
       "requires": "selection",
       "replayable": true,
       "classification": "adapted",
-      "difference": "Uses Blender native selection, geometry and parameter semantics.",
+      "difference": "In Mesh Edit Mode, duplicate whole objects and keep the original components selected.",
       "source": "scripts/startup/bl_ui/space_view3d.py:2914; native object.duplicate; Maya Duplicate",
       "maya": [
         "Duplicate"
@@ -14971,6 +14971,38 @@
       "classification": "blender",
       "difference": "Duplicate the entire object for each edited mesh with selected components. Keep editing the original selection.",
       "source": "source/blender/editors/object/object_add.cc",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.duplicate_components",
+      "label": "Duplicate Components in Place",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.duplicate",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "selection",
+      "replayable": true,
+      "classification": "blender",
+      "difference": "Duplicate the selected mesh components in place and select their copies.",
+      "source": "scripts/startup/bl_ui/space_view3d.py:4851-5280; source/blender/editors/mesh/mesh_ops.cc:263-310; Maya2026/scripts/startup/PolygonsBuildMenu.mel",
       "maya": [],
       "key": null,
       "ctrl": false,

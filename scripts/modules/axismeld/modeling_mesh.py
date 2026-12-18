@@ -153,6 +153,9 @@ _edit('mesh.duplicate_whole', 'Duplicate Whole Objects', 'object.axismeld_duplic
       section=('Components',), source='source/blender/editors/object/object_add.cc',
       difference='Duplicate the entire object for each edited mesh with selected components. '
                  'Keep editing the original selection.')
+_edit('mesh.duplicate_components', 'Duplicate Components in Place', 'mesh.duplicate',
+      section=('Components',), requires='selection',
+      difference='Duplicate the selected mesh components in place and select their copies.')
 for name, value in (('center', 'CENTER'), ('cursor', 'CURSOR'), ('first', 'FIRST'),
                      ('last', 'LAST'), ('collapse', 'COLLAPSE')):
     _edit('mesh.merge_' + name, 'Merge at ' + name.title(), 'mesh.merge', section=('Merge',),

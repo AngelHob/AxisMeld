@@ -331,8 +331,10 @@ _specs.extend((
     _entry('edit.unparent', 'Unparent (Keep Transform)', 'Edit', 'object.parent_clear', requires='selection',
            kwargs={'type': 'CLEAR_KEEP_TRANSFORM'}, maya=('Unparent',), key='P', shift=True, section=('Hierarchy',), line=3359),
     _multi('edit.duplicate', 'Duplicate', 'Edit', (
-        _call('object.duplicate', O, linked=False), _call('mesh.duplicate', M), _call('curve.duplicate', C)),
-        requires='selection', maya=('Duplicate',), key='D', ctrl=True, section=('Duplicate',), line=2914),
+        _call('object.duplicate', O, linked=False), _call('object.axismeld_duplicate_from_edit', M),
+        _call('curve.duplicate', C)),
+        requires='selection', maya=('Duplicate',), key='D', ctrl=True, section=('Duplicate',), line=2914,
+        difference='In Mesh Edit Mode, duplicate whole objects and keep the original components selected.'),
     _entry('edit.duplicate_linked', 'Duplicate Linked', 'Edit', 'object.duplicate', kwargs={'linked': True},
            requires='selection', key='D', ctrl=True, shift=True, section=('Duplicate',),
            difference='Blender linked object data instance; arbitrary Maya Duplicate Special arrays/history are not implied.'),

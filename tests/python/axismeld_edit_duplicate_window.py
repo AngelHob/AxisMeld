@@ -15,7 +15,7 @@ def launch():
     parser.add_argument('--blender', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--fixtures', type=Path, default=Path(__file__).resolve().parent)
-    parser.add_argument('--observe', action='store_true', help='Record the original Ctrl+D boundary')
+    parser.add_argument('--observe', action='store_true', help='Record the first component copy and undo')
     args = parser.parse_args()
     if sys.platform != 'win32':
         parser.error('Requires the Windows private desktop runner')
@@ -238,8 +238,9 @@ def suite():
     before = read('initial', tracked)
     assert before['selected'] == (4, 5, 6, 7)
     original_id, = [item[0] for item in sets.rows(C)]
-    yield from tap('D', ctrl=True)
-    duplicate = read('Ctrl+D', tracked)
+    assert bpy.ops.axismeld.command('EXEC_DEFAULT', True, command='mesh.duplicate_components') == {'FINISHED'}
+    yield from settle(10)
+    duplicate = read('mesh.duplicate_components', tracked)
     assert duplicate['size'] == (12, 16, 7)
     if not OBSERVE:
         assert len(duplicate['members']['Corners']) == 3
@@ -338,7 +339,8 @@ def suite():
         return item, data
 
     base = single_check('one-owner')
-    yield from tap('D', ctrl=True)
+    assert bpy.ops.axismeld.command('EXEC_DEFAULT', True, command='mesh.duplicate_components') == {'FINISHED'}
+    yield from settle(10)
     more = single_check('one-owner-copy', True)
     yield from tap('Z', ctrl=True)
     assert single_check('one-owner-undo') == base

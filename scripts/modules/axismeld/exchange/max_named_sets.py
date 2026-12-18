@@ -53,8 +53,10 @@ def _handle(rt, i, j):
     return None
 
 
-def snapshot(rt, *, reading=False):
+def snapshot(rt, *, reading=False, request=None):
     """Indexed lookup preserves distinct members even under duplicate labels."""
+    if request is not None:
+        _validate_domains(request)
     result = []
     for i in range(1, int(rt.getNumNamedSelSets()) + 1):
         name = str(rt.getNamedSelSetName(i))
@@ -122,8 +124,7 @@ def _plan(rt, mapping, native, groups, *, patch):
             reserved[name] = 1
         keys = []
         for row in members:
-            _require(isinstance(row, dict) and row.get('domain') == 'OBJECT' and row.get('items') == [] and
-                     isinstance(row.get('id'), str) and row['id'] in mapping, 'NODE')
+            _require(row['id'] in mapping, 'NODE')
             keys.append(str(mapping[row['id']].handle))
         incoming = set(keys)
         original = set(prior)
@@ -135,13 +136,27 @@ def _plan(rt, mapping, native, groups, *, patch):
     return tuple(expected), changes
 
 
-def apply(rt, data, mapping, native, *, patch):
-    """Use fixed MAXScript functions with names and nodes passed only as values."""
-    _require(not {'isolateSets', 'isolateSetsVersion', 'quickSetMeshes'}.intersection(data), 'DOMAIN')
+def _validate_domains(data):
+    """Reject unsupported roles before geometry edits, even for empty directories."""
+    _require(isinstance(data, dict) and not {'isolateSets', 'isolateSetsVersion', 'quickSetMeshes',
+                                            'faceBookmarks', 'faceBookmarksVersion'}.intersection(data), 'DOMAIN')
     groups = data.get('quickSets', [])
     if 'quickSets' in data or 'quickSetsVersion' in data:
         _require(type(data.get('quickSetsVersion')) is int and data['quickSetsVersion'] == 1 and
                  isinstance(data.get('quickSets'), list), 'VERSION')
+    for group in groups:
+        _require(isinstance(group, dict), 'GROUP')
+        members = group.get('members')
+        _require(isinstance(members, list) and members, 'EMPTY')
+        for row in members:
+            _require(isinstance(row, dict) and row.keys() == {'id', 'domain', 'items'} and
+                     row['domain'] == 'OBJECT' and row['items'] == [] and isinstance(row['id'], str), 'NODE')
+    return groups
+
+
+def apply(rt, data, mapping, native, *, patch):
+    """Use fixed MAXScript functions with names and nodes passed only as values."""
+    groups = _validate_domains(data)
     _require(snapshot(rt) == native, 'SOURCE_CHANGED')
     if not groups:
         return native

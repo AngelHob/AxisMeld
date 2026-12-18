@@ -5337,7 +5337,7 @@ static wmOperatorStatus duplicate_exec_impl(bContext *C, wmOperator *op, const b
 
   /* Object-mode remapping depends on selected_editable_objects. Apply overrides only
    * afterwards and only to bases proven to belong to this duplication batch. */
-  AxisMeldNewObjectMasks masks = ED_axismeld_isolate_new_masks(C);
+  AxisMeldNewObjectMasks masks = ED_axismeld_isolate_new_masks(C, from_edit);
   View3D *source = CTX_wm_view3d(C);
   if (op->opm && source && source->localvd && (masks.exclude & source->local_view_uid)) {
     /* Unknown macros and operators already observed retain their original source bit. */

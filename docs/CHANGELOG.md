@@ -1,5 +1,11 @@
 # AxisMeld 修改日志
 
+## 2026-12-18 · 编辑网格复制、独立显示删除和 Maya 成员提示
+
+- [Ctrl+D](development/2026-12-18-duplicate-shortcut.md) 在网格编辑模式下复制整个物体，继续编辑原组件。“编辑网格 → 原位复制组件”保留局部复制，操作后选中新组件。其他模式的键位保持原样。 [独立显示](development/2026-12-18-duplicate-undo-design.md)下的原位副本不再遮住未显示的面，支持跨窗口撤销和重做。
+- [独立显示中的删除](development/2026-12-18-delete-impact.md)会在删掉范围外的面或线边之前说明数量，取消不占撤销步。G 不能沿用上一次确认跨界删除。脚本显式执行和原生 Blender 删除命令保持原行为。
+- [新建 Maya 文件](development/2026-12-18-excluded-sets.md)会按类别提示完全位于导出范围外的选择集与面书签，不扩大导出对象范围。Max 的[独立写入进程](development/2026-12-18-max-set-guard.md)在修改工作副本前核对请求中的集合类型。
+
 ## 2026-12-18 · 快速选择集、大网格编辑和独立显示说明
 
 - 在“显示 → 隔离选择 → 书签”中，右键创建项或书签名称，再选择“在线手册”，可直达 [Maya 2026 对保存书签的说明](https://help.autodesk.com/cloudhelp/2026/CHS/Maya-Basics/files/GUID-A15B3808-D3C4-482F-98DD-BC7F45E13A36.htm#GUID-A15B3808-D3C4-482F-98DD-BC7F45E13A36__GUID-5C4AFBBE-8393-4A8F-A44D-0988BA112EDD)。保留视窗 F1 原有功能。Ctrl+1 切换独立显示，建立书签才保存该组。

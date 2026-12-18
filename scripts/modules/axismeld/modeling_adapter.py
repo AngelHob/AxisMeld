@@ -150,5 +150,9 @@ def run(context, command, *, invoke=True):
         source = max(index for index, selected in enumerate(context.tool_settings.mesh_select_mode) if selected)
         kwargs['use_expand'] = conversion_domains[command] > source
     # A running child owns its modal handler. Never turn its start into successful Recent history.
-    return operation(call)('INVOKE_DEFAULT' if invoke and call.invoke else 'EXEC_DEFAULT',
-                           call.undo, **kwargs)
+    # Delete normally executes immediately. A local viewport may need to confirm
+    # affected faces beyond its isolated scope, even with zero outside selection.
+    check_scope = (command == 'edit.delete' and context.mode == 'EDIT_MESH' and
+                   getattr(context.space_data, 'local_view', None) is not None)
+    interactive = invoke and (call.invoke or check_scope)
+    return operation(call)('INVOKE_DEFAULT' if interactive else 'EXEC_DEFAULT', call.undo, **kwargs)

@@ -41,7 +41,8 @@ struct AxisMeldNewObjectMasks {
   unsigned short include = 0;
   unsigned short exclude = 0;
 };
-AxisMeldNewObjectMasks ED_axismeld_isolate_new_masks(const bContext *C);
+AxisMeldNewObjectMasks ED_axismeld_isolate_new_masks(const bContext *C,
+                                                    bool duplicate_from_edit = false);
 void ED_axismeld_isolate_tag(View3D *view, ScrArea *area, bool selection);
 void ED_axismeld_isolate_refresh(const bContext *C, View3D *view, bool activate);
 

@@ -140,8 +140,8 @@ class FinalCatalogBindingTest(unittest.TestCase):
         cls.by_id = {entry['id']: entry for entry in cls.entries}
         cls.reference = REFERENCE_MENUS
 
-    def test_all_576_existing_specs_remain_reachable_from_maya_or_blender_extensions(self):
-        self.assertEqual(len(SPECS), 576, 'Re-audit a deliberate capability inventory change')
+    def test_all_specs_remain_reachable_from_maya_or_blender_extensions(self):
+        self.assertEqual(len(SPECS), 577, 'Re-audit a deliberate capability inventory change')
         self.assertIn('internal.blender', self.by_id, 'Maya hierarchy has not been wired yet')
         extension = self.by_id['internal.blender']
         self.assertEqual(extension['kind'], 'menu')

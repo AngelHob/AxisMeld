@@ -1179,7 +1179,7 @@ def run(job):
         if mode == 'PATCH':
             native_references.verify(scene.get('referenceStamp'), stamp)
         _progress('SETS')
-        native = named_sets.snapshot(rt)
+        native = named_sets.snapshot(rt, request=scene)
         _progress('APPLY')
         records, tracks, mapping = _apply(scene, mode == 'PATCH', warnings)
         _progress('SETS')

@@ -242,6 +242,7 @@
 "mesh.dissolve_edges",
 "mesh.dissolve_faces",
 "mesh.dissolve_vertices",
+"mesh.duplicate_components",
 "mesh.duplicate_faces",
 "mesh.duplicate_whole",
 "mesh.edge_flow",

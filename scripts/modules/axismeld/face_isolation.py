@@ -74,6 +74,82 @@ def visible(context):
     return tuple(context.space_data.axismeld_isolate_faces() or ())
 
 
+def delete_kind(mode):
+    """Highest active domain, matching the original Delete Selected adapter."""
+    return 'FACE' if mode[2] else ('EDGE' if mode[1] else 'VERT')
+
+
+def _delete_impact(bm, kind, scope):
+    """Count faces lost to this deletion, not just directly selected faces."""
+    from hashlib import sha256
+
+    targets = {'FACE': bm.faces, 'EDGE': bm.edges, 'VERT': bm.verts}[kind]
+    visible_bits = bytearray(len(bm.faces))
+    for index in scope:
+        if not 0 <= index < len(visible_bits):
+            raise ValueError('Invalid face scope')
+        visible_bits[index] = 1
+
+    # Cache only ordinal indices. Do not retain elements or overwrite selection or hide flags.
+    if kind != 'FACE':
+        bm.faces.index_update()
+    selected = bytearray(len(targets))
+    outside = bytearray(len(bm.faces))
+    loose = 0
+    wires = bytearray()
+    for index, item in enumerate(targets):
+        if not item.select:
+            continue
+        selected[index] = 1
+        if kind == 'FACE':
+            outside[index] = not visible_bits[index]
+            continue
+        links = item.link_faces
+        if not links:
+            loose += 1
+        if kind == 'VERT':
+            # A visible corner can also own a wire, never part of a face mask.
+            for edge in item.link_edges:
+                if edge.is_wire:
+                    if not wires:
+                        bm.edges.index_update()
+                        wires = bytearray(len(bm.edges))
+                    wires[edge.index] = 1
+        for face in links:
+            if not visible_bits[face.index]:
+                outside[face.index] = 1
+    count = outside.count(1)
+    loose += wires.count(1)
+    if not count and not loose:
+        return None
+    stamp = sha256(kind.encode('ascii'))
+    for data in (visible_bits, selected, outside, wires):
+        stamp.update(len(data).to_bytes(8, 'little'))
+        stamp.update(data)
+    return count, loose, stamp.hexdigest()
+
+
+def delete_impact(context):
+    """Only a live per-view face mask needs a confirmation."""
+    if (context.mode != 'EDIT_MESH' or not context.area or context.area.type != 'VIEW_3D'
+            or context.space_data.local_view is None):
+        return None
+    scope = visible(context)
+    if not scope:
+        return None
+    import bmesh
+    from hashlib import sha256
+
+    obj = context.edit_object
+    mode = tuple(context.tool_settings.mesh_select_mode)
+    result = _delete_impact(bmesh.from_edit_mesh(obj.data), delete_kind(mode), scope)
+    if result is None:
+        return None
+    count, loose, stamp = result
+    owner = (context.space_data.axismeld_isolate_session, obj.session_uid, obj.data.session_uid, mode)
+    return count, loose, sha256((repr(owner) + stamp).encode('ascii')).hexdigest()
+
+
 def rows(context):
     if not supported(context):
         raise isolation.IsolationError('FACE_CONTEXT')
