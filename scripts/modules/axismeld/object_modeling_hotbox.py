@@ -66,7 +66,8 @@ def object_modeling_targets(context, target_uid=''):
 
 def object_modeling_menu(node):
     entries = (
-        ('weld', 'N', 'Target Weld Tool', '', 'M2d-P04.TargetWeld: Full target weld tool deferred'),
+        ('weld', 'N', 'Target Weld Tool', 'tool.mesh_target_weld',
+         'Drag a vertex or boundary edge to another in the same mesh, keeping the target'),
         ('fill', 'NE', 'Fill Holes', '', 'M2d-P02.ObjectFillHoles: Whole-mesh transaction deferred'),
         ('append', 'E', 'Append to Polygon Tool', 'tool.object_mesh_poly_build', 'Blender Poly Build; Maya Append behavior is not reproduced exactly'),
         ('normals', 'SE', 'Soften/Harden Edges', '', 'M2d-P05.ObjectNormals: Whole-mesh sharpness deferred'),

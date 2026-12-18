@@ -7,7 +7,7 @@ import os
 import sys
 
 CASES = ('components', 'shells', 'loft', 'direction', 'brushes', 'normal', 'weld', 'weld_select', 'transfer', 'fillet',
-         'cleanup', 'seam', 'special', 'rename', 'recent', 'similar')
+         'cleanup', 'seam', 'special', 'rename', 'recent', 'similar', 'tool_entry', 'edge_weld', 'curve_convert')
 
 
 def launch():
@@ -655,13 +655,178 @@ def similar(win, area, region):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
+def tool_entry(win, area, region):
+    import bmesh
+    from axismeld import object_modeling_ops as routing
+    if ctx.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.mesh.primitive_cube_add(location=(20, 0, 0))
+    obj = ctx.active_object
+    ctx.tool_settings.mesh_select_mode = (True, False, False)
+    ctx.space_data.shading.type = 'SOLID'
+    ctx.space_data.shading.show_xray = False
+    yield
+    run('tool.mesh_knife')
+    assert ctx.mode == 'EDIT_MESH' and routing._tool(ctx, 'EDIT_MESH') == 'builtin.knife'
+    assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
+    key = 'tool.mesh_target_weld'
+    tool = 'builtin.axismeld_target_weld'
+    run(key)
+    assert ctx.mode == 'EDIT_MESH' and routing._tool(ctx, 'EDIT_MESH') == tool
+    routing._set_tool(ctx, 'builtin.select_box')
+    bpy.ops.mesh.select_mode(type='FACE')
+    bpy.ops.mesh.select_all(action='DESELECT')
+    bm = bmesh.from_edit_mesh(obj.data)
+    bm.faces.ensure_lookup_table()
+    bm.faces.active = bm.faces[1]
+    bm.faces.active.select_set(True)
+    bm.select_history.add(bm.faces.active)
+    bmesh.update_edit_mesh(obj.data)
+    state = routing._selection(obj.data)
+    original = routing._set_tool
+
+    def reject(context, ident):
+        original(context, ident)
+        if ident == tool:
+            raise RuntimeError('Test after active slot changed')
+
+    try:
+        routing._set_tool = reject
+        assert adapter.run(ctx, key) == {'CANCELLED'}
+    finally:
+        routing._set_tool = original
+    assert tuple(ctx.tool_settings.mesh_select_mode) == (False, False, True)
+    assert routing._tool(ctx, 'EDIT_MESH') == 'builtin.select_box'
+    assert routing._selection(obj.data) == state
+    run(key)
+    assert tuple(ctx.tool_settings.mesh_select_mode) == (True, False, False)
+    assert routing._tool(ctx, 'EDIT_MESH') == tool
+    assert len(bmesh.from_edit_mesh(obj.data).verts) == 8
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def edge_weld(win, area, region):
+    import bmesh
+    from bpy_extras.view3d_utils import location_3d_to_region_2d
+    points = [(x, y, 0) for a, b in ((-2, -0.5), (0.5, 2))
+              for x, y in ((a, -1), (b, -1), (b, 1), (a, 1))]
+    obj = _edit_fixture('WeldEdges', points, [(0, 1, 2, 3), (4, 5, 6, 7)])
+    obj.location = (40, 0, 0)
+    bpy.ops.mesh.select_mode(type='EDGE')
+    bm = bmesh.from_edit_mesh(obj.data)
+    for edge in bm.edges:
+        if all(abs(v.co.x) == 0.5 for v in edge.verts):
+            edge.select_set(True)
+    bmesh.update_edit_mesh(obj.data)
+    view = ctx.space_data
+    view.shading.type = 'SOLID'
+    view.shading.show_xray = False
+    rv = view.region_3d
+    rv.view_distance = 7
+    rv.view_location = obj.location
+    rv.view_rotation = (1, 0, 0, 0)
+    rv.view_perspective = 'ORTHO'
+    rv.update()
+    area.tag_redraw()
+    yield
+
+    def check(x=None):
+        mesh = bmesh.from_edit_mesh(ctx.edit_object.data)
+        topology = len(mesh.verts), len(mesh.edges), len(mesh.faces)
+        if x is None:
+            assert topology == (8, 8, 2) and sorted(tuple(v.co) for v in mesh.verts) == sorted(points)
+            return
+        assert topology == (6, 7, 2), topology
+        seams = [e for e in mesh.edges if e.is_manifold]
+        assert len(seams) == 1 and all(v.co.x == x for v in seams[0].verts)
+        assert all(f.normal.z > 0.99 for f in mesh.faces)
+
+    assert bpy.ops.ed.undo_push(message='Two borders') == {'FINISHED'}
+    run('mesh.merge_border_edges')
+    check(0)
+    assert bpy.ops.ed.undo() == {'FINISHED'}
+    check()
+    run('tool.mesh_target_weld')
+    assert tuple(ctx.tool_settings.mesh_select_mode) == (False, True, False)
+    yield
+
+    def coord(x):
+        point = ctx.edit_object.matrix_world @ Vector((x, 0, 0))
+        local = location_3d_to_region_2d(region, ctx.space_data.region_3d, point)
+        assert local and 0 < local.x < region.width and 0 < local.y < region.height
+        return int(local.x)+region.x, int(local.y)+region.y
+
+    a, middle, b = map(coord, (-0.5, 0, 0.5))
+    for typ, value, where in (('MOUSEMOVE', 'NOTHING', a), ('LEFTMOUSE', 'PRESS', a),
+                              ('MOUSEMOVE', 'NOTHING', middle), ('MOUSEMOVE', 'NOTHING', b),
+                              ('LEFTMOUSE', 'RELEASE', b)):
+        win.event_simulate(type=typ, value=value, x=where[0], y=where[1])
+        yield
+    check(0.5)
+    assert bpy.ops.ed.undo() == {'FINISHED'}
+    check()
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def curve_convert(win, area, region):
+    curve = bpy.data.curves.new('Triple', 'CURVE')
+    curve.dimensions = '3D'
+    curve.use_path = False
+    obj = bpy.data.objects.new('Triple', curve)
+    ctx.collection.objects.link(obj)
+    select(obj)
+    row = curve.splines.new('BEZIER')
+    row.bezier_points.add(2)
+
+    def handles(spline):
+        return [tuple(v) for p in spline.bezier_points for v in (p.handle_left, p.co, p.handle_right)]
+
+    for i, point in enumerate(row.bezier_points):
+        point.handle_left_type = point.handle_right_type = 'FREE'
+        point.co = (2*i, i % 2, i)
+        point.handle_left = (2*i-0.5, 0.25, i-0.25)
+        point.handle_right = (2*i+0.5, -0.5, i+0.5)
+        point.radius = 1
+    original = handles(row)
+    assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+    bpy.ops.curve.select_all(action='SELECT')
+    yield
+    row = ctx.edit_object.data.splines[0]
+    row.bezier_points[0].select_left_handle = False
+    assert not adapter.available(ctx, 'curve.bezier_to_nurbs')[0]
+    row.bezier_points[0].select_left_handle = True
+    row.bezier_points[1].hide = True
+    assert not adapter.available(ctx, 'curve.bezier_to_nurbs')[0]
+    row.bezier_points[1].hide = False
+    bpy.ops.curve.select_all(action='SELECT')
+    run('curve.bezier_to_nurbs')
+    row = ctx.edit_object.data.splines[0]
+    assert row.type == 'NURBS' and row.order_u == 4 and row.use_bezier_u
+    assert [tuple(p.co[:3]) for p in row.points] == original
+    row.use_endpoint_u = True
+    assert not adapter.available(ctx, 'curve.nurbs_to_bezier')[0]
+    row.use_endpoint_u = False
+    row.points[1].weight = 0.75
+    assert not adapter.available(ctx, 'curve.nurbs_to_bezier')[0]
+    row.points[1].weight = 1.0
+    assert bpy.ops.ed.undo_push(message='Triple controls') == {'FINISHED'}
+    run('curve.nurbs_to_bezier')
+    row = ctx.edit_object.data.splines[0]
+    assert row.type == 'BEZIER' and handles(row) == original
+    assert all(p.handle_left_type == p.handle_right_type == 'FREE' and p.select_control_point
+               and p.select_left_handle and p.select_right_handle for p in row.bezier_points)
+    assert bpy.ops.ed.undo() == {'FINISHED'}
+    assert ctx.edit_object.data.splines[0].type == 'NURBS'
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
 def suite():
     for case in os.environ['AXISMELD_MODEL_CASES'].split():
         print('MODEL_BEGIN', case, flush=True)
         win = ctx.window_manager.windows[0]
         area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
         region = next(r for r in area.regions if r.type == 'WINDOW')
-        if case in {'special', 'rename', 'recent', 'similar'}:
+        if case in {'special', 'rename', 'recent', 'similar', 'tool_entry', 'edge_weld', 'curve_convert'}:
             preset = 'AxisMeld_Maya_2026.py'
             if ctx.window_manager.keyconfigs.active.name != preset[:-3]:
                 path = next(Path(root)/preset for root in bpy.utils.preset_paths('keyconfig')
@@ -670,6 +835,7 @@ def suite():
             win.workspace['axismeld_maya_layout'] = 1
             yield
         interactive = {'direction': direction, 'normal': normal, 'weld': weld,
+                       'tool_entry': tool_entry, 'edge_weld': edge_weld, 'curve_convert': curve_convert,
                        'special': special, 'rename': rename, 'recent': recent, 'similar': similar,
                        'weld_select': weld_select, 'transfer': transfer, 'fillet': fillet, 'cleanup': cleanup}
         if case in interactive:

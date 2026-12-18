@@ -2,7 +2,7 @@
 
 日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。
 
-新增 602 个语义命令。Maya 去重动作分类：adapted 301；deferred 262；planned 197；dynamic_dependency 3。
+新增 605 个语义命令。Maya 去重动作分类：adapted 301；deferred 262；planned 197；dynamic_dependency 3。
 
 M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。
 
@@ -451,7 +451,8 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | tool.mesh_extrude_normals / Mesh Tools > Tools | Extrude Along Normals Tool / blender | EDIT_MESH / wm.tool_set_by_id EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Activate the registered Blender tool; subsequent viewport strokes perform edits. Poly Build is not the complete Maya Quad Draw/Append/Target Weld workflow. |
 | tool.mesh_extrude_individual / Mesh Tools > Tools | Extrude Individual Faces Tool / blender | EDIT_MESH / wm.tool_set_by_id EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Activate the registered Blender tool; subsequent viewport strokes perform edits. Poly Build is not the complete Maya Quad Draw/Append/Target Weld workflow. |
 | tool.mesh_bisect / Mesh Tools > Tools | Bisect Tool / blender | EDIT_MESH / wm.tool_set_by_id EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Activate the registered Blender tool; subsequent viewport strokes perform edits. Poly Build is not the complete Maya Quad Draw/Append/Target Weld workflow. |
-| tool.mesh_target_weld / Mesh Tools > Tools | Target Weld / adapted | EDIT_MESH / wm.tool_set_by_id EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Drag a visible vertex to another in a single mesh. Disable X-Ray and Local View. No shape keys or shared mesh data. |
+| mesh.merge_border_edges / Edit Mesh > Merge | Merge Border Edges / adapted | EDIT_MESH / mesh.axismeld_merge_border_edges EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Merge two disjoint boundary edges at their midpoint |
+| tool.mesh_target_weld / Mesh Tools > Tools | Target Weld / adapted | EDIT_MESH / wm.tool_set_by_id EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Drag a vertex or boundary edge to another in the same mesh, keeping the target |
 | mesh.interactive_knife / Mesh Tools > Immediate Tools | Knife Cut / blender | EDIT_MESH / mesh.knife_tool INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Native Blender modal operation; input and cancellation belong to the child operator, not the opening menu. |
 | mesh.interactive_loopcut / Mesh Tools > Immediate Tools | Insert Loop Cut and Slide / blender | EDIT_MESH / mesh.loopcut_slide INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Native Blender modal operation; input and cancellation belong to the child operator, not the opening menu. |
 | mesh.interactive_offset_loop / Mesh Tools > Immediate Tools | Offset Edge Loops and Slide / blender | EDIT_MESH / mesh.offset_edge_loops_slide INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Native Blender modal operation; input and cancellation belong to the child operator, not the opening menu. |
@@ -555,6 +556,8 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | curve.handle_vector / Curves > Bezier Handles | Vector Corner Handles / adapted | EDIT_CURVE / curve.handle_type_set EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Bezier handle constraint; Blender aligned/free handles do not reproduce all Maya anchor-length and NURBS CV-hardness rules. |
 | curve.handle_aligned / Curves > Bezier Handles | Aligned Handles / blender | EDIT_CURVE / curve.handle_type_set EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Bezier handle constraint; Blender aligned/free handles do not reproduce all Maya anchor-length and NURBS CV-hardness rules. |
 | curve.handle_free / Curves > Bezier Handles | Free Handles / adapted | EDIT_CURVE / curve.handle_type_set EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Bezier handle constraint; Blender aligned/free handles do not reproduce all Maya anchor-length and NURBS CV-hardness rules. |
+| curve.nurbs_to_bezier / Modify > Objects > Convert | NURBS Curve to Bezier / adapted | EDIT_CURVE / axismeld.convert_curve_triples EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Convert one open cubic NURBS with Blender Bézier knots and unit weights to free handles. Clears the active point. |
+| curve.bezier_to_nurbs / Modify > Objects > Convert | Bezier Curve to NURBS / adapted | EDIT_CURVE / axismeld.convert_curve_triples EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Convert one open Bézier spline to three NURBS points per anchor. Handle constraints and the active point are lost. |
 | curve.spline_bezier / Curves > Spline Type | Convert Spline to Bezier / blender | EDIT_CURVE / curve.spline_type_set EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Spline-type conversion, not fitting or shape-preserving rebuilding. |
 | curve.spline_nurbs / Curves > Spline Type | Convert Spline to Nurbs / blender | EDIT_CURVE / curve.spline_type_set EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Spline-type conversion, not fitting or shape-preserving rebuilding. |
 | curve.spline_poly / Curves > Spline Type | Convert Spline to Poly / blender | EDIT_CURVE / curve.spline_type_set EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Spline-type conversion, not fitting or shape-preserving rebuilding. |

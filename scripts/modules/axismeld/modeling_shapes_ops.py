@@ -296,6 +296,67 @@ def _valid_cyclic_axis(count, order, bezier, endpoint):
             (not bezier or (count % (order - 1) == 0 and (endpoint or count > order))))
 
 
+def _can_convert_triples(context, target):
+    obj = context.active_object
+    if (context.mode != 'EDIT_CURVE' or not obj or obj != context.edit_object or obj.type != 'CURVE'
+            or len(context.objects_in_mode) != 1 or not obj.is_editable or obj.library
+            or obj.override_library or obj.modifiers or obj.animation_data):
+        return False
+    data = obj.data
+    if (not data.is_editable or data.library or data.override_library or data.users != 1
+            or data.shape_keys or data.animation_data or len(data.splines) != 1
+            or data.bevel_object or data.taper_object or data.bevel_depth or data.extrude or data.offset
+            or data.bevel_factor_start != 0 or data.bevel_factor_end != 1 or data.use_path):
+        return False
+    row = data.splines[0]
+    if row.hide or row.use_cyclic_u:
+        return False
+    if target == 'NURBS':
+        points = row.bezier_points
+        if row.type != 'BEZIER' or len(points) < 2:
+            return False
+        if not all(p.select_control_point and p.select_left_handle and p.select_right_handle for p in points):
+            return False
+    elif target == 'BEZIER':
+        points = row.points
+        if (row.type != 'NURBS' or row.point_count_v != 1 or row.order_u != 4
+                or not row.use_bezier_u or row.use_endpoint_u or len(points) < 6 or len(points) % 3):
+            return False
+        if not all(p.select and p.weight == 1.0 for p in points):
+            return False
+    else:
+        return False
+    radius, goal = points[0].radius, points[0].weight_softbody
+    return all(not p.hide and not p.tilt and p.radius == radius and p.weight_softbody == goal
+               for p in points) and not obj.children
+
+
+class AXISMELD_OT_convert_curve_triples(bpy.types.Operator):
+    bl_idname = 'axismeld.convert_curve_triples'
+    bl_label = 'Convert Curve Control Points'
+    bl_options = {'UNDO', 'INTERNAL'}
+
+    target: EnumProperty(items=(('BEZIER', 'Bézier', ''), ('NURBS', 'NURBS', '')), options={'HIDDEN'})
+
+    def execute(self, context):
+        if not self.properties.is_property_set('target') or not _can_convert_triples(context, self.target):
+            return {'CANCELLED'}
+        # Check ID references on commit only. External users can address individual points.
+        ob = context.edit_object
+        refs = bpy.data.user_map(subset={ob, ob.data})
+        for owner in refs.get(ob, set()) | refs.get(ob.data, set()):
+            if owner == ob:
+                continue
+            if isinstance(owner, (bpy.types.Scene, bpy.types.Collection)):
+                animation = getattr(owner, 'animation_data', None)
+                if not animation or not animation.drivers:
+                    continue
+            self.report({'WARNING'}, 'Another data-block depends on this curve')
+            return {'CANCELLED'}
+        # The native default discards Bézier handles even when targeting NURBS.
+        return bpy.ops.curve.spline_type_set('EXEC_DEFAULT', False, type=self.target, use_handles=True)
+
+
 def _can_choose_open_close(context):
     active = context.edit_object
     if context.mode != 'EDIT_SURFACE' or not active or active != context.active_object:
@@ -457,6 +518,8 @@ COMMAND_POLLS.update({
     'deform.hook_selected': _selected_points,
     'surface.sweep_profile': _can_profile,
     'surface.choose_open_close': _can_choose_open_close,
+    'curve.nurbs_to_bezier': lambda c: _can_convert_triples(c, 'BEZIER'),
+    'curve.bezier_to_nurbs': lambda c: _can_convert_triples(c, 'NURBS'),
     'curve.offset_geometry': lambda c: bool(c.active_object and c.active_object.type == 'CURVE'
                                             and c.active_object.data.is_editable and c.active_object.data.dimensions == '2D'),
 })
@@ -492,5 +555,6 @@ for _id, _kind, _action in (
 for _id in ('curve.bevel_geometry', 'curve.resolution', 'surface.resolution'):
     COMMAND_POLLS[_id] = lambda c, kind='SURFACE' if _id.startswith('surface') else 'CURVE': bool(
         c.active_object and c.active_object.type == kind and c.active_object.data.is_editable)
-classes = (*curve_fillet.classes, *surface_loft.classes, AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
+classes = (*curve_fillet.classes, *surface_loft.classes, AXISMELD_OT_convert_curve_triples,
+           AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
            AXISMELD_OT_m3_shape_targets, AXISMELD_OT_m3_hook, AXISMELD_OT_m3_deform_manage)

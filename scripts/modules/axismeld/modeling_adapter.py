@@ -3,6 +3,7 @@
 """Resolve fixed modeling calls, preserving native modal handlers and undo ownership."""
 import bpy
 from .modeling_registry import SPECS
+from .modeling_schema import NativeCall
 from . import sculpt_brushes
 
 MODES = frozenset({'OBJECT', 'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'})
@@ -14,6 +15,14 @@ def menu_context(context):
 
 
 def resolve(context, command):
+    # Keep the declared shortcut scopes unchanged. Only adapt explicit dispatch.
+    if command in {'tool.mesh_knife', 'tool.mesh_target_weld'}:
+        if context.mode == 'OBJECT':
+            return NativeCall('axismeld.object_modeling_tool', ('OBJECT',),
+                              (('command', command), ('target_uid', '')))
+        if (command == 'tool.mesh_target_weld' and context.mode == 'EDIT_MESH'
+                and tuple(context.tool_settings.mesh_select_mode) == (False, False, True)):
+            return NativeCall('axismeld.edit_target_weld', ('EDIT_MESH',))
     spec = SPECS.get(command)
     return next((call for call in spec.calls if context.mode in call.modes), None) if spec else None
 
@@ -107,8 +116,11 @@ _SELECTION_HINTS = {
     'display.modeling_toolkit': 'Use a Maya 3D view without a separate Modeling Toolkit tab',
     'display.show_modeling_toolkit': 'Use a Maya 3D view without a separate Modeling Toolkit tab',
     'curve.fillet_segments': 'Select two open, two-point Poly curves with one shared endpoint',
+    'curve.nurbs_to_bezier': 'Select all points of one open cubic NURBS with Bézier knots and unit weights',
+    'curve.bezier_to_nurbs': 'Select every anchor and handle of one open Bézier spline',
     'mesh.transfer_attributes': 'Select two meshes with matching color attributes. The active mesh is the source',
-    'tool.mesh_target_weld': 'Use Vertex mode on a single local mesh without X-Ray, Local View or shape keys',
+    'tool.mesh_target_weld': 'Use a single local unshared mesh without X-Ray, Local View or shape keys',
+    'mesh.merge_border_edges': 'Choose two disjoint, consistently oriented boundary edges',
     'normals.set_vector': 'Select vertices of a single mesh with all adjacent faces visible',
     'mesh.separate_shells': 'Select a complete editable mesh in Object Mode',
     'mesh.flip_triangle_edge': 'Select one interior edge shared by two triangles',
@@ -131,6 +143,13 @@ def available(context, command, *, cache=None, panel_preview=False):
         return False, _SELECTION_HINTS.get(command, 'Unavailable in the current object or component mode')
     if not context.scene or not context.scene.is_editable:
         return False, 'Requires an editable scene'
+    if call.operator in {'axismeld.object_modeling_tool', 'axismeld.edit_target_weld'}:
+        from . import object_modeling_ops
+        if (object_modeling_ops.entry_available(context, command, preview=panel_preview)
+                and operation(call).poll()):
+            return True, ''
+        return False, (_SELECTION_HINTS[command] if command == 'tool.mesh_target_weld'
+                       else 'Select a single local mesh outside Local View')
     spec = SPECS[command]
     if panel_preview and context.mode == 'EDIT_MESH' and cache is not None and 'mesh_selection' not in cache:
         # A persistent sidebar redraw should not scan every element on every mouse move.

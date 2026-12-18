@@ -9,15 +9,15 @@
     "planned": 197,
     "dynamic_dependency": 3
   },
-  "command_count": 602,
+  "command_count": 605,
   "category_commands": {
     "Select": 95,
-    "Modify": 90,
+    "Modify": 92,
     "Display": 76,
     "Edit": 27,
     "Create": 31,
     "Mesh": 47,
-    "Edit Mesh": 59,
+    "Edit Mesh": 60,
     "Mesh Tools": 33,
     "Mesh Display": 55,
     "Curves": 35,
@@ -17731,6 +17731,41 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.merge_border_edges",
+      "label": "Merge Border Edges",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_merge_border_edges",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Merge"
+      ],
+      "requires": "two_edges",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Merge two disjoint boundary edges at their midpoint",
+      "source": "source/blender/editors/mesh/editmesh_axismeld_weld.cc",
+      "maya": [
+        "MergeBorderEdges"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "tool.mesh_target_weld",
       "label": "Target Weld",
       "category": "Mesh Tools",
@@ -17757,7 +17792,7 @@
       "requires": "mesh",
       "replayable": false,
       "classification": "adapted",
-      "difference": "Drag a visible vertex to another in a single mesh. Disable X-Ray and Local View. No shape keys or shared mesh data.",
+      "difference": "Drag a vertex or boundary edge to another in the same mesh, keeping the target",
       "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
       "maya": [
         "MergeVertexTool"
@@ -21704,6 +21739,88 @@
         "BezierPresetBezierCorner",
         "BezierSetAnchorBroken",
         "BezierSetAnchorUneven"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.nurbs_to_bezier",
+      "label": "NURBS Curve to Bezier",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.convert_curve_triples",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "BEZIER"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Objects",
+        "Convert"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Convert one open cubic NURBS with Blender Bézier knots and unit weights to free handles. Clears the active point.",
+      "source": "source/blender/blenkernel/intern/curve.cc: BKE_nurb_type_convert",
+      "maya": [
+        "NurbsCurveToBezier"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.bezier_to_nurbs",
+      "label": "Bezier Curve to NURBS",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.convert_curve_triples",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [
+            [
+              "target",
+              "NURBS"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Objects",
+        "Convert"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Convert one open Bézier spline to three NURBS points per anchor. Handle constraints and the active point are lost.",
+      "source": "source/blender/blenkernel/intern/curve.cc: BKE_nurb_type_convert",
+      "maya": [
+        "BezierCurveToNurbs"
       ],
       "key": null,
       "ctrl": false,

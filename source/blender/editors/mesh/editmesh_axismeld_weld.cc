@@ -26,6 +26,7 @@
 #include "BKE_library.hh"
 #include "BKE_mesh_types.hh"
 #include "BKE_screen.hh"
+#include "BKE_report.hh"
 
 #include "ED_mesh.hh"
 #include "ED_screen.hh"
@@ -48,7 +49,8 @@ struct WeldDrag {
   const ARegion *region;
   const BMesh *bm;
   int verts, edges, faces, source_index;
-  float source_co[3];
+  bool edge_mode;
+  float source_co[3], end_co[3];
 };
 
 static bool weld_poll(bContext *C)
@@ -62,7 +64,7 @@ static bool weld_poll(bContext *C)
   return view && !view->localvd && !XRAY_FLAG_ENABLED(view) && !mesh->key &&
          mesh->id.us == 1 && ID_IS_EDITABLE(ob) && ID_IS_EDITABLE(mesh) &&
          !ID_IS_OVERRIDE_LIBRARY(ob) && !ID_IS_OVERRIDE_LIBRARY(mesh) &&
-         BKE_editmesh_from_object(ob)->selectmode == SCE_SELECT_VERTEX;
+         ELEM(BKE_editmesh_from_object(ob)->selectmode, SCE_SELECT_VERTEX, SCE_SELECT_EDGE);
 }
 
 static bool weld_single_object(const ViewContext &vc)
@@ -75,29 +77,185 @@ static bool weld_single_object(const ViewContext &vc)
   return bases.size() == 1 && bases[0]->object == vc.obedit;
 }
 
+static bool weld_visible(BMVert *v)
+{
+  if (!v || BM_elem_flag_test(v, BM_ELEM_HIDDEN)) {
+    return false;
+  }
+  BMIter iter;
+  BMEdge *edge;
+  BM_ITER_ELEM (edge, &iter, v, BM_EDGES_OF_VERT) {
+    if (BM_elem_flag_test(edge, BM_ELEM_HIDDEN)) {
+      return false;
+    }
+  }
+  BMFace *face;
+  BM_ITER_ELEM (face, &iter, v, BM_FACES_OF_VERT) {
+    if (BM_elem_flag_test(face, BM_ELEM_HIDDEN)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 static BMVert *weld_pick(ViewContext &vc, const int x, const int y)
 {
   vc.mval[0] = x;
   vc.mval[1] = y;
   float distance = ED_view3d_select_dist_px();
   BMVert *v = EDBM_vert_find_nearest(&vc, &distance);
-  if (!v || BM_elem_flag_test(v, BM_ELEM_HIDDEN)) {
-    return nullptr;
+  return weld_visible(v) ? v : nullptr;
+}
+
+static bool weld_boundary(BMEdge *edge)
+{
+  return edge && BM_edge_is_boundary(edge) && !BM_elem_flag_test(edge, BM_ELEM_HIDDEN) &&
+         weld_visible(edge->v1) && weld_visible(edge->v2) && BM_vert_is_manifold(edge->v1) &&
+         BM_vert_is_manifold(edge->v2);
+}
+
+static BMEdge *weld_pick_edge(ViewContext &vc, const int x, const int y)
+{
+  vc.mval[0] = x;
+  vc.mval[1] = y;
+  float distance = ED_view3d_select_dist_px();
+  BMEdge *edge = EDBM_edge_find_nearest(&vc, &distance);
+  return weld_boundary(edge) ? edge : nullptr;
+}
+
+static bool weld_preserves_faces(BMVert *a, BMVert *b, const float ca[3], const float cb[3])
+{
+  const auto moved = [&](BMVert *v) { return v == a ? ca : v == b ? cb : v->co; };
+  for (BMVert *v : {a, b}) {
+    BMIter iter;
+    BMFace *face;
+    BM_ITER_ELEM (face, &iter, v, BM_FACES_OF_VERT) {
+      float before[3]{}, after[3]{};
+      BMLoop *l = BM_FACE_FIRST_LOOP(face);
+      do {
+        BMVert *v1 = l->v, *v2 = l->next->v;
+        if (equals_v3v3(moved(v1), moved(v2))) {
+          return false;
+        }
+        add_newell_cross_v3_v3v3(before, v1->co, v2->co);
+        add_newell_cross_v3_v3v3(after, moved(v1), moved(v2));
+      } while ((l = l->next) != BM_FACE_FIRST_LOOP(face));
+      if (!(dot_v3v3(before, after) > 0.0f)) {
+        return false;
+      }
+    }
   }
+  return true;
+}
+
+/** Opposite loop directions make the surviving edge contiguous. Do not collapse other edges. */
+static bool weld_compatible(BMEdge *source, BMEdge *target, const bool center)
+{
+  if (!weld_boundary(source) || !weld_boundary(target) || BM_edge_share_vert_check(source, target)) {
+    return false;
+  }
+  BMVert *src[2] = {source->l->v, source->l->next->v};
+  BMVert *dst[2] = {target->l->next->v, target->l->v};
+  float s[3], t[3];
+  sub_v3_v3v3(s, src[1]->co, src[0]->co);
+  sub_v3_v3v3(t, dst[1]->co, dst[0]->co);
+  if (!(dot_v3v3(s, t) > 0.0f)) {
+    return false;
+  }
+  for (BMVert *a : src) {
+    for (BMVert *b : dst) {
+      if (BM_edge_exists(a, b) || BM_vert_pair_share_face_check(a, b)) {
+        return false;
+      }
+      BMIter iter;
+      BMEdge *edge;
+      BM_ITER_ELEM (edge, &iter, a, BM_EDGES_OF_VERT) {
+        if (BM_edge_exists(BM_edge_other_vert(edge, a), b)) {
+          return false;
+        }
+      }
+    }
+  }
+  if (!center) {
+    return weld_preserves_faces(src[0], src[1], dst[0]->co, dst[1]->co);
+  }
+  float mid[2][3];
+  mid_v3_v3v3(mid[0], src[0]->co, dst[0]->co);
+  mid_v3_v3v3(mid[1], src[1]->co, dst[1]->co);
+  return weld_preserves_faces(src[0], src[1], mid[0], mid[1]) &&
+         weld_preserves_faces(dst[0], dst[1], mid[0], mid[1]);
+}
+
+static wmOperatorStatus weld_edges(BMesh *bm,
+                                    wmOperator *op,
+                                    Object *ob,
+                                    BMEdge *source,
+                                    BMEdge *target,
+                                    const bool center)
+{
+  if (!weld_compatible(source, target, center)) {
+    BKE_report(op->reports, RPT_WARNING, "Choose two disjoint, consistently oriented boundary edges");
+    return OPERATOR_CANCELLED;
+  }
+  BMOperator weld;
+  if (!EDBM_op_init(bm, &weld, op, "weld_verts")) {
+    return OPERATOR_CANCELLED;
+  }
+  BM_custom_loop_normals_to_vector_layer(bm);
+  BMOpSlot *pairs = BMO_slot_get(weld.slots_in, "targetmap");
+  BMLoop *a = source->l, *b = target->l;
+  /* Use the native bridge merge interpolation, with an explicit directed pair for a drag. */
+  const auto pair = [&](BMVert *from, BMVert *to) {
+    if (center) {
+      BM_data_interp_from_verts(bm, from, to, to, 0.5f);
+      mid_v3_v3v3(to->co, from->co, to->co);
+    }
+    BMO_slot_map_elem_insert(&weld, pairs, from, to);
+  };
+  pair(a->v, b->next->v);
+  pair(a->next->v, b->v);
+  BMO_op_exec(bm, &weld);
+  const bool ok = EDBM_op_finish(bm, &weld, op, true);
+  BM_custom_loop_normals_from_vector_layer(bm, false);
+  if (!ok) {
+    return OPERATOR_CANCELLED;
+  }
+  EDBMUpdate_Params params{};
+  params.calc_looptris = true;
+  params.is_destructive = true;
+  EDBM_update(id_cast<Mesh *>(ob->data), &params);
+  return OPERATOR_FINISHED;
+}
+
+static bool merge_borders_poll(bContext *C)
+{
+  if (!weld_poll(C)) {
+    return false;
+  }
+  Object *ob = CTX_data_edit_object(C);
+  return BKE_editmesh_from_object(ob)->selectmode == SCE_SELECT_EDGE &&
+         BKE_editmesh_bmesh_get(ob)->totedgesel == 2;
+}
+
+static wmOperatorStatus merge_borders_exec(bContext *C, wmOperator *op)
+{
+  ViewContext vc = em_setup_viewcontext(C);
+  if (!weld_single_object(vc) || !merge_borders_poll(C)) {
+    return OPERATOR_CANCELLED;
+  }
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc.obedit);
   BMIter iter;
-  BMEdge *edge;
-  BM_ITER_ELEM (edge, &iter, v, BM_EDGES_OF_VERT) {
-    if (BM_elem_flag_test(edge, BM_ELEM_HIDDEN)) {
-      return nullptr;
+  BMEdge *edge, *pair[2]{};
+  int count = 0;
+  BM_ITER_MESH (edge, &iter, bm, BM_EDGES_OF_MESH) {
+    if (BM_elem_flag_test(edge, BM_ELEM_SELECT)) {
+      if (count == 2) {
+        return OPERATOR_CANCELLED;
+      }
+      pair[count++] = edge;
     }
   }
-  BMFace *face;
-  BM_ITER_ELEM (face, &iter, v, BM_FACES_OF_VERT) {
-    if (BM_elem_flag_test(face, BM_ELEM_HIDDEN)) {
-      return nullptr;
-    }
-  }
-  return v;
+  return count == 2 ? weld_edges(bm, op, vc.obedit, pair[0], pair[1], true) : OPERATOR_CANCELLED;
 }
 
 static void weld_preview(bContext *C, wmGesture &gesture, const wmEvent &event)
@@ -122,13 +280,15 @@ static wmOperatorStatus weld_invoke(bContext *C, wmOperator *op, const wmEvent *
   int start[2];
   WM_event_drag_start_mval(event, vc.region, start);
   view3d_operator_needs_gpu(C);
-  BMVert *source = weld_pick(vc, start[0], start[1]);
-  if (!source) {
+  const bool edge_mode = vc.em->selectmode == SCE_SELECT_EDGE;
+  BMEdge *source_edge = edge_mode ? weld_pick_edge(vc, start[0], start[1]) : nullptr;
+  BMVert *source = edge_mode ? nullptr : weld_pick(vc, start[0], start[1]);
+  if (!source && !source_edge) {
     /* A drag from empty space belongs to the active selection fallback. */
     return OPERATOR_PASS_THROUGH;
   }
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc.obedit);
-  BM_mesh_elem_index_ensure(bm, BM_VERT);
+  BM_mesh_elem_index_ensure(bm, edge_mode ? BM_EDGE : BM_VERT);
   wmGesture *gesture = WM_gesture_new(
       CTX_wm_window(C), vc.region, event, WM_GESTURE_STRAIGHTLINE);
   gesture->is_active = true;
@@ -141,8 +301,16 @@ static wmOperatorStatus weld_invoke(bContext *C, wmOperator *op, const wmEvent *
   drag->verts = bm->totvert;
   drag->edges = bm->totedge;
   drag->faces = bm->totface;
-  drag->source_index = BM_elem_index_get(source);
-  copy_v3_v3(drag->source_co, source->co);
+  drag->edge_mode = edge_mode;
+  if (edge_mode) {
+    drag->source_index = BM_elem_index_get(source_edge);
+    copy_v3_v3(drag->source_co, source_edge->v1->co);
+    copy_v3_v3(drag->end_co, source_edge->v2->co);
+  }
+  else {
+    drag->source_index = BM_elem_index_get(source);
+    copy_v3_v3(drag->source_co, source->co);
+  }
   op->customdata = gesture;
   weld_preview(C, *gesture, *event);
   WM_modal_tool_handoff_set(WM_event_add_modal_handler(C, op),
@@ -176,6 +344,20 @@ static wmOperatorStatus weld_release(bContext *C,
   }
   view3d_operator_needs_gpu(C);
   const rcti &line = *static_cast<const rcti *>(gesture.customdata);
+  if (drag.edge_mode != (vc.em->selectmode == SCE_SELECT_EDGE)) {
+    return OPERATOR_CANCELLED;
+  }
+  if (drag.edge_mode) {
+    BMEdge *source = weld_pick_edge(vc, line.xmin, line.ymin);
+    BMEdge *target = weld_pick_edge(vc, event.mval[0], event.mval[1]);
+    BM_mesh_elem_index_ensure(bm, BM_EDGE);
+    if (!source || !target || source == target || BM_elem_index_get(source) != drag.source_index ||
+        !equals_v3v3(source->v1->co, drag.source_co) || !equals_v3v3(source->v2->co, drag.end_co))
+    {
+      return OPERATOR_CANCELLED;
+    }
+    return weld_edges(bm, op, vc.obedit, source, target, false);
+  }
   BMVert *source = weld_pick(vc, line.xmin, line.ymin);
   BMVert *target = weld_pick(vc, event.mval[0], event.mval[1]);
   BM_mesh_elem_index_ensure(bm, BM_VERT);
@@ -233,13 +415,23 @@ static wmOperatorStatus weld_modal(bContext *C, wmOperator *op, const wmEvent *e
 void MESH_OT_axismeld_target_weld(wmOperatorType *ot)
 {
   ot->name = "Target Weld";
-  ot->description = "Drag one visible vertex onto another, keeping the destination vertex";
+  ot->description = "Drag a vertex or boundary edge to another in the same mesh, keeping the target";
   ot->idname = "MESH_OT_axismeld_target_weld";
   ot->poll = weld_poll;
   ot->invoke = weld_invoke;
   ot->modal = weld_modal;
   ot->cancel = WM_gesture_straightline_cancel;
   ot->flag = OPTYPE_UNDO | OPTYPE_BLOCKING;
+}
+
+void MESH_OT_axismeld_merge_border_edges(wmOperatorType *ot)
+{
+  ot->name = "Merge Border Edges";
+  ot->description = "Merge two disjoint boundary edges at their midpoint";
+  ot->idname = "MESH_OT_axismeld_merge_border_edges";
+  ot->poll = merge_borders_poll;
+  ot->exec = merge_borders_exec;
+  ot->flag = OPTYPE_UNDO;
 }
 
 }  // namespace blender

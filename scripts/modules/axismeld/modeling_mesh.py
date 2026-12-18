@@ -255,10 +255,14 @@ for name, label, tool, identity in (
                     'Poly Build is not the complete Maya Quad Draw/Append/Target Weld workflow.',
          **({'key': 'Q' if name == 'poly_build' else 'X', 'ctrl': True, 'shift': True}
             if name in ('poly_build', 'knife') else {}))
+_edit('mesh.merge_border_edges', 'Merge Border Edges', 'mesh.axismeld_merge_border_edges',
+      requires='two_edges', section=('Merge',), replayable=False, maya=('MergeBorderEdges',),
+      difference='Merge two disjoint boundary edges at their midpoint',
+      source='source/blender/editors/mesh/editmesh_axismeld_weld.cc')
 _add('tool.mesh_target_weld', 'Target Weld', 'Mesh Tools', 'wm.tool_set_by_id', modes=_M,
      requires='mesh', section=('Tools',), kwargs={'name': 'builtin.axismeld_target_weld'}, undo=False,
      replayable=False, maya=('MergeVertexTool',),
-     difference='Drag a visible vertex to another in a single mesh. Disable X-Ray and Local View. No shape keys or shared mesh data.')
+     difference='Drag a vertex or boundary edge to another in the same mesh, keeping the target')
 for name, label, operator, requires, props in (
         ('knife', 'Knife Cut', 'mesh.knife_tool', 'mesh', {'use_occlude_geometry': True, 'only_selected': False}),
         ('loopcut', 'Insert Loop Cut and Slide', 'mesh.loopcut_slide', 'mesh', {'TRANSFORM_OT_edge_slide': {'release_confirm': False}}),

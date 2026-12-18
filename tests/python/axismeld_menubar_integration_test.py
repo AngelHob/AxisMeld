@@ -61,6 +61,10 @@ class MenubarIsolationTests(unittest.TestCase):
             'surface.choose_open_close': ('surfaces.open_close',
                                           'Surface direction and selected-boundary adaptation not implemented'),
             'surface.loft_linear': ('surfaces.loft', 'Maya command adapter not implemented'),
+            'curve.nurbs_to_bezier': ('maya.common.modify.convert.nurbs_curve_to_bezier',
+                                      'Maya command adapter not implemented'),
+            'curve.bezier_to_nurbs': ('maya.common.modify.convert.bezier_curve_to_nurbs',
+                                      'Maya command adapter not implemented'),
             'curve.fillet_segments': ('curves.fillet', 'Maya command adapter not implemented'),
             'selection.similar': ('maya.common.select.similar',
                                   'Object/component similarity dispatch not implemented; vertex-normal filtering is only one criterion'),
@@ -97,6 +101,14 @@ class MenubarIsolationTests(unittest.TestCase):
         added_commands.add(option['command'])
         option.update(kind='disabled', command='', enabled=False,
                       reason='Maya parameter adapter not implemented; main action is not invoked')
+        border = index['m3.mesh.merge_border_edges']
+        self.assertEqual((border['kind'], border['command'], border['enabled']),
+                         ('command', 'mesh.merge_border_edges', True))
+        parent, = (n for n in index.values() if border in n.get('children', ()))
+        self.assertTrue(parent['id'].startswith('internal.blender.edit_mesh.'))
+        parent['children'].remove(border)
+        self.assertTrue(parent['children'])
+        added_commands.add(border['command'])
         added_commands.update(edits)
         added_commands.add('display.modeling_toolkit')
         native = index['m3.display.modeling_toolbar']
@@ -112,6 +124,14 @@ class MenubarIsolationTests(unittest.TestCase):
                  'Target-bound Maya operation not implemented'),
                 ('context.modeling_vertex.merge.target_weld', 'tool.mesh_target_weld',
                  'M2d-P04.TargetWeld / M3-P-TOOLS.MergeVertexTool: Target Weld and boundary pairing adapter not implemented'),
+                ('context.modeling_edge.merge.target_weld', 'tool.mesh_target_weld',
+                 'M2d-P04.TargetWeld / M3-P-TOOLS.MergeVertexTool: Target Weld and boundary pairing adapter not implemented'),
+                ('context.modeling_edge.merge.border', 'mesh.merge_border_edges',
+                 'M2d-P06.MergeBorderEdges: Maya boundary-edge pairing adapter not implemented; Merge by Distance is not equivalent'),
+                ('context.modeling_object.weld', 'tool.mesh_target_weld',
+                 'M2d-P04.TargetWeld: Full target weld tool deferred'),
+                ('context.modeling_face_menu.target_weld', 'tool.mesh_target_weld',
+                 'Maya component semantics not safely adapted; retained placeholder'),
                 ('context.modeling_vertex.delete', 'mesh.delete_edge_vertex',
                  'M2d-P03.DeleteVertex: Maya vertex topology cleanup adapter not implemented'),
                 ('context.modeling_edge.spin.flip', 'mesh.flip_triangle_edge',

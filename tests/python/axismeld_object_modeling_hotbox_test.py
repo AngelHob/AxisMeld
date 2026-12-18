@@ -85,9 +85,10 @@ class ObjectModelingTest(unittest.TestCase):
         root = roots[0]
         self.assertEqual(root['presentation'], 'radial')
         self.assertEqual({n['direction']: n['command'] for n in root['children'] if n['kind'] == 'command'}, {
-            'E': 'tool.object_mesh_poly_build', 'SW': 'tool.object_mesh_loopcut', 'W': 'tool.object_mesh_knife'})
+            'N': 'tool.mesh_target_weld', 'E': 'tool.object_mesh_poly_build',
+            'SW': 'tool.object_mesh_loopcut', 'W': 'tool.object_mesh_knife'})
         gaps = [n for n in root['children'] if n['kind'] == 'disabled']
-        self.assertEqual({n['direction'] for n in gaps}, {'N', 'NE', 'S', 'NW'})
+        self.assertEqual({n['direction'] for n in gaps}, {'NE', 'S', 'NW'})
         normals = next(n for n in root['children'] if n['direction'] == 'SE')
         self.assertEqual((normals['kind'], normals['presentation']), ('menu', 'list'))
         self.assertTrue(all(n['kind'] == 'disabled' for n in normals['children']))

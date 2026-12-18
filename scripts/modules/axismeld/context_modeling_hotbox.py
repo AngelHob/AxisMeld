@@ -68,14 +68,11 @@ def modeling_menus(node):
                 command(merge, 'distance' if index == 0 else 'collapse', 'NE' if index == 0 else 'E',
                         'Merge Vertices' if index == 0 else 'Collapse Edge',
                         'mesh.merge_distance' if index == 0 else 'mesh.collapse'),
-                (command(merge, 'target_weld', 'S', 'Target Weld Tool', 'tool.mesh_target_weld') if index == 0 else
-                 gap(merge, 'target_weld', 'S', 'Target Weld Tool',
-                     'M2d-P04.TargetWeld / M3-P-TOOLS.MergeVertexTool: Target Weld and boundary pairing adapter not implemented')),
+                command(merge, 'target_weld', 'S', 'Target Weld Tool', 'tool.mesh_target_weld'),
             ), 'N'))
             if index == 1:
                 children[-1]['children'] = list(children[-1]['children']) + [
-                    gap(merge, 'border', 'NE', 'Merge Border Edges',
-                        'M2d-P06.MergeBorderEdges: Maya boundary-edge pairing adapter not implemented; Merge by Distance is not equivalent')]
+                    command(merge, 'border', 'NE', 'Merge Border Edges', 'mesh.merge_border_edges')]
         else:
             children.append(command(root, 'merge', 'N', 'Merge Faces To Center', 'mesh.merge_center'))
         if index == 0:
@@ -185,7 +182,7 @@ _COMPANION_ROWS = {
         ('duplicate', 'Duplicate Face', True, 'mesh.duplicate_faces'),
         ('transform', 'Transform Component', True, ''),
         ('connect_tool', 'Connect Tool', True, ''),
-        ('target_weld', 'Target Weld Tool', True, ''),
+        ('target_weld', 'Target Weld Tool', True, 'tool.mesh_target_weld'),
         ('sep_tools', '|', False, ''),
         ('mapping', 'Mapping', False, ''),
         ('sep_mapping', '|', False, ''),

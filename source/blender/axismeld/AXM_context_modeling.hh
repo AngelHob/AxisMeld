@@ -16,7 +16,8 @@ inline constexpr std::string_view modeling_roots[] = {
     "context.modeling_vertex", "context.modeling_edge", "context.modeling_face"};
 inline constexpr std::string_view object_modeling_root = "context.modeling_object";
 inline constexpr std::string_view object_modeling_commands[] = {
-    "tool.object_mesh_poly_build", "tool.object_mesh_loopcut", "tool.object_mesh_knife"};
+    "tool.object_mesh_poly_build", "tool.object_mesh_loopcut", "tool.object_mesh_knife",
+    "tool.mesh_target_weld"};
 inline constexpr std::string_view object_modeling_menu = "context.modeling_object_menu";
 
 inline constexpr std::string_view creation_root = "context.create";
@@ -211,7 +212,8 @@ inline constexpr ModelingCommand modeling_commands[] = {
     {"mesh.average_vertices", 1},
     {"mesh.bevel_vertices", 1},
     {"tool.mesh_knife", 7},
-    {"tool.mesh_target_weld", 1},
+    {"tool.mesh_target_weld", 3},
+    {"mesh.merge_border_edges", 2},
     {"selection.paint", 7},
     {"display.vertex_normals", 1},
     {"normals.average_custom", 1},
@@ -511,6 +513,7 @@ inline bool modeling_menu_allows_command(const std::string_view root,
       {"context.modeling_face", "context.modeling_face_menu.reduce", "mesh.reduce"},
       {"context.modeling_face", "context.modeling_face_menu.extract", "mesh.extract_faces"},
       {"context.modeling_face", "context.modeling_face_menu.duplicate", "mesh.duplicate_faces"},
+      {"context.modeling_face", "context.modeling_face_menu.target_weld", "tool.mesh_target_weld"},
       {"context.modeling_face", "context.modeling_face_menu.polygon_display.backface_culling", "display.backface_culling"},
       {"context.modeling_face", "context.modeling_face_menu.polygon_display.centers", "display.face_centers"},
       {"context.modeling_face", "context.modeling_face_menu.polygon_display.normals", "display.face_normals"},

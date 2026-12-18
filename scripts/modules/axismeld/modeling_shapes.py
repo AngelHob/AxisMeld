@@ -75,6 +75,15 @@ for _key, _label, _type, _maya in (
     _curve('handle_' + _key, _label, 'curve.handle_type_set', kwargs={'type': _type},
            section='Bezier Handles', maya=_maya,
            difference='Bezier handle constraint; Blender aligned/free handles do not reproduce all Maya anchor-length and NURBS CV-hardness rules.')
+for _id, _label, _target, _maya, _difference in (
+        ('nurbs_to_bezier', 'NURBS Curve to Bezier', 'BEZIER', 'NurbsCurveToBezier',
+         'Convert one open cubic NURBS with Blender Bézier knots and unit weights to free handles. Clears the active point.'),
+        ('bezier_to_nurbs', 'Bezier Curve to NURBS', 'NURBS', 'BezierCurveToNurbs',
+         'Convert one open Bézier spline to three NURBS points per anchor. Handle constraints and the active point are lost.')):
+    _specs.append(op('curve.' + _id, _label, 'Modify', 'axismeld.convert_curve_triples',
+                     modes=('EDIT_CURVE',), kwargs={'target': _target}, section=('Objects', 'Convert'),
+                     maya=(_maya,), difference=_difference, replayable=False,
+                     source='source/blender/blenkernel/intern/curve.cc: BKE_nurb_type_convert'))
 for _type in ('BEZIER', 'NURBS', 'POLY'):
     _curve('spline_' + _type.lower(), 'Convert Spline to ' + _type.title(), 'curve.spline_type_set',
            kwargs={'type': _type}, section='Spline Type', difference='Spline-type conversion, not fitting or shape-preserving rebuilding.')

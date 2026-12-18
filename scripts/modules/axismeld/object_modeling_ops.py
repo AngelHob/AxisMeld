@@ -26,6 +26,145 @@ def _restore_tool(context, identifier):
         _set_tool(context, identifier)
 
 
+_WELD = 'tool.mesh_target_weld'
+_ENTRY = {'tool.mesh_knife': OBJECT_TOOLS['tool.object_mesh_knife'],
+          _WELD: 'builtin.axismeld_target_weld'}
+_DOMAINS = ('VERT', 'EDGE', 'FACE')
+
+
+def entry_available(context, command, *, preview=False):
+    from .commands import PRESET_NAME
+    if (command not in _ENTRY or not context.scene or not context.scene.is_editable or
+            context.preferences.view.use_axismeld_blender_ui or
+            getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME or
+            context.space_data.local_view is not None):
+        return False
+    obj = context.active_object
+    if not (obj and obj.type == 'MESH' and obj.data
+            and obj.is_editable and obj.data.is_editable and not obj.library and not obj.data.library
+            and not obj.override_library and not obj.data.override_library
+            and not obj.hide_select and obj.visible_get(view_layer=context.view_layer, viewport=context.space_data)):
+        return False
+    if context.mode == 'OBJECT':
+        if (obj.mode != 'OBJECT' or obj.data.is_editmode or tuple(context.selected_objects) != (obj,) or
+                (not preview and object_modeling_targets(context) != (obj,))):
+            return False
+    elif (context.mode != 'EDIT_MESH' or command != _WELD or obj != context.edit_object or
+          tuple(context.objects_in_mode) != (obj,)):
+        return False
+    if not preview:
+        from bl_ui.space_toolsystem_toolbar import VIEW3D_PT_tools_active as tools
+        registered = tools._tools_flatten(tools.tools_from_context(context, mode='EDIT_MESH'))
+        if not any(item is not None and item.idname == _ENTRY[command] for item in registered):
+            return False
+    if command == _WELD:
+        shading = context.space_data.shading
+        xray = shading.show_xray_wireframe if shading.type == 'WIREFRAME' else shading.show_xray
+        return (not xray and obj.data.users == 1 and not obj.data.shape_keys
+                and sum(context.tool_settings.mesh_select_mode) == 1)
+    return True
+
+
+def _component_flags(elements):
+    """Snapshot two bytes per element, without retaining RNA references through a mode change."""
+    result = []
+    for name in ('select', 'hide'):
+        if len(elements) and hasattr(elements, 'foreach_get'):
+            flags = bytearray(len(elements))
+            elements.foreach_get(name, memoryview(flags).cast('?'))
+        else:
+            flags = bytearray(getattr(e, name) for e in elements)
+        result.append(flags)
+    return result
+
+
+def _selection(mesh):
+    import bmesh
+    bm = bmesh.from_edit_mesh(mesh)
+    flags = []
+    for seq in (bm.verts, bm.edges, bm.faces):
+        seq.index_update()
+        flags.append(bytes(item.select for item in seq))
+    history = tuple((0 if isinstance(item, bmesh.types.BMVert) else
+                     1 if isinstance(item, bmesh.types.BMEdge) else 2, item.index)
+                    for item in bm.select_history)
+    return flags, history, bm.faces.active.index if bm.faces.active else -1
+
+
+def _restore_selection(mesh, state):
+    import bmesh
+    bm = bmesh.from_edit_mesh(mesh)
+    flags, history, active = state
+    seqs = (bm.verts, bm.edges, bm.faces)
+    if any(len(seq) != len(saved) for seq, saved in zip(seqs, flags)):
+        raise RuntimeError('Unexpected topology change during tool activation')
+    bm.select_history.clear()
+    for seq, saved in zip(seqs, flags):
+        seq.ensure_lookup_table()
+        for item, selected in zip(seq, saved):
+            if item.select != selected:
+                item.select = bool(selected)
+    for domain, index in history:
+        bm.select_history.add(seqs[domain][index])
+    bm.faces.active = bm.faces[active] if active >= 0 else None
+    bmesh.update_edit_mesh(mesh, loop_triangles=False, destructive=False)
+    if _selection(mesh) != state:
+        raise RuntimeError('Selection or history could not be restored')
+
+
+def _activate_weld(context):
+    if not entry_available(context, _WELD):
+        raise RuntimeError('Target Weld source changed')
+    mesh = context.edit_object.data
+    mode = tuple(context.tool_settings.mesh_select_mode)
+    old_tool = _tool(context, 'EDIT_MESH')
+    # A second viewport may have changed the scene setting without changing this edit mesh.
+    import bmesh
+    if bmesh.from_edit_mesh(mesh).select_mode != {_DOMAINS[mode.index(True)]}:
+        raise RuntimeError('Mesh and scene selection modes disagree')
+    state = _selection(mesh) if mode[2] else None
+    try:
+        if state:
+            result = bpy.ops.mesh.select_mode('EXEC_DEFAULT', False, type='VERT',
+                                              use_extend=False, use_expand=False)
+            if result != {'FINISHED'} or tuple(context.tool_settings.mesh_select_mode) != (True, False, False):
+                raise RuntimeError('Could not enter Vertex mode')
+        if not bpy.ops.mesh.axismeld_target_weld.poll():
+            raise RuntimeError('Native Target Weld is unavailable')
+        _set_tool(context, _ENTRY[_WELD])
+    except Exception:
+        try:
+            _restore_tool(context, old_tool)
+        finally:
+            if state:
+                if tuple(context.tool_settings.mesh_select_mode) != mode:
+                    bpy.ops.mesh.select_mode('EXEC_DEFAULT', False, type=_DOMAINS[mode.index(True)],
+                                             use_extend=False, use_expand=False)
+                _restore_selection(mesh, state)
+                if tuple(context.tool_settings.mesh_select_mode) != mode:
+                    raise RuntimeError('Could not restore selection mode')
+        raise
+
+
+class AXISMELD_OT_edit_target_weld(Operator):
+    bl_idname = 'axismeld.edit_target_weld'
+    bl_label = 'Target Weld'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return bool(context.area and context.area.type == 'VIEW_3D' and context.region and
+                    context.region.type == 'WINDOW' and context.mode == 'EDIT_MESH')
+
+    def execute(self, context):
+        try:
+            _activate_weld(context)
+        except Exception as error:
+            self.report({'WARNING'}, str(error))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
 class AXISMELD_OT_object_modeling_tool(Operator):
     bl_idname = 'axismeld.object_modeling_tool'
     bl_label = 'Object Modeling Tool'
@@ -40,11 +179,14 @@ class AXISMELD_OT_object_modeling_tool(Operator):
                     context.region.type == 'WINDOW' and context.mode == 'OBJECT')
 
     def execute(self, context):
-        if self.command not in OBJECT_TOOLS:
+        special = self.command in _ENTRY
+        if special and (self.target_uid or not entry_available(context, self.command, preview=True)):
+            return {'CANCELLED'}
+        if not special and self.command not in OBJECT_TOOLS:
             self.report({'WARNING'}, 'Unknown Object modeling tool')
             return {'CANCELLED'}
         targets = object_modeling_targets(context, self.target_uid)
-        if not targets:
+        if not targets or (special and targets != (context.active_object,)):
             self.report({'WARNING'}, 'Object modeling targets changed or are not eligible')
             return {'CANCELLED'}
         objects = tuple(context.view_layer.objects)
@@ -53,7 +195,7 @@ class AXISMELD_OT_object_modeling_tool(Operator):
         select_mode = tuple(context.tool_settings.mesh_select_mode)
         old_tools = {mode: _tool(context, mode) for mode in ('OBJECT', 'EDIT_MESH')}
         meshes = {obj.data.session_uid: obj.data for obj in targets}
-        components = {uid: tuple(tuple((element.select, element.hide) for element in elements)
+        components = {uid: tuple(_component_flags(elements)
                                  for elements in (mesh.vertices, mesh.edges, mesh.polygons))
                       for uid, mesh in meshes.items()}
         try:
@@ -70,7 +212,10 @@ class AXISMELD_OT_object_modeling_tool(Operator):
                     not {obj.session_uid for obj in editing} <= expected or
                     {obj.data.session_uid for obj in editing} != set(meshes)):
                 raise RuntimeError('Native Edit Mode did not enter the complete target set')
-            _set_tool(context, OBJECT_TOOLS[self.command])
+            if self.command == _WELD:
+                _activate_weld(context)
+            else:
+                _set_tool(context, _ENTRY[self.command] if special else OBJECT_TOOLS[self.command])
         except Exception as error:
             rollback_errors = []
             # Restore both slots: leaving Edit alone does not reset its persistent tool.
@@ -90,12 +235,18 @@ class AXISMELD_OT_object_modeling_tool(Operator):
                 try:
                     for uid, mesh in meshes.items():
                         for elements, states in zip((mesh.vertices, mesh.edges, mesh.polygons), components[uid]):
-                            if len(elements) != len(states):
+                            if len(elements) != len(states[0]):
                                 raise RuntimeError('Tool activation unexpectedly changed mesh topology')
-                            for element, (select, hide) in zip(elements, states):
-                                element.select, element.hide = select, hide
+                            for element, select, hide in zip(elements, *states):
+                                if element.select != select:
+                                    element.select = bool(select)
+                                if element.hide != hide:
+                                    element.hide = bool(hide)
                         mesh.update()
-                    context.tool_settings.mesh_select_mode = select_mode
+                    if not special:
+                        context.tool_settings.mesh_select_mode = select_mode
+                    elif tuple(context.tool_settings.mesh_select_mode) != select_mode:
+                        rollback_errors.append('Selection mode was not restored in Edit Mode')
                     for obj in objects:
                         should_select = obj in selected
                         if obj.select_get(view_layer=context.view_layer) != should_select:
@@ -230,4 +381,4 @@ class AXISMELD_OT_object_modeling_action(Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_object_modeling_tool, AXISMELD_OT_object_modeling_action)
+classes = (AXISMELD_OT_object_modeling_tool, AXISMELD_OT_object_modeling_action, AXISMELD_OT_edit_target_weld)

@@ -1453,7 +1453,9 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
             if (child.kind == MenuKind::Command &&
                 modeling_root_allows_command(object_modeling_root, child.command))
             {
-              if (object_target_uid) { enable_preselected_object_command(child); }
+              if (object_target_uid && child.command != "tool.mesh_target_weld") {
+                enable_preselected_object_command(child);
+              }
             }
           }
           return;

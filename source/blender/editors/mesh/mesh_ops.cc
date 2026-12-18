@@ -41,6 +41,7 @@ void ED_operatortypes_mesh()
   WM_operatortype_append(MESH_OT_normals_make_consistent);
   WM_operatortype_append(MESH_OT_merge);
   WM_operatortype_append(MESH_OT_axismeld_target_weld);
+  WM_operatortype_append(MESH_OT_axismeld_merge_border_edges);
   WM_operatortype_append(MESH_OT_subdivide);
   WM_operatortype_append(MESH_OT_subdivide_edgering);
   WM_operatortype_append(MESH_OT_unsubdivide);

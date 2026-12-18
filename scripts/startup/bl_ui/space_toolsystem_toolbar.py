@@ -854,7 +854,7 @@ class _defs_edit_mesh:
         return dict(
             idname="builtin.axismeld_target_weld",
             label="Target Weld",
-            description="Drag one visible vertex onto another, keeping the destination vertex",
+            description="Drag a vertex or boundary edge to another in the same mesh, keeping the target",
             icon="ops.mesh.axismeld_target_weld",
             options={'KEYMAP_FALLBACK'},
             keymap=(),
