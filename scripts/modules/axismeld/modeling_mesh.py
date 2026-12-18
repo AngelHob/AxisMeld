@@ -92,6 +92,10 @@ for _key, (_mode, _label, _hint) in SMOOTH_DISPLAY.items():
 
 
 PROXY_DISPLAY = {
+    'mesh.mirror_smooth_proxy': ('MIRROR', '', 'Mirror Smooth Wire Preview…',
+                                 'Mirror the visible wire preview across a local origin plane without merging.'),
+    'mesh.unmirror_smooth_proxy': ('UNMIRROR', 'UnmirrorSmoothProxy', 'Turn Off Proxy Mirror Preview…',
+                                   'Disable this session’s preview mirror in all viewports. Keep the modifier and original mesh.'),
     'mesh.smooth_proxy': ('CREATE', 'SmoothProxy', 'Create Independent Smooth Wire Preview',
                           'Use one static mesh without modifiers or children. The linked wire preview does not render.'),
     'mesh.toggle_smooth_proxy': ('TOGGLE', 'SmoothingDisplayToggle', 'Switch Original / Smooth Wire Preview',
@@ -101,7 +105,8 @@ PROXY_DISPLAY = {
 }
 for _key, (_mode, _identity, _label, _hint) in PROXY_DISPLAY.items():
     _add(_key, _label, 'Mesh', 'axismeld.smooth_proxy', section=('Smooth Proxy',),
-         kwargs={'mode': _mode}, maya=(_identity,), replayable=False, difference=_hint,
+         kwargs={'mode': _mode}, maya=(_identity,) if _identity else (), replayable=False, difference=_hint,
+         invoke=_mode in {'MIRROR', 'UNMIRROR'},
          source='scripts/modules/axismeld/smooth_proxy.py')
 
 
@@ -523,6 +528,15 @@ for _command, (_label, _maya) in POLYGON_ACTIONS.items():
          kwargs={'command': _command}, maya=(_maya,),
          undo=False, replayable=False, difference=RESET_HINT if _command == RESET else POLYGON_HINT,
          source='scripts/modules/axismeld/polygon_display.py')
+for _id, _title, _rtc, _centers in (
+        ('surface_edit_points', 'Surface Edit Points', 'ToggleEditPoints', False),
+        ('surface_patch_centers', 'Surface Patch Centers', 'ToggleSurfaceFaceCenters', True)):
+    _add('display.' + _id, _title, 'Display', 'axismeld.surface_points',
+         modes=('OBJECT', 'EDIT_SURFACE'), section=('NURBS',), maya=(_rtc,),
+         kwargs={'patch_centers': _centers}, undo=False, replayable=False,
+         difference='Display the knot intersections or parameter-span centers of one open NURBS surface in this view.',
+         source='scripts/modules/axismeld/surface_display.py')
+
 _add('display.surface_origin', 'Surface Origin Curves', 'Display', 'axismeld.surface_origin',
      modes=('OBJECT', 'EDIT_SURFACE'), section=('NURBS',), maya=('ToggleSurfaceOrigin',),
      undo=False, replayable=False, difference='Draw U and V origins of the selected single NURBS patch in this view.',

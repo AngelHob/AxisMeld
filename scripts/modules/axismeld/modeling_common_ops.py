@@ -11,11 +11,11 @@ from .object_annotation import AXISMELD_OT_m3_object_annotation
 from .construction_visibility import (
     AXISMELD_OT_m3_construction_visibility, AXISMELD_OT_m3_control_visibility, AXISMELD_OT_m3_wrap_visibility,
 )
-from . import cluster_curve, contiguous_options, euler_order
+from . import cluster_curve, contiguous_options, euler_order, face_corners, similar_options
 from .euler_order import AXISMELD_OT_m3_reorder_rotation, AXISMELD_OT_m3_rotation_order
 from . import custom_axis_ops
 from . import manual_lods, model_lods
-from . import surface_border
+from . import surface_border, surface_hull
 from . import object_picking
 from . import default_manipulator
 from .match_pivots import AXISMELD_OT_m3_match_pivots
@@ -903,12 +903,67 @@ class AXISMELD_OT_m3_object_display(Operator):
         return {'FINISHED'}
 
 
+def _component_boundary_poll(context):
+    if (context.mode != 'EDIT_MESH' or len(context.objects_in_mode) != 1 or
+            getattr(context.space_data, 'type', None) != 'VIEW_3D' or
+            getattr(context.space_data, 'axismeld_isolate_session', 0)):
+        return False
+    mesh = context.edit_object.data
+    modes = tuple(context.tool_settings.mesh_select_mode)
+    counts = (mesh.total_vert_sel, mesh.total_edge_sel, mesh.total_face_sel)
+    return mesh.is_editable and sum(modes) == 1 and counts[modes.index(True)] > 0
+
+
+def _component_boundary(operator, context):
+    import bmesh
+    if not _component_boundary_poll(context):
+        return {'CANCELLED'}
+    mesh = context.edit_object.data
+    bm = bmesh.from_edit_mesh(mesh)
+    domains = (bm.verts, bm.edges, bm.faces)
+    index = tuple(context.tool_settings.mesh_select_mode).index(True)
+    if bm.select_mode != {('VERT', 'EDGE', 'FACE')[index]}:
+        return {'CANCELLED'}
+    if any(elem.hide for domain in domains for elem in domain):
+        operator.report({'WARNING'}, 'Selection Boundary requires a fully visible mesh')
+        return {'CANCELLED'}
+
+    # Same-domain neighbors, following the non-face-step Blender shrink convention.
+    # Inspect first, since region_extend itself can flush and validate selection.
+    def on_boundary(elem):
+        if index == 0:
+            return any(not edge.other_vert(elem).select for edge in elem.link_edges)
+        if index == 1:
+            return any(not edge.select for vert in elem.verts for edge in vert.link_edges)
+        return any(not face.select for edge in elem.edges for face in edge.link_faces)
+
+    interior = []
+    found = False
+    for elem in domains[index]:
+        if elem.select:
+            if on_boundary(elem):
+                found = True
+            else:
+                interior.append(elem)
+    if not found:
+        operator.report({'INFO'}, 'No unselected neighbors. Selection kept')
+        return {'CANCELLED'}
+    if not interior:
+        return {'CANCELLED'}
+    for elem in interior:
+        elem.select = False
+    bm.select_flush_mode(flush_down=True)
+    bmesh.update_edit_mesh(mesh, loop_triangles=False, destructive=False)
+    return {'FINISHED'}
+
+
 class AXISMELD_OT_m3_selection_convert(Operator):
     bl_idname = 'axismeld.m3_selection_convert'
     bl_label = 'Convert Mesh Selection'
     bl_options = {'REGISTER', 'UNDO'}
     action: EnumProperty(items=[(key, key.replace('_', ' ').title(), '') for key in (
-        'CONTAINED_EDGES', 'CONTAINED_FACES', 'VERTEX_PERIMETER', 'FACE_PERIMETER', 'MULTI', 'SURFACE_CV_BOUNDARY')])
+        'CONTAINED_EDGES', 'CONTAINED_FACES', 'VERTEX_PERIMETER', 'FACE_PERIMETER', 'MULTI', 'SURFACE_CV_BOUNDARY',
+        'COMPONENT_BOUNDARY')])
 
     @classmethod
     def poll(cls, context):
@@ -923,6 +978,8 @@ class AXISMELD_OT_m3_selection_convert(Operator):
         if context.mode == 'OBJECT':
             if self.action != 'MULTI' or bpy.ops.object.mode_set('EXEC_DEFAULT', mode='EDIT') != {'FINISHED'}:
                 return {'CANCELLED'}
+        if self.action == 'COMPONENT_BOUNDARY':
+            return _component_boundary(self, context)
         if self.action == 'SURFACE_CV_BOUNDARY':
             if context.mode != 'EDIT_SURFACE':
                 return {'CANCELLED'}
@@ -1668,7 +1725,9 @@ def _frame_hierarchy(context):
 
 
 COMMAND_POLLS = {
+    **face_corners.COMMAND_POLLS,
     **euler_order.COMMAND_POLLS,
+    'selection.component_boundary': _component_boundary_poll,
     'object.group_lods': manual_lods.can_create,
     'object.group_lods.options': manual_lods.has_groups,
     'object.ungroup_lods': manual_lods.has_groups,
@@ -1724,8 +1783,9 @@ for spec in SPECS:
                                                                 context.tool_settings.mesh_select_mode[domain])
 
 
-classes = (*cluster_curve.classes, *contiguous_options.classes,
-           *manual_lods.classes, *model_lods.classes, *surface_border.classes, AXISMELD_OT_m3_construction_visibility,
+classes = (*cluster_curve.classes, *contiguous_options.classes, *face_corners.classes, *similar_options.classes,
+           *manual_lods.classes, *model_lods.classes, *surface_border.classes, *surface_hull.classes,
+           AXISMELD_OT_m3_construction_visibility,
            AXISMELD_OT_m3_control_visibility, AXISMELD_OT_m3_wrap_visibility, *custom_axis_ops.classes, window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
            AXISMELD_OT_m3_object_annotation,
            object_picking.AXISMELD_OT_m3_object_picking,

@@ -4,7 +4,7 @@
 import json
 import re
 
-from . import set_origins
+from . import object_partitions, set_origins
 from .set_management import (
     SetError, combine, find, member_key, new_token, replace, unique_name, valid_token, validate_name, writable,
 )
@@ -114,6 +114,8 @@ def edit(data, scene, action, *, token='', name='', members=()):
     elif action != 'RENAME':
         raise SetError('MISSING')
     if action in {'UPDATE', 'DELETE'}:
+        changes.extend(object_partitions.revisions(
+            scene, {token: record[0] if action == 'UPDATE' else ''}, proposed=indices))
         changes.extend(set_origins.revise_object(scene, token, record[0] if action == 'UPDATE' else ''))
     changes.append((scene, SETS, _encode(records)))
     replace(changes)
@@ -151,8 +153,9 @@ def _resolve(scene, record, slots):
     return {i: obj for i, obj in enumerate(slots) if obj and names[i] is not None and known.get(i) == obj.session_uid}
 
 
-def _complete(scene, record):
-    slots = _candidates(scene, [record])[record[0]]
+def _complete(scene, record, *, slots=None):
+    if slots is None:
+        slots = _candidates(scene, [record])[record[0]]
     if any(obj is False for obj in slots):
         raise SetError('AMBIGUOUS')
     resolved = _resolve(scene, record, slots)

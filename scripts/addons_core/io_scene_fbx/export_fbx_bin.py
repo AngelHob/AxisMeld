@@ -536,7 +536,7 @@ def fbx_data_element_custom_properties(props, bid):
         private = {"axismeld_quick_manifest", "axismeld_component_sets", "axismeld_quick_members",
                    "axismeld_isolate_tags", "axismeld_face_bookmarks", "axismeld_lod_member"}
     elif isinstance(bid, bpy.types.Scene):
-        private = {"axismeld_lod_groups"}
+        private = {"axismeld_lod_groups", "axismeld_quick_partitions"}
     elif isinstance(bid, bpy.types.Mesh):
         private = {"axismeld_merge_proof"}
     else:

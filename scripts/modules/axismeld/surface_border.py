@@ -5,7 +5,7 @@ import bpy
 from bpy.props import BoolProperty
 
 
-def _patch(context):
+def _patch(context, *, allow_closed=False):
     view = context.space_data
     obj = context.edit_object
     if (context.mode != 'EDIT_SURFACE' or not obj or obj.type != 'SURFACE' or
@@ -23,7 +23,7 @@ def _patch(context):
             return None
     row = obj.data.splines[0]
     if (row.type != 'NURBS' or row.hide or row.point_count_u < 2 or row.point_count_v < 2 or
-            (row.use_cyclic_u and row.use_cyclic_v)):
+            (not allow_closed and row.use_cyclic_u and row.use_cyclic_v)):
         return None
     return (obj.session_uid, obj.data.session_uid, row.as_pointer(), row.points[0].as_pointer(),
             row.point_count_u, row.point_count_v, row.use_cyclic_u, row.use_cyclic_v)

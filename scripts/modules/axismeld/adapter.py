@@ -6,7 +6,7 @@ import bpy
 from .context_hotbox import COMPONENT_HOTBOX, COMPONENT_ROOT
 from .context_conversion_hotbox import CONVERSION_HOTBOX, CONVERSION_ROOT
 from .creation_hotbox import CREATE_HOTBOX, CREATE_OPERATORS, CREATE_ROOT
-from . import primitive_workflow, soft_selection
+from . import primitive_workflow, soft_selection, surface_axis
 from .context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from .object_modeling_hotbox import OBJECT_ROOT, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS, object_modeling_targets
 from .commands import COMMANDS, MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, PRESET_NAME
@@ -45,6 +45,17 @@ def bone_tool_context(context):
                 context.area and context.area.type == 'VIEW_3D' and
                 context.region and context.region.type == 'WINDOW' and
                 getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME)
+
+
+def _surface_move_command(context, command):
+    if (context.mode != 'EDIT_SURFACE' or not modeling_adapter.menu_context(context) or
+            getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME):
+        return False
+    if command in {'transform.move', TOOL_SETTINGS}:
+        return True
+    return bool(command in ORIENTATIONS and command.startswith('orientation.move.') and
+                command not in AXIS_ORIENTATIONS and context.scene and
+                context.scene.is_editable and not context.scene.override_library)
 
 
 def _selection_operation(context, command):
@@ -91,7 +102,8 @@ def available(context, command, *, source_id=None):
             False, 'Requires a supported modeling 3D View window')
     bone_command = (command in TOOLS or command in ORIENTATIONS or
                     command in {'selection.select_all', 'selection.clear', TOOL_SETTINGS})
-    if not modeling_context(context) and not (bone_command and bone_tool_context(context)):
+    if (not modeling_context(context) and not (bone_command and bone_tool_context(context))
+            and not _surface_move_command(context, command)):
         return False, 'Requires a 3D View window in Object or mesh Edit Mode'
     if command in AXIS_ORIENTATIONS:
         scene = getattr(context, 'scene', None)
@@ -325,6 +337,8 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         slot = context.scene.transform_orientation_slots[index]
         slot.type = orientation
         slot.use = True  # SELECT enables the tool slot in BKE_scene_orientation_slot_get.
+        if index == 1:
+            surface_axis.clear(context)
         context.area.tag_redraw()
         return {'FINISHED'}
     if command == COMPONENT_HOTBOX:

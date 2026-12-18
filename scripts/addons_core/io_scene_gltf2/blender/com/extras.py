@@ -102,7 +102,8 @@ def generate_extras(blender_element, blender_data_type, export_settings):
         # Private viewport state can include hidden members and camera pointers.
         # This loop contains only system properties. Keep same-name user extras above.
         if ((isinstance(blender_element_reference, bpy.types.Scene) and
-             sys_property in {'axismeld_isolate_bookmarks', 'axismeld_view_bookmarks', 'axismeld_lod_groups'}) or
+             sys_property in {'axismeld_isolate_bookmarks', 'axismeld_view_bookmarks', 'axismeld_lod_groups',
+                              'axismeld_quick_partitions'}) or
                 (isinstance(blender_element_reference, bpy.types.Object) and sys_property in {'axismeld_isolate_tags', 'axismeld_lod_member'})):
             continue
 

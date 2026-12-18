@@ -6,6 +6,8 @@
  * \ingroup edcurve
  */
 
+#include <string>
+
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 
@@ -841,6 +843,103 @@ void CURVE_OT_axismeld_surface_border(wmOperatorType *ot)
   RNA_def_boolean(ot->srna, "last_u", true, "Last U", "");
   RNA_def_boolean(ot->srna, "first_v", true, "First V", "");
   RNA_def_boolean(ot->srna, "last_v", true, "Last V", "");
+}
+
+/* The surface control point index is not exposed by Spline RNA. Resolve the real active
+ * control here, or promote a unique visible selection made without an active control. */
+static wmOperatorStatus axismeld_surface_hull_exec(bContext *C, wmOperator *op)
+{
+  Object *obedit = CTX_data_edit_object(C);
+  if (!obedit || obedit->type != OB_SURF ||
+      ED_view3d_axismeld_controls_hidden(C, CTX_wm_view3d(C), OB_SURF))
+  {
+    return OPERATOR_CANCELLED;
+  }
+  Nurb *nu = object_editcurve_get(obedit)->first();
+  if (!nu || nu->next || nu->type != CU_NURBS || nu->hide || !nu->bp || nu->pntsu < 2 ||
+      nu->pntsv < 2 || nu->pntsu * nu->pntsv > 16384)
+  {
+    return OPERATOR_CANCELLED;
+  }
+
+  Curve *cu = id_cast<Curve *>(obedit->data);
+  const int count = nu->pntsu * nu->pntsv;
+  const auto selected = [&](const int i) {
+    return !nu->bp[i].hide && (nu->bp[i].f1 & SELECT);
+  };
+  int anchor = -1;
+  if (cu->actnu == 0 && cu->actvert >= 0 && cu->actvert < count && selected(cu->actvert)) {
+    anchor = cu->actvert;
+  }
+  else {
+    for (int i = 0; i < count; i++) {
+      if (selected(i)) {
+        if (anchor != -1) {
+          BKE_report(op->reports, RPT_WARNING, "Make one selected control point active first");
+          return OPERATOR_CANCELLED;
+        }
+        anchor = i;
+      }
+    }
+    if (anchor < 0) {
+      BKE_report(op->reports, RPT_WARNING, "Select a visible surface control point");
+      return OPERATOR_CANCELLED;
+    }
+  }
+
+  const bool along_v = RNA_boolean_get(op->ptr, "along_v");
+  const std::string previous = RNA_string_get(op->ptr, "previous");
+  if (!previous.empty() && previous.size() != size_t(count)) {
+    return OPERATOR_CANCELLED;
+  }
+  const auto on_line = [&](const int i, const bool column) {
+    return column ? i % nu->pntsu == anchor % nu->pntsu : i / nu->pntsu == anchor / nu->pntsu;
+  };
+  bool has_neighbor = false;
+  for (int i = 0; i < count; i++) {
+    if (!previous.empty() && previous[i] != '0' &&
+        (previous[i] != '1' || !selected(i) || i == anchor || !on_line(i, !along_v)))
+    {
+      BKE_report(op->reports, RPT_WARNING, "The active control changed. Keep the previous hull");
+      return OPERATOR_CANCELLED;
+    }
+    has_neighbor |= i != anchor && !nu->bp[i].hide && on_line(i, along_v);
+  }
+  if (!has_neighbor) {
+    BKE_report(op->reports, RPT_WARNING, "No other visible controls in this direction");
+    return OPERATOR_CANCELLED;
+  }
+
+  bool changed = false;
+  for (int i = 0; i < count; i++) {
+    if (nu->bp[i].hide) {
+      continue;
+    }
+    const bool add = on_line(i, along_v);
+    if ((add && !selected(i)) || (!previous.empty() && previous[i] == '1')) {
+      changed |= select_bpoint(&nu->bp[i], add, BEZT_FLAG_SELECT, VISIBLE);
+    }
+  }
+  if (!changed) {
+    return OPERATOR_CANCELLED;
+  }
+  BKE_curve_nurb_vert_active_set(cu, nu, &nu->bp[anchor]);
+  DEG_id_tag_update(obedit->data, ID_RECALC_SELECT);
+  WM_event_add_notifier(C, NC_GEOM | ND_SELECT, obedit->data);
+  return OPERATOR_FINISHED;
+}
+
+void CURVE_OT_axismeld_surface_hull(wmOperatorType *ot)
+{
+  ot->name = "Surface Control Row or Column";
+  ot->idname = "CURVE_OT_axismeld_surface_hull";
+  ot->description = "Select visible control points along one direction through the active point";
+  ot->exec = axismeld_surface_hull_exec;
+  ot->poll = ED_operator_editsurf;
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
+  RNA_def_boolean(ot->srna, "along_v", false, "Along V", "");
+  PropertyRNA *prop = RNA_def_string(ot->srna, "previous", "", 16385, "Previous additions", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 static wmOperatorStatus select_row_exec(bContext *C, wmOperator * /*op*/)

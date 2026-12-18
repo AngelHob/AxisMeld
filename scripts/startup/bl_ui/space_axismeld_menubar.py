@@ -14,7 +14,8 @@ from axismeld.workflows import rendering as _rendering
 from axismeld.workflows.workspaces import WORKSPACE_ROWS
 from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets, quick_sets, set_management, set_origins
-from axismeld import viewport_hud
+from axismeld import viewport_hud, object_partitions
+from . import space_axismeld_partitions
 from axismeld.panel_views import AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values
 from axismeld.camera_background import (AXISMELD_OT_camera_background, AXISMELD_MT_image_plane,
                                        AXISMELD_OT_image_plane_attributes)
@@ -633,6 +634,7 @@ class AXISMELD_MT_recent_commands(Menu):
 
 _QUICK_SELECT = 'maya.common.select.quick_select_sets'
 _QUICK_ERRORS = {
+    **space_axismeld_partitions.ERRORS,
     'COMPONENT_EMPTY': ('Select vertices, edges or faces first', '请先选择顶点、边或面'),
     'PARTIAL': ('Enter edit mode with all objects in the set', '请将集内所有对象一起进入编辑模式'),
     'BROKEN': ('Missing or duplicate owners. Manage the set to detach local entries',
@@ -849,6 +851,7 @@ class AXISMELD_OT_quick_set(_QuickSetBase, Operator):
 
     @classmethod
     def register(cls):
+        setattr(bpy.types.Scene, object_partitions.FIELD, StringProperty(options={'HIDDEN'}))
         setattr(bpy.types.Scene, quick_sets.SETS, StringProperty(options={'HIDDEN'}))
         setattr(bpy.types.Object, quick_sets.TAGS, StringProperty(options={'HIDDEN'}))
         setattr(bpy.types.Scene, set_origins.OBJECT_LINKS, StringProperty(options={'HIDDEN'}))
@@ -867,6 +870,7 @@ class AXISMELD_OT_quick_set(_QuickSetBase, Operator):
         delattr(bpy.types.Scene, set_origins.OBJECT_LINKS)
         delattr(bpy.types.Object, quick_sets.TAGS)
         delattr(bpy.types.Scene, quick_sets.SETS)
+        delattr(bpy.types.Scene, object_partitions.FIELD)
 
     @classmethod
     def poll(cls, context):
@@ -1313,7 +1317,7 @@ def unregister_props():
 classes = ((AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, AXISMELD_OT_camera_background, AXISMELD_OT_image_plane_attributes, AXISMELD_MT_image_plane,
             AXISMELD_MT_camera_tools, AXISMELD_MT_view_along_axis, AXISMELD_MT_view_more,
             AXISMELD_OT_recent_command, AXISMELD_MT_recent_commands,
-            AXISMELD_OT_quick_set, AXISMELD_OT_component_set, AXISMELD_OT_pose_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,
+            AXISMELD_OT_quick_set, *space_axismeld_partitions.classes, AXISMELD_OT_component_set, AXISMELD_OT_pose_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,
             AXISMELD_OT_mesh_context_menu, AXISMELD_OT_menubar_execute, AXISMELD_MT_workspace_menu_sets) +
            tuple(_menu_class(key) for key in _MENU_NAMES) +
            tuple(_set_menu_class(key) for key in _SET_LABELS))

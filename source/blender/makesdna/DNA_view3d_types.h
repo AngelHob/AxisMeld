@@ -83,6 +83,9 @@ enum eView3D_Runtime_Flag : int {
   V3D_RUNTIME_AXIS_HIDE_LATTICE_POINTS = (1 << 22),
   /** Only the cage wires of edit lattices, independent of the point overlay. */
   V3D_RUNTIME_AXIS_HIDE_LATTICE_SHAPE = (1 << 26),
+  /** Move arrows only. Zero keeps ordinary transforms and a live triad when enabled. */
+  V3D_RUNTIME_AXIS_SURFACE_NORMAL = (1 << 27),
+  V3D_RUNTIME_AXIS_FREEZE_TRIAD = (1 << 28),
   /** Non-interactive shared rotation/scale center in this viewport only. */
   V3D_RUNTIME_AXIS_TRANSFORM_CENTER = (1 << 23),
   /** Per-view opt-in. Unset keeps native relative increments. */

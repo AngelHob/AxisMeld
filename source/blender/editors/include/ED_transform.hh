@@ -36,6 +36,7 @@ void transform_operatortypes();
 
 /** Query this viewport without enabling proportional editing or starting a transform. */
 bool axismeld_soft_colors_supported(const bContext *C, const View3D *view);
+bool axismeld_surface_normal_supported(const bContext *C, const View3D *view);
 
 /* ******************** Macros & Prototypes *********************** */
 

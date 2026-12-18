@@ -637,7 +637,7 @@ class AXISMELD_OT_m3_color_display(Operator):
 
 
 def command_state(context, command):
-    if command == surface_display.COMMAND:
+    if command == surface_display.COMMAND or command in surface_display.POINT_COMMANDS:
         return surface_display.state(context, command)
     if command == polygon_display.LIMIT or command in polygon_display.POLYGON_COMMANDS:
         state = polygon_display.state(context, command)
@@ -990,6 +990,8 @@ COMMAND_POLLS = {
     'mesh.subdiv_hole_copy': subdiv_hole.AXISMELD_OT_subdiv_hole_copy.poll,
     'mesh.subdiv_hole_copy.options': subdiv_hole.AXISMELD_OT_subdiv_hole_copy.poll,
     surface_display.COMMAND: surface_display.allowed,
+    **{key: (lambda context, centers=centers: surface_display.point_allowed(context, centers))
+       for key, centers in surface_display.POINT_COMMANDS.items()},
     primitive_workflow.EXIT_AFTER: primitive_workflow.interactive,
     'tool.mesh_target_weld': _target_weld,
     **{identifier: _edit_overlay for identifier in

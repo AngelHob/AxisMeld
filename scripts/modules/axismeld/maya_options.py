@@ -32,6 +32,9 @@ def _fixed_pair(reference, row, rtc):
 
 
 def _primitive_option(reference, command):
+    if command == 'selection.object_partition' and _fixed_pair(
+            reference, 'maya.common.create.sets.partition', 'CreatePartition'):
+        return command + '.options'
     if command == 'mesh.create_construction_plane' and _fixed_pair(
             reference, 'maya.common.create.construction_plane', 'CreateConstructionPlane'):
         return command + '.options'
@@ -39,6 +42,9 @@ def _primitive_option(reference, command):
 
 
 def _selection_option(reference, command):
+    if command == 'selection.similar' and _fixed_pair(
+            reference, 'maya.common.select.similar', 'SelectSimilar'):
+        return command + '.options'
     if command == 'selection.contiguous_edges' and _fixed_pair(
             reference, 'maya.common.select.contiguous_edges', 'SelectContiguousEdges'):
         return command + '.options'
@@ -75,6 +81,8 @@ _RESOLVERS = {
     'modeling.mesh_display': normal_option,
 }
 DIALOGS = frozenset({
+    'selection.similar.options',
+    'selection.object_partition.options',
     'selection.contiguous_edges.options', 'mesh.subdiv_hole_copy.options',
     'mesh.create_construction_plane.options', 'display.custom_polygon.options', 'selection.surface_border.options',
     *POLYGON_OPTIONS.values(), *NURBS_OPTIONS, *CURVE_OPTIONS, 'edit.duplicate_special.options',

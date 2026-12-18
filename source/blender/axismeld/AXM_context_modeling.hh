@@ -82,6 +82,8 @@ inline bool conversion_allows_command(const std::string_view id, const std::stri
       {"context.convert_menu.face_path", "selection.face_path"},
       {"context.convert_menu.shell", "selection.linked_mesh"},
       {"context.convert_menu.shell_border", "selection.boundary_loop"},
+      {"context.convert_menu.border_tool", "selection.constraint_border"},
+      {"context.convert_menu.boundary", "selection.component_boundary"},
       {"context.convert_menu.constraints", "select.polygon_filter"},
   };
   for (const auto &[row, allowed] : entries) {
@@ -317,10 +319,8 @@ inline std::string_view unavailable_indicator(const std::string_view id)
       {"tools.move.symmetry.world", "checkbox"},
       {"tools.move.select.container", "checkbox"},
       {"tools.move.select.soft.global", "checkbox"},
-      {"tools.move.axis.normal", "checkbox"},
       {"tools.move_menu.preserve_uv", "checkbox"},
       {"tools.move_menu.preserve_children", "checkbox"},
-      {"tools.move_menu.update_triad", "checkbox"},
       {"tools.move_menu.selection_constraints.uv_loop", "radio"},
       {"tools.rotate.symmetry.world", "checkbox"},
       {"tools.rotate.select.container", "checkbox"},
@@ -378,6 +378,7 @@ inline bool component_menu_allows_command(const std::string_view id, const std::
       {"context.component_menu.select_hierarchy", "selection.hierarchy"},
       {"context.component_menu.invert_selection", "selection.invert"},
       {"context.component_menu.select_similar", "selection.similar"},
+      {"context.component_menu.select_similar.options", "selection.similar.options"},
       {"context.component_menu.actions.template", "display.template"},
       {"context.component_menu.actions.untemplate", "display.untemplate"},
       {"context.component_menu.actions.unparent", "edit.unparent"},
@@ -396,7 +397,8 @@ inline bool component_captured_selection(const std::string_view command)
 inline bool component_menu_selection_wide(const std::string_view command)
 {
   return command == "selection.select_all" || command == "selection.clear" ||
-         command == "selection.invert" || command == "selection.similar";
+         command == "selection.invert" || command == "selection.similar" ||
+         command == "selection.similar.options";
 }
 
 inline bool modeling_menu_allows_command(const std::string_view root,

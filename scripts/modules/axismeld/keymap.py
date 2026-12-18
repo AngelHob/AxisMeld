@@ -75,6 +75,9 @@ def command_targets(command):
         return ('AxisMeld Hotbox',)
     if command in MODELING_SPECS:
         return keymap_targets(command)
+    if command == 'transform.move':
+        # Curve includes both EDIT_CURVE and EDIT_SURFACE. Keep the native fallback.
+        return ('Object Mode', 'Mesh', 'Curve')
     if command in OBJECT_BOUND_COMMANDS or command == 'transform.edit_pivot':
         return ('Object Mode',)
     if command in CONTEXT_TARGETS:
@@ -270,8 +273,8 @@ def generate_keymaps(base, bindings):
         if not legacy_map and not extra_map:
             continue
         local_owned = list(owned) if legacy_map else []
-        # Curve/Lattice only gain explicitly declared M3 shortcuts; native QWER and
-        # non-modeling editor maps remain intact. View-wide fallback bindings are retained.
+        # M3 shortcuts have explicit targets. Surface W is placed before the shared
+        # Curve fallback, so native curve and other editor bindings remain intact.
         local_owned.extend(event for layer in (baseline_bindings(), bindings)
                            for identifier, event in binding_events(layer)
                            if event and identifier in MODELING_SPECS and
@@ -317,7 +320,8 @@ def generate_keymaps(base, bindings):
                     continue
                 item = (operator, dict(event), {'properties': [('command', command)]})
                 # Generic also serves non-content regions. Keep the native asset shelf after our poll.
-                if command in CONTEXT_HOTBOXES or command in PANEL_DISPLAY_COMMANDS or name == 'Pose':
+                if (command in CONTEXT_HOTBOXES or command in PANEL_DISPLAY_COMMANDS or name == 'Pose'
+                        or (name == 'Curve' and command == 'transform.move')):
                     content['items'].insert(0, item)
                 else:
                     content['items'].append(item)

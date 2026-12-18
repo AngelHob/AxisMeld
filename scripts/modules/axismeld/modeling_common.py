@@ -203,6 +203,11 @@ for mode, maya, key in (('VERT', 'ConvertSelectionToVertices', 'F9'),
                         'mesh.select_mode', modes=M, kwargs={'type': mode, 'use_expand': True},
                         maya=(maya,), requires='mesh', key=key, ctrl=True, section=('Convert Selection',),
                         difference="Higher domains select incident components; lower domains retain the source components' vertices or edges."))
+_specs.append(op('selection.similar.options', 'Select Similar Options', 'Select',
+                 'axismeld.similar_options', modes=M, requires='selection', invoke=True, replayable=False,
+                 maya=('SelectSimilarOptions',), section=('Mesh Components',),
+                 source='scripts/modules/axismeld/similar_options.py',
+                 difference='Choose a native similarity criterion for selected mesh components outside face isolation.'))
 _specs.append(_entry('selection.similar', 'Select Similar', 'Select', 'wm.call_menu',
                      modes=M, kwargs={'name': 'VIEW3D_MT_edit_mesh_select_similar'}, line=1924,
                      invoke=True, undo=False, requires='selection', maya=('SelectSimilar',),
@@ -886,6 +891,21 @@ for action, label, maya in (
                         modes=M, kwargs={'action': action}, requires='mesh', maya=(maya,),
                         section=('Convert Selection',),
                         difference='Converts selected Blender mesh elements by containment or selected-region boundary.'))
+_specs.append(_entry('selection.component_boundary', 'Selection Boundary (Current Type)', 'Select',
+                    'axismeld.m3_selection_convert', modes=M, kwargs={'action': 'COMPONENT_BOUNDARY'},
+                    requires='mesh', maya=('SelectPolygonSelectionBoundary',), section=('Convert Selection',),
+                    difference='Keep selected elements next to unselected neighbors of the same type on one fully visible mesh.'))
+for _key, _label, _rtc, _convert in (
+        ('selection.vertex_face_pick', 'Pick Face Corners…', 'SelectVertexFaceMask', False),
+        ('selection.vertex_face_convert', 'Convert to Face Corners…', 'ConvertSelectionToVertexFaces', True)):
+    _specs.append(op(_key, _label, 'Select', 'axismeld.face_corners', modes=M,
+                     requires='selection' if _convert else 'mesh', invoke=True, replayable=False,
+                     kwargs={'convert': _convert}, maya=(_rtc,),
+                     section=('Convert Selection',) if _convert else ('Mesh Components',),
+                     source='scripts/modules/axismeld/face_corners.py',
+                     difference='Temporary corner selection on one visible edit mesh. Return vertices, edges or faces '
+                                'with 1/2/3 or copy colors on an existing corner layer.'))
+
 _specs.append(_entry('selection.multi_component', 'Multi-Component', 'Select', 'axismeld.m3_selection_convert',
                     modes=O + M, kwargs={'action': 'MULTI'}, requires='mesh', maya=('SelectMultiComponentMask',),
                     key='F7', section=('Convert Selection',), difference='Enables Blender vertex, edge and face domains together; face-corner selection is separate data, not an interactive domain.'))
@@ -898,6 +918,19 @@ for _options in (False, True):
                      source='source/blender/editors/curve/editcurve_select.cc; scripts/modules/axismeld/surface_border.py',
                      difference=('Choose the first and last U and V borders. Periodic directions have no border.'
                                  if _options else 'Select visible border control points of one open NURBS patch.')))
+for _options in (False, True):
+    _specs.append(op('selection.object_partition' + ('.options' if _options else ''),
+                     'Object Set Partitions' + (' Options' if _options else '…'), 'Create',
+                     'axismeld.object_partition', modes=O, section=('Sets',), invoke=True, replayable=False,
+                     maya=('CreatePartition' + ('Options' if _options else ''),),
+                     difference='Keep local object quick sets mutually exclusive without changing scene collections.',
+                     source='scripts/startup/bl_ui/space_axismeld_partitions.py'))
+
+_specs.append(op('selection.surface_hull', 'Surface Hull (CV Row/Column)...', 'Select',
+                 'axismeld.m3_surface_hull', modes=('EDIT_SURFACE',), invoke=True, replayable=False,
+                 section=('NURBS Surfaces',), maya=('SelectHullsMask',),
+                 source='source/blender/editors/curve/editcurve_select.cc; scripts/modules/axismeld/surface_hull.py',
+                 difference='Select one visible CV row or column through the active control point. No persistent picking mask.'))
 _specs.append(_entry('selection.surface_cv_boundary', 'Selected Surface CV Boundary', 'Select',
                     'axismeld.m3_selection_convert', modes=('EDIT_SURFACE',),
                     kwargs={'action': 'SURFACE_CV_BOUNDARY'}, maya=('SelectCVSelectionBoundary',),

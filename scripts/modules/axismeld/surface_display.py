@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Draw the first two parameter lines of an active evaluated NURBS surface."""
+"""Viewport-local origin lines, knot intersections and parametric patch centers."""
 
 from math import isfinite
 
@@ -10,7 +10,12 @@ from bpy.app.handlers import persistent
 from .polygon_display import in_maya
 
 COMMAND = 'display.surface_origin'
+POINT_COMMANDS = {
+    'display.surface_edit_points': False,
+    'display.surface_patch_centers': True,
+}
 _views = set()
+_point_views = {centers: set() for centers in POINT_COMMANDS.values()}
 _cache = {}
 _handle = None
 
@@ -38,7 +43,34 @@ def _target(context):
     return obj, (u, v, s.use_cyclic_u, s.use_cyclic_v)
 
 
+def _point_spline(obj):
+    data = obj.data
+    s = data.splines[0]
+    if (data.shape_keys or data.animation_data or s.use_cyclic_u or s.use_cyclic_v or
+            s.use_bezier_u or s.use_bezier_v or not 2 <= s.order_u <= 6 or not 2 <= s.order_v <= 6 or
+            max(s.point_count_u, s.point_count_v) > 256 or s.point_count_u * s.point_count_v > 4096 or
+            not hasattr(s, 'axismeld_surface_samples')):
+        return None
+    return s
+
+
+def _can_sample(context):
+    target = _target(context)
+    return target is not None and _point_spline(target[0]) is not None
+
+
+def point_allowed(context, centers):
+    return in_maya(context) and (_key(context) in _point_views[centers] or _can_sample(context))
+
+
+def _positions(spline, centers):
+    values = spline.axismeld_surface_samples(patch_centers=centers)
+    return tuple(values[i:i + 3] for i in range(0, len(values), 5))
+
+
 def state(context, command=COMMAND):
+    if command in POINT_COMMANDS and in_maya(context):
+        return 'checkbox', _key(context) in _point_views[POINT_COMMANDS[command]]
     if command == COMMAND and in_maya(context):
         return 'checkbox', _key(context) in _views
     return None
@@ -72,8 +104,12 @@ def _draw():
     from gpu_extras.batch import batch_for_shader
 
     context = bpy.context
-    if (not in_maya(context) or _key(context) not in _views or not context.region_data or
-            context.region_data.use_clip_planes):
+    if not in_maya(context) or not context.region_data or context.region_data.use_clip_planes:
+        return
+    view = _key(context)
+    draw_origin = view in _views
+    markers = [centers for centers, views in _point_views.items() if view in views]
+    if not draw_origin and not markers:
         return
     target = _target(context)
     graph = context.view_layer.depsgraph
@@ -81,15 +117,25 @@ def _draw():
         return
     obj, shape = target
     evaluated = obj.evaluated_get(graph)
-    key = (_key(context), obj.session_uid, obj.data.session_uid, obj.mode, shape)
+    key = (view, obj.session_uid, obj.data.session_uid, obj.mode, shape)
     if key not in _cache:
         if len(_cache) >= 8:
             _cache.clear()
-        _cache[key] = _lines(obj, evaluated, *shape)
-    rows = _cache[key]
-    if not rows:
+        _cache[key] = {}
+    cache = _cache[key]
+    if draw_origin and COMMAND not in cache:
+        cache[COMMAND] = _lines(obj, evaluated, *shape)
+    rows = cache.get(COMMAND, ()) if draw_origin else ()
+    dots = []
+    spline = _point_spline(obj) if markers else None
+    if spline is not None:
+        for centers in markers:
+            if centers not in cache:
+                cache[centers] = _positions(spline, centers)
+            if cache[centers]:
+                dots.append((centers, cache[centers]))
+    if not rows and not dots:
         return
-    shader = gpu.shader.from_builtin('POLYLINE_UNIFORM_COLOR')
     depth, mask = gpu.state.depth_test_get(), gpu.state.depth_mask_get()
     shading = context.space_data.shading
     xray = (shading.show_xray_wireframe if shading.type == 'WIREFRAME' else
@@ -103,13 +149,28 @@ def _draw():
                 projection[2][i] -= 0.00001 * projection[3][i]
             gpu.matrix.load_projection_matrix(projection)
             gpu.matrix.multiply_matrix(evaluated.matrix_world)
-            shader.bind()
-            shader.uniform_float('viewportSize', gpu.state.viewport_get()[2:])
-            shader.uniform_float('lineWidth', 2 * context.preferences.system.ui_scale)
-            for row, color in zip(rows, ((1.0, 0.34, 0.05, 1.0), (0.02, 0.8, 1.0, 1.0))):
-                shader.uniform_float('color', color)
-                edges = [(i, i + 1) for i in range(len(row) - 1)]
-                batch_for_shader(shader, 'LINES', {'pos': row}, indices=edges).draw(shader)
+            scale = context.preferences.system.ui_scale
+            if rows:
+                shader = gpu.shader.from_builtin('POLYLINE_UNIFORM_COLOR')
+                shader.bind()
+                shader.uniform_float('viewportSize', gpu.state.viewport_get()[2:])
+                shader.uniform_float('lineWidth', 2 * scale)
+                for row, color in zip(rows, ((1.0, 0.34, 0.05, 1.0), (0.02, 0.8, 1.0, 1.0))):
+                    shader.uniform_float('color', color)
+                    edges = [(i, i + 1) for i in range(len(row) - 1)]
+                    batch_for_shader(shader, 'LINES', {'pos': row}, indices=edges).draw(shader)
+            if dots:
+                shader = gpu.shader.from_builtin('POINT_UNIFORM_COLOR')
+                shader.bind()
+                gpu.state.program_point_size_set(True)
+                try:
+                    for centers, points in dots:
+                        color = (1.0, 0.35, 0.75, 1.0) if centers else (1.0, 0.92, 0.2, 1.0)
+                        shader.uniform_float('color', color)
+                        shader.uniform_float('size', (5 if centers else 7) * scale)
+                        batch_for_shader(shader, 'POINTS', {'pos': points}).draw(shader)
+                finally:
+                    gpu.state.program_point_size_set(False)
     finally:
         gpu.state.depth_test_set(depth)
         gpu.state.depth_mask_set(mask)
@@ -124,9 +185,10 @@ def _invalidate(_scene, graph=None):
 def _listen():
     global _handle
     _cache.clear()
-    if _views and _handle is None:
+    active = bool(_views) or any(_point_views.values())
+    if active and _handle is None:
         _handle = bpy.types.SpaceView3D.draw_handler_add(_draw, (), 'WINDOW', 'POST_VIEW')
-    elif not _views and _handle is not None:
+    elif not active and _handle is not None:
         bpy.types.SpaceView3D.draw_handler_remove(_handle, 'WINDOW')
         _handle = None
 
@@ -134,6 +196,8 @@ def _listen():
 @persistent
 def _reset(_unused):
     _views.clear()
+    for views in _point_views.values():
+        views.clear()
     _listen()
 
 
@@ -172,4 +236,35 @@ class AXISMELD_OT_surface_origin(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_surface_origin,)
+class AXISMELD_OT_surface_points(bpy.types.Operator):
+    bl_idname = 'axismeld.surface_points'
+    bl_label = 'NURBS Surface Points'
+    bl_options = {'INTERNAL'}
+
+    patch_centers: bpy.props.BoolProperty(name='Patch Centers', default=False, options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return in_maya(context) and (
+            any(_key(context) in views for views in _point_views.values()) or _can_sample(context))
+
+    def execute(self, context):
+        centers = self.patch_centers
+        if not point_allowed(context, centers):
+            return {'CANCELLED'}
+        key = _key(context)
+        views = _point_views[centers]
+        if key in views:
+            views.remove(key)
+        else:
+            spline = _point_spline(context.active_object)
+            if not _positions(spline, centers):
+                self.report({'WARNING'}, 'Requires a fully visible open NURBS surface with valid knots and weights')
+                return {'CANCELLED'}
+            views.add(key)
+        _listen()
+        context.area.tag_redraw()
+        return {'FINISHED'}
+
+
+classes = (AXISMELD_OT_surface_origin, AXISMELD_OT_surface_points)

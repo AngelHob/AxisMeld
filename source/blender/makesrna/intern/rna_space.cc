@@ -1396,6 +1396,35 @@ static void rna_SpaceView3D_axismeld_fast_interaction_set(PointerRNA *ptr, bool 
   SET_FLAG_FROM_TEST(view->runtime.flag, value, V3D_RUNTIME_AXIS_FAST_INTERACTION);
 }
 
+static bool rna_SpaceView3D_axismeld_surface_normal_supported(View3D *view, bContext *C)
+{
+  return ed::transform::axismeld_surface_normal_supported(C, view);
+}
+
+static bool rna_SpaceView3D_axismeld_surface_normal_get(PointerRNA *ptr)
+{
+  const View3D *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.flag & V3D_RUNTIME_AXIS_SURFACE_NORMAL) != 0;
+}
+
+static void rna_SpaceView3D_axismeld_surface_normal_set(PointerRNA *ptr, bool value)
+{
+  View3D *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, value, V3D_RUNTIME_AXIS_SURFACE_NORMAL);
+}
+
+static bool rna_SpaceView3D_axismeld_update_triad_get(PointerRNA *ptr)
+{
+  const View3D *view = static_cast<const View3D *>(ptr->data);
+  return !(view->runtime.flag & V3D_RUNTIME_AXIS_FREEZE_TRIAD);
+}
+
+static void rna_SpaceView3D_axismeld_update_triad_set(PointerRNA *ptr, bool value)
+{
+  View3D *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, !value, V3D_RUNTIME_AXIS_FREEZE_TRIAD);
+}
+
 static bool rna_SpaceView3D_axismeld_soft_colors_supported(View3D *view, bContext *C)
 {
   return ed::transform::axismeld_soft_colors_supported(C, view);
@@ -6355,6 +6384,33 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(
       prop, "Fast Interaction", "Reduce overlays while navigating this viewport in Solid mode");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  func = RNA_def_function(srna,
+                          "axismeld_surface_normal_supported",
+                          "rna_SpaceView3D_axismeld_surface_normal_supported");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Check the single surface control and Move tool");
+  prop = RNA_def_boolean(func, "supported", false, "", "Surface axes are available");
+  RNA_def_function_return(func, prop);
+
+  prop = RNA_def_property(srna, "axismeld_surface_normal", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_surface_normal_get",
+                                 "rna_SpaceView3D_axismeld_surface_normal_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Surface U/V/Normal", "Orient Move arrows at one surface control");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_update_triad", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_update_triad_get",
+                                 "rna_SpaceView3D_axismeld_update_triad_set");
+  RNA_def_property_boolean_default(prop, true);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Update Surface Triad", "Follow the updated surface directions");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   func = RNA_def_function(srna,

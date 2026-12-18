@@ -4,21 +4,21 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 425,
+    "adapted": 432,
     "deferred": 262,
-    "planned": 73,
+    "planned": 66,
     "dynamic_dependency": 3
   },
-  "command_count": 834,
+  "command_count": 845,
   "category_commands": {
-    "Select": 116,
+    "Select": 121,
     "Modify": 109,
-    "Display": 121,
+    "Display": 123,
     "Edit": 32,
-    "Create": 75,
+    "Create": 77,
     "Edit Mesh": 66,
     "Mesh Tools": 38,
-    "Mesh": 61,
+    "Mesh": 63,
     "Mesh Display": 64,
     "Curves": 57,
     "Surfaces": 53,
@@ -2659,6 +2659,41 @@
           "oskey": false
         }
       ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.similar.options",
+      "label": "Select Similar Options",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.similar_options",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Mesh Components"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose a native similarity criterion for selected mesh components outside face isolation.",
+      "source": "scripts/modules/axismeld/similar_options.py",
+      "maya": [
+        "SelectSimilarOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -15269,6 +15304,126 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "selection.component_boundary",
+      "label": "Selection Boundary (Current Type)",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.m3_selection_convert",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "COMPONENT_BOUNDARY"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert Selection"
+      ],
+      "requires": "mesh",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Keep selected elements next to unselected neighbors of the same type on one fully visible mesh.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_selection_convert; Maya SelectPolygonSelectionBoundary",
+      "maya": [
+        "SelectPolygonSelectionBoundary"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.vertex_face_pick",
+      "label": "Pick Face Corners…",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.face_corners",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "convert",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Mesh Components"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Temporary corner selection on one visible edit mesh. Return vertices, edges or faces with 1/2/3 or copy colors on an existing corner layer.",
+      "source": "scripts/modules/axismeld/face_corners.py",
+      "maya": [
+        "SelectVertexFaceMask"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.vertex_face_convert",
+      "label": "Convert to Face Corners…",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.face_corners",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "convert",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert Selection"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Temporary corner selection on one visible edit mesh. Return vertices, edges or faces with 1/2/3 or copy colors on an existing corner layer.",
+      "source": "scripts/modules/axismeld/face_corners.py",
+      "maya": [
+        "ConvertSelectionToVertexFaces"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "selection.multi_component",
       "label": "Multi-Component",
       "category": "Select",
@@ -15389,6 +15544,111 @@
       "source": "source/blender/editors/curve/editcurve_select.cc; scripts/modules/axismeld/surface_border.py",
       "maya": [
         "SelectSurfaceBorderOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.object_partition",
+      "label": "Object Set Partitions…",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.object_partition",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sets"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Keep local object quick sets mutually exclusive without changing scene collections.",
+      "source": "scripts/startup/bl_ui/space_axismeld_partitions.py",
+      "maya": [
+        "CreatePartition"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.object_partition.options",
+      "label": "Object Set Partitions Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.object_partition",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sets"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Keep local object quick sets mutually exclusive without changing scene collections.",
+      "source": "scripts/startup/bl_ui/space_axismeld_partitions.py",
+      "maya": [
+        "CreatePartitionOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.surface_hull",
+      "label": "Surface Hull (CV Row/Column)...",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.m3_surface_hull",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Surfaces"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select one visible CV row or column through the active control point. No persistent picking mask.",
+      "source": "source/blender/editors/curve/editcurve_select.cc; scripts/modules/axismeld/surface_hull.py",
+      "maya": [
+        "SelectHullsMask"
       ],
       "key": null,
       "ctrl": false,
@@ -18481,6 +18741,84 @@
           "oskey": false
         }
       ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.mirror_smooth_proxy",
+      "label": "Mirror Smooth Wire Preview…",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.smooth_proxy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "MIRROR"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Smooth Proxy"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Mirror the visible wire preview across a local origin plane without merging.",
+      "source": "scripts/modules/axismeld/smooth_proxy.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.unmirror_smooth_proxy",
+      "label": "Turn Off Proxy Mirror Preview…",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.smooth_proxy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "UNMIRROR"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Smooth Proxy"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Disable this session’s preview mirror in all viewports. Keep the modifier and original mesh.",
+      "source": "scripts/modules/axismeld/smooth_proxy.py",
+      "maya": [
+        "UnmirrorSmoothProxy"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -26115,6 +26453,88 @@
       "source": "scripts/modules/axismeld/polygon_display.py",
       "maya": [
         "ResetDisplay"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.surface_edit_points",
+      "label": "Surface Edit Points",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.surface_points",
+          "modes": [
+            "OBJECT",
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [
+            [
+              "patch_centers",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Display the knot intersections or parameter-span centers of one open NURBS surface in this view.",
+      "source": "scripts/modules/axismeld/surface_display.py",
+      "maya": [
+        "ToggleEditPoints"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.surface_patch_centers",
+      "label": "Surface Patch Centers",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.surface_points",
+          "modes": [
+            "OBJECT",
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [
+            [
+              "patch_centers",
+              true
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Display the knot intersections or parameter-span centers of one open NURBS surface in this view.",
+      "source": "scripts/modules/axismeld/surface_display.py",
+      "maya": [
+        "ToggleSurfaceFaceCenters"
       ],
       "key": null,
       "ctrl": false,
@@ -36060,12 +36480,22 @@
       ],
       "maya_input_status": "verified",
       "manual_status": "待人工测试",
-      "plan": "M3-P-COMPONENT-DOMAINS.SelectVertexFaceMask",
-      "reason": "Blender interactive selection exposes mesh vertices/edges/faces and spline control points. The named Maya face-corner, curve-parameter, edit-point, hull, isoparm or surface-parameter domain is not a native selection mask.",
-      "dependency": "A distinct component-domain model and native picking/highlighting bridge; do not alias it to vertex selection.",
-      "acceptance": "SelectVertexFaceMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-COMPONENT-DOMAINS.SelectVertexFaceMask",
+        "reason": "Blender interactive selection exposes mesh vertices/edges/faces and spline control points. The named Maya face-corner, curve-parameter, edit-point, hull, isoparm or surface-parameter domain is not a native selection mask.",
+        "dependency": "A distinct component-domain model and native picking/highlighting bridge; do not alias it to vertex selection.",
+        "acceptance": "SelectVertexFaceMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "selection.vertex_face_pick",
+      "reason": "Temporary corner selection on one visible edit mesh. Return vertices, edges or faces with 1/2/3 or copy colors on an existing corner layer.",
+      "commands": [
+        "selection.vertex_face_pick"
+      ],
+      "actual_menu_paths": [
+        "Select > Components > Pick Face Corners…"
+      ]
     },
     {
       "menu": "Select",
@@ -36404,12 +36834,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-COMPONENT-DOMAINS.ConvertSelectionToVertexFaces",
-      "reason": "Blender interactive selection exposes mesh vertices/edges/faces and spline control points. The named Maya face-corner, curve-parameter, edit-point, hull, isoparm or surface-parameter domain is not a native selection mask.",
-      "dependency": "A distinct component-domain model and native picking/highlighting bridge; do not alias it to vertex selection.",
-      "acceptance": "ConvertSelectionToVertexFaces: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-COMPONENT-DOMAINS.ConvertSelectionToVertexFaces",
+        "reason": "Blender interactive selection exposes mesh vertices/edges/faces and spline control points. The named Maya face-corner, curve-parameter, edit-point, hull, isoparm or surface-parameter domain is not a native selection mask.",
+        "dependency": "A distinct component-domain model and native picking/highlighting bridge; do not alias it to vertex selection.",
+        "acceptance": "ConvertSelectionToVertexFaces: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "selection.vertex_face_convert",
+      "reason": "Temporary corner selection on one visible edit mesh. Return vertices, edges or faces with 1/2/3 or copy colors on an existing corner layer.",
+      "commands": [
+        "selection.vertex_face_convert"
+      ],
+      "actual_menu_paths": [
+        "Select > Convert Selection > Convert to Face Corners…"
+      ]
     },
     {
       "menu": "Select",
@@ -37616,12 +38056,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-COMPONENT-DOMAINS.SelectHullsMask",
-      "reason": "Blender interactive selection exposes mesh vertices/edges/faces and spline control points. The named Maya face-corner, curve-parameter, edit-point, hull, isoparm or surface-parameter domain is not a native selection mask.",
-      "dependency": "A distinct component-domain model and native picking/highlighting bridge; do not alias it to vertex selection.",
-      "acceptance": "SelectHullsMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-COMPONENT-DOMAINS.SelectHullsMask",
+        "reason": "Blender interactive selection exposes mesh vertices/edges/faces and spline control points. The named Maya face-corner, curve-parameter, edit-point, hull, isoparm or surface-parameter domain is not a native selection mask.",
+        "dependency": "A distinct component-domain model and native picking/highlighting bridge; do not alias it to vertex selection.",
+        "acceptance": "SelectHullsMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "selection.surface_hull",
+      "reason": "Select one visible CV row or column through the active control point. No persistent picking mask.",
+      "commands": [
+        "selection.surface_hull"
+      ],
+      "actual_menu_paths": [
+        "Select > Components > Surface Hull (CV Row/Column)..."
+      ]
     },
     {
       "menu": "Select",
@@ -50128,12 +50578,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SETS.CreatePartition",
-      "reason": "Blender Collection creation is adapted for Create Set. Exclusive Maya partitions and quick-selection membership/recall menus are distinct behaviors.",
-      "dependency": "Selection-set membership and recall UI, and exclusivity rules for partitions.",
-      "acceptance": "CreatePartition: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SETS.CreatePartition",
+        "reason": "Blender Collection creation is adapted for Create Set. Exclusive Maya partitions and quick-selection membership/recall menus are distinct behaviors.",
+        "dependency": "Selection-set membership and recall UI, and exclusivity rules for partitions.",
+        "acceptance": "CreatePartition: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "selection.object_partition",
+      "reason": "Keep local object quick sets mutually exclusive without changing scene collections.",
+      "commands": [
+        "selection.object_partition"
+      ],
+      "actual_menu_paths": [
+        "Create > Sets > Object Set Partitions…"
+      ]
     },
     {
       "menu": "Create",
@@ -57921,12 +58381,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-NURBS-COMPONENT-DISPLAY.ToggleEditPoints",
-      "reason": "Blender curve/surface sampling and curve normals are adapted. The named independent Maya CV/hull/edit-point/patch-origin/lattice display masks do not exist as matching per-object RNA properties.",
-      "dependency": "Distinct component overlay drawing and state; preserve independent geometry and control-cage visibility.",
-      "acceptance": "ToggleEditPoints: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-NURBS-COMPONENT-DISPLAY.ToggleEditPoints",
+        "reason": "Blender curve/surface sampling and curve normals are adapted. The named independent Maya CV/hull/edit-point/patch-origin/lattice display masks do not exist as matching per-object RNA properties.",
+        "dependency": "Distinct component overlay drawing and state; preserve independent geometry and control-cage visibility.",
+        "acceptance": "ToggleEditPoints: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.surface_edit_points",
+      "reason": "Display the knot intersections or parameter-span centers of one open NURBS surface in this view.",
+      "commands": [
+        "display.surface_edit_points"
+      ],
+      "actual_menu_paths": [
+        "Display > NURBS > Surface Edit Points"
+      ]
     },
     {
       "menu": "Display",
@@ -58087,12 +58557,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-NURBS-COMPONENT-DISPLAY.ToggleSurfaceFaceCenters",
-      "reason": "Blender curve/surface sampling and curve normals are adapted. The named independent Maya CV/hull/edit-point/patch-origin/lattice display masks do not exist as matching per-object RNA properties.",
-      "dependency": "Distinct component overlay drawing and state; preserve independent geometry and control-cage visibility.",
-      "acceptance": "ToggleSurfaceFaceCenters: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-NURBS-COMPONENT-DISPLAY.ToggleSurfaceFaceCenters",
+        "reason": "Blender curve/surface sampling and curve normals are adapted. The named independent Maya CV/hull/edit-point/patch-origin/lattice display masks do not exist as matching per-object RNA properties.",
+        "dependency": "Distinct component overlay drawing and state; preserve independent geometry and control-cage visibility.",
+        "acceptance": "ToggleSurfaceFaceCenters: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.surface_patch_centers",
+      "reason": "Display the knot intersections or parameter-span centers of one open NURBS surface in this view.",
+      "commands": [
+        "display.surface_patch_centers"
+      ],
+      "actual_menu_paths": [
+        "Display > NURBS > Surface Patch Centers"
+      ]
     },
     {
       "menu": "Display",
@@ -61144,11 +61624,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-MESH.UnmirrorSmoothProxy",
-      "reason": "Native Subdivision and Mirror modifiers are connected, including an editable cage. Maya linked low/high-resolution proxy objects, unmirror ownership and separate display identities are additional data relationships.",
-      "dependency": "M3-P-MESH-03; owned proxy-object relationships and visibility restoration.",
-      "acceptance": "Create/update/remove the owned proxy without touching unrelated modifiers; toggle low/high/both displays reversibly; save/reopen and undo relations.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-MESH.UnmirrorSmoothProxy",
+        "reason": "Native Subdivision and Mirror modifiers are connected, including an editable cage. Maya linked low/high-resolution proxy objects, unmirror ownership and separate display identities are additional data relationships.",
+        "dependency": "M3-P-MESH-03; owned proxy-object relationships and visibility restoration.",
+        "acceptance": "Create/update/remove the owned proxy without touching unrelated modifiers; toggle low/high/both displays reversibly; save/reopen and undo relations."
+      },
+      "primary_command": "mesh.unmirror_smooth_proxy",
+      "reason": "Disable this session’s preview mirror in all viewports. Keep the modifier and original mesh.",
+      "commands": [
+        "mesh.unmirror_smooth_proxy"
+      ],
+      "actual_menu_paths": [
+        "Mesh > Smooth Proxy > Turn Off Proxy Mirror Preview…"
+      ]
     },
     {
       "menu": "Mesh",

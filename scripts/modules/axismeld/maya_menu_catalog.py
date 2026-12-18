@@ -129,6 +129,8 @@ LIVE_INDICATORS = {
     'display.surface_origin': 'checkbox',
     'display.surface_cvs': 'checkbox',
     'display.lattice_points': 'checkbox',
+    'display.surface_edit_points': 'checkbox',
+    'display.surface_patch_centers': 'checkbox',
     'display.lattice_shape': 'checkbox',
     'display.transform_center': 'checkbox',
     'display.fast_interaction': 'checkbox',
@@ -204,6 +206,9 @@ ADAPTED_LABELS = frozenset({
     'display.fast_interaction', 'curve.intersect_poly', 'curve.cut_poly', 'surface.boundary_linear',
     'mesh.make_hole_copy', 'color.select_shared_instances', 'object.generate_lods', 'transform.bake_pivot',
     'deform.cluster_curve', 'display.surface_origin',
+    'selection.object_partition', 'mesh.unmirror_smooth_proxy', 'selection.surface_hull',
+    'selection.vertex_face_pick', 'selection.vertex_face_convert',
+    'display.surface_edit_points', 'display.surface_patch_centers',
     'mesh.subdiv_hole_copy',
     'surface.intersect_polyline',
     'surface.boolean_union', 'surface.boolean_difference', 'surface.boolean_intersection',
@@ -258,7 +263,7 @@ def rebuild_maya_menus(roots, node):
             reason = 'Dynamic Maya members are not connected to Blender'
         if kind == 'menu':
             children = [convert(child, root_id) for child in visible_children(reference)]
-            extra = {'maya.modeling.mesh.smooth_proxy': SMOOTH_DISPLAY,
+            extra = {'maya.modeling.mesh.smooth_proxy': (*SMOOTH_DISPLAY, 'mesh.mirror_smooth_proxy'),
                      'modeling.edit_mesh': ('mesh.create_crease_set',)}.get(identifier)
             if extra:
                 # Retain the captured Maya entries; append explicit Blender extensions.

@@ -13,11 +13,14 @@ from .translations import iface
 
 
 _pairs = {}
+_mirrors = {}
+_MIRROR_MODES = {'MIRROR', 'UNMIRROR'}
 
 
 @persistent
 def _clear(_unused):
     _pairs.clear()
+    _mirrors.clear()
 
 
 def _local(item):
@@ -44,6 +47,18 @@ def _selected(context):
     return obj
 
 
+def _mirror_key(mod):
+    if (mod.type != 'MIRROR' or mod.show_render or mod.mirror_object or mod.use_clip or
+            mod.use_mirror_merge or sum(mod.use_axis) != 1 or any(mod.use_bisect_axis)):
+        return None
+    # persistent_uid is derived before renaming. Never claim a modifier by UID alone.
+    return (mod.name, mod.persistent_uid, mod.as_pointer(), tuple(mod.use_axis),
+            tuple(mod.use_bisect_flip_axis), mod.merge_threshold, mod.bisect_threshold,
+            mod.use_mirror_vertex_groups, mod.show_in_editmode, mod.show_on_cage,
+            mod.use_mirror_u, mod.use_mirror_v, mod.use_mirror_udim,
+            mod.mirror_offset_u, mod.mirror_offset_v, mod.offset_u, mod.offset_v)
+
+
 def _signature(context, source, preview):
     if (not _source(source) or not preview or preview.type != 'MESH' or not _local(preview)
             or not _local(preview.data) or preview.data.users != 1 or len(preview.data.vertices)
@@ -51,9 +66,13 @@ def _signature(context, source, preview):
             or not preview.matrix_basis.is_identity or not preview.matrix_parent_inverse.is_identity
             or preview.constraints or preview.animation_data or preview.data.animation_data
             or preview.hide_select or preview.hide_viewport or not preview.hide_render
-            or preview.display_type != 'WIRE' or not preview.show_in_front or len(preview.modifiers) != 2):
+            or preview.display_type != 'WIRE' or not preview.show_in_front or len(preview.modifiers) not in {2, 3}):
         return None
-    nodes, sub = preview.modifiers
+    if len(preview.modifiers) == 3:
+        key = _mirror_key(preview.modifiers[2])
+        if not key or key != _mirrors.get(preview.session_uid):
+            return None
+    nodes, sub = preview.modifiers[0], preview.modifiers[1]
     if (nodes.type != 'NODES' or sub.type != 'SUBSURF' or not nodes.show_viewport or nodes.show_render
             or not sub.show_viewport or sub.show_render or sub.levels != 2 or not nodes.node_group):
         return None
@@ -90,11 +109,21 @@ def _allowed(context, mode):
     if not obj:
         return False
     render = context.scene.render
-    if render.use_simplify and render.simplify_subdivision < 2:
+    if mode != 'UNMIRROR' and render.use_simplify and render.simplify_subdivision < 2:
         return False
     if mode == 'CREATE':
         return _source(obj) and _pair(context, obj) is None
     pair = _pair(context, obj)
+    if pair and mode in _MIRROR_MODES:
+        source, preview = pair
+        if not preview.visible_get(view_layer=context.view_layer, viewport=context.space_data):
+            return False
+        mirror = preview.modifiers[2] if len(preview.modifiers) == 3 else None
+        if mode == 'UNMIRROR':
+            return bool(mirror and mirror.show_viewport)
+        mesh = source.data
+        return (not (mirror and mirror.show_viewport) and len(mesh.loops) <= 125_000
+                and len(mesh.vertices) <= 125_000 and len(mesh.edges) <= 150_000)
     return bool(pair and (mode == 'TOGGLE' or any(o.hide_get(view_layer=context.view_layer) for o in pair)))
 
 
@@ -181,13 +210,55 @@ def _display(context, source, preview, mode):
         raise
 
 
+def _mirror_target(context, mode, pair):
+    source, preview = pair
+    mirror = preview.modifiers[2] if len(preview.modifiers) == 3 else None
+    return (mode, context.window.as_pointer(), context.screen.session_uid, context.area.as_pointer(),
+            context.space_data.as_pointer(), context.active_object.session_uid,
+            _signature(context, source, preview), tuple(c.session_uid for c in source.users_collection),
+            (_mirror_key(mirror), mirror.show_viewport) if mirror else None)
+
+
+def _mirror(preview, name, axis, enabled):
+    stack = preview.modifiers
+    if len(stack) == 3:
+        # The confirmed, matching third modifier is the only one we may toggle.
+        stack[2].show_viewport = enabled
+        return
+    if not enabled or len(stack) != 2:
+        raise ValueError('Preview modifier stack changed')
+    previous = stack.active
+    mirror = stack.new(name, 'MIRROR')
+    try:
+        mirror.show_render = False
+        mirror.use_mirror_merge = False
+        mirror.use_clip = False
+        mirror.use_bisect_axis = (False, False, False)
+        mirror.use_axis = tuple(axis == item for item in 'XYZ')
+        mirror.show_viewport = True
+        if previous is not None:
+            stack.active = previous
+        key = _mirror_key(mirror)
+        if not key or mirror.name != name or len(stack) != 3 or stack[2] != mirror:
+            raise ValueError('Cannot confirm the preview mirror')
+        _mirrors[preview.session_uid] = key
+    except Exception:
+        stack.remove(mirror)
+        if previous is not None:
+            stack.active = previous
+        raise
+
+
 class AXISMELD_OT_smooth_proxy(bpy.types.Operator):
     bl_idname = 'axismeld.smooth_proxy'
     bl_label = 'Independent Smooth Preview'
     bl_options = {'INTERNAL', 'UNDO'}
 
-    mode: EnumProperty(items=(('CREATE', 'Create', ''), ('TOGGLE', 'Switch', ''), ('BOTH', 'Show Both', '')),
+    mode: EnumProperty(items=(('CREATE', 'Create', ''), ('TOGGLE', 'Switch', ''), ('BOTH', 'Show Both', ''),
+                              ('MIRROR', 'Mirror Preview', ''), ('UNMIRROR', 'Turn Off Mirror Preview', '')),
                        options={'SKIP_SAVE'})
+    axis: EnumProperty(items=(('X', 'X', ''), ('Y', 'Y', ''), ('Z', 'Z', '')),
+                       default='X', options={'SKIP_SAVE'})
 
     @classmethod
     def register(cls):
@@ -200,12 +271,53 @@ class AXISMELD_OT_smooth_proxy(bpy.types.Operator):
         if _clear in bpy.app.handlers.load_pre:
             bpy.app.handlers.load_pre.remove(_clear)
 
+    def invoke(self, context, event):
+        if self.mode not in _MIRROR_MODES:
+            return self.execute(context)
+        if not _allowed(context, self.mode):
+            return {'CANCELLED'}
+        pair = _pair(context, context.active_object)
+        self._target = _mirror_target(context, self.mode, pair)
+        self._preview = pair[1].name
+        self._new = len(pair[1].modifiers) == 2
+        if self._new:
+            self._name = 'Preview Mirror ' + token_hex(8)
+        else:
+            mirror = pair[1].modifiers[2]
+            self._name = mirror.name
+            self.axis = 'XYZ'[tuple(mirror.use_axis).index(True)]
+        title = 'Turn Off Proxy Mirror Preview' if self.mode == 'UNMIRROR' else 'Mirror Smooth Wire Preview'
+        return context.window_manager.invoke_props_dialog(self, width=410, title=iface(title), translate=False)
+
+    def draw(self, context):
+        if not getattr(self, '_target', None):
+            return
+        layout = self.layout
+        layout.label(text=self._preview, icon='OBJECT_DATA', translate=False)
+        layout.label(text=self._name, icon='MOD_MIRROR', translate=False)
+        row = layout.row(align=True)
+        row.enabled = self._new
+        row.prop(self, 'axis', text=iface('Local Axis'), expand=True, translate=False)
+        layout.label(text=iface('Local origin plane · All viewports · Render unchanged'), translate=False)
+        if self._new:
+            layout.label(text=iface('Add one Mirror modifier without merging or clipping'), translate=False)
+        elif self.mode == 'UNMIRROR':
+            layout.label(text=iface('Disable viewport display and keep the modifier'), translate=False)
+        else:
+            layout.label(text=iface('Enable viewport display of this modifier'), translate=False)
+
     def execute(self, context):
         if not _allowed(context, self.mode):
             return {'CANCELLED'}
         obj = context.active_object
         pair = (obj,) if self.mode == 'CREATE' else _pair(context, obj)
         if not pair:
+            return {'CANCELLED'}
+        if self.mode in _MIRROR_MODES:
+            if getattr(self, '_target', None) != _mirror_target(context, self.mode, pair):
+                self.report({'WARNING'}, iface('Preview or mirror changed. Reopen the menu.'))
+                return {'CANCELLED'}
+        elif getattr(self, '_target', None):
             return {'CANCELLED'}
         collections = pair[0].users_collection
         if (len(collections) != 1 or not _local(collections[0]) or collections[0].hide_select
@@ -217,6 +329,8 @@ class AXISMELD_OT_smooth_proxy(bpy.types.Operator):
             if self.mode == 'CREATE':
                 preview = _create(context, obj, collections[0])
                 self.report({'INFO'}, iface('Non-rendering wire preview') + ': ' + preview.name)
+            elif self.mode in _MIRROR_MODES:
+                _mirror(pair[1], self._name, self.axis, self.mode == 'MIRROR')
             else:
                 _display(context, *pair, self.mode)
         except Exception as error:

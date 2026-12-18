@@ -122,6 +122,7 @@ def _requirement(context, requirement, cache=None):
 _SELECTION_HINTS = {
     **{key: 'Select one static local single-user mesh without modifiers, vertex groups or tracked components'
        for key in ('object.generate_lods', 'object.generate_lods.options')},
+    'selection.surface_hull': 'Edit one visible NURBS patch with at most 16384 control points',
     'selection.surface_border': 'Edit a single NURBS patch with visible control points and at least one open direction',
     'selection.surface_border.options': 'Edit a single NURBS patch with visible control points and at least one open direction',
     'surface.primitive_exit': 'Enable Interactive Creation first.',
@@ -146,11 +147,15 @@ _SELECTION_HINTS = {
        for key in ('surface.square', 'surface.square.options')},
     **{f'surface.birail{i}{suffix}': f'Select two rails and {n} profiles, making the first profile active'
        for i, n in ((1, '1'), (2, '2'), (3, '3+')) for suffix in ('', '.options')},
+    'display.surface_edit_points': 'Requires a fully visible open NURBS surface with valid knots and weights',
+    'display.surface_patch_centers': 'Requires a fully visible open NURBS surface with valid knots and weights',
     'display.surface_hulls': 'Enable overlays and edit a NURBS surface with adjacent visible control points',
     'display.surface_cvs': 'Enable overlays and edit a visible surface in the Maya viewport',
     'display.lattice_points': 'Enable overlays and edit a visible lattice in the Maya viewport',
     'display.lattice_shape': 'Enable overlays and edit a visible lattice in the Maya viewport',
     'mesh.smooth_proxy': 'Select a single static local mesh with no modifiers or children.',
+    'mesh.mirror_smooth_proxy': 'Select an unchanged pair with a visible wire preview within the mirror size limit.',
+    'mesh.unmirror_smooth_proxy': 'Select an unchanged pair with its visible session mirror enabled.',
     'mesh.toggle_smooth_proxy': 'Select the original or its unchanged wire preview in the source view layer.',
     'mesh.show_smooth_proxy': 'Select the original or its unchanged wire preview in the source view layer.',
     'display.fast_interaction': 'Use Solid shading with overlays enabled and Retopology off',
@@ -168,6 +173,7 @@ _SELECTION_HINTS = {
     'modify.prefix_hierarchy_names': 'Select local editable objects in Object Mode',
     'modify.search_replace_names': 'Select editable objects to rename',
     'selection.similar': 'Select mesh components in Edit Mode outside face isolation',
+    'selection.similar.options': 'Select mesh components in Edit Mode outside face isolation',
     'mesh.create_crease_set': 'Use one complete single-user edit mesh',
     'mesh.crease_set_weight': 'Use one complete single-user edit mesh',
     'mesh.cleanup_selection': 'Use one complete edit mesh in Vertex, Edge or Face mode',
@@ -198,7 +204,12 @@ _SELECTION_HINTS = {
     'mesh.detach_components': 'Select a shared vertex, interior edge chain or connected faces',
     **{'selection.' + action: 'Select edges in one regular quad strip. Use a single editable mesh without symmetry, isolation or shape keys.'
        for action in ('loop_delete', 'loop_duplicate', 'ring_split', 'ring_collapse')},
+    'selection.vertex_face_pick': 'Use a single visible local edit mesh with overlays and no shape keys or edit modifiers',
+    'selection.vertex_face_convert': 'Select components of a single visible edit mesh with overlays enabled',
+    'selection.object_partition': 'Create two local object quick sets or open an existing partition in Object Mode',
+    'selection.object_partition.options': 'Create two local object quick sets or open an existing partition in Object Mode',
     'selection.contiguous_edges': 'Select an open edge chain on one fully visible edit mesh',
+    'selection.component_boundary': 'Select one component type on one fully visible edit mesh outside isolation',
     'selection.grow_along_loop': 'Select adjacent vertices or faces, or one edge, on a fully visible quad strip',
     'selection.shrink_along_loop': 'Select adjacent vertices or faces, or one edge, on a fully visible quad strip',
     'surface.move_seam': 'Select a complete nonzero column or row along a uniform periodic direction',
@@ -286,7 +297,8 @@ def run(context, command, *, invoke=True):
         raise ValueError(reason)
     if not invoke and command == 'object.create_annotation':
         return {'CANCELLED'}
-    if not invoke and command in {'mesh.create_crease_set', 'mesh.crease_set_weight'}:
+    if not invoke and command in {'mesh.create_crease_set', 'mesh.crease_set_weight',
+                                  'mesh.mirror_smooth_proxy', 'mesh.unmirror_smooth_proxy'}:
         return {'CANCELLED'}
     if not invoke and (command in DIALOGS or command in {'display.custom_polygon', 'curve.project_mesh'}):
         return {'CANCELLED'}
@@ -300,7 +312,8 @@ def run(context, command, *, invoke=True):
             return bpy.ops.view3d.interactive_add('INVOKE_DEFAULT', True, primitive_type=shape,
                                                    wait_for_input=True,
                                                    axismeld_nurbs='REPEAT' if repeat else 'ONCE')
-    if not invoke and command in {'measure.parameter', 'measure.arc_length', 'deform.point_on_curve',
+    if not invoke and command in {'selection.object_partition', 'selection.vertex_face_pick', 'selection.vertex_face_convert',
+                                  'measure.parameter', 'measure.arc_length', 'deform.point_on_curve',
                                   'deform.shape_key_swap',
                                   'normals.store_free', 'normals.clear_free',
                                   'curve.ep_curve', 'curve.two_point_arc', 'curve.three_point_arc',

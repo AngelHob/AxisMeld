@@ -5,6 +5,7 @@ from collections import defaultdict
 from hashlib import sha256
 import json
 
+from . import object_partitions
 from . import quick_sets as quick, set_management as sets, set_origins as origins, view_isolation as iso
 
 
@@ -14,7 +15,7 @@ def _require(ok):
 
 
 def _stamp(scene):
-    values = [getattr(scene, key, '') for key in (quick.SETS, iso.BOOKMARKS, origins.OBJECT_LINKS)]
+    values = [getattr(scene, key, '') for key in (quick.SETS, iso.BOOKMARKS, origins.OBJECT_LINKS, object_partitions.FIELD)]
     return sha256(json.dumps(values, ensure_ascii=False).encode('utf8')).hexdigest()
 
 
@@ -88,6 +89,7 @@ def _compact(data, scene, slots, removed):
     links = origins.object_links(scene)
     reserved = {r[0] for r in rows} | set(links) | set(links.values())
     pins, moves = {}, defaultdict(dict)
+    revisions = {}
     dirty = linked = False
     for row in touched:
         token, _, names = row
@@ -118,6 +120,7 @@ def _compact(data, scene, slots, removed):
         revision = sets.new_token()
         _require(sets.valid_token(revision) and revision not in reserved)
         reserved.add(revision)
+        revisions[token] = revision
         row[0] = revision
         pins[scene.session_uid, revision] = {j: old[i] for j, i in enumerate(kept)}
         for j, i in enumerate(kept):
@@ -126,6 +129,7 @@ def _compact(data, scene, slots, removed):
             links[revision] = links.pop(token)
             linked = True
     changes = _retag(data, scene, moves)
+    changes.extend(object_partitions.revisions(scene, revisions))
     if linked:
         changes.append(origins._change(scene, links))
     if dirty:

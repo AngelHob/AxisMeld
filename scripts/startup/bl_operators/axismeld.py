@@ -178,6 +178,12 @@ class AXISMELD_OT_command(Operator):
         return self._run(context, False)
 
     def invoke(self, context, event):
+        # The curve and surface maps are shared. Only claim a keyboard move in a surface view.
+        if self.command == 'transform.move' and context.mode in {'EDIT_CURVE', 'EDIT_SURFACE'}:
+            if (context.mode != 'EDIT_SURFACE' or event.value != 'PRESS' or
+                    event.type in {'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE', 'BUTTON4MOUSE', 'BUTTON5MOUSE'} or
+                    not adapter.available(context, self.command)[0]):
+                return {'PASS_THROUGH'}
         if (event.type == SMOOTH_KEYS.get(self.command) and
                 not (event.ctrl or event.shift or event.alt or event.oskey or event.hyper)):
             from axismeld.keymap import smooth_key_free
@@ -508,6 +514,7 @@ def register():
     crash_ui.register()
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(property_navigation.clear_navigation))
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(context_materials.clear_favorites))
+    bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(modeling_common_ops.face_corners.clear_session))
     register_class(AXISMELD_Preferences)
     WindowManager.axismeld_hotbox_snapshot = StringProperty(
         name='AxisMeld Hotbox Snapshot', options={'HIDDEN', 'SKIP_SAVE'})
@@ -522,5 +529,7 @@ def unregister():
     bpy.app.handlers.load_pre.remove(property_navigation.clear_navigation)
     bpy.app.handlers.load_pre.remove(context_materials.clear_favorites)
     context_materials.clear_favorites()
+    bpy.app.handlers.load_pre.remove(modeling_common_ops.face_corners.clear_session)
+    modeling_common_ops.face_corners.clear_session()
     property_navigation.clear_navigation()
     translations.unregister()

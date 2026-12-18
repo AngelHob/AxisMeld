@@ -1679,6 +1679,16 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
       const auto result = axismeld_hotbox_dispatch(C, command.c_str());
       return (result & OPERATOR_RUNNING_MODAL) ? OPERATOR_FINISHED : result;
     }
+    if (leaf.id == "context.components.vertex_face" && command == "selection.vertex_face_pick") {
+      /* An edit-cage picker must never commit a hover preselection or change object mode. */
+      const bool edit = !setting && data.mode == CTX_MODE_EDIT_MESH && source_context(C, data);
+      cleanup(C, op);
+      if (!edit) {
+        return OPERATOR_CANCELLED;
+      }
+      const auto result = axismeld_hotbox_dispatch(C, command.c_str());
+      return (result & OPERATOR_RUNNING_MODAL) ? OPERATOR_FINISHED : result;
+    }
     if (!component_command(command) || !commit_component_target(C, data)) {
       cleanup(C, op);
       return OPERATOR_CANCELLED;
@@ -1884,6 +1894,12 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   else if (ELEM(CTX_data_mode_enum(C), CTX_MODE_EDIT_ARMATURE, CTX_MODE_POSE)) {
     /* Outside the deferred playback session only held tool keys belong here. */
     if (!tool || !from_key || direct_context) {
+      return OPERATOR_PASS_THROUGH;
+    }
+  }
+  else if (CTX_data_mode_enum(C) == CTX_MODE_EDIT_SURFACE && !tool_root.empty()) {
+    /* Curves share the keymap but not the mesh component or object marking menus. */
+    if (tool_root != "tools.move" || !from_key || direct_context || !modeling_menu_poll(C)) {
       return OPERATOR_PASS_THROUGH;
     }
   }

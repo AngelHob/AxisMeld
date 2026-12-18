@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Maya 2026 tool menu content; unavailable Maya state is never inferred."""
-from . import custom_axis, preselection, selection_constraints, selection_depth, soft_selection, symmetry, tool_snap, transform_gestures
+from . import custom_axis, preselection, selection_constraints, selection_depth, soft_selection, surface_axis, symmetry, tool_snap, transform_gestures
 
 TOOL_ROOTS = {'tool.select': 'tools.select', 'transform.move': 'tools.move',
               'transform.rotate': 'tools.rotate', 'transform.scale': 'tools.scale'}
@@ -74,11 +74,9 @@ for _tool in _TOOLS:
     _menu = _p + '_menu'
     UNAVAILABLE_INDICATORS[_menu + '.selection_constraints.uv_loop'] = 'radio'
     if _tool != 'select':
-        for _suffix in (() if _tool == 'rotate' else
-                        ('axis.normal',)):
-            UNAVAILABLE_INDICATORS[_p + '.' + _suffix] = 'checkbox'
-        for _suffix in ('preserve_uv', 'preserve_children',
-                        *({'move': ('update_triad',), 'rotate': (), 'scale': ()}[_tool])):
+        if _tool == 'scale':
+            UNAVAILABLE_INDICATORS[_p + '.axis.normal'] = 'checkbox'
+        for _suffix in ('preserve_uv', 'preserve_children'):
             UNAVAILABLE_INDICATORS[_menu + '.' + _suffix] = 'checkbox'
 
 # M1 tool plan, section 4. Paths are relative to each tool ring or companion.
@@ -91,7 +89,6 @@ _DISABLED_REASONS = {
     'select.soft.global': 'Global influence outside the edited meshes is unavailable.',
     'transform_constraints': 'M1-P08: Maya transform constraints are unavailable here',
     'preserve_children': 'M1-P08: Preserving child positions is unavailable in this menu',
-    'update_triad': 'M1-P08: Live triad updates are unavailable here',
     'preserve_uv': 'M1-P09: Preserving UVs is unavailable in this menu',
     'selection_constraints.uv_loop': 'M1-P09: UV edge loop selection is unavailable in this menu',
 }
@@ -186,7 +183,8 @@ def tool_menus(node):
                              ('object', 'Object', 'NW'), ('normal', 'Component', 'NE'))]
             axis = p + '.axis'
             axis_children = custom(axis) if tool == 'rotate' else [
-                _disabled(node, axis + '.normal', 'Normal', 'NW'),
+                (action(axis, 'normal', 'Surface U/V/Normal (Single CV)', surface_axis.NORMAL, 'NW')
+                 if tool == 'move' else _disabled(node, axis + '.normal', 'Normal', 'NW')),
                 action(axis, 'parent', 'Parent', f'orientation.{tool}.parent', 'W'),
                 action(axis, 'rotation', 'Along Rotation Axis (Gimbal)', f'orientation.{tool}.gimbal', 'NE'),
                 action(axis, 'live', 'Capture Live Object Axis…', f'custom_axis.{tool}.live', 'N'),
@@ -269,7 +267,8 @@ def tool_companions(node):
                          disabled(p, 'preserve_children', 'Preserve Children'),
                          node(p + '.tweak', 'command', 'Tweak Mode', command=transform_gestures.TWEAK)]
             if tool == 'move':
-                children.append(disabled(p, 'update_triad', 'Update Triad'))
+                children.append(node(p + '.update_triad', 'command', 'Update Triad',
+                                     command=surface_axis.UPDATE))
             elif tool == 'rotate':
                 children.append(_snap(node, p, 'relative', tool_snap.ROTATE_RELATIVE))
             children += [sep(p, 'options'),

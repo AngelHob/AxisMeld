@@ -40,8 +40,8 @@ ROWS = (
     ('face_path', 'To Face Path', 'selection.face_path'), ('uv_shell', 'To UV Shell', ''),
     ('shell', 'To Shell', 'selection.linked_mesh'),
     ('shell_border', 'To Shell Border', 'selection.boundary_loop'),
-    ('separator_border', '|', ''), ('border_tool', 'Select Border Edge Tool', ''),
-    ('separator_boundary', '|', ''), ('boundary', 'Selection Boundary', ''),
+    ('separator_border', '|', ''), ('border_tool', 'Select Border Edge Tool', 'selection.constraint_border'),
+    ('separator_boundary', '|', ''), ('boundary', 'Selection Boundary (Current Type)', 'selection.component_boundary'),
     ('constraints', 'Filter Polygon Components Once...', 'select.polygon_filter'),
 )
 COMMAND_ROWS = {f'{CONVERSION_ROOT}.{group}.{suffix}': command

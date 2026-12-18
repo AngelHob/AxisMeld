@@ -202,6 +202,7 @@ void CURVE_OT_select_linked(wmOperatorType *ot);
 void CURVE_OT_select_linked_pick(wmOperatorType *ot);
 void CURVE_OT_select_row(wmOperatorType *ot);
 void CURVE_OT_axismeld_surface_border(wmOperatorType *ot);
+void CURVE_OT_axismeld_surface_hull(wmOperatorType *ot);
 void CURVE_OT_select_next(wmOperatorType *ot);
 void CURVE_OT_select_previous(wmOperatorType *ot);
 void CURVE_OT_select_more(wmOperatorType *ot);

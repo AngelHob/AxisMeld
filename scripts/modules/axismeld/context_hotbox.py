@@ -24,8 +24,8 @@ def component_menu(node):
                     ('vertex', 'Vertex', 'selection.vertex_mode', 'W'),
                     ('face', 'Face', 'selection.face_mode', 'S'),
                     ('object', 'Object Mode', 'mode.object', 'NE'))]
-    children.append(node(COMPONENT_ROOT + '.vertex_face', 'disabled', 'Vertex Face', enabled=False,
-                         reason='M2-vertex-face: Not implemented', direction='SW'))
+    children.append(node(COMPONENT_ROOT + '.vertex_face', 'command', 'Pick Face Corners…',
+                         command='selection.vertex_face_pick', direction='SW'))
     children.append(node(COMPONENT_ROOT + '.multi', 'command', 'Multi',
                          command='selection.multi_component', direction='SE'))
     children.insert(4, node(COMPONENT_ROOT + '.uv', 'menu', 'UV', direction='E',
@@ -70,6 +70,7 @@ COMPONENT_MENU_COMMANDS = {COMPONENT_MENU + '.' + suffix: command for suffix, co
     ('select_all', 'selection.select_all'), ('deselect_all', 'selection.clear'),
     ('select_hierarchy', 'selection.hierarchy'), ('invert_selection', 'selection.invert'),
     ('select_similar', 'selection.similar'),
+    ('select_similar.options', 'selection.similar.options'),
     ('actions.template', 'display.template'), ('actions.untemplate', 'display.untemplate'),
     ('actions.unparent', 'edit.unparent'),
 )}
@@ -98,8 +99,7 @@ def component_companion(node):
         command = COMPONENT_MENU_COMMANDS.get(identifier, '')
         children = ()
         if options:
-            children = (node(identifier + '.options', 'disabled', 'Options', enabled=False,
-                             reason='Target-bound parameter editor not implemented'),)
+            children = (row(suffix + '.options', 'Options'),)
         item = node(identifier, 'command' if command else 'disabled', label,
                     command=command, enabled=bool(command), children=children,
                     reason=reason or ('' if command else 'Target-bound Maya operation not implemented'))

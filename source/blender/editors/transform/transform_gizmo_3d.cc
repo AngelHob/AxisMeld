@@ -10,6 +10,10 @@
  * Used for 3D View
  */
 
+#include <algorithm>
+#include <bit>
+#include <cmath>
+
 #include "BLI_array_utils_c.hh"
 #include "AXM_transform_axis.hh"
 #include "BLI_bounds.hh"
@@ -19,6 +23,7 @@
 #include "BLI_math_matrix_c.hh"
 
 #include "DNA_armature_types.h"
+#include "DNA_curve_types.h"
 #include "DNA_lattice_types.h"
 #include "DNA_meta_types.h"
 #include "DNA_pointcloud_types.h"
@@ -154,6 +159,236 @@ enum {
   MAN_AXES_SCALE,
 };
 
+/* A display cache, never a reference to an edit object or to its control net. */
+struct SurfaceFrame {
+  uint64_t signature;
+  float axes[3][3];
+  float origin[3];
+};
+
+struct SurfaceBasis {
+  double value[33] = {};
+  double derivative[32] = {};
+};
+
+/* Evaluate the basis and first derivative at the control's Greville parameter.
+ * The first/last Greville abscissae of unclamped curves can lie outside the
+ * evaluated domain. Take one-sided derivatives at the nearest domain edge. */
+static bool surface_basis(const float *knots,
+                          const int count,
+                          const int order,
+                          const int control,
+                          SurfaceBasis &basis)
+{
+  if (!knots || count > 32 || order < 2 || order > 6 || order > count) {
+    return false;
+  }
+  const int degree = order - 1;
+  const double low = knots[degree], high = knots[count];
+  if (!(low < high)) {
+    return false;
+  }
+  double parameter = 0;
+  for (int i = 1; i <= degree; i++) {
+    parameter += knots[control + i];
+  }
+  parameter = std::clamp(parameter / degree, low, high);
+  int multiplicity = 0;
+  int span = -1;
+  for (int i = 0; i < count + order; i++) {
+    if (!std::isfinite(knots[i]) || (i && knots[i] < knots[i - 1])) {
+      return false;
+    }
+    multiplicity += (knots[i] == parameter);
+    if (i >= degree && i < count && knots[i] <= parameter &&
+        (parameter < knots[i + 1] || (parameter == high && knots[i] < high)))
+    {
+      span = i;
+    }
+  }
+  if (span < 0 || (parameter != low && parameter != high && multiplicity >= degree)) {
+    return false;
+  }
+  basis.value[span] = 1;
+  for (int d = 1; d <= degree; d++) {
+    for (int i = span - d; i <= span; i++) {
+      const double left = double(knots[i + d]) - knots[i];
+      const double right = double(knots[i + d + 1]) - knots[i + 1];
+      const double a = left > 0 ? basis.value[i] / left : 0;
+      const double b = right > 0 ? basis.value[i + 1] / right : 0;
+      basis.value[i] = (parameter - knots[i]) * a + (knots[i + d + 1] - parameter) * b;
+      if (d == degree) {
+        basis.derivative[i] = degree * (a - b);
+      }
+    }
+  }
+  return true;
+}
+
+static bool surface_single_edit(const bContext *C, const View3D *view)
+{
+  const Object *ob = CTX_data_edit_object(C);
+  if (!ob || ob->type != OB_SURF || !CTX_data_main(C) || !CTX_data_view_layer(C)) {
+    return false;
+  }
+  const Vector<Object *> objects = BKE_view_layer_array_from_objects_in_edit_mode(
+      *CTX_data_main(C), CTX_data_scene(C), CTX_data_view_layer(C), view);
+  return objects.size() == 1 && objects[0] == ob;
+}
+
+static bool surface_frame(const bContext *C, const View3D *view, SurfaceFrame &frame)
+{
+  const ScrArea *area = CTX_wm_area(C);
+  const Object *ob = CTX_data_edit_object(C);
+  if (!view || CTX_wm_view3d(C) != view || !CTX_wm_region_view3d(C) || !area ||
+      !area->runtime.tool || !STREQ(area->runtime.tool->idname, "builtin.move") ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !CTX_wm_window(C) ||
+      !screen_maya_layout(CTX_wm_window(C)) || !ob || ob->type != OB_SURF ||
+      ob != CTX_data_active_object(C) || !ob->data || !ob->modifiers.is_empty() ||
+      (ob->protectflag & OB_LOCK_LOC) || (view->runtime.flag & V3D_RUNTIME_AXIS_HIDE_SURFACE_CVS) ||
+      (view->gizmo_flag & (V3D_GIZMO_HIDE | V3D_GIZMO_HIDE_TOOL)) ||
+      (view->flag2 & V3D_HIDE_OVERLAYS))
+  {
+    return false;
+  }
+  const ToolSettings *ts = CTX_data_scene(C)->toolsettings;
+  const Curve *cu = id_cast<const Curve *>(ob->data);
+  if ((ts->proportional_edit & PROP_EDIT_USE) || ts->transform_pivot_point == V3D_AROUND_CURSOR ||
+      cu->key || cu->id.us != 1 || ob->id.lib || cu->id.lib || ID_IS_OVERRIDE_LIBRARY(ob) ||
+      ID_IS_OVERRIDE_LIBRARY(cu) || !BKE_id_is_editable(CTX_data_main(C), &ob->id) ||
+      !BKE_id_is_editable(CTX_data_main(C), &cu->id))
+  {
+    return false;
+  }
+  const ListBaseT<Nurb> *splines = BKE_curve_editNurbs_get_for_read(cu);
+  const Nurb *nu = splines ? splines->first() : nullptr;
+  if (!nu || nu->next || nu->type != CU_NURBS || !nu->bp || nu->hide || nu->pntsu < 2 ||
+      nu->pntsv < 2 || nu->pntsu > 32 || nu->pntsv > 32 ||
+      ((nu->flagu | nu->flagv) & CU_NURB_CYCLIC))
+  {
+    return false;
+  }
+
+  /* Invalidate a frozen frame for changes outside the moved control. */
+  uint64_t signature = ob->id.session_uid;
+  const auto mix = [&](uint32_t word) { signature = (signature ^ word) * 1099511628211ULL; };
+  mix(cu->id.session_uid);
+  mix(nu->pntsu);
+  mix(nu->pntsv);
+  int selected = -1;
+  const int count = nu->pntsu * nu->pntsv;
+  for (int i = 0; i < count; i++) {
+    const BPoint &bp = nu->bp[i];
+    if (bp.f1 & SELECT) {
+      if (selected != -1 || bp.hide) {
+        return false;
+      }
+      selected = i;
+    }
+    if (!(bp.vec[3] > 1e-6f && bp.vec[3] < 1e6f)) {
+      return false;
+    }
+    for (int j = 0; j < 4; j++) {
+      if (!std::isfinite(bp.vec[j])) {
+        return false;
+      }
+      if (i != selected || j == 3) {
+        mix(std::bit_cast<uint32_t>(bp.vec[j]));
+      }
+    }
+  }
+  SurfaceBasis u, v;
+  if (selected < 0 ||
+      !surface_basis(nu->knotsu, nu->pntsu, nu->orderu, selected % nu->pntsu, u) ||
+      !surface_basis(nu->knotsv, nu->pntsv, nu->orderv, selected / nu->pntsu, v))
+  {
+    return false;
+  }
+  mix(selected);
+  mix(nu->orderu);
+  mix(nu->orderv);
+  for (int i = 0; i < KNOTSU(nu); i++) {
+    mix(std::bit_cast<uint32_t>(nu->knotsu[i]));
+  }
+  for (int i = 0; i < KNOTSV(nu); i++) {
+    mix(std::bit_cast<uint32_t>(nu->knotsv[i]));
+  }
+
+  /* Relative homogeneous numerator and weight, followed by U and V partials. */
+  const float *origin = nu->bp[selected].vec;
+  double sums[3][4] = {};
+  for (int j = 0; j < nu->pntsv; j++) {
+    for (int i = 0; i < nu->pntsu; i++) {
+      const float *point = nu->bp[j * nu->pntsu + i].vec;
+      const double coeff[3] = {u.value[i] * v.value[j],
+                               u.derivative[i] * v.value[j],
+                               u.value[i] * v.derivative[j]};
+      for (int k = 0; k < 3; k++) {
+        const double weight = coeff[k] * point[3];
+        for (int axis = 0; axis < 3; axis++) {
+          sums[k][axis] += weight * (double(point[axis]) - origin[axis]);
+        }
+        sums[k][3] += weight;
+      }
+    }
+  }
+  if (!(sums[0][3] > 0)) {
+    return false;
+  }
+  const auto &world = ob->object_to_world();
+  const float det = determinant_m4(world.ptr());
+  if (!std::isfinite(det) || std::abs(det) <= 1e-12f) {
+    return false;
+  }
+  mul_v3_m4v3(frame.origin, world.ptr(), origin);
+  for (int axis = 0; axis < 3; axis++) {
+    if (!std::isfinite(frame.origin[axis])) {
+      return false;
+    }
+    for (int j = 0; j < 3; j++) {
+      mix(std::bit_cast<uint32_t>(world[axis][j]));
+    }
+  }
+  for (int k = 0; k < 2; k++) {
+    float tangent[3];
+    for (int axis = 0; axis < 3; axis++) {
+      tangent[axis] = float((sums[k + 1][axis] -
+                             sums[0][axis] * sums[k + 1][3] / sums[0][3]) / sums[0][3]);
+    }
+    mul_mat3_m4_v3(world.ptr(), tangent);
+    const float length = normalize_v3_v3(frame.axes[k], tangent);
+    if (!(length > 1e-8f) || !std::isfinite(length)) {
+      return false;
+    }
+  }
+  cross_v3_v3v3(frame.axes[2], frame.axes[0], frame.axes[1]);
+  if (!(normalize_v3(frame.axes[2]) > 1e-4f)) {
+    return false;
+  }
+  frame.signature = signature;
+  return true;
+}
+
+bool axismeld_surface_normal_supported(const bContext *C, const View3D *view)
+{
+  SurfaceFrame frame;
+  return C && surface_frame(C, view, frame) && surface_single_edit(C, view);
+}
+
+/* The parameter lines can meet at an oblique angle. Orthogonalize around
+ * the requested axis, so neither U nor V is replaced by its projection. */
+static void surface_orientation(const SurfaceFrame &frame, int axis, float matrix[3][3])
+{
+  copy_m3_m3(matrix, frame.axes);
+  if (axis == 1) {
+    cross_v3_v3v3(matrix[0], frame.axes[1], frame.axes[2]);
+  }
+  else {
+    cross_v3_v3v3(matrix[1], frame.axes[2], frame.axes[0]);
+  }
+  normalize_m3(matrix);
+}
+
 struct GizmoGroup {
   bool all_hidden;
   int twtype;
@@ -173,6 +408,11 @@ struct GizmoGroup {
 
   wmGizmo *gizmos[MAN_AXIS_LAST];
   axismeld::TransformAxisState axismeld_axis;
+  SurfaceFrame surface;
+  bool surface_active;
+  bool surface_checked;
+  bool surface_single;
+  int surface_matrix_mask;
 };
 
 /* AxisMeld: only the opt-in preset and the three built-in modeling tools own axis state. */
@@ -2147,6 +2387,8 @@ static void WIDGETGROUP_gizmo_refresh(const bContext *C, wmGizmoGroup *gzgroup)
     }
   }
 
+  /* Re-check the edit set on refresh, not per mouse move during a drag. */
+  ggd->surface_checked = false;
   const int orient_index = BKE_scene_orientation_get_index_from_flag(scene, ggd->twtype_init);
 
   /* Skip, we don't draw anything anyway. */
@@ -2183,6 +2425,40 @@ static void gizmogroup_hide_all(GizmoGroup *ggd)
   MAN_ITER_AXES_END;
 }
 
+/* Override only the three displayed arrows. Leave the shared view matrix intact:
+ * constraints, numeric input, cancellation and the undo step belong to translate. */
+static bool surface_gizmo_update(const bContext *C, GizmoGroup &ggd, const bool modal)
+{
+  const View3D *view = CTX_wm_view3d(C);
+  if (!view || !(view->runtime.flag & V3D_RUNTIME_AXIS_SURFACE_NORMAL) ||
+      ggd.use_twtype_refresh || ggd.twtype != V3D_GIZMO_SHOW_OBJECT_TRANSLATE)
+  {
+    ggd.surface_checked = false;
+    return false;
+  }
+  SurfaceFrame frame;
+  if (!surface_frame(C, view, frame)) {
+    ggd.surface_checked = false;
+    return false;
+  }
+  if (!ggd.surface_checked) {
+    ggd.surface_single = surface_single_edit(C, view);
+    ggd.surface_checked = true;
+  }
+  if (!ggd.surface_single || (modal && !ggd.surface_active)) {
+    return false;
+  }
+  if (!ggd.surface_active || ggd.surface.signature != frame.signature ||
+      !(view->runtime.flag & V3D_RUNTIME_AXIS_FREEZE_TRIAD))
+  {
+    ggd.surface = frame;
+  }
+  else {
+    copy_v3_v3(ggd.surface.origin, frame.origin);
+  }
+  return true;
+}
+
 static void WIDGETGROUP_gizmo_draw_prepare(const bContext *C, wmGizmoGroup *gzgroup)
 {
   GizmoGroup *ggd = static_cast<GizmoGroup *>(gzgroup->customdata);
@@ -2198,6 +2474,20 @@ static void WIDGETGROUP_gizmo_draw_prepare(const bContext *C, wmGizmoGroup *gzgr
   /* Re-calculate hidden unless modal. */
   const bool is_modal = WM_gizmo_group_is_modal(gzgroup);
 
+  const bool had_surface = ggd->surface_active;
+  ggd->surface_active = !ggd->all_hidden && surface_gizmo_update(C, *ggd, is_modal);
+  if (had_surface && !ggd->surface_active) {
+    if (!is_modal) {
+      WIDGETGROUP_gizmo_refresh(C, gzgroup);
+    }
+    for (int i = MAN_AXIS_TRANS_X; i <= MAN_AXIS_TRANS_Z; i++) {
+      gizmo_refresh_from_matrix(ggd->gizmos[i], i, ggd->twtype, rv3d->twmat, nullptr);
+    }
+    for (int i = MAN_AXIS_TRANS_XY; i <= MAN_AXIS_TRANS_ZX; i++) {
+      WM_gizmo_set_flag(ggd->gizmos[i], WM_GIZMO_HIDDEN_KEYMAP, false);
+    }
+  }
+
   /* When looking through a selected camera, the gizmo can be at the
    * exact same position as the view, skip so we don't break selection. */
   if (ggd->all_hidden || fabsf(ED_view3d_pixel_size(rv3d, rv3d->twmat[3])) < 5e-7f) {
@@ -2207,6 +2497,18 @@ static void WIDGETGROUP_gizmo_draw_prepare(const bContext *C, wmGizmoGroup *gzgr
     return;
   }
   gizmo_get_idot(rv3d, idot);
+  if (ggd->surface_active) {
+    float view_vector[3];
+    ED_view3d_global_to_vector(rv3d, ggd->surface.origin, view_vector);
+    for (int i = 0; i < 3; i++) {
+      float matrix[3][3];
+      surface_orientation(ggd->surface, i, matrix);
+      wmGizmo *arrow = ggd->gizmos[MAN_AXIS_TRANS_X + i];
+      copy_m4_m3(arrow->matrix_basis, matrix);
+      WM_gizmo_set_matrix_location(arrow, ggd->surface.origin);
+      idot[i] = 1.0f - fabsf(dot_v3v3(view_vector, ggd->surface.axes[i]));
+    }
+  }
 
   /* *** set properties for axes *** */
   MAN_ITER_AXES_BEGIN (axis, axis_idx) {
@@ -2217,6 +2519,13 @@ static void WIDGETGROUP_gizmo_draw_prepare(const bContext *C, wmGizmoGroup *gzgr
     }
     else {
       const short axis_type = gizmo_get_axis_type(axis_idx);
+      if (ggd->surface_active &&
+          ELEM(axis_idx, MAN_AXIS_TRANS_XY, MAN_AXIS_TRANS_YZ, MAN_AXIS_TRANS_ZX))
+      {
+        WM_gizmo_set_flag(axis, WM_GIZMO_HIDDEN_KEYMAP, true);
+        WM_gizmo_set_flag(axis, WM_GIZMO_HIDDEN, true);
+        continue;
+      }
       if (axis_idx == MAN_AXIS_ROT_T) {
         const View3D *view = CTX_wm_view3d(C);
         const bool disable_trackball = view &&
@@ -2272,7 +2581,9 @@ static void WIDGETGROUP_gizmo_draw_prepare(const bContext *C, wmGizmoGroup *gzgr
           scene, ggd->twtype_init);
       switch (orient_slot->type) {
         case V3D_ORIENT_VIEW: {
-          WIDGETGROUP_gizmo_refresh(C, gzgroup);
+          if (!ggd->surface_active) {
+            WIDGETGROUP_gizmo_refresh(C, gzgroup);
+          }
           break;
         }
       }
@@ -2367,6 +2678,28 @@ static void WIDGETGROUP_gizmo_invoke_prepare(const bContext *C,
       /* TODO: API function. */
       int index = BKE_scene_orientation_slot_get_index(orient_slot);
       RNA_property_enum_set(ptr, prop_orient_type, index);
+    }
+  }
+
+  if (axis_idx >= MAN_AXIS_TRANS_X && axis_idx <= MAN_AXIS_TRANS_Z) {
+    const int index = axis_idx - MAN_AXIS_TRANS_X;
+    PointerRNA *ptr = &WM_gizmo_operator_get(gz, 0)->ptr;
+    /* The gizmo property bag outlives a drag and may be reused after a tool change. */
+    if (ggd->surface_matrix_mask & (1 << index)) {
+      RNA_struct_property_unset(ptr, "orient_matrix");
+      RNA_struct_property_unset(ptr, "orient_matrix_type");
+      ggd->surface_matrix_mask &= ~(1 << index);
+    }
+    const View3D *view = CTX_wm_view3d(C);
+    if (ggd->surface_active && view && (view->runtime.flag & V3D_RUNTIME_AXIS_SURFACE_NORMAL) &&
+        surface_single_edit(C, view) && surface_gizmo_update(C, *ggd, false))
+    {
+      float matrix[3][3];
+      surface_orientation(ggd->surface, index, matrix);
+      RNA_struct_property_unset(ptr, "orient_type");
+      RNA_struct_property_unset(ptr, "orient_matrix_type");
+      RNA_float_set_array(ptr, "orient_matrix", &matrix[0][0]);
+      ggd->surface_matrix_mask |= 1 << index;
     }
   }
 
