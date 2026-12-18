@@ -143,9 +143,13 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "panel.graph_editor",
                                                   "panel.dope_sheet",
                                                   "view.look_through_selected",
+                                                  "editor.outliner",
+                                                  "editor.graph",
+                                                  "editor.dopesheet",
                                                   "properties.attribute",
                                                   "properties.channel",
                                                   "properties.tool_settings",
+                                                  "preferences.preferences",
                                                   "preferences.hotkey_editor",
                                                   "preferences.color_settings",
                                                   "preferences.shelf_editor",
@@ -292,6 +296,12 @@ struct Parser {
         if (!panel_matches("properties.attribute", "maya.common.windows.general_editors.attribute_editor") ||
             !panel_matches("properties.channel", "maya.common.windows.general_editors.channel_box_layer_editor") ||
             !panel_matches("properties.tool_settings", "maya.common.windows.general_editors.tool_settings"))
+        {
+          return false;
+        }
+        if (!panel_matches("editor.outliner", "maya.common.windows.outliner") ||
+            !panel_matches("editor.graph", "maya.common.windows.animation_editors.graph_editor") ||
+            !panel_matches("editor.dopesheet", "maya.common.windows.animation_editors.dope_sheet"))
         {
           return false;
         }

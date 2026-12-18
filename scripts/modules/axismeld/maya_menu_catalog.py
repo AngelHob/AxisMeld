@@ -180,6 +180,11 @@ def rebuild_maya_menus(roots, node):
                                if command == LOOK_THROUGH else 'Show the editor in this panel')
             elif panel:
                 command, unavailable = panel, ACTIONS[panel]['reason']
+            elif (root_id == 'common.edit' and identifier == 'maya.common.edit.repeat' and
+                  reference.get('maya_command') == 'RepeatLast'):
+                # Hotbox only. The menubar keeps its native row and draggable shelf source.
+                command = 'edit.repeat_native'
+                unavailable = SPECS[command].difference
             else:
                 command, unavailable = _binding(reference, root_id, candidates)
             if command in SPECS:

@@ -8,7 +8,7 @@ import sys
 
 CASES = ('components', 'shells', 'loft', 'direction', 'brushes', 'normal', 'weld', 'weld_select', 'transfer', 'fillet',
          'cleanup', 'seam', 'special', 'rename', 'recent', 'similar', 'tool_entry', 'edge_weld', 'curve_convert',
-         'curve_span', 'connect', 'polygon', 'planar', 'planar_profiles')
+         'curve_span', 'connect', 'polygon', 'planar', 'planar_profiles', 'even')
 
 
 def launch():
@@ -1024,6 +1024,55 @@ def planar_profiles(win, area, region):
         print('PLANAR_PROFILE_OK', row.type, controls, len(mesh.vertices), flush=True)
 
 
+def even(win, area, region):
+    key = 'curve.even_anchor_tangents'
+    for kind, source_left, lh, rh, goal in (
+        ('FREE', False, (0, -2, 0), (3, 4, 0), (0, -5, 0)),
+        ('ALIGNED', True, (-2, 0, 0), (1, 0, 0), (2, 0, 0)),
+    ):
+        curve = bpy.data.curves.new('Tangent pair', 'CURVE')
+        curve.dimensions = '3D'
+        row = curve.splines.new('BEZIER')
+        row.bezier_points.add(2)
+        for i, point in enumerate(row.bezier_points):
+            point.handle_left_type = point.handle_right_type = 'FREE'
+            point.co = (10*(i-1), 0, 0)
+            point.handle_left = (10*(i-1)-1, -1, 0)
+            point.handle_right = (10*(i-1)+1, 1, 0)
+        point = row.bezier_points[1]
+        point.handle_left = lh
+        point.handle_right = rh
+        point.handle_left_type = point.handle_right_type = kind
+        obj = bpy.data.objects.new('Tangent pair', curve)
+        ctx.collection.objects.link(obj)
+        select(obj)
+        assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+        bpy.ops.curve.select_all(action='DESELECT')
+        yield
+
+        def coords():
+            pts = ctx.edit_object.data.splines[0].bezier_points
+            return [tuple(v) for p in pts for v in (p.handle_left, p.co, p.handle_right)]
+
+        point = ctx.edit_object.data.splines[0].bezier_points[1]
+        point.select_left_handle = point.select_right_handle = True
+        assert not adapter.available(ctx, key)[0]
+        point.select_left_handle = source_left
+        point.select_right_handle = not source_left
+        original = coords()
+        assert original[3] == lh and original[5] == rh, original
+        assert bpy.ops.ed.undo_push(message='Unequal handles') == {'FINISHED'}
+        run(key)
+        expected = original.copy()
+        expected[5 if source_left else 3] = goal
+        assert coords() == expected, (kind, coords(), expected)
+        assert not adapter.available(ctx, key)[0]
+        assert bpy.ops.ed.undo() == {'FINISHED'}
+        assert coords() == original
+        bpy.ops.object.mode_set(mode='OBJECT')
+        print('MODEL_EVEN_OK', kind, flush=True)
+
+
 def suite():
     for case in os.environ['AXISMELD_MODEL_CASES'].split():
         print('MODEL_BEGIN', case, flush=True)
@@ -1031,7 +1080,7 @@ def suite():
         area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
         region = next(r for r in area.regions if r.type == 'WINDOW')
         if case in {'special', 'rename', 'recent', 'similar', 'tool_entry', 'edge_weld', 'curve_convert',
-                    'curve_span', 'connect', 'polygon', 'planar', 'planar_profiles'}:
+                    'curve_span', 'connect', 'polygon', 'planar', 'planar_profiles', 'even'}:
             preset = 'AxisMeld_Maya_2026.py'
             if ctx.window_manager.keyconfigs.active.name != preset[:-3]:
                 path = next(Path(root)/preset for root in bpy.utils.preset_paths('keyconfig')
@@ -1042,7 +1091,7 @@ def suite():
         interactive = {'direction': direction, 'normal': normal, 'weld': weld,
                        'tool_entry': tool_entry, 'edge_weld': edge_weld, 'curve_convert': curve_convert,
                        'curve_span': curve_span, 'connect': connect, 'polygon': polygon, 'planar': planar,
-                       'planar_profiles': planar_profiles,
+                       'planar_profiles': planar_profiles, 'even': even,
                        'special': special, 'rename': rename, 'recent': recent, 'similar': similar,
                        'weld_select': weld_select, 'transfer': transfer, 'fillet': fillet, 'cleanup': cleanup}
         if case in interactive:

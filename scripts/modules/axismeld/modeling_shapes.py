@@ -57,6 +57,12 @@ for _id, _label, _action, _maya, _difference in (
                      difference=_difference, replayable=False,
                      source='scripts/modules/axismeld/curve_smoothing.py'))
 
+_specs.append(op('curve.even_anchor_tangents', 'Even Anchor Tangents', 'Curves',
+                 'curve.axismeld_even_tangents', modes=('EDIT_CURVE',), section=('Bezier Handles',),
+                 maya=('BezierSetAnchorEven',), replayable=False,
+                 difference='Select one handle of a free or aligned pair on an interior Bézier anchor. '
+                            'Match the opposite handle length once in local space, keeping both directions.',
+                 source='source/blender/editors/curve/editcurve.cc: CURVE_OT_axismeld_even_tangents'))
 _specs.append(op('curve.move_seam', 'Move Seam', 'Curves', 'curve.axismeld_move_seam', modes=('EDIT_CURVE',),
                  section=('Topology',), maya=('MoveCurveSeam',), replayable=False,
                  difference='Move the seam to one selected control point on a cyclic Poly or Bézier spline. Keep the direction and handles.',

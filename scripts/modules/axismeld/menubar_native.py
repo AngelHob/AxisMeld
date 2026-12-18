@@ -177,7 +177,11 @@ def draw_native(layout, context, key, *, text, icon, text_ctxt=None):
             row.operator_context = 'INVOKE_DEFAULT'
         elif key == 'windows.screenshot_editor':
             row.operator_context = 'INVOKE_SCREEN'
+        if key in {'edit.repeat_last', 'edit.adjust_last'}:
+            row.context_string_set('axismeld_history', key)
         props = row.operator(_OPERATORS[key], **kwargs)
+        if key == 'windows.preferences':
+            props.section = 'INTERFACE'
         if key == 'modify.rename':
             props.name = 'TOPBAR_PT_name'
             props.keep_open = False

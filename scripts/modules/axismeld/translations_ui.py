@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ 'Open Interface preferences': '打开界面偏好设置',
+ 'Select one handle of a free or aligned pair on an interior Bézier anchor. Match the opposite handle length once in local space, keeping both directions.': '选择贝塞尔曲线内部锚点的一侧自由或对齐手柄。在局部空间将另一侧调到等长，保留两侧方向。',
+ 'Match the opposite handle to the selected handle\'s local length once': '将对侧手柄调整到所选手柄的局部长度',
  'Planar Polygon from Closed Curve': '从闭合曲线创建平面多边形',
  'Create a separate triangulated mesh from one closed planar curve. No holes or trimmed NURBS. The source curve stays unchanged.': '用单条闭合的平面曲线生成独立三角网格，保留原曲线。不支持孔洞和修剪 NURBS。',
  'Reveal all control points': '请先显示全部控制点',

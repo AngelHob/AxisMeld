@@ -4,6 +4,8 @@
 
 # Each value names the captured command, optional native tab, and scope hint.
 COMMANDS = {
+    'preferences.preferences': (
+        'PreferencesWindow', 'INTERFACE', 'Open Interface preferences'),
     'preferences.hotkey_editor': (
         'HotkeyPreferencesWindow', 'KEYMAP', 'Open the Blender Keymap preferences'),
     'preferences.color_settings': (

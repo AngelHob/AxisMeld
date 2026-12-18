@@ -17,6 +17,7 @@ def main():
     subgroup = parser.add_mutually_exclusive_group()
     subgroup.add_argument('--exchange-only', action='store_true', help='Check a single page and the native file dialog')
     subgroup.add_argument('--editor-only', action='store_true', help='Check just the editor and its saved order')
+    subgroup.add_argument('--history-only', action='store_true', help='Merged history items and legacy shelf IDs')
     parser.add_argument('--fixtures', type=Path, default=Path(__file__).resolve().parent)
     args = parser.parse_args()
     if not __debug__:
@@ -29,8 +30,9 @@ def main():
     width, height = os.environ.get('AXISMELD_TEST_WINDOW_SIZE', '1920x1017').split('x')
     if os.name == 'nt':
         from axismeld_monitor_runner import run_private
-    steps = ('exchange',) if args.exchange_only else ('editor', 'order') if args.editor_only else (
-        'edit', 'reopen', 'damaged', 'retention', 'editor', 'order')
+    steps = (('history',) if args.history_only else ('exchange',) if args.exchange_only else
+             ('editor', 'order') if args.editor_only else
+             ('edit', 'reopen', 'damaged', 'retention', 'editor', 'order'))
     for step in steps:
         env['SHELF_TEST_STEP'] = step
         log = root / (step + '.log')
@@ -394,7 +396,54 @@ def run():
     page = bpy.ops.axismeld.shelf_tab
     ok = {'FINISHED'}
     tab = '我的建模'
-    if step == 'exchange':
+    if step == 'history':
+        from bl_ui import space_axismeld_menubar as bar
+        old = ['#menubar.command.edit.repeat_native', '#menubar.command.edit.adjust_last_operation']
+        assert all(k in shelf._ALLOWED for k in old)
+        assert edit(action='new', name=tab) == ok
+        yield from wait()
+        viewport = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
+        region = next(r for r in viewport.regions if r.type == 'WINDOW')
+        with C.temp_override(window=win, area=viewport, region=region):
+            assert bpy.ops.mesh.primitive_cube_add('EXEC_DEFAULT', True) == ok
+        count = len(C.scene.objects)
+        history = next(n for n in bar._menu_nodes(C, 'common.edit') if n['label'] == 'History')
+        visible = [*bar._menu_nodes(C, 'common.edit'), *bar._menu_nodes(C, history['id'])]
+        for native in ('edit.repeat_last', 'edit.adjust_last'):
+            assert sum(n.get('native_key') == native for n in visible) == 1
+        assert not any('#'+n['id'] in old for n in visible)
+        yield from click(87, 13)
+        yield from wait()
+        report('history-menu')
+        yield from click(145, 75, ctrl=True, shift=True)
+        yield from wait()
+        assert shelf.pages()[tab] == old[:1], shelf.pages()[tab]
+        yield from ev(145, 75, 'ESC', 'PRESS')
+        yield from ev(145, 75, 'ESC', 'RELEASE')
+        yield from click(87, 13)
+        yield from ev(154, 115)
+        yield from wait(21)
+        report('history-submenu')
+        # Just left of the submenu. Returning the event to the parent must
+        # neither read a deactivated button nor start a shelf drag on Search.
+        yield from drag(340, 141, before_first, item_y)
+        yield from wait()
+        assert shelf.pages()[tab] == old[:1], shelf.pages()[tab]
+        print('SHELF_PARENT_RETURN_OK', flush=True)
+        for _ in range(2):
+            yield from ev(340, 141, 'ESC', 'PRESS')
+            yield from ev(340, 141, 'ESC', 'RELEASE')
+        yield from click(87, 13)
+        yield from ev(154, 124)
+        yield from wait(21)
+        yield from drag(434, 145, before_first, item_y)
+        yield from wait()
+        assert shelf.pages()[tab] == old[::-1], shelf.pages()[tab]
+        assert len(C.scene.objects) == count
+        from axismeld import shelf_config
+        saved, _ = shelf_config.load_snapshot(file, shelf._DEFAULTS, shelf._ALLOWED)
+        assert saved[tab] == old[::-1]
+    elif step == 'exchange':
         yield from check_exchange(shelf, win)
     elif step == 'editor':
         yield from check_editor(shelf, click, ev)

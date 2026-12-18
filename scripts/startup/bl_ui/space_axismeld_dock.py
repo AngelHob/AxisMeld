@@ -829,11 +829,41 @@ def hotbox_panel_available(context):
     return True
 
 
+def hotbox_editor_available(context):
+    # Opening a window does not modify even a locked layout.
+    return (getattr(context.area, 'type', None) == 'VIEW_3D' and
+            getattr(context.region, 'type', None) == 'WINDOW' and
+            context.region.width > 1 and context.region.height > 1 and is_maya(context) and
+            tuple(op.bl_idname for op in context.window.modal_operators) in ((), (_HOTBOX,)))
+
+
+def hotbox_open_editor(context, command):
+    from axismeld import menubar_actions
+    if (command not in menubar_actions.WINDOW_EDITOR_ROWS or
+            not menubar_actions.available(context, command, hotbox=True)[0]):
+        return {'CANCELLED'}
+
+    def open_window(ctx, _token):
+        return menubar_actions.run(ctx, command, hotbox=True)
+
+    return _after_hotbox_release(context, open_window)
+
+
 def hotbox_change_panel(context, editor):
-    # A UI type change discards the region that still owns the hotbox modal handler.
-    # Wait for its release guard, retaining only the original area's identities.
     if not hotbox_panel_available(context):
         return {'CANCELLED'}
+
+    def change(ctx, token):
+        if not hotbox_panel_available(ctx):
+            return {'CANCELLED'}
+        return bpy.ops.axismeld.change_panel('EXEC_DEFAULT', False, editor=editor, token=token)
+
+    return _after_hotbox_release(context, change)
+
+
+def _after_hotbox_release(context, action):
+    # Changing the area can discard the source region; opening a window can take focus.
+    # Retain only fixed actions and identities until the source owns no modal handler.
     win = context.window.as_pointer()
     _panel_requests.pop(win, None)
     request = object()
@@ -841,7 +871,7 @@ def hotbox_change_panel(context, editor):
     source = menubar_runtime.source_token(context)
     workspace = context.workspace.session_uid
     if not context.window.modal_operators:
-        return bpy.ops.axismeld.change_panel('EXEC_DEFAULT', False, editor=editor, token=token)
+        return action(context, token)
 
     from time import monotonic
     deadline = monotonic() + 5.0
@@ -860,8 +890,7 @@ def hotbox_change_panel(context, editor):
                     return .04
                 if not modals:
                     with ctx.temp_override(window=owner.window, area=owner.area, region=owner.region):
-                        if hotbox_panel_available(ctx):
-                            bpy.ops.axismeld.change_panel('EXEC_DEFAULT', False, editor=editor, token=token)
+                        action(ctx, token)
         except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
             pass
         _panel_requests.pop(win, None)

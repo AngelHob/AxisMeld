@@ -7,6 +7,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 
 #include "DNA_anim_types.h"
 #include "DNA_key_types.h"
@@ -2614,6 +2615,132 @@ static void adduplicateflagNurb(Object *obedit,
       }
     }
   }
+}
+
+/** \} */
+
+/* -------------------------------------------------------------------- */
+/** \name AxisMeld Even Anchor Tangents
+ * \{ */
+
+static float *axismeld_even_target(bContext *C, float r_co[3])
+{
+  const View3D *view = CTX_wm_view3d(C);
+  if (!ED_operator_editcurve(C) || !view || (view->flag2 & V3D_HIDE_OVERLAYS) ||
+      view->overlay.handle_display == CURVE_HANDLE_NONE)
+  {
+    return nullptr;
+  }
+  Main *bmain = CTX_data_main(C);
+  Object *ob = CTX_data_edit_object(C);
+  Curve *cu = id_cast<Curve *>(ob->data);
+  if (ID_IS_LINKED(ob) || ID_IS_LINKED(cu) || ID_IS_OVERRIDE_LIBRARY(ob) ||
+      ID_IS_OVERRIDE_LIBRARY(cu) || !BKE_id_is_editable(bmain, &ob->id) ||
+      !BKE_id_is_editable(bmain, &cu->id) || ID_REAL_USERS(cu) != 1 || cu->key || cu->adt ||
+      ob->adt || !ob->modifiers.is_empty())
+  {
+    return nullptr;
+  }
+  const Vector<Object *> objects = BKE_view_layer_array_from_objects_in_edit_mode(
+      *bmain, CTX_data_scene(C), CTX_data_view_layer(C), nullptr);
+  if (objects.size() != 1 || objects.first() != ob) {
+    return nullptr;
+  }
+
+  BezTriple *anchor = nullptr;
+  for (Nurb &nu : cu->editnurb->nurbs) {
+    for (int i = 0; i < nu.pntsu * nu.pntsv; i++) {
+      if (!nu.bezt) {
+        if (nu.bp[i].f1 & SELECT) {
+          return nullptr;
+        }
+        continue;
+      }
+      BezTriple &point = nu.bezt[i];
+      if (!BEZT_ISSEL_ANY(&point)) {
+        continue;
+      }
+      if (anchor || nu.hide || point.hide || nu.type != CU_BEZIER || nu.pntsu < 3 ||
+          (!(nu.flagu & CU_NURB_CYCLIC) && ELEM(i, 0, nu.pntsu - 1)) || (point.f2 & SELECT) ||
+          !((point.f1 ^ point.f3) & SELECT) || point.h1 != point.h2 ||
+          !ELEM(point.h1, HD_FREE, HD_ALIGN))
+      {
+        return nullptr;
+      }
+      anchor = &point;
+    }
+  }
+  if (!anchor) {
+    return nullptr;
+  }
+
+  const bool left = (anchor->f1 & SELECT) != 0;
+  const float *center = anchor->vec[1];
+  float *other = anchor->vec[left ? 2 : 0];
+  float source_dir[3], other_dir[3];
+  sub_v3_v3v3(source_dir, anchor->vec[left ? 0 : 2], center);
+  sub_v3_v3v3(other_dir, other, center);
+  const float length = normalize_v3(source_dir);
+  const float previous = normalize_v3(other_dir);
+  constexpr float tolerance = 1e-5f;
+  if (!std::isfinite(length) || !std::isfinite(previous) || length == 0 || previous == 0 ||
+      fabsf(previous - length) <= tolerance * length)
+  {
+    return nullptr;
+  }
+
+  /* Keep the opposite ray, including for broken tangents. Check the stored float
+   * precision before touching a handle far from the object's local origin. */
+  copy_v3_v3(r_co, other);
+  dist_ensure_v3_v3fl(r_co, center, length);
+  float result_dir[3];
+  sub_v3_v3v3(result_dir, r_co, center);
+  const float result_length = normalize_v3(result_dir);
+  if (!std::isfinite(result_length) || fabsf(result_length - length) > tolerance * length ||
+      len_v3v3(other_dir, result_dir) > tolerance)
+  {
+    return nullptr;
+  }
+  if (anchor->h1 == HD_ALIGN) {
+    negate_v3(source_dir);
+    if (len_v3v3(other_dir, source_dir) > tolerance ||
+        len_v3v3(result_dir, source_dir) > tolerance)
+    {
+      return nullptr;
+    }
+  }
+  return other;
+}
+
+static bool axismeld_even_poll(bContext *C)
+{
+  float co[3];
+  return axismeld_even_target(C, co) != nullptr;
+}
+
+static wmOperatorStatus axismeld_even_exec(bContext *C, wmOperator * /*op*/)
+{
+  float co[3];
+  float *target = axismeld_even_target(C, co);
+  if (!target) {
+    return OPERATOR_CANCELLED;
+  }
+  /* No spline-wide handle recalculation: it can move unrelated AUTO/ALIGNED handles. */
+  copy_v3_v3(target, co);
+  ID *data = CTX_data_edit_object(C)->data;
+  DEG_id_tag_update(data, ID_RECALC_GEOMETRY);
+  WM_event_add_notifier(C, NC_GEOM | ND_DATA, data);
+  return OPERATOR_FINISHED;
+}
+
+void CURVE_OT_axismeld_even_tangents(wmOperatorType *ot)
+{
+  ot->name = "Even Anchor Tangents";
+  ot->description = "Match the opposite handle to the selected handle's local length once";
+  ot->idname = "CURVE_OT_axismeld_even_tangents";
+  ot->poll = axismeld_even_poll;
+  ot->exec = axismeld_even_exec;
+  ot->flag = OPTYPE_UNDO;
 }
 
 /** \} */

@@ -21,6 +21,8 @@ class Layout:
         return Layout(self.records, self, 'row', align)
     def column(self):
         return Layout(self.records, self, 'column')
+    def context_string_set(self, key, value):
+        self.history_marker = (key, value)
     def operator(self, name, **kwargs):
         props = types.SimpleNamespace()
         self.records.append(('operator', name, kwargs, props, self.operator_context, self.enabled))
@@ -47,6 +49,16 @@ class NativeMenuTest(unittest.TestCase):
         self.native.draw_native(layout, ctx or context(), key, text='Caption', icon='FILE')
         self.assertEqual(layout.operator_context, 'INVOKE_DEFAULT')
         return layout.records
+    def test_history_drags_keep_native_operators_and_preferences_target_interface(self):
+        for key, operator in (('edit.repeat_last', 'screen.repeat_last'), ('edit.adjust_last', 'screen.redo_last')):
+            with patch.object(Layout, 'context_string_set') as mark:
+                self.assertEqual(self.draw(key)[0][1], operator)
+                mark.assert_called_once_with('axismeld_history', key)
+        with patch.object(Layout, 'context_string_set') as mark:
+            pref = self.draw('windows.preferences')[0]
+            self.assertEqual((pref[1], pref[3].section), ('screen.userpref_show', 'INTERFACE'))
+            mark.assert_not_called()
+
     def test_native_body_preserves_parent_options_alignment_group(self):
         class Parent(Layout):
             def row(self, *, align=False):

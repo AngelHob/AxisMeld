@@ -144,6 +144,7 @@ void CURVE_OT_smooth_tilt(wmOperatorType *ot);
 
 void CURVE_OT_switch_direction(wmOperatorType *ot);
 void CURVE_OT_axismeld_move_seam(wmOperatorType *ot);
+void CURVE_OT_axismeld_even_tangents(wmOperatorType *ot);
 void CURVE_OT_subdivide(wmOperatorType *ot);
 void CURVE_OT_make_segment(wmOperatorType *ot);
 void CURVE_OT_spin(wmOperatorType *ot);

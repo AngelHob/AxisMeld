@@ -64,6 +64,8 @@ class MenubarIsolationTests(unittest.TestCase):
             'surface.choose_open_close': ('surfaces.open_close',
                                           'Surface direction and selected-boundary adaptation not implemented'),
             'surface.loft_linear': ('surfaces.loft', 'Maya command adapter not implemented'),
+            'curve.even_anchor_tangents': ('curves.bezier_curves.tangent_options.even_anchor_tangents',
+                                          'Maya command adapter not implemented'),
             'surface.planar_polygon': ('surfaces.planar', 'Maya command adapter not implemented'),
             'curve.nurbs_to_bezier': ('maya.common.modify.convert.nurbs_curve_to_bezier',
                                       'Maya command adapter not implemented'),
@@ -109,6 +111,14 @@ class MenubarIsolationTests(unittest.TestCase):
             for option in node['children']:
                 self.assertEqual(option['id'], 'm3.' + command + '.options')
                 option['id'] = node['id'] + '.options'
+        repeat = index['m3.edit.repeat_native']
+        self.assertEqual((repeat['command'], repeat['kind'], repeat['label'], repeat['children']),
+                         ('edit.repeat_native', 'command', 'Repeat', []))
+        old_history = index['internal.blender.edit.section.f275669cbfdab6cb']['children']
+        self.assertEqual([n['id'] for n in old_history], ['m3.edit.adjust_last_operation'])
+        old_history.append(dict(repeat, label='Repeat Last Blender Operation'))
+        repeat.update(id='maya.common.edit.repeat', kind='disabled', command='', enabled=False,
+                      reason='Maya command adapter not implemented')
         option = index['m3.edit.duplicate_special.options']
         self.assertEqual((option['kind'], option['command'], option['enabled']),
                          ('command', 'edit.duplicate_special.options', True))
@@ -252,7 +262,11 @@ class MenubarIsolationTests(unittest.TestCase):
         dialog_leaves = {'maya.common.file.open_scene': 'file.open',
                          'maya.common.file.save_scene_as': 'file.save_as'}
         dialog_leaves.update({'maya.common.windows.settings_preferences.' + key: 'preferences.' + key
-                              for key in ('hotkey_editor', 'color_settings', 'shelf_editor', 'plug_in_manager')})
+                              for key in ('preferences', 'hotkey_editor', 'color_settings', 'shelf_editor',
+                                          'plug_in_manager')})
+        dialog_leaves.update({'maya.common.windows.outliner': 'editor.outliner',
+                              'maya.common.windows.animation_editors.graph_editor': 'editor.graph',
+                              'maya.common.windows.animation_editors.dope_sheet': 'editor.dopesheet'})
         dialog_leaves.update({'maya.common.windows.general_editors.' + suffix: 'properties.' + key
                               for suffix, key in (('attribute_editor', 'attribute'),
                                                   ('channel_box_layer_editor', 'channel'),
@@ -425,7 +439,7 @@ class MenubarIsolationTests(unittest.TestCase):
         main = {item['id']: item for item in walk(build_menubar()['menus'])}
         snapshot = hotbox_runtime.make_snapshot(generation=1)
         hot = {item['id']: item for item in walk(snapshot['menus'])}
-        expected = {'hotkey_editor': 'KEYMAP', 'color_settings': 'THEMES',
+        expected = {'preferences': 'INTERFACE', 'hotkey_editor': 'KEYMAP', 'color_settings': 'THEMES',
                     'shelf_editor': None, 'plug_in_manager': 'ADDONS'}
         self.assertEqual(set(window_preferences.COMMANDS), {'preferences.' + name for name in expected})
         for name, section in expected.items():
@@ -434,8 +448,11 @@ class MenubarIsolationTests(unittest.TestCase):
             self.assertEqual(window_preferences.COMMANDS[key][1], section)
             self.assertIn(key, hotbox_runtime.SUPPORTED_COMMANDS)
             self.assertEqual(command_policy(key), (True, False))
-            for node in (main[row], hot[row]):
-                self.assertEqual((node['kind'], node['command']), ('command', key))
+            self.assertEqual((hot[row]['kind'], hot[row]['command']), ('command', key))
+            if name == 'preferences':
+                self.assertEqual((main[row]['kind'], main[row]['native_key']), ('native', 'windows.preferences'))
+            else:
+                self.assertEqual((main[row]['kind'], main[row]['command']), ('command', key))
         hotbox_runtime.validate_snapshot(snapshot)
         hot['maya.common.windows.settings_preferences.shelf_editor']['command'] = 'preferences.hotkey_editor'
         with self.assertRaises(ValueError):
@@ -446,7 +463,8 @@ class MenubarIsolationTests(unittest.TestCase):
         from axismeld.hotbox_runtime import make_snapshot, validate_snapshot
         build_menubar()
         for command in ('file.save', 'file.import', 'wm.open_mainfile', 'wm.quit_blender',
-                        'properties.attribute', 'properties.channel', 'properties.tool_settings'):
+                        'properties.attribute', 'properties.channel', 'properties.tool_settings',
+                        'editor.outliner', 'editor.graph', 'editor.dopesheet', 'preferences.preferences'):
             snapshot = make_snapshot(generation=1)
             leaf = next(node for node in walk(snapshot['menus']) if node['kind'] == 'command')
             leaf['command'] = command

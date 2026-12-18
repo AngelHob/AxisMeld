@@ -10743,8 +10743,7 @@ static int shelf_drag_event(bContext *C, const wmEvent *event, void *data)
 
 static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
 {
-  if (event->val != KM_PRESS || !but || !but->opptr ||
-      (but->flag & (BUT_DISABLED | UI_HIDDEN)))
+  if (event->val != KM_PRESS || !but || (but->flag & (BUT_DISABLED | UI_HIDDEN)))
   {
     return false;
   }
@@ -10753,10 +10752,28 @@ static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
     return false;
   }
   wmWindow *win = CTX_wm_window(C);
-  if (!shelf_region(win) || !RNA_struct_find_property(but->opptr, "axismeld_shelf_key")) {
+  if (!shelf_region(win)) {
     return false;
   }
-  const std::string key = RNA_string_get(but->opptr, "axismeld_shelf_key");
+  std::string key;
+  if (but->opptr && RNA_struct_find_property(but->opptr, "axismeld_shelf_key")) {
+    key = RNA_string_get(but->opptr, "axismeld_shelf_key");
+  }
+  else if (but->optype) {
+    /* Preserve the original shelf IDs for the two merged history rows. Keep the
+     * native operators and their RNA untouched, including in Blender menus. */
+    const auto history = button_context_string_get(but, "axismeld_history");
+    if (history && *history == "edit.repeat_last" &&
+        STREQ(but->optype->idname, "SCREEN_OT_repeat_last"))
+    {
+      key = "#menubar.command.edit.repeat_native";
+    }
+    else if (history && *history == "edit.adjust_last" &&
+             STREQ(but->optype->idname, "SCREEN_OT_redo_last"))
+    {
+      key = "#menubar.command.edit.adjust_last_operation";
+    }
+  }
   if (key.empty()) {
     return false;
   }
@@ -10776,7 +10793,7 @@ static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
     drag->key = key;
     drag->start[0] = event->xy[0];
     drag->start[1] = event->xy[1];
-    drag->source = RNA_struct_find_property(but->opptr, "axismeld_shelf_index") ?
+    drag->source = but->opptr && RNA_struct_find_property(but->opptr, "axismeld_shelf_index") ?
                        RNA_int_get(but->opptr, "axismeld_shelf_index") :
                        -1;
     if (drag->source >= 0) {
@@ -13169,7 +13186,6 @@ static int handle_menus_recursive(bContext *C,
   }
 
   if (retval == WM_UI_HANDLER_CONTINUE || event->type == TIMER) {
-    const bool do_but_search = (but && (but->type == ButtonType::SearchMenu));
     if (submenu && submenu->menuretval) {
       const bool do_ret_out_parent = (submenu->menuretval & RETURN_OUT_PARENT) != 0;
       retval = handle_menu_return_submenu(C, event, menu);
@@ -13181,9 +13197,12 @@ static int handle_menus_recursive(bContext *C,
         /* skip applying the event */
         return retval;
       }
+      /* Returning a child event to its parent can deactivate the old button.
+       * Only the current active button owns valid interaction data. */
+      but = region_find_active_but(menu->region);
     }
 
-    if (do_but_search) {
+    if (but && but->type == ButtonType::SearchMenu) {
       Block *block = menu->region->runtime->uiblocks.first();
 
       retval = handle_menu_button(C, event, menu);

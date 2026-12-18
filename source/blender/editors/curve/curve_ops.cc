@@ -110,6 +110,7 @@ void ED_operatortypes_curve()
 
   WM_operatortype_append(CURVE_OT_switch_direction);
   WM_operatortype_append(CURVE_OT_axismeld_move_seam);
+  WM_operatortype_append(CURVE_OT_axismeld_even_tangents);
   WM_operatortype_append(CURVE_OT_subdivide);
   WM_operatortype_append(CURVE_OT_make_segment);
   WM_operatortype_append(CURVE_OT_spin);

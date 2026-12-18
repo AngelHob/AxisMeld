@@ -348,6 +348,8 @@ def build_menubar():
                 result.update(kind='action', action_key=key, icon=ACTIONS[key]['icon'],
                               reason=ACTIONS[key]['reason'])
             elif identity in NATIVE_BINDINGS:
+                if identity == 'PreferencesWindow':
+                    result['command'] = ''  # The hotbox action shares this native destination.
                 result.update(kind='native', native_key=NATIVE_BINDINGS[identity],
                               reason='Uses the corresponding native Blender operation and file format')
             elif identity in ACTION_BINDINGS:

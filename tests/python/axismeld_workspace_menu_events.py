@@ -18,7 +18,8 @@ def launch():
     parser.add_argument('--controls', nargs='+', choices=('bars', 'toolbox', 'settings', 'lights',
                                                          'timeline', 'group', 'side', 'shade', 'camera',
                                                          'filters', 'through', 'panels', 'panel_stroke',
-                                                         'lock', 'masks', 'display_keys'))
+                                                         'lock', 'masks', 'display_keys', 'repeat', 'repeat_transform',
+                                                         'open_pref', 'open_editors', 'open_outliner'))
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -195,6 +196,113 @@ def window_controls(win, cases):
         assert win.axismeld_toolbox_visible and tools.width == width
         bpy.ops.screen.screenshot(filepath=str(ROOT/'shown.png'))
         print('WINDOW_TOOLBOX_OK', width, flush=True)
+
+    if 'repeat' in cases:
+        area, region = area_region()
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert bpy.ops.ed.undo_push(message='Repeat baseline') == {'FINISHED'}
+            assert bpy.ops.mesh.primitive_cube_add('EXEC_DEFAULT', True, size=3, location=(3, 2, 1)) == {'FINISHED'}
+            before = len(ctx.scene.objects)
+            recent = runtime.recent.items()
+            # screen.repeat_last returns CANCELLED after success. Check geometry, never retry.
+            status = runtime.dispatch(ctx, 'edit.repeat_native')
+            assert len(ctx.scene.objects) == before + 1, (status, before, len(ctx.scene.objects))
+            assert tuple(ctx.active_object.location) == (3, 2, 1)
+            assert runtime.recent.items() == recent
+            undone = bpy.ops.ed.undo()
+            assert undone == {'FINISHED'} and len(ctx.scene.objects) == before, (
+                undone, len(ctx.scene.objects), before)
+        print('WINDOW_REPEAT_OK', flush=True)
+
+    if 'repeat_transform' in cases:
+        area, region = area_region()
+        with ctx.temp_override(window=win, area=area, region=region):
+            bpy.ops.object.select_all(action='DESELECT')
+            cube = bpy.data.objects['Cube']
+            ctx.view_layer.objects.active = cube
+            cube.select_set(True)
+            assert bpy.ops.ed.undo_push(message='Repeat transform baseline') == {'FINISHED'}
+            assert bpy.ops.object.duplicate_move(
+                'EXEC_DEFAULT', True, TRANSFORM_OT_translate={'value': (2, 0, 0)}) == {'FINISHED'}
+            assert tuple(ctx.active_object.location) == (2, 0, 0)
+            before = len(ctx.scene.objects)
+        yield from wait()
+        pos = region.x+region.width//2, region.y+region.height//2
+        for key, value, shifted in (
+                ('MOUSEMOVE', 'NOTHING', False), ('LEFT_SHIFT', 'PRESS', True), ('D', 'PRESS', True),
+                ('D', 'RELEASE', True), ('LEFT_SHIFT', 'RELEASE', False)):
+            win.event_simulate(type=key, value=value, x=pos[0], y=pos[1], shift=shifted)
+            yield from wait(3)
+        with ctx.temp_override(window=win, area=area, region=region):
+            assert len(ctx.scene.objects) == before + 1 and tuple(ctx.active_object.location) == (4, 0, 0), (
+                before, len(ctx.scene.objects), tuple(ctx.active_object.location),
+                [op.bl_idname for op in ctx.window_manager.operators][-4:])
+            status = bpy.ops.ed.undo()
+            assert status == {'FINISHED'} and len(ctx.scene.objects) == before
+            assert tuple(ctx.active_object.location) == (2, 0, 0)
+        print('WINDOW_REPEAT_TRANSFORM_OK', flush=True)
+
+    if 'open_pref' in cases or 'open_editors' in cases or 'open_outliner' in cases:
+        before = {w.as_pointer() for w in ctx.window_manager.windows}
+        area, region = area_region()
+        original = win.screen.as_pointer(), area.as_pointer(), area.spaces.active.as_pointer()
+        view_matrix = area.spaces.active.region_3d.view_matrix.copy()
+
+        def close_child(expected):
+            yield from wait(12)
+            children = [w for w in ctx.window_manager.windows if w.as_pointer() not in before]
+            assert len(children) == 1, (expected, [a.ui_type for w in children for a in w.screen.areas])
+            child = children[0]
+            target, = child.screen.areas
+            assert target.ui_type == expected, (expected, target.ui_type)
+            window = next(r for r in target.regions if r.type == 'WINDOW')
+            with ctx.temp_override(window=child, area=target, region=window):
+                assert bpy.ops.wm.window_close() == {'FINISHED'}
+            yield from wait(9)
+            assert {w.as_pointer() for w in ctx.window_manager.windows} == before
+            assert (win.screen.as_pointer(), area.as_pointer(), area.spaces.active.as_pointer()) == original
+            assert view_matrix == area.spaces.active.region_3d.view_matrix
+            assert not win.modal_operators
+
+        if 'open_pref' in cases:
+            prefs = ctx.preferences
+            previous = prefs.view.use_axismeld_blender_ui
+            prefs.active_section = 'KEYMAP'
+            assert invoke('preferences.preferences', hot=True) == {'FINISHED'}
+            yield from close_child('PREFERENCES')
+            assert prefs.active_section == 'INTERFACE' and previous == prefs.view.use_axismeld_blender_ui
+            print('WINDOW_PREFERENCES_OK', flush=True)
+
+        if 'open_editors' in cases:
+            workspace['axismeld_layout_locked'] = 1
+            for key, expected in [('editor.graph', 'FCURVES'), ('editor.dopesheet', 'DOPESHEET')]:
+                assert invoke(key, hot=True) == {'FINISHED'}
+                yield from close_child(expected)
+                assert workspace['axismeld_layout_locked'] == 1
+                print('WINDOW_EDITOR_OK', expected, flush=True)
+            workspace['axismeld_layout_locked'] = 0
+
+        if 'open_outliner' in cases:
+            with ctx.temp_override(window=win, area=area, region=region):
+                menus = json.loads(runtime.snapshot(ctx))['menus']
+            windows = next(n for g in menus for n in g['children'] if n['id'] == 'common.windows')
+            row = next(n for n in windows['children'] if n['command'] == 'editor.outliner')
+            assert row['enabled'] and 'New Window' in row['label'], row
+            center = region.x + region.width//2, region.y + region.height//2
+            bounds = (region.x, region.y, region.width, region.height)
+            native_fixture_surface((0, 0, win.width, win.height))
+            blf.size(0, ctx.preferences.ui_styles[0].widget.points)
+            title = primary_titles(menus, center, 1, lambda s: blf.dimensions(0, s)[0]+20)['Windows']
+            item = point(page(title, windows['children'], bounds, row['id']))
+            for key, value, pos in (
+                ('MOUSEMOVE', 'NOTHING', center), ('SPACE', 'PRESS', center),
+                ('MOUSEMOVE', 'NOTHING', point(title)), ('LEFTMOUSE', 'PRESS', point(title)),
+                ('MOUSEMOVE', 'NOTHING', item), ('LEFTMOUSE', 'RELEASE', item), ('SPACE', 'RELEASE', item),
+            ):
+                win.event_simulate(type=key, value=value, x=pos[0], y=pos[1])
+                yield from wait(5)
+            yield from close_child('OUTLINER')
+            print('WINDOW_OUTLINER_OK', flush=True)
 
     if 'settings' in cases:
         before = {w.as_pointer() for w in ctx.window_manager.windows}

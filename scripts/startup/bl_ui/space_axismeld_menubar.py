@@ -969,7 +969,9 @@ def _menu_nodes(context, identifier):
             row.pop('options', None)
             result.append(row)
         return result
-    nodes = list(_NODES[identifier].get('children', ()))
+    # Keep old shelf IDs in _NODES. The two native history rows own the drag targets.
+    nodes = [n for n in _NODES[identifier].get('children', ())
+             if n['id'] not in {'menubar.command.edit.repeat_native', 'menubar.command.edit.adjust_last_operation'}]
     if identifier == 'menubar.rendering.render':
         return [dict(_rendering.ENGINE_SELECTOR_ROW) if n['id'] == _rendering.ENGINE_SELECTOR else n for n in nodes]
     if identifier == 'menubar.help':

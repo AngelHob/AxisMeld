@@ -34,7 +34,17 @@ PANEL_ROWS = {
     'properties.channel': _PANEL_PREFIX + 'channel_box_layer_editor',
     'properties.tool_settings': _PANEL_PREFIX + 'tool_settings',
 }
+# Keep hotbox-only bindings out of the main menu's native action placement.
+WINDOW_EDITOR_ROWS = {
+    'editor.outliner': 'maya.common.windows.outliner',
+    'editor.graph': 'maya.common.windows.animation_editors.graph_editor',
+    'editor.dopesheet': 'maya.common.windows.animation_editors.dope_sheet',
+}
+HOTBOX_WINDOWS = {**PANEL_ROWS, **WINDOW_EDITOR_ROWS}
 PANEL_BINDINGS = {
+    (WINDOW_EDITOR_ROWS['editor.outliner'], 'OutlinerWindow'): 'editor.outliner',
+    (WINDOW_EDITOR_ROWS['editor.graph'], 'GraphEditor'): 'editor.graph',
+    (WINDOW_EDITOR_ROWS['editor.dopesheet'], 'DopeSheetEditor'): 'editor.dopesheet',
     (PANEL_ROWS['properties.attribute'], 'AttributeEditor'): 'properties.attribute',
     (PANEL_ROWS['properties.channel'], 'OpenChannelsLayers'): 'properties.channel',
     (PANEL_ROWS['properties.tool_settings'], 'ToolSettingsWindow'): 'properties.tool_settings',
@@ -100,6 +110,12 @@ def available(context, key, *, hotbox=False):
         if key in _PROPERTY_TARGETS:
             from . import property_navigation
             return property_navigation.available(context, _PROPERTY_TARGETS[key])
+        if hotbox:
+            if key not in WINDOW_EDITOR_ROWS:
+                return False, 'Unknown menubar action'
+            from bl_ui import space_axismeld_dock
+            if not space_axismeld_dock.hotbox_editor_available(context):
+                return False, 'Source window is unavailable'
         if key.startswith('editor.') or key == 'properties.render':
             if bpy.app.background:
                 return False, 'Editor windows require the graphical application'

@@ -103,6 +103,7 @@ TOOL_LABELS = {
 MENU_LABELS = {
     # Viewport and window terms from Maya 2026.2. Keep Blender's own labels separate.
     'Backface Culling': '背面消隐',
+    'Even Anchor Tangents': '平坦锚点切线',
     'Channel Box / Layer Editor': '通道盒/层编辑器',
     'Create Camera From View': '从视图创建摄影机',
     'Cycle Through Cameras': '在摄影机之间循环切换',

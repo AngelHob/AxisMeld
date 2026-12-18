@@ -68,7 +68,7 @@ SUPPORTED_COMMANDS = frozenset({
     *viewport_actions.LISTS,
     *viewport_actions.PANEL_ROWS,
     *hotbox_sets.COMMANDS,
-    *menubar_actions.PANEL_ROWS,
+    *menubar_actions.HOTBOX_WINDOWS,
     *WORKSPACE_COMMANDS,
     *window_preferences.COMMANDS,
     'file.open', 'file.save_as',
@@ -112,6 +112,9 @@ def dispatch(context, command, *, file_release_token=0):
     if config is None or config.name != PRESET_NAME:
         return {'CANCELLED'}
     try:
+        if command in menubar_actions.WINDOW_EDITOR_ROWS:
+            from bl_ui import space_axismeld_dock
+            return space_axismeld_dock.hotbox_open_editor(context, command)
         if command in menubar_actions.PANEL_ROWS:
             return menubar_actions.run(context, command, hotbox=True)
         if command in window_preferences.COMMANDS:
@@ -438,7 +441,7 @@ def validate_snapshot(value):
                 raise ValueError('menu nodes cannot carry command or value')
             menu_ids.add(identifier)
         elif kind == 'command':
-            panels = menubar_actions.PANEL_ROWS
+            panels = menubar_actions.HOTBOX_WINDOWS
             views = viewport_actions.PANEL_ROWS
             if node['command'] in views or identifier in views.values():
                 if (views.get(node['command']) != identifier or
@@ -447,7 +450,7 @@ def validate_snapshot(value):
                     raise ValueError('Invalid Panels row')
             elif node['command'] in panels or identifier in panels.values():
                 if panels.get(node['command']) != identifier or children:
-                    raise ValueError('Invalid General Editors row')
+                    raise ValueError('Invalid Windows editor row')
             elif (node['command'] not in COMMANDS and node['command'] not in viewport_actions.LISTS and
                     node['command'] not in hotbox_sets.COMMANDS and
                     window_preferences.ROWS.get(node['command']) != identifier and
@@ -608,7 +611,10 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
         if node['command'] in MODELING_SPECS:
             enabled, reason = adapter.modeling_adapter.available(
                 context, node['command'], cache=capability_cache)
-        elif node['command'] in menubar_actions.PANEL_ROWS:
+        elif node['command'] in menubar_actions.HOTBOX_WINDOWS:
+            if node['command'] in menubar_actions.WINDOW_EDITOR_ROWS:
+                from .translations import iface
+                node['label'] = iface(node['label']) + ' (' + iface('New Window') + ')'
             enabled, reason = menubar_actions.available(context, node['command'], hotbox=True)
         elif node['command'] in hotbox_sets.COMMANDS:
             enabled, reason = hotbox_sets.available(context, node['command'])

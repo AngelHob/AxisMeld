@@ -311,7 +311,8 @@ class AXISMELD_OT_m3_duplicate_repeat(Operator):
         return _last_duplicate(context) and bpy.ops.screen.repeat_last.poll()
 
     def invoke(self, _context, _event):
-        return bpy.ops.screen.repeat_last('INVOKE_DEFAULT', False)
+        # Let the repeated native operator own its undo step (WM_operator_call_py).
+        return bpy.ops.screen.repeat_last('INVOKE_DEFAULT', True)
 
 
 class AXISMELD_OT_m3_delete_components(Operator):

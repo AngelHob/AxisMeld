@@ -367,7 +367,7 @@ _specs.extend((
            modes=ALL, invoke=True, undo=False, replayable=False, section=('History',),
            difference='Native parameter popup returns CANCELLED even when opened; UI-only, not Recent. F9 remains Vertex.'),
     _entry('edit.repeat_native', 'Repeat Last Blender Operation', 'Edit', 'screen.repeat_last',
-           modes=ALL, invoke=True, undo=False, replayable=False, section=('History',),
+           modes=ALL, invoke=True, undo=True, replayable=False, section=('History',),
            difference='Repeats native operator history, separate from AxisMeld Recent. Maya G already uses the identical native Screen repeat_last binding, which remains in place.'),
     _entry('edit.copy_objects', 'Copy Objects', 'Edit', 'view3d.copybuffer', undo=False, replayable=False,
            requires='selection', key='C', ctrl=True, maya=('CopySelected',), section=('Clipboard',), line=2920),
@@ -410,7 +410,7 @@ _specs.extend((
         requires='selection', replayable=False, section=('Duplicate',),
         difference='Native modal duplicate/move. Cancel may retain the duplicate while cancelling movement; one undo removes it.'),
     _entry('edit.duplicate_repeat_transform', 'Repeat Duplicate Transform', 'Edit', 'axismeld.m3_duplicate_repeat',
-           invoke=True, undo=False, replayable=False, requires='selection', key='D', shift=True,
+           invoke=True, undo=True, replayable=False, requires='selection', key='D', shift=True,
            maya=('DuplicateWithTransform',), section=('Duplicate',),
            difference='Repeats a confirmed native Duplicate and Move as the last redoable operation; unavailable after other operations.'),
     _multi('edit.delete', 'Delete Selected', 'Edit', (

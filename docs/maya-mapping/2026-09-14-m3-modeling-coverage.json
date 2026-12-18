@@ -9,7 +9,7 @@
     "planned": 197,
     "dynamic_dependency": 3
   },
-  "command_count": 625,
+  "command_count": 626,
   "category_commands": {
     "Select": 95,
     "Modify": 92,
@@ -20,7 +20,7 @@
     "Edit Mesh": 60,
     "Mesh Tools": 37,
     "Mesh Display": 55,
-    "Curves": 37,
+    "Curves": 38,
     "Surfaces": 17,
     "Deform": 38
   },
@@ -8522,7 +8522,7 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": false,
+          "undo": true,
           "finish_edit": false
         }
       ],
@@ -9119,7 +9119,7 @@
           ],
           "kwargs": [],
           "invoke": true,
-          "undo": false,
+          "undo": true,
           "finish_edit": false
         }
       ],
@@ -22166,6 +22166,41 @@
       "source": "scripts/modules/axismeld/curve_smoothing.py",
       "maya": [
         "StraightenCurves"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "curve.even_anchor_tangents",
+      "label": "Even Anchor Tangents",
+      "category": "Curves",
+      "calls": [
+        {
+          "operator": "curve.axismeld_even_tangents",
+          "modes": [
+            "EDIT_CURVE"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Bezier Handles"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select one handle of a free or aligned pair on an interior Bézier anchor. Match the opposite handle length once in local space, keeping both directions.",
+      "source": "source/blender/editors/curve/editcurve.cc: CURVE_OT_axismeld_even_tangents",
+      "maya": [
+        "BezierSetAnchorEven"
       ],
       "key": null,
       "ctrl": false,

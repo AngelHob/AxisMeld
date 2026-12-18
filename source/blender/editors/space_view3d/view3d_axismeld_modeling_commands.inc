@@ -23,6 +23,7 @@
 "curve.dissolve_points",
 "curve.draw",
 "curve.duplicate",
+"curve.even_anchor_tangents",
 "curve.extrude",
 "curve.fillet_segments",
 "curve.handle_aligned",

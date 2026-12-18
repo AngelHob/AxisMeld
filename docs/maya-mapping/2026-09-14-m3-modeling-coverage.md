@@ -2,7 +2,7 @@
 
 日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。
 
-新增 625 个语义命令。Maya 去重动作分类：adapted 301；deferred 262；planned 197；dynamic_dependency 3。
+新增 626 个语义命令。Maya 去重动作分类：adapted 301；deferred 262；planned 197；dynamic_dependency 3。
 
 M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。
 
@@ -565,6 +565,7 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | surface.delete_points / Surfaces > Topology | Delete Selected Control Points / blender | EDIT_SURFACE / curve.delete EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Native Blender control-point operation; NURBS parameterization follows Blender. |
 | curve.smooth_span / Curves > Control Points | Smooth Selected Span / adapted | EDIT_CURVE / axismeld.curve_span EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Select a continuous span of at least three points on a single open Poly or NURBS spline. Five passes keep both ends fixed. |
 | curve.straighten / Curves > Control Points | Straighten / adapted | EDIT_CURVE / axismeld.curve_span EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Select at least three consecutive points through the end of one open Poly or NURBS spline. Keeps local control segment lengths along the first segment. |
+| curve.even_anchor_tangents / Curves > Bezier Handles | Even Anchor Tangents / adapted | EDIT_CURVE / curve.axismeld_even_tangents EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Select one handle of a free or aligned pair on an interior Bézier anchor. Match the opposite handle length once in local space, keeping both directions. |
 | curve.move_seam / Curves > Topology | Move Seam / adapted | EDIT_CURVE / curve.axismeld_move_seam EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Move the seam to one selected control point on a cyclic Poly or Bézier spline. Keep the direction and handles. |
 | curve.fillet_segments / Curves > Construct | Fillet Two Touching Segments / adapted | OBJECT / axismeld.curve_fillet_segments INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Create a separate cubic Bézier arc between two touching Poly segments. The source curves are not trimmed. |
 | surface.loft_linear / Surfaces > Construct | Linear Loft from Two Open NURBS Profiles / adapted | OBJECT / axismeld.surface_loft_linear EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Create a linear NURBS surface from two compatible open profiles on parallel planes. |
