@@ -613,21 +613,44 @@ static wmOperatorStatus layout_exec(bContext *C, wmOperator *op)
 {
   wmWindow *win = CTX_wm_window(C);
   Main *bmain = CTX_data_main(C);
+  const bool check = RNA_boolean_get(op->ptr, "check");
+  const std::string existing = RNA_string_get(op->ptr, "existing");
+  if (win && check && !existing.empty()) {
+    /* Reuse the exact check used before activating a freshly built screen. */
+    for (WorkSpace &workspace : bmain->workspaces) {
+      if (existing == workspace.id.name + 2) {
+        return workspace_change_tool_test(bmain, CTX_wm_manager(C), win, &workspace) ?
+                   OPERATOR_FINISHED :
+                   OPERATOR_CANCELLED;
+      }
+    }
+    return OPERATOR_CANCELLED;
+  }
+
   Plan plan;
   if (!win || !parse_layout(RNA_string_get(op->ptr, "layout").c_str(), plan)) {
     return OPERATOR_CANCELLED;
   }
-  if (RNA_boolean_get(op->ptr, "check")) {
+  if (check) {
     return OPERATOR_FINISHED;
   }
   const std::string name = RNA_string_get(op->ptr, "name");
   if (name.empty() || win->parent || WM_window_get_active_screen(win)->temp) {
     return OPERATOR_CANCELLED;
   }
+  /* This workspace exclusively owns its new screens until we queue the notifier.
+   * Remove the layouts as well on failure. The regular UI delete can leave a screen
+   * with its initial user after dropping the layout reference. */
   WorkSpace *workspace = ED_workspace_add(bmain, name.c_str());
   WorkSpaceLayout *layout = ED_workspace_layout_add(bmain, workspace, win, name.c_str());
   if (!materialize(layout->screen, WM_window_get_active_scene(win), plan)) {
-    ED_workspace_delete(workspace, bmain, C, CTX_wm_manager(C));
+    BKE_workspace_remove(bmain, workspace);
+    WM_global_report(RPT_WARNING, "Cannot fit the workspace in this window");
+    return OPERATOR_CANCELLED;
+  }
+  if (!workspace_change_tool_test(bmain, CTX_wm_manager(C), win, workspace)) {
+    /* No child layouts, tags, delayed restore or workspace notifier on refusal. */
+    BKE_workspace_remove(bmain, workspace);
     return OPERATOR_CANCELLED;
   }
   /* Existing child windows follow WM_window_set_active_workspace in list order.
@@ -648,7 +671,8 @@ static wmOperatorStatus layout_exec(bContext *C, wmOperator *op)
       if (!value || !ED_screen_axismeld_layout_build(
                         other->screen, WM_window_get_active_scene(&child), value->value().c_str()))
       {
-        ED_workspace_delete(workspace, bmain, C, CTX_wm_manager(C));
+        BKE_workspace_remove(bmain, workspace);
+        WM_global_report(RPT_WARNING, "Cannot fit the workspace in this window");
         return OPERATOR_CANCELLED;
       }
     }
@@ -717,6 +741,8 @@ void WORKSPACE_OT_axismeld_layout(wmOperatorType *ot)
       RNA_def_string(ot->srna, "name", "Maya", 0, "Name", ""), PROP_SKIP_SAVE);
   RNA_def_property_flag(
       RNA_def_boolean(ot->srna, "check", false, "Validate Only", ""), PROP_SKIP_SAVE);
+  RNA_def_property_flag(
+      RNA_def_string(ot->srna, "existing", nullptr, 0, "Existing Workspace", ""), PROP_SKIP_SAVE);
 }
 
 }  // namespace blender

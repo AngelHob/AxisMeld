@@ -4458,7 +4458,8 @@ static bool knife_isolation_current(bContext *C, KnifeTool_OpData &data, const b
 /* A workspace may display the same edit mesh in a different 3D region. Knife
  * stores its points in 3D and reprojects them during ordinary view navigation.
  * The draw callback is registered on the shared 3D window region type. */
-static bool knife_workspace_change(wmOperator *op, wmWindow *win, View3D *view, ARegion *region)
+static bool knife_workspace_change(
+    wmOperator *op, wmWindow *win, View3D *view, ARegion *region, const bool apply)
 {
   auto *data = static_cast<KnifeTool_OpData *>(op->customdata);
   if (!data || !data->is_interactive || !view || data->isolation.session || view->localvd ||
@@ -4483,6 +4484,9 @@ static bool knife_workspace_change(wmOperator *op, wmWindow *win, View3D *view, 
     {
       return false;
     }
+  }
+  if (!apply) {
+    return true;
   }
   vc.v3d = view;
   vc.region = data->region = region;

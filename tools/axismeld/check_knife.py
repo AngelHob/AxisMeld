@@ -14,6 +14,7 @@ from check_isolation import digest, require
 sys.path.insert(0, str(serial.TESTS))
 import axismeld_knife_evidence as proof
 import axismeld_knife_workspace_audit as workspace
+import axismeld_knife_window_audit as windows
 import axismeld_masked_pick as pick
 
 
@@ -57,11 +58,16 @@ CHECKS = {
     'pin-family': ('knife_pin_family',),
     'same-family': ('knife_pin_family', '--same-scene'),
     'project-click': ('knife_project_click', '--case', 'duplicate'),
+    'occupied-layout': ('knife_occupied_layout',),
+    'repeat-guard': ('knife_repeat_guard',),
+    'rejected-fresh': ('knife_new_preset', '--case', 'fresh'),
+    'rejected-cached': ('knife_new_preset', '--case', 'cached'),
 }
 GROUPS = {
     'handoff': tuple(proof.PLANS),
     'workspace': (*workspace.CASES, 'preset-click', 'project-click', 'pin-family', 'same-family'),
     'isolation': ('pick-material', 'pick-object', 'pair', 'windows', 'xray', 'scope-exit', 'scope-remove'),
+    'window-safety': tuple(windows.CASES),
     'membership': ('membership', 'replay'),
 }
 GRID = 'axismeld_isolate_loop_events.py'
@@ -74,7 +80,7 @@ def parse(argv):
 def identify(exe, tests):
     result = serial.sources(exe, tests)
     result['helpers'].update({p.name: digest(p) for p in
-                              map(Path, (__file__, proof.__file__, workspace.__file__))})
+                              map(Path, (__file__, proof.__file__, workspace.__file__, windows.__file__))})
     return result
 
 
@@ -213,6 +219,8 @@ def evidence(key, folder, tests, binary, script, *, exe):
             proof.audit(folder, key, hashes, exe, files)
         elif key in workspace.CASES:
             workspace.audit(folder, key, hashes, exe, proof, files)
+        elif key in windows.CASES:
+            windows.audit(folder, key, hashes, exe, files)
         else:
             result = folder / 'result.json'
             require(result.resolve(strict=True) == result, 'redirected result')

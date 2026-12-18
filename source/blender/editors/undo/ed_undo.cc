@@ -607,11 +607,27 @@ void ED_undo_pop_op(bContext *C, wmOperator *op)
   ed_undo_step_by_name(C, op->type->name, op->reports);
 }
 
+bool ED_undo_history_is_blocked(wmWindowManager *wm)
+{
+  /* The global stack is shared by every window. Replacing the edit mesh under
+   * another window's live Knife would invalidate its BVH and stroke pointers.
+   * Knife's own per-segment undo is a modal action, not a global history jump. */
+  if (const wmOperatorType *knife = WM_operatortype_find("MESH_OT_knife_tool", true)) {
+    for (wmWindow &win : wm->windows) {
+      if (WM_operator_find_modal_by_type(&win, knife)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 bool ED_undo_is_valid(const bContext *C, const char *undoname)
 {
   wmWindowManager *wm = CTX_wm_manager(C);
   UndoStack *ustack = wm->runtime->undo_stack;
-  return ustack && BKE_undosys_stack_has_undo(ustack, undoname);
+  return ustack && !ED_undo_history_is_blocked(wm) &&
+         BKE_undosys_stack_has_undo(ustack, undoname);
 }
 
 bool ED_undo_has_redo_step(const bContext *C)
@@ -820,17 +836,9 @@ static bool ed_undo_is_init_and_screenactive_poll(bContext *C)
   if (ed_undo_is_init_poll(C) == false) {
     return false;
   }
-  /* The global stack is shared by every window. Replacing the edit mesh under
-   * another window's live Knife would invalidate its BVH and stroke pointers.
-   * Knife's own per-segment undo is a modal action, not a global history jump. */
-  if (const wmOperatorType *knife = WM_operatortype_find("MESH_OT_knife_tool", true)) {
-    wmWindowManager *wm = CTX_wm_manager(C);
-    for (wmWindow &win : wm->windows) {
-      if (WM_operator_find_modal_by_type(&win, knife)) {
-        CTX_wm_operator_poll_msg_set(C, "Finish or cancel the active cut first");
-        return false;
-      }
-    }
+  if (ED_undo_history_is_blocked(CTX_wm_manager(C))) {
+    CTX_wm_operator_poll_msg_set(C, "Finish or cancel the active cut first");
+    return false;
   }
   return ED_operator_screenactive(C);
 }
@@ -926,6 +934,10 @@ void ED_OT_undo_redo(wmOperatorType *ot)
 
 bool ED_undo_operator_repeat(bContext *C, wmOperator *op)
 {
+  /* A HUD or an already open redo popup may bypass the screen operator poll. */
+  if (ED_undo_history_is_blocked(CTX_wm_manager(C))) {
+    return false;
+  }
   bool success = false;
 
   if (op) {

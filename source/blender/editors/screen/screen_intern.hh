@@ -26,6 +26,7 @@ struct ScrArea;
 struct ScrAreaMap;
 struct ScrEdge;
 struct ScrVert;
+struct WorkSpace;
 struct WorkSpaceLayout;
 struct wmOperatorType;
 struct wmWindow;
@@ -278,5 +279,15 @@ void SCREEN_OT_screenshot_area(wmOperatorType *ot);
 /* `workspace_layout_edit.cc` */
 
 bool workspace_layout_set_poll(const WorkSpaceLayout *layout);
+/** Find a free screen without duplicating a layout on failure. */
+WorkSpaceLayout *workspace_find_unused_layout(Main *bmain,
+                                              WorkSpace *workspace,
+                                              WorkSpaceLayout *layout_new,
+                                              wmWindow *win);
+/** Validate the transfer before queuing a workspace, without moving the preview. */
+bool workspace_change_tool_test(Main *bmain,
+                                wmWindowManager *wm,
+                                wmWindow *win,
+                                WorkSpace *workspace);
 
 }  // namespace blender

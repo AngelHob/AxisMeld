@@ -160,6 +160,7 @@ ZH_HANS = {
  'Blender Dissolve Vertices; native topology and parameters, without Maya construction history.': 'Blender '
                                                                                                   '融并顶点；使用原生拓扑与参数，不包含 '
                                                                                                   'Maya 构建历史。',
+ 'Cannot fit the workspace in this window': '当前窗口容纳不下该工作区布局。',
  'Finish or cancel the active cut first': '请先确认或取消当前的多切割。',
  'Finish or cancel the active cut before switching to this workspace':
      '当前刀线无法转到该工作区。请先按 Q 确认或按 Esc 放弃刀线。',

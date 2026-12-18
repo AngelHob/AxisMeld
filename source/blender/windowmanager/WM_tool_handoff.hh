@@ -35,16 +35,18 @@ using wmToolHandoffPolicy = wmToolHandoff (*)(wmOperator *op, int modal_action);
  * resolver must be read-only. Only the modal callback owns execution and undo. */
 using wmToolActionMap = short (*)(const wmOperator *op, const wmKeyMapItem &target);
 /* An opt-in tool can follow a uniquely identified viewport on the same window.
- * Return false without mutation when the original preview cannot be transferred. */
+ * Return false without mutation when the original preview cannot be transferred.
+ * When apply is false, validate only, even if the target is compatible. */
 struct wmToolWorkspaceChange {
-  bool (*rebind)(wmOperator *op, wmWindow *win, View3D *view, ARegion *region);
+  bool (*rebind)(wmOperator *op, wmWindow *win, View3D *view, ARegion *region, bool apply);
   void (*refresh)(bContext *C, wmOperator *op);
 };
 bool WM_modal_tool_workspace_change(wmWindowManager *wm,
                                     wmWindow *win,
                                     bScreen *target,
                                     bool changes_mode,
-                                    bool changes_scene);
+                                    bool changes_scene,
+                                    bool apply);
 void WM_modal_tool_workspace_refresh(bContext *C);
 
 void WM_modal_tool_handoff_set(wmEventHandler_Op *handler,

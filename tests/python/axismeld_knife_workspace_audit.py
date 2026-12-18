@@ -255,8 +255,9 @@ def check_log(key, log, states, histories, progress):
          and timeline[-1] == required[-1], 'switch outside active cut')
     if route in ('pin', 'ambiguous'):
         warning = 'WARNING Finish or cancel the active cut before switching to this workspace'
-        need(log.count(warning) == 1 and log.index('DISPATCH ') < log.index(warning) <
-             log.index('STAGE blocked '), 'missing workspace warning')
+        # Native preflight now vetoes synchronously, before the request returns.
+        need(log.count(warning) == 1 and log.index('REQUEST_BLOCK ') < log.index(warning) <
+             log.index('DISPATCH ') < log.index('STAGE blocked '), 'missing preflight warning')
     return keys
 
 

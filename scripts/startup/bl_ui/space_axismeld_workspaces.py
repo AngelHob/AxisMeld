@@ -289,11 +289,18 @@ def _remember(context):
 def choose(context, workspace):
     if context.workspace == workspace:
         return
+    if bpy.ops.workspace.axismeld_layout(
+            'EXEC_DEFAULT', False, check=True, existing=workspace.name) != {'FINISHED'}:
+        return
     _remember(context)
     entry = _live.get(workspace.session_uid)
     context.window.workspace = workspace
     if entry:
         _schedule(context.window, workspace, entry['data'], entry['profile'], entry.get('screens', ()))
+
+
+class _LayoutRejected(config.WorkspaceError):
+    """The native layout operator already reported why this transfer cannot proceed."""
 
 
 def _restore(context, data, profile=''):
@@ -314,11 +321,12 @@ def _restore(context, data, profile=''):
     name = profile or data.get('name') or ('Maya ' + key.title() if key != 'GENERAL' else 'Maya')
     if not isinstance(name, str) or not name.strip() or len(name.encode()) > 255:
         raise config.WorkspaceError('Invalid workspace name')
-    _remember(context)
     before = {ws.session_uid for ws in bpy.data.workspaces}
     if bpy.ops.workspace.axismeld_layout(
             'EXEC_DEFAULT', False, name=name, layout=payload) != {'FINISHED'}:
-        raise config.WorkspaceError('Cannot fit the workspace in this window')
+        raise _LayoutRejected('Workspace layout rejected')
+    # The switch is queued. Capture the original only after native validation.
+    _remember(context)
     workspace = next(ws for ws in bpy.data.workspaces if ws.session_uid not in before)
     if key:
         workspace['axismeld_builtin'] = key
@@ -574,6 +582,8 @@ class AXISMELD_OT_workspace_profile(Operator):
                     return {'CANCELLED'}
             _apply(context, self.action, self.target, self.name)
             return {'FINISHED'}
+        except _LayoutRejected:
+            return {'CANCELLED'}
         except _errors as error:
             print('AxisMeld: workspace:', error)
             self.report({'WARNING'}, _t(context,

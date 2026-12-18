@@ -57,10 +57,11 @@ def main():
                'Isolated geometry changed, restart the cut',
                'Objects duplicated, but set identities could not be updated')
     prefs.view.use_translate_reports = True
-    for source in reports:
+    checked_reports = reports + ('Cannot fit the workspace in this window',)
+    for source in checked_reports:
         assert bpy.app.translations.pgettext_rpt(source) == translations.ZH_HANS[source], source
     prefs.view.use_translate_reports = False
-    assert all(bpy.app.translations.pgettext_rpt(source) == source for source in reports)
+    assert all(bpy.app.translations.pgettext_rpt(source) == source for source in checked_reports)
     prefs.view.use_translate_reports = True
     assert translations.iface('Quad Draw') == '四边形绘制'
     assert translations.iface('Combine') == '合并'
@@ -119,7 +120,7 @@ def main():
               'unchangedTerms': len(translations.UNCHANGED),
               'normalizedTechnicalTerms': translations.TECHNICAL_TERMS, 'missing': missing,
               'englishRoundTrip': True, 'userDataProtected': True, 'mayaContextTerms': len(maya_terms),
-              'reportFlag': True, 'multiCutReports': len(reports),
+              'reportFlag': True, 'multiCutReports': len(reports), 'layoutReport': True,
               'interfaceAndTooltipFlags': True, 'registrationReload': True}
     output = os.environ.get('AXISMELD_BILINGUAL_REPORT')
     if output:

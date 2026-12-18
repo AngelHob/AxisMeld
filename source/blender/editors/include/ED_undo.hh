@@ -71,6 +71,8 @@ void ED_undo_operator_repeat_cb_evt(bContext *C, void *arg_op, int arg_unused);
  * Name optionally, function used to check for operator redo panel.
  */
 bool ED_undo_is_valid(const bContext *C, const char *undoname);
+/** True while a modal editor in any window holds data invalidated by global history. */
+bool ED_undo_history_is_blocked(wmWindowManager *wm);
 /**
  * Returns true if there are redo steps available.
  */

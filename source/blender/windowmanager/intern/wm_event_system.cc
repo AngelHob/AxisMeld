@@ -2645,7 +2645,8 @@ bool WM_modal_tool_workspace_change(wmWindowManager *wm,
                                     wmWindow *win,
                                     bScreen *target,
                                     const bool changes_mode,
-                                    const bool changes_scene)
+                                    const bool changes_scene,
+                                    const bool apply)
 {
   if (!STREQ(U.keyconfigstr, "AxisMeld_Maya_2026")) {
     return true;
@@ -2657,7 +2658,9 @@ bool WM_modal_tool_workspace_change(wmWindowManager *wm,
   for (wmWindow &candidate : wm->windows) {
     /* Restoring a layout can close a floating editor. Keep its stroke and
      * its current workspace until the user has finished with that editor. */
-    const bool follows = candidate.parent == win && !WM_window_get_active_screen(&candidate)->temp;
+    const bScreen *screen = candidate.parent == win ? WM_window_get_active_screen(&candidate) :
+                                                      nullptr;
+    const bool follows = screen && !screen->temp;
     if (&candidate != win && !follows && !(changes_mode && candidate.scene == win->scene) &&
         !(changes_scene && (&candidate == parent || candidate.parent == parent)))
     {
@@ -2702,12 +2705,14 @@ bool WM_modal_tool_workspace_change(wmWindowManager *wm,
     }
   }
   if (!region || !editing->tool_workspace_change.rebind(
-                     editing->op, win, area->spacedata.first_as<View3D>(), region))
+                     editing->op, win, area->spacedata.first_as<View3D>(), region, apply))
   {
     return false;
   }
-  editing->context.area = area;
-  editing->context.region = region;
+  if (apply) {
+    editing->context.area = area;
+    editing->context.region = region;
+  }
   return true;
 }
 

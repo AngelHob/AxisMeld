@@ -169,7 +169,6 @@ static WorkSpaceLayout *workspace_change_get_new_layout(Main *bmain,
                                                         WorkSpace *workspace_new,
                                                         wmWindow *win)
 {
-  WorkSpaceLayout *layout_old = WM_window_get_active_layout(win);
   WorkSpaceLayout *layout_new;
 
   /* ED_workspace_duplicate may have stored a layout to activate
@@ -184,8 +183,56 @@ static WorkSpaceLayout *workspace_change_get_new_layout(Main *bmain,
     }
   }
 
-  return ED_workspace_screen_change_ensure_unused_layout(
-      bmain, workspace_new, layout_new, layout_old, win);
+  return workspace_find_unused_layout(bmain, workspace_new, layout_new, win);
+}
+
+static bool workspace_follows_parent(const WorkSpace *workspace_new, wmWindow *win)
+{
+  /* The parent has already stored the old scene and switched the entire
+   * window family. A following floating editor must not overwrite the shared
+   * pin with the scene the parent just activated. */
+  return win->parent && win->parent->scene == win->scene &&
+         WM_window_get_active_workspace(win->parent) == workspace_new &&
+         screen_maya_layout(win->parent);
+}
+
+static bool workspace_change_tool_prepare(wmWindowManager *wm,
+                                          wmWindow *win,
+                                          WorkSpace *workspace_new,
+                                          bScreen *screen_new,
+                                          const bool follows_parent,
+                                          const bool apply)
+{
+  const WorkSpace *workspace_old = WM_window_get_active_workspace(win);
+  /* Resolve scene pinning before exiting the old workspace. Leaving an unpinned
+   * workspace will set unpinned_scene to the current scene in workspace_exit(). */
+  const Scene *target_scene = nullptr;
+  if (workspace_new->flags & WORKSPACE_USE_PIN_SCENE) {
+    target_scene = workspace_new->pin_scene;
+  }
+  else if (workspace_old->flags & WORKSPACE_USE_PIN_SCENE) {
+    target_scene = win->unpinned_scene;
+  }
+  const bool changes_scene = !follows_parent && target_scene &&
+                             target_scene != WM_window_get_active_scene(win);
+  const bool changes_mode = workspace_old->object_mode != workspace_new->object_mode;
+  if (!WM_modal_tool_workspace_change(wm, win, screen_new, changes_mode, changes_scene, apply)) {
+    WM_global_report(RPT_WARNING,
+                     "Finish or cancel the active cut before switching to this workspace");
+    return false;
+  }
+  return true;
+}
+
+bool workspace_change_tool_test(Main *bmain,
+                                wmWindowManager *wm,
+                                wmWindow *win,
+                                WorkSpace *workspace)
+{
+  WorkSpaceLayout *layout = workspace_change_get_new_layout(bmain, workspace, win);
+  bScreen *screen = layout ? BKE_workspace_layout_screen_get(layout) : nullptr;
+  return workspace_change_tool_prepare(
+      wm, win, workspace, screen, workspace_follows_parent(workspace, win), false);
 }
 
 bool ED_workspace_change(WorkSpace *workspace_new, bContext *C, wmWindowManager *wm, wmWindow *win)
@@ -205,7 +252,7 @@ bool ED_workspace_change(WorkSpace *workspace_new, bContext *C, wmWindowManager 
     }
   }
   WorkSpaceLayout *layout_new = workspace_change_get_new_layout(bmain, workspace_new, win);
-  bScreen *screen_new = BKE_workspace_layout_screen_get(layout_new);
+  bScreen *screen_new = layout_new ? BKE_workspace_layout_screen_get(layout_new) : nullptr;
   bScreen *screen_old = BKE_workspace_active_screen_get(win->workspace_hook);
 
   win->workspace_hook->temp_layout_store = nullptr;
@@ -215,28 +262,15 @@ bool ED_workspace_change(WorkSpace *workspace_new, bContext *C, wmWindowManager 
     return false;
   }
 
-  /* Resolve scene pinning before exiting the old workspace. Leaving an unpinned
-   * workspace will set unpinned_scene to the current scene in workspace_exit(). */
-  const Scene *target_scene = nullptr;
-  if (workspace_new->flags & WORKSPACE_USE_PIN_SCENE) {
-    target_scene = workspace_new->pin_scene;
-  }
-  else if (workspace_old->flags & WORKSPACE_USE_PIN_SCENE) {
-    target_scene = win->unpinned_scene;
-  }
-  /* The parent has already stored the old scene and switched the entire
-   * window family. A following floating editor must not overwrite the shared
-   * pin with the scene the parent just activated. */
-  const bool follows_parent = win->parent && win->parent->scene == win->scene &&
-                              WM_window_get_active_workspace(win->parent) == workspace_new &&
-                              screen_maya_layout(win->parent);
-  const bool changes_scene = !follows_parent && target_scene &&
-                             target_scene != WM_window_get_active_scene(win);
-  const bool changes_mode = workspace_old->object_mode != workspace_new->object_mode;
-  if (!WM_modal_tool_workspace_change(wm, win, screen_new, changes_mode, changes_scene)) {
-    WM_global_report(RPT_WARNING,
-                     "Finish or cancel the active cut before switching to this workspace");
+  const bool follows_parent = workspace_follows_parent(workspace_new, win);
+  if (!workspace_change_tool_prepare(wm, win, workspace_new, screen_new, follows_parent, true)) {
     return false;
+  }
+  if (!layout_new) {
+    /* No free screen. Never append a duplicate to the target before a modal veto. */
+    layout_new = ED_workspace_layout_duplicate(
+        bmain, workspace_new, WM_window_get_active_layout(win), win);
+    screen_new = BKE_workspace_layout_screen_get(layout_new);
   }
 
   if (follows_parent) {

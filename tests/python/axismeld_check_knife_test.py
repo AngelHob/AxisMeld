@@ -69,8 +69,10 @@ class KnifeBatch(unittest.TestCase):
         return checks.run(checks.parse(self.flags + flags))
 
     def test_plan(self):
-        self.assertEqual(len(checks.CHECKS), 38)
-        self.assertEqual(len(set(checks.CHECKS.values())), 38)
+        self.assertEqual(len(checks.CHECKS), 42)
+        self.assertEqual(len(set(checks.CHECKS.values())), 42)
+        self.assertCountEqual(checks.GROUPS['window-safety'], (
+            'occupied-layout', 'repeat-guard', 'rejected-fresh', 'rejected-cached'))
         self.assertCountEqual([k for group in checks.GROUPS.values() for k in group], checks.CHECKS)
         self.assertEqual(set(checks.parse(['--list']).plan), set(checks.CHECKS))
         self.assertEqual(len(checks.parse(['--blender', 'a.exe', '--output', 'x']).plan), 4)

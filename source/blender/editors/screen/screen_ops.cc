@@ -5777,12 +5777,15 @@ static bool repeat_history_poll(bContext *C)
     return false;
   }
   wmWindowManager *wm = CTX_wm_manager(C);
-  return !wm->runtime->operators.is_empty();
+  return !wm->runtime->operators.is_empty() && !ED_undo_history_is_blocked(wm);
 }
 
 static wmOperatorStatus repeat_last_exec(bContext *C, wmOperator * /*op*/)
 {
   wmWindowManager *wm = CTX_wm_manager(C);
+  if (ED_undo_history_is_blocked(wm)) {
+    return OPERATOR_CANCELLED;
+  }
   wmOperator *lastop = wm->runtime->operators.last();
 
   /* Seek last registered operator */
@@ -5854,6 +5857,9 @@ static wmOperatorStatus repeat_history_invoke(bContext *C,
 static wmOperatorStatus repeat_history_exec(bContext *C, wmOperator *op)
 {
   wmWindowManager *wm = CTX_wm_manager(C);
+  if (ED_undo_history_is_blocked(wm)) {
+    return OPERATOR_CANCELLED;
+  }
 
   op = static_cast<wmOperator *>(
       BLI_findlink(&wm->runtime->operators, RNA_int_get(op->ptr, "index")));

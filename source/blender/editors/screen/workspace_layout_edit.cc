@@ -147,12 +147,10 @@ static bool screen_is_used_by_other_window(const wmWindow *win, const bScreen *s
   return BKE_screen_is_used(screen) && (screen->winid != win->winid);
 }
 
-WorkSpaceLayout *ED_workspace_screen_change_ensure_unused_layout(
-    Main *bmain,
-    WorkSpace *workspace,
-    WorkSpaceLayout *layout_new,
-    const WorkSpaceLayout *layout_fallback_base,
-    wmWindow *win)
+WorkSpaceLayout *workspace_find_unused_layout(Main *bmain,
+                                              WorkSpace *workspace,
+                                              WorkSpaceLayout *layout_new,
+                                              wmWindow *win)
 {
   WorkSpaceLayout *layout_temp = layout_new;
   bScreen *screen_temp = BKE_workspace_layout_screen_get(layout_new);
@@ -167,12 +165,24 @@ WorkSpaceLayout *ED_workspace_screen_change_ensure_unused_layout(
     screen_temp = layout_temp ? BKE_workspace_layout_screen_get(layout_temp) : nullptr;
 
     if (!layout_temp || screen_is_used_by_other_window(win, screen_temp)) {
-      /* Fallback solution: duplicate layout. */
-      layout_temp = ED_workspace_layout_duplicate(bmain, workspace, layout_fallback_base, win);
+      return nullptr;
     }
   }
 
   return layout_temp;
+}
+
+WorkSpaceLayout *ED_workspace_screen_change_ensure_unused_layout(
+    Main *bmain,
+    WorkSpace *workspace,
+    WorkSpaceLayout *layout_new,
+    const WorkSpaceLayout *layout_fallback_base,
+    wmWindow *win)
+{
+  if (WorkSpaceLayout *layout = workspace_find_unused_layout(bmain, workspace, layout_new, win)) {
+    return layout;
+  }
+  return ED_workspace_layout_duplicate(bmain, workspace, layout_fallback_base, win);
 }
 
 static bool workspace_layout_cycle_iter_cb(const WorkSpaceLayout *layout, void * /*arg*/)
