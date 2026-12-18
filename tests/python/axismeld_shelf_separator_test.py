@@ -88,6 +88,51 @@ class SeparatorTest(unittest.TestCase):
         self.verify(self.pages)
         self.assertEqual(self.execute(restore), {'CANCELLED'})
 
+    def adjacent(self, index, action):
+        return next(op for _, op, _ in self.menu(index, 'move') if op.action == action)
+
+    def test_adjacent_separator_restore_uses_real_slot(self):
+        self.ctx.chinese = True
+        for index, action, slot in ((1, 'remove_before', 0), (1, 'remove_after', 2),
+                                    (5, 'remove_before', 4), (5, 'remove_after', 6)):
+            self.assertEqual(self.execute(self.adjacent(index, action)), {'FINISHED'}, slot)
+            self.verify({**self.pages, self.tab: self.items[:slot] + self.items[slot + 1:]})
+            self.assertIn(self.tab, self.shelf._removed)
+            button = index - 1 if slot < index else index
+            label, restore, _ = self.menu(button, 'move')[-1]
+            self.assertEqual((label, restore.index, restore.expected), ('恢复刚移除的分隔线', slot, '|'))
+            self.assertEqual(self.execute(restore), {'FINISHED'})
+            self.verify(self.pages)
+            self.assertNotIn(self.tab, self.shelf._removed)
+
+    def test_replayed_adjacent_removal_preserves_next_separator_and_backup(self):
+        remove = self.adjacent(1, 'remove_after')
+        self.assertEqual(self.execute(remove), {'FINISHED'})
+        before = self.file.read_bytes(), self.backup.read_bytes(), self.shelf._removed.copy()
+        self.assertEqual(self.execute(remove), {'CANCELLED'})
+        self.assertEqual((self.file.read_bytes(), self.backup.read_bytes(), self.shelf._removed), before)
+
+    def test_adjacent_recovery_per_page_and_conflict(self):
+        self.assertEqual(self.execute(self.adjacent(1, 'remove_before')), {'FINISHED'})
+        builtin = 'Poly Modeling'
+        self.ctx.axismeld_shelf_tab = self.ctx.window_manager.axismeld_shelf = builtin
+        self.assertEqual(self.execute(self.adjacent(1, 'remove_after')), {'FINISHED'})
+        self.assertEqual(set(self.shelf._removed), {self.tab, builtin})
+        label, restore, _ = self.menu(1, 'move')[-1]
+        self.assertEqual(label, 'Restore Removed Separator')
+        self.assertEqual(self.execute(restore), {'FINISHED'})
+        self.assertEqual(set(self.shelf._removed), {self.tab})
+        self.ctx.axismeld_shelf_tab = self.ctx.window_manager.axismeld_shelf = self.tab
+        remove = self.adjacent(0, 'remove_after')
+        old = self.file.read_bytes()
+        self.file.write_bytes(old + b' ')
+        before = self.file.read_bytes(), self.backup.read_bytes(), self.shelf._removed.copy()
+        self.assertEqual(self.execute(remove), {'CANCELLED'})
+        self.assertEqual((self.file.read_bytes(), self.backup.read_bytes(), self.shelf._removed), before)
+        self.file.write_bytes(old)
+        self.assertEqual(self.execute(self.menu(0, 'move')[-1][1]), {'FINISHED'})
+        self.verify(self.pages)
+
     def test_first_last_only_and_reload(self):
         for slot in (6, 0):
             self.assertEqual(self.execute(self.menu(slot)[0][1]), {'FINISHED'})

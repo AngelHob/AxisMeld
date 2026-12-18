@@ -1,0 +1,142 @@
+# SPDX-FileCopyrightText: 2026 AxisMeld Authors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Exercise the Channel Box menu and operator without importing Blender."""
+import argparse
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
+import sys
+from types import SimpleNamespace as NS
+import unittest
+from unittest.mock import patch
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load(name, path):
+    spec = spec_from_file_location(name, path)
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class Layout:
+    def __init__(self):
+        self.ops = []
+
+    def row(self):
+        return self
+
+    def operator(self, identifier, **kwargs):
+        op = NS()
+        if identifier == 'axismeld.channel_action':
+            self.ops.append(op)
+        return op
+
+    def separator(self):
+        pass
+
+
+class Target:
+    def __init__(self, uid, name, mesh):
+        self.session_uid, self.name, self.data = uid, name, mesh
+        self.is_editable = True
+        self.animation_data = self.library = self.override_library = None
+        self.rotation_mode = 'XYZ'
+        self.lock_location = [False] * 3
+        self.location = [uid, 2, 3]
+
+    def select_get(self, **kw):
+        return True
+
+    def is_property_readonly(self, path):
+        return False
+
+
+class MenuTargets(unittest.TestCase):
+    def setUp(self):
+        channels = load('channel_actions', SOURCE / 'scripts/modules/axismeld/channel_actions.py')
+        helpers = NS(_GROUPS=(), is_maya_panel=lambda c: True, _t=lambda c, en, zh: en)
+        bpy = NS(app=NS(handlers=NS(persistent=lambda f: f)))
+        modules = {'bpy': bpy, 'bpy.props': NS(IntProperty=lambda **kw: 0, StringProperty=lambda **kw: ''),
+                   'bpy.types': NS(Menu=object, Operator=object, Panel=object),
+                   'axismeld': NS(channel_actions=channels, menubar_runtime=None),
+                   'axismeld.translations': NS(tip=None), 'bl_ui.space_axismeld_layout': helpers,
+                   'bpy_extras.anim_utils': NS(AutoKeying=NS(autokeying_options=lambda c: None))}
+        mocks = patch.dict(sys.modules, modules)
+        mocks.start()
+        self.addCleanup(mocks.stop)
+        self.dock = load('bl_ui.space_axismeld_dock', DOCK / 'scripts/startup/bl_ui/space_axismeld_dock.py')
+        mesh = NS(session_uid=99, library=None, override_library=None)
+        self.a, self.b, self.c = (Target(i, name, mesh) for i, name in enumerate(('A', 'B', 'C'), 1))
+        self.ctx = NS(area=NS(type='VIEW_3D', as_pointer=lambda: 42), window=NS(as_pointer=lambda: 21),
+                      screen=NS(session_uid=12), scene=NS(session_uid=4, frame_current=1, frame_subframe=0),
+                      mode='OBJECT', view_layer=NS(name='Layer'), active_object=self.a,
+                      selected_editable_objects=[self.a, self.b])
+
+    def menu(self, clicked=0):
+        ui = Layout()
+        self.dock._channel_menu(ui, self.ctx, clicked)
+        return {op.operation: op for op in ui.ops}
+
+    def execute(self, item):
+        op = self.dock.AXISMELD_OT_channel_action()
+        for field, default in type(op).__annotations__.items():
+            setattr(op, field, getattr(item, field, default))
+        return op.execute(self.ctx)
+
+    def test_same_active_shared_mesh_replacement(self):
+        op = self.menu()['LOCK']
+        self.ctx.selected_editable_objects = [self.a, self.c]
+        result = self.execute(op)
+        self.assertEqual((result, self.a.lock_location[0], self.c.lock_location[0]),
+                         ({'CANCELLED'}, False, False))
+        self.assertEqual(self.execute(self.menu()['LOCK']), {'FINISHED'})
+        self.assertEqual([o.lock_location[0] for o in (self.a, self.b, self.c)], [True, False, True])
+
+    def test_same_members_reordered_and_old_operator_api(self):
+        op = self.menu()['LOCK']
+        self.ctx.selected_editable_objects.reverse()
+        self.assertEqual(self.execute(op), {'FINISHED'})
+        old = NS(operation='UNLOCK', token=self.dock._channel_token(self.ctx), mask=1)
+        self.assertEqual(self.execute(old), {'FINISHED'})
+        self.assertFalse(any(self.b.lock_location))
+
+    def test_header_all_writers_cancel_before_apply(self):
+        token = self.dock._channel_token(self.ctx)
+        self.dock._channel_selection[token] = (1, 0)
+        self.dock._channel_clipboard['location', 0] = 5
+        ops = self.menu(None)
+        self.ctx.selected_editable_objects = [self.a]
+        self.assertEqual(set(ops), {'LOCK', 'UNLOCK', 'KEY', 'PASTE', 'RESET'})
+        with patch.object(self.dock.channel_actions, 'apply_selected',
+                          return_value=self.dock.channel_actions.Result()) as apply:
+            for op in ops.values():
+                self.assertEqual(self.execute(op), {'CANCELLED'})
+            apply.assert_not_called()
+        self.assertEqual(self.dock._channel_selection[token], (1, 0))
+
+    def test_pose_only_active_rig_selection(self):
+        rig = self.ctx.active_object = Target(42, 'Rig', self.a.data)
+        for bone in (self.a, self.b, self.c):
+            bone.id_data, bone.bone = rig, NS(use_connect=False)
+        self.ctx.mode = 'POSE'
+        self.ctx.active_pose_bone = self.a
+        self.ctx.selected_pose_bones_from_active_object = [self.a, self.b]
+        op = self.menu()['LOCK']
+        self.ctx.selected_pose_bones_from_active_object = [self.a, self.c]
+        self.assertEqual(self.execute(op), {'CANCELLED'})
+        op = self.menu()['LOCK']
+        self.ctx.selected_editable_objects = []
+        self.assertEqual(self.execute(op), {'FINISHED'})
+        self.assertEqual([b.lock_location[0] for b in (self.a, self.b, self.c)], [True, False, True])
+
+
+SOURCE = DOCK = ROOT
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument('--source', type=Path, default=ROOT)
+    parser.add_argument('--dock', type=Path, default=ROOT)
+    args, rest = parser.parse_known_args()
+    SOURCE, DOCK = args.source.resolve(), args.dock.resolve()
+    unittest.main(argv=[sys.argv[0], *rest])

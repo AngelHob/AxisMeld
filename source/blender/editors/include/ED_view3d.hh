@@ -1417,7 +1417,8 @@ void ED_view3d_shade_update(Main *bmain, View3D *v3d, ScrArea *area);
 
 /* `view3d_gizmo_preselect_type.cc` */
 
-void ED_view3d_gizmo_mesh_preselect_get_active(const bContext *C,
+/** False for a stale or excluded hit. True with no element is a genuine miss. */
+bool ED_view3d_gizmo_mesh_preselect_get_active(const bContext *C,
                                                const wmGizmo *gz,
                                                Base **r_base,
                                                BMElem **r_ele);

@@ -96,6 +96,19 @@ def _save(op, context, value, tab):
     return {'FINISHED'}
 
 
+def _remove_item(op, context, value, tab, index):
+    # The same key can occupy the same slot after a removal, especially
+    # when consecutive separators are removed from a neighboring button.
+    if op.revision and op.revision != _revision_token():
+        return {'CANCELLED'}
+    items = value[tab]
+    key = items.pop(index)
+    result = _save(op, context, value, tab)
+    if result == {'FINISHED'}:
+        _removed[tab] = (index, key, items.copy())
+    return result
+
+
 class _Shelf:
     bl_options = {'INTERNAL'}
 
@@ -220,15 +233,7 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
             if tab != active(context) or not 0 <= i < len(items) or items[i] != self.expected:
                 return {'CANCELLED'}
             if self.action == 'remove':
-                # An adjacent separator can have exactly the same key and index
-                # after deletion. Never let an old menu remove its replacement.
-                if self.revision and self.revision != _revision_token():
-                    return {'CANCELLED'}
-                key = items.pop(i)
-                result = _save(self, context, value, tab)
-                if result == {'FINISHED'}:
-                    _removed[tab] = (i, key, items.copy())
-                return result
+                return _remove_item(self, context, value, tab, i)
             elif self.action in {'left', 'right'}:
                 j = i + (-1 if self.action == 'left' else 1)
                 if not 0 <= j < len(items):
@@ -241,9 +246,8 @@ class AXISMELD_OT_shelf_edit(_Shelf, Operator):
                 if items[i] == '|' or adjacent != self.action.startswith('remove_'):
                     return {'CANCELLED'}
                 if adjacent:
-                    items.pop(j)
-                else:
-                    items.insert(i + 1 if after else i, '|')
+                    return _remove_item(self, context, value, tab, j)
+                items.insert(i + 1 if after else i, '|')
         else:
             return {'CANCELLED'}
         return _save(self, context, value, tab)
@@ -287,7 +291,7 @@ class AXISMELD_MT_shelf_button(Menu):
             op = self.layout.operator('axismeld.shelf_edit', text=_t(context, en, zh),
                                       translate=False, icon=icon)
             op.action, op.tab, op.index, op.expected = action, tab, i, key
-            if action == 'remove':
+            if action in {'remove', 'remove_before', 'remove_after'}:
                 op.revision = _revision_token()
 
         self.layout.enabled = not _problem

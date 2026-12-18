@@ -65,6 +65,7 @@ CHECKS = (
     ("tests/python/axismeld_maya_name_conflict.py",),
     ("tests/python/axismeld_hud_test.py",),
     ("tests/python/axismeld_channel_actions_test.py",),
+    ("tests/python/axismeld_channel_targets_test.py",),
     ("tests/python/axismeld_time_slider_test.py",),
     ("tests/python/axismeld_time_bookmarks_test.py",),
     ("tests/python/axismeld_hotbox_lists_test.py",),

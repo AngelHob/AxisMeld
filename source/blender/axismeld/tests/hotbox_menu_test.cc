@@ -1304,6 +1304,64 @@ TEST(axismeld_hotbox_menu, RadialHitUsesCurrentCenterAndNeverAnOpenNativeList)
   EXPECT_EQ(hit_menu_rect(native, leaf->x + 10, leaf->y + 12), leaf);
 }
 
+TEST(axismeld_hotbox_menu, ComponentUVReturnsAtViewportCorners)
+{
+  const auto snapshot = default_snapshot();
+  const auto widths = measured(snapshot);
+  const std::string root = "context.components";
+  const std::string uv = root + ".uv";
+  for (const float scale : {1.0f, 1.25f, 1.5f}) {
+    const MenuBounds bounds{60, 32, 60 + 1650 / scale, 32 + 980 / scale};
+    for (const float x : {bounds.xmin + 8, bounds.xmax - 8}) {
+      for (const float y : {bounds.ymin + 10, bounds.ymax - 10}) {
+        for (const std::string &sibling : {root + ".object", root + ".vertex"}) {
+          SCOPED_TRACE(sibling + " scale " + std::to_string(scale) + " at " +
+                       std::to_string(x) + "," + std::to_string(y));
+          std::vector<std::string> path{root};
+          const auto build = [&]() {
+            return layout_menu_in_bounds(snapshot, bounds, x, y, path, {}, widths, nullptr, root);
+          };
+          const MenuLayout ring = build();
+          ASSERT_TRUE(ring.supported);
+          const MenuRect *entry = rect(ring, uv);
+          ASSERT_NE(entry, nullptr);
+          ASSERT_FALSE(entry->retained_only);
+          ASSERT_TRUE(entry->interactive);
+          ASSERT_EQ(hit_marking_menu_rect(
+                        ring, root, entry->x + entry->width / 2, entry->y + entry->height / 2),
+                    entry);
+          path.push_back(uv);
+          auto layout = build();
+          ASSERT_TRUE(layout.supported);
+          for (const std::string &id : {uv + ".uv", uv + ".shell"}) {
+            const MenuRect *item = rect(layout, id);
+            ASSERT_NE(item, nullptr);
+            ASSERT_FALSE(item->retained_only);
+            EXPECT_FALSE(retract_marking_list(
+                layout, path, item->x + item->width / 2, item->y + item->height / 2));
+            ASSERT_EQ(path.back(), uv);
+          }
+          const MenuRect *button = rect(layout, sibling);
+          ASSERT_NE(button, nullptr);
+          ASSERT_TRUE(button->retained_only);
+          const float a = button->x + button->width / 2;
+          const float b = button->y + button->height / 2;
+          EXPECT_GT((a - x) * (a - x) + (b - y) * (b - y), 144);
+          ASSERT_EQ(hit_menu_rect(layout, a, b), nullptr);
+          ASSERT_TRUE(retract_marking_list(layout, path, a, b));
+          ASSERT_EQ(path.size(), 1u);
+          EXPECT_EQ(path.back(), root);
+          const MenuRect *hit = hit_marking_menu_rect(layout, root, a, b);
+          ASSERT_NE(hit, nullptr);
+          EXPECT_TRUE(hit->interactive);
+          EXPECT_EQ(hit->id, sibling);
+          EXPECT_FALSE(retract_marking_list(layout, path, a, b));
+        }
+      }
+    }
+  }
+}
+
 TEST(axismeld_hotbox_menu, DirectionalListsResumeVisibleSiblingsIncludingOuterStrokes)
 {
   auto snapshot = default_snapshot();

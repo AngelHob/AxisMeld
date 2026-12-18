@@ -91,8 +91,61 @@ struct MeshElemGizmo3D {
   int vert_index;
   int edge_index;
   int face_index;
+  int isolate_session;
+  bool isolate_rejected;
   EditMesh_PreSelElem *psel;
 };
+
+/* Test the actual nearest candidate. Removing excluded faces before ranking would redirect a
+ * click in empty space to the nearest remaining face, even on the other side of the mesh. */
+static bool polybuild_target_allowed(const bContext *C, Object *object, BMElem *elem)
+{
+  if (object != CTX_data_edit_object(C) || BM_elem_flag_test(elem, BM_ELEM_HIDDEN)) {
+    return false;
+  }
+  const auto *mask = ed::mesh::isolate::current_mask(C, CTX_wm_view3d(C));
+  if (!mask) {
+    return false;
+  }
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(object);
+  BM_mesh_elem_index_ensure(bm, BM_VERT | BM_EDGE | BM_FACE);
+  const int index = BM_elem_index_get(elem);
+  if (elem->head.htype == BM_FACE) {
+    return mask->faces[index];
+  }
+
+  /* A boundary vertex can collapse edges, or build a quad from an excluded edge pair. */
+  BMIter iter;
+  BMFace *face;
+  if (elem->head.htype == BM_VERT) {
+    if (!mask->verts[index]) {
+      return false;
+    }
+    BMVert *vert = reinterpret_cast<BMVert *>(elem);
+    BMEdge *edge;
+    BM_ITER_ELEM (edge, &iter, vert, BM_EDGES_OF_VERT) {
+      if (!mask->edges[BM_elem_index_get(edge)]) {
+        return false;
+      }
+    }
+    BM_ITER_ELEM (face, &iter, vert, BM_FACES_OF_VERT) {
+      if (!mask->faces[BM_elem_index_get(face)]) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (elem->head.htype == BM_EDGE && mask->edges[index]) {
+    BMEdge *edge = reinterpret_cast<BMEdge *>(elem);
+    BM_ITER_ELEM (face, &iter, edge, BM_FACES_OF_EDGE) {
+      if (!mask->faces[BM_elem_index_get(face)]) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return false;
+}
 
 static void gizmo_preselect_elem_draw(const bContext *C, wmGizmo *gz)
 {
@@ -101,7 +154,9 @@ static void gizmo_preselect_elem_draw(const bContext *C, wmGizmo *gz)
   }
 
   MeshElemGizmo3D *gz_ele = reinterpret_cast<MeshElemGizmo3D *>(gz);
-  if (gz_ele->base_index != -1) {
+  if (gz_ele->base_index != -1 &&
+      gz_ele->isolate_session == ed::mesh::isolate::active_session(CTX_wm_view3d(C)))
+  {
     Object *ob = gz_ele->bases[gz_ele->base_index]->object;
     EDBM_preselect_elem_draw(gz_ele->psel, ob->object_to_world().ptr());
   }
@@ -221,6 +276,13 @@ static int gizmo_preselect_elem_test_select(bContext *C, wmGizmo *gz, const int 
   gz_ele->edge_index = -1;
   gz_ele->face_index = -1;
 
+  gz_ele->isolate_session = ed::mesh::isolate::active_session(vc.v3d);
+  gz_ele->isolate_rejected = gz_ele->isolate_session && best.ele &&
+                             !polybuild_target_allowed(C, best.ob, best.ele);
+  if (gz_ele->isolate_rejected) {
+    best.ele = nullptr;
+  }
+
   if (best.ele) {
     gz_ele->base_index = best.base_index;
     bm = BKE_editmesh_bmesh_get_for_write(gz_ele->bases[gz_ele->base_index]->object);
@@ -280,6 +342,8 @@ static void gizmo_preselect_elem_setup(wmGizmo *gz)
     gz_ele->psel = EDBM_preselect_elem_create();
   }
   gz_ele->base_index = -1;
+  gz_ele->isolate_session = 0;
+  gz_ele->isolate_rejected = false;
   new (&gz_ele->bases) Vector<Base *>();
 }
 
@@ -557,7 +621,7 @@ void ED_gizmotypes_preselect_3d()
  * the information from this gizmo.
  * \{ */
 
-void ED_view3d_gizmo_mesh_preselect_get_active(const bContext *C,
+bool ED_view3d_gizmo_mesh_preselect_get_active(const bContext *C,
                                                const wmGizmo *gz,
                                                Base **r_base,
                                                BMElem **r_ele)
@@ -583,6 +647,17 @@ void ED_view3d_gizmo_mesh_preselect_get_active(const bContext *C,
   *r_base = base;
   *r_ele = nullptr;
 
+  const bool polybuild = STREQ(gz->type->idname, "GIZMO_GT_mesh_preselect_elem_3d");
+  const int session = ed::mesh::isolate::active_session(CTX_wm_view3d(C));
+  if (polybuild) {
+    const auto &target = *reinterpret_cast<const MeshElemGizmo3D *>(gz);
+    if (target.isolate_session != session || target.isolate_rejected ||
+        (session && object_index != -1 && !obedit))
+    {
+      return false;
+    }
+  }
+
   if (obedit) {
     BMesh *bm = BKE_editmesh_bmesh_get_for_write(obedit);
     PropertyRNA *prop;
@@ -604,7 +679,12 @@ void ED_view3d_gizmo_mesh_preselect_get_active(const bContext *C,
     else if (face_index != -1) {
       *r_ele = reinterpret_cast<BMElem *>(BM_face_at_index_find(bm, face_index));
     }
+    if (polybuild && session && (!*r_ele || !polybuild_target_allowed(C, obedit, *r_ele))) {
+      *r_ele = nullptr;
+      return false;
+    }
   }
+  return true;
 }
 
 void ED_view3d_gizmo_mesh_preselect_clear(wmGizmo *gz)
@@ -615,6 +695,7 @@ void ED_view3d_gizmo_mesh_preselect_clear(wmGizmo *gz)
     gz_ele->vert_index = -1;
     gz_ele->edge_index = -1;
     gz_ele->face_index = -1;
+    gz_ele->isolate_rejected = gz_ele->isolate_session != 0;
   }
   else if (STREQ(gz->type->idname, "GIZMO_GT_mesh_preselect_edgering_3d")) {
     MeshEdgeRingGizmo3D *gz_ele = reinterpret_cast<MeshEdgeRingGizmo3D *>(gz);

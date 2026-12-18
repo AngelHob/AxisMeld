@@ -12,13 +12,17 @@ import traceback
 
 
 def launch():
-    from axismeld_monitor_runner import run_private
-    from axismeld_test_environment import isolated_environment
-
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--blender', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--fixtures', type=Path, default=Path(__file__).resolve().parent)
+    parser.add_argument('--only', choices=('targets',))
     args = parser.parse_args()
+    sys.path.insert(0, str(args.fixtures.resolve(strict=True)))
+    from axismeld_monitor_runner import run_private
+    from axismeld_test_environment import isolated_environment
+    if not __debug__:
+        parser.error('Assertions required')
     if sys.platform != 'win32':
         raise SystemExit('Windows and a private desktop are required')
     binary = args.blender.resolve(strict=True)
@@ -27,6 +31,8 @@ def launch():
     cmd = [str(binary), '--offline-mode', '--disable-autoexec', '--enable-event-simulate',
            '--window-border', '--window-geometry', '70', '70', '1440', '900',
            '--python-exit-code', '1', '--python', str(Path(__file__).resolve())]
+    if args.only:
+        cmd.extend(['--', args.only])
     log = root / 'events.log'
     result = run_private(cmd, isolated_environment(root), log, timeout=120)
     data = log.read_bytes()
@@ -34,6 +40,15 @@ def launch():
     result['cases'] = data.count(b'CHANNEL_CASE ')
     result['passed'] = (not result['returncode'] and not result['foreground'] and
                         b'AXISMELD_CHANNEL_ACTIONS_PASS' in data and b'Traceback' not in data)
+    if args.only:
+        result['only'] = args.only
+        path = root / 'targets.jsonl'
+        records = [json.loads(line) for line in path.read_text('utf8').splitlines()] if path.exists() else []
+        result['stages'] = [row['stage'] for row in records]
+        result['passed'] = (result['passed'] and result['cases'] == 3 and result['samples'] > 0 and
+                            data.rstrip().endswith(b'Blender quit') and b'BLI_assert failed' not in data and
+                            result['stages'] == ['original', 'switched', 'old-command', 'new-command', 'undo'] and
+                            records[2]['result'] == ['CANCELLED'])
     (root / 'result.json').write_text(json.dumps(result, indent=2), encoding='utf8')
     sys.stdout.buffer.write(data)
     if not result['passed']:
@@ -49,6 +64,7 @@ import bpy
 from bl_ui import space_axismeld_dock as dock
 from bpy_extras.anim_utils import action_get_channelbag_for_slot
 
+TARGETS_ONLY = sys.argv[-2:] == ['--', 'targets']
 C = bpy.context
 ROOT = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
 assert not bpy.app.background and not bpy.app.online_access and not bpy.data.filepath
@@ -138,6 +154,120 @@ def suite():
         if mods.get('ctrl'):
             window.event_simulate(type='LEFT_CTRL', value='RELEASE', x=x, y=y)
         yield from settle()
+
+    if TARGETS_ONLY:
+        c = a.copy()
+        c.name = 'Replacement'
+        C.scene.collection.objects.link(c)
+        c.location = (11, 12, 13)
+        c.select_set(False)
+        C.scene.frame_set(1)
+        C.view_layer.update()
+        yield from settle(10)
+        names = (a.name, b.name, c.name)
+        original = token()
+
+        def state(stage, **info):
+            with override():
+                objects = [C.scene.objects[name] for name in names]
+                assert C.active_object == objects[0] and C.scene.frame_current == 1
+                assert len({ob.data.session_uid for ob in objects}) == 1
+                assert token() == original and dock._channel_selection.get(original) == (1, 0)
+                rows = []
+                for ob in objects:
+                    data = ob.animation_data
+                    drivers = [(f.data_path, f.array_index, f.driver.expression)
+                               for f in data.drivers] if data else []
+                    keys = [(path, index, values) for (path, index), values in sorted(curves(ob).items())]
+                    rows.append(dict(name=ob.name, uid=ob.session_uid, mesh=ob.data.session_uid,
+                                     select=ob.select_get(), xyz=tuple(ob.location),
+                                     locks=tuple(ob.lock_location), drivers=drivers, keys=keys))
+                snapshot = dict(objects=rows, actions=sorted(action.name for action in bpy.data.actions))
+            with (ROOT / 'targets.jsonl').open('a', encoding='utf8') as stream:
+                print(json.dumps(dict(stage=stage, **info, **snapshot)), file=stream)
+            return snapshot
+
+        def open_menu(label):
+            # Read back the real operator properties during drawing. RNA layout pointers expire.
+            observed = []
+            draw = dock._channel_menu
+
+            def watch(layout, context, clicked=None):
+                writers = []
+
+                class Forward:
+                    def __init__(self, value):
+                        object.__setattr__(self, 'value', value)
+
+                    def __getattr__(self, key):
+                        return getattr(self.value, key)
+
+                    def __setattr__(self, key, value):
+                        setattr(self.value, key, value)
+
+                    def row(self, *args, **kw):
+                        return Forward(self.value.row(*args, **kw))
+
+                    def operator(self, identifier, **kwargs):
+                        props = self.value.operator(identifier, **kwargs)
+                        if identifier == 'axismeld.channel_action':
+                            writers.append(props)
+                        return props
+
+                draw(Forward(layout), context, clicked)
+                for props in writers:
+                    if props.operation == 'KEY':
+                        observed.append({field: getattr(props, field) for field in
+                                         ('operation', 'mask', 'token', 'targets') if hasattr(props, field)})
+
+            dock._channel_menu = watch
+            try:
+                yield from tap('LEFTMOUSE', -1)
+                screenshot(label)
+            finally:
+                dock._channel_menu = draw
+            assert observed and all(item == observed[0] for item in observed), observed
+            props = observed[0]
+            assert props['token'] == original and props['mask'] == 1
+            return props
+
+        yield from tap('LEFTMOUSE', 0)
+        first = state('original')
+        assert [row['select'] for row in first['objects']] == [True, True, False]
+        assert not any(row['keys'] for row in first['objects'])
+        old = yield from open_menu('targets-ab')
+        yield from tap('ESC', -1)
+        b.select_set(False)
+        c.select_set(True)
+        C.view_layer.update()
+        yield from settle()
+        previous = state('switched', targets=old.get('targets'))
+        assert [row['select'] for row in previous['objects']] == [True, False, True]
+        assert bpy.ops.ed.undo_push(message='Channel Box target fixture') == {'FINISHED'}
+        with override():
+            result = bpy.ops.axismeld.channel_action('EXEC_DEFAULT', True, **old)
+        yield from settle()
+        rejected = state('old-command', result=sorted(result))
+        assert result == {'CANCELLED'} and rejected == previous, (result, rejected)
+        print('CHANNEL_CASE unchanged-active-rejected', flush=True)
+
+        fresh = yield from open_menu('targets-ac')
+        assert old['targets'] and fresh['targets'] and fresh['targets'] != old['targets']
+        yield from tap('HOME', -1)
+        yield from tap('RET', -1)
+        keyed = state('new-command', targets=fresh['targets'])
+        assert [row['keys'] for row in keyed['objects']] == [
+            [('location', 0, [(1, 3)])], [], [('location', 0, [(1, 11)])]], keyed
+        for before, now in zip(previous['objects'], keyed['objects']):
+            assert dict(now, keys=[]) == before
+        screenshot('targets-keyed')
+        print('CHANNEL_CASE unchanged-active-reopened', flush=True)
+        yield from tap('Z', ctrl=True)
+        restored = state('undo')
+        assert restored == previous, restored
+        screenshot('targets-undo')
+        print('CHANNEL_CASE unchanged-active-undo', flush=True)
+        return
 
     screenshot('before')
     for row, mods, expected in ((0, {}, 1), (2, {'ctrl': True}, 5), (4, {'shift': True}, 28),

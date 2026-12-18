@@ -12,15 +12,18 @@ import traceback
 
 
 def main():
-    from axismeld_test_environment import isolated_environment
-
     parser = argparse.ArgumentParser()
     parser.add_argument('--blender', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--fixtures', type=Path, default=Path(__file__).parent)
+    parser.add_argument('--adjacent-only', action='store_true')
     args = parser.parse_args()
+    sys.path.insert(0, str(args.fixtures.resolve(strict=True)))
+    from axismeld_test_environment import isolated_environment
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=False)
     env = isolated_environment(root)
+    env['AXISMELD_ADJACENT_ONLY'] = '1' if args.adjacent_only else '0'
     width, height = os.environ.get('AXISMELD_TEST_WINDOW_SIZE', '1920x1017').split('x')
     command = [str(args.blender.resolve()), '--offline-mode', '--disable-autoexec', '--factory-startup',
                '--window-border', '--window-geometry', '20', '20', width, height,
@@ -36,7 +39,11 @@ def main():
     log = path.read_bytes()
     sys.stdout.buffer.write(log)
     print(result)
-    if result['returncode'] or result.get('foreground') or b'AXISMELD_BAR_CONTROLS_PASS' not in log or b'Traceback' in log:
+    marker = b'AXISMELD_ADJACENT_PASS' if args.adjacent_only else b'AXISMELD_BAR_CONTROLS_PASS'
+    if args.adjacent_only:
+        (root / 'monitor.json').write_text(json.dumps(result, indent=2), encoding='utf8')
+        assert result.get('samples', 1) > 0 and (root / 'adjacent.json').is_file()
+    if result['returncode'] or result.get('foreground') or marker not in log or b'Traceback' in log:
         raise SystemExit(1)
 
 
@@ -96,6 +103,87 @@ def verify_hover(idle, hover, scale, name, bounds, minimum):
     margins = (ix.min() - xx.min(), xx.max() - ix.max(), iy.min(), size[1] - 1 - iy.max())
     print('HOVER', name, scale, size, 'margins', tuple(map(int, margins)), flush=True)
     assert min(margins) >= scale, (name, margins)
+
+
+def click_center(first, second, target):
+    # First, second, then desired row were highlighted in the same menu.
+    # Keep only pixels changed against both references, excluding unrelated UI below it.
+    mask = np.ones((min(len(target), 320), min(target.shape[1], 600)), dtype=bool)
+    h, w = mask.shape
+    for ref in (first, second):
+        mask &= np.max(abs(target[:h, :w] - ref[:h, :w]), axis=2) > 8
+    return highlight_center(mask.tolist())
+
+
+def highlight_center(mask):
+    rows = [i for i, row in enumerate(mask) if sum(row) >= 70]
+    assert len(rows) >= 8 and rows[-1] - rows[0] < 32, ('ambiguous highlight', rows)
+    cols = [x for x, values in enumerate(zip(*(mask[i] for i in rows))) if sum(values) > len(rows) / 2]
+    assert len(cols) >= 65 and 65 <= cols[-1] - cols[0] < 520, ('ambiguous width', cols)
+    return cols[len(cols) // 2], rows[len(rows) // 2]
+
+
+def adjacent(move, tap, seen, scene_state):
+    tab = '相邻移除'
+    items = ['move', '|', '|', 'move']
+    state = scene_state()
+    assert bpy.ops.axismeld.shelf_edit(action='new', name=tab) == {'FINISHED'}
+    for key in items:
+        assert bpy.ops.axismeld.shelf_drop(key=key) == {'FINISHED'}
+    yield from wait(10)
+    path = shelf.path()
+    records = []
+
+    def verify(expected):
+        assert shelf.active(C) == tab and shelf.pages()[tab] == expected
+        assert list(json.loads(path.read_bytes())['shelves'].items()) == list(shelf.pages().items())
+        assert all(shelf.pages()[name] == value for name, value in shelf._DEFAULTS.items())
+        assert scene_state() == state and not C.window.modal_operators
+
+    def click(index, name):
+        before = path.read_bytes()
+        seen.clear()
+        yield from move(56, 96)
+        yield from tap('RIGHTMOUSE')
+        yield from wait()
+        print('MENU', name, seen, flush=True)
+        assert seen and seen[-1] == (tab, 0, 'move'), seen
+        yield from tap('HOME')
+        yield from wait()
+        first = shot(name + '-first', pixels=True)
+        yield from tap('DOWN_ARROW')
+        yield from wait()
+        second = shot(name + '-second', pixels=True)
+        for _ in range(index - 1):
+            yield from tap('DOWN_ARROW')
+        yield from wait()
+        target = shot(name + '-target', pixels=True)
+        x, y = click_center(first, second, target)
+        print('CLICK', name, x, y, flush=True)
+        scale = C.preferences.system.ui_scale
+        yield from move(x / scale, y / scale)
+        yield from wait()
+        hover = shot(name + '-hover', pixels=True)
+        hx, hy = click_center(first, second, hover)
+        assert abs(hy-y) <= 3 and abs(hx-x) <= 12 and seen[-1] == (tab, 0, 'move')
+        assert path.read_bytes() == before
+        yield from tap('LEFTMOUSE')
+        yield from wait(8)
+        shot(name + '-result')
+        assert path.with_suffix('.json.bak').read_bytes() == before
+        records.append(dict(action=name, slot=seen[-1], click=[x, y], items=list(shelf.pages()[tab]),
+                            recovery=shelf._removed.get(tab)))
+        print('SHELF', records[-1], flush=True)
+
+    verify(items)
+    yield from click(2, 'remove-after')
+    verify(['move', '|', 'move'])
+    assert shelf._removed.get(tab) == (1, '|', ['move', '|', 'move']), shelf._removed
+    yield from click(3, 'restore')
+    verify(items)
+    assert tab not in shelf._removed
+    (ROOT / 'adjacent.json').write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding='utf8')
+    print('AXISMELD_ADJACENT_PASS', flush=True)
 
 
 def suite():
@@ -178,6 +266,16 @@ def suite():
         return (tuple(o.name for o in C.scene.objects), tuple(o.name for o in C.selected_objects),
                 C.mode, maya.tools.from_space_view3d_mode(C.mode).idname, len(C.window_manager.windows),
                 C.tool_settings.use_snap, set(C.tool_settings.snap_elements))
+
+    if os.environ.get('AXISMELD_ADJACENT_ONLY') == '1':
+        prefs.view.ui_scale = 1.0
+        yield from wait(12)
+        bpy.types.AXISMELD_MT_shelf_button.append(observe_shelf)
+        try:
+            yield from adjacent(move, tap, seen, scene_state)
+        finally:
+            bpy.types.AXISMELD_MT_shelf_button.remove(observe_shelf)
+        return
 
     state = scene_state()
     for scale in (1.0, 1.5, 2.0):

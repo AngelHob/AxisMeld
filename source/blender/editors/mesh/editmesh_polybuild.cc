@@ -27,6 +27,7 @@
 
 #include "WM_types.hh"
 
+#include "ED_axismeld_isolate.hh"
 #include "ED_mesh.hh"
 #include "ED_object.hh"
 #include "ED_transform.hh"
@@ -102,7 +103,11 @@ static bool edbm_preselect_or_active(bContext *C, const View3D *v3d, Base **r_ba
 
   if (gzgroup != nullptr) {
     wmGizmo *gz = gzgroup->gizmos.first();
-    ED_view3d_gizmo_mesh_preselect_get_active(C, gz, r_base, r_ele);
+    return ED_view3d_gizmo_mesh_preselect_get_active(C, gz, r_base, r_ele);
+  }
+  else if (ed::mesh::isolate::active_session(v3d)) {
+    /* A global active element does not identify a cursor hit in this viewport. */
+    return false;
   }
   else {
     const Main *bmain = CTX_data_main(C);
@@ -115,19 +120,22 @@ static bool edbm_preselect_or_active(bContext *C, const View3D *v3d, Base **r_ba
     *r_base = base;
     *r_ele = BM_mesh_active_elem_get(bm);
   }
-  return (*r_ele != nullptr);
+  return true;
 }
 
-static ViewContext edbm_preselect_or_active_init_viewcontext(bContext *C,
-                                                             Base **r_base,
-                                                             BMElem **r_ele)
+static bool edbm_preselect_or_active_init_viewcontext(bContext *C,
+                                                     ViewContext &vc,
+                                                     Base **r_base,
+                                                     BMElem **r_ele)
 {
-  ViewContext vc = em_setup_viewcontext(C);
-  bool ok = edbm_preselect_or_active(C, vc.v3d, r_base, r_ele);
-  if (ok) {
+  if (!edbm_preselect_or_active(C, vc.v3d, r_base, r_ele)) {
+    return false;
+  }
+  if (*r_ele) {
     ED_view3d_viewcontext_init_object(&vc, (*r_base)->object);
   }
-  return vc;
+  /* A genuine miss must still allow creating a vertex in empty space. */
+  return true;
 }
 
 static wmOperatorStatus edbm_polybuild_transform_at_cursor_invoke(bContext *C,
@@ -136,7 +144,10 @@ static wmOperatorStatus edbm_polybuild_transform_at_cursor_invoke(bContext *C,
 {
   Base *basact = nullptr;
   BMElem *ele_act = nullptr;
-  ViewContext vc = edbm_preselect_or_active_init_viewcontext(C, &basact, &ele_act);
+  ViewContext vc = em_setup_viewcontext(C);
+  if (!edbm_preselect_or_active_init_viewcontext(C, vc, &basact, &ele_act)) {
+    return OPERATOR_CANCELLED;
+  }
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc.obedit);
 
   invert_m4_m4(vc.obedit->runtime->world_to_object.ptr(), vc.obedit->object_to_world().ptr());
@@ -200,7 +211,10 @@ static wmOperatorStatus edbm_polybuild_delete_at_cursor_invoke(bContext *C,
   bool changed = false;
   Base *basact = nullptr;
   BMElem *ele_act = nullptr;
-  ViewContext vc = edbm_preselect_or_active_init_viewcontext(C, &basact, &ele_act);
+  ViewContext vc = em_setup_viewcontext(C);
+  if (!edbm_preselect_or_active_init_viewcontext(C, vc, &basact, &ele_act)) {
+    return OPERATOR_CANCELLED;
+  }
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc.obedit);
 
   invert_m4_m4(vc.obedit->runtime->world_to_object.ptr(), vc.obedit->object_to_world().ptr());
@@ -294,7 +308,10 @@ static wmOperatorStatus edbm_polybuild_face_at_cursor_invoke(bContext *C,
 
   Base *basact = nullptr;
   BMElem *ele_act = nullptr;
-  ViewContext vc = edbm_preselect_or_active_init_viewcontext(C, &basact, &ele_act);
+  ViewContext vc = em_setup_viewcontext(C);
+  if (!edbm_preselect_or_active_init_viewcontext(C, vc, &basact, &ele_act)) {
+    return OPERATOR_CANCELLED;
+  }
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc.obedit);
 
   invert_m4_m4(vc.obedit->runtime->world_to_object.ptr(), vc.obedit->object_to_world().ptr());
@@ -470,7 +487,10 @@ static wmOperatorStatus edbm_polybuild_split_at_cursor_invoke(bContext *C,
 
   Base *basact = nullptr;
   BMElem *ele_act = nullptr;
-  ViewContext vc = edbm_preselect_or_active_init_viewcontext(C, &basact, &ele_act);
+  ViewContext vc = em_setup_viewcontext(C);
+  if (!edbm_preselect_or_active_init_viewcontext(C, vc, &basact, &ele_act)) {
+    return OPERATOR_CANCELLED;
+  }
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc.obedit);
 
   invert_m4_m4(vc.obedit->runtime->world_to_object.ptr(), vc.obedit->object_to_world().ptr());
@@ -552,7 +572,10 @@ static wmOperatorStatus edbm_polybuild_dissolve_at_cursor_invoke(bContext *C,
 
   Base *basact = nullptr;
   BMElem *ele_act = nullptr;
-  ViewContext vc = edbm_preselect_or_active_init_viewcontext(C, &basact, &ele_act);
+  ViewContext vc = em_setup_viewcontext(C);
+  if (!edbm_preselect_or_active_init_viewcontext(C, vc, &basact, &ele_act)) {
+    return OPERATOR_CANCELLED;
+  }
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc.obedit);
 
   if (ele_act == nullptr) {

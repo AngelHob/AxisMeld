@@ -264,12 +264,25 @@ _CHANNEL_ACTIONS = {
 }
 
 
+def _channel_targets(context):
+    # The active row survives changes to the other selected targets. A pending write must not.
+    # Only compute this when opening or executing a menu, never for the ordinary panel draw.
+    from hashlib import sha256
+    if context.mode == 'POSE':
+        bones = context.selected_pose_bones_from_active_object or ()
+        targets = (context.active_object.data.session_uid, sorted(b.name for b in bones))
+    else:
+        targets = sorted(o.session_uid for o in (context.selected_editable_objects or ()))
+    return sha256(repr(targets).encode('utf-8')).hexdigest()
+
+
 class AXISMELD_OT_channel_action(Operator):
     bl_idname = 'axismeld.channel_action'
     bl_label = 'Edit Channels'
     bl_options = {'INTERNAL', 'UNDO'}
     token: StringProperty(options={'SKIP_SAVE'})
     operation: StringProperty(options={'SKIP_SAVE'})
+    targets: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     mask: IntProperty(min=0, max=1023, options={'SKIP_SAVE'})
 
     @classmethod
@@ -285,6 +298,9 @@ class AXISMELD_OT_channel_action(Operator):
     def execute(self, context):
         from .space_axismeld_layout import _t
         if not self.token or self.token != _channel_token(context) or self.operation not in _CHANNEL_ACTIONS:
+            return {'CANCELLED'}
+        # Legacy direct calls have no menu snapshot and operate on the current selection.
+        if self.targets and self.targets != _channel_targets(context):
             return {'CANCELLED'}
         channels = (_channel_clipboard if self.operation == 'PASTE' else
                     channel_actions.fields(_target(context), self.mask))
@@ -332,6 +348,7 @@ def _channel_menu(layout, context, clicked=None):
     token = _channel_token(context)
     if not token:
         return
+    targets = _channel_targets(context)
     selected = _channel_selection.get(token, (0, -1))[0]
     mask = selected
     if clicked is not None and not selected & (1 << clicked):
@@ -348,7 +365,7 @@ def _channel_menu(layout, context, clicked=None):
         else:
             en, zh, icon = _CHANNEL_ACTIONS[action]
             op = row.operator('axismeld.channel_action', text=_t(context, en, zh), icon=icon, translate=False)
-            op.operation = action
+            op.operation, op.targets = action, targets
         op.token, op.mask = token, mask
     target = _target(context)
     if target.rotation_mode in {'QUATERNION', 'AXIS_ANGLE'}:
