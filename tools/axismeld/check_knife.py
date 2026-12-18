@@ -140,6 +140,9 @@ def check_extra(key, folder, data, hashes, exe, script):
             summary = row['summary']
             require(row['completed'] is True and summary['mode'] == row['mode'] and
                     summary['failures'] == summary['lost'] == [] and summary['pixels'], 'viewport failure')
+            if key == 'xray':
+                require(summary['included'] is False and set(summary['pixels']) == {'before-A', 'after-A'},
+                        'X-Ray lost the face mask or included an entire duplicate')
     else:
         check_process(folder, data)
 

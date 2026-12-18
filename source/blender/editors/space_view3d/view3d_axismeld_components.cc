@@ -69,8 +69,7 @@ static bool supported_view(const View3D &view)
                     V3D_OVERLAY_EDIT_STATVIS | V3D_OVERLAY_EDIT_EDGE_LEN |
                     V3D_OVERLAY_EDIT_EDGE_ANG | V3D_OVERLAY_EDIT_FACE_ANG |
                     V3D_OVERLAY_EDIT_FACE_AREA | V3D_OVERLAY_EDIT_INDICES;
-  return view.shading.type == OB_SOLID &&
-         !(view.shading.flag & (V3D_SHADING_XRAY | V3D_SHADING_SHADOW)) &&
+  return view.shading.type == OB_SOLID && !(view.shading.flag & V3D_SHADING_SHADOW) &&
          !(view.overlay.edit_flag & extra);
 }
 

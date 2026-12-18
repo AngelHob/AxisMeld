@@ -15,8 +15,10 @@
 #  include "DNA_meshdata_types.h"
 #endif
 
+#include "BLI_bit_span_ops.hh"
 #include "BLI_linklist.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_vector.hh"
 
 #include "BKE_context.hh"
 #include "BKE_customdata.hh"
@@ -25,6 +27,7 @@
 #include "BKE_mesh_types.hh"
 #include "BKE_report.hh"
 
+#include "ED_axismeld_isolate.hh"
 #include "ED_mesh.hh"
 #include "ED_object.hh"
 #include "ED_screen.hh"
@@ -147,6 +150,169 @@ static bool path_select_poll_property(const bContext *C,
   return true;
 }
 
+/* Use the native cost, tie breaking, and region functions on either the edit mesh or
+ * a temporary face closure. The filter sees each element BEFORE the solver reindexes it. */
+struct PathFilter {
+  const BitVector<> *visible;
+};
+
+template<typename T> static bool path_filter(T *elem, void *data)
+{
+  const auto *visible = static_cast<PathFilter *>(data)->visible;
+  return !BM_elem_flag_test(elem, BM_ELEM_HIDDEN) &&
+         (!visible || (*visible)[BM_elem_index_get(elem)]);
+}
+
+static LinkNode *calc_path(BMesh *bm,
+                           BMElem *src,
+                           BMElem *dst,
+                           const PathSelectParams &op,
+                           const BitVector<> *visible = nullptr)
+{
+  PathFilter filter{visible};
+  BMCalcPathParams params{};
+  params.use_topology_distance = op.use_topology_distance;
+  params.use_step_face = op.use_face_step;
+  switch (src->head.htype) {
+    case BM_VERT:
+      if (op.use_fill) {
+        return BM_mesh_calc_path_region_vert(bm, src, dst, path_filter<BMVert>, &filter);
+      }
+      return BM_mesh_calc_path_vert(bm,
+                                    reinterpret_cast<BMVert *>(src),
+                                    reinterpret_cast<BMVert *>(dst),
+                                    &params,
+                                    path_filter<BMVert>,
+                                    &filter);
+    case BM_EDGE:
+      if (op.use_fill) {
+        return BM_mesh_calc_path_region_edge(bm, src, dst, path_filter<BMEdge>, &filter);
+      }
+      return BM_mesh_calc_path_edge(bm,
+                                    reinterpret_cast<BMEdge *>(src),
+                                    reinterpret_cast<BMEdge *>(dst),
+                                    &params,
+                                    path_filter<BMEdge>,
+                                    &filter);
+    case BM_FACE:
+      if (op.use_fill) {
+        return BM_mesh_calc_path_region_face(bm, src, dst, path_filter<BMFace>, &filter);
+      }
+      return BM_mesh_calc_path_face(bm,
+                                    reinterpret_cast<BMFace *>(src),
+                                    reinterpret_cast<BMFace *>(dst),
+                                    &params,
+                                    path_filter<BMFace>,
+                                    &filter);
+  }
+  return nullptr;
+}
+
+/* A per-element predicate cannot remove an invisible connection between two visible
+ * endpoints. This affects face stepping, all region fills and some vertex paths. */
+static bool path_needs_graph(BMesh *bm,
+                             const ed::mesh::isolate::Mask &mask,
+                             const char type,
+                             const PathSelectParams &op)
+{
+  if (op.use_fill) {
+    return bits::any_bit_unset(mask.faces) || bits::any_bit_unset(mask.edges) ||
+           bits::any_bit_unset(mask.verts);
+  }
+  if (type == BM_FACE) {
+    return false;
+  }
+  if (op.use_face_step && bits::any_bit_unset(mask.faces)) {
+    return true;
+  }
+  if (type == BM_VERT && bits::any_bit_unset(mask.edges)) {
+    BMIter iter;
+    BMEdge *edge;
+    int i;
+    BM_ITER_MESH_INDEX (edge, &iter, bm, BM_EDGES_OF_MESH, i) {
+      if (!mask.edges[i] && mask.verts[BM_elem_index_get(edge->v1)] &&
+          mask.verts[BM_elem_index_get(edge->v2)])
+      {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+static LinkNode *calc_visible_path(BMesh *bm,
+                                   BMElem *src,
+                                   BMElem *dst,
+                                   const PathSelectParams &op,
+                                   const ed::mesh::isolate::Mask &mask)
+{
+  const char type = src->head.htype;
+  Vector<BMVert *> verts;
+  Vector<BMEdge *> edges;
+  Vector<BMFace *> faces;
+  BMIter iter;
+  BMVert *v;
+  BMEdge *e;
+  BMFace *f;
+  int i;
+  BM_ITER_MESH_INDEX (v, &iter, bm, BM_VERTS_OF_MESH, i) {
+    if (mask.verts[i]) {
+      verts.append(v);
+    }
+  }
+  BM_ITER_MESH_INDEX (e, &iter, bm, BM_EDGES_OF_MESH, i) {
+    if (mask.edges[i]) {
+      edges.append(e);
+    }
+  }
+  /* Plain vertex paths need no loops. Fill uses vertex-chain manifold tests. */
+  int loops = 0;
+  if (op.use_face_step || op.use_fill) {
+    BM_ITER_MESH_INDEX (f, &iter, bm, BM_FACES_OF_MESH, i) {
+      if (mask.faces[i]) {
+        faces.append(f);
+        loops += f->len;
+      }
+    }
+  }
+
+  /* The empty destination has no CustomData layers. Its iteration order is exactly
+   * that of the three arrays; restore the source indices used as scratch immediately. */
+  const BMAllocTemplate alloc{int(verts.size()), int(edges.size()), loops, int(faces.size())};
+  const BMeshCreateParams params{};
+  BMesh *graph = BM_mesh_create(&alloc, &params);
+  BM_mesh_copy_arrays(bm,
+                      graph,
+                      verts.data(),
+                      uint(verts.size()),
+                      edges.data(),
+                      uint(edges.size()),
+                      faces.data(),
+                      uint(faces.size()));
+  BM_mesh_elem_index_ensure(bm, BM_VERT | BM_EDGE);
+  const auto solve = [&]<typename T>(const Vector<T *> &elements, auto at_index) {
+    using Pointer = T *;
+    const int a = int(elements.first_index_of_try(reinterpret_cast<Pointer>(src)));
+    const int b = int(elements.first_index_of_try(reinterpret_cast<Pointer>(dst)));
+    if (a < 0 || b < 0) {
+      return static_cast<LinkNode *>(nullptr);
+    }
+    LinkNode *path = calc_path(graph,
+                               reinterpret_cast<BMElem *>(at_index(graph, a)),
+                               reinterpret_cast<BMElem *>(at_index(graph, b)),
+                               op);
+    for (LinkNode *node = path; node; node = node->next) {
+      node->link = elements[BM_elem_index_get(static_cast<Pointer>(node->link))];
+    }
+    return path;
+  };
+  LinkNode *path = type == BM_VERT ? solve(verts, BM_vert_at_index_find_or_table) :
+                   type == BM_EDGE ? solve(edges, BM_edge_at_index_find_or_table) :
+                                     solve(faces, BM_face_at_index_find_or_table);
+  BM_mesh_free(graph);
+  return path;
+}
+
 struct UserData {
   BMesh *bm;
   Mesh *mesh;
@@ -161,10 +327,6 @@ struct UserData {
  * \{ */
 
 /* callbacks */
-static bool verttag_filter_cb(BMVert *v, void * /*user_data_v*/)
-{
-  return !BM_elem_flag_test(v, BM_ELEM_HIDDEN);
-}
 static bool verttag_test_cb(BMVert *v, void * /*user_data_v*/)
 {
   return BM_elem_flag_test_bool(v, BM_ELEM_SELECT);
@@ -179,7 +341,8 @@ static void mouse_mesh_shortest_path_vert(Scene * /*scene*/,
                                           Object *obedit,
                                           const PathSelectParams *op_params,
                                           BMVert *v_act,
-                                          BMVert *v_dst)
+                                          BMVert *v_dst,
+                                          LinkNode *path)
 {
   BMEditMesh *em = BKE_editmesh_from_object(obedit);
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(obedit);
@@ -202,30 +365,9 @@ static void mouse_mesh_shortest_path_vert(Scene * /*scene*/,
   }
 
   UserData user_data = {bm, id_cast<Mesh *>(obedit->data), cd_offset, op_params};
-  LinkNode *path = nullptr;
-  bool is_path_ordered = false;
-
-  if (v_act && (v_act != v_dst)) {
-    if (op_params->use_fill) {
-      path = BM_mesh_calc_path_region_vert(bm,
-                                           reinterpret_cast<BMElem *>(v_act),
-                                           reinterpret_cast<BMElem *>(v_dst),
-                                           verttag_filter_cb,
-                                           &user_data);
-    }
-    else {
-      is_path_ordered = true;
-      BMCalcPathParams params{};
-      params.use_topology_distance = op_params->use_topology_distance;
-      params.use_step_face = op_params->use_face_step;
-      path = BM_mesh_calc_path_vert(bm, v_act, v_dst, &params, verttag_filter_cb, &user_data);
-    }
-
-    if (path) {
-      if (op_params->track_active) {
-        BM_select_history_remove(bm, v_act);
-      }
-    }
+  const bool is_path_ordered = !op_params->use_fill;
+  if (path && v_act != v_dst && op_params->track_active) {
+    BM_select_history_remove(bm, v_act);
   }
 
   BMVert *v_dst_last = v_dst;
@@ -290,10 +432,6 @@ static void mouse_mesh_shortest_path_vert(Scene * /*scene*/,
  * \{ */
 
 /* callbacks */
-static bool edgetag_filter_cb(BMEdge *e, void * /*user_data_v*/)
-{
-  return !BM_elem_flag_test(e, BM_ELEM_HIDDEN);
-}
 static bool edgetag_test_cb(BMEdge *e, void *user_data_v)
 {
   UserData *user_data = static_cast<UserData *>(user_data_v);
@@ -376,8 +514,12 @@ static void edgetag_ensure_cd_flag(Mesh *mesh, const char edge_mode)
 /* Mesh shortest path select, uses previously-selected edge. */
 
 /* since you want to create paths with multiple selects, it doesn't have extend option */
-static void mouse_mesh_shortest_path_edge(
-    Scene *scene, Object *obedit, const PathSelectParams *op_params, BMEdge *e_act, BMEdge *e_dst)
+static void mouse_mesh_shortest_path_edge(Scene *scene,
+                                          Object *obedit,
+                                          const PathSelectParams *op_params,
+                                          BMEdge *e_act,
+                                          BMEdge *e_dst,
+                                          LinkNode *path)
 {
   BMEditMesh *em = BKE_editmesh_from_object(obedit);
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(obedit);
@@ -403,30 +545,9 @@ static void mouse_mesh_shortest_path_edge(
   }
 
   UserData user_data = {bm, id_cast<Mesh *>(obedit->data), cd_offset, op_params};
-  LinkNode *path = nullptr;
-  bool is_path_ordered = false;
-
-  if (e_act && (e_act != e_dst)) {
-    if (op_params->use_fill) {
-      path = BM_mesh_calc_path_region_edge(bm,
-                                           reinterpret_cast<BMElem *>(e_act),
-                                           reinterpret_cast<BMElem *>(e_dst),
-                                           edgetag_filter_cb,
-                                           &user_data);
-    }
-    else {
-      is_path_ordered = true;
-      BMCalcPathParams params{};
-      params.use_topology_distance = op_params->use_topology_distance;
-      params.use_step_face = op_params->use_face_step;
-      path = BM_mesh_calc_path_edge(bm, e_act, e_dst, &params, edgetag_filter_cb, &user_data);
-    }
-
-    if (path) {
-      if (op_params->track_active) {
-        BM_select_history_remove(bm, e_act);
-      }
-    }
+  const bool is_path_ordered = !op_params->use_fill;
+  if (path && e_act != e_dst && op_params->track_active) {
+    BM_select_history_remove(bm, e_act);
   }
 
   BMEdge *e_dst_last = e_dst;
@@ -508,10 +629,6 @@ static void mouse_mesh_shortest_path_edge(
  * \{ */
 
 /* callbacks */
-static bool facetag_filter_cb(BMFace *f, void * /*user_data_v*/)
-{
-  return !BM_elem_flag_test(f, BM_ELEM_HIDDEN);
-}
 // static bool facetag_test_cb(Scene * /*scene*/, BMesh * /*bm*/, BMFace *f)
 static bool facetag_test_cb(BMFace *f, void * /*user_data_v*/)
 {
@@ -528,7 +645,8 @@ static void mouse_mesh_shortest_path_face(Scene * /*scene*/,
                                           Object *obedit,
                                           const PathSelectParams *op_params,
                                           BMFace *f_act,
-                                          BMFace *f_dst)
+                                          BMFace *f_dst,
+                                          LinkNode *path)
 {
   BMEditMesh *em = BKE_editmesh_from_object(obedit);
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(obedit);
@@ -551,32 +669,9 @@ static void mouse_mesh_shortest_path_face(Scene * /*scene*/,
   }
 
   UserData user_data = {bm, id_cast<Mesh *>(obedit->data), cd_offset, op_params};
-  LinkNode *path = nullptr;
-  bool is_path_ordered = false;
-
-  if (f_act) {
-    if (op_params->use_fill) {
-      path = BM_mesh_calc_path_region_face(bm,
-                                           reinterpret_cast<BMElem *>(f_act),
-                                           reinterpret_cast<BMElem *>(f_dst),
-                                           facetag_filter_cb,
-                                           &user_data);
-    }
-    else {
-      is_path_ordered = true;
-      BMCalcPathParams params{};
-      params.use_topology_distance = op_params->use_topology_distance;
-      params.use_step_face = op_params->use_face_step;
-      path = BM_mesh_calc_path_face(bm, f_act, f_dst, &params, facetag_filter_cb, &user_data);
-    }
-
-    if (f_act != f_dst) {
-      if (path) {
-        if (op_params->track_active) {
-          BM_select_history_remove(bm, f_act);
-        }
-      }
-    }
+  const bool is_path_ordered = !op_params->use_fill;
+  if (path && f_act != f_dst && op_params->track_active) {
+    BM_select_history_remove(bm, f_act);
   }
 
   BMFace *f_dst_last = f_dst;
@@ -644,48 +739,76 @@ static void mouse_mesh_shortest_path_face(Scene * /*scene*/,
 /** \name Main Operator for vert/edge/face tag
  * \{ */
 
-static bool edbm_shortest_path_pick_ex(Scene *scene,
+static bool edbm_shortest_path_pick_ex(bContext *C,
                                        Object *obedit,
                                        const PathSelectParams *op_params,
                                        BMElem *ele_src,
                                        BMElem *ele_dst)
 {
-  bool ok = false;
-
-  if (ELEM(nullptr, ele_src, ele_dst) || (ele_src->head.htype != ele_dst->head.htype)) {
-    /* pass */
+  if (ELEM(nullptr, ele_src, ele_dst) || ele_src->head.htype != ele_dst->head.htype ||
+      !ELEM(ele_src->head.htype, BM_VERT, BM_EDGE, BM_FACE))
+  {
+    return false;
   }
-  else if (ele_src->head.htype == BM_VERT) {
+
+  Scene *scene = CTX_data_scene(C);
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(obedit);
+  const View3D *view = CTX_wm_view3d(C);
+  const ed::mesh::isolate::Mask *mask = nullptr;
+  const BitVector<> *visible = nullptr;
+  const char type = ele_src->head.htype;
+  if (ed::mesh::isolate::active_session(view)) {
+    mask = ed::mesh::isolate::current_mask(C, view);
+    if (!mask || obedit != CTX_data_edit_object(C)) {
+      return false;
+    }
+    BM_mesh_elem_index_ensure(bm, type);
+    visible = type == BM_VERT ? &mask->verts : type == BM_EDGE ? &mask->edges : &mask->faces;
+    if (!(*visible)[BM_elem_index_get(ele_src)] || !(*visible)[BM_elem_index_get(ele_dst)]) {
+      return false;
+    }
+  }
+
+  LinkNode *path = nullptr;
+  if (ele_src != ele_dst || type == BM_FACE) {
+    path = mask && path_needs_graph(bm, *mask, type, *op_params) ?
+               calc_visible_path(bm, ele_src, ele_dst, *op_params, *mask) :
+               calc_path(bm, ele_src, ele_dst, *op_params, visible);
+    /* The native destination-only toggle is intentional outside component isolation.
+     * Reject a disconnected path before changing history, tags or allocating edge layers. */
+    if (mask && ele_src != ele_dst && !path) {
+      return false;
+    }
+  }
+
+  if (type == BM_VERT) {
     mouse_mesh_shortest_path_vert(scene,
                                   obedit,
                                   op_params,
                                   reinterpret_cast<BMVert *>(ele_src),
-                                  reinterpret_cast<BMVert *>(ele_dst));
-    ok = true;
+                                  reinterpret_cast<BMVert *>(ele_dst),
+                                  path);
   }
-  else if (ele_src->head.htype == BM_EDGE) {
+  else if (type == BM_EDGE) {
     mouse_mesh_shortest_path_edge(scene,
                                   obedit,
                                   op_params,
                                   reinterpret_cast<BMEdge *>(ele_src),
-                                  reinterpret_cast<BMEdge *>(ele_dst));
-    ok = true;
+                                  reinterpret_cast<BMEdge *>(ele_dst),
+                                  path);
   }
-  else if (ele_src->head.htype == BM_FACE) {
+  else {
     mouse_mesh_shortest_path_face(scene,
                                   obedit,
                                   op_params,
                                   reinterpret_cast<BMFace *>(ele_src),
-                                  reinterpret_cast<BMFace *>(ele_dst));
-    ok = true;
+                                  reinterpret_cast<BMFace *>(ele_dst),
+                                  path);
   }
 
-  if (ok) {
-    DEG_id_tag_update(obedit->data, ID_RECALC_SELECT);
-    WM_main_add_notifier(NC_GEOM | ND_SELECT, obedit->data);
-  }
-
-  return ok;
+  DEG_id_tag_update(obedit->data, ID_RECALC_SELECT);
+  WM_main_add_notifier(NC_GEOM | ND_SELECT, obedit->data);
+  return true;
 }
 
 static wmOperatorStatus edbm_shortest_path_pick_exec(bContext *C, wmOperator *op);
@@ -787,8 +910,9 @@ static wmOperatorStatus edbm_shortest_path_pick_invoke(bContext *C,
 
   op_params.track_active = track_active;
 
-  if (!edbm_shortest_path_pick_ex(vc.scene, vc.obedit, &op_params, ele_src, ele_dst)) {
-    return OPERATOR_PASS_THROUGH;
+  const bool isolated = ed::mesh::isolate::active_session(vc.v3d) != 0;
+  if (!edbm_shortest_path_pick_ex(C, vc.obedit, &op_params, ele_src, ele_dst)) {
+    return isolated ? OPERATOR_CANCELLED : OPERATOR_PASS_THROUGH;
   }
 
   BKE_view_layer_synced_ensure(*vc.bmain, vc.scene, vc.view_layer);
@@ -827,7 +951,7 @@ static wmOperatorStatus edbm_shortest_path_pick_exec(bContext *C, wmOperator *op
   path_select_params_from_op(op, scene->toolsettings, &op_params);
   op_params.track_active = true;
 
-  if (!edbm_shortest_path_pick_ex(scene, obedit, &op_params, ele_src, ele_dst)) {
+  if (!edbm_shortest_path_pick_ex(C, obedit, &op_params, ele_src, ele_dst)) {
     return OPERATOR_CANCELLED;
   }
 
@@ -950,8 +1074,11 @@ static wmOperatorStatus edbm_shortest_path_select_exec(bContext *C, wmOperator *
       PathSelectParams op_params;
       path_select_params_from_op(op, scene->toolsettings, &op_params);
 
-      edbm_shortest_path_pick_ex(scene, obedit, &op_params, ele_src, ele_dst);
-
+      const bool isolated = ed::mesh::isolate::active_session(CTX_wm_view3d(C)) != 0;
+      const bool applied = edbm_shortest_path_pick_ex(C, obedit, &op_params, ele_src, ele_dst);
+      if (isolated && !applied) {
+        return OPERATOR_CANCELLED;
+      }
       found_valid_elements = true;
     }
   }

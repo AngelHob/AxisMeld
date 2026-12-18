@@ -50,6 +50,7 @@ def launch():
             root.mkdir()
             env = isolated_environment(root)
             env['AXISMELD_TEST_ISOLATE_COMPONENTS'] = '1'
+            env['AXISMELD_TEST_OLD_XRAY'] = str(int(args.baseline and args.case == 'xray'))
             cmd = [str(exe), '--factory-startup', '--offline-mode', '--disable-autoexec', '--enable-event-simulate',
                    '--window-geometry', '40', '40', '1680', '960', '--python-exit-code', '1',
                    '--python', str(SCRIPT), '--', str(helper), mode, 'filtered']
@@ -78,7 +79,8 @@ def launch():
         if args.case == 'windows':
             match = rows[0]['lost'] == (['undo-A', 'redo-A'] if args.baseline else [])
         else:
-            match = [r['included'] for r in rows] == [not args.baseline, True]
+            match = ([r['included'] for r in rows] == ([False, True] if args.baseline else [False, False])
+                     and all(not r['lost'] for r in rows))
         ok = match and not any(r['failures'] for r in rows)
         report.update(passed=ok, candidate_passed=ok and not args.baseline,
                       baseline_reproduced=ok and args.baseline)
@@ -190,8 +192,9 @@ def suite():
                 expected = (WEST, EAST)[i]
                 if not v.local_view or 'Panel' not in members or members != visible:
                     failures.append(tag+'-membership')
-                if stage == 'before' or MODE == 'windows':
-                    if members != ['Panel'] or v.shading.show_xray:
+                xray = stage != 'before' and MODE != 'windows'
+                if not xray or not OLD_XRAY:
+                    if members != ['Panel'] or v.shading.show_xray != xray:
                         failures.append(tag+'-visible')
                     if not mask and not counts:
                         lost.append(tag)
@@ -327,6 +330,7 @@ if __name__ == '__main__':
     import bpy
 
     helper, MODE, flag = sys.argv[-3:]
+    OLD_XRAY = os.environ['AXISMELD_TEST_OLD_XRAY'] == '1'
     assert flag == 'filtered' and MODE in ('windows', 'now', 'redraw')
     directory = str(Path(helper).parent)
     sys.path.insert(0, directory)
