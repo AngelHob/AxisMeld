@@ -139,6 +139,13 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "sets.quick_create",
                                                   "sets.quick_select",
                                                   "sets.editor",
+                                                  "workspace.general",
+                                                  "workspace.modeling_standard",
+                                                  "workspace.rigging",
+                                                  "workspace.animation",
+                                                  "workspace.rendering_standard",
+                                                  "workspace.reset_current_workspace_to_factory_default",
+                                                  "workspace.save_current_workspace_as",
                                                   "display.isolate_auto_new",
                                                   "display.isolate_auto_selected",
                                                   "display.isolation_bookmark",
@@ -259,6 +266,12 @@ struct Parser {
         return false;
       if (kind == "command") {
         out.kind = MenuKind::Command;
+        constexpr std::string_view workspace_prefix = "workspace.";
+        if (out.command.starts_with(workspace_prefix) &&
+            out.id != "maya.common.windows.workspaces." + out.command.substr(workspace_prefix.size()))
+        {
+          return false;
+        }
         if (out.command == "view.tool_settings") {
           if (tool_settings_owner(out.id).empty() || !children->elements().is_empty()) {
             return false;

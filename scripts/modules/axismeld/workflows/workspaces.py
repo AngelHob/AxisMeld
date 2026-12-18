@@ -13,6 +13,20 @@ PRESETS = {
     'RENDERING': ('Rendering - Standard', '渲染 - 标准'),
 }
 
+# Only reviewed equivalents share a route with the workspace picker.
+WORKSPACE_MENU = 'maya.common.windows.workspaces'
+WORKSPACE_ROWS = {
+    WORKSPACE_MENU + '.general': ('PRESET', 'GENERAL'),
+    WORKSPACE_MENU + '.modeling_standard': ('PRESET', 'MODELING'),
+    WORKSPACE_MENU + '.rigging': ('PRESET', 'RIGGING'),
+    WORKSPACE_MENU + '.animation': ('PRESET', 'ANIMATION'),
+    WORKSPACE_MENU + '.rendering_standard': ('PRESET', 'RENDERING'),
+    WORKSPACE_MENU + '.reset_current_workspace_to_factory_default': ('RESET', ''),
+    WORKSPACE_MENU + '.save_current_workspace_as': ('SAVE', ''),
+}
+WORKSPACE_COMMANDS = {'workspace.' + row.rsplit('.', 1)[-1]: row for row in WORKSPACE_ROWS}
+
+
 # Stable menu, shelf, 3D sidebar and companion editor IDs. Labels never serve as IDs.
 _LAYOUTS = {
     'GENERAL': ('MODELING', 'Poly Modeling', 'Channel Box', ()),

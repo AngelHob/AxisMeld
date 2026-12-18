@@ -7,6 +7,7 @@ import logging
 from threading import Lock
 
 from .commands import COMMANDS, PRESET_NAME
+from .workflows.workspaces import WORKSPACE_COMMANDS, WORKSPACE_MENU
 from . import hotbox_sets, viewport_actions, viewport_hud
 from .tool_hotbox import (DIRECTIONS, MENU_COMMANDS, ORIENTATIONS, TOOL_ROOTS,
                          TOOL_SETTINGS, TOOL_SETTINGS_ITEMS,
@@ -60,12 +61,13 @@ _syncing_preferences = False
 _session_document = {'schema_version': 1, 'settings': {}}
 
 # Deliberately independent of the general adapter registry. Only the reviewed
-# Open/Save As file selectors are callable; other window/file actions stay excluded.
+# file selectors and fixed workspace routes are callable from the Window and File menus.
 SUPPORTED_COMMANDS = frozenset({
     *viewport_hud.COMMANDS,
     *viewport_actions.COMMANDS,
     *viewport_actions.LISTS,
     *hotbox_sets.COMMANDS,
+    *WORKSPACE_COMMANDS,
     'file.open', 'file.save_as',
     *OBJECT_TOOLS,
     *OBJECT_ACTION_COMMANDS,
@@ -107,6 +109,9 @@ def dispatch(context, command, *, file_release_token=0):
     if config is None or config.name != PRESET_NAME:
         return {'CANCELLED'}
     try:
+        if command in WORKSPACE_COMMANDS:
+            from bl_ui import space_axismeld_workspaces
+            return space_axismeld_workspaces.dispatch_hotbox(context, command)
         if command in hotbox_sets.COMMANDS:
             return hotbox_sets.run(context, command)
         if command in viewport_actions.LISTS:
@@ -425,7 +430,8 @@ def validate_snapshot(value):
             menu_ids.add(identifier)
         elif kind == 'command':
             if (node['command'] not in COMMANDS and node['command'] not in viewport_actions.LISTS and
-                    node['command'] not in hotbox_sets.COMMANDS):
+                    node['command'] not in hotbox_sets.COMMANDS and
+                    WORKSPACE_COMMANDS.get(node['command']) != identifier):
                 raise ValueError(f'unknown command ID: {node["command"]}')
             if node['command'] == TOOL_SETTINGS:
                 if identifier not in TOOL_SETTINGS_ITEMS or children:
@@ -552,8 +558,11 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
     pending = list(menus)
     while pending:
         node = pending.pop()
-        pending.extend(node['children'])
         identifier = node.get('id', '')
+        if identifier == WORKSPACE_MENU and getattr(context, 'window', None):
+            from bl_ui import space_axismeld_workspaces
+            space_axismeld_workspaces.populate_hotbox(context, node)
+        pending.extend(node['children'])
         if identifier == COMPONENT_MENU + '.object':
             active = getattr(context, 'active_object', None)
             if active is not None:
@@ -564,7 +573,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
                 # native drawing boundary protects this row as scene data.
                 from .translations import iface
                 node['label'] = iface(node['label'])
-        if node['kind'] != 'command' or not node['enabled']:
+        if (node['kind'] != 'command' or not node['enabled'] or
+                node['command'] in WORKSPACE_COMMANDS):
             continue
         if node['command'] in viewport_hud.COMMANDS:
             node['label'] = viewport_hud.COMMANDS[node['command']][1]

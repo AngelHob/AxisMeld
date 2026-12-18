@@ -10,6 +10,7 @@ from axismeld.commands import PRESET_NAME
 from axismeld.workflows import SET_LABELS as _SET_LABELS, SET_HINTS as _SET_HINTS
 from axismeld.workflows.animation import NATIVE_MENUS as _ANIMATION_MENUS
 from axismeld.workflows import rendering as _rendering
+from axismeld.workflows.workspaces import WORKSPACE_ROWS
 from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets, quick_sets, set_management, set_origins
 from axismeld import viewport_hud
@@ -780,7 +781,10 @@ def _draw_item(layout, context, node):
             layout.separator(factor=.3)
         return
     row = layout.row(align=True)
-    if kind == 'menu':
+    if node.get('id') in WORKSPACE_ROWS and enabled(context):
+        from . import space_axismeld_workspaces
+        space_axismeld_workspaces.draw_window_item(row, context, node)
+    elif kind == 'menu':
         # Missing scene/plug-in providers remain visible placeholders. Creating
         # even a disabled native submenu would still allow an empty preview.
         # A directory containing disabled commands remains inspectable.

@@ -10,7 +10,7 @@ from bpy.types import Menu, Operator
 from bpy.app.handlers import persistent
 
 from axismeld import workspace_config as config
-from axismeld.workflows.workspaces import PRESETS, preset
+from axismeld.workflows.workspaces import PRESETS, WORKSPACE_COMMANDS, WORKSPACE_MENU, WORKSPACE_ROWS, preset
 from . import space_axismeld_layout as general
 from . import space_axismeld_menubar as bar
 
@@ -625,17 +625,86 @@ def _saved_menu(action):
         '__module__': __name__, 'bl_label': _actions[action][0], 'draw': draw})
 
 
-def draw_menu(layout, context):
+def _checked_preset(context):
+    workspace = context.workspace
+    key = _builtin(workspace)
+    if key and not _current(workspace) and _instance(key, context.window) == workspace:
+        return key
+    return ''
+
+
+def _route_allowed(context, action):
+    return (AXISMELD_OT_workspace_profile.poll(context) and bar.enabled(context) and
+            (action != 'RESET' or bool(_builtin(context.workspace) and not _current(context.workspace))))
+
+
+def draw_window_item(row, context, node):
+    action, target = WORKSPACE_ROWS[node['id']]
+    row.operator_context = 'INVOKE_DEFAULT'
+    row.enabled = _route_allowed(context, action)
+    if action == 'PRESET':
+        state = row.row(align=True)
+        state.label(text='', icon='RADIOBUT_ON' if _checked_preset(context) == target else 'RADIOBUT_OFF')
+        _button(row.row(align=True), context, action, target, _t(context, *PRESETS[target]), bar._icon(node))
+    else:
+        _button(row, context, action, label=bar.iface(node['label'], bar._caption_context(node)),
+                icon='FILE_NEW' if action == 'SAVE' else 'LOOP_BACK')
+
+
+def populate_hotbox(context, menu):
+    """The captured Space menu has section dividers but no factory workspace entries."""
+    if not general.is_maya(context) or not bar.enabled(context):
+        return
+    checked = _checked_preset(context)
+    actions = {node['id']: node for node in menu['children']}
+    factory = []
+    for command, identifier in WORKSPACE_COMMANDS.items():
+        action, target = WORKSPACE_ROWS[identifier]
+        enabled = _route_allowed(context, action)
+        if action == 'PRESET':
+            entry = dict(id=identifier, label=_t(context, *PRESETS[target]),
+                         indicator='radio', checked=checked == target, children=[])
+            factory.append(entry)
+        else:
+            entry = actions[identifier]
+        entry.update(kind='command', command=command, enabled=enabled,
+                     reason='' if enabled else 'Workspace action unavailable in the current window')
+    rows = []
+    for entry in menu['children']:
+        # Collapse the empty dividers left by Maya's dynamic workspace provider.
+        if entry['kind'] == 'separator' and not entry['label']:
+            continue
+        if entry['id'] == WORKSPACE_MENU + '.module_workspaces':
+            rows.append(dict(entry, label=''))
+            continue
+        rows.append(entry)
+        if entry['id'] == WORKSPACE_MENU + '.factory_workspaces':
+            rows.extend(factory)
+    menu['children'] = rows
+
+
+def dispatch_hotbox(context, command):
+    identifier = WORKSPACE_COMMANDS.get(command)
+    if not identifier or getattr(context.area, 'type', '') != 'VIEW_3D' or getattr(context.region, 'type', '') != 'WINDOW':
+        return {'CANCELLED'}
+    action, target = WORKSPACE_ROWS[identifier]
+    if not _route_allowed(context, action):
+        return {'CANCELLED'}
+    return bpy.ops.axismeld.workspace_profile('INVOKE_DEFAULT', False, action=action, target=target)
+
+
+def draw_menu(layout, context, *, extra=False):
     try:
         state = _read()
     except config.WorkspaceError:
         state = None
     active = _current(context.workspace)
-    key = _builtin(context.workspace)
+    key = _checked_preset(context)
     for identifier, labels in PRESETS.items():
+        if extra and ('PRESET', identifier) in WORKSPACE_ROWS.values():
+            continue
         _button(layout, context, 'PRESET', identifier, _t(context, *labels),
-                'CHECKMARK' if identifier == key and not active and
-                _instance(identifier, context.window) == context.workspace else 'NONE')
+                'CHECKMARK' if identifier == key else 'NONE')
     # Keep project copies, including the layout that was active before a reset.
     defaults = {w for k in PRESETS if (w := _instance(k, context.window))}
     copies = []
@@ -662,14 +731,16 @@ def draw_menu(layout, context):
                     translate=False, icon='WORKSPACE')
     if state and state['session'] and not _load_error:
         _button(layout, context, 'SESSION', icon='RECOVER_LAST')
-    _button(layout, context, 'SAVE', icon='FILE_NEW')
+    if not extra:
+        _button(layout, context, 'SAVE', icon='FILE_NEW')
     if state and state['profiles']:
         if active in state['profiles']:
             _button(layout, context, 'UPDATE', active, icon='FILE_TICK')
         for action in ('RENAME', 'DELETE'):
             layout.menu('AXISMELD_MT_workspace_' + action.lower(), text=_t(context, *_actions[action]),
                         translate=False)
-    _button(layout, context, 'RESET', active, icon='LOOP_BACK')
+    if not extra or active or not _builtin(context.workspace):
+        _button(layout, context, 'RESET', active, icon='LOOP_BACK')
     layout.separator()
 
 

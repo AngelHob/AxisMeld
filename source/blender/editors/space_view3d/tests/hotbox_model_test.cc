@@ -94,6 +94,31 @@ TEST(hotbox_model, IndependentOptionLeafHasOneExactParentAndNoGrandchildren)
   }
 }
 
+TEST(hotbox_model, WorkspaceCommandsBelongToOneRowAndCloseBeforeDispatch)
+{
+  MenuSnapshot out{};
+  std::string error;
+  const auto leaf = [](const std::string &id, const std::string &name) {
+    return R"({"id":"maya.common.windows.workspaces.)" + id +
+           R"(","kind":"command","label":"Workspace","enabled":true,"reason":"","children":[],"command":"workspace.)" +
+           name + R"("})";
+  };
+  for (const std::string name : {"general",
+                                   "modeling_standard",
+                                   "rigging",
+                                   "animation",
+                                   "rendering_standard",
+                                   "reset_current_workspace_to_factory_default",
+                                   "save_current_workspace_as"}) {
+    ASSERT_TRUE(parse_menu_snapshot(snapshot(leaf(name, name)), out, error)) << name << error;
+    EXPECT_TRUE(hotbox_command_closes("workspace." + name));
+    EXPECT_FALSE(parse_menu_snapshot(snapshot(leaf("other", name)), out, error));
+  }
+  EXPECT_FALSE(parse_menu_snapshot(snapshot(leaf("delete_current_workspace", "delete_current_workspace")),
+                                   out,
+                                   error));
+}
+
 TEST(hotbox_model, SetLaunchersAreExactAndCloseBeforeDispatch)
 {
   MenuSnapshot out{};

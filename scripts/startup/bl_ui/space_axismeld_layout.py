@@ -390,15 +390,26 @@ class AXISMELD_OT_rename_workspace(Operator):
         return {'FINISHED'}
 
 
+def _workspace_menu(layout, context, *, extra=False):
+    from .space_axismeld_workspaces import draw_menu
+    draw_menu(layout, context, extra=extra)
+    layout.operator('workspace.duplicate', icon='DUPLICATE', text=_t(context, 'Duplicate Workspace', '复制当前工作区'))
+    layout.operator('axismeld.rename_workspace', icon='GREASEPENCIL', translate=False,
+                    text=_t(context, 'Rename Workspace…', '重命名当前工作区…'))
+
+
 class AXISMELD_MT_general_workspace(Menu):
     bl_label = 'Workspaces'
 
     def draw(self, context):
-        from .space_axismeld_workspaces import draw_menu
-        draw_menu(self.layout, context)
-        self.layout.operator('workspace.duplicate', icon='DUPLICATE', text=_t(context, 'Duplicate Workspace', '复制当前工作区'))
-        self.layout.operator('axismeld.rename_workspace', icon='GREASEPENCIL', translate=False,
-                             text=_t(context, 'Rename Workspace…', '重命名当前工作区…'))
+        _workspace_menu(self.layout, context)
+
+
+class AXISMELD_MT_workspace_extras(Menu):
+    bl_label = 'Other Workspaces and Settings'
+
+    def draw(self, context):
+        _workspace_menu(self.layout, context, extra=True)
 
 
 class AXISMELD_OT_layout_lock(Operator):
@@ -1054,9 +1065,10 @@ def _editor_hook(index, identifier):
 
 def _workspaces(self, context):
     if is_maya(context):
-        self.layout.menu('AXISMELD_MT_general_workspace', text=_t(context, 'Workspaces', '工作区'),
-                         icon='WORKSPACE')
         self.layout.separator()
+        self.layout.menu('AXISMELD_MT_workspace_extras',
+                         text=_t(context, 'Other Workspaces and Settings', '其他工作区与管理'),
+                         icon='WORKSPACE', translate=False)
 
 
 def register_props():
@@ -1073,7 +1085,10 @@ def register_props():
         callbacks[identifier] = _editor_hook(i, identifier)
     for identifier, draw in callbacks.items():
         host = getattr(bpy.types, bar._MENU_NAMES[identifier])
-        host.prepend(draw)
+        if draw is _workspaces:
+            host.append(draw)
+        else:
+            host.prepend(draw)
         _hooks.append((host, draw))
 
 
@@ -1099,6 +1114,7 @@ classes = (
     *(_status_menu(i) for i in range(len(_STATUS_GROUPS))),
     AXISMELD_OT_status_group, AXISMELD_OT_layout_lock, AXISMELD_OT_open_editor, AXISMELD_OT_choose_workspace, AXISMELD_OT_maya_layout, AXISMELD_OT_shelf_action,
     *(_group(i) for i in range(len(_GROUPS))),
-    AXISMELD_MT_editors, AXISMELD_MT_ui_elements, AXISMELD_MT_native_ui, AXISMELD_MT_general_workspace, AXISMELD_MT_menu_set,
+    AXISMELD_MT_editors, AXISMELD_MT_ui_elements, AXISMELD_MT_native_ui, AXISMELD_MT_general_workspace, AXISMELD_MT_workspace_extras,
+    AXISMELD_MT_menu_set,
     OUTLINER_PT_axismeld_toolbox, VIEW3D_MT_axismeld_renderer,
 )
