@@ -325,6 +325,23 @@ int searchbox_find_index(ARegion *region, const char *name)
   return search_items_find_index(&data->items, name);
 }
 
+/* Ctrl-Shift capture must not use a keyboard-highlighted row under a different cursor. */
+const void *searchbox_item_at_position(ARegion *region, const int xy[2])
+{
+  auto *data = static_cast<uiSearchboxData *>(region->regiondata);
+  if (!data || !BLI_rcti_isect_pt(&region->winrct, xy[0], xy[1])) {
+    return nullptr;
+  }
+  for (int i = 0; i < data->items.totitem; i++) {
+    rcti rect;
+    searchbox_butrect(&rect, data, i);
+    if (BLI_rcti_isect_pt(&rect, xy[0] - region->winrct.xmin, xy[1] - region->winrct.ymin)) {
+      return data->items.pointers[i];
+    }
+  }
+  return nullptr;
+}
+
 bool searchbox_inside(ARegion *region, const int xy[2])
 {
   uiSearchboxData *data = static_cast<uiSearchboxData *>(region->regiondata);

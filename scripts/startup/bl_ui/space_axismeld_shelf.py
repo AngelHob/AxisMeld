@@ -216,9 +216,23 @@ def _undo_transfer(op, context, value, tab):
     return result
 
 
+def _search_command(key, command):
+    """Accept only a fixed menu body, never the search text or the captured source."""
+    node = _COMMANDS.get(key)
+    if not node or node.get('kind') != 'command' or node.get('command') != command:
+        return False
+    if command in menubar_runtime.CORE_COMMANDS:
+        return True
+    from axismeld.modeling_registry import SPECS
+    spec = SPECS.get(command)
+    return bool(spec and spec.replayable and spec.calls and not command.endswith('.options') and
+                all(not call.kwargs and not call.invoke and not call.finish_edit for call in spec.calls))
+
+
 class AXISMELD_OT_shelf_drop(_Shelf, Operator):
     bl_idname = 'axismeld.shelf_drop'
     bl_label = 'Add to Shelf'
+    search_command: StringProperty(options=_hidden)
     key: StringProperty(options=_hidden)
     source: IntProperty(default=-1, options=_hidden)
     index: IntProperty(default=-1, options=_hidden)
@@ -239,6 +253,11 @@ class AXISMELD_OT_shelf_drop(_Shelf, Operator):
         return _t(context, 'Add to Shelf', '添加到工具架')
 
     def execute(self, context):
+        search = getattr(self, 'search_command', '')
+        if search and not _search_command(self.key, search):
+            self.report({'WARNING'}, _t(context, 'Only fixed commands without options can be added from search',
+                                        '搜索结果只支持添加不带参数的固定命令'))
+            return {'CANCELLED'}
         tab = self.destination or active(context)
         if self.key not in _ALLOWED or tab not in pages():
             return {'CANCELLED'}

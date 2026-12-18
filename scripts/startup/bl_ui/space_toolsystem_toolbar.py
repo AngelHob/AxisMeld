@@ -468,6 +468,15 @@ class _defs_view3d_select:
             row = layout.row()
             row.use_property_split = False
             row.prop(props, "mode", text="", expand=True, icon_only=True)
+            if (_context and _context.mode in {'OBJECT', 'EDIT_MESH'} and
+                    getattr(_context.space_data, "type", None) == 'VIEW_3D' and
+                    hasattr(props, "axismeld_closed_preview")):
+                from axismeld.commands import PRESET_NAME
+                from .space_axismeld_layout import _t, is_maya_panel
+                if (_context.window_manager.keyconfigs.active.name == PRESET_NAME and
+                        is_maya_panel(_context)):
+                    layout.prop(props, "axismeld_closed_preview",
+                                text=_t(_context, "Closed Preview", "闭合预览"), translate=False)
         return dict(
             idname="builtin.select_lasso",
             label="Select Lasso",
@@ -1275,6 +1284,20 @@ class _defs_edit_mesh:
                 layout.prop(props, "visible_measurements")
                 layout.prop(props, "angle_snapping")
                 layout.prop(props, "angle_snapping_increment", text="Snap Increment")
+                if (getattr(bpy.context.window_manager.keyconfigs.active, "name", "") == "AxisMeld_Maya_2026" and
+                        not bpy.context.preferences.view.use_axismeld_blender_ui):
+                    from .space_axismeld_layout import _t
+                    label = _t(bpy.context, "Edge Snap Step", "边吸附步长")
+                    keymap = bpy.context.window_manager.keyconfigs.user.keymaps.get("Knife Tool Modal Map")
+                    if keymap and keymap.is_modal:
+                        shortcut = next((item.to_string(compact=True) for item in keymap.keymap_items
+                                         if item.active and item.propvalue == 'SNAP_MIDPOINTS_ON' and
+                                         item.value == 'PRESS'), "")
+                        if shortcut:
+                            label = f"{label} ({shortcut})"
+                    layout.prop(props, "axismeld_snap_step", text=label, translate=False)
+                    layout.prop(props, "axismeld_snap_first",
+                                text=_t(bpy.context, "Snap First Point to Step", "首点按步长吸附"), translate=False)
             if show_extra:
                 layout.popover("TOPBAR_PT_tool_settings_extra", text="...")
         return dict(

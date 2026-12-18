@@ -958,6 +958,7 @@
 "transform.randomize",
 "transform.reorder_rotation",
 "transform.reset_all",
+"transform.reset_d_pivot",
 "transform.reset_location",
 "transform.reset_rotation",
 "transform.reset_scale",

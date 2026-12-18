@@ -449,6 +449,8 @@ struct HandleButtonData {
   bool changed_wokspace_status = false;
   bool axismeld_toolbox_double_click = false;
   std::string axismeld_quick_token;
+  bool axismeld_search_capture = false;
+  const void *axismeld_search_pressed = nullptr;
   wmTimer *flashtimer = nullptr;
 
   TextEdit text_edit;
@@ -4419,9 +4421,59 @@ static eStrCursorJumpType textedit_jump_type_from_event(const wmEvent *event)
   return STRCUR_JUMP_NONE;
 }
 
+static ARegion *shelf_region(wmWindow *win, bool include_hidden);
+
+/* The search menu owns all its result items until the popup exits. Only compare the
+ * press identity; extract the command from the live result at release. Never run it. */
+static void axismeld_search_to_shelf(bContext *C,
+                                     HandleButtonData *data,
+                                     const wmEvent *event)
+{
+  wmWindow *win = CTX_wm_window(C);
+  const void *hit = data->searchbox ? searchbox_item_at_position(data->searchbox, event->xy) :
+                                      nullptr;
+  if (!hit || hit != data->axismeld_search_pressed ||
+      event->modifier != (KM_CTRL | KM_SHIFT))
+  {
+    return;
+  }
+  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_shelf_drop", true);
+  std::string key, command;
+  if (!ot || !shelf_region(win, false) ||
+      !menu_search_shelf_reference(hit, key, command))
+  {
+    BKE_report(CTX_wm_reports(C), RPT_WARNING, "Use a static command with the main shelf visible");
+    return;
+  }
+  PointerRNA *props = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
+  RNA_string_set(props, "key", key.c_str());
+  if (!RNA_struct_find_property(props, "search_command")) {
+    WM_operator_properties_free(props);
+    MEM_delete(props);
+    BKE_report(CTX_wm_reports(C), RPT_WARNING, "Shelf search is unavailable");
+    return;
+  }
+  RNA_string_set(props, "search_command", command.c_str());
+  handle_afterfunc_add_operator_ex(ot, &props, wm::OpCallContext::ExecDefault, nullptr);
+}
+
 static int do_but_textedit(
     bContext *C, Block *block, Button *but, HandleButtonData *data, const wmEvent *event)
 {
+  if (data->axismeld_search_capture) {
+    if (event->type == LEFTMOUSE && event->val == KM_RELEASE) {
+      axismeld_search_to_shelf(C, data, event);
+    }
+    else if (ISTIMER(event->type)) {
+      return WM_UI_HANDLER_CONTINUE;
+    }
+    else if (!ELEM(event->type, EVT_ESCKEY, WINDEACTIVATE, RIGHTMOUSE, EVT_RETKEY, EVT_PADENTER)) {
+      return WM_UI_HANDLER_BREAK;
+    }
+    data->cancel = data->escapecancel = true;
+    button_activate_state(C, but, BUTTON_STATE_EXIT);
+    return WM_UI_HANDLER_BREAK;
+  }
   TextEdit &text_edit = data->text_edit;
   int retval = WM_UI_HANDLER_CONTINUE;
   bool changed = false, inbox = false, update = false, skip_undo_push = false;
@@ -4500,6 +4552,19 @@ static int do_but_textedit(
        * and allow multiple menu levels */
       if (data->searchbox) {
         inbox = searchbox_inside(data->searchbox, event->xy);
+      }
+
+      if (inbox && !data->is_semi_modal && but->type == ButtonType::SearchMenu &&
+          static_cast<ButtonSearch *>(but)->axismeld_full_menu_search &&
+          event->modifier == (KM_CTRL | KM_SHIFT) && ELEM(event->val, KM_PRESS, KM_DBL_CLICK) &&
+          STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+      {
+        wmWindow *owner = CTX_wm_window(C);
+        if (owner && screen_maya_layout(owner->parent ? owner->parent : owner)) {
+          data->axismeld_search_capture = true;
+          data->axismeld_search_pressed = searchbox_item_at_position(data->searchbox, event->xy);
+          return WM_UI_HANDLER_BREAK;
+        }
       }
 
       bool is_press_in_button = false;

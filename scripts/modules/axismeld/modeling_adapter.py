@@ -239,6 +239,7 @@ _SELECTION_HINTS = {
     'surface.freeform_fillet.options': 'Select two static clamped NURBS surfaces with matching boundaries',
     'surface.edit_handles': 'Select one local unshared open static NURBS patch. Enable overlays and undo.',
     'surface.edit_handles.options': 'Select one local unshared open static NURBS patch. Enable overlays and undo.',
+    'transform.reset_d_pivot': 'Select one static mesh with a D pivot offset recorded in this session',
     'surface.evaluate_stitch': 'Select batch stitch copies made with Store Pre-Stitch Shape enabled',
     'deform.wire_holder': 'Select a separate protection curve and an active mesh with an unmasked Curve binding',
     'deform.wire_holder.options': 'Select a separate protection curve and an active mesh with an unmasked Curve binding',
@@ -351,7 +352,7 @@ def run(context, command, *, invoke=True):
     valid, reason = available(context, command)
     if not valid:
         raise ValueError(reason)
-    if not invoke and command == 'object.create_annotation':
+    if not invoke and command in {'object.create_annotation', 'transform.reset_d_pivot'}:
         return {'CANCELLED'}
     if not invoke and command in {'mesh.create_crease_set', 'mesh.crease_set_weight',
                                   'mesh.mirror_smooth_proxy', 'mesh.unmirror_smooth_proxy'}:

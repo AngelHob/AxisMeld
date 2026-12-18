@@ -948,6 +948,25 @@ static void menu_search_arg_free_fn(void *data_v)
   MEM_delete(static_cast<MenuSearch_Data *>(data_v));
 }
 
+bool menu_search_shelf_reference(const void *item_ptr, std::string &key, std::string &command)
+{
+  const auto *item = static_cast<const MenuSearch_Item *>(item_ptr);
+  if (!item || (item->state & (BUT_DISABLED | UI_HIDDEN))) {
+    return false;
+  }
+  const auto *op = std::get_if<MenuSearch_Item::OperatorData>(&item->data);
+  if (!op || !op->opptr || !op->type ||
+      op->type != WM_operatortype_find("AXISMELD_OT_menubar_execute", true) ||
+      !RNA_struct_find_property(op->opptr, "axismeld_shelf_key") ||
+      RNA_string_get(op->opptr, "kind") != "command")
+  {
+    return false;
+  }
+  key = RNA_string_get(op->opptr, "axismeld_shelf_key");
+  command = RNA_string_get(op->opptr, "key");
+  return key.starts_with("#") && !command.empty();
+}
+
 static void menu_search_exec_fn(bContext *C, void * /*arg1*/, void *arg2)
 {
   MenuSearch_Item *item = static_cast<MenuSearch_Item *>(arg2);
@@ -1153,6 +1172,9 @@ void button_func_menu_search(Button *but, const char *single_menu_idname)
   wmWindow *win = CTX_wm_window(C);
   ScrArea *area = CTX_wm_area(C);
   ARegion *region = CTX_wm_region(C);
+  static_cast<ButtonSearch *>(but)->axismeld_full_menu_search =
+      !single_menu_idname && area &&
+      ELEM(area->spacetype, SPACE_VIEW3D, SPACE_TOPBAR, SPACE_STATUSBAR);
   /* When run from top-bar scan all areas in the current window. */
   const bool include_all_areas = (area && (area->spacetype == SPACE_TOPBAR)) &&
                                  !single_menu_idname;

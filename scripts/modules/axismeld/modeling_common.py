@@ -63,6 +63,8 @@ def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwarg
         source = 'scripts/modules/axismeld/duplicate_special.py'
     if operator == 'axismeld.m3_match_pivots':
         source = 'scripts/modules/axismeld/match_pivots.py'
+    if operator == 'axismeld.reset_pivot':
+        source = 'source/blender/editors/transform/transform_axismeld_pivot.cc'
     if operator == 'axismeld.m3_bake_pivot':
         source = 'scripts/modules/axismeld/bake_pivot.py'
     if operator in {'axismeld.m3_point_to_point', 'axismeld.m3_two_points', 'axismeld.m3_three_points'}:
@@ -451,6 +453,10 @@ for kind, label, maya in (('ALL', 'Match All Transforms', 'MatchTransform'), ('L
                         'axismeld.m3_match', kwargs={'action': kind}, requires='two_objects',
                         section=('Match Transformations',), maya=(maya,),
                         difference='Matches selected editable objects to the active object in world space; partial matches decompose shear.'))
+_specs.append(_entry('transform.reset_d_pivot', 'Reset D Pivot Offset…', 'Modify', 'axismeld.reset_pivot',
+                     invoke=True, requires='mesh', section=('Pivot',), maya=('ZeroPivot',), replayable=False,
+                     difference='Clear recorded D translations on one unchanged mesh in this session. '
+                                'World geometry stays in place. Local coordinates and textures may change.'))
 _specs.append(_entry('transform.bake_pivot', 'Bake Custom Pivot Orientation...', 'Modify',
                      'axismeld.m3_bake_pivot', invoke=True, section=('Pivot',), maya=('BakeCustomPivot',),
                      difference='Bake only the current named W/E/R orientation on one independent static mesh at unit scale.'))

@@ -85,6 +85,7 @@ set(SRC
   transform_mode_vert_slide.cc
   transform_ops.cc
   transform_axismeld.cc
+  transform_axismeld_pivot.cc
   transform_axismeld_snap.cc
   transform_orientations.cc
   transform_snap.cc
@@ -99,6 +100,7 @@ set(SRC
   transform_snap_sequencer.cc
 
   transform.hh
+  transform_axismeld_pivot.hh
   transform_axismeld_snap.hh
   transform_constraints.hh
   transform_convert.hh

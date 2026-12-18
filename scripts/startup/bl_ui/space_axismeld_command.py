@@ -128,7 +128,8 @@ def draw(row, context):
     cell.ui_units_x = 10.0 if width >= 1500 else 7.5
     cell.context_string_set('axismeld_quick_token', draft.token)
     cell.context_string_set('axismeld_help', _t(
-        context, 'Enter to search commands · Esc to clear', '回车搜索命令 · Esc 清空'))
+        context, 'Enter to search · Ctrl+Shift+click a fixed result to add to shelf · Esc to clear',
+        '回车搜索 · Ctrl+Shift 单击固定命令添加到工具架 · Esc 清空'))
     cell.prop(context.window_manager, _FIELD, text='', placeholder=title, translate=False)
     row.operator('axismeld.status_query', icon='VIEWZOOM', text='').token = draft.token
 

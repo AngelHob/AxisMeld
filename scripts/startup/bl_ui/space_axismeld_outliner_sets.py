@@ -254,6 +254,38 @@ class AXISMELD_OT_find_parents(bpy.types.Operator):
             return self._error(context, exc)
 
 
+class AXISMELD_OT_outliner_frame_selected(bpy.types.Operator):
+    bl_idname = 'axismeld.outliner_frame_selected'
+    bl_label = 'Frame Selection in 3D View'
+    bl_options = {'INTERNAL'}
+
+    @classmethod
+    def description(cls, context, properties):
+        return _t(context, 'Frame the visible selection in the largest 3D view in this window. '
+                  'Requires Sync Selection and a selected object row',
+                  '在本窗口最大的 3D 视窗框显可见的选中对象。需开启同步选择，并右键单击选中的对象行')
+
+    def execute(self, context):
+        from axismeld.viewport_actions import frame_available
+        try:
+            source, obj = recheck(context, getattr(context, 'axismeld_reverse_origin', ''))
+            require(context.space_data.use_sync_select and not context.window.modal_operators)
+            with route._override(source):
+                view = bpy.context
+                space = view.space_data
+                require(view.mode == 'OBJECT' and not space.region_quadviews and
+                        not space.lock_object and not space.lock_cursor and
+                        obj.select_get(view_layer=view.view_layer) and
+                        obj.visible_get(view_layer=view.view_layer, viewport=space) and
+                        frame_available(view) and bpy.ops.view3d.view_selected.poll())
+                return bpy.ops.view3d.view_selected('EXEC_DEFAULT', False, use_all_regions=False,
+                                                    use_axismeld_children=False, use_axismeld_center=False)
+        except _ERRORS:
+            self.report({'WARNING'}, _t(context, 'Select a visible object in a free 3D view and reopen the menu',
+                                       '请选中自由视窗中的可见对象，再重新打开菜单'))
+            return {'CANCELLED'}
+
+
 def draw(self, context):
     try:
         ticket = origin(context)
@@ -267,6 +299,10 @@ def draw(self, context):
                                                 '所属快速选择集'), translate=False).selected = False
     col.operator('axismeld.find_parents', text=_t(context, 'Quick Sets of Any Viewport Selection',
                                                 '查找视口所选对象的快速集（任一）'), translate=False).selected = True
+    row = col.row()
+    row.enabled = context.space_data.use_sync_select
+    row.operator('axismeld.outliner_frame_selected', icon='ZOOM_SELECTED', translate=False,
+                 text=_t(context, 'Frame Selection in 3D View', '在 3D 视窗框显选中对象'))
 
 
 def _hooks():
@@ -288,4 +324,4 @@ def unregister_props():
     bpy.types.OUTLINER_MT_object.remove(draw)
 
 
-classes = (AXISMELD_OT_find_parents,)
+classes = (AXISMELD_OT_find_parents, AXISMELD_OT_outliner_frame_selected)

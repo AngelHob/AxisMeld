@@ -285,6 +285,7 @@ REVIEWED = {
     'EnableGlobalStitch': 'surface.evaluate_stitch',
     'Tension': 'deform.tension_copy',
     'AddHolder': 'deform.wire_holder',
+    'ZeroPivot': 'transform.reset_d_pivot',
     'CreateNURBSCone': 'surface.create_cone',
     'CreateNURBSCube': 'surface.create_cube',
     'CreateNURBSSquare': 'curve.create_nurbs_square',

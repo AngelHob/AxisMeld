@@ -524,6 +524,11 @@ static void transformops_exit(bContext *C, wmOperator *op)
   {
     RNA_float_set_array(op->ptr, "axismeld_grid_steps", t->axismeld_snap.individual_grid);
   }
+  if (t->axismeld_pivot.object && t->state == TRANS_CONFIRM && t->mode == TFM_TRANSLATION &&
+      (t->options & CTX_OBMODE_XFORM_OBDATA))
+  {
+    axismeld_pivot_finish(C, t->axismeld_pivot);
+  }
   saveTransform(C, t, op);
   MEM_delete(t);
   op->customdata = nullptr;
@@ -554,6 +559,9 @@ static int transformops_data(bContext *C, wmOperator *op, const wmEvent *event)
 
     /* Store data. */
     if (retval) {
+      if (t->mode == TFM_TRANSLATION && (t->options & CTX_OBMODE_XFORM_OBDATA)) {
+        axismeld_pivot_begin(C, op, t->axismeld_pivot);
+      }
       G.moving = special_transform_moving(t);
       op->customdata = t;
     }
@@ -1076,6 +1084,9 @@ static void TRANSFORM_OT_translate(wmOperatorType *ot)
                                          0,
                                          INT_MAX);
   RNA_def_property_flag(pivot_owner, PROP_HIDDEN | PROP_SKIP_SAVE);
+  PropertyRNA *reset_offset = RNA_def_boolean(
+      ot->srna, "axismeld_reset_offset", false, "Reset D Pivot Offset", "");
+  RNA_def_property_flag(reset_offset, PROP_HIDDEN | PROP_SKIP_SAVE);
   PropertyRNA *steps = RNA_def_float_vector(ot->srna,
                                             "axismeld_grid_steps",
                                             3,
@@ -2063,6 +2074,7 @@ void transform_operatortypes()
   WM_operatortype_append(TRANSFORM_OT_from_gizmo);
   WM_operatortype_append(AXISMELD_OT_shift_drag);
   WM_operatortype_append(AXISMELD_OT_bake_pivot_axis);
+  WM_operatortype_append(AXISMELD_OT_reset_pivot);
   WM_operatortype_append(AXISMELD_OT_move_surface_slide);
   axismeld_transform_operatortypes();
 }

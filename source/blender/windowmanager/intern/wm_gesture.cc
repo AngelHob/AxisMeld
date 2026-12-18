@@ -51,6 +51,7 @@ wmGesture *WM_gesture_new(wmWindow *window, const ARegion *region, const wmEvent
   gesture->user_data.use_free = true; /* Free if user-data is set. */
   gesture->modal_state = GESTURE_MODAL_NOP;
   gesture->move = false;
+  gesture->draw_lasso_open = false;
 
   int xy[2];
   WM_event_drag_start_xy(event, xy);
@@ -443,7 +444,7 @@ static void wm_gesture_draw_lasso(wmGesture *gt, bool filled)
   immUniform1f("dash_width", 2.0f);
   immUniform1f("udash_factor", 0.5f);
 
-  immBegin((gt->type == WM_GESTURE_LASSO) ? GPU_PRIM_LINE_LOOP : GPU_PRIM_LINE_STRIP, numverts);
+  immBegin(filled ? GPU_PRIM_LINE_LOOP : GPU_PRIM_LINE_STRIP, numverts);
 
   for (i = 0; i < gt->points; i++, lasso += 2) {
     immVertex2f(shdr_pos, lasso[0], lasso[1]);
@@ -600,7 +601,7 @@ void wm_gesture_draw(wmWindow *win)
       wm_gesture_draw_lasso(gt, false);
     }
     else if (gt->type == WM_GESTURE_LASSO) {
-      wm_gesture_draw_lasso(gt, true);
+      wm_gesture_draw_lasso(gt, !gt->draw_lasso_open);
     }
     else if (gt->type == WM_GESTURE_STRAIGHTLINE) {
       wm_gesture_draw_line(gt);

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "BLF_api.hh"
@@ -66,6 +67,9 @@
 #include "view3d_navigate.hh"
 
 namespace blender {
+
+static bool navigation_supported(const View3D &v3d, const RegionView3D &rv);
+
 namespace {
 using axismeld::HotboxAction;
 
@@ -456,6 +460,27 @@ static bool toggle_quad(bContext *C, ViewCache &cache)
   for (ARegion *region : regions) {
     ED_view3d_smooth_view_force_finish(C, v3d, region);
   }
+  /* Only a successful AxisMeld quad transition may transfer numeric history. Capture
+   * unpainted navigation too, without branching a redo when the pose is unchanged. */
+  const bool expanding = regions.size() == 1;
+  auto histories = cache.history;
+  bool found_source = false;
+  for (size_t i = 0; i < regions.size(); i++) {
+    const ARegion &region = *regions[i];
+    found_source |= &region == source;
+    const auto &rv = *static_cast<const RegionView3D *>(region.regiondata);
+    NavigationHistory &history = histories[i];
+    if (!history.matches(region) || rv.sms || rv.smooth_timer || (rv.rflag & RV3D_NAVIGATING) ||
+        !navigation_supported(*v3d, rv))
+    {
+      history = {};
+      continue;
+    }
+    history.record(region, NavigationPose(rv), false);
+  }
+  if (!found_source) {
+    return false;
+  }
   if (regions.size() == 4) {
     for (int i = 0; i < 4; i++) {
       cache.slots[i].capture(*static_cast<RegionView3D *>(regions[i]->regiondata), false);
@@ -519,7 +544,35 @@ static bool toggle_quad(bContext *C, ViewCache &cache)
     refresh_quad_clipping(C, cache, true);
   }
   cache.topology = topology(area);
-  cache.history = {};
+  /* Single view always navigates slot zero. On collapse put its previous occupant
+   * in the selected slot; expanding reverses this exchange, including slot zero's
+   * own undo/redo cursor. Dormant histories do not retain region identities. */
+  if (regions.size() == (expanding ? 4 : 1)) {
+    if (cache.selected != 0) {
+      std::swap(histories[0], histories[cache.selected]);
+    }
+    for (size_t i = 0; i < histories.size(); i++) {
+      NavigationHistory &history = histories[i];
+      history.region_id = history.data_id = 0;
+      if (i >= regions.size() || history.poses.empty()) {
+        continue;
+      }
+      const ARegion &region = *regions[i];
+      const auto &rv = *static_cast<const RegionView3D *>(region.regiondata);
+      if (rv.sms || rv.smooth_timer || (rv.rflag & RV3D_NAVIGATING) ||
+          !navigation_supported(*v3d, rv) || history.poses[history.cursor] != NavigationPose(rv))
+      {
+        history = {};
+        continue;
+      }
+      history.region_id = uintptr_t(&region);
+      history.data_id = uintptr_t(region.regiondata);
+    }
+    cache.history = std::move(histories);
+  }
+  else {
+    cache.history = {};
+  }
   ED_area_tag_redraw(area);
   return true;
 }

@@ -445,6 +445,7 @@ struct ButtonTab : public Button {
 
 /** Derived struct for #ButtonType::SearchMenu */
 struct ButtonSearch : public Button {
+  bool axismeld_full_menu_search = false;
   ButtonSearchCreateFn popup_create_fn = nullptr;
   ButtonSearchUpdateFn items_update_fn = nullptr;
   ButtonSearchListenFn listen_fn = nullptr;
@@ -1168,6 +1169,8 @@ ARegion *searchbox_create_menu(bContext *C, ARegion *butregion, ButtonSearch *se
 /**
  * x and y in screen-coords.
  */
+const void *searchbox_item_at_position(ARegion *region, const int xy[2]);
+bool menu_search_shelf_reference(const void *item_ptr, std::string &key, std::string &command);
 bool searchbox_inside(ARegion *region, const int xy[2]) ATTR_NONNULL(1, 2);
 int searchbox_find_index(ARegion *region, const char *name);
 /**

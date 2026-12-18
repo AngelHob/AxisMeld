@@ -1581,13 +1581,27 @@ static wmOperatorStatus view3d_lasso_select_exec(bContext *C, wmOperator *op)
   return OPERATOR_CANCELLED;
 }
 
+static wmOperatorStatus view3d_lasso_select_invoke(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  const wmOperatorStatus result = WM_gesture_lasso_invoke(C, op, event);
+  if ((result & OPERATOR_RUNNING_MODAL) && op->customdata &&
+      !RNA_boolean_get(op->ptr, "axismeld_closed_preview") &&
+      STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_wm_window(C) &&
+      screen_maya_layout(CTX_wm_window(C)) &&
+      ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH))
+  {
+    static_cast<wmGesture *>(op->customdata)->draw_lasso_open = true;
+  }
+  return result;
+}
+
 void VIEW3D_OT_select_lasso(wmOperatorType *ot)
 {
   ot->name = "Lasso Select";
   ot->description = "Select items using lasso selection";
   ot->idname = "VIEW3D_OT_select_lasso";
 
-  ot->invoke = WM_gesture_lasso_invoke;
+  ot->invoke = view3d_lasso_select_invoke;
   ot->modal = WM_gesture_lasso_modal;
   ot->exec = view3d_lasso_select_exec;
   ot->poll = view3d_selectable_data;
@@ -1599,6 +1613,13 @@ void VIEW3D_OT_select_lasso(wmOperatorType *ot)
   /* properties */
   WM_operator_properties_gesture_lasso(ot);
   WM_operator_properties_select_operation(ot);
+  PropertyRNA *prop = RNA_def_boolean(
+      ot->srna,
+      "axismeld_closed_preview",
+      true,
+      "Closed Preview",
+      "Draw the closing edge and fill while dragging. Selection always closes the outline");
+  RNA_def_property_flag(prop, PROP_HIDDEN);
 }
 
 /** \} */

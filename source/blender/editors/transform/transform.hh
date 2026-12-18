@@ -21,6 +21,7 @@
 #include "DNA_windowmanager_enums.h"
 
 #include "DEG_depsgraph.hh"
+#include "transform_axismeld_pivot.hh"
 #include "transform_axismeld_snap.hh"
 
 namespace blender {
@@ -862,6 +863,7 @@ struct TransInfo {
   TransSnap tsnap;
   /** Held Maya snap modifiers exist only for this transform, never in ToolSettings. */
   AxisMeldSnapState axismeld_snap;
+  AxisMeldPivotStart axismeld_pivot;
 
   /** Numerical input. */
   NumInput num;
