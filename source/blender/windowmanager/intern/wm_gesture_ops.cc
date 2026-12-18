@@ -81,6 +81,25 @@ static void gesture_modal_end(bContext *C, wmOperator *op)
   }
 }
 
+/* Use the same integer pixels as WM_gesture_lasso_path_to_array. A straight stroke cannot
+ * enclose a selection. Signed area is not a suitable test for a self-intersecting lasso. */
+static bool gesture_lasso_has_contour(const wmGesture &gesture)
+{
+  const float *coords = static_cast<const float *>(gesture.customdata);
+  const int2 origin{int(coords[0]), int(coords[1])};
+  int2 axis(0);
+  for (int i = 1; i < gesture.points; i++) {
+    const int2 delta = int2(int(coords[2 * i]), int(coords[2 * i + 1])) - origin;
+    if (axis == int2(0)) {
+      axis = delta;
+    }
+    else if (int64_t(axis.x) * delta.y != int64_t(axis.y) * delta.x) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /* The gesture owns the preview, including operators wrapping the gesture modal.
  * Closing it through the outer modal also runs the caller's normal cleanup and undo. */
 static wmToolHandoff gesture_tool_handoff(wmOperator *op, int modal_action)
@@ -92,7 +111,15 @@ static wmToolHandoff gesture_tool_handoff(wmOperator *op, int modal_action)
   const auto &gesture = *static_cast<const wmGesture *>(op->customdata);
   if (ELEM(gesture.type, WM_GESTURE_LASSO, WM_GESTURE_LINES)) {
     const int minimum = gesture.type == WM_GESTURE_LASSO ? 3 : 2;
-    return gesture.points >= minimum ? wmToolHandoff::Confirm : wmToolHandoff::Discard;
+    if (gesture.points < minimum) {
+      return wmToolHandoff::Discard;
+    }
+    if (gesture.type == WM_GESTURE_LASSO && STREQ(op->type->idname, "VIEW3D_OT_select_lasso") &&
+        !gesture_lasso_has_contour(gesture))
+    {
+      return wmToolHandoff::Discard;
+    }
+    return wmToolHandoff::Confirm;
   }
   const auto &rect = *static_cast<const rcti *>(gesture.customdata);
   if (gesture.type == WM_GESTURE_STRAIGHTLINE) {

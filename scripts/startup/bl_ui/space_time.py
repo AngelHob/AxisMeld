@@ -613,11 +613,7 @@ class ACTION_OT_axismeld_jump_bookmark(Operator):
         return {'FINISHED'}
 
 
-class ACTION_OT_axismeld_frame_bookmark(Operator):
-    bl_idname = 'action.axismeld_frame_bookmark'
-    bl_label = 'Set Playback to Time Bookmark'
-    bl_options = {'INTERNAL', 'UNDO'}
-
+class _TimeBookmarkTarget:
     start: IntProperty(options={'SKIP_SAVE'})
     end: IntProperty(options={'SKIP_SAVE'})
     name: StringProperty(options={'SKIP_SAVE'})
@@ -627,21 +623,46 @@ class ACTION_OT_axismeld_frame_bookmark(Operator):
     def poll(cls, context):
         return _bookmark_context(context)
 
+    def _matches(self, scene):
+        entry = (self.start, self.end, self.name)
+        return self.owner == str(scene.session_uid) and entry in time_bookmarks.intervals(scene)
+
+    def _outside(self, scene):
+        return not self.start <= scene.frame_current + scene.frame_subframe <= self.end
+
+
+class ACTION_OT_axismeld_apply_bookmark_range(_TimeBookmarkTarget, Operator):
+    bl_idname = 'action.axismeld_apply_bookmark_range'
+    bl_label = 'Set Playback to Time Bookmark'
+    bl_options = {'INTERNAL', 'UNDO'}
+
     def execute(self, context):
         scene = context.scene
-        entry = (self.start, self.end, self.name)
-        if self.owner != str(scene.session_uid) or entry not in time_bookmarks.intervals(scene):
-            return {'CANCELLED'}
         previous = ACTION_OT_axismeld_preview_range._state(scene)
         target = (True, self.start, self.end)
-        outside = not self.start <= scene.frame_current + scene.frame_subframe <= self.end
-        if target != previous:
-            ACTION_OT_axismeld_preview_range._write(scene, target)
-            _before_selection[scene.session_uid] = previous
-        elif not outside:
+        if target == previous or not self._matches(scene):
             return {'CANCELLED'}
-        if outside:
+        ACTION_OT_axismeld_preview_range._write(scene, target)
+        _before_selection[scene.session_uid] = previous
+        if self._outside(scene):
             scene.frame_set(self.start)
+        return {'FINISHED'}
+
+
+class ACTION_OT_axismeld_frame_bookmark(_TimeBookmarkTarget, Operator):
+    bl_idname = 'action.axismeld_frame_bookmark'
+    bl_label = 'Set Playback to Time Bookmark'
+    bl_options = {'INTERNAL'}
+
+    def execute(self, context):
+        scene = context.scene
+        # Only a changed playback range should replace the user's redo branch.
+        if ACTION_OT_axismeld_preview_range._state(scene) != (True, self.start, self.end):
+            return bpy.ops.action.axismeld_apply_bookmark_range(
+                'EXEC_DEFAULT', True, start=self.start, end=self.end, name=self.name, owner=self.owner)
+        if not self._outside(scene) or not self._matches(scene):
+            return {'CANCELLED'}
+        scene.frame_set(self.start)
         return {'FINISHED'}
 
 
@@ -1089,6 +1110,7 @@ classes = (
     ACTION_OT_axismeld_time_navigation,
     ACTION_OT_axismeld_add_bookmark,
     ACTION_OT_axismeld_jump_bookmark,
+    ACTION_OT_axismeld_apply_bookmark_range,
     ACTION_OT_axismeld_frame_bookmark,
     TIME_MT_axismeld_bookmarks,
     TIME_MT_axismeld_loop,

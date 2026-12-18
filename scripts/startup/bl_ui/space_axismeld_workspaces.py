@@ -172,18 +172,29 @@ def _switch_controls(context, data):
     _redraw(context)
 
 
-def _finish(context, parent, data, screens):
+def _child_key(window):
+    # Native workspace changes rebind the screen in place. Limit this token to
+    # one pending switch. Ignore replaced or manually moved child windows.
+    return (window.as_pointer(), window.stereo_3d_display.as_pointer(),
+            window.x, window.y, window.width, window.height)
+
+
+def _finish(context, parent, data, screens, incoming):
     # The workspace notifier has now bound the existing native child screens.
     # Never target a file dialog, preferences window or unrelated main window.
     _switch_controls(context, data)
     children = _children(context, parent)
     if any(w.workspace != parent.workspace for w in children):
         raise config.WorkspaceError('Workspace windows are not ready')
-    remaining = {_screen_key(w.screen): w for w in children}
+    # An add-on may already have opened an editor on the new workspace.
+    remaining = {_screen_key(w.screen): w for w in children if _child_key(w) in incoming}
+    protected = {_screen_key(w.screen) for w in children} - remaining.keys()
     for index, saved in enumerate(data['windows']):
         # A surviving child can own a later screen after another workspace
         # closed the first window. Only portable layouts lack runtime keys.
         key = screens[index] if index < len(screens) else None
+        if key in protected:
+            continue
         # On first restore Blender has already constructed windows in layout order.
         match = key if key is not None else next(iter(remaining), None)
         child = remaining.pop(match, None)
@@ -226,17 +237,20 @@ def _try_capture(context, window):
 def _complete_switch():
     context = bpy.context
     windows = {w.as_pointer(): w for w in context.window_manager.windows if not w.parent}
-    for token, (uid, data, attempts) in tuple(_pending.items()):
+    for token, (uid, data, attempts, owner, incoming) in tuple(_pending.items()):
         window = windows.get(token)
+        if window and window.stereo_3d_display.as_pointer() != owner:
+            del _pending[token]
+            continue
         if window and window.workspace.session_uid != uid and attempts < 40:
-            _pending[token] = uid, data, attempts + 1
+            _pending[token] = uid, data, attempts + 1, owner, incoming
             continue
         del _pending[token]
         if not window or window.workspace.session_uid != uid:
             continue
         try:
             with context.temp_override(window=window):
-                _finish(context, window, data, _live[uid].get('screens', ()))
+                _finish(context, window, data, _live[uid].get('screens', ()), incoming)
         except _errors as error:
             # A small monitor can force a usable single-view fallback. Do not
             # auto-save that incomplete screen over the last restorable layout.
@@ -265,7 +279,8 @@ def _schedule(window, workspace, data, profile, screens=()):
     # originally applied layout separate so an edited layout is still detected.
     _live.setdefault(uid, {}).update(data=data, profile=profile, screens=screens,
                                      owner=window.as_pointer(), incomplete=False)
-    _pending[window.as_pointer()] = uid, data, 0
+    incoming = {_child_key(w) for w in _children(bpy.context, window)}
+    _pending[window.as_pointer()] = uid, data, 0, window.stereo_3d_display.as_pointer(), incoming
     if not bpy.app.timers.is_registered(_complete_switch):
         bpy.app.timers.register(_complete_switch, first_interval=.02)
 
