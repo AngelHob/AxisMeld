@@ -4,7 +4,7 @@ import bpy
 from bpy.types import Operator, KeyConfigPreferences, WindowManager
 from bpy.props import StringProperty, BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty
 
-from axismeld import adapter, runtime, hotbox_runtime, viewport_actions
+from axismeld import adapter, runtime, hotbox_runtime, marking_editor, viewport_actions
 from axismeld.context_hotbox import COMPONENT_HOTBOX
 from axismeld.context_conversion_hotbox import CONVERSION_HOTBOX
 from axismeld.tool_hotbox import CURRENT_TOOL_HOTBOX
@@ -475,6 +475,7 @@ class AXISMELD_Preferences(KeyConfigPreferences):
         layout.prop(self, 'hotbox_center_middlemouse')
         layout.prop(self, 'hotbox_center_rightmouse')
         layout.prop(self, 'hotbox_center_rmb_popups')
+        layout.operator('axismeld.marking_editor', icon='PREFERENCES')
         layout.label(text='Modeling menus use Blender operations; unavailable Maya features link to plans')
         for message in runtime.current_diagnostics(bpy.context):
             layout.label(text=message, icon='ERROR')
@@ -484,7 +485,7 @@ classes = (AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_a
            AXISMELD_OT_object_transform_properties, AXISMELD_OT_modifier_properties,
            AXISMELD_OT_select_all_bones, AXISMELD_OT_command, AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch,
            AXISMELD_OT_hotbox_setting, AXISMELD_OT_hotbox_refresh, AXISMELD_OT_hotbox_reset_appearance,
-           *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
+           *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
            *context_attributes.classes, *context_history.classes, *context_materials.classes,
            *object_modeling_ops.classes, *skin_weight_ops.classes, *edit_preselection.classes, *crash_ui.classes)
 

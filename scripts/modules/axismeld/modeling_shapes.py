@@ -120,6 +120,22 @@ for _options in (False, True):
                      source='source/blender/editors/curve/curve_fit_bspline.cc'))
 
 
+for _id, _label, _maya, _hint in (
+        ('rebuild', 'Fit Rebuilt Surface Copy', 'RebuildSurfaces',
+         'Fit an open NURBS surface with uniform spans. Keep the original and interpolate the four corners.'),
+        ('extend', 'Linear Surface Extension', 'ExtendSurfaces',
+         'Keep the original. Extend a linear copy or create separate strips for higher degrees.')):
+    _cmd = 'surface.' + _id
+    CURVE_OPTIONS[_cmd + '.options'] = (_cmd, 'maya.modeling.surfaces.' + _id, _maya)
+    for _options in (False, True):
+        _specs.append(op(_cmd + ('.options' if _options else ''),
+                         _label + (' Options' if _options else ''), 'Surfaces', 'axismeld.surface_copy',
+                         kwargs={'action': _id.upper(), 'show_options': _options}, section=('Edit',),
+                         requires='object', invoke=_options, replayable=False,
+                         maya=(_maya + ('Options' if _options else ''),), difference=_hint,
+                         source='source/blender/editors/curve/curve_surface_copy.cc'))
+
+
 def curve_option(reference, command):
     if not command:
         return None
@@ -270,6 +286,11 @@ for _id, _label, _kind, _maya, _difference in (
                      section=('Targets and Binding',) if _kind in {'LATTICE', 'SHRINKWRAP', 'CURVE', 'SURFACE_DEFORM', 'MESH_DEFORM', 'WARP'} else ('Nonlinear and Smooth',),
                      difference=_difference + ' Parameters: Edit > Adjust Last Operation and native Modifier properties.',
                      source='source/blender/makesrna/intern/rna_modifier.cc; scripts/startup/bl_ui/properties_data_modifier.py'))
+_specs.append(op('deform.shape_key_swap', 'Swap Shape Key Target Geometry...', 'Deform',
+                 'axismeld.shape_swap', requires='selection', section=('Shape Keys',),
+                 maya=('SwapBlendShape',), invoke=True, replayable=False,
+                 difference='Swap two compatible relative target geometries. Names, weights and animation stay on their channels.',
+                 source='scripts/modules/axismeld/shape_swap.py'))
 _specs.append(op('deform.shape_key_join', 'Selected Targets to Shape Keys', 'Deform',
                  'axismeld.m3_shape_targets', requires='two_mesh', section=('Shape Keys',),
                  maya=('CreateBlendShape', 'AddBlendShape', 'Morph'),

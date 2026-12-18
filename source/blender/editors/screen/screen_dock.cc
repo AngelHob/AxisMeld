@@ -27,6 +27,7 @@
 #include "BLT_lang.hh"
 #include "BLT_translation.hh"
 #include "DNA_action_types.h"
+#include "DNA_scene_types.h"
 #include "DNA_userdef_types.h"
 #include "DNA_windowmanager_types.h"
 #include "DNA_workspace_types.h"
@@ -1108,6 +1109,146 @@ static void dock_menu(bContext *C, const wmEvent *event, int hit)
   ui::popup_menu_end(C, pup);
 }
 
+/* Restrict the picker to this desktop family. Another main window may share the
+ * same scene, workspace and even the same editor names. */
+static bool panel_editor_window(const wmWindow *source, const wmWindow *win)
+{
+  const wmWindow *owner = source->parent ? source->parent : source;
+  return (win == owner || win->parent == owner) && win->runtime && win->runtime->ghostwin &&
+         screen_dock_enabled(win) &&
+         WM_window_get_active_workspace(win) == WM_window_get_active_workspace(source) &&
+         win->scene == source->scene && STREQ(win->view_layer_name, source->view_layer_name);
+}
+
+static bool panel_editor_poll(bContext *C)
+{
+  const wmWindow *win = CTX_wm_window(C);
+  return win && win->scene && screen_dock_enabled(win) && panel_editor_window(win, win) &&
+         CTX_wm_screen(C) == WM_window_get_active_screen(win);
+}
+
+static std::string panel_editor_key(const wmWindow *source, const wmWindow *win, const ScrArea *area)
+{
+  const uint64_t scope = get_default_hash(source,
+                                          WM_window_get_active_screen(source)->id.session_uid,
+                                          WM_window_get_active_workspace(source)->id.session_uid,
+                                          source->scene->id.session_uid);
+  const uint64_t target = get_default_hash(scope, win->winid, win->parent, area);
+  return std::to_string(target) + ":" + std::to_string(screen_dock_collapsed(area)) + ":" +
+         source->view_layer_name;
+}
+
+static wmOperatorStatus panel_editor_invoke(bContext *C, wmOperator *op, const wmEvent * /*event*/)
+{
+  const wmWindow *source = CTX_wm_window(C);
+  ui::PopupMenu *pup = ui::popup_menu_begin(
+      C, dock_text("Panel Editor - Open Panels", "面板编辑器 · 已开面板"), ICON_WINDOW);
+  ui::Layout &layout = *ui::popup_menu_layout(pup);
+  bool any = false;
+  for (wmWindow &win : CTX_wm_manager(C)->windows) {
+    if (!panel_editor_window(source, &win)) {
+      continue;
+    }
+    int group = 0;
+    for (ScrArea &area : WM_window_get_active_screen(&win)->areabase) {
+      if (!dock_valid_area(&win, &area)) {
+        continue;
+      }
+      const Vector<SpaceLink *> tabs = screen_dock_tabs(&area);
+      if (tabs.is_empty() || tabs.size() > dock_max_tabs) {
+        continue;
+      }
+      if (group++ == 0) {
+        if (any) {
+          layout.separator();
+        }
+        const char *title = win.parent ? dock_text("Floating Window ", "浮窗 ") :
+                                         dock_text("Main Window ", "主窗口 ");
+        layout.label(title + std::to_string(win.winid), ICON_WINDOW);
+        any = true;
+      }
+      const bool folded = screen_dock_collapsed(&area);
+      const bool locked = folded && screen_maya_layout_locked(&win);
+      const bool busy = dock_busy(&win, &area, op);
+      const std::string key = panel_editor_key(source, &win, &area);
+      const std::string state = dock_menu_state(&win, &area, tabs);
+      for (const int i : tabs.index_range()) {
+        std::string name = std::to_string(group) + "." + std::to_string(i + 1) + "  " +
+                           screen_dock_tab_title(&area, tabs[i]);
+        if (folded) {
+          name += dock_text(" (Collapsed)", "（已收拢）");
+        }
+        if (locked || busy) {
+          name += locked ? dock_text(" (Locked)", "（已锁定）") : dock_text(" (Busy)", "（忙碌）");
+          layout.label(name, ICON_LOCKED);
+          continue;
+        }
+        const int icon = tabs[i] == area.spacedata.first() ? ICON_CHECKMARK : ICON_BLANK1;
+        PointerRNA ptr = layout.op("SCREEN_OT_axismeld_panel_editor",
+                                   name,
+                                   icon,
+                                   wm::OpCallContext::ExecDefault,
+                                   UI_ITEM_NONE);
+        RNA_string_set(&ptr, "target", key.c_str());
+        RNA_string_set(&ptr, "menu_state", state.c_str());
+        RNA_int_set(&ptr, "index", i + 1);
+      }
+    }
+  }
+  if (!any) {
+    layout.label(dock_text("No available panels", "没有可用面板"), ICON_INFO);
+  }
+  ui::popup_menu_end(C, pup);
+  return OPERATOR_FINISHED;
+}
+
+static wmOperatorStatus panel_editor_exec(bContext *C, wmOperator *op)
+{
+  wmWindow *source = CTX_wm_window(C);
+  const int index = RNA_int_get(op->ptr, "index");
+  const std::string key = RNA_string_get(op->ptr, "target");
+  const std::string state = RNA_string_get(op->ptr, "menu_state");
+  for (wmWindow &win : CTX_wm_manager(C)->windows) {
+    if (!panel_editor_window(source, &win)) {
+      continue;
+    }
+    for (ScrArea &area : WM_window_get_active_screen(&win)->areabase) {
+      if (!dock_valid_area(&win, &area) || key != panel_editor_key(source, &win, &area)) {
+        continue;
+      }
+      const Vector<SpaceLink *> tabs = screen_dock_tabs(&area);
+      const bool folded = screen_dock_collapsed(&area);
+      if (index < 1 || index > tabs.size() || state != dock_menu_state(&win, &area, tabs) ||
+          dock_busy(&win, &area, op) || (folded && screen_maya_layout_locked(&win)))
+      {
+        return OPERATOR_CANCELLED;
+      }
+      if (folded || area.spacedata.first() != tabs[index - 1]) {
+        ScrArea *origin = CTX_wm_area(C);
+        ARegion *region = CTX_wm_region(C);
+        CTX_wm_window_set(C, &win);
+        CTX_wm_area_set(C, &area);
+        const int xy[2] = {};
+        const wmOperatorStatus result = dock_run(C, op, Select, index, xy, false);
+        CTX_wm_window_set(C, source);
+        CTX_wm_area_set(C, origin);
+        /* Activating a different tab transfers its predecessor's regions into history. */
+        if (origin != &area || (region && BLI_findindex(&area.regionbase, region) != -1)) {
+          CTX_wm_region_set(C, region);
+        }
+        if (result != OPERATOR_FINISHED) {
+          return result;
+        }
+      }
+      if (source != &win) {
+        wm_window_raise(&win);
+      }
+      return OPERATOR_FINISHED;
+    }
+  }
+  return OPERATOR_CANCELLED;
+}
+
 struct DockDrag {
   wmWindow *source = nullptr;
   ScrArea *area = nullptr;
@@ -1421,6 +1562,23 @@ void SCREEN_OT_axismeld_time_slider(wmOperatorType *ot)
   ot->poll = time_slider_poll;
   ot->exec = time_slider_exec;
   ot->flag = OPTYPE_INTERNAL;
+}
+
+void SCREEN_OT_axismeld_panel_editor(wmOperatorType *ot)
+{
+  ot->name = "Panel Editor";
+  ot->idname = "SCREEN_OT_axismeld_panel_editor";
+  ot->description = "Show an existing editor tab or floating window in this workspace";
+  ot->poll = panel_editor_poll;
+  ot->invoke = panel_editor_invoke;
+  ot->exec = panel_editor_exec;
+  ot->flag = OPTYPE_INTERNAL;
+  PropertyRNA *prop = RNA_def_string(ot->srna, "target", nullptr, 0, "Panel", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_string(ot->srna, "menu_state", nullptr, 32, "Menu State", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_int(ot->srna, "index", 0, 0, dock_max_tabs, "Tab", "", 0, dock_max_tabs);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 void SCREEN_OT_axismeld_dock(wmOperatorType *ot)

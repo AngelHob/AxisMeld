@@ -1597,6 +1597,9 @@ class VIEW3D_MT_axismeld_panels(Menu):
         layout.separator()
         layout.menu('AXISMELD_MT_editors', text=_t(context, 'Open in New Window', '在独立窗口中打开'),
                     translate=False, icon='WINDOW')
+        layout.separator()
+        layout.operator('screen.axismeld_panel_editor', text=_t(context, 'Panel Editor...', '面板编辑器…'),
+                        translate=False, icon='WINDOW')
 
 
 def _return_header(self, context):

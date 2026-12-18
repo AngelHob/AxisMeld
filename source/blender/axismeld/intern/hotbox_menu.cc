@@ -1101,9 +1101,8 @@ MenuLayout layout_menu(const MenuSnapshot &snapshot,
     const MenuNode *target = open_path.size() > 1 ? find_node(snapshot.menus, open_path[1]) :
                                                     nullptr;
     const bool zone = target && popup_origin && snapshot.style != "center" &&
-                      target->presentation == "radial" &&
-                      (target->id == "zone.north" || target->id == "zone.south" ||
-                       target->id == "zone.east" || target->id == "zone.west");
+                      ((target->presentation == "radial" && hotbox_zone_root(target->id)) ||
+                       (target->id == "views" && !snapshot.zone_buttons.empty()));
     if (!target || target->kind != MenuKind::Menu || !interactive(*target) ||
         (!zone && std::find(snapshot.center_buttons.begin(), snapshot.center_buttons.end(),
                             target->id) == snapshot.center_buttons.end()))

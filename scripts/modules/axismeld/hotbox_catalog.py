@@ -278,6 +278,7 @@ def default_catalog(*, include_empty_rmb=False):
 
 def registered_menu_choices():
     """Return every valid center target in stable tree order for Preferences."""
+    from .marking_profile import MENU_LABELS
     result = [('none', 'Disabled')]
     pending = list(default_catalog())
     while pending:
@@ -285,4 +286,5 @@ def registered_menu_choices():
         if node['kind'] == 'menu':
             result.append((node['id'], node['label']))
         pending[0:0] = node['children']
+    result.extend(MENU_LABELS.items())
     return tuple(result)

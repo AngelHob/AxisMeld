@@ -2614,29 +2614,28 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
                               x >= data.safe_bounds.xmin && x < data.safe_bounds.xmax &&
                               y >= data.safe_bounds.ymin && y < data.safe_bounds.ymax;
     const char *zone = !hover && !blocked && !returned ? outer_zone_at(data, x, y) : nullptr;
-    if (zone) {
-      // Use a real cursor origin as with Views, but route through the normal radial
-      // handling. Only Views is allowed to fall back to camera-direction shortcuts.
-      data.origin[0] = x;
-      data.origin[1] = y;
-      data.candidate = HotboxAction::None;
-      data.navigation_consumed = !try_menu_path(C, data, {"center", zone}, {}, false);
-    }
-    else if ((item == "views" && rect.depth == 0) || blank_center) {
+    if (zone || (item == "views" && rect.depth == 0) || blank_center) {
       const int button = event->type == LEFTMOUSE ? 0 : event->type == MIDDLEMOUSE ? 1 : 2;
-      const std::string &mapping = button == 2 && !data.center_popup.empty() ?
-                                       data.center_popup :
-                                       data.snapshot.center_buttons[button];
+      std::string mapping;
+      if (zone) {
+        const auto it = data.snapshot.zone_buttons.find(zone);
+        mapping = it != data.snapshot.zone_buttons.end() ? it->second[button] : zone;
+      }
+      else {
+        mapping = button == 2 && !data.center_popup.empty() ? data.center_popup :
+                                                               data.snapshot.center_buttons[button];
+      }
       if (!mapping.empty()) {
         const bool views = mapping == "views";
-        if (views) {
-          /* Only an active Views stroke reads origin. Each new one initializes it here. */
+        const bool radial = views || hotbox_zone_root(mapping);
+        if (radial) {
+          /* A radial stroke always starts at the real press. Only Views has camera shortcuts. */
           data.origin[0] = x;
           data.origin[1] = y;
           data.candidate = HotboxAction::None;
         }
         if (try_menu_path(C, data, {"center", mapping}, data.companion_path, views)) {
-          data.menu_entered_on_press = !views;
+          data.menu_entered_on_press = !radial;
         }
         else {
           data.navigation_consumed = true;

@@ -122,7 +122,7 @@ SECTION_PLACEMENTS.update({
     ('modeling.curves', 'Bezier Handles'): ('after', 'Bezier Curves'),
     ('modeling.curves', 'Spline Type'): ('after', 'Rebuild'),
     ('modeling.surfaces', 'Construct'): ('after', 'Extrude'),
-    ('modeling.surfaces', 'Geometry'): ('after', 'Rebuild'),
+    ('modeling.surfaces', 'Geometry'): ('after', 'maya.modeling.surfaces.rebuild'),
     ('maya.common.create.polygon_primitives', 'Additional Primitives'): ('before_heading', 'Super Shapes'),
     ('maya.common.create.polygon_primitives', 'Subdivision Primitives'): ('before_heading', 'Super Shapes'),
     ('maya.common.windows.workspaces', 'Switch Workspace'): ('new_heading', 'Blender Workspaces'),
@@ -297,7 +297,9 @@ def _section(root, path):
                         items.append(_node(heading_id, anchor, 'separator', origin='blender_section'))
                     index = len(items)
                 else:
-                    matches = [i for i, item in enumerate(items) if item['label'] == anchor and
+                    # Adapted operation captions can change. Prefer a registered path when supplied.
+                    field = 'id' if anchor.startswith('maya.') else 'label'
+                    matches = [i for i, item in enumerate(items) if item[field] == anchor and
                                ((item['kind'] == 'separator') if mode in {'chapter_end', 'before_heading'}
                                 else item.get('origin') == 'maya' and item['kind'] != 'separator')]
                     if len(matches) != 1:

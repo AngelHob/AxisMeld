@@ -19,8 +19,8 @@ _ACTIONS = {
              '沿所选面…', '用一个已选面创建命名方向'),
     'object': ('Set To Object…', 'Name an orientation from the selected active object',
                '按所选物体…', '用唯一已选活动物体创建命名方向'),
-    'reset': ('Reset to Scene', 'Use the scene orientation without deleting any custom orientations',
-              '恢复场景方向', '恢复继承场景方向，保留已保存的自定义方向'),
+    'reset': ('Reset to Scene', 'Follow the scene orientation for this tool in all views of this scene. Keep named axes',
+              '恢复场景方向', '本场景所有视区中的此工具恢复继承场景方向，保留命名轴向'),
 }
 ROWS = {
     'tools.' + tool + ('.axis.' if tool == 'rotate' else '.axis.custom.') + action:
@@ -119,8 +119,8 @@ def available(context, command):
         return True, ''
     if action == 'reset':
         slot = slots[SLOTS[tool]]
-        if not slot.use or not slot.custom_orientation:
-            return False, text(context, 'This tool has no custom override', '此工具未单独指定自定义方向')
+        if not slot.use:
+            return False, text(context, 'This tool already follows the scene orientation', '此工具已在继承场景方向')
     elif not _source(context, action):
         return False, hint(context, command)
     elif not context.preferences.edit.use_global_undo or not context.preferences.edit.undo_steps:

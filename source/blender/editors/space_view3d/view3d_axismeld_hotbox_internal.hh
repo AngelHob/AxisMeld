@@ -31,8 +31,7 @@ struct HotboxVisual {
   bool outer_zones = false;
   bool in_outer_zone() const
   {
-    return outer_zones && open_path.size() >= 2 && open_path[0] == "center" &&
-           open_path[1].starts_with("zone.");
+    return open_path.size() >= 2 && open_path[0] == "center" && hotbox_zone_root(open_path[1]);
   }
   const MenuRect *zone_anchor() const
   {

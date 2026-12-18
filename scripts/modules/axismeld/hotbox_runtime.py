@@ -27,7 +27,7 @@ from .modeling_registry import SPECS as MODELING_SPECS
 from .hotbox_catalog import default_catalog, command_policy, CONTROL_UNAVAILABLE_INDICATORS
 from .maya_menu_catalog import MAYA_ROW_IDS, MAYA_ROW_INDICATORS, MAYA_ADAPTATION_REASONS
 from .maya_menu_reference import UNAVAILABLE_INDICATORS as MAYA_UNAVAILABLE_INDICATORS
-from . import hotbox_custom, hotbox_workflow, hotbox_zones, menubar_visibility
+from . import hotbox_custom, hotbox_workflow, hotbox_zones, marking_profile, menubar_visibility
 from .hotbox_profiles import (CANONICAL_ROWS, DEFAULT_APPEARANCE, DEFAULT_SETTINGS, MENU_IDS, MENU_SET_ROWS, MOUSE_BUTTONS,
                               load_hotbox_profiles, resolve_hotbox, save_hotbox_user,
                               validate_settings)
@@ -146,7 +146,7 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
         return {'CANCELLED'}
     try:
         if command in hotbox_zones.PARENTS:
-            if _settings['style'] == 'center' or polygon_row:
+            if polygon_row:
                 return {'CANCELLED'}
             return hotbox_zones.run(context, command)
         if command.startswith(hotbox_workflow.PREFIX):
@@ -179,6 +179,19 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
         if command in MEDIA_ROWS:
             import bpy
             return bpy.ops.axismeld.view_media('INVOKE_DEFAULT', sequence=command == 'file.view_sequence')
+        if command in {'preferences.panel_editor', 'preferences.marking_menu_editor', 'panel.panel_editor',
+                       'window.raise_application_windows', 'window.raise_main_window'}:
+            # Opening a popup or changing the active window while the originating mouse/Space
+            # release handler is live can leave a stale owner or immediately close the popup.
+            from bl_ui import space_axismeld_dock
+
+            def after_release(ctx, _token):
+                if command.startswith('window.'):
+                    return menubar_actions.run(ctx, command, hotbox=True)
+                key = 'preferences.panel_editor' if command == 'panel.panel_editor' else command
+                return window_preferences.run(ctx, key)
+
+            return space_axismeld_dock._after_hotbox_release(context, after_release, defer=True)
         if command in menubar_actions.WINDOW_EDITOR_ROWS:
             from bl_ui import space_axismeld_dock
             return space_axismeld_dock.hotbox_open_editor(context, command)
@@ -222,6 +235,37 @@ def apply_setting(context, setting, value):
     _commit_settings(context, candidate, [setting])
 
 
+def marking_settings():
+    """The dialog never edits the active hotbox until the user accepts it."""
+    result = deepcopy(_settings)
+    for group in ('zone_buttons', 'marking_menus'):
+        result.setdefault(group, deepcopy(DEFAULT_SETTINGS[group]))
+    return result
+
+
+def apply_marking(context, base, candidate):
+    validate_settings(candidate)
+    live = marking_settings()
+    changed = []
+    for group in ('center_buttons', 'zone_buttons', 'marking_menus'):
+        for key, value in candidate[group].items():
+            if value == base[group][key]:
+                continue
+            if live[group][key] != base[group][key]:
+                raise ValueError('Marking menu assignments changed. Reopen the editor.')
+            prefix = 'center' if group == 'center_buttons' else group
+            changed.append(prefix + '.' + key)
+            live[group][key] = deepcopy(value)
+    if candidate.get('center_rmb_popups', False) != base.get('center_rmb_popups', False):
+        if live.get('center_rmb_popups', False) != base.get('center_rmb_popups', False):
+            raise ValueError('Marking menu assignments changed. Reopen the editor.')
+        changed.append('center_rmb_popups')
+        live['center_rmb_popups'] = candidate['center_rmb_popups']
+    if changed:
+        validate_settings(live)
+        _commit_settings(context, live, changed, previous=base)
+
+
 def apply_appearance(context, field, value):
     """Typed preferences boundary, separate from executable menu setting commands."""
     if not isinstance(field, str) or field not in DEFAULT_APPEARANCE:
@@ -240,7 +284,7 @@ def reset_appearance(context):
                      ['transparency', *(f'appearance.{key}' for key in DEFAULT_APPEARANCE)])
 
 
-def _commit_settings(context, candidate, changed):
+def _commit_settings(context, candidate, changed, *, previous=None):
     global _settings
     if _file_overrides_enabled(context):
         from . import runtime
@@ -249,8 +293,19 @@ def _commit_settings(context, candidate, changed):
             raise ValueError('No configuration directory for hotbox_user.json')
         persisted, _errors = load_hotbox_profiles(directory)
         persisted_settings = deepcopy(persisted['settings'])
+        if previous is not None:
+            current, errors = load_hotbox_profiles(directory, session=_session_document)
+            if errors:
+                raise ValueError(errors[0])
+            for setting in changed:
+                group, _, key = setting.partition('.')
+                group = 'center_buttons' if group == 'center' else group
+                active = current['settings'][group]
+                before = previous[group]
+                if (active[key] if key else active) != (before[key] if key else before):
+                    raise ValueError('Marking menu assignments changed. Reopen the editor.')
         for setting in changed:
-            if setting.startswith(('center.', 'appearance.')):
+            if setting.startswith(('center.', 'appearance.', 'zone_buttons.', 'marking_menus.')):
                 group, key = setting.split('.', 1)
                 model_key = 'center_buttons' if group == 'center' else group
                 persisted_settings[model_key][key] = deepcopy(candidate[model_key][key])
@@ -301,6 +356,9 @@ def _store_session_setting(setting, settings):
     patch = _session_document['settings']
     if setting.startswith('row.'):
         patch['rows'] = deepcopy(settings['rows'])
+    elif setting.startswith(('zone_buttons.', 'marking_menus.')):
+        group, key = setting.split('.', 1)
+        patch.setdefault(group, {})[key] = deepcopy(settings[group][key])
     elif setting.startswith('appearance.'):
         key = setting.removeprefix('appearance.')
         patch.setdefault('appearance', {})[key] = deepcopy(settings['appearance'][key])
@@ -315,6 +373,12 @@ def _remove_session_setting(setting):
     patch = _session_document['settings']
     if setting.startswith('row.'):
         patch.pop('rows', None)
+    elif setting.startswith(('zone_buttons.', 'marking_menus.')):
+        group, key = setting.split('.', 1)
+        items = patch.get(group, {})
+        items.pop(key, None)
+        if not items:
+            patch.pop(group, None)
     elif setting.startswith('appearance.'):
         appearance = patch.get('appearance', {})
         appearance.pop(setting.removeprefix('appearance.'), None)
@@ -557,7 +621,8 @@ def validate_snapshot(value):
                         target.row != current_row):
                     raise ValueError('Invalid workflow command placement')
             elif identifier.startswith('zone.') or node['command'].startswith('zone.'):
-                if node['command'] != identifier or children or hotbox_zones.PARENTS.get(identifier) != parent_id:
+                if children or not hotbox_zones.command_allowed(
+                        identifier, parent_id, node.get('direction'), node['command']):
                     raise ValueError('Invalid hotbox zone action')
             elif (identifier.startswith(COMPONENT_MENU + '.') or node['command'] in TARGET_COMMANDS or
                   node['command'] == 'context.select_target'):
@@ -615,7 +680,7 @@ def validate_snapshot(value):
                     raise ValueError('Invalid Create row')
             elif node['command'] in views or identifier in views.values():
                 if (views.get(node['command']) != identifier or
-                        (node['command'] in {viewport_actions.COPY_PANEL, viewport_actions.DETACH_PANEL}
+                        (node['command'] in {viewport_actions.COPY_PANEL, viewport_actions.DETACH_PANEL, 'panel.panel_editor'}
                          and parent_id != 'pane.panels') or
                         (node['command'] in viewport_actions.PANEL_EDITOR_LABELS and
                          parent_id != 'maya.pane.panels.panel') or
@@ -673,6 +738,9 @@ def validate_snapshot(value):
         visit(root, 1)
     if not center_setting_menu_ids <= menu_ids:
         raise ValueError('center setting references an unresolved menu ID')
+    for button, menu_id in value['settings'].get('zone_buttons', {}).items():
+        if menu_id is not None and menu_id not in menu_ids:
+            raise ValueError(f'{button} references an unresolved zone menu')
     for button, menu_id in value['settings']['center_buttons'].items():
         if menu_id is not None and menu_id not in menu_ids:
             raise ValueError(f'{button} references an unresolved menu ID')
@@ -683,7 +751,9 @@ def make_snapshot(*, generation, settings=None, menus=None):
     """Build and validate an independent snapshot document."""
     if menus is None:
         menus = list(_catalog_with_recent())
-        menus.extend(hotbox_workflow.groups(None, DEFAULT_SETTINGS if settings is None else settings))
+        active = DEFAULT_SETTINGS if settings is None else settings
+        hotbox_zones.attach(None, menus, active)
+        menus.extend(hotbox_workflow.groups(None, active))
     value = {
         'schema_version': 1,
         'generation': generation,
@@ -698,7 +768,10 @@ def serialize_snapshot(value):
     """Validate and serialize a snapshot within the native boundary limit."""
     validate_snapshot(value)
     try:
-        payload = json.dumps(value, ensure_ascii=False, allow_nan=False,
+        # Only resolved nodes and button bindings cross the native boundary.
+        native = dict(value, settings=dict(value['settings']))
+        native['settings'].pop('marking_menus', None)
+        payload = json.dumps(native, ensure_ascii=False, allow_nan=False,
                              separators=(',', ':'), sort_keys=True)
     except (TypeError, ValueError, RecursionError) as error:
         raise ValueError(f'snapshot is not JSON serializable: {error}') from error
@@ -966,14 +1039,21 @@ def snapshot(context, *, preselection=None, include_empty_rmb=False, include_wor
                                         component_actions=component_actions)
     settings = _settings
     if include_workflows and not preselection and not include_empty_rmb:
-        if settings['style'] != 'center':
-            hotbox_zones.attach(context, menus)
+        if (settings['style'] != 'center' or
+                any(key in marking_profile.MENU_LABELS for key in settings['center_buttons'].values())):
+            hotbox_zones.attach(context, menus, settings)
+        else:
+            settings = {key: item for key, item in settings.items() if key != 'zone_buttons'}
         menus = [*menus, *hotbox_workflow.groups(context, settings)]
         if hotbox_custom.ROW in settings['rows']:
             custom = hotbox_custom.root(context)
             if custom is not None:
                 menus.append(custom)
-    elif hotbox_workflow.rows(settings) or settings.get('center_rmb_popups'):
+    else:
+        # Menu sessions for tools and context clicks never include Space-only radial trees.
         settings = dict(settings, center_rmb_popups=False,
-                        rows=[row for row in settings['rows'] if row not in hotbox_workflow.EXTRA_ROWS])
+                        rows=[row for row in settings['rows'] if row not in hotbox_workflow.EXTRA_ROWS],
+                        center_buttons={button: None if key in marking_profile.MENU_LABELS else key
+                                        for button, key in settings['center_buttons'].items()})
+        settings.pop('zone_buttons', None)
     return serialize_snapshot(make_snapshot(generation=_next_generation(), settings=settings, menus=menus))

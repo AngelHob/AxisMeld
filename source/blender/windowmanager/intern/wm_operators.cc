@@ -24,6 +24,9 @@
 
 #ifdef WIN32
 #  include "GHOST_ISystem.hh"
+#  include "GHOST_IWindow.hh"
+#  include "intern/GHOST_Window.hh"
+#  include "BLI_winstuff.hh"
 #endif
 
 #include "MEM_guardedalloc.h"
@@ -2490,6 +2493,129 @@ static void wm_axismeld_window_setup(bScreen *screen, ScrArea *area, void *user_
   }
 }
 
+#ifdef WIN32
+static HWND wm_axismeld_hwnd(const wmWindow &win)
+{
+  if (!win.runtime || !win.runtime->ghostwin) {
+    return nullptr;
+  }
+  const auto *ghost = static_cast<const GHOST_Window *>(
+      static_cast<const GHOST_IWindow *>(win.runtime->ghostwin));
+  HWND hwnd = static_cast<HWND>(ghost->getOSWindow());
+  DWORD pid = 0;
+  if (!hwnd || !::GetWindowThreadProcessId(hwnd, &pid) || pid != ::GetCurrentProcessId() ||
+      !::IsWindowVisible(hwnd))
+  {
+    return nullptr;
+  }
+  return hwnd;
+}
+
+static bool wm_axismeld_regular_window(const wmWindow &win)
+{
+  if (!win.workspace_hook || !wm_axismeld_hwnd(win)) {
+    return false;
+  }
+  const bScreen *screen = WM_window_get_active_screen(&win);
+  return screen && !screen->temp;
+}
+
+/* Normal floating windows point directly to their main window. Never infer it by order. */
+static wmWindow *wm_axismeld_owner(wmWindowManager &wm, wmWindow *source)
+{
+  if (!source || !wm_axismeld_regular_window(*source)) {
+    return nullptr;
+  }
+  wmWindow *owner = source->parent ? source->parent : source;
+  for (wmWindow &item : wm.windows) {
+    if (&item == owner && wm_axismeld_regular_window(item) && WM_window_is_main_top_level(&item)) {
+      return &item;
+    }
+  }
+  return nullptr;
+}
+
+static bool wm_axismeld_raise_windows_poll(bContext *C)
+{
+  wmWindowManager *wm = CTX_wm_manager(C);
+  wmWindow *source = CTX_wm_window(C);
+  if (G.background || !wm || !source) {
+    return false;
+  }
+  bool found = false;
+  for (wmWindow &win : wm->windows) {
+    found |= &win == source;
+    if (win.runtime && win.runtime->ghostwin &&
+        static_cast<GHOST_IWindow *>(win.runtime->ghostwin)->isDialog())
+    {
+      return false;
+    }
+  }
+  return found && wm_axismeld_owner(*wm, source) &&
+         ::GetForegroundWindow() == wm_axismeld_hwnd(*source);
+}
+
+static wmOperatorStatus wm_axismeld_raise_windows_exec(bContext *C, wmOperator *op)
+{
+  if (!wm_axismeld_raise_windows_poll(C)) {
+    return OPERATOR_CANCELLED;
+  }
+  wmWindowManager &wm = *CTX_wm_manager(C);
+  wmWindow *source = CTX_wm_window(C);
+  if (!RNA_boolean_get(op->ptr, "all_windows")) {
+    wm_window_raise(wm_axismeld_owner(wm, source));
+    return OPERATOR_FINISHED;
+  }
+  /* GHOST setOrder activates each window. Keep the source in front instead. */
+  const HWND anchor = wm_axismeld_hwnd(*source);
+  bool complete = true;
+  for (const bool children : {false, true}) {
+    for (wmWindow &win : wm.windows) {
+      if (&win == source || (win.parent != nullptr) != children || !wm_axismeld_owner(wm, &win)) {
+        continue;
+      }
+      const HWND target = wm_axismeld_hwnd(win);
+      if (!anchor || !target || ::GetForegroundWindow() != anchor) {
+        return OPERATOR_CANCELLED;
+      }
+      if (::IsIconic(target)) {
+        ::ShowWindow(target, SW_SHOWNOACTIVATE);
+      }
+      if (::GetForegroundWindow() != anchor) {
+        return OPERATOR_CANCELLED;
+      }
+      if (!::SetWindowPos(target,
+                          anchor,
+                          0,
+                          0,
+                          0,
+                          0,
+                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER))
+      {
+        complete = false;
+      }
+    }
+  }
+  if (!complete) {
+    BKE_report(op->reports, RPT_WARNING, "Some application windows could not be raised");
+    return OPERATOR_CANCELLED;
+  }
+  return OPERATOR_FINISHED;
+}
+
+static void WM_OT_axismeld_raise_windows(wmOperatorType *ot)
+{
+  ot->name = "Raise Application Windows";
+  ot->idname = "WM_OT_axismeld_raise_windows";
+  ot->description = "Bring the main window or all regular application windows to the front";
+  ot->exec = wm_axismeld_raise_windows_exec;
+  ot->poll = wm_axismeld_raise_windows_poll;
+  ot->flag = OPTYPE_INTERNAL;
+  RNA_def_boolean(ot->srna, "all_windows", false, "All Windows", "Include regular floating windows");
+}
+
+#endif
+
 static bool wm_axismeld_layout_window_poll(bContext *C)
 {
   const wmWindow *win = CTX_wm_window(C);
@@ -4493,6 +4619,9 @@ void wm_operatortypes_register()
 {
   WM_operatortype_append(WM_OT_window_close);
   WM_operatortype_append(WM_OT_window_new);
+#ifdef WIN32
+  WM_operatortype_append(WM_OT_axismeld_raise_windows);
+#endif
   WM_operatortype_append(WM_OT_axismeld_layout_window);
   WM_operatortype_append(WM_OT_axismeld_layout_position);
   WM_operatortype_append(WM_OT_window_new_main);

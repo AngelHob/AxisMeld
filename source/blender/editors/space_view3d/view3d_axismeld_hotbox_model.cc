@@ -213,6 +213,11 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "preferences.preferences",
                                                   "preferences.hotkey_editor",
                                                   "preferences.color_settings",
+                                                  "preferences.marking_menu_editor",
+                                                  "preferences.panel_editor",
+                                                  "panel.panel_editor",
+                                                  "window.raise_main_window",
+                                                  "window.raise_application_windows",
                                                   "preferences.shelf_editor",
                                                   "preferences.plug_in_manager",
                                                   "workspace.general",
@@ -418,6 +423,13 @@ struct Parser {
     bool drag_action = false;
     if (kind == "menu") {
       out.kind = MenuKind::Menu;
+      if (out.id.starts_with("zone.") &&
+          (out.presentation != "radial" ||
+           (out.id == "zone.east.attributes" ? parent_id != "zone.east" :
+                                               (!hotbox_zone_root(out.id) || parent_id != "internal"))))
+      {
+        return false;
+      }
       menu_ids.insert(out.id);
       if (!out.command.empty() || !out.value.empty())
         return false;
@@ -438,9 +450,11 @@ struct Parser {
         }
         const bool zone = out.id.starts_with("zone.") || out.command.starts_with("zone.");
         if (zone) {
-          const auto binding = zone_parent.find(out.id);
-          if (binding == zone_parent.end() || out.command != out.id ||
-              binding->second != parent_id || !children->elements().is_empty())
+          const auto binding = zone_parent.find(out.command);
+          const bool personal = personal_marking_root(parent_id);
+          if (binding == zone_parent.end() || !children->elements().is_empty() ||
+              (personal ? (out.direction.empty() || out.id != std::string(parent_id) + "." + out.direction) :
+                          (parent_id.empty() || out.id != out.command || binding->second != parent_id)))
           {
             return false;
           }
@@ -569,6 +583,10 @@ struct Parser {
             !panel_matches("panel.tear_off", "maya.pane.panels.tear_off") ||
             (out.command == "panel.tear_off" && parent_id != "pane.panels") ||
             !panel_matches("panel.tear_off_copy", "maya.pane.panels.tear_off_copy") ||
+            !panel_matches("panel.panel_editor", "maya.pane.panels.panel_editor") ||
+            (out.command == "panel.panel_editor" && parent_id != "pane.panels") ||
+            !panel_matches("window.raise_main_window", "maya.common.windows.raise_main_window") ||
+            !panel_matches("window.raise_application_windows", "maya.common.windows.raise_application_windows") ||
             (out.command == "panel.tear_off_copy" && parent_id != "pane.panels") ||
             !panel_matches("panel.single_pane", "maya.pane.panels.layouts.single_pane") ||
             !panel_matches("panel.two_panes_side_by_side", "maya.pane.panels.layouts.two_panes_side_by_side") ||
@@ -711,7 +729,7 @@ bool parse_menu_snapshot(const std::string_view json, MenuSnapshot &out, std::st
   const auto *menus = dict->lookup_array("menus");
   if (!schema || *schema != 1 || !generation || *generation <= 0 || !menus ||
       !fields(settings, {"style", "transparency", "rows", "center_buttons"},
-              {"appearance", "center_rmb_popups"}))
+              {"appearance", "center_rmb_popups", "zone_buttons"}))
     return false;
   MenuSnapshot next{};
   if (settings->lookup("center_rmb_popups")) {
@@ -822,6 +840,31 @@ bool parse_menu_snapshot(const std::string_view json, MenuSnapshot &out, std::st
     if (!str || !parser.menu_ids.contains(str->value()))
       return false;
     next.center_buttons[i] = str->value();
+  }
+  if (settings->lookup("zone_buttons")) {
+    const auto *zones = settings->lookup_dict("zone_buttons");
+    if (!zones || zones->elements().size() != 12) {
+      return false;
+    }
+    for (const char *area : {"north", "east", "south", "west"}) {
+      auto &bindings = next.zone_buttons[std::string("zone.") + area];
+      for (int i = 0; i < 3; i++) {
+        const auto *value = zones->lookup(std::string(area) + "." + names[i]);
+        if (!value) {
+          return false;
+        }
+        if ((*value)->type() == eValueType::Null) {
+          continue;
+        }
+        const auto *str = (*value)->as_string_value();
+        if (!str || (!hotbox_zone_root(str->value()) && str->value() != "views") ||
+            !parser.menu_ids.contains(str->value()))
+        {
+          return false;
+        }
+        bindings[i] = str->value();
+      }
+    }
   }
   for (const auto &[command, value] : parser.center_settings) {
     if (value != "none" && !parser.menu_ids.contains(value))

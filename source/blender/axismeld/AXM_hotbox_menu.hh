@@ -15,6 +15,17 @@ namespace blender::axismeld {
  * Drawing and layout share this factor; marking rings and ordinary menus stay full size. */
 inline constexpr float companion_menu_row_height = 18.0f;
 inline constexpr float companion_menu_scale = companion_menu_row_height / 24.0f;
+inline constexpr bool personal_marking_root(const std::string_view id)
+{
+  return id == "zone.custom1" || id == "zone.custom2" || id == "zone.custom3" ||
+         id == "zone.custom4";
+}
+inline constexpr bool hotbox_zone_root(const std::string_view id)
+{
+  return id == "zone.north" || id == "zone.east" || id == "zone.south" ||
+         id == "zone.west" || personal_marking_root(id);
+}
+
 enum class MenuKind { Menu, Command, Separator, Disabled, Setting };
 struct MenuNode {
   std::string id, label, command, reason, value;
@@ -44,6 +55,8 @@ struct MenuSnapshot {
   MenuAppearance appearance;
   bool center_rmb_popups = false;
   bool custom_requested = false;
+  /* Keys are the four fixed area IDs. Missing mapping means factory bindings. */
+  std::unordered_map<std::string, std::array<std::string, 3>> zone_buttons;
 };
 enum class MenuRadioState { None, Unselected, Selected };
 /* Derived display state only; native option rows consume it without new persisted data. */

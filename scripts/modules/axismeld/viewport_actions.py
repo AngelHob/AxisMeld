@@ -63,6 +63,7 @@ PANEL_ROWS = MappingProxyType({
     **{key: 'maya.pane.panels.layouts.' + key.split('.')[1] for key in PANEL_LAYOUTS},
     **{key: 'maya.pane.panels.' + key for key in PANEL_EDITORS},
     LOOK_THROUGH: 'maya.pane.panels.look_through_selected',
+    'panel.panel_editor': 'maya.pane.panels.panel_editor',
     DETACH_PANEL: 'maya.pane.panels.tear_off',
     COPY_PANEL: 'maya.pane.panels.tear_off_copy',
 })
@@ -586,6 +587,9 @@ def available(context, command):
                 tuple(op.bl_idname for op in window.modal_operators) in ((), ('VIEW3D_OT_axismeld_hotbox',))):
             return True, ''
         return False, 'Use one unlocked perspective view in Object Mode with no other modal tool.'
+    if command == 'panel.panel_editor':
+        from . import window_preferences
+        return window_preferences.available(context, 'preferences.panel_editor')
     if command in PANEL_ROWS:
         if not getattr(context, 'window', None) or not getattr(context, 'area', None):
             return False, 'Requires a 3D viewport'
@@ -637,6 +641,9 @@ def run(context, command):
             return {'CANCELLED'}
         from . import adapter
         return adapter.run(context, 'view.toggle_quad', invoke=False)
+    if command == 'panel.panel_editor':
+        from . import window_preferences
+        return window_preferences.run(context, 'preferences.panel_editor')
     if command in PANEL_ROWS:
         from bl_ui import space_axismeld_dock as dock
         if command == LOOK_THROUGH:

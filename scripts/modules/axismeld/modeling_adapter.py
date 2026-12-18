@@ -140,6 +140,8 @@ _SELECTION_HINTS = {
     'object.group_lods': 'Select 2–10 static local meshes with matching transforms and different triangle counts. Enable generated copies in the Outliner first.',
     'object.group_lods.options': 'Create a manual LOD group first.',
     'object.ungroup_lods': 'Create a manual LOD group first.',
+    **{key: 'Select one open local NURBS patch with up to 64 control points per direction.'
+       for key in ('surface.rebuild', 'surface.rebuild.options', 'surface.extend', 'surface.extend.options')},
     'display.surface_hulls': 'Enable overlays and edit a NURBS surface with adjacent visible control points',
     'display.surface_cvs': 'Enable overlays and edit a visible surface in the Maya viewport',
     'display.lattice_points': 'Enable overlays and edit a visible lattice in the Maya viewport',
@@ -177,6 +179,7 @@ _SELECTION_HINTS = {
     'tool.mesh_target_weld': 'Use a single local unshared mesh without X-Ray, Local View or shape keys',
     'mesh.merge_border_edges': 'Choose two disjoint, consistently oriented boundary edges',
     'normals.set_vector': 'Select vertices of a single mesh with all adjacent faces visible',
+    'deform.shape_key_swap': 'Activate an unlocked relative shape key with a compatible sibling on a single mesh.',
     'normals.store_free': 'Select one static mesh with no existing custom normals in Object Mode.',
     'normals.clear_free': 'Select one static mesh with floating-point corner normals in Object Mode.',
     'mesh.separate_shells': 'Select a complete editable mesh in Object Mode',
@@ -292,6 +295,7 @@ def run(context, command, *, invoke=True):
                                                    wait_for_input=True,
                                                    axismeld_nurbs='REPEAT' if repeat else 'ONCE')
     if not invoke and command in {'measure.parameter', 'measure.arc_length', 'deform.point_on_curve',
+                                  'deform.shape_key_swap',
                                   'normals.store_free', 'normals.clear_free',
                                   'curve.ep_curve', 'curve.two_point_arc', 'curve.three_point_arc',
                                   'surface.choose_open_close', 'selection.similar', 'mesh.remesh_surface',

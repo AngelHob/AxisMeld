@@ -26,7 +26,7 @@ std::string hotbox_display_label(const MenuNode &node, const bool compact = fals
 {
   // This row is a captured user's object name, even when it happens to match
   // a translatable command caption. Never translate or rename scene data.
-  if (node.id == "context.component_menu.object") {
+  if (node.id == "context.component_menu.object" || personal_marking_root(node.id)) {
     return node.label;
   }
   const std::string source = compact ? std::string(hotbox_view_short_label(node.command)) :

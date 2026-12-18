@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <string>
+
 #include "BLI_vector.hh"
 #include "DNA_screen_types.h"
 #include "DNA_space_types.h"
@@ -14,6 +16,8 @@ struct wmWindow;
 struct bContext;
 struct wmOperatorType;
 void SCREEN_OT_axismeld_dock(wmOperatorType *ot);
+void SCREEN_OT_axismeld_panel_editor(wmOperatorType *ot);
+std::string screen_dock_tab_title(const ScrArea *area, SpaceLink *sl);
 void SCREEN_OT_axismeld_time_slider(wmOperatorType *ot);
 bool screen_dock_timeline_folded(const wmWindow *win, const ScrArea *area);
 bool screen_maya_layout_locked(const wmWindow *win);

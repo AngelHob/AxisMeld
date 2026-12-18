@@ -8,24 +8,28 @@ from pathlib import Path
 import tempfile
 
 from .hotbox_catalog import default_catalog
+from . import marking_profile
 
 
 HOTBOX_PROFILE_FILENAMES = ('hotbox_studio.json', 'hotbox_user.json')
 MENU_SET_ROWS = ('modeling', 'rigging', 'animation', 'fx', 'rendering')
 CANONICAL_ROWS = ('common', 'pane', *MENU_SET_ROWS, 'custom')
-MOUSE_BUTTONS = ('LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE')
+MOUSE_BUTTONS = marking_profile.BUTTONS
 DEFAULT_APPEARANCE = {
     'theme_background': True, 'background': [64, 64, 64], 'brightness': -13,
     'text': [160, 160, 160], 'placeholder': [0, 0, 0],
     'theme_hover_text': True, 'hover_text': [255, 255, 255],
 }
-SETTING_KEYS = frozenset({'style', 'transparency', 'rows', 'center_buttons', 'appearance', 'center_rmb_popups'})
+_OPTIONAL = {'center_rmb_popups', 'zone_buttons', 'marking_menus'}
+SETTING_KEYS = frozenset({'style', 'transparency', 'rows', 'center_buttons', 'appearance'} | _OPTIONAL)
 DEFAULT_SETTINGS = {
     'style': 'rows',
     'center_rmb_popups': False,
     'transparency': 25,
     'rows': ['common', 'pane', 'modeling'],
     'center_buttons': {button: 'views' for button in MOUSE_BUTTONS},
+    'zone_buttons': marking_profile.default_buttons(),
+    'marking_menus': marking_profile.default_menus(),
     'appearance': deepcopy(DEFAULT_APPEARANCE),
 }
 
@@ -41,7 +45,7 @@ def _menu_ids():
     return frozenset(result)
 
 
-MENU_IDS = _menu_ids()
+MENU_IDS = _menu_ids().union(marking_profile.MENU_LABELS)
 
 
 def _validate_rows(rows):
@@ -82,7 +86,7 @@ def validate_appearance(appearance, *, partial=False):
 
 def validate_settings(settings):
     """Validate a fully resolved settings object and return it unchanged."""
-    if not isinstance(settings, dict) or (settings.keys() | {'center_rmb_popups'}) != SETTING_KEYS:
+    if not isinstance(settings, dict) or (settings.keys() | _OPTIONAL) != SETTING_KEYS:
         raise ValueError('settings contains unknown or missing fields')
     if not isinstance(settings['style'], str) or settings['style'] not in {'rows', 'zones', 'center'}:
         raise ValueError('style must be rows, zones or center')
@@ -93,6 +97,10 @@ def validate_settings(settings):
         raise ValueError('center_rmb_popups must be a boolean')
     _validate_rows(settings['rows'])
     _validate_center_buttons(settings['center_buttons'], partial=False)
+    if 'zone_buttons' in settings:
+        marking_profile.validate_buttons(settings['zone_buttons'], partial=False)
+    if 'marking_menus' in settings:
+        marking_profile.validate_menus(settings['marking_menus'], partial=False)
     validate_appearance(settings['appearance'])
     return settings
 
@@ -120,14 +128,18 @@ def _validate_layer_document(document):
         _validate_center_buttons(settings['center_buttons'], partial=True)
     if 'appearance' in settings:
         validate_appearance(settings['appearance'], partial=True)
+    if 'zone_buttons' in settings:
+        marking_profile.validate_buttons(settings['zone_buttons'], partial=True)
+    if 'marking_menus' in settings:
+        marking_profile.validate_menus(settings['marking_menus'], partial=True)
 
 
 def apply_validated_layer(base, patch, validate=validate_settings):
     """Apply one already-schema-checked layer to a copy, then validate it."""
     candidate = deepcopy(base)
     for key, value in patch.get('settings', {}).items():
-        if key in {'center_buttons', 'appearance'}:
-            candidate['settings'][key].update(value)
+        if key in {'center_buttons', 'appearance', 'zone_buttons', 'marking_menus'}:
+            candidate['settings'].setdefault(key, deepcopy(DEFAULT_SETTINGS[key])).update(deepcopy(value))
         else:
             candidate['settings'][key] = deepcopy(value)
     validate(candidate['settings'])
@@ -201,6 +213,11 @@ def _settings_delta(base, settings):
                   if value != base['appearance'][key]}
     if appearance:
         delta['appearance'] = appearance
+    for group in ('zone_buttons', 'marking_menus'):
+        changed = {key: deepcopy(value) for key, value in settings.get(group, {}).items()
+                   if value != base[group][key]}
+        if changed:
+            delta[group] = changed
     return delta
 
 

@@ -201,6 +201,7 @@ ADAPTED_LABELS = frozenset({
     'display.fast_interaction', 'curve.intersect_poly', 'curve.cut_poly', 'surface.boundary_linear',
     'mesh.make_hole_copy', 'color.select_shared_instances', 'object.generate_lods', 'transform.bake_pivot',
     'deform.cluster_curve', 'display.surface_origin',
+    'surface.rebuild', 'surface.extend', 'deform.shape_key_swap',
     'object.group_lods', 'object.ungroup_lods',
     'curve.align', 'normals.store_free', 'normals.clear_free',
     'display.lattice_shape', 'selection.curve_deform_targets', 'mesh.smooth_proxy',
@@ -281,6 +282,8 @@ def rebuild_maya_menus(roots, node):
                     unavailable = 'Move this view to a window. Dock it back from either panel'
                 elif command == COPY_PANEL:
                     unavailable = 'Open a copy of this 3D viewport in a new window'
+                elif command == 'panel.panel_editor':
+                    unavailable = 'Activate an existing panel, docked tab or floating window'
                 elif command == 'panel.content_browser':
                     unavailable = 'Browse Blender asset libraries in this panel.'
                 elif command == 'panel.render_view':

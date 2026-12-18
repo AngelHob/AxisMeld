@@ -26,10 +26,21 @@ for _key, _label, _icon in (
         'reason': 'Navigate native Blender properties in an existing editor; preserve pins and scene data',
     }
 
+_RAISE_WINDOWS = {'window.raise_main_window': False, 'window.raise_application_windows': True}
+for _key, _all in _RAISE_WINDOWS.items():
+    ACTIONS[_key] = {
+        'label': 'Raise Application Windows' if _all else 'Raise Main Window',
+        'category': 'Windows', 'section': (), 'icon': 'WINDOW',
+        'reason': ('Bring all regular application windows to the front' if _all else
+                   'Bring the main window for this editor to the front'),
+    }
+
 _PANEL_TARGETS = {'properties.attribute': 'ATTRIBUTE', 'properties.channel': 'CHANNEL',
                   'properties.tool_settings': 'TOOL'}
 _PANEL_PREFIX = 'maya.common.windows.general_editors.'
 PANEL_ROWS = {
+    'window.raise_main_window': 'maya.common.windows.raise_main_window',
+    'window.raise_application_windows': 'maya.common.windows.raise_application_windows',
     'properties.attribute': _PANEL_PREFIX + 'attribute_editor',
     'properties.channel': _PANEL_PREFIX + 'channel_box_layer_editor',
     'properties.tool_settings': _PANEL_PREFIX + 'tool_settings',
@@ -50,6 +61,8 @@ HOTBOX_CREATES = {
 }
 CREATE_BINDINGS = {(row, ACTIONS[key]['maya_command']): key for key, row in HOTBOX_CREATES.items()}
 PANEL_BINDINGS = {
+    (PANEL_ROWS['window.raise_main_window'], 'RaiseMainWindow'): 'window.raise_main_window',
+    (PANEL_ROWS['window.raise_application_windows'], 'RaiseApplicationWindows'): 'window.raise_application_windows',
     (WINDOW_EDITOR_ROWS['editor.outliner'], 'OutlinerWindow'): 'editor.outliner',
     (WINDOW_EDITOR_ROWS['editor.graph'], 'GraphEditor'): 'editor.graph',
     (WINDOW_EDITOR_ROWS['editor.dopesheet'], 'DopeSheetEditor'): 'editor.dopesheet',
@@ -112,6 +125,13 @@ def available(context, key, *, hotbox=False):
         if not _live_window(context):
             return False, 'Source window is unavailable'
         import bpy
+        if key in _RAISE_WINDOWS:
+            import sys
+            if sys.platform != 'win32':
+                return False, 'Window raising is available on Windows only'
+            with bpy.context.temp_override(window=context.window):
+                return ((True, '') if bpy.ops.wm.axismeld_raise_windows.poll()
+                        else (False, 'Source window is unavailable'))
         if key in _PANEL_TARGETS:
             from . import property_navigation
             return property_navigation.menu_panel(context, _PANEL_TARGETS[key], hotbox=hotbox)
@@ -196,6 +216,9 @@ def run(context, key, *, hotbox=False):
     import bpy
     if not available(context, key, hotbox=hotbox)[0]:
         return {'CANCELLED'}
+    if key in _RAISE_WINDOWS:
+        with bpy.context.temp_override(window=context.window):
+            return bpy.ops.wm.axismeld_raise_windows('EXEC_DEFAULT', False, all_windows=_RAISE_WINDOWS[key])
     if key in _PANEL_TARGETS:
         from . import property_navigation
         shown, _ = property_navigation.menu_panel(context, _PANEL_TARGETS[key], hotbox=hotbox, show=True)

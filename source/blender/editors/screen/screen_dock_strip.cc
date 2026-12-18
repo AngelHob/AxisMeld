@@ -140,15 +140,7 @@ void screen_dock_strip_reserve(const wmWindow *win, const ScrArea *area, rcti *r
   }
 }
 
-namespace {
-
-struct DockTab {
-  std::string title;
-  int extent;
-  bool active;
-};
-
-static std::string tab_title(const ScrArea *area, SpaceLink *sl)
+std::string screen_dock_tab_title(const ScrArea *area, SpaceLink *sl)
 {
   const auto &regions = sl == area->spacedata.first() ? area->regionbase : sl->regionbase;
   for (const ARegion &region : regions) {
@@ -165,6 +157,14 @@ static std::string tab_title(const ScrArea *area, SpaceLink *sl)
   return view.type ? IFACE_(ED_area_name(&view).c_str()) : IFACE_("Editor");
 }
 
+namespace {
+
+struct DockTab {
+  std::string title;
+  int extent;
+  bool active;
+};
+
 static int grip_size(const int span)
 {
   return std::min(scaled(20), span / 3);
@@ -176,7 +176,7 @@ static Vector<DockTab> layout_tabs(const ScrArea *area, const int span)
   int total = 0;
   const Vector<SpaceLink *> tabs = screen_dock_tabs(area);
   for (SpaceLink *sl : tabs) {
-    std::string title = tab_title(area, sl);
+    std::string title = screen_dock_tab_title(area, sl);
     const int columns = BLI_str_utf8_column_count(title.c_str(), title.size());
     const int length = scaled(std::clamp(7 * columns + 18, 48, 180));
     items.append({std::move(title), length, sl == area->spacedata.first()});

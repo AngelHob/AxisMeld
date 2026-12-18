@@ -12,6 +12,10 @@ COMMANDS = {
         'ColorPreferencesWindow', 'THEMES', 'Edit interface colors in Blender Themes'),
     'preferences.plug_in_manager': (
         'PluginManager', 'ADDONS', 'Manage installed Blender add-ons'),
+    'preferences.marking_menu_editor': (
+        'MarkingMenuPreferencesWindow', None, 'Edit marking menus and assign buttons to the five hotbox zones'),
+    'preferences.panel_editor': (
+        'PanelPreferencesWindow', None, 'Activate an existing panel, docked tab or floating window'),
     'preferences.shelf_editor': (
         'ShelfPreferencesWindow', None, 'Open the editor for the current AxisMeld shelf'),
 }
@@ -26,7 +30,11 @@ def available(context, key):
         import bpy
         if bpy.app.background or not context.window or context.window.screen != context.screen:
             return False, 'Source window is unavailable'
-        if key == 'preferences.shelf_editor':
+        if key == 'preferences.panel_editor':
+            op = bpy.ops.screen.axismeld_panel_editor
+        elif key == 'preferences.marking_menu_editor':
+            op = bpy.ops.axismeld.marking_editor
+        elif key == 'preferences.shelf_editor':
             from bl_ui.space_axismeld_layout import is_maya
             if not is_maya(context):
                 return False, 'Open the Shelf Editor in the main AxisMeld workspace'
@@ -42,6 +50,10 @@ def run(context, key):
     if not available(context, key)[0]:
         return {'CANCELLED'}
     import bpy
+    if key == 'preferences.panel_editor':
+        return bpy.ops.screen.axismeld_panel_editor('INVOKE_DEFAULT')
+    if key == 'preferences.marking_menu_editor':
+        return bpy.ops.axismeld.marking_editor('INVOKE_DEFAULT')
     if key == 'preferences.shelf_editor':
         return bpy.ops.wm.call_menu('INVOKE_DEFAULT', name='AXISMELD_MT_shelf_items')
     return bpy.ops.screen.userpref_show('EXEC_DEFAULT', section=COMMANDS[key][1])
