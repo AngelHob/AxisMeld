@@ -48,13 +48,13 @@ def bone_tool_context(context):
                 getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME)
 
 
-def _surface_move_command(context, command):
+def _surface_tool_command(context, command):
     if (context.mode != 'EDIT_SURFACE' or not modeling_adapter.menu_context(context) or
             getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME):
         return False
-    if command in {'transform.move', TOOL_SETTINGS}:
+    if command in {'transform.move', 'transform.scale', TOOL_SETTINGS}:
         return True
-    return bool(command in ORIENTATIONS and command.startswith('orientation.move.') and
+    return bool(command in ORIENTATIONS and command.startswith(('orientation.move.', 'orientation.scale.')) and
                 command not in AXIS_ORIENTATIONS and context.scene and
                 context.scene.is_editable and not context.scene.override_library)
 
@@ -104,7 +104,7 @@ def available(context, command, *, source_id=None, cache=None):
     bone_command = (command in TOOLS or command in ORIENTATIONS or
                     command in {'selection.select_all', 'selection.clear', TOOL_SETTINGS})
     if (not modeling_context(context) and not (bone_command and bone_tool_context(context))
-            and not _surface_move_command(context, command)):
+            and not _surface_tool_command(context, command)):
         return False, 'Requires a 3D View window in Object or mesh Edit Mode'
     if command in AXIS_ORIENTATIONS:
         scene = getattr(context, 'scene', None)

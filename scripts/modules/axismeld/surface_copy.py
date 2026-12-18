@@ -135,6 +135,10 @@ class AXISMELD_OT_duplicate_surface_curves(bpy.types.Operator):
         self._state = _snapshot(context)
         if not self._source or self._state is None:
             return {'CANCELLED'}
+        from .parameter_pick import last_isoparm
+        picked = last_isoparm(context)
+        if picked and not self.properties.is_property_set('fixed') and not self.properties.is_property_set('parameter'):
+            self.fixed, self.parameter = picked
         title = _t(context, 'Duplicate Surface Curves', '复制曲面曲线')
         return context.window_manager.invoke_props_dialog(self, title=title, width=370, translate=False)
 

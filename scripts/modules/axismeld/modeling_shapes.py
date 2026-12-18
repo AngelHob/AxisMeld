@@ -48,6 +48,17 @@ for _surface in (False, True):
 
 # The earlier Smooth beside Straighten is a distinct command from SmoothCurve above.
 CURVE_OPTIONS = {}
+for _options in (False, True):
+    _specs.append(op('surface.subdiv_copy' + ('.options' if _options else ''),
+                     'NURBS to Subdivision Cage Copy' + (' Options...' if _options else '...'),
+                     'Modify', 'axismeld.subdiv_copy', section=('Convert',),
+                     requires='object', invoke=True, replayable=False,
+                     maya=('CreateSubdivSurface' + ('Options' if _options else ''),),
+                     difference='Sample one open NURBS patch into an independent editable quad cage '
+                                'with viewport subdivision. Keep the original. No legacy subdivision history.',
+                     source='scripts/modules/axismeld/subdiv_copy.py'))
+
+
 CURVE_OPTIONS['curve.project_mesh.options'] = (
     'curve.project_mesh', 'maya.modeling.edit_mesh.project_curve_on_mesh', 'ProjectCurveOnMesh')
 for _options in (False, True):
@@ -389,6 +400,12 @@ for _id, _label, _kind, _maya, _difference in (
                      section=('Targets and Binding',) if _kind in {'LATTICE', 'SHRINKWRAP', 'CURVE', 'SURFACE_DEFORM', 'MESH_DEFORM', 'WARP'} else ('Nonlinear and Smooth',),
                      difference=_difference + ' Parameters: Edit > Adjust Last Operation and native Modifier properties.',
                      source='source/blender/makesrna/intern/rna_modifier.cc; scripts/startup/bl_ui/properties_data_modifier.py'))
+_specs.append(op('deform.add_tweak', 'Add Relative Tweak Shape Key...', 'Deform',
+                 'axismeld.add_tweak', requires='mesh', section=('Shape Keys',),
+                 maya=('AddTweak',), invoke=True, replayable=False,
+                 difference='Create Basis and an editable relative shape key on one static mesh '
+                            'without existing keys. No deformer history node.',
+                 source='scripts/modules/axismeld/tweak_layer.py'))
 _specs.append(op('deform.shape_key_swap', 'Swap Shape Key Target Geometry...', 'Deform',
                  'axismeld.shape_swap', requires='selection', section=('Shape Keys',),
                  maya=('SwapBlendShape',), invoke=True, replayable=False,

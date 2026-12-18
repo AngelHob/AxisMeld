@@ -12,6 +12,18 @@
 
 #include "rna_internal.hh" /* own include */
 
+namespace blender {
+
+enum AxisMeldSampleMode {
+  AXM_SAMPLE_GRID,
+  AXM_SAMPLE_KNOTS,
+  AXM_SAMPLE_POINT,
+  AXM_SAMPLE_FIXED_U,
+  AXM_SAMPLE_FIXED_V,
+};
+
+}  // namespace blender
+
 #ifdef RNA_RUNTIME
 #  include <cmath>
 
@@ -51,11 +63,7 @@ struct AxisMeldSurfaceBasis {
   float weights[6];
 };
 
-static bool rna_surface_basis(const Span<float> knots,
-                              const int count,
-                              const int order,
-                              const bool centers,
-                              Vector<AxisMeldSurfaceBasis> &result)
+static bool rna_sample_knots_valid(const Span<float> knots, const int count, const int order)
 {
   const int degree = order - 1;
   int repeated = 1;
@@ -70,6 +78,19 @@ static bool rna_surface_basis(const Span<float> knots,
       return false;
     }
   }
+  return true;
+}
+
+static bool rna_surface_basis(const Span<float> knots,
+                              const int count,
+                              const int order,
+                              const bool centers,
+                              Vector<AxisMeldSurfaceBasis> &result)
+{
+  if (!rna_sample_knots_valid(knots, count, order)) {
+    return false;
+  }
+  const int degree = order - 1;
   auto append = [&](const int span, const float t) {
     AxisMeldSurfaceBasis sample{};
     sample.parameter = t;
@@ -97,6 +118,48 @@ static bool rna_surface_basis(const Span<float> knots,
     }
   }
   return !result.is_empty();
+}
+
+static void rna_write_nurb_samples(const Nurb *nu,
+                                   const Span<AxisMeldSurfaceBasis> us,
+                                   const Span<AxisMeldSurfaceBasis> vs,
+                                   float **r_samples,
+                                   int *r_samples_len)
+{
+  const int order_v = nu->pntsv == 1 ? 1 : nu->orderv;
+  const int length = int(us.size() * vs.size()) * 5;
+  float *samples = MEM_new_array_uninitialized<float>(length, __func__);
+  float *out = samples;
+  for (const AxisMeldSurfaceBasis &v : vs) {
+    for (const AxisMeldSurfaceBasis &u : us) {
+      double3 sum(0.0);
+      double total = 0.0;
+      for (int j = 0; j < order_v; j++) {
+        for (int i = 0; i < nu->orderu; i++) {
+          const BPoint &point = nu->bp[(v.start + j) * nu->pntsu + u.start + i];
+          const double weight = double(u.weights[i]) * v.weights[j] * point.vec[3];
+          sum += double3(float3(point.vec)) * weight;
+          total += weight;
+        }
+      }
+      if (!(total > 0.0) || !std::isfinite(total)) {
+        MEM_delete(samples);
+        return;
+      }
+      for (int axis = 0; axis < 3; axis++) {
+        const float value = float(sum[axis] / total);
+        if (!std::isfinite(value)) {
+          MEM_delete(samples);
+          return;
+        }
+        *out++ = value;
+      }
+      *out++ = u.parameter;
+      *out++ = v.parameter;
+    }
+  }
+  *r_samples = samples;
+  *r_samples_len = length;
 }
 
 static void rna_Nurb_axismeld_surface_samples(Nurb *nu,
@@ -128,39 +191,149 @@ static void rna_Nurb_axismeld_surface_samples(Nurb *nu,
     return;
   }
 
-  const int length = int(us.size() * vs.size()) * 5;
-  float *samples = MEM_new_array_uninitialized<float>(length, __func__);
-  float *out = samples;
-  for (const AxisMeldSurfaceBasis &v : vs) {
-    for (const AxisMeldSurfaceBasis &u : us) {
-      double3 sum(0.0);
-      double total = 0.0;
-      for (int j = 0; j < nu->orderv; j++) {
-        for (int i = 0; i < nu->orderu; i++) {
-          const BPoint &point = nu->bp[(v.start + j) * nu->pntsu + u.start + i];
-          const double weight = double(u.weights[i]) * v.weights[j] * point.vec[3];
-          sum += double3(float3(point.vec)) * weight;
-          total += weight;
-        }
+  rna_write_nurb_samples(nu, us, vs, r_samples, r_samples_len);
+}
+
+static bool rna_parameter_basis(const Span<float> knots,
+                                const int count,
+                                const int order,
+                                const int mode,
+                                const int steps,
+                                const float fixed,
+                                Vector<AxisMeldSurfaceBasis> &result)
+{
+  const int degree = order - 1;
+  const double first = knots[degree], last = knots[count];
+  if (!(first < last)) {
+    return false;
+  }
+  if (mode == AXM_SAMPLE_KNOTS) {
+    if (!rna_surface_basis(knots, count, order, false, result)) {
+      return false;
+    }
+    float previous = -1.0f;
+    for (AxisMeldSurfaceBasis &item : result) {
+      item.parameter = float((double(item.parameter) - first) / (last - first));
+      if (!(item.parameter > previous)) {
+        return false;
       }
-      if (!(total > 0.0) || !std::isfinite(total)) {
-        MEM_delete(samples);
-        return;
-      }
-      for (int axis = 0; axis < 3; axis++) {
-        const float value = float(sum[axis] / total);
-        if (!std::isfinite(value)) {
-          MEM_delete(samples);
-          return;
-        }
-        *out++ = value;
-      }
-      *out++ = u.parameter;
-      *out++ = v.parameter;
+      previous = item.parameter;
     }
   }
-  *r_samples = samples;
-  *r_samples_len = length;
+  else {
+    if (!rna_sample_knots_valid(knots, count, order)) {
+      return false;
+    }
+    /* All queries are ordered. Stay on the preceding non-empty span at a knot,
+     * including the last endpoint, as in rna_surface_basis. */
+    int span = degree;
+    float previous = 0.0f;
+    const int size = mode == AXM_SAMPLE_POINT ? 1 : steps + 1;
+    for (int i = 0; i < size; i++) {
+      AxisMeldSurfaceBasis item{};
+      item.parameter = size == 1 ? fixed : float(i) / float(steps);
+      const float t = float(first * (1.0 - item.parameter) + last * item.parameter);
+      if ((i && !(t > previous)) ||
+          (item.parameter > 0.0f && item.parameter < 1.0f && !(first < t && t < last)))
+      {
+        return false;
+      }
+      previous = t;
+      while (span < count && (knots[span] == knots[span + 1] || t > knots[span + 1])) {
+        span++;
+      }
+      if (span == count || t < knots[span]) {
+        return false;
+      }
+      bke::curves::nurbs::calculate_basis_for_point(
+          knots, degree, t, span, MutableSpan<float>(item.weights, order), item.start);
+      result.append(item);
+    }
+  }
+  for (const AxisMeldSurfaceBasis &item : result) {
+    double sum = 0.0;
+    for (int i = 0; i < order; i++) {
+      if (!std::isfinite(item.weights[i]) || item.weights[i] < 0.0f) {
+        return false;
+      }
+      sum += item.weights[i];
+    }
+    if (std::abs(sum - 1.0) > 1e-5) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static void rna_Nurb_axismeld_parameter_samples(ID *id,
+                                                Nurb *nu,
+                                                int mode,
+                                                int steps,
+                                                float u,
+                                                float v,
+                                                float **r_samples,
+                                                int *r_samples_len)
+{
+  *r_samples = nullptr;
+  *r_samples_len = 0;
+  const Curve *cu = reinterpret_cast<const Curve *>(id);
+  if (!cu || cu->adt || cu->key || mode < AXM_SAMPLE_GRID || mode > AXM_SAMPLE_FIXED_V ||
+      steps < 1 || steps > 128 || !(u >= 0 && u <= 1 && v >= 0 && v <= 1))
+  {
+    return;
+  }
+  const ListBaseT<Nurb> *splines = BKE_curve_nurbs_get_for_read(cu);
+  const bool surface = nu->pntsv > 1;
+  if (!splines || splines->first != nu || splines->last != nu || nu->type != CU_NURBS ||
+      nu->hide || !nu->bp || !nu->knotsu || nu->pntsu < 2 || nu->pntsv < 1 ||
+      nu->pntsu > (surface ? 256 : 4096) || nu->pntsv > 256 || nu->pntsu * nu->pntsv > 4096 ||
+      nu->orderu < 2 || nu->orderu > 6 || nu->orderu > nu->pntsu ||
+      (nu->flagu & (CU_NURB_CYCLIC | CU_NURB_BEZIER)) || !BKE_nurb_check_valid_u(nu))
+  {
+    return;
+  }
+  if (surface) {
+    if (!nu->knotsv || nu->orderv < 2 || nu->orderv > 6 || nu->orderv > nu->pntsv ||
+        (nu->flagv & (CU_NURB_CYCLIC | CU_NURB_BEZIER)) || !BKE_nurb_check_valid_v(nu))
+    {
+      return;
+    }
+  }
+  else if (mode == AXM_SAMPLE_FIXED_U || mode == AXM_SAMPLE_FIXED_V) {
+    return;
+  }
+  for (const BPoint &point : Span<BPoint>(nu->bp, nu->pntsu * nu->pntsv)) {
+    if (point.hide || !is_finite_v4(point.vec) || point.vec[3] < 1e-6f || point.vec[3] > 1e6f) {
+      return;
+    }
+  }
+  Vector<AxisMeldSurfaceBasis> us, vs;
+  if (!rna_parameter_basis({nu->knotsu, KNOTSU(nu)},
+                           nu->pntsu,
+                           nu->orderu,
+                           mode == AXM_SAMPLE_FIXED_U ? AXM_SAMPLE_POINT : mode,
+                           steps,
+                           u,
+                           us))
+  {
+    return;
+  }
+  if (surface) {
+    if (!rna_parameter_basis({nu->knotsv, KNOTSV(nu)},
+                             nu->pntsv,
+                             nu->orderv,
+                             mode == AXM_SAMPLE_FIXED_V ? AXM_SAMPLE_POINT : mode,
+                             steps,
+                             v,
+                             vs))
+    {
+      return;
+    }
+  }
+  else {
+    vs.append(AxisMeldSurfaceBasis{0.0f, 0, {1.0f}});
+  }
+  rna_write_nurb_samples(nu, us, vs, r_samples, r_samples_len);
 }
 
 static float rna_Nurb_calc_length(Nurb *nu, int resolution_u)
@@ -243,6 +416,34 @@ void RNA_api_curve_nurb(StructRNA *srna)
                              FLT_MAX,
                              "",
                              "Local XYZ and knot-domain U, V per sample, U fastest, empty if unsupported",
+                             -FLT_MAX,
+                             FLT_MAX);
+  RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_OUTPUT);
+
+  static const EnumPropertyItem parameter_modes[] = {
+      {AXM_SAMPLE_GRID, "GRID", 0, "Grid", "Uniform samples including both endpoints"},
+      {AXM_SAMPLE_KNOTS, "KNOTS", 0, "Knots", "Unique non-empty span endpoints"},
+      {AXM_SAMPLE_POINT, "POINT", 0, "Point", "One point at the supplied parameters"},
+      {AXM_SAMPLE_FIXED_U, "FIXED_U", 0, "Fixed U", "Sample along V at constant U"},
+      {AXM_SAMPLE_FIXED_V, "FIXED_V", 0, "Fixed V", "Sample along U at constant V"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  func = RNA_def_function(srna, "axismeld_parameter_samples", "rna_Nurb_axismeld_parameter_samples");
+  RNA_def_function_flag(func, FUNC_USE_SELF_ID);
+  RNA_def_function_ui_description(
+      func, "Sample one open NURBS curve or surface in its normalized parameter domain");
+  RNA_def_enum(func, "mode", parameter_modes, AXM_SAMPLE_GRID, "Mode", "Parameter sampling mode");
+  RNA_def_int(func, "steps", 32, 1, 128, "Steps", "Segments per varying axis", 1, 128);
+  RNA_def_float(func, "u", 0.5f, 0, 1, "U", "Normalized U parameter", 0, 1);
+  RNA_def_float(func, "v", 0.5f, 0, 1, "V", "Normalized V parameter", 0, 1);
+  parm = RNA_def_float_array(func,
+                             "samples",
+                             1,
+                             nullptr,
+                             -FLT_MAX,
+                             FLT_MAX,
+                             "",
+                             "Local XYZ and normalized U, V per sample, U fastest, empty if unsupported",
                              -FLT_MAX,
                              FLT_MAX);
   RNA_def_parameter_flags(parm, PROP_DYNAMIC, PARM_OUTPUT);

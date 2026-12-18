@@ -4,16 +4,16 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 453,
+    "adapted": 461,
     "deferred": 262,
-    "planned": 45,
+    "planned": 37,
     "dynamic_dependency": 3
   },
-  "command_count": 920,
+  "command_count": 929,
   "category_commands": {
-    "Select": 121,
-    "Display": 140,
-    "Modify": 109,
+    "Select": 125,
+    "Display": 142,
+    "Modify": 111,
     "Edit": 32,
     "Create": 81,
     "Mesh": 76,
@@ -22,7 +22,7 @@
     "Mesh Display": 65,
     "Curves": 57,
     "Surfaces": 53,
-    "Deform": 45
+    "Deform": 46
   },
   "native_commands": [
     {
@@ -15641,6 +15641,166 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "selection.curve_point",
+      "label": "Pick Curve Points…",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.parameter_pick",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "CURVE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Curve and Surface Points"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Transient parameters on one open static NURBS object. Use the viewport actions to create independent results.",
+      "source": "scripts/modules/axismeld/parameter_pick.py",
+      "maya": [
+        "SelectCurvePointsMask"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.edit_point",
+      "label": "Pick Curve Edit Points…",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.parameter_pick",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "KNOT"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Curve and Surface Points"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Transient parameters on one open static NURBS object. Use the viewport actions to create independent results.",
+      "source": "scripts/modules/axismeld/parameter_pick.py",
+      "maya": [
+        "SelectPointsMask"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.surface_point",
+      "label": "Pick Surface Points…",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.parameter_pick",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "SURFACE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Curve and Surface Points"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Transient parameters on one open static NURBS object. Use the viewport actions to create independent results.",
+      "source": "scripts/modules/axismeld/parameter_pick.py",
+      "maya": [
+        "SelectSurfacePointsMask"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.isoparm",
+      "label": "Pick Surface Isoparms…",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.parameter_pick",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "mode",
+              "ISO_U"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Curve and Surface Points"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Transient parameters on one open static NURBS object. Use the viewport actions to create independent results.",
+      "source": "scripts/modules/axismeld/parameter_pick.py",
+      "maya": [
+        "SelectLinesMask"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "selection.vertex_face_pick",
       "label": "Pick Face Corners…",
       "category": "Select",
@@ -16995,6 +17155,46 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "display.hide_position_markers",
+      "label": "Hide Parameter Point Markers…",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.position_markers",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Current view layer only. Only registered parameter point empties. After undo or reopening, use the Outliner.",
+      "source": "scripts/modules/axismeld/position_markers.py; native axismeld.position_markers; Maya HideMarkers",
+      "maya": [
+        "HideMarkers"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "display.hide_construction_planes",
       "label": "Hide Construction Planes",
       "category": "Display",
@@ -17197,6 +17397,46 @@
       "source": "scripts/modules/axismeld/construction_visibility.py; native axismeld.m3_control_visibility; Maya HideNonlinears",
       "maya": [
         "HideNonlinears"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_position_markers",
+      "label": "Restore Parameter Point Markers…",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.position_markers",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Visibility"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Current view layer only. Only registered parameter point empties. After undo or reopening, use the Outliner.",
+      "source": "scripts/modules/axismeld/position_markers.py; native axismeld.position_markers; Maya ShowMarkers",
+      "maya": [
+        "ShowMarkers"
       ],
       "key": null,
       "ctrl": false,
@@ -31447,6 +31687,76 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "surface.subdiv_copy",
+      "label": "NURBS to Subdivision Cage Copy...",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.subdiv_copy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sample one open NURBS patch into an independent editable quad cage with viewport subdivision. Keep the original. No legacy subdivision history.",
+      "source": "scripts/modules/axismeld/subdiv_copy.py",
+      "maya": [
+        "CreateSubdivSurface"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.subdiv_copy.options",
+      "label": "NURBS to Subdivision Cage Copy Options...",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.subdiv_copy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Convert"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sample one open NURBS patch into an independent editable quad cage with viewport subdivision. Keep the original. No legacy subdivision history.",
+      "source": "scripts/modules/axismeld/subdiv_copy.py",
+      "maya": [
+        "CreateSubdivSurfaceOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "curve.project_mesh",
       "label": "Curve Shrinkwrap Projection",
       "category": "Edit Mesh",
@@ -35896,6 +36206,41 @@
       "difference": "Native surface shell thickness; not Maya Deform Solidify rigid-region preservation. Parameters: Edit > Adjust Last Operation and native Modifier properties.",
       "source": "source/blender/makesrna/intern/rna_modifier.cc; scripts/startup/bl_ui/properties_data_modifier.py",
       "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.add_tweak",
+      "label": "Add Relative Tweak Shape Key...",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.add_tweak",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Shape Keys"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create Basis and an editable relative shape key on one static mesh without existing keys. No deformer history node.",
+      "source": "scripts/modules/axismeld/tweak_layer.py",
+      "maya": [
+        "AddTweak"
+      ],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -40882,12 +41227,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-COMPONENT-DOMAINS.SelectCurvePointsMask",
-      "reason": "Blender interactive selection exposes mesh vertices/edges/faces and spline control points. The named Maya face-corner, curve-parameter, edit-point, hull, isoparm or surface-parameter domain is not a native selection mask.",
-      "dependency": "A distinct component-domain model and native picking/highlighting bridge; do not alias it to vertex selection.",
-      "acceptance": "SelectCurvePointsMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-COMPONENT-DOMAINS.SelectCurvePointsMask",
+        "reason": "Blender interactive selection exposes mesh vertices/edges/faces and spline control points. The named Maya face-corner, curve-parameter, edit-point, hull, isoparm or surface-parameter domain is not a native selection mask.",
+        "dependency": "A distinct component-domain model and native picking/highlighting bridge; do not alias it to vertex selection.",
+        "acceptance": "SelectCurvePointsMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "selection.curve_point",
+      "reason": "Transient parameters on one open static NURBS object. Use the viewport actions to create independent results.",
+      "commands": [
+        "selection.curve_point"
+      ],
+      "actual_menu_paths": [
+        "Select > Components > Pick Curve Points…"
+      ]
     },
     {
       "menu": "Select",
@@ -40935,12 +41290,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-COMPONENT-DOMAINS.SelectPointsMask",
-      "reason": "Blender interactive selection exposes mesh vertices/edges/faces and spline control points. The named Maya face-corner, curve-parameter, edit-point, hull, isoparm or surface-parameter domain is not a native selection mask.",
-      "dependency": "A distinct component-domain model and native picking/highlighting bridge; do not alias it to vertex selection.",
-      "acceptance": "SelectPointsMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-COMPONENT-DOMAINS.SelectPointsMask",
+        "reason": "Blender interactive selection exposes mesh vertices/edges/faces and spline control points. The named Maya face-corner, curve-parameter, edit-point, hull, isoparm or surface-parameter domain is not a native selection mask.",
+        "dependency": "A distinct component-domain model and native picking/highlighting bridge; do not alias it to vertex selection.",
+        "acceptance": "SelectPointsMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "selection.edit_point",
+      "reason": "Transient parameters on one open static NURBS object. Use the viewport actions to create independent results.",
+      "commands": [
+        "selection.edit_point"
+      ],
+      "actual_menu_paths": [
+        "Select > Components > Pick Curve Edit Points…"
+      ]
     },
     {
       "menu": "Select",
@@ -41280,12 +41645,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-COMPONENT-DOMAINS.SelectLinesMask",
-      "reason": "Blender interactive selection exposes mesh vertices/edges/faces and spline control points. The named Maya face-corner, curve-parameter, edit-point, hull, isoparm or surface-parameter domain is not a native selection mask.",
-      "dependency": "A distinct component-domain model and native picking/highlighting bridge; do not alias it to vertex selection.",
-      "acceptance": "SelectLinesMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-COMPONENT-DOMAINS.SelectLinesMask",
+        "reason": "Blender interactive selection exposes mesh vertices/edges/faces and spline control points. The named Maya face-corner, curve-parameter, edit-point, hull, isoparm or surface-parameter domain is not a native selection mask.",
+        "dependency": "A distinct component-domain model and native picking/highlighting bridge; do not alias it to vertex selection.",
+        "acceptance": "SelectLinesMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "selection.isoparm",
+      "reason": "Transient parameters on one open static NURBS object. Use the viewport actions to create independent results.",
+      "commands": [
+        "selection.isoparm"
+      ],
+      "actual_menu_paths": [
+        "Select > Components > Pick Surface Isoparms…"
+      ]
     },
     {
       "menu": "Select",
@@ -41333,12 +41708,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-COMPONENT-DOMAINS.SelectSurfacePointsMask",
-      "reason": "Blender interactive selection exposes mesh vertices/edges/faces and spline control points. The named Maya face-corner, curve-parameter, edit-point, hull, isoparm or surface-parameter domain is not a native selection mask.",
-      "dependency": "A distinct component-domain model and native picking/highlighting bridge; do not alias it to vertex selection.",
-      "acceptance": "SelectSurfacePointsMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-COMPONENT-DOMAINS.SelectSurfacePointsMask",
+        "reason": "Blender interactive selection exposes mesh vertices/edges/faces and spline control points. The named Maya face-corner, curve-parameter, edit-point, hull, isoparm or surface-parameter domain is not a native selection mask.",
+        "dependency": "A distinct component-domain model and native picking/highlighting bridge; do not alias it to vertex selection.",
+        "acceptance": "SelectSurfacePointsMask: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "selection.surface_point",
+      "reason": "Transient parameters on one open static NURBS object. Use the viewport actions to create independent results.",
+      "commands": [
+        "selection.surface_point"
+      ],
+      "actual_menu_paths": [
+        "Select > Components > Pick Surface Points…"
+      ]
     },
     {
       "menu": "Select",
@@ -44766,12 +45151,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SUBDIV-CONVERSION.CreateSubdivSurface",
-      "reason": "Polygon meshes with Catmull-Clark modifiers are adapted. Blender has no Maya hierarchical Subdiv object or exact conversion between that representation and NURBS patches.",
-      "dependency": "NURBS tessellation plus an explicitly adapted subdivision workflow, or a new patch-reconstruction implementation.",
-      "acceptance": "CreateSubdivSurface: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SUBDIV-CONVERSION.CreateSubdivSurface",
+        "reason": "Polygon meshes with Catmull-Clark modifiers are adapted. Blender has no Maya hierarchical Subdiv object or exact conversion between that representation and NURBS patches.",
+        "dependency": "NURBS tessellation plus an explicitly adapted subdivision workflow, or a new patch-reconstruction implementation.",
+        "acceptance": "CreateSubdivSurface: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "surface.subdiv_copy",
+      "reason": "Sample one open NURBS patch into an independent editable quad cage with viewport subdivision. Keep the original. No legacy subdivision history.",
+      "commands": [
+        "surface.subdiv_copy"
+      ],
+      "actual_menu_paths": [
+        "Modify > Convert > NURBS to Subdivision Cage Copy..."
+      ]
     },
     {
       "menu": "Modify",
@@ -57075,12 +57470,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORMER-DISPLAY.HideMarkers",
-      "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
-      "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
-      "acceptance": "HideMarkers: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORMER-DISPLAY.HideMarkers",
+        "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
+        "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
+        "acceptance": "HideMarkers: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.hide_position_markers",
+      "reason": "Current view layer only. Only registered parameter point empties. After undo or reopening, use the Outliner.",
+      "commands": [
+        "display.hide_position_markers"
+      ],
+      "actual_menu_paths": [
+        "Display > Hide > Hide Parameter Point Markers…"
+      ]
     },
     {
       "menu": "Display",
@@ -59093,12 +59498,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORMER-DISPLAY.ShowMarkers",
-      "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
-      "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
-      "acceptance": "ShowMarkers: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORMER-DISPLAY.ShowMarkers",
+        "reason": "Maya-specific subdiv, deformer-handle, construction-plane and animation-marker display categories have no corresponding Blender viewport object-type masks. Existing modifiers are not independently drawable objects.",
+        "dependency": "The corresponding persisted entity/influence model and targeted viewport masks; ordinary Curve/Empty visibility is not a substitute.",
+        "acceptance": "ShowMarkers: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.show_position_markers",
+      "reason": "Current view layer only. Only registered parameter point empties. After undo or reopening, use the Outliner.",
+      "commands": [
+        "display.show_position_markers"
+      ],
+      "actual_menu_paths": [
+        "Display > Show > Restore Parameter Point Markers…"
+      ]
     },
     {
       "menu": "Display",
@@ -77190,11 +77605,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-01.AddTweak",
-      "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
-      "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
-      "acceptance": "AddTweak: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-01.AddTweak",
+        "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
+        "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
+        "acceptance": "AddTweak: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success."
+      },
+      "primary_command": "deform.add_tweak",
+      "reason": "Create Basis and an editable relative shape key on one static mesh without existing keys. No deformer history node.",
+      "commands": [
+        "deform.add_tweak"
+      ],
+      "actual_menu_paths": [
+        "Deform > Add Relative Tweak Shape Key..."
+      ]
     },
     {
       "menu": "Deform",

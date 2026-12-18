@@ -1973,7 +1973,9 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   }
   else if (CTX_data_mode_enum(C) == CTX_MODE_EDIT_SURFACE && !tool_root.empty()) {
     /* Curves share the keymap but not the mesh component or object marking menus. */
-    if (tool_root != "tools.move" || !from_key || direct_context || !modeling_menu_poll(C)) {
+    if ((tool_root != "tools.move" && tool_root != "tools.scale") || !from_key || direct_context ||
+        !modeling_menu_poll(C))
+    {
       return OPERATOR_PASS_THROUGH;
     }
   }

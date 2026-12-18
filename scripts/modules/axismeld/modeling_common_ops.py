@@ -8,6 +8,7 @@ from mathutils import Matrix, Vector
 
 from .duplicate_special import AXISMELD_OT_m3_duplicate_special
 from .object_annotation import AXISMELD_OT_m3_object_annotation
+from . import parameter_pick, position_markers
 from .construction_visibility import (
     AXISMELD_OT_m3_construction_visibility, AXISMELD_OT_m3_control_visibility, AXISMELD_OT_m3_wrap_visibility,
 )
@@ -1725,7 +1726,9 @@ def _frame_hierarchy(context):
 
 
 COMMAND_POLLS = {
+    **position_markers.COMMAND_POLLS,
     **face_corners.COMMAND_POLLS,
+    **parameter_pick.COMMAND_POLLS,
     **euler_order.COMMAND_POLLS,
     'selection.component_boundary': _component_boundary_poll,
     'object.group_lods': manual_lods.can_create,
@@ -1784,8 +1787,10 @@ for spec in SPECS:
 
 
 classes = (*cluster_curve.classes, *contiguous_options.classes, *face_corners.classes, *similar_options.classes,
+           *parameter_pick.classes,
            *manual_lods.classes, *model_lods.classes, *surface_border.classes, *surface_hull.classes,
            *surface_cv_visibility.classes,
+           position_markers.AXISMELD_OT_position_markers,
            AXISMELD_OT_m3_construction_visibility,
            AXISMELD_OT_m3_control_visibility, AXISMELD_OT_m3_wrap_visibility, *custom_axis_ops.classes, window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
            AXISMELD_OT_m3_object_annotation,

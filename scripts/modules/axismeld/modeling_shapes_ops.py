@@ -3,10 +3,11 @@
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 from mathutils import Matrix, Vector
-from . import wire_rest
+from . import tweak_layer, wire_rest
 from . import surface_tangent
 from . import deformer_members, soft_mod
 from . import surface_section
+from . import subdiv_copy
 from . import shape_swap, surface_boundary, surface_copy, surface_rails, surface_seams, surface_solid
 from . import curve_align, curve_fillet, curve_intersections, curve_smoothing, point_on_curve, project_curve, surface_bevel, surface_loft, surface_planar
 
@@ -659,6 +660,7 @@ COMMAND_POLLS.update({
                                c.active_object.is_editable and c.active_object.data.is_editable),
     'curve.draw': lambda c: bool(c.active_object and c.active_object.type == 'CURVE' and
                                 c.active_object.is_editable and c.active_object.data.is_editable),
+    'deform.add_tweak': tweak_layer.AXISMELD_OT_add_tweak.poll,
     'deform.shape_key_join': _shape_targets,
     'deform.hook_selected': _selected_points,
     'surface.sweep_profile': _can_profile,
@@ -684,6 +686,7 @@ for _id in ('spline_bezier', 'spline_nurbs', 'spline_poly', 'smooth_tilt', 'smoo
     COMMAND_POLLS['curve.' + _id] = _selected_points
 COMMAND_POLLS.update(surface_section.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_solid.COMMAND_POLLS)
+COMMAND_POLLS.update(subdiv_copy.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_seams.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_copy.COMMAND_POLLS)
 COMMAND_POLLS.update(surface_rails.COMMAND_POLLS)
@@ -715,7 +718,8 @@ for _id in ('curve.bevel_geometry', 'curve.resolution', 'surface.resolution'):
     COMMAND_POLLS[_id] = lambda c, kind='SURFACE' if _id.startswith('surface') else 'CURVE': bool(
         c.active_object and c.active_object.type == kind and c.active_object.data.is_editable)
 classes = (*wire_rest.classes, *shape_swap.classes, *surface_copy.classes, *surface_tangent.classes, *curve_align.classes, *curve_intersections.classes, *point_on_curve.classes, *project_curve.classes, *surface_bevel.classes, *curve_fillet.classes, *curve_smoothing.classes,
-           *surface_section.classes, *surface_solid.classes, *surface_seams.classes, *surface_rails.classes, *surface_boundary.classes, *surface_loft.classes, *surface_planar.classes,
+           *subdiv_copy.classes, *surface_section.classes, *surface_solid.classes, *surface_seams.classes, *surface_rails.classes, *surface_boundary.classes, *surface_loft.classes, *surface_planar.classes,
            AXISMELD_OT_convert_curve_triples, AXISMELD_OT_fit_bspline, AXISMELD_OT_rebuild_curve,
            AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
-           *deformer_members.classes, *soft_mod.classes, AXISMELD_OT_m3_shape_targets, AXISMELD_OT_m3_hook, AXISMELD_OT_m3_deform_manage)
+           *deformer_members.classes, *soft_mod.classes, *tweak_layer.classes,
+           AXISMELD_OT_m3_shape_targets, AXISMELD_OT_m3_hook, AXISMELD_OT_m3_deform_manage)

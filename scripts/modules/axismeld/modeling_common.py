@@ -45,6 +45,8 @@ def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwarg
     if operator in {'axismeld.m3_construction_visibility', 'axismeld.m3_control_visibility',
                     'axismeld.m3_wrap_visibility'}:
         source = 'scripts/modules/axismeld/construction_visibility.py'
+    if operator == 'axismeld.position_markers':
+        source = 'scripts/modules/axismeld/position_markers.py'
     if operator == 'axismeld.m3_object_annotation':
         source = 'scripts/modules/axismeld/object_annotation.py'
     if operator == 'axismeld.m3_polygon_extra':
@@ -919,6 +921,17 @@ _specs.append(_entry('selection.component_boundary', 'Selection Boundary (Curren
                     'axismeld.m3_selection_convert', modes=M, kwargs={'action': 'COMPONENT_BOUNDARY'},
                     requires='mesh', maya=('SelectPolygonSelectionBoundary',), section=('Convert Selection',),
                     difference='Keep selected elements next to unselected neighbors of the same type on one fully visible mesh.'))
+for _key, _label, _rtc, _domain in (
+        ('selection.curve_point', 'Pick Curve Points…', 'SelectCurvePointsMask', 'CURVE'),
+        ('selection.edit_point', 'Pick Curve Edit Points…', 'SelectPointsMask', 'KNOT'),
+        ('selection.surface_point', 'Pick Surface Points…', 'SelectSurfacePointsMask', 'SURFACE'),
+        ('selection.isoparm', 'Pick Surface Isoparms…', 'SelectLinesMask', 'ISO_U')):
+    _specs.append(op(_key, _label, 'Select', 'axismeld.parameter_pick', modes=O,
+                     requires='object', invoke=True, replayable=False,
+                     kwargs={'mode': _domain}, maya=(_rtc,), section=('Curve and Surface Points',),
+                     source='scripts/modules/axismeld/parameter_pick.py',
+                     difference='Transient parameters on one open static NURBS object. '
+                                'Use the viewport actions to create independent results.'))
 for _key, _label, _rtc, _convert in (
         ('selection.vertex_face_pick', 'Pick Face Corners…', 'SelectVertexFaceMask', False),
         ('selection.vertex_face_convert', 'Convert to Face Corners…', 'ConvertSelectionToVertexFaces', True)):
@@ -997,6 +1010,13 @@ for kind in ('SPHERE', 'CUBE', 'CYLINDER', 'CONE', 'PLANE', 'TORUS'):
                         maya=('CreateSubdiv' + kind.title(),), section=('Subdivision Primitives',),
                         difference='Creates a Blender polygon primitive with a level-2 Catmull-Clark modifier; Maya hierarchical subdivision components are not reproduced.'))
 for verb in ('Hide', 'Show'):
+    _specs.append(_entry('display.' + verb.lower() + '_position_markers',
+                         ('Hide' if verb == 'Hide' else 'Restore') + ' Parameter Point Markers…',
+                         'Display', 'axismeld.position_markers', section=('Object Visibility',),
+                         kwargs={'show': verb == 'Show'}, maya=(verb + 'Markers',),
+                         invoke=True, replayable=False,
+                         difference='Current view layer only. Only registered parameter point empties. '
+                                    'After undo or reopening, use the Outliner.'))
     _specs.append(_entry('display.' + verb.lower() + '_construction_planes', verb + ' Construction Planes',
                          'Display', 'axismeld.m3_construction_visibility', section=('Object Visibility',),
                          kwargs={'show': verb == 'Show'}, maya=(verb + 'Planes',),

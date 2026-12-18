@@ -178,8 +178,8 @@ class AXISMELD_OT_command(Operator):
         return self._run(context, False)
 
     def invoke(self, context, event):
-        # The curve and surface maps are shared. Only claim a keyboard move in a surface view.
-        if self.command == 'transform.move' and context.mode in {'EDIT_CURVE', 'EDIT_SURFACE'}:
+        # The curve and surface maps are shared. Only claim these keys in a surface view.
+        if self.command in {'transform.move', 'transform.scale'} and context.mode in {'EDIT_CURVE', 'EDIT_SURFACE'}:
             if (context.mode != 'EDIT_SURFACE' or event.value != 'PRESS' or
                     event.type in {'LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE', 'BUTTON4MOUSE', 'BUTTON5MOUSE'} or
                     not adapter.available(context, self.command)[0]):
@@ -515,6 +515,9 @@ def register():
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(property_navigation.clear_navigation))
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(context_materials.clear_favorites))
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(modeling_common_ops.face_corners.clear_session))
+    clear_parameters = bpy.app.handlers.persistent(modeling_common_ops.parameter_pick.clear_session)
+    for handlers in (bpy.app.handlers.load_pre, bpy.app.handlers.undo_pre, bpy.app.handlers.redo_pre):
+        handlers.append(clear_parameters)
     register_class(AXISMELD_Preferences)
     WindowManager.axismeld_hotbox_snapshot = StringProperty(
         name='AxisMeld Hotbox Snapshot', options={'HIDDEN', 'SKIP_SAVE'})
@@ -531,5 +534,8 @@ def unregister():
     context_materials.clear_favorites()
     bpy.app.handlers.load_pre.remove(modeling_common_ops.face_corners.clear_session)
     modeling_common_ops.face_corners.clear_session()
+    for handlers in (bpy.app.handlers.load_pre, bpy.app.handlers.undo_pre, bpy.app.handlers.redo_pre):
+        handlers.remove(modeling_common_ops.parameter_pick.clear_session)
+    modeling_common_ops.parameter_pick.clear_session()
     property_navigation.clear_navigation()
     translations.unregister()

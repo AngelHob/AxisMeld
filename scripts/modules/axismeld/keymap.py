@@ -75,7 +75,7 @@ def command_targets(command):
         return ('AxisMeld Hotbox',)
     if command in MODELING_SPECS:
         return keymap_targets(command)
-    if command == 'transform.move':
+    if command in {'transform.move', 'transform.scale'}:
         # Curve includes both EDIT_CURVE and EDIT_SURFACE. Keep the native fallback.
         return ('Object Mode', 'Mesh', 'Curve')
     if command in OBJECT_BOUND_COMMANDS or command == 'transform.edit_pivot':
@@ -321,7 +321,7 @@ def generate_keymaps(base, bindings):
                 item = (operator, dict(event), {'properties': [('command', command)]})
                 # Generic also serves non-content regions. Keep the native asset shelf after our poll.
                 if (command in CONTEXT_HOTBOXES or command in PANEL_DISPLAY_COMMANDS or name == 'Pose'
-                        or (name == 'Curve' and command == 'transform.move')):
+                        or (name == 'Curve' and command in {'transform.move', 'transform.scale'})):
                     content['items'].insert(0, item)
                 else:
                     content['items'].append(item)

@@ -119,6 +119,7 @@ _RESOLVERS = {
     'modeling.mesh_display': normal_option,
 }
 DIALOGS = frozenset({
+    'surface.subdiv_copy.options',
     'mesh.create_polygon.options', 'mesh.interactive_crease_edges.options',
     'mesh.interactive_crease_vertices.options',
     'mesh.object_unsmooth.options', 'mesh.split_projected_copy.options',
@@ -160,6 +161,11 @@ def resolve(root, reference, command):
         return mesh_option, SPECS[mesh_option].difference
     factory = _RESOLVERS.get(root)
     if not factory or not command or not reference.get('options'):
+        return None
+    if command == 'surface.subdiv_copy':
+        if root == 'common.modify' and _fixed_pair(
+                reference, 'maya.common.modify.convert.nurbs_to_subdiv', 'CreateSubdivSurface'):
+            return command + '.options', SPECS[command].difference
         return None
     if command == 'deform.soft_mod':
         row = {'common.modify': 'maya.common.modify.transformation_tools.soft_modification_tool',
