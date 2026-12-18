@@ -1876,7 +1876,13 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     cleanup(C, op);
     return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
   }
-  if (data.draw_failed || event->type == EVT_ESCKEY || !source_context(C, data) ||
+  /* Esc cancels on press. Its release can belong to a previous gesture, even when this
+   * session was opened with a different trigger. Keep focus and source checks active. */
+  const bool previous_escape = event->type == EVT_ESCKEY && event->val == KM_RELEASE &&
+                               data.trigger != EVT_ESCKEY &&
+                               event->modifier == data.required_modifiers;
+  if (data.draw_failed || (event->type == EVT_ESCKEY && !previous_escape) ||
+      !source_context(C, data) ||
       ((data.creation_session || data.tool_root == empty_rmb_root) && !empty_object_selection(C))) {
     if (event->type == data.active_mouse && event->val == KM_RELEASE) {
       data.active_mouse = 0;
@@ -1887,6 +1893,9 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     // A deferred choice is tied to the posted objects/data, not whatever happens
     // to be selected when the trigger is released. Never restore selection here.
     data.history.validate_context(history_context(C));
+  }
+  if (previous_escape) {
+    return OPERATOR_RUNNING_MODAL;
   }
   data.state.advance(BLI_time_now_seconds());
   if (event->type == TIMER && event->customdata == data.timer && data.active_mouse &&

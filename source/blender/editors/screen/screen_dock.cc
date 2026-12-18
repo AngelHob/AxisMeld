@@ -18,6 +18,7 @@
 #include "BKE_screen.hh"
 #include "BKE_wm_runtime.hh"
 #include "BLF_api.hh"
+#include "BLI_hash.hh"
 #include "BLI_listbase.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_rect.hh"
@@ -771,6 +772,20 @@ static bool dock_transfer(bContext *C,
   return true;
 }
 
+/* A popup can outlive its tab. Match the original group before interpreting
+ * its slot, without retaining or dereferencing any previous UI pointers. */
+static std::string dock_menu_state(const wmWindow *win,
+                                   const ScrArea *area,
+                                   const Vector<SpaceLink *> &tabs)
+{
+  const bScreen *screen = WM_window_get_active_screen(win);
+  uint64_t state = get_default_hash(win, screen->id.session_uid, area, area->spacedata.first());
+  for (const SpaceLink *tab : tabs) {
+    state = get_default_hash(tab, int(tab->spacetype), tab->regionbase.first(), state);
+  }
+  return std::to_string(tabs.size()) + ":" + std::to_string(state);
+}
+
 static wmOperatorStatus dock_run(
     bContext *C, wmOperator *op, DockAction action, int index, const int xy[2], bool group)
 {
@@ -783,6 +798,11 @@ static wmOperatorStatus dock_run(
   }
   Vector<SpaceLink *> tabs = screen_dock_tabs(area);
   if (tabs.is_empty() || index > tabs.size()) {
+    return OPERATOR_CANCELLED;
+  }
+  if (RNA_struct_property_is_set(op->ptr, "menu_state") &&
+      RNA_string_get(op->ptr, "menu_state") != dock_menu_state(win, area, tabs))
+  {
     return OPERATOR_CANCELLED;
   }
   SpaceLink *sl = index > 0 ? tabs[index - 1] : area->spacedata.first();
@@ -865,12 +885,15 @@ static const char *dock_text(const char *en, const char *zh)
 
 static void dock_menu(bContext *C, const wmEvent *event, int hit)
 {
+  const ScrArea *area = CTX_wm_area(C);
+  const std::string state = dock_menu_state(CTX_wm_window(C), area, screen_dock_tabs(area));
   ui::PopupMenu *pup = ui::popup_menu_begin(C, dock_text("Tabs", "选项卡"), ICON_NONE);
   ui::Layout &layout = *ui::popup_menu_layout(pup);
   auto item = [&](DockAction action, const char *title, int icon = ICON_NONE) {
     PointerRNA ptr = layout.op(
         "SCREEN_OT_axismeld_dock", title, icon, wm::OpCallContext::ExecDefault, UI_ITEM_NONE);
     RNA_enum_set(&ptr, "action", action);
+    RNA_string_set(&ptr, "menu_state", state.c_str());
     RNA_int_set(&ptr, "index", hit + 1);
     RNA_boolean_set(&ptr, "group", hit == -1);
     RNA_int_set(&ptr, "x", event->xy[0]);
@@ -1157,6 +1180,8 @@ void SCREEN_OT_axismeld_dock(wmOperatorType *ot)
   ot->flag = OPTYPE_INTERNAL;
   RNA_def_enum(ot->srna, "action", actions, Drag, "Action", "");
   RNA_def_string(ot->srna, "page", nullptr, 64, "Sidebar Category", "");
+  PropertyRNA *prop = RNA_def_string(ot->srna, "menu_state", nullptr, 32, "Menu State", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   RNA_def_boolean(ot->srna, "group", false, "Whole Group", "");
   RNA_def_int(
       ot->srna, "index", 0, 0, dock_max_tabs, "Tab", "Zero for the active tab", 0, dock_max_tabs);

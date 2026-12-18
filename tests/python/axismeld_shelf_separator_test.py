@@ -71,6 +71,52 @@ class SeparatorTest(unittest.TestCase):
         self.assertEqual(list(shelf_config.load(self.file, self.shelf._DEFAULTS, self.shelf._ALLOWED).items()),
                          list(expected.items()))
 
+    def drag(self):
+        # Capture the drawn row, as the native middle-button handler does at press.
+        values = {}
+        with patch.object(Layout, 'context_string_set', lambda row, k, v: values.update({k: v}), create=True), \
+                patch.object(self.shelf, '_button', lambda *a, **kw: None):
+            self.shelf.draw_items(Layout(), self.ctx, None)
+        self.assertEqual(values['axismeld_shelf_tab'], self.tab)
+        return SimpleNamespace(key='move', source=1, index=-1, origin='', destination='',
+                               drag_token=values.get('axismeld_shelf_drag', ''))
+
+    def drop(self, op):
+        op.report = lambda level, message: self.warnings.append(message)
+        return self.shelf.AXISMELD_OT_shelf_drop.execute(op, self.ctx)
+
+    def test_drag_changed_page(self):
+        drag = self.drag()
+        other = SimpleNamespace(window_manager=self.ctx.window_manager, area=None)
+        self.assertEqual(self.shelf.AXISMELD_OT_shelf_tab.execute(
+            SimpleNamespace(tab='Poly Modeling'), other), {'FINISHED'})
+        before = self.file.read_bytes()
+        self.assertEqual(self.drop(drag), {'CANCELLED'})
+        self.assertEqual(self.shelf.active(self.ctx), 'Poly Modeling')
+        self.assertEqual(self.file.read_bytes(), before)
+        self.assertFalse(self.backup.exists())
+        self.verify(self.pages)
+
+    def test_drag_changed_revision(self):
+        drag = self.drag()
+        self.assertEqual(self.execute(self.menu(3)[0][1]), {'FINISHED'})
+        before = self.file.read_bytes(), self.backup.read_bytes()
+        self.assertEqual(self.drop(drag), {'CANCELLED'})
+        self.assertEqual((self.file.read_bytes(), self.backup.read_bytes()), before)
+        self.assertEqual(self.execute(self.menu(2)[1][1]), {'FINISHED'})
+        self.verify(self.pages)
+
+    def test_current_drag_and_explicit_transfer(self):
+        drag = self.drag()
+        self.assertEqual(self.drop(drag), {'FINISHED'})
+        self.verify({**self.pages, self.tab: self.items[:1] + self.items[2:] + ['move']})
+        drag = SimpleNamespace(key='move', source=4, index=-1, origin=self.tab, destination='Only', drag_token='')
+        self.assertEqual(self.drop(drag), {'FINISHED'})
+        self.assertEqual(self.shelf.pages()['Only'], ['|', 'move'])
+        drag.source, drag.origin, drag.destination = -1, '', ''
+        self.assertEqual(self.drop(drag), {'FINISHED'})
+        self.assertEqual(self.shelf.pages()['Only'], ['|', 'move', 'move'])
+
     def test_adjacent_duplicate_and_restore(self):
         original = self.file.read_bytes()
         (label, remove, enabled), = self.menu(3)

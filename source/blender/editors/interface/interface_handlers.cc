@@ -10635,6 +10635,7 @@ static bool button_value_default(Button *but, double *r_value)
  * a button, a Python expression or an operator's contextual properties. */
 struct ShelfDrag {
   std::string key;
+  std::string token;
   int source;
   int start[2];
 };
@@ -10712,6 +10713,9 @@ static int shelf_drag_event(bContext *C, const wmEvent *event, void *data)
     if (wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_shelf_drop", true)) {
       PointerRNA props = WM_operator_properties_create_ptr(ot);
       RNA_string_set(&props, "key", drag.key.c_str());
+      if (drag.source >= 0) {
+        RNA_string_set(&props, "drag_token", drag.token.c_str());
+      }
       RNA_int_set(&props, "source", drag.source);
       RNA_int_set(&props, "index", shelf_insertion_index(shelf, event));
       WM_operator_name_call_ptr(C, ot, wm::OpCallContext::ExecDefault, &props, event);
@@ -10763,6 +10767,14 @@ static bool shelf_button_event(bContext *C, const wmEvent *event, Button *but)
     drag->source = RNA_struct_find_property(but->opptr, "axismeld_shelf_index") ?
                        RNA_int_get(but->opptr, "axismeld_shelf_index") :
                        -1;
+    if (drag->source >= 0) {
+      const auto token = button_context_string_get(but, "axismeld_shelf_drag");
+      if (!token || token->is_empty()) {
+        MEM_delete(drag);
+        return false;
+      }
+      drag->token = token->c_str();
+    }
     WM_cursor_modal_set(win, WM_CURSOR_MOVE);
     WM_event_add_ui_handler(C,
                             &win->runtime->modalhandlers,

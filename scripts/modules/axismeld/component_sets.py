@@ -215,9 +215,16 @@ def menu_rows(context):
     """Only disambiguate labels that collide across different objects."""
     records, groups = _display(context)
     counts = Counter(row[1] for row in records)
+    taken = set(counts)
     for token, name, domain in records:
         if counts[name] > 1:
+            # A literal set name or another owner list may already spell this label.
             name += '  ·  ' + ', '.join(obj.name for obj in groups[token])
+            base, index = name, 1
+            while name in taken:
+                index += 1
+                name = f'{base} ({index})'
+            taken.add(name)
         yield token, name, domain
 
 

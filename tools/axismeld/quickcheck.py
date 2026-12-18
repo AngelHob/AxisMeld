@@ -76,6 +76,7 @@ CHECKS = (
     ("tests/python/axismeld_workspace_menu_catalog_test.py",),
     ("tests/python/axismeld_outliner_flow_test.py",),
     ("tests/python/axismeld_set_management_test.py",),
+    ("tests/python/axismeld_set_continuity_test.py",),
     ("tests/python/axismeld_quick_sets_test.py",),
     ("tests/python/axismeld_duplicate_identity_test.py",),
     ("tests/python/axismeld_component_duplicate_test.py",),

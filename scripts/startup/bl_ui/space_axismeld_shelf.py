@@ -60,6 +60,10 @@ def _revision_token():
     return _revision.hex() if _revision is not None else 'defaults'
 
 
+def _drag_token(tab):
+    return _revision_token() + ':' + tab
+
+
 def _redraw(context):
     # WorkSpace.tools is subscribed to by both the toolbox and the global headers.
     for window in context.window_manager.windows:
@@ -125,10 +129,15 @@ class AXISMELD_OT_shelf_drop(_Shelf, Operator):
     index: IntProperty(default=-1, options=_hidden)
     origin: StringProperty(options=_hidden)
     destination: StringProperty(options=_hidden)
+    drag_token: StringProperty(options=_hidden)
 
     def execute(self, context):
         tab = self.destination or active(context)
         if self.key not in _ALLOWED or tab not in pages():
+            return {'CANCELLED'}
+        # An indexed middle-drag belongs to the row drawn at press time.
+        # Another window can change both the active tab and the in-memory revision.
+        if self.drag_token and self.drag_token != _drag_token(active(context)):
             return {'CANCELLED'}
         try:
             index = len(pages()[tab]) if self.index == -1 else self.index
@@ -487,8 +496,10 @@ def draw_items(layout, context, source):
     row.scale_x = 1.7
     row.scale_y = 1.7
     row.emboss = 'NORMAL'
-    row.context_string_set('axismeld_shelf_tab', active(context))
-    items = pages()[active(context)]
+    tab = active(context)
+    row.context_string_set('axismeld_shelf_tab', tab)
+    row.context_string_set('axismeld_shelf_drag', _drag_token(tab))
+    items = pages()[tab]
     if not items:
         row.label(text=_t(context, 'Middle-drag tools here', '用鼠标中键将工具拖到这里'), icon='ADD')
     for index, key in enumerate(items):

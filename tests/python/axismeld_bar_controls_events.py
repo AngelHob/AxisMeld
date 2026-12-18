@@ -16,14 +16,19 @@ def main():
     parser.add_argument('--blender', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--fixtures', type=Path, default=Path(__file__).parent)
-    parser.add_argument('--adjacent-only', action='store_true')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--adjacent-only', action='store_true')
+    group.add_argument('--drag-conflict', choices=('baseline', 'candidate'))
     args = parser.parse_args()
+    if args.drag_conflict and (sys.platform != 'win32' or not __debug__):
+        parser.error('Windows with assertions required')
     sys.path.insert(0, str(args.fixtures.resolve(strict=True)))
     from axismeld_test_environment import isolated_environment
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=False)
     env = isolated_environment(root)
     env['AXISMELD_ADJACENT_ONLY'] = '1' if args.adjacent_only else '0'
+    env['AXISMELD_DRAG_CONFLICT'] = args.drag_conflict or ''
     width, height = os.environ.get('AXISMELD_TEST_WINDOW_SIZE', '1920x1017').split('x')
     command = [str(args.blender.resolve()), '--offline-mode', '--disable-autoexec', '--factory-startup',
                '--window-border', '--window-geometry', '20', '20', width, height,
@@ -40,6 +45,19 @@ def main():
     sys.stdout.buffer.write(log)
     print(result)
     marker = b'AXISMELD_ADJACENT_PASS' if args.adjacent_only else b'AXISMELD_BAR_CONTROLS_PASS'
+    if args.drag_conflict:
+        marker = ('SHELF_DRAG_COMPLETE ' + args.drag_conflict).encode()
+        trace = root / 'drag.jsonl'
+        rows = [json.loads(s) for s in trace.read_bytes().splitlines()] if trace.exists() else []
+        expected = ['control', 'switch', 'edit', 'cross', 'second']
+        ok = (result['returncode'] == result['foreground'] == 0 and result['samples'] > 0
+              and [r['case'] for r in rows] == expected and marker in log.splitlines()
+              and log.rstrip().endswith(b'Blender quit') and b'Traceback' not in log and b'BLI_assert' not in log)
+        result.update(mode=args.drag_conflict, passed=ok and args.drag_conflict == 'candidate',
+                      reproduced=ok and args.drag_conflict == 'baseline')
+        (root / 'monitor.json').write_text(json.dumps(result, indent=2), encoding='utf8')
+        if not ok:
+            raise SystemExit(1)
     if args.adjacent_only:
         (root / 'monitor.json').write_text(json.dumps(result, indent=2), encoding='utf8')
         assert result.get('samples', 1) > 0 and (root / 'adjacent.json').is_file()
@@ -186,6 +204,107 @@ def adjacent(move, tap, seen, scene_state):
     print('AXISMELD_ADJACENT_PASS', flush=True)
 
 
+def drag_conflict(first, move, scene_state, mode):
+    assert os.environ['AXISMELD_TEST_DESKTOP'].startswith('AxisMeldTest_')
+    assert not first.parent and not sys.getprofile()
+    ok = {'FINISHED'}
+    assert bpy.ops.wm.window_new_main('EXEC_DEFAULT', False) == ok
+    yield from wait(20)
+    second, = [w for w in C.window_manager.windows if w != first]
+    assert not second.parent and second.screen != first.screen and second.workspace.get('axismeld_maya_layout') == 1
+    a, b = '拖动来源', '同步编辑'
+    source, target = ['move', 'rotate', 'move', 'scale'], ['move', 'scale', 'move', 'rotate']
+    with C.temp_override(window=first):
+        for name, items in ((a, source), (b, target)):
+            assert bpy.ops.axismeld.shelf_edit(action='new', name=name) == ok
+            for item in items:
+                assert bpy.ops.axismeld.shelf_drop(key=item) == ok
+    path = shelf.path()
+    backup = path.with_suffix('.json.bak')
+    original = scene_state()
+    code = shelf.AXISMELD_OT_shelf_drop.execute.__code__
+
+    def event(owner, kind, value, x):
+        owner.event_simulate(type=kind, value=value, x=x, y=owner.height-96)
+        yield from wait(5)
+
+    def select(owner, tab):
+        with C.temp_override(window=owner):
+            assert bpy.ops.axismeld.shelf_tab(tab=tab) == ok
+
+    for case in ('control', 'switch', 'edit', 'cross', 'second'):
+        sender = second if case == 'second' else first
+        receiver = second if case == 'cross' else sender
+        tab = b if sender == second else a
+        select(sender, tab)
+        yield from wait(10)
+        if sender == first:
+            yield from move(56, 96)
+        else:
+            yield from event(sender, 'MOUSEMOVE', 'NOTHING', 56)
+        assert shelf.active(C) == tab and shelf.pages()[tab][0] == 'move'
+        with C.temp_override(window=sender):
+            shot(case+'-press')
+        yield from event(sender, 'MIDDLEMOUSE', 'PRESS', 56)
+        yield from event(sender, 'MOUSEMOVE', 'NOTHING', 110)
+        if case in ('switch', 'cross'):
+            select(second, b)
+        if case == 'edit':
+            with C.temp_override(window=second):
+                assert bpy.ops.axismeld.shelf_edit(action='remove', index=3, expected='scale') == ok
+            assert shelf.pages()[a] == source[:-1] and a in shelf._removed
+        yield from wait(8)
+        active = shelf.active(C)
+        assert active == (b if case in ('switch', 'cross', 'second') else a)
+        old = path.read_bytes(), backup.read_bytes()
+        before = json.loads(old[0])['shelves']
+        expected = {k: list(v) for k, v in before.items()}
+        changed = case in ('control', 'second') or (mode == 'baseline' and case in ('switch', 'edit'))
+        if changed:
+            expected[active].append(expected[active].pop(0))
+        calls = []
+
+        def profile(frame, event, arg):
+            if frame.f_code is code and event == 'return':
+                op = frame.f_locals['self']
+                calls.append([op.key, op.source, op.index, sorted(arg)])
+
+        sys.setprofile(profile)
+        try:
+            if case == 'cross':
+                yield from event(first, 'WINDOW_DEACTIVATE', 'NOTHING', 110)
+            yield from event(receiver, 'MOUSEMOVE', 'NOTHING', 310)
+            yield from event(receiver, 'MIDDLEMOUSE', 'RELEASE', 310)
+        finally:
+            sys.setprofile(None)
+        yield from wait(8)
+        with C.temp_override(window=receiver):
+            shot(case+'-release')
+        after = json.loads(path.read_bytes())['shelves']
+        with (ROOT / 'drag.jsonl').open('a', encoding='utf8') as f:
+            print(json.dumps(dict(case=case, sender=sender.as_pointer(), receiver=receiver.as_pointer(),
+                                  source=tab, active=active, calls=calls,
+                                  before=[before[a], before[b]], after=[after[a], after[b]]), ensure_ascii=False), file=f)
+        assert calls == ([] if case == 'cross' else [['move', 0, -1, ['FINISHED' if changed else 'CANCELLED']]]), calls
+        assert list(after.items()) == list(expected.items()) == list(shelf.pages().items())
+        assert shelf.active(C) == active and scene_state() == original
+        if changed:
+            assert backup.read_bytes() == old[0]
+        else:
+            assert old == (path.read_bytes(), backup.read_bytes())
+        if case in ('control', 'switch', 'edit'):
+            with C.temp_override(window=first):
+                if changed:
+                    assert bpy.ops.axismeld.shelf_drop(key='move', source=len(after[active])-1, index=0) == ok
+                if case == 'edit':
+                    if changed:
+                        assert bpy.ops.axismeld.shelf_drop(key='scale') == ok
+                    else:
+                        assert bpy.ops.axismeld.shelf_edit(action='restore') == ok
+            assert shelf.pages()[a] == source and shelf.pages()[b] == target
+    print('SHELF_DRAG_COMPLETE', mode, flush=True)
+
+
 def suite():
     win = C.window
     prefs = C.preferences
@@ -267,6 +386,12 @@ def suite():
                 C.mode, maya.tools.from_space_view3d_mode(C.mode).idname, len(C.window_manager.windows),
                 C.tool_settings.use_snap, set(C.tool_settings.snap_elements))
 
+    if mode := os.environ.get('AXISMELD_DRAG_CONFLICT'):
+        prefs.view.ui_scale = 1.0
+        yield from wait(12)
+        assert prefs.system.ui_scale == 1.0
+        yield from drag_conflict(win, move, scene_state, mode)
+        return
     if os.environ.get('AXISMELD_ADJACENT_ONLY') == '1':
         prefs.view.ui_scale = 1.0
         yield from wait(12)

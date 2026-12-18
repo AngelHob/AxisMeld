@@ -94,6 +94,7 @@
 #include "wm_window.hh"
 
 #include "screen_dock_state.hh"
+#include "screen_dock_strip.hh"
 #include "screen_maya_bar.hh"
 #include "screen_intern.hh" /* own module include */
 
@@ -5627,6 +5628,16 @@ static wmOperatorStatus screen_area_options_invoke(bContext *C,
   ScrArea *sa1, *sa2;
   ScrEdge *edge = screen_area_edge_from_cursor(C, event->xy, &sa1, &sa2);
   if (!edge) {
+    /* Screen Editing runs before region dispatch. A dock strip has no active
+     * editor region either, but owns its own menu away from actual dividers. */
+    if (event->type == RIGHTMOUSE && event->val == KM_PRESS &&
+        STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
+    {
+      const ScrArea *area = BKE_screen_find_area_xy(CTX_wm_screen(C), SPACE_TYPE_ANY, event->xy);
+      if (area && screen_dock_strip_hit(CTX_wm_window(C), area, event->xy) != -2) {
+        return OPERATOR_PASS_THROUGH;
+      }
+    }
     return OPERATOR_CANCELLED;
   }
 

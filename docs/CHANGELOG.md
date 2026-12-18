@@ -1,5 +1,12 @@
 # AxisMeld 修改日志
 
+## 2026-12-18 · 连续切换菜单与双窗编辑
+
+- 右键、W、空格和 Shift＋右键打开新菜单后，松开上一次的 Esc 不再误关。再次按 Esc 仍能取消。[按键顺序](development/2026-12-18-marking-escape.md)
+- [停靠页签](development/2026-12-18-dock-right-click.md)在区域边缘可以打开右键菜单。菜单打开后目标被关闭、切换或重排时，[旧菜单](development/2026-12-18-dock-popup-target.md)不会再按原位置关闭另一页。
+- [中键重排](development/2026-12-18-shelf-drag-source.md)期间切换页签或修改配置，松开时取消原拖动，保留最新内容。[双窗口对照](development/2026-12-18-shelf-middle-events.md)涵盖失焦与正常重排。
+- 多物体编辑时，自动拼出的选择集标题和已有名称冲突会加编号。只调[显示名](development/2026-12-18-set-continuity.md)，不改保存的名称与成员。
+
 ## 2026-12-18 · 工作区切换、时间书签和套索
 
 - 切换工作区只回收切换前的子窗，保护新布局中刚打开的编辑器。[窗口恢复](development/2026-12-18-workspace-late-window.md)
