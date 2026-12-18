@@ -108,6 +108,13 @@ class MenubarIsolationTests(unittest.TestCase):
             route('m3.' + command, command)
             self.assertTrue(parents['m3.' + command].startswith('internal.blender.' + group + '.section.'), command)
 
+        # Only this fixed File row changed after the pinned e60f822b8b4 snapshot.
+        # Check the live command, then restore the original fields for both historical digests.
+        export_row = 'maya.common.file.export_selection'
+        route(export_row, 'file.export_selection')
+        self.assertEqual(parents[export_row], 'common.file')
+        index[export_row].update(kind='disabled', command='', enabled=False,
+                                 reason='Maya command adapter not implemented')
         self.assertEqual([row['id'] for row in tree], [key for key, _ in delta['current_roots']])
         for key, expected in delta['current_roots']:
             self.assertEqual(digest(index[key]), expected, key)
@@ -696,6 +703,7 @@ class MenubarIsolationTests(unittest.TestCase):
         expected = {
             'file.import': 'TOPBAR_MT_file_import',
             'file.export': 'TOPBAR_MT_file_export',
+            'file.export_selection': 'AXISMELD_MT_export_selection',
             'file.recent': 'TOPBAR_MT_file_open_recent',
             'edit.undo_history': 'TOPBAR_MT_undo_history',
         }

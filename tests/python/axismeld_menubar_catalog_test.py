@@ -123,7 +123,7 @@ class MenubarCatalogTest(unittest.TestCase):
         keys = {node['native_key'] for node in self.nodes if node.get('native_key')}
         self.assertEqual(keys, NATIVE_KEYS)
         for root_id, required in {
-                'common.file': {'file.open', 'file.import', 'file.export', 'file.recent',
+                'common.file': {'file.open', 'file.import', 'file.export', 'file.export_selection', 'file.recent',
                                 'file.save', 'file.save_as', 'file.save_copy', 'file.save_incremental',
                                 'file.link', 'file.append', 'file.recover', 'file.external_data'},
                 'common.edit': {'edit.undo', 'edit.redo', 'edit.undo_history', 'edit.repeat_history'},

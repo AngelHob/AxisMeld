@@ -8,7 +8,7 @@ import sys
 
 CASES = ('components', 'shells', 'loft', 'direction', 'brushes', 'normal', 'weld', 'weld_select', 'transfer', 'fillet',
          'cleanup', 'seam', 'surface_seam', 'special', 'rename', 'recent', 'similar', 'tool_entry', 'edge_weld', 'curve_convert',
-         'curve_span', 'connect', 'polygon', 'planar', 'planar_profiles', 'even')
+         'curve_span', 'weight_identity', 'connect', 'polygon', 'planar', 'planar_profiles', 'even')
 
 
 def launch():
@@ -875,6 +875,47 @@ def curve_convert(win, area, region):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
+def weight_identity(win, area, region):
+    from types import SimpleNamespace as NS
+    from axismeld import curve_smoothing, cluster_curve, point_on_curve, modeling_shapes_ops
+
+    data = bpy.data.curves.new('Weight identity', 'CURVE')
+    data.dimensions = '3D'
+    row = data.splines.new('NURBS')
+    row.points.add(3)
+    row.use_endpoint_u = True
+    for i, point in enumerate(row.points):
+        _point_xyz(point, (i, i % 2, 0))
+        point.weight = 1.
+    obj = bpy.data.objects.new('Weight identity', data)
+    ctx.collection.objects.link(obj)
+    select(obj)
+    yield
+    assert cluster_curve._curve(ctx) == obj
+    start = point_on_curve._identity(ctx, obj)
+    fit = modeling_shapes_ops._fit_target(ctx)
+    hooks = cluster_curve._state(ctx, obj)
+    row.points[1].weight = .25
+    assert hooks and cluster_curve._state(ctx, obj) != hooks
+    assert fit and modeling_shapes_ops._fit_target(ctx) != fit
+    row.points[0].weight = .5
+    assert start and point_on_curve._identity(ctx, obj) != start
+    assert bpy.ops.object.mode_set(mode='EDIT') == {'FINISHED'}
+    bpy.ops.curve.select_all(action='SELECT')
+    yield
+    span = curve_smoothing._span(ctx, False)
+    saved = curve_smoothing._snapshot(ctx, span)
+    span[0][1].weight = .75
+    assert curve_smoothing._snapshot(ctx, span) != saved
+    # Separate weights even when the host exposes only XYZ.
+    points = [NS(co=tuple(point.co[:3]), weight=point.weight) for point in span[0]]
+    xyz = points, 0, len(points)
+    saved = curve_smoothing._snapshot(ctx, xyz)
+    points[1].weight = .125
+    assert curve_smoothing._snapshot(ctx, xyz) != saved
+    assert bpy.ops.object.mode_set(mode='OBJECT') == {'FINISHED'}
+
+
 def curve_span(win, area, region):
     for key, coords, expected in (
         ('curve.smooth_span', [(0, 0, 0), (1, 1, 0), (2, 0, 0)], [(0, 0, 0), (1, .01024, 0), (2, 0, 0)]),
@@ -1121,7 +1162,7 @@ def suite():
         area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
         region = next(r for r in area.regions if r.type == 'WINDOW')
         if case in {'special', 'rename', 'recent', 'similar', 'tool_entry', 'edge_weld', 'curve_convert',
-                    'curve_span', 'connect', 'polygon', 'planar', 'planar_profiles', 'even'}:
+                    'curve_span', 'weight_identity', 'connect', 'polygon', 'planar', 'planar_profiles', 'even'}:
             preset = 'AxisMeld_Maya_2026.py'
             if ctx.window_manager.keyconfigs.active.name != preset[:-3]:
                 path = next(Path(root)/preset for root in bpy.utils.preset_paths('keyconfig')
@@ -1131,7 +1172,8 @@ def suite():
             yield
         interactive = {'direction': direction, 'normal': normal, 'weld': weld,
                        'tool_entry': tool_entry, 'edge_weld': edge_weld, 'curve_convert': curve_convert,
-                       'curve_span': curve_span, 'connect': connect, 'polygon': polygon, 'planar': planar,
+                       'curve_span': curve_span, 'weight_identity': weight_identity,
+                       'connect': connect, 'polygon': polygon, 'planar': planar,
                        'planar_profiles': planar_profiles, 'even': even,
                        'special': special, 'rename': rename, 'recent': recent, 'similar': similar,
                        'weld_select': weld_select, 'transfer': transfer, 'fillet': fillet, 'cleanup': cleanup}

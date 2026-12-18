@@ -66,7 +66,7 @@ class Delta(unittest.TestCase):
                 ('new_scene', 'new_scene'), ('open_scene', 'open'), ('save_scene', 'save'),
                 ('save_scene_as', 'save_as'), ('increment_and_save', 'save_incremental'),
                 ('save_preferences', 'save_preferences'), ('import', 'import'), ('export_all', 'export'),
-                ('recent_files', 'recent'), ('exit', 'quit'))},
+                ('export_selection', 'export_selection'), ('recent_files', 'recent'), ('exit', 'quit'))},
             'popup.edit.history': {k: k for k in ('popup.edit.undo_history', 'popup.edit.adjust_last',
                                                   'popup.edit.repeat_history')},
             'popup.edit.find': {k: k for k in ('popup.edit.search', 'popup.edit.operator_search')},
@@ -98,8 +98,8 @@ class Delta(unittest.TestCase):
                     with patch.dict(row, command='edit.undo'):
                         with self.assertRaises(ValueError):
                             rt.validate_snapshot(doc)
-        self.assertEqual(nodes['maya.common.file.export_selection'][0]['kind'], 'disabled')
-        for name in ('new_scene', 'open_scene', 'save_scene', 'save_scene_as', 'import', 'export_all'):
+        for name in ('new_scene', 'open_scene', 'save_scene', 'save_scene_as', 'import', 'export_all',
+                     'export_selection'):
             key = 'maya.common.file.' + name
             self.assertEqual([(c['id'], c['kind'], c['command']) for c in nodes[key][0]['children']],
                              [(key + '.options', 'disabled', '')])
@@ -116,6 +116,27 @@ class Delta(unittest.TestCase):
         self.assertEqual((len(self.pending), self.popups, self.calls), (1, [], []))
         self.assertEqual(rt.recent.items(), ())
         return self.pending.pop()
+
+    def test_selection_export_forgets_stale_release_and_only_opens_selector_menu(self):
+        ctx = self.ctx
+        key = 'file.export_selection'
+        ctx.view_layer = NS(as_pointer=lambda: 10)
+        ctx.mode = 'OBJECT'
+        ctx.selected_objects = []
+        self.assertEqual(rt.dispatch(ctx, key), {'CANCELLED'})
+        ctx.selected_objects = [NS(session_uid=100)]
+        ctx.mode = 'EDIT_MESH'
+        self.assertEqual(rt.dispatch(ctx, key), {'CANCELLED'})
+        ctx.mode = 'OBJECT'
+        stale = self.queued(key)
+        ctx.selected_objects = [NS(session_uid=101)]
+        self.assertEqual(stale(ctx, None), {'CANCELLED'})
+        other_layer = self.queued(key)
+        ctx.view_layer = NS(as_pointer=lambda: 11)
+        self.assertEqual(other_layer(ctx, None), {'CANCELLED'})
+        self.assertEqual(self.queued(key)(ctx, None), {'FINISHED'})
+        self.assertEqual(self.calls, [('call_menu', ('INVOKE_AREA', False),
+                                      {'name': 'AXISMELD_MT_export_selection'})])
 
     def test_confirm_is_draw_only(self):
         data = self.ctx.blend_data

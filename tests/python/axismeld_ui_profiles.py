@@ -16,6 +16,7 @@ def digest(path):
 
 def launch():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--only', choices=('appearance', 'endpoints', 'captions'), default='appearance')
     p.add_argument('--fixtures', type=Path, default=Path(__file__).resolve().parent)
     for flag in ('blender', 'output'):
         p.add_argument('--' + flag, type=Path, required=True)
@@ -34,7 +35,7 @@ def launch():
            '--python-exit-code', '1', '--python', str(script)]
     receipt = dict(binary=digest(exe), script=digest(script), passed=False, runs={})
     try:
-        for step in ('edit', 'reopen'):
+        for step in (('edit', 'reopen') if args.only == 'appearance' else (args.only,)):
             env['AXM_PROFILE_STEP'] = step
             log = root / (step + '.log')
             result = run_private(cmd, env, log, timeout=90)
@@ -125,6 +126,58 @@ def scenario(root, step):
             return hashlib.sha256(rgba[84:107, 42:650, :3].tobytes()).hexdigest()
         finally:
             bpy.data.images.remove(image)
+
+    if step == 'captions':
+        from axismeld import hotkey_keyboard as keys
+        maps = ctx.window_manager.keyconfigs.user.keymaps
+        for command, query, event, ctrl in (
+                ('view.shaded', '全部平滑着色', 'FIVE', False),
+                ('display.isolate', '查看选定对象', 'ONE', True)):
+            hits = []
+            for km in maps:
+                for item in km.keymap_items:
+                    if item.active and keys.matches_command(km, item, query):
+                        hits.append((km, item, keys.binding_command(km, item).id))
+            print('CAPTIONS', query, [(km.name, it.type, it.ctrl, key) for km, it, key in hits], flush=True)
+            km, item = next((km, it) for km, it, k in hits if k == command and it.type == event
+                            and bool(it.ctrl) == ctrl)
+            assert not keys.matches_command(km, item, '未定义菜单甲')
+            item.type = 'F11'
+            assert keys.matches_command(km, item, query) and item.type == 'F11'
+            item.type = event
+        return
+    if step == 'endpoints':
+        cancel = {'CANCELLED'}
+        assert op.shelf_edit(action='new', name=tab) == ok
+        full = expected + ['|', '|'] + ['rotate'] * (sc.MAX_ITEMS - len(expected) - 2)
+        sc.save(path, {**shelf.pages(), tab: full}, shelf._DEFAULTS, shelf._ALLOWED, expected=shelf._revision)
+        shelf._reload()
+        assert shelf.active(ctx) == tab and shelf.pages()[tab] == full
+
+        def drop(slot, gap, token, **kw):
+            item = full[slot]
+            key = item if isinstance(item, str) else item['key']
+            return op.shelf_drop(key=key, route='move', source=slot, index=gap, drag_token=token, **kw)
+
+        for slot, gap in ((3, 0), (1, len(full)), (5, 0)):
+            token = shelf._drag_token(tab)
+            assert drop(slot, gap, token) == ok
+            target = full.copy()
+            target.insert(gap, target.pop(slot))
+            assert shelf.pages()[tab] == target and sc.load_snapshot(path, shelf._DEFAULTS,
+                                                                     shelf._ALLOWED)[0][tab] == target
+            assert drop(slot, gap, token) == cancel
+            assert op.shelf_edit(action='undo_transfer', tab=tab, revision=shelf._revision_token()) == ok
+            assert shelf.pages()[tab] == full
+        token = shelf._drag_token(tab)
+        assert drop(0, 0, token) == cancel and drop(3, 2, token) == cancel
+        assert drop(3, 0, token, destination=tab) == cancel and token == shelf._drag_token(tab)
+        changed = {**shelf.pages(), tab: ['rotate', '|', 'move']}
+        sc.save(path, changed, shelf._DEFAULTS, shelf._ALLOWED, expected=shelf._revision)
+        assert drop(3, 0, token) == cancel
+        shelf._reload()
+        assert shelf.pages()[tab] == changed[tab]
+        return
 
     evidence = root / 'profiles.json'
     shelf.pages()

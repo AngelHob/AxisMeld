@@ -139,6 +139,9 @@ def suite():
             event(key, unicode=char)
             event(key, 'RELEASE')
             yield
+        # The wide status bar edits a draft. Enter opens native suggestions.
+        event('RET')
+        event('RET', 'RELEASE')
         yield from wait(8)
         if capture:
             shot(capture)
@@ -161,7 +164,7 @@ def suite():
             assert result[1] == 'STATUSBAR'
 
     initial = signature()
-    for x, editor in ((55, 'CONSOLE'), (264, 'INFO')):
+    for x, editor in ((55, 'CONSOLE'), (303, 'INFO')):
         yield from click(x)
         child, = [w for w in manager.windows if w.as_pointer() != win.as_pointer()]
         child_area, = child.screen.areas

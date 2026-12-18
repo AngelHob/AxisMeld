@@ -6,8 +6,6 @@
 import sys
 from types import SimpleNamespace
 
-from . import export_selection
-
 MEDIA_ROWS = {
     'file.view_image': 'maya.common.file.view_image',
     'file.view_sequence': 'maya.common.file.view_sequence',
@@ -210,6 +208,7 @@ def draw_native(layout, context, key, *, text, icon, text_ctxt=None):
         if key.startswith('file.') or key == 'windows.defaults':
             row.operator_context = 'INVOKE_AREA'
         if key == 'file.export_selection':
+            from . import export_selection
             row.enabled = export_selection.available(context)
         row.menu(_MENUS[key], **kwargs)
     elif key in _SAVES:
