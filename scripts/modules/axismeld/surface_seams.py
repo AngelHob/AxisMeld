@@ -308,12 +308,18 @@ def _publish(operator, context, objects):
                 data = source.data.copy()
                 blocks.append((bpy.data.curves, data))
                 data.use_fake_user = False
-                for p, co in zip(data.splines[0].points, net):
+                keep_input = operator.action == 'BATCH' and operator.keep_input
+                initial = ([source.matrix_world @ Vector(p.co) for p in source.data.splines[0].points]
+                           if keep_input else net)
+                for p, co in zip(data.splines[0].points, initial):
                     p.co[:3] = co
                     if tuple(p.co[:3]) != tuple(co):
                         raise _Issue('Surface position was not preserved', '曲面控制点写入不一致')
                 created.append(bpy.data.objects.new('Aligned Surface' if operator.action == 'ALIGN'
                                                     else 'Stitched Surface', data))
+                if keep_input:
+                    from . import stitch_evaluation
+                    stitch_evaluation.store(created[-1], net)
         for result in created:
             context.collection.objects.link(result)
         layer.update()
@@ -350,6 +356,7 @@ class AXISMELD_OT_surface_seams(bpy.types.Operator):
 
     action: EnumProperty(items=tuple((k, v[0], '') for k, v in _ACTIONS.items()),
                          options={'HIDDEN', 'SKIP_SAVE'})
+    keep_input: BoolProperty(default=False, options={'SKIP_SAVE'})
     max_separation: FloatProperty(name='Maximum Separation', default=0.1, min=1e-7, max=1e6,
                                   precision=6, options={'SKIP_SAVE'})
     distance: FloatProperty(name='World Distance', default=1, min=-1e6, max=1e6,
@@ -387,6 +394,11 @@ class AXISMELD_OT_surface_seams(bpy.types.Operator):
                         translate=False)
             layout.label(text=_t(context, f'{len(self._names)} patches. Complete edges only.',
                                  f'已选 {len(self._names)} 张曲面，仅匹配完整边界。'), translate=False)
+            layout.prop(self, 'keep_input', text=_t(context, 'Store Pre-Stitch Shape with Shape Keys',
+                                                    '用形态键保留缝合前形状'), translate=False)
+            if self.keep_input:
+                layout.label(text=_t(context, 'Static shapes · Toggle in Modify → Evaluate Nodes',
+                                     '静态形状 · 在“修改 → 计算节点”中切换'), translate=False, icon='INFO')
             note = _t(context, 'Equal weights at shared corners. No welding.',
                       '共享角点等权平均，保持独立，不焊接。')
         elif self.action == 'OFFSET':

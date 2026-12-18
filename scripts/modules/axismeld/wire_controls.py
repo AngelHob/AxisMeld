@@ -122,12 +122,12 @@ def _weights(obj, position, width, strength):
     return bins
 
 
-def _assign(context, rest, bins):
+def _assign(context, rest, bins, *, name='Wire Axial Falloff'):
     obj = context.active_object
     mod = obj.modifiers[0]
     groups = obj.vertex_groups
     active = groups.active_index
-    group = groups.new(name='Wire Axial Falloff')
+    group = groups.new(name=name)
     try:
         for weight, indices in bins.items():
             group.add(indices, weight / 4096, 'REPLACE')

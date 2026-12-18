@@ -1202,12 +1202,56 @@ static wmOperatorStatus panel_editor_invoke(bContext *C, wmOperator *op, const w
   return OPERATOR_FINISHED;
 }
 
+/* Resolve only an unambiguous detached category. Never match an ordinary
+ * sidebar, translated tab title, inactive history space or a different family. */
+static bool panel_editor_category(bContext *C,
+                                  const std::string &category,
+                                  int &index,
+                                  std::string &key,
+                                  std::string &state)
+{
+  const wmWindow *source = CTX_wm_window(C);
+  if (index || !key.empty() || !state.empty()) {
+    return false;
+  }
+  for (wmWindow &win : CTX_wm_manager(C)->windows) {
+    if (!panel_editor_window(source, &win)) {
+      continue;
+    }
+    for (ScrArea &area : WM_window_get_active_screen(&win)->areabase) {
+      if (!dock_valid_area(&win, &area)) {
+        continue;
+      }
+      const Vector<SpaceLink *> tabs = screen_dock_tabs(&area);
+      for (const int i : tabs.index_range()) {
+        const char *page = dock_return_page(&area, tabs[i]);
+        if (!page || category != page) {
+          continue;
+        }
+        if (index || tabs.size() > dock_max_tabs ||
+            (&area == CTX_wm_area(C) && tabs[i] != area.spacedata.first()))
+        {
+          return false;
+        }
+        index = i + 1;
+        key = panel_editor_key(source, &win, &area);
+        state = dock_menu_state(&win, &area, tabs);
+      }
+    }
+  }
+  return index != 0;
+}
+
 static wmOperatorStatus panel_editor_exec(bContext *C, wmOperator *op)
 {
   wmWindow *source = CTX_wm_window(C);
-  const int index = RNA_int_get(op->ptr, "index");
-  const std::string key = RNA_string_get(op->ptr, "target");
-  const std::string state = RNA_string_get(op->ptr, "menu_state");
+  int index = RNA_int_get(op->ptr, "index");
+  std::string key = RNA_string_get(op->ptr, "target");
+  std::string state = RNA_string_get(op->ptr, "menu_state");
+  const std::string category = RNA_string_get(op->ptr, "sidebar_page");
+  if (!category.empty() && !panel_editor_category(C, category, index, key, state)) {
+    return OPERATOR_CANCELLED;
+  }
   for (wmWindow &win : CTX_wm_manager(C)->windows) {
     if (!panel_editor_window(source, &win)) {
       continue;
@@ -1578,6 +1622,8 @@ void SCREEN_OT_axismeld_panel_editor(wmOperatorType *ot)
   prop = RNA_def_string(ot->srna, "menu_state", nullptr, 32, "Menu State", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   prop = RNA_def_int(ot->srna, "index", 0, 0, dock_max_tabs, "Tab", "", 0, dock_max_tabs);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_string(ot->srna, "sidebar_page", nullptr, 64, "Detached Sidebar Category", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 

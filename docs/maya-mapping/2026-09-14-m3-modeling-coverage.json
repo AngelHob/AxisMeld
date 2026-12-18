@@ -4,16 +4,16 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 491,
+    "adapted": 494,
     "deferred": 262,
-    "planned": 7,
+    "planned": 4,
     "dynamic_dependency": 3
   },
-  "command_count": 972,
+  "command_count": 977,
   "category_commands": {
     "Select": 125,
     "Display": 143,
-    "Modify": 115,
+    "Modify": 116,
     "Edit": 32,
     "Create": 81,
     "Mesh": 76,
@@ -22,7 +22,7 @@
     "Mesh Display": 65,
     "Curves": 63,
     "Surfaces": 71,
-    "Deform": 60
+    "Deform": 64
   },
   "native_commands": [
     {
@@ -37326,6 +37326,76 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "deform.tension_copy",
+      "label": "One-Time Edge Length Correction Copy...",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.tension_copy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Nonlinear and Smooth"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Reduce relative edge length error on a static, non-rendering copy. Use one unmasked Simple Deform mesh with up to 50000 vertices.",
+      "source": "scripts/modules/axismeld/tension_copy.py",
+      "maya": [
+        "Tension"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.tension_copy.options",
+      "label": "One-Time Edge Length Correction Copy Options...",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.tension_copy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Nonlinear and Smooth"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Reduce relative edge length error on a static, non-rendering copy. Use one unmasked Simple Deform mesh with up to 50000 vertices.",
+      "source": "scripts/modules/axismeld/tension_copy.py",
+      "maya": [
+        "TensionOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "deform.rigid_translation_copy",
       "label": "Rigid Group Copy (Translation Only, No Rotation)...",
       "category": "Deform",
@@ -38947,6 +39017,112 @@
       "source": "scripts/modules/axismeld/wire_controls.py",
       "maya": [
         "ParentBaseWire"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.evaluate_stitch",
+      "label": "Stitch Shape Keys on Selected Copies",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.stitch_evaluation",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Nodes",
+        "Evaluate Nodes"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Toggle a stored stitch shape on selected batch copies. Affects viewport and render. No dynamic link to the original surfaces.",
+      "source": "scripts/modules/axismeld/stitch_evaluation.py",
+      "maya": [
+        "EnableGlobalStitch"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.wire_holder",
+      "label": "Bake Static Curve Protection Mask…",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.wire_holder",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Wire"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Use a separate curve and an active bound mesh. Bake relative distances to a new group once. Moving the holder curve does not update the mask.",
+      "source": "scripts/modules/axismeld/wire_holder.py",
+      "maya": [
+        "AddHolder"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.wire_holder.options",
+      "label": "Bake Static Curve Protection Mask Options…",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.wire_holder",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Wire"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Use a separate curve and an active bound mesh. Bake relative distances to a new group once. Moving the holder curve does not update the mask.",
+      "source": "scripts/modules/axismeld/wire_holder.py",
+      "maya": [
+        "AddHolderOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -45912,12 +46088,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DG-EVALUATION.EnableGlobalStitch",
-      "reason": "Maya dependency-node evaluation and Global Stitch nodes are not Blender modifier-visibility state. Toggling viewport modifiers would not preserve the named evaluation semantics.",
-      "dependency": "A dependency-node correspondence model and a decision about disabled-node output persistence.",
-      "acceptance": "EnableGlobalStitch: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DG-EVALUATION.EnableGlobalStitch",
+        "reason": "Maya dependency-node evaluation and Global Stitch nodes are not Blender modifier-visibility state. Toggling viewport modifiers would not preserve the named evaluation semantics.",
+        "dependency": "A dependency-node correspondence model and a decision about disabled-node output persistence.",
+        "acceptance": "EnableGlobalStitch: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "surface.evaluate_stitch",
+      "reason": "Toggle a stored stitch shape on selected batch copies. Affects viewport and render. No dynamic link to the original surfaces.",
+      "commands": [
+        "surface.evaluate_stitch"
+      ],
+      "actual_menu_paths": [
+        "Modify > Evaluate Nodes > Stitch Shape Keys on Selected Copies"
+      ]
     },
     {
       "menu": "Modify",
@@ -78101,11 +78287,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-01.Tension",
-      "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
-      "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
-      "acceptance": "Tension: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-01.Tension",
+        "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
+        "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
+        "acceptance": "Tension: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success."
+      },
+      "primary_command": "deform.tension_copy",
+      "reason": "Reduce relative edge length error on a static, non-rendering copy. Use one unmasked Simple Deform mesh with up to 50000 vertices.",
+      "commands": [
+        "deform.tension_copy"
+      ],
+      "actual_menu_paths": [
+        "Deform > One-Time Edge Length Correction Copy..."
+      ]
     },
     {
       "menu": "Deform",
@@ -80452,11 +80648,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-01.AddHolder",
-      "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
-      "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
-      "acceptance": "AddHolder: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-01.AddHolder",
+        "reason": "Existing Simple Deform, Curve, Mesh/Surface Deform, Hook and Shrinkwrap have real adapters. This remaining Maya node-specific influence/falloff/rest/inner-surface relation is not represented by those native settings.",
+        "dependency": "Explicit deformer-specific influence and rest/target relationship model.",
+        "acceptance": "AddHolder: Verify the named relationship or deformation on a geometry fixture, retained targets, evaluated output and one undo; never count an empty modifier as success."
+      },
+      "primary_command": "deform.wire_holder",
+      "reason": "Use a separate curve and an active bound mesh. Bake relative distances to a new group once. Moving the holder curve does not update the mask.",
+      "commands": [
+        "deform.wire_holder"
+      ],
+      "actual_menu_paths": [
+        "Deform > Wire > Bake Static Curve Protection Mask…"
+      ]
     },
     {
       "menu": "Deform",

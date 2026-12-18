@@ -82,7 +82,8 @@ def _show(window, area, page, *, toggle=False):
                 target = next((a for a in owner.screen.areas if a.as_pointer() == key[2]), None)
                 if target and target.type == 'VIEW_3D' and target.spaces.active.as_pointer() == key[3]:
                     with bpy.context.temp_override(window=owner, area=target):
-                        if (is_maya(bpy.context) and target.spaces.active.show_region_ui and
+                        if (is_maya(bpy.context) and not _detached(target, page) and
+                                target.spaces.active.show_region_ui and
                                 not _activate(target, page) and attempts < 24):
                             return .04
         except (AttributeError, ReferenceError, RuntimeError, ValueError):
@@ -105,6 +106,33 @@ _MENU_PAGES = {
     'ATTRIBUTE': (_ATTRIBUTE, 'axismeld_attribute_detached'),
     'TOOL': ('Tool', 'axismeld_tool_settings_detached'),
 }
+_DETACHED = dict(_MENU_PAGES.values())
+_DETACHED[_MODELING] = 'axismeld_toolkit_detached'
+
+
+def _detached(area, page):
+    prop = _DETACHED.get(page)
+    return bool(prop and getattr(area, prop, False))
+
+
+def _focus_existing(window, area, page):
+    """Explicit navigation only. Never use this as a side effect of tool setup."""
+    if window != bpy.context.window or not _detached(area, page):
+        return False
+    key = (window.as_pointer(), window.screen.as_pointer(), area.as_pointer(),
+           area.spaces.active.as_pointer())
+    _pending.pop(key, None)
+    try:
+        op = bpy.ops.screen.axismeld_panel_editor
+        return op.poll() and 'FINISHED' in op('EXEC_DEFAULT', False, sidebar_page=page)
+    except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
+        return False
+
+
+def _detached_hint(context):
+    from .space_axismeld_layout import _t
+    return _t(context, 'Show the existing detached tab or bring its window forward',
+              '切到已有的独立页签或将其浮窗置前')
 
 
 def menu_panel(context, destination, *, show):
@@ -144,6 +172,8 @@ def switch_panel(context, destination):
     if destination == 'SWAP':
         destination = 'CHANNEL' if _current(context.area) == _ATTRIBUTE else 'ATTRIBUTE'
     page = {'CHANNEL': _CHANNEL, 'ATTRIBUTE': _ATTRIBUTE}.get(destination)
+    if page and _detached(context.area, page):
+        return _focus_existing(context.window, context.area, page)
     return bool(page and _show(context.window, context.area, page))
 
 
@@ -154,18 +184,31 @@ class AXISMELD_OT_dock_page(Operator):
 
     page: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    detached: bpy.props.BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def description(cls, _context, properties):
+        if properties.detached:
+            return _detached_hint(_context)
         return tip(_PAGES.get(properties.page, cls.bl_label), 'Operator')
 
     def execute(self, context):
         if not is_maya(context):
             return {'CANCELLED'}
         source = menubar_runtime._from_token(context, self.token, True)
-        if source and self.page == _MODELING and getattr(source.area, 'axismeld_toolkit_detached', False):
+        if not source:
             return {'CANCELLED'}
-        if source and _show(source.window, source.area, self.page, toggle=True):
+        detached = _detached(source.area, self.page)
+        if self.properties.is_property_set('detached') and detached != self.detached:
+            return {'CANCELLED'}
+        if detached:
+            if _focus_existing(source.window, source.area, self.page):
+                return {'FINISHED'}
+            from .space_axismeld_layout import _t
+            self.report({'WARNING'}, _t(context, 'Cannot focus this page. Check the Panel Editor and layout lock.',
+                                       '无法定位该页，请在面板编辑器中查看，并检查布局锁。'))
+            return {'CANCELLED'}
+        if _show(source.window, source.area, self.page, toggle=True):
             return {'FINISHED'}
         return {'CANCELLED'}
 
@@ -180,12 +223,11 @@ def draw_dock_buttons(layout, context):
     current = _current(source.area)
     row = layout.row(align=True)
     for page, icon, hint in _BUTTONS:
-        row.context_string_set('axismeld_help', iface(hint, 'Operator'))
-        detached = page == _MODELING and getattr(source.area, 'axismeld_toolkit_detached', False)
+        detached = _detached(source.area, page)
         cell = row.row(align=True)
-        cell.enabled = not detached
+        cell.context_string_set('axismeld_help', _detached_hint(context) if detached else iface(hint, 'Operator'))
         op = cell.operator('axismeld.dock_page', text='', icon=icon, depress=page == current or detached)
-        op.page, op.token = page, token
+        op.page, op.token, op.detached = page, token, detached
 
 
 class AXISMELD_OT_properties_window(Operator):

@@ -521,6 +521,17 @@ for _show, _verb in ((True, 'Display'), (False, 'Hide')):
                      difference='Selected meshes in this view only. Show the original mesh or shape key Basis '
                                 'without creating, selecting or changing any objects.',
                      source='scripts/modules/axismeld/intermediate_source.py'))
+CURVE_OPTIONS['deform.tension_copy.options'] = (
+    'deform.tension_copy', 'maya.modeling.deform.tension', 'Tension')
+for _options in (False, True):
+    _specs.append(op('deform.tension_copy' + ('.options' if _options else ''),
+                     'One-Time Edge Length Correction Copy' + (' Options...' if _options else '...'),
+                     'Deform', 'axismeld.tension_copy', requires='mesh', section=('Nonlinear and Smooth',),
+                     invoke=True, replayable=False, maya=('Tension' + ('Options' if _options else ''),),
+                     difference='Reduce relative edge length error on a static, non-rendering copy. '
+                                'Use one unmasked Simple Deform mesh with up to 50000 vertices.',
+                     source='scripts/modules/axismeld/tension_copy.py'))
+
 _specs.append(op('deform.rigid_translation_copy', 'Rigid Group Copy (Translation Only, No Rotation)...', 'Deform',
                  'axismeld.rigid_translation_copy', requires='mesh', section=('Nonlinear and Smooth',),
                  maya=('Solidify',), invoke=True, replayable=False,
@@ -689,6 +700,24 @@ _specs.append(op('deform.wire_parent', 'Group Control Curve and Reference Copy�
                  difference='Use Show Curve Deform Reference Copy first. Group the two independent '
                             'curves under a new Empty. Only the control curve drives the original mesh.',
                  source='scripts/modules/axismeld/wire_controls.py'))
+
+_specs.append(op('surface.evaluate_stitch', 'Stitch Shape Keys on Selected Copies', 'Modify',
+                 'axismeld.stitch_evaluation', requires='selection', section=('Nodes', 'Evaluate Nodes'),
+                 invoke=True, replayable=False, maya=('EnableGlobalStitch',),
+                 difference='Toggle a stored stitch shape on selected batch copies. Affects viewport and '
+                            'render. No dynamic link to the original surfaces.',
+                 source='scripts/modules/axismeld/stitch_evaluation.py'))
+
+CURVE_OPTIONS['deform.wire_holder.options'] = (
+    'deform.wire_holder', 'maya.modeling.deform.wire_10bc1ffd33_1.add_holder', 'AddHolder')
+for _options in (False, True):
+    _specs.append(op('deform.wire_holder' + ('.options' if _options else ''),
+                     'Bake Static Curve Protection Mask' + (' Options…' if _options else '…'),
+                     'Deform', 'axismeld.wire_holder', requires='two_objects', section=('Wire',),
+                     invoke=True, replayable=False, maya=('AddHolder' + ('Options' if _options else ''),),
+                     difference='Use a separate curve and an active bound mesh. Bake relative distances to '
+                                'a new group once. Moving the holder curve does not update the mask.',
+                     source='scripts/modules/axismeld/wire_holder.py'))
 
 CURVE_OPTIONS['deform.wire_falloff.options'] = (
     'deform.wire_falloff', 'maya.modeling.deform.wire_10bc1ffd33_1.wire_dropoff_locator', 'WireDropoffLocator')
