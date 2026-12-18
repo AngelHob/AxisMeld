@@ -99,6 +99,7 @@ void ED_operatortypes_curve()
   WM_operatortype_append(CURVE_OT_select_linked);
   WM_operatortype_append(CURVE_OT_select_linked_pick);
   WM_operatortype_append(CURVE_OT_select_row);
+  WM_operatortype_append(CURVE_OT_axismeld_surface_border);
   WM_operatortype_append(CURVE_OT_select_next);
   WM_operatortype_append(CURVE_OT_select_previous);
   WM_operatortype_append(CURVE_OT_select_more);

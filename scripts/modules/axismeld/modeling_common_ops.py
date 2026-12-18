@@ -10,9 +10,12 @@ from .duplicate_special import AXISMELD_OT_m3_duplicate_special
 from .object_annotation import AXISMELD_OT_m3_object_annotation
 from .construction_visibility import AXISMELD_OT_m3_construction_visibility
 from . import custom_axis_ops
+from . import model_lods
+from . import surface_border
 from . import object_picking
 from . import default_manipulator
 from .match_pivots import AXISMELD_OT_m3_match_pivots
+from .bake_pivot import AXISMELD_OT_m3_bake_pivot
 from .polygon_extras import AXISMELD_OT_m3_polygon_extra
 from . import nurbs_primitives
 from .point_to_point import (
@@ -1725,7 +1728,7 @@ for spec in SPECS:
                                                                 context.tool_settings.mesh_select_mode[domain])
 
 
-classes = (AXISMELD_OT_m3_construction_visibility, *custom_axis_ops.classes, window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
+classes = (*model_lods.classes, *surface_border.classes, AXISMELD_OT_m3_construction_visibility, *custom_axis_ops.classes, window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
            AXISMELD_OT_m3_object_annotation,
            object_picking.AXISMELD_OT_m3_object_picking,
            nurbs_primitives.AXISMELD_OT_nurbs_workflow,
@@ -1733,7 +1736,7 @@ classes = (AXISMELD_OT_m3_construction_visibility, *custom_axis_ops.classes, win
            AXISMELD_OT_m3_polygon_extra, nurbs_primitives.AXISMELD_OT_nurbs_primitive,
            AXISMELD_OT_m3_two_points, AXISMELD_OT_m3_three_points,
            AXISMELD_OT_m3_group, AXISMELD_OT_m3_ungroup, AXISMELD_OT_m3_match, AXISMELD_OT_m3_match_pivots,
-           AXISMELD_OT_m3_cut,
+           AXISMELD_OT_m3_bake_pivot, AXISMELD_OT_m3_cut,
            AXISMELD_OT_m3_duplicate_special, AXISMELD_OT_m3_duplicate_repeat, AXISMELD_OT_m3_delete_components, AXISMELD_OT_m3_select,
            AXISMELD_OT_viewport_filter, AXISMELD_OT_m3_setting, AXISMELD_OT_m3_create, AXISMELD_OT_m3_object_display, AXISMELD_OT_m3_frame_all,
            AXISMELD_OT_m3_selection_convert, AXISMELD_OT_m3_rotation_order, AXISMELD_OT_m3_custom_property,

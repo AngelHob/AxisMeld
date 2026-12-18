@@ -1601,6 +1601,16 @@ static void rna_WindowManager_axismeld_shift_duplicate_set(PointerRNA *ptr, bool
   static_cast<wmWindowManager *>(ptr->data)->runtime->axismeld_shift_duplicate = value;
 }
 
+static bool rna_WindowManager_axismeld_transform_selection_lock_get(PointerRNA *ptr)
+{
+  return static_cast<wmWindowManager *>(ptr->data)->runtime->axismeld_transform_selection_lock;
+}
+
+static void rna_WindowManager_axismeld_transform_selection_lock_set(PointerRNA *ptr, bool value)
+{
+  static_cast<wmWindowManager *>(ptr->data)->runtime->axismeld_transform_selection_lock = value;
+}
+
 static bool rna_WindowManager_is_event_handling_break_get(PointerRNA *ptr)
 {
   wmWindowManager *wm = static_cast<wmWindowManager *>(ptr->data);
@@ -2943,28 +2953,6 @@ static void rna_def_windows(BlenderRNA *brna, PropertyRNA *cprop)
   srna = RNA_def_struct(brna, "Windows", nullptr);
   RNA_def_struct_sdna(srna, "wmWindowManager");
 
-  prop = RNA_def_property(srna, "axismeld_tweak", PROP_BOOLEAN, PROP_NONE);
-  RNA_def_property_boolean_funcs(
-      prop, "rna_WindowManager_axismeld_tweak_get", "rna_WindowManager_axismeld_tweak_set");
-  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
-  RNA_def_property_ui_text(prop, "Tweak Mode", "Hide handles and use middle-drag on the selection");
-  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
-
-  prop = RNA_def_property(srna, "axismeld_shift_extrude", PROP_BOOLEAN, PROP_NONE);
-  RNA_def_property_boolean_funcs(prop,
-                                 "rna_WindowManager_axismeld_shift_extrude_get",
-                                 "rna_WindowManager_axismeld_shift_extrude_set");
-  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
-  RNA_def_property_ui_text(prop, "Shift Extrude", "Shift-drag a transform axis to extrude one mesh face");
-  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
-
-  prop = RNA_def_property(srna, "axismeld_shift_duplicate", PROP_BOOLEAN, PROP_NONE);
-  RNA_def_property_boolean_funcs(prop,
-                                 "rna_WindowManager_axismeld_shift_duplicate_get",
-                                 "rna_WindowManager_axismeld_shift_duplicate_set");
-  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
-  RNA_def_property_ui_text(prop, "Shift Duplicate", "Shift-drag a transform axis to duplicate a static mesh");
-  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
   RNA_def_struct_ui_text(srna, "Windows", "Collection of windows");
 
   RNA_api_windows(srna);
@@ -3060,6 +3048,29 @@ static void rna_def_windowmanager(BlenderRNA *brna)
   RNA_def_struct_clear_flag(srna, STRUCT_ID_REFCOUNT);
   RNA_def_struct_sdna(srna, "wmWindowManager");
 
+  prop = RNA_def_property(srna, "axismeld_tweak", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(
+      prop, "rna_WindowManager_axismeld_tweak_get", "rna_WindowManager_axismeld_tweak_set");
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Tweak Mode", "Hide handles and use middle-drag on the selection");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_shift_extrude", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_WindowManager_axismeld_shift_extrude_get",
+                                 "rna_WindowManager_axismeld_shift_extrude_set");
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Shift Extrude", "Shift-drag a transform axis to extrude one mesh face");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_shift_duplicate", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_WindowManager_axismeld_shift_duplicate_get",
+                                 "rna_WindowManager_axismeld_shift_duplicate_set");
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Shift Duplicate", "Shift-drag a transform axis to duplicate a static mesh");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
   prop = RNA_def_property(srna, "operators", PROP_COLLECTION, PROP_NONE);
   RNA_def_property_struct_type(prop, "Operator");
   RNA_def_property_collection_funcs(prop,
@@ -3124,6 +3135,17 @@ static void rna_def_windowmanager(BlenderRNA *brna)
   RNA_def_property_clear_flag(prop, PROP_EDITABLE);
   RNA_def_property_ui_text(
       prop, "XR Session State", "Runtime state information about the VR session");
+
+  prop = RNA_def_property(srna, "axismeld_transform_selection_lock", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_WindowManager_axismeld_transform_selection_lock_get",
+                                 "rna_WindowManager_axismeld_transform_selection_lock_set");
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Lock Selection in Transform Tools",
+                           "Prevent left mouse selection with Move, Rotate or Scale in Object "
+                           "and Mesh Edit modes");
+  RNA_def_property_update(prop, NC_WINDOW, nullptr);
 
   prop = RNA_def_property(srna, "extensions_updates", PROP_INT, PROP_NONE);
   RNA_def_property_ui_text(

@@ -14,6 +14,10 @@ ALL = O + EDIT
 PICKING_PRESETS = {
     'MESH': ('Meshes Only', ('mesh',)),
     'CURVE_SURFACE': ('Curves and Surfaces Only', ('curve', 'surf')),
+    'ANIMATION': ('Armatures Only', ('armature',)),
+    'DEFORM': ('Lattices and Curves Only', ('lattice', 'curve')),
+    'FX': ('Point Clouds, Volumes and Hair Curves Only', ('pointcloud', 'volume', 'curves')),
+    'RENDERING': ('Lights and Cameras Only', ('light', 'camera')),
     'ALL': ('All Object Types', ()),
 }
 
@@ -52,6 +56,8 @@ def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwarg
         source = 'scripts/modules/axismeld/duplicate_special.py'
     if operator == 'axismeld.m3_match_pivots':
         source = 'scripts/modules/axismeld/match_pivots.py'
+    if operator == 'axismeld.m3_bake_pivot':
+        source = 'scripts/modules/axismeld/bake_pivot.py'
     if operator in {'axismeld.m3_point_to_point', 'axismeld.m3_two_points', 'axismeld.m3_three_points'}:
         source = 'scripts/modules/axismeld/point_to_point.py'
     return op(identifier, label, category, operator, maya=maya,
@@ -394,6 +400,9 @@ for kind, label, maya in (('ALL', 'Match All Transforms', 'MatchTransform'), ('L
                         'axismeld.m3_match', kwargs={'action': kind}, requires='two_objects',
                         section=('Match Transformations',), maya=(maya,),
                         difference='Matches selected editable objects to the active object in world space; partial matches decompose shear.'))
+_specs.append(_entry('transform.bake_pivot', 'Bake Custom Pivot Orientation...', 'Modify',
+                     'axismeld.m3_bake_pivot', invoke=True, section=('Pivot',), maya=('BakeCustomPivot',),
+                     difference='Bake only the current named W/E/R orientation on one independent static mesh at unit scale.'))
 _specs.append(_entry('transform.match_pivots', 'Match Pivots', 'Modify', 'axismeld.m3_match_pivots',
                      invoke=True, requires='two_objects', section=('Match Transformations',), maya=('MatchPivots',),
                      difference='Match one static mesh origin to the active origin. Rotation and scale share this position.'))
@@ -506,6 +515,16 @@ _specs.extend((
         _call('curve.duplicate', C)),
         requires='selection', maya=('Duplicate',), key='D', ctrl=True, section=('Duplicate',), line=2914,
         difference='In Mesh Edit Mode, duplicate whole objects and keep the original components selected.'),
+    op('object.generate_lods', 'Generate Static LOD Copies (50% Kept)', 'Edit', 'axismeld.m3_generate_lods',
+       kwargs={'show_options': False}, requires='selection', replayable=False,
+       section=('Hierarchy', 'LOD (Level of Detail)'), maya=('LODGenerateMeshes',),
+       difference='Keep about 50% of the original triangles in a hidden static copy. No automatic switching.',
+       source='scripts/modules/axismeld/model_lods.py; source/blender/modifiers/intern/MOD_decimate.cc'),
+    op('object.generate_lods.options', 'Generate Static LOD Copies Options', 'Edit', 'axismeld.m3_generate_lods',
+       kwargs={'show_options': True}, requires='selection', invoke=True, replayable=False,
+       section=('Hierarchy', 'LOD (Level of Detail)'), maya=('LODGenerateMeshesOptions',),
+       difference='Choose up to three decreasing triangle percentages of the original. Hidden copies, no automatic switching.',
+       source='scripts/modules/axismeld/model_lods.py; source/blender/modifiers/intern/MOD_decimate.cc'),
     _entry('edit.duplicate_special', 'Duplicate Special', 'Edit', 'axismeld.m3_duplicate_special',
            kwargs={'use_last': True}, requires='selection', replayable=False,
            maya=('DuplicateSpecial',), section=('Duplicate',),
@@ -805,6 +824,15 @@ for action, label, maya in (
 _specs.append(_entry('selection.multi_component', 'Multi-Component', 'Select', 'axismeld.m3_selection_convert',
                     modes=O + M, kwargs={'action': 'MULTI'}, requires='mesh', maya=('SelectMultiComponentMask',),
                     key='F7', section=('Convert Selection',), difference='Enables Blender vertex, edge and face domains together; face-corner selection is separate data, not an interactive domain.'))
+for _options in (False, True):
+    _specs.append(op('selection.surface_border' + ('.options' if _options else ''),
+                     'Surface Border Options' if _options else 'Surface Border',
+                     'Select', 'axismeld.m3_surface_border', modes=('EDIT_SURFACE',),
+                     kwargs={'show_options': _options}, invoke=_options, replayable=False,
+                     section=('NURBS Surfaces',), maya=('SelectSurfaceBorderOptions' if _options else 'SelectSurfaceBorder',),
+                     source='source/blender/editors/curve/editcurve_select.cc; scripts/modules/axismeld/surface_border.py',
+                     difference=('Choose the first and last U and V borders. Periodic directions have no border.'
+                                 if _options else 'Select visible border control points of one open NURBS patch.')))
 _specs.append(_entry('selection.surface_cv_boundary', 'Selected Surface CV Boundary', 'Select',
                     'axismeld.m3_selection_convert', modes=('EDIT_SURFACE',),
                     kwargs={'action': 'SURFACE_CV_BOUNDARY'}, maya=('SelectCVSelectionBoundary',),

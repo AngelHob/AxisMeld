@@ -51,6 +51,8 @@ struct WindowManagerRuntime {
   bool axismeld_shift_extrude = false;
   /** A session preference, independent of the per-window momentary request. */
   bool axismeld_tweak = false;
+  /** Suppress selection gestures only while a Maya transform tool is active. */
+  bool axismeld_transform_selection_lock = false;
 
   /** Separate active from drawable. */
   wmWindow *windrawable = nullptr;

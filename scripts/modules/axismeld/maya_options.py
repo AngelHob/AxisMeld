@@ -9,7 +9,10 @@ from .modeling_shapes import CURVE_OPTIONS, curve_option
 from .tool_hotbox import OPTION_REASON, TRANSFORM_OPTIONS, transform_option
 
 
-def _duplicate_option(reference, command):
+def _edit_option(reference, command):
+    if command == 'object.generate_lods' and _fixed_pair(
+            reference, 'maya.common.edit.lod_level_of_detail.generate_lod_meshes', 'LODGenerateMeshes'):
+        return command + '.options'
     option = reference.get('options') or {}
     if (command == 'edit.duplicate_special' and reference.get('id') == 'maya.common.edit.duplicate_special' and
             reference.get('maya_command') == 'DuplicateSpecial' and
@@ -32,6 +35,13 @@ def _primitive_option(reference, command):
     return polygon_option(reference, command) or nurbs_option(reference, command)
 
 
+def _selection_option(reference, command):
+    if command == 'selection.surface_border' and _fixed_pair(
+            reference, 'maya.common.select.surface_border', 'SelectSurfaceBorder'):
+        return command + '.options'
+    return None
+
+
 def _display_option(reference, command):
     if command == 'display.custom_polygon' and _fixed_pair(
             reference, 'maya.common.display.polygons.custom_polygon_display', 'CustomPolygonDisplay'):
@@ -41,9 +51,10 @@ def _display_option(reference, command):
 
 _RESOLVERS = {
     'common.display': _display_option,
+    'common.select': _selection_option,
     'common.create': _primitive_option,
     'common.modify': transform_option,
-    'common.edit': _duplicate_option,
+    'common.edit': _edit_option,
     'modeling.deform': curve_option,
     'modeling.edit_mesh': curve_option,
     'modeling.curves': curve_option,
@@ -51,8 +62,8 @@ _RESOLVERS = {
     'modeling.mesh_display': normal_option,
 }
 DIALOGS = frozenset({
-    'mesh.create_construction_plane.options', 'display.custom_polygon.options',
-    *POLYGON_OPTIONS.values(), *NURBS_OPTIONS, *CURVE_OPTIONS, 'edit.duplicate_special.options',
+    'mesh.create_construction_plane.options', 'display.custom_polygon.options', 'selection.surface_border.options',
+    *POLYGON_OPTIONS.values(), *NURBS_OPTIONS, *CURVE_OPTIONS, 'edit.duplicate_special.options', 'object.generate_lods.options',
     *(body + '.options' for body in NORMAL_OPTIONS),
 })
 OPTION_COMMANDS = DIALOGS.union(TRANSFORM_OPTIONS)

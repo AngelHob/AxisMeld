@@ -769,6 +769,80 @@ void CURVE_OT_select_linked_pick(wmOperatorType *ot)
 /** \name Select Row Operator
  * \{ */
 
+/** Select visible controls on requested open patch borders without clearing hidden selections. */
+static wmOperatorStatus axismeld_surface_border_exec(bContext *C, wmOperator *op)
+{
+  Object *obedit = CTX_data_edit_object(C);
+  if (!obedit || obedit->type != OB_SURF ||
+      ED_view3d_axismeld_controls_hidden(C, CTX_wm_view3d(C), OB_SURF))
+  {
+    return OPERATOR_CANCELLED;
+  }
+
+  Nurb *nu = object_editcurve_get(obedit)->first();
+  if (!nu || nu->next || nu->type != CU_NURBS || nu->hide || !nu->bp || nu->pntsu < 2 ||
+      nu->pntsv < 2)
+  {
+    return OPERATOR_CANCELLED;
+  }
+
+  const bool first_u = !(nu->flagu & CU_NURB_CYCLIC) && RNA_boolean_get(op->ptr, "first_u");
+  const bool last_u = !(nu->flagu & CU_NURB_CYCLIC) && RNA_boolean_get(op->ptr, "last_u");
+  const bool first_v = !(nu->flagv & CU_NURB_CYCLIC) && RNA_boolean_get(op->ptr, "first_v");
+  const bool last_v = !(nu->flagv & CU_NURB_CYCLIC) && RNA_boolean_get(op->ptr, "last_v");
+  const auto border = [&](const int u, const int v) {
+    return (first_u && u == 0) || (last_u && u == nu->pntsu - 1) || (first_v && v == 0) ||
+           (last_v && v == nu->pntsv - 1);
+  };
+
+  /* No visible target must leave the original selection untouched. */
+  bool found = false;
+  for (int v = 0; v < nu->pntsv && !found; v++) {
+    for (int u = 0; u < nu->pntsu; u++) {
+      if (border(u, v) && !nu->bp[v * nu->pntsu + u].hide) {
+        found = true;
+        break;
+      }
+    }
+  }
+  if (!found) {
+    return OPERATOR_CANCELLED;
+  }
+
+  bool changed = false;
+  BPoint *bp = nu->bp;
+  for (int v = 0; v < nu->pntsv; v++) {
+    for (int u = 0; u < nu->pntsu; u++, bp++) {
+      const bool select = border(u, v);
+      if (!bp->hide && bool(bp->f1 & SELECT) != select) {
+        changed |= select_bpoint(bp, select, BEZT_FLAG_SELECT, VISIBLE);
+      }
+    }
+  }
+  if (!changed) {
+    return OPERATOR_CANCELLED;
+  }
+  BKE_curve_nurb_vert_active_validate(id_cast<Curve *>(obedit->data));
+  DEG_id_tag_update(obedit->data, ID_RECALC_SELECT);
+  WM_event_add_notifier(C, NC_GEOM | ND_SELECT, obedit->data);
+  return OPERATOR_FINISHED;
+}
+
+void CURVE_OT_axismeld_surface_border(wmOperatorType *ot)
+{
+  ot->name = "Surface Border Control Points";
+  ot->idname = "CURVE_OT_axismeld_surface_border";
+  ot->description = "Select visible controls on the chosen open NURBS surface borders";
+  ot->exec = axismeld_surface_border_exec;
+  ot->poll = ED_operator_editsurf;
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
+
+  RNA_def_boolean(ot->srna, "first_u", true, "First U", "");
+  RNA_def_boolean(ot->srna, "last_u", true, "Last U", "");
+  RNA_def_boolean(ot->srna, "first_v", true, "First V", "");
+  RNA_def_boolean(ot->srna, "last_v", true, "Last V", "");
+}
+
 static wmOperatorStatus select_row_exec(bContext *C, wmOperator * /*op*/)
 {
   Object *obedit = CTX_data_edit_object(C);

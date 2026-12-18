@@ -3909,6 +3909,44 @@ static bool wm_axismeld_pose_space(bContext *C, const wmKeyMapItem &item, const 
   return false;
 }
 
+/* Gate only viewport selection keymap items, never modal, gizmo or direct operator calls. */
+static bool wm_axismeld_transform_selection_locked(const bContext *C, const wmKeyMapItem &item)
+{
+  const wmWindowManager *wm = CTX_wm_manager(C);
+  if (!wm || !wm->runtime->axismeld_transform_selection_lock ||
+      !STR_ELEM(item.idname,
+                "VIEW3D_OT_select",
+                "VIEW3D_OT_select_box",
+                "VIEW3D_OT_select_lasso",
+                "VIEW3D_OT_select_circle",
+                "MESH_OT_loop_select",
+                "MESH_OT_edgering_select",
+                "MESH_OT_shortest_path_pick",
+                "MESH_OT_select_linked_pick"))
+  {
+    return false;
+  }
+
+  if (!STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") ||
+      (!G.factory_startup && (U.flag & USER_AXISMELD_BLENDER_UI)) ||
+      !CTX_wm_screen(C) || CTX_wm_screen(C)->temp || !CTX_wm_view3d(C) ||
+      !CTX_wm_region(C) || CTX_wm_region(C)->regiontype != RGN_TYPE_WINDOW ||
+      !ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH))
+  {
+    return false;
+  }
+  const WorkSpace *workspace = CTX_wm_workspace(C);
+  const IDProperty *tag = workspace ?
+                              IDP_GetPropertyFromGroup_null(workspace->id.properties,
+                                                            "axismeld_maya_layout") :
+                              nullptr;
+  if (!tag || tag->type != IDP_INT || IDP_int_get(tag) != 1) {
+    return false;
+  }
+  const bToolRef *tool = WM_toolsystem_ref_from_context(C);
+  return tool && STR_ELEM(tool->idname, "builtin.move", "builtin.rotate", "builtin.scale");
+}
+
 static eHandlerActionFlag wm_handlers_do_keymap_with_keymap_handler(
     /* From 'wm_handlers_do_intern'. */
     bContext *C,
@@ -3934,6 +3972,14 @@ static eHandlerActionFlag wm_handlers_do_keymap_with_keymap_handler(
 
       for (wmKeyMapItem &kmi : keymap->items) {
         if (wm_eventmatch(event, &kmi)) {
+          if (event->type == LEFTMOUSE && wm_axismeld_transform_selection_locked(C, kmi)) {
+            /* A fallback selection drag can precede the tool's own transform map.
+             * Do not turn that blocked selection into an unintended transform. */
+            if (event->val == KM_PRESS_DRAG) {
+              return WM_HANDLER_BREAK;
+            }
+            continue;
+          }
           wmEventHandler_KeymapPost keymap_post = handler->post;
 
           eHandlerActionFlag deferred = WM_HANDLER_CONTINUE;

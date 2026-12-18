@@ -1675,6 +1675,72 @@ static void TRANSFORM_OT_transform(wmOperatorType *ot)
                           P_ALIGN_SNAP | P_GPENCIL_EDIT | P_CENTER | P_POST_TRANSFORM | P_OPTIONS);
 }
 
+/* Private execution step after the confirmed static mesh and dependency checks. */
+static wmOperatorStatus bake_pivot_axis_exec(bContext *C, wmOperator *op)
+{
+  const int owner = RNA_int_get(op->ptr, "axismeld_pivot_owner");
+  const bToolRef *tool = WM_toolsystem_ref_from_context(C);
+  if (owner <= 0 || !tool || op->opm || op->customdata ||
+      (op->flag & (OP_IS_REPEAT | OP_IS_REPEAT_LAST)))
+  {
+    return OPERATOR_CANCELLED;
+  }
+  const int slot = STREQ(tool->idname, "builtin.move")     ? SCE_ORIENT_TRANSLATE :
+                   STREQ(tool->idname, "builtin.rotate")   ? SCE_ORIENT_ROTATE :
+                   STREQ(tool->idname, "builtin.scale")    ? SCE_ORIENT_SCALE :
+                                                             -1;
+  Scene *scene = CTX_data_scene(C);
+  if (!scene || slot < 0) {
+    return OPERATOR_CANCELLED;
+  }
+  const int index = BKE_scene_orientation_get_index(scene, slot) - V3D_ORIENT_CUSTOM;
+  const TransformOrientation *axis = index >= 0 ?
+                                         BKE_scene_transform_orientation_find(scene, index) :
+                                         nullptr;
+  if (!axis || !is_orthonormal_m3(axis->mat) || !(determinant_m3_array(axis->mat) > 0.0f)) {
+    return OPERATOR_CANCELLED;
+  }
+  WM_operator_properties_clear(op->ptr);
+  RNA_int_set(op->ptr, "axismeld_pivot_owner", owner);
+  RNA_enum_set(op->ptr, "mode", TFM_ALIGN);
+  RNA_float_set_array(op->ptr, "orient_matrix", &axis->mat[0][0]);
+  RNA_boolean_set(op->ptr, "snap", false);
+  RNA_boolean_set(op->ptr, "use_proportional_edit", false);
+  RNA_boolean_set(op->ptr, "mirror", false);
+  if (!transformops_data(C, op, nullptr)) {
+    G.moving = 0;
+    return OPERATOR_CANCELLED;
+  }
+  const auto *t = static_cast<const TransInfo *>(op->customdata);
+  if (t->mode != TFM_ALIGN || !(t->options & CTX_OBMODE_XFORM_OBDATA) ||
+      t->data_type != &TransConvertType_Object || t->data_container_len != 1 ||
+      t->data_container[0].data_len != 1 ||
+      t->data_container[0].data[0].extra != CTX_data_active_object(C) ||
+      !equals_m3m3(t->spacemtx, axis->mat))
+  {
+    transform_cancel(C, op);
+    return OPERATOR_CANCELLED;
+  }
+  return transform_exec(C, op);
+}
+
+static void AXISMELD_OT_bake_pivot_axis(wmOperatorType *ot)
+{
+  TRANSFORM_OT_transform(ot);
+  ot->name = "Bake Custom Pivot Orientation";
+  ot->idname = "AXISMELD_OT_bake_pivot_axis";
+  ot->description = "Align only the origin axes to the current custom tool orientation";
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
+  ot->invoke = nullptr;
+  ot->modal = nullptr;
+  ot->cancel = nullptr;
+  ot->exec = bake_pivot_axis_exec;
+  ot->poll = ED_operator_region_view3d_active;
+  PropertyRNA *owner = RNA_def_int(
+      ot->srna, "axismeld_pivot_owner", 0, 0, INT_MAX, "Pivot Owner", "", 0, INT_MAX);
+  RNA_def_property_flag(owner, PROP_HIDDEN | PROP_SKIP_SAVE);
+}
+
 static wmOperatorStatus surface_slide_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
   if (!event || event->type != MIDDLEMOUSE || event->val != KM_PRESS || event->modifier ||
@@ -1926,6 +1992,7 @@ void transform_operatortypes()
 
   WM_operatortype_append(TRANSFORM_OT_from_gizmo);
   WM_operatortype_append(AXISMELD_OT_shift_drag);
+  WM_operatortype_append(AXISMELD_OT_bake_pivot_axis);
   WM_operatortype_append(AXISMELD_OT_move_surface_slide);
   axismeld_transform_operatortypes();
 }

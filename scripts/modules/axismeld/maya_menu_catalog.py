@@ -197,7 +197,7 @@ ADAPTED_LABELS = frozenset({
     'snap.live_target', 'display.surface_hulls', 'display.surface_cvs', 'display.lattice_points',
     'display.transform_center', 'selection.hook_targets', 'mesh.crease_set_weight',
     'display.fast_interaction', 'curve.intersect_poly', 'curve.cut_poly', 'surface.boundary_linear',
-    'mesh.make_hole_copy', 'color.select_shared_instances',
+    'mesh.make_hole_copy', 'color.select_shared_instances', 'object.generate_lods', 'transform.bake_pivot',
 })
 
 

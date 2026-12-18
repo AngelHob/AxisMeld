@@ -120,6 +120,10 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    **{key: 'Select one static local single-user mesh without modifiers, vertex groups or tracked components'
+       for key in ('object.generate_lods', 'object.generate_lods.options')},
+    'selection.surface_border': 'Edit a single NURBS patch with visible control points and at least one open direction',
+    'selection.surface_border.options': 'Edit a single NURBS patch with visible control points and at least one open direction',
     'surface.primitive_exit': 'Enable Interactive Creation first.',
     'mesh.primitive_exit': 'Enable Interactive Creation first.',
     'curve.fit_bspline': 'Select one static open Poly or uniform linear NURBS curve',
@@ -169,6 +173,7 @@ _SELECTION_HINTS = {
     'snap.two_points': 'Pick two vertices in order on each independent static mesh. Align anchor and direction without scaling.',
     'snap.three_points': 'Pick three vertices in order on each independent static mesh. Align the first point, axis and plane without scaling.',
     'transform.match_pivots': 'Select two independent static meshes. The active origin is the target.',
+    'transform.bake_pivot': 'Use a named custom Move, Rotate or Scale orientation on one static mesh with unit scale.',
     'snap.point_to_point': 'Select one vertex on each of two independent static meshes. Confirm which whole object moves.',
     'mesh.flip_triangle_edge': 'Select one interior edge shared by two triangles',
     'mesh.delete_edge_vertex': 'Select one interior vertex or one interior edge',
@@ -279,7 +284,8 @@ def run(context, command, *, invoke=True):
                                   'curve.ep_curve', 'curve.two_point_arc', 'curve.three_point_arc',
                                   'surface.choose_open_close', 'selection.similar', 'mesh.remesh_surface',
                                   'curve.fit_bspline', 'snap.together', 'snap.point_to_point', 'snap.two_points', 'snap.three_points',
-                                  'transform.match_pivots', 'modify.search_replace_names', 'modify.prefix_hierarchy_names'}:
+                                  'transform.match_pivots', 'transform.bake_pivot',
+                                  'modify.search_replace_names', 'modify.prefix_hierarchy_names'}:
         # These commands require a choice from a native popup.
         return {'CANCELLED'}
     call = resolve(context, command)

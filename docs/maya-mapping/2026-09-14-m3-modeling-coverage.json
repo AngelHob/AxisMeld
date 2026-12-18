@@ -4,17 +4,17 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 382,
+    "adapted": 385,
     "deferred": 262,
-    "planned": 116,
+    "planned": 113,
     "dynamic_dependency": 3
   },
-  "command_count": 752,
+  "command_count": 761,
   "category_commands": {
-    "Select": 102,
-    "Modify": 105,
+    "Select": 108,
+    "Modify": 106,
     "Display": 107,
-    "Edit": 27,
+    "Edit": 29,
     "Create": 75,
     "Mesh Tools": 38,
     "Edit Mesh": 64,
@@ -7555,6 +7555,41 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "transform.bake_pivot",
+      "label": "Bake Custom Pivot Orientation...",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "axismeld.m3_bake_pivot",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Pivot"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Bake only the current named W/E/R orientation on one independent static mesh at unit scale.",
+      "source": "scripts/modules/axismeld/bake_pivot.py; native axismeld.m3_bake_pivot; Maya BakeCustomPivot",
+      "maya": [
+        "BakeCustomPivot"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "transform.match_pivots",
       "label": "Match Pivots",
       "category": "Modify",
@@ -9544,6 +9579,88 @@
           "oskey": false
         }
       ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.generate_lods",
+      "label": "Generate Static LOD Copies (50% Kept)",
+      "category": "Edit",
+      "calls": [
+        {
+          "operator": "axismeld.m3_generate_lods",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Hierarchy",
+        "LOD (Level of Detail)"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Keep about 50% of the original triangles in a hidden static copy. No automatic switching.",
+      "source": "scripts/modules/axismeld/model_lods.py; source/blender/modifiers/intern/MOD_decimate.cc",
+      "maya": [
+        "LODGenerateMeshes"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.generate_lods.options",
+      "label": "Generate Static LOD Copies Options",
+      "category": "Edit",
+      "calls": [
+        {
+          "operator": "axismeld.m3_generate_lods",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Hierarchy",
+        "LOD (Level of Detail)"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose up to three decreasing triangle percentages of the original. Hidden copies, no automatic switching.",
+      "source": "scripts/modules/axismeld/model_lods.py; source/blender/modifiers/intern/MOD_decimate.cc",
+      "maya": [
+        "LODGenerateMeshesOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -14645,6 +14762,86 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "selection.surface_border",
+      "label": "Surface Border",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.m3_surface_border",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Surfaces"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select visible border control points of one open NURBS patch.",
+      "source": "source/blender/editors/curve/editcurve_select.cc; scripts/modules/axismeld/surface_border.py",
+      "maya": [
+        "SelectSurfaceBorder"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.surface_border.options",
+      "label": "Surface Border Options",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.m3_surface_border",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Surfaces"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose the first and last U and V borders. Periodic directions have no border.",
+      "source": "source/blender/editors/curve/editcurve_select.cc; scripts/modules/axismeld/surface_border.py",
+      "maya": [
+        "SelectSurfaceBorderOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "selection.surface_cv_boundary",
       "label": "Selected Surface CV Boundary",
       "category": "Select",
@@ -14771,6 +14968,158 @@
             [
               "preset",
               "CURVE_SURFACE"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Picking"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Filter picking in this viewport. Click again to restore. Existing selections stay selected.",
+      "source": "scripts/modules/axismeld/object_picking.py; native axismeld.m3_object_picking; Blender extension",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.pick_animation",
+      "label": "Armatures Only",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.m3_object_picking",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "preset",
+              "ANIMATION"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Picking"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Filter picking in this viewport. Click again to restore. Existing selections stay selected.",
+      "source": "scripts/modules/axismeld/object_picking.py; native axismeld.m3_object_picking; Blender extension",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.pick_deform",
+      "label": "Lattices and Curves Only",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.m3_object_picking",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "preset",
+              "DEFORM"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Picking"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Filter picking in this viewport. Click again to restore. Existing selections stay selected.",
+      "source": "scripts/modules/axismeld/object_picking.py; native axismeld.m3_object_picking; Blender extension",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.pick_fx",
+      "label": "Point Clouds, Volumes and Hair Curves Only",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.m3_object_picking",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "preset",
+              "FX"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Picking"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Filter picking in this viewport. Click again to restore. Existing selections stay selected.",
+      "source": "scripts/modules/axismeld/object_picking.py; native axismeld.m3_object_picking; Blender extension",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.pick_rendering",
+      "label": "Lights and Cameras Only",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.m3_object_picking",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "preset",
+              "RENDERING"
             ]
           ],
           "invoke": false,
@@ -34757,12 +35106,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-COMPONENT-DOMAINS.SelectSurfaceBorder",
-      "reason": "Blender interactive selection exposes mesh vertices/edges/faces and spline control points. The named Maya face-corner, curve-parameter, edit-point, hull, isoparm or surface-parameter domain is not a native selection mask.",
-      "dependency": "A distinct component-domain model and native picking/highlighting bridge; do not alias it to vertex selection.",
-      "acceptance": "SelectSurfaceBorder: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-COMPONENT-DOMAINS.SelectSurfaceBorder",
+        "reason": "Blender interactive selection exposes mesh vertices/edges/faces and spline control points. The named Maya face-corner, curve-parameter, edit-point, hull, isoparm or surface-parameter domain is not a native selection mask.",
+        "dependency": "A distinct component-domain model and native picking/highlighting bridge; do not alias it to vertex selection.",
+        "acceptance": "SelectSurfaceBorder: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "selection.surface_border",
+      "reason": "Select visible border control points of one open NURBS patch.",
+      "commands": [
+        "selection.surface_border"
+      ],
+      "actual_menu_paths": [
+        "Select > Surface Border"
+      ]
     },
     {
       "menu": "Modify",
@@ -36284,12 +36643,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-INDEPENDENT-PIVOTS.BakeCustomPivot",
-      "reason": "Blender has one object origin. Maya independent rotate/scale pivots, custom pivot baking and selection handles cannot be represented by toggling that origin.",
-      "dependency": "Separate pivot/handle storage, transform compensation and viewport gizmos.",
-      "acceptance": "BakeCustomPivot: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-INDEPENDENT-PIVOTS.BakeCustomPivot",
+        "reason": "Blender has one object origin. Maya independent rotate/scale pivots, custom pivot baking and selection handles cannot be represented by toggling that origin.",
+        "dependency": "Separate pivot/handle storage, transform compensation and viewport gizmos.",
+        "acceptance": "BakeCustomPivot: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "transform.bake_pivot",
+      "reason": "Bake only the current named W/E/R orientation on one independent static mesh at unit scale.",
+      "commands": [
+        "transform.bake_pivot"
+      ],
+      "actual_menu_paths": [
+        "Modify > Bake Custom Pivot Orientation..."
+      ]
     },
     {
       "menu": "Modify",
@@ -43026,12 +43395,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-LOD.LODGenerateMeshes",
-      "reason": "Blender core has decimation, collections and empties, but no native automatic distance-based Maya LOD group. Generating reduced meshes alone would not create the promised switchable LOD system.",
-      "dependency": "LOD levels, camera-distance rules, proxy ownership, reduced-mesh generation and reversible group lifecycle.",
-      "acceptance": "LODGenerateMeshes: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-LOD.LODGenerateMeshes",
+        "reason": "Blender core has decimation, collections and empties, but no native automatic distance-based Maya LOD group. Generating reduced meshes alone would not create the promised switchable LOD system.",
+        "dependency": "LOD levels, camera-distance rules, proxy ownership, reduced-mesh generation and reversible group lifecycle.",
+        "acceptance": "LODGenerateMeshes: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "object.generate_lods",
+      "reason": "Keep about 50% of the original triangles in a hidden static copy. No automatic switching.",
+      "commands": [
+        "object.generate_lods"
+      ],
+      "actual_menu_paths": [
+        "Edit > LOD (Level of Detail) > Generate Static LOD Copies (50% Kept)"
+      ]
     },
     {
       "menu": "Edit",

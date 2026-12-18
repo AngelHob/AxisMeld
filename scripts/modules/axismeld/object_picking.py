@@ -43,6 +43,12 @@ def _snapshot(context, view):
     return key, current, record
 
 
+def current(view):
+    """Read live RNA flags without creating a restore point or changing another viewport."""
+    selected = _read(view)
+    return next((key for key in PICKING_PRESETS if _mask(view, key) == selected), None)
+
+
 def checked(context, preset):
     view = _view(context)
     return view is not None and _snapshot(context, view)[1] == _mask(view, preset)

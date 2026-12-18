@@ -2126,7 +2126,7 @@ bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
     }
   }
 
-  if (mode == TFM_TRANSLATION &&
+  if (ELEM(mode, TFM_TRANSLATION, TFM_ALIGN) &&
       (prop = RNA_struct_find_property(op->ptr, "axismeld_pivot_owner")) &&
       RNA_property_is_set(op->ptr, prop))
   {
@@ -2135,7 +2135,7 @@ bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
       if (options != 0 || ED_view3d_axismeld_pivot_target(C) != uint(owner)) {
         return false;
       }
-      /* Affect only this translate invocation. No transient scene tool settings. */
+      /* Affect only this origin operation. No transient scene tool settings. */
       options |= CTX_OBMODE_XFORM_OBDATA | CTX_NO_PET;
     }
   }

@@ -9,7 +9,7 @@ from axismeld.modeling_common import BAR_BITS as _BAR_BITS
 from axismeld.workflows import PRIMITIVES as _PRIMITIVES, TOOLS as _TOOLS, SHELVES as _SHELVES, SETS_ZH as _SETS_ZH
 from axismeld.workflows.shared import TOOLBOX
 from axismeld.workflows import validate_shortcuts
-from bl_ui import space_axismeld_menubar as bar, space_axismeld_quick as quick
+from bl_ui import space_axismeld_menubar as bar, space_axismeld_quick as quick, space_axismeld_masks as masks
 
 
 def _tagged(workspace):
@@ -673,7 +673,9 @@ _STATUS_GROUPS = (
 _STATUS_BUTTONS = (
     (('new', 'New Scene', '新建场景'), ('open', 'Open Scene', '打开场景'), ('save', 'Save Scene', '保存场景')),
     (('undo', 'Undo', '撤消'), ('redo', 'Redo', '重做')),
-    (('mode', *_PRIMITIVES['mode'][:2]),
+    (('pick_mask', 'Selection Masks', '选择遮罩'),
+     ('selection_lock', 'Lock Selection in Transform Tools', '变换时锁定选择'),
+     ('mode', *_PRIMITIVES['mode'][:2]),
      *((key, *_TOOLS[key][:2]) for key in ('select_box', 'select_lasso', 'select_circle')),
      ('vertex', 'Vertex', '顶点'), ('edge', 'Edge', '边'), ('face', 'Face', '面')),
     (('use_snap', 'Snap', '启用捕捉'), ('INCREMENT', 'Increment', '增量'), ('GRID', 'Grid', '栅格'),
@@ -691,7 +693,8 @@ _STATUS_LABELS = {key: (en, zh) for group in _STATUS_BUTTONS for key, en, zh in 
 _STATUS_KEYS = {key: index for index, group in enumerate(_STATUS_BUTTONS) for key, _, _ in group}
 # Selection and transform already live in the toolbox and view header. Keep their
 # shortcuts available to custom layouts, including those saved with the full row.
-_STATUS_DEFAULT_HIDDEN = {key for key, index in _STATUS_KEYS.items() if index in {2, 4}} | {
+_STATUS_DEFAULT_HIDDEN = {key for key, index in _STATUS_KEYS.items()
+                          if index in {2, 4} and key not in {'pick_mask', 'selection_lock'}} | {
     'use_snap', 'shader', 'FACE_PROJECT',  # FACE_PROJECT shares the FACE icon.
 }
 
@@ -881,6 +884,11 @@ def _status(layout, context):
     # Nested items receive the scale once, like the tools inside _button's own cell.
     row = row.row(align=True)
     hidden = _status_hidden(context.workspace)
+    source = _source(context)
+    if not source or context.mode not in masks.SUPPORTED:
+        hidden.update(('pick_mask', 'selection_lock'))
+    elif context.mode not in {'OBJECT', 'EDIT_MESH'}:
+        hidden.add('selection_lock')
     if context.mode != 'EDIT_MESH':
         hidden.update(('vertex', 'edge', 'face'))
     visible = {group for key, group in _STATUS_KEYS.items() if key not in hidden}
@@ -903,7 +911,7 @@ def _status(layout, context):
             row.context_string_set('axismeld_help', _t(context, *_STATUS_LABELS['redo']))
             row.operator('ed.redo', text='', icon='LOOP_FORWARDS')
     if _status_group(row, context, 2, visible):
-        source = _source(context)
+        masks.draw(row, context, source, hidden)
         for key in ('mode', 'select_box', 'select_lasso', 'select_circle'):
             if key not in hidden:
                 _button(row, context, source, key)
@@ -1153,7 +1161,7 @@ def unregister_props():
 
 classes = (
     AXISMELD_OT_interface_mode, AXISMELD_OT_status_search, AXISMELD_OT_rename_workspace,
-    AXISMELD_OT_status_button, AXISMELD_MT_status_buttons,
+    *masks.classes, AXISMELD_OT_status_button, AXISMELD_MT_status_buttons,
     *(_status_menu(i) for i in range(len(_STATUS_GROUPS))),
     AXISMELD_OT_status_group, AXISMELD_OT_layout_lock, AXISMELD_OT_open_editor, AXISMELD_OT_choose_workspace, AXISMELD_OT_maya_layout, AXISMELD_OT_shelf_action,
     *(_group(i) for i in range(len(_GROUPS))),

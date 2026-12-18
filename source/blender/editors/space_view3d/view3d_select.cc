@@ -30,6 +30,7 @@
 #include "BLI_math_bits.hh"
 #include "BLI_math_geom_c.hh"
 #include "BLI_rect.hh"
+#include "BLI_set.hh"
 #include "BLI_span.hh"
 #include "BLI_string_utf8.hh"
 #include "BLI_task.hh"
@@ -2680,6 +2681,23 @@ static bool ed_object_select_pick_camera_track(bContext *C,
   return changed || found;
 }
 
+static Base *axismeld_pick_root_base(ViewLayer *layer, View3D *view, Base *hit)
+{
+  if (!BASE_SELECTABLE(view, hit)) {
+    return nullptr;
+  }
+  Object *root = hit->object;
+  Set<Object *> visited;
+  while (root->parent) {
+    if (!visited.add(root)) {
+      return nullptr;
+    }
+    root = root->parent;
+  }
+  Base *base = BKE_view_layer_base_find(layer, root);
+  return base && root->mode == OB_MODE_OBJECT && BASE_SELECTABLE(view, base) ? base : nullptr;
+}
+
 /**
  * Cursor selection picking for object & pose-mode.
  *
@@ -2691,13 +2709,15 @@ static bool ed_object_select_pick_camera_track(bContext *C,
  * \param enumerate: Show a menu for objects at the cursor location.
  * Otherwise fall-through to non-menu selection.
  * \param object_only: Only select objects (not bones / track markers).
+ * \param pick_root: Promote ordinary object hits before applying the native selection operation.
  */
 static bool ed_object_select_pick(bContext *C,
                                   const int mval[2],
                                   const SelectPick_Params &params,
                                   const bool center,
                                   const bool enumerate,
-                                  const bool object_only)
+                                  const bool object_only,
+                                  const bool pick_root)
 {
   Depsgraph *depsgraph = CTX_data_ensure_evaluated_depsgraph(C);
   /* Setup view context for argument to callbacks. */
@@ -2955,6 +2975,19 @@ static bool ed_object_select_pick(bContext *C,
       if (basact == oldbasact) {
         handled = true;
       }
+    }
+  }
+
+  if (pick_root && basact && basact->object->parent && basact->object->mode == OB_MODE_OBJECT &&
+      !handled && !changed_track && !changed_pose && !changed_object)
+  {
+    basact = axismeld_pick_root_base(view_layer, v3d, basact);
+    if (!basact) {
+      /* A blocked root is not a background click. Preserve the previous selection. */
+      if (gpu) {
+        MEM_delete(gpu);
+      }
+      return false;
     }
   }
 
@@ -3604,7 +3637,10 @@ static bool ed_grease_pencil_select_pick(bContext *C,
   return true;
 }
 
-static wmOperatorStatus view3d_select_impl(bContext *C, wmOperator *op, const bool primary_pick)
+static wmOperatorStatus view3d_select_impl(bContext *C,
+                                           wmOperator *op,
+                                           const bool primary_pick,
+                                           const bool object_click)
 {
   Scene *scene = CTX_data_scene(C);
   Object *obedit = CTX_data_edit_object(C);
@@ -3713,7 +3749,11 @@ static wmOperatorStatus view3d_select_impl(bContext *C, wmOperator *op, const bo
     changed = ed_grease_pencil_select_pick(C, mval, params);
   }
   else {
-    changed = ed_object_select_pick(C, mval, params, center, enumerate, object_only);
+    const bool pick_root = object_click && !enumerate && !object_only && !obedit &&
+                           (vc.v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_ROOT) &&
+                           CTX_data_mode_enum(C) == CTX_MODE_OBJECT && CTX_wm_window(C) &&
+                           screen_maya_layout(CTX_wm_window(C));
+    changed = ed_object_select_pick(C, mval, params, center, enumerate, object_only, pick_root);
   }
 
   /* Pass-through flag may be cleared, see #WM_operator_flag_only_pass_through_on_press. */
@@ -3730,7 +3770,7 @@ static wmOperatorStatus view3d_select_impl(bContext *C, wmOperator *op, const bo
 
 static wmOperatorStatus view3d_select_exec(bContext *C, wmOperator *op)
 {
-  return view3d_select_impl(C, op, false);
+  return view3d_select_impl(C, op, false, false);
 }
 
 static wmOperatorStatus view3d_select_invoke(bContext *C, wmOperator *op, const wmEvent *event)
@@ -3738,7 +3778,11 @@ static wmOperatorStatus view3d_select_invoke(bContext *C, wmOperator *op, const 
   RNA_int_set_array(op->ptr, "location", event->mval);
 
   const bool primary_pick = event->type == LEFTMOUSE && ELEM(event->val, KM_CLICK, KM_PRESS);
-  const wmOperatorStatus retval = view3d_select_impl(C, op, primary_pick);
+  /* PRESS can be part of a select-and-drag tool. Never redirect its transform target. */
+  const bool object_click = event->type == LEFTMOUSE && event->val == KM_CLICK &&
+                            ELEM(event->modifier, 0, KM_SHIFT, KM_CTRL, KM_SHIFT | KM_CTRL) &&
+                            !op->opm && !(op->flag & (OP_IS_REPEAT | OP_IS_REPEAT_LAST));
+  const wmOperatorStatus retval = view3d_select_impl(C, op, primary_pick, object_click);
 
   return WM_operator_flag_only_pass_through_on_press(retval, event);
 }

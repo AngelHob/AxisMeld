@@ -111,6 +111,8 @@ enum eView3D_Runtime_Flag : int {
   V3D_RUNTIME_AXIS_SLIDE_ALONG_NORMALS = (1 << 17),
   /** Zero preserves the native common translation when snapping a selection to the grid. */
   V3D_RUNTIME_AXIS_DISABLE_KEEP_SPACING = (1 << 11),
+  /** Redirect completed object clicks to the topmost selectable hierarchy root. */
+  V3D_RUNTIME_AXIS_PICK_ROOT = (1 << 18),
 };
 ENUM_OPERATORS(eView3D_Runtime_Flag)
 
