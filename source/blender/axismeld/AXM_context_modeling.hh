@@ -459,6 +459,7 @@ inline bool component_menu_allows_command(const std::string_view id, const std::
       {"context.component_menu.deselect_all", "selection.clear"},
       {"context.component_menu.select_hierarchy", "selection.hierarchy"},
       {"context.component_menu.invert_selection", "selection.invert"},
+      {"context.component_menu.select_similar", "selection.similar"},
       {"context.component_menu.actions.template", "display.template"},
       {"context.component_menu.actions.untemplate", "display.untemplate"},
       {"context.component_menu.actions.unparent", "edit.unparent"},
@@ -472,7 +473,7 @@ inline bool component_menu_allows_command(const std::string_view id, const std::
 inline bool component_menu_selection_wide(const std::string_view command)
 {
   return command == "selection.select_all" || command == "selection.clear" ||
-         command == "selection.invert";
+         command == "selection.invert" || command == "selection.similar";
 }
 
 inline bool modeling_menu_allows_command(const std::string_view root,

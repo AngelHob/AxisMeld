@@ -2,7 +2,7 @@
 
 日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。
 
-新增 598 个语义命令。Maya 去重动作分类：adapted 301；deferred 262；planned 197；dynamic_dependency 3。
+新增 602 个语义命令。Maya 去重动作分类：adapted 301；deferred 262；planned 197；dynamic_dependency 3。
 
 M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。
 
@@ -69,6 +69,7 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | selection.convert_vert / Select > Convert Selection | Convert to Vert / adapted | EDIT_MESH / mesh.select_mode EXEC | ctrl+F9 / Edit > Adjust Last Operation 或原生属性 | Higher domains select incident components; lower domains retain the source components' vertices or edges. |
 | selection.convert_edge / Select > Convert Selection | Convert to Edge / adapted | EDIT_MESH / mesh.select_mode EXEC | ctrl+F10 / Edit > Adjust Last Operation 或原生属性 | Higher domains select incident components; lower domains retain the source components' vertices or edges. |
 | selection.convert_face / Select > Convert Selection | Convert to Face / adapted | EDIT_MESH / mesh.select_mode EXEC | ctrl+F11 / Edit > Adjust Last Operation 或原生属性 | Higher domains select incident components; lower domains retain the source components' vertices or edges. |
+| selection.similar / Select | Select Similar / adapted | EDIT_MESH / wm.call_menu INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Choose a Blender similarity criterion for selected mesh components; no object matching. |
 | selection.similar_vert_normal / Select > Select Similar | Vertex Normal / adapted | EDIT_MESH / mesh.select_similar EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
 | selection.similar_vert_faces / Select > Select Similar | Adjacent Faces / blender | EDIT_MESH / mesh.select_similar EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
 | selection.similar_vert_groups / Select > Select Similar | Vertex Groups / blender | EDIT_MESH / mesh.select_similar EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
@@ -203,6 +204,7 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | transform.delta_scale / Modify > Transform Deltas | Scale to Deltas / blender | OBJECT / object.transforms_to_deltas EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
 | transform.delta_all / Modify > Transform Deltas | All Transforms to Deltas / blender | OBJECT / object.transforms_to_deltas EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
 | object.rename / Modify > Names | Rename Active Item... / blender | OBJECT / wm.call_panel INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Opens the native active-item naming panel (space_topbar.py:559). |
+| modify.search_replace_names / Modify > Names | Search and Replace Names... / adapted | OBJECT / wm.batch_rename INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Start Find/Replace on selected editable objects. Check the scope before confirming. |
 | object.batch_rename / Modify > Names | Batch Rename... / adapted | OBJECT / wm.batch_rename INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Blender Batch Rename patterns and current selected-object targets; hierarchy is not implicitly selected. |
 | object.make_single_user / Modify > Convert | Make Object and Data Single User / adapted | OBJECT / object.make_single_user EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
 | object.instances_real / Modify > Convert | Make Instances Real / blender | OBJECT / object.duplicates_make_real EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
@@ -220,6 +222,8 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | edit.parent / Edit > Hierarchy | Parent / adapted | OBJECT / object.parent_set EXEC | P / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
 | edit.unparent / Edit > Hierarchy | Unparent (Keep Transform) / adapted | OBJECT / object.parent_clear EXEC | shift+P / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
 | edit.duplicate / Edit > Duplicate | Duplicate / adapted | OBJECT / object.duplicate EXEC; EDIT_MESH / object.axismeld_duplicate_from_edit EXEC; EDIT_CURVE,EDIT_SURFACE / curve.duplicate EXEC | ctrl+D / Edit > Adjust Last Operation 或原生属性 | In Mesh Edit Mode, duplicate whole objects and keep the original components selected. |
+| edit.duplicate_special / Edit > Duplicate | Duplicate Special / adapted | OBJECT / axismeld.m3_duplicate_special EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Duplicate one local mesh using the last confirmed copy or instance settings. |
+| edit.duplicate_special.options / Edit > Duplicate | Duplicate Special Options / adapted | OBJECT / axismeld.m3_duplicate_special INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Set copy or instance, count and per-step transforms before duplicating one local mesh. |
 | edit.duplicate_linked / Edit > Duplicate | Duplicate Linked / blender | OBJECT / object.duplicate EXEC | ctrl+shift+D / Edit > Adjust Last Operation 或原生属性 | Blender linked object data instance; arbitrary Maya Duplicate Special arrays/history are not implied. |
 | edit.duplicate_move / Edit > Duplicate | Duplicate and Move / blender | OBJECT / object.duplicate_move INVOKE; EDIT_MESH / mesh.duplicate_move INVOKE; EDIT_CURVE,EDIT_SURFACE / curve.duplicate_move INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Native modal duplicate/move. Cancel may retain the duplicate while cancelling movement; one undo removes it. |
 | edit.duplicate_repeat_transform / Edit > Duplicate | Repeat Duplicate Transform / adapted | OBJECT / axismeld.m3_duplicate_repeat INVOKE | shift+D / Edit > Adjust Last Operation 或原生属性 | Repeats a confirmed native Duplicate and Move as the last redoable operation; unavailable after other operations. |

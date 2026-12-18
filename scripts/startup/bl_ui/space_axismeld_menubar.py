@@ -390,6 +390,76 @@ class AXISMELD_OT_menubar_execute(Operator):
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
 
+_RECENT_HINT = 'Recently executed replayable hotbox commands'
+
+
+def _recent_allowed(runtime, command):
+    return (command in runtime.SUPPORTED_COMMANDS and command in runtime.COMMANDS and
+            runtime.command_policy(command)[1])
+
+
+class AXISMELD_OT_recent_command(Operator):
+    bl_idname = 'axismeld.recent_command'
+    bl_label = 'Recent Commands List'
+    bl_options = {'INTERNAL'}
+
+    slot: IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
+    command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    reason: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        return tip(properties.reason or _RECENT_HINT, 'Operator')
+
+    def execute(self, context):
+        from axismeld import hotbox_runtime as runtime
+        items = runtime.recent.items()
+        if (not enabled(context) or not 0 <= self.slot < len(items) or
+                items[self.slot] != self.command or not _recent_allowed(runtime, self.command)):
+            return {'CANCELLED'}
+        source = menubar_runtime._from_token(context, self.token, True)
+        if source is None:
+            return {'CANCELLED'}
+        with menubar_runtime._override(source):
+            result = runtime.dispatch(bpy.context, self.command)
+        return {'FINISHED'} if 'RUNNING_MODAL' in result else result
+
+
+class AXISMELD_MT_recent_commands(Menu):
+    bl_idname = 'AXISMELD_MT_recent_commands'
+    bl_label = 'Recent Commands List'
+    bl_description = _RECENT_HINT
+
+    @classmethod
+    def poll(cls, context):
+        return enabled(context)
+
+    def draw(self, context):
+        from axismeld import adapter, hotbox_runtime as runtime
+        items = runtime.recent.items()
+        if not items:
+            self.layout.label(text='No recent commands in this session', icon='INFO')
+            return
+        token = menubar_runtime.source_token(context)
+        source = menubar_runtime._from_token(context, token, True)
+        if source is None:
+            self.layout.label(text='A 3D View is required to replay commands', icon='INFO')
+            return
+        cache = {}
+        with menubar_runtime._override(source):
+            for slot, command in enumerate(items):
+                if not _recent_allowed(runtime, command):
+                    continue
+                row = self.layout.row(align=True)
+                if command in runtime.MODELING_SPECS:
+                    row.enabled, reason = adapter.modeling_adapter.available(bpy.context, command, cache=cache)
+                else:
+                    row.enabled, reason = adapter.available(bpy.context, command)
+                op = row.operator(AXISMELD_OT_recent_command.bl_idname, text=runtime.COMMANDS[command].label)
+                op.slot, op.command, op.token, op.reason = slot, command, token, reason
+
+
 _QUICK_CREATE = 'maya.common.create.sets.quick_select_set'
 _QUICK_SELECT = 'maya.common.select.quick_select_sets'
 _SET_EDITOR = 'maya.common.windows.relationship_editors.sets'
@@ -721,6 +791,10 @@ def _quick_entry(layout, context, node):
 
 
 def _draw_item(layout, context, node):
+    if node.get('id') == 'maya.common.edit.recent_commands_list' and enabled(context):
+        layout.menu(AXISMELD_MT_recent_commands.bl_idname, text=node['label'],
+                    text_ctxt=_caption_context(node), icon='TIME')
+        return
     if (node.get('id') == _SET_EDITOR and enabled(context) and
             getattr(context, 'mode', '') in {'OBJECT', 'EDIT_MESH', 'POSE'}):
         row = layout.row(align=True)
@@ -844,6 +918,13 @@ def _draw_item(layout, context, node):
     option = node.get('options')
     if option:
         cell = row.row(align=True)
+        if option.get('command') == 'edit.duplicate_special.options':
+            token = menubar_runtime.source_token(context)
+            cell.enabled, reason = menubar_runtime.available(context, 'command', option['command'], token)
+            op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, text='', icon='PREFERENCES')
+            op.kind, op.key, op.token = 'command', option['command'], token
+            op.reason = reason or option['reason']
+            return
         cell.enabled = False
         op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, text='', icon='PREFERENCES')
         op.kind, op.key, op.token = 'disabled', '', ''
@@ -1044,7 +1125,8 @@ def unregister_props():
         del bpy.types.WindowManager.axismeld_menubar_set
 
 
-classes = ((AXISMELD_OT_quick_set, AXISMELD_OT_component_set, AXISMELD_OT_pose_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,
+classes = ((AXISMELD_OT_recent_command, AXISMELD_MT_recent_commands,
+            AXISMELD_OT_quick_set, AXISMELD_OT_component_set, AXISMELD_OT_pose_set, AXISMELD_OT_feedback, AXISMELD_OT_menu_set,
             AXISMELD_OT_mesh_context_menu, AXISMELD_OT_menubar_execute, AXISMELD_MT_workspace_menu_sets) +
            tuple(_menu_class(key) for key in _MENU_NAMES) +
            tuple(_set_menu_class(key) for key in _SET_LABELS))

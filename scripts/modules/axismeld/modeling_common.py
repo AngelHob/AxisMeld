@@ -18,6 +18,8 @@ def _entry(identifier, label, category, operator, *, maya=(), line=None, **kwarg
     source = ('scripts/modules/axismeld/modeling_shapes_ops.py' if operator == 'axismeld.m3_curve_geometry' else
               'scripts/modules/axismeld/modeling_common_ops.py') if operator.startswith('axismeld.m3_') else (
               'scripts/startup/bl_ui/space_view3d.py' + (':' + str(line) if line else ''))
+    if operator == 'axismeld.m3_duplicate_special':
+        source = 'scripts/modules/axismeld/duplicate_special.py'
     return op(identifier, label, category, operator, maya=maya,
               source=(source + '; native ' + operator +
                       ('; Maya ' + ', '.join(maya) if maya else '; Blender extension')), **kwargs)
@@ -116,6 +118,10 @@ for mode, maya, key in (('VERT', 'ConvertSelectionToVertices', 'F9'),
                         'mesh.select_mode', modes=M, kwargs={'type': mode, 'use_expand': True},
                         maya=(maya,), requires='mesh', key=key, ctrl=True, section=('Convert Selection',),
                         difference="Higher domains select incident components; lower domains retain the source components' vertices or edges."))
+_specs.append(_entry('selection.similar', 'Select Similar', 'Select', 'wm.call_menu',
+                     modes=M, kwargs={'name': 'VIEW3D_MT_edit_mesh_select_similar'}, line=1924,
+                     invoke=True, undo=False, requires='selection', maya=('SelectSimilar',),
+                     difference='Choose a Blender similarity criterion for selected mesh components; no object matching.'))
 for kind, label, maya in (
         ('VERT_NORMAL', 'Vertex Normal', 'SelectSimilar'), ('VERT_FACES', 'Adjacent Faces', ''),
         ('VERT_GROUPS', 'Vertex Groups', ''), ('VERT_EDGES', 'Connecting Edges', ''),
@@ -286,6 +292,10 @@ _specs.extend((
     _entry('object.rename', 'Rename Active Item...', 'Modify', 'wm.call_panel', invoke=True, undo=False,
            kwargs={'name': 'TOPBAR_PT_name', 'keep_open': False}, requires='object', section=('Names',), line=2900,
            difference='Opens the native active-item naming panel (space_topbar.py:559).'),
+    _entry('modify.search_replace_names', 'Search and Replace Names...', 'Modify', 'wm.batch_rename',
+           invoke=True, kwargs={'data_type': 'OBJECT', 'data_source': 'SELECT'},
+           requires='selection', section=('Names',), maya=('SearchAndReplaceNames',),
+           difference='Start Find/Replace on selected editable objects. Check the scope before confirming.'),
     _entry('object.batch_rename', 'Batch Rename...', 'Modify', 'wm.batch_rename', invoke=True,
            requires='selection', section=('Names',), maya=('PrefixHierarchyNames', 'SearchAndReplaceNames'),
            difference='Blender Batch Rename patterns and current selected-object targets; hierarchy is not implicitly selected.'),
@@ -336,6 +346,14 @@ _specs.extend((
         _call('curve.duplicate', C)),
         requires='selection', maya=('Duplicate',), key='D', ctrl=True, section=('Duplicate',), line=2914,
         difference='In Mesh Edit Mode, duplicate whole objects and keep the original components selected.'),
+    _entry('edit.duplicate_special', 'Duplicate Special', 'Edit', 'axismeld.m3_duplicate_special',
+           kwargs={'use_last': True}, requires='selection', replayable=False,
+           maya=('DuplicateSpecial',), section=('Duplicate',),
+           difference='Duplicate one local mesh using the last confirmed copy or instance settings.'),
+    _entry('edit.duplicate_special.options', 'Duplicate Special Options', 'Edit', 'axismeld.m3_duplicate_special',
+           kwargs={'show_options': True}, requires='selection', invoke=True, replayable=False,
+           maya=('DuplicateSpecialOptions',), section=('Duplicate',),
+           difference='Set copy or instance, count and per-step transforms before duplicating one local mesh.'),
     _entry('edit.duplicate_linked', 'Duplicate Linked', 'Edit', 'object.duplicate', kwargs={'linked': True},
            requires='selection', key='D', ctrl=True, shift=True, section=('Duplicate',),
            difference='Blender linked object data instance; arbitrary Maya Duplicate Special arrays/history are not implied.'),

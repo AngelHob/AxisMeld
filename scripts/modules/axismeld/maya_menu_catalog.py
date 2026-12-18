@@ -20,6 +20,8 @@ from .modeling_common import ISOLATE_ACTIONS, ISOLATE_REASON, ISOLATE_VIEW_REASO
 
 # Reviewed explicitly; dictionary order is never a choice among different actions.
 PREFERRED_BINDINGS = {
+    'SearchAndReplaceNames': 'modify.search_replace_names',
+    'SelectSimilar': 'selection.similar',
     'FlipTriangleEdge': 'mesh.flip_triangle_edge',
     'DetachComponent': 'mesh.detach_components',
     'DeletePolyElements': 'mesh.delete_edge_vertex',
@@ -39,15 +41,12 @@ PREFERRED_BINDINGS = {
 }
 UNAVAILABLE_BINDINGS = {
     'SnapPointToPoint': 'Whole-object translation between selected points is not implemented; Selection to Active snaps selected geometry instead',
-    'DuplicateSpecial': 'Copy/instance choice and Duplicate Special transform settings are not implemented; Duplicate Linked always shares object data',
     'ReorderRotationDialog': 'Rotation-order dialog adaptation not implemented',
     'PolyRemesh': 'Maya surface remesh is not equivalent to voxel-volume reconstruction',
     'PolygonSelectionConstraints': 'Selection-constraint dialog not implemented; non-manifold selection is only one filter',
     'PrefixHierarchyNames': 'Hierarchy prefix naming and target scope adaptation not implemented',
-    'SearchAndReplaceNames': 'Maya search/replace naming operation and target scope adaptation not implemented',
     'EditMembershipTool': 'Interactive deformer membership tool not implemented; assigning vertex weights is a different action',
     'DuplicateCurve': 'Extracting curves from surface boundaries and isoparms is not implemented',
-    'SelectSimilar': 'Object/component similarity dispatch not implemented; vertex-normal filtering is only one criterion',
 }
 CORE_BINDINGS = {
     'OpenScene': ('file.open', 'Blender native Open file selector; confirms explicitly'),
@@ -99,6 +98,8 @@ def _walk(nodes):
 
 def _binding(reference, root_id, candidates):
     identity = reference.get('maya_command', '')
+    if identity == 'DuplicateSpecial' and candidates.get(identity) != ['edit.duplicate_special']:
+        return '', 'Duplicate Special requires an explicit copy or instance adapter'
     if identity in UNAVAILABLE_BINDINGS:
         return '', UNAVAILABLE_BINDINGS[identity]
     if identity in PREFERRED_BINDINGS:
@@ -166,7 +167,12 @@ def rebuild_maya_menus(roots, node):
                 result.update(indicator=indicator, checked=False)
                 MAYA_ROW_INDICATORS[identifier] = indicator
             options = reference.get('options')
-            if options:
+            if options and command == 'edit.duplicate_special':
+                key = 'edit.duplicate_special.options'
+                used_commands.add(key)
+                result['children'] = [node(identifier + '.options', 'command', 'Options',
+                                           command=key, enabled=True, reason=SPECS[key].difference)]
+            elif options:
                 # A real options affordance is never the main action a second time.
                 result['children'] = [node(identifier + '.options', 'disabled', 'Options',
                                            enabled=False,

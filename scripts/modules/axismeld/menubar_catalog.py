@@ -341,6 +341,9 @@ def build_menubar():
         if reference['kind'] not in {'menu', 'separator'}:
             command, reason = _binding(reference, root_id, candidates)
             result.update(kind='command' if command else 'disabled', command=command, reason=reason)
+            if command == 'edit.duplicate_special' and result.get('options'):
+                key = 'edit.duplicate_special.options'
+                result['options'].update(kind='command', command=key, reason=SPECS[key].difference)
             if reference['id'] in _PANEL_ROWS:
                 key = _PANEL_ROWS[reference['id']]
                 result.update(kind='action', action_key=key, icon=ACTIONS[key]['icon'],
@@ -368,6 +371,7 @@ def build_menubar():
     menus = [convert(dict(reference, kind='menu'), reference['id']) for reference in REFERENCE_MENUS]
     roots = {root['id']: root for root in menus}
     used_commands = {item.get('command') for item in _walk(menus)}
+    used_commands.update(item['options'].get('command') for item in _walk(menus) if item.get('options'))
     for spec in SPECS.values():
         if spec.id in used_commands:
             continue

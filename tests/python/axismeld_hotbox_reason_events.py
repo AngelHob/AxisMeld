@@ -377,12 +377,16 @@ def suite():
         yield from settle()
         assert not list(win.modal_operators), [op.bl_idname for op in win.modal_operators]
 
+    if 'duplicate-special' in CASES:
+        # The command is live for ordinary meshes. Use a genuine unavailable state.
+        with override():
+            bpy.context.active_object.lock_location[0] = True
     initial_scene = scene_state()
     if 'duplicate-special' in CASES:
         yield from settle()
         nodes, parents = current_nodes()
         node = next(n for n in nodes.values() if n['label'] == 'Duplicate Special')
-        assert node.get('reason'), node
+        assert not node['enabled'] and node.get('reason'), node
         event('MOUSEMOVE', 'NOTHING', origin)
         yield from settle()
         idle = shot('reason-duplicate-special-idle')

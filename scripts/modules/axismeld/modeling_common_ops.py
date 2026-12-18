@@ -6,6 +6,7 @@ from bpy.props import EnumProperty, StringProperty, FloatVectorProperty
 from bpy.types import Operator
 from mathutils import Matrix, Vector
 
+from .duplicate_special import AXISMELD_OT_m3_duplicate_special
 from .modeling_common import ALL, SETTINGS, SPECS, VIEWPORT_FILTERS
 
 
@@ -1374,6 +1375,11 @@ COMMAND_POLLS = {
     'edit.cut_objects': lambda context: AXISMELD_OT_m3_cut.poll(context),
     'edit.duplicate_repeat_transform': _last_duplicate,
     'selection.hierarchy': lambda context: bool(_selected(context)),
+    'modify.search_replace_names': lambda context: not bpy.app.background and any(
+        obj.is_editable and not obj.override_library for obj in context.selected_editable_objects),
+    # Native Select Similar tests mesh hide flags, not per-viewport face masks.
+    'selection.similar': lambda context: context.mode == 'EDIT_MESH' and (
+        context.space_data.local_view is None or not context.space_data.axismeld_isolate_counts()),
     'selection.control_points': lambda context: context.active_object is not None and
         context.active_object.type in {'CURVE', 'SURFACE', 'LATTICE'} and context.active_object.data.is_editable,
     'selection.face_path': lambda context: context.mode == 'EDIT_MESH' and
@@ -1409,7 +1415,7 @@ for spec in SPECS:
 
 
 classes = (AXISMELD_OT_m3_group, AXISMELD_OT_m3_ungroup, AXISMELD_OT_m3_match, AXISMELD_OT_m3_cut,
-           AXISMELD_OT_m3_duplicate_repeat, AXISMELD_OT_m3_delete_components, AXISMELD_OT_m3_select,
+           AXISMELD_OT_m3_duplicate_special, AXISMELD_OT_m3_duplicate_repeat, AXISMELD_OT_m3_delete_components, AXISMELD_OT_m3_select,
            AXISMELD_OT_viewport_filter, AXISMELD_OT_m3_setting, AXISMELD_OT_m3_create, AXISMELD_OT_m3_object_display, AXISMELD_OT_m3_frame_all,
            AXISMELD_OT_m3_selection_convert, AXISMELD_OT_m3_rotation_order, AXISMELD_OT_m3_custom_property,
            AXISMELD_OT_m3_bounds, AXISMELD_OT_m3_wire_color, AXISMELD_OT_m3_bake_history,

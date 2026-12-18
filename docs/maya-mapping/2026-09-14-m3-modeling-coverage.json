@@ -9,12 +9,12 @@
     "planned": 197,
     "dynamic_dependency": 3
   },
-  "command_count": 598,
+  "command_count": 602,
   "category_commands": {
-    "Select": 94,
-    "Modify": 89,
+    "Select": 95,
+    "Modify": 90,
     "Display": 76,
-    "Edit": 25,
+    "Edit": 27,
     "Create": 31,
     "Mesh": 47,
     "Edit Mesh": 59,
@@ -2218,6 +2218,44 @@
           "oskey": false
         }
       ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.similar",
+      "label": "Select Similar",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "wm.call_menu",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "name",
+              "VIEW3D_MT_edit_mesh_select_similar"
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose a Blender similarity criterion for selected mesh components; no object matching.",
+      "source": "scripts/startup/bl_ui/space_view3d.py:1924; native wm.call_menu; Maya SelectSimilar",
+      "maya": [
+        "SelectSimilar"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -7639,6 +7677,50 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "modify.search_replace_names",
+      "label": "Search and Replace Names...",
+      "category": "Modify",
+      "calls": [
+        {
+          "operator": "wm.batch_rename",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "data_type",
+              "OBJECT"
+            ],
+            [
+              "data_source",
+              "SELECT"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Names"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Start Find/Replace on selected editable objects. Check the scope before confirming.",
+      "source": "scripts/startup/bl_ui/space_view3d.py; native wm.batch_rename; Maya SearchAndReplaceNames",
+      "maya": [
+        "SearchAndReplaceNames"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "object.batch_rename",
       "label": "Batch Rename...",
       "category": "Modify",
@@ -8403,6 +8485,86 @@
           "oskey": false
         }
       ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "edit.duplicate_special",
+      "label": "Duplicate Special",
+      "category": "Edit",
+      "calls": [
+        {
+          "operator": "axismeld.m3_duplicate_special",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "use_last",
+              true
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Duplicate"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Duplicate one local mesh using the last confirmed copy or instance settings.",
+      "source": "scripts/modules/axismeld/duplicate_special.py; native axismeld.m3_duplicate_special; Maya DuplicateSpecial",
+      "maya": [
+        "DuplicateSpecial"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "edit.duplicate_special.options",
+      "label": "Duplicate Special Options",
+      "category": "Edit",
+      "calls": [
+        {
+          "operator": "axismeld.m3_duplicate_special",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Duplicate"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set copy or instance, count and per-step transforms before duplicating one local mesh.",
+      "source": "scripts/modules/axismeld/duplicate_special.py; native axismeld.m3_duplicate_special; Maya DuplicateSpecialOptions",
+      "maya": [
+        "DuplicateSpecialOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {

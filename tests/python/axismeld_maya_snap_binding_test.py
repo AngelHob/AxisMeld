@@ -41,12 +41,13 @@ class MayaSnapBindingTest(unittest.TestCase):
         for roots in (default_catalog(), build_menubar()['menus']):
             nodes = list(walk(roots))
             row = next(node for node in nodes if node['label'] == 'Duplicate Special')
-            self.assertEqual(row['kind'], 'disabled')
-            self.assertFalse(row.get('command'))
+            self.assertEqual(row['kind'], 'command')
+            self.assertEqual(row['command'], 'edit.duplicate_special')
             self.assertTrue(row['reason'])
-            for option in row['children']:
-                self.assertEqual(option['kind'], 'disabled')
-                self.assertFalse(option.get('command'))
+            option, = row['children'] or (row['options'],)
+            self.assertEqual(option['kind'], 'command')
+            self.assertEqual(option['command'], 'edit.duplicate_special.options')
+            self.assertNotEqual(SPECS[row['command']].calls[0].invoke, SPECS[option['command']].calls[0].invoke)
             native = [node for node in nodes if node.get('command') == 'edit.duplicate_linked']
             self.assertTrue(native)
             self.assertTrue(all(node['label'] == 'Duplicate Linked' for node in native))

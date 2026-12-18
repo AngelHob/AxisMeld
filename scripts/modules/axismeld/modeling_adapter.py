@@ -98,6 +98,10 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    **{key: 'Select a single editable local root mesh in Object Mode, without modifiers, constraints, shape keys or locked transforms'
+       for key in ('edit.duplicate_special', 'edit.duplicate_special.options')},
+    'modify.search_replace_names': 'Select editable objects to rename',
+    'selection.similar': 'Select mesh components in Edit Mode outside face isolation',
     'mesh.cleanup_selection': 'Use one complete edit mesh in Vertex, Edge or Face mode',
     'curve.move_seam': 'Select one new start point on a closed Poly or Bézier spline',
     'display.modeling_toolkit': 'Use a Maya 3D view without a separate Modeling Toolkit tab',
@@ -170,11 +174,15 @@ def run(context, command, *, invoke=True):
     valid, reason = available(context, command)
     if not valid:
         raise ValueError(reason)
-    if command == 'surface.choose_open_close' and not invoke:
-        # EXEC_DEFAULT would silently choose U without presenting the native axis picker.
+    if command in {'surface.choose_open_close', 'selection.similar', 'modify.search_replace_names'} and not invoke:
+        # These commands require a choice from a native popup.
         return {'CANCELLED'}
     call = resolve(context, command)
     kwargs = dict(call.kwargs)
+    if command == 'modify.search_replace_names':
+        # An explicit empty list clears previous global actions. Blender's own invoke()
+        # adds one fresh BatchRenameAction, whose first enum item is REPLACE.
+        kwargs['actions'] = []
     conversion_domains = {'selection.convert_vert': 0, 'selection.convert_edge': 1,
                           'selection.convert_face': 2}
     if command in conversion_domains:

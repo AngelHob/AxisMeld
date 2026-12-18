@@ -44,6 +44,7 @@ COMPONENT_MENU = 'context.component_menu'
 COMPONENT_MENU_COMMANDS = {COMPONENT_MENU + '.' + suffix: command for suffix, command in (
     ('select_all', 'selection.select_all'), ('deselect_all', 'selection.clear'),
     ('select_hierarchy', 'selection.hierarchy'), ('invert_selection', 'selection.invert'),
+    ('select_similar', 'selection.similar'),
     ('actions.template', 'display.template'), ('actions.untemplate', 'display.untemplate'),
     ('actions.unparent', 'edit.unparent'),
 )}
@@ -104,7 +105,8 @@ def component_companion(node):
             row('deselect_all', 'Deselect All', 'Clear the current Blender selection domain'),
             row('select_hierarchy', 'Select Hierarchy', 'Selected Object hierarchy only; no preselection commit'),
             row('invert_selection', 'Invert Selection', 'Invert the current Blender selection domain'), sep('selection'),
-            row('select_similar', 'Select Similar', options=True), sep('similar'),
+            row('select_similar', 'Select Similar', 'Choose a criterion for the current Mesh selection',
+                options=True), sep('similar'),
             row('make_live', 'Make Live', 'Maya live-surface selection and snapping workflow not implemented'), sep('live'),
             menu('dg_traversal', 'DG Traversal', (dynamic('dg_traversal.nodes', 'DG nodes unavailable'),)),
             history('inputs', 'Inputs'), history('outputs', 'Outputs'),

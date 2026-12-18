@@ -68,6 +68,7 @@ class ComponentCompanionTest(unittest.TestCase):
         self.assertEqual(commands, {prefix+k:v for k,v in (
             ('select_all', 'selection.select_all'), ('deselect_all', 'selection.clear'),
             ('select_hierarchy', 'selection.hierarchy'), ('invert_selection', 'selection.invert'),
+            ('select_similar', 'selection.similar'),
             ('actions.template', 'display.template'), ('actions.untemplate', 'display.untemplate'),
             ('actions.unparent', 'edit.unparent'))})
         self.assertEqual(commands, context_hotbox.COMPONENT_MENU_COMMANDS)

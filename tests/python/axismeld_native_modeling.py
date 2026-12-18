@@ -7,7 +7,7 @@ import os
 import sys
 
 CASES = ('components', 'shells', 'loft', 'direction', 'brushes', 'normal', 'weld', 'weld_select', 'transfer', 'fillet',
-         'cleanup', 'seam')
+         'cleanup', 'seam', 'special', 'rename', 'recent', 'similar')
 
 
 def launch():
@@ -325,25 +325,7 @@ def weld_select(win, area, region):
 
 
 def _confirm(win, region, key, cls, prop, value):
-    # Inspect the live operator and set its RNA field. Let the real dialog handle Return.
-    opened = []
-    original = cls.invoke
-
-    def capture(op, context, event):
-        opened.append(op)
-        return original(op, context, event)
-
-    cls.invoke = capture
-    try:
-        assert adapter.available(ctx, key)[0], (key, adapter.available(ctx, key))
-        result = adapter.run(ctx, key)
-        assert result in ({'RUNNING_MODAL'}, {'INTERFACE'}) and len(opened) == 1, result
-        yield
-        setattr(opened[0], prop, value)
-        yield
-        yield from _press(win, (region.x+region.width//2, region.y+region.height//2), 'RET')
-    finally:
-        cls.invoke = original
+    return _popup(win, region, key, cls, lambda op: setattr(op, prop, value))
 
 
 def transfer(win, area, region):
@@ -515,13 +497,180 @@ def seam():
         bpy.ops.object.mode_set(mode='OBJECT')
 
 
+def _popup(win, region, key, cls, configure, *, accept=True):
+    opened = []
+    invoke = cls.invoke
+
+    def capture(op, context, event):
+        opened.append(op)
+        return invoke(op, context, event)
+
+    cls.invoke = capture
+    try:
+        assert adapter.available(ctx, key)[0], (key, adapter.available(ctx, key))
+        result = adapter.run(ctx, key)
+        assert result in ({'INTERFACE'}, {'RUNNING_MODAL'}) and len(opened) == 1, (key, result)
+        yield
+        configure(opened[0])
+        yield
+        yield from _press(win, (region.x+region.width//2, region.y+region.height//2), 'RET' if accept else 'ESC')
+    finally:
+        cls.invoke = invoke
+
+
+def special(win, area, region):
+    from axismeld import duplicate_special as special
+    from axismeld import hotbox_runtime
+    op = bpy.ops.axismeld.m3_duplicate_special
+    bpy.ops.mesh.primitive_cube_add(location=(3, 2, 1))
+    original = ctx.object.name
+    before = (len(bpy.data.objects), len(bpy.data.meshes))
+    base = 'edit.duplicate_special'
+
+    def configure(dialog):
+        assert dialog.geometry == 'COPY' and dialog.count == 1
+        dialog.count = 3
+        dialog.offset = (2, 0, 0)
+        dialog.factor = (-1, 2, 1)
+        dialog.rotation = (0, 0, .5)
+
+    def counts():
+        return len(bpy.data.objects), len(bpy.data.meshes)
+
+    def verify():
+        assert counts() == (before[0]+3, before[1]+3), counts()
+        assert len(ctx.selected_objects) == 1 and ctx.object.data != bpy.data.objects[original].data
+        assert tuple(ctx.object.location) == (9., 2., 1.)
+        assert tuple(ctx.object.scale) == (-1., 8., 1.) and abs(ctx.object.rotation_euler.z - 1.5) < 1e-5
+
+    assert bpy.ops.ed.undo_push(message='Source') == {'FINISHED'}
+    yield from _popup(win, region, base+'.options', special.AXISMELD_OT_m3_duplicate_special, configure)
+    verify()
+    assert bpy.ops.ed.undo() == {'FINISHED'} and counts() == before and ctx.object.name == original
+    assert hotbox_runtime.dispatch(ctx, base) == {'FINISHED'}
+    verify()
+    assert bpy.ops.ed.undo() == {'FINISHED'} and counts() == before
+    assert op('EXEC_DEFAULT', True, geometry='INSTANCE', count=3) == {'FINISHED'}
+    assert counts() == (before[0]+3, before[1]) and ctx.object.data == bpy.data.objects[original].data
+    assert bpy.ops.ed.undo() == {'FINISHED'} and counts() == before
+    previous = special._last
+    assert op(factor=(0, 1, 1)) == {'CANCELLED'}
+    publish = special._publish
+
+    def stop(*_):
+        raise RuntimeError('Injected pre-publication failure')
+
+    try:
+        special._publish = stop
+        assert op(count=3) == {'CANCELLED'}
+    finally:
+        special._publish = publish
+    assert counts() == before and ctx.object.name == original and tuple(ctx.selected_objects) == (ctx.object,)
+    assert special._last == previous and base not in hotbox_runtime.recent.items()
+
+
+def rename(win, area, region):
+    from bl_operators.wm import WM_OT_batch_rename
+    bpy.ops.mesh.primitive_cube_add()
+    ctx.object.name = 'BX_Unselected'
+    bpy.ops.mesh.primitive_cube_add()
+    ctx.object.name = 'BX_Target'
+    key = 'modify.search_replace_names'
+
+    def set_rule(op):
+        assert (op.data_type, op.data_source, len(op.actions)) == ('OBJECT', 'SELECT', 1)
+        action = op.actions[0]
+        assert action.type == 'REPLACE' and not action.replace_src and not action.replace_dst
+        action.replace_src, action.replace_dst = 'BX_', 'Done_'
+
+    assert adapter.run(ctx, key, invoke=False) == {'CANCELLED'}
+    assert bpy.ops.ed.undo_push(message='Before Rename') == {'FINISHED'}
+    yield from _popup(win, region, key, WM_OT_batch_rename, set_rule)
+    assert ctx.object.name == 'Done_Target' and 'BX_Unselected' in bpy.data.objects, ctx.object.name
+    assert bpy.ops.ed.undo() == {'FINISHED'} and ctx.object.name == 'BX_Target'
+
+
+def recent(win, area, region):
+    import json
+    from axismeld import hotbox_runtime as runtime, menubar_runtime as menu
+    from bl_ui import space_axismeld_menubar as bar
+    pos = region.x+region.width//2, region.y+region.height//2
+    token = menu.source_token(ctx)
+    assert bar.AXISMELD_MT_recent_commands.poll(ctx)
+    assert runtime.dispatch(ctx, 'selection.select_all') == {'FINISHED'}
+    assert runtime.dispatch(ctx, 'selection.clear') == {'FINISHED'}
+    assert not ctx.selected_objects
+    assert bpy.ops.axismeld.recent_command(slot=0, command='selection.select_all', token=token) == {'CANCELLED'}
+
+    def rows(nodes):
+        for node in nodes:
+            yield node
+            yield from rows(node['children'])
+
+    tree = {n['id']: n for n in rows(json.loads(runtime.snapshot(ctx))['menus'])}
+    for name in ('center.recent', 'maya.common.edit.recent_commands_list'):
+        assert [n['command'] for n in tree[name]['children']][:2] == ['selection.clear', 'selection.select_all']
+    assert bpy.ops.axismeld.recent_command(slot=1, command='selection.select_all', token=token) == {'FINISHED'}
+    assert ctx.selected_objects and runtime.recent.items()[0] == 'selection.select_all'
+    win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=pos[0], y=pos[1])
+    yield
+    bpy.ops.wm.call_menu('INVOKE_DEFAULT', name='AXISMELD_MT_recent_commands')
+    yield
+    yield from _press(win, pos, 'ESC')
+    assert ctx.selected_objects
+
+
+def similar(win, area, region):
+    import bmesh
+    from axismeld import hotbox_runtime as runtime
+    key = 'selection.similar'
+    pos = region.x+region.width//2, region.y+region.height//2
+    bpy.ops.mesh.primitive_cube_add()
+    # The first native face criterion is Material. Empty slots are deliberately ignored.
+    for name in ('Body', 'Cap'):
+        ctx.object.data.materials.append(bpy.data.materials.new(name))
+    ctx.object.data.polygons[5].material_index = 1
+    assert not adapter.available(ctx, key)[0]
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_mode(type='FACE')
+    bpy.ops.mesh.select_all(action='DESELECT')
+    assert not adapter.available(ctx, key)[0]
+    bm = bmesh.from_edit_mesh(ctx.object.data)
+    bm.faces.ensure_lookup_table()
+    bm.faces[1].select_set(True)
+    bmesh.update_edit_mesh(ctx.object.data, destructive=False)
+    assert adapter.run(ctx, key, invoke=False) == {'CANCELLED'}
+    assert bpy.ops.ed.undo_push(message='Before Similar') == {'FINISHED'}
+    win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=pos[0], y=pos[1])
+    yield
+    result = runtime.dispatch(ctx, key)
+    assert 'CANCELLED' not in result, result
+    yield
+    yield from _press(win, pos, 'HOME')
+    yield from _press(win, pos, 'RET')
+    selected = [f.index for f in bmesh.from_edit_mesh(ctx.object.data).faces if f.select]
+    assert selected == list(range(5)), (selected, result)
+    assert key not in runtime.recent.items()
+    assert bpy.ops.ed.undo() == {'FINISHED'} and ctx.object.data.total_face_sel == 1
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
 def suite():
     for case in os.environ['AXISMELD_MODEL_CASES'].split():
         print('MODEL_BEGIN', case, flush=True)
         win = ctx.window_manager.windows[0]
         area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
         region = next(r for r in area.regions if r.type == 'WINDOW')
+        if case in {'special', 'rename', 'recent', 'similar'}:
+            preset = 'AxisMeld_Maya_2026.py'
+            if ctx.window_manager.keyconfigs.active.name != preset[:-3]:
+                path = next(Path(root)/preset for root in bpy.utils.preset_paths('keyconfig')
+                            if (Path(root)/preset).exists())
+                assert bpy.utils.keyconfig_set(str(path))
+            win.workspace['axismeld_maya_layout'] = 1
+            yield
         interactive = {'direction': direction, 'normal': normal, 'weld': weld,
+                       'special': special, 'rename': rename, 'recent': recent, 'similar': similar,
                        'weld_select': weld_select, 'transfer': transfer, 'fillet': fillet, 'cleanup': cleanup}
         if case in interactive:
             events = interactive[case](win, area, region)

@@ -62,6 +62,12 @@ class MenubarIsolationTests(unittest.TestCase):
                                           'Surface direction and selected-boundary adaptation not implemented'),
             'surface.loft_linear': ('surfaces.loft', 'Maya command adapter not implemented'),
             'curve.fillet_segments': ('curves.fillet', 'Maya command adapter not implemented'),
+            'selection.similar': ('maya.common.select.similar',
+                                  'Object/component similarity dispatch not implemented; vertex-normal filtering is only one criterion'),
+            'edit.duplicate_special': ('maya.common.edit.duplicate_special',
+                                       'Copy/instance choice and Duplicate Special transform settings are not implemented; Duplicate Linked always shares object data'),
+            'modify.search_replace_names': ('maya.common.modify.search_and_replace_names',
+                                            'Maya search/replace naming operation and target scope adaptation not implemented'),
             'mesh.cleanup_selection': ('mesh.cleanup', 'Complete cleanup selection and options not implemented'),
             'curve.move_seam': ('curves.move_seam', 'Maya command adapter not implemented'),
             'display.show_modeling_toolkit': ('maya.common.windows.modeling_editors.modeling_toolkit',
@@ -85,6 +91,12 @@ class MenubarIsolationTests(unittest.TestCase):
             for option in node['children']:
                 self.assertEqual(option['id'], 'm3.' + command + '.options')
                 option['id'] = node['id'] + '.options'
+        option = index['m3.edit.duplicate_special.options']
+        self.assertEqual((option['kind'], option['command'], option['enabled']),
+                         ('command', 'edit.duplicate_special.options', True))
+        added_commands.add(option['command'])
+        option.update(kind='disabled', command='', enabled=False,
+                      reason='Maya parameter adapter not implemented; main action is not invoked')
         added_commands.update(edits)
         added_commands.add('display.modeling_toolkit')
         native = index['m3.display.modeling_toolbar']
@@ -96,6 +108,8 @@ class MenubarIsolationTests(unittest.TestCase):
         toggle.update(id=native['id'], command=native['command'],
                       reason='Toggle the current Blender 3D View toolbar; does not reproduce the Maya Modeling Toolkit panel.')
         for identifier, command, reason in (
+                ('context.component_menu.select_similar', 'selection.similar',
+                 'Target-bound Maya operation not implemented'),
                 ('context.modeling_vertex.merge.target_weld', 'tool.mesh_target_weld',
                  'M2d-P04.TargetWeld / M3-P-TOOLS.MergeVertexTool: Target Weld and boundary pairing adapter not implemented'),
                 ('context.modeling_vertex.delete', 'mesh.delete_edge_vertex',
@@ -308,19 +322,19 @@ class MenubarIsolationTests(unittest.TestCase):
         nodes = {node['id']: node for node in walk(default_catalog())}
         extension = nodes['internal.blender']
         extension_nodes = {node['id']: node for node in walk((extension,))}
-        for maya_id, native_id, label in (
+        for maya_id, native_id, label, command in (
                 ('maya.common.modify.snap_align_objects.point_to_point',
-                 'snap.selected_to_active', 'Selection to Active'),
-                ('maya.common.edit.duplicate_special', 'edit.duplicate_linked', 'Duplicate Linked')):
+                 'snap.selected_to_active', 'Selection to Active', ''),
+                ('m3.edit.duplicate_special', 'edit.duplicate_linked', 'Duplicate Linked', 'edit.duplicate_special')):
             row = nodes[maya_id]
-            self.assertEqual(row['kind'], 'disabled')
-            self.assertFalse(row['enabled'])
-            self.assertEqual(row['command'], '')
+            self.assertEqual(row['kind'], 'command' if command else 'disabled')
+            self.assertEqual(row['enabled'], bool(command))
+            self.assertEqual(row['command'], command)
             self.assertEqual([child['id'] for child in row['children']], [maya_id + '.options'])
             option = row['children'][0]
-            self.assertEqual(option['kind'], 'disabled')
-            self.assertFalse(option['enabled'])
-            self.assertEqual(option['command'], '')
+            self.assertEqual(option['kind'], row['kind'])
+            self.assertEqual(option['enabled'], bool(command))
+            self.assertEqual(option['command'], command + '.options' if command else '')
             native = extension_nodes['m3.' + native_id]
             self.assertEqual(native['kind'], 'command')
             self.assertEqual(native['command'], native_id)

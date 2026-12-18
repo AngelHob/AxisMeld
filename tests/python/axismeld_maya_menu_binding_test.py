@@ -14,6 +14,8 @@ from axismeld.modeling_registry import SPECS
 
 # Deliberately independent of the binder's preferred/unavailable constants.
 EXPECTED_PREFERRED = {
+    'SelectSimilar': 'selection.similar',
+    'SearchAndReplaceNames': 'modify.search_replace_names',
     'FlipTriangleEdge': 'mesh.flip_triangle_edge',
     'DetachComponent': 'mesh.detach_components',
     'DeletePolyElements': 'mesh.delete_edge_vertex',
@@ -35,8 +37,8 @@ EXPECTED_DISABLED = {
     'ReorderRotationDialog', 'PolyRemesh',
 }
 EXPECTED_UNAVAILABLE_SINGLETONS = {
-    'PolygonSelectionConstraints', 'PrefixHierarchyNames', 'SearchAndReplaceNames',
-    'EditMembershipTool', 'DuplicateCurve', 'SelectSimilar',
+    'PolygonSelectionConstraints', 'PrefixHierarchyNames',
+    'EditMembershipTool', 'DuplicateCurve',
 }
 EXPECTED_CORE_SELECTION = {
     'SelectNone': 'selection.clear', 'SelectToggleMode': 'selection.toggle_component',
@@ -67,9 +69,9 @@ def walk(nodes):
 
 
 class BindingDecisionTest(unittest.TestCase):
-    def test_review_explicitly_covers_all_eighteen_current_ambiguities(self):
+    def test_review_explicitly_covers_all_current_ambiguities(self):
         ambiguous = {rtc for rtc, commands in candidates().items() if len(commands) > 1}
-        self.assertEqual(len(EXPECTED_PREFERRED), 16)
+        self.assertEqual(len(EXPECTED_PREFERRED), 18)
         self.assertEqual(len(EXPECTED_DISABLED), 2)
         self.assertEqual(ambiguous, set(EXPECTED_PREFERRED) | EXPECTED_DISABLED)
 
@@ -106,6 +108,19 @@ class BindingDecisionTest(unittest.TestCase):
             with self.subTest(rtc=rtc):
                 self.assertEqual(_binding({'maya_command': rtc}, 'common.select', candidates())[0],
                                  expected)
+
+    def test_similar_uses_native_picker_and_keeps_vertex_filter(self):
+        spec = SPECS['selection.similar']
+        call, = spec.calls
+        self.assertEqual(call.modes, ('EDIT_MESH',))
+        self.assertEqual(call.operator, 'wm.call_menu')
+        self.assertEqual(dict(call.kwargs), {'name': 'VIEW3D_MT_edit_mesh_select_similar'})
+        self.assertTrue(call.invoke)
+        self.assertFalse(call.undo or spec.replayable)
+        self.assertEqual(spec.requires, 'selection')
+        vertex, = SPECS['selection.similar_vert_normal'].calls
+        self.assertEqual(vertex.operator, 'mesh.select_similar')
+        self.assertEqual(dict(vertex.kwargs), {'type': 'VERT_NORMAL'})
 
     def test_unknown_and_unreviewed_ambiguity_do_not_pick_first(self):
         for reference, declared in (
@@ -147,7 +162,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         cls.reference = REFERENCE_MENUS
 
     def test_all_specs_remain_reachable_from_maya_or_blender_extensions(self):
-        self.assertEqual(len(SPECS), 598, 'Re-audit a deliberate capability inventory change')
+        self.assertEqual(len(SPECS), 602, 'Re-audit a deliberate capability inventory change')
         self.assertIn('internal.blender', self.by_id, 'Maya hierarchy has not been wired yet')
         extension = self.by_id['internal.blender']
         self.assertEqual(extension['kind'], 'menu')
@@ -269,7 +284,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
             compare(self.by_id[expected['id']], expected)
         self.assertEqual(seen_preferred, set(EXPECTED_PREFERRED))
 
-    def test_real_options_are_disabled_independent_cells_never_reexecuting_main(self):
+    def test_real_options_are_independent_cells_never_reexecuting_main(self):
         found = 0
         def compare_options(actual, expected):
             nonlocal found
@@ -279,9 +294,15 @@ class FinalCatalogBindingTest(unittest.TestCase):
                 option = actual['children'][0]
                 self.assertEqual(option['id'], actual['id'] + '.options')
                 self.assertEqual(option['label'], 'Options')
-                self.assertEqual(option['kind'], 'disabled')
-                self.assertFalse(option['enabled'])
-                self.assertEqual(option['command'], '')
+                if actual['command'] == 'edit.duplicate_special':
+                    self.assertEqual(option['kind'], 'command')
+                    self.assertTrue(option['enabled'])
+                    self.assertEqual(option['command'], 'edit.duplicate_special.options')
+                    self.assertTrue(SPECS[option['command']].calls[0].invoke)
+                else:
+                    self.assertEqual(option['kind'], 'disabled')
+                    self.assertFalse(option['enabled'])
+                    self.assertEqual(option['command'], '')
                 self.assertEqual(option['children'], [])
             if expected.get('kind', 'menu') == 'menu':
                 self.assertEqual(len(actual['children']), len(expected.get('children', ())))

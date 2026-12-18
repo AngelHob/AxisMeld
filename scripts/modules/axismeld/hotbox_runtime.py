@@ -514,6 +514,13 @@ def _catalog_with_recent(*, include_empty_rmb=False):
     } for index, command in enumerate(recent.items())]
     recent_menu['enabled'] = bool(recent_menu['children'])
     recent_menu['reason'] = '' if recent_menu['enabled'] else 'No recent commands in this session'
+    # Both visual routes show the same session history. Native node IDs stay unique.
+    group = next(node for node in menus if node['id'] == 'common')
+    edit = next(node for node in group['children'] if node['id'] == 'common.edit')
+    entry = next(node for node in edit['children'] if node['id'] == 'maya.common.edit.recent_commands_list')
+    entry.update(kind='menu', presentation='list', enabled=recent_menu['enabled'], reason=recent_menu['reason'],
+                 children=[dict(item, id=item['id'].replace('center.', 'edit.', 1), children=[])
+                           for item in recent_menu['children']])
     return menus
 
 

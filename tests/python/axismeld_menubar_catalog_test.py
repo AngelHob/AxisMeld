@@ -76,7 +76,10 @@ class MenubarCatalogTest(unittest.TestCase):
                 compare(child)
             if reference.get('options'):
                 self.assertIn('options', current)
-                self.assertFalse(current['options'].get('command'))
+                if current.get('command') == 'edit.duplicate_special':
+                    self.assertEqual(current['options'].get('command'), 'edit.duplicate_special.options')
+                else:
+                    self.assertFalse(current['options'].get('command'))
                 self.assertFalse(current['options'].get('native_key'))
 
         for reference in REFERENCE_MENUS:
@@ -95,6 +98,7 @@ class MenubarCatalogTest(unittest.TestCase):
     def test_all_existing_semantic_commands_are_reachable_in_their_purpose_menu(self):
         from axismeld.modeling_registry import SPECS
         commands = {node.get('command') for node in self.nodes}
+        commands.update(node['options'].get('command') for node in self.nodes if node.get('options'))
         self.assertTrue(set(SPECS) <= commands, sorted(set(SPECS) - commands))
         self.assertFalse(any(node['label'] == 'Blender Extensions' for node in self.nodes))
         for root in self.catalog['menus']:

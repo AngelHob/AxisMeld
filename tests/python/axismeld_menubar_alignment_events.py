@@ -209,7 +209,7 @@ def suite():
         with bpy.context.temp_override(window=win,area=view,region=region):
             bpy.ops.object.mode_set(mode=mode)
         yield from settle(6)
-        for path in (('Edit','Duplicate Special'),('Modify','Snap Align Objects','Point to Point')):
+        for path in (('Edit','LOD (Level of Detail)','Create LOD Group'),('Modify','Snap Align Objects','Point to Point')):
             node=node_path(path)
             assert node['kind']=='disabled' and not node.get('command'),(path,node)
             before=scene_state();calls=len(executed)
