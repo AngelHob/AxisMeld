@@ -102,6 +102,29 @@ class UVMap:
             shells.append(tuple(l for f in faces for l in f.loops))
         return shells
 
+    @cached_property
+    def active_face(self):
+        """Resolve the last selected UV before falling back to the active mesh face."""
+        active = self.bm.select_history.active
+        if isinstance(active, bmesh.types.BMFace) and active in self.faces and self.face(active):
+            return active
+        if self.mode == 'EDGE' and isinstance(active, bmesh.types.BMEdge):
+            sides = [l for l in active.link_loops if not l.face.hide and self.edge(l)]
+        elif self.mode == 'VERTEX' and isinstance(active, bmesh.types.BMVert):
+            sides = [l for l in active.link_loops if not l.face.hide and self.vertex(l)]
+        else:
+            sides = []
+        if sides:
+            faces = {l.face for l in sides} & set(self.faces)
+            if faces:
+                for element in reversed(list(self.bm.select_history)):
+                    if element in faces:
+                        return element
+                if self.bm.faces.active in faces:
+                    return self.bm.faces.active
+                return next(f for f in self.faces if f in faces)
+        return self.bm.faces.active
+
     def selected_shells(self):
         return (shell for shell in self.shells if any(self.vertex(l) for l in shell))
 
@@ -145,7 +168,7 @@ def edit_source(context):
     return (context.window.as_pointer(), context.area.as_pointer(), context.mode,
             tuple((ob.session_uid, ob.data.session_uid, ob.data.uv_layers.active_index,
                    ob.data.uv_layers.active.name if ob.data.uv_layers.active else '')
-                  for ob in context.objects_in_mode_unique_data))
+                  for ob in (context.objects_in_mode_unique_data or ())))
 
 
 def mesh_busy(context):
@@ -195,7 +218,7 @@ def selected_shells(context, meshes):
         for loops in m.selected_shells():
             shell = Shell(m, loops)
             shells.append(shell)
-            if m.obj == context.edit_object and any(l.face == m.bm.faces.active for l in loops):
+            if m.obj == context.edit_object and any(l.face == m.active_face for l in loops):
                 active = shell
     if active is not None:
         shells.remove(active)

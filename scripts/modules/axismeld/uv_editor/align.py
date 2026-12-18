@@ -23,6 +23,8 @@ def snap(context, key, value):
                                for change in shell.offset(dest - anchor(shell.box, value))))
     if len(shells) < 2 or (key != 'snap_stack' and len(shells) != 2):
         raise ValueError(t(context, 'Select one point on each of two shells', '请在两个壳上各选择一个点'))
+    if key == 'snap_pair' and fields.snap_direction != 'MID':
+        key = 'snap_' + fields.snap_direction.lower()
     if key == 'snap_ba':
         shells.reverse()
     dest = shells[-1].chosen()
@@ -84,15 +86,6 @@ def cycle(context, key, value):
 def coordinates(context, key, value):
     fields = context.window_manager.axismeld_uv_fields
     meshes = maps(context)
-    if key == 'map_border':
-        changes = []
-        for shell in selected_shells(context, meshes):
-            m = shell.mesh
-            sides = [l for l in shell.loops if len(m.edges[m.segment(l)]) == 1]
-            boundary = {m.key(l) for l in sides} | {m.key(l.link_loop_next) for l in sides}
-            sets = groups(m, (l for l in shell.loops if m.key(l) in boundary))
-            changes.extend(_circle(context, [(m, loops, m.co(loops[0])) for loops in sets.values()]))
-        return apply(context, changes)
     points = [(m, loops, m.co(loops[0])) for m in meshes for loops in groups(m, m.selected).values()]
     if not points:
         raise ValueError(t(context, 'Select UVs first', '请先选择 UV'))
@@ -130,5 +123,5 @@ def coordinates(context, key, value):
 COMMANDS = {
     'cycle': cycle,
     **dict.fromkeys(('snap', 'snap_pair', 'snap_ab', 'snap_ba', 'snap_stack'), snap),
-    **dict.fromkeys(('map_border', 'circularize', 'match_uvs', 'match_grid', 'normalize'), coordinates),
+    **dict.fromkeys(('circularize', 'match_uvs', 'match_grid', 'normalize'), coordinates),
 }

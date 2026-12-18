@@ -41,12 +41,18 @@ def native_signature():
             if 'items' in prop.keywords:
                 items = {item[0] for item in prop.keywords['items']}
                 assert items <= set(rna[key].enum_items.keys()), (key, items)
-    for name, args in (*buttons.NATIVE.values(), *(v[3:] for v in uv.EDITOR_ACTIONS.values())):
+    picking = (('uv.select', {'location', 'deselect_all'}),
+               ('uv.select_box', {'xmin', 'ymin', 'xmax', 'ymax', 'wait_for_input', 'mode'}))
+    for name, args in (*buttons.NATIVE.values(), *(v[3:] for v in uv.EDITOR_ACTIONS.values()), *picking):
         if name.startswith('axismeld.'):
             continue
         group, identifier = name.split('.')
         rna = getattr(getattr(bpy.ops, group), identifier).get_rna_type().properties
-        assert args.keys() <= set(rna.keys()), (name, args)
+        assert set(args) <= set(rna.keys()), (name, args)
+    assert {'mouse_prev_press_x', 'mouse_prev_press_y'} <= set(bpy.types.Event.bl_rna.properties.keys())
+    assert {'display_aspect', 'is_runtime_data'} <= set(bpy.types.Image.bl_rna.properties.keys())
+    assert 'stretch_opacity' in bpy.types.SpaceUVEditor.bl_rna.properties
+    assert 'layers_uv_select_src' in bpy.types.DataTransferModifier.bl_rna.properties
     print('NATIVE_API', bpy.app.version_string, bpy.app.build_hash.decode())
 
 
@@ -138,6 +144,29 @@ def native_data():
     return data
 
 
+def native_display(data):
+    from axismeld.uv_editor import colors, image_view, visual
+
+    with visual.preview_maps(C, visual.objects(C)) as views:
+        view = next(m for m in views if m.obj.data == data)
+        assert len(view.shells) == 2 and not view.selected
+    area = C.space_data
+    old = area.image
+    image = bpy.data.images.new('Display', 3, 2, alpha=True, float_buffer=True)
+    image.pixels[:] = [.18, .15, .1, .625] * 6
+    pixels = tuple(image.pixels)
+    area.image = image
+    image_view.present(C, adjustments=colors.Adjustment(exposure=1.))
+    assert abs(area.image.pixels[0] - .36) < .0001 and area.image.pixels[3] == .625
+    image_view.present(C, adjustments=colors.Adjustment(view_transform='Raw', use_view_transform=True))
+    assert .025 < area.image.pixels[0] < .03
+    image_view.release(area)
+    assert area.image == image and tuple(image.pixels) == pixels and not image_view._previews
+    area.image = old
+    bpy.data.images.remove(image)
+    print('NATIVE_DISPLAY_PASS')
+
+
 def check():
     native_signature()
     area = next(a for a in C.screen.areas if a.type == 'VIEW_3D')
@@ -145,6 +174,7 @@ def check():
     region = next(r for r in area.regions if r.type == 'WINDOW')
     with C.temp_override(area=area, region=region):
         data = native_data()
+        native_display(data)
         name = data.name
     with TemporaryDirectory() as tmp:
         path = str(Path(tmp) / 'test.blend')
@@ -179,12 +209,15 @@ def registration():
         try:
             assert hasattr(bpy.types.WindowManager, 'axismeld_uv_fields')
             assert all('bl_rna' in vars(cls) for cls in entry._classes)
+            keys = entry.shortcuts._items
+            assert len(keys) == len(uv.SHORTCUTS) + len(uv.MARKING_KEYS) + 6 + 2 * len(entry.precision.TOOLS)
             active = handlers()
             assert active != before
             entry.register()
             assert handlers() == active
         finally:
             entry.unregister()
+        assert not entry.shortcuts._items and not entry.precision._held and not entry.picking._boxes
         assert handlers() == before
         assert not hasattr(bpy.types.WindowManager, 'axismeld_uv_fields')
         assert not any('bl_rna' in vars(cls) for cls in entry._classes)

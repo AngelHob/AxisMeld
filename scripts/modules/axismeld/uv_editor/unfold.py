@@ -79,7 +79,7 @@ def straighten(context, key, value):
         corners = groups(m, m.selected)
         positions = {p: Vector(p[1]) for p in corners}
         links = [defaultdict(set), defaultdict(set)]
-        for l in (m.borders if key == 'straight_border' else m.loops):
+        for l in m.loops:
             if not m.edge(l):
                 continue
             a, b = m.key(l), m.key(l.link_loop_next)
@@ -113,5 +113,5 @@ def straighten(context, key, value):
 
 
 COMMANDS = {
-    'unfold_u': along, 'unfold_v': along, 'straight_uv': straighten, 'straight_border': straighten,
+    'unfold_u': along, 'unfold_v': along, 'straight_uv': straighten,
 }

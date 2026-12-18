@@ -35,8 +35,9 @@ def launch():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--blender', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--tools', action='store_true', help='Replay UV tool options and brushes')
     parser.add_argument('--click', action='store_true', help='Test the floating UV editor at 100%% UI scale')
-    parser.add_argument('--manage', action='store_true', help='Test synchronized editing, the two-pane dock and ID filter')
+    parser.add_argument('--manage', action='store_true', help='Check UV sync, the split dock and ID filter')
     parser.add_argument('--keys', action='store_true', help='Replay UV shortcuts and marking menus')
     parser.add_argument('--menu', action='store_true', help='Test Modeling > UV and 3D brushes')
     parser.add_argument('--gpu-backend', choices=('opengl', 'vulkan', 'metal'))
@@ -54,6 +55,8 @@ def launch():
     report = dict(passed=False, binary=digest(exe), script=digest(SCRIPT), stages={})
     try:
         stages = ['create', 'reopen']
+        if args.tools:
+            stages.append('tools')
         if args.menu:
             stages.append('menu')
         if args.keys:
@@ -66,7 +69,7 @@ def launch():
             work = root / stage
             work.mkdir()
             flags = ['--background', '--factory-startup', '--threads', '4']
-            if stage in {'menu', 'keys', 'click', 'manage'}:
+            if stage in {'menu', 'keys', 'click', 'manage', 'tools'}:
                 flags = ['--enable-event-simulate', '--no-window-focus', '--window-border',
                          '--window-geometry', '25', '25', '1440', '960']
                 if args.gpu_backend:
@@ -143,7 +146,14 @@ def preflight():
         module, name = op_name.split('.')
         rna = getattr(getattr(bpy.ops, module), name).get_rna_type()
         assert props.keys() <= set(rna.properties.keys()), (op_name, props)
+    from axismeld.uv_editor import options
+    assert set(options.SPECS) <= uv.TOOLKIT_ACTIONS.keys() | uv.EDITOR_ACTIONS.keys()
+    assert set(options.LABELS) == {name for keys in options.SPECS.values() for name in keys}
+    icons = bpy.types.UILayout.bl_rna.functions['operator'].parameters['icon'].enum_items.keys()
+    for action, (_, _, icon, *_) in {**uv.TOOLKIT_ACTIONS, **uv.EDITOR_ACTIONS}.items():
+        assert icon in icons, (action, icon)
     REPORT['toolkit'] = len(uv.TOOLKIT_ACTIONS)
+    REPORT['optionActions'] = len(options.SPECS)
     C.preferences.use_preferences_save = False
     C.preferences.view.show_splash = False
 
@@ -180,7 +190,7 @@ def fixture():
     obj.select_set(True)
     ts = C.tool_settings
     ts.use_uv_select_island = False
-    ts.use_uv_select_sync = STAGE in {'click', 'keys', 'manage'}
+    ts.use_uv_select_sync = STAGE in {'click', 'keys', 'manage', 'tools'}
     if not ts.use_uv_select_sync:
         ts.uv_select_mode = 'VERTEX'
     ts.uv_sticky_select_mode = 'SHARED_LOCATION'
@@ -379,6 +389,167 @@ def filter_checks(base):
     REPORT['materialFilter'] = dict(usedOnly=True, retainedHide=True, crossMaterialShell=True, staleUV=False)
 
 
+def menu_edit_checks(base):
+    """Run toolbar routes with the same arguments as the UV button wrappers."""
+    from axismeld.uv_editor import shortcuts
+
+    def dispatch(key):
+        result = shortcuts.run(C, key, direct=True)
+        assert result == DONE, (key, result, selected())
+        REPORT.setdefault('menuEdits', []).append(key)
+
+    fields = C.window_manager.axismeld_uv_fields
+    tool('uv')
+    dispatch('all')
+    assert selected() == [4, 4, 4]
+    dispatch('inverse')
+    assert sum(selected()) == 0
+    select(points=((0, 0),))
+    dispatch('grow')
+    assert sum(selected()) > 1
+    dispatch('shrink')
+    assert sum(selected()) <= 1
+    flipped = base[:8] + list(reversed(base[8:]))
+    reset(flipped)
+    tool('face')
+    dispatch('front')
+    assert selected() == [4, 4, 0]
+    dispatch('back')
+    assert selected() == [0, 0, 4]
+    reset(base)
+    select(points=((0, 0), (1, 1)))
+    dispatch('shortest')
+    assert selected() == [2, 2, 0]
+    select(2)
+    dispatch('copy')
+    reset(base[:8] + [(x + 1, y + .25) for x, y in base[8:]])
+    dispatch('paste')
+    assert coords()[:8] == base[:8] and set(coords()[8:]) == set(base[8:])
+    reset(base)
+    for action in ('align_selected', 'flip', 'turn', 'distribute_points', 'distribute_u', 'distribute_v'):
+        select(0, 1)
+        fields.align_direction = 'left'
+        fields.manual_spacing = True
+        fields.step_distance = .023
+        dispatch(action)
+        points = coords()
+        assert points[:8] != base[:8] and points[8:] == base[8:]
+        if action == 'align_selected':
+            assert max(v[0] for v in points[:8]) == base[0][0]
+        if action.startswith('distribute_'):
+            axis = int(action == 'distribute_v')
+            size = max(v[axis] for v in points[:8]) - min(v[axis] for v in points[:8])
+            assert abs(size - .023 * 5) < .000001, (action, size)
+        reset(base)
+    fields.property_unset('manual_spacing')
+    fields.property_unset('step_distance')
+    select(points=((0, 0), (0, 3)))
+    dispatch('weld')
+    assert coords()[0] == coords()[3]
+    reset(base)
+    select(0, 1, 2)
+    fields.gap = .035
+    dispatch('space_shells')
+    left, right = sorted(selected_shells(C, edit_maps(C)), key=lambda s: s.center[0])
+    assert abs(right.box[0][0] - left.box[1][0] - fields.gap) < 1e-6
+    fields.property_unset('gap')
+    for command in ('layout_along', 'layout'):
+        reset(base)
+        select(0, 1, 2)
+        dispatch(command)
+        assert coords() != base and shell_count() == 2
+    reset(base)
+    select(0, 1)
+    bent = base[:5] + [(.42, .095)] + base[6:]
+    reset(bent)
+    dispatch('optimize')
+    assert coords()[:8] != bent[:8] and coords()[8:] == base[8:] and not seams()
+    reset(base)
+    select(edge=True)
+    dispatch('orient_edge')
+    assert coords()[8:] == base[8:]
+    reset(base)
+    dispatch('reset_soft')
+    assert not C.tool_settings.use_proportional_edit
+    select(0, 1, 2)
+    C.tool_settings.use_uv_select_sync = False
+    assert bpy.ops.mesh.select_all(action='SELECT') == DONE
+
+
+def color_checks():
+    """Display adjustments must stay out of the material, image and render settings."""
+    from axismeld.uv_editor import colors, image_view
+    space, scene = C.space_data, C.scene
+    view = scene.view_settings
+    settings = (view.view_transform, view.gamma, view.exposure, scene.display_settings.display_device)
+    original = space.image
+    image = bpy.data.images.new('Scene linear sample', 4, 2, alpha=True, float_buffer=True)
+    image.pixels[:] = [.18, .125, .5, .625] * 8
+    data = tuple(image.pixels)
+    space.image = image
+    op = bpy.ops.axismeld.uv_colors
+    assert op.poll()
+    assert op(exposure=1., gamma=1.) == DONE
+    assert abs(space.image.pixels[0] - .36) < .0001 and space.image.pixels[3] == .625
+    assert colors.active(C, 'exposure') and image_view.source_image(space) == image
+    tool('exposure')
+    assert space.image == image
+    tool('exposure')
+    assert abs(space.image.pixels[0] - .36) < .0001
+    assert op(exposure=0., gamma=2.) == DONE
+    assert .39 < space.image.pixels[0] < .44 and space.image.pixels[3] == .625
+    tool('gamma')
+    assert space.image == image
+    assert op(use_view_transform=True, view_transform='Raw') == DONE
+    assert .025 < space.image.pixels[0] < .03
+    tool('view_transform')
+    assert space.image == image
+    tool('view_transform')
+    assert .025 < space.image.pixels[0] < .03
+    assert op(use_view_transform=True, view_transform='AgX') == DONE
+    assert tuple(space.image.pixels) != data
+    tool('view_transform')
+    assert space.image == image and tuple(image.pixels) == data
+    assert (view.view_transform, view.gamma, view.exposure, scene.display_settings.display_device) == settings
+    image_view.assign(space, original)
+    bpy.data.images.remove(image)
+    assert not image_view._previews
+    REPORT['displayAdjustments'] = True
+
+
+def route_checks(base):
+    """Exercise the registered operator property contracts, including changed defaults."""
+    from axismeld.uv_editor import options
+
+    fields = C.window_manager.axismeld_uv_fields
+    names = [p for p in options.LABELS if not fields.is_property_set(p)]
+    old_brush = C.tool_settings.uv_sculpt.size, C.tool_settings.uv_sculpt.strength
+    for name in names:
+        prop = fields.bl_rna.properties[name]
+        value = getattr(fields, name)
+        setattr(fields, name, tuple(value) if getattr(prop, 'is_array', False) else value)
+    entries = uv.TOOLKIT_ACTIONS.keys() | uv.EDITOR_ACTIONS.keys()
+    for key in entries:
+        name, defaults = buttons.route(key)
+        args = options.arguments(C, key, defaults)
+        module, op = name.split('.')
+        rna = getattr(getattr(bpy.ops, module), op).get_rna_type().properties
+        assert args.keys() <= set(rna.keys()), (key, name, args)
+        for prop, value in args.items():
+            spec = rna[prop]
+            if spec.type == 'ENUM' and spec.enum_items:
+                values = value if isinstance(value, set) else {value}
+                assert values <= set(spec.enum_items.keys()), (key, prop, value)
+            if spec.type in {'FLOAT', 'INT'}:
+                values = tuple(value) if spec.is_array else (value,)
+                assert len(values) == (spec.array_length or 1)
+                assert all(spec.hard_min <= item <= spec.hard_max for item in values), (key, prop, value)
+    for name in names:
+        fields.property_unset(name)
+    C.tool_settings.uv_sculpt.size, C.tool_settings.uv_sculpt.strength = old_brush
+    REPORT['validatedRoutes'] = len(entries)
+
+
 def native_toolkit_checks(base):
     # The active rectangle seeds Follow Active Quads. The last quad is separate.
     bent = list(base)
@@ -563,10 +734,38 @@ def selection_checks(base):
         tool('constraint')
         assert selected() == expected
     fields.limit = 'OFF'
+    from axismeld.uv_editor.shortcuts import run
     reset(base[:8] + base[:4])
     select()
-    tool('nonoverlap')
-    assert selected() == [0, 4, 0]
+    for mask in ('uv', 'vertex', 'edge', 'face', 'island'):
+        tool(mask)
+        assert run(C, 'overlap') == DONE
+        if mask == 'island':
+            assert selected() == [4, 4, 4]
+        elif mask == 'face':
+            # Native sticky selection keeps shared vertices on the middle face.
+            assert [f.uv_select for f in mesh().faces] == [True, False, True]
+            assert [f.select for f in mesh().faces] == [True, False, True]
+        else:
+            assert selected() == [4, 2, 4], (mask, selected())
+        tool('nonoverlap')
+        if mask in {'uv', 'vertex'}:
+            assert selected() == [0, 2, 0]
+        elif mask == 'edge':
+            assert selected() == [0, 4, 0]
+        elif mask == 'face':
+            assert selected() == [0, 4, 0]
+        else:
+            assert selected() == [0, 0, 0]
+    tool('edge')
+    reset(base[:8] + [(u + .08, v) for u, v in base[:4]])
+    assert run(C, 'overlap') == DONE
+    assert [sum(l.uv_select_edge for l in f.loops) for f in mesh().faces] == [2, 2, 2]
+    tool('uv')
+    assert run(C, 'overlap') == DONE and selected() == [0, 0, 0]
+    tool('face')
+    assert run(C, 'overlap') == DONE and selected() == [4, 4, 4]
+    tool('uv')
     reset(base)
     select(0, 1)
     action('pin')
@@ -576,6 +775,13 @@ def selection_checks(base):
     tool('unpin_all')
     bm = mesh()
     assert not any(l[bm.loops.layers.uv.active].pin_uv for f in bm.faces for l in f.loops)
+    fields.pin_scope = 'SHELL'
+    select(points=[(0, 0)])
+    assert run(C, 'pin') == DONE
+    bm = mesh()
+    assert [sum(l[bm.loops.layers.uv.active].pin_uv for l in face.loops) for face in bm.faces] == [4, 4, 0]
+    assert run(C, 'unpin') == DONE
+    fields.pin_scope = 'SELECTED'
     for sync in (False, True):
         ts.use_uv_select_sync = sync
         if not sync:
@@ -594,6 +800,20 @@ def selection_checks(base):
         tool('remove_isolate')
         assert shell_count() == 1
         tool('clear_isolate')
+    from axismeld import component_sets
+    m = edit_maps(C)[0]
+    m.select(faces=m.faces[2:])
+    token = component_sets.edit(C, 'CREATE', name='UV faces')
+    m = edit_maps(C)[0]
+    m.select(faces=m.faces[:2])
+    tool('isolate')
+    assert bpy.ops.axismeld.uv_isolate_set(token='expired') == {'CANCELLED'}
+    assert [f.index for f in edit_maps(C)[0].faces] == [0, 1]
+    assert bpy.ops.axismeld.uv_isolate_set(token=token) == DONE
+    assert [f.index for f in edit_maps(C)[0].faces] == [2]
+    tool('clear_isolate')
+    assert shell_count() == 2
+    component_sets.edit(C, 'DELETE', token=token)
     ts.use_uv_select_sync = False
     ts.mesh_select_mode = (True, False, False)
     assert bpy.ops.mesh.select_all(action='SELECT') == DONE
@@ -825,7 +1045,7 @@ def transform_checks(base):
 
 def mapping_checks(base):
     for key in ('planar', 'best_plane', 'camera', 'contour', 'unitize', 'normal',
-                'cylinder', 'sphere', 'grid_shell', 'straight_shell', 'randomize'):
+                'cylinder', 'sphere', 'box_project', 'grid_shell', 'straight_shell', 'randomize'):
         reset(base)
         select(0, 1)
         tool(key)
@@ -833,6 +1053,32 @@ def mapping_checks(base):
         assert result[8:] == base[8:] and all(math.isfinite(x) for p in result for x in p)
         if key in {'grid_shell', 'contour', 'planar', 'best_plane'}:
             assert result[:3] == [(0, 0), (.5, 0), (.5, 1)]
+    reset(base)
+    fields = C.window_manager.axismeld_uv_fields
+    select(0, 1)
+    tool('normal')
+    assert coords()[:3] == [(0., .25), (.5, .25), (.5, .75)]
+    fields.project_keep_ratio = False
+    tool('normal')
+    assert coords()[:3] == [(0., 0.), (.5, 0.), (.5, 1.)]
+    fields.property_unset('project_keep_ratio')
+    # Two planes bent across the common edge. Compare normalized extents and
+    # shared UVs, independent of the host's up axis.
+    bm = mesh()
+    bm.verts.ensure_lookup_table()
+    saved = [bm.verts[i].co.copy() for i in (2, 5)]
+    for i in (2, 5):
+        bm.verts[i].co.x, bm.verts[i].co.z = 1.26, 1.
+    bm.normal_update()
+    tool('normal')
+    p = coords()
+    assert p[1] == p[4] and p[2] == p[7] and p[8:] == base[8:]
+    assert abs(math.dist(p[0], p[1]) - .492) < .001
+    assert abs(math.dist(p[0], p[3]) - .622) < .002
+    for i, old in zip((2, 5), saved):
+        bm.verts[i].co = old
+    bm.normal_update()
+    REPORT['normalProjection'] = True
     reset(base)
     select(0, 2)
     for key in ('grid_shell', 'contour'):
@@ -883,6 +1129,12 @@ def layout_checks(base):
     reset([(u + 2, v - 1) for u, v in base])
     tool('gather')
     assert all(0 <= v <= 1 for p in coords() for v in p)
+    across = [(u + 2.8, v - 2) for u, v in base]
+    reset(across)
+    tool('gather')
+    # The first shell's center is at 3.04. Its lowest U stays at -0.12.
+    assert abs(coords()[0][0] + .12) < .00001
+    reset(base)
     tool('similar', expected={'CANCELLED'})
     select(edge=True)
     tool('split')
@@ -895,6 +1147,27 @@ def layout_checks(base):
         ordered = sorted(shells(), key=lambda s: s.box[0][d])
         assert all(a.box[1][d] < b.box[0][d] for a, b in zip(ordered, ordered[1:]))
     assert not seams()
+    reset(base)
+    select(points=[(1, 1)])
+    tool('map_border')
+    mapped = coords()
+    assert mapped[5] == (0., 0.) and mapped[8:] == base[8:]
+    assert all(u in (0, 1) or v in (0, 1) for u, v in mapped[:8])
+    reset(base)
+    fields.border_shape = 'CIRCLE'
+    select(0, 1, 2)
+    tool('map_border')
+    assert all(abs(math.dist(p, (.5, .5)) - .5) < 1.e-6 for p in coords())
+    fields.border_shape = 'SQUARE'
+    reset(base)
+    select(points=[(0, 0), (1, 1)])
+    tool('straight_border', expected={'CANCELLED'})
+    assert coords() == base
+    fields.border_fill, fields.border_curve = True, 2
+    tool('straight_border')
+    assert abs(abs(coords()[1][1] - base[1][1]) - .02) < 1.e-6
+    assert coords()[1] == coords()[4] and coords()[8:] == base[8:]
+    fields.border_fill, fields.border_curve = False, 0
     for key in ('map_border', 'circularize', 'match_grid', 'normalize'):
         reset(base)
         select(0, 1)
@@ -928,6 +1201,16 @@ def set_checks(base):
     tool('new_set')
     assert len(data.uv_layers) == 3 and coords(data.uv_layers.active.name) == [(0, 0)] * len(base)
     tool('active_set', 0)
+    bm = mesh()
+    bm.faces[0].loops[0][bm.loops.layers.uv.active].pin_uv = True
+    tool('copy_layer')
+    tool('active_set', 2)
+    tool('paste_layer')
+    assert coords(data.uv_layers[2].name) == base and coords('Baked') == other
+    bm = mesh()
+    assert bm.faces[0].loops[0][bm.loops.layers.uv.active].pin_uv
+    tool('active_set', 0)
+    mesh().faces[0].loops[0][mesh().loops.layers.uv.active].pin_uv = False
     tool('copy_to_set', 2)
     assert coords(data.uv_layers[2].name) == base
     tool('duplicate_set')
@@ -1066,7 +1349,17 @@ def object_sets(obj):
     C.view_layer.objects.active = obj
     source = obj.data.uv_layers.active
     source.data[0].pin_uv = True
+    tool('copy_layer')
     tool('duplicate_set')
+    name = obj.data.uv_layers.active.name
+    obj.data.uv_layers.active.data[0].pin_uv = False
+    assert bpy.ops.object.mode_set(mode='EDIT') == DONE
+    tool('paste_layer')
+    tool('copy_layer')
+    assert bpy.ops.object.mode_set(mode='OBJECT') == DONE
+    assert obj.data.uv_layers.active.name == name and obj.data.uv_layers.active.data[0].pin_uv
+    obj.data.uv_layers.active.data[0].pin_uv = False
+    tool('paste_layer')
     assert obj.data.uv_layers.active.data[0].pin_uv
     tool('active_set', 0)
     target = bpy.data.objects.new('UV target', obj.data.copy())
@@ -1079,6 +1372,9 @@ def object_sets(obj):
     incompatible.select_set(True)
     C.view_layer.update()
     tool('propagate', expected={'CANCELLED'})
+    tool('share_instances', expected={'CANCELLED'})
+    assert not target.modifiers and not incompatible.modifiers
+    tool('activate_sets', 0, expected={'CANCELLED'})
     assert 'Game UV' not in layers and not incompatible.data.uv_layers
     incompatible.select_set(False)
     linked = bpy.data.objects.new('Unselected shared user', target.data)
@@ -1092,8 +1388,47 @@ def object_sets(obj):
     layers.active.uv[0].vector = (.5, .5)
     tool('propagate')
     assert layers.active.uv[0].vector[:] == (.5, .5)
+    tool('activate_sets', 1)
+    assert layers.active.name == obj.data.uv_layers.active.name == 'Baked'
+    tool('activate_sets', 0)
+    tool('share_instances')
+    assert len(target.modifiers) == len(linked.modifiers) == 1
+    assert target.modifiers[0].layers_uv_select_dst == 'NAME'
+    assert target.data.uv_layers.active_index != obj.data.uv_layers.active_index
+    def evaluated():
+        C.view_layer.update()
+        return target.evaluated_get(C.evaluated_depsgraph_get()).data.uv_layers['Game UV'].uv[0].vector[:]
+    assert evaluated() == obj.data.uv_layers.active.uv[0].vector[:]
+    original = obj.data.uv_layers.active.uv[0].vector[:]
+    obj.data.uv_layers.active.uv[0].vector = (.25, .125)
+    obj.data.update()
+    assert evaluated() == (.25, .125) and layers.active.uv[0].vector[:] == (.5, .5)
+    tool('move_set_down')
+    assert evaluated() == (.25, .125) and target.modifiers[0].layers_uv_select_src == 'Game UV'
+    tool('remove_set', expected={'CANCELLED'})
+    assert bpy.ops.axismeld.uv_sets(action='rename_set', set_name='Moved') == {'CANCELLED'}
+    tool('move_set_up')
+    obj.data.uv_layers.active.uv[0].vector = original
+    obj.data.update()
+    target.select_set(False)
+    linked.select_set(False)
+    tool('select_instances')
+    assert set(C.selected_objects) == {obj, linked, target}
+    tool('unshare_instances')
+    assert not target.modifiers and not linked.modifiers and evaluated() == (.5, .5)
+    REPORT['liveShare'] = True
+    tool('copy_layer')
+    layers.active.uv[0].vector = (.5, .5)
+    C.view_layer.objects.active = target
+    tool('paste_layer')
+    assert layers.active.uv[0].vector[:] == obj.data.uv_layers.active.uv[0].vector[:]
+    incompatible.data.uv_layers.new()
+    C.view_layer.objects.active = incompatible
+    tool('paste_layer', expected={'CANCELLED'})
+    C.view_layer.objects.active = obj
     linked.select_set(False)
     target.select_set(False)
+    REPORT.update(setClipboard=True, matchingSets=True)
     tool('instance')
     assert C.active_object != obj and C.active_object.data == obj.data
     tool('select_instances')
@@ -1110,9 +1445,105 @@ def object_sets(obj):
     tool('active_set', 1)
     assert C.space_data.image == image_node.image
     tool('active_set', 0)
+    tool('show_texture', image_node.image.session_uid)
+    assert C.space_data.image == image_node.image and obj.data.uv_layers.active.name == 'Game UV'
     tool('show_link', 0)
     assert obj.data.uv_layers.active.name == 'Baked'
+    op = bpy.ops.axismeld.uv_link_texture
+    args = dict(owner=C.active_object.session_uid, image=image_node.image.session_uid,
+                node=image_node.name, material=material.session_uid)
+    assert op(layer='Game UV', **args) == {'CANCELLED'}
+    assert source_node.uv_map == 'Baked'
+    # Editing a private material can create an explicit UV map link. Do not
+    # overwrite a shared or routed vector network.
+    C.view_layer.objects.active = target
+    private = bpy.data.materials.new('Unshared')
+    target.data.materials.append(private)
+    slot = target.material_slots[-1]
+    slot.link = 'OBJECT'
+    slot.material = private
+    target.data.materials[-1] = None
+    tree = private.node_tree
+    node = tree.nodes.new('ShaderNodeTexImage')
+    node.image = image_node.image
+    args.update(owner=target.session_uid, material=private.session_uid, node=node.name)
+    assert op(layer='Game UV', **args) == DONE
+    link = node.inputs['Vector'].links[0].from_node
+    assert link.type == 'UVMAP' and link.uv_map == 'Game UV'
+    assert op(layer='Baked', **args) == DONE and link.uv_map == 'Baked'
+    assert op(use_render=True, **args) == DONE and not link.uv_map
+    assert op(layer='Missing', **args) == {'CANCELLED'} and not link.uv_map
+    node2 = tree.nodes.new('ShaderNodeTexImage')
+    tree.links.new(link.outputs[0], node2.inputs['Vector'])
+    assert op(layer='Baked', **args) == {'CANCELLED'} and not link.uv_map
+    other = tree.nodes.new('ShaderNodeTexCoord')
+    tree.links.new(other.outputs['Generated'], node.inputs['Vector'])
+    assert op(layer='Baked', **args) == {'CANCELLED'}
+    assert node.inputs['Vector'].links[0].from_node == other
+    assert not list(sets.texture_links(target))[-1][0]
+    REPORT['textureLinks'] = True
     REPORT.update(propagate=True, rejectIncompatible=True, preserveShared=True, linkedTexture=True)
+
+
+def warp_checks():
+    assert bpy.ops.object.select_all(action='DESELECT') == DONE
+    data = bpy.data.meshes.new('Warp test')
+    data.from_pydata([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)], [], [(0, 1, 2, 3)])
+    data.update()
+    data.uv_layers.new(name='Before')
+    data.uv_layers.new(name='After')
+    for index, (u, v) in enumerate(((0., 0.), (1., 0.), (1., 1.), (0., 1.))):
+        data.uv_layers['Before'].uv[index].vector = (u, v)
+        data.uv_layers['After'].uv[index].vector = (1. - u, v)
+    obj = bpy.data.objects.new('Warp fixture', data)
+    C.scene.collection.objects.link(obj)
+    C.view_layer.objects.active = obj
+    obj.select_set(True)
+    C.view_layer.update()
+    before = [sets._copy(data, i) for i in range(2)]
+    image = bpy.data.images.new('Warp input', 4, 2, alpha=True)
+    for i in range(8):
+        image.pixels[4 * i:4 * i + 4] = (i / 8, 1 - i / 8, .3, (i + 1) / 8)
+    original = [image.pixels[i:i + 4] for i in range(0, 32, 4)]
+    args = dict(source=image.name, output='Test warp', from_set='Before', to_set='After',
+                width=4, height=2, padding=0)
+    op = bpy.ops.axismeld.uv_warp
+    assert op(**args) == DONE
+    result = C.space_data.image
+    assert result.packed_file and result != image and not result.filepath and tuple(result.size) == (4, 2)
+    assert [result.pixels[i:i + 4] for i in range(0, 32, 4)] == original[:4][::-1] + original[4:][::-1]
+    assert len(obj.material_slots) == 0
+    count = len(bpy.data.images)
+    assert op(**args, tile=1002) == {'CANCELLED'} and len(bpy.data.images) == count
+    edit()
+    assert op(**args, only_selected=True) == {'CANCELLED'}
+    select(0)
+    assert op(**dict(args, width=8, height=4), tiled=False, bilinear=False, alpha=False, only_selected=True) == DONE
+    nearest = C.space_data.image
+    assert nearest != result and tuple(nearest.size) == (8, 4)
+    assert all(a == 1. for a in nearest.pixels[3::4])
+    assert nearest.pixels[:3] == original[3][:3] and nearest.pixels[4:7] == original[3][:3]
+    assert bpy.ops.object.mode_set(mode='OBJECT') == DONE
+    assert [sets._copy(data, i) for i in range(2)] == before
+    assert [image.pixels[i:i + 4] for i in range(0, 32, 4)] == original
+    # Place a half-width island in tile 1002. Expand only into the next column.
+    for point in data.uv_layers['After'].uv:
+        point.vector.x = 1. + point.vector.x / 2.
+    assert op(**dict(args, width=8, height=2, padding=1), tile=1002,
+              background=(.5, .25, .75), background_alpha=.25) == DONE
+    pad = C.space_data.image
+    for row in range(2):
+        i = 32 * row
+        assert pad.pixels[i:i + 4] == original[row * 4 + 3]
+        assert pad.pixels[i + 12:i + 16] == pad.pixels[i + 16:i + 20] == original[row * 4]
+        for col in range(5, 8):
+            j = i + 4 * col
+            assert math.dist(pad.pixels[j:j + 4], (.5, .25, .75, .25)) < .009
+    assert [image.pixels[i:i + 4] for i in range(0, 32, 4)] == original
+    REPORT.update(warpTexture=True, warpPadding=True)
+    C.space_data.image = None
+    for img in (image, result, nearest, pad):
+        bpy.data.images.remove(img)
 
 
 def batch_set_checks():
@@ -1382,7 +1813,43 @@ def tube_checks():
         assert math.isclose((u[-1] - u[0]) / (v[-1] - v[0]), sum(expected) / width, rel_tol=3e-6)
         return result
 
-    check(False, False)
+    rectangle = check(False, False)
+    # Three interior UVs form a guide. A displaced middle point and adjacent
+    # interior points should respond, while the shell boundary stays fixed.
+    bm = mesh()
+    layer = bm.loops.layers.uv.active
+    guide = {index(col, 4) for col in (1, 2, 3)}
+    chosen = [(i, j) for i, face in enumerate(bm.faces) for j, l in enumerate(face.loops)
+              if l.vert.index in guide]
+    select(points=chosen)
+    for face in bm.faces:
+        for loop in face.loops:
+            if loop.vert.index == index(2, 4):
+                loop[layer].uv.y += .013
+    flush()
+    bent = coords()
+    tool('straight_shell')
+    guided = coords()
+    assert guided != bent and coords('Baked') == baked and not seams()
+    assert len({guided[4 * i + j][1] for i, j in chosen}) == 1
+    for i, face in enumerate(bm.faces):
+        for j, l in enumerate(face.loops):
+            if l.vert.index % count == 0 or l.vert.index // count in {0, 4}:
+                assert guided[4 * i + j] == rectangle[4 * i + j]
+    select(points=chosen + [(0, 0)])
+    tool('straight_shell', expected={'CANCELLED'})
+    assert coords() == guided
+    reset(base)
+    select(*range(32))
+    tool('straight_shell')
+    assert shell_count() == 1 and coords('Baked') == baked and not seams()
+    reset(base)
+    fields.border_shape, fields.border_relax = 'CIRCLE', True
+    tool('map_border')
+    assert all(0 <= x <= 1 for p in coords() for x in p) and coords('Baked') == baked
+    fields.border_shape, fields.border_relax = 'SQUARE', False
+    select(points=[(0, 0)])
+    REPORT['internalGuide'] = True
     reset(base)
     fields.rect_axis = 'V'
     fields.rect_spacing = 'EVEN'
@@ -1541,7 +2008,8 @@ def create():
         REPORT['materialSlots'] = True
         assert bpy.ops.axismeld.uv_pack_pixels.poll()
         base, baked = coords(), coords('Baked')
-        for test in (material_checks, filter_checks, native_toolkit_checks, cut_and_sew, unwrap_and_align, selection_checks, conversion_checks, selection_modes,
+        for test in (route_checks, menu_edit_checks, material_checks, filter_checks, native_toolkit_checks,
+                     cut_and_sew, unwrap_and_align, selection_checks, conversion_checks, selection_modes,
                      seam_checks, solver_checks, transform_checks,
                      mapping_checks, layout_checks, set_checks, packing):
             test(base)
@@ -1550,11 +2018,53 @@ def create():
         assert bpy.ops.object.mode_set(mode='OBJECT') == DONE
         assert geometry(obj) == original
         write(WORK / 'geometry.json', dict(**original, uv=[list(p.vector) for p in obj.data.uv_layers.active.uv]))
+        # Save during a non-square texture preview, with the source image
+        # explicitly packed. A reopen must see only that original image.
+        from axismeld.uv_editor import image_view
+        color_checks()
+        source = bpy.data.images.new('Preview fixture', width=8, height=4, alpha=True)
+        source.pixels[:] = [0., 0., 0., 1., 1., .5, .25, 1.] * 16
+        source.pack()
+        source.use_fake_user = True
+        C.space_data.image = source
+        C.space_data.use_image_pin = False
+        pixels = tuple(source.pixels)
+        tool('image_ratio')
+        tool('unfiltered')
+        preview = C.space_data.image
+        assert preview != source and image_view.source_image(C.space_data) == source
+        assert len(image_view._previews) == 1 and preview.is_runtime_data and not preview.is_dirty
+        assert tuple(preview.size) == (8, 4) and tuple(preview.display_aspect) == (4., 8.)
+        assert .21 < preview.pixels[0] < .3
+        assert bpy.ops.axismeld.uv_colors(exposure=-1.) == DONE
+        preview = C.space_data.image
+        assert preview.is_float and .02 < preview.pixels[0] < .03
+        assert tuple(preview.display_aspect) == (4., 8.)
+        C.space_data.uv_editor.stretch_opacity = .625
+        C.space_data.uv_editor.show_stretch = False
+        C.window_manager.axismeld_uv_fields.distortion_mode = 'SHELL'
+        tool('distortion')
+        assert C.space_data.uv_editor.stretch_opacity == 0.
         assert not BLEND.exists() and bpy.ops.wm.save_as_mainfile(filepath=str(BLEND)) == DONE
+        assert C.space_data.uv_editor.stretch_opacity == 0.
+        tool('distortion')
+        assert C.space_data.uv_editor.stretch_opacity == .625
+        assert C.space_data.image == preview and tuple(source.pixels) == pixels
+        tool('exposure')
+        assert .21 < C.space_data.image.pixels[0] < .3
+        tool('unfiltered')
+        assert tuple(C.space_data.image.pixels) == pixels
+        tool('image_ratio')
+        assert C.space_data.image == source and not C.space_data.use_image_pin
+        assert not image_view._previews and not image_view._paused
+        assert not any(i.name.startswith('.UV Display') for i in bpy.data.images)
+        C.space_data.image = None
+        REPORT['temporaryTextureView'] = True
         REPORT['blend'] = digest(BLEND)
         contexts(obj)
         object_sets(obj)
         batch_set_checks()
+        warp_checks()
         tube_checks()
     target.ui_type = 'VIEW_3D'
     with editor(C.window, target):
@@ -1566,8 +2076,15 @@ def create():
 
 def reopen():
     REPORT['blend'] = digest(BLEND)
-    assert bpy.ops.wm.open_mainfile(filepath=str(BLEND), load_ui=False, use_scripts=False) == DONE
+    assert bpy.ops.wm.open_mainfile(filepath=str(BLEND), load_ui=True, use_scripts=False) == DONE
     obj = C.active_object
+    assert not any(i.name.startswith('.UV Display') for i in bpy.data.images)
+    source = bpy.data.images['Preview fixture']
+    assert tuple(source.size) == (8, 4) and tuple(source.display_aspect) == (1., 1.)
+    assert tuple(source.pixels[:5]) == (0., 0., 0., 1., 1.)
+    assert any(space.image == source and space.uv_editor.stretch_opacity == .625
+               for screen in bpy.data.screens for area in screen.areas
+               for space in area.spaces if space.type == 'IMAGE_EDITOR')
     expected = read(WORK.parent / 'create/geometry.json')
     assert expected.pop('uv') == [list(p.vector) for p in obj.data.uv_layers.active.uv]
     assert geometry(obj) == expected
@@ -1708,16 +2225,85 @@ def display_checks(window, target, side, screenshot):
         before = geometry(C.edit_object)
         original = coords()
         select(0, 1)
-        for key in ('wire', 'shade', 'distortion', 'wire', 'border', 'shell_border', 'stats', 'checker'):
+        f = C.window_manager.axismeld_uv_fields
+        f.checker_mode = 'MULTI'
+        f.checker_labels = True
+        f.hud_used = True
+        f.grid_mode = 'FIXED'
+        f.grid_u, f.grid_v = 2, 3
+        f.grid_divisions, f.grid_subdivisions = 4, 2
+        f.grid_numbers = f.grid_lines = True
+        if not display.pressed(C, 'grid'):
+            tool('grid')
+        assert display.apply_settings(C, 'grid')
+        assert tuple(space.uv_editor.custom_grid_subdivisions) == (8, 8)
+        assert tuple(space.uv_editor.tile_grid_shape) == (2, 3)
+        old_alpha = space.uv_editor.stretch_opacity
+        for key in ('wire', 'shade', 'distortion', 'wire', 'border', 'shell_border', 'stats', 'checker',
+                    'uv_position', 'hud_isolate'):
             tool(key)
+        assert space.uv_editor.stretch_opacity == old_alpha
         assert len(display._handlers) == 2
     yield from wait(10)
+    window.event_simulate(type='MOUSEMOVE', value='NOTHING', x=360, y=452)
+    yield from wait(6)
     screenshot('overlays')
     with editor(window, target):
-        assert display.state(C)['cache'][3] == (2, 3, 10)
-        image = bpy.data.images.new('UV check', width=512, height=512, alpha=True)
+        state = display.state(C)
+        assert state['cache'][3] == (2, 3, 10)
+        assert state['cache'][4]['shells'] == (1, 2)
+        assert state['cache'][4]['overlap'] == state['cache'][4]['reversed'] == (0, 0)
+        assert 9.9 < state['cache'][4]['used'] < 10.3, state['cache'][4]
+        assert state.get('pointer'), state.keys()
+        tool('checker')
+        f.shade_mode = 'MULTI'
+        f.shade_3d = True
+        tool('shade')
+        assert display.shaded_3d(C)
+    yield from wait(8)
+    screenshot('colored-shells')
+    with editor(window, target):
+        assert any(display.state(C)['cache'][6])
+        tool('distortion')
+        assert not display.shaded_3d(C)
+    yield from wait(6)
+    with editor(window, target):
+        assert any(display.state(C)['cache'][6])
+        f.distortion_mode = 'ANGLE'
+        assert display.apply_settings(C, 'distortion')
+        assert space.uv_editor.display_stretch_type == 'ANGLE'
+        assert space.uv_editor.stretch_opacity == f.distortion_alpha
+        tool('wire')
+        tool('checker')
+        assert space.uv_editor.stretch_opacity == old_alpha
+        assert coords() == original and geometry(C.edit_object) == before
+        REPORT['hud'] = True
+        image = bpy.data.images.new('UV check', width=512, height=256, alpha=True)
         image.generated_type = 'COLOR_GRID'
         space.image = image
+        f.image_range = 'CUSTOM'
+        f.image_u, f.image_v = (-.25, 1.25), (-.2, 1.2)
+        tool('image_range')
+        assert space.show_repeat and display.state(C)['range_mask'][:1] == (-.25,)
+        tool('checker')
+        tool('unfiltered')
+        tool('image_ratio')
+        assert space.image.is_runtime_data and space.image.display_aspect[1] / space.image.display_aspect[0] == 2.
+        assert bpy.ops.image.view_all(fit_view=True) == DONE
+    yield from wait(8)
+    screenshot('image-range')
+    with editor(window, target):
+        assert not display.pressed(C, 'unfiltered') and not display.pressed(C, 'image_ratio')
+        tool('unfiltered')
+        tool('image_ratio')
+        assert space.image == image
+        f.image_range = 'GRID'
+        tool('image_range')
+        assert display.state(C)['range_mask'] == (0, 0, 2, 3)
+        f.image_range = 'UNIT'
+        tool('image_range')
+        assert not space.show_repeat and not display.state(C).get('range_mask')
+        tool('checker')
         for key, channel in (('rgba', 'COLOR_ALPHA'), ('alpha', 'ALPHA'), ('rgb', 'COLOR')):
             tool(key)
             assert space.display_channels == channel
@@ -1748,6 +2334,19 @@ def display_checks(window, target, side, screenshot):
         path = WORK / 'snapshot.svg'
         assert bpy.ops.uv.export_layout('EXEC_REGION_WIN', filepath=str(path), mode='SVG', size=(512, 512)) == DONE
         assert '<svg' in path.read_text(encoding='utf8')
+        for fmt in ('tga', 'png', 'tif'):
+            path = WORK / ('layout.' + fmt)
+            assert bpy.ops.axismeld.uv_snapshot('EXEC_REGION_WIN', filepath=str(path), format=fmt, width=128, height=64,
+                                                smooth=fmt != 'png', custom=True, u=(0., .5), v=(0., .5),
+                                                color=(1., .25, .125)) == DONE
+            assert path.is_file()
+            check = bpy.data.images.load(str(path), check_existing=False)
+            assert tuple(check.size) == (128, 64) and check.channels == 4
+            assert max(check.pixels[::4]) > .85 and 0 < max(check.pixels[1::4]) < .4
+            assert min(check.pixels[3::4]) == 0. and max(check.pixels[3::4]) > .85
+            bpy.data.images.remove(check)
+        assert coords() == original
+        REPORT['rangeSnapshot'] = True
     for key, name in buttons.TOOLS.items():
         with editor(window, target):
             assert bpy.ops.wm.tool_set_by_id('EXEC_REGION_WIN', name=name, space_type='IMAGE_EDITOR') == DONE
@@ -1923,6 +2522,26 @@ def manage():
     def panel(x, y):
         return send(window, left + x, top - y)
 
+    with editor(window, area):
+        select(0, 1)
+    for shift in (True, False):
+        steps = [('LEFT_CTRL', 'PRESS')]
+        if shift:
+            steps.append(('LEFT_SHIFT', 'PRESS'))
+        steps += [('MOUSEMOVE', 'NOTHING'), ('LEFTMOUSE', 'PRESS'), ('LEFTMOUSE', 'RELEASE')]
+        if shift:
+            steps.append(('LEFT_SHIFT', 'RELEASE'))
+        steps.append(('LEFT_CTRL', 'RELEASE'))
+        for kind, state in steps:
+            window.event_simulate(type=kind, value=state, x=left + 77, y=top - 67,
+                                  ctrl=(kind, state) != ('LEFT_CTRL', 'RELEASE'),
+                                  shift=shift and (kind != 'LEFT_CTRL') and (kind, state) != ('LEFT_SHIFT', 'RELEASE'))
+            yield from wait(3)
+        with editor(window, area):
+            assert buttons.active_mask(C.tool_settings) == 'edge'
+            assert sum(e.select for e in mesh().edges) == (6 if shift else 7)
+            select(0, 1)
+    REPORT['convertModifiers'] = True
     # Real component buttons, real selection tools. Count the actual 3D flags,
     # including the distinction between a UV corner and a geometric vertex.
     sync = {}
@@ -1984,13 +2603,13 @@ def manage():
         assert not overlay._points(obj.data, None)
     with editor(window, area):
         assert obj.data.uv_layers.active.name == 'Baked' and coords('Baked') == other
-    yield from panel(161, 573)
+    yield from panel(170, 573)
     assert obj.data.uv_layers.keys() == ['Baked', 'Game UV']
-    yield from panel(181, 573)
+    yield from panel(190, 573)
     assert obj.data.uv_layers.keys() == ['Game UV', 'Baked']
-    yield from panel(57, 573)
+    yield from panel(48, 573)
     capture('new-set')
-    yield from send(window, left + 57, top - 619, 'RET')
+    yield from send(window, left + 48, top - 619, 'RET')
     assert obj.data.uv_layers.keys() == ['Game UV', 'Baked', 'map1']
     yield from panel(170, 623)
     with editor(window, area):
@@ -2244,6 +2863,226 @@ def key_checks():
     yield from wait(6)
     screenshot('hotkeys')
     yield from press('ESC')
+    for function, alt, expected in (('F9', False, 'vertex'), ('F10', False, 'edge'), ('F11', False, 'face'),
+                                    ('F12', False, 'uv'), ('F12', True, 'island'), ('F12', False, 'uv')):
+        yield from press(function, alt=alt)
+        with editor(win, area):
+            mask = buttons.active_mask(C.tool_settings)
+            assert mask == expected, (function, alt, mask)
+            assert coords() == base and coords('Baked') == second
+    REPORT['functionKeys'] = True
+    with editor(win, area):
+        from axismeld.uv_editor import search
+        entries = {key for key, *_ in search._entries(None, C)}
+        assert len(entries) > 100 and {'rectangularize', 'warp_image', 'image_range',
+                                      'share_instances', 'unfold'} <= entries
+        assert bpy.ops.axismeld.uv_find('EXEC_REGION_WIN', command='edge') == DONE
+        assert buttons.active_mask(C.tool_settings) == 'edge'
+        tool('uv')
+        REPORT['searchCommands'] = len(entries)
+    yield from press('F', ctrl=True)
+    yield from wait(4)
+    screenshot('uv-search')
+    yield from press('ESC')
+    from axismeld.uv_editor import picking
+
+    def canvas(point):
+        with editor(win, area):
+            x, y = C.region.view2d.view_to_region(*point, clip=False)
+            return x + C.region.x, y + C.region.y
+
+    def pick(point, shift=False):
+        x, y = canvas(point)
+        yield from event('MOUSEMOVE', 'NOTHING', x - 510, y - 440)
+        yield from event('LEFTMOUSE', 'PRESS', x - 510, y - 440, shift=shift)
+        yield from event('LEFTMOUSE', 'RELEASE', x - 510, y - 440, shift=shift)
+        yield from wait(4)
+
+    def marquee(start, end, cancel=False):
+        a, b = canvas(start)
+        x, y = canvas(end)
+        for key, state, u, v in [('MOUSEMOVE', 'NOTHING', a, b), ('LEFTMOUSE', 'PRESS', a, b),
+                                  ('MOUSEMOVE', 'NOTHING', x, y)]:
+            yield from event(key, state, u - 510, v - 440)
+        with editor(win, area):
+            assert picking._boxes, (buttons.active_tool(C), [op.bl_idname for op in C.window.modal_operators])
+        screenshot('constrained-box')
+        if cancel:
+            yield from event('ESC', 'PRESS', x - 510, y - 440)
+            yield from event('ESC', 'RELEASE', x - 510, y - 440)
+        yield from event('LEFTMOUSE', 'RELEASE', x - 510, y - 440)
+        assert not picking._boxes
+
+    with editor(win, area):
+        assert shortcuts.run(C, 'pick') == DONE
+        select()
+        fields.limit = 'SHELL'
+    yield from pick(base[0])
+    with editor(win, area):
+        assert selected() == [4, 4, 0], ('shell', selected())
+        assert buttons.active_mask(C.tool_settings) == 'uv'
+    yield from pick(base[8], True)
+    with editor(win, area):
+        assert selected() == [4, 4, 4], ('add', selected())
+    yield from pick(base[8], True)
+    with editor(win, area):
+        assert selected() == [4, 4, 0], ('toggle', selected())
+    yield from marquee((.66, .09), (.78, .21), True)
+    with editor(win, area):
+        assert selected() == [4, 4, 0]
+    yield from marquee((.66, .09), (.78, .21))
+    with editor(win, area):
+        assert selected() == [0, 0, 4], ('box', selected())
+        fields.limit = 'BORDER'
+        tool('edge')
+    yield from pick((.24, .245))
+    with editor(win, area):
+        assert sum(selected()) == 0, ('border', selected())
+        fields.limit = 'TO_LOOP'
+    yield from pick((.16, .14))
+    with editor(win, area):
+        assert selected() == [2, 2, 0], ('loop', selected())
+        tool('uv')
+        fields.region_u = (0., .48)
+        fields.symmetry, fields.limit = 'U', 'OFF'
+    yield from pick(base[0])
+    with editor(win, area):
+        assert selected() == [1, 1, 0], ('mirror', selected())
+        fields.symmetry = 'OFF'
+        fields.region_u = (0., 1.)
+    yield from pick(base[0])
+    with editor(win, area):
+        assert selected() == [1, 0, 0] and coords() == base and coords('Baked') == second
+        REPORT['constrainedPicks'] = True
+    yield from pick(base[8])
+    yield from pick(base[0], True)
+    with editor(win, area):
+        assert selected() == [1, 0, 1]
+        tool('snap_ab')
+        assert coords()[:8] == base[:8] and math.dist(coords()[8], base[0]) < 1e-6, (
+            coords()[0], coords()[8], list(mesh().select_history), mesh().faces.active)
+        reset(base)
+    yield from pick(base[0])
+    yield from pick(base[8], True)
+    with editor(win, area):
+        assert selected() == [1, 0, 1]
+        tool('snap_ba')
+        assert coords()[:8] == base[:8] and math.dist(coords()[8], base[0]) < 1e-6, (
+            coords()[0], coords()[8], list(mesh().select_history), mesh().faces.active)
+        reset(base)
+        tool('target')
+        assert coords()[8:] == base[8:]
+        # Split the shared edge and click only the copy on the right.
+        reset(base[:4] + [(u + .13, v) for u, v in base[4:8]] + base[8:])
+        before_sew = coords()
+        tool('edge')
+    yield from pick((.37, .245))
+    with editor(win, area):
+        tool('sew_ab')
+        assert coords()[4:] == before_sew[4:] and coords()[1] == coords()[4]
+        reset(before_sew)
+    yield from pick((.24, .245))
+    with editor(win, area):
+        tool('sew_ab')
+        assert coords()[:4] == base[:4] and coords()[1] == coords()[4]
+        reset(base)
+        tool('uv')
+        REPORT['shellOrder'] = True
+    yield from event('MOUSEMOVE', 'NOTHING')
+    with editor(win, area):
+        select(points=((0, 0),))
+        assert shortcuts.run(C, 'pick') == DONE
+    yield from press('TAB')
+    with editor(win, area):
+        assert buttons.active_tool(C) == 'drag'
+    yield from press('TAB')
+    with editor(win, area):
+        assert buttons.active_tool(C) == 'pick'
+    for early in (False, True):
+        with editor(win, area):
+            select(points=((0, 0),))
+        a, b = canvas(base[8])
+        x, y = canvas(base[9])
+        yield from event('MOUSEMOVE', 'NOTHING', a - 510, b - 440)
+        yield from event('TAB', 'PRESS', a - 510, b - 440)
+        with editor(win, area):
+            assert buttons.active_tool(C) == 'drag'
+        yield from event('LEFTMOUSE', 'PRESS', a - 510, b - 440, shift=True, key_modifier='TAB')
+        yield from event('MOUSEMOVE', 'NOTHING', x - 510, y - 440, shift=True, key_modifier='TAB')
+        if early:
+            yield from event('TAB', 'RELEASE', x - 510, y - 440)
+        yield from event('LEFTMOUSE', 'RELEASE', x - 510, y - 440, shift=True, key_modifier='NONE' if early else 'TAB')
+        if not early:
+            yield from event('TAB', 'RELEASE', x - 510, y - 440)
+        yield from wait(4)
+        with editor(win, area):
+            assert buttons.active_tool(C) == 'pick' and selected() == [1, 0, 2], (buttons.active_tool(C), selected())
+            assert coords() == base
+            assert not shortcuts._paint_timers and not win.modal_operators
+    REPORT['temporaryPaint'] = True
+    from axismeld.uv_editor import precision
+
+    def stepped(tool_key, start, end, *, held=False, cancel=False):
+        yield from press(tool_key)
+        a, b = canvas(start)
+        x, y = canvas(end)
+        yield from event('MOUSEMOVE', 'NOTHING', a - 510, b - 440)
+        if held:
+            yield from event('J', 'PRESS', a - 510, b - 440)
+        # Simulated mouse events need the held non-modifier key explicitly.
+        mods = {'key_modifier': 'J'} if held else {}
+        yield from event('LEFTMOUSE', 'PRESS', a - 510, b - 440, **mods)
+        yield from event('MOUSEMOVE', 'NOTHING', x - 510, y - 440, **mods)
+        with editor(win, area):
+            assert precision._active, (tool_key, buttons.active_tool(C),
+                                      [op.bl_idname for op in C.window.modal_operators])
+            assert coords() == base
+        screenshot('step-' + tool_key)
+        if cancel:
+            yield from event('ESC', 'PRESS', x - 510, y - 440)
+            yield from event('ESC', 'RELEASE', x - 510, y - 440)
+        yield from event('LEFTMOUSE', 'RELEASE', x - 510, y - 440, **mods)
+        if held:
+            yield from event('J', 'RELEASE', x - 510, y - 440)
+        with editor(win, area):
+            assert not precision._active and not precision._held and coords('Baked') == second
+
+    with editor(win, area):
+        select(0, 1)
+        tool('reset_pivot')
+        fields.move_snap, fields.move_increment = 'OFF', .1
+    yield from stepped('W', (.56, .5), (.674, .58), held=True, cancel=True)
+    with editor(win, area):
+        assert coords() == base
+    yield from stepped('W', (.56, .5), (.674, .58), held=True)
+    with editor(win, area):
+        assert math.dist(coords()[0], (.18, .24)) < 1e-6 and fields.move_snap == 'OFF', coords()[0]
+        reset(base)
+        fields.axis, fields.move_snap = 'U', 'STEP'
+    yield from stepped('W', (.56, .5), (.674, .58))
+    with editor(win, area):
+        assert math.dist(coords()[0], (.18, .14)) < 1e-6 and coords()[8:] == base[8:]
+        reset(base)
+        fields.axis, fields.move_snap = 'OFF', 'OFF'
+        fields.angle_snap, fields.angle_increment = 'STEP', 30.
+    yield from stepped('E', (.5, .245), (.5, .37))
+    with editor(win, area):
+        assert math.dist(coords()[0], (.24 - .16 * math.cos(math.pi / 6) + .105 / 2,
+                                      .245 - .16 / 2 - .105 * math.cos(math.pi / 6))) < .00001, coords()[0]
+        reset(base)
+        fields.angle_snap, fields.angle_increment = 'OFF', 15.
+        fields.scale_snap, fields.scale_increment = 'STEP', .5
+    yield from stepped('R', (.5, .245), (.65, .245))
+    with editor(win, area):
+        assert math.dist(coords()[0], (0., .0875)) < 1e-6, coords()[0]
+        reset(base)
+    yield from stepped('R', (.5, .245), (.025, .245))
+    with editor(win, area):
+        assert coords() == base
+        fields.scale_snap, fields.scale_increment = 'OFF', 1.
+        REPORT['stepSnapDrags'] = True
+    yield from press('Q')
+    yield from event('MOUSEMOVE', 'NOTHING')
     from axismeld.uv_editor import navigation
 
     def view_position():
@@ -2473,14 +3312,309 @@ def key_checks():
     fields.use_shortcuts = True
     with editor(win, area):
         assert not win.modal_operators and coords() == original and coords('Baked') == second
-        assert not display._handlers and not marking._active
+        assert display.state(C).get('shade') and not marking._active
         C.preferences.view.use_axismeld_blender_ui = True
+        display._sync(C)
+        assert not display._handlers
         assert not shortcuts.enabled(C)
     yield from wait(8)
     yield from press('FOUR')
     assert C.tool_settings.use_uv_select_island and space.uv_editor.show_faces
     REPORT.update(shortcuts=len(uv.SHORTCUTS), marking=len(uv.MARKING_KEYS), undo=True,
                   compatible=True, modalCleanup=True, playback=False)
+
+
+def tools_checks():
+    """Exercise menu options, action modifiers and canvas tools in a clean window."""
+    from axismeld.uv_editor import options
+    yield from wait(12)
+    main = next(w for w in C.window_manager.windows if not w.parent)
+    view = max((a for a in main.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)
+    with editor(main, view):
+        assert bpy.ops.axismeld.open_editor(editor='UV') == DONE
+    yield from wait(12)
+    window = next(w for w in C.window_manager.windows if w.parent == main)
+    area = window.screen.areas[0]
+    side = next(r for r in area.regions if r.type == 'UI')
+    left, top = side.x, side.y + side.height
+    C.preferences.view.show_tooltips = False
+    C.preferences.view.language = 'zh_HANS'
+    C.preferences.view.use_translate_interface = True
+    with editor(window, area):
+        obj = fixture()
+        for name in ('Wood', 'Metal', 'Body'):
+            obj.data.materials.append(bpy.data.materials.new(name))
+        obj.data.polygons[1].material_index = 1
+        obj.active_material_index = 1
+        edit()
+        assert bpy.ops.image.view_all(fit_view=True) == DONE
+        assert bpy.ops.ed.undo_push(message='UV Set and Material ID test') == DONE
+        base = coords()
+        select(0, 1, 2)
+        area.tag_redraw()
+    yield from wait(16)
+    assert abs(C.preferences.system.ui_scale - 1) < .01 and side.width == 280
+    assert side.active_panel_category == 'UV Toolkit'
+
+    def capture(name):
+        with editor(window, area):
+            path = WORK / (name + '.png')
+            assert bpy.ops.screen.screenshot(filepath=str(path)) == DONE
+            REPORT.setdefault('screenshots', {})[name] = digest(path)
+
+    def panel(x, y):
+        return send(window, left + x, top - y)
+
+    fields = C.window_manager.axismeld_uv_fields
+    fields.expanded = tuple(i in {5, 11} for i in range(12))
+    area.tag_redraw()
+    yield from wait()
+    capture('align')
+    with editor(window, area):
+        from axismeld.uv_editor import checker, display
+        materials = list(obj.data.materials)
+        tool('assign_checker')
+        assert display.pressed(C, 'assign_checker') and display.pressed(C, 'checker')
+        assert len(checker._views) == 1
+    yield from wait(8)
+    capture('checker-shader')
+    with editor(main, view):
+        assert tuple(checker._views.values())[0].get('batch')
+        path = WORK / 'checker-viewport.png'
+        assert bpy.ops.screen.screenshot(filepath=str(path)) == DONE
+        REPORT.setdefault('screenshots', {})['checker-viewport'] = digest(path)
+    with editor(window, area):
+        tool('assign_checker')
+        assert not checker._views and not display.pressed(C, 'checker')
+        tool('checker')
+        tool('assign_checker')
+        tool('assign_checker')
+        assert not checker._views and display.pressed(C, 'checker')
+        tool('checker')
+        assert list(obj.data.materials) == materials and coords() == base
+        REPORT['linkedChecker'] = True
+    yield from wait()
+    yield from send(window, left + 62, top - 407, 'RIGHTMOUSE')
+    capture('button-options')
+    yield from send(window, left + 62, top - 407, 'ESC')
+    with editor(window, area):
+        for field in ('density', 'move_step', 'angle', 'scale'):
+            old = getattr(fields, field)
+            preset = bpy.ops.axismeld.uv_preset
+            args = dict(field=field, number=2.0)
+            assert preset(operation='ADD', **args) == DONE
+            assert preset(operation='ADD', **args) == {'CANCELLED'}
+            assert preset(operation='USE', **args) == DONE and getattr(fields, field) == 2.0
+            assert preset(operation='REMOVE', **args) == DONE and not fields.value_presets
+            setattr(fields, field, old)
+        REPORT['presets'] = True
+
+    def settings_click(x, y, *, shelf=False):
+        if shelf:
+            window.event_simulate(type='LEFT_CTRL', value='PRESS', ctrl=True, x=left + x, y=top - y)
+            yield from wait(3)
+        # Menu operators read the held keyboard state, not the mouse event's own flags.
+        for kind, state in [('LEFT_SHIFT', 'PRESS'), ('MOUSEMOVE', 'NOTHING'), ('LEFTMOUSE', 'PRESS'),
+                            ('LEFTMOUSE', 'RELEASE'), ('LEFT_SHIFT', 'RELEASE')]:
+            window.event_simulate(type=kind, value=state, x=left + x, y=top - y,
+                                  ctrl=shelf, shift=(kind, state) != ('LEFT_SHIFT', 'RELEASE'))
+            yield from wait(4)
+        if shelf:
+            window.event_simulate(type='LEFT_CTRL', value='RELEASE', x=left + x, y=top - y)
+            yield from wait(4)
+
+    yield from settings_click(62, 407, shelf=True)
+    with editor(window, area):
+        from axismeld.uv_editor import shelf
+        assert shelf.items(C) == [('normalize', 0)] and coords() == base
+        assert shelf.update(C, 'split', 0) == DONE
+        assert bpy.ops.axismeld.uv_shelf(action='normalize', operation='DIVIDER') == DONE
+        assert shelf.items(C) == [('normalize', 0), None, ('split', 0)]
+        assert shelf.update(C, 'mat_assign', 3) == {'CANCELLED'}
+        assert shelf.update(C, 'activate_sets', 1) == {'CANCELLED'}
+        assert bpy.ops.axismeld.uv_shelf(action='normalize', operation='DIVIDER') == DONE
+        assert bpy.ops.axismeld.uv_shelf(action='split', operation='LEFT') == DONE
+        assert shelf.items(C) == [('split', 0), ('normalize', 0)]
+    yield from wait(6)
+    capture('custom-shelf')
+    yield from settings_click(62, 407, shelf=True)
+    with editor(window, area):
+        assert shelf.items(C) == [('split', 0)] and coords() == base
+        tool('shelf')
+        assert not display.state(C)['shelf']
+        REPORT['shelf'] = True
+    yield from settings_click(62, 407)
+    capture('normalize-dialog')
+    yield from send(window, left - 150, top - 240, 'ESC')
+    with editor(window, area):
+        assert coords() == base and not fields.is_property_set('fill_square')
+        assert bpy.ops.wm.call_menu('INVOKE_DEFAULT', name='IMAGE_MT_axismeld_uv_modify') == {'INTERFACE'}
+    yield from wait()
+    capture('menu-options')
+    yield from send(window, left - 150, top - 240, 'ESC')
+    yield from settings_click(62, 407)
+    yield from send(window, left + 62, top - 407, 'RET')
+    with editor(window, area):
+        assert fields.is_property_set('fill_square') and coords() == base
+    yield from panel(62, 407)
+    with editor(window, area):
+        assert coords() != base
+    REPORT['options'] = True
+    with editor(window, area):
+        reset(base)
+        baked = coords('Baked')
+        select(0, 1, 2)
+        fields.lattice_u, fields.lattice_v = 5, 4
+        fields.lattice_smooth = True
+    for key, a, b in (
+            ('lattice', base[0], (.12, .17)), ('smooth', base[0], (.17, .14)),
+            ('smudge', base[0], (.12, .16)), ('unfold_tool', base[0], (.11, .14))):
+        with editor(window, area):
+            reset(base)
+            if key == 'smooth':
+                select(0, 1)
+        yield from stroke(window, area, key, a, b, cancel=True)
+        assert coords() == base, key
+        yield from stroke(window, area, key, a, b)
+        current = coords()
+        assert current[:8] != base[:8] and current[8:] == base[8:] and current[1] == current[4], key
+    with editor(window, area):
+        reset(base)
+        select()
+        fields.shell_gap = .02
+    yield from stroke(window, area, 'move_shell', (.12, .18), (.74, .18))
+    result = coords()
+    assert result[8:] == base[8:] and abs(result[8][0] - result[5][0] - .02) < .001, result
+    with editor(window, area):
+        reset(base)
+        fields.shell_collision = False
+    yield from stroke(window, area, 'move_shell', (.12, .18), (.74, .18))
+    assert coords()[5][0] > .95
+    with editor(window, area):
+        reset(base)
+        select(edge=True)
+        bent = base[:5] + [(.47, .11)] + base[6:]
+        reset(bent)
+        assert bpy.ops.axismeld.uv_stroke('INVOKE_REGION_WIN', action='symmetrize') == DONE
+        assert math.dist(coords()[5], base[5]) < .00001
+        reset(bent)
+        fields.brush_strength = 1
+        fields.symmetry_flood = True
+    yield from stroke(window, area, 'symmetry_brush', bent[5], bent[5])
+    assert math.dist(coords()[5], base[5]) < .00001 and coords('Baked') == baked
+    with editor(window, area):
+        reset(base)
+        select(0, 1)
+        fields.measure_mode = 'PIXEL'
+        tool('measure')
+        assert abs(fields.distance - math.hypot(.32, .21) * fields.texture_size) < .001
+    yield from wait(4)
+    capture('measure')
+    yield from send(window, 310, 430, 'ESC')
+    with editor(window, area):
+        from axismeld.uv_editor import shortcuts
+        assert bpy.ops.image.view_all(fit_view=True) == DONE
+        # Exercise Blender's real active tools as well as the catalog labels.
+        for command, tool_id in buttons.TOOLS.items():
+            assert shortcuts.run(C, command) == DONE, (command, tool_id)
+            active = C.workspace.tools.from_space_image_mode('UV', create=False)
+            assert active and active.idname == tool_id, (command, active and active.idname)
+        assert shortcuts.run(C, 'pick') == DONE
+        REPORT['activeTools'] = len(buttons.TOOLS)
+        fields.symmetry = fields.limit = 'OFF'
+        select(2)
+    yield from wait()
+
+    def point_click(i):
+        with editor(window, area):
+            x, y = C.region.view2d.view_to_region(*base[i], clip=False)
+            x, y = x + C.region.x, y + C.region.y
+        return send(window, x, y)
+
+    for cancel in (True, False):
+        with editor(window, area):
+            assert shortcuts.run(C, 'path_tool') == {'RUNNING_MODAL'}
+        yield from point_click(0)
+        yield from point_click(5)
+        yield from point_click(8)  # Separate shell must not connect to a coincident guide.
+        yield from point_click(2)
+        yield from send(window, 440, 385, 'BACK_SPACE')
+        yield from point_click(6)
+        with editor(window, area):
+            assert selected() == [0, 0, 4] and brush._active
+        capture('path-preview')
+        yield from send(window, 440, 385, 'ESC' if cancel else 'RET')
+        with editor(window, area):
+            assert not brush._active and coords() == base and coords('Baked') == baked
+            if cancel:
+                assert selected() == [0, 0, 4] and buttons.active_mask(C.tool_settings) == 'uv'
+            else:
+                assert buttons.active_mask(C.tool_settings) == 'edge'
+                assert [sum(l.uv_select_edge for l in f.loops) for f in mesh().faces] == [1, 2, 0]
+    capture('path-edges')
+    REPORT['shortestPath'] = True
+    with editor(window, area):
+        material = C.edit_object.data.materials[0]
+        node = material.node_tree.nodes.new('ShaderNodeTexImage')
+        node.image = bpy.data.images.new('Pattern', 64, 32, alpha=True)
+        C.space_data.image = node.image
+        links = dict(owner=C.active_object.session_uid, image=node.image.session_uid,
+                     node=node.name, material=material.session_uid)
+        tool('by_image')
+        assert selected() == [4, 0, 4]
+        pictures = len(bpy.data.images)
+    for dialog, op, args in (
+            ('color-preview', bpy.ops.axismeld.uv_colors, {}),
+            ('warp', bpy.ops.axismeld.uv_warp, {}),
+            ('texture-link', bpy.ops.axismeld.uv_link_texture, links),
+            ('display-options', bpy.ops.axismeld.uv_options, {'action': 'shade'}),
+            ('uv-unfold', bpy.ops.axismeld.uv_options, {'action': 'unfold'})):
+        with editor(window, area):
+            assert op('INVOKE_REGION_WIN', **args) == {'RUNNING_MODAL'}, dialog
+        yield from wait(5)
+        capture(dialog)
+        yield from send(window, 440, 385, 'ESC')
+        with editor(window, area):
+            assert not node.inputs['Vector'].is_linked and len(bpy.data.images) == pictures
+            assert coords() == base and coords('Baked') == baked
+    with editor(window, area):
+        assert bpy.ops.object.mode_set(mode='OBJECT') == DONE
+        obj, fields = C.active_object, C.window_manager.axismeld_uv_fields
+        saved = geometry(obj), [tuple(p.vector) for p in obj.data.uv_layers.active.uv]
+        fields.object_wire_color = (.05, .92, .72)
+        fields.object_wire_alpha = .8
+        fields.wire_color = (.1, .5, .9)
+        fields.wire_tint = True
+        tool('wire')
+        tool('stats')
+        tool('view_all')
+    yield from wait(7)
+    capture('object-wire')
+    with editor(window, area):
+        cache = display.state(C)['cache']
+        assert cache[3] == (2, 3, 10) and cache[4]['selected'] == 0
+        assert len(cache[5]) == 22
+        assert fields.object_wire_color[0] != fields.wire_color[0]
+        from axismeld.uv_editor.navigation import visible_bounds
+        left, bottom, right, top = visible_bounds(C)
+        for point in cache[5]:
+            x, y = C.region.view2d.view_to_region(*point, clip=False)
+            assert left <= x <= right and bottom <= y <= top, (x, y, left, right, bottom, top)
+        tool('shade')
+    yield from wait(6)
+    with editor(window, area):
+        assert any(display.state(C)['cache'][6])
+        assert saved == (geometry(obj), [tuple(p.vector) for p in obj.data.uv_layers.active.uv])
+        assert C.mode == 'OBJECT'
+        tool('wire')
+        tool('stats')
+        REPORT['objectOverlay'] = True
+        assert bpy.ops.axismeld.uv_options('INVOKE_REGION_WIN', action='checker') == {'RUNNING_MODAL'}
+    yield from wait()
+    capture('object-preview-settings')
+    yield from send(window, 440, 385, 'ESC')
+    REPORT['dialogCancellation'] = True
+    REPORT.update(shellCollision=True, topologyMirror=True, pixelDistances=True)
 
 
 def tick():
@@ -2498,9 +3632,9 @@ def tick():
 
 
 preflight()
-if STAGE in {'menu', 'click', 'keys', 'manage'}:
+if STAGE in {'menu', 'click', 'keys', 'manage', 'tools'}:
     assert not bpy.app.background
-    steps = {'menu': menu_checks, 'click': click, 'keys': key_checks, 'manage': manage}[STAGE]()
+    steps = {'menu': menu_checks, 'click': click, 'keys': key_checks, 'manage': manage, 'tools': tools_checks}[STAGE]()
     bpy.app.timers.register(tick, first_interval=.6)
 else:
     assert bpy.app.background

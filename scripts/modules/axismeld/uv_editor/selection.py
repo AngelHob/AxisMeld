@@ -20,10 +20,12 @@ def _using_image(obj, image):
                 getattr(node, 'image', None) == image for node in slot.material.node_tree.nodes)}
 
 
-def _grow(m, key):
+def _grow(m, key, *, seeds=None):
     """Continue through opposite quad edges (ring) or collinear neighbours (loop)."""
     graph = m.edges
-    selected = {m.segment(l) for l in m.loops if m.edge(l)}
+    if seeds is None:
+        seeds = (l for l in m.loops if m.edge(l))
+    selected = {m.segment(l) for l in seeds}
     adjacent = defaultdict(set)
     for side in graph:
         for point in side:
@@ -96,7 +98,7 @@ def _face_path(context, m):
     raise ValueError(t(context, 'Faces must belong to one UV shell', '两个面必须位于同一个 UV 壳'))
 
 
-def _symmetric(context, m):
+def _symmetric(context, m, *, include_source=True):
     from mathutils.kdtree import KDTree
 
     fields = context.window_manager.axismeld_uv_fields
@@ -112,7 +114,7 @@ def _symmetric(context, m):
     for i, loop in enumerate(m.loops):
         points.insert(m.co(loop).to_3d(), i)
     points.balance()
-    result = set(m.selected)
+    result = set(m.selected) if include_source else set()
     for loop in m.selected:
         co = m.co(loop).to_3d()
         co[axis] = 2 * mid - co[axis]
@@ -183,6 +185,59 @@ def select_mask(context, key, value):
     return {'FINISHED'}
 
 
+def pin(context, key, value):
+    scope = context.window_manager.axismeld_uv_fields.pin_scope
+    if scope == 'SELECTED':
+        return bpy.ops.uv.pin('EXEC_REGION_WIN', False, clear=key == 'unpin', invert=False)
+    meshes = maps(context)
+    changed = False
+    for m in meshes:
+        loops = [l for shell in m.selected_shells() for l in shell]
+        if scope == 'BORDER':
+            boundary = {p for l in m.borders for p in m.segment(l)}
+            loops = [l for l in loops if m.key(l) in boundary]
+        if loops:
+            for loop in loops:
+                loop[m.layer].pin_uv = key == 'pin'
+            m.update()
+            changed = True
+    return {'FINISHED'} if changed else {'CANCELLED'}
+
+
+def overlap(context, key, value):
+    from .metrics import coincident, overlapping_edges
+
+    meshes = maps(context)
+    if not meshes:
+        return {'CANCELLED'}
+    inverse = key == 'nonoverlap'
+    if meshes[0].mode in {'FACE', 'ISLAND'} or context.tool_settings.use_uv_select_island:
+        # Blender's BVH handles triangle intersections and expands shell mode
+        # natively. Complement faces, not shared corner flags.
+        result = bpy.ops.uv.select_overlap('EXEC_REGION_WIN', False, extend=False)
+        if inverse and result == {'FINISHED'}:
+            for m in maps(context):
+                m.select(faces=[f for f in m.faces if not m.face(f)])
+        return result
+
+    if meshes[0].mode == 'EDGE':
+        segments = (((m, edge), tuple(m.co(side[0])), tuple(m.co(side[0].link_loop_next)))
+                    for m in meshes for edge, side in m.edges.items())
+        hits = overlapping_edges(segments)
+        for m in meshes:
+            m.select(edges=[l for l in m.loops if ((m, m.segment(l)) in hits) != inverse])
+    else:
+        keys = {m: {m.key(l) for l in m.loops} for m in meshes}
+        hits = coincident(((m, point), point[1]) for m in meshes for point in keys[m])
+        for m in meshes:
+            if m.sticky == 'SHARED_VERTEX':
+                verts = {p[0] for p in keys[m] if (m, p) in hits}
+                m.select(vertices=[l for l in m.loops if (l.vert in verts) != inverse])
+            else:
+                m.select(vertices=[l for l in m.loops if ((m, m.key(l)) in hits) != inverse])
+    return {'FINISHED'}
+
+
 def select(context, key, value):
     if key == 'unpin_all':
         for m in maps(context):
@@ -191,20 +246,15 @@ def select(context, key, value):
             m.update()
         return {'FINISHED'}
     if key == 'nonoverlap':
-        select_mask(context, 'face', 0)
-        bpy.ops.uv.select_overlap('EXEC_REGION_WIN', False, extend=False)
-        # Inverting sticky corner flags can leave every face deselected.
-        # Complement the face set itself, including faces sharing an edge.
-        for m in maps(context):
-            m.select(faces=[f for f in m.faces if not m.face(f)])
-        return {'FINISHED'}
+        return overlap(context, key, value)
 
     constraint = key == 'constraint'
     if constraint:
         key = context.window_manager.axismeld_uv_fields.limit.lower()
         if key == 'off':
             raise ValueError(t(context, 'Choose a selection constraint', '请先选择约束类型'))
-    image = getattr(context.space_data, 'image', None)
+    from .image_view import source_image
+    image = source_image(context.space_data) if context.space_data.type == 'IMAGE_EDITOR' else None
     if key == 'by_image' and not image:
         raise ValueError(t(context, 'Select an image', '请先选择图像'))
     meshes = maps(context)

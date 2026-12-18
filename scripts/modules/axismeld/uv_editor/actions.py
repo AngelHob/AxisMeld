@@ -1,36 +1,28 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Operator entry points. The view operator never adds a geometry undo step."""
-import bpy
 from bpy.props import IntProperty, StringProperty
 from bpy.types import Operator
 
 from axismeld.workflows import uv
 from . import can_edit, in_editor, translate as t
-from . import align, arrange, display, isolate, materials, navigation, projection, rectangle, seams, selection, transform, unfold
+from . import (
+    align, arrange, border, display, isolate, materials, navigation, options, projection, rectangle,
+    seams, selection, sets, transform, unfold,
+)
 
 
 def view(context, key, value):
     space = context.space_data
     editor = space.uv_editor
-    if key in {'wire', 'shade'}:
-        editor.show_uv = True
-        editor.show_faces = key == 'shade'
-        editor.show_stretch = False
-    elif key == 'distortion':
-        editor.show_stretch = not editor.show_stretch
-    elif key == 'grid':
-        if space.image:
-            editor.show_grid_over_image = not editor.show_grid_over_image
-        else:
-            space.overlay.show_grid_background = not space.overlay.show_grid_background
-    elif key == 'view_bar':
+    if key == 'view_bar':
         space.show_region_tool_header = not space.show_region_tool_header
     elif key == 'toggle_tools':
         from .header import show_toolkit
         show_toolkit(context.area, toggle=True)
     elif key == 'pixel_snap':
-        editor.pixel_round_mode = 'CORNER' if editor.pixel_round_mode == 'DISABLED' else 'DISABLED'
+        mode = 'CENTER' if context.window_manager.axismeld_uv_fields.pixel_center else 'CORNER'
+        editor.pixel_round_mode = mode if editor.pixel_round_mode == 'DISABLED' else 'DISABLED'
     elif key == 'hotkeys':
         from .shortcuts import show_reference
         show_reference(context)
@@ -48,10 +40,12 @@ def view(context, key, value):
     return {'FINISHED'}
 
 
-VIEWS = dict.fromkeys(('wire', 'shade', 'distortion', 'grid', 'view_bar', 'toggle_tools',
-                       'pixel_snap', 'hotkeys', 'help'), view) | display.VIEWS | navigation.VIEWS | transform.VIEWS | materials.VIEWS
+VIEWS = dict.fromkeys(('view_bar', 'toggle_tools', 'pixel_snap', 'hotkeys', 'help'), view)
+VIEWS.update(display.VIEWS | navigation.VIEWS | transform.VIEWS | materials.VIEWS)
+VIEWS['copy_layer'] = sets.copy_layer
 COMMANDS = dict.fromkeys(uv.MASKS, selection.select_mask)
-for module in (align, arrange, isolate, materials, projection, rectangle, seams, selection, transform, unfold):
+for module in (align, arrange, border, isolate, materials, options, projection, rectangle,
+               seams, selection, transform, unfold):
     COMMANDS.update(module.COMMANDS)
 
 
@@ -106,7 +100,7 @@ class AXISMELD_OT_uv_command(_Action, Operator):
     bl_label = 'UV Toolkit'
     bl_translation_context = 'AxisMeldUV'
     bl_options = {'REGISTER', 'UNDO'}
-    handlers = COMMANDS
+    handlers = COMMANDS | {'overlap': selection.overlap, 'pin': selection.pin, 'unpin': selection.pin}
 
     action: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     value: IntProperty(options={'HIDDEN', 'SKIP_SAVE'})

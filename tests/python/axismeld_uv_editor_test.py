@@ -11,6 +11,19 @@ from axismeld.uv_editor.marking_layout import DIRECTIONS, Ring
 
 
 class EditorCatalog(unittest.TestCase):
+    def test_statistics(self):
+        from axismeld.uv_editor.metrics import coincident, coverage, overlapping_edges
+        self.assertEqual(coincident([(0, (0, 0)), (1, (1, 0)), (2, (0, 0))]), {0, 2})
+        hits = overlapping_edges([(0, (0, 0), (1, 1)), (1, (2, 2), (.4, .4)), (2, (2, 2), (3, 3)),
+                                  (3, (0, 1), (1, 0)), (4, (0, 0), (0, 0))])
+        self.assertEqual(hits, {0, 1})
+        a, b = [(0, 0), (1, 0), (0, 1)], [(1, 1), (1, 0), (0, 1)]
+        self.assertAlmostEqual(coverage([a, b], (0, 1), (0, 1)), 100)
+        self.assertAlmostEqual(coverage([a, a[::-1]], (0, 1), (0, 1)), 50, delta=.06)
+        self.assertAlmostEqual(coverage([a, b], (0, 2), (0, 2)), 25)
+        self.assertEqual(coverage([a], (1, 2), (1, 2)), 0)
+        self.assertEqual(coverage([a], (1, 1), (0, 1)), 0)
+
     def test_editor_layout(self):
         self.assertEqual([pair[0] for pair in uv.MENUS.values()],
                          ['Edit', 'Create', 'Select', 'Cut/Sew', 'Modify', 'Tools',
@@ -33,6 +46,55 @@ class EditorCatalog(unittest.TestCase):
         for _, _, keys in uv.SUBMENUS.values():
             self.assertLessEqual(set(keys) - {None}, buttons)
         self.assertLessEqual(set(uv.MASKS + uv.VIEW_BAR), buttons)
+
+    def test_uv_menu_workflows(self):
+        # The editor can offer additional native commands. Removing an entry
+        # from its expected menu should still fail even if its operator exists.
+        workflows = {
+            'edit': 'copy paste unmap pin invert_pin unpin unpin_all reset_ui',
+            'create': 'assign_checker smart camera normal cylinder planar sphere best_plane contour',
+            'select': ('all none inverse components back front overlap nonoverlap boundary unmapped path_tool '
+                       'grow loop_grow shrink loop_shrink filter convert'),
+            'cut_sew': 'auto_seams create_shell grid_shell split sew separate merge move_sew stitch',
+            'modify': ('align_selected cycle distribute_points flip straight match_grid match_uvs normalize turn '
+                       'symmetrize unitize space_shells gather layout layout_along orient orient_edge randomize '
+                       'snap_stack snap_pair stack stack_orient similar unstack map_border optimize straight_border '
+                       'straight_shell straight_uv unfold warp_image'),
+            'tools': ('toggle_tools pick move_tool rotate_tool scale_tool lattice move_shell smooth smudge tweak '
+                      'optimize_tool unfold_tool cut_brush grab pin_tool pinch sew_tool smear symmetry_brush'),
+            'view': 'wire shade distortion shell_border border grid view_bar shelf hud isolation view_all '
+                    'view_selected view_back view_forward',
+            'image': 'show_image dim unfiltered rgb rgba alpha image_range image_ratio pixel_snap measure '
+                     'snapshot external colors exposure gamma view_transform',
+            'textures': 'checker texture_links',
+            'sets': 'manage_sets copy_sets new_set remove_set rename_set sharing auto_load links',
+            'help': 'find find_menu help whats_new references',
+        }
+        self.assertEqual(workflows.keys(), uv.MENUS.keys())
+        for name, commands in workflows.items():
+            with self.subTest(menu=name):
+                self.assertLessEqual(set(commands.split()), set(uv.MENUS[name][2]))
+        for name, commands in {
+                'sharing': 'select_instances share_instances instance',
+                'hud': 'hud_isolate uv_position stats',
+                'isolation': 'isolate add_isolate remove_isolate clear_isolate',
+                'filter': 'by_image to_faces contained',
+                'extra_uv': 'rectangularize box_project follow_quads pixels lightmap',
+        }.items():
+            self.assertLessEqual(set(commands.split()), set(uv.SUBMENUS[name][2]))
+        self.assertLessEqual({'show_texture', 'copy_to_set', 'activate_sets', 'active_mesh', 'show_link'},
+                             uv.TOOLKIT_ACTIONS.keys())
+
+    def test_uv_defaults_are_scoped(self):
+        shortcuts = {(key, mods): action for key, mods, action in uv.SHORTCUTS}
+        self.assertEqual([shortcuts[f'F{key}', ''] for key in range(9, 13)], list(uv.MASKS[:-1]))
+        self.assertEqual(shortcuts['F12', 'A'], 'island')
+        self.assertEqual(shortcuts['TAB', ''], 'drag')
+        self.assertEqual(shortcuts['F', 'C'], 'find')
+        self.assertEqual(shortcuts['Z', 'A'], 'view_back')
+        self.assertEqual(shortcuts['Y', 'A'], 'view_forward')
+        self.assertEqual(shortcuts['DEL', ''], 'unmap')
+        self.assertFalse({('Z', 'C'), ('Y', 'C'), ('S', 'C')} & shortcuts.keys())
 
     def test_selection_conversions(self):
         self.assertEqual(uv.SUBMENUS['convert'][2], (
@@ -117,8 +179,10 @@ class EditorCatalog(unittest.TestCase):
         self.assertEqual(uv.EDITOR_ACTIONS['cut'][3], 'uv.rip_move')
         self.assertEqual(uv.EDITOR_ACTIONS['stitch'][3], 'axismeld.uv_stitch')
         self.assertEqual({uv.EDITOR_ACTIONS[key][3] for key in uv.INVOKE_ACTIONS},
-                         {'uv.rip_move', 'axismeld.uv_stitch', 'axismeld.uv_automatic', 'uv.pack_islands', 'axismeld.uv_pack_pixels'})
-        self.assertEqual({props['method'] for *_, op, props in uv.EDITOR_ACTIONS.values() if op == 'axismeld.uv_unwrap'},
+                         {'uv.rip_move', 'axismeld.uv_stitch', 'axismeld.uv_automatic', 'uv.pack_islands',
+                          'axismeld.uv_pack_pixels'})
+        self.assertEqual({props['method'] for *_, op, props in uv.EDITOR_ACTIONS.values()
+                          if op == 'axismeld.uv_unwrap'},
                          {'ANGLE_BASED', 'CONFORMAL', 'MINIMUM_STRETCH'})
 
 

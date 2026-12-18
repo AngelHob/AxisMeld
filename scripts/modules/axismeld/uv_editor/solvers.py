@@ -137,7 +137,10 @@ class AXISMELD_OT_uv_stitch(Operator):
         # Native stitch builds its UV element map at startup. Its own modal
         # handler owns the preview, cancellation and single undo step.
         with solver_input(context):
-            result = bpy.ops.uv.stitch(mode, True, clear_seams=False, snap_islands=True)
+            f = context.window_manager.axismeld_uv_fields
+            result = bpy.ops.uv.stitch(mode, True, clear_seams=False, snap_islands=f.stitch_snap,
+                                       midpoint_snap=f.stitch_midpoint, use_limit=f.stitch_limit,
+                                       limit=f.stitch_distance)
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
     def invoke(self, context, event):

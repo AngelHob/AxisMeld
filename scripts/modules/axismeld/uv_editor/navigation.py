@@ -7,7 +7,7 @@ from time import monotonic
 import bpy
 
 from . import can_edit
-from .geometry import bounds, maps
+from .geometry import bounds, mesh_busy
 
 
 def visible_bounds(context, scale=1.):
@@ -71,7 +71,8 @@ class History:
         if not sample:
             return
         current, _ = sample
-        image = context.space_data.image
+        from .image_view import source_image
+        image = source_image(context.space_data)
         uid = image.session_uid if image else 0
         if self.image != uid:
             self.image, self.steps, self.index = uid, [], -1
@@ -113,13 +114,15 @@ def navigate(context, key, value):
     if key != 'view_all':
         return history.jump(context, key) if history else {'CANCELLED'}
     sample = _position(context)
-    if not sample or not can_edit(context):
+    from . import visual
+    ready = not mesh_busy(context) if context.mode == 'OBJECT' else can_edit(context)
+    if not sample or not ready:
         return bpy.ops.image.view_all('EXEC_REGION_WIN', False, fit_view=True)
     current, size = sample
-    meshes = maps(context)
-    if not any(m.faces for m in meshes):
-        return bpy.ops.image.view_all('EXEC_REGION_WIN', False, fit_view=True)
-    low, high = bounds(m.co(l) for m in meshes for l in m.loops)
+    with visual.preview_maps(context, visual.objects(context)) as meshes:
+        if not any(m.faces for m in meshes):
+            return bpy.ops.image.view_all('EXEC_REGION_WIN', False, fit_view=True)
+        low, high = bounds(m.co(l) for m in meshes for l in m.loops)
     if not all(isfinite(v) for v in (*low, *high)):
         return {'CANCELLED'}
     left, bottom, right, top = visible_bounds(context)

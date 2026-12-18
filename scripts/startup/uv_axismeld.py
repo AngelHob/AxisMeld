@@ -6,19 +6,29 @@ from bpy.props import PointerProperty
 from bl_ui.space_image import IMAGE_HT_header, IMAGE_HT_tool_header
 from axismeld.workflows import uv
 
-from axismeld.uv_editor import actions, brush, checker, display, header, icons, isolate, marking, materials, overlay, save, sets, settings, shortcuts, solvers, surface, viewport
+from axismeld.uv_editor import (
+    actions, brush, checker, colors, display, header, icons, isolate, marking, material_control, material_filter,
+    materials, options, overlay, picking, precision, presets, save, search, sets, settings, shelf, shortcuts,
+    snapshot, solvers, surface, texture_links, toolkit, viewport, warp,
+)
 from axismeld.uv_editor.lightmap import AXISMELD_OT_uv_lightmap
 from axismeld.uv_editor.pack import AXISMELD_OT_uv_pack_pixels
-from axismeld.uv_editor import material_control, material_filter, toolkit
 
-_classes = (settings.AXISMELD_PG_uv_row, settings.AXISMELD_PG_uv_fields, actions.AXISMELD_OT_uv_view, actions.AXISMELD_OT_uv_command,
-            *solvers.classes, AXISMELD_OT_uv_pack_pixels, AXISMELD_OT_uv_lightmap, brush.AXISMELD_OT_uv_stroke,
-            materials.IMAGE_MT_axismeld_uv_materials, materials.IMAGE_MT_axismeld_uv_id_filter, *material_control.classes,
-            sets.AXISMELD_OT_uv_sets, shortcuts.AXISMELD_OT_uv_shortcut,
-            marking.AXISMELD_OT_uv_marking, viewport.AXISMELD_OT_uv_viewport,
-            viewport.AXISMELD_OT_uv_preview, surface.AXISMELD_OT_uv_surface, *header.classes,
-            toolkit.AXISMELD_UL_uv_tools, toolkit.AXISMELD_UL_uv_objects, toolkit.AXISMELD_UL_uv_layers,
-            toolkit.IMAGE_PT_axismeld_uv_sets, toolkit.IMAGE_PT_axismeld_uv_materials, toolkit.IMAGE_PT_axismeld_uv_tools)
+_classes = (
+    settings.AXISMELD_PG_uv_row, settings.AXISMELD_PG_uv_fields,
+    actions.AXISMELD_OT_uv_view, actions.AXISMELD_OT_uv_command, shelf.AXISMELD_OT_uv_shelf,
+    isolate.AXISMELD_OT_uv_isolate_set, *options.classes, *solvers.classes,
+    AXISMELD_OT_uv_pack_pixels, AXISMELD_OT_uv_lightmap, brush.AXISMELD_OT_uv_stroke,
+    materials.IMAGE_MT_axismeld_uv_materials, materials.IMAGE_MT_axismeld_uv_id_filter, *material_control.classes,
+    colors.AXISMELD_OT_uv_colors, display.AXISMELD_GT_uv_pointer, display.AXISMELD_GGT_uv_pointer,
+    precision.AXISMELD_OT_uv_hold_step, precision.AXISMELD_OT_uv_precision,
+    picking.AXISMELD_OT_uv_pick, presets.AXISMELD_OT_uv_preset, search.AXISMELD_OT_uv_find,
+    snapshot.AXISMELD_OT_uv_snapshot, warp.AXISMELD_OT_uv_warp, texture_links.AXISMELD_OT_uv_link_texture,
+    sets.AXISMELD_OT_uv_sets, shortcuts.AXISMELD_OT_uv_shortcut, marking.AXISMELD_OT_uv_marking,
+    viewport.AXISMELD_OT_uv_viewport, viewport.AXISMELD_OT_uv_preview, surface.AXISMELD_OT_uv_surface,
+    *header.classes, toolkit.AXISMELD_UL_uv_tools, toolkit.AXISMELD_UL_uv_objects, toolkit.AXISMELD_UL_uv_layers,
+    toolkit.IMAGE_PT_axismeld_uv_sets, toolkit.IMAGE_PT_axismeld_uv_materials, toolkit.IMAGE_PT_axismeld_uv_tools,
+)
 _hooks = ((IMAGE_HT_header, header.menu_bar), (IMAGE_HT_tool_header, header.view_bar))
 _registered = []
 
@@ -43,6 +53,15 @@ def register():
         ('AxisMeldUV', 'Linear Align'): '线性对齐',
         ('*', 'UV Toolkit'): 'UV 工具包',
         ('AxisMeldUV', 'UV Toolkit'): 'UV 工具包',
+        ('AxisMeldUV', 'Search UV Commands'): '搜索 UV 命令',
+        ('AxisMeldUV', 'UV Step Snap'): 'UV 步进捕捉',
+        ('AxisMeldUV', 'Temporary UV Step Snap'): '临时 UV 步进捕捉',
+        ('AxisMeldUV', 'Constrained UV Selection'): 'UV 约束选择',
+        ('AxisMeldUV', 'UV Value Preset'): 'UV 数值预设',
+        ('AxisMeldUV', 'UV Snapshot'): 'UV 快照',
+        ('AxisMeldUV', 'Warp Image'): '变形图像',
+        ('AxisMeldUV', 'Link Texture to UV Set'): '将纹理链接到 UV 集',
+        ('AxisMeldUV', 'UV Tool Options'): 'UV 工具选项',
         ('AxisMeldUV', '3D UV Brush'): '3D UV 笔刷',
         ('AxisMeldUV', 'Checker Preview in 3D'): '3D 棋盘格预览',
         ('AxisMeldUV', 'UV Marking Menu'): 'UV 热盒',
@@ -60,6 +79,8 @@ def register():
         bpy.types.WindowManager.axismeld_uv_fields = PointerProperty(
             type=settings.AXISMELD_PG_uv_fields, options={'SKIP_SAVE'})
         _registered.append((_remove_fields, ()))
+        bpy.app.handlers.load_pre.append(sets.clear_clipboard)
+        _registered.append((bpy.app.handlers.load_pre.remove, (sets.clear_clipboard,)))
         overlay.register()
         _registered.append((overlay.unregister, ()))
         material_filter.register()
@@ -67,6 +88,8 @@ def register():
         save.register()
         _registered.append((save.unregister, ()))
         shortcuts.register()
+        bpy.types.UI_MT_button_context_menu.append(options.extra_options)
+        _registered.append((bpy.types.UI_MT_button_context_menu.remove, (options.extra_options,)))
         for owner, draw in _hooks:
             owner.prepend(draw)
             _registered.append((owner.remove, (draw,)))
@@ -76,9 +99,12 @@ def register():
 
 
 def unregister():
+    sets.clear_clipboard()
     surface.clear()
     checker.clear()
     marking.clear()
+    picking.clear()
+    precision.clear()
     shortcuts.clear()
     header.clear()
     toolkit.clear()

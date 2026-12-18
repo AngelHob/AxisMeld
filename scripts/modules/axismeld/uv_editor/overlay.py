@@ -19,6 +19,7 @@ _live_path = set()
 
 
 def redraw(fields, context):
+    _cache.clear()
     for window in context.window_manager.windows:
         for area in window.screen.areas:
             if area.type == 'VIEW_3D':
@@ -121,6 +122,18 @@ def _dirty(scene, depsgraph):
         _cache.clear()
 
 
+def _shade(obj, scope, ctx):
+    from .geometry import UVMap
+    from .visual import face_colors, triangles
+
+    key = 'shade', obj.data.session_uid, obj.data.uv_layers.active_index, scope
+    if key not in _cache:
+        m = UVMap(obj, ctx.tool_settings, from_mesh=True, scope=scope)
+        colors = face_colors(m, ctx.window_manager.axismeld_uv_fields)
+        _cache[key] = triangles(m, colors, world=True)
+    return _cache[key]
+
+
 def _draw():
     global _shader
     import gpu
@@ -133,16 +146,20 @@ def _draw():
     # Blender forbids RNA edits from a draw callback.
     if space.overlay.show_edge_seams or ctx.tool_settings.use_edge_path_live_unwrap:
         resume()
-    if not (space.overlay.show_overlays and ctx.window_manager.axismeld_uv_fields.show_uv_seams):
-        return
-    if mesh_busy(ctx):
+    from .display import shaded_3d
+    from .visual import draw_surface
+    fields = ctx.window_manager.axismeld_uv_fields
+    shade = shaded_3d(ctx)
+    if not space.overlay.show_overlays or not (fields.show_uv_seams or shade) or mesh_busy(ctx):
         return
     if _shader is None:
         _shader = gpu.shader.from_builtin('POLYLINE_UNIFORM_COLOR')
     scope = viewport_scope(ctx)
-    batches = [(obj, _batch(obj, scope)) for obj in ctx.objects_in_mode
-               if obj.type == 'MESH' and obj.data.uv_layers.active and obj.visible_get(viewport=space)]
-    if not any(batch for _, batch in batches):
+    batches = [(obj, _batch(obj, scope) if fields.show_uv_seams else None,
+                _shade(obj, scope, ctx) if shade else None)
+               for obj in ctx.objects_in_mode if obj.type == 'MESH' and obj.data.uv_layers.active
+               and obj.visible_get(viewport=space)]
+    if not any(batch or surface for _, batch, surface in batches):
         return
     depth, write, blend = gpu.state.depth_test_get(), gpu.state.depth_mask_get(), gpu.state.blend_get()
     try:
@@ -153,14 +170,21 @@ def _draw():
             projection = gpu.matrix.get_projection_matrix()
             projection[2] -= 1.e-5 * projection[3]
             gpu.matrix.load_projection_matrix(projection)
-            for obj, batch in batches:
-                if batch:
-                    with gpu.matrix.push_pop():
-                        gpu.matrix.multiply_matrix(obj.matrix_world)
+            if shade and fields.active_on_top:
+                batches.sort(key=lambda item: item[0] == ctx.edit_object)
+            for obj, batch, surface in batches:
+                with gpu.matrix.push_pop():
+                    gpu.matrix.multiply_matrix(obj.matrix_world)
+                    if surface:
+                        if fields.active_on_top and obj == ctx.edit_object and len(batches) > 1:
+                            gpu.state.depth_test_set('NONE')
+                        draw_surface(surface)
+                        gpu.state.depth_test_set('LESS_EQUAL')
+                    if batch:
                         _shader.bind()
                         _shader.uniform_float('viewportSize', gpu.state.viewport_get()[2:])
-                        _shader.uniform_float('lineWidth', 3. * ctx.preferences.system.ui_scale)
-                        _shader.uniform_float('color', (.1, .93, .82, .92))
+                        _shader.uniform_float('lineWidth', fields.border_width * ctx.preferences.system.ui_scale)
+                        _shader.uniform_float('color', (*fields.border_color, .92))
                         batch.draw(_shader)
     finally:
         gpu.state.blend_set(blend)

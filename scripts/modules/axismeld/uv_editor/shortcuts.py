@@ -10,6 +10,7 @@ from axismeld.workflows import uv
 from . import buttons, can_edit, display, translate as t
 
 _items = []
+_paint_timers = {}
 
 
 def enabled(context):
@@ -19,13 +20,14 @@ def enabled(context):
             wm.axismeld_uv_fields.use_shortcuts and can_edit(context))
 
 
-def reserved(context, event, held='NONE'):
+def reserved(context, event, held='NONE', tool_map=None):
     # Add-on items are prepended by Blender. Yield to explicit custom shortcuts.
     configs = context.window_manager.keyconfigs
     # Space is evaluated in Frames before UV Editor. Image and Image Generic
     # are later in the chain. Check them too, so this adapter never masks an
     # explicit shortcut defined on a different applicable map.
-    names = ('UV Editor', 'Image', 'Image Generic', 'Frames', 'Screen', 'Window')
+    names = ('UV Editor', 'Image', 'Image Generic', 'Frames', 'Screen', 'Screen Editing', 'Window',
+             tool_map or 'Image Editor Tool: Uv, Select Box')
     for config in (configs.user, configs.addon):
         if not config:
             continue
@@ -34,7 +36,9 @@ def reserved(context, event, held='NONE'):
             if not km:
                 continue
             for item in km.keymap_items:
-                if (item.type != event.type or item.idname in {'axismeld.uv_shortcut', 'axismeld.uv_marking'}
+                if (item.type != event.type or item.idname in {
+                        'axismeld.uv_shortcut', 'axismeld.uv_marking', 'axismeld.uv_pick', 'axismeld.uv_precision',
+                        'axismeld.uv_hold_step'}
                         or item.key_modifier not in {'NONE', held}):
                     continue
                 if not item.any and any(getattr(item, k) not in {-1, getattr(event, k)}
@@ -48,7 +52,12 @@ def reserved(context, event, held='NONE'):
 def run(context, key, *, direct=False, value=0):
     if key.startswith('/'):
         return bpy.ops.wm.call_menu(name='IMAGE_MT_axismeld_uv_' + key[1:])
+    from .options import arguments
+    if key in {'image_reload', 'save_image_as'}:
+        from .image_view import release
+        release(context.space_data)
     name, args = buttons.route(key, value)
+    args = arguments(context, key, args)
     domain, method = name.split('.')
     op = getattr(getattr(bpy.ops, domain), method)
     if not op.poll():
@@ -78,6 +87,19 @@ class AXISMELD_OT_uv_shortcut(Operator):
     def invoke(self, context, event):
         if reserved(context, event) or self.action not in {key for _, _, key in uv.SHORTCUTS}:
             return {'PASS_THROUGH'}
+        if self.action == 'drag':
+            # A tap switches Select styles. Starting a stroke while holding
+            # Tab temporarily uses the other style, keeping the native brush.
+            tool = context.workspace.tools.from_space_image_mode('UV', create=False)
+            self.original = tool.idname if tool else 'builtin.select_box'
+            self.temporary = 'pick' if self.original == buttons.TOOLS['drag'] else 'drag'
+            self.region_id = context.region.as_pointer()
+            self.painted = False
+            self.timer_id = self.as_pointer()
+            if run(context, self.temporary) != {'FINISHED'}:
+                return {'CANCELLED'}
+            context.window_manager.modal_handler_add(self)
+            return {'RUNNING_MODAL'}
         if self.action == 'slide_vertex':
             tool = context.workspace.tools.from_space_image_mode('UV', create=False)
             mask = buttons.active_mask(context.tool_settings)
@@ -91,7 +113,51 @@ class AXISMELD_OT_uv_shortcut(Operator):
             return {'FINISHED'} if 'RUNNING_MODAL' in result else result
         if self.action in {'checker_more', 'checker_less'} and not display.state(context).get('checker'):
             return {'PASS_THROUGH'}
-        return run(context, self.action, direct=self.action != 'context_menu')
+        if self.action == 'edit_pivot' and context.window_manager.axismeld_uv_fields.custom_pivot:
+            return run(context, 'reset_pivot')
+        result = run(context, self.action, direct=self.action not in {'context_menu', 'unmap', 'find', 'edit_pivot'})
+        return {'FINISHED'} if 'RUNNING_MODAL' in result else result
+
+    def cancel(self, context):
+        _remove_paint_timer(self.timer_id)
+
+    def modal(self, context, event):
+        if (not context.region or context.region.as_pointer() != self.region_id or
+                not context.area or context.area.ui_type != 'UV' or buttons.active_tool(context) != self.temporary):
+            self.cancel(context)
+            return {'CANCELLED', 'PASS_THROUGH'}
+        if event.type == 'LEFTMOUSE' and event.value == 'PRESS' and not self.painted:
+            self.painted = True
+            # The native brush may consume a Tab release during the stroke.
+            # Resume the previous tool once the native modal has finished.
+            wm = context.window_manager
+            _paint_timers[self.timer_id] = wm.event_timer_add(.06, window=context.window)
+            if _clear_paint_timers not in bpy.app.handlers.load_pre:
+                bpy.app.handlers.load_pre.append(_clear_paint_timers)
+        ended = (self.painted and event.type == 'TIMER' and self.timer_id in _paint_timers
+                 and not any(o.bl_idname.startswith('UV_OT_select') for o in context.window.modal_operators))
+        if ended or (event.type == 'TAB' and event.value == 'RELEASE') or event.type in {'WINDOW_DEACTIVATE', 'ESC'}:
+            self.cancel(context)
+            if self.painted or event.type != 'TAB':
+                bpy.ops.wm.tool_set_by_id('EXEC_REGION_WIN', name=self.original, space_type='IMAGE_EDITOR')
+            return {'FINISHED', 'PASS_THROUGH'}
+        return {'PASS_THROUGH'}
+
+
+def _remove_paint_timer(token):
+    timer = _paint_timers.pop(token, None)
+    if timer:
+        try:
+            bpy.context.window_manager.event_timer_remove(timer)
+        except ReferenceError:
+            pass
+    if not _paint_timers and _clear_paint_timers in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.remove(_clear_paint_timers)
+
+
+def _clear_paint_timers(*_):
+    for token in tuple(_paint_timers):
+        _remove_paint_timer(token)
 
 
 def show_reference(context):
@@ -105,6 +171,8 @@ def show_reference(context):
         for key, en, zh in (
                 ('Q / W / E / R', 'Select / Move / Rotate / Scale', '选择 / 移动 / 旋转 / 缩放'),
                 ('Q/W/E/R + LMB', 'Hold a tool key and click for its menu', '按住工具键再点左键打开工具热盒'),
+                ('F9 / F10 / F11', 'Vertices / Edges / Faces', '点 / 边 / 面'),
+                ('F12 / Alt + F12', 'UVs / UV shells', 'UV / UV 壳'),
                 ('RMB', 'Components', '切换点、边、面、UV、UV 壳'),
                 ('Ctrl + RMB', 'Convert selection', '转换选择，悬停进入下一级'),
                 ('Shift + RMB', 'Tools for the current component', '当前组件的常用操作'),
@@ -112,12 +180,17 @@ def show_reference(context):
                 ('Menu', 'UV context menu', 'UV 上下文菜单'),
                 (None, '', ''),
                 ('A / F', 'Frame all shells / selection', '框显全部可见壳 / 当前选择'),
-                ('[ / ]', 'Undo / redo view change', '撤消 / 重做视图更改'),
+                ('Alt + Z / Y   [ / ]', 'Undo / redo view change', '撤消 / 重做视图更改'),
                 ('4 / 5 / 6 / 7', 'Wire / Shade / Texture / Distortion', '线框 / 着色 / 纹理 / 扭曲'),
+                ('8 / 9   Ctrl + 1', 'Shell edges / Borders / Isolate', '壳边界 / 纹理边界 / 隔离'),
+                ('Insert   Del', 'Edit pivot / Delete UVs…', '编辑枢轴 / 删除 UV…'),
+                ('Ctrl + F   F1', 'Search / UV help', '搜索 / UV 帮助'),
                 ('Ctrl + ↑ / ↓', 'Finer / coarser checker map', '加密 / 放大棋盘格'),
                 (None, '', ''),
                 ('Ctrl + Shift + A / I', 'Select all / Invert', '全选 / 反选'),
-                ('Ctrl + , / .', 'Shrink / Grow', '收缩 / 扩选'),
+                ('< / >   Ctrl + < / >', 'Shrink / Grow, Ctrl along loops', '收缩 / 扩选，Ctrl 沿循环'),
+                ('Tab', 'Switch marquee/drag, hold to paint', '切换框选和拖选，按住临时涂选'),
+                ('J + LMB', 'Toggle step snap while dragging W/E/R tools', '拖动 W/E/R 工具时临时切换步进捕捉'),
                 ('Ctrl + Shift + LMB', 'Drag with a transform tool to slide', '使用变换工具拖动，沿边滑动点或边'),
                 ('Ctrl + C / V', 'Copy / Paste UVs', '复制 / 粘贴 UV'),
                 ('Ctrl + Shift + X', 'Create UV shell', '创建 UV 壳'),
@@ -141,11 +214,29 @@ def register():
     if not addon or _items:
         return
     km = addon.keymaps.new(name='UV Editor', space_type='EMPTY', region_type='WINDOW')
+    box = addon.keymaps.new(name='Image Editor Tool: Uv, Select Box', space_type='IMAGE_EDITOR',
+                            region_type='WINDOW', tool=True)
+    for event, mods in (('CLICK', ''), ('CLICK', 'S'), ('CLICK_DRAG', ''), ('CLICK_DRAG', 'S'), ('CLICK_DRAG', 'C')):
+        target = box if event == 'CLICK_DRAG' else km
+        item = target.keymap_items.new('axismeld.uv_pick', 'LEFTMOUSE', event, shift='S' in mods, ctrl='C' in mods)
+        _items.append((target, item))
+    from .precision import TOOLS
+    _items.append((km, km.keymap_items.new('axismeld.uv_hold_step', 'J', 'PRESS')))
+    for name in TOOLS.values():
+        target = addon.keymaps.new(name='Image Editor Tool: Uv, ' + name, space_type='IMAGE_EDITOR',
+                                   region_type='WINDOW', tool=True)
+        for held in ('NONE', 'J'):
+            item = target.keymap_items.new('axismeld.uv_precision', 'LEFTMOUSE', 'CLICK_DRAG', key_modifier=held)
+            item.properties.temporary = held == 'J'
+            _items.append((target, item))
     for key, mods, action in uv.SHORTCUTS:
         event = 'CLICK_DRAG' if key == 'LEFTMOUSE' else 'PRESS'
-        item = km.keymap_items.new(AXISMELD_OT_uv_shortcut.bl_idname, key, event,
-                                   ctrl='C' in mods, shift='S' in mods)
-        _items.append((km, item))
+        # The default Alt F12 render action is dispatched before the UV map.
+        # Like Space in Frames below, poll locally and preserve the host item.
+        target = addon.keymaps.new(name='Screen Editing') if key == 'F12' and mods == 'A' else km
+        item = target.keymap_items.new(AXISMELD_OT_uv_shortcut.bl_idname, key, event,
+                                       ctrl='C' in mods, shift='S' in mods, alt='A' in mods)
+        _items.append((target, item))
         item.properties.action = action
     for key, mods, held, root in uv.MARKING_KEYS:
         # The image region runs Frames before UV Editor. Add a polled Space
@@ -158,6 +249,7 @@ def register():
 
 
 def clear():
+    _clear_paint_timers()
     while _items:
         km, item = _items.pop()
         try:

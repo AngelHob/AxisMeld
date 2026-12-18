@@ -10,8 +10,18 @@ from . import translate as t
 from .geometry import apply, bounds, maps
 
 
-def _plane(context, points, faces, best):
-    if best:
+def _plane(context, points, faces, key):
+    fields = context.window_manager.axismeld_uv_fields
+    chosen = fields.mapping_axis if context.area.ui_type == 'UV' else 'AUTO'
+    if key == 'normal':
+        # The normal tool projects the whole selection onto one plane. An
+        # enclosed selection has no preferred direction, so use its first face.
+        normal = sum((face.normal for face in faces), Vector())
+        if normal.length_squared < (len(faces) * 1e-6) ** 2:
+            normal = next((f.normal.copy() for f in faces if f.normal.length_squared), normal)
+    elif key == 'planar' and chosen != 'AUTO':
+        normal = Vector((chosen == 'X', chosen == 'Y', chosen == 'Z'))
+    elif key == 'best_plane':
         import numpy as np
 
         xyz = np.asarray([tuple(p) for p in points], dtype=np.float64)
@@ -24,7 +34,7 @@ def _plane(context, points, faces, best):
         normal = sum((f.normal * f.calc_area() for f in faces), Vector())
         if not normal.length_squared:
             normal = faces[0].normal.copy()
-    if normal.dot(faces[0].normal) < 0:
+    if key != 'normal' and normal.dot(faces[0].normal) < 0:
         normal.negate()
     normal.normalize()
     up = Vector((0, 1, 0)) if abs(normal.z) > .95 else Vector((0, 0, 1))
@@ -35,6 +45,9 @@ def _plane(context, points, faces, best):
     size = hi - lo
     if min(size) < 1e-10:
         raise ValueError(t(context, 'Projection has no area', '投影面积为零'))
+    if key == 'normal' and fields.project_keep_ratio:
+        center = (lo + hi) * .5
+        return [(co - center) / max(size) + Vector((.5, .5)) for co in result]
     factor = Vector((1 / size.x, 1 / size.y))
     return [(co - lo) * factor for co in result]
 
@@ -142,6 +155,9 @@ def _contour(context, m, loops):
 
 
 def project(context, key, value, *, clip=False, turn=False):
+    if context.area.ui_type == 'UV':
+        fields = context.window_manager.axismeld_uv_fields
+        clip, turn = fields.project_clip, fields.project_turn
     changes = []
     for m in maps(context):
         faces = [f for f in m.faces if m.face(f)]
@@ -155,7 +171,7 @@ def project(context, key, value, *, clip=False, turn=False):
         elif key == 'contour':
             coords = _contour(context, m, loops)
         else:
-            coords = _plane(context, [l.vert.co for l in loops], faces, key == 'best_plane')
+            coords = _plane(context, [l.vert.co for l in loops], faces, key)
         if turn:
             coords = [Vector((1 - p.y, p.x)) for p in coords]
         if clip:
@@ -166,7 +182,7 @@ def project(context, key, value, *, clip=False, turn=False):
     return apply(context, changes)
 
 
-def grid_coords(context, m, loops, *, straighten):
+def grid_coords(context, m, loops):
     """Propagate the two shared corners across a strip or sheet of quads."""
     faces = {l.face for l in loops}
     if any(len(f.loops) != 4 for f in faces):
@@ -178,7 +194,7 @@ def grid_coords(context, m, loops, *, straighten):
     coords = {l: Vector(p) for l, p in zip(first.loops, _unit_face(4))}
     for f in todo:
         for l in f.loops:
-            others = m.edges[m.segment(l)] if straighten else l.edge.link_loops
+            others = l.edge.link_loops
             for opposite in others:
                 if opposite.face == f or opposite.face not in faces:
                     continue
@@ -199,10 +215,7 @@ def grid_coords(context, m, loops, *, straighten):
     if len(seen) != len(faces):
         raise ValueError(error)
     low, high = bounds(coords.values())
-    if straighten:
-        start, end = bounds(m.co(l) for l in loops)
-    else:
-        start, end = Vector((0, 0)), Vector((1, 1))
+    start, end = Vector((0, 0)), Vector((1, 1))
     size = high - low
     factor = (end - start) * Vector((1 / size.x, 1 / size.y))
     return [(m, l, start + (coords[l] - low) * factor) for l in loops]
@@ -212,27 +225,23 @@ def grid(context, key, value):
     changes = []
     meshes = maps(context)
     for m in meshes:
-        if key == 'straight_shell':
-            for loops in m.selected_shells():
-                changes.extend(grid_coords(context, m, loops, straighten=True))
-        else:
-            faces = {f for f in m.faces if m.face(f)}
-            loops = [l for l in m.loops if l.face in faces]
-            if not loops:
-                continue
-            planned = {l: point for _, l, point in grid_coords(context, m, loops, straighten=False)}
-            # A grid touching an unchanged neighbour at exactly the same UV
-            # edge would immediately weld again. Keep the result inside 0..1.
-            if any(all(any(p.vert == q.vert and tuple(planned[p]) == tuple(m.co(q))
-                           for q in (side, side.link_loop_next)) for p in (l, l.link_loop_next))
-                   for l in loops for side in l.edge.link_loops if side.face not in faces):
-                gap = context.window_manager.axismeld_uv_fields.cut_gap
-                planned = {l: point * (1. - 2 * gap) + Vector((gap, gap)) for l, point in planned.items()}
-            changes.extend((m, l, point) for l, point in planned.items())
+        faces = {f for f in m.faces if m.face(f)}
+        loops = [l for l in m.loops if l.face in faces]
+        if not loops:
+            continue
+        planned = {l: point for _, l, point in grid_coords(context, m, loops)}
+        # A grid touching an unchanged neighbour at exactly the same UV
+        # edge would immediately weld again. Keep the result inside 0..1.
+        if any(all(any(p.vert == q.vert and tuple(planned[p]) == tuple(m.co(q))
+                       for q in (side, side.link_loop_next)) for p in (l, l.link_loop_next))
+               for l in loops for side in l.edge.link_loops if side.face not in faces):
+            gap = context.window_manager.axismeld_uv_fields.cut_gap
+            planned = {l: point * (1. - 2 * gap) + Vector((gap, gap)) for l, point in planned.items()}
+        changes.extend((m, l, point) for l, point in planned.items())
     return apply(context, changes)
 
 
 COMMANDS = {
-    **dict.fromkeys(('planar', 'camera', 'best_plane', 'contour', 'unitize'), project),
-    'grid_shell': grid, 'straight_shell': grid,
+    **dict.fromkeys(('normal', 'planar', 'camera', 'best_plane', 'contour', 'unitize'), project),
+    'grid_shell': grid,
 }

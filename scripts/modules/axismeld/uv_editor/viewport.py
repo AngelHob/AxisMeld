@@ -14,7 +14,7 @@ from axismeld.workflows import uv
 from . import checker, projection, seams, selection, solvers, surface, translate as t
 from .geometry import apply, maps, mesh_busy, viewport_scope
 
-_NATIVE = {'smart': 'smart_project', 'normal': 'cube_project',
+_NATIVE = {'smart': 'smart_project',
            'cylinder': 'cylinder_project', 'sphere': 'sphere_project'}
 _UNWRAP = {'angle': 'ANGLE_BASED', 'conformal': 'CONFORMAL', 'stretch': 'MINIMUM_STRETCH'}
 _CONVERT = {'to_uv_shell': 'to_shell', 'to_uv_shell_border': 'to_border', 'to_uv_perimeter': 'to_perimeter'}
@@ -27,6 +27,7 @@ _SETTINGS = {
     'project_angle': ('Angle Limit (°)', '角度限制 (°)'),
     'project_margin': ('Island Margin', '壳间距'),
     'project_clip': ('Clip to 0–1', '限制在 0–1'),
+    'project_keep_ratio': ('Keep Ratio', '保持比例'),
     'project_turn': ('Rotate 90°', '旋转 90°'),
     'project_scale': ('Scale to Bounds', '缩放至边界'),
     'project_aspect': ('Correct Aspect', '校正宽高比'),
@@ -39,7 +40,8 @@ _OPTIONS = {
     'smart': ('project_angle', 'project_margin', 'project_aspect', 'project_scale'),
     'camera': ('project_clip',), 'contour': ('project_turn',), 'planar': ('project_turn',),
     'auto_seams': ('seam_angle',), 'merge': ('merge_threshold',),
-    **dict.fromkeys(('normal', 'cylinder', 'sphere'), ('project_aspect', 'project_scale', 'project_clip')),
+    'normal': ('project_keep_ratio', 'project_turn'),
+    **dict.fromkeys(('cylinder', 'sphere'), ('project_aspect', 'project_scale', 'project_clip')),
 }
 _TITLES = {
     'auto_seams': ('Cut UVs by Angle', '按角度切开 UV'),
@@ -50,7 +52,7 @@ _TITLES = {
     'surface_grab': ('3D Grab UV Tool', '3D 抓取 UV 工具'),
     'preview': ('Checker Preview in 3D', '3D 棋盘格预览'),
     'map_list': ('UV Set Editor', 'UV 集编辑器'),
-    'normal': ('Normal-Based (Box)', '基于法线的盒投影'),
+    'normal': ('Normal-Based', '基于法线'),
     'unmap': ('Reset Face UVs to Zero…', '将选中面的 UV 归零…'),
     'merge': ('Merge UVs at Shared Vertices', '合并同顶点的 UV'),
 }
@@ -232,9 +234,9 @@ def _execute(context, key):
             if key in {'cylinder', 'sphere'}:
                 args.update(direction='ALIGN_TO_OBJECT', seam=False)
         return getattr(bpy.ops.uv, _NATIVE[key])('EXEC_REGION_WIN', False, **args)
-    if key in {'camera', 'best_plane', 'contour', 'planar'}:
+    if key in {'camera', 'best_plane', 'contour', 'planar', 'normal'}:
         return projection.project(context, key, 0, clip=key == 'camera' and fields.project_clip,
-                                  turn=key in {'planar', 'contour'} and fields.project_turn)
+                                  turn=key in {'normal', 'planar', 'contour'} and fields.project_turn)
     if key in seams.COMMANDS:
         return seams.COMMANDS[key](context, key, 0)
     if key == 'merge':

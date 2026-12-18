@@ -126,7 +126,7 @@ def _sew_sides(context, m, sides, reverse):
     islands = {l: i for i, shell in enumerate(m.shells) for l in shell}
     # Treat the active side as B. UV selection may carry no active face,
     # in which case edit-mesh face order provides a stable A/B convention.
-    active = m.bm.faces.active
+    active = m.active_face
     target = islands.get(active.loops[0]) if active else None
     moved, fixed = None, None
     pairs = {}

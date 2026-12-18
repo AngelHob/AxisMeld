@@ -46,7 +46,9 @@ UV 集参考 [Maya UV Set Editor](https://help.autodesk.com/view/MAYAUL/2026/ENU
 
 交互参考 [RizomUV Rectangularize](https://www.rizomuv.com/tutorial/rizomuv-quick-tip-rectangularize-alternative/)。实现先验证 Blender 的跟随活动四边面、原生对齐和展开，再对照 [UV Squares](https://github.com/Radivarig/UvSquares)、[UniV](https://github.com/Oxicid/UniV)、[TexTools](https://github.com/franMarz/TexTools-Blender) 和 [mio3 UV](https://github.com/mio3io/mio3_uv)。考虑混合拓扑、固定点、选择同步和独立注册，采用本模块实现，复用 Blender 随附的 NumPy。没有引入外部库、其他插件或专有软件代码。
 
-## 实现范围与差异
+## 双层工具包初版的实现范围与差异
+
+该表记录本轮工具包初版。后续的功能、使用条件和复验见 [Maya 2026 功能对照](2026-12-18-uv-editor-2026.md)。
 
 | 对照项 | 当前支持 | 保留的差异 |
 | --- | --- | --- |
@@ -54,7 +56,7 @@ UV 集参考 [Maya UV Set Editor](https://help.autodesk.com/view/MAYAUL/2026/ENU
 | 展开与布局 | 原生角度法、保角法、最小拉伸、跟随活动四边面、单轴展开和打包 | 求解结果取决于 Blender，未集成 Maya Unfold3D 或其他专有求解器。 |
 | 光照贴图 | 原生打包器处理选中的完整 UV 面，可生成 Lightmap 层 | 在临时网格上计算，避免原生命令切模式后改错选区或写入旧层。 |
 | UV 集、材质 ID | Mesh 图层和原生材质槽，面赋值与纹理链接查看 | 关联实例共享图层。无任意稀疏编号、逐实例独立 UV 或跨 DCC 文件格式适配。 |
-| 菜单和图像 | 常用编辑、显示、贴图、快照和上下文工具 | 仍需对照 Maya 的非常用命令和参数，未覆盖专属 PSD、MEL、纹理烘焙或图像变形流程。 |
+| 菜单和图像 | 常用编辑、显示、贴图、快照和上下文工具 | 后续版本已补充菜单、图像变形与显示参数。PSD、MEL 和烘焙单列在外部流程。 |
 
 ## 复验
 

@@ -36,6 +36,8 @@ def _prop(row, ctx, fields, key, en, zh):
 
 
 def _field(row, ctx, fields, key, en, zh, action=None):
+    if ctx.region.width < 320 * ctx.preferences.system.ui_scale:
+        en = {'limit': 'Select Filter', 'axis': 'Move Axis'}.get(key, en)
     cell = row.split(factor=.55, align=True)
     _label(cell, ctx, en, zh)
     cell.prop(fields, key, text='')
@@ -256,13 +258,15 @@ _ROWS = (
     *_group('select_by_type', *_pairs(uv.SELECTION_TYPES), (_buttons, 'shell', 'uv_seams'), parent='selection'),
     *_group('soft', (_soft, 'use_proportional_edit', 'Soft Selection', '软选择'),
             (_soft, 'proportional_edit_falloff', '', ''), (_soft, 'proportional_size', 'Radius', '半径'),
-            (_soft, 'use_proportional_connected', 'Connected', '仅相连'), parent='selection'),
+            (_soft, 'use_proportional_connected', 'Connected', '仅相连'),
+            (_field, 'soft_power', 'Falloff Power', '衰减指数'), (_buttons, 'reset_soft'), parent='selection'),
     *_group('transform', (_title, 'Pivot', '枢轴'), *((_grid, 'pivot', y) for y in (2, 1, 0)),
             (_buttons, 'edit_pivot', 'reset_pivot'), *((_arrows, 'nudge', y) for y in (2, 0, -2)),
             (_prop, 'absolute', 'Absolute', '绝对'), (_step, 'move'),
             (_prop, 'keep_spacing', 'Retain Component Spacing', '保留组件间距'),
             (_direction, 'distribute', 'Distribute', '分布')),
-    *_group('tools', *_pairs((('grab', 'lattice'), ('pinch', 'smear'), ('mirror',))), parent='transform'),
+    *_group('tools', *_pairs((('grab', 'lattice'), ('pinch', 'smear'), ('symmetry_brush', 'mirror'),
+                                ('smooth', 'smudge'), ('move_shell',))), parent='transform'),
     ('transform', _rotate, ()), ('transform', _step, ('angle',)), ('transform', _scale, ()),
     ('transform', _step, ('scale',)), ('transform', _prop, ('prevent_negative', 'Prevent Negative Scale', '防止负比例')),
     ('transform', _direction, ('flip', 'Flip', '翻转')),
@@ -378,7 +382,8 @@ class AXISMELD_UL_uv_layers(UIList):
         row = layout.row(align=True)
         row.emboss = 'NONE_OR_STATUS'
         button(row, context, 'active_set', text=item.name, value=index, icon='NONE')
-        row.prop(item, 'active_render', text='', icon='RESTRICT_RENDER_OFF' if item.active_render else 'RESTRICT_RENDER_ON')
+        icon = 'RESTRICT_RENDER_OFF' if item.active_render else 'RESTRICT_RENDER_ON'
+        row.prop(item, 'active_render', text='', icon=icon)
 
     def draw_filter(self, context, layout):
         pass
@@ -394,7 +399,8 @@ def _sets(layout, ctx, fields, *, rows=0):
     row.alignment = 'CENTER'
     button(row, ctx, 'new_set', text='')
     if ctx.space_data.type == 'IMAGE_EDITOR':
-        row.menu('IMAGE_MT_axismeld_uv_copy_sets', text='', icon='COPYDOWN')
+        button(row, ctx, 'copy_layer', text='')
+        button(row, ctx, 'paste_layer', text='')
     button(row, ctx, 'duplicate_set', text='')
     button(row, ctx, 'rename_set', text='')
     button(row, ctx, 'propagate', text='')
@@ -424,10 +430,11 @@ def _sets(layout, ctx, fields, *, rows=0):
     if ctx.space_data.type == 'VIEW_3D':
         return
     row = layout.row(align=True)
-    for key in ('instance', 'select_instances'):
+    for key in ('share_instances', 'select_instances'):
         button(row, ctx, key, text='')
     row.separator(factor=1.2)
-    row.menu('IMAGE_MT_axismeld_uv_links', text='', icon='MATERIAL_DATA')
+    row.menu('IMAGE_MT_axismeld_uv_links', text='', icon='UV_DATA')
+    row.menu('IMAGE_MT_axismeld_uv_texture_links', text='', icon='MATERIAL_DATA')
     button(row, ctx, 'auto_load', text='', pressed=fields.auto_load)
     button(row, ctx, 'snapshot', text='')
     if not rows and ctx.mode != 'OBJECT':

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Whole-shell movement, independent of the selection flags on interior UVs."""
+from bisect import insort
 from collections import Counter, defaultdict
 from math import floor
 
@@ -45,30 +46,75 @@ def _signature(shell):
     return tuple(sorted(pattern))
 
 
-def _similar(context, shells):
+def _similar(context, shells, fields):
     by_type = defaultdict(list)
     for shell in shells:
         by_type[_signature(shell)].append(shell)
-    changes = []
+    if fields.stack_tolerance:
+        # Compare the multiplicities of local face neighbourhoods. A group is
+        # always matched to one reference, not a chain of weaker matches.
+        groups = []
+        for signature, group in by_type.items():
+            counts = Counter(signature)
+            for reference, count, others in groups:
+                similarity = sum((reference & counts).values()) / max(count, len(signature))
+                if 1. - similarity <= fields.stack_tolerance:
+                    others.extend(group)
+                    group.clear()
+                    break
+            else:
+                groups.append((counts, len(signature), group))
+    changes, selected = [], defaultdict(set)
     for group in by_type.values():
         if len(group) < 2:
             continue
         target = group[-1].center
-        for shell in group[:-1]:
+        for shell in group:
             changes.extend(shell.offset(target - shell.center))
+            selected[shell.mesh].update(l.face for l in shell.loops)
     if not changes:
         raise ValueError(t(context, 'No shells with matching topology', '未找到拓扑相似的壳'))
-    return changes
+    result = apply(context, changes)
+    if fields.select_stacked:
+        for mesh in {shell.mesh for shell in shells}:
+            mesh.select(faces=selected[mesh])
+    return result
+
+
+def _unstack(shells, fields):
+    # Leave distant shells in place. Build a short row for each cluster with
+    # overlapping extents, retaining the original V coordinate.
+    placed = []
+    gap = max(0., fields.gap)
+    for shell in sorted(shells, key=lambda s: s.box[0].x):
+        lo, hi = shell.box
+        width = hi.x - lo.x
+        x = lo.x
+        for low, high, start, end in placed:
+            if lo.y >= end + gap or hi.y + gap <= start:
+                continue
+            if x + width + gap > low and x < high + gap:
+                x = high + gap
+        insort(placed, (x, x + width, lo.y, hi.y))
+        m = shell.mesh
+        reverse = fields.unstack_flip and sum(
+            m.co(l).cross(m.co(l.link_loop_next)) for l in shell.loops) < 0
+        for loop in shell.loops:
+            uv = m.co(loop)
+            uv.x = x + (hi.x - uv.x if reverse else uv.x - lo.x)
+            yield m, loop, uv
 
 
 def arrange(context, key, value):
     fields = context.window_manager.axismeld_uv_fields
     shells = selected_shells(context, maps(context))
     if key == 'similar':
-        return apply(context, _similar(context, shells))
+        return _similar(context, shells, fields)
     if key in {'target', 'distribute', 'unstack'}:
         if len(shells) < 2:
             raise ValueError(t(context, 'Select two or more shells', '请至少选择两个壳'))
+        if key == 'unstack':
+            return apply(context, _unstack(shells, fields))
         if key == 'target':
             shells.reverse()
             origin = shells[0].center
@@ -77,22 +123,17 @@ def arrange(context, key, value):
             if not axis.length_squared:
                 axis = Vector((1, 0))
         else:
-            if key == 'unstack':
-                value = 1
             if value not in (1, -1, 2, -2):
                 return {'CANCELLED'}
             axis = Vector((0, 0))
             axis[abs(value) - 1] = 1 if value > 0 else -1
-        gap = max(fields.gap, .001) if key == 'unstack' else fields.gap
-        return apply(context, _space(shells, axis, gap, key == 'target'))
+        return apply(context, _space(shells, axis, fields.gap, key == 'target'))
     changes = []
     center = Vector((.5, .5))
     for shell in shells:
         if key == 'gather':
-            destination = shell.center - Vector(floor(x) for x in shell.center)
-            for d, size in enumerate(shell.box[1] - shell.box[0]):
-                destination[d] = min(1 - size * .5, max(size * .5, destination[d])) if size < 1 else .5
-            changes.extend(shell.offset(destination - shell.center))
+            # Preserve the fractional location, including shells straddling a tile border.
+            changes.extend(shell.offset(Vector(-floor(x) for x in shell.center)))
         elif key == 'stack_orient':
             points = [shell.mesh.co(l) for l in shell.loops]
             rotation = Matrix.Rotation(box_fit_2d(points), 2)

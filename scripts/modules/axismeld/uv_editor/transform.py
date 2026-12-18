@@ -61,10 +61,16 @@ def _scale(context, fields, box, key, value):
         return Vector((-1, 1) if key == 'flip_u' else (1, -1))
     factors = Vector((1, 1))
     for d, length in enumerate(box[1] - box[0]):
-        if value and value != d + 1:
+        half = value < 0
+        axis = abs(value) - 1 if half else value
+        if axis and axis != d + 1:
             continue
         factor = fields.scale
-        if fields.scale_snap == 'STEP':
+        if half:
+            if not fields.scale:
+                raise ValueError(t(context, 'Scale must not be zero', '缩放值不能为零'))
+            factor = 1. / fields.scale
+        elif fields.scale_snap == 'STEP':
             factor = 1 + _step(factor - 1, fields.scale_increment)
         elif fields.scale_snap == 'ABS' and length:
             factor = _step(length * factor, fields.scale_increment) / length
@@ -72,6 +78,62 @@ def _scale(context, fields, box, key, value):
             raise ValueError(t(context, 'Choose a nonzero, permitted scale', '请选择允许的非零比例'))
         factors[d] = factor
     return factors
+
+
+def soft_weights(context, meshes, selected):
+    from heapq import heappop, heappush
+    from itertools import count
+    from mathutils.kdtree import KDTree
+
+    ts = context.tool_settings
+    radius = ts.proportional_size
+    if not ts.use_proportional_edit or radius < 1e-10:
+        return
+    tree = KDTree(len(selected))
+    for i, (_, _, co) in enumerate(selected):
+        tree.insert(co.to_3d(), i)
+    tree.balance()
+    power = context.window_manager.axismeld_uv_fields.soft_power
+    for m in meshes:
+        picked = {m.key(l) for l in m.selected}
+        distance = {}
+        if ts.use_proportional_connected:
+            adjacency = {}
+            for l in m.loops:
+                a, b = m.key(l), m.key(l.link_loop_next)
+                length = (m.co(l) - m.co(l.link_loop_next)).length
+                adjacency.setdefault(a, {})[b] = length
+                adjacency.setdefault(b, {})[a] = length
+            serial = count()
+            queue = [(0., next(serial), key) for key in picked]
+            while queue:
+                dist, _, key = heappop(queue)
+                if key in distance:
+                    continue
+                distance[key] = dist
+                for other, size in adjacency[key].items():
+                    if other not in distance and dist + size < radius:
+                        heappush(queue, (dist + size, next(serial), other))
+        for i, (key, loops) in enumerate(groups(m, m.loops).items()):
+            if key in picked:
+                continue
+            co = m.co(loops[0])
+            length = distance.get(key, radius) if ts.use_proportional_connected else tree.find(co.to_3d())[2]
+            if length >= radius:
+                continue
+            p = 1 - length / radius
+            weight = {
+                'SMOOTH': p * p * (3 - 2 * p), 'SPHERE': sqrt(p * (2 - p)),
+                'ROOT': sqrt(p), 'INVERSE_SQUARE': p * (2 - p), 'SHARP': p * p,
+                'LINEAR': p, 'CONSTANT': 1., 'RANDOM': p * ((i * .61803399) % 1),
+            }.get(ts.proportional_edit_falloff, p)
+            yield from ((m, l, co, weight ** power) for l in loops)
+
+
+def reset_soft(context, key, value):
+    context.tool_settings.proportional_edit_falloff = 'SMOOTH'
+    context.window_manager.axismeld_uv_fields.soft_power = 1.
+    return {'FINISHED'}
 
 
 def transform(context, key, value):
@@ -103,8 +165,8 @@ def transform(context, key, value):
             return {'CANCELLED'}
         function = _translate(fields, center, key, value)
     elif key in {'rotate_left', 'rotate_right'}:
-        angle = fields.angle * (1 if key == 'rotate_left' else -1)
-        if fields.angle_snap != 'OFF':
+        angle = (value if value in (15, 45) else fields.angle) * (1 if key == 'rotate_left' else -1)
+        if not value and fields.angle_snap != 'OFF':
             origin = 0
             if fields.angle_snap == 'ABS':
                 direction = next((co - center for _, _, co in selected if (co - center).length > 1e-8), None)
@@ -116,27 +178,34 @@ def transform(context, key, value):
         def function(co):
             return center + rotation @ (co - center)
     else:
+        if value and key in {'flip_u', 'flip_v'}:
+            center = Vector((.5, .5))
         factors = _scale(context, fields, box, key, value)
 
         def function(co):
             return center + (co - center) * factors
 
-    return apply(context, ((m, l, function(co)) for m, l, co in selected))
+    changes = [(m, l, function(co)) for m, l, co in selected]
+    changes.extend((m, l, co.lerp(function(co), weight))
+                   for m, l, co, weight in soft_weights(context, meshes, selected))
+    return apply(context, changes)
 
 
 def distribute(context, key, value):
-    axis = 0 if key == 'distribute_u' else 1
+    axes = (0, 1) if key == 'distribute_points' else (int(key == 'distribute_v'),)
     meshes = maps(context)
     points = [(m, loops, m.co(loops[0])) for m in meshes for loops in groups(m, m.selected).values()]
-    points.sort(key=lambda item: item[2][axis])
-    if len(points) < 3:
-        raise ValueError(t(context, 'Select at least three UVs', '请至少选择三个 UV'))
-    first, last = points[0][2][axis], points[-1][2][axis]
-    changes = []
-    for i, (m, loops, co) in enumerate(points):
-        co[axis] = first + (last - first) * i / (len(points) - 1)
-        changes.extend((m, l, co) for l in loops)
-    return apply(context, changes)
+    fields = context.window_manager.axismeld_uv_fields
+    fixed = value or fields.manual_spacing
+    if len(points) < (2 if fixed else 3):
+        raise ValueError(t(context, 'Select at least 3 UVs, or 2 for fixed spacing', '选择至少三个 UV，固定间距时至少两个'))
+    for axis in axes:
+        points.sort(key=lambda item: item[2][axis])
+        first, last = points[0][2][axis], points[-1][2][axis]
+        step = fields.move_step if value else fields.step_distance
+        for i, (_, _, co) in enumerate(points):
+            co[axis] = first + i * (step if fixed else (last - first) / (len(points) - 1))
+    return apply(context, ((m, l, co) for m, loops, co in points for l in loops))
 
 
 def density(context, key, value):
@@ -176,20 +245,67 @@ def density(context, key, value):
     return apply(context, changes)
 
 
+def _diameter(coords):
+    """Return a farthest pair in O(n log n), including collinear selections."""
+    from mathutils.geometry import convex_hull_2d
+
+    if len(coords) == 2:
+        return 0, 1
+    hull = list(convex_hull_2d(coords))
+    n = len(hull)
+    if n <= 2:
+        return (hull[0], hull[-1]) if n else (0, 1)
+    a = b = 0
+    best = -1.
+    j = 1
+    for i in range(n):
+        v = coords[hull[i]]
+        edge = coords[hull[(i + 1) % n]] - v
+        for _ in range(n):
+            if abs(edge.cross(coords[hull[(j + 1) % n]] - v)) <= abs(edge.cross(coords[hull[j]] - v)):
+                break
+            j = (j + 1) % n
+        for u in (hull[i], hull[(i + 1) % n]):
+            length = (coords[u] - coords[hull[j]]).length_squared
+            if length > best:
+                best, a, b = length, u, hull[j]
+    return a, b
+
+
+def _pixel_table(context, points, size):
+    def draw(menu, ctx):
+        row = menu.layout.row()
+        for label in (t(ctx, 'Image', '图像'), 'U', 'V', t(ctx, 'Distance', '距离')):
+            row.label(text=label, translate=False)
+        for w, h in dict.fromkeys([size] + [(n, n) for n in (256, 512, 1024, 2048, 4096, 8192)]):
+            delta = (points[1] - points[0]) * Vector((w, h))
+            row = menu.layout.row()
+            for label in (f'{w} × {h}', f'{abs(delta.x):.2f}', f'{abs(delta.y):.2f}', f'{delta.length:.2f}'):
+                row.label(text=label, translate=False)
+    context.window_manager.popup_menu(draw, title=t(context, 'Pixel Distance', '像素距离'), icon='DRIVER_DISTANCE')
+
+
 def measure(context, key, value):
     fields = context.window_manager.axismeld_uv_fields
     meshes = maps(context)
     points = [(m, loops[0]) for m in meshes for loops in groups(m, m.selected).values()]
+    if fields.measure_mode == 'PIXEL' and len(points) >= 2:
+        import bpy
+        image = context.space_data.image
+        size = tuple(image.size) if image and all(image.size) else (fields.texture_size,) * 2
+        uv = [m.co(l) for m, l in points]
+        pair = _diameter([co * Vector(size) for co in uv])
+        a, b = (uv[i] for i in pair)
+        fields.distance = ((a - b) * Vector(size)).length
+        if not bpy.app.background:
+            _pixel_table(context, (a, b), size)
+        return {'FINISHED'}
     if len(points) != 2:
         raise ValueError(t(context, 'Select two UVs or one edge', '请选择两个 UV 或一条边'))
     if fields.measure_mode == 'WORLD':
         a, b = (m.obj.matrix_world @ l.vert.co for m, l in points)
     else:
         a, b = (m.co(l) for m, l in points)
-        if fields.measure_mode == 'PIXEL':
-            image = context.space_data.image
-            size = image.size if image and all(image.size) else (fields.texture_size,) * 2
-            a, b = a * Vector(size), b * Vector(size)
     if fields.measure_mode in {'U', 'V'}:
         fields.distance = abs((b - a)[int(fields.measure_mode == 'V')])
     elif fields.measure_mode == 'ANGLE':
@@ -205,5 +321,6 @@ COMMANDS = {
     'distribute_u': distribute, 'distribute_v': distribute, 'density_set': density,
 }
 VIEWS = {
+    'reset_soft': reset_soft,
     'pivot': transform, 'reset_pivot': transform, 'get_position': transform, 'measure': measure, 'density_get': density,
 }

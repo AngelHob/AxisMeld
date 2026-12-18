@@ -5,7 +5,8 @@ import bpy
 from bpy.types import Menu
 
 from axismeld.workflows import uv
-from . import display, in_editor, isolate, materials, sets, translate as t, unavailable
+from . import display, image_view, in_editor, isolate, materials, search, sets, sharing, shelf, unavailable
+from . import translate as t
 from .buttons import VIEW_ACTIONS, button
 
 
@@ -29,35 +30,56 @@ def _menu_class(key, spec):
             if item is None:
                 layout.separator()
                 continue
+            if key == 'isolation' and item == 'add_isolate':
+                layout.menu(_menu_id('isolate_sets'), text=t(context, 'Load Set', '加载集'), translate=False)
             row = layout.row()
             row.enabled = item in VIEW_ACTIONS or can_edit
             if item in uv.SUBMENUS:
                 en, zh, _ = uv.SUBMENUS[item]
-                row.enabled = can_edit or item in {'copy_sets', 'links'}
+                row.enabled = can_edit or item in {'copy_sets', 'links', 'texture_links', 'sharing', 'hud',
+                                                   'whats_new', 'external', 'references'}
                 row.menu(_menu_id(item), text=t(context, en, zh), translate=False)
             else:
-                button(row, context, item)
+                toggle = key in {'view', 'hud', 'image', 'textures', 'create'}
+                button(row, context, item, settings_button=True, pressed=toggle and display.pressed(context, item))
         obj = context.active_object
-        if key == 'links':
-            links = list(sets.texture_links(obj)) if obj and obj.type == 'MESH' else []
-            if not links:
-                layout.label(text=t(context, 'No linked textures', '无链接纹理'), icon='INFO', translate=False)
-            for i, (name, material, image, source) in enumerate(links):
-                button(layout, context, 'show_link', value=i, text=f'{name}   ·   {material.name}   ·   {image.name}')
-                if source and material.is_editable and material.users == 1:
-                    layout.prop_search(source, 'uv_map', obj.data, 'uv_layers', text='', icon='UV_DATA')
+        if key == 'whats_new':
+            layout.separator()
+            layout.prop(context.window_manager.axismeld_uv_fields, 'highlight_new',
+                        text=t(context, 'Highlight New Tools', '突出显示新工具'), translate=False)
+        if key == 'external':
+            search.external(layout, context)
+        if key == 'references':
+            search.references(layout, context)
+        if key == 'shelf_items':
+            shelf.draw(layout, context, menu=True)
+        if key == 'isolate_sets':
+            isolate.draw_sets(layout, context)
+        if key in {'links', 'texture_links'}:
+            from . import texture_links
+            texture_links.draw(layout, context, textures=key == 'texture_links')
         if key == 'copy_sets':
             layers = obj.data.uv_layers if obj and obj.type == 'MESH' else ()
-            if len(layers) < 2:
-                layout.label(text=t(context, 'Add a second UV set', '请先添加第二个 UV 集'), icon='INFO', translate=False)
+            button(layout, context, 'duplicate_set', text=t(context, 'Copy into New UV Set…', '复制到新 UV 集…'))
+            if len(layers) > 1:
+                layout.separator()
             for i, layer in enumerate(layers):
                 if i != layers.active_index:
                     button(layout, context, 'copy_to_set', value=i, text=layer.name)
+        if key == 'sharing' and obj and obj.type == 'MESH':
+            layout.separator()
+            layout.label(text=t(context, 'Make Current', '设为当前实例'), translate=False)
+            objects = sets.objects(context)
+            family = set(sharing.family(obj, objects))
+            for i, other in enumerate(objects):
+                if other in family:
+                    button(layout, context, 'active_mesh', value=i, text=other.name,
+                           icon='CHECKMARK' if obj == other else 'BLANK1')
         if key == 'sets' and obj and obj.type == 'MESH':
             layout.separator()
             layers = context.active_object.data.uv_layers
             for i, layer in enumerate(layers):
-                button(layout, context, 'active_set', text=layer.name, value=i,
+                button(layout, context, 'activate_sets', text=layer.name, value=i,
                        icon='CHECKMARK' if layers.active_index == i else 'BLANK1')
         if key == 'view':
             layout.separator()
@@ -66,6 +88,16 @@ def _menu_class(key, spec):
             layout.prop(context.window_manager.axismeld_uv_fields, 'use_shortcuts',
                         text=t(context, 'Maya UV Hotkeys and Marking Menus', 'Maya UV 快捷键和热盒'), translate=False)
         if key == 'textures':
+            image = image_view.source_image(context.space_data)
+            entries = {}
+            for ob in sets.objects(context):
+                for _, material, texture, _ in sets.texture_links(ob):
+                    entries.setdefault(texture.session_uid, (texture, material.name))
+            if entries:
+                layout.separator()
+                for uid, (texture, name) in entries.items():
+                    button(layout, context, 'show_texture', value=uid, text=f'{texture.name}   ·   {name}',
+                           icon='CHECKMARK' if texture == image else 'TEXTURE')
             layout.separator()
             layout.template_ID(context.space_data, 'image')
     return type(_menu_id(key), (_UVMenu, Menu), {'__module__': __name__, 'bl_label': spec[0],
@@ -255,6 +287,7 @@ def menu_bar(self, context):
     row.separator()
     button(row, context, 'toggle_tools', text='', pressed=context.space_data.show_region_ui)
     button(row, context, 'view_bar', text='', pressed=context.space_data.show_region_tool_header)
+    shelf.draw(row, context)
     self.layout.separator_spacer()
 
 
@@ -274,15 +307,23 @@ def view_bar(self, context):
     }
     row = self.layout.row(align=True)
     for key in uv.VIEW_BAR:
+        if key == 'grid':
+            button(row, context, 'match_grid', text='')
         if key in {'border', 'grid', 'snapshot'}:
             row.separator(factor=.6)
         button(row, context, key, text='', pressed=state.get(key, False))
     self.layout.separator_spacer()
     row = self.layout.row(align=True)
     button(row, context, 'show_image', text='', pressed=bool(space.image))
-    button(row, context, 'checker', text='', pressed=state.get('checker', False))
-    row.menu(_menu_id('textures'), text=(space.image.name if space.image else
+    obj = context.active_object
+    layer = obj.data.uv_layers.active if obj and obj.type == 'MESH' else None
+    checker = 'assign_checker' if layer and (state.get('assign_checker') or not state.get('checker')) else 'checker'
+    button(row, context, checker, text='', pressed=bool(state.get(checker)))
+    source = image_view.source_image(space)
+    row.menu(_menu_id('textures'), text=(source.name if source else
                                        t(context, 'No texture', '未找到纹理')), translate=False)
+    for name in ('unfiltered', 'image_ratio'):
+        button(row, context, name, text='', pressed=bool(space.image) and image_view.enabled(space, name))
     button(row, context, 'image_channel', text='')
     button(row, context, 'dim', text='', pressed=state.get('dim', False))
     if context.area.width > 1050 * context.preferences.system.ui_scale:
@@ -291,9 +332,13 @@ def view_bar(self, context):
         slider.prop(context.window_manager.axismeld_uv_fields, 'image_dim', text='', slider=True)
     button(row, context, 'pixel_snap', text='', pressed=state['pixel_snap'])
     row.separator(factor=.6)
-    obj = context.active_object
-    layer = obj.data.uv_layers.active if obj and obj.type == 'MESH' else None
-    wide = context.area.width > 1190 * context.preferences.system.ui_scale
+    width = context.area.width / context.preferences.system.ui_scale
+    if width > 1150:
+        for key in ('exposure', 'gamma', 'view_transform'):
+            button(row, context, key, text='')
+    button(row, context, 'colors', text='', icon='SEQ_LUMA_WAVEFORM')
+    row.separator(factor=.6)
+    wide = width > 1260
     button(row, context, 'manage_sets', text=(layer.name if layer and wide else 'UV'))
     if not space.show_gizmo and context.mode == 'EDIT_MESH':
         materials.filter_bar(row, context)

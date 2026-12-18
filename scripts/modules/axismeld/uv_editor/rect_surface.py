@@ -40,7 +40,7 @@ def _triangles(face, table):
 
 
 class Patch:
-    def __init__(self, context, shell, triangles):
+    def __init__(self, context, shell, triangles, *, min_border=4):
         m = shell.mesh
         self.nodes, self.xyz, self.uv, self.vertices = {}, [], [], []
         world = m.obj.matrix_world.to_3x3()
@@ -77,7 +77,7 @@ class Patch:
                     raise ValueError(error)
                 border[i] = j
         # A disk has Euler characteristic one, and just one simple outline.
-        if len(border) < 4 or 2 * len(ids) - len(self.triangles) - len(border) != 2:
+        if len(border) < min_border or 2 * len(ids) - len(self.triangles) - len(border) != 2:
             raise ValueError(error)
         self.outline = []
         start = point = next(iter(border))
@@ -198,7 +198,7 @@ def _steps(lengths, even):
 
 
 def _relax(context, patch, pins):
-    """Solve a positive weighted graph Laplacian with a fixed rectangular border."""
+    """Solve a positive weighted graph Laplacian with fixed constraints."""
     import numpy as np
 
     count = len(patch.xyz)

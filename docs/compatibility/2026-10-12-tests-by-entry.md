@@ -583,7 +583,7 @@ TS-06～TS-07 和 GF-01～GF-03 在“通用 · Q/W/E/R 工具热盒交互”，
 
 ## 菜单 · UV
 
-MT-21 和 BI-M23 覆盖 [UV 编辑器工具](../development/2026-12-18-uv-editor-tools.md)以及[双层工具包、UV 集、材质 ID、管壁拉直与保存](../development/2026-12-18-uv-boundaries-and-toolkit.md)。整包长测另列，保留原人工状态。
+MT-21 和 BI-M23 覆盖 [UV 编辑器工具](../development/2026-12-18-uv-editor-tools.md)以及[双层工具包、UV 集、材质 ID、管壁拉直与保存](../development/2026-12-18-uv-boundaries-and-toolkit.md)，并加入 [Maya 2026 命令对照与交互回放](../development/2026-12-18-uv-editor-2026.md)。整包长测另列，保留原人工状态。
 
 | 编号 | 测试内容 | 原始状态 |
 |---|---|---|

@@ -93,4 +93,75 @@ def isolate(context, key, value):
     return result
 
 
+def _targets(context, meshes, token):
+    from axismeld import component_sets, set_management
+    try:
+        parts = component_sets.members(context, token)
+    except set_management.SetError as exc:
+        raise ValueError(t(context, 'This component set is unavailable or changed',
+                           '组件集不可用或拓扑已变化')) from exc
+
+    # Named component sets belong to objects. Merge linked instances into a
+    # single BMesh target. Earlier, unrelated hides must survive Load Set.
+    targets = {}
+    for m in meshes:
+        saved = _hidden.get(_id(m.obj))
+        eligible = {f.index for f in m.faces}
+        if saved:
+            eligible.update(saved[2])
+        m.bm.edges.index_update()
+        domains = [members for obj, members in parts.items() if obj.data == m.obj.data]
+        points, edges, faces = ({i for item in domains for i in item.get(domain, ())}
+                                for domain in ('POINT', 'EDGE', 'FACE'))
+        targets[_id(m.obj)] = {f.index for f in m.bm.faces
+                               if f.index in eligible and
+                               (f.index in faces or (points and any(v.index in points for v in f.verts))
+                                or (edges and any(e.index in edges for e in f.edges)))}
+    if not any(targets.values()):
+        raise ValueError(t(context, 'No visible members in this set', '此组件集没有可见的成员'))
+    return targets
+
+
+class AXISMELD_OT_uv_isolate_set(bpy.types.Operator):
+    bl_idname = 'axismeld.uv_isolate_set'
+    bl_label = 'Load Set'
+    bl_translation_context = 'AxisMeldUV'
+    bl_options = {'REGISTER', 'UNDO'}
+
+    token: bpy.props.StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        from . import can_edit
+        return can_edit(context)
+
+    def execute(self, context):
+        from .selection import select_mask
+        try:
+            meshes = maps(context)
+            _check(context, meshes)
+            chosen = _targets(context, meshes, self.token)
+            _restore(context, meshes)
+            select_mask(context, 'face', 0)
+            for m in maps(context):
+                m.select(faces=[f for f in m.faces if f.index in chosen[_id(m.obj)]])
+            return isolate(context, 'isolate', 0)
+        except ValueError as exc:
+            self.report({'WARNING'}, str(exc))
+            return {'CANCELLED'}
+
+
+def draw_sets(layout, context):
+    from axismeld import component_sets, set_management
+    try:
+        rows = list(component_sets.menu_rows(context))
+    except set_management.SetError:
+        rows = []
+    if not rows:
+        layout.label(text=t(context, 'No component sets', '无可用组件集'), icon='INFO', translate=False)
+    layout.operator_context = 'EXEC_REGION_WIN'
+    for token, name, _kind in rows:
+        layout.operator(AXISMELD_OT_uv_isolate_set.bl_idname, text=name, icon='GROUP', translate=False).token = token
+
+
 COMMANDS = dict.fromkeys(('isolate', 'add_isolate', 'remove_isolate', 'clear_isolate'), isolate)
