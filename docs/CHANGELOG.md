@@ -1,5 +1,12 @@
 # AxisMeld 修改日志
 
+## 2026-12-18 · 面板往返、显示过滤和曲线填面
+
+- [热盒面板](development/2026-12-18-panels.md)可切换大纲视图、曲线图和摄影表并返回原视窗。通过所选摄影机查看仅改变当前视窗。[窗口中的停靠锁](development/2026-12-18-dock-lock.md)与右上角共用当前布局状态。
+- [选择菜单的点、边、面](development/2026-12-18-component-masks.md)接入 F9 至 F11 的同一路径。[显示过滤](development/2026-12-18-panel-show.md)补曲面、关节和运动轨迹。[Alt+2 和 Alt+5](development/2026-12-18-panel-display-keys.md)切换多边形与着色线框，已有自定义按键优先。
+- [膨胀和冻结](development/2026-12-18-sculpt-bulge-freeze.md)复用原生膨胀和遮罩笔刷。满值遮罩完全保护。[平面](development/2026-12-18-planar-surface.md)用一条闭合曲线生成独立三角网格，保留原件。仅支持无孔的平面轮廓。
+- 隔离窗口中实测编辑器返回、显示过滤、按键、摄影机与布局锁。建模验证两款笔刷激活和三种曲线填面，固定命令 625 条。真实笔触和跨窗联动放入[首版清单](compatibility/2026-12-18-deferred-package.md)。
+
 ## 2026-12-18 · 界面恢复、视窗菜单和交互建模
 
 - “窗口 → UI 元素”可[单独收起时间轴](development/2026-12-18-time-slider.md)，保留播放及范围控件。支持[整体隐藏、显示和还原](development/2026-12-18-ui-visibility.md)。修正还原时重复缩放导致的时间轴高度变化。

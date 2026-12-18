@@ -28,6 +28,9 @@ PANEL_ROWS = {
     'viewport_mesh': 'viewport.polygons',
     'viewport_camera': 'viewport.cameras',
     'viewport_light': 'viewport.lights',
+    'viewport_surf': 'viewport.nurbs_surfaces',
+    'viewport_joints': 'viewport.joints',
+    'viewport_motion_trails': 'viewport.motion_trails',
     'viewport_grid': 'viewport.grid',
     'viewport_gizmo': 'viewport.manipulators',
     'viewport_outline': 'viewport.selection_highlighting',
@@ -61,6 +64,7 @@ class MenubarIsolationTests(unittest.TestCase):
             'surface.choose_open_close': ('surfaces.open_close',
                                           'Surface direction and selected-boundary adaptation not implemented'),
             'surface.loft_linear': ('surfaces.loft', 'Maya command adapter not implemented'),
+            'surface.planar_polygon': ('surfaces.planar', 'Maya command adapter not implemented'),
             'curve.nurbs_to_bezier': ('maya.common.modify.convert.nurbs_curve_to_bezier',
                                       'Maya command adapter not implemented'),
             'curve.bezier_to_nurbs': ('maya.common.modify.convert.bezier_curve_to_nurbs',
@@ -92,7 +96,7 @@ class MenubarIsolationTests(unittest.TestCase):
             'normals.set_vector': ('mesh_display.set_vertex_normal',
                                    'Absolute vertex-normal vector settings not implemented'),
             **{'sculpt.' + key: ('mesh_tools.sculpting_tools.' + key + '_tool', 'Maya command adapter not implemented')
-               for key in ('sculpt', 'smooth', 'grab', 'pinch', 'flatten', 'scrape', 'fill')},
+               for key in ('sculpt', 'smooth', 'grab', 'pinch', 'flatten', 'scrape', 'bulge', 'freeze', 'fill')},
         }
         index = {node['id']: node for node in walk(tree)}
         for command, (old, reason) in edits.items():
@@ -253,6 +257,11 @@ class MenubarIsolationTests(unittest.TestCase):
                               for suffix, key in (('attribute_editor', 'attribute'),
                                                   ('channel_box_layer_editor', 'channel'),
                                                   ('tool_settings', 'tool_settings'))})
+        dialog_leaves.update({'maya.pane.panels.panel.' + key: 'panel.' + key
+                              for key in ('outliner', 'graph_editor', 'dope_sheet')})
+        dialog_leaves['maya.pane.panels.look_through_selected'] = 'view.look_through_selected'
+        dialog_leaves.update({'maya.common.select.components.' + domain: 'selection.' + domain + '_mode'
+                              for domain in ('vertex', 'edge', 'face')})
         conversion_leaves = {'m3.selection.convert_' + domain for domain in ('vert', 'edge', 'face')}
         def legacy_nodes(nodes):
             result = []

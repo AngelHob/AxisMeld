@@ -2586,10 +2586,12 @@
       "title": "在临时场景打开 Common → Select，逐层与Maya对照",
       "group": "菜单 · Select 选择",
       "steps": [
-        "在临时场景打开 Common → Select，逐层与Maya对照"
+        "在临时场景打开 Common → Select，逐层与Maya对照",
+        "通过选择菜单和热盒依次进入顶点、边、面，再点一次面。选摄影机试同样操作。"
       ],
       "expected": [
-        "All、All by Type、Deselect All、Hierarchy、Inverse、Grow/Shrink及转换等层级正确；分组标题不变成目录"
+        "All、All by Type、Deselect All、Hierarchy、Inverse、Grow/Shrink及转换等层级正确；分组标题不变成目录",
+        "与 F9 至 F11 的活动类型一致。重复不退出编辑，摄影机不进入网格编辑。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -2922,12 +2924,14 @@
       "steps": [
         "在临时场景打开 Common → Windows，逐层与Maya对照",
         "从窗口 → 设置/首选项打开热键编辑器、颜色设置、工具架编辑器、插件管理器。",
-        "交替从窗口和热盒打开属性编辑器、通道盒和工具设置，重复打开后锁定布局。"
+        "交替从窗口和热盒打开属性编辑器、通道盒和工具设置，重复打开后锁定布局。",
+        "在窗口的工作区菜单切换停靠锁，查看右上角并尝试切换面板，再解除。"
       ],
       "expected": [
         "编辑器、设置与工作区等按Maya真实层级；不显示测试机或用户工作区实例为固定能力",
         "分别显示原生键位映射、主题、当前工具架编辑菜单、已安装插件设置。",
-        "复用原侧栏，重复打开保持当前页。锁定时可切展开的页，不强制展开收起的页。"
+        "复用原侧栏，重复打开保持当前页。锁定时可切展开的页，不强制展开收起的页。",
+        "两个入口状态相同，锁定时只影响当前布局，解除后恢复。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -3318,12 +3322,14 @@
       "steps": [
         "在临时场景打开 Current Pane → Shading，逐层与Maya对照",
         "按住空格，左键按下着色标题，在标题内轻移 1 像素松开，点击线框。",
-        "实体模式打开着色热盒，切换着色时显示线框、X 射线显示和背面消隐，再改模式。"
+        "实体模式打开着色热盒，切换着色时显示线框、X 射线显示和背面消隐，再改模式。",
+        "按 Alt+5 切换着色线框，再关叠加后按 Alt+5。"
       ],
       "expected": [
         "Wireframe、Smooth Shade All等真实顺序和状态槽；保留Maya条目，不只显示Blender Wireframe/Solid两项",
         "列表保持打开，线框只执行一次。",
-        "仅改变当前视窗，模式不兼容时不改后台设置。"
+        "仅改变当前视窗，模式不兼容时不改后台设置。",
+        "开启叠加才切换，关闭时不修改后台线框设置。原改键优先。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -3392,10 +3398,12 @@
       "title": "在临时场景打开 Current Pane → Show，逐层与Maya对照",
       "group": "菜单 · Current Pane → Show",
       "steps": [
-        "在临时场景打开 Current Pane → Show，逐层与Maya对照"
+        "在临时场景打开 Current Pane → Show，逐层与Maya对照",
+        "当前视区隐藏全部类型后单开 NURBS 曲面。切换关节、运动轨迹和 Alt+2。"
       ],
       "expected": [
-        "Viewport、Playblast Display、Isolate Select等真实父层保留；显示类型不全平铺在主层"
+        "Viewport、Playblast Display、Isolate Select等真实父层保留；显示类型不全平铺在主层",
+        "其余类型不跟随开启，关节和轨迹互不影响，Alt+2 只切多边形显示。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -3478,10 +3486,12 @@
       "title": "在临时场景打开 Current Pane → Panels，逐层与Maya对照",
       "group": "菜单 · Current Pane → Panels",
       "steps": [
-        "在临时场景打开 Current Pane → Panels，逐层与Maya对照"
+        "在临时场景打开 Current Pane → Panels，逐层与Maya对照",
+        "空格热盒选面板的大纲视图、曲线图或摄影表，再返回。选择另一摄影机并通过所选摄影机查看。"
       ],
       "expected": [
-        "Perspective/Orthographic、Panel、Layouts、Saved Layouts等归属正确；固定布局保留，不冻结场景相机实例"
+        "Perspective/Orthographic、Panel、Layouts、Saved Layouts等归属正确；固定布局保留，不冻结场景相机实例",
+        "面板能回到原视区，不新开窗口。场景的渲染摄影机保持原样。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -3723,7 +3733,8 @@
         "单个编辑网格点模式从网格工具或点标记菜单的合并子环选目标焊接。拖两相邻点、撤销，再从空白起拖，拖动中按 Q。",
         "在 Maya 主界面从窗口打开建模工具包，再从网格工具关闭。点右上角工具包，依次点、边、面和多切割。展开更多建模命令和全部 Blender 工具。",
         "在对象模式选单一网格，从建模工具包进多切割。再进目标焊接，切到边模式，把两个分离四边面的相向边界边拖到一起。撤销，选两边执行合并边界边。",
-        "边模式先选一个四边面的两条相邻边，再改为两条对边，执行连接并选择两刀。"
+        "边模式先选一个四边面的两条相邻边，再改为两条对边，执行连接并选择两刀。",
+        "雕刻模式激活膨胀和冻结，先涂满值遮罩再在相同位置膨胀。"
       ],
       "expected": [
         "切换的是已注册原生工具，后续实际操作可用；工具选择不提前写几何成功Recent；Poly Build差异保持可见，不宣称完整Quad Draw",
@@ -3731,7 +3742,8 @@
         "目标点保留，旁边的选点不参与焊接。撤销恢复。空白起拖遵循选择工具，交接不提交未释放的焊接。",
         "右侧页签随命令开关，左侧工具栏未被切换。选择模式和高亮一致，工具激活，可继续访问其余原生命令。",
         "激活工具时几何不变。边焊接落在目标上，合并命令落在中点。两种操作都保留两面并能单步撤销。",
-        "相邻边不改。对边得到 8 点 10 边 3 面，撤销一次还原。"
+        "相邻边不改。对边得到 8 点 10 边 3 面，撤销一次还原。",
+        "对应原生膨胀和遮罩笔刷，未落笔不改几何，满值遮罩保护相应部位。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",
@@ -4088,11 +4100,13 @@
       "group": "菜单 · Surfaces 曲面",
       "steps": [
         "Surfaces：创建NURBS Surface Curve，Edit选完整控制行执行Spin Selected NURBS Row；另在曲面选控制行测试Extrude、Subdivide、Cyclic U/V与Reverse",
-        "选择两条同向、同阶、匹配权重的开放 NURBS 曲线，在平行平面间放样并撤销。另在曲面编辑中打开开放/闭合再取消。"
+        "选择两条同向、同阶、匹配权重的开放 NURBS 曲线，在平行平面间放样并撤销。另在曲面编辑中打开开放/闭合再取消。",
+        "选择一条闭合平面曲线，在曲面中选择平面。分别用凹轮廓、加权 NURBS 和贝塞尔，检查网格后撤销。"
       ],
       "expected": [
         "实际生成/改变SURFACE控制网格；Spin只在合法行可用，方向和参数符合说明；不切Mesh伪造NURBS结果",
-        "放样保留源曲线和控制点权重，一次撤销移除生成面。开放/闭合可选 U 或 V，取消不改变方向。"
+        "放样保留源曲线和控制点权重，一次撤销移除生成面。开放/闭合可选 U 或 V，取消不改变方向。",
+        "生成独立三角网格，保留原轮廓与权重。自交和非平面拒绝且无残留。"
       ],
       "superseded": false,
       "maintainerStatus": "pending",

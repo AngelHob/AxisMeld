@@ -46,7 +46,12 @@ def event_signature(event):
     return (event['type'], *(event.get(key, False) for key in MODIFIERS))
 
 
-def _apply(bindings, document):
+# Existing profiles may already own newly introduced panel keys. Only the
+# implicit defaults yield. Two explicitly assigned shortcuts must still fail.
+_PANEL_DEFAULTS = frozenset({'display.viewport_mesh', 'display.wire_overlay'})
+
+
+def _apply(bindings, document, implicit):
     if not isinstance(document, dict) or set(document) != {'schema_version', 'bindings'}:
         raise ValueError('expected schema_version and bindings')
     if type(document['schema_version']) is not int or document['schema_version'] != 1:
@@ -64,6 +69,13 @@ def _apply(bindings, document):
         if command in {CREATE_HOTBOX, MODEL_HOTBOX, CONVERSION_HOTBOX, CURRENT_TOOL_HOTBOX} and candidate[command] and any(
                 candidate[command][key] for key in ('alt', 'oskey')):
             raise ValueError('Context hotbox cannot capture Alt or OSKey navigation')
+    optional = implicit.keys() - changes.keys()
+    if optional:
+        occupied = {event_signature(event) for key, event in binding_events(candidate)
+                    if key not in optional and event is not None}
+        for key in optional:
+            default = implicit[key]
+            candidate[key] = None if event_signature(default) in occupied else default.copy()
     seen = {}
     for command, event in binding_events(candidate):
         if event is None:
@@ -79,16 +91,20 @@ def _apply(bindings, document):
 
 
 def resolve_profiles(layers=(), *, validate=None):
-    result = ResolvedProfile(baseline_bindings(), {key: 'maya2026-default' for key in baseline_bindings()}, [])
+    defaults = baseline_bindings()
+    result = ResolvedProfile(defaults, {key: 'maya2026-default' for key in defaults}, [])
+    implicit = {key: defaults[key] for key in _PANEL_DEFAULTS}
     for name, document in layers:
         try:
-            candidate = _apply(result.bindings, document)
+            candidate = _apply(result.bindings, document, implicit)
             if validate is not None:
                 validate(candidate)
         except (ValueError, TypeError) as error:
             result.diagnostics.append(f'{name}: {error}; using the previous valid layer')
             continue
         result.bindings = candidate
+        for key in document['bindings']:
+            implicit.pop(key, None)
         result.sources.update({key: name for key in document['bindings']})
     return result
 

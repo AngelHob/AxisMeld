@@ -9,19 +9,19 @@
     "planned": 197,
     "dynamic_dependency": 3
   },
-  "command_count": 619,
+  "command_count": 625,
   "category_commands": {
     "Select": 95,
     "Modify": 92,
-    "Display": 86,
+    "Display": 89,
     "Edit": 27,
     "Create": 31,
     "Mesh": 47,
     "Edit Mesh": 60,
-    "Mesh Tools": 35,
+    "Mesh Tools": 37,
     "Mesh Display": 55,
     "Curves": 37,
-    "Surfaces": 16,
+    "Surfaces": 17,
     "Deform": 38
   },
   "native_commands": [
@@ -4349,12 +4349,21 @@
       "maya": [
         "TogglePolyDisplayEdges"
       ],
-      "key": null,
+      "key": "FIVE",
       "ctrl": false,
       "shift": false,
-      "alt": false,
+      "alt": true,
       "manual_status": "待人工测试",
-      "default_bindings": [],
+      "default_bindings": [
+        {
+          "type": "FIVE",
+          "value": "PRESS",
+          "alt": true,
+          "ctrl": false,
+          "shift": false,
+          "oskey": false
+        }
+      ],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -11102,12 +11111,21 @@
       "difference": "Changes visibility in this viewport only. All and None affect object types only.",
       "source": "scripts/modules/axismeld/modeling_common_ops.py",
       "maya": [],
-      "key": null,
+      "key": "TWO",
       "ctrl": false,
       "shift": false,
-      "alt": false,
+      "alt": true,
       "manual_status": "待人工测试",
-      "default_bindings": [],
+      "default_bindings": [
+        {
+          "type": "TWO",
+          "value": "PRESS",
+          "alt": true,
+          "ctrl": false,
+          "shift": false,
+          "oskey": false
+        }
+      ],
       "parameter_entry": "Show > Isolate Select / Viewport in the active 3D View"
     },
     {
@@ -11403,6 +11421,132 @@
       "manual_status": "待人工测试",
       "default_bindings": [],
       "parameter_entry": "Show > Isolate Select / Viewport in the active 3D View"
+    },
+    {
+      "id": "display.viewport_surf",
+      "label": "NURBS Surfaces",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SURF"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Changes visibility in this viewport only. All and None affect object types only.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.viewport_joints",
+      "label": "Joints",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "JOINTS"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Changes visibility in this viewport only. All and None affect object types only.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.viewport_motion_trails",
+      "label": "Motion Trails",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.viewport_filter",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH",
+            "EDIT_CURVE",
+            "EDIT_SURFACE",
+            "EDIT_LATTICE"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "MOTION_TRAILS"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Viewport"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Changes visibility in this viewport only. All and None affect object types only.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
       "id": "display.isolate",
@@ -21088,6 +21232,102 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "sculpt.bulge",
+      "label": "Bulge Tool",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "brush.asset_activate",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "asset_library_type",
+              "ESSENTIALS"
+            ],
+            [
+              "relative_asset_identifier",
+              "brushes/essentials_brushes-mesh_sculpt.blend/Brush/Inflate/Deflate"
+            ],
+            [
+              "use_toggle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
+      "maya": [
+        "SetMeshBulgeTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.freeze",
+      "label": "Freeze Tool",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "brush.asset_activate",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "asset_library_type",
+              "ESSENTIALS"
+            ],
+            [
+              "relative_asset_identifier",
+              "brushes/essentials_brushes-mesh_sculpt.blend/Brush/Mask"
+            ],
+            [
+              "use_toggle",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Sculpt Mode only. Activate the built-in brush without applying a stroke.",
+      "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
+      "maya": [
+        "SetMeshFreezeTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "sculpt.fill",
       "label": "Fill Tool",
       "category": "Mesh Tools",
@@ -22031,6 +22271,41 @@
       "source": "source/blender/editors/curve/editcurve.cc: extrudeflagNurb",
       "maya": [
         "Loft"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "surface.planar_polygon",
+      "label": "Planar Polygon from Closed Curve",
+      "category": "Surfaces",
+      "calls": [
+        {
+          "operator": "axismeld.surface_planar_polygon",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Construct"
+      ],
+      "requires": "object",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Create a separate triangulated mesh from one closed planar curve. No holes or trimmed NURBS. The source curve stays unchanged.",
+      "source": "scripts/modules/axismeld/surface_planar.py",
+      "maya": [
+        "Planar"
       ],
       "key": null,
       "ctrl": false,

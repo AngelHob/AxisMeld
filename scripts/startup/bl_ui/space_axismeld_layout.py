@@ -428,8 +428,10 @@ class AXISMELD_OT_layout_lock(Operator):
 
     @classmethod
     def description(cls, context, properties):
-        return _t(context, 'Lock or unlock area layout. View navigation and scene editing remain available.',
-                  '锁定或解锁区域布局，仍可操作视图和编辑场景')
+        return _t(context,
+                  'Lock or unlock docking, undocking, area splitting, joining and resizing in this workspace only. '
+                  'View navigation and scene editing remain available.',
+                  '锁定或解锁当前工作区的停靠、取消停靠、区域拆分、合并和边界调整。仍可操作视图和编辑场景。')
 
     def execute(self, context):
         workspace = context.workspace

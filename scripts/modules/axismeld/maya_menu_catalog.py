@@ -13,7 +13,7 @@ from .creation_hotbox import CREATE_ROOT
 from .object_modeling_hotbox import OBJECT_ROOT
 from .tool_hotbox import TOOL_ROOTS
 from .modeling_registry import SPECS
-from .viewport_actions import COMMANDS as PANEL_ACTIONS
+from .viewport_actions import COMMANDS as PANEL_ACTIONS, LOOK_THROUGH, PANEL_ROWS
 from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
 from .menubar_actions import ACTIONS, PANEL_BINDINGS
@@ -54,6 +54,9 @@ CORE_BINDINGS = {
     'OpenScene': ('file.open', 'Blender native Open file selector; confirms explicitly'),
     'SaveSceneAs': ('file.save_as', 'Blender native Save As file selector; confirms explicitly'),
     'SelectAll': ('selection.select_all', ''),
+    'SelectVertexMask': ('selection.vertex_mode', ''),
+    'SelectEdgeMask': ('selection.edge_mode', ''),
+    'SelectFacetMask': ('selection.face_mode', ''),
     'SelectNone': ('selection.clear', 'Deselect eligible Blender objects or mesh components in the source context'),
     'SelectToggleMode': ('selection.toggle_component', 'Toggle Blender Object and Mesh Edit modes on the active mesh'),
     'GrowPolygonSelectionRegion': ('selection.grow', 'Grow with Blender mesh topology traversal'),
@@ -141,6 +144,7 @@ def rebuild_maya_menus(roots, node):
 
     roots = list(roots)
     old = {entry['id']: entry for entry in _walk(roots)}
+    panel_commands = {row: key for key, row in PANEL_ROWS.items()}
     candidates = {}
     for spec in SPECS.values():
         for identity in spec.maya:
@@ -170,7 +174,11 @@ def rebuild_maya_menus(roots, node):
         else:
             panel = (PANEL_BINDINGS.get((identifier, reference.get('maya_command')))
                      if root_id == 'common.windows' else None)
-            if panel:
+            if root_id == 'pane.panels' and identifier in panel_commands:
+                command = panel_commands[identifier]
+                unavailable = ('Look through the selected camera in this view only'
+                               if command == LOOK_THROUGH else 'Show the editor in this panel')
+            elif panel:
                 command, unavailable = panel, ACTIONS[panel]['reason']
             else:
                 command, unavailable = _binding(reference, root_id, candidates)

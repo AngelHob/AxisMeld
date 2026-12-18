@@ -217,6 +217,8 @@ for identifier in SETTINGS:
     _specs.append(_entry(identifier, _setting_labels.get(identifier, identifier.split('.', 1)[1].replace('_', ' ').title()),
                         category, 'axismeld.m3_setting', modes=ALL,
                         kwargs={'action': identifier}, undo=False, replayable=False, section=section,
+                        key='FIVE' if identifier == 'display.wire_overlay' else None,
+                        alt=identifier == 'display.wire_overlay',
                         maya=_setting_maya.get(identifier, ()), line=1473,
                         difference='Edits only the named Blender viewport/tool setting; no geometry or temporary hold-key emulation.'))
 _specs.append(op('display.time_slider', 'Time Slider', 'Display', 'screen.axismeld_time_slider',
@@ -504,6 +506,9 @@ VIEWPORT_FILTERS = {
     'OUTLINE': ('Selection Highlighting', 'show_outline_selected'),
     'ALL': ('All', None),
     'NONE': ('None', None),
+    'SURF': ('NURBS Surfaces', 'show_object_viewport_surf'),
+    'JOINTS': ('Joints', 'show_bones'),
+    'MOTION_TRAILS': ('Motion Trails', 'show_motion_paths'),
 }
 ISOLATE_VIEW_REASON = ('Toggle isolation in this viewport. To save the group with the scene, '
                        'choose Bookmark Current Objects.')
@@ -516,6 +521,7 @@ for action, (identifier, label) in ISOLATE_ACTIONS.items():
 for action, (label, _attribute) in VIEWPORT_FILTERS.items():
     _specs.append(op('display.viewport_' + action.lower(), label, 'Display', 'axismeld.viewport_filter',
                      modes=ALL, kwargs={'action': action}, section=('Viewport',), undo=False, replayable=False,
+                     key='TWO' if action == 'MESH' else None, alt=action == 'MESH',
                      source='scripts/modules/axismeld/modeling_common_ops.py', difference=FILTER_REASON))
 
 _specs.extend((

@@ -8,7 +8,7 @@ import sys
 
 CASES = ('components', 'shells', 'loft', 'direction', 'brushes', 'normal', 'weld', 'weld_select', 'transfer', 'fillet',
          'cleanup', 'seam', 'special', 'rename', 'recent', 'similar', 'tool_entry', 'edge_weld', 'curve_convert',
-         'curve_span', 'connect', 'polygon')
+         'curve_span', 'connect', 'polygon', 'planar', 'planar_profiles')
 
 
 def launch():
@@ -18,11 +18,15 @@ def launch():
     p.add_argument('--blender', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--only', choices=CASES, nargs='+', default=CASES)
+    p.add_argument('--brush', nargs='+', help='Limit the brushes case to named sculpt commands')
     opt = p.parse_args()
+    if opt.brush and 'brushes' not in opt.only:
+        p.error('--brush requires the brushes case')
     root = opt.output.resolve()
     root.mkdir(parents=True)
     env = isolated_environment(root)
     env['AXISMELD_MODEL_CASES'] = ' '.join(dict.fromkeys(opt.only))
+    env['AXISMELD_MODEL_BRUSHES'] = ' '.join(dict.fromkeys(opt.brush or ()))
     cmd = [str(opt.blender.resolve(strict=True)), '--factory-startup', '--offline-mode',
            '--disable-autoexec', '--enable-event-simulate', '--python-exit-code', '1',
            '--python', str(Path(__file__).resolve())]
@@ -128,16 +132,20 @@ def brushes():
     select(ob)
     from axismeld.hotbox_runtime import snapshot
     from axismeld.menubar_runtime import state, source_token
-    assert not adapter.available(ctx, 'sculpt.grab')[0]
+    keys = os.environ.get('AXISMELD_MODEL_BRUSHES', '').split() or list(BRUSHES)
+    assert keys and set(keys) <= BRUSHES.keys(), keys
+    assert all(not adapter.available(ctx, key)[0] for key in keys)
     assert '"mesh.separate_shells"' in snapshot(ctx)
     assert bpy.ops.object.mode_set(mode='SCULPT') == {'FINISHED'}
     before = [tuple(v.co) for v in ob.data.vertices]
     try:
-        for key in BRUSHES:
+        for key in keys:
             run(key)
             assert adapter.command_state(ctx, key) == ('radio', True), key
-        assert state(ctx, 'command', 'sculpt.fill', source_token(ctx)) == ('radio', True)
-        assert '"sculpt.fill"' in snapshot(ctx)
+        assert state(ctx, 'command', keys[-1], source_token(ctx)) == ('radio', True)
+        tree = snapshot(ctx)
+        assert all('"' + key + '"' in tree for key in keys)
+        print('MODEL_BRUSHES', *keys, flush=True)
         assert [tuple(v.co) for v in ob.data.vertices] == before
     finally:
         bpy.ops.object.mode_set(mode='OBJECT')
@@ -942,6 +950,80 @@ def polygon(win, area, region):
     assert bpy.ops.ed.undo() == {'FINISHED'} and counts() == before
 
 
+def planar(win, area, region):
+    key = 'surface.planar_polygon'
+
+    def counts():
+        return (len(bpy.data.curves), len(bpy.data.meshes), len(bpy.data.objects))
+
+    def outline(name, points, closed=True):
+        data = bpy.data.curves.new(name, 'CURVE')
+        data.dimensions = '3D'
+        row = data.splines.new('POLY')
+        row.points.add(len(points)-1)
+        for p, v in zip(row.points, points):
+            _point_xyz(p, v)
+        row.use_cyclic_u = closed
+        obj = bpy.data.objects.new(name, data)
+        ctx.collection.objects.link(obj)
+        select(obj)
+        return obj
+
+    profile = [(0, 0, 0), (4, 0, 0), (4, 3, 0), (2, 1, 0), (0, 3, 0)]
+    source = outline('Concave', profile, False)
+    assert not adapter.available(ctx, key)[0]
+    source.data.splines[0].use_cyclic_u = True
+    source.data.dimensions = '2D'
+    source.data.fill_mode = 'BOTH'
+    source.rotation_euler = (.3, -.4, .2)
+    source.scale = (-2, .5, 1)
+    source.location = (2, 3, 7)
+    ctx.view_layer.update()
+    yield
+    before = counts()
+    world = [source.matrix_world @ Vector(co) for co in profile]
+    assert bpy.ops.ed.undo_push(message='Before planar') == {'FINISHED'}
+    run(key)
+    new = ctx.active_object
+    assert new.type == 'MESH' and set(ctx.selected_objects) == {new}
+    assert counts() == (before[0], before[1]+1, before[2]+1), counts()
+    assert len(new.data.vertices) == 5 and len(new.data.polygons) == 3
+    assert abs(sum(p.area for p in new.data.polygons)-8) < 1e-4
+    assert all((new.matrix_world @ p.co - v).length < 1e-5 for p, v in zip(new.data.vertices, world))
+    assert source.data.fill_mode == 'BOTH' and source.data.splines[0].use_cyclic_u
+    assert [p.co[:3] for p in source.data.splines[0].points] == profile
+    assert bpy.ops.ed.undo() == {'FINISHED'}
+    yield
+    assert counts() == before and ctx.object.type == 'CURVE' and ctx.object.select_get()
+    for name, points in [('Bent', profile[:3] + [(2, 1, 1), profile[-1]]),
+                         ('Crossing', [profile[i] for i in (0, 2, 4, 1)])]:
+        src = outline(name, points)
+        yield
+        before = counts()
+        assert adapter.run(ctx, key) == {'CANCELLED'}
+        assert before == counts() and ctx.object == src and set(ctx.selected_objects) == {src}
+
+
+def planar_profiles(win, area, region):
+    for add in (bpy.ops.curve.primitive_nurbs_circle_add, bpy.ops.curve.primitive_bezier_circle_add):
+        assert add(enter_editmode=False) == {'FINISHED'}
+        source = ctx.object
+        row = source.data.splines[0]
+        row.resolution_u = 6
+        if row.type == 'NURBS':
+            row.points[0].weight = 1.25
+        original = [(p.co[:3], p.weight) for p in row.points]
+        controls = len(row.bezier_points) + len(row.points)
+        yield
+        run('surface.planar_polygon')
+        mesh = ctx.object.data
+        assert len(mesh.vertices) > controls and len(mesh.polygons) == len(mesh.vertices) - 2
+        assert [(p.co[:3], p.weight) for p in source.data.splines[0].points] == original
+        assert source.data.splines[0].use_cyclic_u
+        assert all(len(p.vertices) == 3 and p.area > 0 for p in mesh.polygons)
+        print('PLANAR_PROFILE_OK', row.type, controls, len(mesh.vertices), flush=True)
+
+
 def suite():
     for case in os.environ['AXISMELD_MODEL_CASES'].split():
         print('MODEL_BEGIN', case, flush=True)
@@ -949,7 +1031,7 @@ def suite():
         area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
         region = next(r for r in area.regions if r.type == 'WINDOW')
         if case in {'special', 'rename', 'recent', 'similar', 'tool_entry', 'edge_weld', 'curve_convert',
-                    'curve_span', 'connect', 'polygon'}:
+                    'curve_span', 'connect', 'polygon', 'planar', 'planar_profiles'}:
             preset = 'AxisMeld_Maya_2026.py'
             if ctx.window_manager.keyconfigs.active.name != preset[:-3]:
                 path = next(Path(root)/preset for root in bpy.utils.preset_paths('keyconfig')
@@ -959,7 +1041,8 @@ def suite():
             yield
         interactive = {'direction': direction, 'normal': normal, 'weld': weld,
                        'tool_entry': tool_entry, 'edge_weld': edge_weld, 'curve_convert': curve_convert,
-                       'curve_span': curve_span, 'connect': connect, 'polygon': polygon,
+                       'curve_span': curve_span, 'connect': connect, 'polygon': polygon, 'planar': planar,
+                       'planar_profiles': planar_profiles,
                        'special': special, 'rename': rename, 'recent': recent, 'similar': similar,
                        'weld_select': weld_select, 'transfer': transfer, 'fillet': fillet, 'cleanup': cleanup}
         if case in interactive:

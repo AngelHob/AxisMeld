@@ -70,6 +70,12 @@ _specs.append(op('surface.loft_linear', 'Linear Loft from Two Open NURBS Profile
                  'axismeld.surface_loft_linear', requires='two_objects', section=('Construct',), maya=('Loft',),
                  difference='Create a linear NURBS surface from two compatible open profiles on parallel planes.',
                  source='source/blender/editors/curve/editcurve.cc: extrudeflagNurb'))
+_specs.append(op('surface.planar_polygon', 'Planar Polygon from Closed Curve', 'Surfaces',
+                 'axismeld.surface_planar_polygon', requires='object', section=('Construct',),
+                 maya=('Planar',), replayable=False,
+                 difference='Create a separate triangulated mesh from one closed planar curve. '
+                            'No holes or trimmed NURBS. The source curve stays unchanged.',
+                 source='scripts/modules/axismeld/surface_planar.py'))
 _curve('choose_open_close', 'Toggle Cyclic U or V', 'curve.cyclic_toggle', surface=True,
        section='Topology', invoke=True, maya=('OpenCloseSurfaces',),
        difference='Choose U or V to toggle the selected NURBS surfaces. Each selected patch is affected as a whole.')

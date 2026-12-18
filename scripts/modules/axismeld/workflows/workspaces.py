@@ -23,6 +23,7 @@ WORKSPACE_ROWS = {
     WORKSPACE_MENU + '.rendering_standard': ('PRESET', 'RENDERING'),
     WORKSPACE_MENU + '.reset_current_workspace_to_factory_default': ('RESET', ''),
     WORKSPACE_MENU + '.save_current_workspace_as': ('SAVE', ''),
+    WORKSPACE_MENU + '.disable_docking_undocking': ('LOCK', ''),
 }
 WORKSPACE_COMMANDS = {'workspace.' + row.rsplit('.', 1)[-1]: row for row in WORKSPACE_ROWS}
 

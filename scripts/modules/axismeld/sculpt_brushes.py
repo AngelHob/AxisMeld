@@ -11,6 +11,8 @@ BRUSHES = {
     'sculpt.pinch': ('Pinch', 'Pinch/Magnify', 'PINCH'),
     'sculpt.flatten': ('Flatten', 'Flatten/Contrast', 'PLANE'),
     'sculpt.scrape': ('Scrape', 'Scrape/Fill', 'PLANE'),
+    'sculpt.bulge': ('Bulge', 'Inflate/Deflate', 'INFLATE'),
+    'sculpt.freeze': ('Freeze', 'Mask', 'MASK'),
     'sculpt.fill': ('Fill', 'Fill/Deepen', 'PLANE'),
 }
 

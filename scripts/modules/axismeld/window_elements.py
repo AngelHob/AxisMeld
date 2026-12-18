@@ -7,6 +7,7 @@ import bpy
 from bpy.props import EnumProperty
 from bpy.types import Operator
 from .modeling_common import WORKSPACE_BARS
+from .translations import iface
 
 
 _BARS = sum(row[1] for row in WORKSPACE_BARS.values())
@@ -106,7 +107,7 @@ class AXISMELD_OT_ui_elements(Operator):
         try:
             _apply(current, target)
         except RuntimeError as error:
-            self.report({'WARNING'}, str(error))
+            self.report({'WARNING'}, iface(str(error)))
             return {'CANCELLED'}
         if self.action == 'RESTORE':
             _history.pop(key, None)

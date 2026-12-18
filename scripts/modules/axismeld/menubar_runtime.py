@@ -16,6 +16,7 @@ CORE_COMMANDS = frozenset({
     'mesh.create_cone', 'mesh.create_cube', 'mesh.create_cylinder', 'mesh.create_disc',
     'mesh.create_plane', 'mesh.create_sphere', 'mesh.create_torus', 'selection.clear',
     'selection.grow', 'selection.select_all', 'selection.shrink', 'selection.toggle_component',
+    'selection.vertex_mode', 'selection.edge_mode', 'selection.face_mode',
     'transform.move', 'transform.rotate', 'transform.scale',
 })
 

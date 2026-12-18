@@ -4,7 +4,7 @@ import bpy
 from bpy.types import Operator, KeyConfigPreferences, WindowManager
 from bpy.props import StringProperty, BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty
 
-from axismeld import adapter, runtime, hotbox_runtime
+from axismeld import adapter, runtime, hotbox_runtime, viewport_actions
 from axismeld.context_hotbox import COMPONENT_HOTBOX
 from axismeld.context_conversion_hotbox import CONVERSION_HOTBOX
 from axismeld.tool_hotbox import CURRENT_TOOL_HOTBOX
@@ -217,6 +217,8 @@ class AXISMELD_OT_command(Operator):
             'ACTIONZONE_AREA', 'ACTIONZONE_REGION', 'NONE'}
         if (self.command in TOOL_ROOTS or self.command == HISTORY_TRIGGER) and event.is_repeat:
             return {'CANCELLED'}
+        if keyboard and self.command == 'display.wire_overlay' and viewport_actions.shading_block(context, self.command):
+            return {'PASS_THROUGH'}
         return self._run(context, True, keyboard_tool_session=keyboard)
 
 

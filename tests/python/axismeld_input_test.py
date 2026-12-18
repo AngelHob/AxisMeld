@@ -119,6 +119,30 @@ class ProfilesTest(unittest.TestCase):
         self.assertEqual(len(result.diagnostics), 1)
         self.assertIn('keyboard', result.diagnostics[0])
 
+    def test_new_panel_defaults_yield_to_explicit_profile_bindings(self):
+        for key, digit in (('display.viewport_mesh', 'TWO'), ('display.wire_overlay', 'FIVE')):
+            event = {'type': digit, 'alt': True}
+            old = profile(**{'selection.edge_mode': event, 'transform.rotate': {'type': 'F14'}})
+            personal = ('personal', old)
+            saved = copy.deepcopy(old)
+            result = resolve_profiles([personal])
+            self.assertEqual(result.diagnostics, [])
+            self.assertIsNone(result.bindings[key])
+            self.assertEqual(result.bindings['selection.edge_mode'], baseline_bindings()[key])
+            self.assertEqual(result.bindings['transform.rotate']['type'], 'F14')
+            self.assertEqual(saved, old)
+            released = ('session', profile(**{'selection.edge_mode': None}))
+            restored = resolve_profiles([personal, released])
+            self.assertEqual(restored.bindings[key], baseline_bindings()[key])
+            disabled = resolve_profiles([('site', profile(**{key: None})), personal, released])
+            self.assertIsNone(disabled.bindings[key])
+            explicit = resolve_profiles([('site', profile(**{key: event})), personal])
+            self.assertEqual(len(explicit.diagnostics), 1)
+            self.assertEqual(explicit.bindings['transform.rotate']['type'], 'E')
+            clash = resolve_profiles([personal, ('invalid', profile(**{key: event})), released])
+            self.assertEqual(len(clash.diagnostics), 1)
+            self.assertEqual(clash.bindings[key], baseline_bindings()[key])
+
     def test_precedence_disable_and_no_mutation(self):
         baseline = baseline_bindings()
         layers = [('studio', profile(**{'transform.move': {'type': 'T'}})),

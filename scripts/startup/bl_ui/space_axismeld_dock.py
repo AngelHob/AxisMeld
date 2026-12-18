@@ -807,10 +807,132 @@ def _has_view(area):
     return area.axismeld_has_view3d_history
 
 
-def _panel_enabled(context):
+def _panel_enabled(context, *, allow_hotbox=False):
     return (context.window and context.screen == context.window.screen and is_maya(context) and
             not context.workspace.get('axismeld_layout_locked') and not context.screen.is_temporary and
-            not context.screen.show_fullscreen and not context.window.modal_operators)
+            not context.screen.show_fullscreen and
+            (not context.window.modal_operators or
+             (allow_hotbox and tuple(op.bl_idname for op in context.window.modal_operators) == (_HOTBOX,))))
+
+
+_panel_requests = {}
+_HOTBOX = 'VIEW3D_OT_axismeld_hotbox'
+_RELEASE = 'VIEW3D_OT_axismeld_hotbox_release_guard'
+
+
+def hotbox_panel_available(context):
+    if (getattr(context.area, 'type', None) != 'VIEW_3D' or
+            getattr(context.region, 'type', None) != 'WINDOW' or
+            context.region.width <= 1 or context.region.height <= 1 or
+            not _panel_enabled(context, allow_hotbox=True)):
+        return False
+    return True
+
+
+def hotbox_change_panel(context, editor):
+    # A UI type change discards the region that still owns the hotbox modal handler.
+    # Wait for its release guard, retaining only the original area's identities.
+    if not hotbox_panel_available(context):
+        return {'CANCELLED'}
+    win = context.window.as_pointer()
+    _panel_requests.pop(win, None)
+    request = object()
+    token = _panel_token(context, context.area)
+    source = menubar_runtime.source_token(context)
+    workspace = context.workspace.session_uid
+    if not context.window.modal_operators:
+        return bpy.ops.axismeld.change_panel('EXEC_DEFAULT', False, editor=editor, token=token)
+
+    from time import monotonic
+    deadline = monotonic() + 5.0
+    _panel_requests[win] = request
+
+    def after_release():
+        if _panel_requests.get(win) is not request:
+            return None
+        ctx = bpy.context
+        try:
+            owner = menubar_runtime._from_token(ctx, source, True)
+            if (owner and monotonic() < deadline and ctx.workspace.session_uid == workspace and
+                    _panel_token(ctx, owner.area) == token):
+                modals = tuple(op.bl_idname for op in owner.window.modal_operators)
+                if modals == (_RELEASE,):
+                    return .04
+                if not modals:
+                    with ctx.temp_override(window=owner.window, area=owner.area, region=owner.region):
+                        if hotbox_panel_available(ctx):
+                            bpy.ops.axismeld.change_panel('EXEC_DEFAULT', False, editor=editor, token=token)
+        except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError):
+            pass
+        _panel_requests.pop(win, None)
+        return None
+
+    bpy.app.timers.register(after_release, first_interval=.02)
+    return {'FINISHED'}
+
+
+def selected_camera(context):
+    from axismeld import view_bookmarks
+    if (getattr(context, 'mode', None) != 'OBJECT' or
+            getattr(context.area, 'type', '') != 'VIEW_3D' or not is_maya(context) or
+            not view_bookmarks.available(context.space_data)):
+        return None
+    camera = context.active_object
+    if (camera and camera.type == 'CAMERA' and camera.data and
+            camera.select_get(view_layer=context.view_layer) and
+            camera.visible_get(view_layer=context.view_layer, viewport=context.space_data) and
+            tuple(context.selected_objects) == (camera,)):
+        return camera
+    return None
+
+
+def look_through_selected(context):
+    camera = selected_camera(context)
+    op = bpy.ops.view3d.object_as_camera
+    if not camera or context.region.type != 'WINDOW' or not op.poll():
+        return {'CANCELLED'}
+    view = context.space_data
+    region = view.region_3d
+    local, previous, perspective = view.use_local_camera, view.camera, region.view_perspective
+    if previous == camera and perspective == 'CAMERA':
+        return {'FINISHED'}
+    try:
+        # Native object_as_camera also writes Scene.camera while scene-locked.
+        view.use_local_camera = True
+        if (view.use_local_camera and 'FINISHED' in op('EXEC_DEFAULT', False) and
+                view.camera == camera):
+            if not local and context.scene.camera == camera:
+                view.use_local_camera = False
+            return {'FINISHED'}
+    except (RuntimeError, TypeError, ValueError):
+        pass
+    if view.use_local_camera:
+        if local:
+            view.camera = previous
+        else:
+            view.use_local_camera = False
+    region.view_perspective = perspective
+    return {'CANCELLED'}
+
+
+class AXISMELD_OT_look_through_selected(Operator):
+    bl_idname = 'axismeld.look_through_selected'
+    bl_label = 'Look Through Selected'
+    bl_description = 'Look through the selected camera in this view only'
+    bl_options = {'INTERNAL'}
+    token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    camera_uid: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return selected_camera(context) is not None
+
+    def execute(self, context):
+        camera = selected_camera(context)
+        if (not camera or str(camera.session_uid) != self.camera_uid or
+                _panel_token(context, context.area) != self.token):
+            return {'CANCELLED'}
+        return look_through_selected(context)
 
 
 class AXISMELD_OT_change_panel(Operator):
@@ -898,6 +1020,11 @@ class VIEW3D_MT_axismeld_panels(Menu):
         view.operator_context = 'INVOKE_REGION_WIN'
         view.menu('VIEW3D_MT_view_viewpoint', text=_t(context, 'Viewpoint', '视向'), translate=False)
         view.menu('VIEW3D_MT_view_cameras', text=_t(context, 'Cameras', '摄影机'), translate=False)
+        camera = selected_camera(context)
+        op = view.operator('axismeld.look_through_selected', text=iface('Look Through Selected'),
+                           translate=False, icon='VIEW_CAMERA')
+        op.token = _panel_token(context, context.area)
+        op.camera_uid = str(camera.session_uid) if camera else ''
         label = ('Single View', '单视图') if context.space_data.region_quadviews else ('Four View', '四视图')
         view.operator('screen.region_quadview', text=_t(context, *label), translate=False, icon='AREA_DOCK')
         if context.screen.show_fullscreen:
@@ -967,6 +1094,7 @@ def _return_hooks():
 @bpy.app.handlers.persistent
 def _reset(_unused):
     _pending.clear()
+    _panel_requests.clear()
     _attribute_tabs.clear()
     _channel_selection.clear()
     _channel_clipboard.clear()
@@ -991,6 +1119,7 @@ def unregister_props():
 
 classes = (
     AXISMELD_OT_change_panel,
+    AXISMELD_OT_look_through_selected,
     *_panel_groups(),
     VIEW3D_MT_axismeld_panels,
     AXISMELD_OT_dock_page,

@@ -634,8 +634,14 @@ def _checked_preset(context):
     return ''
 
 
+def _layout_lock(context):
+    return (_t(context, 'Disable Docking/Undocking (Current Layout Lock)', '禁用停靠/取消停靠（锁定当前布局）'),
+            context.workspace.get('axismeld_layout_locked') == 1)
+
+
 def _route_allowed(context, action):
     return (AXISMELD_OT_workspace_profile.poll(context) and bar.enabled(context) and
+            (action != 'LOCK' or (context.workspace.is_editable and bpy.ops.axismeld.layout_lock.poll())) and
             (action != 'RESET' or bool(_builtin(context.workspace) and not _current(context.workspace))))
 
 
@@ -643,7 +649,11 @@ def draw_window_item(row, context, node):
     action, target = WORKSPACE_ROWS[node['id']]
     row.operator_context = 'INVOKE_DEFAULT'
     row.enabled = _route_allowed(context, action)
-    if action == 'PRESET':
+    if action == 'LOCK':
+        label, checked = _layout_lock(context)
+        row.operator('axismeld.layout_lock', text=label, translate=False,
+                     icon='CHECKBOX_HLT' if checked else 'CHECKBOX_DEHLT')
+    elif action == 'PRESET':
         state = row.row(align=True)
         state.label(text='', icon='RADIOBUT_ON' if _checked_preset(context) == target else 'RADIOBUT_OFF')
         _button(row.row(align=True), context, action, target, _t(context, *PRESETS[target]), bar._icon(node))
@@ -668,6 +678,9 @@ def populate_hotbox(context, menu):
             factory.append(entry)
         else:
             entry = actions[identifier]
+            if action == 'LOCK':
+                label, locked = _layout_lock(context)
+                entry.update(label=label, indicator='checkbox', checked=locked)
         entry.update(kind='command', command=command, enabled=enabled,
                      reason='' if enabled else 'Workspace action unavailable in the current window')
     rows = []
@@ -691,6 +704,8 @@ def dispatch_hotbox(context, command):
     action, target = WORKSPACE_ROWS[identifier]
     if not _route_allowed(context, action):
         return {'CANCELLED'}
+    if action == 'LOCK':
+        return bpy.ops.axismeld.layout_lock('EXEC_DEFAULT', False)
     return bpy.ops.axismeld.workspace_profile('INVOKE_DEFAULT', False, action=action, target=target)
 
 

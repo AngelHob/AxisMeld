@@ -66,6 +66,7 @@ SUPPORTED_COMMANDS = frozenset({
     *viewport_hud.COMMANDS,
     *viewport_actions.COMMANDS,
     *viewport_actions.LISTS,
+    *viewport_actions.PANEL_ROWS,
     *hotbox_sets.COMMANDS,
     *menubar_actions.PANEL_ROWS,
     *WORKSPACE_COMMANDS,
@@ -120,7 +121,7 @@ def dispatch(context, command, *, file_release_token=0):
             return space_axismeld_workspaces.dispatch_hotbox(context, command)
         if command in hotbox_sets.COMMANDS:
             return hotbox_sets.run(context, command)
-        if command in viewport_actions.LISTS:
+        if command in viewport_actions.LISTS or command in viewport_actions.PANEL_ROWS:
             return viewport_actions.run(context, command)
         if viewport_actions.shading_block(context, command):
             return {'CANCELLED'}
@@ -438,7 +439,13 @@ def validate_snapshot(value):
             menu_ids.add(identifier)
         elif kind == 'command':
             panels = menubar_actions.PANEL_ROWS
-            if node['command'] in panels or identifier in panels.values():
+            views = viewport_actions.PANEL_ROWS
+            if node['command'] in views or identifier in views.values():
+                if (views.get(node['command']) != identifier or
+                        (children and (node['command'] != viewport_actions.LOOK_THROUGH or
+                                       children[0]['kind'] != 'disabled'))):
+                    raise ValueError('Invalid Panels row')
+            elif node['command'] in panels or identifier in panels.values():
                 if panels.get(node['command']) != identifier or children:
                     raise ValueError('Invalid General Editors row')
             elif (node['command'] not in COMMANDS and node['command'] not in viewport_actions.LISTS and
@@ -607,7 +614,7 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
             enabled, reason = hotbox_sets.available(context, node['command'])
         elif node['command'] in window_preferences.COMMANDS:
             enabled, reason = window_preferences.available(context, node['command'])
-        elif node['command'] in viewport_actions.LISTS:
+        elif node['command'] in viewport_actions.LISTS or node['command'] in viewport_actions.PANEL_ROWS:
             enabled, reason = viewport_actions.available(context, node['command'])
         elif node['command'] == TOOL_SETTINGS:
             enabled, reason = adapter.available(context, TOOL_SETTINGS, source_id=identifier)

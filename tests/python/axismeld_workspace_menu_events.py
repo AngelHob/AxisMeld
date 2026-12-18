@@ -16,7 +16,9 @@ def launch():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--menu-only', action='store_true')
     parser.add_argument('--controls', nargs='+', choices=('bars', 'toolbox', 'settings', 'lights',
-                                                         'timeline', 'group', 'side', 'shade', 'camera'))
+                                                         'timeline', 'group', 'side', 'shade', 'camera',
+                                                         'filters', 'through', 'panels', 'panel_stroke',
+                                                         'lock', 'masks', 'display_keys'))
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -371,6 +373,213 @@ def window_controls(win, cases):
             assert set(ctx.selected_objects) == {local}, [o.name for o in ctx.selected_objects]
         assert ctx.scene.camera == camera and camera.matrix_world == transform
         print('WINDOW_CAMERA_OK', flush=True)
+
+    if 'masks' in cases:
+        area, region = area_region()
+        with ctx.temp_override(window=win, area=area, region=region):
+            bpy.ops.object.select_all(action='DESELECT')
+            camera = ctx.scene.camera
+            camera.select_set(True)
+            ctx.view_layer.objects.active = camera
+            assert runtime.dispatch(ctx, 'selection.face_mode') == {'CANCELLED'}
+            assert ctx.mode == 'OBJECT'
+            camera.select_set(False)
+            cube = bpy.data.objects['Cube']
+            cube.select_set(True)
+            ctx.view_layer.objects.active = cube
+        for idx, domain in enumerate(('vertex', 'edge', 'face')):
+            key = 'selection.' + domain + '_mode'
+            with ctx.temp_override(window=win, area=area, region=region):
+                menus = json.loads(runtime.snapshot(ctx))['menus']
+                select = next(n for g in menus for n in g['children'] if n['id'] == 'common.select')
+                masks = next(n for n in select['children'] if n['id'] == 'maya.common.select.components')
+                entry = next(n for n in masks['children'] if n['id'].endswith('.' + domain))
+                assert entry['command'] == key and entry['enabled'], entry
+                if idx == 0:
+                    assert menu.run(ctx, 'command', key, menu.source_token(ctx)) == {'FINISHED'}
+                else:
+                    assert runtime.dispatch(ctx, key) == {'FINISHED'}
+            yield from wait()
+            assert ctx.mode == 'EDIT_MESH' and tuple(ctx.tool_settings.mesh_select_mode) == tuple(
+                n == idx for n in range(3))
+        assert invoke('selection.face_mode', hot=True) == {'FINISHED'} and ctx.mode == 'EDIT_MESH'
+        with ctx.temp_override(window=win, area=area, region=region):
+            bpy.ops.object.mode_set(mode='OBJECT')
+        print('WINDOW_MASKS_OK', flush=True)
+
+    if 'lock' in cases:
+        area, region = area_region()
+        command = 'workspace.disable_docking_undocking'
+        other = [(w, w.get('axismeld_layout_locked')) for w in bpy.data.workspaces if w != workspace]
+        for current in (False, True):
+            with ctx.temp_override(window=win, area=area, region=region):
+                menus = json.loads(runtime.snapshot(ctx))['menus']
+                windows = next(n for g in menus for n in g['children'] if n['id'] == 'common.windows')
+                items = next(n['children'] for n in windows['children'] if n['id'] == WORKSPACE_MENU)
+                row = next(n for n in items if n['command'] == command)
+                assert row['indicator'] == 'checkbox' and row['checked'] is current and row['enabled']
+                assert ws._layout_lock(ctx)[1] is current
+                if current:
+                    assert runtime.dispatch(ctx, 'panel.outliner') == {'CANCELLED'}
+                    assert bpy.ops.axismeld.layout_lock() == {'FINISHED'}
+                else:
+                    assert runtime.dispatch(ctx, command) == {'FINISHED'}
+            yield from wait()
+            assert bool(workspace.get('axismeld_layout_locked')) != current
+            assert all(w.get('axismeld_layout_locked') == value for w, value in other)
+        pos = region.x + region.width//2, region.y + region.height//2
+        for key, value in (('MOUSEMOVE', 'NOTHING'), ('SPACE', 'PRESS'), ('ESC', 'PRESS'),
+                           ('ESC', 'RELEASE'), ('SPACE', 'RELEASE')):
+            win.event_simulate(type=key, value=value, x=pos[0], y=pos[1])
+            yield from wait(3)
+            if key == 'SPACE' and value == 'PRESS':
+                assert 'VIEW3D_OT_axismeld_hotbox' in [op.bl_idname for op in win.modal_operators]
+        assert not win.modal_operators
+        print('WINDOW_LOCK_OK', flush=True)
+
+    if 'filters' in cases:
+        area, region = area_region()
+        view = area.spaces.active
+        overlay = view.overlay
+        prior = (overlay.show_bones, overlay.show_motion_paths, overlay.show_overlays)
+        protected = (view.show_object_select_surf, view.show_object_select_armature,
+                     tuple((o.name, o.hide_viewport, o.hide_get(), o.select_get()) for o in ctx.scene.objects))
+        assert invoke('display.viewport_none', hot=True) == {'FINISHED'}
+        assert not view.show_object_viewport_surf and not view.show_object_viewport_curve
+        assert invoke('display.viewport_surf', hot=True) == {'FINISHED'}
+        assert view.show_object_viewport_surf and not view.show_object_viewport_curve
+        assert invoke('display.viewport_joints', hot=True) == {'FINISHED'}
+        assert (overlay.show_bones, overlay.show_motion_paths) == (not prior[0], prior[1])
+        assert invoke('display.viewport_motion_trails', hot=True) == {'FINISHED'}
+        assert invoke('display.viewport_all', hot=True) == {'FINISHED'}
+        yield from wait()
+        assert view.show_object_viewport_surf and view.show_object_viewport_curve
+        assert (overlay.show_bones, overlay.show_motion_paths, overlay.show_overlays) == (
+            not prior[0], not prior[1], prior[2])
+        assert protected == (view.show_object_select_surf, view.show_object_select_armature,
+                             tuple((o.name, o.hide_viewport, o.hide_get(), o.select_get()) for o in ctx.scene.objects))
+        print('WINDOW_FILTERS_OK', flush=True)
+
+    if 'through' in cases:
+        from bl_ui import space_axismeld_dock as dock
+        area, region = area_region()
+        view = area.spaces.active
+        rv = view.region_3d
+        original = ctx.scene.camera
+        local = original.copy()
+        local.location.x += 1.5
+        ctx.collection.objects.link(local)
+        yield from wait()
+        matrices = original.matrix_world.copy(), local.matrix_world.copy()
+        assert invoke('view.look_through_selected', hot=True) == {'CANCELLED'}
+        with ctx.temp_override(window=win, area=area, region=region):
+            bpy.ops.object.select_all(action='DESELECT')
+            local.select_set(True)
+            ctx.view_layer.objects.active = local
+            view.lock_camera = True
+            assert runtime.dispatch(ctx, 'view.look_through_selected') == {'CANCELLED'}
+            view.lock_camera = False
+            token = dock._panel_token(ctx, area)
+            assert bpy.ops.axismeld.look_through_selected(
+                token=token, camera_uid=str(original.session_uid)) == {'CANCELLED'}
+        assert not view.use_local_camera and ctx.scene.camera == original
+        assert invoke('view.look_through_selected', hot=True) == {'FINISHED'}
+        yield from wait(18)
+        assert rv.view_perspective == 'CAMERA' and view.use_local_camera and view.camera == local
+        assert ctx.scene.camera == original and matrices == (original.matrix_world, local.matrix_world)
+        rv.view_perspective = 'PERSP'
+        view.use_local_camera = False
+        print('WINDOW_THROUGH_OK', flush=True)
+
+    if 'panels' in cases or 'panel_stroke' in cases:
+        from bl_ui import space_axismeld_dock as dock
+        area, region = area_region()
+        original = area.spaces.active.as_pointer()
+        spaces = tuple(a.as_pointer() for a in win.screen.areas)
+
+        def restore(editor):
+            yield from wait(10)
+            assert area.ui_type == editor and dock._has_view(area), (editor, area.ui_type)
+            assert tuple(a.as_pointer() for a in win.screen.areas) == spaces
+            with ctx.temp_override(window=win, area=area):
+                assert bpy.ops.axismeld.change_panel(
+                    editor='VIEW_3D', token=dock._panel_token(ctx, area)) == {'FINISHED'}
+            yield from wait()
+            assert area.type == 'VIEW_3D' and area.spaces.active.as_pointer() == original
+
+        if 'panels' in cases:
+            workspace['axismeld_layout_locked'] = 1
+            assert invoke('panel.outliner', hot=True) == {'CANCELLED'}
+            workspace['axismeld_layout_locked'] = 0
+            for key, editor in [('panel.graph_editor', 'FCURVES'), ('panel.dope_sheet', 'DOPESHEET')]:
+                assert invoke(key, hot=True) == {'FINISHED'}
+                yield from restore(editor)
+            print('WINDOW_PANELS_OK', flush=True)
+
+        if 'panel_stroke' in cases:
+            area, region = area_region()
+            with ctx.temp_override(window=win, area=area, region=region):
+                menus = json.loads(runtime.snapshot(ctx))['menus']
+            panels = next(n for group in menus for n in group['children'] if n['id'] == 'pane.panels')
+            views = {n['id'].rsplit('.', 1)[1]: [child['command'] for child in n['children']
+                                                 if child['id'].startswith('panel.axis.')]
+                     for n in panels['children']}
+            assert views['perspective'] == ['view.perspective'] and len(views['orthographic']) == 6
+            center = region.x+region.width//2, region.y+region.height//2
+            bounds = (region.x, region.y, region.width, region.height)
+            native_fixture_surface((0, 0, win.width, win.height))
+            blf.size(0, ctx.preferences.ui_styles[0].widget.points)
+            title = primary_titles(menus, center, 1, lambda s: blf.dimensions(0, s)[0]+20)['Panels']
+            parent_id = 'maya.pane.panels.panel'
+            parent = page(title, panels['children'], bounds, parent_id)
+            items = next(n['children'] for n in panels['children'] if n['id'] == parent_id)
+            outliner = page(parent, items, bounds, parent_id+'.outliner')
+            assert next(n['enabled'] for n in items if n['id'] == parent_id+'.outliner')
+            print('PANEL_PATH', center, point(title), point(parent), point(outliner), flush=True)
+            for key, value, pos in (
+                ('MOUSEMOVE', 'NOTHING', center), ('SPACE', 'PRESS', center),
+                ('MOUSEMOVE', 'NOTHING', point(title)), ('LEFTMOUSE', 'PRESS', point(title)),
+                ('MOUSEMOVE', 'NOTHING', point(parent)), ('MOUSEMOVE', 'NOTHING', point(outliner)),
+                ('LEFTMOUSE', 'RELEASE', point(outliner)), ('SPACE', 'RELEASE', point(outliner)),
+            ):
+                win.event_simulate(type=key, value=value, x=pos[0], y=pos[1])
+                yield from wait(18 if pos == point(parent) else 5)
+                if key == 'SPACE' and value == 'PRESS':
+                    assert 'VIEW3D_OT_axismeld_hotbox' in [op.bl_idname for op in win.modal_operators]
+            yield from restore('OUTLINER')
+            assert not win.modal_operators and not dock._panel_requests
+            print('WINDOW_PANEL_STROKE_OK', flush=True)
+
+    if 'display_keys' in cases:
+        area, region = area_region()
+        pos = region.x+region.width//2, region.y+region.height//2
+        view = area.spaces.active
+        overlay = view.overlay
+
+        def alt_key(key):
+            for kind, value in [('LEFT_ALT', 'PRESS'), (key, 'PRESS'), (key, 'RELEASE'), ('LEFT_ALT', 'RELEASE')]:
+                win.event_simulate(type=kind, value=value, x=pos[0], y=pos[1],
+                                   alt=kind != 'LEFT_ALT' or value == 'PRESS')
+                yield from wait(2)
+            yield from wait()
+
+        win.event_simulate(type='MOUSEMOVE', value='NOTHING', x=pos[0], y=pos[1])
+        yield from wait()
+        mesh = view.show_object_viewport_mesh
+        lock = view.show_object_select_mesh
+        wire = overlay.show_wireframes
+        assert view.shading.type == 'SOLID' and overlay.show_overlays
+        for value in (False, True):
+            yield from alt_key('TWO')
+            assert (view.show_object_viewport_mesh == mesh) == value, view.show_object_viewport_mesh
+            assert view.show_object_select_mesh == lock
+            yield from alt_key('FIVE')
+            assert (overlay.show_wireframes == wire) == value and view.shading.type == 'SOLID'
+        overlay.show_overlays = False
+        yield from alt_key('FIVE')
+        assert overlay.show_wireframes == wire and not overlay.show_overlays
+        overlay.show_overlays = True
+        print('WINDOW_DISPLAY_KEYS_OK', flush=True)
 
     if 'lights' in cases:
         area, region = area_region()

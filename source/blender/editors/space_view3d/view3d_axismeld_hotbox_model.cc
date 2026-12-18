@@ -139,6 +139,10 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "sets.quick_create",
                                                   "sets.quick_select",
                                                   "sets.editor",
+                                                  "panel.outliner",
+                                                  "panel.graph_editor",
+                                                  "panel.dope_sheet",
+                                                  "view.look_through_selected",
                                                   "properties.attribute",
                                                   "properties.channel",
                                                   "properties.tool_settings",
@@ -153,6 +157,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "workspace.rendering_standard",
                                                   "workspace.reset_current_workspace_to_factory_default",
                                                   "workspace.save_current_workspace_as",
+                                                  "workspace.disable_docking_undocking",
                                                   "display.isolate_auto_new",
                                                   "display.isolate_auto_selected",
                                                   "display.isolation_bookmark",
@@ -290,6 +295,14 @@ struct Parser {
         {
           return false;
         }
+        if (!panel_matches("panel.outliner", "maya.pane.panels.panel.outliner") ||
+            !panel_matches("panel.graph_editor", "maya.pane.panels.panel.graph_editor") ||
+            !panel_matches("panel.dope_sheet", "maya.pane.panels.panel.dope_sheet") ||
+            ((out.command == "view.look_through_selected") !=
+             (out.id == "maya.pane.panels.look_through_selected")))
+        {
+          return false;
+        }
         constexpr std::string_view preferences_prefix = "preferences.";
         if (out.command.starts_with(preferences_prefix) &&
             out.id != "maya.common.windows.settings_preferences." +
@@ -344,6 +357,7 @@ struct Parser {
         return false;
       if (out.kind != MenuKind::Menu &&
           (next.id != out.id + ".options" ||
+           (out.command == "view.look_through_selected" && next.kind != MenuKind::Disabled) ||
            (next.kind != MenuKind::Command && next.kind != MenuKind::Disabled) ||
            !next.children.empty() || !next.direction.empty() || !next.presentation.empty()))
         return false;

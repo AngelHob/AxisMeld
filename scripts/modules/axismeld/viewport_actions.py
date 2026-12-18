@@ -10,6 +10,16 @@ _SHADOWS = 'view.shadows'
 _LIGHTING_COMMANDS = frozenset((*_LIGHTING, _SHADOWS, SCENE_LIGHTS))
 BOOKMARK = 'display.isolation_bookmark'
 SELECT_CAMERA = 'view.select_camera'
+LOOK_THROUGH = 'view.look_through_selected'
+PANEL_EDITORS = MappingProxyType({
+    'panel.outliner': 'OUTLINER',
+    'panel.graph_editor': 'GRAPH_EDITOR',
+    'panel.dope_sheet': 'DOPESHEET_EDITOR',
+})
+PANEL_ROWS = MappingProxyType({
+    **{key: 'maya.pane.panels.' + key for key in PANEL_EDITORS},
+    LOOK_THROUGH: 'maya.pane.panels.look_through_selected',
+})
 PERSP_ORTHO = 'view.persportho'
 AUTO_LOAD = MappingProxyType({
     'display.isolate_auto_new': ('axismeld_isolate_auto_new', 'Auto Load New Objects', '自动加载新对象'),
@@ -55,6 +65,15 @@ def insert_lists(context, menus):
     view = getattr(getattr(context, 'preferences', None), 'view', None)
     chinese = getattr(view, 'use_translate_interface', False) and view.language.startswith('zh')
     pane = next(root for root in menus if root['id'] == 'pane')
+    from .hotbox_catalog import _view_items
+    panels = next((node for node in pane['children'] if node['id'] == 'pane.panels'), None)
+    if panels:
+        # Native free views, before the divider. Never treat Maya's New as a viewpoint.
+        views = _view_items('panel.axis')
+        for entry in panels['children']:
+            if entry['id'] in {'maya.pane.panels.perspective', 'maya.pane.panels.orthographic'}:
+                entry['children'][:0] = views[:1] if entry['id'].endswith('.perspective') else views[1:]
+                entry['reason'] = ''
     pending = [node for node in pane['children'] if node['id'] in {'pane.show', 'pane.view'}]
     parents = {}
     while pending:
@@ -199,6 +218,15 @@ def command_state(context, command):
 
 
 def available(context, command):
+    if command in PANEL_ROWS:
+        if not getattr(context, 'window', None) or not getattr(context, 'area', None):
+            return False, 'Requires a 3D viewport'
+        from bl_ui import space_axismeld_dock as dock
+        if command == LOOK_THROUGH:
+            return (True, '') if dock.selected_camera(context) else (
+                False, 'Select one visible camera in an unlocked single view')
+        return (True, '') if dock.hotbox_panel_available(context) else (
+            False, 'Requires an unlocked panel outside modal editing')
     if command in LISTS:
         return (True, '') if _call(context, command, execute=False) else (False, 'Requires a 3D viewport')
     if command not in COMMANDS:
@@ -207,4 +235,9 @@ def available(context, command):
 
 
 def run(context, command):
+    if command in PANEL_ROWS:
+        from bl_ui import space_axismeld_dock as dock
+        if command == LOOK_THROUGH:
+            return dock.look_through_selected(context)
+        return dock.hotbox_change_panel(context, PANEL_EDITORS[command])
     return _call(context, command, execute=True)

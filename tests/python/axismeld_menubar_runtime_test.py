@@ -180,11 +180,12 @@ class RuntimeTest(unittest.TestCase):
         self.assertIsNone(self.runtime.state(self.ctx,'command','mesh.test',token))
         self.assertEqual(self.runs,[])
 
-    def test_fifteen_core_commands_use_only_fixed_adapter_routes(self):
+    def test_core_commands_use_only_fixed_adapter_routes(self):
         expected=frozenset({
             'mesh.create_cone','mesh.create_cube','mesh.create_cylinder','mesh.create_disc',
             'mesh.create_plane','mesh.create_sphere','mesh.create_torus','selection.clear',
             'selection.grow','selection.select_all','selection.shrink','selection.toggle_component',
+            'selection.vertex_mode','selection.edge_mode','selection.face_mode',
             'transform.move','transform.rotate','transform.scale'})
         calls=[]
         def available(ctx,key):return True,''

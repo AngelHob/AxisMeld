@@ -448,7 +448,8 @@ def viewport_grid_property(view):
 def _filter_target(view, action):
     if action == 'GRID':
         return view.overlay, viewport_grid_property(view)
-    return (view.overlay if action == 'OUTLINE' else view), VIEWPORT_FILTERS[action][1]
+    target = view.overlay if action in {'OUTLINE', 'JOINTS', 'MOTION_TRAILS'} else view
+    return target, VIEWPORT_FILTERS[action][1]
 
 
 def viewport_filter_checked(view, action):
