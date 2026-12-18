@@ -98,6 +98,7 @@ static bool hover_allowed(const bContext *C, ARegion *region, const int xy[2])
   return tool && STR_ELEM(tool->idname,
                           "builtin.select",
                           "builtin.select_box",
+                          "builtin.axismeld_connect",
                           "builtin.select_lasso",
                           "builtin.select_circle",
                           "builtin.move",

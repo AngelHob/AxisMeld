@@ -176,6 +176,8 @@ set_property(GLOBAL PROPERTY ICON_GEOM_NAMES
   # END ICON_GEOM_NAMES
   # Kept outside the list regenerated from the stock .blend icon sources.
   ops.mesh.axismeld_target_weld
+  ops.mesh.axismeld_connect
+  ops.mesh.axismeld_crease
 )
 
 data_to_c_simple(../../../../release/datafiles/bfont.pfb SRC)

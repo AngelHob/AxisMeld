@@ -31,6 +31,10 @@ PREFERRED_BINDINGS = {
     'PrefixHierarchyNames': 'modify.prefix_hierarchy_names',
     'SearchAndReplaceNames': 'modify.search_replace_names',
     'SelectSimilar': 'selection.similar',
+    'EnterConnectTool': 'tool.mesh_connect',
+    'PolyCreaseTool': 'tool.mesh_crease',
+    'UnsmoothPolygon': 'mesh.object_unsmooth',
+    'SplitMeshWithProjectedCurve': 'mesh.split_projected_copy',
     'PolyRemesh': 'mesh.remesh_surface',
     'FlipTriangleEdge': 'mesh.flip_triangle_edge',
     'DetachComponent': 'mesh.detach_components',
@@ -54,6 +58,7 @@ UNAVAILABLE_BINDINGS = {
 CORE_BINDINGS = {
     'ViewImage': ('file.view_image', 'Preview one image in the built-in player'),
     'ViewSequence': ('file.view_sequence', 'Play numbered images from the chosen file to the first gap'),
+    'CreatePolygonSVG': ('file.import_svg', 'Use the registered SVG curve importer or Grease Pencil file selector'),
     'OpenScene': ('file.open', 'Blender native Open file selector; confirms explicitly'),
     'SaveSceneAs': ('file.save_as', 'Blender native Save As file selector; confirms explicitly'),
     'SelectAll': ('selection.select_all', ''),
@@ -128,7 +133,12 @@ LIVE_INDICATORS = {
     'display.surface_hulls': 'checkbox',
     'display.surface_origin': 'checkbox',
     'display.surface_cvs': 'checkbox',
+    'display.subdiv_hull': 'radio',
+    'display.subdiv_rough': 'radio',
+    'display.subdiv_medium': 'radio',
+    'display.subdiv_fine': 'radio',
     'display.lattice_points': 'checkbox',
+    'display.hole_faces': 'checkbox',
     'display.surface_edit_points': 'checkbox',
     'display.surface_patch_centers': 'checkbox',
     'display.lattice_shape': 'checkbox',
@@ -191,8 +201,25 @@ def _binding(reference, root_id, candidates):
 
 
 # The two Maya commands use one Blender setting. Keep both names in menu search.
+def _preview_menu():
+    # The legacy subdivision group is absent from the default Maya workspace.
+    # Place the four independently mapped preview levels together in Display.
+    from .modeling_mesh import SUBDIV_SMOOTHNESS
+    prefix = 'axismeld.common.display.subdivision_preview'
+    path = ('Display', 'Subdivision Preview')
+    entries = tuple(dict(id=prefix + '.' + key.split('.')[-1], kind='item', label=label,
+                         path=(*path, label), maya_command=rtc, indicator='radio', children=())
+                    for key, (_, label, rtc) in SUBDIV_SMOOTHNESS.items())
+    return dict(id=prefix, kind='menu', label=path[-1], path=path,
+                maya_command='', indicator='', children=entries)
+
+
 def visible_children(reference):
     children = reference.get('children', ())
+    if reference.get('id') == 'common.display':
+        index = next((i for i, child in enumerate(children) if child['id'] == 'maya.common.display.animation'),
+                     len(children))
+        return (*children[:index], _preview_menu(), *children[index:])
     if not any(child.get('maya_command') == 'ToggleRotationPivots' for child in children):
         return children
     return tuple(child for child in children if child.get('maya_command') != 'ToggleScalePivots')
@@ -206,6 +233,13 @@ ADAPTED_LABELS = frozenset({
     'display.fast_interaction', 'curve.intersect_poly', 'curve.cut_poly', 'surface.boundary_linear',
     'mesh.make_hole_copy', 'color.select_shared_instances', 'object.generate_lods', 'transform.bake_pivot',
     'deform.cluster_curve', 'display.surface_origin',
+    'display.hole_faces',
+    'display.subdiv_hull', 'display.subdiv_rough', 'display.subdiv_medium', 'display.subdiv_fine',
+    'mesh.object_unsmooth', 'mesh.split_projected_copy',
+    'mesh.transform_components',
+    'mesh.retopologize_copy', 'mesh.wedge_face', 'mesh.transfer_vertex_order', 'mesh.reorder_vertices',
+    'mesh.create_spherical_harmonics', 'mesh.create_ultra_shape', 'display.show_surface_cvs',
+    'display.hide_unselected_surface_cvs',
     'selection.object_partition', 'mesh.unmirror_smooth_proxy', 'selection.surface_hull',
     'selection.vertex_face_pick', 'selection.vertex_face_convert',
     'display.surface_edit_points', 'display.surface_patch_centers',
@@ -387,6 +421,8 @@ def rebuild_maya_menus(roots, node):
     extensions = []
     categories = {}
     sections = {}
+    cells = maya_options.extension_options(used_commands)
+    used_commands.update(option.id for option in cells.values())
     for spec in SPECS.values():
         if spec.id in used_commands:
             continue
@@ -408,9 +444,12 @@ def rebuild_maya_menus(roots, node):
                 parent['children'].append(section)
                 sections[key] = section
             parent = sections[key]
+        option = cells.get(spec.id)
+        children = (node('m3.' + option.id, 'command', 'Options', command=option.id,
+                         reason=option.difference),) if option else ()
         parent['children'].append(
             node('m3.' + spec.id, 'command', spec.label, command=spec.id,
-                 reason=spec.difference))
+                 reason=spec.difference, children=children))
     if 'common.modify.view_orientations' in old:
         extensions.append(old['common.modify.view_orientations'])
     if 'pane.panels.views' in old:

@@ -115,3 +115,5 @@ docs/design/references/2026-09-11-user-tool-hotbox.png !text !filter !merge !dif
 # GitHub public forks cannot accept new LFS objects; keep our small default asset pullable.
 release/datafiles/startup.blend -filter -diff -merge -text
 release/datafiles/icons/ops.mesh.axismeld_target_weld.dat -filter -diff -merge -text
+release/datafiles/icons/ops.mesh.axismeld_connect.dat -filter -diff -merge -text
+release/datafiles/icons/ops.mesh.axismeld_crease.dat -filter -diff -merge -text

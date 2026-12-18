@@ -850,9 +850,46 @@ class _defs_edit_mesh:
         )
 
     @ToolDef.from_fn
+    def crease():
+        def draw_settings(context, layout, _tool):
+            from axismeld.crease_tool import draw_settings
+            draw_settings(context, layout)
+
+        return dict(
+            idname="builtin.axismeld_crease",
+            label="Crease Tool",
+            description="Select vertices or edges, then drag with the middle mouse button to adjust creases",
+            icon="ops.mesh.axismeld_crease",
+            options={'KEYMAP_FALLBACK'},
+            draw_settings=draw_settings,
+            keymap=(),
+        )
+
+    @ToolDef.from_fn
+    def axismeld_connect():
+        def draw_settings(context, layout, tool):
+            from axismeld import connect_tool
+            connect_tool.draw_settings(context, layout, tool)
+
+        return dict(
+            idname="builtin.axismeld_connect",
+            label="Connect Tool",
+            description="Select two vertices or a quad strip, then use Connect in Tool Settings",
+            icon="ops.mesh.axismeld_connect",
+            operator="axismeld.connect_tool_commit",
+            keymap="3D View Tool: Select Box",
+            draw_settings=draw_settings,
+        )
+
+    @ToolDef.from_fn
     def target_weld():
+        def draw_settings(_context, layout, tool):
+            props = tool.operator_properties("mesh.axismeld_target_weld")
+            layout.prop(props, "pick_radius_scale")
+
         return dict(
             idname="builtin.axismeld_target_weld",
+            draw_settings=draw_settings,
             label="Target Weld",
             description="Drag a vertex or boundary edge to another in the same mesh, keeping the target",
             icon="ops.mesh.axismeld_target_weld",
@@ -1135,8 +1172,17 @@ class _defs_edit_mesh:
 
     @ToolDef.from_fn
     def offset_edge_loops_slide():
+        def draw_settings(_context, layout, tool):
+            props = tool.operator_properties("mesh.offset_edge_loops_slide").TRANSFORM_OT_edge_slide
+            layout.prop(props, "use_even")
+            if props.use_even:
+                layout.prop(props, "flipped")
+            layout.prop(props, "use_clamp")
+            layout.prop(props, "correct_uv")
+
         return dict(
             idname="builtin.offset_edge_loop_cut",
+            draw_settings=draw_settings,
             label="Offset Edge Loop Cut",
             icon="ops.mesh.offset_edge_loops_slide",
             widget=None,
@@ -3832,8 +3878,12 @@ class VIEW3D_PT_tools_active(ToolSelectPanelHelper, Panel):
             mode = context.mode
         for tools in (cls._tools[None], cls._tools.get(mode, ())):
             for item in tools:
-                if (item is _defs_edit_mesh.target_weld and context and
+                if ((item is _defs_edit_mesh.target_weld or item is _defs_edit_mesh.axismeld_connect) and context and
                         context.preferences.view.use_axismeld_blender_ui):
+                    continue
+                if (item is _defs_edit_mesh.crease and context and
+                        (context.preferences.view.use_axismeld_blender_ui or
+                         not context.workspace or context.workspace.get('axismeld_maya_layout') != 1)):
                     continue
                 if not (type(item) is ToolDef) and callable(item):
                     yield from item(context)
@@ -4028,6 +4078,8 @@ class VIEW3D_PT_tools_active(ToolSelectPanelHelper, Panel):
                 _defs_edit_mesh.rip_edge,
             ),
             _defs_edit_mesh.target_weld,
+            _defs_edit_mesh.crease,
+            _defs_edit_mesh.axismeld_connect,
         ],
         'EDIT_CURVE': [
             *_tools_default,

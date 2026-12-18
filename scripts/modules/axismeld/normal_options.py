@@ -19,6 +19,10 @@ def _selection(context, action):
     from . import modeling_adapter
     if not modeling_adapter.available(context, _ACTIONS[action][0])[0]:
         return None
+    return selection_signature(context, action)
+
+
+def selection_signature(context, action):
     # Only when opening/confirming. Compare iteration positions, never touch BM indices.
     meshes = []
     for obj in context.objects_in_mode_unique_data:

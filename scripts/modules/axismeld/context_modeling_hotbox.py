@@ -1,6 +1,30 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Fixed single-domain Edit Mesh menus and a strictly read-only root selector."""
+from .mesh_parameter_entries import ENTRIES as MESH_PARAMETERS
+from .modeling_tool_entries import ENTRIES as TOOL_ENTRIES
+
+_OPTION_BODIES = frozenset({
+    *MESH_PARAMETERS, *TOOL_ENTRIES, 'mesh.transform_components', 'mesh.mirror_faces', 'mesh.remesh_faces', 'mesh.extrude_vertex_faces', 'mesh.subdiv_hole_copy',
+    'normals.average_custom', 'normals.set_from_faces', 'normals.harden_by_angle', 'normals.reverse',
+    'mesh.wedge_face', 'mesh.bevel_region_boundary', 'mesh.bridge_faces',
+    'mesh.interactive_crease_vertices', 'mesh.interactive_crease_edges',
+})
+
+
+def requires_explicit_selection(command):
+    return command.endswith('.options') or command in {
+        'mesh.wedge_face', 'mesh.subdiv_hole_copy', 'mesh.reorder_vertices', 'mesh.remesh_faces',
+        'mesh.transform_components'}
+
+
+def _option_cell(node, identifier, body):
+    if body in _OPTION_BODIES:
+        return (node(identifier + '.options', 'command', 'Options', command=body + '.options'),)
+    return (node(identifier + '.options', 'disabled', 'Options', enabled=False,
+                 reason='M2d-P06.Options: Maya parameter adapter not implemented; main action is not invoked'),)
+
+
 MODEL_HOTBOX = 'context.modeling_hotbox'
 MODEL_ROOTS = ('context.modeling_vertex', 'context.modeling_edge', 'context.modeling_face')
 
@@ -32,10 +56,6 @@ def modeling_root(context, *, allow_empty=False):
 
 def modeling_menus(node):
     """Retain Maya directions; expose only existing semantic commands, with honest gaps."""
-    def options(identifier):
-        return (node(identifier + '.options', 'disabled', 'Options', enabled=False,
-                     reason='M2d-P06.Options: Maya parameter adapter not implemented; main action is not invoked'),)
-
     def has_options(parent, suffix):
         root = next(root for root in MODEL_ROOTS if parent.startswith(root))
         relative = (parent + '.' + suffix)[len(root):]
@@ -48,12 +68,7 @@ def modeling_menus(node):
     def command(parent, suffix, direction, label, identifier):
         row_id = parent + '.' + suffix
         return node(row_id, 'command', label, command=identifier, direction=direction,
-                    children=options(row_id) if has_options(parent, suffix) else ())
-
-    def gap(parent, suffix, direction, label, reason):
-        row_id = parent + '.' + suffix
-        return node(row_id, 'disabled', label, enabled=False, direction=direction, reason=reason,
-                    children=options(row_id) if has_options(parent, suffix) else ())
+                    children=_option_cell(node, row_id, identifier) if has_options(parent, suffix) else ())
 
     def ring(identifier, label, children, direction=None):
         return node(identifier, 'menu', label, children=children, presentation='radial', direction=direction)
@@ -78,8 +93,7 @@ def modeling_menus(node):
         if index == 0:
             children.extend((command(root, 'average', 'NE', 'Average Vertices', 'mesh.average_vertices'),
                              command(root, 'bevel', 'E', 'Chamfer Vertex', 'mesh.bevel_vertices'),
-                             gap(root, 'extrude', 'S', 'Extrude Vertex',
-                                 'M2d-P03.VertexExtrude: Maya vertex width/length/divisions adapter not implemented'),
+                             command(root, 'extrude', 'S', 'Extrude Vertex', 'mesh.extrude_vertex_faces'),
                              command(root, 'delete', 'SW', 'Delete Vertex', 'mesh.delete_edge_vertex')))
         elif index == 1:
             spin = root + '.spin'
@@ -92,11 +106,9 @@ def modeling_menus(node):
                 command(root, 'dissolve', 'SW', 'Delete Edge', 'mesh.dissolve_edges')))
         else:
             children.extend((command(root, 'poke', 'NE', 'Poke Face', 'mesh.poke_faces'),
-                             gap(root, 'bevel', 'E', 'Bevel Face',
-                                 'M2d-P03.FaceBoundaryBevel: Face boundary selection and native bevel transaction not implemented'),
+                             command(root, 'bevel', 'E', 'Bevel Face', 'mesh.bevel_region_boundary'),
                              command(root, 'extrude', 'S', 'Extrude Face', 'mesh.extrude_region'),
-                             gap(root, 'wedge', 'SW', 'Wedge Face',
-                                 'M2d-P03.WedgeFace: Selected-edge pivot wedge adapter not implemented')))
+                             command(root, 'wedge', 'SW', 'Wedge Face', 'mesh.wedge_face')))
         normals = root + '.normals'
         specs = (
             (('display', 'S', 'Toggle Vertex Normal Display', 'display.vertex_normals'),
@@ -113,8 +125,7 @@ def modeling_menus(node):
         )[index]
         normal_children = [command(normals, *spec) for spec in specs]
         if index == 2:
-            normal_children.append(gap(normals, 'propagate', 'NE', 'Reverse Propagate',
-                                       'M2d-P05.ReversePropagate: Reverse and propagate transaction not implemented'))
+            normal_children.append(command(normals, 'propagate', 'NE', 'Reverse Propagate', 'normals.reverse_propagate'))
         children.extend((ring(normals, ('Vertex Normals', 'Soften/Harden Edges', 'Face Normals')[index],
                               normal_children, 'SE'),
                          command(root, 'knife', 'W', 'Multi-Cut', 'tool.mesh_knife'),
@@ -131,13 +142,13 @@ MODEL_COMPANION_MAP = dict(zip(MODEL_ROOTS, MODEL_COMPANION_ROOTS))
 _COMPANION_ROWS = {
     'vertex': (
         ('crease', 'Crease Tool', True, 'mesh.interactive_crease_vertices'),
-        ('connect_components', 'Connect Components', True, ''),
+        ('connect_components', 'Connect Components', True, 'mesh.connect_path'),
         ('detach', 'Detach Components', False, 'mesh.detach_selection'),
-        ('transform', 'Transform Component', True, ''),
-        ('connect_tool', 'Connect Tool', True, ''),
+        ('transform', 'Transform Component', True, 'mesh.transform_components'),
+        ('connect_tool', 'Connect Tool', True, 'tool.mesh_connect'),
         ('sep_tools', '|', False, ''),
         ('circularize', 'Circularize Vertices', True, 'mesh.circularize'),
-        ('reorder', 'Reorder Vertices', False, ''),
+        ('reorder', 'Reorder Vertices on Copy', False, 'mesh.reorder_vertices'),
         ('sep_reorder', '|', False, ''),
         ('apply_color', 'Apply Color', True, 'color.set_value'),
         ('sep_color', '|', False, ''),
@@ -155,10 +166,10 @@ _COMPANION_ROWS = {
         ('bridge', 'Bridge', True, 'mesh.bridge'),
         ('fill_hole', 'Fill Hole', False, 'mesh.fill_holes'),
         ('sep_fill', '|', False, ''),
-        ('connect_components', 'Connect Components', True, ''),
+        ('connect_components', 'Connect Components', True, 'mesh.connect_components'),
         ('detach', 'Detach Components', False, 'mesh.edge_split'),
-        ('transform', 'Transform Component', True, ''),
-        ('connect_tool', 'Connect Tool', True, 'mesh.connect_edges'),
+        ('transform', 'Transform Component', True, 'mesh.transform_components'),
+        ('connect_tool', 'Connect Tool', True, 'tool.mesh_connect'),
         ('sep_tools', '|', False, ''),
         ('polygon_display', 'Polygon Display', False, ''),
     ),
@@ -166,22 +177,22 @@ _COMPANION_ROWS = {
         ('sep_radial', '|', False, ''),
         ('smart_extrude', 'Smart Extrude', False, 'mesh.extrude_manifold'),
         ('smooth', 'Smooth Faces', True, 'mesh.smooth_subdivide'),
-        ('invisible', 'Assign Invisible Faces', True, ''),
+        ('invisible', 'Subdivision Hole Copy', True, 'mesh.subdiv_hole_copy'),
         ('subdivide', 'Add Divisions To Faces', True, 'mesh.subdivide'),
         ('circularize', 'Circularize Components', True, 'mesh.circularize'),
-        ('connect_components', 'Connect Components', True, ''),
+        ('connect_components', 'Connect Components', True, 'mesh.connect_components'),
         ('detach', 'Detach Components', False, 'mesh.detach_selection'),
         ('triangulate', 'Triangulate Faces', False, 'mesh.triangulate'),
         ('quadrangulate', 'Quadrangulate Faces', True, 'mesh.quadrangulate'),
         ('reduce', 'Reduce Faces', True, 'mesh.reduce'),
-        ('remesh', 'Remesh', True, ''),
-        ('bridge', 'Bridge Faces', True, ''),
+        ('remesh', 'Remesh Selected Faces as Wire Copy...', True, 'mesh.remesh_faces'),
+        ('bridge', 'Bridge Faces', True, 'mesh.bridge_faces'),
         ('sep_bridge', '|', False, ''),
-        ('mirror', 'Mirror', True, ''),
+        ('mirror', 'Mirror Faces', True, 'mesh.mirror_faces'),
         ('extract', 'Extract Faces', True, 'mesh.extract_faces'),
         ('duplicate', 'Duplicate Face', True, 'mesh.duplicate_faces'),
-        ('transform', 'Transform Component', True, ''),
-        ('connect_tool', 'Connect Tool', True, ''),
+        ('transform', 'Transform Component', True, 'mesh.transform_components'),
+        ('connect_tool', 'Connect Tool', True, 'tool.mesh_connect'),
         ('target_weld', 'Target Weld Tool', True, 'tool.mesh_target_weld'),
         ('sep_tools', '|', False, ''),
         ('mapping', 'Mapping', False, ''),
@@ -193,7 +204,7 @@ _DISPLAY_ROWS = {
     'vertex': (
         ('backface_culling', 'Toggle Backface Culling', False, 'display.backface_culling'),
         ('sep_culling', '|', False, ''),
-        ('vertices', 'Toggle Vertices', False, ''),
+        ('vertices', 'Toggle Vertices', False, 'display.vertex_dots'),
         ('normals', 'Toggle Vertex Normals', False, 'display.vertex_normals'),
         ('numbers', 'Toggle Vertex Numbers', False, 'display.component_indices'),
         ('sep_numbers', '|', False, ''),
@@ -228,6 +239,9 @@ for _domain, _root in zip(('vertex', 'edge', 'face'), MODEL_COMPANION_ROOTS):
         if _command:
             MODEL_MENU_COMMANDS[_root + '.' + _suffix] = _command
             MODEL_MENU_DOMAINS[_root + '.' + _suffix] = _domain
+            if _options and _command in _OPTION_BODIES:
+                MODEL_MENU_COMMANDS[_root + '.' + _suffix + '.options'] = _command + '.options'
+                MODEL_MENU_DOMAINS[_root + '.' + _suffix + '.options'] = _domain
     for _suffix, _label, _options, _command in _DISPLAY_ROWS[_domain]:
         if _command:
             MODEL_MENU_COMMANDS[_root + '.polygon_display.' + _suffix] = _command
@@ -235,16 +249,14 @@ for _domain, _root in zip(('vertex', 'edge', 'face'), MODEL_COMPANION_ROOTS):
 
 
 def modeling_companions(node):
-    """Maya component lists; Options are independent disabled leaves, never actions."""
+    """Offer parameter cells independently from the command in the main row."""
     def row(parent, spec):
         suffix, label, options, command = spec
         identifier = parent + '.' + suffix
         if label == '|':
             return node(identifier, 'separator', '', enabled=False)
-        children = (node(identifier + '.options', 'disabled', 'Options', enabled=False,
-                         reason='M2d-P06.Options: Maya parameter adapter not implemented; main action is not invoked'),) if options else ()
-        reason = ('Maya menu requires optional meshReorder plugin; Blender vertex-order adapter not implemented'
-                  if suffix == 'reorder' else
+        children = _option_cell(node, identifier, command) if options else ()
+        reason = ('Select three consecutive vertices of one face in order' if suffix == 'reorder' else
                   'Maya component semantics not safely adapted; retained placeholder' if not command else
                   'Existing Blender Edit Mesh adaptation; native requirements and component-domain scope apply')
         if command.startswith('display.'):

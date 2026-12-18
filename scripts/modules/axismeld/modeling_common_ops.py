@@ -15,7 +15,7 @@ from . import cluster_curve, contiguous_options, euler_order, face_corners, simi
 from .euler_order import AXISMELD_OT_m3_reorder_rotation, AXISMELD_OT_m3_rotation_order
 from . import custom_axis_ops
 from . import manual_lods, model_lods
-from . import surface_border, surface_hull
+from . import surface_border, surface_cv_visibility, surface_hull
 from . import object_picking
 from . import default_manipulator
 from .match_pivots import AXISMELD_OT_m3_match_pivots
@@ -1785,6 +1785,7 @@ for spec in SPECS:
 
 classes = (*cluster_curve.classes, *contiguous_options.classes, *face_corners.classes, *similar_options.classes,
            *manual_lods.classes, *model_lods.classes, *surface_border.classes, *surface_hull.classes,
+           *surface_cv_visibility.classes,
            AXISMELD_OT_m3_construction_visibility,
            AXISMELD_OT_m3_control_visibility, AXISMELD_OT_m3_wrap_visibility, *custom_axis_ops.classes, window_elements.AXISMELD_OT_ui_elements, AXISMELD_OT_m3_point_to_point,
            AXISMELD_OT_m3_object_annotation,

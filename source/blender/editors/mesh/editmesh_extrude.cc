@@ -18,13 +18,17 @@
 #include "DNA_view3d_types.h"
 
 #include "BLI_listbase.hh"
+#include "BLI_math_constants.hh"
 #include "BLI_math_geom_c.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector_c.hh"
+#include "BLI_set.hh"
 #include "BLI_string.hh"
+#include "BLI_vector.hh"
 
 #include "BKE_context.hh"
+#include "BKE_customdata.hh"
 #include "BKE_editmesh.hh"
 #include "BKE_global.hh"
 #include "BKE_layer.hh"
@@ -44,6 +48,7 @@
 #include "ED_transform.hh"
 #include "ED_view3d.hh"
 
+#include "bmesh.hh"
 #include "mesh_intern.hh" /* own include */
 
 namespace blender {
@@ -721,6 +726,487 @@ bool EDBM_axismeld_shift_extrude_valid(bContext *C, const EDBMShiftExtrude &drag
     }
   }
   return true;
+}
+
+/* Wedge uses an independent edit copy. Spin duplicates the hinge at each step;
+ * only those newly created vertices may be welded to the original endpoints. */
+static bool wedge_build(BMesh *bm, const int hinge, const float degrees, const int steps)
+{
+  BMFace *base = shift_extrude_face(bm);
+  if (!base || base->len != 4 || !bm->use_toolflags || !std::isfinite(degrees)) {
+    return false;
+  }
+  const bool plate = bm->totface == 1 && bm->totedge == 4 && bm->totvert == 4;
+  const int nv = bm->totvert, ne = bm->totedge, nf = bm->totface;
+  BMLoop *l = BM_FACE_FIRST_LOOP(base);
+  float span = 0;
+  for (int i = 0; i < 4; i++, l = l->next) {
+    if (!BM_elem_flag_test(l->v, BM_ELEM_SELECT) || !BM_elem_flag_test(l->e, BM_ELEM_SELECT) ||
+        (!plate && !BM_edge_is_contiguous(l->e)) || !BM_vert_is_manifold(l->v))
+    {
+      return false;
+    }
+    span = std::max(span, len_v3v3(l->v->co, l->next->v->co));
+  }
+  float normal[3];
+  const float eps = span * 1e-6f;
+  if (!(eps > 0) || !shift_extrude_polygon(base, eps, normal)) {
+    return false;
+  }
+  for (int i = 0; i < hinge; i++) {
+    l = l->next;
+  }
+  BMVert *a = l->v, *b = l->next->v;
+  float axis[3];
+  sub_v3_v3v3(axis, b->co, a->co);
+  if (normalize_v3(axis) <= 16 * eps) {
+    return false;
+  }
+  BMIter iter;
+  BMVert *v;
+  BMEdge *e;
+  BMFace *f;
+  Set<BMVert *> originals;
+  BM_ITER_MESH (v, &iter, bm, BM_VERTS_OF_MESH) {
+    float delta[3];
+    sub_v3_v3v3(delta, v->co, a->co);
+    const float height = dot_v3v3(normal, delta);
+    if (BM_elem_flag_test(v, BM_ELEM_HIDDEN) || !std::isfinite(height) ||
+        (BM_elem_flag_test(v, BM_ELEM_SELECT) ? std::abs(height) > eps : height >= -eps))
+    {
+      return false;
+    }
+    originals.add(v);
+  }
+  BM_ITER_MESH (e, &iter, bm, BM_EDGES_OF_MESH) {
+    if (BM_elem_flag_test(e, BM_ELEM_HIDDEN)) {
+      return false;
+    }
+  }
+  BM_ITER_MESH (f, &iter, bm, BM_FACES_OF_MESH) {
+    if (BM_elem_flag_test(f, BM_ELEM_HIDDEN)) {
+      return false;
+    }
+  }
+
+  BM_select_history_clear(bm);
+  float space[4][4];
+  unit_m4(space);
+  BMOperator spin;
+  if (!BMO_op_initf(bm,
+                    &spin,
+                    BMO_FLAG_DEFAULTS,
+                    "spin geom=%hvef cent=%v axis=%v steps=%i angle=%f space=%m4",
+                    BM_ELEM_SELECT,
+                    a->co,
+                    axis,
+                    steps,
+                    DEG2RADF(degrees),
+                    space))
+  {
+    return false;
+  }
+  BMO_op_exec(bm, &spin);
+  BMO_op_finish(bm, &spin);
+  if (BMO_error_get(bm, nullptr, nullptr, nullptr) || bm->totvert != nv + 4 * steps) {
+    BMO_error_clear(bm);
+    return false;
+  }
+  /* Spin passes skip_input_flip. A disconnected quad retains its original base. */
+  if (plate) {
+    BM_face_normal_flip(bm, base);
+  }
+  BMOperator weld;
+  BMO_op_init(bm, &weld, BMO_FLAG_DEFAULTS, "weld_verts");
+  BMOpSlot *pairs = BMO_slot_get(weld.slots_in, "targetmap");
+  int at_a = 0, at_b = 0;
+  BM_ITER_MESH (v, &iter, bm, BM_VERTS_OF_MESH) {
+    if (originals.contains(v)) {
+      continue;
+    }
+    if (len_v3v3(v->co, a->co) <= 4 * eps) {
+      BMO_slot_map_elem_insert(&weld, pairs, v, a);
+      at_a++;
+    }
+    else if (len_v3v3(v->co, b->co) <= 4 * eps) {
+      BMO_slot_map_elem_insert(&weld, pairs, v, b);
+      at_b++;
+    }
+  }
+  if (at_a != steps || at_b != steps) {
+    BMO_op_finish(bm, &weld);
+    return false;
+  }
+  BMO_op_exec(bm, &weld);
+  BMO_op_finish(bm, &weld);
+  if (BMO_error_get(bm, nullptr, nullptr, nullptr) || bm->totvert != nv + 2 * steps ||
+      bm->totedge != ne + 5 * steps || bm->totface != nf + 3 * steps + int(plate))
+  {
+    BMO_error_clear(bm);
+    return false;
+  }
+  BMFace *cap = nullptr;
+  int triangles = 0, quads = 0;
+  BM_ITER_MESH (f, &iter, bm, BM_FACES_OF_MESH) {
+    bool added = false, has_a = false, has_b = false;
+    l = BM_FACE_FIRST_LOOP(f);
+    for (int i = 0; i < f->len; i++, l = l->next) {
+      added |= !originals.contains(l->v);
+      has_a |= l->v == a;
+      has_b |= l->v == b;
+    }
+    if (!added) {
+      continue;
+    }
+    float face_no[3];
+    if (!ELEM(f->len, 3, 4) || !shift_extrude_polygon(f, eps, face_no)) {
+      return false;
+    }
+    for (int i = 0; i < f->len; i++, l = l->next) {
+      if (!BM_edge_is_contiguous(l->e) || !BM_vert_is_manifold(l->v)) {
+        return false;
+      }
+      if (!originals.contains(l->v)) {
+        float delta[3];
+        sub_v3_v3v3(delta, l->v->co, a->co);
+        if (!(dot_v3v3(delta, normal) > eps)) {
+          return false;
+        }
+      }
+    }
+    if (has_a && has_b) {
+      if (cap || f->len != 4) {
+        return false;
+      }
+      cap = f;
+    }
+    triangles += f->len == 3;
+    quads += f->len == 4;
+  }
+  if (!cap || triangles != 2 * steps || quads != steps + 1) {
+    return false;
+  }
+  BM_mesh_elem_hflag_disable_all(bm, BM_VERT | BM_EDGE | BM_FACE, BM_ELEM_SELECT, false);
+  BM_face_select_set(bm, cap, true);
+  BM_select_history_store(bm, cap);
+  bm->act_face = cap;
+  BM_mesh_normals_update(bm);
+  return true;
+}
+
+/* Both commands stage all topology changes and publish only a complete result. */
+template<typename Build>
+static wmOperatorStatus staged_face_exec(bContext *C, wmOperator *op, Build build, const char *warning)
+{
+  Object *ob = CTX_data_edit_object(C);
+  Scene *scene = CTX_data_scene(C);
+  const View3D *view = CTX_wm_view3d(C);
+  if (!ob || ob != CTX_data_active_object(C) || ob->type != OB_MESH || !view || view->localvd ||
+      ed::mesh::isolate::active_session(view) || !scene || !U.undosteps ||
+      ED_screen_animation_playing(CTX_wm_manager(C)) || !ID_IS_EDITABLE(scene) ||
+      !ID_IS_EDITABLE(ob) || !ID_IS_EDITABLE(ob->data) || ID_IS_OVERRIDE_LIBRARY(ob) ||
+      ID_IS_OVERRIDE_LIBRARY(ob->data) || ID_IS_OVERRIDE_LIBRARY(scene) ||
+      !ob->modifiers.is_empty() || ob->data->us != 1 ||
+      (scene->toolsettings->automerge & AUTO_MERGE) ||
+      BKE_view_layer_array_from_objects_in_edit_mode(
+          *CTX_data_main(C), scene, CTX_data_view_layer(C), nullptr).size() != 1)
+  {
+    return OPERATOR_CANCELLED;
+  }
+  Mesh *mesh = id_cast<Mesh *>(ob->data);
+  BMEditMesh *em = BKE_editmesh_from_object(ob);
+  if (!em || em->selectmode != SCE_SELECT_FACE || mesh->symmetry || mesh->key) {
+    return OPERATOR_CANCELLED;
+  }
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(ob);
+  if (!bm || bm->totvert > 250000 || bm->totedge > 500000 || bm->totloop > 1000000 ||
+      CustomData_has_layer(&bm->vdata, CD_MVERT_SKIN) ||
+      CustomData_has_layer(&bm->ldata, CD_MDISPS) ||
+      CustomData_has_layer(&bm->ldata, CD_GRID_PAINT_MASK))
+  {
+    BKE_report(op->reports, RPT_WARNING, "Unsupported mesh size or data layers");
+    return OPERATOR_CANCELLED;
+  }
+  /* BM_mesh_copy assigns scratch indices in the source. Preserve even dirty user indices. */
+  const auto dirty = bm->elem_index_dirty;
+  Vector<int> indices;
+  indices.reserve(bm->totvert + bm->totedge + bm->totface);
+  BMIter iter;
+  BMElem *elem;
+  for (const auto domain : {BM_VERTS_OF_MESH, BM_EDGES_OF_MESH, BM_FACES_OF_MESH}) {
+    BM_ITER_MESH (elem, &iter, bm, domain) {
+      indices.append(BM_elem_index_get(elem));
+    }
+  }
+  BMBackup staged = EDBM_redo_state_store(bm);
+  int i = 0;
+  for (const auto domain : {BM_VERTS_OF_MESH, BM_EDGES_OF_MESH, BM_FACES_OF_MESH}) {
+    BM_ITER_MESH (elem, &iter, bm, domain) {
+      BM_elem_index_set(elem, indices[i++]); /* set_inline */
+    }
+  }
+  bm->elem_index_dirty = dirty;
+  BMesh *copy = staged.bmcopy;
+  if (copy->totvert != bm->totvert || copy->totedge != bm->totedge ||
+      copy->totface != bm->totface || copy->totloop != bm->totloop ||
+      !shift_extrude_layers(bm->vdata, copy->vdata) ||
+      !shift_extrude_layers(bm->edata, copy->edata) ||
+      !shift_extrude_layers(bm->ldata, copy->ldata) ||
+      !shift_extrude_layers(bm->pdata, copy->pdata) || !build(copy))
+  {
+    EDBM_redo_state_free(&staged);
+    BKE_report(op->reports, RPT_WARNING, warning);
+    return OPERATOR_CANCELLED;
+  }
+  void *handle = bm->py_handle;
+  EDBM_redo_state_restore_and_free(&staged, em, bm, false);
+  bm->py_handle = handle;
+  shift_extrude_update(mesh);
+  WM_event_add_notifier(C, NC_GEOM | ND_SELECT, ob->data);
+  return OPERATOR_FINISHED;
+}
+
+static wmOperatorStatus wedge_exec(bContext *C, wmOperator *op)
+{
+  const int hinge = RNA_int_get(op->ptr, "hinge");
+  const float angle = RNA_float_get(op->ptr, "degrees");
+  const int steps = RNA_int_get(op->ptr, "steps");
+  return staged_face_exec(C,
+                          op,
+                          [&](BMesh *copy) { return wedge_build(copy, hinge, angle, steps); },
+                          "Use a visible flat convex quad alone or on the outside of a mesh. "
+                          "Keep all other vertices behind its plane");
+}
+
+void MESH_OT_axismeld_wedge_face(wmOperatorType *ot)
+{
+  ot->name = "Wedge Face";
+  ot->idname = "MESH_OT_axismeld_wedge_face";
+  ot->description = "Sweep one convex quad about its directed boundary edge";
+  ot->poll = ED_operator_editmesh_region_view3d;
+  ot->exec = wedge_exec;
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
+  RNA_def_int(ot->srna, "hinge", 0, 0, 3, "Local Edge", "", 0, 3);
+  RNA_def_float(ot->srna, "degrees", 90.0f, 1.0f, 170.0f, "Degrees", "", 1.0f, 170.0f);
+  RNA_def_int(ot->srna, "steps", 4, 1, 10, "Divisions", "", 1, 10);
+}
+
+/* For linear interpolation every projected edge/vertex orientation is quadratic.
+ * Positive endpoints and a positive interior minimum keep every section convex,
+ * including between subdivision cuts. Reject a folded twist instead of clamping it. */
+static bool bridge_sections_valid(BMVert **a, BMVert **b, int n, const float normal[3], float eps)
+{
+  BMVert *paired[64] = {};
+  for (int i = 0; i < n; i++) {
+    for (int j = 0; j < n; j++) {
+      if (BM_edge_exists(a[i], b[j])) {
+        if (paired[i]) {
+          return false;
+        }
+        paired[i] = b[j];
+      }
+    }
+    if (!paired[i]) {
+      return false;
+    }
+    for (int j = 0; j < i; j++) {
+      if (paired[i] == paired[j]) {
+        return false;
+      }
+    }
+  }
+  for (int i = 0; i < n; i++) {
+    const int next = (i + 1) % n;
+    if (!BM_edge_exists(paired[i], paired[next])) {
+      return false;
+    }
+    for (int j = 0; j < n; j++) {
+      if (j == i || j == next) {
+        continue;
+      }
+      const auto area = [&](BMVert **edge, BMVert **point) {
+        float x[3], y[3], cross[3];
+        sub_v3_v3v3(x, edge[next]->co, edge[i]->co);
+        sub_v3_v3v3(y, point[j]->co, point[i]->co);
+        cross_v3_v3v3(cross, x, y);
+        return double(dot_v3v3(normal, cross));
+      };
+      const double p = area(a, a) - double(eps) * eps;
+      const double q = area(paired, paired) - double(eps) * eps;
+      const double mixed = area(a, paired) + area(paired, a) - 2.0 * double(eps) * eps;
+      /* p(1-t)^2 + mixed t(1-t) + q t^2 > 0 on [0,1]. */
+      if (!(p > 0 && q > 0 && mixed > -2.0 * std::sqrt(p * q))) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+static bool bridge_caps_build(BMesh *bm, const int cuts, const int twist)
+{
+  if (!bm->use_toolflags || bm->totfacesel != 2 || bm->totvertsel != bm->totedgesel ||
+      bm->totvertsel % 2 || bm->totvertsel < 6 || bm->totvertsel > 128)
+  {
+    return false;
+  }
+  const int n = bm->totvertsel / 2;
+  const int nv = bm->totvert, ne = bm->totedge, nf = bm->totface;
+  BMVert *ends[2][64] = {};
+  float normals[2][3];
+  float span = 0;
+  BMIter iter;
+  BMFace *f;
+  Set<BMFace *> retained;
+  int count = 0;
+  BM_ITER_MESH (f, &iter, bm, BM_FACES_OF_MESH) {
+    if (BM_elem_flag_test(f, BM_ELEM_HIDDEN)) {
+      return false;
+    }
+    if (!BM_elem_flag_test(f, BM_ELEM_SELECT)) {
+      retained.add(f);
+      continue;
+    }
+    if (count == 2 || f->len != n || !BM_face_calc_normal(f, normals[count])) {
+      return false;
+    }
+    BMLoop *l = BM_FACE_FIRST_LOOP(f);
+    for (int i = 0; i < n; i++, l = l->next) {
+      if (!BM_elem_flag_test(l->v, BM_ELEM_SELECT) || !BM_elem_flag_test(l->e, BM_ELEM_SELECT) ||
+          !BM_edge_is_contiguous(l->e) || !BM_vert_is_manifold(l->v) ||
+          BM_elem_flag_test(l->radial_next->f, BM_ELEM_SELECT))
+      {
+        return false;
+      }
+      ends[count][i] = l->v;
+      span = std::max(span, len_v3v3(l->v->co, l->next->v->co));
+    }
+    count++;
+  }
+  if (count != 2 || !(span > 0) || !(dot_v3v3(normals[0], normals[1]) < -0.99999f)) {
+    return false;
+  }
+  const float eps = span * 1e-5f;
+  const auto height = [&](BMVert *v) {
+    float delta[3];
+    sub_v3_v3v3(delta, v->co, ends[0][0]->co);
+    return dot_v3v3(normals[0], delta);
+  };
+  const float gap = height(ends[1][0]);
+  if (!std::isfinite(gap) || !(gap > 8 * (cuts + 1) * eps)) {
+    return false;
+  }
+  for (int i = 0; i < n; i++) {
+    if (!(std::abs(height(ends[0][i])) <= eps && std::abs(height(ends[1][i]) - gap) <= eps)) {
+      return false;
+    }
+  }
+  BMVert *v;
+  BM_ITER_MESH (v, &iter, bm, BM_VERTS_OF_MESH) {
+    const float h = height(v);
+    if (BM_elem_flag_test(v, BM_ELEM_HIDDEN) || !std::isfinite(h) ||
+        (!BM_elem_flag_test(v, BM_ELEM_SELECT) && h >= -eps && h <= gap + eps))
+    {
+      return false;
+    }
+  }
+  BMEdge *e;
+  BM_ITER_MESH (e, &iter, bm, BM_EDGES_OF_MESH) {
+    if (BM_elem_flag_test(e, BM_ELEM_HIDDEN) ||
+        ((height(e->v1) < gap * 0.5f) != (height(e->v2) < gap * 0.5f)))
+    {
+      return false;
+    }
+  }
+
+  /* The two disjoint caps have no internal edges. Capture both rims before deletion. */
+  BM_select_history_clear(bm);
+  bm->act_face = nullptr;
+  BMOperator bridge;
+  if (!BMO_op_initf(bm,
+                    &bridge,
+                    BMO_FLAG_DEFAULTS,
+                    "bridge_loops edges=%he twist_offset=%i",
+                    BM_ELEM_SELECT,
+                    twist))
+  {
+    return false;
+  }
+  bool ok = BMO_op_callf(
+      bm, BMO_FLAG_DEFAULTS, "delete geom=%hf context=%i", BM_ELEM_SELECT, DEL_FACES_KEEP_BOUNDARY);
+  ok = ok && bm->totface == nf - 2 && bm->totedge == ne && bm->totvert == nv &&
+       !BMO_error_get(bm, nullptr, nullptr, nullptr);
+  if (ok) {
+    BMO_op_exec(bm, &bridge);
+    ok = !BMO_error_get(bm, nullptr, nullptr, nullptr) &&
+         BMO_slot_buffer_len(bridge.slots_out, "faces.out") == n &&
+         BMO_slot_buffer_len(bridge.slots_out, "edges.out") == n &&
+         bridge_sections_valid(ends[0], ends[1], n, normals[0], eps);
+  }
+  if (ok && cuts) {
+    BM_mesh_normals_update(bm);
+    ok = BMO_op_callf(bm,
+                      0,
+                      "subdivide_edgering edges=%S interp_mode=%i cuts=%i",
+                      &bridge,
+                      "edges.out",
+                      SUBD_RING_INTERP_LINEAR,
+                      cuts);
+  }
+  BMO_op_finish(bm, &bridge);
+  if (!ok || BMO_error_get(bm, nullptr, nullptr, nullptr) || bm->totvert != nv + n * cuts ||
+      bm->totedge != ne + n * (2 * cuts + 1) || bm->totface != nf - 2 + n * (cuts + 1))
+  {
+    BMO_error_clear(bm);
+    return false;
+  }
+  BM_mesh_elem_hflag_disable_all(bm, BM_VERT | BM_EDGE | BM_FACE, BM_ELEM_SELECT, false);
+  BM_ITER_MESH (f, &iter, bm, BM_FACES_OF_MESH) {
+    if (retained.contains(f)) {
+      continue;
+    }
+    float normal[3];
+    if (f->len != 4 || !shift_extrude_polygon(f, eps, normal)) {
+      return false;
+    }
+    BMLoop *l = BM_FACE_FIRST_LOOP(f);
+    for (int i = 0; i < 4; i++, l = l->next) {
+      if (!BM_edge_is_contiguous(l->e) || !BM_vert_is_manifold(l->v)) {
+        return false;
+      }
+    }
+    BM_face_select_set(bm, f, true);
+    bm->act_face = f;
+  }
+  if (!bm->act_face || bm->totfacesel != n * (cuts + 1)) {
+    return false;
+  }
+  BM_select_history_store(bm, bm->act_face);
+  BM_mesh_normals_update(bm);
+  return true;
+}
+
+static wmOperatorStatus bridge_caps_exec(bContext *C, wmOperator *op)
+{
+  const int cuts = RNA_int_get(op->ptr, "cuts");
+  const int twist = RNA_int_get(op->ptr, "twist");
+  return staged_face_exec(C,
+                          op,
+                          [&](BMesh *copy) { return bridge_caps_build(copy, cuts, twist); },
+                          "Select two opposite convex caps with matching edge counts and an "
+                          "empty gap. Reduce twist or intermediate rings");
+}
+
+void MESH_OT_axismeld_bridge_faces(wmOperatorType *ot)
+{
+  ot->name = "Bridge Faces";
+  ot->idname = "MESH_OT_axismeld_bridge_faces";
+  ot->description = "Replace two facing caps with a linear strip of quads";
+  ot->poll = ED_operator_editmesh_region_view3d;
+  ot->exec = bridge_caps_exec;
+  ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO;
+  RNA_def_int(ot->srna, "cuts", 0, 0, 32, "Intermediate Rings", "", 0, 32);
+  RNA_def_int(ot->srna, "twist", 0, -32, 32, "Pair Offset", "", -32, 32);
 }
 
 void MESH_OT_extrude_region(wmOperatorType *ot)

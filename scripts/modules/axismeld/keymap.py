@@ -326,6 +326,11 @@ def generate_keymaps(base, bindings):
                 else:
                     content['items'].append(item)
         if mode_map and name == 'Mesh':
+            for key in ('RET', 'NUMPAD_ENTER'):
+                gesture = {'type': key, 'value': 'PRESS'}
+                if not any(overlaps(event, gesture) for _, event, _ in content['items']) and not any(
+                        event and overlaps(event, gesture) for _, event in binding_events(bindings)):
+                    content['items'].append(('axismeld.connect_tool_commit', gesture, None))
             for arrow in ('LEFT_ARROW', 'RIGHT_ARROW'):
                 gesture = {'type': arrow, 'value': 'PRESS'}
                 if not any(overlaps(event, gesture) for _, event, _ in content['items']) and not any(
@@ -402,6 +407,42 @@ def _map_modes(keymap):
                           '3D View', '3D View Generic', 'AxisMeld Hotbox'}:
         return _VIEW_MODES
     return frozenset({name}) if name in _VIEW_MODES else frozenset()
+
+
+def connect_key_free(keyconfigs, key):
+    """Yield to customized or conflicting assignments. Keep the preset's Rename path intact."""
+    if (key not in {'RET', 'NUMPAD_ENTER'} or getattr(keyconfigs.active, 'name', '') != PRESET_NAME
+            or not keyconfigs.user):
+        return False
+    original_rename = key == 'NUMPAD_ENTER'
+    for km in keyconfigs.user.keymaps:
+        if 'Mesh' not in _map_modes(km):
+            continue
+        if km.name.startswith('3D View Tool:') and km.name != '3D View Tool: Select Box':
+            continue
+        for item in km.keymap_items:
+            if not item.active or item.type != key or item.key_modifier != 'NONE':
+                continue
+            if not item.any and (item.hyper == 1 or any(getattr(item, m) == 1 for m in MODIFIERS)):
+                continue
+            if km.name == 'Mesh' and item.idname == 'axismeld.connect_tool_commit':
+                continue
+            if item.is_user_defined or item.is_user_modified or item.id <= 0:
+                return False
+            if km.name == 'Screen' and item.idname == 'file.execute':
+                continue
+            if (key == 'RET' and km.name == '3D View' and item.idname == 'wm.call_panel' and
+                    item.value == 'PRESS' and not item.any and
+                    getattr(item.properties, 'name', None) == 'TOPBAR_PT_name' and
+                    not item.properties.keep_open):
+                base = keyconfigs.active.keymaps.get(km.name)
+                original = next((k for k in base.keymap_items if k.id == item.id), None) if base else None
+                if (original and original.type == key and original.idname == item.idname and
+                        original.value == item.value and dict(original.properties.items()) == dict(item.properties.items())):
+                    original_rename = True
+                    continue
+            return False
+    return original_rename
 
 
 def smooth_key_free(keyconfigs, mode, command):

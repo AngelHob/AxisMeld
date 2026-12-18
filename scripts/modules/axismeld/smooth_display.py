@@ -13,17 +13,19 @@ from bpy.types import Operator
 from .modeling_mesh import SMOOTH_DISPLAY
 
 _owned = {}
+_issued = {}
 
 
 @persistent
 def _clear(_unused):
     _owned.clear()
+    _issued.clear()
 
 
-def _signature(obj, mod):
+def _signature(obj, mod, *, level=None):
     # The UID alone can repeat when a user replaces a modifier of the same type.
     return (obj.data.session_uid, mod.name, mod.persistent_uid, mod.subdivision_type,
-            mod.levels, mod.render_levels, mod.quality, mod.show_render, mod.show_in_editmode,
+            mod.levels if level is None else level, mod.render_levels, mod.quality, mod.show_render, mod.show_in_editmode,
             mod.show_only_control_edges, mod.use_creases, mod.use_limit_surface,
             mod.use_custom_normals, mod.use_adaptive_subdivision, mod.boundary_smooth)
 
@@ -47,8 +49,10 @@ def _target(context):
         return obj, None
     if len(obj.modifiers) == 1:
         mod = obj.modifiers[0]
-        if mod.type == 'SUBSURF' and _owned.get(obj.session_uid) == _signature(obj, mod):
-            return obj, mod
+        if mod.type == 'SUBSURF' and obj.session_uid in _owned:
+            signature = _signature(obj, mod)
+            if signature == _owned[obj.session_uid] or signature in _issued.get(obj.session_uid, ()):
+                return obj, mod
     return None
 
 
@@ -63,22 +67,26 @@ def _allowed(context, mode, target):
     render = context.scene.render
     if render.use_simplify and render.simplify_subdivision == 0:
         return False
-    if context.mode == 'OBJECT' and not _fits(obj.data):
+    if context.mode == 'OBJECT' and not _fits(obj.data, mod.levels if mod else 2):
         return False
     return not mod or not mod.show_viewport or mod.show_on_cage != (mode == 'SMOOTH')
 
 
-def _fits(mesh):
-    # Catmull-Clark generates four quads per input corner at level two.
-    return (0 < len(mesh.loops) <= 250_000 and len(mesh.vertices) <= 250_000 and
+def _limit(level):
+    # Four quads per input corner at level two, sixteen at level three.
+    return 62_500 if level == 3 else 250_000
+
+
+def _fits(mesh, level=2):
+    return (0 < len(mesh.loops) <= _limit(level) and len(mesh.vertices) <= 250_000 and
             len(mesh.edges) <= 300_000)
 
 
-def _fits_edit(mesh):
+def _fits_edit(mesh, level=2):
     bm = bmesh.from_edit_mesh(mesh)
     if not (0 < len(bm.faces) <= 83_333 and len(bm.verts) <= 250_000 and len(bm.edges) <= 300_000):
         return False
-    return sum(len(face.verts) for face in bm.faces) <= 250_000
+    return sum(len(face.verts) for face in bm.faces) <= _limit(level)
 
 
 def _switch(obj, mod, mode):
@@ -94,6 +102,7 @@ def _switch(obj, mod, mode):
                     not mod.show_viewport or mod.show_on_cage != (mode == 'SMOOTH')):
                 raise ValueError
             _owned[obj.session_uid] = _signature(obj, mod)
+            _issued.pop(obj.session_uid, None)
         except Exception:
             obj.modifiers.remove(mod)
             raise
@@ -137,8 +146,10 @@ class AXISMELD_OT_smooth_display(Operator):
         obj, mod = target
         if tuple(obj.users_scene) != (context.scene,):
             return {'CANCELLED'}
-        if self.mode != 'BASE' and context.mode == 'EDIT_MESH' and not _fits_edit(obj.data):
-            self.report({'WARNING'}, 'Preview requires faces and at most 250,000 mesh corners')
+        level = mod.levels if mod else 2
+        if self.mode != 'BASE' and context.mode == 'EDIT_MESH' and not _fits_edit(obj.data, level):
+            self.report({'WARNING'}, 'Fine preview requires faces and at most 62,500 mesh corners'
+                        if level == 3 else 'Preview requires faces and at most 250,000 mesh corners')
             return {'CANCELLED'}
         try:
             _switch(obj, mod, self.mode)

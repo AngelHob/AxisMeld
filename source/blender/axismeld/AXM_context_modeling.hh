@@ -17,7 +17,12 @@ inline constexpr std::string_view modeling_roots[] = {
 inline constexpr std::string_view object_modeling_root = "context.modeling_object";
 inline constexpr std::string_view object_modeling_commands[] = {
     "tool.object_mesh_poly_build", "tool.object_mesh_loopcut", "tool.object_mesh_knife",
-    "tool.mesh_target_weld"};
+    "tool.mesh_target_weld.options", "tool.mesh_knife.options", "tool.mesh_loopcut.options",
+    "tool.mesh_poly_build.options",
+    "tool.mesh_target_weld", "object.modeling_fill_holes", "object.modeling_edge_display",
+    "object.modeling_harden_edges", "object.modeling_edge_angle",
+    "object.modeling_edge_angle_options", "object.modeling_soften_edges",
+    "object.modeling_sculpt", "object.modeling_sculpt_options", "object.modeling_extrude"};
 inline constexpr std::string_view object_modeling_menu = "context.modeling_object_menu";
 
 inline constexpr std::string_view creation_root = "context.create";
@@ -144,7 +149,12 @@ inline bool creation_allows_command(const std::string_view id, const std::string
       {"context.create_menu.helix", "mesh.create_helix"},
       {"context.create_menu.gear", "mesh.create_gear"},
       {"context.create_menu.soccer_ball", "mesh.create_soccer_ball"},
+      {"context.create_menu.super_ellipse", "mesh.create_super_ellipse"},
+      {"context.create_menu.spherical_harmonics", "mesh.create_spherical_harmonics"},
+      {"context.create_menu.ultra_shape", "mesh.create_ultra_shape"},
+      {"context.create_menu.svg", "file.import_svg"},
       {"context.create_menu.type", "object.create_text"},
+      {"context.create_menu.quad_draw", "tool.empty_poly_build"},
       { "context.create_menu.polygon_display_all.backface_culling_on", "display.backface_culling_on"},
       {"context.create_menu.polygon_display_all.backface_culling_off", "display.backface_culling_off"},
       {"context.create_menu.polygon_display_all.border_edges", "display.border_edges"},
@@ -164,7 +174,8 @@ inline bool creation_allows_command(const std::string_view id, const std::string
   const std::string_view body = option ? command.substr(0, command.size() - suffix.size()) : command;
   for (const auto &[row, allowed] : entries) {
     if (source == row && body == allowed) {
-      return !option || (allowed.starts_with("mesh.create_") && allowed != "mesh.create_polygon");
+      return !option || allowed == "tool.empty_poly_build" ||
+             allowed.starts_with("mesh.create_");
     }
   }
   return false;
@@ -174,14 +185,29 @@ struct ObjectMenuCommand {
   std::string_view row, command, options;
 };
 inline constexpr ObjectMenuCommand object_menu_commands[] = {
-    {"context.modeling_object_menu.offset_loop", "tool.object_mesh_offset_loop", ""},
+    {"context.modeling_object_menu.offset_loop", "tool.object_mesh_offset_loop", "tool.mesh_offset_loop.options"},
     {"context.modeling_object_menu.smooth", "object.modeling_smooth", "object.modeling_smooth_options"},
     {"context.modeling_object_menu.mirror", "object.modeling_mirror", "object.modeling_mirror_options"},
     {"context.modeling_object_menu.reduce", "object.modeling_reduce", "object.modeling_reduce_options"},
     {"context.modeling_object_menu.remesh", "object.modeling_remesh", "object.modeling_remesh_options"},
+    {"context.modeling_object_menu.retopologize", "mesh.retopologize_copy", "mesh.retopologize_copy.options"},
+    {"context.modeling_object_menu.cleanup", "mesh.cleanup_selection.options", ""},
+    {"context.modeling_object_menu.transfer_order", "mesh.transfer_vertex_order", ""},
+    {"context.modeling_object_menu.triangulate", "object.modeling_triangulate", ""},
+    {"context.modeling_object_menu.quadrangulate", "object.modeling_quadrangulate", "object.modeling_quadrangulate_options"},
+    {"context.modeling_object_menu.unsmooth", "mesh.object_unsmooth", "mesh.object_unsmooth.options"},
+    {"context.modeling_object_menu.subdiv_proxy", "mesh.smooth_proxy", ""},
+    {"context.modeling_object_menu.project_curve", "curve.project_mesh", "curve.project_mesh.options"},
+    {"context.modeling_object_menu.split_projected", "mesh.split_projected_copy", "mesh.split_projected_copy.options"},
+    {"context.modeling_object_menu.crease", "tool.mesh_crease", "tool.mesh_crease.options"},
+    {"context.modeling_object_menu.connect", "tool.mesh_connect", "tool.mesh_connect.options"},
     {"context.modeling_object_menu.separate", "mesh.separate_shells", ""},
     {"context.modeling_object_menu.combine", "mesh.combine_objects", ""},
-    {"context.modeling_object_menu.quad_draw", "tool.object_mesh_poly_build", ""},
+    {"context.modeling_object_menu.quad_draw", "tool.object_mesh_poly_build", "tool.mesh_poly_build.options"},
+    {"context.modeling_object_menu.booleans.slice", "mesh.boolean_slice", ""},
+    {"context.modeling_object_menu.booleans.hole_punch", "mesh.boolean_hole_punch", ""},
+    {"context.modeling_object_menu.booleans.cut_out", "mesh.boolean_cut_out", ""},
+    {"context.modeling_object_menu.booleans.split_edges", "mesh.boolean_split_edges", ""},
     {"context.modeling_object_menu.booleans.union", "mesh.boolean_union", ""},
     {"context.modeling_object_menu.booleans.difference", "mesh.boolean_difference", ""},
     {"context.modeling_object_menu.booleans.difference_reverse", "mesh.boolean_difference_reverse", ""},
@@ -224,9 +250,23 @@ inline bool object_menu_command_registered(const std::string_view command)
   return false;
 }
 
+inline bool object_menu_projection(const std::string_view command)
+{
+  return command == "curve.project_mesh" || command == "curve.project_mesh.options" ||
+         command == "mesh.split_projected_copy" || command == "mesh.split_projected_copy.options";
+}
+
 inline bool object_menu_target_aware(const std::string_view command)
 {
-  return command == "tool.object_mesh_offset_loop" || command == "tool.object_mesh_poly_build" ||
+  return command == "mesh.object_unsmooth" || command == "mesh.object_unsmooth.options" ||
+         command == "mesh.cleanup_selection.options" ||
+         command == "mesh.retopologize_copy" || command == "mesh.retopologize_copy.options" ||
+         command == "tool.mesh_connect" || command == "tool.mesh_connect.options" ||
+         command == "tool.mesh_crease" || command == "tool.mesh_crease.options" ||
+         command == "tool.mesh_offset_loop.options" || command == "tool.mesh_poly_build.options" ||
+         command == "tool.object_mesh_offset_loop" || command == "tool.object_mesh_poly_build" ||
+         command == "object.modeling_triangulate" || command == "object.modeling_quadrangulate" ||
+         command == "object.modeling_quadrangulate_options" ||
          command == "object.modeling_smooth" || command == "object.modeling_smooth_options" ||
          command == "object.modeling_mirror" || command == "object.modeling_mirror_options" ||
          command == "object.modeling_reduce" || command == "object.modeling_reduce_options" ||
@@ -248,11 +288,28 @@ struct ModelingCommand {
   int domains;  /* Vertex = 1, Edge = 2, Face = 4; independent of Blender enum values. */
 };
 inline constexpr ModelingCommand modeling_commands[] = {
+    {"mesh.extrude_vertex_faces", 1},
+    {"mesh.extrude_vertex_faces.options", 1},
+    {"mesh.bevel_vertices.options", 1},
+    {"mesh.merge_distance.options", 1},
+    {"normals.average_custom.options", 1},
+    {"normals.set_from_faces.options", 1},
+    {"mesh.bevel_edges.options", 2},
+    {"normals.harden_by_angle.options", 2},
+    {"mesh.poke_faces.options", 4},
+    {"mesh.bevel_region_boundary", 4},
+    {"mesh.bevel_region_boundary.options", 4},
+    {"mesh.wedge_face", 4},
+    {"mesh.wedge_face.options", 4},
+    {"normals.reverse_propagate", 4},
+    {"normals.reverse.options", 4},
     {"mesh.merge_center", 7},
     {"mesh.merge_distance", 1},
     {"mesh.average_vertices", 1},
     {"mesh.bevel_vertices", 1},
     {"tool.mesh_knife", 7},
+    {"tool.mesh_knife.options", 7},
+    {"tool.mesh_target_weld.options", 3},
     {"tool.mesh_target_weld", 3},
     {"mesh.merge_border_edges", 2},
     {"selection.paint", 7},
@@ -407,6 +464,47 @@ inline bool modeling_menu_allows_command(const std::string_view root,
 {
   struct Entry { std::string_view root, row, command; };
   constexpr Entry entries[] = {
+      {"context.modeling_vertex", "context.modeling_vertex_menu.connect_components", "mesh.connect_path"},
+      {"context.modeling_vertex", "context.modeling_vertex_menu.polygon_display.vertices", "display.vertex_dots"},
+      {"context.modeling_vertex", "context.modeling_vertex_menu.circularize.options", "mesh.circularize.options"},
+      {"context.modeling_edge", "context.modeling_edge_menu.connect_components", "mesh.connect_components"},
+      {"context.modeling_edge", "context.modeling_edge_menu.edge_flow.options", "mesh.edge_flow.options"},
+      {"context.modeling_edge", "context.modeling_edge_menu.circularize.options", "mesh.circularize.options"},
+      {"context.modeling_edge", "context.modeling_edge_menu.subdivide.options", "mesh.subdivide.options"},
+      {"context.modeling_edge", "context.modeling_edge_menu.bridge.options", "mesh.bridge.options"},
+      {"context.modeling_face", "context.modeling_face_menu.connect_components", "mesh.connect_components"},
+      {"context.modeling_face", "context.modeling_face_menu.invisible", "mesh.subdiv_hole_copy"},
+      {"context.modeling_face", "context.modeling_face_menu.invisible.options", "mesh.subdiv_hole_copy.options"},
+      {"context.modeling_face", "context.modeling_face_menu.smooth.options", "mesh.smooth_subdivide.options"},
+      {"context.modeling_face", "context.modeling_face_menu.circularize.options", "mesh.circularize.options"},
+      {"context.modeling_face", "context.modeling_face_menu.subdivide.options", "mesh.subdivide.options"},
+      {"context.modeling_face", "context.modeling_face_menu.quadrangulate.options", "mesh.quadrangulate.options"},
+      {"context.modeling_face", "context.modeling_face_menu.reduce.options", "mesh.reduce.options"},
+      {"context.modeling_face", "context.modeling_face_menu.bridge", "mesh.bridge_faces"},
+      {"context.modeling_face", "context.modeling_face_menu.bridge.options", "mesh.bridge_faces.options"},
+      {"context.modeling_vertex", "context.modeling_vertex_menu.reorder", "mesh.reorder_vertices"},
+      {"context.modeling_edge", "context.modeling_edge_menu.insert_loop.options", "tool.mesh_loopcut.options"},
+      {"context.modeling_edge", "context.modeling_edge_menu.offset_loop.options", "tool.mesh_offset_loop.options"},
+      {"context.modeling_edge", "context.modeling_edge_menu.slide.options", "tool.mesh_edge_slide.options"},
+      {"context.modeling_face", "context.modeling_face_menu.target_weld.options", "tool.mesh_target_weld.options"},
+      {"context.modeling_face", "context.modeling_face_menu.remesh", "mesh.remesh_faces"},
+      {"context.modeling_face", "context.modeling_face_menu.remesh.options", "mesh.remesh_faces.options"},
+      {"context.modeling_face", "context.modeling_face_menu.mirror", "mesh.mirror_faces"},
+      {"context.modeling_face", "context.modeling_face_menu.mirror.options", "mesh.mirror_faces.options"},
+      {"context.modeling_vertex", "context.modeling_vertex_menu.transform", "mesh.transform_components"},
+      {"context.modeling_vertex", "context.modeling_vertex_menu.transform.options", "mesh.transform_components.options"},
+      {"context.modeling_edge", "context.modeling_edge_menu.transform", "mesh.transform_components"},
+      {"context.modeling_edge", "context.modeling_edge_menu.transform.options", "mesh.transform_components.options"},
+      {"context.modeling_face", "context.modeling_face_menu.transform", "mesh.transform_components"},
+      {"context.modeling_face", "context.modeling_face_menu.transform.options", "mesh.transform_components.options"},
+      {"context.modeling_vertex", "context.modeling_vertex_menu.connect_tool", "tool.mesh_connect"},
+      {"context.modeling_vertex", "context.modeling_vertex_menu.connect_tool.options", "tool.mesh_connect.options"},
+      {"context.modeling_vertex", "context.modeling_vertex_menu.crease.options", "mesh.interactive_crease_vertices.options"},
+      {"context.modeling_edge", "context.modeling_edge_menu.connect_tool", "tool.mesh_connect"},
+      {"context.modeling_edge", "context.modeling_edge_menu.connect_tool.options", "tool.mesh_connect.options"},
+      {"context.modeling_edge", "context.modeling_edge_menu.crease.options", "mesh.interactive_crease_edges.options"},
+      {"context.modeling_face", "context.modeling_face_menu.connect_tool", "tool.mesh_connect"},
+      {"context.modeling_face", "context.modeling_face_menu.connect_tool.options", "tool.mesh_connect.options"},
       {"context.modeling_vertex", "context.modeling_vertex_menu.crease", "mesh.interactive_crease_vertices"},
       {"context.modeling_vertex", "context.modeling_vertex_menu.detach", "mesh.detach_selection"},
       {"context.modeling_vertex", "context.modeling_vertex_menu.circularize", "mesh.circularize"},
@@ -424,7 +522,6 @@ inline bool modeling_menu_allows_command(const std::string_view root,
       {"context.modeling_edge", "context.modeling_edge_menu.subdivide", "mesh.subdivide"},
       {"context.modeling_edge", "context.modeling_edge_menu.bridge", "mesh.bridge"},
       {"context.modeling_edge", "context.modeling_edge_menu.fill_hole", "mesh.fill_holes"},
-      {"context.modeling_edge", "context.modeling_edge_menu.connect_tool", "mesh.connect_edges"},
       {"context.modeling_edge", "context.modeling_edge_menu.detach", "mesh.edge_split"},
       {"context.modeling_edge", "context.modeling_edge_menu.polygon_display.backface_culling", "display.backface_culling"},
       {"context.modeling_edge", "context.modeling_edge_menu.polygon_display.border", "display.border_edges"},

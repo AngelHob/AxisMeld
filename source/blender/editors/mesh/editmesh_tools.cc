@@ -18,6 +18,7 @@
 #include "DNA_modifier_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
+#include "DNA_view3d_types.h"
 
 #include "BLI_array.hh"
 #include "BLI_bitmap.hh"
@@ -32,6 +33,8 @@
 #include "BLI_math_vector_c.hh"
 #include "BLI_rand_c.hh"
 #include "BLI_sort_utils.hh"
+#include "BLI_span.hh"
+#include "BLI_vector.hh"
 
 #include "BKE_attribute.h"
 #include "BKE_attribute.hh"
@@ -42,6 +45,7 @@
 #include "BKE_key.hh"
 #include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
+#include "BKE_library.hh"
 #include "BKE_material.hh"
 #include "BKE_mesh.hh"
 #include "BKE_mesh_types.hh"
@@ -63,6 +67,7 @@
 #include "WM_api.hh"
 #include "WM_types.hh"
 
+#include "ED_axismeld_isolate.hh"
 #include "ED_mesh.hh"
 #include "ED_object.hh"
 #include "ED_outliner.hh"
@@ -90,7 +95,6 @@
 #  include "BLI_map.hh"
 #  include "BLI_set.hh"
 #  include "BLI_threads.hh"
-#  include "BLI_vector.hh"
 #  include "BPY_extern_run.hh"
 #  include "ED_axismeld_sets.hh"
 #endif
@@ -2770,8 +2774,16 @@ static void edbm_flip_quad_tessellation(wmOperator *op, Object *obedit, BMesh *b
   }
 }
 
-static void edbm_flip_normals_face_winding(wmOperator *op, Object *obedit, BMesh *bm)
+static bool edbm_flip_normals_face_winding(wmOperator *op,
+                                           Object *obedit,
+                                           BMesh *bm,
+                                           const Span<BMFace *> extra = {})
 {
+  /* Both the winding operator and the custom normal edit arrays read selected faces.
+   * Propagation adds only previously unselected faces and never changes active/history. */
+  for (BMFace *face : extra) {
+    BM_face_select_set_noflush(bm, face, true);
+  }
   bool has_flipped_faces = false;
 
   /* See if we have any custom normals to flip. */
@@ -2781,7 +2793,11 @@ static void edbm_flip_normals_face_winding(wmOperator *op, Object *obedit, BMesh
     has_flipped_faces = true;
   }
 
-  if (flip_custom_normals(bm, lnors_ed_arr) || has_flipped_faces) {
+  const bool changed = flip_custom_normals(bm, lnors_ed_arr) || has_flipped_faces;
+  for (BMFace *face : extra) {
+    BM_face_select_set_noflush(bm, face, false);
+  }
+  if (changed) {
     EDBMUpdate_Params params{};
     params.calc_looptris = true;
     params.calc_normals = false;
@@ -2792,6 +2808,129 @@ static void edbm_flip_normals_face_winding(wmOperator *op, Object *obedit, BMesh
   if (lnors_ed_arr != nullptr) {
     BM_loop_normal_editdata_array_free(lnors_ed_arr);
   }
+  return changed;
+}
+
+/* Reverse every seed and propagate a consistent orientation through its edge-connected
+ * shell. Resolve the entire set before we borrow any face selection bits. */
+static bool reverse_propagate_plan(BMesh *bm, Vector<BMFace *> &extra)
+{
+  BM_mesh_elem_index_ensure(bm, BM_FACE | BM_VERT);
+  enum class Flip : uint8_t { Unknown, Keep, Reverse };
+  Array<Flip> state(bm->totface, Flip::Unknown);
+  Array<bool> checked(bm->totvert, false);
+  Vector<BMFace *> queue;
+  BMIter iter;
+  BMFace *face;
+  BM_ITER_MESH (face, &iter, bm, BM_FACES_OF_MESH) {
+    if (BM_elem_flag_test(face, BM_ELEM_SELECT)) {
+      state[BM_elem_index_get(face)] = Flip::Reverse;
+      queue.append(face);
+    }
+  }
+  if (queue.is_empty() || queue.size() != bm->totfacesel) {
+    return false;
+  }
+  for (int64_t i = 0; i < queue.size(); i++) {
+    BMFace *f = queue[i];
+    float normal[3];
+    if (BM_elem_flag_test(f, BM_ELEM_HIDDEN) || !(BM_face_calc_normal(f, normal) > 0.0f) ||
+        !is_finite_v3(normal))
+    {
+      return false;
+    }
+    const bool flip = state[BM_elem_index_get(f)] == Flip::Reverse;
+    BMLoop *loop;
+    BM_ITER_ELEM (loop, &iter, f, BM_LOOPS_OF_FACE) {
+      BMEdge *edge = loop->e;
+      if (BM_elem_flag_test(edge, BM_ELEM_HIDDEN) || BM_elem_flag_test(loop->v, BM_ELEM_HIDDEN) ||
+          !is_finite_v3(loop->v->co) || !(BM_edge_calc_length_squared(edge) > 0.0f))
+      {
+        return false;
+      }
+      const int vertex = BM_elem_index_get(loop->v);
+      if (!checked[vertex]) {
+        if (!BM_vert_is_manifold(loop->v)) {
+          return false;
+        }
+        checked[vertex] = true;
+      }
+      if (BM_edge_is_boundary(edge)) {
+        continue;
+      }
+      if (!BM_edge_is_manifold(edge) || loop->radial_next->f == f) {
+        return false;
+      }
+      BMFace *neighbor = loop->radial_next->f;
+      /* Opposite directions along the shared edge require the same flip parity. */
+      const Flip expected = (flip == BM_edge_is_contiguous(edge)) ? Flip::Reverse : Flip::Keep;
+      Flip &value = state[BM_elem_index_get(neighbor)];
+      if (value == Flip::Unknown) {
+        value = expected;
+        queue.append(neighbor);
+        if (value == Flip::Reverse) {
+          extra.append(neighbor);
+        }
+      }
+      else if (value != expected) {
+        /* Incompatible selected seeds or a non-orientable cycle. */
+        return false;
+      }
+    }
+    if (BM_face_find_double(f)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool reverse_propagate_poll(bContext *C)
+{
+  if (!ED_operator_editmesh_region_view3d(C)) {
+    return false;
+  }
+  Object *object = CTX_data_edit_object(C);
+  const View3D *view = CTX_wm_view3d(C);
+  return view && !view->localvd && !ed::mesh::isolate::active_session(view) &&
+         ID_IS_EDITABLE(CTX_data_scene(C)) && ID_IS_EDITABLE(object) &&
+         ID_IS_EDITABLE(object->data) && !ID_IS_OVERRIDE_LIBRARY(object) &&
+         !ID_IS_OVERRIDE_LIBRARY(object->data) && object->data->us == 1 &&
+         BKE_editmesh_from_object(object)->selectmode == SCE_SELECT_FACE &&
+         BKE_editmesh_bmesh_get(object)->totfacesel > 0;
+}
+
+static wmOperatorStatus reverse_propagate_exec(bContext *C, wmOperator *op)
+{
+  if (!reverse_propagate_poll(C)) {
+    return OPERATOR_CANCELLED;
+  }
+  Object *object = CTX_data_edit_object(C);
+  const auto objects = BKE_view_layer_array_from_objects_in_edit_mode(
+      *CTX_data_main(C), CTX_data_scene(C), CTX_data_view_layer(C), nullptr);
+  if (objects.size() != 1 || objects[0] != object) {
+    BKE_report(op->reports, RPT_WARNING, "Edit one mesh to propagate normals");
+    return OPERATOR_CANCELLED;
+  }
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(object);
+  Vector<BMFace *> extra;
+  if (!reverse_propagate_plan(bm, extra)) {
+    BKE_report(op->reports,
+               RPT_WARNING,
+               "Use compatible seed faces on fully visible, orientable manifold shells");
+    return OPERATOR_CANCELLED;
+  }
+  return edbm_flip_normals_face_winding(op, object, bm, extra) ? OPERATOR_FINISHED :
+                                                                OPERATOR_CANCELLED;
+}
+
+void MESH_OT_axismeld_reverse_propagate(wmOperatorType *ot)
+{
+  ot->name = "Reverse and Propagate";
+  ot->idname = "MESH_OT_axismeld_reverse_propagate";
+  ot->description = "Reverse selected faces and align neighboring faces throughout their shells";
+  ot->poll = reverse_propagate_poll;
+  ot->exec = reverse_propagate_exec;
+  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
 }
 
 static wmOperatorStatus edbm_flip_quad_tessellation_exec(bContext *C, wmOperator *op)

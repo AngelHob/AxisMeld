@@ -8,7 +8,8 @@ from .context_conversion_hotbox import CONVERSION_HOTBOX, CONVERSION_ROOT
 from .creation_hotbox import CREATE_HOTBOX, CREATE_OPERATORS, CREATE_ROOT
 from . import primitive_workflow, soft_selection, surface_axis
 from .context_modeling_hotbox import MODEL_HOTBOX, modeling_root
-from .object_modeling_hotbox import OBJECT_ROOT, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS, object_modeling_targets
+from .object_modeling_hotbox import (EDGE_DISPLAY, OBJECT_ROOT, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS,
+                                     OBJECT_SURFACE_ACTIONS, snapshot_targets, object_modeling_targets, projection_targets)
 from .commands import COMMANDS, MENU_SET_COMMANDS, PANEL_DISPLAY_COMMANDS, PRESET_NAME
 from .tool_hotbox import (TOOL_ROOTS, ORIENTATIONS, AXIS_ORIENTATIONS, SELECTION_TOOLS, CURRENT_TOOL_HOTBOX,
                           TOOL_SETTINGS, TOOL_SETTINGS_ITEMS, TRANSFORM_OPTIONS, current_tool_root)
@@ -71,7 +72,7 @@ def _selection_operation(context, command):
     return None
 
 
-def available(context, command, *, source_id=None):
+def available(context, command, *, source_id=None, cache=None):
     if command in TRANSFORM_OPTIONS:
         from . import property_navigation
         if not is_tool_target(context, TRANSFORM_OPTIONS[command][0], menu=True):
@@ -121,6 +122,9 @@ def available(context, command, *, source_id=None):
                 obj.rotation_mode not in {'XYZ', 'XZY', 'YXZ', 'YZX', 'ZXY', 'ZYX'}):
             return False, 'Requires an active object with Euler rotation'
         return True, ''
+    if command == 'file.import_svg':
+        from . import svg_creation
+        return svg_creation.available(context)
     if command in FILE_SELECTORS:
         operation = getattr(bpy.ops.wm, FILE_SELECTORS[command])
         return (True, '') if operation.poll() else (False, 'Native file selector is unavailable')
@@ -142,16 +146,24 @@ def available(context, command, *, source_id=None):
         elif not any(active == root for root, _ in TOOL_SETTINGS_ITEMS.values()):
             return False, 'Activate Move, Rotate or Scale first'
     if command in OBJECT_TOOLS:
-        return (True, '') if object_modeling_targets(context) else (False, 'Requires selected editable Mesh Objects')
+        return (True, '') if snapshot_targets(context, cache) else (False, 'Requires selected editable Mesh Objects')
     if command in OBJECT_ACTION_COMMANDS:
-        targets = object_modeling_targets(context)
+        targets = snapshot_targets(context, cache)
+        if command in OBJECT_SURFACE_ACTIONS:
+            from .object_modeling_ops import surface_available
+            return surface_available(context, command, targets)
         return (True, '') if targets and context.active_object.data.polygons else (
             False, 'Requires an active selected editable Mesh with faces')
     if command == MODEL_HOTBOX:
-        if not (object_modeling_targets(context) if context.mode == 'OBJECT' else modeling_root(context)):
+        if not ((object_modeling_targets(context) or projection_targets(context)) if context.mode == 'OBJECT' else modeling_root(context)):
             return False, 'Requires a single Edit Mesh domain with visible editable component selection'
         if not bpy.ops.view3d.axismeld_hotbox.poll():
             return False, 'Component modeling hotbox is unavailable in this context'
+    if command in {'tool.empty_poly_build', 'tool.empty_poly_build.options'}:
+        from . import empty_poly_build
+        if empty_poly_build.allowed(context, show_options=command.endswith('.options')):
+            return True, ''
+        return False, 'Deselect all objects in an editable 3D viewport'
     if command == CREATE_HOTBOX or command in CREATE_OPERATORS:
         # AddTorus has no native poll; enforce the scene check used by C++ primitives.
         if not context.scene or not context.scene.is_editable:
@@ -253,6 +265,9 @@ def _activate_with_settings(context, body):
 
 
 def run(context, command, *, invoke=True, keyboard_tool_session=False, file_release_token=0):
+    if command == 'file.import_svg':
+        from . import svg_creation
+        return svg_creation.run(context) if invoke else {'CANCELLED'}
     valid, reason = available(context, command)
     if not valid:
         raise ValueError(reason)
@@ -298,9 +313,14 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
     if command in OBJECT_TOOLS:
         # Explicit outer undo: bpy calls otherwise suppress this transaction's undo push.
         return bpy.ops.axismeld.object_modeling_tool('EXEC_DEFAULT', True, command=command)
+    if command == EDGE_DISPLAY:
+        return bpy.ops.axismeld.object_edge_display('EXEC_DEFAULT', False, command=command)
     if command in OBJECT_ACTION_COMMANDS:
         return bpy.ops.axismeld.object_modeling_action(
-            'INVOKE_DEFAULT' if command.endswith('_options') else 'EXEC_DEFAULT', True, command=command)
+            'INVOKE_DEFAULT' if command.endswith('_options') or command == 'object.modeling_extrude' else
+            'EXEC_DEFAULT', True, command=command)
+    if command in {'tool.empty_poly_build', 'tool.empty_poly_build.options'}:
+        return bpy.ops.axismeld.empty_poly_build('EXEC_DEFAULT', True, show_options=command.endswith('.options'))
     if command in CREATE_OPERATORS:
         if primitive_workflow.uses_placement(command):
             if not invoke:

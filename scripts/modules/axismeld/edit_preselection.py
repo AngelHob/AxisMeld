@@ -5,7 +5,7 @@ import bpy
 import bmesh
 from bpy.props import StringProperty, IntProperty, IntVectorProperty
 from bpy.types import Operator
-from .context_modeling_hotbox import MODEL_ROOTS, MODEL_MENU_COMMANDS
+from .context_modeling_hotbox import MODEL_ROOTS, MODEL_MENU_COMMANDS, requires_explicit_selection
 
 
 def resolve_target(context, object_uid, mesh_uid, domain, index, topology):
@@ -50,6 +50,8 @@ def _geometry_signature(bm):
 
 
 def execute_target(context, target, command):
+    if requires_explicit_selection(command):
+        return {'CANCELLED'}
     from . import adapter
     from .modeling_registry import SPECS
     obj, bm, element, domain = target

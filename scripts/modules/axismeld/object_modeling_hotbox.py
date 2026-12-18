@@ -4,6 +4,8 @@
 from types import MappingProxyType
 from .polygon_display_keys import POLYGON_ROWS, POLYGON_HINT, RESET_HINT, RESET
 
+from .modeling_tool_entries import BY_OBJECT
+
 OBJECT_ROOT = 'context.modeling_object'
 OBJECT_MENU = 'context.modeling_object_menu'
 OBJECT_TOOLS = MappingProxyType({
@@ -18,11 +20,36 @@ OBJECT_ACTIONS = MappingProxyType({
     'object.modeling_reduce': 'DECIMATE',
     'object.modeling_remesh': 'REMESH',
 })
-OBJECT_ACTION_COMMANDS = frozenset((*OBJECT_ACTIONS, *(command + '_options' for command in OBJECT_ACTIONS)))
+OBJECT_SHADING = MappingProxyType({
+    'object.modeling_harden_edges': 'HARD',
+    'object.modeling_soften_edges': 'SOFT',
+    'object.modeling_edge_angle': 'ANGLE',
+})
+EDGE_DISPLAY = 'object.modeling_edge_display'
+OBJECT_SURFACE_ACTIONS = frozenset((*OBJECT_SHADING, EDGE_DISPLAY, 'object.modeling_edge_angle_options',
+                                    'object.modeling_fill_holes', 'object.modeling_sculpt',
+                                    'object.modeling_sculpt_options', 'object.modeling_extrude',
+                                    'object.modeling_triangulate', 'object.modeling_quadrangulate',
+                                    'object.modeling_quadrangulate_options'))
+OBJECT_ACTION_COMMANDS = frozenset((*OBJECT_SURFACE_ACTIONS, *OBJECT_ACTIONS,
+                                    *(command + '_options' for command in OBJECT_ACTIONS)))
 OBJECT_BOUND_COMMANDS = frozenset((*OBJECT_TOOLS, *OBJECT_ACTION_COMMANDS))
+PROJECTION_COMMANDS = frozenset(('curve.project_mesh', 'curve.project_mesh.options',
+                                 'mesh.split_projected_copy', 'mesh.split_projected_copy.options'))
 OBJECT_MENU_COMMANDS = MappingProxyType({
+    OBJECT_MENU + '.connect': 'tool.mesh_connect',
+    OBJECT_MENU + '.crease': 'tool.mesh_crease',
+    OBJECT_MENU + '.project_curve': 'curve.project_mesh',
+    OBJECT_MENU + '.split_projected': 'mesh.split_projected_copy',
+    OBJECT_MENU + '.subdiv_proxy': 'mesh.smooth_proxy',
+    OBJECT_MENU + '.unsmooth': 'mesh.object_unsmooth',
     OBJECT_MENU + '.offset_loop': 'tool.object_mesh_offset_loop',
     **{OBJECT_MENU + '.' + suffix: 'object.modeling_' + suffix for suffix in ('smooth', 'mirror', 'reduce', 'remesh')},
+    OBJECT_MENU + '.retopologize': 'mesh.retopologize_copy',
+    OBJECT_MENU + '.triangulate': 'object.modeling_triangulate',
+    OBJECT_MENU + '.quadrangulate': 'object.modeling_quadrangulate',
+    OBJECT_MENU + '.cleanup': 'mesh.cleanup_selection.options',
+    OBJECT_MENU + '.transfer_order': 'mesh.transfer_vertex_order',
     OBJECT_MENU + '.separate': 'mesh.separate_shells',
     OBJECT_MENU + '.combine': 'mesh.combine_objects',
     OBJECT_MENU + '.quad_draw': 'tool.object_mesh_poly_build',
@@ -33,9 +60,37 @@ OBJECT_MENU_COMMANDS = MappingProxyType({
     **{OBJECT_MENU + '.polygon_display.' + name: key for name, key in POLYGON_ROWS.items()},
 })
 OBJECT_OPTION_COMMANDS = MappingProxyType({
+    OBJECT_MENU + '.crease.options': 'tool.mesh_crease.options',
+    OBJECT_MENU + '.connect.options': 'tool.mesh_connect.options',
+    OBJECT_MENU + '.unsmooth.options': 'mesh.object_unsmooth.options',
+    OBJECT_MENU + '.project_curve.options': 'curve.project_mesh.options',
+    OBJECT_MENU + '.split_projected.options': 'mesh.split_projected_copy.options',
+    OBJECT_MENU + '.quadrangulate.options': 'object.modeling_quadrangulate_options',
+    OBJECT_MENU + '.offset_loop.options': 'tool.mesh_offset_loop.options',
+    OBJECT_MENU + '.quad_draw.options': 'tool.mesh_poly_build.options',
+    OBJECT_MENU + '.retopologize.options': 'mesh.retopologize_copy.options',
     **{OBJECT_MENU + '.' + suffix + '.options': 'object.modeling_' + suffix + '_options'
        for suffix in ('smooth', 'mirror', 'reduce', 'remesh')},
 })
+
+
+def projection_targets(context):
+    if context.mode != 'OBJECT':
+        return False
+    selected = tuple(context.selected_objects)
+    return (2 <= len(selected) <= 9 and context.active_object in selected and
+            all(obj.type in {'CURVE', 'MESH'} for obj in selected) and
+            sum(obj.type == 'MESH' for obj in selected) == 1)
+
+
+def snapshot_targets(context, cache):
+    # A menu snapshot is synchronous. Do not reuse the result at dispatch time.
+    if cache is None:
+        return object_modeling_targets(context)
+    key = ('object_modeling_targets',)
+    if key not in cache:
+        cache[key] = object_modeling_targets(context)
+    return cache[key]
 
 
 def object_modeling_targets(context, target_uid=''):
@@ -45,7 +100,7 @@ def object_modeling_targets(context, target_uid=''):
             context.scene and context.scene.is_editable):
         return ()
     objects = tuple(context.view_layer.objects)
-    selectable = tuple(context.selectable_objects)
+    selectable = set(context.selectable_objects)
     selected = tuple(obj for obj in objects if obj.select_get(view_layer=context.view_layer))
     if target_uid:
         if (not isinstance(target_uid, str) or not target_uid.isascii() or not target_uid.isdecimal() or
@@ -71,36 +126,40 @@ def object_modeling_menu(node):
     entries = (
         ('weld', 'N', 'Target Weld Tool', 'tool.mesh_target_weld',
          'Drag a vertex or boundary edge to another in the same mesh, keeping the target'),
-        ('fill', 'NE', 'Fill Holes', '', 'M2d-P02.ObjectFillHoles: Whole-mesh transaction deferred'),
+        ('fill', 'NE', 'Fill Holes', 'object.modeling_fill_holes', 'Fill simple boundary holes on one editable mesh'),
         ('append', 'E', 'Append to Polygon Tool', 'tool.object_mesh_poly_build', 'Blender Poly Build; Maya Append behavior is not reproduced exactly'),
-        ('normals', 'SE', 'Soften/Harden Edges', '', 'M2d-P05.ObjectNormals: Whole-mesh sharpness deferred'),
-        ('extrude', 'S', 'Extrude', '', 'M2d-P02.ObjectExtrude: Whole-mesh extrusion deferred'),
+        ('normals', 'SE', 'Soften/Harden Edges', '', ''),
+        ('extrude', 'S', 'Extrude', 'object.modeling_extrude', 'Extrude a single open patch along its average normal or a local axis'),
         ('loopcut', 'SW', 'Insert Edge Loop Tool', 'tool.object_mesh_loopcut', 'Blender persistent Loop Cut tool'),
         ('knife', 'W', 'Multi-Cut', 'tool.object_mesh_knife', 'Blender persistent Knife tool; Maya Multi-Cut behavior differs'),
-        ('sculpt', 'NW', 'Sculpt Tool', '', 'M2d-P04.ObjectSculpt: Sculpt context transaction deferred'),
+        ('sculpt', 'NW', 'Sculpt Tool', 'object.modeling_sculpt', 'Enter Sculpt Mode with the current native brush'),
     )
     children = []
     for suffix, direction, label, command, reason in entries:
         identifier = OBJECT_ROOT + '.' + suffix
         if suffix == 'normals':
-            # Maya2026 scripts/others/contextPolyToolsObjectMM.mel:139-176:
-            # display, harden, angle+Options, soften. Keep every original action.
             normals = []
-            for action, caption in (('display', 'Toggle Soft Edge Display'),
-                                    ('harden', 'Harden Edge'),
-                                    ('angle', 'Soften/Harden Edges'), ('soften', 'Soften Edge')):
-                option = (node(identifier + '.angle.options', 'disabled', 'Options', enabled=False,
-                               reason='M2d-P05.angle.Options: Object sharpness parameters not implemented'),) if action == 'angle' else ()
-                normals.append(node(identifier + '.' + action, 'disabled', caption, enabled=False,
-                                    children=option,
-                                    reason='M2d-P05.' + action + ': Object edge-display/sharpness transaction not implemented'))
+            for action, caption, key in (
+                    ('display', 'Toggle Soft Edge Display', EDGE_DISPLAY),
+                    ('harden', 'Harden Edge', 'object.modeling_harden_edges'),
+                    ('angle', 'Soften/Harden Edges', 'object.modeling_edge_angle'),
+                    ('soften', 'Soften Edge', 'object.modeling_soften_edges')):
+                option = (node(identifier + '.angle.options', 'command', 'Options',
+                               command=key + '_options', reason='Set the edge angle before applying'),) if action == 'angle' else ()
+                normals.append(node(identifier + '.' + action, 'command', caption, command=key,
+                                    children=option, reason=('Toggle guides on this mesh in the current view'
+                                                             if action == 'display' else
+                                                             'Replace edge sharpness on the entire mesh')))
             children.append(node(identifier, 'menu', label, direction=direction,
                                  presentation='list', children=normals))
             continue
         options = ()
-        if suffix in {'weld', 'sculpt', 'knife', 'append', 'loopcut'}:
-            options = (node(identifier + '.options', 'disabled', 'Options', enabled=False,
-                            reason='M2d-P04.' + suffix + ': Dedicated tool parameters not implemented'),)
+        if suffix == 'sculpt':
+            options = (node(identifier + '.options', 'command', 'Options',
+                            command=command + '_options', reason='Enter Sculpt Mode and show Tool Settings'),)
+        elif command in BY_OBJECT:
+            options = (node(identifier + '.options', 'command', 'Options', command=BY_OBJECT[command],
+                            reason='Activate the modeling tool and show its settings in the right sidebar'),)
         children.append(node(identifier, 'command' if command else 'disabled', label,
                              command=command, direction=direction, enabled=bool(command),
                              reason=reason, children=options))
@@ -121,8 +180,9 @@ def object_modeling_companion(node):
             option_command = OBJECT_OPTION_COMMANDS.get(option_id, '')
             children = (node(option_id, 'command' if option_command else 'disabled', 'Options',
                              command=option_command, enabled=bool(option_command),
-                             reason=('Configure the active Mesh operation; confirmation creates one undo step' if option_command else
-                                     'M2d-P02.Retopologize: Target-pinned QuadriFlow confirmation not implemented; native entry remains in Mesh menu' if suffix == 'retopologize' else
+                             reason=('Activate the modeling tool and show its settings in the right sidebar'
+                                     if option_command in BY_OBJECT.values() else
+                                     'Configure the active Mesh operation; confirmation creates one undo step' if option_command else
                                      'M2d-P02.' + suffix + '.Options: Dedicated parameters not implemented')),)
         return node(identifier, 'command' if command else 'disabled', label, command=command,
                     enabled=bool(command), reason=reason, children=children)
@@ -168,20 +228,30 @@ def object_modeling_companion(node):
         OBJECT_MENU, 'menu', 'Object Modeling', presentation='list', children=(
             row('offset_loop', 'Offset Edge Loop Tool', options=True, reason='Blender persistent Offset Edge Loop Cut tool'),
             row('smooth', 'Smooth', options=True, reason='Add Subdivision Surface modifier to active Mesh; other selected objects are unchanged'),
-            row('unsmooth', 'Unsmooth', options=True), row('subdiv_proxy', 'Subdiv Proxy', options=True),
-            row('crease', 'Crease Tool', options=True), sep('crease'),
-            row('project_curve', 'Project Curve on mesh', options=True),
-            row('split_projected', 'Split mesh with projected curve', options=True), sep('projected'),
+            row('unsmooth', 'Unsmooth...', options=True, reason='Lower viewport subdivision or create an inverse subdivision copy'),
+            row('subdiv_proxy', 'Create Independent Smooth Wire Preview', options=True,
+                reason='Use one static mesh without modifiers or children. The linked wire preview does not render.'),
+            row('crease', 'Crease Tool', options=True,
+                reason='Activate without changing weights. Select vertices or edges and drag with MMB.'), sep('crease'),
+            row('project_curve', 'Curve Shrinkwrap Projection', options=True, reason='Project a curve copy along a local axis'),
+            row('split_projected', 'Split Mesh with Projected Curve on Copy...', options=True,
+                reason='Use selected curves to cut a wire mesh copy from this view'), sep('projected'),
             row('mirror', 'Mirror', options=True, reason='Add Mirror modifier to active Mesh; default X bisect and merge'), mapping, sep('mapping'),
-            row('triangulate', 'Triangulate'), row('quadrangulate', 'Quadrangulate', options=True),
+            row('triangulate', 'Triangulate', reason='Triangulate all faces of one visible local mesh'),
+            row('quadrangulate', 'Quadrangulate', options=True,
+                reason='Join compatible triangles without crossing seams, sharp edges or materials'),
             row('reduce', 'Reduce', options=True, reason='Add Decimate modifier to active Mesh; default ratio 50 percent'),
             row('remesh', 'Remesh', options=True, reason='Add Voxel Remesh modifier to active Mesh; original mesh remains'),
-            row('retopologize', 'Retopologize', options=True, reason='M2d-P02.Retopologize: Target-pinned QuadriFlow confirmation not implemented; native entry remains in Mesh menu'),
-            sep('retopologize'), row('transfer_order', 'Transfer Vertex Order'), sep('transfer'),
+            row('retopologize', 'Retopologize as Wire Copy', options=True,
+                reason='Run QuadriFlow on an independent geometry copy and keep the original object.'),
+            sep('retopologize'), row('transfer_order', 'Transfer Vertex Order to Copy',
+                                     reason='Use the active mesh as the numbering reference'),
+            sep('transfer'),
             row('separate', 'Separate', reason='Separate one local mesh by loose polygon shells'),
             row('combine', 'Combine', options=True, reason='Join selected editable Meshes into the active Mesh'), booleans,
-            sep('booleans'), row('cleanup', 'Cleanup...', reason='M2d-P02.Cleanup: Whole-object cleanup parameters are not implemented; individual Edit cleanup actions remain in Mesh menus'),
-            row('connect', 'Connect Tool', options=True),
+            sep('booleans'), row('cleanup', 'Cleanup...', reason='Select problem components without deleting geometry'),
+            row('connect', 'Connect Tool', options=True,
+                reason='Select two vertices or a quad strip, then use Connect in Tool Settings'),
             row('quad_draw', 'Quad Draw Tool', options=True, reason='Blender Poly Build adaptation; not Maya Quad Draw algorithm'),
             sep('quad_draw'), display,
         ))

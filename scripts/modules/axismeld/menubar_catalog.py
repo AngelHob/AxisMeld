@@ -96,7 +96,7 @@ CHAPTER_EXTENSIONS = {
     'modeling.mesh': {'Combine': ('Combine Tools',), 'Remesh': ('Remesh',),
                       'Transfer': ('Transfer', 'Element Order'), 'Optimize': ('Cleanup Tools',)},
     'modeling.edit_mesh': {'Components': ('Extrusion Tools', 'Components', 'Merge Tools', 'Topology', 'Interactive Topology', 'Creases'),
-                           'Face': ('Face Boolean',)},
+                           'Face': ('Face Boolean',), 'Curve': ('Projected Cutting',)},
     'modeling.mesh_tools': {'Tools': ('Tools', 'Immediate Tools')},
     'modeling.mesh_display': {'Normals': ('Normals', 'Average Normal Tools', 'Edit Normals', 'Face Strength', 'Shading', 'Normal Modifiers'),
                               'Vertex Colors': ('Vertex Colors',), 'Display Attributes': ('Viewport Analysis', 'Data Marks')},
@@ -396,12 +396,18 @@ def build_menubar():
     roots = {root['id']: root for root in menus}
     used_commands = {item.get('command') for item in _walk(menus)}
     used_commands.update(item['options'].get('command') for item in _walk(menus) if item.get('options'))
+    cells = maya_options.extension_options(used_commands)
+    used_commands.update(option.id for option in cells.values())
     for spec in SPECS.values():
         if spec.id in used_commands:
             continue
         parent = _section(roots[CATEGORY_ROOTS[spec.category]], _extension_path(spec))
         native_key = NATIVE_COMMAND_ALIASES.get(spec.id)
         values = {'native_key': native_key} if native_key else {}
+        option = cells.get(spec.id)
+        if option:
+            values['options'] = _node('menubar.command.' + option.id, 'Options', 'command',
+                                      command=option.id, reason=option.difference, origin='blender_extension')
         parent['children'].append(_node('menubar.command.' + spec.id, spec.label,
                                         'native' if native_key else 'command', command=spec.id,
                                         reason=spec.difference, origin='blender_extension', **values))

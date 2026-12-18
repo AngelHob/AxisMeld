@@ -12,6 +12,7 @@
 
 #include "BLI_index_mask.hh"
 #include "BLI_listbase_iterator.hh"
+#include "BLI_map.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_vector.hh"
@@ -36,6 +37,7 @@
 
 #include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_build.hh"
+#include "ED_axismeld_isolate.hh"
 #include "ED_screen.hh"
 #include "RNA_access.hh"
 #include "RNA_define.hh"
@@ -80,13 +82,15 @@ static bool placement(const Object &source, float matrix[4][4])
   return !is_negative_m4(matrix);
 }
 
-static bool wire_copy_context(bContext *C, Object **other)
+static bool wire_copy_context(bContext *C, Object **other, const bool selected_faces = false)
 {
   Main *bmain = CTX_data_main(C);
   Scene *scene = CTX_data_scene(C);
   ViewLayer *layer = CTX_data_view_layer(C);
   const View3D *view = CTX_wm_view3d(C);
-  if (!bmain || !scene || !layer || !ED_operator_objectmode(C) || !writable_local(bmain, &scene->id) ||
+  if (!bmain || !scene || !layer ||
+      !(selected_faces ? ED_operator_editmesh_view3d(C) : ED_operator_objectmode(C)) ||
+      !writable_local(bmain, &scene->id) ||
       (view && (view->localvd || (view->flag & V3D_LOCAL_COLLECTIONS) ||
                 (view->object_type_exclude_select & (1 << OB_MESH)))) ||
       !BKE_view_layer_synced_ensure(*bmain, scene, layer))
@@ -98,13 +102,14 @@ static bool wire_copy_context(bContext *C, Object **other)
   if (!base || !ob || base->object != ob || ob->type != OB_MESH || !ob->data ||
       !(base->flag & BASE_SELECTED) || !(base->flag & BASE_SELECTABLE) ||
       !BKE_base_is_visible(view, base) || !writable_local(bmain, &ob->id) ||
-      !writable_local(bmain, ob->data) || !ob->modifiers.is_empty() || BKE_editmesh_from_object(ob))
+      !writable_local(bmain, ob->data) || !ob->modifiers.is_empty() ||
+      (BKE_editmesh_from_object(ob) != nullptr) != selected_faces)
   {
     return false;
   }
   const Mesh *mesh = id_cast<const Mesh *>(ob->data);
   float matrix[4][4];
-  if (mesh->key || mesh->faces_num <= 0 || !placement(*ob, matrix)) {
+  if (mesh->key || (!selected_faces && mesh->faces_num <= 0) || !placement(*ob, matrix)) {
     return false;
   }
   LayerCollection *lc = BKE_layer_collection_get_active(layer);
@@ -117,6 +122,11 @@ static bool wire_copy_context(bContext *C, Object **other)
       !BKE_collection_is_content_editable(lc->collection))
   {
     return false;
+  }
+  if (selected_faces) {
+    const BMEditMesh *em = BKE_editmesh_from_object(ob);
+    return view && !ed::mesh::isolate::active_session(view) && CTX_data_edit_object(C) == ob &&
+           em->selectmode == SCE_SELECT_FACE && BKE_editmesh_bmesh_get(ob)->totfacesel > 0;
   }
   Vector<PointerRNA> selected;
   if (!CTX_data_selected_objects(C, &selected)) {
@@ -335,9 +345,124 @@ static wmOperatorStatus split_edges_exec(bContext *C, wmOperator *op)
   return publish_wire_copy(C, result, matrix, name);
 }
 
-static wmOperatorStatus uniform_copy_exec(bContext *C, wmOperator *op)
+static bool uniform_faces_poll(bContext *C)
 {
-  if (!uniform_copy_poll(C)) {
+  return wire_copy_context(C, nullptr, true);
+}
+
+/* PMP locks every edge touching the outer boundary. Give a single face or a narrow
+ * strip a movable interior without moving or splitting any original edge. */
+static void seed_interiors(std::vector<bridge::Point> &points,
+                           std::vector<bridge::Triangle> &tris)
+{
+  const int size = int(tris.size());
+  tris.reserve(size * 7);
+  points.reserve(points.size() + size * 3);
+  for (int i = 0; i < size; i++) {
+    const bridge::Triangle outer = tris[i];
+    const int start = int(points.size());
+    for (const int v : outer) {
+      bridge::Point p;
+      for (int j = 0; j < 3; j++) {
+        const double sum = double(points[outer[0]][j]) + points[outer[1]][j] + points[outer[2]][j];
+        p[j] = float(0.5 * points[v][j] + sum / 6.0);
+      }
+      points.push_back(p);
+    }
+    for (int j = 0; j < 3; j++) {
+      const int next = (j + 1) % 3;
+      tris.push_back({outer[j], outer[next], start + next});
+      tris.push_back({outer[j], start + next, start + j});
+    }
+    tris[i] = {start, start + 1, start + 2};
+  }
+}
+
+static bridge::Status rebuild_selected(const BMesh *bm,
+                                       const float length,
+                                       const int iterations,
+                                       std::vector<bridge::Point> &points,
+                                       std::vector<bridge::Triangle> &faces)
+{
+  if (bm->totfacesel > 80000) {
+    return bridge::Status::LimitExceeded;
+  }
+  std::vector<bridge::Point> input;
+  std::vector<bridge::Triangle> tris;
+  Map<const BMVert *, int> index;
+  std::vector<char> border;
+  BMIter iter;
+  BMFace *face;
+  BM_ITER_MESH (face, &iter, const_cast<BMesh *>(bm), BM_FACES_OF_MESH) {
+    if (!BM_elem_flag_test(face, BM_ELEM_SELECT)) {
+      continue;
+    }
+    if (BM_elem_flag_test(face, BM_ELEM_HIDDEN) || face->len < 3 ||
+        !is_finite_v3(face->no) || is_zero_v3(face->no))
+    {
+      return bridge::Status::InvalidInput;
+    }
+    if (face->len > 256 || tris.size() + face->len - 2 > 80000) {
+      return bridge::Status::LimitExceeded;
+    }
+    BMLoop *loops[256];
+    uint indices[254][3];
+    BM_face_calc_tessellation(face, false, loops, indices);
+    for (int i = 0; i < face->len; i++) {
+      const BMLoop *l = loops[i];
+      if (BM_elem_flag_test(l->e, BM_ELEM_HIDDEN) || BM_elem_flag_test(l->v, BM_ELEM_HIDDEN) ||
+          !is_finite_v3(l->v->co) || (!BM_edge_is_boundary(l->e) && !BM_edge_is_contiguous(l->e)))
+      {
+        return bridge::Status::InvalidInput;
+      }
+      const int id = index.lookup_or_add(l->v, int(input.size()));
+      if (id == int(input.size())) {
+        if (id >= 50000) {
+          return bridge::Status::LimitExceeded;
+        }
+        input.push_back({l->v->co[0], l->v->co[1], l->v->co[2]});
+        border.push_back(0);
+      }
+    }
+    for (int i = 0; i < face->len; i++) {
+      const BMLoop *l = loops[i];
+      if (BM_edge_is_boundary(l->e) || !BM_elem_flag_test(l->radial_next->f, BM_ELEM_SELECT)) {
+        border[index.lookup(l->v)] = border[index.lookup(l->next->v)] = 1;
+      }
+    }
+    for (int i = 0; i < face->len - 2; i++) {
+      tris.push_back({index.lookup(loops[indices[i][0]]->v),
+                      index.lookup(loops[indices[i][1]]->v),
+                      index.lookup(loops[indices[i][2]]->v)});
+    }
+  }
+
+  bool movable_edge = false;
+  for (const bridge::Triangle &tri : tris) {
+    if (border[tri[0]] + border[tri[1]] + border[tri[2]] <= 1) {
+      movable_edge = true;
+      break;
+    }
+  }
+  if (!movable_edge) {
+    if (input.size() + 3 * tris.size() > 50000 || 7 * tris.size() > 80000) {
+      return bridge::Status::LimitExceeded;
+    }
+    seed_interiors(input, tris);
+  }
+  return bridge::remesh(input, tris, length, iterations, points, faces);
+}
+
+static wmOperatorStatus uniform_copy_impl(bContext *C, wmOperator *op, const bool selected)
+{
+  if (!wire_copy_context(C, nullptr, selected)) {
+    return OPERATOR_CANCELLED;
+  }
+  if (selected && BKE_view_layer_array_from_objects_in_edit_mode(
+                      *CTX_data_main(C), CTX_data_scene(C), CTX_data_view_layer(C), nullptr)
+                          .size() != 1)
+  {
+    BKE_report(op->reports, RPT_WARNING, "Edit only one mesh");
     return OPERATOR_CANCELLED;
   }
   const Object *source = CTX_data_active_object(C);
@@ -352,7 +477,12 @@ static wmOperatorStatus uniform_copy_exec(bContext *C, wmOperator *op)
 
   std::vector<bridge::Point> points;
   std::vector<bridge::Triangle> faces;
-  switch (rebuild(*id_cast<const Mesh *>(source->data), length, iterations, points, faces)) {
+  const bridge::Status status = selected ?
+                                    rebuild_selected(BKE_editmesh_bmesh_get(source),
+                                                     length, iterations, points, faces) :
+                                    rebuild(*id_cast<const Mesh *>(source->data),
+                                            length, iterations, points, faces);
+  switch (status) {
     case bridge::Status::LimitExceeded:
       BKE_report(op->reports, RPT_WARNING, "Surface remesh limit exceeded");
       return OPERATOR_CANCELLED;
@@ -369,7 +499,18 @@ static wmOperatorStatus uniform_copy_exec(bContext *C, wmOperator *op)
       break;
   }
 
-  return publish_wire_copy(C, new_surface(points, faces), matrix, "Surface Remesh");
+  return publish_wire_copy(C, new_surface(points, faces), matrix,
+                           selected ? "Face Remesh" : "Surface Remesh");
+}
+
+static wmOperatorStatus uniform_copy_exec(bContext *C, wmOperator *op)
+{
+  return uniform_copy_impl(C, op, false);
+}
+
+static wmOperatorStatus uniform_faces_exec(bContext *C, wmOperator *op)
+{
+  return uniform_copy_impl(C, op, true);
 }
 
 }  // namespace
@@ -412,6 +553,16 @@ void MESH_OT_axismeld_uniform_copy(wmOperatorType *ot)
                          0.0001f,
                          10.0f);
   RNA_def_int(ot->srna, "iterations", 3, 1, 5, "Iterations", "", 1, 5);
+}
+
+void MESH_OT_axismeld_uniform_faces_copy(wmOperatorType *ot)
+{
+  MESH_OT_axismeld_uniform_copy(ot);
+  ot->name = "Remesh Selected Faces as Wire Copy";
+  ot->description = "Rebuild one selected patch on a separate wire mesh with fixed boundaries";
+  ot->idname = "MESH_OT_axismeld_uniform_faces_copy";
+  ot->poll = uniform_faces_poll;
+  ot->exec = uniform_faces_exec;
 }
 
 }  // namespace blender

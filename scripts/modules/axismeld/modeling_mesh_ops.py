@@ -10,13 +10,17 @@ import bmesh
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty, StringProperty
 from bpy.types import Operator
 from mathutils import Color
+from . import bridge_faces, empty_poly_build, object_cleanup, object_retopology, object_unsmooth
+from . import split_projected_copy
+from . import subdiv_smoothness
+from . import connect_tool, create_polygon_options, transform_components, wedge_face
 
-from . import normal_options, polygon_display, polygon_preferences, smooth_display, smooth_proxy, surface_display
+from . import mesh_parameters, normal_options, polygon_display, polygon_preferences, smooth_display, smooth_proxy, surface_display
 from . import face_material_clipboard
 from . import primitive_workflow
 from .pick_walk import AXISMELD_OT_pick_walk_loop
 from .make_hole_copy import AXISMELD_OT_m3_make_hole_copy
-from . import crease_sets, subdiv_hole
+from . import crease_sets, crease_tool, reorder_vertices, subdiv_hole, transfer_vertex_order
 from . import cleanup_selection, connect_edges, explicit_normals, polygon_filter, transfer_attributes, vertex_normal
 
 
@@ -276,7 +280,8 @@ class AXISMELD_OT_m3_remesh_surface(Operator):
 
     target_length: FloatProperty(name='Target Edge Length (Local)', subtype='DISTANCE',
                                  min=0.0, precision=5, default=0.1)
-    iterations: IntProperty(name='Iterations', min=1, max=5, default=3)
+    iterations: IntProperty(name='Iterations', min=1, max=5, default=3, options={'SKIP_SAVE'})
+    show_options: BoolProperty(default=True, options={'HIDDEN', 'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -296,7 +301,8 @@ class AXISMELD_OT_m3_remesh_surface(Operator):
     def draw(self, _context):
         layout = self.layout
         layout.prop(self, 'target_length')
-        layout.prop(self, 'iterations')
+        if self.show_options:
+            layout.prop(self, 'iterations')
         layout.label(text='Creates a separate wire mesh, excluded from rendering.', icon='INFO')
         layout.label(text='Keeps the original. No UVs, materials or attributes are copied.')
 
@@ -311,6 +317,102 @@ class AXISMELD_OT_m3_remesh_surface(Operator):
                 self.report({'WARNING'}, 'Surface or destination changed. Open Remesh again.')
                 return {'CANCELLED'}
             return bpy.ops.mesh.axismeld_uniform_copy(
+                'EXEC_DEFAULT', False, target_length=self.target_length, iterations=self.iterations)
+
+
+def _patch_snapshot(context):
+    obj = context.edit_object
+    if not obj or len(context.objects_in_mode) != 1 or not context.collection:
+        return None, None
+    mesh = obj.data
+    if not 0 < mesh.total_face_sel <= 80000:
+        return None, None
+    bm = bmesh.from_edit_mesh(mesh)
+    digest = blake2b(digest_size=24)
+    ids = {}
+    tris = 0
+    longest = total = 0.0
+    for ordinal, face in enumerate(bm.faces):
+        if not face.select:
+            continue
+        count = len(face.verts)
+        tris += count - 2
+        if face.hide or not 3 <= count <= 256 or tris > 80000:
+            return None, None
+        digest.update(array('i', (ordinal, count)))
+        lo = [math.inf] * 3
+        hi = [-math.inf] * 3
+        for vert in face.verts:
+            index = ids.setdefault(vert, len(ids))
+            if vert.hide or index >= 50000:
+                return None, None
+            digest.update(array('i', (index, vert.index)))
+            co = tuple(vert.co)
+            digest.update(array('f', co))
+            for k, value in enumerate(co):
+                if not math.isfinite(value):
+                    return None, None
+                lo[k] = min(lo[k], value)
+                hi[k] = max(hi[k], value)
+        # A per-face diagonal bounds even the internal tessellation edges.
+        diagonal = math.dist(lo, hi)
+        longest = max(longest, diagonal)
+        total += diagonal * diagonal * (count - 2)
+    length = max(longest / 6, math.sqrt(total / max(tris * 2, 120)))
+    if not math.isfinite(length) or length <= 0:
+        return None, None
+    state = (obj.session_uid, mesh.session_uid, context.collection.session_uid,
+             context.view_layer.active_layer_collection.as_pointer(),
+             tuple(map(tuple, obj.matrix_world)), digest.digest())
+    return state, length
+
+
+class AXISMELD_OT_m3_remesh_faces(Operator):
+    bl_idname = 'axismeld.m3_remesh_faces'
+    bl_label = 'Remesh Selected Faces as Wire Copy'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    show_options: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    target_length: FloatProperty(name='Target Edge Length (Local)', subtype='DISTANCE',
+                                 min=0.0, precision=5, default=0.1, options={'SKIP_SAVE'})
+    iterations: IntProperty(name='Iterations', min=1, max=5, default=3, options={'SKIP_SAVE'})
+
+    @classmethod
+    def poll(cls, context):
+        return (_view(context) and not bpy.app.background and context.mode == 'EDIT_MESH' and
+                bpy.ops.mesh.axismeld_uniform_faces_copy.poll())
+
+    def invoke(self, context, _event):
+        from . import menubar_runtime as runtime
+
+        self._source = runtime.source_token(context)
+        self._state, length = _patch_snapshot(context)
+        if not self._source or length is None:
+            self.report({'WARNING'}, 'Select one visible patch on a single editable mesh')
+            return {'CANCELLED'}
+        self.target_length = length
+        return context.window_manager.invoke_props_dialog(self, width=425)
+
+    def draw(self, _context):
+        layout = self.layout
+        layout.prop(self, 'target_length')
+        if self.show_options:
+            layout.prop(self, 'iterations')
+        layout.label(text='Boundary edges stay fixed. Only interior edges can adapt.')
+        layout.label(text='Overlapping wire copy, excluded from rendering.')
+        layout.label(text='No materials or attributes are copied.')
+
+    def execute(self, context):
+        from . import menubar_runtime as runtime
+
+        source = runtime._from_token(context, getattr(self, '_source', ''), True)
+        if source is None or not math.isfinite(self.target_length) or self.target_length <= 0:
+            return {'CANCELLED'}
+        with runtime._override(source):
+            if not self.poll(context) or _patch_snapshot(context)[0] != self._state:
+                self.report({'WARNING'}, 'Face selection or destination changed. Open Remesh again.')
+                return {'CANCELLED'}
+            return bpy.ops.mesh.axismeld_uniform_faces_copy(
                 'EXEC_DEFAULT', False, target_length=self.target_length, iterations=self.iterations)
 
 
@@ -637,6 +739,8 @@ class AXISMELD_OT_m3_color_display(Operator):
 
 
 def command_state(context, command):
+    if command in subdiv_smoothness.COMMAND_POLLS:
+        return subdiv_smoothness.state(context, command)
     if command == surface_display.COMMAND or command in surface_display.POINT_COMMANDS:
         return surface_display.state(context, command)
     if command == polygon_display.LIMIT or command in polygon_display.POLYGON_COMMANDS:
@@ -983,10 +1087,22 @@ def _target_weld(context):
 
 
 COMMAND_POLLS = {
+    'mesh.create_polygon.options': create_polygon_options.AXISMELD_OT_create_polygon_options.poll,
+    'tool.mesh_connect': connect_tool.can_activate,
+    'mesh.cleanup_selection.options': object_cleanup.can_start,
+    'mesh.object_unsmooth': object_unsmooth.can_start,
+    'mesh.object_unsmooth.options': object_unsmooth.can_start,
     'select.polygon_filter': polygon_filter.AXISMELD_OT_polygon_filter.poll,
     **explicit_normals.COMMAND_POLLS,
     **smooth_display.COMMAND_POLLS,
+    **subdiv_smoothness.COMMAND_POLLS,
     **smooth_proxy.COMMAND_POLLS,
+    **{key: (lambda context: object_retopology.can_start(context))
+       for key in ('mesh.retopologize_copy', 'mesh.retopologize_copy.options')},
+    **{key: (lambda context: bpy.ops.mesh.axismeld_mirror_faces.poll())
+       for key in ('mesh.mirror_faces', 'mesh.mirror_faces.options')},
+    'mesh.reorder_vertices': reorder_vertices.AXISMELD_OT_reorder_vertices.poll,
+    'mesh.transfer_vertex_order': transfer_vertex_order.AXISMELD_OT_transfer_vertex_order.poll,
     'mesh.subdiv_hole_copy': subdiv_hole.AXISMELD_OT_subdiv_hole_copy.poll,
     'mesh.subdiv_hole_copy.options': subdiv_hole.AXISMELD_OT_subdiv_hole_copy.poll,
     surface_display.COMMAND: surface_display.allowed,
@@ -994,6 +1110,9 @@ COMMAND_POLLS = {
        for key, centers in surface_display.POINT_COMMANDS.items()},
     primitive_workflow.EXIT_AFTER: primitive_workflow.interactive,
     'tool.mesh_target_weld': _target_weld,
+    'tool.mesh_crease': crease_tool.can_activate,
+    'mesh.interactive_crease_vertices.options': lambda c: crease_tool.can_edit(c, 'POINT'),
+    'mesh.interactive_crease_edges.options': lambda c: crease_tool.can_edit(c, 'EDGE'),
     **{identifier: _edit_overlay for identifier in
        ('display.crease_marks', 'display.sharp_edges', 'display.component_indices')},
     'display.vertex_dots': _vertex_dots,
@@ -1021,14 +1140,22 @@ COMMAND_POLLS = {
     'mesh.colors_reverse': lambda c: bool(_edit_meshes(c)) and _active_color(c) is not None,
 }
 
-classes = (*polygon_filter.classes, *surface_display.classes, AXISMELD_OT_pick_walk_loop,
+classes = (*create_polygon_options.classes, *crease_tool.classes, *empty_poly_build.classes, *split_projected_copy.classes,
+           *transform_components.classes, *object_retopology.classes, *object_unsmooth.classes,
+           *bridge_faces.classes,
+           *wedge_face.classes, *polygon_filter.classes, *surface_display.classes, AXISMELD_OT_pick_walk_loop,
+           reorder_vertices.AXISMELD_OT_reorder_vertices,
+           transfer_vertex_order.AXISMELD_OT_transfer_vertex_order,
            subdiv_hole.AXISMELD_OT_subdiv_hole_copy, AXISMELD_OT_m3_make_hole_copy, *crease_sets.classes, polygon_display.AXISMELD_OT_polygon_guides, polygon_preferences.AXISMELD_OT_polygon_display_preferences,
            *face_material_clipboard.classes, AXISMELD_OT_m3_mesh_boolean, *_modifier_classes, AXISMELD_OT_m3_mesh_overlay,
            *primitive_workflow.classes, smooth_display.AXISMELD_OT_smooth_display,
+           subdiv_smoothness.AXISMELD_OT_subdiv_smoothness,
            smooth_proxy.AXISMELD_OT_smooth_proxy,
            AXISMELD_OT_m3_vertex_size, AXISMELD_OT_m3_edge_width, AXISMELD_OT_m3_remesh_surface,
+           AXISMELD_OT_m3_remesh_faces,
            AXISMELD_OT_m3_normal_length, AXISMELD_OT_m3_modeling_toolbar, AXISMELD_OT_m3_mesh_distortion,
            *_color_classes, AXISMELD_OT_m3_color_display, AXISMELD_OT_m3_separate_shells,
-           *_component_classes, *normal_options.classes, *vertex_normal.classes, *explicit_normals.classes,
+           *_component_classes, *mesh_parameters.classes, *normal_options.classes, *vertex_normal.classes, *explicit_normals.classes,
            *transfer_attributes.classes,
-           AXISMELD_OT_m3_modeling_toolkit, *cleanup_selection.classes, *connect_edges.classes)
+           AXISMELD_OT_m3_modeling_toolkit, *cleanup_selection.classes, *object_cleanup.classes,
+           *connect_edges.classes)

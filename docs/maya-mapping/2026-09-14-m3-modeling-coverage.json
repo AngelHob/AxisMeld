@@ -4,22 +4,22 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 432,
+    "adapted": 440,
     "deferred": 262,
-    "planned": 66,
+    "planned": 58,
     "dynamic_dependency": 3
   },
-  "command_count": 845,
+  "command_count": 907,
   "category_commands": {
     "Select": 121,
     "Modify": 109,
-    "Display": 123,
+    "Display": 130,
     "Edit": 32,
-    "Create": 77,
-    "Edit Mesh": 66,
-    "Mesh Tools": 38,
-    "Mesh": 63,
-    "Mesh Display": 64,
+    "Create": 81,
+    "Mesh": 76,
+    "Edit Mesh": 90,
+    "Mesh Tools": 51,
+    "Mesh Display": 65,
     "Curves": 57,
     "Surfaces": 53,
     "Deform": 42
@@ -10908,6 +10908,190 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.create_ultra_shape",
+      "label": "Ultra Shape (Superformula)",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "ULTRA_SHAPE"
+            ],
+            [
+              "radius",
+              1.0
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Superformula approximation. Adjust each profile and its powers in Adjust Last Operation.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonUltraShape",
+      "maya": [
+        "CreatePolygonUltraShape"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_ultra_shape.options",
+      "label": "Ultra Shape (Superformula) Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "ULTRA_SHAPE"
+            ],
+            [
+              "radius",
+              1.0
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set dimensions before creating a polygon primitive at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonUltraShapeOptions",
+      "maya": [
+        "CreatePolygonUltraShapeOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_spherical_harmonics",
+      "label": "Spherical Harmonics (Four Waves)",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "SPHERICAL_HARMONICS"
+            ],
+            [
+              "radius",
+              1.0
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Four-wave approximation on a closed sphere. Adjust frequencies and powers in Adjust Last Operation.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonSphericalHarmonics",
+      "maya": [
+        "CreatePolygonSphericalHarmonics"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_spherical_harmonics.options",
+      "label": "Spherical Harmonics (Four Waves) Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.m3_polygon_extra",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "SPHERICAL_HARMONICS"
+            ],
+            [
+              "radius",
+              1.0
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Additional Primitives"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set dimensions before creating a polygon primitive at the 3D Cursor.",
+      "source": "scripts/modules/axismeld/polygon_extras.py; native axismeld.m3_polygon_extra; Maya CreatePolygonSphericalHarmonicsOptions",
+      "maya": [
+        "CreatePolygonSphericalHarmonicsOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.create_sphere.options",
       "label": "Sphere Options",
       "category": "Create",
@@ -14052,12 +14236,10 @@
       ],
       "requires": "",
       "replayable": true,
-      "classification": "adapted",
+      "classification": "blender",
       "difference": "Uses Blender native selection, geometry and parameter semantics.",
-      "source": "scripts/startup/bl_ui/space_view3d.py:5282; native mesh.hide; Maya HideUnselectedCVs",
-      "maya": [
-        "HideUnselectedCVs"
-      ],
+      "source": "scripts/startup/bl_ui/space_view3d.py:5282; native mesh.hide; Blender extension",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -14129,6 +14311,86 @@
           "oskey": false
         }
       ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.hide_unselected_surface_cvs",
+      "label": "Hide Unselected Surface CVs",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_surface_cv_visibility",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [
+            [
+              "show",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Component Display"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Hide unselected CVs on one edited NURBS surface across all views.",
+      "source": "scripts/modules/axismeld/surface_cv_visibility.py; source/blender/editors/curve/editcurve.cc",
+      "maya": [
+        "HideUnselectedCVs"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.show_surface_cvs",
+      "label": "Restore Surface CVs",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.m3_surface_cv_visibility",
+          "modes": [
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [
+            [
+              "show",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Component Display"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Restore selectively hidden CVs or confirm revealing all hidden CVs on this surface.",
+      "source": "scripts/modules/axismeld/surface_cv_visibility.py; source/blender/editors/curve/editcurve.cc",
+      "maya": [
+        "ShowSurfaceCVs"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -18422,6 +18684,81 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.remesh_faces",
+      "label": "Remesh Selected Faces as Wire Copy...",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.m3_remesh_faces",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Remesh"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Rebuild one selected patch as an independent non-rendering triangle mesh. Boundary edges stay fixed. No material or attribute transfer.",
+      "source": "source/blender/editors/mesh/mesh_axismeld_uniform_copy.cc",
+      "maya": [
+        "PolyRemesh"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.extrude_vertex_faces",
+      "label": "Extrude Vertex",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_extrude_vertex_faces",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Extrude"
+      ],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Extrude separate interior vertices along local normals. Width is measured along adjacent edges.",
+      "source": "source/blender/editors/mesh/editmesh_axismeld_vertex_extrude.cc",
+      "maya": [
+        "ExtrudeVertex"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.subdiv_hole_copy",
       "label": "Subdivision Hole Copy",
       "category": "Edit Mesh",
@@ -18455,6 +18792,81 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.remesh_faces.options",
+      "label": "Remesh Selected Faces as Wire Copy Options...",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.m3_remesh_faces",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Remesh"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Rebuild one selected patch as an independent non-rendering triangle mesh. Boundary edges stay fixed. No material or attribute transfer.",
+      "source": "source/blender/editors/mesh/mesh_axismeld_uniform_copy.cc",
+      "maya": [
+        "PolyRemeshOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.extrude_vertex_faces.options",
+      "label": "Extrude Vertex Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_extrude_vertex_faces",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Extrude"
+      ],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Extrude separate interior vertices along local normals. Width is measured along adjacent edges.",
+      "source": "source/blender/editors/mesh/editmesh_axismeld_vertex_extrude.cc",
+      "maya": [
+        "ExtrudeVertexOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.subdiv_hole_copy.options",
       "label": "Subdivision Hole Copy Options",
       "category": "Edit Mesh",
@@ -18478,6 +18890,105 @@
       "source": "scripts/modules/axismeld/subdiv_hole.py",
       "maya": [
         "PolyAssignSubdivHoleOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.mirror_faces",
+      "label": "Mirror Faces",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_mirror_faces",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Mirror selected faces across a local plane outside the mesh or on its boundary. Only matching open seam vertices exactly on the plane can be merged.",
+      "source": "source/blender/editors/mesh/editmesh_axismeld_mirror_faces.cc",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.mirror_faces.options",
+      "label": "Mirror Faces Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_mirror_faces",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Mirror selected faces across a local plane outside the mesh or on its boundary. Only matching open seam vertices exactly on the plane can be merged.",
+      "source": "source/blender/editors/mesh/editmesh_axismeld_mirror_faces.cc",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.reorder_vertices",
+      "label": "Reorder Vertices on Copy",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.reorder_vertices",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select three consecutive vertices of one face in order. Renumber a static mesh copy by depth-first face traversal. Keep editing the original.",
+      "source": "scripts/modules/axismeld/reorder_vertices.py",
+      "maya": [
+        "ReorderVertex"
       ],
       "key": null,
       "ctrl": false,
@@ -18741,6 +19252,170 @@
           "oskey": false
         }
       ],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.subdiv_hull",
+      "label": "Preview Control Hull",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.subdiv_smoothness",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "level",
+              0
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Subdivision Preview"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust one existing session preview across all views. No new modifier, render change or legacy subdivision surface.",
+      "source": "scripts/modules/axismeld/subdiv_smoothness.py",
+      "maya": [
+        "SubdivSmoothnessHull"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.subdiv_rough",
+      "label": "Rough Preview (Level 1)",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.subdiv_smoothness",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "level",
+              1
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Subdivision Preview"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust one existing session preview across all views. No new modifier, render change or legacy subdivision surface.",
+      "source": "scripts/modules/axismeld/subdiv_smoothness.py",
+      "maya": [
+        "SubdivSmoothnessRough"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.subdiv_medium",
+      "label": "Medium Preview (Level 2)",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.subdiv_smoothness",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "level",
+              2
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Subdivision Preview"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust one existing session preview across all views. No new modifier, render change or legacy subdivision surface.",
+      "source": "scripts/modules/axismeld/subdiv_smoothness.py",
+      "maya": [
+        "SubdivSmoothnessMedium"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.subdiv_fine",
+      "label": "Fine Preview (Level 3)",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.subdiv_smoothness",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "level",
+              3
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Subdivision Preview"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust one existing session preview across all views. No new modifier, render change or legacy subdivision surface.",
+      "source": "scripts/modules/axismeld/subdiv_smoothness.py",
+      "maya": [
+        "SubdivSmoothnessFine"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
@@ -19966,7 +20641,12 @@
           "modes": [
             "OBJECT"
           ],
-          "kwargs": [],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
           "invoke": true,
           "undo": true,
           "finish_edit": false
@@ -19982,6 +20662,46 @@
       "source": "source/blender/editors/mesh/mesh_axismeld_uniform_copy.cc",
       "maya": [
         "PolyRemesh"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.remesh_surface.options",
+      "label": "Remesh Wire Copy Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.m3_remesh_surface",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Remesh"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust target edge length and iterations before creating a separate wire mesh.",
+      "source": "source/blender/editors/mesh/mesh_axismeld_uniform_copy.cc",
+      "maya": [
+        "PolyRemeshOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -20017,6 +20737,86 @@
       "source": "scripts/startup/bl_ui/space_view3d.py:4571-4628,5201-5222; scripts/startup/bl_ui/properties_data_modifier.py:143-198; Maya2026/scripts/startup/PolygonsMeshMenu.mel",
       "maya": [
         "PolyRemesh"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.retopologize_copy",
+      "label": "Retopologize as Wire Copy",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.object_retopology",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Remesh"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Run QuadriFlow on an independent geometry copy and keep the original object.",
+      "source": "scripts/modules/axismeld/object_retopology.py",
+      "maya": [
+        "PolyRetopo"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.retopologize_copy.options",
+      "label": "Retopologize as Wire Copy Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.object_retopology",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Remesh"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Run QuadriFlow on an independent geometry copy and keep the original object.",
+      "source": "scripts/modules/axismeld/object_retopology.py",
+      "maya": [
+        "PolyRetopoOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -20064,12 +20864,10 @@
       ],
       "requires": "mesh",
       "replayable": false,
-      "classification": "adapted",
+      "classification": "blender",
       "difference": "Blender QuadriFlow, not Maya Retopologize. Opens native parameters and requires valid manifold input.",
       "source": "scripts/startup/bl_ui/space_view3d.py:4571-4628,5201-5222; scripts/startup/bl_ui/properties_data_modifier.py:143-198; Maya2026/scripts/startup/PolygonsMeshMenu.mel",
-      "maya": [
-        "PolyRetopo"
-      ],
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -20677,6 +21475,127 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.object_unsmooth",
+      "label": "Unsmooth...",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.object_unsmooth",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Remesh"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Lower a single viewport subdivision modifier or approximate inverse subdivision on a separate non-rendering wire copy of a regular quad mesh.",
+      "source": "scripts/modules/axismeld/object_unsmooth.py",
+      "maya": [
+        "UnsmoothPolygon"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.object_unsmooth.options",
+      "label": "Unsmooth Options...",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.object_unsmooth",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Remesh"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Lower a single viewport subdivision modifier or approximate inverse subdivision on a separate non-rendering wire copy of a regular quad mesh.",
+      "source": "scripts/modules/axismeld/object_unsmooth.py",
+      "maya": [
+        "UnsmoothPolygonOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.cleanup_selection.options",
+      "label": "Cleanup — Select Problem Components...",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.object_cleanup",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Clean Up"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select matching elements in one domain of one complete local mesh. Enter Edit Mode only on a match. No automatic geometry repair.",
+      "source": "scripts/modules/axismeld/object_cleanup.py",
+      "maya": [
+        "CleanupPolygonOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.cleanup_selection",
       "label": "Select Problem Components",
       "category": "Mesh",
@@ -20702,6 +21621,41 @@
       "source": "scripts/startup/bl_ui/space_view3d.py:4571-4628,5201-5222; scripts/startup/bl_ui/properties_data_modifier.py:143-198; Maya2026/scripts/startup/PolygonsMeshMenu.mel",
       "maya": [
         "CleanupPolygon"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.transfer_vertex_order",
+      "label": "Transfer Vertex Order to Copy",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.transfer_vertex_order",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Transfer"
+      ],
+      "requires": "two_mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Use the active mesh as the numbering reference. Enter matching triples of consecutive vertices on both meshes. Only a new non-rendering target copy is renumbered.",
+      "source": "scripts/modules/axismeld/transfer_vertex_order.py",
+      "maya": [
+        "TransferVertexOrder"
       ],
       "key": null,
       "ctrl": false,
@@ -21509,6 +22463,72 @@
       "maya": [
         "SmartExtrude"
       ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.bevel_region_boundary",
+      "label": "Bevel Face Boundary",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_bevel_region_boundary",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Bevel only the manifold border of selected faces. Local offset and overlap clamp.",
+      "source": "source/blender/editors/mesh/editmesh_axismeld_face_bevel.cc",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.bevel_region_boundary.options",
+      "label": "Bevel Face Boundary Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_bevel_region_boundary",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Bevel only the manifold border of selected faces. Local offset and overlap clamp.",
+      "source": "source/blender/editors/mesh/editmesh_axismeld_face_bevel.cc",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -23033,7 +24053,7 @@
     },
     {
       "id": "mesh.spin",
-      "label": "Spin / Wedge",
+      "label": "Spin",
       "category": "Edit Mesh",
       "calls": [
         {
@@ -23061,12 +24081,10 @@
       ],
       "requires": "edges",
       "replayable": false,
-      "classification": "adapted",
+      "classification": "blender",
       "difference": "Native Blender interaction/parameters; Spin uses the current Cursor and axis, not a Maya selected-edge pivot.",
       "source": "scripts/startup/bl_ui/space_view3d.py:4851-5280; source/blender/editors/mesh/mesh_ops.cc:263-310; Maya2026/scripts/startup/PolygonsBuildMenu.mel",
-      "maya": [
-        "WedgePolygon"
-      ],
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -23397,6 +24415,81 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "mesh.connect_components",
+      "label": "Connect Edge or Face Strip",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_connect_components",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "edges",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "One midpoint cut across selected opposite edges or adjacent quads. End faces use opposite edges.",
+      "source": "source/blender/editors/mesh/editmesh_axismeld_connect.cc",
+      "maya": [
+        "ConnectComponents"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "tool.mesh_connect",
+      "label": "Connect Tool",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "wm.tool_set_by_id",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "name",
+              "builtin.axismeld_connect"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Tools"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Select two vertices or a quad strip, then use Connect in Tool Settings",
+      "source": "scripts/modules/axismeld/connect_tool.py",
+      "maya": [
+        "EnterConnectTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "mesh.connect_edges",
       "label": "Connect Selected Edges",
       "category": "Mesh Tools",
@@ -23453,10 +24546,368 @@
       "requires": "",
       "replayable": false,
       "classification": "adapted",
-      "difference": "Click corners on a plane through the 3D cursor facing the view. Enter creates one new polygon object, Esc cancels. No holes or snapping.",
+      "difference": "Click corners on a plane through the 3D cursor facing the view. Enter creates one polygon, Esc cancels. Options apply to one outline.",
       "source": "source/blender/editors/mesh/editmesh_add.cc",
       "maya": [
         "CreatePolygonTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.create_polygon.options",
+      "label": "Create Polygon Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.create_polygon_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose a drawing plane or project corners onto a mesh on confirmation. Optionally reverse the face or close it at a chosen corner count.",
+      "source": "scripts/modules/axismeld/create_polygon_options.py",
+      "maya": [
+        "CreatePolygonToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "tool.mesh_connect.options",
+      "label": "Connect Tool Settings",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_tool_settings",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "tool.mesh_connect.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Activate the modeling tool and show its settings in the right sidebar.",
+      "source": "scripts/modules/axismeld/modeling_tool_settings.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "tool.mesh_crease.options",
+      "label": "Crease Tool Settings",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_tool_settings",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "tool.mesh_crease.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the modeling tool and show its settings in the right sidebar.",
+      "source": "scripts/modules/axismeld/modeling_tool_settings.py",
+      "maya": [
+        "PolyCreaseToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "tool.mesh_poly_build.options",
+      "label": "Poly Build Tool Settings",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_tool_settings",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "tool.mesh_poly_build.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the modeling tool and show its settings in the right sidebar.",
+      "source": "scripts/modules/axismeld/modeling_tool_settings.py",
+      "maya": [
+        "AppendToPolygonToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "tool.mesh_knife.options",
+      "label": "Multi-Cut Tool Settings",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_tool_settings",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "tool.mesh_knife.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Activate the modeling tool and show its settings in the right sidebar.",
+      "source": "scripts/modules/axismeld/modeling_tool_settings.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "tool.mesh_loopcut.options",
+      "label": "Insert Edge Loop Tool Settings",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_tool_settings",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "tool.mesh_loopcut.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the modeling tool and show its settings in the right sidebar.",
+      "source": "scripts/modules/axismeld/modeling_tool_settings.py",
+      "maya": [
+        "SplitEdgeRingToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "tool.mesh_offset_loop.options",
+      "label": "Offset Edge Loop Tool Settings",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_tool_settings",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "tool.mesh_offset_loop.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the modeling tool and show its settings in the right sidebar.",
+      "source": "scripts/modules/axismeld/modeling_tool_settings.py",
+      "maya": [
+        "DuplicateEdgesOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "tool.mesh_edge_slide.options",
+      "label": "Slide Edge Tool Settings",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_tool_settings",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "tool.mesh_edge_slide.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the modeling tool and show its settings in the right sidebar.",
+      "source": "scripts/modules/axismeld/modeling_tool_settings.py",
+      "maya": [
+        "SlideEdgeToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "tool.mesh_target_weld.options",
+      "label": "Target Weld Tool Settings",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_tool_settings",
+          "modes": [
+            "OBJECT",
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "tool.mesh_target_weld.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate the modeling tool and show its settings in the right sidebar.",
+      "source": "scripts/modules/axismeld/modeling_tool_settings.py",
+      "maya": [
+        "MergeVertexToolOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -24063,6 +25514,122 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "tool.mesh_crease",
+      "label": "Crease Tool",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "wm.tool_set_by_id",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "name",
+              "builtin.axismeld_crease"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Tools"
+      ],
+      "requires": "mesh",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Activate without changing weights. Select vertices or edges and drag with MMB.",
+      "source": "scripts/modules/axismeld/crease_tool.py",
+      "maya": [
+        "PolyCreaseTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.interactive_crease_vertices.options",
+      "label": "Vertex Crease Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.crease_components",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "domain",
+              "POINT"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Immediate Tools"
+      ],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Set or offset each selected component crease within the Blender range of 0 to 1.",
+      "source": "scripts/modules/axismeld/crease_tool.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.interactive_crease_edges.options",
+      "label": "Edge Crease Options",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.crease_components",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "domain",
+              "EDGE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Immediate Tools"
+      ],
+      "requires": "edges",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Set or offset each selected component crease within the Blender range of 0 to 1.",
+      "source": "scripts/modules/axismeld/crease_tool.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "tool.mesh_target_weld",
       "label": "Target Weld",
       "category": "Mesh Tools",
@@ -24501,6 +26068,39 @@
       "classification": "blender",
       "difference": "Toggle the native Blender toolbar on the left of the current 3D View.",
       "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "normals.reverse_propagate",
+      "label": "Reverse and Propagate",
+      "category": "Mesh Display",
+      "calls": [
+        {
+          "operator": "mesh.axismeld_reverse_propagate",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Normals"
+      ],
+      "requires": "faces",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Reverse the selected faces and propagate winding through their visible orientable shells. Uses native corner normal handling without a construction history node.",
+      "source": "source/blender/editors/mesh/editmesh_tools.cc; Maya2026/scripts/others/contextPolyToolsFaceMM.mel:117",
       "maya": [],
       "key": null,
       "ctrl": false,
@@ -25103,6 +26703,480 @@
       "maya": [
         "AveragePolygonNormals"
       ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.bevel_edges.options",
+      "label": "Bevel Edge Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_parameters",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "body",
+              "mesh.bevel_edges"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "edges",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust native mesh parameters before applying to the current selection.",
+      "source": "scripts/modules/axismeld/mesh_parameters.py",
+      "maya": [
+        "BevelPolygonOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.bevel_vertices.options",
+      "label": "Chamfer Vertex Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_parameters",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "body",
+              "mesh.bevel_vertices"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust native mesh parameters before applying to the current selection.",
+      "source": "scripts/modules/axismeld/mesh_parameters.py",
+      "maya": [
+        "ChamferVertexOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.merge_distance.options",
+      "label": "Merge by Distance Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_parameters",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "body",
+              "mesh.merge_distance"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "two_vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust native mesh parameters before applying to the current selection.",
+      "source": "scripts/modules/axismeld/mesh_parameters.py",
+      "maya": [
+        "PolyMergeOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.poke_faces.options",
+      "label": "Poke Face Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_parameters",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "body",
+              "mesh.poke_faces"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust native mesh parameters before applying to the current selection.",
+      "source": "scripts/modules/axismeld/mesh_parameters.py",
+      "maya": [
+        "PokePolygonOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.edge_flow.options",
+      "label": "Relax Edge Loop Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_parameters",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "body",
+              "mesh.edge_flow"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "two_edges",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust native mesh parameters before applying to the current selection.",
+      "source": "scripts/modules/axismeld/mesh_parameters.py",
+      "maya": [
+        "PolyEditEdgeFlowOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.circularize.options",
+      "label": "Circularize Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_parameters",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "body",
+              "mesh.circularize"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "two_vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust native mesh parameters before applying to the current selection.",
+      "source": "scripts/modules/axismeld/mesh_parameters.py",
+      "maya": [
+        "PolyCircularizeOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.subdivide.options",
+      "label": "Add Divisions Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_parameters",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "body",
+              "mesh.subdivide"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "edges",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust native mesh parameters before applying to the current selection.",
+      "source": "scripts/modules/axismeld/mesh_parameters.py",
+      "maya": [
+        "SubdividePolygonOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.bridge.options",
+      "label": "Bridge Edge Loops Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_parameters",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "body",
+              "mesh.bridge"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "two_edges",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust native mesh parameters before applying to the current selection.",
+      "source": "scripts/modules/axismeld/mesh_parameters.py",
+      "maya": [
+        "BridgeEdgeOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.quadrangulate.options",
+      "label": "Quadrangulate Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_parameters",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "body",
+              "mesh.quadrangulate"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust native mesh parameters before applying to the current selection.",
+      "source": "scripts/modules/axismeld/mesh_parameters.py",
+      "maya": [
+        "QuadrangulateOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.smooth_subdivide.options",
+      "label": "Smooth Selected Faces Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_parameters",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "body",
+              "mesh.smooth_subdivide"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "edges",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Adjust native mesh parameters before applying to the current selection.",
+      "source": "scripts/modules/axismeld/mesh_parameters.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.unsubdivide.options",
+      "label": "Un-Subdivide Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_parameters",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "body",
+              "mesh.unsubdivide"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "edges",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Adjust native mesh parameters before applying to the current selection.",
+      "source": "scripts/modules/axismeld/mesh_parameters.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.reduce.options",
+      "label": "Reduce Selected Faces Options",
+      "category": "Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.mesh_parameters",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "body",
+              "mesh.reduce"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Adjust native mesh parameters before applying to the current selection.",
+      "source": "scripts/modules/axismeld/mesh_parameters.py",
+      "maya": [],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -26208,6 +28282,46 @@
       "source": "scripts/modules/axismeld/polygon_preferences.py",
       "maya": [
         "CustomPolygonDisplayOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.hole_faces",
+      "label": "Subdivision Hole Faces",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.polygon_guides",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "display.hole_faces"
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Polygons"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Highlight marked hole faces on one subdivision hole copy in Edit Mode.",
+      "source": "scripts/modules/axismeld/polygon_display.py",
+      "maya": [
+        "ToggleHoleFaces"
       ],
       "key": null,
       "ctrl": false,
@@ -27898,6 +30012,318 @@
       "source": "scripts/startup/bl_ui/space_toolsystem_toolbar.py:879-1243; Maya2026/scripts/startup/PolygonsBuildToolsMenu.mel; Maya2026/scripts/startup/hotkeySetup.mel:353-354",
       "maya": [
         "SetMeshFillTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.wedge_face",
+      "label": "Wedge Face",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.wedge_face",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Pick a local pivot edge of one convex supporting quad. Outward sweep only.",
+      "source": "scripts/modules/axismeld/wedge_face.py",
+      "maya": [
+        "WedgePolygon"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.wedge_face.options",
+      "label": "Wedge Face Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.wedge_face",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Pick a local pivot edge of one convex supporting quad. Outward sweep only.",
+      "source": "scripts/modules/axismeld/wedge_face.py",
+      "maya": [
+        "WedgePolygonOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.bridge_faces",
+      "label": "Bridge Faces",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.bridge_faces",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Replace two parallel, facing convex caps with a linear bridge on one mesh.",
+      "source": "scripts/modules/axismeld/bridge_faces.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.bridge_faces.options",
+      "label": "Bridge Faces Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.bridge_faces",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "faces",
+      "replayable": false,
+      "classification": "blender",
+      "difference": "Replace two parallel, facing convex caps with a linear bridge on one mesh.",
+      "source": "scripts/modules/axismeld/bridge_faces.py",
+      "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.transform_components",
+      "label": "Transform Component",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.transform_components",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Local offsets per vertex, edge or face. Separate edges and faces also rotate and scale about their own pivots. No randomization or construction history.",
+      "source": "scripts/modules/axismeld/transform_components.py",
+      "maya": [
+        "MovePolygonComponent"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.transform_components.options",
+      "label": "Transform Component Options",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.transform_components",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Components"
+      ],
+      "requires": "vertices",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Local offsets per vertex, edge or face. Separate edges and faces also rotate and scale about their own pivots. No randomization or construction history.",
+      "source": "scripts/modules/axismeld/transform_components.py",
+      "maya": [
+        "MovePolygonComponentOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.split_projected_copy",
+      "label": "Split Mesh with Projected Curve on Copy...",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.split_projected_copy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Projected Cutting"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Knife Project from the captured view onto an independent wire copy. Geometry only, no detachment, tolerance or Maya history.",
+      "source": "scripts/modules/axismeld/split_projected_copy.py; source/blender/editors/mesh/editmesh_knife_project.cc",
+      "maya": [
+        "SplitMeshWithProjectedCurve"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "mesh.split_projected_copy.options",
+      "label": "Split Mesh with Projected Curve on Copy Options...",
+      "category": "Edit Mesh",
+      "calls": [
+        {
+          "operator": "axismeld.split_projected_copy",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Projected Cutting"
+      ],
+      "requires": "two_objects",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Knife Project from the captured view onto an independent wire copy. Geometry only, no detachment, tolerance or Maya history.",
+      "source": "scripts/modules/axismeld/split_projected_copy.py; source/blender/editors/mesh/editmesh_knife_project.cc",
+      "maya": [
+        "SplitMeshWithProjectedCurveOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -48632,12 +51058,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYGON-PRIMITIVES.CreatePolygonSphericalHarmonics",
-      "reason": "No matching generator is registered in the bundled Blender core. A torus, cylinder or icosphere is not the named parameterized mesh generator.",
-      "dependency": "A dedicated generator and native parameters/topology tests, or a separately approved bundled extension dependency.",
-      "acceptance": "CreatePolygonSphericalHarmonics: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYGON-PRIMITIVES.CreatePolygonSphericalHarmonics",
+        "reason": "No matching generator is registered in the bundled Blender core. A torus, cylinder or icosphere is not the named parameterized mesh generator.",
+        "dependency": "A dedicated generator and native parameters/topology tests, or a separately approved bundled extension dependency.",
+        "acceptance": "CreatePolygonSphericalHarmonics: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "mesh.create_spherical_harmonics",
+      "reason": "Four-wave approximation on a closed sphere. Adjust frequencies and powers in Adjust Last Operation.",
+      "commands": [
+        "mesh.create_spherical_harmonics"
+      ],
+      "actual_menu_paths": [
+        "Create > Polygon Primitives > Spherical Harmonics (Four Waves)"
+      ]
     },
     {
       "menu": "Create",
@@ -48691,12 +51127,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYGON-PRIMITIVES.CreatePolygonUltraShape",
-      "reason": "No matching generator is registered in the bundled Blender core. A torus, cylinder or icosphere is not the named parameterized mesh generator.",
-      "dependency": "A dedicated generator and native parameters/topology tests, or a separately approved bundled extension dependency.",
-      "acceptance": "CreatePolygonUltraShape: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYGON-PRIMITIVES.CreatePolygonUltraShape",
+        "reason": "No matching generator is registered in the bundled Blender core. A torus, cylinder or icosphere is not the named parameterized mesh generator.",
+        "dependency": "A dedicated generator and native parameters/topology tests, or a separately approved bundled extension dependency.",
+        "acceptance": "CreatePolygonUltraShape: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "mesh.create_ultra_shape",
+      "reason": "Superformula approximation. Adjust each profile and its powers in Adjust Last Operation.",
+      "commands": [
+        "mesh.create_ultra_shape"
+      ],
+      "actual_menu_paths": [
+        "Create > Polygon Primitives > Ultra Shape (Superformula)"
+      ]
     },
     {
       "menu": "Create",
@@ -52401,13 +54847,17 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "display.hide_other_components"
+        "display.hide_other_components",
+        "display.hide_unselected_surface_cvs"
       ],
-      "reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "reason": "Hide unselected CVs on one edited NURBS surface across all views.",
       "classification": "adapted",
       "actual_menu_paths": [
-        "Display > Component Display > Hide Unselected Components"
-      ]
+        "Display > Component Display > Hide Unselected Components",
+        "Display > Hide > Hide Unselected Surface CVs"
+      ],
+      "previous_reason": "Real fixed native/adapted commands; inspect command declarations for context, parameters and differences.",
+      "primary_command": "display.hide_unselected_surface_cvs"
     },
     {
       "menu": "Display",
@@ -54343,12 +56793,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-NURBS-COMPONENT-DISPLAY.ShowSurfaceCVs",
-      "reason": "Blender curve/surface sampling and curve normals are adapted. The named independent Maya CV/hull/edit-point/patch-origin/lattice display masks do not exist as matching per-object RNA properties.",
-      "dependency": "Distinct component overlay drawing and state; preserve independent geometry and control-cage visibility.",
-      "acceptance": "ShowSurfaceCVs: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-NURBS-COMPONENT-DISPLAY.ShowSurfaceCVs",
+        "reason": "Blender curve/surface sampling and curve normals are adapted. The named independent Maya CV/hull/edit-point/patch-origin/lattice display masks do not exist as matching per-object RNA properties.",
+        "dependency": "Distinct component overlay drawing and state; preserve independent geometry and control-cage visibility.",
+        "acceptance": "ShowSurfaceCVs: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.show_surface_cvs",
+      "reason": "Restore selectively hidden CVs or confirm revealing all hidden CVs on this surface.",
+      "commands": [
+        "display.show_surface_cvs"
+      ],
+      "actual_menu_paths": [
+        "Display > Show > Restore Surface CVs"
+      ]
     },
     {
       "menu": "Display",
@@ -58033,12 +60493,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-POLYDISPLAY.ToggleHoleFaces",
-      "reason": "Maya displays faces tagged as subdivision holes. Blender viewport-hidden faces are a different editing state, and the persistent subdivision-hole model is itself deferred.",
-      "dependency": "M3-P-MESH-03 / PolyAssignSubdivHole; persistent hole membership plus independent overlay.",
-      "acceptance": "Visualize assigned hole faces without restoring them to evaluated subdivision output or changing edit selection; save/reopen and display reset checked.",
       "owner": "mesh",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-POLYDISPLAY.ToggleHoleFaces",
+        "reason": "Maya displays faces tagged as subdivision holes. Blender viewport-hidden faces are a different editing state, and the persistent subdivision-hole model is itself deferred.",
+        "dependency": "M3-P-MESH-03 / PolyAssignSubdivHole; persistent hole membership plus independent overlay.",
+        "acceptance": "Visualize assigned hole faces without restoring them to evaluated subdivision output or changing edit selection; save/reopen and display reset checked."
+      },
+      "primary_command": "display.hole_faces",
+      "reason": "Highlight marked hole faces on one subdivision hole copy in Edit Mode.",
+      "commands": [
+        "display.hole_faces"
+      ],
+      "actual_menu_paths": [
+        "Display > Polygons > Subdivision Hole Faces"
+      ]
     },
     {
       "menu": "Display",
@@ -59262,12 +61732,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SUBDIV-COMPONENT-DISPLAY.SubdivSmoothnessHull",
-      "reason": "These identities are in Maya Subdiv Display, not ordinary polygon wireframe. Blender Catmull-Clark modifiers do not expose the same hierarchical point/edge/face and smoothness-display modes.",
-      "dependency": "An explicitly adapted subdivision preview/cage state with per-mode semantics and tests, or a hierarchical Subdiv domain.",
-      "acceptance": "SubdivSmoothnessHull: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SUBDIV-COMPONENT-DISPLAY.SubdivSmoothnessHull",
+        "reason": "These identities are in Maya Subdiv Display, not ordinary polygon wireframe. Blender Catmull-Clark modifiers do not expose the same hierarchical point/edge/face and smoothness-display modes.",
+        "dependency": "An explicitly adapted subdivision preview/cage state with per-mode semantics and tests, or a hierarchical Subdiv domain.",
+        "acceptance": "SubdivSmoothnessHull: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.subdiv_hull",
+      "reason": "Adjust one existing session preview across all views. No new modifier, render change or legacy subdivision surface.",
+      "commands": [
+        "display.subdiv_hull"
+      ],
+      "actual_menu_paths": [
+        "Display > Subdivision Preview > Preview Control Hull"
+      ]
     },
     {
       "menu": "Display",
@@ -59317,12 +61797,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SUBDIV-COMPONENT-DISPLAY.SubdivSmoothnessRough",
-      "reason": "These identities are in Maya Subdiv Display, not ordinary polygon wireframe. Blender Catmull-Clark modifiers do not expose the same hierarchical point/edge/face and smoothness-display modes.",
-      "dependency": "An explicitly adapted subdivision preview/cage state with per-mode semantics and tests, or a hierarchical Subdiv domain.",
-      "acceptance": "SubdivSmoothnessRough: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SUBDIV-COMPONENT-DISPLAY.SubdivSmoothnessRough",
+        "reason": "These identities are in Maya Subdiv Display, not ordinary polygon wireframe. Blender Catmull-Clark modifiers do not expose the same hierarchical point/edge/face and smoothness-display modes.",
+        "dependency": "An explicitly adapted subdivision preview/cage state with per-mode semantics and tests, or a hierarchical Subdiv domain.",
+        "acceptance": "SubdivSmoothnessRough: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.subdiv_rough",
+      "reason": "Adjust one existing session preview across all views. No new modifier, render change or legacy subdivision surface.",
+      "commands": [
+        "display.subdiv_rough"
+      ],
+      "actual_menu_paths": [
+        "Display > Subdivision Preview > Rough Preview (Level 1)"
+      ]
     },
     {
       "menu": "Display",
@@ -59372,12 +61862,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SUBDIV-COMPONENT-DISPLAY.SubdivSmoothnessMedium",
-      "reason": "These identities are in Maya Subdiv Display, not ordinary polygon wireframe. Blender Catmull-Clark modifiers do not expose the same hierarchical point/edge/face and smoothness-display modes.",
-      "dependency": "An explicitly adapted subdivision preview/cage state with per-mode semantics and tests, or a hierarchical Subdiv domain.",
-      "acceptance": "SubdivSmoothnessMedium: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SUBDIV-COMPONENT-DISPLAY.SubdivSmoothnessMedium",
+        "reason": "These identities are in Maya Subdiv Display, not ordinary polygon wireframe. Blender Catmull-Clark modifiers do not expose the same hierarchical point/edge/face and smoothness-display modes.",
+        "dependency": "An explicitly adapted subdivision preview/cage state with per-mode semantics and tests, or a hierarchical Subdiv domain.",
+        "acceptance": "SubdivSmoothnessMedium: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.subdiv_medium",
+      "reason": "Adjust one existing session preview across all views. No new modifier, render change or legacy subdivision surface.",
+      "commands": [
+        "display.subdiv_medium"
+      ],
+      "actual_menu_paths": [
+        "Display > Subdivision Preview > Medium Preview (Level 2)"
+      ]
     },
     {
       "menu": "Display",
@@ -59427,12 +61927,22 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-SUBDIV-COMPONENT-DISPLAY.SubdivSmoothnessFine",
-      "reason": "These identities are in Maya Subdiv Display, not ordinary polygon wireframe. Blender Catmull-Clark modifiers do not expose the same hierarchical point/edge/face and smoothness-display modes.",
-      "dependency": "An explicitly adapted subdivision preview/cage state with per-mode semantics and tests, or a hierarchical Subdiv domain.",
-      "acceptance": "SubdivSmoothnessFine: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch.",
       "availability": "native_model_missing",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-SUBDIV-COMPONENT-DISPLAY.SubdivSmoothnessFine",
+        "reason": "These identities are in Maya Subdiv Display, not ordinary polygon wireframe. Blender Catmull-Clark modifiers do not expose the same hierarchical point/edge/face and smoothness-display modes.",
+        "dependency": "An explicitly adapted subdivision preview/cage state with per-mode semantics and tests, or a hierarchical Subdiv domain.",
+        "acceptance": "SubdivSmoothnessFine: demonstrate the named behavior on real scene geometry and context, cancellation and one undo where applicable; verify behavior rather than operator launch."
+      },
+      "primary_command": "display.subdiv_fine",
+      "reason": "Adjust one existing session preview across all views. No new modifier, render change or legacy subdivision surface.",
+      "commands": [
+        "display.subdiv_fine"
+      ],
+      "actual_menu_paths": [
+        "Display > Subdivision Preview > Fine Preview (Level 3)"
+      ]
     },
     {
       "menu": "Display",
@@ -60751,13 +63261,17 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "mesh.quad_remesh"
+        "mesh.quad_remesh",
+        "mesh.retopologize_copy"
       ],
-      "reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "reason": "Run QuadriFlow on an independent geometry copy and keep the original object.",
       "classification": "adapted",
       "actual_menu_paths": [
-        "Mesh > Remesh > QuadriFlow Remesh"
-      ]
+        "Mesh > Remesh > QuadriFlow Remesh",
+        "Mesh > Retopologize as Wire Copy"
+      ],
+      "previous_reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "primary_command": "mesh.retopologize_copy"
     },
     {
       "menu": "Mesh",
@@ -60871,13 +63385,17 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "mesh.unsubdivide"
+        "mesh.unsubdivide",
+        "mesh.object_unsmooth"
       ],
-      "reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "reason": "Lower a single viewport subdivision modifier or approximate inverse subdivision on a separate non-rendering wire copy of a regular quad mesh.",
       "classification": "adapted",
       "actual_menu_paths": [
-        "Mesh > Remesh > Unsubdivide"
-      ]
+        "Mesh > Remesh > Unsubdivide",
+        "Mesh > Unsmooth..."
+      ],
+      "previous_reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "primary_command": "mesh.object_unsmooth"
     },
     {
       "menu": "Mesh",
@@ -61711,14 +64229,18 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "mesh.interactive_crease_edges"
+        "mesh.interactive_crease_edges",
+        "tool.mesh_crease"
       ],
-      "reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "reason": "Activate without changing weights. Select vertices or edges and drag with MMB.",
       "classification": "adapted",
       "actual_menu_paths": [
         "Mesh Tools > Immediate Tools > Edge Crease",
-        "Mesh > Optimize > Smooth Proxy > Edge Crease"
-      ]
+        "Mesh > Optimize > Smooth Proxy > Edge Crease",
+        "Mesh > Smooth Proxy > Crease Tool"
+      ],
+      "previous_reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "primary_command": "tool.mesh_crease"
     },
     {
       "menu": "Mesh",
@@ -62667,9 +65189,10 @@
       "commands": [
         "transform.translate",
         "transform.rotate_interactive",
-        "transform.resize_interactive"
+        "transform.resize_interactive",
+        "mesh.transform_components"
       ],
-      "reason": "Reuse native component transforms from Modify; no duplicate command IDs.",
+      "reason": "Local offsets per vertex, edge or face. Separate edges and faces also rotate and scale about their own pivots. No randomization or construction history.",
       "classification": "adapted",
       "actual_menu_paths": [
         "Modify > Transform Actions > Move Components / Objects",
@@ -62677,8 +65200,11 @@
         "Modify > Transform Actions > Rotate Components / Objects",
         "Edit Mesh > Components > Rotate Components / Objects",
         "Modify > Transform Actions > Scale Components / Objects",
-        "Edit Mesh > Components > Scale Components / Objects"
-      ]
+        "Edit Mesh > Components > Scale Components / Objects",
+        "Edit Mesh > Transform Component"
+      ],
+      "previous_reason": "Reuse native component transforms from Modify; no duplicate command IDs.",
+      "primary_command": "mesh.transform_components"
     },
     {
       "menu": "Edit Mesh",
@@ -63559,13 +66085,17 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "mesh.spin"
+        "mesh.spin",
+        "mesh.wedge_face"
       ],
-      "reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "reason": "Pick a local pivot edge of one convex supporting quad. Outward sweep only.",
       "classification": "adapted",
       "actual_menu_paths": [
-        "Edit Mesh > Interactive Topology > Spin / Wedge"
-      ]
+        "Edit Mesh > Interactive Topology > Spin / Wedge",
+        "Edit Mesh > Wedge Face"
+      ],
+      "previous_reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "primary_command": "mesh.wedge_face"
     },
     {
       "menu": "Edit Mesh",
@@ -63684,13 +66214,17 @@
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
       "commands": [
-        "mesh.project_cut"
+        "mesh.project_cut",
+        "mesh.split_projected_copy"
       ],
-      "reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "reason": "Knife Project from the captured view onto an independent wire copy. Geometry only, no detachment, tolerance or Maya history.",
       "classification": "adapted",
       "actual_menu_paths": [
-        "Edit Mesh > Projected Cutting > Knife Project"
-      ]
+        "Edit Mesh > Projected Cutting > Knife Project",
+        "Edit Mesh > Split Mesh with Projected Curve on Copy..."
+      ],
+      "previous_reason": "Explicit native/adapted capability; per-command source, modes, parameters and differences are declared in modeling_mesh.SPECS.",
+      "primary_command": "mesh.split_projected_copy"
     },
     {
       "menu": "Mesh Tools",
@@ -63863,10 +66397,11 @@
         "dependency": "M3-P-TOOLS-01; component picking/preview session built on native connect operations.",
         "acceptance": "Pick multiple valid components without leaving the tool; reject unrelated meshes; preview, Escape/focus cancellation and one undo per confirmed connection."
       },
-      "primary_command": "mesh.connect_edges",
-      "reason": "Choose equal cuts across preselected opposite edges on a single visible quad strip. Splits the end edges too. No slide or pinch handles.",
+      "primary_command": "tool.mesh_connect",
+      "reason": "Select two vertices or a quad strip, then use Connect in Tool Settings",
       "commands": [
-        "mesh.connect_edges"
+        "mesh.connect_edges",
+        "tool.mesh_connect"
       ],
       "actual_menu_paths": [
         "Mesh Tools > Connect"
@@ -63931,7 +66466,7 @@
         "acceptance": "Create a polygon from a sequence of viewport points; Enter confirms, Esc cancels without geometry, one undo removes the result."
       },
       "primary_command": "mesh.create_polygon",
-      "reason": "Click corners on a plane through the 3D cursor facing the view. Enter creates one new polygon object, Esc cancels. No holes or snapping.",
+      "reason": "Click corners on a plane through the 3D cursor facing the view. Enter creates one polygon, Esc cancels. Options apply to one outline.",
       "commands": [
         "mesh.create_polygon"
       ],

@@ -121,6 +121,7 @@ BMElem *EDBM_elem_from_index_any_multi(const Main &bmain,
 void MESH_OT_primitive_plane_add(wmOperatorType *ot);
 void MESH_OT_axismeld_create_polygon(wmOperatorType *ot);
 void MESH_OT_axismeld_uniform_copy(wmOperatorType *ot);
+void MESH_OT_axismeld_uniform_faces_copy(wmOperatorType *ot);
 void MESH_OT_axismeld_split_edges_copy(wmOperatorType *ot);
 enum class AxisMeldSurfaceCut { Split, Slice, HolePunch, CutOut };
 Mesh *axismeld_split_edges_geometry(const Mesh &active,
@@ -148,6 +149,8 @@ void MESH_OT_attribute_set(wmOperatorType *ot);
 /* *** `editmesh_bevel.cc` *** */
 
 void MESH_OT_bevel(wmOperatorType *ot);
+void MESH_OT_axismeld_mirror_faces(wmOperatorType *ot);
+void MESH_OT_axismeld_bevel_region_boundary(wmOperatorType *ot);
 wmKeyMap *bevel_modal_keymap(wmKeyConfig *keyconf);
 
 /* *** `editmesh_bisect.cc` *** */
@@ -179,6 +182,7 @@ void MESH_OT_relax_edge_loops(wmOperatorType *ot);
 void MESH_OT_extrude_repeat(wmOperatorType *ot);
 void MESH_OT_extrude_region(wmOperatorType *ot);
 void MESH_OT_extrude_context(wmOperatorType *ot);
+void MESH_OT_axismeld_extrude_vertex_faces(wmOperatorType *ot);
 void MESH_OT_extrude_verts_indiv(wmOperatorType *ot);
 void MESH_OT_extrude_edges_indiv(wmOperatorType *ot);
 void MESH_OT_extrude_faces_indiv(wmOperatorType *ot);
@@ -191,6 +195,8 @@ void MESH_OT_screw(wmOperatorType *ot);
 /* *** `editmesh_extrude_spin.cc` *** */
 
 void MESH_OT_spin(wmOperatorType *ot);
+void MESH_OT_axismeld_wedge_face(wmOperatorType *ot);
+void MESH_OT_axismeld_bridge_faces(wmOperatorType *ot);
 
 /* *** `editmesh_extrude_spin_gizmo.cc` *** */
 
@@ -324,6 +330,7 @@ void MESH_OT_hide(wmOperatorType *ot);
 void MESH_OT_reveal(wmOperatorType *ot);
 void MESH_OT_mark_seam(wmOperatorType *ot);
 void MESH_OT_mark_sharp(wmOperatorType *ot);
+void MESH_OT_axismeld_reverse_propagate(wmOperatorType *ot);
 void MESH_OT_flip_normals(wmOperatorType *ot);
 void MESH_OT_solidify(wmOperatorType *ot);
 void MESH_OT_separate(wmOperatorType *ot);
@@ -344,6 +351,7 @@ void MESH_OT_delete_edgeloop(wmOperatorType *ot);
 void MESH_OT_edge_face_add(wmOperatorType *ot);
 void MESH_OT_duplicate(wmOperatorType *ot);
 void MESH_OT_merge(wmOperatorType *ot);
+void MESH_OT_axismeld_connect_components(wmOperatorType *ot);
 void MESH_OT_axismeld_loop_action(wmOperatorType *ot);
 void MESH_OT_axismeld_target_weld(wmOperatorType *ot);
 void MESH_OT_axismeld_merge_border_edges(wmOperatorType *ot);

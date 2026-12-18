@@ -12,6 +12,7 @@ POLYGON_ROWS = {
     'reset': 'display.reset_polygon_display',
 }
 POLYGON_ACTIONS = {
+    'display.hole_faces': ('Subdivision Hole Faces', 'ToggleHoleFaces'),
     'display.tangents': ('Tangents', 'ToggleTangentDisplay'),
     'display.border_edges': ('Border Edges', 'ToggleBorderEdges'),
     'display.face_triangles': ('Face Triangles', 'TogglePolygonFaceTrianglesDisplay'),

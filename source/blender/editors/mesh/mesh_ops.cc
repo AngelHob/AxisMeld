@@ -42,6 +42,7 @@ void ED_operatortypes_mesh()
   WM_operatortype_append(MESH_OT_select_mirror);
   WM_operatortype_append(MESH_OT_normals_make_consistent);
   WM_operatortype_append(MESH_OT_merge);
+  WM_operatortype_append(MESH_OT_axismeld_connect_components);
   WM_operatortype_append(MESH_OT_axismeld_loop_action);
   WM_operatortype_append(MESH_OT_axismeld_target_weld);
   WM_operatortype_append(MESH_OT_axismeld_merge_border_edges);
@@ -53,6 +54,7 @@ void ED_operatortypes_mesh()
   WM_operatortype_append(MESH_OT_primitive_plane_add);
   WM_operatortype_append(MESH_OT_axismeld_create_polygon);
   WM_operatortype_append(MESH_OT_axismeld_uniform_copy);
+  WM_operatortype_append(MESH_OT_axismeld_uniform_faces_copy);
   WM_operatortype_append(MESH_OT_axismeld_split_edges_copy);
   WM_operatortype_append(MESH_OT_primitive_cube_add);
   WM_operatortype_append(MESH_OT_primitive_circle_add);
@@ -71,12 +73,15 @@ void ED_operatortypes_mesh()
   WM_operatortype_append(MESH_OT_duplicate);
   WM_operatortype_append(MESH_OT_remove_doubles);
   WM_operatortype_append(MESH_OT_spin);
+  WM_operatortype_append(MESH_OT_axismeld_wedge_face);
+  WM_operatortype_append(MESH_OT_axismeld_bridge_faces);
   WM_operatortype_append(MESH_OT_screw);
 
   WM_operatortype_append(MESH_OT_extrude_region);
   WM_operatortype_append(MESH_OT_extrude_context);
   WM_operatortype_append(MESH_OT_extrude_faces_indiv);
   WM_operatortype_append(MESH_OT_extrude_edges_indiv);
+  WM_operatortype_append(MESH_OT_axismeld_extrude_vertex_faces);
   WM_operatortype_append(MESH_OT_extrude_verts_indiv);
 
   WM_operatortype_append(MESH_OT_split);
@@ -138,6 +143,7 @@ void ED_operatortypes_mesh()
   WM_operatortype_append(MESH_OT_vertices_smooth);
   WM_operatortype_append(MESH_OT_vertices_smooth_laplacian);
   WM_operatortype_append(MESH_OT_flip_normals);
+  WM_operatortype_append(MESH_OT_axismeld_reverse_propagate);
   WM_operatortype_append(MESH_OT_rip);
   WM_operatortype_append(MESH_OT_rip_edge);
   WM_operatortype_append(MESH_OT_blend_from_shape);
@@ -173,6 +179,8 @@ void ED_operatortypes_mesh()
   WM_operatortype_append(MESH_OT_knife_project);
 
   WM_operatortype_append(MESH_OT_bevel);
+  WM_operatortype_append(MESH_OT_axismeld_mirror_faces);
+  WM_operatortype_append(MESH_OT_axismeld_bevel_region_boundary);
 
   WM_operatortype_append(MESH_OT_bridge_edge_loops);
   WM_operatortype_append(MESH_OT_inset);

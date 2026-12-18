@@ -4,8 +4,9 @@
 import bpy
 from bpy.props import StringProperty, IntProperty, FloatProperty, BoolProperty, EnumProperty
 from bpy.types import Operator
-from .object_modeling_hotbox import (OBJECT_TOOLS, OBJECT_ACTIONS, OBJECT_ACTION_COMMANDS,
-                                    object_modeling_targets)
+from .object_modeling_hotbox import (EDGE_DISPLAY, OBJECT_TOOLS, OBJECT_ACTIONS,
+                                     OBJECT_ACTION_COMMANDS, OBJECT_SHADING, OBJECT_SURFACE_ACTIONS,
+                                     object_modeling_targets)
 
 
 def _tool(context, mode):
@@ -28,26 +29,36 @@ def _restore_tool(context, identifier):
 
 _WELD = 'tool.mesh_target_weld'
 _ENTRY = {'tool.mesh_knife': OBJECT_TOOLS['tool.object_mesh_knife'],
+          'tool.mesh_connect': 'builtin.axismeld_connect',
+          'tool.mesh_crease': 'builtin.axismeld_crease',
           _WELD: 'builtin.axismeld_target_weld'}
+_COMPONENT_TOOLS = {'tool.mesh_connect', 'tool.mesh_crease'}
 _DOMAINS = ('VERT', 'EDGE', 'FACE')
 
 
-def entry_available(context, command, *, preview=False):
+def entry_available(context, command, *, preview=False, target_uid=''):
     from .commands import PRESET_NAME
     if (command not in _ENTRY or not context.scene or not context.scene.is_editable or
             context.preferences.view.use_axismeld_blender_ui or
             getattr(context.window_manager.keyconfigs.active, 'name', '') != PRESET_NAME or
             context.space_data.local_view is not None):
         return False
-    obj = context.active_object
+    if target_uid:
+        targets = object_modeling_targets(context, target_uid)
+        if len(targets) != 1:
+            return False
+        obj = targets[0]
+    else:
+        obj = context.active_object
     if not (obj and obj.type == 'MESH' and obj.data
             and obj.is_editable and obj.data.is_editable and not obj.library and not obj.data.library
             and not obj.override_library and not obj.data.override_library
             and not obj.hide_select and obj.visible_get(view_layer=context.view_layer, viewport=context.space_data)):
         return False
     if context.mode == 'OBJECT':
-        if (obj.mode != 'OBJECT' or obj.data.is_editmode or tuple(context.selected_objects) != (obj,) or
-                (not preview and object_modeling_targets(context) != (obj,))):
+        if (obj.mode != 'OBJECT' or obj.data.is_editmode or
+                (not target_uid and tuple(context.selected_objects) != (obj,)) or
+                (not preview and object_modeling_targets(context, target_uid) != (obj,))):
             return False
     elif (context.mode != 'EDIT_MESH' or command != _WELD or obj != context.edit_object or
           tuple(context.objects_in_mode) != (obj,)):
@@ -57,6 +68,11 @@ def entry_available(context, command, *, preview=False):
         registered = tools._tools_flatten(tools.tools_from_context(context, mode='EDIT_MESH'))
         if not any(item is not None and item.idname == _ENTRY[command] for item in registered):
             return False
+    if command in _COMPONENT_TOOLS:
+        mesh = obj.data
+        return bool(context.workspace.get('axismeld_maya_layout') == 1 and mesh.users == 1 and
+                    not mesh.shape_keys and not mesh.use_mirror_x and not mesh.use_mirror_y and
+                    not mesh.use_mirror_z and getattr(context.space_data, 'axismeld_isolate_session', 0) == 0)
     if command == _WELD:
         shading = context.space_data.shading
         xray = shading.show_xray_wireframe if shading.type == 'WIREFRAME' else shading.show_xray
@@ -180,13 +196,13 @@ class AXISMELD_OT_object_modeling_tool(Operator):
 
     def execute(self, context):
         special = self.command in _ENTRY
-        if special and (self.target_uid or not entry_available(context, self.command, preview=True)):
+        if special and not entry_available(context, self.command, preview=True, target_uid=self.target_uid):
             return {'CANCELLED'}
         if not special and self.command not in OBJECT_TOOLS:
             self.report({'WARNING'}, 'Unknown Object modeling tool')
             return {'CANCELLED'}
         targets = object_modeling_targets(context, self.target_uid)
-        if not targets or (special and targets != (context.active_object,)):
+        if not targets or (special and not self.target_uid and targets != (context.active_object,)):
             self.report({'WARNING'}, 'Object modeling targets changed or are not eligible')
             return {'CANCELLED'}
         objects = tuple(context.view_layer.objects)
@@ -212,7 +228,17 @@ class AXISMELD_OT_object_modeling_tool(Operator):
                     not {obj.session_uid for obj in editing} <= expected or
                     {obj.data.session_uid for obj in editing} != set(meshes)):
                 raise RuntimeError('Native Edit Mode did not enter the complete target set')
-            if self.command == _WELD:
+            if self.command in _COMPONENT_TOOLS:
+                if (sum(select_mode) != 1 or (self.command == 'tool.mesh_crease' and select_mode[2])):
+                    bpy.ops.mesh.select_mode('EXEC_DEFAULT', False, type='EDGE', use_extend=False, use_expand=False)
+                    if tuple(context.tool_settings.mesh_select_mode) != (False, True, False):
+                        raise RuntimeError('Could not enter edge mode')
+                bpy.ops.mesh.select_all('EXEC_DEFAULT', False, action='DESELECT')
+                if any((obj.data.total_vert_sel or obj.data.total_edge_sel or obj.data.total_face_sel)
+                       for obj in editing):
+                    raise RuntimeError('Reveal hidden components before using a component tool')
+                _set_tool(context, _ENTRY[self.command])
+            elif self.command == _WELD:
                 _activate_weld(context)
             else:
                 _set_tool(context, _ENTRY[self.command] if special else OBJECT_TOOLS[self.command])
@@ -278,6 +304,55 @@ def _action_signature(context, target_uid):
             tuple(sorted((obj.session_uid, obj.data.session_uid) for obj in targets)))
 
 
+def surface_available(context, command, targets):
+    if len(targets) != 1:
+        return False, 'Use one selected mesh or point to a single mesh with nothing selected'
+    obj = targets[0]
+    body = command.removesuffix('_options')
+    if body == EDGE_DISPLAY:
+        from . import polygon_display
+        valid = polygon_display.in_maya(context) and polygon_display.can_draw(context)
+        return (True, '') if valid else (False, 'Enable overlays outside Local View')
+    if body in OBJECT_SHADING:
+        from . import object_shading
+        return (True, '') if object_shading.allowed(obj) else (
+            False, 'Use a single local mesh without custom normals')
+    if body in {'object.modeling_triangulate', 'object.modeling_quadrangulate'}:
+        from . import object_polygons
+        return (True, '') if object_polygons.allowed(obj) else (
+            False, 'Use one visible, local, unshared mesh without protected data')
+    if body == 'object.modeling_extrude':
+        from . import object_extrude
+        return (True, '') if object_extrude.allowed(obj) else (
+            False, 'Use a single editable open patch without hidden components')
+    if body == 'object.modeling_fill_holes':
+        from . import object_fill
+        return (True, '') if object_fill.allowed(obj) else (
+            False, 'Use one editable single-user mesh with a simple opening')
+    if body == 'object.modeling_sculpt':
+        from . import object_sculpt
+        return (True, '') if object_sculpt.allowed(context, obj) else (
+            False, 'Use one local sculptable mesh without pending dynamic topology')
+    return False, 'Unknown AxisMeld command'
+
+
+class AXISMELD_OT_object_edge_display(Operator):
+    bl_idname = 'axismeld.object_edge_display'
+    bl_label = 'Toggle Soft Edge Display'
+    bl_options = {'INTERNAL'}
+
+    command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    target_uid: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    def execute(self, context):
+        from . import polygon_display
+        targets = object_modeling_targets(context, self.target_uid)
+        if self.command != EDGE_DISPLAY or not surface_available(context, self.command, targets)[0]:
+            return {'CANCELLED'}
+        polygon_display.toggle_object_edges(context, targets[0])
+        return {'FINISHED'}
+
+
 class AXISMELD_OT_object_modeling_action(Operator):
     bl_idname = 'axismeld.object_modeling_action'
     bl_label = 'Object Modeling Options'
@@ -291,6 +366,18 @@ class AXISMELD_OT_object_modeling_action(Operator):
     mirror_merge: BoolProperty(name='Merge', default=True)
     reduce_ratio: FloatProperty(name='Ratio', default=.5, min=.001, max=1.0, subtype='FACTOR')
     remesh_voxel_size: FloatProperty(name='Voxel Size', default=.1, min=.0001, soft_max=10, subtype='DISTANCE')
+    face_threshold: FloatProperty(name='Face Angle', subtype='ANGLE', default=.6981317008, min=0.0,
+                                  max=3.141592653589793, options={'SKIP_SAVE'})
+    shape_threshold: FloatProperty(name='Shape Angle', subtype='ANGLE', default=.6981317008, min=0.0,
+                                   max=3.141592653589793, options={'SKIP_SAVE'})
+    extrusion_direction: EnumProperty(
+        name='Direction', items=[('NORMAL', 'Average Normal', ''), ('X', 'Local X', ''),
+                                 ('Y', 'Local Y', ''), ('Z', 'Local Z', '')],
+        default='NORMAL', options={'SKIP_SAVE'})
+    extrusion_distance: FloatProperty(name='Local Distance', subtype='DISTANCE', default=.1, options={'SKIP_SAVE'})
+    extrusion_divisions: IntProperty(name='Divisions', min=1, max=32, default=1, options={'SKIP_SAVE'})
+    edge_angle: FloatProperty(name='Angle', default=0.5235987755982988, min=0.0, max=3.141592653589793,
+                              subtype='ANGLE', options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -303,12 +390,46 @@ class AXISMELD_OT_object_modeling_action(Operator):
         if self._target_signature is None:
             self.report({'WARNING'}, 'Select an eligible Mesh or a valid pointer target')
             return {'CANCELLED'}
+        if self.command == 'object.modeling_sculpt_options':
+            # The options gesture opens the native Tool tab after entering Sculpt Mode.
+            return self.execute(context)
+        if self.command == EDGE_DISPLAY:
+            return {'CANCELLED'}
+        if self.command in OBJECT_SURFACE_ACTIONS:
+            valid, message = surface_available(context, self.command, object_modeling_targets(context, self.target_uid))
+            if not valid:
+                self.report({'WARNING'}, message)
+                return {'CANCELLED'}
+        if self.command == 'object.modeling_extrude':
+            from .translations import iface
+            return context.window_manager.invoke_props_dialog(self, width=300, title=iface('Extrude Open Mesh'),
+                                                             translate=False)
         # No selection, modifier or mode changes while the user reviews parameters.
         return context.window_manager.invoke_props_dialog(self)
 
     def draw(self, context):
         targets = object_modeling_targets(context, self.target_uid)
         active = targets[0] if self.target_uid and targets else context.view_layer.objects.active
+        if self.command == 'object.modeling_extrude':
+            self.layout.label(text=targets[0].name if len(targets) == 1 else '', icon='MESH_DATA', translate=False)
+            self.layout.prop(self, 'extrusion_direction')
+            self.layout.prop(self, 'extrusion_distance')
+            self.layout.prop(self, 'extrusion_divisions')
+            return
+        if self.command == 'object.modeling_quadrangulate_options':
+            from .translations import iface
+            self.layout.label(text=targets[0].name if len(targets) == 1 else '', icon='MESH_DATA', translate=False)
+            self.layout.prop(self, 'face_threshold')
+            self.layout.prop(self, 'shape_threshold')
+            self.layout.label(text=iface('Protect seams, sharp edges, colors, materials and UVs'), translate=False)
+            return
+        if self.command == 'object.modeling_edge_angle_options':
+            from bl_ui.space_axismeld_layout import _t
+            self.layout.label(text=active.name if active else '', icon='MESH_DATA', translate=False)
+            self.layout.prop(self, 'edge_angle')
+            self.layout.label(text=_t(context, 'Replace sharp edges on the whole mesh',
+                                      '重新计算整个网格的锐边'), translate=False)
+            return
         self.layout.label(text='Active Mesh: ' + (active.name if active else 'Unavailable'))
         command = self.command.removesuffix('_options')
         fields = {
@@ -330,6 +451,34 @@ class AXISMELD_OT_object_modeling_action(Operator):
             return {'CANCELLED'}
         targets = object_modeling_targets(context, self.target_uid)
         target = targets[0] if self.target_uid else context.view_layer.objects.active
+        if self.command in OBJECT_SURFACE_ACTIONS:
+            if self.command == EDGE_DISPLAY:
+                return {'CANCELLED'}
+            valid, message = surface_available(context, self.command, targets)
+            if not valid:
+                self.report({'WARNING'}, message)
+                return {'CANCELLED'}
+            body = self.command.removesuffix('_options')
+            if body in OBJECT_SHADING:
+                from . import object_shading
+                return object_shading.run(context, target, self, OBJECT_SHADING[body], self.edge_angle)
+            if body in {'object.modeling_triangulate', 'object.modeling_quadrangulate'}:
+                from . import object_polygons
+                return object_polygons.run(context, targets[0], self, triangulate=body == 'object.modeling_triangulate',
+                                           face_threshold=self.face_threshold, shape_threshold=self.shape_threshold)
+            if body == 'object.modeling_extrude':
+                from . import object_extrude
+                if getattr(self, '_target_signature', None) != signature:
+                    return {'CANCELLED'}
+                return object_extrude.run(context, targets[0], self, self.extrusion_distance,
+                                          self.extrusion_divisions, self.extrusion_direction)
+            if body == 'object.modeling_fill_holes':
+                from . import object_fill
+                return object_fill.run(context, target, self)
+            if body == 'object.modeling_sculpt':
+                from . import object_sculpt
+                return object_sculpt.run(context, target, self, options=self.command.endswith('_options'))
+            return {'CANCELLED'}
         if not target.data.polygons:
             self.report({'WARNING'}, 'Modifier requires Mesh faces')
             return {'CANCELLED'}
@@ -381,4 +530,7 @@ class AXISMELD_OT_object_modeling_action(Operator):
         return {'FINISHED'}
 
 
-classes = (AXISMELD_OT_object_modeling_tool, AXISMELD_OT_object_modeling_action, AXISMELD_OT_edit_target_weld)
+from . import modeling_tool_settings
+
+classes = (*modeling_tool_settings.classes, AXISMELD_OT_object_modeling_tool, AXISMELD_OT_object_modeling_action,
+           AXISMELD_OT_object_edge_display, AXISMELD_OT_edit_target_weld)

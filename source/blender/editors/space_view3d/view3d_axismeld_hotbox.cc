@@ -120,6 +120,7 @@ struct HotboxData : HotboxVisual {
   bool creation_session = false;
   bool modeling_session = false;
   bool object_modeling_session = false;
+  bool projection_only = false;
   bool direct_context_session = false;
   bool conversion_session = false;
   bool history_session = false;
@@ -708,7 +709,19 @@ static bool creation_tree_allowed(const MenuNode &node)
 static void enable_preselected_object_command(MenuNode &node)
 {
   if (!node.enabled) {
-    if (node.command == "tool.object_mesh_poly_build") {
+    if (node.command.starts_with("tool.mesh_") && node.command.ends_with(".options")) {
+      node.reason = "Activate the modeling tool and show its settings in the right sidebar";
+    }
+    else if (node.command == "tool.mesh_connect") {
+      node.reason = "Select two vertices or a quad strip, then use Connect in Tool Settings";
+    }
+    else if (node.command == "tool.mesh_crease") {
+      node.reason = "Activate without changing weights. Select vertices or edges and drag with MMB.";
+    }
+    else if (node.command == "tool.mesh_target_weld") {
+      node.reason = "Drag a vertex or boundary edge to another in the same mesh, keeping the target";
+    }
+    else if (node.command == "tool.object_mesh_poly_build") {
       node.reason = "Blender Poly Build adaptation; not Maya Append or Quad Draw algorithms";
     }
     else if (node.command == "tool.object_mesh_knife") {
@@ -719,6 +732,39 @@ static void enable_preselected_object_command(MenuNode &node)
     }
     else if (node.command == "tool.object_mesh_offset_loop") {
       node.reason = "Blender persistent Offset Edge Loop Cut tool";
+    }
+    else if (node.command == "object.modeling_edge_display") {
+      node.reason = "Toggle guides on this mesh in the current view";
+    }
+    else if (node.command == "mesh.object_unsmooth" || node.command == "mesh.object_unsmooth.options") {
+      node.reason = "Lower viewport subdivision or create an inverse subdivision copy";
+    }
+    else if (node.command == "mesh.cleanup_selection.options") {
+      node.reason = "Select problem components without deleting geometry";
+    }
+    else if (node.command == "object.modeling_triangulate") {
+      node.reason = "Triangulate all faces of one visible local mesh";
+    }
+    else if (node.command.starts_with("object.modeling_quadrangulate")) {
+      node.reason = "Join compatible triangles without crossing seams, sharp edges or materials";
+    }
+    else if (node.command == "object.modeling_extrude") {
+      node.reason = "Extrude a single open patch along its average normal or a local axis";
+    }
+    else if (node.command == "object.modeling_fill_holes") {
+      node.reason = "Fill simple boundary holes on one editable mesh";
+    }
+    else if (node.command.starts_with("object.modeling_sculpt")) {
+      node.reason = "Enter Sculpt Mode with the current native brush";
+    }
+    else if (node.command.starts_with("object.modeling_edge_angle") ||
+             node.command == "object.modeling_harden_edges" ||
+             node.command == "object.modeling_soften_edges")
+    {
+      node.reason = "Replace edge sharpness on the entire mesh";
+    }
+    else if (node.command == "mesh.retopologize_copy" || node.command == "mesh.retopologize_copy.options") {
+      node.reason = "Run QuadriFlow on an independent geometry copy and keep the original object.";
     }
     else if (node.command.starts_with("object.modeling_smooth")) {
       node.reason = "Subdivision Surface modifier on the captured Mesh; original mesh data remains";
@@ -963,7 +1009,8 @@ static bool empty_object_selection(bContext *C)
 static bool object_selection_signature(
     bContext *C,
     std::vector<std::pair<unsigned int, unsigned int>> &selection,
-    unsigned int &active_uid)
+    unsigned int &active_uid,
+    bool *r_projection_only = nullptr)
 {
   if (CTX_data_mode_enum(C) != CTX_MODE_OBJECT || !ID_IS_EDITABLE(CTX_data_scene(C))) {
     return false;
@@ -972,11 +1019,18 @@ static bool object_selection_signature(
   BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), view_layer);
   Base *active = CTX_data_active_base(C);
   active_uid = active ? active->object->id.session_uid : 0;
+  int curves = 0;
   for (const Base &base : *BKE_view_layer_object_bases_get(view_layer)) {
     if (!(base.flag & BASE_SELECTED)) {
       continue;
     }
-    if (!component_target_valid(C, &base) ||
+    const Object *ob = base.object;
+    const bool curve = ob->type == OB_CURVES_LEGACY && ob->mode == OB_MODE_OBJECT &&
+                       ob->data && BASE_SELECTABLE(CTX_wm_view3d(C), &base) &&
+                       ID_IS_EDITABLE(ob) && ID_IS_EDITABLE(ob->data) &&
+                       !ID_IS_OVERRIDE_LIBRARY(ob) && !ID_IS_OVERRIDE_LIBRARY(ob->data);
+    if (curve) { curves++; }
+    if ((!curve && !component_target_valid(C, &base)) ||
         !BASE_VISIBLE(CTX_wm_view3d(C), &base))
     {
       return false;
@@ -985,8 +1039,11 @@ static bool object_selection_signature(
                            static_cast<ID *>(base.object->data)->session_uid);
   }
   std::sort(selection.begin(), selection.end());
-  return selection.empty() ||
-         (active && (active->flag & BASE_SELECTED) && component_target_valid(C, active));
+  if (r_projection_only) { *r_projection_only = curves != 0; }
+  if (curves > 0 && (curves > 8 || selection.size() != size_t(curves + 1))) {
+    return false;
+  }
+  return selection.empty() || (active && (active->flag & BASE_SELECTED));
 }
 
 static bool object_modeling_context(bContext *C, const HotboxData &data)
@@ -1122,19 +1179,35 @@ static wmOperatorStatus dispatch_object_modeling(bContext *C,
                                                 const unsigned int target_uid)
 {
   const bool action = command.starts_with("object.modeling_");
-  const char *operator_id = action ? "AXISMELD_OT_object_modeling_action" :
-                                    "AXISMELD_OT_object_modeling_tool";
+  const bool retopology = command == "mesh.retopologize_copy" || command == "mesh.retopologize_copy.options";
+  const bool settings = command.starts_with("tool.mesh_") && command.ends_with(".options");
+  const bool inspect = command == "mesh.cleanup_selection.options";
+  const bool unsmooth = command == "mesh.object_unsmooth" || command == "mesh.object_unsmooth.options";
+  const char *operator_id = unsmooth ? "AXISMELD_OT_object_unsmooth" :
+                            inspect ? "AXISMELD_OT_object_cleanup" :
+                            settings ? "AXISMELD_OT_mesh_tool_settings" :
+                            retopology ? "AXISMELD_OT_object_retopology" :
+                            command == "object.modeling_edge_display" ?
+                                "AXISMELD_OT_object_edge_display" :
+                            action ? "AXISMELD_OT_object_modeling_action" :
+                                     "AXISMELD_OT_object_modeling_tool";
   if (!WM_operatortype_find(operator_id, true)) {
     return OPERATOR_CANCELLED;
   }
   PointerRNA props = WM_operator_properties_create(operator_id);
   const std::string target_text = target_uid ? std::to_string(target_uid) : "";
-  RNA_string_set(&props, "command", command.c_str());
+  if (retopology || inspect || unsmooth) {
+    RNA_boolean_set(&props, "show_options", command.ends_with(".options"));
+  }
+  else {
+    RNA_string_set(&props, "command", command.c_str());
+  }
   RNA_string_set(&props, "target_uid", target_text.c_str());
   /* Direct outer UNDO operator keeps captured preselection inside the undo boundary. */
+  const bool invoke = inspect || retopology || unsmooth ||
+                      (action && (command.ends_with("_options") || command == "object.modeling_extrude"));
   const wmOperatorStatus result = WM_operator_name_call(
-      C, operator_id, action && command.ends_with("_options") ? wm::OpCallContext::InvokeDefault :
-                                                               wm::OpCallContext::ExecDefault,
+      C, operator_id, invoke ? wm::OpCallContext::InvokeDefault : wm::OpCallContext::ExecDefault,
       &props, nullptr);
   WM_operator_properties_free(&props);
   // The child dialog owns its own handler after the hotbox has been cleaned up.
@@ -1606,7 +1679,8 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
   if (data.modeling_session) {
     const bool companion = data.object_modeling_session ? object_menu_allows_command(leaf.id, command) :
         modeling_menu_allows_command(data.tool_root, leaf.id, command);
-    if (setting || (!companion && !modeling_root_allows_command(data.tool_root, command)) ||
+    if ((data.projection_only && (!companion || !object_menu_projection(command))) ||
+        setting || (!companion && !modeling_root_allows_command(data.tool_root, command)) ||
         !source_context(C, data))
     {
       cleanup(C, op);
@@ -2037,13 +2111,14 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
     }
   }
   unsigned int target_uid = 0;
+  bool projection_only = false;
   unsigned int object_target_uid = 0, object_target_data_uid = 0, object_active_uid = 0;
   std::vector<std::pair<unsigned int, unsigned int>> object_selection;
   if (object_modeling) {
     if (const auto *companion = hotbox_find_node(snapshot.menus, object_modeling_menu)) {
       if (!object_companion_tree_allowed(*companion)) { return OPERATOR_CANCELLED; }
     }
-    if (!object_selection_signature(C, object_selection, object_active_uid)) {
+    if (!object_selection_signature(C, object_selection, object_active_uid, &projection_only)) {
       return OPERATOR_PASS_THROUGH;
     }
     if (object_selection.empty()) {
@@ -2059,18 +2134,22 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
       object_target_uid = target->object->id.session_uid;
       object_target_data_uid = static_cast<ID *>(target->object->data)->session_uid;
     }
-    /* Only these three leaves are enabled for a validated future target, never arbitrary mesh ops. */
+    /* Enable only the allowlisted actions which carry a captured mesh identity. */
     const auto enable = [&](auto &&self, std::vector<MenuNode> &nodes) -> void {
       for (MenuNode &node : nodes) {
         if (node.id == object_modeling_root) {
-          for (MenuNode &child : node.children) {
-            if (child.kind == MenuKind::Command &&
-                modeling_root_allows_command(object_modeling_root, child.command))
-            {
-              if (object_target_uid && child.command != "tool.mesh_target_weld") {
-                enable_preselected_object_command(child);
+          if (object_target_uid) {
+            const auto visit = [&](auto &&descend, std::vector<MenuNode> &children) -> void {
+              for (MenuNode &child : children) {
+                if (child.kind == MenuKind::Command &&
+                    modeling_root_allows_command(object_modeling_root, child.command))
+                {
+                  enable_preselected_object_command(child);
+                }
+                descend(descend, child.children);
               }
-            }
+            };
+            visit(visit, node.children);
           }
           return;
         }
@@ -2182,6 +2261,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   data->creation_session = creation;
   data->modeling_session = modeling;
   data->object_modeling_session = object_modeling;
+  data->projection_only = projection_only;
   data->direct_context_session = direct_context;
   data->conversion_session = conversion;
   data->history_session = history;

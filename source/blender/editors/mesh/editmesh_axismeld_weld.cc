@@ -32,6 +32,9 @@
 #include "ED_screen.hh"
 #include "ED_view3d.hh"
 
+#include "RNA_access.hh"
+#include "RNA_define.hh"
+
 #include "WM_api.hh"
 #include "WM_event_types.hh"
 #include "WM_tool_handoff.hh"
@@ -98,11 +101,11 @@ static bool weld_visible(BMVert *v)
   return true;
 }
 
-static BMVert *weld_pick(ViewContext &vc, const int x, const int y)
+static BMVert *weld_pick(ViewContext &vc, const wmOperator *op, const int x, const int y)
 {
   vc.mval[0] = x;
   vc.mval[1] = y;
-  float distance = ED_view3d_select_dist_px();
+  float distance = ED_view3d_select_dist_px() * RNA_float_get(op->ptr, "pick_radius_scale");
   BMVert *v = EDBM_vert_find_nearest(&vc, &distance);
   return weld_visible(v) ? v : nullptr;
 }
@@ -114,11 +117,11 @@ static bool weld_boundary(BMEdge *edge)
          BM_vert_is_manifold(edge->v2);
 }
 
-static BMEdge *weld_pick_edge(ViewContext &vc, const int x, const int y)
+static BMEdge *weld_pick_edge(ViewContext &vc, const wmOperator *op, const int x, const int y)
 {
   vc.mval[0] = x;
   vc.mval[1] = y;
-  float distance = ED_view3d_select_dist_px();
+  float distance = ED_view3d_select_dist_px() * RNA_float_get(op->ptr, "pick_radius_scale");
   BMEdge *edge = EDBM_edge_find_nearest(&vc, &distance);
   return weld_boundary(edge) ? edge : nullptr;
 }
@@ -281,8 +284,8 @@ static wmOperatorStatus weld_invoke(bContext *C, wmOperator *op, const wmEvent *
   WM_event_drag_start_mval(event, vc.region, start);
   view3d_operator_needs_gpu(C);
   const bool edge_mode = vc.em->selectmode == SCE_SELECT_EDGE;
-  BMEdge *source_edge = edge_mode ? weld_pick_edge(vc, start[0], start[1]) : nullptr;
-  BMVert *source = edge_mode ? nullptr : weld_pick(vc, start[0], start[1]);
+  BMEdge *source_edge = edge_mode ? weld_pick_edge(vc, op, start[0], start[1]) : nullptr;
+  BMVert *source = edge_mode ? nullptr : weld_pick(vc, op, start[0], start[1]);
   if (!source && !source_edge) {
     /* A drag from empty space belongs to the active selection fallback. */
     return OPERATOR_PASS_THROUGH;
@@ -348,8 +351,8 @@ static wmOperatorStatus weld_release(bContext *C,
     return OPERATOR_CANCELLED;
   }
   if (drag.edge_mode) {
-    BMEdge *source = weld_pick_edge(vc, line.xmin, line.ymin);
-    BMEdge *target = weld_pick_edge(vc, event.mval[0], event.mval[1]);
+    BMEdge *source = weld_pick_edge(vc, op, line.xmin, line.ymin);
+    BMEdge *target = weld_pick_edge(vc, op, event.mval[0], event.mval[1]);
     BM_mesh_elem_index_ensure(bm, BM_EDGE);
     if (!source || !target || source == target || BM_elem_index_get(source) != drag.source_index ||
         !equals_v3v3(source->v1->co, drag.source_co) || !equals_v3v3(source->v2->co, drag.end_co))
@@ -358,8 +361,8 @@ static wmOperatorStatus weld_release(bContext *C,
     }
     return weld_edges(bm, op, vc.obedit, source, target, false);
   }
-  BMVert *source = weld_pick(vc, line.xmin, line.ymin);
-  BMVert *target = weld_pick(vc, event.mval[0], event.mval[1]);
+  BMVert *source = weld_pick(vc, op, line.xmin, line.ymin);
+  BMVert *target = weld_pick(vc, op, event.mval[0], event.mval[1]);
   BM_mesh_elem_index_ensure(bm, BM_VERT);
   if (!source || !target || source == target || BM_elem_index_get(source) != drag.source_index ||
       !equals_v3v3(source->co, drag.source_co) ||
@@ -422,6 +425,15 @@ void MESH_OT_axismeld_target_weld(wmOperatorType *ot)
   ot->modal = weld_modal;
   ot->cancel = WM_gesture_straightline_cancel;
   ot->flag = OPTYPE_UNDO | OPTYPE_BLOCKING;
+  RNA_def_float(ot->srna,
+                "pick_radius_scale",
+                1.0f,
+                0.25f,
+                3.0f,
+                "Pick Radius Scale",
+                "Multiply Blender's pick radius for both ends of a target weld",
+                0.25f,
+                3.0f);
 }
 
 void MESH_OT_axismeld_merge_border_edges(wmOperatorType *ot)

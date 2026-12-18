@@ -3312,6 +3312,14 @@ static void rna_def_mesh(BlenderRNA *brna)
   /* End Symmetry */
 
   RNA_define_verify_sdna(false);
+  prop = RNA_def_property(srna, "axismeld_dyntopo_pending", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "flag", ME_SCULPT_DYNAMIC_TOPOLOGY);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_flag(prop, PROP_HIDDEN);
+  RNA_def_property_ui_text(prop,
+                           "Resume Dynamic Topology",
+                           "Entering Sculpt Mode would attempt to restore dynamic topology");
+
   prop = RNA_def_property(srna, "has_custom_normals", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_sdna(prop, nullptr, "", 0);
   RNA_def_property_clear_flag(prop, PROP_EDITABLE);

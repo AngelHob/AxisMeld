@@ -614,13 +614,21 @@ for kind, label, hint in (
         ('GEAR', 'Gear', 'Straight polygon teeth with a central bore at the 3D Cursor. For modeling only.'),
         ('SOCCER_BALL', 'Soccer Ball', 'Truncated icosahedron with 12 pentagons and 20 hexagons at the 3D Cursor.'),
         ('SUPER_ELLIPSE', 'Super Ellipse', 'Closed superellipsoid with mirrored or independent profile exponents.'),
+        ('ULTRA_SHAPE', 'Ultra Shape',
+         'Superformula approximation. Adjust each profile and its powers in Adjust Last Operation.'),
+        ('SPHERICAL_HARMONICS', 'Spherical Harmonics',
+         'Four-wave approximation on a closed sphere. Adjust frequencies and powers in Adjust Last Operation.'),
         ('SPHERE', 'Sphere', ''),
 ):
     body = 'mesh.create_' + kind.lower()
     identity = 'CreatePolygon' + label.replace(' ', '')
+    if kind == 'ULTRA_SHAPE':
+        label = 'Ultra Shape (Superformula)'
+    elif kind == 'SPHERICAL_HARMONICS':
+        label = 'Spherical Harmonics (Four Waves)'
     values = {'kind': kind, 'height': 1.0 if kind == 'GEAR' else 2.0,
               'segments': 8 if kind == 'HELIX' else 20}
-    if kind == 'SUPER_ELLIPSE':
+    if kind in {'ULTRA_SHAPE', 'SUPER_ELLIPSE', 'SPHERICAL_HARMONICS'}:
         values = {'kind': kind, 'radius': 1.0}
     if kind != 'SPHERE':  # The native Sphere body is already in creation_hotbox.
         _specs.append(_entry(body, label, 'Create', 'axismeld.m3_polygon_extra',
@@ -805,13 +813,22 @@ for suffix, label, action, maya, event in (
                         difference='Blender per-view-layer display. Show Last Hidden tracks AxisMeld hides; Untemplate restores selected or the last templated batch and its saved flags.'))
 for suffix, label, native, kwargs, maya in (
         ('hide_components', 'Hide Selected Components', 'hide', {'unselected': False}, ''),
-        ('hide_other_components', 'Hide Unselected Components', 'hide', {'unselected': True}, 'HideUnselectedCVs'),
+        ('hide_other_components', 'Hide Unselected Components', 'hide', {'unselected': True}, ''),
         ('show_components', 'Show All Components', 'reveal', {'select': False}, 'ShowAllPolyComponents')):
     _specs.append(_multi('display.' + suffix, label, 'Display', (
         _call('mesh.' + native, M, **kwargs), _call('curve.' + native, C, **kwargs)),
         maya=(maya,) if maya else (), section=('Component Display',), line=5282,
         key='H' if suffix == 'show_components' else None,
         ctrl=suffix == 'show_components', alt=suffix == 'show_components'))
+for _show in (False, True):
+    _specs.append(op('display.show_surface_cvs' if _show else 'display.hide_unselected_surface_cvs',
+                     'Restore Surface CVs' if _show else 'Hide Unselected Surface CVs',
+                     'Display', 'axismeld.m3_surface_cv_visibility', modes=('EDIT_SURFACE',),
+                     kwargs={'show': _show}, invoke=_show, replayable=False,
+                     section=('Component Display',), maya=('ShowSurfaceCVs' if _show else 'HideUnselectedCVs',),
+                     source='scripts/modules/axismeld/surface_cv_visibility.py; source/blender/editors/curve/editcurve.cc',
+                     difference=('Restore selectively hidden CVs or confirm revealing all hidden CVs on this surface.'
+                                 if _show else 'Hide unselected CVs on one edited NURBS surface across all views.')))
 # The same source panel, property and action are used by Show and the hotbox.
 ISOLATE_ACTIONS = {
     'LOAD': ('display.isolate_load', 'Load Selected Objects'),

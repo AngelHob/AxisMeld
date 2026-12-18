@@ -3,6 +3,7 @@
 """Resolve an option box once for both the menu bar and the hotbox."""
 from .creation_hotbox import POLYGON_OPTIONS, polygon_option
 from .modeling_common import NURBS_OPTIONS, nurbs_option
+from . import mesh_parameter_entries, modeling_tool_entries
 from .modeling_mesh import NORMAL_OPTIONS, normal_option
 from .modeling_registry import SPECS
 from .modeling_shapes import CURVE_OPTIONS, curve_option
@@ -54,11 +55,46 @@ def _selection_option(reference, command):
     return None
 
 
+def _mesh_option(reference, command):
+    if command == 'tool.mesh_crease' and _fixed_pair(
+            reference, 'maya.modeling.mesh.smooth_proxy.crease_tool', 'PolyCreaseTool'):
+        return command + '.options'
+    if command == 'mesh.object_unsmooth' and _fixed_pair(
+            reference, 'maya.modeling.mesh.unsmooth', 'UnsmoothPolygon'):
+        return command + '.options'
+    if command == 'mesh.cleanup_selection' and _fixed_pair(
+            reference, 'maya.modeling.mesh.cleanup', 'CleanupPolygon'):
+        return command + '.options'
+    if command == 'mesh.remesh_surface' and _fixed_pair(
+            reference, 'maya.modeling.mesh.remesh_dd7546c78c_1', 'PolyRemesh'):
+        return command + '.options'
+    if command == 'mesh.retopologize_copy' and _fixed_pair(
+            reference, 'maya.modeling.mesh.retopologize', 'PolyRetopo'):
+        return command + '.options'
+    return None
+
+
 def _edit_mesh_option(reference, command):
+    if command == 'mesh.split_projected_copy' and _fixed_pair(
+            reference, 'maya.modeling.edit_mesh.split_mesh_with_projected_curve', 'SplitMeshWithProjectedCurve'):
+        return command + '.options'
+    if command == 'mesh.transform_components' and _fixed_pair(
+            reference, 'maya.modeling.edit_mesh.transform', 'MovePolygonComponent'):
+        return command + '.options'
+    if command == 'mesh.wedge_face' and _fixed_pair(
+            reference, 'maya.modeling.edit_mesh.wedge', 'WedgePolygon'):
+        return command + '.options'
     if command == 'mesh.subdiv_hole_copy' and _fixed_pair(
             reference, 'maya.modeling.edit_mesh.assign_invisible_faces', 'PolyAssignSubdivHole'):
         return command + '.options'
     return curve_option(reference, command)
+
+
+def _mesh_tools_option(reference, command):
+    if command == 'mesh.create_polygon' and _fixed_pair(
+            reference, 'maya.modeling.mesh_tools.create_polygon', 'CreatePolygonTool'):
+        return command + '.options'
+    return modeling_tool_entries.resolve(reference, command)
 
 
 def _display_option(reference, command):
@@ -75,12 +111,23 @@ _RESOLVERS = {
     'common.modify': transform_option,
     'common.edit': _edit_option,
     'modeling.deform': curve_option,
+    'modeling.mesh': _mesh_option,
+    'modeling.mesh_tools': _mesh_tools_option,
     'modeling.edit_mesh': _edit_mesh_option,
     'modeling.curves': curve_option,
     'modeling.surfaces': curve_option,
     'modeling.mesh_display': normal_option,
 }
 DIALOGS = frozenset({
+    'mesh.create_polygon.options', 'mesh.interactive_crease_edges.options',
+    'mesh.interactive_crease_vertices.options',
+    'mesh.object_unsmooth.options', 'mesh.split_projected_copy.options',
+    'mesh.cleanup_selection.options', 'mesh.transform_components.options',
+    'mesh.mirror_faces.options', 'mesh.remesh_surface.options', 'mesh.remesh_faces.options',
+    'mesh.retopologize_copy.options', 'mesh.bridge_faces.options',
+    'mesh.wedge_face.options', 'mesh.extrude_vertex_faces.options', 'mesh.bevel_region_boundary.options',
+    *(body + '.options' for body in mesh_parameter_entries.ENTRIES),
+    *(body + '.options' for body in modeling_tool_entries.ENTRIES),
     'selection.similar.options',
     'selection.object_partition.options',
     'selection.contiguous_edges.options', 'mesh.subdiv_hole_copy.options',
@@ -92,6 +139,13 @@ DIALOGS = frozenset({
 OPTION_COMMANDS = DIALOGS.union(TRANSFORM_OPTIONS)
 
 
+def extension_options(used):
+    """Keep unbound Blender commands and their option cells on one row, in either source order."""
+    return {key[:-8]: SPECS[key] for key in DIALOGS
+            if key.endswith('.options') and key in SPECS and key not in used and
+            key[:-8] in SPECS and key[:-8] not in used}
+
+
 def resolve(root, reference, command):
     if root == 'pane.view' and command == 'view.camera_pan_zoom':
         identifier = 'maya.pane.view.camera_tools.2d_pan_zoom_tool'
@@ -101,6 +155,9 @@ def resolve(root, reference, command):
             return ('view.camera_pan_zoom_values',
                     'Set or reset the viewport offset and zoom in a single unlocked camera view. Camera data stays unchanged.')
         return None
+    mesh_option = mesh_parameter_entries.resolve(root, reference, command)
+    if mesh_option:
+        return mesh_option, SPECS[mesh_option].difference
     factory = _RESOLVERS.get(root)
     if not factory or not command or not reference.get('options'):
         return None

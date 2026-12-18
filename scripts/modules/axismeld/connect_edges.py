@@ -5,6 +5,8 @@ import bmesh
 import bpy
 from bpy.props import IntProperty
 
+from . import connect_tool
+
 
 def _text(context, en, zh):
     view = context.preferences.view
@@ -97,4 +99,4 @@ class AXISMELD_OT_connect_edges(bpy.types.Operator):
                                       ngon=True, smoothness=0.0, fractal=0.0)
 
 
-classes = (AXISMELD_OT_connect_edges,)
+classes = (AXISMELD_OT_connect_edges, *connect_tool.classes)

@@ -8,6 +8,7 @@
 
 #include <climits>
 #include <cstdarg>
+#include <memory>
 
 #include "BLI_math_geom_c.hh"
 #include "BLI_math_matrix_c.hh"
@@ -39,6 +40,7 @@
 #include "ED_object.hh"
 #include "ED_screen.hh"
 #include "ED_sculpt.hh"
+#include "ED_transform_snap_object_context.hh"
 #include "ED_view3d.hh"
 
 #include "GEO_join_geometries.hh"
@@ -314,16 +316,106 @@ static bool axismeld_polygon_simple(const Span<int2> path)
   return true;
 }
 
+enum class PolygonPlacement { View, XY, XZ, YZ, Surface };
+
+static bool axismeld_polygon_positions(bContext *C,
+                                       const Span<int2> path,
+                                       const float3 &origin,
+                                       const PolygonPlacement placement,
+                                       Vector<float3> &positions)
+{
+  using namespace ed::transform;
+  const View3D *view = CTX_wm_view3d(C);
+  const ARegion *region = CTX_wm_region(C);
+  const bool surface = placement == PolygonPlacement::Surface;
+  Depsgraph *depsgraph = surface ? CTX_data_ensure_evaluated_depsgraph(C) : nullptr;
+  std::unique_ptr<SnapObjectContext, decltype(&snap_object_context_destroy)> snap(
+      surface ? snap_object_context_create() : nullptr, snap_object_context_destroy);
+  SnapObjectParams params{};
+  params.snap_target_select = SCE_SNAP_TARGET_ALL;
+  params.edit_mode_type = SNAP_GEOM_FINAL;
+  params.occlusion_test = SNAP_OCCLUSION_AS_SEEM;
+  const Object *target = nullptr;
+  for (const int2 &pixel : path) {
+    float3 world;
+    if (placement == PolygonPlacement::View) {
+      ED_view3d_win_to_3d_int(view, region, origin, pixel, world);
+    }
+    else if (surface) {
+      const Object *hit = nullptr;
+      const float2 mouse(pixel);
+      if (!snap || !depsgraph ||
+          snap_object_project_view3d_ex(snap.get(),
+                                        depsgraph,
+                                        region,
+                                        view,
+                                        SCE_SNAP_TO_FACE,
+                                        &params,
+                                        nullptr,
+                                        mouse,
+                                        nullptr,
+                                        nullptr,
+                                        world,
+                                        nullptr,
+                                        nullptr,
+                                        &hit,
+                                        nullptr,
+                                        nullptr) != SCE_SNAP_TO_FACE ||
+          !hit || hit->type != OB_MESH || (target && target != hit))
+      {
+        return false;
+      }
+      target = hit;
+    }
+    else {
+      const int axis = placement == PolygonPlacement::XY ? 2 :
+                       placement == PolygonPlacement::XZ ? 1 : 0;
+      float plane[4] = {0.0f, 0.0f, 0.0f, -origin[axis]};
+      plane[axis] = 1.0f;
+      if (!ED_view3d_win_to_3d_on_plane_int(region, plane, pixel, true, world)) {
+        return false;
+      }
+    }
+    const float3 local = world - origin;
+    if (!is_finite_v3(local) || positions.contains(local)) {
+      return false;
+    }
+    if (placement != PolygonPlacement::View) {
+      float2 projected;
+      if (ED_view3d_project_float_global(
+              region, origin + local, projected,
+              eV3DProjTest(V3D_PROJ_TEST_CLIP_NEAR | V3D_PROJ_TEST_CLIP_FAR)) != V3D_PROJ_RET_OK ||
+          len_squared_v2v2(projected, float2(pixel)) > 1.0f)
+      {
+        return false;
+      }
+    }
+    positions.append(local);
+  }
+  if (placement != PolygonPlacement::View) {
+    const int count = int(positions.size());
+    for (int i = 0; i < count; i++) {
+      float3 normal;
+      cross_tri_v3(normal, positions[i], positions[(i + 1) % count], positions[(i + 2) % count]);
+      if (!is_finite_v3(normal) || !(len_squared_v3(normal) > 0.0f)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 static wmOperatorStatus axismeld_polygon_exec(bContext *C, wmOperator *op)
 {
   if (!axismeld_polygon_poll(C)) {
     return OPERATOR_CANCELLED;
   }
   const ARegion *region = CTX_wm_region(C);
-  const View3D *view = CTX_wm_view3d(C);
+  const PolygonPlacement placement = PolygonPlacement(RNA_enum_get(op->ptr, "placement"));
   const float3 origin(CTX_data_scene(C)->cursor.location);
   float2 projected;
-  if (ED_view3d_project_float_global(region, origin, projected,
+  if (placement == PolygonPlacement::View &&
+      ED_view3d_project_float_global(region, origin, projected,
                                      eV3DProjTest(V3D_PROJ_TEST_CLIP_NEAR | V3D_PROJ_TEST_CLIP_FAR)) !=
       V3D_PROJ_RET_OK)
   {
@@ -351,15 +443,15 @@ static wmOperatorStatus axismeld_polygon_exec(bContext *C, wmOperator *op)
   }
 
   Vector<float3> positions;
-  for (const int2 &pixel : path) {
-    float3 world;
-    ED_view3d_win_to_3d_int(view, region, origin, pixel, world);
-    const float3 local = world - origin;
-    if (!is_finite_v3(local) || positions.contains(local)) {
-      return OPERATOR_CANCELLED;
-    }
-    positions.append(local);
+  if (!axismeld_polygon_positions(C, path, origin, placement, positions)) {
+    BKE_report(op->reports,
+               RPT_WARNING,
+               placement == PolygonPlacement::Surface ?
+                   "Place every corner on the same visible mesh without degenerate corners" :
+                   "Choose a visible drawing plane and distinct corners");
+    return OPERATOR_CANCELLED;
   }
+  const bool reverse = RNA_boolean_get(op->ptr, "reverse");
   Mesh *mesh = BKE_mesh_new_nomain(size, size, 1, size);
   mesh->vert_positions_for_write().copy_from(positions);
   MutableSpan<int2> edges = mesh->edges_for_write();
@@ -369,7 +461,8 @@ static wmOperatorStatus axismeld_polygon_exec(bContext *C, wmOperator *op)
   mesh->face_offsets_for_write()[1] = size;
   for (int i = 0; i < size; i++) {
     edges[i] = {i, (i + 1) % size};
-    corner_verts[i] = corner_edges[i] = i;
+    corner_verts[i] = reverse ? (size - i) % size : i;
+    corner_edges[i] = reverse ? size - 1 - i : i;
   }
   const float3 rotation(0.0f);
   Object *ob = ed::object::add_type(
@@ -411,6 +504,8 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
     axismeld_polygon_cancel(C, op);
     return OPERATOR_CANCELLED;
   }
+  const int limit = RNA_int_get(op->ptr, "close_after");
+  bool third_click = false;
   if (action == GESTURE_MODAL_SELECT) {
     if (!BLI_rcti_isect_pt_v(&region->winrct, event->xy)) {
       return OPERATOR_RUNNING_MODAL;
@@ -432,9 +527,12 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
         xy[2][0] = short(gesture->mval.x);
         xy[2][1] = short(gesture->mval.y);
         gesture->points++;
+        third_click = true;
         CTX_wm_screen(C)->do_draw_gesture = true;
       }
-      return OPERATOR_RUNNING_MODAL;
+      if (!third_click || limit != 3) {
+        return OPERATOR_RUNNING_MODAL;
+      }
     }
   }
   if (!gesture) {
@@ -448,7 +546,16 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
     const auto *xy = static_cast<const short (*)[2]>(gesture->customdata);
     gesture->mval = int2(xy[gesture->points - 1][0], xy[gesture->points - 1][1]);
   }
-  const wmOperatorStatus result = WM_gesture_polyline_modal(C, op, event);
+  wmOperatorStatus result = third_click ? OPERATOR_RUNNING_MODAL :
+                                         WM_gesture_polyline_modal(C, op, event);
+  /* Closing on a click near the start may already have freed the gesture. */
+  if ((result & OPERATOR_RUNNING_MODAL) && action == GESTURE_MODAL_SELECT && limit >= 3 &&
+      gesture->points == limit)
+  {
+    wmEvent confirm = *event;
+    confirm.val = GESTURE_MODAL_CONFIRM;
+    result = WM_gesture_polyline_modal(C, op, &confirm);
+  }
   if (!(result & OPERATOR_RUNNING_MODAL)) {
     WM_cursor_modal_restore(CTX_wm_window(C));
   }
@@ -467,6 +574,20 @@ void MESH_OT_axismeld_create_polygon(wmOperatorType *ot)
   ot->cancel = axismeld_polygon_cancel;
   ot->flag = OPTYPE_UNDO | OPTYPE_BLOCKING | OPTYPE_INTERNAL;
   WM_operator_properties_gesture_polyline(ot);
+  static const EnumPropertyItem placements[] = {
+      {int(PolygonPlacement::View), "VIEW", 0, "View", "View plane through the 3D cursor"},
+      {int(PolygonPlacement::XY), "XY", 0, "XY", "World XY plane through the 3D cursor"},
+      {int(PolygonPlacement::XZ), "XZ", 0, "XZ", "World XZ plane through the 3D cursor"},
+      {int(PolygonPlacement::YZ), "YZ", 0, "YZ", "World YZ plane through the 3D cursor"},
+      {int(PolygonPlacement::Surface), "SURFACE", 0, "Mesh Surface", "Project corners on confirmation"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  PropertyRNA *prop = RNA_def_enum(ot->srna, "placement", placements, 0, "Placement", "");
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna, "reverse", false, "Reverse Normal", "Reverse the face winding");
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+  prop = RNA_def_int(ot->srna, "close_after", 0, 0, 512, "Close After", "Zero disables automatic closure", 3, 512);
+  RNA_def_property_flag(prop, PROP_SKIP_SAVE);
 }
 
 void MESH_OT_primitive_plane_add(wmOperatorType *ot)

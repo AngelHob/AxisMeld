@@ -22,8 +22,11 @@ CREATE_MENU_COMMANDS = {
     CREATE_MENU + '.platonic': 'mesh.create_platonic',
     CREATE_MENU + '.pyramid': 'mesh.create_pyramid',
     CREATE_MENU + '.prism': 'mesh.create_prism',
-    **{CREATE_MENU + '.' + kind: 'mesh.create_' + kind for kind in ('pipe', 'helix', 'gear', 'soccer_ball', 'super_ellipse')},
+    **{CREATE_MENU + '.' + kind: 'mesh.create_' + kind for kind in (
+        'pipe', 'helix', 'gear', 'soccer_ball', 'super_ellipse', 'spherical_harmonics', 'ultra_shape')},
+    CREATE_MENU + '.svg': 'file.import_svg',
     CREATE_MENU + '.type': 'object.create_text',
+    CREATE_MENU + '.quad_draw': 'tool.empty_poly_build',
     **{CREATE_MENU + '.polygon_display_all.' + name: key for name, key in POLYGON_ROWS.items()},
     CREATE_MENU + '.polygon_display_all.backface_culling_on': 'display.backface_culling_on',
     CREATE_MENU + '.polygon_display_all.backface_culling_off': 'display.backface_culling_off',
@@ -50,6 +53,7 @@ CREATE_COMMANDS = frozenset(CREATE_OPERATORS)
 POLYGON_OPTIONS = {key: key + '.options' for key in (
     'mesh.create_pipe', 'mesh.create_helix', 'mesh.create_gear', 'mesh.create_soccer_ball', 'mesh.create_sphere',
     'mesh.create_cube', 'mesh.create_plane', 'mesh.create_cylinder', 'mesh.create_cone', 'mesh.create_torus',
+    'mesh.create_spherical_harmonics', 'mesh.create_ultra_shape',
     'mesh.create_super_ellipse', 'mesh.create_disc', 'mesh.create_pyramid', 'mesh.create_prism', 'mesh.create_platonic')}
 POLYGON_HINT = 'Set dimensions before creating a polygon primitive at the 3D Cursor.'
 
@@ -71,6 +75,10 @@ def polygon_option(reference, command):
 
 def creation_menu(node):
     def options(suffix):
+        if suffix == 'polygon':
+            return (node(CREATE_ROOT + '.polygon.options', 'command', 'Options',
+                         command='mesh.create_polygon.options',
+                         reason='Select the drawing plane, corner projection and face direction'),)
         key = POLYGON_OPTIONS.get('mesh.create_' + suffix)
         if key:
             return (node(CREATE_ROOT + '.' + suffix + '.options', 'command', 'Options',
@@ -94,7 +102,10 @@ def creation_companion(node):
         if command in POLYGON_ROWS.values():
             reason = RESET_HINT if command == RESET else POLYGON_HINT
         children = ()
-        if options and command in POLYGON_OPTIONS:
+        if options and command == 'tool.empty_poly_build':
+            children = (node(identifier + '.options', 'command', 'Options', command=command + '.options',
+                             reason='Start Poly Build on a new empty mesh and show Tool Settings'),)
+        elif options and command in POLYGON_OPTIONS:
             children = (node(identifier + '.options', 'command', 'Options',
                              command=POLYGON_OPTIONS[command], reason=POLYGON_HINT),)
         elif options:
@@ -148,11 +159,14 @@ def creation_companion(node):
             reason='Truncated icosahedron with 12 pentagons and 20 hexagons at the 3D Cursor.'), sep('solids'),
         row('super_ellipse', 'Super Ellipse', options=True,
             reason='Closed superellipsoid with mirrored or independent profile exponents.'),
-        row('spherical_harmonics', 'Spherical Harmonics', options=True),
-        row('ultra_shape', 'Ultra Shape', options=True),
+        row('spherical_harmonics', 'Spherical Harmonics (Four Waves)', options=True,
+            reason='Four-wave approximation on a closed sphere.'),
+        row('ultra_shape', 'Ultra Shape (Superformula)', options=True,
+            reason='Superformula approximation with two profile controls.'),
         row('type', 'Type', reason='Native Blender Text at the 3D Cursor; no Maya Type construction network'),
-        row('svg', 'SVG'), row('quad_draw', 'Quad Draw Tool', options=True,
-            reason='M2c-P03.QuadDraw: Empty-selection Poly Build startup transaction not implemented'),
+        row('svg', 'Import SVG…', reason='Use the registered SVG curve importer or Grease Pencil file selector'),
+        row('quad_draw', 'Quad Draw Tool', options=True,
+            reason='Start Blender Poly Build on a new empty mesh'),
         sep('tools'), workflow('interactive_creation', 'Interactive Creation', False),
         workflow('exit_on_completion', 'Exit On Completion', True), sep('workflow'), display,
     ))

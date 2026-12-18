@@ -8,7 +8,7 @@ from . import soft_selection
 from .context_conversion_hotbox import CONVERSION_HOTBOX
 from .creation_hotbox import CREATE_HOTBOX, PRIMITIVES, PLACEMENT, PLACEMENT_HINT
 from .context_modeling_hotbox import MODEL_HOTBOX
-from .object_modeling_hotbox import OBJECT_TOOLS, OBJECT_ACTION_COMMANDS
+from .object_modeling_hotbox import OBJECT_TOOLS, OBJECT_ACTION_COMMANDS, OBJECT_SURFACE_ACTIONS
 from .modeling_registry import SPECS as MODELING_SPECS
 from .viewport_actions import COMMANDS as PANEL_ACTIONS, PERSP_ORTHO, SCENE_LIGHTS, VIEW_BACK, VIEW_FORWARD
 from .viewport_hud import COMMANDS as HUD_COMMANDS
@@ -41,6 +41,8 @@ COMMANDS = MappingProxyType({command.id: command for command in (
     *(Command(key, label, difference=reason) for key, (_, label, reason) in HUD_COMMANDS.items()),
     *(Command(key, path[-1], VIEW_MODE_KEYS.get(key), alt=key == PERSP_ORTHO, difference=reason)
       for key, (_, path, reason) in PANEL_ACTIONS.items()),
+    Command('file.import_svg', 'Import SVG…',
+            difference='Use the registered SVG curve importer or Grease Pencil file selector'),
     Command('file.open', 'Open Scene',
             difference='Open Blender native file selection; no file is loaded before explicit confirmation.'),
     Command('file.save_as', 'Save Scene As',
@@ -50,7 +52,9 @@ COMMANDS = MappingProxyType({command.id: command for command in (
     Command(CURRENT_TOOL_HOTBOX, 'Current Tool Hotbox', 'RIGHTMOUSE', ctrl=True, shift=True,
             difference='Open the active supported tool menu without changing the active tool.'),
     *(Command(identifier, identifier.replace('object.modeling_', '').replace('_', ' ').title(),
-              difference='Active Mesh modifier adaptation; options open without scene changes, confirmation owns one undo step.')
+              difference=('Only the captured mesh or the single selected mesh is affected.'
+                          if identifier in OBJECT_SURFACE_ACTIONS else
+                          'Active Mesh modifier adaptation; options open without scene changes, confirmation owns one undo step.'))
       for identifier in sorted(OBJECT_ACTION_COMMANDS)),
     *(Command(identifier, tool.replace('builtin.', '').replace('_', ' ').title(),
               difference='Enter native Mesh Edit Mode and activate a persistent tool; its next stroke owns geometry undo.')
@@ -65,6 +69,10 @@ COMMANDS = MappingProxyType({command.id: command for command in (
                           (' Disc is a filled NGON circle.' if name == 'disc' else '') +
                           (' Torus follows Blender\'s Enter Edit Mode preference.' if name == 'torus' else '')))
       for name, label, _direction, _operator, _properties in PRIMITIVES),
+    Command('tool.empty_poly_build', 'Poly Build on New Mesh',
+            difference='Start Blender Poly Build on a new empty mesh'),
+    Command('tool.empty_poly_build.options', 'Poly Build on New Mesh Options',
+            difference='Start Poly Build on a new empty mesh and show Tool Settings'),
     Command(CREATE_HOTBOX, 'Empty Context Create Hotbox', 'RIGHTMOUSE', shift=True,
             difference='Object-only empty-selection creation menu; direct mouse entry requires empty pointer space.'),
     Command(MODEL_HOTBOX, 'Context Modeling Hotbox', 'RIGHTMOUSE', shift=True,

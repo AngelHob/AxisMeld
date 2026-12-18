@@ -20,9 +20,10 @@ from .context_hotbox import (COMPONENT_MENU, COMPONENT_MENU_COMMANDS, TARGET_COM
 from .context_conversion_hotbox import CONVERSION_MENU, CONVERSION_ROOT
 from .history_hotbox import HISTORY_ROOT
 from .context_modeling_hotbox import (modeling_root, MODEL_ROOTS, MODEL_COMPANION_MAP,
-                                     MODEL_COMPANION_ROOTS, MODEL_MENU_COMMANDS)
+                                     MODEL_COMPANION_ROOTS, MODEL_MENU_COMMANDS, requires_explicit_selection)
 from .object_modeling_hotbox import (OBJECT_ROOT, OBJECT_MENU, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS,
-                                     OBJECT_MENU_COMMANDS, OBJECT_OPTION_COMMANDS, object_modeling_targets)
+                                     OBJECT_MENU_COMMANDS, OBJECT_OPTION_COMMANDS, object_modeling_targets, snapshot_targets,
+                                     PROJECTION_COMMANDS, projection_targets)
 from .modeling_registry import SPECS as MODELING_SPECS
 from .hotbox_catalog import default_catalog, command_policy, CONTROL_UNAVAILABLE_INDICATORS
 from .maya_menu_catalog import MAYA_ROW_IDS, MAYA_ROW_INDICATORS, MAYA_ADAPTATION_REASONS
@@ -84,7 +85,7 @@ SUPPORTED_COMMANDS = frozenset({
     *menubar_actions.HOTBOX_CREATES,
     *WORKSPACE_COMMANDS,
     *window_preferences.COMMANDS,
-    'file.open', 'file.save_as',
+    'file.open', 'file.save_as', 'file.import_svg', 'tool.empty_poly_build', 'tool.empty_poly_build.options',
     *MEDIA_ROWS,
     *OBJECT_TOOLS,
     *OBJECT_ACTION_COMMANDS,
@@ -854,6 +855,7 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
     capability_cache = {'mesh_selection': [preselection['counts']]} if preselection else {}
     active_model_root = preselection['root'] if preselection else None
     model_root_resolved = bool(preselection)
+    mixed_projection = projection_targets(context)
     pending = list(menus)
     while pending:
         node = pending.pop()
@@ -921,6 +923,9 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
         if identifier == 'm3.edit.repeat_native' and node['command'] == 'edit.repeat_native':
             from .menubar_native import repeat_caption
             node['label'] = repeat_caption(context) or node['label']
+        if node['command'] == 'file.import_svg':
+            from . import svg_creation
+            node['label'] = svg_creation.label(context)
         if node['command'] in viewport_hud.COMMANDS:
             node['label'] = viewport_hud.COMMANDS[node['command']][1]
         if node['command'] == viewport_actions.DETACH_PANEL:
@@ -965,9 +970,12 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
         elif node['command'] == TOOL_SETTINGS:
             enabled, reason = adapter.available(context, TOOL_SETTINGS, source_id=identifier)
         else:
-            enabled, reason = adapter.available(context, node['command'])
-        if identifier.startswith(OBJECT_MENU + '.') and node['command'] not in OBJECT_ACTION_COMMANDS and node['command'] not in OBJECT_TOOLS:
-            if not object_modeling_targets(context):
+            enabled, reason = adapter.available(context, node['command'], cache=capability_cache)
+        if mixed_projection and identifier.startswith((OBJECT_MENU + '.', OBJECT_ROOT + '.')):
+            if node['command'] not in PROJECTION_COMMANDS:
+                enabled, reason = False, 'Use the projection commands for a curve and mesh selection'
+        elif identifier.startswith(OBJECT_MENU + '.') and node['command'] not in OBJECT_ACTION_COMMANDS and node['command'] not in OBJECT_TOOLS:
+            if not snapshot_targets(context, capability_cache):
                 enabled, reason = False, 'Select eligible Mesh Objects first; this action does not commit pointer preselection'
         if identifier in MODEL_MENU_COMMANDS:
             if not model_root_resolved:
@@ -976,6 +984,9 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             menu_root = MODEL_COMPANION_MAP.get(active_model_root)
             if not menu_root or not identifier.startswith(menu_root + '.'):
                 enabled, reason = False, 'Requires the matching selected Mesh component domain'
+        if (preselection and requires_explicit_selection(node['command']) and
+                identifier.startswith(tuple(root + '.' for root in (*MODEL_ROOTS, *MODEL_COMPANION_ROOTS)))):
+            enabled, reason = False, 'Select components before opening an options dialog'
         blocked = viewport_actions.shading_block(context, node['command'])
         if blocked:
             enabled, reason = False, blocked

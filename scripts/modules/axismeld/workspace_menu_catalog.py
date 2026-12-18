@@ -33,7 +33,7 @@ EDIT_MESH_CHAPTERS = (
 # shared component commands keep their original chapter and source payload.
 _EDIT_EXTENSION_GROUPS = {
     'viewport.modeling.vertex': {
-        'Extrude': ('extrude_vertices',),
+        'Extrude': ('extrude_vertices', 'extrude_vertex_faces'),
         'Connect': ('connect_pairs', 'make_edge_face'),
         'Smooth': ('average_laplacian',),
         'Split': ('rip', 'rip_fill', 'rip_extend'),
@@ -48,7 +48,7 @@ _EDIT_EXTENSION_GROUPS = {
     'viewport.modeling.face': {
         'Extrude': ('extrude_faces_individual', 'extrude_along_normals'),
         'Fill': ('fill', 'grid_fill', 'beautify_fill'),
-        'Topology': ('intersect_faces', 'split_by_edges'),
+        'Topology': ('intersect_faces', 'split_by_edges', 'bevel_region_boundary', 'bridge_faces', 'mirror_faces'),
         'Delete': ('dissolve_faces',),
         'Inset and Shell': ('inset', 'solidify_faces', 'wireframe_faces'),
         'Face Boolean': ('boolean_faces_union', 'boolean_faces_difference', 'boolean_faces_intersection'),
@@ -58,7 +58,8 @@ _EDIT_EXTENSION_GROUPS = {
         None: ('duplicate_whole', 'duplicate_components'),
         'Split': ('detach_selection',),
         'Merge': ('merge_cursor', 'merge_first', 'merge_last', 'merge_collapse', 'merge_border_edges'),
-        'Transform': ('flatten',),
+        'Transform': ('flatten', 'spin'),
+        'Connect': ('connect_components',),
         'Creases': ('create_crease_set',),
     },
 }

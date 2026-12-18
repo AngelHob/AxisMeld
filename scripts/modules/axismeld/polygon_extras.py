@@ -6,11 +6,11 @@ from math import atan2, hypot, isfinite, sin, sqrt, tau
 
 import bpy
 import bmesh
-from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty, IntVectorProperty
 from bpy.types import Operator
 from mathutils import Matrix
 
-from . import set_management as sets
+from . import set_management as sets, ultra_shape
 
 
 def _text(context, en, zh):
@@ -121,9 +121,14 @@ def _platonic(bm, op):
 def _build(bm, op):
     if op.kind == 'PLATONIC':
         expected = _platonic(bm, op)
+    elif op.kind == 'ULTRA_SHAPE':
+        expected = ultra_shape.build(bm, op)
     elif op.kind == 'SUPER_ELLIPSE':
         from .parametric_primitives import super_ellipse
         expected = super_ellipse(bm, op)
+    elif op.kind == 'SPHERICAL_HARMONICS':
+        from .parametric_primitives import spherical_harmonics
+        expected = spherical_harmonics(bm, op)
     elif op.kind == 'SOCCER_BALL':
         bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0, matrix=Matrix.Identity(4))
         bmesh.ops.bevel(bm, geom=list(bm.verts), affect='VERTICES', offset_type='PERCENT',
@@ -207,14 +212,34 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
                               ('PYRAMID', 'Pyramid', ''), ('PRISM', 'Prism', ''),
                               ('PLATONIC', 'Platonic Solid', ''),
                               ('CONSTRUCTION_PLANE', 'Construction Plane', ''),
-                              ('SUPER_ELLIPSE', 'Super Ellipse', '')),
+                              ('SUPER_ELLIPSE', 'Super Ellipse', ''),
+                              ('SPHERICAL_HARMONICS', 'Spherical Harmonics', ''),
+                              ('ULTRA_SHAPE', 'Ultra Shape', 'Superformula approximation')),
                        options={'HIDDEN', 'SKIP_SAVE'})
     show_options: BoolProperty(default=False, options={'HIDDEN', 'SKIP_SAVE'})
+    ultra_preset: EnumProperty(items=(('BASE', 'Sphere', ''), ('PETALS', 'Petals', ''),
+                                      ('FRUIT', 'Fruit', ''), ('BLEND', 'Blend', '')),
+                               update=ultra_shape.set_preset, options={'SKIP_SAVE'})
+    ultra_mirror: BoolProperty(options={'SKIP_SAVE'})
+    ultra_h_frequency: IntVectorProperty(size=2, default=(0, 0), min=0, max=30, options={'SKIP_SAVE'})
+    ultra_v_frequency: IntVectorProperty(size=2, default=(0, 0), min=0, max=30, options={'SKIP_SAVE'})
+    ultra_h_powers: FloatVectorProperty(size=4, default=(1, 1, 1, 1), min=0.25, max=4, options={'SKIP_SAVE'})
+    ultra_v_powers: FloatVectorProperty(size=4, default=(1, 1, 1, 1), min=0.25, max=4, options={'SKIP_SAVE'})
+    ultra_h_blend: FloatProperty(default=0.5, min=0, max=1, options={'SKIP_SAVE'})
+    ultra_v_blend: FloatProperty(default=0.5, min=0, max=1, options={'SKIP_SAVE'})
+    ultra_h_overall: FloatProperty(default=1, min=0.25, max=4, options={'SKIP_SAVE'})
+    ultra_v_overall: FloatProperty(default=1, min=0.25, max=4, options={'SKIP_SAVE'})
     horizontal_divisions: IntProperty(default=16, min=1, max=64, options={'SKIP_SAVE'})
     vertical_divisions: IntProperty(default=16, min=1, max=64, options={'SKIP_SAVE'})
     vertical_exponent: FloatProperty(default=1.0, min=0.1, max=5.0, options={'SKIP_SAVE'})
     horizontal_exponent: FloatProperty(default=1.0, min=0.1, max=5.0, options={'SKIP_SAVE'})
     mirror_exponents: BoolProperty(default=True, options={'SKIP_SAVE'})
+    v_multiplier: IntProperty(default=0, min=-20, max=20, options={'SKIP_SAVE'})
+    v_multiplier_2: IntProperty(default=6, min=0, max=20, options={'SKIP_SAVE'})
+    v_exponent_2: FloatProperty(default=1.0, min=0.1, max=5.0, options={'SKIP_SAVE'})
+    h_multiplier: IntProperty(default=5, min=-20, max=20, options={'SKIP_SAVE'})
+    h_multiplier_2: IntProperty(default=0, min=0, max=20, options={'SKIP_SAVE'})
+    h_exponent_2: FloatProperty(default=1.0, min=0.1, max=5.0, options={'SKIP_SAVE'})
     guide_plane: EnumProperty(items=(('XY', 'XY', ''), ('YZ', 'YZ', ''), ('XZ', 'XZ', '')),
                               default='XY', options={'SKIP_SAVE'})
     guide_size: FloatProperty(default=24.0, min=0.001, max=10000, subtype='DISTANCE', options={'SKIP_SAVE'})
@@ -259,7 +284,9 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
         from . import menubar_runtime
         self._source_token = menubar_runtime.source_token(context)
         self._target = (self.kind, context.collection.session_uid, tuple(context.scene.cursor.location))
-        titles = {'SUPER_ELLIPSE': ('Super Ellipse', '超椭圆'),
+        titles = {'ULTRA_SHAPE': ('Ultra Shape', '超级形状'),
+                  'SUPER_ELLIPSE': ('Super Ellipse', '超椭圆'),
+                  'SPHERICAL_HARMONICS': ('Spherical Harmonics', '球谐波'),
                   'CONSTRUCTION_PLANE': ('Construction Plane', '构建平面'),
                   'PLATONIC': ('Platonic Solid', '柏拉图多面体'),
                   'SOCCER_BALL': ('Soccer Ball', '足球'), 'SPHERE': ('Sphere', '球体'),
@@ -269,12 +296,33 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
                   'TORUS': ('Torus', '圆环'), 'DISC': ('Disc (Single Face)', '圆盘（单面）'),
                   'PRISM': ('Prism', '棱柱'), 'PYRAMID': ('Regular Pyramid', '等棱棱锥')}
         return context.window_manager.invoke_props_dialog(
-            self, width=320, title=_text(context, *titles[self.kind]),
+            self, width=410 if self.kind in {'ULTRA_SHAPE', 'SPHERICAL_HARMONICS'} else 320,
+            title=_text(context, *titles[self.kind]),
             confirm_text=_text(context, 'Create', '创建'), translate=False)
 
     def draw(self, context):
         def field(key, en, zh):
             self.layout.prop(self, key, text=_text(context, en, zh), translate=False)
+        if self.kind == 'ULTRA_SHAPE':
+            ultra_shape.draw(self, context, _text)
+            return
+        if self.kind == 'SPHERICAL_HARMONICS':
+            field('radius', 'Pole Radius', '极点半径')
+            field('horizontal_divisions', 'Horizontal per Quadrant', '每象限水平分段')
+            field('vertical_divisions', 'Vertical per Quadrant', '每象限垂直分段')
+            for axis, exponent, en, zh in (('v', 'vertical_exponent', 'Vertical', '垂直'),
+                                           ('h', 'horizontal_exponent', 'Horizontal', '水平')):
+                self.layout.label(text=_text(context, en, zh), translate=False)
+                for n, mult, power in ((1, axis + '_multiplier', exponent),
+                                       (2, axis + '_multiplier_2', axis + '_exponent_2')):
+                    row = self.layout.row(align=True)
+                    row.prop(self, mult, text=_text(context, f'Multiplier {n}', f'倍率 {n}'), translate=False)
+                    cell = row.row(align=True)
+                    cell.enabled = bool(getattr(self, mult))
+                    cell.prop(self, power, text=_text(context, f'Exponent {n}', f'指数 {n}'), translate=False)
+            self.layout.label(text=_text(context, 'Four-wave approximation · 0 disables a wave',
+                                         '四波近似 · 倍率设为 0 关闭该波'), translate=False)
+            return
         if self.kind == 'SUPER_ELLIPSE':
             field('radius', 'Radius', '半径')
             field('horizontal_divisions', 'Horizontal per Quadrant', '每象限水平分段')
@@ -365,6 +413,12 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
             return self._create(current)
 
     def _create(self, context):
+        if self.kind == 'SPHERICAL_HARMONICS' and (
+                max(abs(self.h_multiplier), self.h_multiplier_2) > self.horizontal_divisions or
+                max(abs(self.v_multiplier), self.v_multiplier_2) > self.vertical_divisions):
+            self.report({'WARNING'}, _text(context, 'Divisions per quadrant must cover the largest absolute multiplier',
+                                           '各方向每象限分段数须不小于该方向最大倍率的绝对值'))
+            return {'CANCELLED'}
         placement = dict(align='WORLD', location=tuple(context.scene.cursor.location), rotation=(0, 0, 0))
 
         def add(operator, **values):
@@ -426,6 +480,11 @@ class AXISMELD_OT_m3_polygon_extra(Operator):
                     'OCTA': 'Octahedron', 'TETRA': 'Tetrahedron'}.get(self.solid)
             _link(context, bm, name if self.kind == 'PLATONIC' else self.kind.replace('_', ' ').title())
         except (ValueError, RuntimeError, OverflowError):
+            if self.kind == 'ULTRA_SHAPE':
+                self.report({'WARNING'}, _text(
+                    context, 'Use at least 2 divisions per quadrant and as many as each multiplier. Check exponents and collection',
+                    '每象限分段须至少为 2 且不小于生效倍率，请同时检查指数和目标集合'))
+                return {'CANCELLED'}
             self.report({'WARNING'}, _text(context, 'Check dimensions, turn clearance and the destination collection',
                                           '请检查尺寸、螺距间隙和目标集合'))
             return {'CANCELLED'}

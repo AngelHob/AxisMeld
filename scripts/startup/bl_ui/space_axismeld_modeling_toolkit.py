@@ -29,6 +29,8 @@ _COMPONENTS = (
 _TOOLS = (
     ('tool.mesh_knife', 'Multi-Cut', '多切割', 'ops.mesh.knife_tool'),
     ('tool.mesh_target_weld', 'Target Weld', '目标焊接', 'ops.mesh.axismeld_target_weld'),
+    ('tool.mesh_connect', 'Connect Tool', '连接工具', 'ops.mesh.axismeld_connect'),
+    ('tool.mesh_crease', 'Crease Tool', '折痕工具', 'ops.mesh.axismeld_crease'),
     ('mesh.connect_path', 'Connect Vtx', '连接顶点', 'SNAP_EDGE'),
     ('tool.mesh_poly_build', 'Poly Build', '多边形构建', 'ops.mesh.polybuild_hover'),
 )

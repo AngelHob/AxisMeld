@@ -17,7 +17,31 @@ def menu_context(context):
                 context.region and context.region.type == 'WINDOW' and context.mode in MODES)
 
 
+_OBJECT_CONVERSIONS = {
+    'mesh.triangulate': 'object.modeling_triangulate',
+    'mesh.quadrangulate': 'object.modeling_quadrangulate',
+    'mesh.quadrangulate.options': 'object.modeling_quadrangulate_options',
+}
+
+
+def _mode_command(context, command):
+    if context.mode == 'EDIT_MESH' and command in {'mesh.object_unsmooth', 'mesh.object_unsmooth.options'}:
+        return command.replace('object_unsmooth', 'unsubdivide')
+    if context.mode == 'EDIT_MESH' and command == 'mesh.split_projected_copy':
+        return 'mesh.project_cut'
+    if context.mode == 'EDIT_MESH' and command in {'mesh.remesh_surface', 'mesh.remesh_surface.options'}:
+        return command.replace('remesh_surface', 'remesh_faces')
+    return command
+
+
 def resolve(context, command):
+    command = _mode_command(context, command)
+    if context.mode == 'OBJECT' and command == 'mesh.cleanup_selection':
+        return NativeCall('axismeld.object_cleanup', ('OBJECT',), (('show_options', False),), invoke=True)
+    if context.mode == 'OBJECT' and command in _OBJECT_CONVERSIONS:
+        return NativeCall('axismeld.object_modeling_action', ('OBJECT',),
+                          (('command', _OBJECT_CONVERSIONS[command]), ('target_uid', '')),
+                          invoke=command.endswith('.options'))
     if command == 'transform.show_manipulator':
         from .default_manipulator import show_call
         return show_call(context, SPECS[command].calls)
@@ -29,7 +53,7 @@ def resolve(context, command):
         if polygon_display.applies(context, command) and polygon_display.in_maya(context):
             return NativeCall('axismeld.polygon_guides', (context.mode,), (('command', command),), undo=False)
     # Keep the declared shortcut scopes unchanged. Only adapt explicit dispatch.
-    if command in {'tool.mesh_knife', 'tool.mesh_target_weld'}:
+    if command in {'tool.mesh_knife', 'tool.mesh_target_weld', 'tool.mesh_connect', 'tool.mesh_crease'}:
         if context.mode == 'OBJECT':
             return NativeCall('axismeld.object_modeling_tool', ('OBJECT',),
                               (('command', command), ('target_uid', '')))
@@ -123,6 +147,8 @@ _SELECTION_HINTS = {
     **{key: 'Select one static local single-user mesh without modifiers, vertex groups or tracked components'
        for key in ('object.generate_lods', 'object.generate_lods.options')},
     'selection.surface_hull': 'Edit one visible NURBS patch with at most 16384 control points',
+    'display.show_surface_cvs': 'Edit one unshared NURBS patch with surface control point display on',
+    'display.hide_unselected_surface_cvs': 'Edit one unshared NURBS patch with surface control point display on',
     'selection.surface_border': 'Edit a single NURBS patch with visible control points and at least one open direction',
     'selection.surface_border.options': 'Edit a single NURBS patch with visible control points and at least one open direction',
     'surface.primitive_exit': 'Enable Interactive Creation first.',
@@ -132,6 +158,9 @@ _SELECTION_HINTS = {
     'deform.point_on_curve.options': 'Select one static open 3D NURBS curve with Endpoint U and enable Empty selection',
     'curve.project_mesh': 'Select one unmodified 3D curve with one spline and one static mesh with faces',
     'curve.project_mesh.options': 'Select one unmodified 3D curve with one spline and one static mesh with faces',
+    **{key: 'Use one visible base mesh with uniform positive scale and no modifiers or shape keys'
+       for key in ('mesh.retopologize_copy', 'mesh.retopologize_copy.options')},
+    'mesh.reorder_vertices': 'Select three consecutive vertices of one face in order',
     'mesh.remesh_surface': 'Use one local mesh with uniform positive scale and no shape keys or modifiers',
     **{'mesh.boolean_' + suffix: 'Use two closed single shells with uniform positive scales'
        for suffix in ('slice', 'hole_punch', 'cut_out')},
@@ -221,6 +250,7 @@ _SELECTION_HINTS = {
 
 def available(context, command, *, cache=None, panel_preview=False):
     """Per-draw cache and cheap topology preview must never be used for dispatch."""
+    command = _mode_command(context, command)
     if command in sculpt_brushes.BRUSHES:
         if not sculpt_brushes.available(context, command):
             return False, 'Requires a sculpt mesh in Sculpt Mode'
@@ -245,6 +275,18 @@ def available(context, command, *, cache=None, panel_preview=False):
         if ok:
             return True, ''
         return False, polygon_display.unavailable_reason(context, command)
+    if call.operator == 'axismeld.object_cleanup':
+        from .object_cleanup import can_start
+        if _cached(cache, ('predicate', can_start), lambda: can_start(context)):
+            return True, ''
+        return False, 'Use a single complete local mesh without hidden components'
+    if call.operator == 'axismeld.object_modeling_action' and command in _OBJECT_CONVERSIONS:
+        from .object_modeling_hotbox import snapshot_targets
+        from .object_modeling_ops import surface_available
+        return surface_available(context, _OBJECT_CONVERSIONS[command], snapshot_targets(context, cache))
+    if call.operator == 'axismeld.mesh_tool_settings':
+        from . import modeling_tool_settings
+        return modeling_tool_settings.available(context, command, cache=cache)
     if call.operator in {'axismeld.object_modeling_tool', 'axismeld.edit_target_weld'}:
         from . import object_modeling_ops
         if (object_modeling_ops.entry_available(context, command, preview=panel_preview)
@@ -292,6 +334,7 @@ def command_state(context, command):
 
 
 def run(context, command, *, invoke=True):
+    command = _mode_command(context, command)
     valid, reason = available(context, command)
     if not valid:
         raise ValueError(reason)
@@ -300,7 +343,10 @@ def run(context, command, *, invoke=True):
     if not invoke and command in {'mesh.create_crease_set', 'mesh.crease_set_weight',
                                   'mesh.mirror_smooth_proxy', 'mesh.unmirror_smooth_proxy'}:
         return {'CANCELLED'}
-    if not invoke and (command in DIALOGS or command in {'display.custom_polygon', 'curve.project_mesh'}):
+    if not invoke and (command in DIALOGS or command in {'display.custom_polygon', 'curve.project_mesh',
+                                                         'mesh.wedge_face', 'mesh.subdiv_hole_copy',
+                                                         'mesh.cleanup_selection', 'mesh.transform_components',
+                                                         'mesh.object_unsmooth', 'mesh.split_projected_copy'}):
         return {'CANCELLED'}
     if command.startswith('surface.create_'):
         from . import nurbs_primitives
@@ -318,6 +364,8 @@ def run(context, command, *, invoke=True):
                                   'normals.store_free', 'normals.clear_free',
                                   'curve.ep_curve', 'curve.two_point_arc', 'curve.three_point_arc',
                                   'surface.choose_open_close', 'selection.similar', 'mesh.remesh_surface',
+                                  'mesh.retopologize_copy', 'mesh.reorder_vertices', 'mesh.transfer_vertex_order',
+                                  'mesh.remesh_faces',
                                   'curve.fit_bspline', 'snap.together', 'snap.point_to_point', 'snap.two_points', 'snap.three_points',
                                   'transform.match_pivots', 'transform.bake_pivot',
                                   'display.show_hook_controls', 'display.show_nonlinear_controls',

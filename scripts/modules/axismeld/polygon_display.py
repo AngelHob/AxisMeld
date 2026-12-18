@@ -53,6 +53,7 @@ class _View:
 _views = {}
 _handle = None
 _colors = {
+    'hole_faces': (1.0, 0.12, 0.44, 0.58),
     'tangents': (1.0, 0.12, 0.08, 1.0),
     'bitangents': (0.14, 1.0, 0.18, 1.0),
     'border_edges': (0.10, 0.87, 0.99, 1.0),
@@ -93,7 +94,7 @@ def _checked(view, flag, targets):
 
 
 def applies(context, command):
-    if command == 'display.tangents':
+    if command in {'display.tangents', 'display.hole_faces'}:
         return context.mode == 'EDIT_MESH'
     return (command in POLYGON_COMMANDS and
             (context.mode == 'OBJECT' or (context.mode == 'EDIT_MESH' and command in POLYGON_ACTIONS)))
@@ -169,12 +170,59 @@ def _tangent_parts(context, view, obj, *, enabling=False):
     return view.tangent_cache[1]
 
 
+def _hole_layer(context):
+    """Use the actual editable mask, never infer holes from a name or a missing polygon."""
+    import bmesh
+    from . import subdiv_hole
+    obj = context.edit_object
+    if (context.mode != 'EDIT_MESH' or not obj or obj.type != 'MESH' or
+            tuple(context.objects_in_mode) != (obj,) or obj.data.users != 1 or
+            obj.display_type == 'BOUNDS' or not can_draw(context) or
+            not context.region_data or context.region_data.use_clip_planes or
+            not obj.visible_get(view_layer=context.view_layer, viewport=context.space_data)):
+        return None
+    try:
+        mods = obj.modifiers
+        if (len(mods) != 2 or mods[0].type != 'NODES' or mods[1].type != 'SUBSURF' or
+                any(mod.show_in_editmode for mod in mods)):
+            return None
+        binding = subdiv_hole._binding(obj)
+        if not binding:
+            return None
+        bm = bmesh.from_edit_mesh(obj.data)
+        if (len(bm.faces) <= 65536 and len(bm.edges) <= 131072 and len(bm.verts) <= 65536 and
+                bm.faces.layers.bool.get(binding[0]) is not None):
+            return binding[0]
+    except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError, KeyError):
+        pass
+    return None
+
+
+def _hole_triangles(mesh, name):
+    from array import array
+    import bmesh
+    import numpy as np
+    bm = bmesh.from_edit_mesh(mesh)
+    layer = bm.faces.layers.bool.get(name)
+    values = array('f')
+    if layer is not None:
+        for tri in bm.calc_loop_triangles():
+            face = tri[0].face
+            if not face.hide and face[layer]:
+                for loop in tri:
+                    values.extend(loop.vert.co)
+    return np.frombuffer(values, dtype=np.float32).reshape((-1, 3))
+
+
 def allowed(context, command, scope='AUTO'):
     if not applies(context, command) or not in_maya(context):
         return False
     targets = _targets(context, scope)
     if targets is None:
         return False
+    if command == 'display.hole_faces':
+        return (_checked(_views.get(_key(context)), 'hole_faces', targets) or
+                _hole_layer(context) is not None)
     if command == 'display.tangents':
         return _checked(_views.get(_key(context)), 'tangents', targets) or not _tangent_problem(context)
     if command == RESET:
@@ -184,6 +232,8 @@ def allowed(context, command, scope='AUTO'):
 
 
 def unavailable_reason(context, command, scope='AUTO'):
+    if command == 'display.hole_faces':
+        return 'Edit one subdivision hole copy with overlays visible outside Local View and clipping regions.'
     if command == 'display.tangents' and in_maya(context):
         return _tangent_problem(context) or 'Tangent guides are unavailable here.'
     if in_maya(context) and _targets(context, scope) is None:
@@ -201,11 +251,16 @@ def state(context, command, scope='AUTO'):
     return None
 
 
-def _batches(mesh, flags, length, edit, matrix):
+def _batches(mesh, flags, length, edit, matrix, hole_layer=None):
     import gpu
     from gpu_extras.batch import batch_for_shader
     parts = geometry.edit_guides(mesh, flags) if edit else geometry.object_guides(mesh, flags, length, matrix)
     result = []
+    if edit and hole_layer:
+        points = _hole_triangles(mesh, hole_layer)
+        if len(points):
+            shader = gpu.shader.from_builtin('UNIFORM_COLOR')
+            result.append(('hole_faces', False, shader, batch_for_shader(shader, 'TRIS', {'pos': points})))
     for kind, points, indices in parts:
         if not len(points) or (indices is not None and not len(indices)):
             continue
@@ -226,7 +281,9 @@ def _draw_batch(context, obj, batches):
         for kind, dots, shader, batch in batches:
             shader.bind()
             shader.uniform_float('color', _colors[kind])
-            if dots:
+            if kind == 'hole_faces':
+                batch.draw(shader)
+            elif dots:
                 shader.uniform_float('size', ui_scale * (max(2.0, 2.0 * size) if kind == 'vertex_dots' else 4.0))
                 gpu.state.program_point_size_set(True)
                 try:
@@ -275,6 +332,14 @@ def _draw_view(context, view):
                 if not flags:
                     continue
                 edit = original.data.is_editmode
+                hole_layer = None
+                if 'hole_faces' in flags:
+                    if edit and original == context.edit_object:
+                        hole_layer = _hole_layer(context)
+                    if not hole_layer:
+                        flags = flags.difference(('hole_faces',))
+                        if not flags:
+                            continue
                 if 'tangents' in flags:
                     if edit and original == context.edit_object and not _tangent_problem(context):
                         _draw_batch(context, original, _tangent_parts(context, view, original))
@@ -283,7 +348,7 @@ def _draw_view(context, view):
                         continue
                 if edit:
                     # Normals and dots in Edit Mode still belong to Blender's overlay engine.
-                    flags = flags.intersection({'border_edges', 'hard_edges', 'soft_hard_edges', 'face_triangles'})
+                    flags = flags.intersection({'border_edges', 'hard_edges', 'soft_hard_edges', 'face_triangles', 'hole_faces'})
                     if not flags or any(m.show_viewport and m.show_in_editmode and m.show_on_cage
                                         for m in original.modifiers):
                         continue
@@ -295,11 +360,11 @@ def _draw_view(context, view):
                 length = space.overlay.normals_length if normals else 0.0
                 matrix = obj.matrix_world.to_3x3() if normals else None
                 shape = tuple(map(tuple, matrix)) if normals else None
-                token = (flags, edit, original.data.session_uid, mesh.as_pointer(), length, shape)
+                token = (flags, edit, original.data.session_uid, mesh.as_pointer(), length, shape, hole_layer)
                 current = view.cache.get(uid)
                 if current is None or current[0] != token:
                     try:
-                        parts = _batches(mesh, flags, length, edit, matrix)
+                        parts = _batches(mesh, flags, length, edit, matrix, hole_layer)
                     except (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError, OverflowError):
                         # An unavailable evaluated mesh must not prevent drawing the remaining objects.
                         parts = []
@@ -386,6 +451,13 @@ def commit(context, view):
     context.area.tag_redraw()
 
 
+def toggle_object_edges(context, obj):
+    """Scoped display change for a captured target. Never commit hover selection."""
+    view = _views.get(_key(context)) or _View()
+    view.change('soft_hard_edges', (obj.session_uid,))
+    commit(context, view)
+
+
 class AXISMELD_OT_polygon_guides(bpy.types.Operator):
     bl_idname = 'axismeld.polygon_guides'
     bl_label = 'Polygon Display'
@@ -414,7 +486,18 @@ class AXISMELD_OT_polygon_guides(bpy.types.Operator):
             return {'CANCELLED'}
         view = _views.get(_key(context)) or _View()
         targets = _targets(context, self.scope)
-        if self.command == 'display.tangents':
+        if self.command == 'display.hole_faces':
+            enable = not _checked(view, 'hole_faces', targets)
+            if enable:
+                import bmesh
+                name = _hole_layer(context)
+                bm = bmesh.from_edit_mesh(context.edit_object.data)
+                layer = bm.faces.layers.bool.get(name) if name else None
+                if layer is None or not any(not face.hide and face[layer] for face in bm.faces):
+                    self.report({'WARNING'}, 'No visible marked hole faces on this edit cage')
+                    return {'CANCELLED'}
+            view.change('hole_faces', targets, enable)
+        elif self.command == 'display.tangents':
             enable = not _checked(view, 'tangents', targets)
             if enable:
                 try:

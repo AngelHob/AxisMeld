@@ -1084,6 +1084,9 @@ def _draw_item(layout, context, node):
         body.enabled = available
         _shortcut_context(body, menubar_runtime.shortcut_source(context, kind, key, token))
         caption = viewport_hud.COMMANDS[key][1] if key in viewport_hud.COMMANDS else node['label']
+        if key == 'file.import_svg':
+            from axismeld import svg_creation
+            caption = svg_creation.label(context)
         if kind in {'command', 'action'} and key:
             _search_names(body, node, caption)
         op = body.operator(AXISMELD_OT_menubar_execute.bl_idname, text=caption,
