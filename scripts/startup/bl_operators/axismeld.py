@@ -12,6 +12,7 @@ from axismeld.creation_hotbox import CREATE_HOTBOX
 from axismeld.context_modeling_hotbox import MODEL_HOTBOX, modeling_root
 from axismeld.object_modeling_hotbox import OBJECT_ROOT
 from axismeld import object_modeling_ops, context_attributes, context_history, context_materials, context_metadata, context_paint
+from axismeld import context_history_table
 from axismeld.commands import PRESET_NAME, VIEW_MODE_KEYS
 from axismeld.modeling_mesh import SMOOTH_KEYS
 from axismeld.hotbox_catalog import registered_menu_choices
@@ -291,6 +292,21 @@ class AXISMELD_OT_hotbox_setting(Operator):
         except ValueError as error:
             self.report({'WARNING'}, str(error))
             return {'CANCELLED'}
+        # Maya Only explicitly chooses the menu set, even when its row is already
+        # the only visible one. Preferences and ordinary row toggles stay independent.
+        domain = self.setting.removeprefix('row.')
+        if (self.value == 'only' and domain in hotbox_runtime.MENU_SET_ROWS and
+                getattr(context.window_manager, 'axismeld_viewport_menus', 'BLENDER') != 'BLENDER' and
+                bpy.ops.axismeld.menu_set.poll()):
+            rows = hotbox_runtime.current_settings()['rows']
+            if [key for key in rows if key in hotbox_runtime.MENU_SET_ROWS] == [domain]:
+                try:
+                    result = bpy.ops.axismeld.menu_set(
+                        'EXEC_DEFAULT', False, command='view.menu_set_' + domain)
+                except RuntimeError:
+                    result = {'CANCELLED'}
+                if 'FINISHED' not in result:
+                    self.report({'WARNING'}, 'Hotbox rows updated. Use the status line to switch menu sets.')
         return {'FINISHED'}
 
 
@@ -503,7 +519,7 @@ classes = (AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_a
            AXISMELD_OT_select_all_bones, AXISMELD_OT_command, AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch,
            AXISMELD_OT_hotbox_setting, AXISMELD_OT_hotbox_refresh, AXISMELD_OT_hotbox_reset_appearance,
            *hotkey_keyboard.classes, *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
-           *context_attributes.classes, *context_history.classes, *context_materials.classes, *context_metadata.classes, *context_paint.classes,
+           *context_attributes.classes, *context_history.classes, *context_history_table.classes, *context_materials.classes, *context_metadata.classes, *context_paint.classes,
            *object_modeling_ops.classes, *skin_weight_ops.classes, *edit_preselection.classes, *crash_ui.classes)
 
 

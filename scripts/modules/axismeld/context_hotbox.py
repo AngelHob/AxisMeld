@@ -53,6 +53,8 @@ COMPONENT_MENU_COMMANDS = {COMPONENT_MENU + '.' + suffix: command for suffix, co
     ('outputs.disable_all', 'context.disable_modifier_outputs'),
     ('inputs.nodes', 'context.modifier_inputs'),
     ('outputs.nodes', 'context.modifier_outputs'),
+    ('inputs.all', 'context.modifier_input_table'),
+    ('outputs.all', 'context.modifier_output_table'),
     ('paint.select', 'selection.paint'),
     ('paint.3d', 'context.object.paint_3d'),
     ('paint.attributes', 'context.paint_color_attribute'),
@@ -127,7 +129,7 @@ def component_companion(node):
             row(suffix+'.disable_all', 'Disable Input Modifiers in Viewport…' if suffix == 'inputs'
                 else 'Disable Referencing Modifiers in Viewport…'), sep(suffix),
             row(suffix+'.nodes', 'Modifier Inputs…' if suffix == 'inputs' else 'Modifier Users…'),
-            row(suffix+'.all', 'All '+label+'...'),
+            row(suffix+'.all', 'Full Modifier Stack…' if suffix == 'inputs' else 'All Direct Modifier Users…'),
         ))
 
     # dagMenuProc.mel:2153-2177. English labels checked in resources/MayaStrings.

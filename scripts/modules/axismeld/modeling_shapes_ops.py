@@ -4,7 +4,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 from mathutils import Matrix, Vector
 from . import inner_shrinkwrap, rigid_translation, tweak_layer, weight_io, wire_controls, wire_rest, wrap_influences
-from . import surface_tangent, surface_tangent_edit
+from . import intermediate_source, surface_tangent, surface_tangent_edit
 from . import deformer_members, soft_mod
 from . import surface_blend, surface_curve_edit, surface_fillet, surface_handles
 from . import surface_project, surface_round, surface_section, surface_trim
@@ -667,6 +667,8 @@ COMMAND_POLLS.update({
     'deform.add_tweak': tweak_layer.AXISMELD_OT_add_tweak.poll,
     'deform.shape_mask_groups': shape_mask_groups.AXISMELD_OT_shape_mask_groups.poll,
     'deform.rigid_translation_copy': rigid_translation.AXISMELD_OT_rigid_translation_copy.poll,
+    'deform.display_input_wire': lambda c: intermediate_source.available(c, True),
+    'deform.hide_input_wire': lambda c: intermediate_source.available(c, False),
     'deform.shape_key_join': _shape_targets,
     'deform.export_weights': weight_io.AXISMELD_OT_export_weights.poll,
     'deform.import_weights': weight_io.AXISMELD_OT_import_weights.poll,
@@ -746,4 +748,5 @@ classes = (*wrap_influences.classes, *wire_rest.classes, *wire_controls.classes,
            AXISMELD_OT_m3_deform, AXISMELD_OT_m3_curve_geometry,
            *deformer_members.classes, *soft_mod.classes, *tweak_layer.classes, *weight_io.classes,
            *rigid_translation.classes, *inner_shrinkwrap.classes, *shape_mask_groups.classes, *shape_bake.classes,
+           *intermediate_source.classes,
            AXISMELD_OT_m3_shape_targets, AXISMELD_OT_m3_hook, AXISMELD_OT_m3_deform_manage)

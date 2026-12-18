@@ -122,6 +122,8 @@ def _controls_menu():
     children += [_setting(p + '.show_all', 'Show All', 'row.sets', 'all'),
                  _setting(p + '.hide_all', 'Hide All', 'row.sets', 'none'),
                  menu_set('rendering'),
+                 _node(p + '.restore_sets', 'setting', 'Restore Previous Menu Set Rows',
+                       command='row.sets', value='restore', enabled=False, reason='No previous menu rows'),
                  _setting(p + '.rows.common', 'Show Common Menus', 'row.common', 'toggle'),
                  _setting(p + '.rows.pane', 'Show Pane Specific Menus', 'row.pane', 'toggle'),
                  _setting(p + '.custom', 'Show Custom Menu Set Menus', 'row.custom', 'toggle'),

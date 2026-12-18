@@ -3,6 +3,7 @@
 """An interactive view of Blender's existing keymaps. This module never changes a binding."""
 
 from collections import Counter
+from functools import cache
 
 import bpy
 from bpy.props import StringProperty
@@ -52,6 +53,59 @@ _LABELS = {
 def _active(context):
     active = context.window_manager.keyconfigs.active
     return active.preferences if active and active.name == PRESET_NAME else None
+
+
+def binding_command(km, item):
+    """Resolve this live item, including native held gestures. Never infer from the key."""
+    if km.is_modal or not (item.idname.startswith('axismeld.') or '.axismeld_' in item.idname):
+        return None
+    from .commands import COMMANDS
+    from .keymap import HELD_GESTURES, command_operator
+
+    if item.idname in HELD_GESTURES.values():
+        return next((COMMANDS.get(key) for key, op in HELD_GESTURES.items() if op == item.idname), None)
+    if item.idname not in {'axismeld.command', 'axismeld.menu_set', 'axismeld.swap_attribute_channel',
+                           'axismeld.select_all_bones', 'axismeld.panel_display'}:
+        return None
+    try:
+        command = COMMANDS.get(item.properties.command)
+    except (AttributeError, ReferenceError, TypeError):
+        return None
+    return command if command and command_operator(command.id, km.name) == item.idname else None
+
+
+@cache
+def _maya_aliases():
+    """Index static identities only. Do not retain keymaps, items or translated UI state."""
+    from .maya_menu_catalog import CORE_BINDINGS, PREFERRED_BINDINGS, UNAVAILABLE_BINDINGS
+    from .modeling_registry import SPECS
+
+    candidates = {}
+    for spec in SPECS.values():
+        for name in spec.maya:
+            if name:
+                candidates.setdefault(name, set()).add(spec.id)
+    mapping = {name: next(iter(ids)) for name, ids in candidates.items() if len(ids) == 1}
+    mapping.update((name, binding[0]) for name, binding in CORE_BINDINGS.items())
+    mapping.update(PREFERRED_BINDINGS)
+    aliases = {}
+    for name, key in mapping.items():
+        if key and name not in UNAVAILABLE_BINDINGS:
+            aliases.setdefault(key, []).append(name.casefold())
+    return aliases
+
+
+def matches_command(km, item, query):
+    command = binding_command(km, item)
+    if command is None:
+        return False
+    from .translations import ZH_HANS
+
+    query = query.casefold()
+    label = command.label
+    return (query in command.id.casefold() or query in label.casefold() or
+            query in ZH_HANS.get(label, '').casefold() or query in iface(label, 'Operator').casefold() or
+            any(query in name for name in _maya_aliases().get(command.id, ())))
 
 
 def _modifiers(prefs):
@@ -130,11 +184,13 @@ class AXISMELD_OT_hotkey_lookup(bpy.types.Operator):
             if len(lines) >= 8:
                 lines.append('…')
                 break
+            command = binding_command(km, kmi)
             name = _keymap_item_name(kmi) or kmi.propvalue or kmi.idname
+            identity = '  [' + command.id + ']' if command else ''
             value = bpy.types.KeyMapItem.bl_rna.properties['value'].enum_items.get(kmi.value)
             phase = iface(value.name, 'WindowManager') if value else kmi.value
             off = '' if kmi.active else ' · ' + tip('Disabled')
-            lines.append(iface(km.name, 'WindowManager') + '  /  ' + iface(name) + '  ·  ' + phase + off)
+            lines.append(iface(km.name, 'WindowManager') + '  /  ' + iface(name) + '  ·  ' + phase + off + identity)
         if len(lines) == 1:
             lines.append(tip('No exact binding in this scope. Prefix and wildcard shortcuts may still apply.'))
         return '\n'.join(lines)

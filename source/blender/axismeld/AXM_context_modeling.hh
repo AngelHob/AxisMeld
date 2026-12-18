@@ -415,6 +415,8 @@ inline bool component_menu_allows_command(const std::string_view id, const std::
       {"context.component_menu.outputs.disable_all", "context.disable_modifier_outputs"},
       {"context.component_menu.inputs.nodes", "context.modifier_inputs"},
       {"context.component_menu.outputs.nodes", "context.modifier_outputs"},
+      {"context.component_menu.inputs.all", "context.modifier_input_table"},
+      {"context.component_menu.outputs.all", "context.modifier_output_table"},
       {"context.component_menu.paint.select", "selection.paint"},
       {"context.component_menu.paint.3d", "context.object.paint_3d"},
       {"context.component_menu.paint.attributes", "context.paint_color_attribute"},

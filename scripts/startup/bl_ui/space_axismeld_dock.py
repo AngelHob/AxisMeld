@@ -296,9 +296,19 @@ def _channel_stamp(context, token):
     return repr(_channel_view(context, token)) if token else ''
 
 
-def _paste_values(context, view):
-    mode, shown, _, _ = view
-    if mode == 'ALL':
+def _clipboard_stamp():
+    from hashlib import sha256
+    return sha256(repr(sorted(_channel_clipboard.items())).encode('utf-8')).hexdigest()
+
+
+def _paste_values(context, view, clicked=-1):
+    mode, shown, selected, _ = view
+    if clicked >= 0:
+        bit = 1 << clicked
+        if not shown & bit:
+            return {}
+        shown = selected if selected & bit else bit
+    elif mode == 'ALL':
         return _channel_clipboard
     return {key: _channel_clipboard[key] for key in channel_actions.fields(_target(context), shown)
             if key in _channel_clipboard}
@@ -493,11 +503,16 @@ class AXISMELD_OT_channel_action(Operator):
     token: StringProperty(options={'SKIP_SAVE'})
     operation: StringProperty(options={'SKIP_SAVE'})
     targets: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    paste_row: IntProperty(default=-1, min=-1, max=9, options={'HIDDEN', 'SKIP_SAVE'})
+    clipboard_stamp: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     mask: IntProperty(min=0, max=1023, options={'SKIP_SAVE'})
 
     @classmethod
     def description(cls, context, properties):
         from .space_axismeld_layout import _t
+        if properties.operation == 'PASTE' and properties.paste_row >= 0:
+            return _t(context, 'Paste matching values on this row or its selected rows. Use Edit for the full set',
+                      '仅按名称粘贴至此行或此行所在的高亮行组。整批粘贴请用标题“编辑”菜单')
         if properties.operation == 'KEY_ALL':
             if context.mode == 'POSE':
                 return _t(context, 'Key location, rotation and scale of selected bones in the active armature. Skip protected channels',
@@ -528,8 +543,14 @@ class AXISMELD_OT_channel_action(Operator):
                 return {'CANCELLED'}
             if self.operation != 'PASTE' and self.mask & ~view[1]:
                 return {'CANCELLED'}
-            channels = (_paste_values(context, view) if self.operation == 'PASTE' else
-                        channel_actions.fields(_target(context), self.mask))
+            if self.operation == 'PASTE':
+                if self.clipboard_stamp and self.clipboard_stamp != _clipboard_stamp():
+                    self.report({'WARNING'}, _t(context, 'Copied values changed. Reopen the menu',
+                                                '复制的属性值已改变，请重新打开菜单'))
+                    return {'CANCELLED'}
+                channels = _paste_values(context, view, self.paste_row)
+            else:
+                channels = channel_actions.fields(_target(context), self.mask)
             if not channels:
                 return {'CANCELLED'}
         result = channel_actions.apply_selected(context, self.operation, channels)
@@ -716,12 +737,14 @@ def _channel_menu(layout, context, clicked=None):
     mask = selected
     if clicked is not None and not selected & (1 << clicked):
         mask = 1 << clicked
+    paste_row = -1 if clicked is None else clicked
+    values = _paste_values(context, view, paste_row)
     layout.operator_context = 'INVOKE_REGION_WIN'
     for action in ('KEY', 'KEY_ALL', 'COPY', 'PASTE', 'RESET', 'LOCK', 'UNLOCK'):
         if action in {'COPY', 'LOCK'}:
             layout.separator()
         row = layout.row()
-        row.enabled = action == 'KEY_ALL' or bool(_paste_values(context, view) if action == 'PASTE' else mask)
+        row.enabled = action == 'KEY_ALL' or bool(values if action == 'PASTE' else mask)
         if action == 'COPY':
             op = row.operator('axismeld.copy_channels', icon='COPYDOWN', translate=False,
                               text=_t(context, 'Copy Selected Attribute Values', '复制所选属性值'))
@@ -729,10 +752,21 @@ def _channel_menu(layout, context, clicked=None):
             en, zh, icon = _CHANNEL_ACTIONS[action]
             if mode != 'ALL' and action == 'KEY_ALL':
                 en, zh = 'Key All Transforms (Including Hidden Rows)', '为全部变换设帧（含隐藏行）'
-            if mode != 'ALL' and action == 'PASTE':
-                en, zh = 'Paste into Visible Channels', '粘贴至可见通道'
+            if action == 'PASTE':
+                if clicked is not None:
+                    if mask.bit_count() == 1:
+                        en, zh = 'Paste to This Row', '粘贴至此行'
+                    else:
+                        en, zh = 'Paste to Highlighted Rows', '粘贴至高亮行'
+                    en += f' ({len(values)} matching)'
+                    zh += f'（匹配 {len(values)} 项）'
+                elif mode != 'ALL':
+                    en, zh = 'Paste into Visible Channels', '粘贴至可见通道'
             op = row.operator('axismeld.channel_action', text=_t(context, en, zh), icon=icon, translate=False)
             op.operation = action
+            if action == 'PASTE':
+                op.paste_row = paste_row
+                op.clipboard_stamp = _clipboard_stamp()
             op.targets = _all_key_targets(context, targets) if action == 'KEY_ALL' else targets
         op.token, op.mask, op.display = token, mask, repr(view)
     target = _target(context)

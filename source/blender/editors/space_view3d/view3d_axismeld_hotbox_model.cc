@@ -75,7 +75,7 @@ bool setting_value(const std::string &command, const std::string &value)
     return value == "toggle";
   }
   if (command == "row.sets") {
-    return value == "all" || value == "none";
+    return value == "all" || value == "none" || value == "restore";
   }
   return (command == "row.modeling" || command == "row.rigging" || command == "row.animation" ||
           command == "row.fx" || command == "row.rendering") &&
@@ -397,6 +397,10 @@ struct Parser {
         (kind != "command" || out.id != "custom.quick_favorites")) {
       return false;
     }
+    const bool restore_rows = out.id == "center.controls.restore_sets";
+    if (restore_rows && (parent_id != "center.controls" || kind != "setting")) {
+      return false;
+    }
     if (!workflow_prefix.empty() && kind == "setting") {
       return false;
     }
@@ -682,6 +686,11 @@ struct Parser {
       }
       else if (kind == "setting") {
         out.kind = MenuKind::Setting;
+        if (restore_rows != (out.command == "row.sets" && out.value == "restore") ||
+            (restore_rows && !children->elements().is_empty()))
+        {
+          return false;
+        }
         if (!setting_value(out.command, out.value))
           return false;
         if (out.command.starts_with("center."))

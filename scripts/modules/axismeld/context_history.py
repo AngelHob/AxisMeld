@@ -16,7 +16,8 @@ _BULK = {
     'context.enable_modifier_outputs': (True, True),
     'context.disable_modifier_outputs': (True, False),
 }
-COMMANDS = frozenset(command for _, command, _ in ROWS).union(_BULK)
+TABLES = {'context.modifier_input_table': False, 'context.modifier_output_table': True}
+COMMANDS = frozenset(command for _, command, _ in ROWS).union(_BULK, TABLES)
 _INPUTS, _OUTPUTS, _LINKS = (command for _, command, _ in ROWS)
 _ERRORS = (AttributeError, RuntimeError, ReferenceError, TypeError, ValueError)
 _OBJECT_LIMIT, _STACK_LIMIT, _ROW_LIMIT = 2048, 4096, 12
@@ -136,6 +137,9 @@ def run(context, command):
     source = menubar_runtime.source_token(context)
     if not source:
         return {'CANCELLED'}
+    if command in TABLES:
+        import bpy
+        return bpy.ops.axismeld.modifier_table('INVOKE_DEFAULT', command=command)
     if command in _BULK:
         import bpy
         return bpy.ops.axismeld.modifier_bulk('INVOKE_DEFAULT', command=command)
@@ -275,10 +279,15 @@ def _bulk_plan(context, command):
 
 
 def _bulk_apply(op, context, targets, desired):
+    return _apply_changes(op, context, targets, select=desired is None)
+
+
+def _apply_changes(op, context, targets, *, select):
+    """Replace selection, or flip only the modifiers whose requested state differs."""
     layer = context.view_layer
     active = context.active_object
     changes = []
-    if desired is None:
+    if select:
         previous = set(context.selectable_objects).intersection(context.selected_objects)
         wanted = set(targets)
         changes = [(obj, obj in previous) for obj in previous ^ wanted]
@@ -288,7 +297,7 @@ def _bulk_apply(op, context, targets, desired):
         changes = [(mod, mod.show_viewport) for mod in targets]
 
     def write(item, value):
-        if desired is None:
+        if select:
             item.select_set(value, view_layer=layer)
             result = item.select_get(view_layer=layer)
         else:
@@ -302,7 +311,7 @@ def _bulk_apply(op, context, targets, desired):
         for item, old in changes:
             touched.append((item, old))
             write(item, not old)
-        if desired is None:
+        if select:
             layer.objects.active = targets[0]
             if layer.objects.active != targets[0]:
                 raise RuntimeError('Active object rejected')
@@ -313,7 +322,7 @@ def _bulk_apply(op, context, targets, desired):
                 write(item, old)
             except _ERRORS:
                 failed = True
-        if desired is None:
+        if select:
             try:
                 layer.objects.active = active
                 failed |= layer.objects.active != active

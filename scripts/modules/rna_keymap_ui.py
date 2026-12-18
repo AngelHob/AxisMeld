@@ -451,11 +451,15 @@ def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld
         def filter_func(kmi):
             return kmi.type == event and item_matches(kmi, scope, modifiers)
     elif filter_type == 'NAME':
+        if axismeld:
+            from axismeld.hotkey_keyboard import matches_command
+
         def filter_func(kmi):
             if filter_text in kmi.idname.lower() or filter_text in kmi.name.lower():
                 return True
             name = _keymap_item_name(kmi)
-            return filter_text in name.lower() or filter_text in iface_(name).lower()
+            return (filter_text in name.lower() or filter_text in iface_(name).lower() or
+                    (axismeld and matches_command(km, kmi, filter_text)))
     else:
         _init_search_tables()
 
@@ -656,6 +660,8 @@ def draw_keymaps(context, layout):
     search_placeholder = ""
     if spref.filter_type == 'NAME':
         search_placeholder = iface_("Search by Name")
+        if axismeld:
+            search_placeholder += " (MoveTool / transform.move)"
     elif spref.filter_type == 'KEY':
         search_placeholder = iface_("Search by Key-Binding")
         if axismeld:

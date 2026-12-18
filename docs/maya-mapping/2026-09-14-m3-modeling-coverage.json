@@ -4,12 +4,12 @@
   "scope": "M3 modeling menus; UV and independent animation/rigging/painting workflows deferred",
   "verification": "Developer tests are recorded separately; every new manual scenario remains pending.",
   "counts": {
-    "adapted": 489,
+    "adapted": 491,
     "deferred": 262,
-    "planned": 9,
+    "planned": 7,
     "dynamic_dependency": 3
   },
-  "command_count": 970,
+  "command_count": 972,
   "category_commands": {
     "Select": 125,
     "Display": 143,
@@ -22,7 +22,7 @@
     "Mesh Display": 65,
     "Curves": 63,
     "Surfaces": 71,
-    "Deform": 58
+    "Deform": 60
   },
   "native_commands": [
     {
@@ -37237,6 +37237,86 @@
       "difference": "Native surface shell thickness; not Maya Deform Solidify rigid-region preservation. Parameters: Edit > Adjust Last Operation and native Modifier properties.",
       "source": "source/blender/makesrna/intern/rna_modifier.cc; scripts/startup/bl_ui/properties_data_modifier.py",
       "maya": [],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.display_input_wire",
+      "label": "Display Pre-Deform Mesh Wire",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.input_wire",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show",
+              true
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Intermediate Objects"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Selected meshes in this view only. Show the original mesh or shape key Basis without creating, selecting or changing any objects.",
+      "source": "scripts/modules/axismeld/intermediate_source.py",
+      "maya": [
+        "DisplayIntermediateObjects"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "deform.hide_input_wire",
+      "label": "Hide Pre-Deform Mesh Wire",
+      "category": "Deform",
+      "calls": [
+        {
+          "operator": "axismeld.input_wire",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "show",
+              false
+            ]
+          ],
+          "invoke": false,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Intermediate Objects"
+      ],
+      "requires": "selection",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Selected meshes in this view only. Show the original mesh or shape key Basis without creating, selecting or changing any objects.",
+      "source": "scripts/modules/axismeld/intermediate_source.py",
+      "maya": [
+        "HideIntermediateObjects"
+      ],
       "key": null,
       "ctrl": false,
       "shift": false,
@@ -80756,11 +80836,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-INTERMEDIATE.DisplayIntermediateObjects",
-      "reason": "Maya intermediate shape DAG state is not ordinary object visibility; native object hide/show already exists but would act on different data.",
-      "dependency": "Mapping of pre-deformation/intermediate geometry identity and display state.",
-      "acceptance": "DisplayIntermediateObjects: Toggle only intermediate geometry for the named operation, preserving output visibility and selection, then restore state.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-INTERMEDIATE.DisplayIntermediateObjects",
+        "reason": "Maya intermediate shape DAG state is not ordinary object visibility; native object hide/show already exists but would act on different data.",
+        "dependency": "Mapping of pre-deformation/intermediate geometry identity and display state.",
+        "acceptance": "DisplayIntermediateObjects: Toggle only intermediate geometry for the named operation, preserving output visibility and selection, then restore state."
+      },
+      "primary_command": "deform.display_input_wire",
+      "reason": "Selected meshes in this view only. Show the original mesh or shape key Basis without creating, selecting or changing any objects.",
+      "commands": [
+        "deform.display_input_wire"
+      ],
+      "actual_menu_paths": [
+        "Deform > Display Pre-Deform Mesh Wire"
+      ]
     },
     {
       "menu": "Deform",
@@ -80806,11 +80896,21 @@
       "maya_default_inputs": [],
       "maya_input_status": "未核得默认",
       "manual_status": "待人工测试",
-      "plan": "M3-P-DEFORM-INTERMEDIATE.HideIntermediateObjects",
-      "reason": "Maya intermediate shape DAG state is not ordinary object visibility; native object hide/show already exists but would act on different data.",
-      "dependency": "Mapping of pre-deformation/intermediate geometry identity and display state.",
-      "acceptance": "HideIntermediateObjects: Toggle only intermediate geometry for the named operation, preserving output visibility and selection, then restore state.",
-      "classification": "planned"
+      "classification": "adapted",
+      "previous_gap": {
+        "plan": "M3-P-DEFORM-INTERMEDIATE.HideIntermediateObjects",
+        "reason": "Maya intermediate shape DAG state is not ordinary object visibility; native object hide/show already exists but would act on different data.",
+        "dependency": "Mapping of pre-deformation/intermediate geometry identity and display state.",
+        "acceptance": "HideIntermediateObjects: Toggle only intermediate geometry for the named operation, preserving output visibility and selection, then restore state."
+      },
+      "primary_command": "deform.hide_input_wire",
+      "reason": "Selected meshes in this view only. Show the original mesh or shape key Basis without creating, selecting or changing any objects.",
+      "commands": [
+        "deform.hide_input_wire"
+      ],
+      "actual_menu_paths": [
+        "Deform > Hide Pre-Deform Mesh Wire"
+      ]
     },
     {
       "menu": "Deform",

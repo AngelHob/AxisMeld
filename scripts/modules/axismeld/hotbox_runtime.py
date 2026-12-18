@@ -57,7 +57,7 @@ SETTING_VALUES = {
     'row.pane': frozenset({'toggle'}),
     'row.custom': frozenset({'toggle'}),
     **{f'row.{domain}': frozenset({'toggle', 'only'}) for domain in MENU_SET_ROWS},
-    'row.sets': frozenset({'all', 'none'}),
+    'row.sets': frozenset({'all', 'none', 'restore'}),
     'center_rmb_popups': frozenset({'toggle'}),
     **{f'center.{button}': frozenset({'none', *MENU_IDS}) for button in MOUSE_BUTTONS},
 }
@@ -227,13 +227,39 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
     return result
 
 
+# One session-local checkpoint for a run of Only / Show All / Hide All.
+# A checkpoint with an empty starting set is valid.
+_row_checkpoint = None
+
+
+def _professional_rows(settings):
+    return tuple(domain for domain in MENU_SET_ROWS if domain in settings['rows'])
+
+
+def _can_restore_rows():
+    return _row_checkpoint is not None and _professional_rows(_settings) == _row_checkpoint[1]
+
+
 def apply_setting(context, setting, value):
     """Apply one setting through the shared Controls/Preferences persistence path."""
     if (not isinstance(setting, str) or setting not in SETTING_VALUES or
             not isinstance(value, str) or value not in SETTING_VALUES[setting]):
         raise ValueError('Unknown hotbox setting or option')
+    global _row_checkpoint
+    restoring = setting == 'row.sets' and value == 'restore'
+    saved = _row_checkpoint if _can_restore_rows() else None
+    if restoring and saved is None:
+        raise ValueError('No previous menu rows')
+    before = _professional_rows(_settings)
     candidate = _settings_with_change(_settings, setting, value)
-    _commit_settings(context, candidate, [setting])
+    _commit_settings(context, candidate, [setting], previous=_settings if restoring else None)
+    after = _professional_rows(_settings)
+    if restoring or after != _professional_rows(candidate):
+        _row_checkpoint = None
+    elif before != after:
+        original = saved[0] if saved else before
+        batch = setting == 'row.sets' or value == 'only'
+        _row_checkpoint = (original, after) if batch and original != after else None
 
 
 def marking_settings():
@@ -299,6 +325,10 @@ def _commit_settings(context, candidate, changed, *, previous=None):
             if errors:
                 raise ValueError(errors[0])
             for setting in changed:
+                if setting == 'row.sets':
+                    if current['settings']['rows'] != previous['rows']:
+                        raise ValueError('Menu rows changed. Reload the hotbox profile.')
+                    continue
                 group, _, key = setting.partition('.')
                 group = 'center_buttons' if group == 'center' else group
                 active = current['settings'][group]
@@ -319,7 +349,7 @@ def _commit_settings(context, candidate, changed, *, previous=None):
             raise ValueError(str(error)) from error
         for setting in changed:
             _remove_session_setting(setting)
-        reload_settings(context)
+        reload_settings(context, _commit=True)
     else:
         for setting in changed:
             _store_session_setting(setting, candidate)
@@ -343,6 +373,10 @@ def _settings_with_change(base, setting, value):
                 rows.add(row)
             elif value == 'all':
                 rows.update(MENU_SET_ROWS)
+            elif value == 'restore':
+                if not _can_restore_rows() or _professional_rows(base) != _row_checkpoint[1]:
+                    raise ValueError('No previous menu rows')
+                rows.update(_row_checkpoint[0])
         candidate['rows'] = [item for item in CANONICAL_ROWS if item in rows]
     elif setting.startswith('center.'):
         candidate['center_buttons'][setting.removeprefix('center.')] = (
@@ -394,9 +428,11 @@ def _remove_session_setting(setting):
         patch.pop(setting, None)
 
 
-def reload_settings(context, *, session=None):
+def reload_settings(context, *, session=None, _commit=False):
     """Resolve baseline/file/session layers and update non-owning Preferences controls."""
-    global _settings, diagnostics, _session_document
+    global _settings, diagnostics, _session_document, _row_checkpoint
+    if not _commit:
+        _row_checkpoint = None
     session_errors = []
     if session is not None:
         _candidate, session_errors = resolve_hotbox([('session', session)])
@@ -601,6 +637,10 @@ def validate_snapshot(value):
                     children[0].get('kind') not in {'command', 'disabled'} or children[0].get('children') or
                     'direction' in children[0] or 'presentation' in children[0]):
                 raise ValueError('only menu nodes or a single strict options cell can have children')
+        restore = kind == 'setting' and node['command'] == 'row.sets' and item_value == 'restore'
+        if (restore != (identifier == 'center.controls.restore_sets') or
+                (restore and (parent_id != 'center.controls' or children))):
+            raise ValueError('Invalid menu row restore entry')
         if kind == 'menu':
             if node['command'] or item_value:
                 raise ValueError('menu nodes cannot carry command or value')
@@ -860,6 +900,10 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
     while pending:
         node = pending.pop()
         identifier = node.get('id', '')
+        if identifier == 'center.controls.restore_sets':
+            node['enabled'] = _can_restore_rows()
+            node['reason'] = '' if node['enabled'] else 'No previous menu rows'
+            continue
         if identifier == WORKSPACE_MENU and getattr(context, 'window', None):
             from bl_ui import space_axismeld_workspaces
             space_axismeld_workspaces.populate_hotbox(context, node)

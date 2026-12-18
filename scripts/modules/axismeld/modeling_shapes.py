@@ -513,6 +513,14 @@ for _id, _label, _kind, _maya, _difference in (
                      section=('Targets and Binding',) if _kind in {'LATTICE', 'SHRINKWRAP', 'CURVE', 'SURFACE_DEFORM', 'MESH_DEFORM', 'WARP'} else ('Nonlinear and Smooth',),
                      difference=_difference + ' Parameters: Edit > Adjust Last Operation and native Modifier properties.',
                      source='source/blender/makesrna/intern/rna_modifier.cc; scripts/startup/bl_ui/properties_data_modifier.py'))
+for _show, _verb in ((True, 'Display'), (False, 'Hide')):
+    _specs.append(op('deform.' + _verb.lower() + '_input_wire', _verb + ' Pre-Deform Mesh Wire', 'Deform',
+                     'axismeld.input_wire', requires='selection', section=('Intermediate Objects',),
+                     maya=(_verb + 'IntermediateObjects',), kwargs={'show': _show},
+                     undo=False, replayable=False,
+                     difference='Selected meshes in this view only. Show the original mesh or shape key Basis '
+                                'without creating, selecting or changing any objects.',
+                     source='scripts/modules/axismeld/intermediate_source.py'))
 _specs.append(op('deform.rigid_translation_copy', 'Rigid Group Copy (Translation Only, No Rotation)...', 'Deform',
                  'axismeld.rigid_translation_copy', requires='mesh', section=('Nonlinear and Smooth',),
                  maya=('Solidify',), invoke=True, replayable=False,

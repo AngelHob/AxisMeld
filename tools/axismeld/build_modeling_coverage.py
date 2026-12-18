@@ -280,6 +280,8 @@ REVIEWED = {
     'RemoveShrinkWrapInnerObject': 'deform.shrinkwrap_inner_clear',
     'EditNormalizationGroups': 'deform.shape_mask_groups',
     'BakeTopologyToTargets': 'deform.bake_topology_targets',
+    'DisplayIntermediateObjects': 'deform.display_input_wire',
+    'HideIntermediateObjects': 'deform.hide_input_wire',
     'CreateNURBSCone': 'surface.create_cone',
     'CreateNURBSCube': 'surface.create_cube',
     'CreateNURBSSquare': 'curve.create_nurbs_square',
