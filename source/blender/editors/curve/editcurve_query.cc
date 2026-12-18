@@ -110,6 +110,9 @@ bool ED_curve_pick_vert_ex(ViewContext *vc,
   for (Base *base : bases) {
     data.is_changed = false;
 
+    if (ED_view3d_axismeld_controls_hidden(vc->C, vc->v3d, base->object->type)) {
+      continue;
+    }
     ED_view3d_viewcontext_init_object(vc, base->object);
     ED_view3d_init_mats_rv3d(vc->obedit, vc->rv3d);
     nurbs_foreachScreenVert(vc, curve_pick_vert__do_closest, &data, V3D_PROJ_TEST_CLIP_DEFAULT);

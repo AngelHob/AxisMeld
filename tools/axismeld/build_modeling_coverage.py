@@ -152,6 +152,8 @@ REVIEWED = {
     'RebuildCurve': 'curve.rebuild',
     'ProjectCurveOnMesh': 'curve.project_mesh',
     'PointOnCurve': 'deform.point_on_curve',
+    'ToggleCVs': 'display.surface_cvs',
+    'ToggleLatticePoints': 'display.lattice_points',
     'CreateNURBSCone': 'surface.create_cone',
     'CreateNURBSCube': 'surface.create_cube',
     'CreateNURBSSquare': 'curve.create_nurbs_square',

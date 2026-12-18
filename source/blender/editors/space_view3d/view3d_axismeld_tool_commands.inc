@@ -10,6 +10,7 @@
 "transform.slide_off",
 "transform.slide_edge",
 "transform.slide_surface",
+"transform.slide_normals",
 "transform.keep_spacing",
 "selection.camera_depth",
 "selection.auto_depth",

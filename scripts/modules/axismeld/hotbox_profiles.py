@@ -11,18 +11,20 @@ from .hotbox_catalog import default_catalog
 
 
 HOTBOX_PROFILE_FILENAMES = ('hotbox_studio.json', 'hotbox_user.json')
-CANONICAL_ROWS = ('common', 'pane', 'modeling')
+MENU_SET_ROWS = ('modeling', 'rigging', 'animation', 'fx', 'rendering')
+CANONICAL_ROWS = ('common', 'pane', *MENU_SET_ROWS, 'custom')
 MOUSE_BUTTONS = ('LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE')
 DEFAULT_APPEARANCE = {
     'theme_background': True, 'background': [64, 64, 64], 'brightness': -13,
     'text': [160, 160, 160], 'placeholder': [0, 0, 0],
     'theme_hover_text': True, 'hover_text': [255, 255, 255],
 }
-SETTING_KEYS = frozenset({'style', 'transparency', 'rows', 'center_buttons', 'appearance'})
+SETTING_KEYS = frozenset({'style', 'transparency', 'rows', 'center_buttons', 'appearance', 'center_rmb_popups'})
 DEFAULT_SETTINGS = {
     'style': 'rows',
+    'center_rmb_popups': False,
     'transparency': 25,
-    'rows': list(CANONICAL_ROWS),
+    'rows': ['common', 'pane', 'modeling'],
     'center_buttons': {button: 'views' for button in MOUSE_BUTTONS},
     'appearance': deepcopy(DEFAULT_APPEARANCE),
 }
@@ -80,13 +82,15 @@ def validate_appearance(appearance, *, partial=False):
 
 def validate_settings(settings):
     """Validate a fully resolved settings object and return it unchanged."""
-    if not isinstance(settings, dict) or set(settings) != SETTING_KEYS:
+    if not isinstance(settings, dict) or (settings.keys() | {'center_rmb_popups'}) != SETTING_KEYS:
         raise ValueError('settings contains unknown or missing fields')
     if not isinstance(settings['style'], str) or settings['style'] not in {'rows', 'zones', 'center'}:
         raise ValueError('style must be rows, zones or center')
     transparency = settings['transparency']
     if type(transparency) is not int or transparency not in {0, 25, 50, 75, 100}:
         raise ValueError('transparency must be 0, 25, 50, 75 or 100')
+    if type(settings.get('center_rmb_popups', False)) is not bool:
+        raise ValueError('center_rmb_popups must be a boolean')
     _validate_rows(settings['rows'])
     _validate_center_buttons(settings['center_buttons'], partial=False)
     validate_appearance(settings['appearance'])
@@ -108,6 +112,8 @@ def _validate_layer_document(document):
         transparency = settings['transparency']
         if type(transparency) is not int or transparency not in {0, 25, 50, 75, 100}:
             raise ValueError('transparency must be 0, 25, 50, 75 or 100')
+    if 'center_rmb_popups' in settings and type(settings['center_rmb_popups']) is not bool:
+        raise ValueError('center_rmb_popups must be a boolean')
     if 'rows' in settings:
         _validate_rows(settings['rows'])
     if 'center_buttons' in settings:
@@ -181,6 +187,8 @@ def load_hotbox_profiles(config_dir, session=None):
 
 def _settings_delta(base, settings):
     delta = {}
+    if settings.get('center_rmb_popups', False) != base.get('center_rmb_popups', False):
+        delta['center_rmb_popups'] = settings.get('center_rmb_popups', False)
     for key in ('style', 'transparency', 'rows'):
         if settings[key] != base[key]:
             delta[key] = deepcopy(settings[key])

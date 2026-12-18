@@ -227,6 +227,8 @@ SETTINGS = {
     'display.origins': ('OVERLAY', 'show_object_origins', None, 'checkbox'),
     'display.relationships': ('OVERLAY', 'show_relationship_lines', None, 'checkbox'),
     'display.surface_hulls': ('OVERLAY', 'show_surface_hulls', None, 'checkbox'),
+    'display.surface_cvs': ('SPACE', 'axismeld_surface_cvs', None, 'checkbox'),
+    'display.lattice_points': ('SPACE', 'axismeld_lattice_points', None, 'checkbox'),
     'display.fast_interaction': ('SPACE', 'axismeld_fast_interaction', None, 'checkbox'),
     'display.curve_normals': ('OVERLAY', 'show_curve_normals', None, 'checkbox'),
     'display.statistics': ('OVERLAY', 'show_stats', None, 'checkbox'),
@@ -269,6 +271,18 @@ for identifier in SETTINGS:
                          source='source/blender/draw/engines/overlay/overlay_instance.cc; Maya buildDisplayMenu.mel',
                          difference='Reduce overlays while navigating this Solid viewport. Geometry detail stays unchanged.'))
         continue
+    if identifier in {'display.surface_cvs', 'display.lattice_points'}:
+        surface = identifier == 'display.surface_cvs'
+        _specs.append(op(identifier, 'Surface Control Points' if surface else 'Lattice Points',
+                         'Display', 'axismeld.m3_setting',
+                         modes=('EDIT_SURFACE',) if surface else ('EDIT_LATTICE',),
+                         kwargs={'action': identifier}, undo=False, replayable=False,
+                         section=('NURBS',) if surface else ('Animation',),
+                         maya=('ToggleCVs',) if surface else ('ToggleLatticePoints',),
+                         source='source/blender/editors/space_view3d/view3d_select.cc; Maya buildDisplayMenu.mel',
+                         difference='Toggle point display and mouse picking in this Maya viewport. '
+                                    'Existing selections and keyboard edits remain active.'))
+        continue
     if identifier == 'display.surface_hulls':
         _specs.append(op(identifier, 'Surface Hulls', 'Display', 'axismeld.m3_setting',
                          modes=('EDIT_SURFACE',), kwargs={'action': identifier},
@@ -309,7 +323,7 @@ WORKSPACE_BARS = {
     'display.help_line': ('HELP', 16, 'Help Line', 'ToggleHelpLine',
                           'Show or hide active tool and button hints while keeping native status messages.'),
 }
-BAR_BITS = {'TABS': 4, **{element: bit for element, bit, *_ in WORKSPACE_BARS.values()}}
+BAR_BITS = {'TABS': 4, 'MAIN_MENU': 64, **{element: bit for element, bit, *_ in WORKSPACE_BARS.values()}}
 UI_GROUPS = {
     'display.hide_ui': ('HIDE', 'Hide All UI Elements', 'HideUIElements',
                         'Hide the available Maya interface elements in this window.'),
@@ -753,16 +767,18 @@ _specs.extend((
            difference=ISOLATE_VIEW_REASON),
     _entry('display.isolate_remove', 'Remove from Local View', 'Display', 'view3d.localview_remove_from',
            undo=False, requires='selection', section=('Viewport',)),
-    _entry('display.frame_selected_all', 'Frame Selected in All Panes', 'Display', 'view3d.view_selected',
-           modes=ALL, kwargs={'use_all_regions': True}, undo=False, key='F', shift=True,
+    _entry('display.frame_selected_all', 'Frame Selected in All Panes', 'Display', 'axismeld.m3_frame_all',
+           modes=ALL, kwargs={'target': 'SELECTED'}, undo=False, key='F', shift=True,
            maya=('FrameSelectedWithoutChildrenInAllViews',), section=('Frame',),
-           difference='Frames selected Blender elements across quad regions; child handling follows native selection.'),
-    _entry('display.frame_children_all', 'Frame Selection with Children in All Views', 'Display', 'view3d.view_selected',
-           modes=ALL, kwargs={'use_all_regions': True, 'use_axismeld_children': True},
+           difference='Frame the selection in free 3D views of the current window.'),
+    _entry('display.frame_children_all', 'Frame Selection with Children in All Views', 'Display', 'axismeld.m3_frame_all',
+           modes=ALL, kwargs={'target': 'CHILDREN'},
            undo=False, key='F', ctrl=True, shift=True, maya=('FrameSelectedInAllViews',), section=('Frame',),
-           difference="Include visible object descendants across this viewport's panes. Edit Mode uses selected components."),
+           difference='Include visible descendants in free 3D views of this window. Edit Mode uses selected components.'),
     _entry('display.frame_all_panes', 'Frame All in All Panes', 'Display', 'axismeld.m3_frame_all',
-           modes=ALL, undo=False, key='A', shift=True, maya=('FrameAllInAllViews',), section=('Frame',)),
+           modes=ALL, kwargs={'target': 'ALL'}, undo=False, key='A', shift=True,
+           maya=('FrameAllInAllViews',), section=('Frame',),
+           difference='Frame visible objects separately in each free 3D view of the current window.'),
 ))
 
 for action, label, maya in (

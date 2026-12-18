@@ -42,6 +42,8 @@ struct MenuSnapshot {
   std::array<std::string, 3> center_buttons;
   std::vector<MenuNode> menus;
   MenuAppearance appearance;
+  bool center_rmb_popups = false;
+  bool custom_requested = false;
 };
 enum class MenuRadioState { None, Unselected, Selected };
 /* Derived display state only; native option rows consume it without new persisted data. */

@@ -1331,6 +1331,30 @@ static bool rna_SpaceView3D_axismeld_clear_isolated_faces(View3D *view, bContext
   return true;
 }
 
+static bool rna_SpaceView3D_axismeld_surface_cvs_get(PointerRNA *ptr)
+{
+  const View3D *view = static_cast<const View3D *>(ptr->data);
+  return !(view->runtime.flag & V3D_RUNTIME_AXIS_HIDE_SURFACE_CVS);
+}
+
+static void rna_SpaceView3D_axismeld_surface_cvs_set(PointerRNA *ptr, bool value)
+{
+  View3D *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, !value, V3D_RUNTIME_AXIS_HIDE_SURFACE_CVS);
+}
+
+static bool rna_SpaceView3D_axismeld_lattice_points_get(PointerRNA *ptr)
+{
+  const View3D *view = static_cast<const View3D *>(ptr->data);
+  return !(view->runtime.flag & V3D_RUNTIME_AXIS_HIDE_LATTICE_POINTS);
+}
+
+static void rna_SpaceView3D_axismeld_lattice_points_set(PointerRNA *ptr, bool value)
+{
+  View3D *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, !value, V3D_RUNTIME_AXIS_HIDE_LATTICE_POINTS);
+}
+
 static bool rna_SpaceView3D_axismeld_fast_interaction_get(PointerRNA *ptr)
 {
   const View3D *view = static_cast<const View3D *>(ptr->data);
@@ -1441,6 +1465,18 @@ static void rna_SpaceView3D_axismeld_move_edge_slide_set(PointerRNA *ptr, bool v
   if (value) {
     view->runtime.flag &= ~V3D_RUNTIME_AXIS_MOVE_SURFACE_SLIDE;
   }
+}
+
+static bool rna_SpaceView3D_axismeld_slide_along_normals_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.flag & V3D_RUNTIME_AXIS_SLIDE_ALONG_NORMALS) != 0;
+}
+
+static void rna_SpaceView3D_axismeld_slide_along_normals_set(PointerRNA *ptr, bool value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.flag, value, V3D_RUNTIME_AXIS_SLIDE_ALONG_NORMALS);
 }
 
 static bool rna_SpaceView3D_axismeld_move_surface_slide_get(PointerRNA *ptr)
@@ -6201,6 +6237,26 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   prop = RNA_def_boolean(func, "success", false, "", "Removed the active face filter");
   RNA_def_function_return(func, prop);
 
+  prop = RNA_def_property(srna, "axismeld_surface_cvs", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_surface_cvs_get",
+                                 "rna_SpaceView3D_axismeld_surface_cvs_set");
+  RNA_def_property_boolean_default(prop, true);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Surface Control Points", "Show and pick surface control points in this Maya viewport");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_lattice_points", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_lattice_points_get",
+                                 "rna_SpaceView3D_axismeld_lattice_points_set");
+  RNA_def_property_boolean_default(prop, true);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Lattice Points", "Show and pick lattice points in this Maya viewport");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
   prop = RNA_def_property(srna, "axismeld_fast_interaction", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_funcs(prop,
                                  "rna_SpaceView3D_axismeld_fast_interaction_get",
@@ -6322,8 +6378,20 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop,
-                           "Surface Slide (Move Middle Drag, Nearest)",
-                           "Slide vertices or edges on the original mesh surface by nearest point");
+                           "Surface Slide (Move Middle Drag)",
+                           "Slide vertices or edges on the original mesh surface");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_slide_along_normals", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_slide_along_normals_get",
+                                 "rna_SpaceView3D_axismeld_slide_along_normals_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop,
+                           "Along Normals",
+                           "Project in both directions along the original vertex normals during "
+                           "Move surface slide. Vertices without a hit stay at their initial positions");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_move_edge_slide", PROP_BOOLEAN, PROP_NONE);

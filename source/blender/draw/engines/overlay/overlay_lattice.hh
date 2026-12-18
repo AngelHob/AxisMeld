@@ -59,7 +59,7 @@ class Lattices : Overlay {
   void edit_object_sync(Manager &manager,
                         const ObjectRef &ob_ref,
                         Resources &res,
-                        const State & /*state*/) final
+                        const State &state) final
   {
     if (!enabled_) {
       return;
@@ -70,7 +70,7 @@ class Lattices : Overlay {
       gpu::Batch *geom = DRW_cache_lattice_wire_get(ob_ref.object, true);
       edit_lattice_wire_ps_->draw(geom, res_handle, res.select_id(ob_ref).get());
     }
-    {
+    if (!state.hide_edit_controls) {
       gpu::Batch *geom = DRW_cache_lattice_vert_overlay_get(ob_ref.object);
       edit_lattice_point_ps_->draw(geom, res_handle, res.select_id(ob_ref).get());
     }

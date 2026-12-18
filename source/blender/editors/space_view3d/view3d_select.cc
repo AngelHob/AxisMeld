@@ -109,6 +109,17 @@ using ed::uv::UVSyncSelectFromMesh;
 /** \name Public Utilities
  * \{ */
 
+bool ED_view3d_axismeld_controls_hidden(const bContext *C, const View3D *view, const int object_type)
+{
+  if (!C || !view || !ELEM(object_type, OB_SURF, OB_LATTICE)) {
+    return false;
+  }
+  const int flag = object_type == OB_SURF ? V3D_RUNTIME_AXIS_HIDE_SURFACE_CVS :
+                                           V3D_RUNTIME_AXIS_HIDE_LATTICE_POINTS;
+  return (view->runtime.flag & flag) && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+         CTX_wm_window(C) && screen_maya_layout(CTX_wm_window(C));
+}
+
 float ED_view3d_select_dist_px()
 {
   return 75.0f * U.pixelsize;
@@ -977,6 +988,9 @@ static bool do_lasso_select_curve(const ViewContext *vc,
                                   const Span<int2> mcoords,
                                   const eSelectOp sel_op)
 {
+  if (ED_view3d_axismeld_controls_hidden(vc->C, vc->v3d, vc->obedit->type)) {
+    return false;
+  }
   const bool deselect_all = (sel_op == SEL_OP_SET);
   LassoSelectUserData data;
   rcti rect;
@@ -1028,6 +1042,9 @@ static bool do_lasso_select_lattice(const ViewContext *vc,
                                     const Span<int2> mcoords,
                                     const eSelectOp sel_op)
 {
+  if (ED_view3d_axismeld_controls_hidden(vc->C, vc->v3d, vc->obedit->type)) {
+    return false;
+  }
   LassoSelectUserData data;
   rcti rect;
 
@@ -3639,6 +3656,9 @@ static wmOperatorStatus view3d_select_impl(bContext *C, wmOperator *op, const bo
   BKE_object_update_select_id(CTX_data_main(C));
 
   if (obedit && object_only == false) {
+    if (ED_view3d_axismeld_controls_hidden(C, vc.v3d, obedit->type)) {
+      return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
+    }
     if (obedit->type == OB_MESH) {
       const bool constraints = primary_pick && !center && !enumerate && vc.v3d &&
                                (vc.v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK) &&
@@ -3988,6 +4008,9 @@ static void do_nurbs_box_select__doSelect(void *user_data,
 }
 static bool do_nurbs_box_select(const ViewContext *vc, const rcti *rect, const eSelectOp sel_op)
 {
+  if (ED_view3d_axismeld_controls_hidden(vc->C, vc->v3d, vc->obedit->type)) {
+    return false;
+  }
   const bool deselect_all = (sel_op == SEL_OP_SET);
   BoxSelectUserData data;
 
@@ -4029,6 +4052,9 @@ static void do_lattice_box_select__doSelect(void *user_data, BPoint *bp, const f
 }
 static bool do_lattice_box_select(const ViewContext *vc, const rcti *rect, const eSelectOp sel_op)
 {
+  if (ED_view3d_axismeld_controls_hidden(vc->C, vc->v3d, vc->obedit->type)) {
+    return false;
+  }
   BoxSelectUserData data;
 
   view3d_userdata_boxselect_init(&data, vc, rect, sel_op);
@@ -5137,6 +5163,9 @@ static bool nurbscurve_circle_select(const ViewContext *vc,
                                      const int mval[2],
                                      float rad)
 {
+  if (ED_view3d_axismeld_controls_hidden(vc->C, vc->v3d, vc->obedit->type)) {
+    return false;
+  }
   const bool select = (sel_op != SEL_OP_SUB);
   const bool deselect_all = (sel_op == SEL_OP_SET);
   CircleSelectUserData data;
@@ -5180,6 +5209,9 @@ static bool lattice_circle_select(const ViewContext *vc,
                                   const int mval[2],
                                   float rad)
 {
+  if (ED_view3d_axismeld_controls_hidden(vc->C, vc->v3d, vc->obedit->type)) {
+    return false;
+  }
   CircleSelectUserData data;
   const bool select = (sel_op != SEL_OP_SUB);
 

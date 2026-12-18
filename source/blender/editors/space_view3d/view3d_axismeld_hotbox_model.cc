@@ -6,11 +6,23 @@
 #include "view3d_axismeld_hotbox_drag.hh"
 #include <algorithm>
 #include <sstream>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace blender::axismeld {
 namespace {
 using namespace io::serialize;
+
+#include "view3d_axismeld_workflow_rows.inc"
+
+std::string_view hotbox_placeholder_indicator(const std::string &id)
+{
+  if (id.starts_with("flow.")) {
+    const auto it = workflow_indicators.find(id);
+    return it == workflow_indicators.end() ? std::string_view{} : it->second;
+  }
+  return unavailable_indicator(id);
+}
 bool fields(const DictionaryValue *dict,
             std::initializer_list<std::string_view> required,
             std::initializer_list<std::string_view> optional = {})
@@ -58,8 +70,16 @@ bool setting_value(const std::string &command, const std::string &value)
   if (command == "center.LEFTMOUSE" || command == "center.MIDDLEMOUSE" ||
       command == "center.RIGHTMOUSE")
     return !value.empty();
-  return (command == "row.common" || command == "row.pane" || command == "row.modeling") &&
-         value == "toggle";
+  if (command == "center_rmb_popups" || command == "row.common" || command == "row.pane" ||
+      command == "row.custom") {
+    return value == "toggle";
+  }
+  if (command == "row.sets") {
+    return value == "all" || value == "none";
+  }
+  return (command == "row.modeling" || command == "row.rigging" || command == "row.animation" ||
+          command == "row.fx" || command == "row.rendering") &&
+         (value == "toggle" || value == "only");
 }
 
 bool appearance(const DictionaryValue &dict, MenuAppearance &out)
@@ -333,6 +353,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
 
 struct Parser {
   std::unordered_set<std::string> ids, menu_ids;
+  size_t base_nodes = 0;
+  std::string workflow_prefix;
   std::vector<std::pair<std::string, std::string>> center_settings;
   bool node(const Value &value, MenuNode &out, const int depth,
             const std::string_view parent_presentation = {},
@@ -340,7 +362,7 @@ struct Parser {
             const std::string_view parent_id = {})
   {
     const auto *dict = value.as_dictionary_value();
-    if (depth > 8 || ids.size() >= 4096 ||
+    if (depth > 8 || ids.size() - base_nodes >= 4096 ||
         !fields(
             dict, {"id", "kind", "label", "command", "enabled", "reason", "children"},
             {"value", "direction", "presentation", "indicator", "checked"}))
@@ -350,6 +372,17 @@ struct Parser {
         !text(*dict, "kind", kind) || !text(*dict, "label", out.label, false, true) ||
         !text(*dict, "command", out.command) || !text(*dict, "reason", out.reason))
       return false;
+    if (depth > 1 && (workflow_prefix.empty() ? out.id.starts_with("flow.") :
+                                                !out.id.starts_with(workflow_prefix))) {
+      return false;
+    }
+    if (workflow_prefix == "custom." && depth > 1 &&
+        (kind != "command" || out.id != "custom.quick_favorites")) {
+      return false;
+    }
+    if (!workflow_prefix.empty() && kind == "setting") {
+      return false;
+    }
     const auto enabled = dict->lookup_bool("enabled");
     const auto *children = dict->lookup_array("children");
     if (!enabled || !children)
@@ -358,11 +391,11 @@ struct Parser {
     if (dict->lookup("indicator") || dict->lookup("checked")) {
       const auto checked = dict->lookup_bool("checked");
       const bool readonly_workflow = kind == "disabled" && !out.enabled && out.command.empty() &&
-                                     !unavailable_indicator(out.id).empty();
+                                     !hotbox_placeholder_indicator(out.id).empty();
       if ((kind != "command" && !readonly_workflow) ||
           !text(*dict, "indicator", out.indicator) || !checked ||
           (out.indicator != "radio" && out.indicator != "checkbox") ||
-          (readonly_workflow && (out.indicator != unavailable_indicator(out.id) ||
+          (readonly_workflow && (out.indicator != hotbox_placeholder_indicator(out.id) ||
                                 (*checked && out.id != "context.create_menu.exit_on_completion"))))
         return false;
       out.checked = *checked;
@@ -393,6 +426,27 @@ struct Parser {
         return false;
       if (kind == "command") {
         out.kind = MenuKind::Command;
+        const bool workflow = !workflow_prefix.empty();
+        if (workflow_prefix == "custom." || out.id == "custom.quick_favorites" ||
+            out.command == "hotbox.quick_favorites") {
+          if (workflow_prefix != "custom." || out.id != "custom.quick_favorites" ||
+              out.command != "hotbox.quick_favorites" || parent_id != "custom" ||
+              !children->elements().is_empty()) {
+            return false;
+          }
+        }
+        else if (workflow) {
+          const auto target = workflow_parent.find(out.id);
+          if (target == workflow_parent.end() || out.command != out.id || target->second != parent_id) {
+            return false;
+          }
+        }
+        const bool bars = (out.command == "window.main_menubar" && out.id == "center.controls.window.main") ||
+                          (out.command == "window.pane_menubars" && out.id == "center.controls.window.pane");
+        if ((bars && (parent_id != "center.controls.window" || !children->elements().is_empty())) ||
+            (!bars && (out.id == "center.controls.window.main" || out.id == "center.controls.window.pane"))) {
+          return false;
+        }
         const auto option_matches = [&](const char *row, const char *key, const char *body) {
           return (out.id != row && out.command != key) ||
                  (out.id == row && out.command == key && parent_command == body &&
@@ -551,7 +605,8 @@ struct Parser {
         else if (!tool_settings_owner(out.id).empty()) {
           return false;
         }
-        if ((!create_action && !drag_action && out.command != "view.tool_settings" && !commands.contains(out.command) &&
+        if ((!workflow && !bars && !create_action && !drag_action &&
+             out.command != "view.tool_settings" && !commands.contains(out.command) &&
              !modeling_root_allows_command(object_modeling_root, out.command) &&
              !object_menu_command_registered(out.command) &&
              !creation_allows_command(out.id, out.command)) ||
@@ -599,7 +654,7 @@ struct Parser {
 bool parse_menu_snapshot(const std::string_view json, MenuSnapshot &out, std::string &error)
 {
   error = "Invalid hotbox snapshot";
-  if (json.size() > 1024 * 1024)
+  if (json.size() > 2 * 1024 * 1024)
     return false;
   // Bound nesting before the generic JSON decoder allocates a recursively nested value tree.
   int nesting = 0;
@@ -636,9 +691,17 @@ bool parse_menu_snapshot(const std::string_view json, MenuSnapshot &out, std::st
   const auto *settings = dict->lookup_dict("settings");
   const auto *menus = dict->lookup_array("menus");
   if (!schema || *schema != 1 || !generation || *generation <= 0 || !menus ||
-      !fields(settings, {"style", "transparency", "rows", "center_buttons"}, {"appearance"}))
+      !fields(settings, {"style", "transparency", "rows", "center_buttons"},
+              {"appearance", "center_rmb_popups"}))
     return false;
   MenuSnapshot next{};
+  if (settings->lookup("center_rmb_popups")) {
+    const auto popups = settings->lookup_bool("center_rmb_popups");
+    if (!popups) {
+      return false;
+    }
+    next.center_rmb_popups = *popups;
+  }
   if (settings->lookup("appearance")) {
     const auto *value = settings->lookup_dict("appearance");
     if (!value || !appearance(*value, next.appearance)) {
@@ -654,7 +717,9 @@ bool parse_menu_snapshot(const std::string_view json, MenuSnapshot &out, std::st
       !fields(buttons, {"LEFTMOUSE", "MIDDLEMOUSE", "RIGHTMOUSE"}))
     return false;
   next.transparency = int(*transparency);
-  const std::vector<std::string> canonical = {"common", "pane", "modeling"};
+  const std::vector<std::string> canonical = {
+      "common", "pane", "modeling", "rigging", "animation", "fx", "rendering", "custom"};
+  std::vector<std::string> extra;
   int previous = -1;
   for (const auto &row : rows->elements()) {
     const auto *str = row->as_string_value();
@@ -666,24 +731,57 @@ bool parse_menu_snapshot(const std::string_view json, MenuSnapshot &out, std::st
       return false;
     previous = index;
     next.rows.push_back(*it);
+    if (index >= 3) {
+      extra.push_back(*it);
+    }
   }
+  if (!extra.empty() && extra.back() == "custom") {
+    next.custom_requested = true;
+    // Keep the preference checked when this mode has no Quick Favorites.
+    const auto *last = menus->elements().is_empty() ? nullptr :
+                                                      menus->elements().last()->as_dictionary_value();
+    if (!last || last->lookup_str("id") != "custom") {
+      next.rows.pop_back();
+      extra.pop_back();
+    }
+  }
+  if ((extra.empty() && json.size() > 1024 * 1024) ||
+      size_t(menus->elements().size()) < extra.size() + 4) {
+    return false;
+  }
+  const size_t base_count = size_t(menus->elements().size()) - extra.size();
   Parser parser;
   for (const auto &menu : menus->elements()) {
+    const size_t index = next.menus.size();
+    if (index >= base_count) {
+      if (index == base_count) {
+        parser.base_nodes = parser.ids.size();
+      }
+      const auto &row = extra[index - base_count];
+      parser.workflow_prefix = row == "custom" ? "custom." : "flow." + row + ".";
+    }
     MenuNode node{};
-    if (!parser.node(*menu, node, 1))
+    if (!parser.node(*menu, node, 1)) {
       return false;
+    }
+    if (index >= base_count && (node.kind != MenuKind::Menu || node.id != extra[index - base_count] ||
+                                node.presentation != "list" || node.children.empty())) {
+      return false;
+    }
     next.menus.push_back(std::move(node));
   }
   const char *groups[] = {"common", "pane", "center", "modeling"};
-  const bool has_internal = !next.menus.empty() && next.menus.back().id == "internal";
-  const size_t ordinary_count = next.menus.size() - size_t(has_internal);
+  const MenuNode &last_base = next.menus[base_count - 1];
+  const bool has_internal = last_base.id == "internal";
+  const size_t ordinary_count = base_count - size_t(has_internal);
   const size_t complete_count = 4 + std::size(companion_roots);
   const size_t legacy_complete_count = complete_count - 1;
-  if ((ordinary_count != 4 && ordinary_count != 5 && ordinary_count != 6 &&
+  if ((!extra.empty() && (!has_internal || ordinary_count != complete_count)) ||
+      (ordinary_count != 4 && ordinary_count != 5 && ordinary_count != 6 &&
        ordinary_count != complete_count && ordinary_count != legacy_complete_count) ||
       (has_internal && ((ordinary_count != complete_count && ordinary_count != legacy_complete_count) ||
-                        next.menus.back().kind != MenuKind::Menu ||
-                        next.menus.back().presentation != "list"))) {
+                        last_base.kind != MenuKind::Menu ||
+                        last_base.presentation != "list"))) {
     return false;
   }
   for (size_t i = 4; i < ordinary_count; i++) {

@@ -38,6 +38,8 @@ void Instance::init()
   state.region = ctx->region;
   state.rv3d = ctx->rv3d;
   state.active_tool = ctx->active_tool;
+  state.hide_edit_controls = ctx->object_edit && ED_view3d_axismeld_controls_hidden(
+                                                     ctx->evil_C, ctx->v3d, ctx->object_edit->type);
   state.object_active = BKE_view_layer_active_object_get(ctx->view_layer);
   state.object_mode = ctx->object_mode;
   state.cfra = DEG_get_ctime(state.depsgraph);

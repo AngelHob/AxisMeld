@@ -112,7 +112,7 @@ SECTION_PLACEMENTS = {(root, label): ('chapter_end', chapter)
                       for chapter, labels in chapters.items() for label in labels}
 SECTION_PLACEMENTS.update({
     **{('common.select', label): ('opening', '') for label in
-       ('Object Relationships', 'Hierarchy', 'Grouped', 'Linked Objects', 'Pattern')},
+       ('Object Picking', 'Object Relationships', 'Hierarchy', 'Grouped', 'Linked Objects', 'Pattern')},
     **{('common.edit', label): ('opening', '') for label in ('History', 'Search')},
     ('common.file', 'Scene Templates'): ('opening', ''),
     ('common.file', 'Save and Recover'): ('after', 'Save Preferences'),
@@ -357,7 +357,8 @@ def build_menubar():
                     'display.fast_interaction'}:
                 result['reason'] = SPECS[command].difference
             if command in FACE_MATERIAL_COMMANDS or command in {
-                    'snap.live_target', 'display.surface_hulls', 'selection.hook_targets',
+                    'snap.live_target', 'display.surface_hulls', 'display.surface_cvs',
+                    'display.lattice_points', 'selection.hook_targets',
                     'mesh.crease_set_weight', 'display.fast_interaction'}:
                 result['label'] = SPECS[command].label
             resolved = maya_options.resolve(root_id, reference, command)

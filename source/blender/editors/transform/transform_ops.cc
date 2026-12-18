@@ -1684,6 +1684,9 @@ static wmOperatorStatus surface_slide_invoke(bContext *C, wmOperator *op, const 
   }
   AxisMeldSlideSurface *surface = axismeld_surface_begin(C, op);
   if (!surface) {
+    if (BKE_reports_contain(op->reports, RPT_WARNING)) {
+      return OPERATOR_CANCELLED;
+    }
     BKE_report(op->reports,
                RPT_WARNING,
                BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh") ?
@@ -1748,7 +1751,7 @@ static wmOperatorStatus surface_slide_modal(bContext *C, wmOperator *op, const w
 static void AXISMELD_OT_move_surface_slide(wmOperatorType *ot)
 {
   TRANSFORM_OT_transform(ot);
-  ot->name = "Surface Slide (Nearest)";
+  ot->name = "Surface Slide";
   ot->idname = "AXISMELD_OT_move_surface_slide";
   ot->description = "Move selected mesh components on the surface frozen at the start of the drag";
   ot->flag = OPTYPE_INTERNAL | OPTYPE_UNDO | OPTYPE_BLOCKING;

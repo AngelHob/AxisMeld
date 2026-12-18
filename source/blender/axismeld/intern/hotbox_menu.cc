@@ -469,7 +469,9 @@ class LayoutBuilder {
 
   bool oval_main(const MenuSnapshot &snapshot)
   {
-    if (snapshot.style != "rows" || snapshot.rows.size() != 3) {
+    if (snapshot.style != "rows" || snapshot.rows.size() != 3 || snapshot.rows[0] != "common" ||
+        snapshot.rows[1] != "pane" || snapshot.rows[2] != "modeling")
+    {
       return false;
     }
     const MenuNode *common = find_node(snapshot.menus, "common");
@@ -531,6 +533,78 @@ class LayoutBuilder {
         const float w = widths.at(node->id) + outer_padding + extra;
         add(*node, x, center.y + y_offset[i], w, 0);
         x += w + gap;
+      }
+    }
+    return true;
+  }
+
+  using MainRow = std::pair<const MenuNode *, std::vector<const MenuNode *>>;
+
+  /* The center has already been added. Only publish a complete set of title rows. */
+  bool fit_menu_sets(const std::vector<MainRow> &groups,
+                     const float inset,
+                     const float pad,
+                     const float spacing,
+                     const float pitch,
+                     const bool share_lines)
+  {
+    const MenuRect *anchor = rect("views");
+    if (!anchor) {
+      return false;
+    }
+    struct Line {
+      std::vector<MenuRect> items;
+      float span = 0;
+    };
+    const float room = width - 2 * inset;
+    std::vector<Line> lines;
+    int upper = 0;
+    for (const auto &[owner, titles] : groups) {
+      const bool above = owner->id == "common" || owner->id == "pane";
+      bool new_group = true;
+      for (const MenuNode *title : titles) {
+        const float w = widths.at(title->id) + pad;
+        if (w > room) {
+          return false;
+        }
+        const float between = new_group ? 2 * spacing : spacing;
+        if (lines.empty() || (new_group && !share_lines) ||
+            lines.back().span + between + w > room)
+        {
+          lines.emplace_back();
+        }
+        Line &line = lines.back();
+        const float x = line.items.empty() ? 0 : line.span + between;
+        const float h = pitch == row_step ? (owner->id == "center" ? row_height : outer_height) :
+                                            pitch - spacing;
+        line.items.push_back({title->id, x, 0, w, h, 0, interactive(*title)});
+        line.span = x + w;
+        new_group = false;
+      }
+      if (above) {
+        upper = int(lines.size());
+      }
+    }
+
+    /* Only the split between rows above and below the fixed anchor may move. A row
+     * crossing the anchor stays in reading order even when its menu set wraps. */
+    const int count = int(lines.size());
+    const int below = int(std::clamp(anchor->y / pitch, 0.0f, float(count)));
+    const float top = anchor->y + anchor->height;
+    const int above = int(std::clamp((height - top) / pitch, 0.0f, float(count)));
+    if (count > below + above) {
+      return false;
+    }
+    const int split = std::clamp(upper, std::max(0, count - below), std::min(count, above));
+    const float bottom = anchor->y;
+    for (int i = 0; i < count; i++) {
+      const float y = i < split ? top + (split - i - 1) * pitch : bottom - (i - split + 1) * pitch;
+      const Line &line = lines[i];
+      const float offset = std::clamp(center_x - line.span / 2, inset, width - inset - line.span);
+      for (MenuRect item : line.items) {
+        item.x += offset;
+        item.y = y + (pitch - item.height) / 2;
+        result.rects.push_back(std::move(item));
       }
     }
     return true;
@@ -1103,6 +1177,10 @@ MenuLayout layout_menu(const MenuSnapshot &snapshot,
               0);
   }
   if (!build.oval_main(snapshot)) {
+    const bool extended = snapshot.style == "rows" &&
+                          std::any_of(snapshot.rows.begin(), snapshot.rows.end(), [](const auto &id) {
+                            return id != "common" && id != "pane" && id != "modeling";
+                          });
     bool normal_rows = true;
     if (const MenuRect *anchor = build.rect("views")) {
       const MenuNode *central = find_node(snapshot.menus, "center");
@@ -1114,7 +1192,7 @@ MenuLayout layout_menu(const MenuSnapshot &snapshot,
                               label_widths.at(central->children.back().id) + padding <=
                           width - margin;
       }
-      if (snapshot.style == "rows") {
+      if (snapshot.style == "rows" && !extended) {
         for (const std::string &row : snapshot.rows) {
           const float y = anchor->y + (row == "common" ? 2 * row_step :
                                        row == "pane"   ? row_step :
@@ -1123,7 +1201,7 @@ MenuLayout layout_menu(const MenuSnapshot &snapshot,
         }
       }
     }
-    std::vector<std::pair<const MenuNode *, std::vector<const MenuNode *>>> rows;
+    std::vector<LayoutBuilder::MainRow> rows;
     for (const MenuNode &group : snapshot.menus) {
       const bool central = group.id == "center";
       if (!central &&
@@ -1160,45 +1238,56 @@ MenuLayout layout_menu(const MenuSnapshot &snapshot,
         rows.push_back({&group, std::move(nodes)});
       }
     }
-    // Preserve every main title. Overflow wraps to additional complete title rows,
-    // never to a hidden group shell or a spatial page.
-    std::vector<std::pair<const MenuNode *, std::vector<const MenuNode *>>> wrapped_rows;
-    for (const auto &[owner, nodes] : rows) {
-      std::vector<const MenuNode *> line;
-      float used = 0;
-      for (const MenuNode *node : nodes) {
-        const float item_width = label_widths.at(node->id) + outer_padding;
-        if (item_width > width - 2 * margin) { return {{}, false}; }
-        if (!line.empty() && used + gap + item_width > width - 2 * margin) {
-          wrapped_rows.push_back({owner, std::move(line)});
-          line.clear();
-          used = 0;
-          normal_rows = false;
-        }
-        used += (line.empty() ? 0 : gap) + item_width;
-        line.push_back(node);
-      }
-      if (!line.empty()) { wrapped_rows.push_back({owner, std::move(line)}); }
-    }
-    rows = std::move(wrapped_rows);
-    std::vector<float> row_positions;
-    if (normal_rows) {
-      const MenuRect *center = build.rect("views");
-      const float row_origin = center ? center->y : center_y - row_height / 2;
-      for (const auto &row : rows) {
-        row_positions.push_back(row_origin + (row.first->id == "common" ? 2 * row_step :
-                                              row.first->id == "pane"   ? row_step :
-                                                                          -row_step));
+    if (extended) {
+      if (!build.fit_menu_sets(rows, margin, outer_padding, gap, row_step, false) &&
+          !build.fit_menu_sets(rows, 5, 8, 3, secondary_height + 3, false) &&
+          !build.fit_menu_sets(rows, 3, 6, 2, secondary_height + 2, true) &&
+          !build.fit_menu_sets(rows, 2, 4, 2, 22, true))
+      {
+        return {{}, false};
       }
     }
     else {
-      row_positions = build.free_rows(int(rows.size()));
-    }
-    if (row_positions.size() != rows.size()) {
-      return {{}, false};
-    }
-    for (int i = 0; i < int(rows.size()); i++) {
-      build.row(*rows[i].first, rows[i].second, row_positions[i]);
+      // Preserve every main title. Overflow wraps to additional complete title rows,
+      // never to a hidden group shell or a spatial page.
+      std::vector<std::pair<const MenuNode *, std::vector<const MenuNode *>>> wrapped_rows;
+      for (const auto &[owner, nodes] : rows) {
+        std::vector<const MenuNode *> line;
+        float used = 0;
+        for (const MenuNode *node : nodes) {
+          const float item_width = label_widths.at(node->id) + outer_padding;
+          if (item_width > width - 2 * margin) { return {{}, false}; }
+          if (!line.empty() && used + gap + item_width > width - 2 * margin) {
+            wrapped_rows.push_back({owner, std::move(line)});
+            line.clear();
+            used = 0;
+            normal_rows = false;
+          }
+          used += (line.empty() ? 0 : gap) + item_width;
+          line.push_back(node);
+        }
+        if (!line.empty()) { wrapped_rows.push_back({owner, std::move(line)}); }
+      }
+      rows = std::move(wrapped_rows);
+      std::vector<float> row_positions;
+      if (normal_rows) {
+        const MenuRect *center = build.rect("views");
+        const float row_origin = center ? center->y : center_y - row_height / 2;
+        for (const auto &row : rows) {
+          row_positions.push_back(row_origin + (row.first->id == "common" ? 2 * row_step :
+                                                row.first->id == "pane"   ? row_step :
+                                                                            -row_step));
+        }
+      }
+      else {
+        row_positions = build.free_rows(int(rows.size()));
+      }
+      if (row_positions.size() != rows.size()) {
+        return {{}, false};
+      }
+      for (int i = 0; i < int(rows.size()); i++) {
+        build.row(*rows[i].first, rows[i].second, row_positions[i]);
+      }
     }
   }
   const MenuNode *previous = nullptr;

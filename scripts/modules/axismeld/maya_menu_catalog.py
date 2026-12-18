@@ -123,6 +123,8 @@ PATH_BINDINGS = {
 # session or viewport state that would otherwise have no visible feedback.
 LIVE_INDICATORS = {
     'display.surface_hulls': 'checkbox',
+    'display.surface_cvs': 'checkbox',
+    'display.lattice_points': 'checkbox',
     'display.fast_interaction': 'checkbox',
     **{key: 'checkbox' for key in POLYGON_COMMANDS if key != RESET_POLYGON},
     **{'transform.default_manipulator_' + choice: 'radio'
@@ -282,7 +284,8 @@ def rebuild_maya_menus(roots, node):
                 command, unavailable = _binding(reference, root_id, candidates)
             if command in SPECS:
                 if command in FACE_MATERIAL_COMMANDS or command in {
-                        'snap.live_target', 'display.surface_hulls', 'selection.hook_targets',
+                        'snap.live_target', 'display.surface_hulls', 'display.surface_cvs',
+                        'display.lattice_points', 'selection.hook_targets',
                         'mesh.crease_set_weight', 'display.fast_interaction'}:
                     label = SPECS[command].label
                 stable = 'm3.' + command

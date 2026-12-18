@@ -273,14 +273,14 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
     if command == HISTORY_TRIGGER and invoke and keyboard_tool_session:
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
-            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context), tool_menu=HISTORY_ROOT,
+            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False), tool_menu=HISTORY_ROOT,
             use_trigger_event=True)
     if command in {CONVERSION_HOTBOX, CURRENT_TOOL_HOTBOX}:
         if not invoke:
             raise ValueError('Context hotbox requires an invoke event')
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
-            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context),
+            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False),
             tool_menu=CONVERSION_ROOT if command == CONVERSION_HOTBOX else current_tool_root(context),
             direct_context=True)
     if command in OBJECT_TOOLS:
@@ -304,14 +304,14 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
             raise ValueError('Component modeling hotbox requires an invoke event')
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
-            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context),
+            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False),
             tool_menu=OBJECT_ROOT if context.mode == 'OBJECT' else modeling_root(context))
     if command == CREATE_HOTBOX:
         if not invoke:
             raise ValueError('Creation hotbox requires an invoke event')
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
-            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context), tool_menu=CREATE_ROOT)
+            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False), tool_menu=CREATE_ROOT)
     if command in TOOLS:
         # Explicit selection is idempotent; repeated W must not cycle tools.
         result = _set_tool(TOOLS[command])
@@ -332,7 +332,7 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
             raise ValueError('Component hotbox requires an invoke event')
         from . import hotbox_runtime
         return bpy.ops.view3d.axismeld_hotbox(
-            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context), tool_menu=COMPONENT_ROOT)
+            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(context, include_workflows=False), tool_menu=COMPONENT_ROOT)
     if command == 'mode.object':
         if context.mode == 'OBJECT':
             return {'FINISHED'}

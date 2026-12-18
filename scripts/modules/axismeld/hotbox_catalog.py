@@ -100,52 +100,38 @@ def _style_menu(prefix, *, controls=False):
     ]
     if controls:
         children += [_separator(prefix + '.separator.popups'),
-                     _control_unavailable(prefix + '.rmb_popups', 'Center Zone RMB Popups')]
+                     _setting(prefix + '.rmb_popups', 'Center Zone RMB Popups', 'center_rmb_popups', 'toggle')]
     return _node(prefix, 'menu', 'Hotbox Style', children=children, presentation='list')
 
 
-CONTROL_UNAVAILABLE_INDICATORS = {
-    **{f'center.controls.{domain}.toggle': 'checkbox'
-       for domain in ('rigging', 'animation', 'fx', 'rendering')},
-    'center.controls.custom': 'checkbox',
-    'center.controls.style.rmb_popups': 'checkbox',
-    'center.controls.window.main': 'checkbox',
-    'center.controls.window.pane': 'checkbox',
-}
-
-
-def _control_unavailable(identifier, label):
-    result = _disabled(identifier, label, 'Maya control state not adapted')
-    indicator = CONTROL_UNAVAILABLE_INDICATORS.get(identifier)
-    if indicator:
-        result.update(indicator=indicator, checked=False)
-    return result
+CONTROL_UNAVAILABLE_INDICATORS = {}
 
 
 def _controls_menu():
     p = 'center.controls'
-    children = []
-    for domain in ('modeling', 'rigging', 'animation', 'fx'):
+
+    def menu_set(domain):
         title = 'FX' if domain == 'fx' else domain.title()
-        toggle = (_setting(p + '.rows.modeling', 'Show/Hide Modeling', 'row.modeling', 'toggle')
-                  if domain == 'modeling' else _control_unavailable(p + '.' + domain + '.toggle', 'Show/Hide ' + title))
-        children.append(_node(p + '.' + domain, 'menu', 'Show ' + title, presentation='list', children=(
-            _control_unavailable(p + '.' + domain + '.only', title + ' Only'), toggle)))
-    children += [_control_unavailable(p + '.show_all', 'Show All'),
-                 _control_unavailable(p + '.hide_all', 'Hide All'),
-                 _node(p + '.rendering', 'menu', 'Show Rendering', presentation='list', children=(
-                     _control_unavailable(p + '.rendering.only', 'Rendering Only'),
-                     _control_unavailable(p + '.rendering.toggle', 'Show/Hide Rendering'))),
+        prefix = p + '.' + domain
+        toggle = p + '.rows.modeling' if domain == 'modeling' else prefix + '.toggle'
+        return _node(prefix, 'menu', 'Show ' + title, presentation='list', children=(
+            _setting(prefix + '.only', title + ' Only', 'row.' + domain, 'only'),
+            _setting(toggle, 'Show/Hide ' + title, 'row.' + domain, 'toggle')))
+
+    children = [menu_set(domain) for domain in ('modeling', 'rigging', 'animation', 'fx')]
+    children += [_setting(p + '.show_all', 'Show All', 'row.sets', 'all'),
+                 _setting(p + '.hide_all', 'Hide All', 'row.sets', 'none'),
+                 menu_set('rendering'),
                  _setting(p + '.rows.common', 'Show Common Menus', 'row.common', 'toggle'),
                  _setting(p + '.rows.pane', 'Show Pane Specific Menus', 'row.pane', 'toggle'),
-                 _control_unavailable(p + '.custom', 'Show Custom Menu Set Menus'),
+                 _setting(p + '.custom', 'Show Custom Menu Set Menus', 'row.custom', 'toggle'),
                  _node(p + '.transparency', 'menu', 'Set Transparency', presentation='list', children=tuple(
                      _setting(f'{p}.transparency.{value}', f'{value}%', 'transparency', str(value))
                      for value in (0, 25, 50, 75, 100))),
                  _style_menu(p + '.style', controls=True), _separator(p + '.separator.window'),
                  _node(p + '.window', 'menu', 'Window Options', presentation='list', children=(
-                     _control_unavailable(p + '.window.main', 'Show Main Menubar'),
-                     _control_unavailable(p + '.window.pane', 'Show Pane Menubars'))),
+                     _command(p + '.window.main', 'Show Main Menubar', 'window.main_menubar'),
+                     _command(p + '.window.pane', 'Show Pane Menubars', 'window.pane_menubars'))),
                  _separator(p + '.separator.axismeld'),
                  _node(p + '.buttons', 'menu', 'AxisMeld Center Mouse Buttons', presentation='list', children=(
                      _center_button_menu('LEFTMOUSE', 'Left Mouse Button'),

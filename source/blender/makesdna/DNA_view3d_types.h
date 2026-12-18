@@ -78,6 +78,9 @@ enum eAxisMeldPickConstraint : int {
 /** #View3D_Runtime.flag */
 enum eView3D_Runtime_Flag : int {
   V3D_RUNTIME_AXIS_PICK_MASK = (7 << 12),
+  /** Suppress only edit points in Maya views, never their wires or stored selection. */
+  V3D_RUNTIME_AXIS_HIDE_SURFACE_CVS = (1 << 21),
+  V3D_RUNTIME_AXIS_HIDE_LATTICE_POINTS = (1 << 22),
   /** The 3D view which the XR session was created in is flagged with this. */
   V3D_RUNTIME_XR_SESSION_ROOT = (1 << 0),
   /** Some operators override the depth buffer for dedicated occlusion operations. */
@@ -102,6 +105,8 @@ enum eView3D_Runtime_Flag : int {
   /** Unconstrained Move middle-drag slides the selected mesh vertices or edges. */
   V3D_RUNTIME_AXIS_MOVE_EDGE_SLIDE = (1 << 15),
   V3D_RUNTIME_AXIS_MOVE_SURFACE_SLIDE = (1 << 16),
+  /** Zero keeps the closest-point solver for Move surface slide. */
+  V3D_RUNTIME_AXIS_SLIDE_ALONG_NORMALS = (1 << 17),
   /** Zero preserves the native common translation when snapping a selection to the grid. */
   V3D_RUNTIME_AXIS_DISABLE_KEEP_SPACING = (1 << 11),
 };

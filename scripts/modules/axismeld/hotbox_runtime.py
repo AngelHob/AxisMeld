@@ -26,7 +26,8 @@ from .modeling_registry import SPECS as MODELING_SPECS
 from .hotbox_catalog import default_catalog, command_policy, CONTROL_UNAVAILABLE_INDICATORS
 from .maya_menu_catalog import MAYA_ROW_IDS, MAYA_ROW_INDICATORS, MAYA_ADAPTATION_REASONS
 from .maya_menu_reference import UNAVAILABLE_INDICATORS as MAYA_UNAVAILABLE_INDICATORS
-from .hotbox_profiles import (CANONICAL_ROWS, DEFAULT_APPEARANCE, DEFAULT_SETTINGS, MENU_IDS, MOUSE_BUTTONS,
+from . import hotbox_custom, hotbox_workflow, menubar_visibility
+from .hotbox_profiles import (CANONICAL_ROWS, DEFAULT_APPEARANCE, DEFAULT_SETTINGS, MENU_IDS, MENU_SET_ROWS, MOUSE_BUTTONS,
                               load_hotbox_profiles, resolve_hotbox, save_hotbox_user,
                               validate_settings)
 
@@ -34,6 +35,8 @@ from .hotbox_profiles import (CANONICAL_ROWS, DEFAULT_APPEARANCE, DEFAULT_SETTIN
 MAX_NODES = 4096
 MAX_DEPTH = 8
 MAX_JSON_BYTES = 1024 * 1024
+MAX_WORKFLOW_BYTES = 1024 * 1024
+MAX_WORKFLOW_NODES = 4096
 MAX_TEXT = 128
 NODE_KINDS = frozenset({'menu', 'command', 'separator', 'disabled', 'setting'})
 NODE_FIELDS = frozenset({'id', 'kind', 'label', 'command', 'enabled', 'reason', 'children'})
@@ -50,7 +53,10 @@ SETTING_VALUES = {
     'transparency': frozenset({'0', '25', '50', '75', '100'}),
     'row.common': frozenset({'toggle'}),
     'row.pane': frozenset({'toggle'}),
-    'row.modeling': frozenset({'toggle'}),
+    'row.custom': frozenset({'toggle'}),
+    **{f'row.{domain}': frozenset({'toggle', 'only'}) for domain in MENU_SET_ROWS},
+    'row.sets': frozenset({'all', 'none'}),
+    'center_rmb_popups': frozenset({'toggle'}),
     **{f'center.{button}': frozenset({'none', *MENU_IDS}) for button in MOUSE_BUTTONS},
 }
 
@@ -72,6 +78,7 @@ SUPPORTED_COMMANDS = frozenset({
     *viewport_actions.IMAGE_ROWS,
     viewport_actions.CAMERA_ATTRIBUTES,
     *hotbox_sets.COMMANDS, *tool_actions.COMMANDS, *custom_axis.COMMANDS,
+    *menubar_visibility.COMMANDS, hotbox_custom.COMMAND,
     *menubar_actions.HOTBOX_WINDOWS,
     *menubar_actions.HOTBOX_CREATES,
     *WORKSPACE_COMMANDS,
@@ -124,7 +131,8 @@ def _polygon_scope(identifier, command):
 def dispatch(context, command, *, file_release_token=0, polygon_row=''):
     """Recheck live availability and record only synchronous successful menu commands."""
     # Native release-only rows are never generic dispatch or replay targets.
-    if (not isinstance(command, str) or command not in SUPPORTED_COMMANDS or
+    if (not isinstance(command, str) or
+            (command not in SUPPORTED_COMMANDS and not hotbox_workflow.binding(command)) or
             command in viewport_actions.NAVIGATION_ROWS or
             command in viewport_actions.IMAGE_ROWS or
             command in viewport_actions.PANE_ACTIONS or
@@ -136,6 +144,14 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
     if config is None or config.name != PRESET_NAME:
         return {'CANCELLED'}
     try:
+        if command.startswith(hotbox_workflow.PREFIX):
+            return hotbox_workflow.run(context, command, _settings)
+        if command == hotbox_custom.COMMAND:
+            if hotbox_custom.ROW not in _settings['rows']:
+                return {'CANCELLED'}
+            return hotbox_custom.run(context, command)
+        if command in menubar_visibility.COMMANDS:
+            return menubar_visibility.run(context, command)
         if command in custom_axis.COMMANDS:
             return custom_axis.run(context, command)
         if command in tool_actions.COMMANDS:
@@ -247,10 +263,20 @@ def _commit_settings(context, candidate, changed):
 
 def _settings_with_change(base, setting, value):
     candidate = deepcopy(base)
-    if setting.startswith('row.'):
+    if setting == 'center_rmb_popups':
+        candidate[setting] = not candidate.get(setting, False)
+    elif setting.startswith('row.'):
         row = setting.removeprefix('row.')
         rows = set(candidate['rows'])
-        rows.symmetric_difference_update({row})
+        if value == 'toggle':
+            rows.symmetric_difference_update({row})
+        else:
+            # Keep independent common and pane choices, including previously hidden rows.
+            rows.difference_update(MENU_SET_ROWS)
+            if value == 'only':
+                rows.add(row)
+            elif value == 'all':
+                rows.update(MENU_SET_ROWS)
         candidate['rows'] = [item for item in CANONICAL_ROWS if item in rows]
     elif setting.startswith('center.'):
         candidate['center_buttons'][setting.removeprefix('center.')] = (
@@ -354,6 +380,7 @@ def _sync_preferences(context):
     _syncing_preferences = True
     try:
         preferences.hotbox_style = _settings['style']
+        preferences.hotbox_center_rmb_popups = _settings.get('center_rmb_popups', False)
         preferences.hotbox_transparency = str(_settings['transparency'])
         for key, value in _settings['appearance'].items():
             if isinstance(value, list):
@@ -404,10 +431,19 @@ def validate_snapshot(value):
     canonical = ['common', 'pane', 'center', 'modeling']
     complete = [*canonical, OBJECT_MENU, CREATE_MENU, COMPONENT_MENU,
                 *MODEL_COMPANION_ROOTS, *TOOL_COMPANION_ROOTS.values()]
-    if [node.get('id') for node in menus] not in (canonical, [*canonical, OBJECT_MENU],
-                                                [*canonical, OBJECT_MENU, CREATE_MENU], complete,
-                                                [*complete, 'internal'],
-                                                [*complete, CONVERSION_MENU, 'internal']):
+    ids = [node.get('id') for node in menus]
+    extra = hotbox_workflow.rows(value['settings'])
+    if ids and ids[-1] == hotbox_custom.ROW:
+        if (hotbox_custom.ROW not in value['settings']['rows'] or
+                menus[-1].get('presentation') != 'list' or len(menus[-1].get('children') or ()) != 1):
+            raise ValueError('Unexpected custom group')
+        extra.append(hotbox_custom.ROW)
+    if extra and ids != [*complete, CONVERSION_MENU, 'internal', *extra]:
+        raise ValueError('workflow groups must match visible menu sets')
+    if not extra and ids not in (canonical, [*canonical, OBJECT_MENU],
+                                [*canonical, OBJECT_MENU, CREATE_MENU], complete,
+                                [*complete, 'internal'],
+                                [*complete, CONVERSION_MENU, 'internal']):
         raise ValueError('root menus must match a canonical catalog or the complete companion catalog')
     if not all(node.get('kind') == 'menu' for node in menus):
         raise ValueError('root menu groups must have menu kind')
@@ -417,6 +453,7 @@ def validate_snapshot(value):
     center_setting_menu_ids = set()
     active = set()
     count = 0
+    current_row = ''
 
     def visit(node, depth, parent_presentation='', parent_command='', parent_id=''):
         nonlocal count
@@ -440,13 +477,22 @@ def validate_snapshot(value):
             raise ValueError(f'duplicate menu node id: {identifier}')
         identifiers.add(identifier)
         count += 1
-        if count > MAX_NODES:
-            raise ValueError(f'menu tree exceeds {MAX_NODES} nodes')
+        limit = MAX_WORKFLOW_NODES if current_row else MAX_NODES
+        if count > limit:
+            raise ValueError(f'menu tree exceeds {limit} nodes')
+        custom = current_row == hotbox_custom.ROW
+        if custom and depth > 1 and (identifier != hotbox_custom.ITEM or node['kind'] != 'command'):
+            raise ValueError('Unexpected custom entry')
+        if depth > 1 and (bool(current_row) and not custom) != identifier.startswith(hotbox_workflow.PREFIX):
+            raise ValueError('Unexpected workflow node placement')
+        if current_row and not custom and depth > 1 and not identifier.startswith('flow.' + current_row + '.'):
+            raise ValueError('Unexpected workflow group')
 
         kind = node['kind']
         if 'indicator' in node or 'checked' in node:
             disabled_workflow = (kind == 'disabled' and
-                                 node.get('indicator') == UNAVAILABLE_INDICATORS.get(identifier) and
+                                 node.get('indicator') == (hotbox_workflow.placeholder_indicator(identifier)
+                                                           if current_row else UNAVAILABLE_INDICATORS.get(identifier)) and
                                  node.get('enabled') is False and node.get('command') == '' and
                                  (node.get('checked') is False or
                                   identifier == CREATE_MENU + '.exit_on_completion'))
@@ -491,7 +537,22 @@ def validate_snapshot(value):
             cameras = viewport_actions.CAMERA_ROWS
             shading = viewport_actions.SHADING_ROWS
             navigation = viewport_actions.NAVIGATION_ROWS
-            if node['command'] in MEDIA_ROWS or identifier in MEDIA_ROWS.values():
+            if custom or identifier == hotbox_custom.ITEM or node['command'] == hotbox_custom.COMMAND:
+                if (not custom or identifier != hotbox_custom.ITEM or node['command'] != hotbox_custom.COMMAND or
+                        parent_id != hotbox_custom.ROW or children):
+                    raise ValueError('Invalid Quick Favorites entry')
+            elif current_row:
+                target = hotbox_workflow.binding(identifier)
+                if (not target or node['command'] != identifier or target.parent != parent_id or
+                        target.row != current_row):
+                    raise ValueError('Invalid workflow command placement')
+            elif node['command'] in menubar_visibility.COMMANDS or identifier in {
+                    'center.controls.window.main', 'center.controls.window.pane'}:
+                wanted = {'center.controls.window.main': menubar_visibility.MAIN,
+                          'center.controls.window.pane': menubar_visibility.PANES}
+                if parent_id != 'center.controls.window' or wanted.get(identifier) != node['command'] or children:
+                    raise ValueError('Invalid window controls row')
+            elif node['command'] in MEDIA_ROWS or identifier in MEDIA_ROWS.values():
                 if parent_id != 'common.file' or children or MEDIA_ROWS.get(node['command']) != identifier:
                     raise ValueError('Invalid media preview row')
             elif node['command'] in TRANSFORM_OPTIONS or identifier in OPTION_ROWS:
@@ -560,6 +621,8 @@ def validate_snapshot(value):
             if item_value:
                 raise ValueError('non-setting value must be empty')
         elif kind == 'setting':
+            if current_row:
+                raise ValueError('Menu set rows cannot change hotbox settings')
             if node['command'] not in SETTING_VALUES or item_value not in SETTING_VALUES[node['command']]:
                 raise ValueError('unknown setting ID or option')
             if node['command'].startswith('center.') and item_value != 'none':
@@ -584,6 +647,10 @@ def validate_snapshot(value):
             active.remove(identity)
 
     for root in menus:
+        if root['id'] in extra:
+            if not current_row:
+                count = 0
+            current_row = root['id']
         visit(root, 1)
     if not center_setting_menu_ids <= menu_ids:
         raise ValueError('center setting references an unresolved menu ID')
@@ -595,11 +662,14 @@ def validate_snapshot(value):
 
 def make_snapshot(*, generation, settings=None, menus=None):
     """Build and validate an independent snapshot document."""
+    if menus is None:
+        menus = list(_catalog_with_recent())
+        menus.extend(hotbox_workflow.groups(None, DEFAULT_SETTINGS if settings is None else settings))
     value = {
         'schema_version': 1,
         'generation': generation,
         'settings': deepcopy(DEFAULT_SETTINGS if settings is None else settings),
-        'menus': list(deepcopy(_catalog_with_recent() if menus is None else menus)),
+        'menus': list(deepcopy(menus)),
     }
     validate_snapshot(value)
     return value
@@ -613,8 +683,11 @@ def serialize_snapshot(value):
                              separators=(',', ':'), sort_keys=True)
     except (TypeError, ValueError, RecursionError) as error:
         raise ValueError(f'snapshot is not JSON serializable: {error}') from error
-    if len(payload.encode('utf-8')) > MAX_JSON_BYTES:
-        raise ValueError('snapshot exceeds 1 MiB')
+    limit = MAX_JSON_BYTES
+    if hotbox_workflow.rows(value['settings']):
+        limit += MAX_WORKFLOW_BYTES
+    if len(payload.encode('utf-8')) > limit:
+        raise ValueError('snapshot exceeds the active hotbox menu budget')
     return payload
 
 
@@ -703,6 +776,11 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
                 node['label'] = iface(node['label'])
         if (node['kind'] != 'command' or not node['enabled'] or
                 node['command'] in WORKSPACE_COMMANDS):
+            continue
+        if node['command'] in menubar_visibility.COMMANDS:
+            command = node['command']
+            node['enabled'], node['reason'] = menubar_visibility.available(context, command)
+            node['indicator'], node['checked'] = menubar_visibility.state(context, command)
             continue
         if node['command'] in custom_axis.COMMANDS:
             command = node['command']
@@ -839,10 +917,20 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None):
     return menus
 
 
-def snapshot(context, *, preselection=None, include_empty_rmb=False):
+def snapshot(context, *, preselection=None, include_empty_rmb=False, include_workflows=True):
     """Return a capability-resolved snapshot for a live Blender context."""
     catalog = _catalog_with_recent(include_empty_rmb=include_empty_rmb)
     viewport_actions.insert_lists(context, catalog)
     hotbox_sets.insert(context, catalog)
     menus = _apply_runtime_capabilities(context, catalog, preselection=preselection)
-    return serialize_snapshot(make_snapshot(generation=_next_generation(), settings=_settings, menus=menus))
+    settings = _settings
+    if include_workflows and not preselection and not include_empty_rmb:
+        menus = [*menus, *hotbox_workflow.groups(context, settings)]
+        if hotbox_custom.ROW in settings['rows']:
+            custom = hotbox_custom.root(context)
+            if custom is not None:
+                menus.append(custom)
+    elif hotbox_workflow.rows(settings) or settings.get('center_rmb_popups'):
+        settings = dict(settings, center_rmb_popups=False,
+                        rows=[row for row in settings['rows'] if row not in hotbox_workflow.EXTRA_ROWS])
+    return serialize_snapshot(make_snapshot(generation=_next_generation(), settings=settings, menus=menus))

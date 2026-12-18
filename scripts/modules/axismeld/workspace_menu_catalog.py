@@ -59,6 +59,7 @@ _EDIT_EXTENSION_GROUPS = {
         'Split': ('detach_selection',),
         'Merge': ('merge_cursor', 'merge_first', 'merge_last', 'merge_collapse', 'merge_border_edges'),
         'Transform': ('flatten',),
+        'Creases': ('create_crease_set',),
     },
 }
 EDIT_MESH_EXTENSION_ROUTES = {
@@ -95,7 +96,9 @@ def _place_edit_mesh_extensions(roots):
     extensions = {node['id']: node for node in _walk_nodes(owners)
                   if node.get('origin') == 'blender_extension'}
     if set(extensions) != set(EDIT_MESH_EXTENSION_ROUTES):
-        raise ValueError('Blender Edit Mesh extensions need an updated component placement audit')
+        added = sorted(extensions.keys() - EDIT_MESH_EXTENSION_ROUTES.keys())
+        removed = sorted(EDIT_MESH_EXTENSION_ROUTES.keys() - extensions.keys())
+        raise ValueError(f'Blender Edit Mesh placements changed. New {added}, missing {removed}')
     for node in _walk_nodes(owners):
         node['children'] = [child for child in node.get('children', ()) if child['id'] not in extensions]
     for identifier, (root_id, path) in EDIT_MESH_EXTENSION_ROUTES.items():

@@ -14,6 +14,9 @@ const MenuNode *hotbox_find_node(const std::vector<MenuNode> &nodes, std::string
  */
 struct HotboxVisual {
   MenuSnapshot snapshot;
+  /* Effective layout only. Retain user bindings and row checks in the snapshot. */
+  std::string center_popup;
+  std::vector<std::string> popup_rows;
   std::string tool_root;
   std::vector<std::string> open_path;
   std::vector<std::string> companion_path;
@@ -45,7 +48,7 @@ void hotbox_draw(const bContext *C, const HotboxVisual &data,
 namespace blender {
 struct bContext;
 /* Copy a fresh Python snapshot; empty on failure, never a previous response. */
-std::string axismeld_hotbox_refresh(bContext *C);
+std::string axismeld_hotbox_refresh(bContext *C, bool include_workflows = true);
 /* Caller owns UI lifetime: close-before policy, remove visuals, dispatch, then guard. */
 wmOperatorStatus axismeld_hotbox_dispatch(bContext *C, const char *command,
                                         int *r_file_token = nullptr,

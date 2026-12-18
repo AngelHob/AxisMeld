@@ -344,6 +344,8 @@ class AXISMELD_MT_ui_elements(Menu):
     bl_label = 'UI Elements'
 
     def draw(self, context):
+        if _top_menu_set(context) != 'BLENDER':
+            _bar_switch(self.layout, context, 'MAIN_MENU', _t(context, 'Main Menubar', '主菜单栏'))
         for key, en, zh in (('STATUS', 'Status Line', '状态行'), ('SHELF', 'Shelf', '工具架'),
                             ('TABS', 'Shelf Tabs', '工具架选项卡'), ('RANGE', 'Range Slider', '范围滑块'),
                             ('COMMAND', 'Command Line', '命令行'), ('HELP', 'Help Line', '帮助行')):
@@ -981,7 +983,7 @@ def draw_topbar(layout, context):
             from .space_topbar import TOPBAR_MT_editor_menus
             TOPBAR_MT_editor_menus.draw_collapsible(context, layout)
             layout.menu('AXISMELD_MT_editors', text=_t(context, 'Editors', '编辑器'))
-        else:
+        elif not (_hidden_bars(context) & _BAR_BITS['MAIN_MENU']):
             for identifier in bar._CATALOG['sets'].get(style, bar._CATALOG['sets']['MODELING']):
                 bar._root_menu(layout, identifier, context=context)
         if context.screen.show_fullscreen:

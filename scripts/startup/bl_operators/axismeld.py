@@ -259,7 +259,9 @@ class AXISMELD_OT_hotbox_dispatch(Operator):
     polygon_row: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_tool_target: BoolProperty(
         options={'HIDDEN', 'SKIP_SAVE'},
-        get=lambda props: adapter.is_tool_target(bpy.context, props.command, menu=True),
+        get=lambda props: (hotbox_runtime.hotbox_workflow.is_tool_target(bpy.context, props.command)
+                           if props.command.startswith('flow.') else
+                           adapter.is_tool_target(bpy.context, props.command, menu=True)),
     )
 
     def execute(self, context):
@@ -289,12 +291,13 @@ class AXISMELD_OT_hotbox_refresh(Operator):
     bl_idname = 'axismeld.hotbox_refresh'
     bl_label = 'Refresh AxisMeld Hotbox'
     bl_options = {'INTERNAL'}
+    include_workflows: BoolProperty(default=True, options={'HIDDEN', 'SKIP_SAVE'})
 
     def execute(self, context):
         wm = context.window_manager
         wm.axismeld_hotbox_snapshot = ''
         try:
-            wm.axismeld_hotbox_snapshot = hotbox_runtime.snapshot(context)
+            wm.axismeld_hotbox_snapshot = hotbox_runtime.snapshot(context, include_workflows=self.include_workflows)
         except Exception as error:
             self.report({'WARNING'}, str(error))
             return {'CANCELLED'}
@@ -399,7 +402,27 @@ class AXISMELD_Preferences(KeyConfigPreferences):
     hotbox_row_modeling: BoolProperty(
         name='Show Modeling', default=True, options={'SKIP_SAVE'},
         update=_hotbox_update('row.modeling'))
+    hotbox_row_rigging: BoolProperty(
+        name='Show Rigging', default=False, options={'SKIP_SAVE'},
+        update=_hotbox_update('row.rigging'))
+    hotbox_row_animation: BoolProperty(
+        name='Show Animation', default=False, options={'SKIP_SAVE'},
+        update=_hotbox_update('row.animation'))
+    hotbox_row_fx: BoolProperty(
+        name='Show FX', default=False, options={'SKIP_SAVE'},
+        update=_hotbox_update('row.fx'))
+    hotbox_row_rendering: BoolProperty(
+        name='Show Rendering', default=False, options={'SKIP_SAVE'},
+        update=_hotbox_update('row.rendering'))
     _center_items = tuple((value, label, '') for value, label in registered_menu_choices())
+    hotbox_row_custom: BoolProperty(
+        name='Show Custom Menu Set Menus', default=False, options={'SKIP_SAVE'},
+        description='Show Quick Favorites when the current mode has available entries',
+        update=_hotbox_update('row.custom'))
+    hotbox_center_rmb_popups: BoolProperty(
+        name='Center Zone RMB Popups', default=False, options={'SKIP_SAVE'},
+        description='Move enabled menu sets to the center right mouse button without replacing its binding',
+        update=_hotbox_update('center_rmb_popups'))
     hotbox_center_leftmouse: EnumProperty(
         name='Left Mouse Button', items=_center_items, default='views',
         options={'SKIP_SAVE'}, update=_hotbox_update('center.LEFTMOUSE',
@@ -443,10 +466,14 @@ class AXISMELD_Preferences(KeyConfigPreferences):
         row = layout.row(align=True)
         row.prop(self, 'hotbox_row_common')
         row.prop(self, 'hotbox_row_pane')
-        row.prop(self, 'hotbox_row_modeling')
+        rows = layout.grid_flow(row_major=True, columns=2, even_columns=True, align=True)
+        for domain in hotbox_runtime.MENU_SET_ROWS:
+            rows.prop(self, 'hotbox_row_' + domain)
+        rows.prop(self, 'hotbox_row_custom')
         layout.prop(self, 'hotbox_center_leftmouse')
         layout.prop(self, 'hotbox_center_middlemouse')
         layout.prop(self, 'hotbox_center_rightmouse')
+        layout.prop(self, 'hotbox_center_rmb_popups')
         layout.label(text='Modeling menus use Blender operations; unavailable Maya features link to plans')
         for message in runtime.current_diagnostics(bpy.context):
             layout.label(text=message, icon='ERROR')

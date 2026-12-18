@@ -201,7 +201,7 @@ bool axismeld_hotbox_guard_allows_tool_session(const wmOperator *op, const int t
          data->capture->trigger != trigger_type;
 }
 
-std::string axismeld_hotbox_refresh(bContext *C)
+std::string axismeld_hotbox_refresh(bContext *C, const bool include_workflows)
 {
   wmWindowManager *wm = CTX_wm_manager(C);
   if (!wm) {
@@ -212,11 +212,16 @@ std::string axismeld_hotbox_refresh(bContext *C)
     return {};
   }
   RNA_string_set(&ptr, "axismeld_hotbox_snapshot", "");
-  if (!WM_operatortype_find("AXISMELD_OT_hotbox_refresh", true) ||
-      WM_operator_name_call(
-          C, "AXISMELD_OT_hotbox_refresh", wm::OpCallContext::ExecDefault, nullptr, nullptr) !=
-          OPERATOR_FINISHED)
-  {
+  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_hotbox_refresh", true);
+  if (!ot) {
+    return {};
+  }
+  PointerRNA props = WM_operator_properties_create("AXISMELD_OT_hotbox_refresh");
+  RNA_boolean_set(&props, "include_workflows", include_workflows);
+  const wmOperatorStatus status = WM_operator_name_call_ptr(
+      C, ot, wm::OpCallContext::ExecDefault, &props, nullptr);
+  WM_operator_properties_free(&props);
+  if (status != OPERATOR_FINISHED) {
     return {};
   }
   return RNA_string_get(&ptr, "axismeld_hotbox_snapshot");

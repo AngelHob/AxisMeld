@@ -498,7 +498,39 @@ def _surface_hulls_available(context):
     return False
 
 
+def _edit_points_available(context, identifier):
+    from bl_ui.space_axismeld_layout import is_maya
+    from .commands import PRESET_NAME
+
+    surface = identifier == 'display.surface_cvs'
+    if context.mode != ('EDIT_SURFACE' if surface else 'EDIT_LATTICE'):
+        return False
+    view = _setting_owner(context, 'SPACE')
+    attr = SETTINGS[identifier][1]
+    config = context.window_manager.keyconfigs.active
+    if (not hasattr(view, attr) or not config or config.name != PRESET_NAME or
+            not is_maya(context) or context.screen.show_fullscreen):
+        return False
+    # Permit recovery even when the user subsequently hides all overlays.
+    if not getattr(view, attr):
+        return True
+    if not view.overlay.show_overlays:
+        return False
+    for obj in context.objects_in_mode_unique_data:
+        if not obj.visible_get(view_layer=context.view_layer, viewport=view):
+            continue
+        if surface:
+            if (obj.type == 'SURFACE' and view.show_object_viewport_surf and
+                    any(not point.hide for spline in obj.data.splines for point in spline.points)):
+                return True
+        elif obj.type == 'LATTICE' and view.show_object_viewport_lattice and len(obj.data.points):
+            return True
+    return False
+
+
 def _setting_available(context, identifier):
+    if identifier in {'display.surface_cvs', 'display.lattice_points'}:
+        return _edit_points_available(context, identifier)
     if identifier == 'display.fast_interaction':
         view = _setting_owner(context, 'SPACE')
         if not hasattr(view, 'axismeld_fast_interaction'):
@@ -1466,23 +1498,53 @@ class AXISMELD_OT_m3_relationship(Operator):
         return {'FINISHED'}
 
 
+def _frame_targets(context):
+    """Native use_all_regions is scoped to an area and can move locked scene cameras."""
+    if not context.window or context.screen != context.window.screen:
+        return
+    for area in context.screen.areas:
+        if area.type != 'VIEW_3D':
+            continue
+        view = area.spaces.active
+        if view.lock_object or view.lock_cursor:
+            continue
+        regions = [region for region in area.regions if region.type == 'WINDOW']
+        free = [region for region in regions if region.width > 1 and region.height > 1 and
+                region.data and region.data.view_perspective != 'CAMERA']
+        if len(free) == len(regions) > 1:
+            yield area, free[0], True
+        else:
+            for region in free:
+                yield area, region, False
+
+
 class AXISMELD_OT_m3_frame_all(Operator):
     bl_idname = 'axismeld.m3_frame_all'
     bl_label = 'Frame All in All Panes'
     bl_options = {'INTERNAL'}
 
+    target: EnumProperty(items=(('ALL', 'All', ''), ('SELECTED', 'Selection', ''),
+                                ('CHILDREN', 'Selection with Children', '')),
+                         default='ALL', options={'HIDDEN', 'SKIP_SAVE'})
+
     @classmethod
     def poll(cls, context):
-        return bool(context.area and context.area.type == 'VIEW_3D')
+        return bool(context.area and context.area.type == 'VIEW_3D' and
+                    next(_frame_targets(context), None))
 
     def execute(self, context):
-        regions = [region for region in context.area.regions if region.type == 'WINDOW']
-        for region in regions:
-            with context.temp_override(region=region):
-                result = bpy.ops.view3d.view_all('EXEC_DEFAULT', False, center=False)
-                if result != {'FINISHED'}:
-                    return result
-        return {'FINISHED'}
+        operation = bpy.ops.view3d.view_all if self.target == 'ALL' else bpy.ops.view3d.view_selected
+        kwargs = ({'center': False} if self.target == 'ALL' else
+                  {'use_axismeld_children': self.target == 'CHILDREN', 'use_axismeld_center': False})
+        finished = False
+        for area, region, all_regions in _frame_targets(context):
+            with context.temp_override(area=area, region=region):
+                if (not context.region_data or context.region_data.view_perspective == 'CAMERA' or
+                        not operation.poll()):
+                    continue
+                result = operation('EXEC_DEFAULT', False, use_all_regions=all_regions, **kwargs)
+                finished |= 'FINISHED' in result
+        return {'FINISHED'} if finished else {'CANCELLED'}
 
 
 def _prefix_writable(obj):
@@ -1582,8 +1644,15 @@ class AXISMELD_OT_m3_prefix_hierarchy_names(Operator):
 
 
 def _frame_hierarchy(context):
-    from .viewport_actions import frame_available
-    return frame_available(context, all_panes=True)
+    if context.mode != 'OBJECT' or context.selected_objects:
+        return True
+    # Source isolation can hide a valid selection in another area of the same screen.
+    for area, region, _ in _frame_targets(context):
+        if area != context.area:
+            with context.temp_override(area=area, region=region):
+                if context.selected_objects:
+                    return True
+    return False
 
 
 COMMAND_POLLS = {

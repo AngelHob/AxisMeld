@@ -67,6 +67,9 @@ namespace gpu {
 class Texture;
 }
 
+/** Shared by the edit overlay and mouse picking. No effect in the native workspace or keymap. */
+bool ED_view3d_axismeld_controls_hidden(const bContext *C, const View3D *view, int object_type);
+
 /** Per-View3D, runtime-only translation snap target. Zero leaves native snapping alone. */
 unsigned int ED_view3d_axismeld_live_target(bContext *C);
 /** A single isolated static mesh whose origin may be moved. Zero when the gesture is unsafe. */

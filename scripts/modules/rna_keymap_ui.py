@@ -412,7 +412,37 @@ def _init_search_tables():
     del value_prop, value_enum
 
 
-def draw_filtered(display_keymaps, filter_type, filter_text, layout):
+def _axismeld_chord(text):
+    # Accept the same spelling as the AxisMeld keymap conflict messages.
+    # Consume only modifier prefixes, so Ctrl++ still has a literal plus key.
+    modifiers = ("ctrl", "shift", "alt", "oskey", "hyper")
+    held = set()
+    while "+" in text:
+        head, _, tail = text.partition("+")
+        modifier = _MODIFIER_ALIASES.get(head.strip())
+        if modifier not in modifiers:
+            break
+        if modifier in held:
+            return None
+        held.add(modifier)
+        text = tail.strip()
+    if not held or not text:
+        return None
+
+    key = "_".join(text.upper().split())
+    event = key if key in _EVENT_TYPES else (
+        _EVENT_TYPE_MAP.get(key) or _EVENT_TYPE_MAP_I18N.get(key) or _EVENT_TYPE_MAP_EXTRA.get(key)
+    )
+    if not event or event == 'NONE':
+        return None
+
+    # Compare the primary event only. Tri-state wildcard modifiers are not exact matches.
+    tests = {attr: {int(attr in held)} for attr in modifiers}
+    tests.update(type={event}, key_modifier={'NONE'}, any={False})
+    return tests
+
+
+def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld=False):
 
     if filter_type == 'NAME':
         def filter_func(kmi):
@@ -423,11 +453,11 @@ def draw_filtered(display_keymaps, filter_type, filter_text, layout):
     else:
         _init_search_tables()
 
-        filter_text_split = filter_text.split()
-
         # KeyMapItem like dict, use for comparing against
         # attr: {states, ...}
-        kmi_test_dict = {}
+        chord = _axismeld_chord(filter_text) if axismeld and "+" in filter_text else None
+        kmi_test_dict = chord or {}
+        filter_text_split = [] if chord else filter_text.split()
         # Special handling of 'type' using a list if sets,
         # keymap items must match against all.
         kmi_test_type = []
@@ -556,6 +586,7 @@ def draw_hierarchy(display_keymaps, layout):
 
 def draw_keymaps(context, layout):
     from bl_keymap_utils.io import keyconfig_merge
+    from axismeld.commands import PRESET_NAME
 
     wm = context.window_manager
     kc_user = wm.keyconfigs.user
@@ -591,11 +622,12 @@ def draw_keymaps(context, layout):
 
     layout.separator()
     display_keymaps = keyconfig_merge(kc_user, kc_user)
+    axismeld = kc_active.name == PRESET_NAME
     filter_type = spref.filter_type
     filter_text = spref.filter_text.strip()
     if filter_text:
         filter_text = filter_text.lower()
-        ok = draw_filtered(display_keymaps, filter_type, filter_text, layout)
+        ok = draw_filtered(display_keymaps, filter_type, filter_text, layout, axismeld=axismeld)
     else:
         draw_hierarchy(display_keymaps, layout)
         ok = True
@@ -611,6 +643,8 @@ def draw_keymaps(context, layout):
         search_placeholder = iface_("Search by Name")
     elif spref.filter_type == 'KEY':
         search_placeholder = iface_("Search by Key-Binding")
+        if axismeld:
+            search_placeholder += " (Ctrl+D)"
     rowsubsub.prop(spref, "filter_text", text="", icon='VIEWZOOM', placeholder=search_placeholder)
 
     if not filter_text:

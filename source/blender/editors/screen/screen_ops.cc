@@ -928,7 +928,7 @@ static wmOperatorStatus maya_bar_exec(bContext *C, wmOperator *op)
   IDProperty *group = IDP_EnsureProperties(&ws->id);
   const IDProperty *old = IDP_GetPropertyFromGroup(group, "axismeld_hidden_bars");
   const int mask = old && old->type == IDP_INT ? IDP_int_get(old) : 0;
-  /* Maya's group commands cover the five bars but not the separate Shelf Tabs option. */
+  /* Group commands leave the separate Shelf Tabs and Main Menubar options alone. */
   constexpr int group_bits = maya_bar_status | maya_bar_shelf | maya_bar_command | maya_bar_help |
                              maya_bar_range;
   const int hidden = RNA_int_get(op->ptr, "hidden_bars");
@@ -937,7 +937,15 @@ static wmOperatorStatus maya_bar_exec(bContext *C, wmOperator *op)
     return OPERATOR_FINISHED;
   }
   IDP_ReplaceInGroup(group, IDP_NewInt(mask ^ delta, "axismeld_hidden_bars"));
-  if (delta == maya_bar_range) {
+  if (delta == maya_bar_main_menu) {
+    /* Keep both TOPBAR regions and the permanent recovery menu in place. */
+    for (ScrArea &area : win->global_areas.areabase) {
+      if (area.spacetype == SPACE_TOPBAR) {
+        ED_area_tag_redraw(&area);
+      }
+    }
+  }
+  else if (delta == maya_bar_range) {
     /* The slider lives in the timeline header, not in a global area. */
     for (ScrArea &area : CTX_wm_screen(C)->areabase) {
       if (area.spacetype == SPACE_ACTION) {
@@ -963,6 +971,7 @@ static void SCREEN_OT_axismeld_bar(wmOperatorType *ot)
       {maya_bar_command, "COMMAND", 0, "Command Line", ""},
       {maya_bar_help, "HELP", 0, "Help Line", ""},
       {maya_bar_range, "RANGE", 0, "Range Slider", ""},
+      {maya_bar_main_menu, "MAIN_MENU", 0, "Main Menubar", ""},
       {0, nullptr, 0, nullptr, nullptr},
   };
   ot->name = "Toggle UI Element";

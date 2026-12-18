@@ -5,6 +5,7 @@
 #include <cfloat>
 #include <climits>
 #include <cmath>
+#include <cstdint>
 
 #include "MEM_guardedalloc.h"
 #include "BKE_bvhutils.hh"
@@ -17,6 +18,7 @@
 #include "BKE_wm_runtime.hh"
 #include "BLI_array.hh"
 #include "BLI_index_mask.hh"
+#include "BLI_map.hh"
 #include "BLI_math_geom_c.hh"
 #include "BLI_math_matrix.hh"
 #include "BLI_math_matrix_c.hh"
@@ -130,6 +132,8 @@ struct AxisMeldSlideSurface {
   Array<int> corners;
   Array<int3> triangles;
   bke::BVHTreeFromMesh tree;
+  /* Empty in closest-point mode. Identity keys are never converted back to pointers. */
+  Map<uintptr_t, float3> normals;
   uint object_uid;
   uint mesh_uid;
   int steps;
@@ -203,6 +207,36 @@ static bool slide_build_tree(AxisMeldSlideSurface &surface, const BMEditMesh &em
   return surface.tree.tree && surface.tree.nearest_callback;
 }
 
+static bool slide_freeze_normals(AxisMeldSlideSurface &surface, BMesh *bm, const Object &ob)
+{
+  float matrix[3][3];
+  copy_m3_m4(matrix, ob.object_to_world().ptr());
+  if (!surface.tree.raycast_callback || !invert_m3(matrix)) {
+    return false;
+  }
+  transpose_m3(matrix);
+  surface.normals.reserve(bm->totvertsel);
+  BMIter iter;
+  BMVert *vert;
+  BM_ITER_MESH (vert, &iter, bm, BM_VERTS_OF_MESH) {
+    if (!BM_elem_flag_test(vert, BM_ELEM_SELECT)) {
+      continue;
+    }
+    float3 normal;
+    if (!BM_vert_calc_normal(vert, normal)) {
+      return false;
+    }
+    mul_m3_v3(matrix, normal);
+    const float length = normalize_v3(normal);
+    if (!std::isfinite(length) || length <= 0.0f || !is_finite_v3(normal)) {
+      return false;
+    }
+    /* Mesh TransData.loc aliases vert->co. Its axis matrix can be an island orientation. */
+    surface.normals.add_new(reinterpret_cast<uintptr_t>(&vert->co[0]), normal);
+  }
+  return !surface.normals.is_empty();
+}
+
 AxisMeldSlideSurface *axismeld_surface_begin(bContext *C, wmOperator *op)
 {
   const View3D *view = CTX_wm_view3d(C);
@@ -240,8 +274,22 @@ AxisMeldSlideSurface *axismeld_surface_begin(bContext *C, wmOperator *op)
   surface->object_uid = ob->id.session_uid;
   surface->mesh_uid = mesh->id.session_uid;
   surface->steps = std::max(1, int(scene->toolsettings->snap_face_nearest_steps));
-  if (!slide_build_tree(*surface, *em, *ob) ||
-      !WM_operator_completion_callback_set(
+  if (!slide_build_tree(*surface, *em, *ob)) {
+    MEM_delete(surface);
+    return nullptr;
+  }
+  if ((view->runtime.flag & V3D_RUNTIME_AXIS_SLIDE_ALONG_NORMALS) &&
+      !slide_freeze_normals(*surface, bm, *ob))
+  {
+    BKE_report(op->reports,
+               RPT_WARNING,
+               BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh") ?
+                   "无法沿原顶点法线投射，请检查退化法线或切回最近点" :
+                   "Cannot project along original vertex normals. Check normals or use Closest Point");
+    MEM_delete(surface);
+    return nullptr;
+  }
+  if (!WM_operator_completion_callback_set(
           op, [](bContext *, void *, bool) {}, surface, [](void *data) {
             MEM_delete(static_cast<AxisMeldSlideSurface *>(data));
           }))
@@ -252,8 +300,46 @@ AxisMeldSlideSurface *axismeld_surface_begin(bContext *C, wmOperator *op)
   return surface;
 }
 
-/* Match nearest_world_tree's Face Nearest substeps on the frozen, single target.
- * A future ray-based variant belongs here, not in the scene-wide snap search. */
+/* Use Shrinkwrap's zero-radius, unculled ray query directly on the frozen world-space tree. */
+static bool slide_project_normal(AxisMeldSlideSurface &surface,
+                                 const TransDataContainer &tc,
+                                 TransData &td,
+                                 const float3 &target)
+{
+  const float3 *normal = surface.normals.lookup_ptr(reinterpret_cast<uintptr_t>(td.loc));
+  if (!normal || !is_finite_v3(target)) {
+    return false;
+  }
+  auto &tree = surface.tree;
+  BVHTreeRayHit best{};
+  best.index = -1;
+  best.dist = FLT_MAX;
+  for (const float3 &direction : {*normal, -*normal}) {
+    BVHTreeRayHit hit{};
+    hit.index = -1;
+    hit.dist = best.dist;
+    BLI_bvhtree_ray_cast(tree.tree, target, direction, 0.0f, &hit, tree.raycast_callback, &tree);
+    if (hit.index != -1 && hit.dist < best.dist) {
+      best = hit;
+      if (best.dist == 0.0f) {
+        break;
+      }
+    }
+  }
+  if (best.index == -1) {
+    /* Crossing an open boundary must never leave the raw translation in the mesh. */
+    copy_v3_v3(td.loc, td.iloc);
+    return true;
+  }
+  const float3 local = math::transform_point(float4x4(tc.imat), float3(best.co));
+  if (!is_finite_v3(local)) {
+    return false;
+  }
+  copy_v3_v3(td.loc, local);
+  return true;
+}
+
+/* Match nearest_world_tree's Face Nearest substeps on the frozen, single target. */
 static bool surface_slide_project_point(AxisMeldSlideSurface &surface,
                                         const TransDataContainer &tc,
                                         TransData &td)
@@ -264,8 +350,11 @@ static bool surface_slide_project_point(AxisMeldSlideSurface &surface,
   if (equals_v3v3(td.iloc, td.loc)) {
     return true;
   }
-  float3 point = math::transform_point(float4x4(tc.mat), float3(td.iloc));
   const float3 target = math::transform_point(float4x4(tc.mat), float3(td.loc));
+  if (!surface.normals.is_empty()) {
+    return slide_project_normal(surface, tc, td, target);
+  }
+  float3 point = math::transform_point(float4x4(tc.mat), float3(td.iloc));
   const float3 delta = (target - point) / float(surface.steps);
   auto &tree = surface.tree;
   for (int step = 0; step < surface.steps; step++) {

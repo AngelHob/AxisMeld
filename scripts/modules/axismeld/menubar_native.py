@@ -97,6 +97,21 @@ NATIVE_KEYS = frozenset({
 })
 
 
+def playback_enabled(context, key):
+    """Play is a native toggle, so never let it silently pause an active session."""
+    playing = context.screen.is_animation_playing
+    if key == 'animation.stop':
+        return playing
+    return not playing and not (key == 'animation.reverse' and context.scene.sync_mode == 'AUDIO_SYNC'
+                                and context.preferences.system.audio_device == 'JACK')
+
+
+def sequence_available(context):
+    seq_scene = context.sequencer_scene
+    return bool(seq_scene and seq_scene.render.use_sequencer and
+                getattr(context, 'strips', ()) and seq_scene != context.scene)
+
+
 def draw_native(layout, context, key, *, text, icon, text_ctxt=None):
     """Draw one fixed native entry, preserving the caller's source context.
 
@@ -111,11 +126,8 @@ def draw_native(layout, context, key, *, text, icon, text_ctxt=None):
         return
     if key == 'windows.stereo' and not context.scene.render.use_multiview:
         return
-    if key in {'render.sequence_image', 'render.sequence_animation'}:
-        seq_scene = context.sequencer_scene
-        if not (seq_scene and seq_scene.render.use_sequencer and
-                getattr(context, 'strips', ()) and seq_scene != context.scene):
-            return
+    if key in {'render.sequence_image', 'render.sequence_animation'} and not sequence_available(context):
+        return
 
     # item_align() only descends into aligned children. Keep a native body in
     # its parent's alignment group with the independent Options cell.
@@ -125,11 +137,7 @@ def draw_native(layout, context, key, *, text, icon, text_ctxt=None):
         # The native Play operator toggles. A Play menu item must never stop
         # the current playback; Pause stops at the current frame.
         if key in {'animation.play', 'animation.reverse', 'animation.stop'}:
-            playing = context.screen.is_animation_playing
-            row.enabled = playing if key == 'animation.stop' else not playing
-            if (key == 'animation.reverse' and context.scene.sync_mode == 'AUDIO_SYNC' and
-                    context.preferences.system.audio_device == 'JACK'):
-                row.enabled = False
+            row.enabled = playback_enabled(context, key)
         if text_ctxt:
             kwargs['text_ctxt'] = text_ctxt
         name, values = _ANIMATION[key]

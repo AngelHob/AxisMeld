@@ -114,13 +114,8 @@ class AXISMELD_MT_rigging_armature_deform(Menu):
             row.operator('object.parent_set', text=label, icon=icon).type = kind
 
 
-def draw_entry(layout, context, key):
-    """Draw one row; menus use their actual registered host, never copied draw code.
-
-    Window menu navigation outside a 3D View remains disabled. Opening a menu
-    never searches another editor or changes active objects, selection or mode.
-    """
-    entry = ENTRIES[key]
+def resolve_entry(context, key):
+    """Shared viewport guards and the original menu host, or None for Weight Paint."""
     active = getattr(context, 'active_object', None)
     mode = getattr(context, 'mode', '')
     errors = _viewport_errors(context)
@@ -169,7 +164,13 @@ def draw_entry(layout, context, key):
             errors.append('Make an editable mesh or lattice object with editable data active.')
     else:
         raise ValueError('Unknown native Rigging entry: ' + key)
+    return host, errors
 
+
+def draw_entry(layout, context, key):
+    """Draw the real host without searching other editors or changing the active object."""
+    entry = ENTRIES[key]
+    host, errors = resolve_entry(context, key)
     row = layout.row()
     row.enabled = not errors
     if errors:

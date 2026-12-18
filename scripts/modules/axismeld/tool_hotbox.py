@@ -75,7 +75,8 @@ for _tool in _TOOLS:
     UNAVAILABLE_INDICATORS[_menu + '.selection_constraints.uv_loop'] = 'radio'
     for _suffix in (() if _tool == 'move' else ('off', 'edge', 'surface')):
         UNAVAILABLE_INDICATORS[_menu + '.transform_constraints.' + _suffix] = 'radio'
-    UNAVAILABLE_INDICATORS[_menu + '.transform_constraints.normals'] = 'checkbox'
+    if _tool != 'move':
+        UNAVAILABLE_INDICATORS[_menu + '.transform_constraints.normals'] = 'checkbox'
     if _tool != 'select':
         for _suffix in (() if _tool == 'rotate' else
                         ('axis.normal', 'axis.live')):
@@ -253,7 +254,7 @@ def tool_companions(node):
                 slide('off', 'Off', selection_constraints.SLIDE_OFF),
                 slide('edge', 'Edge Slide', selection_constraints.SLIDE_EDGE),
                 slide('surface', 'Surface Slide', selection_constraints.SLIDE_SURFACE), sep(transform, 'normals'),
-                disabled(transform, 'normals', 'Along Normals')])]
+                slide('normals', 'Along Normals', selection_constraints.NORMALS)])]
 
     roots = []
     for tool in _TOOLS:

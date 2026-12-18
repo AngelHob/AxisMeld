@@ -39,7 +39,7 @@ std::string hotbox_display_label(const MenuNode &node, const bool compact = fals
   /* Keep tool coordinate labels (e.g. Parent) separate from Maya actions and
    * Blender's default vocabulary. Both measurement and drawing use this path. */
   if (tool || node.id.starts_with("context.") || node.id.starts_with("maya.") ||
-      node.id.starts_with("m3.") || node.id.starts_with("center.recent."))
+      node.id.starts_with("m3.") || node.id.starts_with("flow.") || node.id.starts_with("center.recent."))
   {
     const char *label = CTX_IFACE_(tool ? "AxisMeld Maya Tool" : "AxisMeld Maya", source.c_str());
     if (source != label) {
@@ -51,7 +51,13 @@ std::string hotbox_display_label(const MenuNode &node, const bool compact = fals
 
 int menu_radio_icon(const MenuSnapshot &snapshot, const MenuNode &node)
 {
-  if (node.kind == MenuKind::Setting && node.command.starts_with("row.")) {
+  if (node.kind == MenuKind::Setting && node.command == "row.custom") {
+    return snapshot.custom_requested ? ICON_CHECKBOX_HLT : ICON_CHECKBOX_DEHLT;
+  }
+  if (node.kind == MenuKind::Setting && node.command == "center_rmb_popups") {
+    return snapshot.center_rmb_popups ? ICON_CHECKBOX_HLT : ICON_CHECKBOX_DEHLT;
+  }
+  if (node.kind == MenuKind::Setting && node.command.starts_with("row.") && node.value == "toggle") {
     const std::string row = node.command.substr(4);
     return std::find(snapshot.rows.begin(), snapshot.rows.end(), row) != snapshot.rows.end() ?
                ICON_CHECKBOX_HLT : ICON_CHECKBOX_DEHLT;
@@ -123,7 +129,7 @@ void hotbox_measure(HotboxVisual &data)
   measure(measure, data.snapshot.menus, false);
 }
 
-void hotbox_layout(HotboxVisual &data)
+static void hotbox_layout_impl(HotboxVisual &data)
 {
   const auto companion = active_companion_root(data.open_path);
   if (companion.empty()) {
@@ -172,6 +178,21 @@ void hotbox_layout(HotboxVisual &data)
       data.menu_layout = std::move(expanded);
     }
   }
+}
+
+void hotbox_layout(HotboxVisual &data)
+{
+  if (data.center_popup.empty()) {
+    hotbox_layout_impl(data);
+    return;
+  }
+  /* Both the region and window layouts validate the center target against the effective
+   * bindings. Restore the original values before drawing the user's settings indicators. */
+  data.snapshot.center_buttons[2].swap(data.center_popup);
+  data.snapshot.rows.swap(data.popup_rows);
+  hotbox_layout_impl(data);
+  data.snapshot.rows.swap(data.popup_rows);
+  data.snapshot.center_buttons[2].swap(data.center_popup);
 }
 
 void hotbox_draw(const bContext *C, const HotboxVisual &data, const int *draw_offset)

@@ -132,6 +132,8 @@ _SELECTION_HINTS = {
        for suffix in ('slice', 'hole_punch', 'cut_out')},
     'mesh.boolean_split_edges': 'Use two local meshes with uniform positive scales and no shape keys or modifiers',
     'display.surface_hulls': 'Enable overlays and edit a NURBS surface with adjacent visible control points',
+    'display.surface_cvs': 'Enable overlays and edit a visible surface in the Maya viewport',
+    'display.lattice_points': 'Enable overlays and edit a visible lattice in the Maya viewport',
     'display.fast_interaction': 'Use Solid shading with overlays enabled and Retopology off',
     'display.vertex_dots': 'Enable overlays and select edges or faces without vertex mode',
     'display.frame_children_all': 'Select items in a free view outside a locked camera.',

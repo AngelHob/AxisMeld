@@ -32,6 +32,7 @@
 #include "ED_screen.hh"
 
 #include "UI_interface_layout.hh"
+#include "UI_interface_c.hh"
 #include "UI_resources.hh"
 
 #include "RNA_access.hh"
@@ -262,6 +263,88 @@ static void handle_operator_asset_reference_props(const bContext &C,
   WM_operator_properties_free(&opptr);
 }
 
+/* Share the same property lookup with the hotbox probe. Never split a path in user preferences. */
+static PropertyRNA *user_menu_property(const bContext *C,
+                                       const bUserMenuItem_Prop &item,
+                                       PointerRNA &r_owner)
+{
+  char path[sizeof(item.context_data_path)];
+  STRNCPY_UTF8(path, item.context_data_path);
+  char *tail = strchr(path, '.');
+  if (tail) {
+    *tail++ = '\0';
+  }
+  PointerRNA ptr = CTX_data_pointer_get(C, path);
+  if (!ptr.has_type()) {
+    PointerRNA ctx_ptr = RNA_pointer_create_discrete(nullptr, RNA_Context, (void *)C);
+    if (!RNA_path_resolve_full(&ctx_ptr, path, &ptr, nullptr, nullptr)) {
+      return nullptr;
+    }
+  }
+  r_owner = ptr;
+  if (!ptr.has_type() || (tail && !RNA_path_resolve_full(&ptr, tail, &r_owner, nullptr, nullptr))) {
+    return nullptr;
+  }
+  return RNA_struct_find_property(&r_owner, item.prop_id);
+}
+
+static bool user_menu_has_item(const bContext *C, const bUserMenu &menu)
+{
+  for (const bUserMenuItem &item : menu.items) {
+    switch (item.type) {
+      case USER_MENU_TYPE_OPERATOR:
+        if (WM_operatortype_find(reinterpret_cast<const bUserMenuItem_Op &>(item).op_idname, true)) {
+          return true;
+        }
+        break;
+      case USER_MENU_TYPE_MENU:
+        if (WM_menutype_find(reinterpret_cast<const bUserMenuItem_Menu &>(item).mt_idname, true)) {
+          return true;
+        }
+        break;
+      case USER_MENU_TYPE_PROP: {
+        PointerRNA owner{};
+        if (user_menu_property(C, reinterpret_cast<const bUserMenuItem_Prop &>(item), owner)) {
+          return true;
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return false;
+}
+
+static bool axismeld_quick_favorites_poll(bContext *C)
+{
+  if (!ED_operator_region_view3d_active(C)) {
+    return false;
+  }
+  uint count = 0;
+  bUserMenu **menus = ED_screen_user_menus_find(C, &count);
+  bool found = false;
+  for (uint i = 0; i < count && !found; i++) {
+    found = menus[i] && user_menu_has_item(C, *menus[i]);
+  }
+  if (menus) {
+    MEM_delete(menus);
+  }
+  return found;
+}
+
+static void SCREEN_OT_axismeld_quick_favorites(wmOperatorType *ot)
+{
+  ot->name = "Quick Favorites";
+  ot->idname = "SCREEN_OT_axismeld_quick_favorites";
+  ot->description = "Open the current 3D view's saved Quick Favorites";
+  ot->flag = OPTYPE_INTERNAL;
+  ot->poll = axismeld_quick_favorites_poll;
+  ot->exec = [](bContext *C, wmOperator *op) {
+    return ui::popup_menu_invoke(C, "SCREEN_MT_user_menu", op->reports);
+  };
+}
+
 static void screen_user_menu_draw(const bContext *C, Menu *menu)
 {
   /* Enable when we have the ability to edit menus. */
@@ -330,40 +413,13 @@ static void screen_user_menu_draw(const bContext *C, Menu *menu)
       else if (umi.type == USER_MENU_TYPE_PROP) {
         bUserMenuItem_Prop *umi_pr = reinterpret_cast<bUserMenuItem_Prop *>(&umi);
 
-        char *data_path = strchr(umi_pr->context_data_path, '.');
-        if (data_path) {
-          *data_path = '\0';
+        PointerRNA prop_ptr{};
+        if (PropertyRNA *prop = user_menu_property(C, *umi_pr, prop_ptr)) {
+          menu->layout->prop(
+              &prop_ptr, prop, umi_pr->prop_index, 0, UI_ITEM_NONE, ui_name, ICON_NONE);
+          is_empty = false;
         }
-        PointerRNA ptr = CTX_data_pointer_get(C, umi_pr->context_data_path);
-        if (!ptr.has_type()) {
-          PointerRNA ctx_ptr = RNA_pointer_create_discrete(nullptr, RNA_Context, (void *)C);
-          if (!RNA_path_resolve_full(&ctx_ptr, umi_pr->context_data_path, &ptr, nullptr, nullptr))
-          {
-            ptr.type = nullptr;
-          }
-        }
-        if (data_path) {
-          *data_path = '.';
-          data_path += 1;
-        }
-
-        bool ok = false;
-        if (ptr.has_type()) {
-          PropertyRNA *prop = nullptr;
-          PointerRNA prop_ptr = ptr;
-          if ((data_path == nullptr) ||
-              RNA_path_resolve_full(&ptr, data_path, &prop_ptr, nullptr, nullptr))
-          {
-            prop = RNA_struct_find_property(&prop_ptr, umi_pr->prop_id);
-            if (prop) {
-              ok = true;
-              menu->layout->prop(
-                  &prop_ptr, prop, umi_pr->prop_index, 0, UI_ITEM_NONE, ui_name, ICON_NONE);
-              is_empty = false;
-            }
-          }
-        }
-        if (!ok) {
+        else {
           if (show_missing) {
             SNPRINTF_UTF8(
                 label, RPT_("Missing: %s.%s"), umi_pr->context_data_path, umi_pr->prop_id);
@@ -388,6 +444,7 @@ static void screen_user_menu_draw(const bContext *C, Menu *menu)
 
 void ED_screen_user_menu_register()
 {
+  WM_operatortype_append(SCREEN_OT_axismeld_quick_favorites);
   MenuType *mt = MEM_new_zeroed<MenuType>(__func__);
   STRNCPY_UTF8(mt->idname, "SCREEN_MT_user_menu");
   STRNCPY_UTF8(mt->label, N_("Quick Favorites"));

@@ -782,11 +782,66 @@ static const MenuNode *radial_root(const MenuSnapshot &snapshot, const std::stri
              nullptr;
 }
 
+/* Once per parsed snapshot. Use only roots the current context actually supplied.
+ * The popup owns existing nodes, so IDs, option cells and dispatch guards remain unique. */
+static void install_snapshot(HotboxData &data, MenuSnapshot &&snapshot)
+{
+  data.snapshot = std::move(snapshot);
+  data.center_popup.clear();
+  data.popup_rows.clear();
+  if (!data.tool_root.empty() || !data.snapshot.center_rmb_popups) {
+    return;
+  }
+
+  auto &menus = data.snapshot.menus;
+  constexpr const char *popup_id = "@center.menu_sets";
+  if (hotbox_find_node(menus, popup_id)) {
+    return;
+  }
+  std::vector<std::string> selected;
+  for (const std::string &row : data.snapshot.rows) {
+    if ((row == "modeling" || row == "rigging" || row == "animation" || row == "fx" ||
+         row == "rendering") &&
+        std::any_of(menus.begin(), menus.end(), [&](const MenuNode &root) {
+          return root.id == row && root.kind == MenuKind::Menu && root.enabled &&
+                 !root.children.empty();
+        }))
+    {
+      selected.push_back(row);
+    }
+    else {
+      data.popup_rows.push_back(row);
+    }
+  }
+  if (selected.empty()) {
+    return;
+  }
+  if (selected.size() == 1) {
+    data.center_popup = selected.front();
+    return;
+  }
+
+  MenuNode popup{};
+  popup.id = popup_id;
+  popup.label = "Menu Sets";
+  popup.kind = MenuKind::Menu;
+  popup.enabled = true;
+  popup.presentation = "list";
+  for (const std::string &id : selected) {
+    const auto root = std::find_if(
+        menus.begin(), menus.end(), [&](const MenuNode &node) { return node.id == id; });
+    popup.children.push_back(std::move(*root));
+    menus.erase(root);
+  }
+  data.center_popup = popup.id;
+  menus.push_back(std::move(popup));
+}
+
 static bool refresh(bContext *C, HotboxData &data, const bool opening_tool = false)
 {
   MenuSnapshot next;
   std::string error;
-  if (!parse_menu_snapshot(axismeld_hotbox_refresh(C), next, error)) {
+  if (!parse_menu_snapshot(axismeld_hotbox_refresh(C, data.tool_root.empty()), next, error)) {
     return false;
   }
   if (opening_tool) {
@@ -797,7 +852,7 @@ static bool refresh(bContext *C, HotboxData &data, const bool opening_tool = fal
       return false;
     }
   }
-  data.snapshot = std::move(next);
+  install_snapshot(data, std::move(next));
   hotbox_measure(data);
   hotbox_layout(data);
   return data.menu_layout.supported;
@@ -1276,7 +1331,7 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
   }
   MenuSnapshot current;
   std::string error;
-  if (!start && !parse_menu_snapshot(axismeld_hotbox_refresh(C), current, error)) {
+  if (!start && !parse_menu_snapshot(axismeld_hotbox_refresh(C, false), current, error)) {
     return WM_UI_HANDLER_BREAK;
   }
   if (pending.drag) {
@@ -2031,7 +2086,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   // Primary Space keeps its independent modifier handling; component invokes are unmodified.
   data->required_modifiers = !tool_root.empty() ? event->modifier : wmEventModifierFlag(0);
   data->tap_eligible = tool_root.empty();
-  data->snapshot = std::move(snapshot);
+  install_snapshot(*data, std::move(snapshot));
   data->window = window;
   data->screen = CTX_wm_screen(C);
   data->area = CTX_wm_area(C);
@@ -2463,7 +2518,9 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
                               y >= data.safe_bounds.ymin && y < data.safe_bounds.ymax;
     if ((item == "views" && rect.depth == 0) || blank_center) {
       const int button = event->type == LEFTMOUSE ? 0 : event->type == MIDDLEMOUSE ? 1 : 2;
-      const std::string &mapping = data.snapshot.center_buttons[button];
+      const std::string &mapping = button == 2 && !data.center_popup.empty() ?
+                                       data.center_popup :
+                                       data.snapshot.center_buttons[button];
       if (!mapping.empty()) {
         const bool views = mapping == "views";
         if (views) {
