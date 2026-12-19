@@ -20,7 +20,9 @@ _PALE = (0.95, 0.97, 1.0, 1.0)
 _CYAN = (0.15, 0.84, 1.0, 1.0)
 
 
-def actions(mode):
+def actions(mode, editing=False):
+    if editing:
+        return ('ISO_U', 'ISO_V') if mode.startswith('ISO_') else ('CURSOR',)
     return (('ISO_U', 'ISO_V', 'DUPLICATE') if mode.startswith('ISO_') else
             ('CURSOR', 'LOCATORS', 'MEASURE'))
 
@@ -125,7 +127,7 @@ def _controls(s, context):
     h = round(24 * scale)
     gap, pad = max(1, round(2 * scale)), round(8 * scale)
     available = region.width - pad * 2
-    entries = [(op, _t(context, *_BUTTONS[op])) for op in actions(s.mode)]
+    entries = [(op, _t(context, *_BUTTONS[op])) for op in actions(s.mode, s.editing)]
     desired = [round(width(label)) + 2 * pad for op, label in entries]
     rows = [[]]
     used = 0
@@ -156,6 +158,9 @@ def _controls(s, context):
         y += h + gap
     s.buttons = tuple(boxes)
     summary = _t(context, *_TITLES[s.mode]) + '  ' + str(len(s.selected))
+    if s.distance:
+        distance = _t(context, 'Distance ', '直线距离 ') + s.distance
+        summary = summary + '    ' + distance if width(summary + '    ' + distance) + 2 * pad <= available else distance
     active = s.hover or (next(reversed(s.selected.values())) if s.selected else None)
     if active:
         values = f'    U {active[1]:.5f}'

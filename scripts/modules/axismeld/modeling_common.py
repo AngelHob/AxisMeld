@@ -1160,12 +1160,13 @@ for _key, _label, _rtc, _domain in (
         ('selection.edit_point', 'Pick Curve Edit Points…', 'SelectPointsMask', 'KNOT'),
         ('selection.surface_point', 'Pick Surface Points…', 'SelectSurfacePointsMask', 'SURFACE'),
         ('selection.isoparm', 'Pick Surface Isoparms…', 'SelectLinesMask', 'ISO_U')):
-    _specs.append(op(_key, _label, 'Select', 'axismeld.parameter_pick', modes=O,
+    _specs.append(op(_key, _label, 'Select', 'axismeld.parameter_pick',
+                     modes=('OBJECT', 'EDIT_CURVE' if _domain in {'CURVE', 'KNOT'} else 'EDIT_SURFACE'),
                      requires='object', invoke=True, replayable=False,
                      kwargs={'mode': _domain}, maya=(_rtc,), section=('Curve and Surface Points',),
                      source='scripts/modules/axismeld/parameter_pick.py',
                      difference='Transient parameters on one open static NURBS object. '
-                                'Use the viewport actions to create independent results.'))
+                                'Preview points and distances while editing. Create independent results in Object Mode.'))
 for _key, _label, _rtc, _convert in (
         ('selection.vertex_face_pick', 'Pick Face Corners…', 'SelectVertexFaceMask', False),
         ('selection.vertex_face_convert', 'Convert to Face Corners…', 'ConvertSelectionToVertexFaces', True)):

@@ -20,7 +20,11 @@ def _point(record, surface):
 def _plan(context, obj, records, action):
     view = context.space_data
     layer = context.view_layer
-    if (not records or context.mode != 'OBJECT' or not obj or obj.mode != 'OBJECT' or
+    editing = context.mode != 'OBJECT'
+    if editing and (action != 'CURSOR' or context.mode not in {'EDIT_CURVE', 'EDIT_SURFACE'} or
+                    context.edit_object != obj or tuple(context.objects_in_mode) != (obj,)):
+        return None
+    if (not records or not obj or obj.mode != ('EDIT' if editing else 'OBJECT') or
             obj.type not in {'CURVE', 'SURFACE'} or obj != context.active_object or
             obj != layer.objects.active or tuple(context.selected_objects) != (obj,) or
             getattr(view, 'type', '') != 'VIEW_3D' or not context.scene.is_editable or
@@ -83,14 +87,18 @@ def available(context, obj, records, action):
     return _safe_plan(context, obj, records, action) is not None
 
 
-def _distance_label(scene, distance):
+def distance_text(scene, distance):
     units = scene.unit_settings
     if units.system == 'NONE':
         text = f'{distance:.6g} BU'
     else:
         text = bpy.utils.units.to_string(units.system, 'LENGTH', distance * units.scale_length,
                                          precision=6, split_unit=units.use_separate)
-    return f'{text} · Static Distance'
+    return text
+
+
+def _distance_label(scene, distance):
+    return f'{distance_text(scene, distance)} · Static Distance'
 
 
 def _empties(context, action, plan):

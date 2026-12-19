@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Enable overlays and select or edit one static open NURBS curve': '请开启叠加层，选择或编辑一条静态开放 NURBS 曲线',
+    'Enable overlays and select or edit one static open NURBS surface': '请开启叠加层，选择或编辑一张静态开放 NURBS 曲面',
+    'Enable overlays and select or edit one static open NURBS curve or surface': '请开启叠加层，选择或编辑一条静态开放 NURBS 曲线或一张曲面',
     'Blender handle constraints': 'Blender 手柄约束',
     'Matching length is a one-time edit, with no persistent lock to remove': '等长只修改一次长度，没有可解除的持续锁定',
     'Select one free or aligned handle at an interior anchor with unequal lengths': '请在两侧长度不同的内部锚点上选择一根自由或对齐手柄',

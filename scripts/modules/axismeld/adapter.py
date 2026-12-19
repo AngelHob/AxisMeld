@@ -113,7 +113,7 @@ def available(context, command, *, source_id=None, cache=None):
         from . import parameter_pick
         if parameter_pick.all_mode(context):
             return True, ''
-        return False, 'Select one static open NURBS curve or surface with overlays in Object Mode'
+        return False, 'Enable overlays and select or edit one static open NURBS curve or surface'
     if command == mask_menu.LINES:
         from . import mask_select
         return mask_select.lines_available(context)
@@ -127,7 +127,7 @@ def available(context, command, *, source_id=None, cache=None):
         from . import mask_select
         return modeling_adapter._cached(cache, ('mask_select',), lambda: mask_select.available(context))
     if command in mask_menu.TOOLS:
-        if command == mask_menu.COMPONENT and context.mode == 'EDIT_SURFACE':
+        if command == mask_menu.COMPONENT and context.mode in {'EDIT_CURVE', 'EDIT_SURFACE'}:
             return available(context, 'tool.select')
         if not modeling_context(context):
             return False, 'Requires a 3D View window in Object or mesh Edit Mode'

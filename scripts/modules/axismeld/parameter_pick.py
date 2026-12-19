@@ -34,19 +34,28 @@ def _t(context, en, zh):
 
 
 def _source(context, mode):
-    if (context.mode != 'OBJECT' or not in_maya(context) or not context.region or
+    """Object-only contract shared with surface editing tools."""
+    return _pick_source(context, mode) if context.mode == 'OBJECT' else None
+
+
+def _pick_source(context, mode):
+    editing = context.mode != 'OBJECT'
+    if (not in_maya(context) or not context.region or
             context.region.type != 'WINDOW' or not context.region_data or
             context.region_data.use_clip_planes or context.screen.is_animation_playing):
         return None
     obj = context.active_object
     view = context.space_data
     curve = mode in {'CURVE', 'KNOT', 'CURVE_ALL'}
+    if editing and (context.mode != ('EDIT_CURVE' if curve else 'EDIT_SURFACE') or
+                    not obj or context.edit_object != obj or tuple(context.objects_in_mode) != (obj,)):
+        return None
     flag = 'curve' if curve else 'surf'
     if (view.local_view or not view.overlay.show_overlays or
             not getattr(view, 'show_object_viewport_' + flag) or
             not getattr(view, 'show_object_select_' + flag) or
             not obj or obj.type != ('CURVE' if curve else 'SURFACE') or
-            obj.mode != 'OBJECT' or obj.hide_select or obj.display_type == 'BOUNDS' or
+            obj.mode != ('EDIT' if editing else 'OBJECT') or obj.hide_select or obj.display_type == 'BOUNDS' or
             obj.instance_type != 'NONE' or obj.modifiers or obj.constraints or obj.parent or
             obj.animation_data or not obj.is_editable or obj.library or obj.override_library or
             not obj.visible_get(view_layer=context.view_layer, viewport=view) or
@@ -69,12 +78,15 @@ def _source(context, mode):
     det = obj.matrix_world.to_3x3().determinant()
     if not isfinite(det) or abs(det) < 1e-12:
         return None
-    return (context.window.as_pointer(), context.screen.session_uid, context.area.as_pointer(),
+    identity = (context.window.as_pointer(), context.screen.session_uid, context.area.as_pointer(),
             context.region.as_pointer(), view.as_pointer(), context.region_data.as_pointer(),
             context.workspace.session_uid, context.scene.session_uid, context.view_layer.as_pointer(),
             obj.session_uid, data.session_uid, s.as_pointer(),
             s.point_count_u, s.point_count_v, s.order_u, s.order_v, s.use_endpoint_u, s.use_endpoint_v,
             tuple(value for row in obj.matrix_world for value in row))
+    if editing:
+        return (*identity, context.mode, getattr(view, 'axismeld_surface_cvs', None) if not curve else None)
+    return identity
 
 
 def all_mode(context):
@@ -82,7 +94,7 @@ def all_mode(context):
     if _live is not None:
         return None
     mode = 'SURFACE' if getattr(context.active_object, 'type', '') == 'SURFACE' else 'CURVE_ALL'
-    return mode if _source(context, mode) else None
+    return mode if _pick_source(context, mode) else None
 
 
 def _geometry(obj):
@@ -100,15 +112,24 @@ def _geometry(obj):
     return coords.tobytes(), weights.tobytes()
 
 
-def _group(mode):
-    return 'ISO_U' if mode in _ISO else mode
+def _pick_geometry(obj):
+    geometry = _geometry(obj)  # Hidden points invalidate the entire session.
+    if obj.mode != 'EDIT':
+        return geometry
+    points = obj.data.splines[0].points
+    return (*geometry, bytes(p.select for p in points))
+
+
+def _group(mode, editing=False):
+    group = 'ISO_U' if mode in _ISO else mode
+    return ('EDIT', group) if editing else group
 
 
 def _read(context, mode, source):
     if not source:
         return ()
-    saved = _last.get(_group(mode))
-    if saved and saved[0] == source and saved[1] == _geometry(context.active_object):
+    saved = _last.get(_group(mode, context.mode != 'OBJECT'))
+    if saved and saved[0] == source and saved[1] == _pick_geometry(context.active_object):
         return saved[2]
     return ()
 
@@ -182,7 +203,8 @@ def _box(context, session, pos):
 
 def _handoff(context, event):
     config = context.window_manager.keyconfigs.user
-    for name in ('Object Mode', '3D View', '3D View Generic'):
+    domain = 'Curve' if context.mode in {'EDIT_CURVE', 'EDIT_SURFACE'} else 'Object Mode'
+    for name in (domain, '3D View', '3D View Generic'):
         keymap = config.keymaps.get(name)
         if not keymap:
             continue
@@ -200,7 +222,8 @@ def _handoff(context, event):
 class _Session:
     def __init__(self, context, mode, source):
         self.source = source
-        self.geometry = _geometry(context.active_object)
+        self.editing = context.mode != 'OBJECT'
+        self.geometry = _pick_geometry(context.active_object)
         self.manager = context.window_manager
         self.workspace = context.workspace
         self.timer = self.anchor = self.pressed = self.hover = None
@@ -228,8 +251,8 @@ class _Session:
             self.mode = rows[-1][0]
 
     def current(self, context):
-        return (_source(context, self.mode) == self.source and
-                _geometry(context.active_object) == self.geometry)
+        return (_pick_source(context, self.mode) == self.source and
+                _pick_geometry(context.active_object) == self.geometry)
 
     def rows(self):
         return tuple(row[:3] for row in self.selected.values())
@@ -239,7 +262,12 @@ class _Session:
         if self.mode in _ISO:
             self.lines = {key: self.lines.get(key) or self.projector.guide(u, v, mode)
                           for key, (mode, u, v, _p) in self.selected.items()}
-        self.enabled = {action for action in parameter_draw.actions(self.mode)
+        self.distance = ''
+        if self.editing and len(records) == 2 and self.mode not in _ISO:
+            length = (records[0][3] - records[1][3]).length
+            if isfinite(length):
+                self.distance = parameter_actions.distance_text(context.scene, length)
+        self.enabled = {action for action in parameter_draw.actions(self.mode, self.editing)
                         if not action.startswith('ISO_') and
                         parameter_actions.available(context, context.active_object, records, action)}
         line = _t(context, 'LMB pick   Shift toggle   Ctrl remove   Ctrl+Shift add   ',
@@ -324,11 +352,11 @@ class AXISMELD_OT_parameter_pick(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return _live is None and any(_source(context, mode) for mode in ('CURVE', 'SURFACE'))
+        return _live is None and any(_pick_source(context, mode) for mode in ('CURVE', 'SURFACE'))
 
     def invoke(self, context, _event):
         global _live
-        source = _source(context, self.mode)
+        source = _pick_source(context, self.mode)
         if _live is not None or not source:
             return {'CANCELLED'}
         try:
@@ -354,7 +382,7 @@ class AXISMELD_OT_parameter_pick(bpy.types.Operator):
     def _finish(self, context, *, keep=False, handoff=False):
         s = self._active
         if keep and s is _live and s.current(context):
-            key = _group(s.mode)
+            key = _group(s.mode, s.editing)
             if s.selected:
                 _last[key] = (s.source, s.geometry, s.rows())
             else:
@@ -392,7 +420,7 @@ class AXISMELD_OT_parameter_pick(bpy.types.Operator):
 
     def _event(self, context, event):
         s = self._active
-        if s is not _live or s.failed or _source(context, s.mode) != s.source:
+        if s is not _live or s.failed or _pick_source(context, s.mode) != s.source:
             return self._finish(context)
         key = event.type
         if key == 'WINDOW_DEACTIVATE' or (event.value == 'PRESS' and key in {'RIGHTMOUSE', 'ESC'}
@@ -470,7 +498,7 @@ class AXISMELD_OT_parameter_pick(bpy.types.Operator):
 
 
 def _can(mode):
-    return lambda context: _live is None and _source(context, mode) is not None
+    return lambda context: _live is None and _pick_source(context, mode) is not None
 
 
 classes = (AXISMELD_OT_parameter_pick,)

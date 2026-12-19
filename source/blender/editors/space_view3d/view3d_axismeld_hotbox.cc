@@ -2379,7 +2379,8 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   }
   if (mask && (!from_key || direct_context ||
                (!ELEM(CTX_data_mode_enum(C), CTX_MODE_OBJECT, CTX_MODE_EDIT_MESH) &&
-                !(tool_root == "tools.component_mask" && CTX_data_mode_enum(C) == CTX_MODE_EDIT_SURFACE))))
+                !(tool_root == "tools.component_mask" &&
+                  ELEM(CTX_data_mode_enum(C), CTX_MODE_EDIT_CURVE, CTX_MODE_EDIT_SURFACE)))))
   {
     return OPERATOR_PASS_THROUGH;
   }

@@ -105,8 +105,6 @@ def _available(context, shape, key):
     if key in _UNSUPPORTED:
         return False, _UNSUPPORTED[key]
     if key in _PICKS:
-        if editing:
-            return False, 'Return to Object Mode to pick parameters without changing control points'
         if shape == 'BEZIER':
             return False, 'Parameter picking requires an open NURBS curve'
         return modeling_adapter.available(context, _PICKS[key])
