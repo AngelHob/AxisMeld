@@ -673,7 +673,7 @@ def draw_keymaps(context, layout):
         clear_related(context)
     filter_type = spref.filter_type
     filter_text = spref.filter_text.strip()
-    if filter_text:
+    if filter_text or related:
         filter_text = filter_text.lower()
         ok = draw_filtered(display_keymaps, filter_type, filter_text, layout, axismeld=axismeld,
                            visual=visual, related=related)
@@ -698,7 +698,7 @@ def draw_keymaps(context, layout):
             search_placeholder += " (Ctrl+D)"
     rowsubsub.prop(spref, "filter_text", text="", icon='VIEWZOOM', placeholder=search_placeholder)
 
-    if not filter_text:
+    if not filter_text and not related:
         # When the keyconfig defines its own preferences.
         kc_prefs = kc_active.preferences
         if kc_prefs is not None:

@@ -598,8 +598,12 @@ class AXISMELD_Preferences(KeyConfigPreferences):
         layout.prop(self, 'hotbox_center_rmb_popups')
         layout.operator('axismeld.marking_editor', icon='PREFERENCES')
         layout.label(text='Modeling menus use Blender operations; unavailable Maya features link to plans')
-        for message in runtime.current_diagnostics(bpy.context):
-            layout.label(text=message, icon='ERROR')
+        targets = {}
+        for index, message in enumerate(runtime.current_diagnostics(bpy.context, targets=targets)):
+            row = layout.row(align=True)
+            if index in targets:
+                row.operator('axismeld.hotkey_related', text='', icon='VIEWZOOM').conflict = targets[index]
+            row.label(text=message, icon='ERROR')
 
 
 classes = (*control_target.classes, *pick_angle.classes, AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_attribute_channel,

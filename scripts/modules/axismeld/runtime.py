@@ -18,7 +18,7 @@ def profile_directory():
     return Path(directory) / 'axismeld' if directory else None
 
 
-def current_diagnostics(context):
+def current_diagnostics(context, *, targets=None):
     """Keep file errors until reload, but use current shortcuts on each Preferences draw."""
     from .translations import iface
     messages = list(diagnostics)
@@ -26,6 +26,8 @@ def current_diagnostics(context):
         label = iface(COMMANDS[command].label, 'Operator')
         target = iface(COMMANDS[peer].label, 'Operator') if semantic else peer
         source = (iface('Add-on') + ' · ' if addon else '') + iface(name)
+        if targets is not None:
+            targets[len(messages)] = repr((shortcut, command, name, peer, addon, semantic))
         messages.append(f'{shortcut} · {label} ↔ {source} / {target}')
     return messages
 

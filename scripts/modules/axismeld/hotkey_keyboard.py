@@ -305,7 +305,7 @@ def draw(context, layout, display_keymaps):
     return scope if current else 'ALL'
 
 
-# Per Preferences editor, retain only the original filter and at most two query strings.
+# Per Preferences editor, store two query strings or a live conflict identity.
 # The native filter buffer is only 64 bytes. Never put a command ID or history into it.
 _routes = {}
 
@@ -313,7 +313,7 @@ _routes = {}
 def _source(context):
     prefs = _active(context)
     space = context.space_data
-    if not prefs or not space.filter_text.strip():
+    if not prefs:
         return None
     return (context.window.as_pointer(), context.area.as_pointer(), prefs.as_pointer(),
             space.filter_type, space.filter_text, prefs.hotkey_scope, prefs.hotkey_keyboard)
@@ -339,6 +339,9 @@ def _exact_key(item):
 
 
 def related_match(path, km, item):
+    if path[0] is None:
+        from .keymap import conflict_row
+        return conflict_row(km, item) in path[1]
     if len(path) == 2:
         return _exact_key(item) == path[1]
     command = binding_command(km, item)
@@ -352,13 +355,16 @@ class AXISMELD_OT_hotkey_related(bpy.types.Operator):
 
     command: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
     chord: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
+    conflict: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
 
     @classmethod
     def poll(cls, context):
-        return AXISMELD_OT_hotkey_lookup.poll(context) and bool(context.space_data.filter_text.strip())
+        return AXISMELD_OT_hotkey_lookup.poll(context)
 
     @classmethod
     def description(cls, context, properties):
+        if properties.conflict:
+            return tip('Show only bindings involved in this potential conflict. No shortcuts are changed.')
         if properties.chord:
             return tip('Show this exact key in all keymaps. Different contexts may not conflict.')
         if properties.command:
@@ -369,7 +375,17 @@ class AXISMELD_OT_hotkey_related(bpy.types.Operator):
         from .commands import COMMANDS
 
         path = _route(context)
-        if self.chord:
+        if self.conflict:
+            if path or self.chord or self.command or context.space_data.filter_text.strip():
+                return {'CANCELLED'}
+            path = (None, self.conflict)
+        elif path and path[0] is None:
+            if self.chord or self.command:
+                return {'CANCELLED'}
+            path = ()
+        elif not context.space_data.filter_text.strip():
+            return {'CANCELLED'}
+        elif self.chord:
             if len(path) != 1 or self.command != path[0]:
                 return {'CANCELLED'}
             path = (*path, self.chord)
@@ -398,6 +414,17 @@ def draw_related_header(context, layout):
     if path:
         row = layout.row(align=True)
         row.operator('axismeld.hotkey_related', text='Back', icon='BACK')
+        if path[0] is None:
+            from .keymap import live_conflicts
+            locations = {}
+            reports = live_conflicts(context.window_manager.keyconfigs, locations=locations)
+            report = next((entry for entry in reports if repr(entry) == path[1]), None)
+            if report:
+                row.label(text=iface('Potential conflict') + '  ·  ' + report[0], translate=False)
+                layout.label(text='Changes apply to one row at a time', icon='INFO')
+            else:
+                row.label(text='This conflict is no longer reported', icon='INFO')
+            return None, locations.get(report, ())
         if len(path) == 1:
             from .commands import COMMANDS
             command = COMMANDS.get(path[0])

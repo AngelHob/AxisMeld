@@ -2722,6 +2722,33 @@ void panel_region_width_set(ARegion *region, const float aspect, int unscaled_si
   view2d_curRect_validate(&region->v2d);
 }
 
+/* region_handler passes the hovered ListBox ahead of the active button. Give the native
+ * UIList handler first use of scrolling within its range, then scroll the enclosing pane. */
+static bool channel_list_can_scroll(const ARegion *region,
+                                    const Button *but,
+                                    const wmEvent *event)
+{
+  if (!but || but->type != ButtonType::ListBox || event->modifier ||
+      !ELEM(event->type, WHEELUPMOUSE, WHEELDOWNMOUSE, MOUSEPAN) ||
+      !channel_stack_hit(region, but->block, event->xy) ||
+      !button_contains_point_px(but, region, event->xy))
+  {
+    return false;
+  }
+  const uiList *list = static_cast<const uiList *>(but->custom_data);
+  if (!list || !list->dyn_data) {
+    return false;
+  }
+  const int limit = list->dyn_data->height - list->dyn_data->visual_height;
+  if (limit <= 0) {
+    return false;
+  }
+  /* Match handle_uilist_event after its inversion correction without consuming pan deltas. */
+  const int delta = event->type == MOUSEPAN ? event->xy[1] - event->prev_xy[1] :
+                                             (event->type == WHEELUPMOUSE ? -1 : 1);
+  return (delta < 0 && list->list_scroll > 0) || (delta > 0 && list->list_scroll < limit);
+}
+
 int handler_panel_region(bContext *C,
                          const wmEvent *event,
                          ARegion *region,
@@ -2777,6 +2804,9 @@ int handler_panel_region(bContext *C,
     return retval;
   }
 
+  if (channel_stack_active(region) && channel_list_can_scroll(region, active_but, event)) {
+    return WM_UI_HANDLER_CONTINUE;
+  }
   if (region->runtime->channel_stack &&
       channel_stack_event(C, region, event) == WM_UI_HANDLER_BREAK)
   {

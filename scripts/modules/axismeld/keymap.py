@@ -321,11 +321,14 @@ def generate_keymaps(base, bindings):
                     'properties': [('wait_for_input', True), ('axismeld_shift_slice', True)]}))
         if (name == '3D View Tool: Edit Mesh, Bisect' and not args.get('modal') and
                 args.get('space_type') == 'VIEW_3D' and args.get('region_type') == 'WINDOW'):
-            # Bisect has no fallback gizmo. Keep its original drag immediately behind the macro.
+            # Only interactive Bisect. Poll one native selection gesture or fall through to the cut.
             drag = {'type': 'LEFTMOUSE', 'value': 'CLICK_DRAG'}
             items = content['items']
             if items and items[0] == ('mesh.bisect', drag, None):
-                items.insert(0, ('axismeld.empty_tool_select', drag, None))
+                items[0:0] = [
+                    ('axismeld.empty_tool_select', drag, None),
+                    ('axismeld.empty_tool_lasso', dict(drag), None),
+                ]
         if name == '3D View' and args == {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'}:
             # Only the factory Shift click. Keep center picks and press/drag tools independent.
             click = {'type': 'LEFTMOUSE', 'value': 'CLICK', 'shift': True}
@@ -782,7 +785,12 @@ def _pose_space_owner(keyconfigs):
     return None
 
 
-def live_conflicts(keyconfigs):
+def conflict_row(km, item):
+    """Within one effective keyconfig an item ID is local to its keymap."""
+    return km.name, km.space_type, km.region_type, km.is_modal, item.id
+
+
+def live_conflicts(keyconfigs, *, locations=None):
     """Read the effective maps, including disabled overrides and late add-ons.
 
     Report potential collisions only. A poll or PASS_THROUGH can still allow
@@ -824,12 +832,12 @@ def live_conflicts(keyconfigs):
                 pose_space = (pose_id is not None and km.name == 'AxisMeld Hotbox' and item.id == pose_id)
                 scope = modes.intersection(_command_modes(command, pose_space=pose_space))
                 if scope:
-                    owners.append((item, command, scope, changed or addon))
-            by_key.setdefault(item.type, []).append((km.name, modes, item, command, changed, addon))
+                    owners.append((km, item, command, scope, changed or addon))
+            by_key.setdefault(item.type, []).append((km, modes, item, command, changed, addon))
 
     result = {}
-    for item, command, scope, changed in owners:
-        for name, modes, peer, other, edited, addon in by_key[item.type]:
+    for owner, item, command, scope, changed in owners:
+        for source, modes, peer, other, edited, addon in by_key[item.type]:
             # Built-in fallbacks and the two context-dependent menus are intentional.
             if not (changed or edited or addon) or scope.isdisjoint(modes) or command == other:
                 continue
@@ -837,6 +845,10 @@ def live_conflicts(keyconfigs):
                 continue
             shortcut = item.to_string() or item.type
             identity = other or peer.idname
-            pair = shortcut, name, frozenset({command, identity})
-            result.setdefault(pair, (shortcut, command, name, identity, addon, bool(other)))
+            pair = shortcut, source.name, frozenset({command, identity})
+            report = result.setdefault(pair, (shortcut, command, source.name, identity, addon, bool(other)))
+            if locations is not None:
+                rows = locations.setdefault(report, set())
+                rows.add(conflict_row(owner, item))
+                rows.add(conflict_row(source, peer))
     return list(result.values())

@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R189–R191 · 长列表滚动、快捷键冲突定位和空选剖分（开发中）
+
+- [双区列表](development/2026-12-20-panelaccess.md)、[热键冲突定位](development/2026-12-20-hotkeylocate.md) 与 [剖分回退](development/2026-12-20-toolselection.md) 接到当前作用域的原生控件。
+
 ## 2026-12-20 · R188 · 三平面剖分后提取面（开发中）
 
 - [三平面提取](development/2026-12-20-axis-slice-extract.md) 复用同一切片侧别处理与原生重做。

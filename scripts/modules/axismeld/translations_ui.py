@@ -6,6 +6,10 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Potential conflict': '潜在冲突',
+    'This conflict is no longer reported': '当前已无此冲突提示',
+    'Show only bindings involved in this potential conflict. No shortcuts are changed.': '只显示此次潜在冲突涉及的绑定，不更改快捷键。',
+    'Lasso Select Before Bisect': '剖分前套索选择',
     'Keep the cut connected': '保持切口相连',
     'Separate the shell on the normal side': '沿平面法线正向分离壳',
     'Separate the shell opposite the normal': '沿平面法线负向分离壳',
