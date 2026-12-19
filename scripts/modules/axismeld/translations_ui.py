@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Finish Primitive': '完成基本体',
     'Fine Adjustment': '精细调整',
     'Fast Adjustment': '快速调整',
     'Drag Coil Count': '左右拖动调整圈数',

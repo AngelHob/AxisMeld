@@ -216,6 +216,8 @@ struct InteractivePlaceData {
   bool default_modifiers;
   bool center_ctrl;
   bool adjust_rate;
+  bool uniform_base;
+  bool uniform_center;
   int last_xy[2];
   float adjusted_delta[2];
   unsigned int collection_uid;
@@ -484,9 +486,11 @@ static float placement_wall(const InteractivePlaceData *ipd, const float radius)
 static int placement_coils(const InteractivePlaceData *ipd)
 {
   /* Even the thinnest available wire needs clearance at each turn. */
-  const float height = ipd->step[STEP_DEPTH].is_fixed_aspect ?
+  const auto &depth = ipd->step[STEP_DEPTH];
+  const float height = depth.is_fixed_aspect ?
                            2.0f * len_v3v3(ipd->co_src, ipd->step[STEP_BASE].co_dst) :
-                           len_v3v3(ipd->step[STEP_BASE].co_dst, ipd->step[STEP_DEPTH].co_dst);
+                           len_v3v3(ipd->step[STEP_BASE].co_dst, depth.co_dst) *
+                               (depth.is_centered ? 2.0f : 1.0f);
   int limit = 16;
   if (!ipd->click_default && height < 0.005f) {
     limit = clamp_i(int(floorf(height * 4000.0f)) - 1, 1, 16);
@@ -530,11 +534,15 @@ static bool placement_radial_bounds(const InteractivePlaceData *ipd, BoundBox *b
       float delta[3];
       sub_v3_v3v3(delta, ipd->step[STEP_DEPTH].co_dst, ipd->step[STEP_BASE].co_dst);
       float depth = dot_v3v3(delta, axis);
+      const bool centered = ipd->step[STEP_DEPTH].is_centered;
       if (ipd->step[STEP_DEPTH].is_fixed_aspect && fabsf(depth) > FLT_EPSILON) {
-        depth = copysignf(2.0f * radius, depth);
+        depth = copysignf(centered ? radius : 2.0f * radius, depth);
       }
-      for (int i = 4; i < 8; i++) {
-        madd_v3_v3fl(bounds->vec[i], axis, depth);
+      for (int i = 0; i < 4; i++) {
+        if (centered) {
+          madd_v3_v3fl(bounds->vec[i], axis, -depth);
+        }
+        madd_v3_v3fl(bounds->vec[i + 4], axis, depth);
       }
     }
     return true;
@@ -1291,7 +1299,7 @@ static void view3d_interactive_add_begin(bContext *C, wmOperator *op, const wmEv
       base.is_centered = !base.is_centered;
     }
     if (event->modifier & KM_SHIFT) {
-      base.is_fixed_aspect = !base.is_fixed_aspect;
+      base.is_fixed_aspect = ipd->adjust_rate || !base.is_fixed_aspect;
     }
   }
 
@@ -1492,6 +1500,7 @@ static void view3d_interactive_add_status(wmOperator *op, bContext *C)
     }
     status.item(value, ICON_MOUSE_LMB_DRAG);
     status.item(IFACE_("Use Default"), ICON_MOUSE_LMB);
+    status.item(IFACE_("Finish Primitive"), ICON_EVENT_RETURN);
     if (placement_adjusting(ipd)) {
       rate_hint();
     }
@@ -1517,6 +1526,9 @@ static void view3d_interactive_add_status(wmOperator *op, bContext *C)
     status.item(ipd->step_index == STEP_BASE ? IFACE_("Create at Default Size") :
                                                IFACE_("Use Default"),
                 ICON_MOUSE_LMB);
+    if (!ipd->wait_for_input) {
+      status.item(IFACE_("Finish Primitive"), ICON_EVENT_RETURN);
+    }
   }
   status.item(IFACE_("Cancel"), ICON_EVENT_ESC);
   if (placement_adjusting(ipd)) {
@@ -1614,6 +1626,79 @@ static bool placement_has_dimensions(InteractivePlaceData *ipd, const bool depth
   return true;
 }
 
+static bool placement_polygon(const InteractivePlaceData *ipd)
+{
+  return ipd->shape != AX_SHAPE_NONE && ipd->nurbs == NURBS_DISABLED;
+}
+
+/* The same value is previewed between strokes and accepted by click, Return or a tool change. */
+static void placement_default_depth(InteractivePlaceData *ipd)
+{
+  if (ipd->shape == AX_SHAPE_TORUS) {
+    ipd->section_radius = 0.0f;
+    return;
+  }
+  float height = 2.0f;
+  if (ipd->uniform_base) {
+    BoundBox bounds;
+    if (calc_bbox(ipd, &bounds)) {
+      height = len_v3v3(bounds.vec[0], bounds.vec[3]);
+    }
+  }
+  auto &depth = ipd->step[STEP_DEPTH];
+  madd_v3_v3v3fl(depth.co_dst,
+                 ipd->step[STEP_BASE].co_dst,
+                 ipd->matrix_orient[ipd->orient_axis],
+                 depth.is_centered ? height * 0.5f : height);
+}
+
+static void placement_begin_depth(InteractivePlaceData *ipd)
+{
+  auto &base = ipd->step[STEP_BASE];
+  auto &depth = ipd->step[STEP_DEPTH];
+  copy_v3_v3(depth.co_dst, base.co_dst);
+  ipd->step_index = STEP_DEPTH;
+  if (ipd->uniform_base) {
+    depth.is_centered = ipd->uniform_center;
+  }
+  else if (base.is_centered != base.is_centered_init) {
+    depth.is_centered = !depth.is_centered;
+  }
+  if (!placement_adjusting(ipd) && base.is_fixed_aspect != base.is_fixed_aspect_init) {
+    depth.is_fixed_aspect = !depth.is_fixed_aspect;
+  }
+  if (placement_polygon(ipd)) {
+    placement_default_depth(ipd);
+  }
+}
+
+static void placement_skip_remaining(InteractivePlaceData *ipd)
+{
+  if (!placement_polygon(ipd) || placement_one_drag(ipd) || ipd->detail_step) {
+    return;
+  }
+  if (ipd->step_index == STEP_BASE) {
+    placement_begin_depth(ipd);
+  }
+  else if (ipd->second_drag && !ipd->dragged) {
+    placement_default_depth(ipd);
+  }
+}
+
+static bool placement_can_finish(InteractivePlaceData *ipd)
+{
+  if (!placement_polygon(ipd)) {
+    return placement_has_dimensions(ipd, true);
+  }
+  if (ipd->wait_for_input || (ipd->step_index == STEP_BASE && !ipd->dragged)) {
+    return false;
+  }
+  /* Probing a menu must not start a depth stroke, update snap state or finish anything. */
+  InteractivePlaceData preview = *ipd;
+  placement_skip_remaining(&preview);
+  return placement_has_dimensions(&preview, true);
+}
+
 static wmToolHandoff placement_handoff(wmOperator *op, const int action)
 {
   if (action >= 0) {
@@ -1624,8 +1709,7 @@ static wmToolHandoff placement_handoff(wmOperator *op, const int action)
   if (ipd && ipd->completion_ring) {
     return wmToolHandoff::Consume;
   }
-  return ipd && placement_has_dimensions(ipd, true) ? wmToolHandoff::Confirm :
-                                                   wmToolHandoff::Discard;
+  return ipd && placement_can_finish(ipd) ? wmToolHandoff::Confirm : wmToolHandoff::Discard;
 }
 
 static wmOperatorStatus view3d_interactive_add_invoke(bContext *C,
@@ -2152,12 +2236,35 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
     handoff_confirm = true;
   }
   else if (ipd->maya_handoff && event->type == RIGHTMOUSE && event->val == KM_PRESS &&
-           placement_has_dimensions(ipd, true))
+           placement_can_finish(ipd))
   {
     ipd->completion_ring = axismeld::completion_begin(C, event);
     if (ipd->completion_ring) {
       return OPERATOR_RUNNING_MODAL;
     }
+  }
+
+  const bool enter = placement_polygon(ipd) && ELEM(event->type, EVT_RETKEY, EVT_PADENTER) &&
+                     event->val == KM_PRESS && !(event->flag & WM_EVENT_IS_REPEAT) &&
+                     !(event->modifier & (KM_OSKEY | KM_ALT));
+  if (enter) {
+    if (ipd->wait_for_input) {
+      view3d_interactive_add_cancel(C, op);
+      return OPERATOR_CANCELLED;
+    }
+    if (!placement_can_finish(ipd)) {
+      return OPERATOR_RUNNING_MODAL;
+    }
+    handoff_confirm = true;
+  }
+  if (handoff_confirm) {
+    placement_skip_remaining(ipd);
+  }
+  else if (ipd->adjust_rate && ipd->step_index == STEP_BASE &&
+           (ISMOUSE_MOTION(event->type) || event->type == LEFTMOUSE || event->type == EVT_MODAL_MAP))
+  {
+    ipd->uniform_base = (event->modifier & KM_SHIFT) != 0;
+    ipd->uniform_center = ipd->uniform_base && (event->modifier & KM_CTRL);
   }
 
   /* The last gesture is a scalar adjustment. Freeze the two 3D construction planes,
@@ -2209,8 +2316,9 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
         ATTR_FALLTHROUGH;
       }
       case PLACE_MODAL_FIXED_ASPECT_OFF: {
-        ipd->step[ipd->step_index].is_fixed_aspect =
-            is_fallthrough ^ ipd->step[ipd->step_index].is_fixed_aspect_init;
+        auto &step = ipd->step[ipd->step_index];
+        step.is_fixed_aspect = ipd->adjust_rate ? is_fallthrough || step.is_fixed_aspect_init :
+                                                 is_fallthrough ^ step.is_fixed_aspect_init;
         do_redraw = true;
         break;
       }
@@ -2308,17 +2416,8 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
       if (ipd->step_index == STEP_BASE) {
         ipd->click_default = true;
       }
-      else if (ipd->shape == AX_SHAPE_TORUS) {
-        ipd->section_radius = 0.0f;
-      }
       else {
-        const float depth = ipd->step[STEP_DEPTH].is_centered && !placement_radial_depth(ipd) ?
-                                1.0f :
-                                2.0f;
-        madd_v3_v3v3fl(ipd->step[STEP_DEPTH].co_dst,
-                       ipd->step[STEP_BASE].co_dst,
-                       ipd->matrix_orient[ipd->orient_axis],
-                       depth);
+        placement_default_depth(ipd);
       }
     }
   }
@@ -2355,8 +2454,7 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
           plane_from_point_normal_v3(ipd->step[1].plane, ipd->step[0].co_dst, no);
         }
 
-        copy_v3_v3(ipd->step[1].co_dst, ipd->step[0].co_dst);
-        ipd->step_index = STEP_DEPTH;
+        placement_begin_depth(ipd);
         placement_target_update(ipd);
         if (gesture && ipd->shape != AX_SHAPE_TORUS && ipd->snap_state) {
           ipd->snap_state->flag |= V3D_SNAPCURSOR_AXISMELD_HEIGHT;
@@ -2364,16 +2462,6 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
         if (gesture) {
           do_redraw = true;
           do_cursor_update = false;
-        }
-
-        /* Use the toggle from the previous step. */
-        if (ipd->step[0].is_centered != ipd->step[0].is_centered_init) {
-          ipd->step[1].is_centered = !ipd->step[1].is_centered;
-        }
-        if (!placement_adjusting(ipd) &&
-            ipd->step[0].is_fixed_aspect != ipd->step[0].is_fixed_aspect_init)
-        {
-          ipd->step[1].is_fixed_aspect = !ipd->step[1].is_fixed_aspect;
         }
       }
     }
@@ -2450,7 +2538,7 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
           scale[2] = scale[0];
         }
         if (ipd->nurbs != NURBS_DISABLED || ipd->shape != AX_SHAPE_NONE) {
-          return placement_add_axismeld(C, op, location, rotation, scale, handoff_confirm);
+          return placement_add_axismeld(C, op, location, rotation, scale, handoff_confirm && !enter);
         }
         wmOperatorType *ot = nullptr;
         if (ipd->primitive_type == PLACE_PRIMITIVE_TYPE_CUBE) {

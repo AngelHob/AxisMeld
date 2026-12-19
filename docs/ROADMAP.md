@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R128 · 回车跳过剩余创建步骤（开发中）
+
+- [跳过创建步骤](development/2026-12-20-placement-finish.md)统一单击默认值、回车与新工具接替。
+
 ## 2026-12-20 · R125–R127 · 标记菜单松手、骨骼反选和轨道选择（开发中）
 
 - [方向列表](development/2026-12-20-ring-input.md)、[条件反选键](development/2026-12-20-modeling-keys.md)与[动画轨道选择](development/2026-12-20-layer-input.md)补齐现有入口。
