@@ -1334,9 +1334,20 @@ def draw_buttons(layout, context):
     row.context_string_set('axismeld_help', _t(context, 'Camera View', '相机视图'))
     row.operator('view3d.view_camera', text='', icon='VIEW_CAMERA',
                  depress=view.region_3d.view_perspective == 'CAMERA')
-    row.context_string_set('axismeld_help', _t(context, 'Toggle Perspective / Orthographic', '切换透视和正交视图'))
-    row.operator('view3d.view_persportho', text='', icon='VIEW_ORTHO',
-                 depress=view.region_3d.view_perspective == 'ORTHO')
+    # Match the Camera Settings row and Alt+P without changing the native camera toggle.
+    from axismeld import menubar_runtime
+    from axismeld.translations import iface
+    key = viewport_actions.PERSP_ORTHO
+    token = menubar_runtime.source_token(context)
+    source = menubar_runtime.shortcut_source(context, 'command', key, token)
+    projection = row.row(align=True)
+    projection.enabled = bool(source and source.area == context.area and
+                              menubar_runtime.available(context, 'command', key, token)[0])
+    hint = viewport_actions.COMMANDS[key][2]
+    projection.context_string_set('axismeld_help', iface(hint))
+    op = projection.operator('axismeld.menubar_execute', text='', icon='VIEW_ORTHO',
+                             depress=not view.region_quadviews and view.region_3d.view_perspective == 'ORTHO')
+    op.kind, op.key, op.token, op.reason = 'command', key, token, hint
     row.separator(type='LINE', factor=1.6)
     row.context_string_set('axismeld_help', _t(context, 'Grid', '栅格'))
     row.prop(overlay, viewport_grid_property(view), text='', icon='GRID')
@@ -1356,7 +1367,6 @@ def draw_buttons(layout, context):
     wire.enabled = not blocked
     hint = _t(context, 'Wireframe on Shaded', '着色时显示线框')
     if blocked:
-        from axismeld.translations import iface
         hint = iface(blocked)
     wire.context_string_set('axismeld_help', hint)
     wire.prop(overlay, 'show_wireframes', text='', icon='MOD_WIREFRAME')

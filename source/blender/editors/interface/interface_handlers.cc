@@ -962,6 +962,14 @@ static bool axismeld_toolbox_button(const Button *but)
          RNA_boolean_get(but->opptr, "axismeld_toolbox_button");
 }
 
+static bool axismeld_toolkit_settings_button(const Button *but)
+{
+  return but->optype && STREQ(but->optype->idname, "AXISMELD_OT_menubar_execute") && but->opptr &&
+         RNA_struct_find_property(but->opptr, "axismeld_toolkit_settings") &&
+         RNA_boolean_get(but->opptr, "axismeld_toolkit_settings") &&
+         RNA_struct_find_property(but->opptr, "axismeld_show_settings");
+}
+
 static bool axismeld_layer_name_button(const Button *but)
 {
   return but->optype && STREQ(but->optype->idname, "AXISMELD_OT_layer_name") && but->opptr &&
@@ -1045,7 +1053,7 @@ static void apply_but_func(bContext *C, Button *but)
     after->opcontext = but->opcontext;
     const bool channel_range = but->active && but->active->axismeld_channel_end >= 0;
     if (channel_range || axismeld_toolbox_button(but) || axismeld_shelf_tool_button(but) ||
-        axismeld_layer_name_button(but))
+        axismeld_layer_name_button(but) || axismeld_toolkit_settings_button(but))
     {
       /* Both clicks can arrive before the next redraw. Keep this button live and put
        * the one-shot settings request only on the deferred operator. */
@@ -5734,7 +5742,7 @@ static int do_but_BUT(bContext *C, Button *but, HandleButtonData *data, const wm
          (data->area->spacetype == SPACE_TOPBAR && data->region->regiontype == RGN_TYPE_HEADER &&
           axismeld_shelf_tool_button(but)) ||
          (data->area->spacetype == SPACE_VIEW3D && data->region->regiontype == RGN_TYPE_UI &&
-          axismeld_layer_name_button(but))) &&
+          (axismeld_layer_name_button(but) || axismeld_toolkit_settings_button(but)))) &&
         button_contains_point_px(but, data->region, event->prev_press_xy);
     if ((event->type == LEFTMOUSE && event->val == KM_PRESS) || data->axismeld_toolbox_double_click)
     {

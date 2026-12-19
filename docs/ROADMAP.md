@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R135–R137 · 右侧分隔、工具包设置和投影切换（开发中）
+
+- [工具包](development/2026-12-20-toolkit-input.md)、[分隔拖动](development/2026-12-20-sidebar-input.md)、[视图投影](development/2026-12-20-views-input.md) 统一已有工具和编辑器上下文。
+
 ## 2026-12-20 · R132–R134 · 伴随菜单、工具架状态和关联键位（开发中）
 
 - [W/E/R 斜划](development/2026-12-20-marking-input.md)、[工具架放置反馈](development/2026-12-20-shelf-ui.md)、[按命令和按键反查](development/2026-12-20-hotkey-ui.md) 接入现有菜单和原生键图。

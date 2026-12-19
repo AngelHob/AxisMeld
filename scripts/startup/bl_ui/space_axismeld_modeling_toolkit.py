@@ -5,6 +5,7 @@ from functools import cache
 
 import bpy
 from axismeld import adapter, menubar_runtime, modeling_adapter, selection_constraints as constraints
+from axismeld import modeling_tool_entries, pick_angle, property_navigation
 from axismeld.translations import tip
 from .space_axismeld_layout import _t, is_maya_panel
 from .space_toolsystem_common import ToolSelectPanelHelper
@@ -40,13 +41,19 @@ class AXISMELD_OT_toolkit_constraint(bpy.types.Operator):
         return tip(properties.reason)
 
     def execute(self, context):
-        if (self.command not in _CONSTRAINTS or not self.token or not is_maya_panel(context) or
+        if ((self.command not in _CONSTRAINTS and self.command != pick_angle.COMMAND) or
+                not self.token or not is_maya_panel(context) or
                 context.mode not in {'OBJECT', 'EDIT_MESH'}):
             return {'CANCELLED'}
         source = menubar_runtime._from_token(context, self.token, True)
         if source is None or source.area != context.area:
             return {'CANCELLED'}
         with menubar_runtime._override(source):
+            if self.command == pick_angle.COMMAND:
+                if not pick_angle.available(bpy.context, self.command)[0]:
+                    return {'CANCELLED'}
+                result = bpy.ops.axismeld.pick_angle('INVOKE_DEFAULT', False)
+                return {'FINISHED'} if 'RUNNING_MODAL' in result else result
             if (self.command == constraints.NORMALS and
                     not constraints.state(bpy.context, constraints.SLIDE_SURFACE)[1]):
                 return {'CANCELLED'}
@@ -76,6 +83,7 @@ def _constraints(layout, context, token, columns):
     if source and source.area == context.area:
         with menubar_runtime._override(source):
             status = {key: constraints.available(bpy.context, key) for key in _CONSTRAINTS}
+            status[pick_angle.COMMAND] = pick_angle.available(bpy.context, pick_angle.COMMAND)
 
     def button(row, key):
         ok, reason = status.get(key, (False, 'Requires a 3D View.'))
@@ -86,6 +94,13 @@ def _constraints(layout, context, token, columns):
                            translate=False, depress=key in active)
         op.command, op.token = key, token
         op.reason = reason or constraints.COMMANDS[key][1]
+        if key == _PICK['angle']:
+            ok, reason = status.get(pick_angle.COMMAND, (False, 'Requires a 3D View.'))
+            options = cell.row(align=True)
+            options.enabled = ok
+            op = options.operator('axismeld.toolkit_constraint', text='', icon='PREFERENCES')
+            op.command, op.token = pick_angle.COMMAND, token
+            op.reason = reason or _t(context, 'Linked Face Angle · This View', '相连面角度 · 当前视区')
 
     body.label(text=_t(context, 'Selection Constraints', '选择约束'), translate=False)
     grid = body.grid_flow(row_major=True, columns=columns, even_columns=True, align=True)
@@ -126,6 +141,37 @@ _TOOLS = (
 )
 
 
+_SETTINGS = {key: modeling_tool_entries.ENTRIES[key].tool
+             for key, *_ in _TOOLS if key in modeling_tool_entries.ENTRIES}
+
+
+def _active_tool(context):
+    if context.mode == 'EDIT_MESH' and context.workspace:
+        tool = context.workspace.tools.from_space_view3d_mode('EDIT_MESH', create=False)
+        if tool:
+            return tool.idname
+    return ''
+
+
+def show_settings(context, operator):
+    key = operator.key
+    if (operator.kind != 'command' or key not in _SETTINGS or not is_maya_panel(context) or
+            context.area.type != 'VIEW_3D' or context.region.type not in {'UI', 'WINDOW'}):
+        return {'CANCELLED'}
+    source = menubar_runtime._from_token(context, operator.token, True)
+    if not source or source.area != context.area:
+        return {'CANCELLED'}
+    with menubar_runtime._override(source):
+        # The first click owns activation. Rows can move on entering Edit Mode.
+        if _active_tool(bpy.context) != _SETTINGS[key]:
+            return {'CANCELLED'}
+        ok, reason = property_navigation.menu_panel(bpy.context, 'TOOL', hotbox=True, show=True)
+    if not ok and reason:
+        operator.report({'WARNING'}, tip(reason))
+    return {'FINISHED'} if ok else {'CANCELLED'}
+
+
+
 def _availability(context, token, groups):
     # The sidebar must not dispatch to a different viewport if its own view is hidden.
     source = menubar_runtime.shortcut_source(context, 'command', 'tool.mesh_knife', token)
@@ -133,13 +179,13 @@ def _availability(context, token, groups):
         return {}
     cache, results = {}, {}
     with menubar_runtime._override(source):
+        active_tool = _active_tool(bpy.context)
         for key, *_ in _DOMAINS:
             results[key] = adapter.available(bpy.context, key)[0]
         for group in groups:
             for key, *_ in group:
                 ok, reason = modeling_adapter.available(bpy.context, key, cache=cache, panel_preview=True)
-                state = modeling_adapter.command_state(bpy.context, key) if key.startswith('tool.') else None
-                results[key] = (ok, reason, bool(state and state[1]))
+                results[key] = (ok, reason, key in _SETTINGS and active_tool == _SETTINGS[key])
     return results
 
 
@@ -205,9 +251,14 @@ def _group(layout, context, status, token, columns, title, commands):
         op.kind, op.key, op.token = 'command', key, token
         op.reason = reason or modeling_adapter.SPECS[key].difference
         op.axismeld_shelf_key = _shelf_keys().get(key, '')
+        if key in _SETTINGS:
+            op.axismeld_toolkit_settings = True
         if op.axismeld_shelf_key:
             op.axismeld_shelf_tip = _t(context, 'Ctrl+Shift+click to add to the shelf, or middle-drag',
                                       'Ctrl+Shift+单击添加到工具架，也可用中键拖入')
+        if key in _SETTINGS and ok:
+            hint = _t(context, 'Double-click to open Tool Settings', '双击打开工具设置')
+            op.axismeld_shelf_tip = '\n'.join(filter(None, (hint, op.axismeld_shelf_tip)))
 
 
 def draw(layout, context):

@@ -507,6 +507,7 @@ struct ChannelDrag {
   int start_y;
   int start_offset;
   float initial_fraction;
+  std::array<int, 2> scroll_origin;
   bool animation_page;
 };
 
@@ -532,6 +533,21 @@ static int drag_handle(bContext *C, const wmEvent *event, void *userdata)
   if (valid && (cancel || finish || event->type == MOUSEMOVE)) {
     const int dy = event->xy[1] - drag.start_y;
     if (drag.pane < 0) {
+      /* A taller pane temporarily clamps its scroll at layout time. Start each preview
+       * from the same rows so the path taken by the divider cannot lose their offsets. */
+      if (stack->scroll[0] != drag.scroll_origin[0] &&
+          stack->scroll[0] != std::min(drag.scroll_origin[0], stack->limit[0]))
+      {
+        /* Respect a separate request to reveal a channel during the drag. */
+        drag.scroll_origin[0] = stack->scroll[0];
+      }
+      stack->scroll[0] = drag.scroll_origin[0];
+      if (drag.animation_page == stack->animation_page) {
+        stack->scroll[1] = drag.scroll_origin[1];
+      }
+      else {
+        stack->other_layer_scroll = drag.scroll_origin[1];
+      }
       const int split = std::clamp(drag.start_offset + dy, stack->split_min, stack->split_max);
       /* A click must not commit a temporary height constraint from a very short window. */
       stack->layer_fraction = (cancel || dy == 0) ? drag.initial_fraction :
@@ -642,6 +658,7 @@ int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
     drag->animation_page = stack->animation_page;
     drag->start_y = event->xy[1];
     drag->initial_fraction = stack->layer_fraction;
+    drag->scroll_origin = stack->scroll;
     drag->start_offset = pane == -1 ? BLI_rcti_cent_y(&grip) : stack->scroll[pane];
     WM_tooltip_clear(C, win);
     WM_cursor_modal_set(win, WM_CURSOR_Y_MOVE);

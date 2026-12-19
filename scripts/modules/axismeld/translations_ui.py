@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Perspective/Orthographic (Blender Quad View)': '透视/正交（Blender 四视图）',
     'Related Bindings': '关联绑定',
     'Same command': '同一命令',
     'Same key': '同一按键',

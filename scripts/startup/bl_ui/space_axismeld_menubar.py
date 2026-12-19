@@ -259,9 +259,7 @@ def draw_camera_display(layout, context):
         layout.menu('VIEW3D_MT_axismeld_panel_cameras',
                     text=_t(context, 'Look Through Camera', '通过摄影机查看'), translate=False,
                     icon='VIEW_CAMERA')
-    projection = layout.row()
-    _shortcut_context(projection, source)
-    projection.operator("view3d.view_persportho", text="Perspective/Orthographic")
+    _view_command(layout, context, actions.PERSP_ORTHO, token, checked=True)
     _view_command(layout, context, actions.VIEW_CLIP, token)
     frame = menubar_runtime.state(context, 'command', actions.RESOLUTION_GATE, token)
     if frame is not None:
@@ -305,6 +303,17 @@ class AXISMELD_MT_view_more(Menu):
 
     def draw(self, context):
         from .space_view3d import VIEW3D_MT_view
+        panes = getattr(context.space_data, 'region_quadviews', ())
+        if panes:
+            # The header has no hovered quadrant. Only allow a unique native user view.
+            unlocked = [pane for pane in panes if not pane.lock_rotation]
+            native = self.layout.row()
+            native.enabled = len(unlocked) == 1 and unlocked[0].view_perspective in {'PERSP', 'ORTHO'}
+            native.operator_context = 'INVOKE_REGION_WIN'
+            native.operator('view3d.view_persportho',
+                            text=iface('Perspective/Orthographic (Blender Quad View)', MENU_CONTEXT),
+                            translate=False)
+            self.layout.separator()
         VIEW3D_MT_view.draw_native(self.layout, context, additional=True)
 
 
@@ -602,6 +611,8 @@ class AXISMELD_OT_menubar_execute(Operator):
     token: StringProperty(options={'SKIP_SAVE'})
     reason: StringProperty(options={'SKIP_SAVE'})
     editor_subject: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_toolkit_settings: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_show_settings: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_index: IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_tip: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -622,6 +633,11 @@ class AXISMELD_OT_menubar_execute(Operator):
 
     def execute(self, context):
         try:
+            if self.axismeld_show_settings:
+                if not self.axismeld_toolkit_settings:
+                    return {'CANCELLED'}
+                from . import space_axismeld_modeling_toolkit
+                return space_axismeld_modeling_toolkit.show_settings(context, self)
             if self.editor_subject and self.editor_subject != menubar_runtime.editor_stamp(context, self.key, self.token):
                 return {'CANCELLED'}
             result = menubar_runtime.run(context, self.kind, self.key, self.token)
