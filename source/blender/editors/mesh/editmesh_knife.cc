@@ -4920,7 +4920,13 @@ static wmOperatorStatus knifetool_modal(bContext *C, wmOperator *op, const wmEve
           if (kcd->snap_ref_edges_count) {
             kcd->snap_edge++;
             kcd->snap_edge %= kcd->snap_ref_edges_count;
-            knife_snap_update_from_mval(kcd, kcd->curr.mval);
+            if (kcd->axismeld_snap_divisions && kcd->mode == MODE_DRAGGING) {
+              /* A click without further mouse movement consumes these same line hits. */
+              knife_update_active(kcd, mval);
+            }
+            else {
+              knife_snap_update_from_mval(kcd, kcd->curr.mval);
+            }
             do_refresh = true;
             handled = true;
           }
