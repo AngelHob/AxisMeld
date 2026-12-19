@@ -319,9 +319,16 @@ def _channel_token(context):
 
 
 _channel_filters = {}
+_TRANSFORM_FILTERS = (
+    ('TRANSLATE', 'Translation Rows Only', '仅平移行'),
+    ('ROTATE', 'Rotation Rows Only', '仅旋转行'),
+    ('SCALE', 'Scale Rows Only', '仅缩放行'),
+)
+_GROUP_MODES = frozenset(mode for mode, _, _ in _TRANSFORM_FILTERS)
 _FILTERS = (
     ('ALL', 'Show All Transform Channels', '显示全部变换通道'),
     ('SELECTED', 'Only Selected Rows', '仅所选行'),
+    *_TRANSFORM_FILTERS,
     ('KEYED', 'Keys or Samples in Active Action', '当前动作中有键或采样的行'),
     ('MUTED', 'Muted Curves in Active Action', '当前动作中已禁用的曲线'),
     ('DRIVEN', 'Channels with Drivers', '有驱动的通道'),
@@ -335,6 +342,10 @@ def _shown(target, rows, mode, pinned):
         return (1 << len(rows)) - 1
     if mode in {'SELECTED', 'HIDE'}:
         return pinned
+    if mode in _GROUP_MODES:
+        # Preserve original row indices, including the fourth quaternion or axis-angle row.
+        path = {'TRANSLATE': 'location', 'ROTATE': channel_actions.rotation_path(target), 'SCALE': 'scale'}[mode]
+        return sum(1 << i for i, (prop, _) in enumerate(rows) if prop == path)
     if mode in {'KEYED', 'MUTED', 'DRIVEN'}:
         from bpy_extras.anim_utils import action_get_channelbag_for_slot
         data = target.id_data.animation_data
@@ -464,6 +475,8 @@ class AXISMELD_OT_channel_filter(Operator):
         _, visible, mask, anchor = view
         if self.display != repr(view) or (self.mode in {'SELECTED', 'HIDE'} and not mask):
             return {'CANCELLED'}
+        if self.mode in _GROUP_MODES and self.token in _scrub_preview:
+            return {'CANCELLED'}
         pinned = mask if self.mode == 'SELECTED' else 0
         if self.mode == 'HIDE':
             if self.token in _scrub_preview:
@@ -494,7 +507,7 @@ class VIEW3D_MT_axismeld_channel_filter(Menu):
         for mode, en, zh in _FILTERS:
             row = self.layout.row()
             row.enabled = ((mode not in {'SELECTED', 'HIDE'} or bool(view[2])) and
-                           (mode != 'HIDE' or token not in _scrub_preview))
+                           (token not in _scrub_preview or (mode != 'HIDE' and mode not in _GROUP_MODES)))
             icon = 'RADIOBUT_ON' if view[0] == mode else 'RADIOBUT_OFF'
             if mode == 'HIDE' and view[0] != mode:
                 icon = 'HIDE_ON'
