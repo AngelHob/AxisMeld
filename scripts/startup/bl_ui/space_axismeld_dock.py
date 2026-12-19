@@ -333,6 +333,7 @@ _FILTERS = (
     ('MUTED', 'Muted Curves in Active Action', '当前动作中已禁用的曲线'),
     ('DRIVEN', 'Channels with Drivers', '有驱动的通道'),
     ('UNLOCKED', 'Unlocked Rows', '未锁定行'),
+    ('LOCKED', 'Locked Rows Only', '仅锁定行'),
     ('HIDE', 'Hide Highlighted Rows (View Only)', '隐藏高亮行（仅本视图）'),
 )
 
@@ -381,7 +382,8 @@ def _shown(target, rows, mode, pinned):
                 not target.lock_rotations_4d and all(target.lock_rotation)):
             continue
         result |= 1 << i
-    return result
+    # Invert only actual rows, including the implicit whole-orientation lock above.
+    return ((1 << len(rows)) - 1) ^ result if mode == 'LOCKED' else result
 
 
 def _hideable_locks(target, rows):
@@ -460,6 +462,11 @@ class AXISMELD_OT_channel_filter(Operator):
 
     @classmethod
     def description(cls, context, properties):
+        if properties.mode == 'LOCKED':
+            from .space_axismeld_layout import _t
+            return _t(context, 'Replace the filter and show locked transform rows, including hidden ones. '
+                      'Unlocking a row removes it from this view.',
+                      '替换筛选条件，显示锁定的变换行，包括已隐藏的行。解锁后该行不再显示。')
         if properties.mode == 'HIDE':
             from .space_axismeld_layout import _t
             return _t(context, 'Keep a snapshot of the remaining visible rows. Show All restores every row. '
@@ -475,7 +482,7 @@ class AXISMELD_OT_channel_filter(Operator):
         _, visible, mask, anchor = view
         if self.display != repr(view) or (self.mode in {'SELECTED', 'HIDE'} and not mask):
             return {'CANCELLED'}
-        if self.mode in _GROUP_MODES and self.token in _scrub_preview:
+        if (self.mode in _GROUP_MODES or self.mode == 'LOCKED') and self.token in _scrub_preview:
             return {'CANCELLED'}
         pinned = mask if self.mode == 'SELECTED' else 0
         if self.mode == 'HIDE':
@@ -525,7 +532,7 @@ class VIEW3D_MT_axismeld_channel_filter(Menu):
         for mode, en, zh in _FILTERS:
             row = self.layout.row()
             row.enabled = ((mode not in {'SELECTED', 'HIDE'} or bool(view[2])) and
-                           (token not in _scrub_preview or (mode != 'HIDE' and mode not in _GROUP_MODES)))
+                           (token not in _scrub_preview or (mode not in {'HIDE', 'LOCKED'} and mode not in _GROUP_MODES)))
             icon = 'RADIOBUT_ON' if view[0] == mode else 'RADIOBUT_OFF'
             if mode == 'HIDE' and view[0] != mode:
                 icon = 'HIDE_ON'

@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R117 · 通道盒直接找锁定行（开发中）
+
+- [锁定行筛选](development/2026-12-20-channel-rows.md)与现有未锁定行共用锁定规则。
+
 ## 2026-12-20 · R116 · 连续创建时直接换形状（开发中）
 
 - [创建时换形状](development/2026-12-20-placement-handoff.md)复用工具交接与视窗来源，保留已完成的独立物体。
