@@ -655,6 +655,13 @@ struct ARegionRuntime {
   /** Only assigned when a Maya sidebar category floats directly from its owner. */
   std::shared_ptr<ui::SidebarOrigin> sidebar_origin;
 
+  /** Only for transient Info windows used by torn-off menus. Never copied to another area. */
+  struct MenuWindow {
+    std::string token;
+    std::string title;
+  };
+  std::shared_ptr<const MenuWindow> axismeld_menu;
+
   /** Panel category to use between 'layout' and 'draw'. */
   const char *category = nullptr;
 

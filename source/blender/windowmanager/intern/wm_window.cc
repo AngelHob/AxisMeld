@@ -630,6 +630,13 @@ static void wm_window_title_text(wmWindowManager *wm,
     bScreen *screen = WM_window_get_active_screen(win);
     const bool is_single = screen && BLI_listbase_is_single(&screen->areabase);
     ScrArea *area = (screen) ? screen->areabase.first() : nullptr;
+    if (is_single && area && area->spacetype == SPACE_INFO) {
+      const ARegion *region = BKE_area_find_region_type(area, RGN_TYPE_WINDOW);
+      if (region && region->runtime->axismeld_menu) {
+        win_title.append(StringRef(region->runtime->axismeld_menu->title));
+        return;
+      }
+    }
     if (is_single && area && area->spacetype != SPACE_EMPTY) {
       win_title.append(StringRef(IFACE_(ED_area_name(area).c_str())));
     }
@@ -1379,7 +1386,7 @@ static wmWindow *wm_window_open_ex(bContext *C,
 
   /* A floating editor targets the monitor under the drop, not the primary monitor. */
 #ifdef _WIN32
-  if (toplevel || dialog || temp || alignment != WIN_ALIGN_LOCATION_CENTER ||
+  if (toplevel || dialog || (temp && !area_setup_fn) || alignment != WIN_ALIGN_LOCATION_CENTER ||
       !wm_window_fit_at_drop(&rect))
 #endif
   {
@@ -1388,11 +1395,18 @@ static wmWindow *wm_window_open_ex(bContext *C,
 
   /* Reuse temporary windows when they share the same single area. */
   wmWindow *win = nullptr;
-  if (temp) {
+  if (temp && !area_setup_fn) {
     for (wmWindow &win_iter : wm->windows) {
       const bScreen *screen = WM_window_get_active_screen(&win_iter);
       if (screen && screen->temp && BLI_listbase_is_single(&screen->areabase)) {
         ScrArea *area = screen->areabase.first();
+        /* The Info Log must never claim an open menu palette. */
+        if (area->spacetype == SPACE_INFO) {
+          const ARegion *region = BKE_area_find_region_type(area, RGN_TYPE_WINDOW);
+          if (region && region->runtime->axismeld_menu) {
+            continue;
+          }
+        }
         if (space_type == (area->butspacetype ? area->butspacetype : area->spacetype)) {
           win = &win_iter;
           break;

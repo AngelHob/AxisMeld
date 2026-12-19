@@ -5820,6 +5820,49 @@ static WidgetType *popover_widget_type(Button *but, rcti *rect)
   return widget_type(WidgetStyle::MenuRadio);
 }
 
+/* The native menu widget already painted the highlight and inset the item to its
+ * column. Draw all dashes in one batch, with pixel-aligned edges even at fractional DPI. */
+static void draw_maya_menu_grip(const uiWidgetColors &colors, const rcti &rect, const float zoom)
+{
+  const int width = BLI_rcti_size_x(&rect);
+  const int height = BLI_rcti_size_y(&rect);
+  if (width <= 0 || height <= 0) {
+    return;
+  }
+
+  const float scale = UI_SCALE_FAC * zoom;
+  const int thickness = std::min(height, std::max(1, int(std::round(scale))));
+  const int gap = std::max(1, int(std::round(3.0f * scale)));
+  const int dash = std::max(1, int(std::round(5.0f * scale)));
+  const int count = std::max(1, (width + gap) / (dash + gap));
+  const int ink = width - gap * (count - 1);
+  const float bottom = rect.ymin + (height - thickness) / 2;
+  const float top = bottom + thickness;
+
+  const GPUBlend old_blend = GPU_blend_get();
+  GPU_blend(GPU_BLEND_ALPHA);
+  widgetbase_draw_cache_flush();
+  const uint pos = GPU_vertformat_attr_add(
+      immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+  immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
+  immUniformColor4ubv(colors.text);
+  immBegin(GPU_PRIM_TRIS, 6 * count);
+  for (int i = 0; i < count; i++) {
+    const int start = rect.xmin + i * gap;
+    const float left = start + (ink * i) / count;
+    const float right = start + (ink * (i + 1)) / count;
+    immVertex2f(pos, left, bottom);
+    immVertex2f(pos, right, bottom);
+    immVertex2f(pos, right, top);
+    immVertex2f(pos, left, bottom);
+    immVertex2f(pos, right, top);
+    immVertex2f(pos, left, top);
+  }
+  immEnd();
+  immUnbindProgram();
+  GPU_blend(old_blend);
+}
+
 static bool maya_workspace(const bContext *C)
 {
   const wmWindow *win = C ? CTX_wm_window(C) : nullptr;
@@ -6250,6 +6293,16 @@ void draw_button(const bContext *C, ARegion *region, uiStyle *style, Button *but
   }
   else if (wt->draw) {
     wt->draw(&wt->wcol, rect, &state, roundboxalign, zoom);
+  }
+
+  if (but->emboss == EmbossType::Pulldown && but->type == ButtonType::But && but->optype &&
+      STREQ(but->optype->idname, "AXISMELD_OT_tear_off_menu") &&
+      ELEM(but->icon, ICON_NONE, ICON_BLANK1) && BLI_rctf_size_y(&but->rect) < 0.8f * UI_UNIT_Y &&
+      block_is_menu(but->block) && !block_is_popover(but->block) &&
+      !block_is_pie_menu(but->block) && maya_workspace(C))
+  {
+    draw_maya_menu_grip(wt->wcol, *rect, zoom);
+    return;
   }
 
   if (wt->text) {

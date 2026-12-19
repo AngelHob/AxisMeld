@@ -3785,6 +3785,9 @@ void ED_region_panels_layout_ex(const bContext *C,
   WorkSpace *workspace = CTX_wm_workspace(C);
   LinkNode *panel_types_stack = nullptr;
   for (PanelType &pt : paneltypes->items_reversed()) {
+    if (region->runtime->axismeld_menu && !STREQ(pt.idname, "INFO_PT_axismeld_menu")) {
+      continue;
+    }
     if (panel_add_check(C, workspace, contexts, category_override, &pt)) {
       BLI_linklist_prepend_alloca(&panel_types_stack, &pt);
     }

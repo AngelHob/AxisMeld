@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Could not open the detached menu.': '无法打开分离菜单。',
+    'Open a 3D view in the main AxisMeld window.': '请在 AxisMeld 主窗口中打开三维视窗。',
+    'Finish the current action in the source view first.': '请先结束来源视窗中的当前操作。',
     'The sculpt brush could not be activated.': '无法激活雕刻笔刷。',
     'Blender constant interpolation holds the current value, not the next value.': 'Blender 的恒定插值保持当前值，无法提前保持下一个键的值。',
     'Blender has no separate Maya Plateau outgoing tangent.': 'Blender 没有对应 Maya 平台切线的独立出切线。',

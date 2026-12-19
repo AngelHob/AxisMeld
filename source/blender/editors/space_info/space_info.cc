@@ -8,6 +8,10 @@
 
 #include <cstring>
 
+#include "DNA_space_types.h"
+#include "DNA_userdef_types.h"
+#include "DNA_windowmanager_types.h"
+
 #include "MEM_guardedalloc.h"
 
 #include "BLI_listbase.hh"
@@ -16,6 +20,7 @@
 
 #include "BKE_context.hh"
 #include "BKE_screen.hh"
+#include "BKE_wm_runtime.hh"
 
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
@@ -23,7 +28,12 @@
 #include "WM_api.hh"
 #include "WM_message.hh"
 #include "WM_types.hh"
+#include "wm_window.hh"
 
+#include "RNA_access.hh"
+#include "RNA_define.hh"
+
+#include "UI_interface.hh"
 #include "UI_resources.hh"
 #include "UI_view2d.hh"
 
@@ -93,6 +103,11 @@ static SpaceLink *info_duplicate(SpaceLink *sl)
 /* add handlers, stuff you only do once or on area/region changes */
 static void info_main_region_init(wmWindowManager *wm, ARegion *region)
 {
+  if (region->runtime->axismeld_menu) {
+    ED_region_panels_init(wm, region);
+    return;
+  }
+
   wmKeyMap *keymap;
 
   view2d_region_reinit(&region->v2d, ui::V2D_COMMONVIEW_CUSTOM, region->winx, region->winy);
@@ -111,8 +126,19 @@ static void info_textview_update_rect(const bContext *C, ARegion *region)
       v2d, region->winx - 1, info_textview_height(sinfo, region, CTX_wm_reports(C)));
 }
 
+static void info_main_region_layout(const bContext *C, ARegion *region)
+{
+  if (region->runtime->axismeld_menu) {
+    ED_region_panels_layout(C, region);
+  }
+}
+
 static void info_main_region_draw(const bContext *C, ARegion *region)
 {
+  if (region->runtime->axismeld_menu) {
+    ED_region_panels_draw(C, region);
+    return;
+  }
   /* draw entirely, view changes should be handled here */
   SpaceInfo *sinfo = CTX_wm_space_info(C);
   View2D *v2d = &region->v2d;
@@ -139,8 +165,120 @@ static void info_main_region_draw(const bContext *C, ARegion *region)
   ui::view2d_scrollers_draw(v2d, nullptr);
 }
 
+static void menu_window_setup(bScreen * /*screen*/, ScrArea *area, void *user_data)
+{
+  const auto &menu = *static_cast<const bke::ARegionRuntime::MenuWindow *>(user_data);
+  /* The new temporary layout may contain an initial View3D, as for area duplication. */
+  BKE_screen_area_free(area);
+  area->spacetype = SPACE_INFO;
+  area->butspacetype = 0;
+  area->type = BKE_spacetype_from_id(SPACE_INFO);
+  SpaceInfo *space = MEM_new<SpaceInfo>(__func__);
+  space->spacetype = SPACE_INFO;
+  BLI_addhead(&area->spacedata, reinterpret_cast<SpaceLink *>(space));
+
+  ARegion *region = BKE_area_region_new();
+  region->regiontype = RGN_TYPE_WINDOW;
+  region->runtime->axismeld_menu = std::make_shared<const bke::ARegionRuntime::MenuWindow>(menu);
+  BLI_addhead(&area->regionbase, region);
+}
+
+static bool menu_window_poll(bContext *C)
+{
+  wmWindow *win = CTX_wm_window(C);
+  return win && win->runtime->ghostwin && WM_window_get_active_screen(win) &&
+         WM_window_is_main_top_level(win) && !CTX_wm_manager(C)->runtime->is_interface_locked;
+}
+
+static wmOperatorStatus menu_window_invoke(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  bke::ARegionRuntime::MenuWindow menu;
+  menu.token = RNA_string_get(op->ptr, "token");
+  menu.title = RNA_string_get(op->ptr, "title");
+  if (menu.token.empty() || menu.token.size() > 128 || menu.title.empty() ||
+      menu.title.size() > 255)
+  {
+    return OPERATOR_CANCELLED;
+  }
+  for (const unsigned char c : menu.token) {
+    if (c < 33 || c > 126) {
+      return OPERATOR_CANCELLED;
+    }
+  }
+  for (const unsigned char c : menu.title) {
+    if (c < 32 || c == 127) {
+      return OPERATOR_CANCELLED;
+    }
+  }
+  for (wmWindow &other : CTX_wm_manager(C)->windows) {
+    const bScreen *screen = WM_window_get_active_screen(&other);
+    if (!screen || !screen->temp) {
+      continue;
+    }
+    for (const ScrArea &area : screen->areabase) {
+      if (area.spacetype == SPACE_INFO) {
+        const ARegion *region = BKE_area_find_region_type(&area, RGN_TYPE_WINDOW);
+        if (region && region->runtime->axismeld_menu &&
+            region->runtime->axismeld_menu->token == menu.token)
+        {
+          if (other.parent == CTX_wm_window(C) && other.runtime->ghostwin) {
+            wm_window_raise(&other);
+            return OPERATOR_FINISHED;
+          }
+          return OPERATOR_CANCELLED;
+        }
+      }
+    }
+  }
+
+  wmWindow *parent = CTX_wm_window(C);
+  WM_window_dpi_set_userdef(parent);
+  const int width = int(RNA_int_get(op->ptr, "width") * UI_SCALE_FAC);
+  const int height = int(RNA_int_get(op->ptr, "height") * UI_SCALE_FAC);
+  const int x = event->xy[0], y = event->xy[1];
+  const rcti rect = {x, x + width, y, y + height};
+
+  /* WM_window_open switches the supplied context, also on its failure path. Keep the
+   * caller's popup, Python override and current editor out of child initialization. */
+  bContext *child_context = CTX_copy(C);
+  bContext_PyState state;
+  CTX_py_state_push(child_context, &state, nullptr);
+  CTX_store_set(child_context, nullptr);
+  CTX_wm_region_popup_set(child_context, nullptr);
+  CTX_wm_window_set(child_context, parent);
+  wmWindow *child = WM_window_open(child_context,
+                                   menu.title.c_str(),
+                                   &rect,
+                                   SPACE_EMPTY,
+                                   false,
+                                   false,
+                                   true,
+                                   WIN_ALIGN_LOCATION_CENTER,
+                                   menu_window_setup,
+                                   &menu);
+  CTX_py_state_pop(child_context, &state);
+  CTX_free(child_context);
+  WM_window_dpi_set_userdef(parent);
+  return child ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
+}
+
+static void WM_OT_axismeld_menu_window(wmOperatorType *ot)
+{
+  ot->name = "Tear Off Menu";
+  ot->idname = "WM_OT_axismeld_menu_window";
+  ot->description = "Open a temporary menu window";
+  ot->flag = OPTYPE_INTERNAL;
+  ot->poll = menu_window_poll;
+  ot->invoke = menu_window_invoke;
+  RNA_def_string(ot->srna, "token", nullptr, 0, "Token", "");
+  RNA_def_string(ot->srna, "title", nullptr, 0, "Title", "");
+  RNA_def_int(ot->srna, "width", 260, 160, 2048, "Width", "", 160, 2048);
+  RNA_def_int(ot->srna, "height", 420, 100, 2048, "Height", "", 100, 2048);
+}
+
 static void info_operatortypes()
 {
+  WM_operatortype_append(WM_OT_axismeld_menu_window);
   WM_operatortype_append(FILE_OT_autopack_toggle);
   WM_operatortype_append(FILE_OT_pack_all);
   WM_operatortype_append(FILE_OT_pack_libraries);
@@ -185,6 +323,16 @@ static void info_main_region_listener(const wmRegionListenerParams *params)
 {
   ARegion *region = params->region;
   const wmNotifier *wmn = params->notifier;
+
+  if (region->runtime->axismeld_menu) {
+    if (ELEM(wmn->category, NC_SCREEN, NC_WORKSPACE, NC_SCENE, NC_OBJECT, NC_GEOM, NC_ID,
+             NC_ANIMATION, NC_WINDOW) ||
+        (wmn->category == NC_SPACE && wmn->data != ND_SPACE_INFO_REPORT))
+    {
+      ED_region_tag_redraw(region);
+    }
+    return;
+  }
 
   /* context changes */
   switch (wmn->category) {
@@ -273,6 +421,7 @@ void ED_spacetype_info()
   art->keymapflag = ED_KEYMAP_UI | ED_KEYMAP_VIEW2D | ED_KEYMAP_FRAMES;
 
   art->init = info_main_region_init;
+  art->layout = info_main_region_layout;
   art->draw = info_main_region_draw;
   art->listener = info_main_region_listener;
 

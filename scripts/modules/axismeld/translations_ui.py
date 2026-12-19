@@ -6,6 +6,18 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Tear Off Menu': '撕离菜单',
+    'Open a temporary menu window': '打开临时菜单窗口',
+    'Click to keep this menu open. Drag its title bar to move it between screens': '单击保留菜单。拖动标题栏可跨屏移动',
+    'Connect to Current View': '连接当前视窗',
+    'Use the main window’s current 3D view for this menu': '将菜单连接到主窗口当前的三维视窗',
+    'Menu Action': '菜单操作',
+    'Detached Menu': '分离菜单',
+    'Close this menu and tear it off again.': '请关闭此窗口并重新分离菜单。',
+    'The source view has changed.': '来源视窗已变更。',
+    'Open the original controls in the source viewport': '在来源视窗打开原控件',
+    'Menu Token': '菜单标识',
+    'Runtime identifier for a torn-off menu': '分离菜单的临时标识',
     'Adjust Sculpt Brush Radius': '调整雕刻笔刷半径',
     'Adjust Sculpt Brush Strength': '调整雕刻笔刷强度',
     'Hold the shortcut and left-drag horizontally to adjust the sculpt brush radius': '按住快捷键后按住鼠标左键水平拖动，调整雕刻笔刷半径',

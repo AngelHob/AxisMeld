@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R309、R311–R313 · 顶部菜单可以分离成独立的小窗（开发中）
+
+- [菜单分离](development/2026-12-20-menu-palette.md)使用[临时窗口](development/2026-12-20-menufloat.md)和[顶部虚线](development/2026-12-20-menugrip.md)，动态提供者保留[原生弹出入口](development/2026-12-20-palettehost.md)。
+
 ## 2026-12-20 · R307–R308、R310 · 雕刻笔刷按住调整与快捷键设置（开发中）
 
 - [雕刻键图](development/2026-12-20-sculpt-keys.md)共用[按住调节](development/2026-12-20-brushhold.md)和[切换画笔](development/2026-12-20-sculptswitch.md)的输入归属。

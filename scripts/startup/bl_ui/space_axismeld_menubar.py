@@ -22,7 +22,7 @@ from axismeld import (attribute_spreadsheet, connection_editor, file_path_editor
                        window_playblast, window_render_properties)
 from axismeld import edit_by_type_ui, edit_keys_ui, file_format_options, file_reference_options, file_save_options
 from axismeld import cache_view, local_tutorials, project_folder, recent_projects, scene_archive, selection_relationships
-from . import space_axismeld_partitions
+from . import space_axismeld_menu_palette as palette, space_axismeld_partitions
 from axismeld.panel_views import AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, clear_ignored_frames
 from axismeld.camera_background import (AXISMELD_OT_camera_background, AXISMELD_MT_image_plane,
                                        AXISMELD_OT_image_plane_attributes)
@@ -512,10 +512,10 @@ def draw_menu_sets_entry(layout, context):
         layout.menu('AXISMELD_MT_workspace_menu_sets', text='Maya Menu Sets', icon='FILE_FOLDER')
 
 
-def menu_columns(nodes, context):
+def menu_columns(nodes, context, *, grip=False):
     """Preserve every item and divider; divide only this menu's current level."""
     scale = max(.5, context.preferences.system.ui_scale)
-    available = max(3, (context.window.height / scale - 100) / 22)
+    available = max(3, (context.window.height / scale - 100) / 22 - (.55 if grip else 0))
     columns, column, height = [], [], 0
     for index, node in enumerate(nodes):
         cost = (max(1, node.get('row_count_hint', 1)) if node['kind'] == 'native_group' else
@@ -1373,6 +1373,8 @@ def _menu_nodes(context, identifier):
 
 
 def draw_menu(layout, context, identifier):
+    if palette.draw_submenu(layout, context, identifier):
+        return
     if identifier == _QUICK_SELECT and context.mode in {'OBJECT', 'EDIT_MESH', 'POSE'} and enabled(context):
         _draw_quick_sets(layout, context)
         return
@@ -1381,7 +1383,8 @@ def draw_menu(layout, context, identifier):
         layout.prop(context.scene.render, 'engine', expand=True)
         return
     nodes = _menu_nodes(context, identifier)
-    columns = menu_columns(nodes, context)
+    grip = palette.draw_grip(layout, context, identifier, nodes)
+    columns = menu_columns(nodes, context, grip=grip)
     container = layout.row() if len(columns) > 1 else layout
     scale = max(.5, context.preferences.system.ui_scale)
     blf.size(0, context.preferences.ui_styles[0].widget.points * scale)
@@ -1470,6 +1473,8 @@ def _set_menu_class(key):
 def register_props():
     project_folder.register()
     recent_projects.register()
+    if palette.clear not in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.append(palette.clear)
     if clear_ignored_frames not in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.append(clear_ignored_frames)
     bpy.types.WindowManager.axismeld_viewport_menus = EnumProperty(
@@ -1499,6 +1504,9 @@ def register_props():
 def unregister_props():
     project_folder.unregister()
     recent_projects.unregister()
+    if palette.clear in bpy.app.handlers.load_pre:
+        bpy.app.handlers.load_pre.remove(palette.clear)
+    palette.clear()
     if clear_ignored_frames in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(clear_ignored_frames)
     clear_ignored_frames()
@@ -1511,7 +1519,7 @@ def unregister_props():
         del bpy.types.WindowManager.axismeld_menubar_set
 
 
-classes = ((*attribute_spreadsheet.classes, *file_path_editor.classes, *window_layers.classes, *window_lights.classes,
+classes = ((*palette.classes, *attribute_spreadsheet.classes, *file_path_editor.classes, *window_layers.classes, *window_lights.classes,
             *asset_editor.classes, *namespace_editor.classes, *modifier_profiler.classes, *object_graph.classes, *connection_editor.classes, *window_channel_control.classes, *window_light_linking.classes, *window_render_properties.classes,
             *cache_view.classes, *window_motion_paths.classes, *window_stereo.classes,
             *window_camera_markers.classes,

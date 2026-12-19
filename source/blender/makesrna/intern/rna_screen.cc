@@ -518,6 +518,20 @@ static void rna_Region_tag_refresh_ui(ARegion *region, ReportList *reports)
   ED_region_tag_refresh_ui(region);
 }
 
+static void rna_Region_axismeld_menu_token_get(PointerRNA *ptr, char *value)
+{
+  const ARegion *region = static_cast<const ARegion *>(ptr->data);
+  const auto *menu = region->runtime ? region->runtime->axismeld_menu.get() : nullptr;
+  strcpy(value, menu ? menu->token.c_str() : "");
+}
+
+static int rna_Region_axismeld_menu_token_length(PointerRNA *ptr)
+{
+  const ARegion *region = static_cast<const ARegion *>(ptr->data);
+  const auto *menu = region->runtime ? region->runtime->axismeld_menu.get() : nullptr;
+  return menu ? int(menu->token.size()) : 0;
+}
+
 static void rna_Region_search_filter_get(PointerRNA *ptr, char *value)
 {
   ARegion *region = static_cast<ARegion *>(ptr->data);
@@ -867,6 +881,14 @@ static void rna_def_region(BlenderRNA *brna)
       "The current active panel category, may be Null if the region does not "
       "support this feature (NOTE: these categories are generated at runtime, so list may be "
       "empty at initialization, before any drawing took place)");
+
+  prop = RNA_def_property(srna, "axismeld_menu_token", PROP_STRING, PROP_NONE);
+  RNA_def_property_string_funcs(prop,
+                                "rna_Region_axismeld_menu_token_get",
+                                "rna_Region_axismeld_menu_token_length",
+                                nullptr);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_ui_text(prop, "Menu Token", "Runtime identifier for a torn-off menu");
 
   prop = RNA_def_property(srna, "search_filter", PROP_STRING, PROP_NONE);
   /* The search filter is stored in the region's runtime as #std::string, so use the getter /
