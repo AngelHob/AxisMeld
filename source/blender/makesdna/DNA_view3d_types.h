@@ -807,6 +807,18 @@ struct View3D_Runtime {
 
   /** A zeroed runtime uses the native scale. */
   float axismeld_manipulator_size = 0;
+
+  /** Temporary color comparison in one SpaceView3D, never the scene's display settings.
+   * Keep the last non-neutral values so the three buttons can be toggled independently. */
+  float axismeld_preview_exposure = 0;
+  float axismeld_preview_gamma = 1;
+  char axismeld_preview_transform[64] = {};
+  char axismeld_preview_use_exposure = 0;
+  char axismeld_preview_use_gamma = 0;
+  char axismeld_preview_raw = 0;
+  char axismeld_preview_has_raw = 0;
+  char _pad_axismeld_preview[4] = {};
+
   /** Never alias the surface and lattice point filters or transform center in #flag.
    * Navigation history defaults on. A transition invalidates every quad slot. */
   char axismeld_history_disabled = 0;

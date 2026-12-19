@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R160–R161 · 视窗临时色彩预览（开发中）
+
+- [视窗颜色预览](development/2026-12-20-viewport-color-preview.md)和[分级横拖](development/2026-12-20-displaydrag.md)接入现有 Blender 显示管线。预览范围、Raw、浮动与输出隔离待验。
+
 ## 2026-12-20 · R157–R159 · 短分区滚动、环切和热盒子环（开发中）
 
 - [双区滚动](development/2026-12-20-dockheight.md)、[持续环切参数](development/2026-12-20-meshtool.md)和[外区重复起划](development/2026-12-20-radialzone.md)待上机。

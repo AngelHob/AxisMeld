@@ -7,6 +7,13 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Follow the normal color settings for this shading mode': '跟随当前着色模式的默认色彩设置',
+    'Toggle between zero and the last exposure': '在零和上次调整的曝光值之间切换',
+    'Toggle between one and the last gamma': '在 1 与上次调整的伽马值之间切换',
+    'Adjust exposure in stops in this viewport only': '按档调整当前视窗的曝光',
+    'Adjust midtones in this viewport only': '只调整当前视窗的中间调',
+    'Compare the current view with Raw': '切换当前颜色视图和原始颜色',
+    'Override the display view only in this viewport': '仅为当前视窗更改显示变换',
     'Read Illustrator 8 paths as editable Bezier curves or beveled meshes. Convert text to outlines first.': '将 Illustrator 8 路径导入为可编辑贝塞尔曲线或倒角网格，文字请先转为轮廓。',
     'Connect two unconnected vertices along a path': '沿路径连接两个尚未相连的顶点',
     'Connect selected opposite corners within convex quads': '在凸四边面内连接选中的对角点',

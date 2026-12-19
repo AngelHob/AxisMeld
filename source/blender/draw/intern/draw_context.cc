@@ -367,7 +367,12 @@ DRWContext::DRWContext(Mode mode_,
 {
   this->viewport = viewport;
 
-  draw::color_management::viewport_color_management_set(*viewport, *this);
+  /* Never use the interactive preview in offscreen output, selection or Playblast. */
+  const bool preview = mode == VIEWPORT && this->evil_C && this->v3d && this->rv3d &&
+                       this->region && CTX_wm_region(this->evil_C) == this->region &&
+                       CTX_wm_view3d(this->evil_C) == this->v3d &&
+                       screen_maya_view_interface(CTX_wm_window(this->evil_C));
+  draw::color_management::viewport_color_management_set(*viewport, *this, preview);
 }
 
 DRWContext::~DRWContext()

@@ -692,6 +692,15 @@ static const EnumPropertyItem spreadsheet_object_eval_state_items[] = {
     {0, nullptr, 0, nullptr, nullptr},
 };
 
+static const EnumPropertyItem axismeld_view_transform_items[] = {
+    {-1,
+     "AXISMELD_VIEWPORT_DEFAULT",
+     0,
+     "Viewport Default",
+     "Follow the normal color settings for this shading mode"},
+    {0, nullptr, 0, nullptr, nullptr},
+};
+
 static const EnumPropertyItem spreadsheet_table_id_type_items[] = {
     {SPREADSHEET_TABLE_ID_TYPE_GEOMETRY,
      "GEOMETRY",
@@ -772,6 +781,7 @@ static const EnumPropertyItem spreadsheet_table_id_type_items[] = {
 
 #  include "GPU_material.hh"
 
+#  include "IMB_colormanagement.hh"
 #  include "IMB_imbuf_types.hh"
 
 #  include "UI_interface.hh"
@@ -1532,6 +1542,112 @@ static void rna_SpaceView3D_axismeld_shade_selected_set(PointerRNA *ptr, bool va
 {
   auto *view = static_cast<View3D *>(ptr->data);
   SET_FLAG_FROM_TEST(view->runtime.axismeld_view_options, value, V3D_AXIS_SHADE_SELECTED);
+}
+
+static float rna_SpaceView3D_axismeld_preview_exposure_get(PointerRNA *ptr)
+{
+  const auto &r = static_cast<const View3D *>(ptr->data)->runtime;
+  return r.axismeld_preview_use_exposure ? r.axismeld_preview_exposure : 0.0f;
+}
+
+static void rna_SpaceView3D_axismeld_preview_exposure_set(PointerRNA *ptr, float value)
+{
+  if (!(value >= -32.0f && value <= 32.0f)) {
+    return;
+  }
+  auto &r = static_cast<View3D *>(ptr->data)->runtime;
+  r.axismeld_preview_use_exposure = value != 0.0f;
+  if (r.axismeld_preview_use_exposure) {
+    r.axismeld_preview_exposure = value;
+  }
+}
+
+static bool rna_SpaceView3D_axismeld_preview_use_exposure_get(PointerRNA *ptr)
+{
+  return static_cast<const View3D *>(ptr->data)->runtime.axismeld_preview_use_exposure != 0;
+}
+
+static void rna_SpaceView3D_axismeld_preview_use_exposure_set(PointerRNA *ptr, bool value)
+{
+  auto &r = static_cast<View3D *>(ptr->data)->runtime;
+  r.axismeld_preview_use_exposure = value && r.axismeld_preview_exposure != 0.0f;
+}
+
+static float rna_SpaceView3D_axismeld_preview_gamma_get(PointerRNA *ptr)
+{
+  const auto &r = static_cast<const View3D *>(ptr->data)->runtime;
+  return r.axismeld_preview_use_gamma ? r.axismeld_preview_gamma : 1.0f;
+}
+
+static void rna_SpaceView3D_axismeld_preview_gamma_set(PointerRNA *ptr, float value)
+{
+  if (!(value >= 0.01f && value <= 5.0f)) {
+    return;
+  }
+  auto &r = static_cast<View3D *>(ptr->data)->runtime;
+  r.axismeld_preview_use_gamma = value != 1.0f;
+  if (r.axismeld_preview_use_gamma) {
+    r.axismeld_preview_gamma = value;
+  }
+}
+
+static bool rna_SpaceView3D_axismeld_preview_use_gamma_get(PointerRNA *ptr)
+{
+  return static_cast<const View3D *>(ptr->data)->runtime.axismeld_preview_use_gamma != 0;
+}
+
+static void rna_SpaceView3D_axismeld_preview_use_gamma_set(PointerRNA *ptr, bool value)
+{
+  auto &r = static_cast<View3D *>(ptr->data)->runtime;
+  r.axismeld_preview_use_gamma = value && r.axismeld_preview_gamma != 1.0f &&
+                                 r.axismeld_preview_gamma > 0.0f;
+}
+
+static bool rna_SpaceView3D_axismeld_preview_managed_get(PointerRNA *ptr)
+{
+  const auto &r = static_cast<const View3D *>(ptr->data)->runtime;
+  return !r.axismeld_preview_has_raw || !r.axismeld_preview_raw;
+}
+
+static void rna_SpaceView3D_axismeld_preview_managed_set(PointerRNA *ptr, bool value)
+{
+  auto &r = static_cast<View3D *>(ptr->data)->runtime;
+  r.axismeld_preview_raw = !value && r.axismeld_preview_has_raw;
+}
+
+static bool rna_SpaceView3D_axismeld_preview_has_raw_get(PointerRNA *ptr)
+{
+  return static_cast<const View3D *>(ptr->data)->runtime.axismeld_preview_has_raw != 0;
+}
+
+static int rna_SpaceView3D_axismeld_preview_transform_get(PointerRNA *ptr)
+{
+  const char *name = static_cast<const View3D *>(ptr->data)->runtime.axismeld_preview_transform;
+  return name[0] ? IMB_colormanagement_view_get_id_by_name(name) : -1;
+}
+
+static void rna_SpaceView3D_axismeld_preview_transform_set(PointerRNA *ptr, int value)
+{
+  auto &r = static_cast<View3D *>(ptr->data)->runtime;
+  const char *name = value < 0 ? "" : IMB_colormanagement_view_get_name_by_id(value);
+  if (name && strlen(name) < sizeof(r.axismeld_preview_transform)) {
+    STRNCPY_UTF8(r.axismeld_preview_transform, name);
+    r.axismeld_preview_raw = false;
+  }
+}
+
+static const EnumPropertyItem *rna_SpaceView3D_axismeld_preview_transform_itemf(
+    bContext *C, PointerRNA * /*ptr*/, PropertyRNA * /*prop*/, bool *r_free)
+{
+  EnumPropertyItem *items = nullptr;
+  int count = 0;
+  RNA_enum_item_add(&items, &count, &axismeld_view_transform_items[0]);
+  if (const Scene *scene = C ? CTX_data_scene(C) : nullptr) {
+    IMB_colormanagement_view_items_add(&items, &count, scene->display_settings.display_device);
+  }
+  RNA_enum_item_end(&items, &count);
+  *r_free = true;
+  return items;
 }
 
 static float rna_SpaceView3D_axismeld_manipulator_size_get(PointerRNA *ptr)
@@ -6864,6 +6980,79 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_ui_text(prop,
                            "Shade Selected Meshes Only",
                            "Show other ordinary meshes as wires in this Solid Object Mode view");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_preview_exposure", PROP_FLOAT, PROP_NONE);
+  RNA_def_property_float_funcs(prop,
+                               "rna_SpaceView3D_axismeld_preview_exposure_get",
+                               "rna_SpaceView3D_axismeld_preview_exposure_set",
+                               nullptr);
+  RNA_def_property_range(prop, -32.0f, 32.0f);
+  RNA_def_property_ui_range(prop, -10.0f, 10.0f, 1, 3);
+  RNA_def_property_float_default(prop, 0.0f);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Preview Exposure", "Adjust exposure in stops in this viewport only");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_preview_use_exposure", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_preview_use_exposure_get",
+                                 "rna_SpaceView3D_axismeld_preview_use_exposure_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Preview Exposure", "Toggle between zero and the last exposure");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_preview_gamma", PROP_FLOAT, PROP_NONE);
+  RNA_def_property_float_funcs(prop,
+                               "rna_SpaceView3D_axismeld_preview_gamma_get",
+                               "rna_SpaceView3D_axismeld_preview_gamma_set",
+                               nullptr);
+  RNA_def_property_range(prop, 0.01f, 5.0f);
+  RNA_def_property_ui_range(prop, 0.1f, 3.0f, 1, 3);
+  RNA_def_property_float_default(prop, 1.0f);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Preview Gamma", "Adjust midtones in this viewport only");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_preview_use_gamma", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_preview_use_gamma_get",
+                                 "rna_SpaceView3D_axismeld_preview_use_gamma_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Preview Gamma", "Toggle between one and the last gamma");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_preview_managed", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_preview_managed_get",
+                                 "rna_SpaceView3D_axismeld_preview_managed_set");
+  RNA_def_property_boolean_default(prop, true);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Preview Color Management", "Compare the current view with Raw");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_preview_has_raw", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop, "rna_SpaceView3D_axismeld_preview_has_raw_get", nullptr);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_clear_flag(prop, PROP_EDITABLE);
+  RNA_def_property_ui_text(prop, "Raw View Available", "The active display provides a Raw view");
+
+  prop = RNA_def_property(srna, "axismeld_preview_transform", PROP_ENUM, PROP_NONE);
+  RNA_def_property_enum_items(prop, axismeld_view_transform_items);
+  RNA_def_property_enum_funcs(prop,
+                              "rna_SpaceView3D_axismeld_preview_transform_get",
+                              "rna_SpaceView3D_axismeld_preview_transform_set",
+                              "rna_SpaceView3D_axismeld_preview_transform_itemf");
+  RNA_def_property_enum_default(prop, -1);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Preview View Transform", "Override the display view only in this viewport");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_manipulator_size", PROP_FLOAT, PROP_NONE);

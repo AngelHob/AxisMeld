@@ -6,6 +6,12 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Viewport Default': '视窗默认',
+    'Preview Exposure': '预览曝光',
+    'Preview Gamma': '预览伽马',
+    'Preview Color Management': '预览色彩管理',
+    'Raw View Available': '原始颜色视图可用',
+    'Preview View Transform': '预览视图变换',
     'Illustrator 8 Object…': 'Illustrator 8 对象…',
     'Illustrator 8 Object Options': 'Illustrator 8 对象选项',
     'Illustrator 8 Object': 'Illustrator 8 对象',

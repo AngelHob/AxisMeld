@@ -1330,6 +1330,39 @@ def _xray_button(context, shading_type):
     return enabled, _t(context, 'X-Ray', 'X 射线显示')
 
 
+def _preview_colors(layout, context):
+    """Compare the viewport display without changing the scene or render output."""
+    view = context.space_data
+    if not hasattr(view, 'axismeld_preview_transform'):
+        return
+    layout.separator(type='LINE', factor=1.6)
+    bar = layout.row(align=True)
+    enable = view.axismeld_preview_managed
+    for field, icon, en, zh in (
+            ('exposure', 'MOD_BRIGHTNESS_CONTRAST', 'Exposure', '曝光'),
+            ('gamma', 'SMOOTHCURVE', 'Gamma', '伽马')):
+        group = bar.row(align=True)
+        group.enabled = enable
+        group.context_string_set('axismeld_help', _t(context, en, zh))
+        group.prop(view, 'axismeld_preview_use_' + field, text='', icon=icon, toggle=True)
+        number = group.row(align=True)
+        number.ui_units_x = 3.6
+        number.context_string_set('axismeld_help', _t(
+            context, 'Preview only. Ctrl + drag with left, middle or right for fine, normal or coarse steps',
+            '仅当前视窗预览。按 Ctrl 横拖，左键微调、中键常规、右键粗调'))
+        number.prop(view, 'axismeld_preview_' + field, text='')
+    bar.separator(factor=0.35)
+    toggle = bar.row(align=True)
+    toggle.enabled = view.axismeld_preview_has_raw
+    toggle.context_string_set('axismeld_help', _t(context, 'Compare with Raw', '对照原始颜色'))
+    toggle.prop(view, 'axismeld_preview_managed', text='', icon='IMAGE_RGB', toggle=True)
+    transform = bar.row(align=True)
+    transform.ui_units_x = 8.25
+    transform.context_string_set('axismeld_help', _t(
+        context, 'Preview view transform, independent of render settings', '仅预览视图变换，渲染设置保持原样'))
+    transform.prop(view, 'axismeld_preview_transform', text='')
+
+
 def draw_buttons(layout, context):
     from .space_view3d import VIEW3D_HT_header, _toggle_xray_operator
     view = context.space_data
@@ -1391,6 +1424,7 @@ def draw_buttons(layout, context):
     # Use the header's own layout so orientation names, mixed snapping and falloff
     # retain their native widths, popovers and mode-specific availability.
     VIEW3D_HT_header.draw_xform_template(layout, context)
+    _preview_colors(layout, context)
     layout.separator(type='LINE', factor=1.6)
     layout.template_header()
 

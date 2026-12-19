@@ -15,6 +15,8 @@ struct wmEventHandler_UI;
 
 /** Main Maya workspace with the AxisMeld interface and a regular screen. */
 bool screen_maya_layout(const wmWindow *win);
+/** A Maya view, including detached views and Space-maximized editors. */
+bool screen_maya_view_interface(const wmWindow *win);
 bool screen_maya_layout_locked(const wmWindow *win);
 bool screen_maya_panel_ready(bContext *C, wmWindow *child);
 bool screen_maya_panel_pair(wmWindow *owner, ScrArea *area, wmWindow *child, ScrArea *floating);

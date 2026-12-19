@@ -55,7 +55,7 @@
 
 namespace blender {
 
-bool screen_dock_enabled(const wmWindow *win)
+static bool screen_maya_interface_enabled(const wmWindow *win, const bool require_normal)
 {
   const bool maya = G.factory_startup ? STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") :
                                         !(U.flag & USER_AXISMELD_BLENDER_UI);
@@ -63,7 +63,7 @@ bool screen_dock_enabled(const wmWindow *win)
     return false;
   }
   const bScreen *screen = WM_window_get_active_screen(win);
-  if (!screen || screen->temp || screen->state != SCREENNORMAL) {
+  if (!screen || screen->temp || (require_normal && screen->state != SCREENNORMAL)) {
     return false;
   }
   const WorkSpace *ws = WM_window_get_active_workspace(win);
@@ -71,6 +71,19 @@ bool screen_dock_enabled(const wmWindow *win)
                                                              "axismeld_maya_layout") :
                                nullptr;
   return tag && tag->type == IDP_INT && IDP_int_get(tag) == 1;
+}
+
+bool screen_dock_enabled(const wmWindow *win)
+{
+  return screen_maya_interface_enabled(win, true);
+}
+
+bool screen_maya_view_interface(const wmWindow *win)
+{
+  return screen_maya_interface_enabled(win, false) &&
+         (!win->parent || (win->parent->workspace_hook &&
+                           WM_window_get_active_workspace(win->parent) ==
+                               WM_window_get_active_workspace(win)));
 }
 
 Vector<SpaceLink *> screen_dock_tabs(const ScrArea *area)

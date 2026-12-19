@@ -24,6 +24,7 @@
 #include "DNA_curveprofile_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
+#include "DNA_view3d_types.h"
 
 #include "BLI_array.hh"
 #include "BLI_array_utils_c.hh"
@@ -448,6 +449,10 @@ struct HandleButtonData {
   bool apply_through_extra_icon = false;
   bool changed_cursor = false;
   bool changed_wokspace_status = false;
+  int axismeld_preview_mouse = 0;
+  float axismeld_preview_before = 0.0f;
+  bool axismeld_preview_enabled_before = false;
+  bool axismeld_preview_snapshot = false;
   bool axismeld_toolbox_double_click = false;
   int axismeld_channel_start = -1;
   int axismeld_channel_end = -1;
@@ -9664,12 +9669,71 @@ static int do_but_TRACKPREVIEW(
   return WM_UI_HANDLER_CONTINUE;
 }
 
+/* Only the two temporary preview controls in the owning 3D header use Ctrl-drag tiers. */
+static bool axismeld_preview_field(const bContext *C, const Button *but, const HandleButtonData *data)
+{
+  if (!ELEM(but->type, ButtonType::Num, ButtonType::NumSlider) || !but->rnaprop ||
+      !data->region || !ELEM(data->region->regiontype, RGN_TYPE_HEADER, RGN_TYPE_TOOL_HEADER) ||
+      !but->rnapoin.data || but->rnapoin.data != CTX_wm_view3d(C) ||
+      !RNA_struct_is_a(but->rnapoin.type, RNA_SpaceView3D))
+  {
+    return false;
+  }
+  const char *id = RNA_property_identifier(but->rnaprop);
+  return (STREQ(id, "axismeld_preview_exposure") || STREQ(id, "axismeld_preview_gamma")) &&
+         screen_maya_view_interface(data->window);
+}
+
+static void axismeld_preview_drag(
+    bContext *C, Button *but, HandleButtonData *data, const wmEvent *event)
+{
+  const int mouse = data->axismeld_preview_mouse;
+  const bool release = event->type == mouse && event->val == KM_RELEASE;
+  if (release || ELEM(event->type, WINDEACTIVATE, EVT_BUT_CANCEL) ||
+      (event->type == EVT_ESCKEY && event->val == KM_PRESS) ||
+      (but->flag & BUT_DISABLED) || data->disable_force)
+  {
+    data->cancel = !release || !data->dragchange || (but->flag & BUT_DISABLED) || data->disable_force;
+    data->escapecancel = event->type == EVT_ESCKEY;
+    button_activate_state(C, but, BUTTON_STATE_EXIT);
+    return;
+  }
+  if (event->type != MOUSEMOVE) {
+    return;
+  }
+  const int x = event->xy[0];
+  if (data->draglock) {
+    if (abs(x - data->dragstartx) < WM_event_drag_threshold(event)) {
+      return;
+    }
+    data->draglock = false;
+    block_interaction_begin_ensure(C, but->block, data, false);
+  }
+
+  /* Accumulate in double precision. Reversing at either limit takes effect immediately. */
+  const double step = mouse == LEFTMOUSE ? 0.001 : (mouse == MIDDLEMOUSE ? 0.01 : 0.1);
+  const double value = std::clamp(data->value + (x - data->draglastx) * step / UI_SCALE_FAC,
+                                  double(but->hardmin),
+                                  double(but->hardmax));
+  data->draglastx = x;
+  if (value != data->value) {
+    data->dragchange = true;
+    data->value = value;
+    numedit_apply(C, but->block, but, data);
+  }
+}
+
 static int do_button(bContext *C, Block *block, Button *but, const wmEvent *event)
 {
   HandleButtonData *data = but->active;
   int retval = WM_UI_HANDLER_CONTINUE;
 
   const bool is_disabled = but->flag & BUT_DISABLED || data->disable_force;
+
+  if (data->axismeld_preview_mouse && data->state == BUTTON_STATE_NUM_EDITING) {
+    axismeld_preview_drag(C, but, data, event);
+    return WM_UI_HANDLER_BREAK;
+  }
 
   /* If `but->pointype` is set, `but->poin` should be too. */
   BLI_assert(!bool(but->pointype) || but->poin);
@@ -9782,6 +9846,18 @@ static int do_button(bContext *C, Block *block, Button *but, const wmEvent *even
      * Region level event handling is responsible for preventing events being passed
      * through to parts of the UI that are logically behind this button, see: #92364. */
     return WM_UI_HANDLER_CONTINUE;
+  }
+
+  if (data->state == BUTTON_STATE_HIGHLIGHT && event->val == KM_PRESS &&
+      event->modifier == KM_CTRL && !event->keymodifier &&
+      ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE, RIGHTMOUSE) &&
+      axismeld_preview_field(C, but, data) &&
+      button_contains_point_px(but, data->region, event->xy))
+  {
+    data->axismeld_preview_mouse = event->type;
+    data->dragstartx = data->draglastx = event->xy[0];
+    button_activate_state(C, but, BUTTON_STATE_NUM_EDITING);
+    return WM_UI_HANDLER_BREAK;
   }
 
   switch (but->type) {
@@ -10186,14 +10262,25 @@ static void button_activate_state(bContext *C, Button *but, HandleButtonState st
       }
       WorkspaceStatus status(C);
       status.item(IFACE_("Cancel"), ICON_EVENT_ESC);
+      if (!data->axismeld_preview_mouse) {
 #if defined(__APPLE__)
-      status.item(IFACE_("Snap"), ICON_KEY_COMMAND);
+        status.item(IFACE_("Snap"), ICON_KEY_COMMAND);
 #else
-      status.item(IFACE_("Snap"), ICON_EVENT_CTRL);
+        status.item(IFACE_("Snap"), ICON_EVENT_CTRL);
 #endif
-      if (button_is_float(but)) {
-        status.item(IFACE_("Precision"), ICON_EVENT_SHIFT);
+        if (button_is_float(but)) {
+          status.item(IFACE_("Precision"), ICON_EVENT_SHIFT);
+        }
       }
+    }
+    if (axismeld_preview_field(C, but, data)) {
+      const View3D_Runtime &r = CTX_wm_view3d(C)->runtime;
+      const bool gamma = STREQ(RNA_property_identifier(but->rnaprop), "axismeld_preview_gamma");
+      data->axismeld_preview_snapshot = true;
+      data->axismeld_preview_before = gamma ? r.axismeld_preview_gamma :
+                                             r.axismeld_preview_exposure;
+      data->axismeld_preview_enabled_before = gamma ? r.axismeld_preview_use_gamma :
+                                                     r.axismeld_preview_use_exposure;
     }
     numedit_begin(but, data);
   }
@@ -10446,6 +10533,18 @@ static void button_activate_exit(
   /* apply the button action or value */
   if (!onfree) {
     apply_but(C, block, but, data, false);
+    /* Restoring just the displayed neutral value loses a previously bypassed grade. */
+    if (data->cancel && data->axismeld_preview_snapshot && axismeld_preview_field(C, but, data)) {
+      View3D_Runtime &r = CTX_wm_view3d(C)->runtime;
+      if (STREQ(RNA_property_identifier(but->rnaprop), "axismeld_preview_gamma")) {
+        r.axismeld_preview_gamma = data->axismeld_preview_before;
+        r.axismeld_preview_use_gamma = data->axismeld_preview_enabled_before;
+      }
+      else {
+        r.axismeld_preview_exposure = data->axismeld_preview_before;
+        r.axismeld_preview_use_exposure = data->axismeld_preview_enabled_before;
+      }
+    }
   }
 
 #ifdef USE_DRAG_MULTINUM

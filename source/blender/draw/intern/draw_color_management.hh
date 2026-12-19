@@ -18,7 +18,9 @@ struct DRWContext;
 
 namespace draw::color_management {
 
-void viewport_color_management_set(GPUViewport &viewport, DRWContext &draw_ctx);
+void viewport_color_management_set(GPUViewport &viewport,
+                                   DRWContext &draw_ctx,
+                                   bool allow_view_preview);
 
 }  // namespace draw::color_management
 
