@@ -1189,6 +1189,31 @@ for _options in (False, True):
                      source='source/blender/editors/curve/editcurve_select.cc; scripts/modules/axismeld/surface_border.py',
                      difference=('Choose the first and last U and V borders. Periodic directions have no border.'
                                  if _options else 'Select visible border control points of one open NURBS patch.')))
+for _identifier, _label, _action, _rtc, _hint in (
+        ('asset.add_members', 'Add to Asset', 'ADD', 'AddToContainer',
+         'Link the selection to a standalone collection asset after previewing its members'),
+        ('asset.remove_members', 'Remove from Asset', 'REMOVE', 'RemoveFromContainer',
+         'Remove links from a standalone collection asset without deleting objects'),
+        ('asset.select_contents', 'Select Asset Contents', 'SELECT', 'SelectContainerContents',
+         'Select visible and selectable members of a local collection asset')):
+    for _advanced in ((False,) if _action == 'SELECT' else (False, True)):
+        _specs.append(op(_identifier + ('.options' if _advanced else ''),
+                         _label + (' Options' if _advanced else ''), 'Modify',
+                         'axismeld.asset_members', modes=O, section=('Asset',), invoke=True,
+                         kwargs={'action': _action, 'advanced': _advanced}, replayable=False,
+                         requires='selection' if _action != 'SELECT' else '',
+                         maya=(_rtc + ('Options' if _advanced else ''),),
+                         difference=_hint, source='scripts/modules/axismeld/asset_members.py'))
+for _clear in (False, True):
+    _specs.append(op('asset.clear_current' if _clear else 'asset.choose_current',
+                     'None' if _clear else 'Choose Collection Asset…', 'Modify', 'axismeld.current_asset',
+                     modes=O, section=('Asset', 'Advanced Assets', 'Set Current Asset'),
+                     kwargs={'clear': _clear}, invoke=not _clear, undo=False, replayable=False,
+                     maya=('ClearCurrentContainer',) if _clear else (),
+                     difference=('Clear the current collection asset in this view' if _clear else
+                                 'Choose the default collection for explicit asset member commands in this view'),
+                     source='scripts/modules/axismeld/asset_members.py'))
+
 for _transform, _identifier, _label, _rtc, _hint in (
         (False, 'object.create_asset', 'Create Asset', 'CreateContainer',
          'Link selected objects into a collection asset without changing the scene hierarchy'),

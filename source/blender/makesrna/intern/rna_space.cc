@@ -713,6 +713,7 @@ static const EnumPropertyItem spreadsheet_table_id_type_items[] = {
 
 #  include "DNA_anim_types.h"
 #  include "DNA_asset_types.h"
+#  include "DNA_collection_types.h"
 #  include "DNA_key_types.h"
 #  include "DNA_scene_types.h"
 #  include "DNA_screen_types.h"
@@ -1258,7 +1259,24 @@ static void rna_SpaceView3D_camera_update(Main *bmain, Scene *scene, PointerRNA 
   }
 }
 
+static Collection *rna_SpaceView3D_axismeld_current_asset(View3D *view, bContext *C)
+{
+  return C && CTX_wm_view3d(C) == view ? ED_view3d_axismeld_current_asset(C) : nullptr;
+}
+
+static bool rna_SpaceView3D_axismeld_set_current_asset(View3D *view,
+                                                      bContext *C,
+                                                      Collection *collection)
+{
+  return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_set_current_asset(C, collection);
+}
+
 static Object *rna_SpaceView3D_axismeld_live_object(View3D *view, bContext *C)
+static bool rna_SpaceView3D_axismeld_has_current_asset(View3D *view, bContext *C)
+{
+  return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_current_asset_label(C) != nullptr;
+}
+
 {
   return C && CTX_wm_view3d(C) == view ? ED_view3d_axismeld_live_object(C) : nullptr;
 }
@@ -6527,7 +6545,30 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   prop = RNA_def_boolean(func, "supported", false, "", "Face isolation is available here");
   RNA_def_function_return(func, prop);
 
+  func = RNA_def_function(
+      srna, "axismeld_current_asset", "rna_SpaceView3D_axismeld_current_asset");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Resolve this view's current local collection asset");
+  prop = RNA_def_pointer(func, "collection", "Collection", "", "Current collection asset or None");
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(
+      srna, "axismeld_set_current_asset", "rna_SpaceView3D_axismeld_set_current_asset");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Set the default collection asset for explicit member actions");
+  prop = RNA_def_pointer(func, "collection", "Collection", "", "Local collection asset or None to clear");
+  RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
+  prop = RNA_def_boolean(func, "success", false, "", "The current asset was set or cleared");
+  RNA_def_function_return(func, prop);
+
   func = RNA_def_function(srna, "axismeld_live_object", "rna_SpaceView3D_axismeld_live_object");
+  func = RNA_def_function(
+      srna, "axismeld_has_current_asset", "rna_SpaceView3D_axismeld_has_current_asset");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Check the cached menu state without retrieving a collection");
+  prop = RNA_def_boolean(func, "available", false, "", "A current collection asset is set");
+  RNA_def_function_return(func, prop);
+
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
   RNA_def_function_ui_description(func, "Get this view's eligible unselected snap target");
   prop = RNA_def_pointer(func, "object", "Object", "", "Live mesh, or None if unavailable");

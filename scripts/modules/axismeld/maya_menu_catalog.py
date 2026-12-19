@@ -196,10 +196,15 @@ def _walk(nodes):
 
 _BAKE_MENU = 'maya.modeling.mesh_display.assign_existing_set'
 _BAKE_CHOICE = _BAKE_MENU + '.choose'
+_ASSET_MENU = 'maya.common.modify.asset.advanced_assets.set_current_asset'
+_ASSET_CHOICE = _ASSET_MENU + '.choose'
 
 
 def _binding(reference, root_id, candidates):
     identity = reference.get('maya_command', '')
+    if (root_id == 'common.modify' and reference.get('id') == _ASSET_CHOICE and
+            reference.get('kind') == 'item' and not identity and not reference.get('children')):
+        return 'asset.choose_current', SPECS['asset.choose_current'].difference
     if (root_id == 'modeling.mesh_display' and reference.get('id') == _BAKE_CHOICE and
             reference.get('kind') == 'item' and not identity and not reference.get('children')):
         return 'color.bake_set_assign', SPECS['color.bake_set_assign'].difference
@@ -291,6 +296,13 @@ def _preview_menu():
 
 def visible_children(reference):
     children = reference.get('children', ())
+    if (reference.get('id') == _ASSET_MENU and reference.get('kind') == 'menu' and
+            len(children) == 1 and children[0].get('maya_command') == 'ClearCurrentContainer'):
+        # Never turn the names in a .blend into executable commands in the menu.
+        label = SPECS['asset.choose_current'].label
+        return (*children, dict(id=_ASSET_CHOICE, kind='item', label=label,
+                                path=(*reference['path'], label), maya_command='',
+                                indicator='radio', children=()))
     if (reference.get('id') == _BAKE_MENU and reference.get('kind') == 'menu' and
             not children and not reference.get('maya_command')):
         # Only the dialog reads the scene. The menu carries a single fixed action.
@@ -452,6 +464,8 @@ def rebuild_maya_menus(roots, node):
             kind = 'item'
         if identifier == _BAKE_MENU:
             reason = SPECS['color.bake_set_assign'].difference
+        if identifier == _ASSET_MENU:
+            reason = SPECS['asset.choose_current'].difference
         if identifier == 'maya.pane.panels.hypergraph_panel':
             reason = ''
         if identifier == 'maya.pane.show.isolate_select.bookmarks':

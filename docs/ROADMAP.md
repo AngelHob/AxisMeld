@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R45 · 资产成员、当前集合与标签（开发中）
+
+- [资产成员](development/2026-12-19-asset-members.md) 接通[视区当前集合](development/2026-12-19-current-asset.md)、[原生标签](development/2026-12-19-asset-tags.md)与[成员编辑](development/2026-12-19-asset-links.md)。
+
 ## 2026-12-19 · R44 · 原生资产创建与编辑入口（开发中）
 
 - [原生资产](development/2026-12-19-native-assets.md) 包含[集合](development/2026-12-19-asset-collection.md)、[可变换根](development/2026-12-19-asset-root.md)和[编辑器](development/2026-12-19-asset-editor.md)。

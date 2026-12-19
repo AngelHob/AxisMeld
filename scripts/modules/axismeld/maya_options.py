@@ -59,6 +59,8 @@ _MATCH_BOXES = {
 
 
 _MODIFY_BOXES = {
+    'asset.add_members': ('asset.add_to_asset', 'AddToContainer'),
+    'asset.remove_members': ('asset.remove_from_asset', 'RemoveFromContainer'),
     **stroke_convert_entries.MODIFY_BOXES,
     'snap.together': ('snap_together_tool', 'SetSnapTogetherTool'),
     'snap.point_to_point': ('snap_align_objects.point_to_point', 'SnapPointToPoint'),

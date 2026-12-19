@@ -20,7 +20,7 @@ from . import group_options, manual_lods, model_lods, parent_options, transfer_a
 from . import align_objects_options, align_tool, normal_move_options, point_to_point
 from . import bounds_options, convert_preview, convert_type_displace, display_options, edges_to_curve, pivot_options
 from . import mask_select, object_walk, pixel_move
-from . import create_asset, create_camera, create_light, create_set, curve_create_options, free_image_plane
+from . import asset_members, create_asset, create_camera, create_light, create_set, curve_create_options, free_image_plane
 from . import stroke_convert
 from . import attribute_sample_options, display_gizmos, select_bones, visibility_families, volume_primitives
 from . import component_visibility, nurbs_display_options, visibility_options
@@ -749,6 +749,9 @@ def _workspace_bars_editable(context):
 
 
 def command_state(context, identifier):
+    if identifier in {asset_members.CLEAR, asset_members.CHOOSE}:
+        getter = getattr(context.space_data, 'axismeld_has_current_asset', None)
+        return 'radio', bool(getter and getter()) == (identifier == asset_members.CHOOSE)
     if identifier == select_bones.NAMES:
         return select_bones.command_state(context, identifier)
     if identifier == 'display.surface_cage_only' and context.mode == 'EDIT_SURFACE':
@@ -2015,7 +2018,7 @@ COMMAND_POLLS = {
     **convert_type_displace.COMMAND_POLLS, **pixel_move.COMMAND_POLLS,
     **stroke_convert.COMMAND_POLLS,
     **create_camera.COMMAND_POLLS, **create_light.COMMAND_POLLS,
-    **create_set.COMMAND_POLLS, **create_asset.COMMAND_POLLS, **free_image_plane.COMMAND_POLLS,
+    **asset_members.COMMAND_POLLS, **create_set.COMMAND_POLLS, **create_asset.COMMAND_POLLS, **free_image_plane.COMMAND_POLLS,
     **nurbs_display_options.COMMAND_POLLS, **visibility_options.COMMAND_POLLS,
     'modify.pause_modifiers': lambda c: node_evaluation.available(c, False),
     'modify.resume_modifiers': lambda c: node_evaluation.available(c, True),
@@ -2096,7 +2099,7 @@ for spec in SPECS:
                                                                 context.tool_settings.mesh_select_mode[domain])
 
 
-classes = (*create_camera.classes, *create_light.classes, *create_set.classes, *create_asset.classes, *free_image_plane.classes,
+classes = (*asset_members.classes, *create_camera.classes, *create_light.classes, *create_set.classes, *create_asset.classes, *free_image_plane.classes,
            *curve_create_options.classes, *volume_primitives.classes, *display_gizmos.classes,
            *attribute_sample_options.classes, *visibility_families.classes, *select_bones.classes,
            *convert_type_displace.classes, *pixel_move.classes, *mask_select.classes, *object_walk.classes,

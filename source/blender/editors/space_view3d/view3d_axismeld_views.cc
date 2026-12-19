@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -16,6 +17,7 @@
 #include "UI_resources.hh"
 #include "WM_event_types.hh"
 #include "ANIM_keyframing.hh"
+#include "BKE_collection.hh"
 #include "BKE_global.hh"
 #include "BKE_image.hh"
 #include "BKE_lib_id.hh"
@@ -47,6 +49,7 @@
 #include "BLI_math_vector_c.hh"
 #include "BLI_math_vector_types.hh"
 #include "BLI_string.hh"
+#include "DNA_collection_types.h"
 #include "DNA_curve_types.h"
 #include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
@@ -384,6 +387,8 @@ struct ViewCache {
   ComponentPivot pivot;
   SurfaceCage cage;
   Set<unsigned int> selection_handles;
+  unsigned int asset_uid = 0;
+  std::string asset_label;
   unsigned int live_object = 0;
   unsigned int live_mesh = 0;
   std::shared_ptr<DetachedPanel> detached;
@@ -1032,6 +1037,8 @@ void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene)
   auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
   if (cache && scene && scene->id.session_uid != cache->scene_uid) {
     cache->cage = {};
+    cache->asset_uid = 0;
+    cache->asset_label.clear();
     cache->live_object = cache->live_mesh = 0;
     cache->pivot = {};
   }
@@ -1683,6 +1690,103 @@ void VIEW3D_OT_axismeld_snap_together(wmOperatorType *ot)
   RNA_def_property_flag(prop, PROP_SKIP_SAVE | PROP_HIDDEN);
   prop = RNA_def_boolean(ot->srna, "face_center", false, "Snap to Polygon Face Center", "");
   RNA_def_property_flag(prop, PROP_SKIP_SAVE | PROP_HIDDEN);
+}
+
+/* Current asset is a default for explicit member actions, never an active layer collection. */
+static bool current_asset_context(const bContext *C, const View3D *view)
+{
+  const wmWindow *win = CTX_wm_window(C);
+  return view && win && win->workspace_hook && CTX_data_main(C) && CTX_data_scene(C) &&
+         WM_window_get_active_scene(win) == CTX_data_scene(C) &&
+         WM_window_get_active_screen(win) == CTX_wm_screen(C) &&
+         WM_window_get_active_workspace(win) == CTX_wm_workspace(C) &&
+         ED_view3d_axismeld_maya_panel(C);
+}
+
+static Collection *current_asset_resolve(const bContext *C, const unsigned int uid)
+{
+  if (!uid) {
+    return nullptr;
+  }
+  ID *id = BKE_libblock_find_session_uid(CTX_data_main(C), ID_GR, uid);
+  if (!id || !id->asset_data || ID_IS_LINKED(id) || ID_IS_OVERRIDE_LIBRARY(id)) {
+    return nullptr;
+  }
+  Collection *collection = id_cast<Collection *>(id);
+  if (BKE_collection_is_in_scene(collection) &&
+      !BKE_collection_has_collection(CTX_data_scene(C)->master_collection, collection))
+  {
+    return nullptr;
+  }
+  return collection;
+}
+
+static ViewCache *current_asset_cache(const bContext *C)
+{
+  View3D *view = CTX_wm_view3d(C);
+  auto *cache = view ? static_cast<ViewCache *>(view->runtime.axismeld_view_cache) : nullptr;
+  if (!cache || !cache->asset_uid || !current_asset_context(C, view)) {
+    return nullptr;
+  }
+  ED_view3d_axismeld_live_scene(view, CTX_data_scene(C));
+  return cache->asset_uid ? cache : nullptr;
+}
+
+Collection *ED_view3d_axismeld_current_asset(const bContext *C)
+{
+  ViewCache *cache = current_asset_cache(C);
+  if (!cache) {
+    return nullptr;
+  }
+  Collection *asset = current_asset_resolve(C, cache->asset_uid);
+  if (!asset) {
+    cache->asset_uid = 0;
+    cache->asset_label.clear();
+    return nullptr;
+  }
+  cache->asset_label = asset->id.name + 2;
+  return asset;
+}
+
+bool ED_view3d_axismeld_set_current_asset(bContext *C, Collection *collection)
+{
+  View3D *view = CTX_wm_view3d(C);
+  if (!current_asset_context(C, view)) {
+    return false;
+  }
+  if (collection && current_asset_resolve(C, collection->id.session_uid) != collection) {
+    return false;
+  }
+  auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
+  if (collection && (!cache || cache->scene_uid != CTX_data_scene(C)->id.session_uid)) {
+    cache = &cache_ensure(C, view, CTX_wm_area(C));
+  }
+  if (cache) {
+    cache->asset_uid = collection ? collection->id.session_uid : 0;
+    cache->asset_label = collection ? collection->id.name + 2 : "";
+    ED_area_tag_redraw(CTX_wm_area(C));
+  }
+  return true;
+}
+
+bool ED_view3d_axismeld_current_asset_dirty(View3D *view)
+{
+  auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
+  if (!cache || !cache->asset_uid) {
+    return false;
+  }
+  cache->asset_label.clear();
+  return true;
+}
+
+/* Keep only display text across redraws. Real commands must resolve the UID again. */
+const char *ED_view3d_axismeld_current_asset_label(const bContext *C)
+{
+  ViewCache *cache = current_asset_cache(C);
+  if (!cache || (cache->asset_label.empty() && !ED_view3d_axismeld_current_asset(C))) {
+    return nullptr;
+  }
+  return cache->asset_label.c_str();
 }
 
 static ViewCache *live_cache(bContext *C)

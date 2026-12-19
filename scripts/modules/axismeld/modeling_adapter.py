@@ -470,7 +470,10 @@ def run(context, command, *, invoke=True):
         return run(context, sculpt_targets.DELEGATES[command], invoke=invoke)
     if not invoke and command in CAMERA_CLEAR:
         return {'CANCELLED'}
-    if not invoke and command in {'object.create_asset', 'object.create_asset.options',
+    if not invoke and command in {'asset.choose_current', 'asset.select_contents',
+                                  'asset.add_members', 'asset.add_members.options',
+                                  'asset.remove_members', 'asset.remove_members.options',
+                                  'object.create_asset', 'object.create_asset.options',
                                   'object.create_asset_with_transform', 'object.create_asset_with_transform.options',
                                   'object.create_annotation', 'transform.reset_d_pivot', 'color.link_preview'}:
         return {'CANCELLED'}

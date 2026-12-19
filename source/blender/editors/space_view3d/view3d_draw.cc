@@ -1743,6 +1743,9 @@ static void draw_axismeld_readouts(const bContext *C,
     const Object *active = CTX_data_active_object(C);
     const char *name = active && active->id.asset_data ? active->id.name + 2 : "—";
     line(fmt::format("{} {}", IFACE_("Object Asset"), name));
+    if (const char *label = ED_view3d_axismeld_current_asset_label(C)) {
+      line(fmt::format("{} {}", IFACE_("Current Collection Asset"), label));
+    }
   }
   if (flags & HUD_IN_VIEW_MESSAGES) {
     if (const char *tip = ED_axismeld_hud_tip(v3d, CTX_wm_window(C), CTX_wm_reports(C))) {
@@ -1769,7 +1772,7 @@ static bool axismeld_transform_gizmo_visible(const ScrArea &area, const View3D &
                                     V3D_GIZMO_SHOW_OBJECT_ROTATE | V3D_GIZMO_SHOW_OBJECT_SCALE));
 }
 
-static bool axismeld_draw_in_maya_panel(const bContext *C)
+bool ED_view3d_axismeld_maya_panel(const bContext *C)
 {
   const WorkSpace *workspace = CTX_wm_workspace(C);
   const bScreen *screen = CTX_wm_screen(C);
@@ -1794,7 +1797,8 @@ static void draw_axismeld_transform_center(const bContext *C,
   /* Object mode only: the native edit/pose gizmo paths may update edit caches or scan vertices. */
   const ScrArea *area = CTX_wm_area(C);
   if (!area || region != CTX_wm_region(C) || CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
-      G.moving || !axismeld_draw_in_maya_panel(C) || axismeld_transform_gizmo_visible(*area, view))
+      G.moving || !ED_view3d_axismeld_maya_panel(C) ||
+      axismeld_transform_gizmo_visible(*area, view))
   {
     return;
   }
@@ -2078,7 +2082,7 @@ void view3d_draw_region_info(const bContext *C, ARegion *region, const int camer
 
     /* Presentation only. Keep the overlay bits, engine messages and other draw handlers intact. */
     const bool show_hud = !(v3d->runtime.axismeld_display_options & V3D_AXIS_HIDE_HUD) ||
-                          !axismeld_draw_in_maya_panel(C);
+                          !ED_view3d_axismeld_maya_panel(C);
     const bool show_text = (v3d->overlay.flag & V3D_OVERLAY_HIDE_TEXT) == 0;
     if (show_hud && show_text) {
       if (U.uiflag & USER_SHOW_VIEWPORTNAME) {
@@ -2126,7 +2130,7 @@ void view3d_draw_region_info(const bContext *C, ARegion *region, const int camer
                            region->runtime->quadview_index == bke::ARegionQuadviewIndex::TopRight;
     if (show_hud && show_text && (region_ok || quad_user)) {
       int flags = ED_axismeld_hud_readouts_get(v3d);
-      if ((flags & HUD_IN_VIEW_MESSAGES) && !axismeld_draw_in_maya_panel(C)) {
+      if ((flags & HUD_IN_VIEW_MESSAGES) && !ED_view3d_axismeld_maya_panel(C)) {
         flags &= ~HUD_IN_VIEW_MESSAGES;
       }
       if (region->alignment == RGN_ALIGN_QSPLIT) {

@@ -685,6 +685,16 @@ static void view3d_main_region_listener(const wmRegionListenerParams *params)
       ED_view3d_axismeld_component_pivot_invalidate(v3d, false);
     }
     ED_view3d_axismeld_live_scene(v3d, scene);
+    if ((ELEM(wmn->category, NC_ID, NC_GROUP, NC_ASSET, NC_WINDOW) ||
+         (wmn->category == NC_SCENE && wmn->data == ND_LAYER_CONTENT) ||
+         (wmn->category == NC_OBJECT && wmn->data == ND_DRAW && wmn->reference) ||
+         (wmn->category == NC_SPACE && wmn->data == ND_SPACE_CHANGED) ||
+         (wmn->category == NC_SCREEN &&
+          ELEM(wmn->data, ND_LAYOUTBROWSE, ND_LAYOUTSET, ND_WORKSPACE_SET))) &&
+        ED_view3d_axismeld_current_asset_dirty(v3d))
+    {
+      ED_region_tag_redraw(region);
+    }
   }
 
   /* context changes */

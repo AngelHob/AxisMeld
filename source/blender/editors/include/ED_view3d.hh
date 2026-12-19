@@ -31,6 +31,7 @@ struct Base;
 struct BezTriple;
 struct BoundBox;
 struct Camera;
+struct Collection;
 struct CustomData_MeshMasks;
 struct Depsgraph;
 struct EditBone;
@@ -82,6 +83,14 @@ unsigned int ED_view3d_axismeld_live_target(bContext *C);
 /** A single isolated static mesh whose origin may be moved. Zero when the gesture is unsafe. */
 unsigned int ED_view3d_axismeld_pivot_target(bContext *C);
 void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene);
+
+/** Shared Maya layout gate, including detached viewports. */
+bool ED_view3d_axismeld_maya_panel(const bContext *C);
+/** View-local default for explicit asset member actions. No scene or ID ownership changes. */
+Collection *ED_view3d_axismeld_current_asset(const bContext *C);
+bool ED_view3d_axismeld_set_current_asset(bContext *C, Collection *collection);
+bool ED_view3d_axismeld_current_asset_dirty(View3D *view);
+const char *ED_view3d_axismeld_current_asset_label(const bContext *C);
 
 /** Strong identity check at gesture boundaries. Zero when the edit target is invalid. */
 uint64_t ED_view3d_axismeld_component_pivot_stamp(const bContext *C);

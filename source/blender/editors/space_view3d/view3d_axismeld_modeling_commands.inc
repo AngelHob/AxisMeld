@@ -1,4 +1,11 @@
 /* Generated from the trusted M3 registry; no prefix or arbitrary operator admission. */
+"asset.add_members",
+"asset.add_members.options",
+"asset.choose_current",
+"asset.clear_current",
+"asset.remove_members",
+"asset.remove_members.options",
+"asset.select_contents",
 "color.attribute_active",
 "color.attribute_add",
 "color.attribute_add.options",

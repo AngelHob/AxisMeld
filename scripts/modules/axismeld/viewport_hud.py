@@ -33,8 +33,8 @@ COMMANDS = MappingProxyType({
         'Caps Lock', 'Caps Lock (Windows)',
         'Show Caps Lock status when the viewport redraws on Windows.'),
     'display.hud_current_asset': (
-        'Current Asset', 'Current Asset (Active Object)',
-        'Show the active object name if the object itself is marked as an asset, or a dash otherwise.'),
+        'Current Asset', 'Current Asset',
+        'Show the active object asset and the current collection asset when explicitly set.'),
     'display.hud_camera_names': (
         'Camera Names', 'Camera Names (Camera Data)',
         'Show the camera name inside its view. This edits camera data shared by its users.'),

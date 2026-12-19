@@ -370,6 +370,8 @@ def build_menubar():
         result['children'] = [convert(child, root_id) for child in visible_children(reference)]
         result['origin'] = 'maya'
         result['reason'] = reference.get('dynamic', '') or ''
+        if reference['id'] == 'maya.common.modify.asset.advanced_assets.set_current_asset':
+            result['reason'] = SPECS['asset.choose_current'].difference
         if reference.get('options'):
             result['options'] = dict(reference['options'], kind='disabled',
                                      reason='Maya option parameters are not adapted; this does not execute the main action')
