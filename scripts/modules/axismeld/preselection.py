@@ -6,7 +6,7 @@ TOGGLE = 'selection.preselection'
 CLOSEST = 'selection.preselection_closest'
 BACKFACES = 'selection.preselection_backfaces'
 COMMANDS = {
-    TOGGLE: ('Preselection Highlight', 'Preview a mesh vertex, edge or face under the pointer in Solid view.'),
+    TOGGLE: ('Preselection Highlight', 'Preview a mesh vertex, edge or face in Solid, Wireframe or Material Preview.'),
     CLOSEST: ('Highlight Nearest Component', 'Use the viewport pick radius instead of requiring a direct hit.'),
     BACKFACES: ('Highlight Backfaces', 'Allow back-facing components in the hover preview without changing selection.'),
 }
@@ -26,9 +26,16 @@ def available(context, command):
         return False, 'Requires a 3D view in Mesh Edit Mode.'
     if command == TOGGLE and view.axismeld_preselection:
         return True, ''
-    if (view.shading.type != 'SOLID' or view.shading.show_xray or not view.overlay.show_overlays or
+    shading = view.shading
+    if (shading.type not in {'SOLID', 'WIREFRAME', 'MATERIAL'} or not view.overlay.show_overlays or
             sum(context.tool_settings.mesh_select_mode) != 1):
-        return False, 'Requires Solid view with overlays, X-Ray off and one mesh selection mode.'
+        return False, 'Use Solid, Wireframe or Material Preview with overlays and one mesh selection mode.'
+    # Keep this in sync with ED_view3d.hh SHADING_XRAY_FLAG, including Material Preview.
+    xray = shading.show_xray_wireframe if shading.type == 'WIREFRAME' else shading.show_xray
+    if xray:
+        if shading.type == 'MATERIAL':
+            return False, 'Turn off X-Ray in Solid view before using Material Preview hover highlighting.'
+        return False, 'Turn off X-Ray for mesh hover highlighting.'
     return True, ''
 
 

@@ -55,8 +55,9 @@ namespace {
 struct Hover {
   EditMesh_PreSelElem *outline = nullptr;
   float world[4][4], projection[4][4];
-  int xy[2], domain, session;
+  int xy[2], domain, session, shading;
   bool visible = false;
+  bool direct = false;
   bool front_only = false;
 
   ~Hover()
@@ -77,7 +78,8 @@ static bool hover_allowed(const bContext *C, ARegion *region, const int xy[2])
       !rv || !win || !win->active || !screen || screen->active_region != region ||
       !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !screen_maya_layout(win) ||
       G.moving || rv->smooth_timer || (rv->rflag & RV3D_NAVIGATING) ||
-      RV3D_CLIPPING_ENABLED(view, rv) || view->shading.type != OB_SOLID ||
+      RV3D_CLIPPING_ENABLED(view, rv) ||
+      !ELEM(view->shading.type, OB_SOLID, OB_WIRE, OB_MATERIAL) ||
       XRAY_FLAG_ENABLED(view) || (view->flag2 & V3D_HIDE_OVERLAYS) ||
       CTX_wm_manager(C)->runtime->is_interface_locked ||
       CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH ||
@@ -201,6 +203,8 @@ static bool hover_sample(bContext *C, const int xy[2], Hover &hit)
   float dist = direct ? 2.0f * U.pixelsize : ED_view3d_select_dist_px();
   uint index = 0;
   BMElem *elem = nullptr;
+  hit.shading = vc.v3d->shading.type;
+  hit.direct = direct;
   hit.domain = vc.scene->toolsettings->selectmode;
   switch (hit.domain) {
     case SCE_SELECT_VERTEX:
@@ -329,6 +333,8 @@ void axismeld_preselection_draw(const bContext *C, ARegion *region)
   const RegionView3D *rv = CTX_wm_region_view3d(C);
   if (!event || !hover_allowed(C, region, event->xy) ||
       event->xy[0] != hit->xy[0] || event->xy[1] != hit->xy[1] ||
+      hit->shading != view->shading.type ||
+      hit->direct != ((view->runtime.flag & V3D_RUNTIME_AXIS_PRESELECT_DIRECT) != 0) ||
       hit->front_only != ((view->runtime.flag & V3D_RUNTIME_AXIS_PRESELECT_FRONT_ONLY) != 0) ||
       hit->domain != CTX_data_scene(C)->toolsettings->selectmode ||
       hit->session != ed::mesh::isolate::active_session(view) ||
