@@ -2146,6 +2146,20 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
     if (data.edit_target.object_uid) {
       const EditPreselection target = data.edit_target;
       cleanup(C, op);
+      /* A hover locates the menu, not a new selection for viewport-only commands.
+       * Component indices intentionally keep the target: they draw selected elements only. */
+      if (command == "display.vertex_normals" || command == "display.face_normals" ||
+          command == "display.vertex_dots" || command == "display.face_centers" ||
+          command == "display.backface_culling" || command == "display.border_edges" ||
+          command == "display.soft_hard_edges" || command == "display.face_triangles" ||
+          command == "display.reset_polygon_display")
+      {
+        if (!edit_target_valid(C, target)) {
+          return OPERATOR_CANCELLED;
+        }
+        axismeld_hotbox_dispatch(C, command.c_str());
+        return OPERATOR_FINISHED;
+      }
       return dispatch_edit_target(C, target, command);
     }
     cleanup(C, op);
