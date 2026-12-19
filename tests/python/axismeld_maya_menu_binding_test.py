@@ -176,7 +176,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         cls.reference = REFERENCE_MENUS
 
     def test_all_specs_remain_reachable_from_maya_or_blender_extensions(self):
-        self.assertEqual(len(SPECS), 1217, 'Re-audit a deliberate capability inventory change')
+        self.assertEqual(len(SPECS), 1221, 'Re-audit a deliberate capability inventory change')
         self.assertIn('internal.blender', self.by_id, 'Maya hierarchy has not been wired yet')
         extension = self.by_id['internal.blender']
         self.assertEqual(extension['kind'], 'menu')
@@ -397,7 +397,8 @@ class FinalCatalogBindingTest(unittest.TestCase):
         # R10 adapts Amplify to the native Enhance Details filter with independent options.
         # R11 selects two explicit targets in the same relative shape-key block.
         # R14 adds independent stroke options for Spray, Repeat and Imprint.
-        self.assertEqual(enabled, 303)
+        # R15 adds Graph snap settings and two Edit Mode shape-key blend dialogs.
+        self.assertEqual(enabled, 306)
         self.assertEqual(found, 369, 'Review a deliberate reference Options inventory change')
 
 

@@ -6,6 +6,10 @@ import bpy
 import numpy as np
 
 
+# Center of the first Display row relative to the splitter, at factory UI scale.
+LAYER_FIRST_1X = 99
+
+
 def _panel_image(api, side, name):
     api['grab'](name)
     image = bpy.data.images.load(str(api['root'] / (name + '.png')), check_existing=False)

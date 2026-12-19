@@ -5,7 +5,7 @@
 import bpy
 from bl_ui import space_axismeld_layer_bar as bar
 from bl_ui.space_view3d import VIEW3D_PT_collections
-from axismeld_r4_channel_cases import _divider, _panel_image
+from axismeld_r4_channel_cases import LAYER_FIRST_1X, _divider, _panel_image
 
 
 class _Rows:
@@ -144,7 +144,7 @@ def _input(api):
         empty, = set(root.children) - initial - {new}
         assert not empty.objects and set(obj.users_collection) == original | {new}
         api['log']('LAYER_NEW', new.name, empty.name)
-        yield from click(18, 184)
+        yield from click(18, LAYER_FIRST_1X + 20)
         with api['view']():
             state = bar._display(ctx)
             master = layer.layer_collection

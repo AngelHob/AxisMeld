@@ -5,7 +5,7 @@
 import bpy
 from bl_ui import space_axismeld_layer_bar as bar
 from bl_ui import space_axismeld_layer_edit as edit
-from axismeld_r4_channel_cases import _divider, _panel_image
+from axismeld_r4_channel_cases import LAYER_FIRST_1X, _divider, _panel_image
 
 
 def _layer(api):
@@ -33,11 +33,11 @@ def _layer(api):
         edit.draw_edit_actions = observe
         yield from wait(7)
         grip = _divider(_panel_image(api, side, 'row-start'))
-        yield from api['tap']('LEFTMOUSE', (side.x + 18, side.y + grip - 164))
+        yield from api['tap']('LEFTMOUSE', (side.x + 18, side.y + grip - LAYER_FIRST_1X))
         with api['view']():
             state = bar._display(ctx)
             assert state.row == first_id
-        point = side.x + 78, side.y + grip - 184
+        point = side.x + 78, side.y + grip - LAYER_FIRST_1X - 20
         yield from api['tap']('RIGHTMOUSE', point)
         api['grab']('row-menu')
         assert observed and all(uid == new.session_uid and req for uid, req in observed), observed

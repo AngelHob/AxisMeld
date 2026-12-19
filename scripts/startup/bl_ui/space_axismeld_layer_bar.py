@@ -148,10 +148,16 @@ def collection_controls(context, draw_members):
     return members, state.ordered
 
 
+def _menu_row(state):
+    # RNA reads an empty context string as None. Require an explicit no-row marker
+    # distinct from a missing or expired source and from real pointer:UID pairs.
+    return state.row or '-'
+
+
 def _menu_target(context):
     state = _display(context)
     if (getattr(context, 'axismeld_display_source', '') != repr(_source(context)) or
-            getattr(context, 'axismeld_display_row', '') != state.row):
+            getattr(context, 'axismeld_display_row', '') != _menu_row(state)):
         return None
     return state
 
@@ -314,7 +320,7 @@ def draw_bar(layout, context, *, popup=False):
     row = layout.row(align=True)
     row.alignment = 'LEFT'
     row.context_string_set('axismeld_display_source', repr(_source(context)))
-    row.context_string_set('axismeld_display_row', state.row)
+    row.context_string_set('axismeld_display_row', _menu_row(state))
     row.context_string_set('axismeld_display_compact', '1' if compact else '0')
     if not popup and width < 222:
         row.menu('VIEW3D_MT_axismeld_layer_bar', text='' if compact else _t(context, 'Layers', '层'),

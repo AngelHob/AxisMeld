@@ -18,6 +18,8 @@ def _layer(api):
     seen = []
 
     def observe(self, context):
+        from bl_ui import space_axismeld_layer_bar as bar
+        assert bar._menu_target(context) is not None
         seen.append((context.area.as_pointer(), context.view_layer.as_pointer(),
                      context.space_data.use_local_collections))
 
@@ -30,7 +32,9 @@ def _layer(api):
         yield from wait(4)
         api['grab']('layer-options')
         assert seen and seen[-1] == (area.as_pointer(), original.as_pointer(), initial), seen
-        yield from tap('L', point)
+        # The native property has no mnemonic. This menu opens left at factory width.
+        local_point = (point[0] - 120, side.y + grip - 180)
+        yield from tap('LEFTMOUSE', local_point)
         yield from wait(5)
         assert space.use_local_collections != initial
         assert side.active_panel_category == 'Channel Box' and win.view_layer == original

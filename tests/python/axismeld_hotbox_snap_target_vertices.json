@@ -1,0 +1,31 @@
+{
+  "versions": [
+    "84d69a78890",
+    "ec9767a81d7"
+  ],
+  "roots": [
+    ["common", "42209b76217838c915a6e2b67ae795a8b5fee19b9a19cdf008b517c045ec9023"],
+    ["modeling", "b9a72b72a6b4da2701550aaf2db514b9e96c77d661f18a227f5b425d90a2cdf0"]
+  ],
+  "prior_tree": "db109947d224266ecef20a463736308905a5c6479d9498f26126f2e0b8ff34da",
+  "new_commands": [
+    "sculpt.clone_target",
+    "sculpt.clone_target.options",
+    "sculpt.erase_target",
+    "sculpt.erase_target.options"
+  ],
+  "new_rows": [
+    "m3.sculpt.clone_target",
+    "m3.sculpt.erase_target"
+  ],
+  "moves": [],
+  "previous_rows": [
+    ["maya.modeling.mesh_tools.sculpting_tools", 20, {"id": "maya.modeling.mesh_tools.sculpting_tools.clone_target_tool", "kind": "disabled", "label": "Clone Target Tool", "command": "", "enabled": false, "reason": "Maya command adapter not implemented"}],
+    ["maya.modeling.mesh_tools.sculpting_tools.clone_target_tool", 0, {"id": "maya.modeling.mesh_tools.sculpting_tools.clone_target_tool.options", "kind": "disabled", "label": "Options", "command": "", "enabled": false, "reason": "Maya parameter adapter not implemented; main action is not invoked"}],
+    ["maya.modeling.mesh_tools.sculpting_tools", 22, {"id": "maya.modeling.mesh_tools.sculpting_tools.erase_target_tool", "kind": "disabled", "label": "Erase Target Tool", "command": "", "enabled": false, "reason": "Maya command adapter not implemented"}],
+    ["maya.modeling.mesh_tools.sculpting_tools.erase_target_tool", 0, {"id": "maya.modeling.mesh_tools.sculpting_tools.erase_target_tool.options", "kind": "disabled", "label": "Options", "command": "", "enabled": false, "reason": "Maya parameter adapter not implemented; main action is not invoked"}]
+  ],
+  "restore": [
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Maya parameter adapter not implemented; main action is not invoked"}, ["maya.common.edit.keys.snap_keys.options"]]
+  ]
+}
