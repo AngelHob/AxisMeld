@@ -68,6 +68,10 @@ def domain(context):
             return None
     elif context.edit_object != obj:
         return None
+    return shape_for(obj)
+
+
+def shape_for(obj):
     if obj.type == 'CURVE':
         splines = obj.data.splines
         if splines and all(s.type == 'BEZIER' for s in splines):
@@ -133,12 +137,18 @@ def _available(context, shape, key):
     return False, 'Unavailable in the current object or component mode'
 
 
-def attach(context, menus, shape):
+def attach(context, menus, shape, *, target=None):
     from .hotbox_catalog import _node
     internal = next(root for root in menus if root['id'] == 'internal')
 
     def row(parent, key, label, **kwargs):
-        enabled, reason = _available(context, shape, key)
+        if target is None or key in {'native', 'object'} or key in _UNSUPPORTED:
+            enabled, reason = _available(context, shape, key)
+        elif key in {'cv', 'lattice'}:
+            from . import control_target
+            enabled, reason = control_target.available(context, target)
+        else:
+            enabled, reason = False, 'Activate the control object first'
         identifier = parent + '.' + key
         return _node(identifier, 'disabled' if key in _UNSUPPORTED else 'command', label,
                      command=_COMMAND_ROWS.get(identifier, ''), enabled=enabled,
@@ -152,9 +162,11 @@ def attach(context, menus, shape):
         elif key == 'hull':
             label = 'Hull Row / Column…' if shape == 'SURFACE' else 'Hull (Linked Spline)'
         ring.append(row(ROOT, key, label, direction=direction))
-    items = [row(LIST, key, label) for key, label in _ACTIONS.items()
-             if key != 'native' and (context.mode != 'OBJECT' or key in _SELECT)]
-    items.append(_node(LIST + '.sep', 'separator', '', enabled=False))
+    items = []
+    if target is None:
+        items.extend(row(LIST, key, label) for key, label in _ACTIONS.items()
+                     if key != 'native' and (context.mode != 'OBJECT' or key in _SELECT))
+        items.append(_node(LIST + '.sep', 'separator', '', enabled=False))
     items.append(row(LIST, 'native', _ACTIONS['native']))
     internal['children'].extend((
         _node(ROOT, 'menu', 'Control Points', children=ring, presentation='radial'),
@@ -196,12 +208,23 @@ def switch_mode(context, target):
     return {'CANCELLED'}
 
 
-def run(context, command, source):
+def run(context, command, source, control_uid=''):
     import bpy
     if _COMMAND_ROWS.get(source) != command:
         return {'CANCELLED'}
-    shape = domain(context)
     key = command.removeprefix('control.')
+    if control_uid:
+        from . import control_target
+        if key in {'cv', 'lattice'}:
+            return control_target.run(context, control_uid, command)
+        if control_target.resolve(context, control_uid) is None:
+            return {'CANCELLED'}
+        if key == 'object':
+            return {'FINISHED'}  # Already there. Never preselect under the pointer.
+        if key == 'native':
+            return bpy.ops.wm.call_menu('INVOKE_DEFAULT', name='VIEW3D_MT_object_context_menu')
+        return {'CANCELLED'}
+    shape = domain(context)
     if (not shape or key not in (*_ring_keys(shape), *_ACTIONS) or
             not _available(context, shape, key)[0]):
         return {'CANCELLED'}

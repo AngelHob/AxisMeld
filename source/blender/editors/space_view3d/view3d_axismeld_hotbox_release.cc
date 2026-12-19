@@ -202,7 +202,10 @@ bool axismeld_hotbox_guard_allows_tool_session(const wmOperator *op, const int t
          data->capture->trigger != trigger_type;
 }
 
-std::string axismeld_hotbox_refresh(bContext *C, const bool include_workflows)
+std::string axismeld_hotbox_refresh(bContext *C,
+                                     const bool include_workflows,
+                                     const bool component_rmb,
+                                     const unsigned int control_uid)
 {
   wmWindowManager *wm = CTX_wm_manager(C);
   if (!wm) {
@@ -219,6 +222,10 @@ std::string axismeld_hotbox_refresh(bContext *C, const bool include_workflows)
   }
   PointerRNA props = WM_operator_properties_create("AXISMELD_OT_hotbox_refresh");
   RNA_boolean_set(&props, "include_workflows", include_workflows);
+  if (component_rmb) {
+    RNA_boolean_set(&props, "component_rmb", true);
+    RNA_string_set(&props, "control_uid", control_uid ? std::to_string(control_uid).c_str() : "");
+  }
   const wmOperatorStatus status = WM_operator_name_call_ptr(
       C, ot, wm::OpCallContext::ExecDefault, &props, nullptr);
   WM_operator_properties_free(&props);
@@ -231,14 +238,24 @@ std::string axismeld_hotbox_refresh(bContext *C, const bool include_workflows)
 wmOperatorStatus axismeld_hotbox_dispatch(bContext *C,
                                           const char *command,
                                           int *r_file_token,
-                                          const char *source_row)
+                                          const char *source_row,
+                                          const unsigned int control_uid)
 {
+  if (control_uid &&
+      (!source_row || !axismeld::control_rmb_allows_command(source_row, command) ||
+       !ELEM(std::string_view(command), "control.cv", "control.lattice", "control.object", "control.native")))
+  {
+    return OPERATOR_CANCELLED;
+  }
   wmOperatorType *target = WM_operatortype_find("AXISMELD_OT_hotbox_dispatch", true);
   if (!target) {
     return OPERATOR_CANCELLED;
   }
   PointerRNA props = WM_operator_properties_create("AXISMELD_OT_hotbox_dispatch");
   RNA_string_set(&props, "command", command);
+  if (control_uid) {
+    RNA_string_set(&props, "control_uid", std::to_string(control_uid).c_str());
+  }
   if (source_row && (std::string_view(source_row).starts_with("context.modeling_object_menu.polygon_display.") ||
                      std::string_view(source_row).starts_with("context.create_menu.polygon_display_all.") ||
                      axismeld::control_rmb_allows_command(source_row, command) ||

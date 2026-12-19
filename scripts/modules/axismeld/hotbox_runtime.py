@@ -160,10 +160,11 @@ def _camera_clear_source(context, command):
     return None
 
 
-def dispatch(context, command, *, file_release_token=0, polygon_row=''):
+def dispatch(context, command, *, file_release_token=0, polygon_row='', control_uid=''):
     """Recheck live availability and record only synchronous successful menu commands."""
     # Native release-only rows are never generic dispatch or replay targets.
     if (not isinstance(command, str) or
+            (control_uid and command not in control_hotbox.COMMANDS) or
             (command not in SUPPORTED_COMMANDS and command not in control_hotbox.COMMANDS and
              command not in bezier_hotbox.COMMANDS and not hotbox_workflow.binding(command)) or
             command in viewport_actions.NAVIGATION_ROWS or
@@ -180,7 +181,7 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
         if command in bezier_hotbox.COMMANDS:
             return bezier_hotbox.run(context, command, polygon_row)
         if command in control_hotbox.COMMANDS:
-            return control_hotbox.run(context, command, polygon_row)
+            return control_hotbox.run(context, command, polygon_row, control_uid)
         if command in hotbox_edit.PARENTS:
             return {'CANCELLED'} if polygon_row else hotbox_edit.run(context, command)
         if command in hotbox_zones.PARENTS:
@@ -1522,7 +1523,7 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
 
 
 def snapshot(context, *, preselection=None, include_empty_rmb=False, include_workflows=True,
-             component_actions=False, control_shape=None, bezier_root=None):
+             component_actions=False, control_shape=None, control_target=None, bezier_root=None):
     """Return a capability-resolved snapshot for a live Blender context."""
     catalog = _catalog_with_recent(include_empty_rmb=include_empty_rmb)
     viewport_actions.insert_lists(context, catalog)
@@ -1530,7 +1531,7 @@ def snapshot(context, *, preselection=None, include_empty_rmb=False, include_wor
     menus = _apply_runtime_capabilities(context, catalog, preselection=preselection,
                                         component_actions=component_actions)
     if control_shape and component_actions and not include_workflows and not preselection:
-        control_hotbox.attach(context, menus, control_shape)
+        control_hotbox.attach(context, menus, control_shape, target=control_target)
     elif bezier_root and not include_workflows and not component_actions and not preselection:
         bezier_hotbox.attach(context, menus, bezier_root)
     settings = _settings

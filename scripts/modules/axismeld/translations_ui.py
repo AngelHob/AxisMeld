@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Edit Control Points Under Pointer': '编辑指针下对象的控制点',
     'Bezier (Automatic)': '贝塞尔（自动）',
     'Bezier Corner (Free)': '贝塞尔角点（自由）',
     'Corner (Vector)': '角点（矢量）',

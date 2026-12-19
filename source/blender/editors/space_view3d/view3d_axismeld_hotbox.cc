@@ -139,6 +139,7 @@ struct HotboxData : HotboxVisual {
   std::vector<std::pair<unsigned int, unsigned int>> object_selection;
   wmEventModifierFlag required_modifiers = wmEventModifierFlag(0);
   unsigned int control_workspace_uid = 0;
+  bool control_hover = false;
   unsigned int component_target_uid = 0;
   unsigned int component_data_uid = 0;
   unsigned int component_active_uid = 0;
@@ -870,9 +871,15 @@ static void enable_preselected_object_command(MenuNode &node)
 static bool object_modeling_context(bContext *C, const HotboxData &data);
 
 /* This branch only operates on the active target. Never commit a mesh preselection. */
-static const Object *control_rmb_object(bContext *C)
+static const Object *control_rmb_object(bContext *C, const Base *hover = nullptr)
 {
-  const Base *base = CTX_data_active_base(C);
+  const Base *base = hover ? hover : CTX_data_active_base(C);
+  if (hover && (CTX_data_mode_enum(C) != CTX_MODE_OBJECT ||
+                !BASE_VISIBLE(CTX_wm_view3d(C), hover) ||
+                (hover == CTX_data_active_base(C) && (hover->flag & BASE_SELECTED))))
+  {
+    return nullptr;
+  }
   if (!base || !BASE_SELECTABLE(CTX_wm_view3d(C), base)) {
     return nullptr;
   }
@@ -885,7 +892,7 @@ static const Object *control_rmb_object(bContext *C)
   }
   const auto mode = CTX_data_mode_enum(C);
   if (mode == CTX_MODE_OBJECT) {
-    return ob->mode == OB_MODE_OBJECT && (base->flag & BASE_SELECTED) ? ob : nullptr;
+    return ob->mode == OB_MODE_OBJECT && (hover || (base->flag & BASE_SELECTED)) ? ob : nullptr;
   }
   if (CTX_data_edit_object(C) != ob || !(ob->mode & OB_MODE_EDIT)) {
     return nullptr;
@@ -895,12 +902,31 @@ static const Object *control_rmb_object(bContext *C)
           (mode == CTX_MODE_EDIT_LATTICE && ob->type == OB_LATTICE)) ? ob : nullptr;
 }
 
+static Base *picked_base_by_uid(bContext *C, const unsigned int uid)
+{
+  ViewLayer *layer = CTX_data_view_layer(C);
+  BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
+  for (Base &base : *BKE_view_layer_object_bases_get(layer)) {
+    if (base.object->id.session_uid == uid) {
+      return &base;
+    }
+  }
+  return nullptr;
+}
+
 static bool control_source_current(bContext *C, const HotboxData &data)
 {
+  if (!CTX_wm_workspace(C) || CTX_wm_workspace(C)->id.session_uid != data.control_workspace_uid) {
+    return false;
+  }
+  if (data.control_hover) {
+    /* Resolve the picked object only at submission, not on every motion or timer. */
+    const Base *active = CTX_data_active_base(C);
+    return (active ? active->object->id.session_uid : 0) == data.component_active_uid;
+  }
   const Object *ob = control_rmb_object(C);
   return ob && ob->id.session_uid == data.component_target_uid &&
-         static_cast<const ID *>(ob->data)->session_uid == data.component_data_uid &&
-         CTX_wm_workspace(C) && CTX_wm_workspace(C)->id.session_uid == data.control_workspace_uid;
+         static_cast<const ID *>(ob->data)->session_uid == data.component_data_uid;
 }
 
 static bool source_context(bContext *C, const HotboxData &data)
@@ -1960,12 +1986,21 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
       component_selection_signature(C, selection, active_uid);
       valid = active_uid == data.component_active_uid && selection == data.component_selection;
     }
+    const unsigned int control_uid = data.control_hover ? data.component_target_uid : 0;
+    if (valid && data.control_hover) {
+      const Base *picked = picked_base_by_uid(C, control_uid);
+      const Object *ob = picked ? control_rmb_object(C, picked) : nullptr;
+      valid = ob && static_cast<const ID *>(ob->data)->session_uid == data.component_data_uid &&
+              (command == "control.object" || command == "control.native" ||
+               command == (ob->type == OB_LATTICE ? "control.lattice" : "control.cv"));
+    }
     const std::string source_row = leaf.id;
     cleanup(C, op);
     if (!valid) {
       return OPERATOR_CANCELLED;
     }
-    const auto result = axismeld_hotbox_dispatch(C, command.c_str(), nullptr, source_row.c_str());
+    const auto result = axismeld_hotbox_dispatch(
+        C, command.c_str(), nullptr, source_row.c_str(), control_uid);
     return (result & OPERATOR_RUNNING_MODAL) ? OPERATOR_FINISHED : result;
   }
   /* Generate belongs to the regular spacebar menu. Use the normal close-before-dispatch
@@ -2495,15 +2530,47 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   }
   /* Keyboard tools already refresh on every stroke. Avoid building and measuring a
    * duplicate catalog on key-down, including for a tap that never opens a menu. */
-  const bool deferred = from_key && tool && !RNA_struct_property_is_set(op->ptr, "menu_json");
+  const bool explicit_menu = RNA_struct_property_is_set(op->ptr, "menu_json");
+  const bool deferred = from_key && tool && !explicit_menu;
+  const bool pick_first = control_press && !explicit_menu && CTX_data_mode_enum(C) == CTX_MODE_OBJECT;
+  const auto pick = [&]() -> Base * {
+    const int mval[2] = {event->xy[0] - CTX_wm_region(C)->winrct.xmin,
+                         event->xy[1] - CTX_wm_region(C)->winrct.ymin};
+    return ED_view3d_give_nearest_selectable_base_under_cursor(C, mval);
+  };
+  unsigned int picked_uid = 0, hover_uid = 0, hover_data_uid = 0, hover_active_uid = 0;
+  std::vector<std::pair<unsigned int, unsigned int>> hover_selection;
+  std::string json;
+  if (pick_first) {
+    if (const Base *picked = pick()) {
+      picked_uid = picked->object->id.session_uid;
+      if (const Object *hover = control_rmb_object(C, picked)) {
+        hover_uid = picked_uid;
+        hover_data_uid = static_cast<const ID *>(hover->data)->session_uid;
+        component_selection_signature(C, hover_selection, hover_active_uid);
+      }
+    }
+    /* Never carry a Base across Python or turn a disappeared hit into a background click. */
+    ViewLayer *layer = CTX_data_view_layer(C);
+    const auto *workspace = CTX_wm_workspace(C);
+    const auto *scene = CTX_data_scene(C);
+    const auto *area = CTX_wm_area(C);
+    const auto *region = CTX_wm_region(C);
+    json = axismeld_hotbox_refresh(C, false, true, hover_uid);
+    if (json.empty() || CTX_data_mode_enum(C) != CTX_MODE_OBJECT || CTX_wm_window(C) != window ||
+        CTX_wm_area(C) != area || CTX_wm_region(C) != region || CTX_data_view_layer(C) != layer ||
+        CTX_wm_workspace(C) != workspace || CTX_data_scene(C) != scene)
+    {
+      return OPERATOR_PASS_THROUGH;
+    }
+  }
+  else if (!deferred) {
+    json = playback_space ? axismeld_hotbox_refresh(C) : RNA_string_get(op->ptr, "menu_json");
+  }
   MenuSnapshot snapshot;
   std::string error;
-  if (!deferred && !parse_menu_snapshot(playback_space ? axismeld_hotbox_refresh(C) :
-                                                    RNA_string_get(op->ptr, "menu_json"),
-                                        snapshot,
-                                        error))
-  {
-    if (playback_space) {
+  if (!deferred && !parse_menu_snapshot(json, snapshot, error)) {
+    if (playback_space || pick_first) {
       return OPERATOR_PASS_THROUGH;
     }
     BKE_report(op->reports, RPT_WARNING, error.c_str());
@@ -2654,12 +2721,22 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   }
   if (component && CTX_data_mode_enum(C) == CTX_MODE_OBJECT) {
     Base *target = nullptr;
-    if (ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE, RIGHTMOUSE)) {
-      const int mval[2] = {event->xy[0] - CTX_wm_region(C)->winrct.xmin,
-                           event->xy[1] - CTX_wm_region(C)->winrct.ymin};
-      target = ED_view3d_give_nearest_selectable_base_under_cursor(C, mval);
+    if (pick_first) {
+      target = picked_uid ? picked_base_by_uid(C, picked_uid) : nullptr;
+      if (picked_uid && !target) {
+        return OPERATOR_PASS_THROUGH;
+      }
     }
-    if (control_press && (!target || target == CTX_data_active_base(C))) {
+    else if (ELEM(event->type, LEFTMOUSE, MIDDLEMOUSE, RIGHTMOUSE)) {
+      target = pick();
+    }
+    if (hover_uid) {
+      control = control_rmb_object(C, target);
+      if (!control || static_cast<const ID *>(control->data)->session_uid != hover_data_uid) {
+        return OPERATOR_PASS_THROUGH;
+      }
+    }
+    else if (control_press && (!target || target == CTX_data_active_base(C))) {
       control = control_rmb_object(C);
     }
     if (control) {
@@ -2717,7 +2794,12 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   if (control) {
     data->control_workspace_uid = CTX_wm_workspace(C)->id.session_uid;
     data->component_data_uid = static_cast<const ID *>(control->data)->session_uid;
-    if (CTX_data_mode_enum(C) == CTX_MODE_OBJECT) {
+    if (hover_uid) {
+      data->control_hover = true;
+      data->component_selection = std::move(hover_selection);
+      data->component_active_uid = hover_active_uid;
+    }
+    else if (CTX_data_mode_enum(C) == CTX_MODE_OBJECT) {
       component_selection_signature(C, data->component_selection, data->component_active_uid);
     }
   }

@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Point to a visible editable curve, surface or lattice in the main Maya viewport': '请将指针放在 Maya 主视窗内可见、可编辑的曲线、曲面或晶格上',
+    'Activate the control object first': '请先激活该控制对象',
+    'Resolve protected selections before editing another object': '当前选区包含受保护对象，无法安全切换编辑目标',
     'Requires a previous group of isolated objects in this viewport.': '当前视区没有可恢复的上一组隔离对象。',
     'Use the scene world in Material Preview or Rendered mode in this viewport.': '请在材质预览或渲染视图中使用场景世界。',
     'Switch to Material Preview without changing scene lights or world settings.': '切换到材质预览，保留场景灯光和世界设置。',

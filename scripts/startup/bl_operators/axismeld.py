@@ -6,7 +6,7 @@ from bpy.props import StringProperty, BoolProperty, EnumProperty, FloatProperty,
 
 from axismeld import adapter, runtime, hotbox_runtime, hotkey_keyboard, marking_editor, viewport_actions
 from axismeld.context_hotbox import COMPONENT_HOTBOX
-from axismeld import bezier_hotbox, control_hotbox
+from axismeld import bezier_hotbox, control_hotbox, control_target
 from axismeld.context_conversion_hotbox import CONVERSION_HOTBOX
 from axismeld import pick_angle
 from axismeld.tool_hotbox import CURRENT_TOOL_HOTBOX
@@ -197,14 +197,17 @@ class AXISMELD_OT_command(Operator):
     def _native_component(self, context, event):
         right = event.type == 'RIGHTMOUSE'
         background = right and context.mode == 'OBJECT'
-        control = control_hotbox.domain(context) if right else None
-        if context.mode in control_hotbox.MODES.values() and not control:
-            return {'PASS_THROUGH'}
+        # A plain object RMB can hit a different shape. Defer the snapshot until
+        # the native press has resolved its target, with no change to selection.
+        properties = {}
+        if not background:
+            control = control_hotbox.domain(context) if right else None
+            if context.mode in control_hotbox.MODES.values() and not control:
+                return {'PASS_THROUGH'}
+            properties['menu_json'] = hotbox_runtime.snapshot(
+                context, include_workflows=False, component_actions=True, control_shape=control)
         result = bpy.ops.view3d.axismeld_hotbox(
-            'INVOKE_DEFAULT', menu_json=hotbox_runtime.snapshot(
-                context, include_empty_rmb=background, include_workflows=False, component_actions=True,
-                control_shape=control),
-            tool_menu='context.components')
+            'INVOKE_DEFAULT', tool_menu='context.components', **properties)
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
     def execute(self, context):
@@ -331,6 +334,7 @@ class AXISMELD_OT_hotbox_dispatch(Operator):
     command: StringProperty(name='Semantic command')
     file_release_token: IntProperty(default=0, min=0, options={'HIDDEN', 'SKIP_SAVE'})
     polygon_row: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    control_uid: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_tool_target: BoolProperty(
         options={'HIDDEN', 'SKIP_SAVE'},
         get=lambda props: (hotbox_runtime.hotbox_workflow.is_tool_target(bpy.context, props.command)
@@ -340,7 +344,8 @@ class AXISMELD_OT_hotbox_dispatch(Operator):
 
     def execute(self, context):
         result = hotbox_runtime.dispatch(context, self.command,
-                                        file_release_token=self.file_release_token, polygon_row=self.polygon_row)
+                                        file_release_token=self.file_release_token, polygon_row=self.polygon_row,
+                                        control_uid=self.control_uid)
         # Only the child owns a modal handler. A running child is not successful history yet.
         return {'FINISHED'} if 'RUNNING_MODAL' in result else result
 
@@ -381,12 +386,29 @@ class AXISMELD_OT_hotbox_refresh(Operator):
     bl_label = 'Refresh AxisMeld Hotbox'
     bl_options = {'INTERNAL'}
     include_workflows: BoolProperty(default=True, options={'HIDDEN', 'SKIP_SAVE'})
+    component_rmb: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    control_uid: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     def execute(self, context):
         wm = context.window_manager
         wm.axismeld_hotbox_snapshot = ''
         try:
-            wm.axismeld_hotbox_snapshot = hotbox_runtime.snapshot(context, include_workflows=self.include_workflows)
+            if self.component_rmb:
+                if self.include_workflows or context.mode != 'OBJECT':
+                    return {'CANCELLED'}
+                target = None
+                if self.control_uid:
+                    target = control_target.resolve(context, self.control_uid)
+                    if target is None:
+                        return {'CANCELLED'}
+                shape = control_hotbox.shape_for(target) if target else control_hotbox.domain(context)
+                wm.axismeld_hotbox_snapshot = hotbox_runtime.snapshot(
+                    context, include_empty_rmb=True, include_workflows=False,
+                    component_actions=True, control_shape=shape, control_target=target)
+            elif self.control_uid:
+                return {'CANCELLED'}
+            else:
+                wm.axismeld_hotbox_snapshot = hotbox_runtime.snapshot(context, include_workflows=self.include_workflows)
         except Exception as error:
             self.report({'WARNING'}, str(error))
             return {'CANCELLED'}
@@ -580,7 +602,7 @@ class AXISMELD_Preferences(KeyConfigPreferences):
             layout.label(text=message, icon='ERROR')
 
 
-classes = (*pick_angle.classes, AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_attribute_channel,
+classes = (*control_target.classes, *pick_angle.classes, AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_attribute_channel,
            AXISMELD_OT_object_transform_properties, AXISMELD_OT_modifier_properties,
            AXISMELD_OT_select_all_bones, AXISMELD_OT_bone_command, AXISMELD_OT_command,
            AXISMELD_OT_reload_profile, AXISMELD_OT_hotbox_dispatch,
