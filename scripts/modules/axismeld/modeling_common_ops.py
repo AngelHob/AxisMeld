@@ -422,9 +422,8 @@ def _select_controller_targets(operator, context, action):
     # Like native Select Grouped > Hook, but across owners. Bone subtargets
     # must not turn into a request to select an entire armature.
     if action == 'SPHERE_CAST_TARGETS':
-        controllers = {mod.object for owner in layer.objects for mod in owner.modifiers
-                       if mod.type == 'CAST' and mod.cast_type == 'SPHERE' and
-                       mod.object is not None and mod.object != owner}
+        from .display_targets import target_objects
+        controllers = target_objects(layer, 'SPHERE_CAST')
     elif action == 'CURVE_TARGETS':
         controllers = {mod.object for owner in layer.objects for mod in owner.modifiers
                        if mod.type == 'CURVE' and mod.object is not None and

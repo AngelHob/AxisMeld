@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R49 · 显示与隐藏控制物体（开发中）
+
+- [按角色显示控制物体](development/2026-12-19-display-target-roles.md) 复用[当前视层可见性与确认名单](development/2026-12-19-visibility-targets.md)。蒙皮以骨架修改器引用为准，不检查每根骨骼的实际权重。
+
 ## 2026-12-19 · R48 · 热盒启动共用枢轴（开发中）
 
 - [共用枢轴](development/2026-12-19-shared-pivot-menu.md) 通过 Shift+Q 进入原生编辑，窗口、视图、物体或模式变化时不启动。保留独立旋转／缩放枢轴的不可用提示。

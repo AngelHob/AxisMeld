@@ -12,8 +12,12 @@ from .visibility_family_entries import FAMILIES
 
 
 _ZH = {'FLUID_DOMAIN': '流体域', 'CLOTH': '布料物体', 'HAIR': '毛发曲线物体',
-       'STROKES': '蜡笔物体', 'IK_TARGET': 'IK 目标物体'}
-_KINDS = {'HAIR': 'CURVES', 'STROKES': 'GREASEPENCIL', 'CLOTH': 'MESH', 'FLUID_DOMAIN': 'MESH'}
+       'STROKES': '蜡笔物体', 'IK_TARGET': 'IK 目标物体',
+       'KINEMATICS': '骨架与 IK 目标物体', 'SPHERE_CAST': '球形投射控制物体',
+       'SKIN_RIG': '蒙皮骨架物体', 'BONE_CONTROL': '骨骼控制空物体'}
+_RELATIONS = frozenset({'IK_TARGET', 'KINEMATICS', 'SPHERE_CAST', 'SKIN_RIG', 'BONE_CONTROL'})
+_KINDS = {'HAIR': 'CURVES', 'STROKES': 'GREASEPENCIL', 'CLOTH': 'MESH', 'FLUID_DOMAIN': 'MESH',
+          'SKIN_RIG': 'ARMATURE', 'BONE_CONTROL': 'EMPTY'}
 _SUFFIX = {'GREASEPENCIL': 'grease_pencil', 'SURFACE': 'surf'}
 
 
@@ -32,7 +36,10 @@ def _allowed(family, context):
             context.area.type != 'VIEW_3D' or not context.scene or not context.scene.is_editable or
             not context.view_layer or not view or view.type != 'VIEW_3D' or _isolated(view)):
         return False
-    if family != 'IK_TARGET' and not _type_visible(view, _KINDS[family]):
+    # Mixed families have no single type switch. Resolve actual targets only on invocation.
+    if family not in FAMILIES or (family not in _KINDS and family not in _RELATIONS):
+        return False
+    if family in _KINDS and not _type_visible(view, _KINDS[family]):
         return False
     # Base visibility is common to all windows displaying this view layer.
     return not any(_isolated(area.spaces.active)
@@ -43,12 +50,15 @@ def _allowed(family, context):
 
 def _targets(context, family, show):
     layer = context.view_layer
-    if family == 'IK_TARGET':
-        from .select_bones import ik_target_objects
-        controllers = ik_target_objects(layer)
+    controllers = None
+    if family in _RELATIONS:
+        from .display_targets import target_objects
+        controllers = target_objects(layer, family)
+        if not controllers:
+            return []
     targets = []
     for obj in layer.objects:
-        if family == 'IK_TARGET':
+        if controllers is not None:
             if obj not in controllers or not _type_visible(context.space_data, obj.type):
                 continue
         elif obj.type != _KINDS[family]:
@@ -56,7 +66,7 @@ def _targets(context, family, show):
         if (obj.mode != 'OBJECT' or not obj.is_editable or
                 obj.library or obj.override_library or obj.hide_viewport or
                 obj.hide_get(view_layer=layer) != show or
-                (obj.type == 'MESH' and family != 'IK_TARGET' and not _matches(obj, family))):
+                (obj.type == 'MESH' and controllers is None and not _matches(obj, family))):
             continue
         if show or obj.visible_get(view_layer=layer, viewport=context.space_data):
             targets.append(obj)

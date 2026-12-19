@@ -535,6 +535,8 @@ def run(context, command, *, invoke=True):
                                   'object.type_to_curves', 'object.displacement_to_polygons',
                                   'object.displacement_to_polygons_with_history',
                                   'display.show_grease_pencil_objects', 'display.show_ik_targets',
+                                  'display.show_kinematics', 'display.show_sphere_cast_controls',
+                                  'display.show_skin_rigs', 'display.show_bone_controls',
                                   'curve.nurbs_weight', 'surface.nurbs_weight',
                                   'curve.fit_bspline', 'transform.align_tool', 'snap.together',
                                   'snap.point_to_point', 'snap.two_points', 'snap.three_points',
