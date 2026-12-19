@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Single native navigation steps and a separate global Walk preferences popover."""
+"""Single navigation steps, continuous angle tools and global Walk preferences."""
 
 from math import isfinite, pi
 
@@ -10,6 +10,10 @@ from .custom_axis import text
 ROWS = viewport_actions.NAVIGATION_OPTIONS
 _WALK = 'view.walk.options'
 _WALK_PANEL = 'VIEW3D_PT_axismeld_walk_preferences'
+_ANGLES = {
+    'view.azimuth_elevation': ('Azimuth / Elevation', '方位 / 仰角'),
+    'view.yaw_pitch': ('Yaw / Pitch', '偏航 / 俯仰'),
+}
 _TITLES = {
     'view.tumble': ('Orbit Once', '单次环绕'),
     'view.roll': ('Roll Once', '单次滚转'),
@@ -119,9 +123,15 @@ else:
                              min=-pi, max=pi, options={'SKIP_SAVE'})
         percent: IntProperty(min=5, max=95, default=50, subtype='PERCENTAGE', options={'SKIP_SAVE'})
         reverse: BoolProperty(options={'SKIP_SAVE'})
+        angle_tool: EnumProperty(items=tuple((key, label, '') for key, (label, _) in _ANGLES.items()),
+                                 options={'SKIP_SAVE'})
+        angle_scale: FloatProperty(default=1.0, min=0.01, max=10.0, precision=2, options={'SKIP_SAVE'})
 
         @classmethod
         def description(cls, context, properties):
+            if properties.command.removesuffix('.options') in _ANGLES:
+                return text(context, 'Choose the rotation center and angle scale for this tool session',
+                            '选择本次连续工具的旋转中心和角度倍率')
             if properties.command == _WALK:
                 return text(context, 'Edit global Walk preferences without starting navigation',
                             '调整全局行走导航首选项，不启动行走')
@@ -139,11 +149,33 @@ else:
                     return {'CANCELLED'}
                 result = bpy.ops.wm.call_panel('EXEC_DEFAULT', False, name=_WALK_PANEL, keep_open=True)
                 return {'FINISHED'} if 'INTERFACE' in result else result
+            if self._body in _ANGLES:
+                self.angle_tool = self._body
+                self.angle_scale = 1.0
+                return context.window_manager.invoke_props_dialog(
+                    self, width=380, title=text(context, 'Continuous Rotation', '连续旋转'),
+                    confirm_text=text(context, 'Start Tool', '启动工具'), translate=False)
             return context.window_manager.invoke_props_dialog(
                 self, width=340, title=text(context, *_TITLES[self._body]), translate=False)
 
         def draw(self, context):
             body, layout = self._body, self.layout
+            if body in _ANGLES:
+                row = layout.row(align=True)
+                for key, labels in _ANGLES.items():
+                    row.prop_enum(self, 'angle_tool', key, text=text(context, *labels), translate=False)
+                if self.angle_tool == 'view.azimuth_elevation':
+                    hint = text(context, 'Orbit the view center.', '绕视图中心旋转。')
+                else:
+                    hint = text(context, 'Keep the eye position fixed.', '保持观察位置不动。')
+                layout.label(text=hint, icon='INFO', translate=False)
+                layout.prop(self, 'angle_scale', text=text(context, 'Angle Scale (This Session)',
+                                                           '角度倍率（仅本次工具）'), translate=False)
+                layout.label(text=text(context, 'Drag with LMB. Hold Shift to constrain direction.',
+                                       '左键拖动，按住 Shift 限制方向。'), translate=False)
+                layout.label(text=text(context, 'Q returns to selection. Esc exits.',
+                                       'Q 切回选择，Esc 退出。'), translate=False)
+                return
             if body in {'view.tumble', 'view.track'}:
                 row = layout.row(align=True)
                 for key, en, zh in (('LEFT', 'Left', '左'), ('RIGHT', 'Right', '右'),
@@ -171,6 +203,13 @@ else:
                 try:
                     with menubar_runtime._override(source):
                         if _source(bpy.context) == origin:
+                            if self._body in _ANGLES:
+                                tool = bpy.ops.view3d.axismeld_camera_tool
+                                if (self.angle_tool not in _ANGLES or not isfinite(self.angle_scale)
+                                        or not tool.poll()):
+                                    return {'CANCELLED'}
+                                return tool('EXEC_DEFAULT', False, action=self.angle_tool,
+                                            angle_scale=self.angle_scale)
                             result = _step(bpy.context, self._body, self)
                             if 'FINISHED' in result:
                                 return result

@@ -20,6 +20,7 @@
 #include "BKE_screen.hh"
 #include "BKE_wm_runtime.hh"
 #include "BLI_listbase.hh"
+#include "BLI_math_rotation_c.hh"
 #include "BLI_math_vector_c.hh"
 #include "BLI_time.hh"
 #include "DNA_scene_types.h"
@@ -50,6 +51,7 @@
 #include "view3d_axismeld.hh"
 #include "view3d_axismeld_hotbox_internal.hh"
 #include "view3d_axismeld_hotbox_drag.hh"
+#include "view3d_navigate.hh"
 #include "wm_cursors.hh"
 #include "wm_event_system.hh"
 #include "wm_window.hh"
@@ -1384,6 +1386,7 @@ struct NavigationRelease {
   const CameraBackgroundAction *background = nullptr;
   bool waiting = false;
   bool entered = true;
+  float angle_scale = 1.0f;
 };
 
 static void navigation_remove(bContext *C, void *userdata)
@@ -1416,6 +1419,199 @@ static bool camera_drag_allowed(bContext *C)
          !(rv.rflag & (RV3D_NAVIGATING | RV3D_CLIPPING)) && !view.localvd && !rv.localvd &&
          !view.ob_center && !view.ob_center_cursor && !(view.flag2 & V3D_LOCK_CAMERA) &&
          !(view.flag & (V3D_XR_SESSION_MIRROR | V3D_XR_SESSION_SURFACE));
+}
+
+/* Angle tools share the normal camera-tool arming and input lifetime. A stroke
+ * rotates the free viewport only. Do not edit camera data, selection or U. */
+struct CameraAngleStroke {
+  unsigned int screen_uid;
+  unsigned int workspace_uid;
+  unsigned int scene_uid;
+  ScrArea *area;
+  ARegion *region;
+  View3D *space;
+  RegionView3D *owner;
+  eRegionView3D_View original_view;
+  float quat[4];
+  float ofs[3];
+  float pivot[3];
+  float dist;
+  float sensitivity;
+  float reverse;
+  bool at_eye;
+  int prev[2];
+  double travel[2] = {};
+  int constraint = -1;
+};
+
+static void camera_angle_finish(bContext *C, wmOperator *op, const bool cancel)
+{
+  std::unique_ptr<CameraAngleStroke> stroke(static_cast<CameraAngleStroke *>(op->customdata));
+  op->customdata = nullptr;
+  if (!stroke || !C || !CTX_data_main(C)) {
+    return;
+  }
+  /* The originating screen can be inactive or its editor can have changed. Locate
+   * the original space before following any stored area/region identity. */
+  bScreen *screen = reinterpret_cast<bScreen *>(
+      BKE_libblock_find_session_uid(CTX_data_main(C), ID_SCR, stroke->screen_uid));
+  if (!screen || BLI_findindex(&screen->areabase, stroke->area) < 0 ||
+      BLI_findindex(&stroke->area->spacedata, reinterpret_cast<SpaceLink *>(stroke->space)) < 0)
+  {
+    return;
+  }
+  const bool active = stroke->area->spacedata.first() == reinterpret_cast<SpaceLink *>(stroke->space);
+  const bool found = active ? BLI_findindex(&stroke->area->regionbase, stroke->region) >= 0 :
+                              BLI_findindex(&stroke->space->regionbase, stroke->region) >= 0;
+  if (!found || stroke->region->regiondata != stroke->owner) {
+    return;
+  }
+  RegionView3D &rv = *stroke->owner;
+  rv.rflag &= ~RV3D_NAVIGATING;
+  if (cancel && rv.persp == RV3D_PERSP && rv.dist == stroke->dist) {
+    copy_qt_qt(rv.viewquat, stroke->quat);
+    copy_v3_v3(rv.ofs, stroke->ofs);
+    rv.view = stroke->original_view;
+  }
+  if (!cancel && active && stroke->region == CTX_wm_region(C)) {
+    axismeld_view_history_draw(C, stroke->region);
+  }
+  rv.rflag |= RV3D_GPULIGHT_UPDATE;
+  ED_region_tag_redraw(stroke->region);
+}
+
+static void camera_angle_cancel(bContext *C, wmOperator *op)
+{
+  camera_angle_finish(C, op, true);
+}
+
+static wmOperatorStatus camera_angle_invoke(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  if (!event || event->type != LEFTMOUSE || !ELEM(event->val, KM_PRESS, KM_DBL_CLICK) ||
+      (event->modifier & ~KM_SHIFT) || !camera_drag_allowed(C))
+  {
+    return OPERATOR_CANCELLED;
+  }
+  RegionView3D &rv = *CTX_wm_region_view3d(C);
+  const float scale = RNA_float_get(op->ptr, "angle_scale");
+  if (!std::isfinite(scale) || !std::isfinite(rv.dist) || rv.dist <= 0.0f ||
+      !is_finite_v4(rv.viewquat) || !is_finite_v3(rv.ofs))
+  {
+    return OPERATOR_CANCELLED;
+  }
+  auto stroke = std::make_unique<CameraAngleStroke>();
+  stroke->screen_uid = CTX_wm_screen(C)->id.session_uid;
+  stroke->workspace_uid = CTX_wm_workspace(C)->id.session_uid;
+  stroke->scene_uid = CTX_data_scene(C)->id.session_uid;
+  stroke->area = CTX_wm_area(C);
+  stroke->region = CTX_wm_region(C);
+  stroke->space = CTX_wm_view3d(C);
+  stroke->owner = &rv;
+  stroke->original_view = rv.view;
+  stroke->dist = rv.dist;
+  stroke->at_eye = RNA_boolean_get(op->ptr, "at_eye");
+  stroke->sensitivity = U.view_rotate_sensitivity_turntable * scale / UI_SCALE_FAC;
+  stroke->reverse = (rv.persmat[2][1] < 0) ? -1.0f : 1.0f;
+  copy_v2_v2_int(stroke->prev, event->xy);
+  copy_qt_qt(stroke->quat, rv.viewquat);
+  copy_v3_v3(stroke->ofs, rv.ofs);
+  if (stroke->at_eye) {
+    float view_to_world[4][4];
+    ED_view3d_to_m4(view_to_world, rv.ofs, rv.viewquat, rv.dist, 0.0f);
+    negate_v3_v3(stroke->pivot, view_to_world[3]);
+  }
+  axismeld_view_history_draw(C, stroke->region);
+  rv.rflag |= RV3D_NAVIGATING;
+  op->customdata = stroke.release();
+  WM_event_add_modal_handler(C, op);
+  return OPERATOR_RUNNING_MODAL;
+}
+
+static bool camera_angle_update(CameraAngleStroke &stroke, const wmEvent &event)
+{
+  const double dx = double(event.xy[0]) - stroke.prev[0];
+  const double dy = double(event.xy[1]) - stroke.prev[1];
+  copy_v2_v2_int(stroke.prev, event.xy);
+  if (!(event.modifier & KM_SHIFT)) {
+    stroke.constraint = -1;
+  }
+  else if (stroke.constraint < 0 && (dx != 0 || dy != 0)) {
+    stroke.constraint = std::abs(dx) >= std::abs(dy) ? 0 : 1;
+  }
+  if (stroke.constraint != 1) {
+    stroke.travel[0] += dx;
+  }
+  if (stroke.constraint != 0) {
+    stroke.travel[1] += dy;
+  }
+
+  RegionView3D &rv = *stroke.owner;
+  if (stroke.travel[0] == 0 && stroke.travel[1] == 0) {
+    rv.view = stroke.original_view;
+    copy_qt_qt(rv.viewquat, stroke.quat);
+    copy_v3_v3(rv.ofs, stroke.ofs);
+  }
+  else {
+    /* The view quaternion maps world to view. Compose vertical in display space
+     * and horizontal around world up, always from the original rotation. */
+    float yaw[4], pitch[4], local[4];
+    axis_angle_to_quat_single(yaw, 'Z', float(stroke.travel[0] * stroke.sensitivity * stroke.reverse));
+    axis_angle_to_quat_single(pitch, 'X', float(-stroke.travel[1] * stroke.sensitivity));
+    mul_qt_qtqt(local, pitch, stroke.quat);
+    mul_qt_qtqt(rv.viewquat, local, yaw);
+    normalize_qt(rv.viewquat);
+    rv.view = RV3D_VIEW_USER;
+    if (stroke.at_eye) {
+      view3d_orbit_apply_dyn_ofs(rv.ofs, stroke.ofs, stroke.quat, rv.viewquat, stroke.pivot);
+    }
+  }
+  if (!is_finite_v4(rv.viewquat) || !is_finite_v3(rv.ofs)) {
+    return false;
+  }
+  ED_region_tag_redraw(stroke.region);
+  return true;
+}
+
+static wmOperatorStatus camera_angle_modal(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  auto &stroke = *static_cast<CameraAngleStroke *>(op->customdata);
+  if (event->type == WINDEACTIVATE || ELEM(event->type, EVT_ESCKEY, RIGHTMOUSE) ||
+      CTX_wm_area(C) != stroke.area || CTX_wm_region(C) != stroke.region ||
+      CTX_wm_view3d(C) != stroke.space || CTX_wm_region_view3d(C) != stroke.owner ||
+      !CTX_wm_screen(C) || CTX_wm_screen(C)->id.session_uid != stroke.screen_uid ||
+      !CTX_wm_workspace(C) || CTX_wm_workspace(C)->id.session_uid != stroke.workspace_uid ||
+      !CTX_data_scene(C) || CTX_data_scene(C)->id.session_uid != stroke.scene_uid ||
+      CTX_data_mode_enum(C) != CTX_MODE_OBJECT || stroke.owner->persp != RV3D_PERSP ||
+      stroke.owner->dist != stroke.dist || RV3D_LOCK_FLAGS(stroke.owner))
+  {
+    camera_angle_cancel(C, op);
+    /* Let the waiting handler also release the crosshair. */
+    return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
+  }
+  const bool release = event->type == LEFTMOUSE && event->val == KM_RELEASE;
+  if ((event->type == MOUSEMOVE || release) && !camera_angle_update(stroke, *event)) {
+    camera_angle_cancel(C, op);
+    return OPERATOR_CANCELLED;
+  }
+  if (release) {
+    camera_angle_finish(C, op, false);
+    return OPERATOR_FINISHED;
+  }
+  if (ELEM(event->type, EVT_LEFTSHIFTKEY, EVT_RIGHTSHIFTKEY)) {
+    stroke.constraint = -1;
+  }
+  else if (ISKEYBOARD(event->type) && event->val == KM_PRESS) {
+    camera_angle_finish(C, op, false);
+    return OPERATOR_FINISHED | OPERATOR_PASS_THROUGH;
+  }
+  return OPERATOR_RUNNING_MODAL;
+}
+
+static void define_angle_scale(wmOperatorType *ot)
+{
+  PropertyRNA *prop = RNA_def_float(
+      ot->srna, "angle_scale", 1.0f, 0.01f, 10.0f, "Angle Scale", "", 0.01f, 10.0f);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 /* Install below the next native modal operator. Its release ends just one stroke.
@@ -1458,6 +1654,7 @@ static wmOperatorStatus camera_drag_exec(bContext *C, wmOperator *op)
                                             &drag,
                                             active->idname};
       pending->entered = false;
+      pending->angle_scale = RNA_float_get(op->ptr, "angle_scale");
       arm_camera_drag(win, pending);
       return OPERATOR_FINISHED;
     }
@@ -1470,15 +1667,20 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
   auto &pending = *static_cast<NavigationRelease *>(userdata);
   const bool trigger = event->type == pending.trigger;
   const bool released = !pending.waiting && trigger && event->val == KM_RELEASE;
+  const bool angle = pending.drag && pending.drag->pivot != AnglePivot::Native;
   const bool start = pending.waiting && event->type == LEFTMOUSE &&
                      ELEM(event->val, KM_PRESS, KM_DBL_CLICK) &&
-                     !event->modifier && !event->keymodifier && !event->customdata;
+                     (angle ? !(event->modifier & ~KM_SHIFT) : !event->modifier) &&
+                     !event->keymodifier && !event->customdata;
   const bool expired = !pending.waiting && BLI_time_now_seconds() > pending.deadline;
   const bool in_region = CTX_wm_area(C) == pending.area && CTX_wm_region(C) == pending.region;
   pending.entered |= in_region;
   const bool left_view = pending.waiting && event->type == MOUSEMOVE &&
                          (CTX_wm_area(C) != pending.area || (pending.entered && !in_region));
   if (!expired && !left_view && event->type != WINDEACTIVATE && !released && !start) {
+    if (angle && pending.waiting && ELEM(event->type, EVT_LEFTSHIFTKEY, EVT_RIGHTSHIFTKEY)) {
+      return WM_UI_HANDLER_CONTINUE;
+    }
     if (trigger && event->val == KM_PRESS && (event->flag & WM_EVENT_IS_REPEAT)) {
       return WM_UI_HANDLER_BREAK;
     }
@@ -1529,10 +1731,20 @@ static int navigation_release(bContext *C, const wmEvent *event, void *userdata)
     {
       return WM_UI_HANDLER_BREAK;
     }
+    const float angle_scale = pending.angle_scale;
     arm_camera_drag(win, owner.release());
     if (start) {
       /* Only the real left press can start an operation that ends on a left release. */
-      WM_operator_name_call(C, drag.op, wm::OpCallContext::InvokeDefault, nullptr, event);
+      if (angle) {
+        PointerRNA props = WM_operator_properties_create(drag.op);
+        RNA_boolean_set(&props, "at_eye", drag.pivot == AnglePivot::Eye);
+        RNA_float_set(&props, "angle_scale", angle_scale);
+        WM_operator_name_call(C, drag.op, wm::OpCallContext::InvokeDefault, &props, event);
+        WM_operator_properties_free(&props);
+      }
+      else {
+        WM_operator_name_call(C, drag.op, wm::OpCallContext::InvokeDefault, nullptr, event);
+      }
     }
     return WM_UI_HANDLER_BREAK;
   }
@@ -3022,6 +3234,20 @@ static wmOperatorStatus camera_attributes_exec(bContext *C, wmOperator *op)
   return show_camera_data(C, camera->data) ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
 }
 
+void VIEW3D_OT_axismeld_camera_angle(wmOperatorType *ot)
+{
+  ot->name = "Camera Angle Drag";
+  ot->idname = "VIEW3D_OT_axismeld_camera_angle";
+  ot->poll = camera_drag_allowed;
+  ot->invoke = camera_angle_invoke;
+  ot->modal = camera_angle_modal;
+  ot->cancel = camera_angle_cancel;
+  ot->flag = OPTYPE_INTERNAL;
+  define_angle_scale(ot);
+  PropertyRNA *prop = RNA_def_boolean(ot->srna, "at_eye", false, "Rotate at Eye", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+}
+
 void VIEW3D_OT_axismeld_camera_tool(wmOperatorType *ot)
 {
   ot->name = "Camera Tools";
@@ -3029,6 +3255,7 @@ void VIEW3D_OT_axismeld_camera_tool(wmOperatorType *ot)
   ot->description = "Drag with the left mouse button. Q switches to selection. Esc exits";
   ot->poll = camera_drag_allowed;
   ot->exec = camera_drag_exec;
+  define_angle_scale(ot);
   ot->flag = OPTYPE_INTERNAL;
   PropertyRNA *prop = RNA_def_string(ot->srna, "action", nullptr, 32, "Camera Tool", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);

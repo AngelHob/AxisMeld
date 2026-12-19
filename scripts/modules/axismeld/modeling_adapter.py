@@ -409,7 +409,7 @@ def run(context, command, *, invoke=True):
             return bpy.ops.view3d.interactive_add('INVOKE_DEFAULT', True, primitive_type=shape,
                                                    wait_for_input=True,
                                                    axismeld_nurbs='REPEAT' if repeat else 'ONCE')
-    if not invoke and command in {'selection.object_partition', 'selection.vertex_face_pick', 'selection.vertex_face_convert',
+    if not invoke and command in {'display.nurbs_custom_smoothness', 'selection.object_partition', 'selection.vertex_face_pick', 'selection.vertex_face_convert',
                                   'surface.edit_handles', 'surface.break_tangent', 'surface.smooth_tangent',
                                   'surface.project_curve', 'surface.circular_fillet', 'surface.freeform_fillet',
                                   'surface.round_seam', 'surface.fillet_blend',

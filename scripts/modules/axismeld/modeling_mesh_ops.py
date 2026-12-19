@@ -1122,6 +1122,7 @@ COMMAND_POLLS = {
     'mesh.subdiv_hole_copy': subdiv_hole.AXISMELD_OT_subdiv_hole_copy.poll,
     'mesh.subdiv_hole_copy.options': subdiv_hole.AXISMELD_OT_subdiv_hole_copy.poll,
     nurbs_control.COMMAND: nurbs_control.allowed,
+    nurbs_control.COMMAND + '.options': nurbs_control.allowed,
     surface_display.COMMAND: surface_display.allowed,
     **{key: (lambda context, centers=centers: surface_display.point_allowed(context, centers))
        for key, centers in surface_display.POINT_COMMANDS.items()},

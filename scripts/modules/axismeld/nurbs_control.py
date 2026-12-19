@@ -92,6 +92,8 @@ class AXISMELD_OT_nurbs_control(bpy.types.Operator):
 
     choice: EnumProperty(items=(('CUSTOM', 'Custom', ''), ('ON', 'Show All', ''), ('OFF', 'Hide All', '')),
                          options={'SKIP_SAVE'})
+    as_options: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    remember: BoolProperty(options={'SKIP_SAVE'})
     cvs: BoolProperty(options={'SKIP_SAVE'})
     hulls: BoolProperty(options={'SKIP_SAVE'})
     boundary: BoolProperty(options={'SKIP_SAVE'})
@@ -119,8 +121,13 @@ class AXISMELD_OT_nurbs_control(bpy.types.Operator):
                                           '当前视窗没有可用的 NURBS 曲面显示项'))
             return {'CANCELLED'}
         self.choice = 'CUSTOM'
-        for (prop, _, _), value in zip(_ROWS, values):
-            setattr(self, prop, value)
+        preset = surface.guide_presets.get(context.mode)
+        self.remember = preset is not None
+        for i, (prop, _, _) in enumerate(_ROWS):
+            value = preset[i] if preset and enabled[i] else None
+            setattr(self, prop, values[i] if value is None else value)
+        if preset and not self.as_options:
+            return self.execute(context)
         return context.window_manager.invoke_props_dialog(
             self, width=385, title=_text(context, 'NURBS Surface Display · This View', 'NURBS 曲面显示 · 当前视窗'),
             confirm_text=_text(context, 'Apply', '应用'), translate=False)
@@ -154,6 +161,12 @@ class AXISMELD_OT_nurbs_control(bpy.types.Operator):
             else:
                 row.label(text=_text(context, en, zh), translate=False,
                           icon='CHECKBOX_HLT' if values[i] else 'CHECKBOX_DEHLT')
+        if self.as_options:
+            layout.separator()
+            layout.prop(self, 'remember',
+                        text=_text(context, 'Apply directly next time', '下次直接应用'), translate=False)
+            layout.label(text=_text(context, 'Current mode only. Cleared on file load.',
+                                    '仅当前模式，打开文件后清空。'), icon='INFO', translate=False)
         if not all(enabled):
             layout.label(text=_text(context, 'Unavailable items stay unchanged', '灰色项保持原值'),
                          icon='INFO', translate=False)
@@ -170,14 +183,21 @@ class AXISMELD_OT_nurbs_control(bpy.types.Operator):
                 key = surface._key(context)
                 before = self._initial[1]
                 after = self._desired()
-                if before == after:
+                if before != after:
+                    try:
+                        _write(context.space_data, key, after)
+                    except _ERRORS:
+                        _write(context.space_data, key, before)
+                        raise
+                    context.area.tag_redraw()
+                elif not self.as_options:
                     return {'CANCELLED'}
-                try:
-                    _write(context.space_data, key, after)
-                except _ERRORS:
-                    _write(context.space_data, key, before)
-                    raise
-                context.area.tag_redraw()
+                if self.as_options:
+                    if self.remember:
+                        surface.guide_presets[context.mode] = tuple(
+                            value if enabled else None for value, enabled in zip(after, self._initial[2]))
+                    else:
+                        surface.guide_presets.pop(context.mode, None)
         except _ERRORS:
             self.report({'WARNING'}, _text(context, 'Check surface display in the source view', '请检查来源视窗的曲面显示'))
             return {'CANCELLED'}

@@ -55,7 +55,9 @@ def selected(context):
     return members
 
 
-def edit(data, scene, action, *, token='', name='', members=()):
+def edit(data, scene, action, *, token='', name='', members=(), partition=''):
+    if partition and action != 'CREATE':
+        raise SetError('PARTITION_PICK')
     if not writable(scene):
         raise SetError('READ_ONLY')
     records = rows(scene)
@@ -117,6 +119,8 @@ def edit(data, scene, action, *, token='', name='', members=()):
         changes.extend(object_partitions.revisions(
             scene, {token: record[0] if action == 'UPDATE' else ''}, proposed=indices))
         changes.extend(set_origins.revise_object(scene, token, record[0] if action == 'UPDATE' else ''))
+    if partition:
+        changes.append(object_partitions.with_new_set(scene, partition, record[0], indices))
     changes.append((scene, SETS, _encode(records)))
     replace(changes)
     if action in {'CREATE', 'UPDATE'}:

@@ -3,6 +3,7 @@
 """Fixed Common menu commands; executable names and RNA paths never come from profiles."""
 from dataclasses import replace
 
+from . import create_object_entries
 from .modeling_schema import NativeCall, op
 from .selection_by_type import TYPES as SELECTION_TYPES
 
@@ -947,6 +948,13 @@ for suffix, label, action, maya, event in (
         ('hide_bounds', 'No Bounding Box', 'TEXTURED', 'HideBoundingBox', {}),
         ('local_axes', 'Local Rotation Axes', 'AXES', 'ToggleLocalRotationAxes', {}),
         ('in_front', 'Draw In Front', 'IN_FRONT', '', {})):
+    if suffix == 'toggle_visibility':
+        _specs.append(_multi('display.toggle_visibility', label, 'Display', (
+            _call('axismeld.m3_object_display', O, action='TOGGLE'),
+            _call('axismeld.toggle_component_visibility', M)),
+            maya=(maya,), section=('Object Display',), **event,
+            difference='Toggle object visibility in this view layer. With no mesh selection reveal hidden components.'))
+        continue
     if suffix == 'solid':
         _specs.append(_multi('display.solid', label, 'Display', (
             _call('axismeld.m3_object_display', O, action='SOLID'),
@@ -1221,12 +1229,31 @@ for action, label, maya in (
                         key='D' if action == 'SELECTED' else None,
                         alt=action == 'SELECTED', shift=action == 'SELECTED',
                         difference='Bakes local single-user static mesh modifier stacks with native Apply. Non-deformer baking preserves OnlyDeform modifiers and requires topology modifiers to precede them; shared data, shape keys, animation/drivers/NLA, overrides, Collision application, disabled modifiers and interleaved stacks are unavailable. No Maya DG nodes are deleted.'))
+_specs.append(op('display.toggle_visibility.options', 'Toggle Show/Hide Options', 'Display',
+                 'axismeld.visibility_options', section=('Object Display',), invoke=True, replayable=False,
+                 maya=('ToggleVisibilityAndKeepSelectionOptions',),
+                 difference='Choose how H toggles objects together or individually for this session.',
+                 source='scripts/modules/axismeld/visibility_options.py'))
 for name, resolution in (('hull', 1), ('rough', 4), ('medium', 12), ('fine', 24)):
+    _specs.append(op('display.nurbs_' + name + '.options', 'NURBS Sampling ' + name.title() + ' Options',
+                     'Display', 'axismeld.nurbs_display_options', kwargs={'preset': name.upper()},
+                     section=('NURBS Sampling',), invoke=True, replayable=False,
+                     maya=('NURBSSmoothness' + name.title() + 'Options',),
+                     difference='Adjust sampling on a single editable NURBS curve or surface.',
+                     source='scripts/modules/axismeld/nurbs_display_options.py'))
     _specs.append(_entry('display.nurbs_' + name, 'NURBS Sampling ' + name.title(), 'Display',
                         'axismeld.m3_curve_geometry', kwargs={'kind': 'RESOLUTION', 'resolution': resolution},
                         requires='object', maya=('NURBSSmoothness' + name.title(),), section=('NURBS Sampling',),
                         difference='Uses native curve/surface U/V sampling ' + str(resolution) +
                         '; Hull is minimum sampling, not Maya control-hull-only display. No rebuild or topology conversion.'))
+for suffix, label, preset, rtc in (
+        ('', 'Custom NURBS Smoothness', 'REPEAT', 'CustomNURBSSmoothness'),
+        ('.options', 'Custom NURBS Smoothness Options', 'CUSTOM', 'CustomNURBSSmoothnessOptions')):
+    _specs.append(op('display.nurbs_custom_smoothness' + suffix, label, 'Display',
+                     'axismeld.nurbs_display_options', kwargs={'preset': preset}, invoke=True, replayable=False,
+                     section=('NURBS Sampling',), maya=(rtc,), source='scripts/modules/axismeld/nurbs_display_options.py',
+                     difference=('Set custom sampling and remember it for this type of NURBS object.'
+                                 if suffix else 'Apply the last custom sampling for this type of NURBS object.')))
 for identifier, label, category, action, maya, difference in (
         ('transform.follow_curve', 'Place Along Active Curve', 'Modify', 'PATH', 'PositionAlongCurve',
          'Distributes selected static unparented unconstrained objects with zero delta location along one non-degenerate static standalone curve. Uses persistent native Follow Path constraints; resets base locations and preserves scales. Parent/constraint/modifier/bevel/taper/animation networks are unavailable. Closed splines use non-overlapping parameter fractions.'),
@@ -1257,5 +1284,6 @@ for _restore, _key, _label, _rtc in (
                                 'modifiers paused here during the current session. All views, render unchanged.',
                      source='scripts/modules/axismeld/node_evaluation.py'))
 
+_specs.extend(create_object_entries.specs())
 SPECS = tuple(_specs)
 del _specs

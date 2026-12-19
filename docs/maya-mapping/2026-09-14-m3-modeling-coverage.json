@@ -9,13 +9,13 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1070,
+  "command_count": 1089,
   "category_commands": {
     "Select": 130,
-    "Display": 146,
+    "Display": 154,
     "Modify": 140,
     "Edit": 37,
-    "Create": 81,
+    "Create": 92,
     "Mesh": 96,
     "Edit Mesh": 96,
     "Mesh Tools": 75,
@@ -15242,6 +15242,16 @@
           "invoke": false,
           "undo": true,
           "finish_edit": false
+        },
+        {
+          "operator": "axismeld.toggle_component_visibility",
+          "modes": [
+            "EDIT_MESH"
+          ],
+          "kwargs": [],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
         }
       ],
       "section": [
@@ -15250,7 +15260,7 @@
       "requires": "",
       "replayable": true,
       "classification": "adapted",
-      "difference": "Blender per-view-layer display. Show Last Hidden tracks AxisMeld hides; Untemplate restores selected or the last templated batch and its saved flags.",
+      "difference": "Toggle object visibility in this view layer. With no mesh selection reveal hidden components.",
       "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_object_display; Maya ToggleVisibilityAndKeepSelection",
       "maya": [
         "ToggleVisibilityAndKeepSelection"
@@ -19890,6 +19900,81 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "display.toggle_visibility.options",
+      "label": "Toggle Show/Hide Options",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.visibility_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Display"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose how H toggles objects together or individually for this session.",
+      "source": "scripts/modules/axismeld/visibility_options.py",
+      "maya": [
+        "ToggleVisibilityAndKeepSelectionOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.nurbs_hull.options",
+      "label": "NURBS Sampling Hull Options",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_display_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "preset",
+              "HULL"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Sampling"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust sampling on a single editable NURBS curve or surface.",
+      "source": "scripts/modules/axismeld/nurbs_display_options.py",
+      "maya": [
+        "NURBSSmoothnessHullOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "display.nurbs_hull",
       "label": "NURBS Sampling Hull",
       "category": "Display",
@@ -19924,6 +20009,46 @@
       "source": "scripts/modules/axismeld/modeling_shapes_ops.py; native axismeld.m3_curve_geometry; Maya NURBSSmoothnessHull",
       "maya": [
         "NURBSSmoothnessHull"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.nurbs_rough.options",
+      "label": "NURBS Sampling Rough Options",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_display_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "preset",
+              "ROUGH"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Sampling"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust sampling on a single editable NURBS curve or surface.",
+      "source": "scripts/modules/axismeld/nurbs_display_options.py",
+      "maya": [
+        "NURBSSmoothnessRoughOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -19978,6 +20103,46 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "display.nurbs_medium.options",
+      "label": "NURBS Sampling Medium Options",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_display_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "preset",
+              "MEDIUM"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Sampling"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust sampling on a single editable NURBS curve or surface.",
+      "source": "scripts/modules/axismeld/nurbs_display_options.py",
+      "maya": [
+        "NURBSSmoothnessMediumOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "display.nurbs_medium",
       "label": "NURBS Sampling Medium",
       "category": "Display",
@@ -20022,6 +20187,46 @@
       "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
     },
     {
+      "id": "display.nurbs_fine.options",
+      "label": "NURBS Sampling Fine Options",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_display_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "preset",
+              "FINE"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Sampling"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Adjust sampling on a single editable NURBS curve or surface.",
+      "source": "scripts/modules/axismeld/nurbs_display_options.py",
+      "maya": [
+        "NURBSSmoothnessFineOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
       "id": "display.nurbs_fine",
       "label": "NURBS Sampling Fine",
       "category": "Display",
@@ -20056,6 +20261,86 @@
       "source": "scripts/modules/axismeld/modeling_shapes_ops.py; native axismeld.m3_curve_geometry; Maya NURBSSmoothnessFine",
       "maya": [
         "NURBSSmoothnessFine"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.nurbs_custom_smoothness",
+      "label": "Custom NURBS Smoothness",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_display_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "preset",
+              "REPEAT"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Sampling"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Apply the last custom sampling for this type of NURBS object.",
+      "source": "scripts/modules/axismeld/nurbs_display_options.py",
+      "maya": [
+        "CustomNURBSSmoothness"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.nurbs_custom_smoothness.options",
+      "label": "Custom NURBS Smoothness Options",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_display_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "preset",
+              "CUSTOM"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS Sampling"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set custom sampling and remember it for this type of NURBS object.",
+      "source": "scripts/modules/axismeld/nurbs_display_options.py",
+      "maya": [
+        "CustomNURBSSmoothnessOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -20416,6 +20701,456 @@
       "source": "scripts/modules/axismeld/node_evaluation.py",
       "maya": [
         "DisableAll"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.create_light_sun.options",
+      "label": "Directional Light Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.create_light_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "SUN"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Lights"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set color, energy and dimensions for a new Blender light at the 3D cursor.",
+      "source": "scripts/modules/axismeld/create_light.py",
+      "maya": [
+        "CreateDirectionalLightOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.create_light_point.options",
+      "label": "Point Light Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.create_light_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "POINT"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Lights"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set color, energy and dimensions for a new Blender light at the 3D cursor.",
+      "source": "scripts/modules/axismeld/create_light.py",
+      "maya": [
+        "CreatePointLightOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.create_light_spot.options",
+      "label": "Spot Light Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.create_light_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "SPOT"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Lights"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set color, energy and dimensions for a new Blender light at the 3D cursor.",
+      "source": "scripts/modules/axismeld/create_light.py",
+      "maya": [
+        "CreateSpotLightOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.create_light_area.options",
+      "label": "Area Light Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.create_light_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "AREA"
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Lights"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set color, energy and dimensions for a new Blender light at the 3D cursor.",
+      "source": "scripts/modules/axismeld/create_light.py",
+      "maya": [
+        "CreateAreaLightOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.create_camera.options",
+      "label": "Camera Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.create_camera",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "CAMERA"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Cameras"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Set focal length and clipping for a new camera without switching the view.",
+      "source": "scripts/modules/axismeld/create_camera.py",
+      "maya": [
+        "CreateCameraOnlyOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.create_camera_aim",
+      "label": "Camera and Aim",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.create_camera",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "AIM"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Cameras"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Use native camera constraints and separate, movable empty objects as controls.",
+      "source": "scripts/modules/axismeld/create_camera.py",
+      "maya": [
+        "CreateCameraAim"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.create_camera_aim.options",
+      "label": "Camera and Aim Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.create_camera",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "AIM"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Cameras"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Use native camera constraints and separate, movable empty objects as controls.",
+      "source": "scripts/modules/axismeld/create_camera.py",
+      "maya": [
+        "CreateCameraAimOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.create_camera_aim_up",
+      "label": "Camera, Aim and Up",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.create_camera",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "AIM_UP"
+            ],
+            [
+              "show_options",
+              false
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Cameras"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Use native camera constraints and separate, movable empty objects as controls.",
+      "source": "scripts/modules/axismeld/create_camera.py",
+      "maya": [
+        "CreateCameraAimUp"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.create_camera_aim_up.options",
+      "label": "Camera, Aim and Up Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.create_camera",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "kind",
+              "AIM_UP"
+            ],
+            [
+              "show_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Cameras"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Use native camera constraints and separate, movable empty objects as controls.",
+      "source": "scripts/modules/axismeld/create_camera.py",
+      "maya": [
+        "CreateCameraAimUpOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.create_reference_image.options",
+      "label": "Free Image Plane Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.free_image_plane_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Objects"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose the alignment, size, opacity and depth of a single local reference image.",
+      "source": "scripts/modules/axismeld/free_image_plane.py",
+      "maya": [
+        "CreateImagePlaneOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "object.create_collection.options",
+      "label": "Set Options",
+      "category": "Create",
+      "calls": [
+        {
+          "operator": "axismeld.create_set_options",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [],
+          "invoke": true,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Object Collections"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Name a Blender collection or create a disjoint object set in an existing partition.",
+      "source": "scripts/modules/axismeld/create_set.py",
+      "maya": [
+        "CreateSetOptions"
       ],
       "key": null,
       "ctrl": false,
@@ -32000,7 +32735,47 @@
       "difference": "Configure available surface guides in this viewport. Editing CVs also affects picking. No global or new-object defaults.",
       "source": "scripts/modules/axismeld/nurbs_control.py",
       "maya": [
-        "ToggleCustomNURBSComponents",
+        "ToggleCustomNURBSComponents"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "display.custom_nurbs.options",
+      "label": "Custom NURBS Display Options",
+      "category": "Display",
+      "calls": [
+        {
+          "operator": "axismeld.nurbs_control",
+          "modes": [
+            "OBJECT",
+            "EDIT_SURFACE"
+          ],
+          "kwargs": [
+            [
+              "as_options",
+              true
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "NURBS"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Choose surface guides and optionally reuse them in this mode until a file is opened.",
+      "source": "scripts/modules/axismeld/nurbs_control.py",
+      "maya": [
         "CustomNURBSComponentsOptions"
       ],
       "key": null,

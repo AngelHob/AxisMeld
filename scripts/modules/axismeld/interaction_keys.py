@@ -6,17 +6,18 @@ from . import file_references, hotbox_rows_key, menubar_visibility
 
 CREATE_CAMERA = 'view.create_camera_from_view'
 DEFAULT_MATERIAL = 'view.use_default_material'
-MESH = frozenset({'selection.vertex_face_pick'})
+MODELING = frozenset({'selection.vertex_face_pick', 'display.toggle_visibility'})
 PANEL_CHORDS = {CREATE_CAMERA: 'C', DEFAULT_MATERIAL: 'FIVE'}
 OBJECT = frozenset({file_references.CREATE, CREATE_CAMERA})
 VIEW = menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS | {DEFAULT_MATERIAL}
-KEYS = OBJECT | VIEW | MESH
-ROUTED = KEYS.difference(PANEL_CHORDS, MESH)
+KEYS = OBJECT | VIEW | MODELING
+ROUTED = KEYS.difference(PANEL_CHORDS, MODELING)
 ALIASES = {
     'CreateReference': file_references.CREATE,
     'CreateCameraFromView': CREATE_CAMERA,
     'ToggleUseDefaultMaterial': DEFAULT_MATERIAL,
     'SelectVertexFaceMask': 'selection.vertex_face_pick',
+    'ToggleVisibilityAndKeepSelection': 'display.toggle_visibility',
     'ToggleMainMenubar': menubar_visibility.MAIN,
     'TogglePanelMenubar': menubar_visibility.PANES,
     'ToggleModelEditorBars': menubar_visibility.MODEL,

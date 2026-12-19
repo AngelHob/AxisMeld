@@ -9,6 +9,8 @@ _LIGHTING = {'view.default_lighting': 'STUDIO', 'view.flat_lighting': 'FLAT'}
 _SHADOWS = 'view.shadows'
 _LIGHTING_COMMANDS = frozenset((*_LIGHTING, _SHADOWS, SCENE_LIGHTS))
 BOOKMARK = 'display.isolation_bookmark'
+BOOKMARK_OPTIONS = BOOKMARK + '.options'
+BOOKMARK_ROW = 'maya.pane.show.isolate_select.bookmarks.bookmark_current_objects'
 SELECT_CAMERA = 'view.select_camera'
 CAMERA_ATTRIBUTES = 'view.camera_attribute_editor'
 IMAGE_PARENT = 'maya.pane.view.image_plane'
@@ -103,11 +105,14 @@ VIEW_CONTROL_IDS = frozenset(row[0] for row in VIEW_CONTROL_ROWS.values())
 VIEW_STEPS = MappingProxyType({VIEW_BACK: 'axismeld_view_back', VIEW_FORWARD: 'axismeld_view_forward'})
 DRAG_NAVIGATION = MappingProxyType({'view.tumble': 'Tumble Tool', 'view.track': 'Track Tool',
                                     'view.dolly': 'Dolly Tool', 'view.zoom_box': 'Zoom Tool',
-                                    'view.roll': 'Roll Tool'})
+                                    'view.roll': 'Roll Tool',
+                                    'view.azimuth_elevation': 'Azimuth Elevation Tool',
+                                    'view.yaw_pitch': 'Yaw-Pitch Tool'})
 NAVIGATION_RTC = MappingProxyType({'view.tumble': 'TumbleTool', 'view.track': 'TrackTool',
                                    'view.dolly': 'DollyTool', 'view.zoom_box': 'ZoomTool', 'view.roll': '',
+                                   'view.azimuth_elevation': '', 'view.yaw_pitch': '',
                                    'view.walk': 'WalkTool'})
-NAVIGATION_ROWS = MappingProxyType({**{key: 'maya.pane.view.camera_tools.' + label.lower().replace(' ', '_')
+NAVIGATION_ROWS = MappingProxyType({**{key: 'maya.pane.view.camera_tools.' + label.lower().replace(' ', '_').replace('-', '_')
                                        for key, label in DRAG_NAVIGATION.items()},
                                     'view.fly': 'maya.pane.view.camera_tools.fly_tool',
                                     'view.walk': 'maya.pane.view.camera_tools.walk_tool'})
@@ -706,6 +711,8 @@ def background_target(context, *, attributes=False):
 
 
 def available(context, command):
+    if command == BOOKMARK_OPTIONS:
+        return available(context, BOOKMARK)
     if command in POPOVERS:
         if _popover_ready(context, command):
             return True, ''
@@ -799,6 +806,9 @@ def available(context, command):
 
 
 def run(context, command):
+    if command == BOOKMARK_OPTIONS:
+        from bl_ui.space_axismeld_view import panel_action
+        return panel_action(context, 'BOOKMARK_OPTIONS', execute=True)
     if command in POPOVERS:
         return _open_popover(context, command)
     if command in {COPY_PANEL, DETACH_PANEL} or command in PANE_ACTIONS:

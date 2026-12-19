@@ -806,10 +806,16 @@ for _id, _title, _rtc, _centers in (
 
 _add('display.custom_nurbs', 'Custom NURBS Surface Display...', 'Display', 'axismeld.nurbs_control',
      modes=('OBJECT', 'EDIT_SURFACE'), section=('NURBS',), invoke=True, undo=False, replayable=False,
-     maya=('ToggleCustomNURBSComponents', 'CustomNURBSComponentsOptions'),
+     maya=('ToggleCustomNURBSComponents',),
      source='scripts/modules/axismeld/nurbs_control.py',
      difference='Configure available surface guides in this viewport. Editing CVs also affects picking. '
                 'No global or new-object defaults.')
+
+_add('display.custom_nurbs.options', 'Custom NURBS Display Options', 'Display', 'axismeld.nurbs_control',
+     modes=('OBJECT', 'EDIT_SURFACE'), section=('NURBS',), invoke=True, undo=False, replayable=False,
+     maya=('CustomNURBSComponentsOptions',), kwargs={'as_options': True},
+     source='scripts/modules/axismeld/nurbs_control.py',
+     difference='Choose surface guides and optionally reuse them in this mode until a file is opened.')
 
 _add('display.surface_origin', 'Surface Origin Curves', 'Display', 'axismeld.surface_origin',
      modes=('OBJECT', 'EDIT_SURFACE'), section=('NURBS',), maya=('ToggleSurfaceOrigin',),

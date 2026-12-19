@@ -12,7 +12,7 @@ from .context_modeling_hotbox import MODEL_ROOTS
 from .creation_hotbox import CREATE_ROOT, PLACEMENT, PLACEMENT_HINT
 from .object_modeling_hotbox import OBJECT_ROOT
 from .tool_hotbox import TOOL_ROOTS
-from . import edit_by_type, file_workflows, hotbox_files, hotbox_sets, maya_options
+from . import edit_by_type, file_workflows, hotbox_files, hotbox_sets, maya_options, pane_renderer
 from .modeling_mesh import FACE_MATERIAL_COMMANDS, SMOOTH_DISPLAY
 from .polygon_display_keys import POLYGON_COMMANDS, RESET as RESET_POLYGON
 from .modeling_registry import SPECS
@@ -430,6 +430,12 @@ def rebuild_maya_menus(roots, node):
             elif (root_id == 'common.windows' and
                   (identifier, reference.get('maya_command')) in window_preview.BINDINGS):
                 command, unavailable = window_preview.BINDINGS[identifier, reference['maya_command']]
+            elif root_id == 'pane.renderer' and identifier == pane_renderer.ROW:
+                if (parent_id != 'pane.renderer' or reference.get('maya_command') != 'ActivateViewport20' or
+                        reference.get('children') or kind != 'item'):
+                    raise ValueError('Invalid renderer row')
+                label, command = 'Scene Renderer...', pane_renderer.MENU
+                unavailable = 'Open the scene renderer menu. Changing the engine affects the scene.'
             elif action:
                 command, unavailable = action, ACTIONS[action]['reason']
                 if action in WINDOW_ADAPTERS:
@@ -469,7 +475,7 @@ def rebuild_maya_menus(roots, node):
             if command:
                 MAYA_ADAPTATION_REASONS[identifier] = unavailable
             indicator = LIVE_INDICATORS.get(command) or reference.get('indicator', '')
-            if indicator:
+            if indicator and command != pane_renderer.MENU:
                 result.update(indicator=indicator, checked=False)
                 MAYA_ROW_INDICATORS[identifier] = indicator
             options = reference.get('options')

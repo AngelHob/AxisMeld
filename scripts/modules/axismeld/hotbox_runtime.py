@@ -7,7 +7,7 @@ import logging
 from threading import Lock
 
 from .commands import COMMANDS, PRESET_NAME
-from . import edit_by_type, hotbox_files, window_preview
+from . import create_object_entries, edit_by_type, hotbox_files, pane_renderer, window_preview
 from .menubar_native import MEDIA_ROWS
 from .workflows.workspaces import WORKSPACE_COMMANDS, WORKSPACE_MENU
 from . import custom_axis, hotbox_sets, menubar_actions, symmetry, tool_actions, viewport_actions, viewport_hud, window_preferences
@@ -82,6 +82,8 @@ SUPPORTED_COMMANDS = frozenset({
     *viewport_actions.PANEL_ROWS,
     *viewport_actions.NAVIGATION_ROWS,
     *viewport_actions.NAVIGATION_OPTIONS,
+    *pane_renderer.COMMANDS,
+    viewport_actions.BOOKMARK_OPTIONS,
     *viewport_actions.IMAGE_ROWS,
     viewport_actions.CAMERA_ATTRIBUTES,
     *hotbox_sets.COMMANDS, *tool_actions.COMMANDS, *custom_axis.COMMANDS,
@@ -208,6 +210,31 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
                 return window_preferences.run(ctx, key)
 
             return space_axismeld_dock._after_hotbox_release(context, after_release, defer=True)
+        if command in {viewport_actions.BOOKMARK, viewport_actions.BOOKMARK_OPTIONS}:
+            if polygon_row or not viewport_actions.available(context, command)[0]:
+                return {'CANCELLED'}
+            from bl_ui import space_axismeld_dock
+            mode = context.mode
+
+            def bookmark_after_release(ctx, _token):
+                if ctx.mode != mode or not viewport_actions.available(ctx, command)[0]:
+                    return {'CANCELLED'}
+                return viewport_actions.run(ctx, command)
+
+            return space_axismeld_dock._after_hotbox_release(context, bookmark_after_release, defer=True)
+        if command in pane_renderer.COMMANDS:
+            return {'CANCELLED'} if polygon_row else pane_renderer.run(context, command)
+        if command in create_object_entries.OPTIONS:
+            if polygon_row:
+                return {'CANCELLED'}
+            from bl_ui import space_axismeld_dock
+
+            def create_after_release(ctx, _token):
+                if not adapter.available(ctx, command)[0]:
+                    return {'CANCELLED'}
+                return adapter.run(ctx, command, invoke=True)
+
+            return space_axismeld_dock._after_hotbox_release(context, create_after_release, defer=True)
         if command in viewport_actions.NAVIGATION_OPTIONS:
             if polygon_row:
                 return {'CANCELLED'}
@@ -734,6 +761,28 @@ def validate_snapshot(value):
                          (len(children) != 1 or children[0].get('command') != viewport_actions.PAN_ZOOM_VALUES)) or
                         (node['command'] != viewport_actions.PAN_ZOOM and children)):
                     raise ValueError('Invalid viewport control row')
+            elif node['command'] == viewport_actions.BOOKMARK or identifier == viewport_actions.BOOKMARK_ROW:
+                if (identifier != viewport_actions.BOOKMARK_ROW or node['command'] != viewport_actions.BOOKMARK or
+                        parent_id != viewport_actions.BOOKMARK_ROW.rsplit('.', 1)[0] or len(children) != 1 or
+                        children[0].get('kind') != 'command' or
+                        children[0].get('command') != viewport_actions.BOOKMARK_OPTIONS):
+                    raise ValueError('Invalid isolation bookmark')
+            elif (node['command'] == viewport_actions.BOOKMARK_OPTIONS or
+                  identifier == viewport_actions.BOOKMARK_ROW + '.options'):
+                if (identifier != viewport_actions.BOOKMARK_ROW + '.options' or
+                        node['command'] != viewport_actions.BOOKMARK_OPTIONS or
+                        parent_command != viewport_actions.BOOKMARK or
+                        parent_id != viewport_actions.BOOKMARK_ROW or children):
+                    raise ValueError('Invalid isolation bookmark options')
+            elif node['command'] == pane_renderer.MENU or identifier == pane_renderer.ROW:
+                if (identifier != pane_renderer.ROW or node['command'] != pane_renderer.MENU or
+                        parent_id != 'pane.renderer' or 'indicator' in node or len(children) != 1 or
+                        children[0].get('kind') != 'command' or children[0].get('command') != pane_renderer.OPTIONS):
+                    raise ValueError('Invalid scene renderer menu')
+            elif node['command'] == pane_renderer.OPTIONS or identifier == pane_renderer.ROW + '.options':
+                if (identifier != pane_renderer.ROW + '.options' or node['command'] != pane_renderer.OPTIONS or
+                        parent_command != pane_renderer.MENU or parent_id != pane_renderer.ROW or children):
+                    raise ValueError('Invalid scene renderer options')
             elif node['command'] in navigation or identifier in navigation.values():
                 body = node['command']
                 if (parent_id != 'maya.pane.view.camera_tools' or navigation.get(body) != identifier or
@@ -778,9 +827,15 @@ def validate_snapshot(value):
                         (node['command'] == viewport_actions.CAMERA_ATTRIBUTES and parent_id != 'pane.view')):
                     raise ValueError('Invalid camera display row')
             elif node['command'] in creates or identifier in creates.values():
-                if (creates.get(node['command']) != identifier or not children or
-                        children[0]['kind'] != 'disabled'):
+                if (creates.get(node['command']) != identifier or parent_id != identifier.rpartition('.')[0] or
+                        not children or children[0]['kind'] != 'command' or
+                        children[0].get('command') != create_object_entries.ACTION_OPTIONS[node['command']]):
                     raise ValueError('Invalid Create row')
+            elif (node['command'] in create_object_entries.ACTION_OPTIONS.values() or
+                  (identifier.endswith('.options') and identifier[:-8] in creates.values())):
+                if (children or creates.get(parent_command) != parent_id or identifier != parent_id + '.options' or
+                        node['command'] != create_object_entries.ACTION_OPTIONS.get(parent_command)):
+                    raise ValueError('Invalid Create option')
             elif node['command'] in views or identifier in views.values():
                 if (views.get(node['command']) != identifier or
                         (node['command'] in {viewport_actions.COPY_PANEL, viewport_actions.DETACH_PANEL, 'panel.panel_editor'}
@@ -1096,9 +1151,14 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             enabled, reason = hotbox_sets.available(context, node['command'])
         elif node['command'] in window_preferences.COMMANDS:
             enabled, reason = window_preferences.available(context, node['command'])
+        elif node['command'] in pane_renderer.COMMANDS:
+            if node['command'] == pane_renderer.MENU:
+                node['label'] = pane_renderer.label(context)
+            enabled, reason = pane_renderer.available(context, node['command'])
         elif node['command'] in viewport_actions.NAVIGATION_OPTIONS:
             enabled, reason = viewport_actions.available(context, node['command'].removesuffix('.options'))
-        elif (node['command'] in viewport_actions.LISTS or node['command'] in viewport_actions.PANEL_ROWS or
+        elif (node['command'] == viewport_actions.BOOKMARK_OPTIONS or
+              node['command'] in viewport_actions.LISTS or node['command'] in viewport_actions.PANEL_ROWS or
               node['command'] in viewport_actions.POPOVERS or
               node['command'] in viewport_actions.NAVIGATION_ROWS or
               node['command'] in viewport_actions.IMAGE_ROWS or

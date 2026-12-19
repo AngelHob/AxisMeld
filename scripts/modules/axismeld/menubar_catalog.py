@@ -10,7 +10,7 @@ from hashlib import sha256
 
 from .maya_menu_catalog import (ADAPTED_LABELS, LIVE_INDICATORS, _binding, UNAVAILABLE_BINDINGS,
                                 visible_children)
-from .menubar_actions import ACTIONS, PANEL_BINDINGS, PANEL_ROWS, WINDOW_ADAPTERS
+from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS, PANEL_ROWS, WINDOW_ADAPTERS
 from .menubar_native import NATIVE_KEYS
 from .menubar_reference import MENU_SETS, REFERENCE_MENUS
 from . import edit_by_type, export_selection, file_workflows, maya_options
@@ -369,7 +369,9 @@ def build_menubar():
                 result['reason'] = SPECS[command].difference
             if command in ADAPTED_LABELS:
                 result['label'] = SPECS[command].label
-            resolved = maya_options.resolve(root_id, reference, command)
+            option_body = (CREATE_BINDINGS.get((reference['id'], identity), command)
+                           if root_id == 'common.create' else command)
+            resolved = maya_options.resolve(root_id, reference, option_body)
             if resolved:
                 key, hint = resolved
                 result['options'].update(kind='command', command=key, reason=hint)

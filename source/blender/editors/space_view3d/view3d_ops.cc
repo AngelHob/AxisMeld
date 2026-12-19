@@ -190,6 +190,7 @@ static void VIEW3D_OT_pastebuffer(wmOperatorType *ot)
 void view3d_operatortypes()
 {
   WM_operatortype_append(VIEW3D_OT_axismeld_camera_tool);
+  WM_operatortype_append(VIEW3D_OT_axismeld_camera_angle);
   WM_operatortype_append(VIEW3D_OT_axismeld_camera_attributes);
   WM_operatortype_append(VIEW3D_OT_axismeld_hotbox);
   WM_operatortype_append(VIEW3D_OT_axismeld_hotbox_release_guard);

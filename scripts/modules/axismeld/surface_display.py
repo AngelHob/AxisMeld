@@ -16,6 +16,7 @@ POINT_COMMANDS = {
 }
 _views = set()
 _boundaries = set()
+guide_presets = {}  # Mode -> six optional switches. No scene or view references.
 _point_views = {centers: set() for centers in POINT_COMMANDS.values()}
 _cache = {}
 _handle = None
@@ -210,6 +211,7 @@ def _listen():
 
 @persistent
 def _reset(_unused):
+    guide_presets.clear()
     _views.clear()
     _boundaries.clear()
     for views in _point_views.values():

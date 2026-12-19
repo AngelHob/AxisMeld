@@ -4,7 +4,7 @@
 from .creation_hotbox import POLYGON_OPTIONS, polygon_option
 from .modeling_common import NURBS_OPTIONS, nurbs_option
 from . import file_workflows, mesh_parameter_entries, modeling_tool_entries, sculpt_brushes, window_preview
-from . import viewport_actions
+from . import create_object_entries, pane_renderer, viewport_actions
 from .modeling_mesh import NORMAL_OPTIONS, normal_option
 from .modeling_registry import SPECS
 from .modeling_shapes import CURVE_OPTIONS, curve_option
@@ -99,6 +99,9 @@ def _modify_option(reference, command):
 
 
 def _primitive_option(reference, command):
+    entry = create_object_entries.resolve(reference, command)
+    if entry:
+        return entry
     if command == 'selection.object_partition' and _fixed_pair(
             reference, 'maya.common.create.sets.partition', 'CreatePartition'):
         return command + '.options'
@@ -240,7 +243,24 @@ def _mesh_display_option(reference, command):
     return None
 
 
+_DISPLAY_BOXES = {
+    'display.toggle_visibility': ('toggle_show_hide', 'ToggleVisibilityAndKeepSelection'),
+    **{'display.nurbs_' + name: ('nurbs.' + name, 'NURBSSmoothness' + name.title())
+       for name in ('hull', 'rough', 'medium', 'fine')},
+    'display.nurbs_custom_smoothness': ('nurbs.custom_smoothness', 'CustomNURBSSmoothness'),
+}
+
+
 def _display_option(reference, command):
+    if command in _DISPLAY_BOXES:
+        leaf, rtc = _DISPLAY_BOXES[command]
+        if _fixed_pair(reference, 'maya.common.display.' + leaf, rtc):
+            return command + '.options'
+        return None
+    if command == 'display.custom_nurbs' and _fixed_pair(
+            reference, 'maya.common.display.nurbs.custom', 'ToggleCustomNURBSComponents',
+            'CustomNURBSComponentsOptions'):
+        return command + '.options'
     if command == 'display.grid' and _fixed_pair(
             reference, 'maya.common.display.grid', 'ToggleGrid', 'GridOptions'):
         return command + '.options'
@@ -268,8 +288,10 @@ _RESOLVERS = {
     'modeling.mesh_display': _mesh_display_option,
 }
 DIALOGS = frozenset({
+    *create_object_entries.OPTIONS,
     'mesh.make_hole_copy.options',
     *(body + '.options' for body in _MESH_DISPLAY_BOXES),
+    *(body + '.options' for body in _DISPLAY_BOXES),
     'mesh.conform.options', 'mesh.paint_reduce_weights.options', 'mesh.paint_transfer_attributes.options',
     *sculpt_brushes.OPTIONS,
     'transform.apply_all.options', 'transform.reset_all.options',
@@ -295,7 +317,7 @@ DIALOGS = frozenset({
     *(body + '.options' for body in _MODIFY_BOXES),
     *(body + '.options' for body in _MESH_BOXES),
     *(body + '.options' for body in _COMPONENT_BOXES),
-    'display.grid.options', 'display.hud_poly_count.options',
+    'display.grid.options', 'display.hud_poly_count.options', 'display.custom_nurbs.options',
     'transform.align.options',
     *(body + '.options' for body in NORMAL_OPTIONS),
 })
@@ -314,6 +336,12 @@ def resolve(root, reference, command):
         return file_workflows.option(reference, command)
     if root == 'common.windows' and window_preview.option(reference, command):
         return window_preview.OPTIONS, window_preview.OPTION_HINT
+    if (root == 'pane.show' and command == viewport_actions.BOOKMARK and
+            _fixed_pair(reference, viewport_actions.BOOKMARK_ROW, '', '')):
+        return viewport_actions.BOOKMARK_OPTIONS, 'Name the bookmark before saving the isolated objects or faces.'
+    if (root == 'pane.renderer' and command == pane_renderer.MENU and
+            _fixed_pair(reference, pane_renderer.ROW, 'ActivateViewport20', '')):
+        return pane_renderer.OPTIONS, 'Open Render Properties without switching the active engine.'
     if (root == 'pane.panels' and command == 'view.look_through_selected' and
             _fixed_pair(reference, 'maya.pane.panels.look_through_selected', '', '')):
         return command + '.options', 'Set the viewport clipping range for a selected light or object.'
@@ -324,6 +352,8 @@ def resolve(root, reference, command):
     if (root == 'pane.view' and command in viewport_actions.NAVIGATION_RTC and
             _fixed_pair(reference, viewport_actions.NAVIGATION_ROWS[command],
                         viewport_actions.NAVIGATION_RTC[command], '')):
+        if command in {'view.azimuth_elevation', 'view.yaw_pitch'}:
+            return command + '.options', 'Choose the rotation center and angle scale for this tool session'
         if command == 'view.walk':
             return command + '.options', 'Show global walk navigation preferences without starting a walk'
         return command + '.options', 'Perform one navigation step without changing drag settings'

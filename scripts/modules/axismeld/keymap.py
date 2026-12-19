@@ -287,7 +287,7 @@ def generate_keymaps(base, bindings):
         # and never delete, the bundled Curve / Lattice primary tool bindings.
         local_owned.extend(event for layer in (baseline_bindings(), bindings)
                            for identifier, event in binding_events(layer)
-                           if event and identifier in MODELING_SPECS and identifier not in interaction_keys.MESH and
+                           if event and identifier in MODELING_SPECS and identifier not in interaction_keys.MODELING and
                            name in keymap_targets(identifier))
         if name == 'Object Mode':
             if mode_map and history_keys:

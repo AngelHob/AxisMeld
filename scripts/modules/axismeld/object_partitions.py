@@ -42,7 +42,7 @@ def _change(scene, parts):
     return scene, FIELD, raw
 
 
-def _check(scene, tokens, replaced='', proposed=()):
+def _check(scene, tokens, replaced='', proposed=(), *, additional=()):
     from . import quick_sets as quick
     if set(tokens).intersection(set_origins.object_links(scene)):
         raise sets.SetError('PARTITION_LOCAL')
@@ -50,7 +50,7 @@ def _check(scene, tokens, replaced='', proposed=()):
     if not index.keys() >= set(tokens):
         raise sets.SetError('MISSING')
     candidates = quick._candidates(scene, [index[t] for t in tokens if t != replaced])
-    seen = set()
+    seen = set(additional)
     for token in tokens:
         if token == replaced:
             members = proposed
@@ -61,6 +61,22 @@ def _check(scene, tokens, replaced='', proposed=()):
         if not seen.isdisjoint(members):
             raise sets.SetError('PARTITION_OVERLAP')
         seen.update(members)
+
+
+def with_new_set(scene, key, token, members):
+    """Stage a first membership only. Existing set tokens and their members never change."""
+    from . import quick_sets as quick
+    parts = rows(scene)
+    part = sets.find(parts, key)
+    objects = tuple(members)
+    if not objects or not set(objects).issubset(scene.objects):
+        raise sets.SetError('MISSING')
+    if (not sets.valid_token(token) or any(token == k or token in slot for k, _, slot in parts)
+            or any(row[0] == token for row in quick.rows(scene))):
+        raise sets.SetError('DATA')
+    _check(scene, part[2], additional=objects)
+    part[2].append(token)
+    return _change(scene, parts)
 
 
 def edit(scene, action, *, key='', name='', tokens=()):

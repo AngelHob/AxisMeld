@@ -208,6 +208,8 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "display.isolation_list",
                                                   "display.preset_list",
                                                   "view.bookmark_list",
+                                                  "view.renderer_menu",
+                                                  "view.renderer_menu.options",
                                                   "view.shading_settings",
                                                   "view.lighting_settings",
                                                   "view.overlay_settings",
@@ -289,6 +291,7 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "display.isolate_auto_new",
                                                   "display.isolate_auto_selected",
                                                   "display.isolation_bookmark",
+                                                  "display.isolation_bookmark.options",
                                                   "display.preset_save",
                                                   "display.preset_reset",
                                                   "display.preset_delete",
@@ -574,7 +577,7 @@ struct Parser {
         break;
       }
     }
-    bool create_action = false;
+    std::string_view create_option;
     bool drag_action = false;
     const bool edit_history = parent_id == "popup.edit.history";
     const bool edit_search = parent_id == "popup.edit.find";
@@ -679,19 +682,32 @@ struct Parser {
         {
           return false;
         }
-        /* Only the five shared Create bodies, each with its inactive options cell. */
-        const auto create_matches = [&](const char *command, const char *row) {
+        /* Native Create actions and their modeling dialogs are separate commands. */
+        const auto create_matches = [&](const std::string_view command,
+                                        const std::string_view row,
+                                        const std::string_view option) {
+          if (out.command == option || (out.id.ends_with(".options") &&
+                                        std::string_view(out.id).substr(0, out.id.size() - 8) == row))
+          {
+            return out.command == option && parent_command == command && parent_id == row &&
+                   children->elements().is_empty();
+          }
           if (out.command != command && out.id != row) {
             return true;
           }
-          create_action = true;
-          return out.command == command && out.id == row && children->elements().size() == 1;
+          create_option = option;
+          return out.command == command && out.id == row && parent_id == row.substr(0, row.rfind('.')) &&
+                 children->elements().size() == 1;
         };
-        if (!create_matches("create.camera", "maya.common.create.cameras.camera") ||
-            !create_matches("create.light_sun", "maya.common.create.lights.directional_light") ||
-            !create_matches("create.light_point", "maya.common.create.lights.point_light") ||
-            !create_matches("create.light_spot", "maya.common.create.lights.spot_light") ||
-            !create_matches("create.light_area", "maya.common.create.lights.area_light"))
+        if (!create_matches("create.camera", "maya.common.create.cameras.camera", "object.create_camera.options") ||
+            !create_matches("create.light_sun", "maya.common.create.lights.directional_light",
+                            "object.create_light_sun.options") ||
+            !create_matches("create.light_point", "maya.common.create.lights.point_light",
+                            "object.create_light_point.options") ||
+            !create_matches("create.light_spot", "maya.common.create.lights.spot_light",
+                            "object.create_light_spot.options") ||
+            !create_matches("create.light_area", "maya.common.create.lights.area_light",
+                            "object.create_light_area.options"))
         {
           return false;
         }
@@ -753,7 +769,21 @@ struct Parser {
             drag_action = true;
           }
         }
-        if (!panel_matches("view.shading_settings", "panel.view.shading_settings") ||
+        constexpr const char *bookmark_row = "maya.pane.show.isolate_select.bookmarks.bookmark_current_objects";
+        if (((out.command == "display.isolation_bookmark") != (out.id == bookmark_row)) ||
+            (out.command == "display.isolation_bookmark" &&
+             (parent_id != "maya.pane.show.isolate_select.bookmarks" || children->elements().size() != 1)) ||
+            !panel_matches("display.isolation_bookmark.options",
+                           "maya.pane.show.isolate_select.bookmarks.bookmark_current_objects.options") ||
+            (out.command == "display.isolation_bookmark.options" &&
+             (parent_id != bookmark_row || parent_command != "display.isolation_bookmark")) ||
+            ((out.command == "view.renderer_menu") != (out.id == "maya.pane.renderer.viewport_2_0")) ||
+            (out.command == "view.renderer_menu" &&
+             (parent_id != "pane.renderer" || children->elements().size() != 1)) ||
+            !panel_matches("view.renderer_menu.options", "maya.pane.renderer.viewport_2_0.options") ||
+            (out.command == "view.renderer_menu.options" &&
+             (parent_id != "maya.pane.renderer.viewport_2_0" || parent_command != "view.renderer_menu")) ||
+            !panel_matches("view.shading_settings", "panel.view.shading_settings") ||
             (out.command == "view.shading_settings" && parent_id != "pane.shading") ||
             !panel_matches("view.lighting_settings", "panel.view.lighting_settings") ||
             (out.command == "view.lighting_settings" && parent_id != "pane.lighting") ||
@@ -905,7 +935,7 @@ struct Parser {
           return false;
         }
         if ((!file_action && !edit_popup && !zone && !workflow && !companion && !history_link &&
-             !bars && !create_action && !drag_action &&
+             !bars && create_option.empty() && !drag_action &&
              out.command != "view.tool_settings" && !commands.contains(out.command) &&
              !modeling_root_allows_command(object_modeling_root, out.command) &&
              !object_menu_command_registered(out.command) &&
@@ -952,10 +982,11 @@ struct Parser {
             (next.kind != MenuKind::Command || next.command != out.command + ".options")) ||
            (out.command == "view.look_through_selected" &&
             (next.kind != MenuKind::Command || next.command != "view.look_through_selected.options")) ||
-           ((drag_action || out.command == "view.walk") &&
+           ((drag_action || out.command == "view.walk" || out.command == "view.renderer_menu" ||
+             out.command == "display.isolation_bookmark") &&
             (next.kind != MenuKind::Command || next.command != out.command + ".options")) ||
-           (((file_action && !file_options) || create_action) &&
-            next.kind != MenuKind::Disabled) ||
+           (!create_option.empty() && (next.kind != MenuKind::Command || next.command != create_option)) ||
+           (file_action && !file_options && next.kind != MenuKind::Disabled) ||
            (next.kind != MenuKind::Command && next.kind != MenuKind::Disabled) ||
            !next.children.empty() || !next.direction.empty() || !next.presentation.empty()))
         return false;

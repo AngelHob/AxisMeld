@@ -19,6 +19,8 @@ from . import custom_axis_ops
 from . import group_options, manual_lods, model_lods, parent_options, transfer_attribute_options
 from . import align_objects_options, align_tool, normal_move_options, point_to_point
 from . import bounds_options, convert_preview, display_options, edges_to_curve, pivot_options
+from . import create_camera, create_light, create_set, free_image_plane
+from . import component_visibility, nurbs_display_options, visibility_options
 from . import replace_options, snap_together_options, universal_options
 from .translations import iface
 from . import match_options, node_evaluation, selection_by_type_ui
@@ -780,6 +782,7 @@ class AXISMELD_OT_m3_create(Operator):
 
 
 _hidden_batches = []
+_pending_toggle = None
 _template_batch = frozenset()
 _TEMPLATE = '_axismeld_m3_template'
 
@@ -788,11 +791,42 @@ def _selected_flags(context):
     return tuple(obj for obj in context.view_layer.objects if obj.select_get(view_layer=context.view_layer))
 
 
+def _hide_scope(context):
+    return (context.window.as_pointer() if context.window else None,
+            context.workspace.session_uid if context.workspace else None, context.scene.session_uid,
+            context.view_layer.as_pointer(), context.view_layer.name)
+
+
+def _remember_hidden(context, uids, *, toggle=False, active=None):
+    global _pending_toggle
+    _pending_toggle = None
+    if not uids:
+        return
+    batch = _hide_scope(context), frozenset(uids)
+    _hidden_batches.append(batch)
+    del _hidden_batches[:-20]
+    if toggle:
+        _pending_toggle = (batch, active.session_uid if active else None)
+
+
+def _hidden_record(context):
+    scope = _hide_scope(context)
+    layer = context.view_layer
+    hidden = None
+    for index in reversed(range(len(_hidden_batches))):
+        owner, uids = _hidden_batches[index]
+        if owner != scope:
+            continue
+        if hidden is None:
+            hidden = {obj.session_uid: obj for obj in layer.objects if obj.hide_get(view_layer=layer)}
+        found = tuple(hidden[uid] for uid in uids if uid in hidden)
+        if found:
+            return index, found
+    return None, ()
+
+
 def _last_hidden(context):
-    if not _hidden_batches:
-        return ()
-    uids = _hidden_batches[-1]
-    return tuple(obj for obj in context.view_layer.objects if obj.session_uid in uids and obj.hide_get())
+    return _hidden_record(context)[1]
 
 
 def _template_targets(context):
@@ -807,6 +841,9 @@ def _template_targets(context):
 def _display_poll(context, action):
     if not _object_mode(context):
         return False
+    if action == 'TOGGLE':
+        from . import visibility_options
+        return visibility_options.available(context)
     if action == 'SHOW_LAST':
         return _editable(_last_hidden(context))
     if action == 'SHOW_ALL':
@@ -848,7 +885,10 @@ class AXISMELD_OT_m3_object_display(Operator):
         return _object_mode(context)
 
     def execute(self, context):
-        global _template_batch
+        global _template_batch, _pending_toggle
+        if self.action == 'TOGGLE':
+            from . import visibility_options
+            return visibility_options.toggle(context, self)
         if not _display_poll(context, self.action):
             return {'CANCELLED'}
         selected = _selected_flags(context)
@@ -859,17 +899,17 @@ class AXISMELD_OT_m3_object_display(Operator):
         elif self.action == 'SHOW_ALL':
             objects = tuple(obj for obj in context.view_layer.objects if obj.is_editable and obj.hide_get())
         elif self.action == 'SHOW_LAST':
-            objects = _last_hidden(context)
+            last_index, objects = _hidden_record(context)
         elif self.action == 'UNTEMPLATE':
             objects = _template_targets(context)
         elif self.action in {'HIDE_ALL', 'HIDE_GEOMETRY', 'SHOW_GEOMETRY', 'HIDE_DEFORMED', 'SHOW_DEFORMED'}:
             objects = _display_batch(context, self.action)
         before = {obj: (obj.hide_get(), obj.hide_select, obj.display_type, obj.show_in_front, obj.show_axis,
                         dict(obj[_TEMPLATE]) if _TEMPLATE in obj else None) for obj in objects}
-        hide = self.action.startswith('HIDE_') or (self.action == 'TOGGLE' and not all(obj.hide_get() for obj in objects))
+        hide = self.action.startswith('HIDE_')
         try:
             for obj in objects:
-                if self.action.startswith(('HIDE_', 'SHOW_')) or self.action == 'TOGGLE':
+                if self.action.startswith(('HIDE_', 'SHOW_')):
                     obj.hide_set(hide)
                 elif self.action == 'TEMPLATE':
                     if _TEMPLATE not in obj:
@@ -903,10 +943,11 @@ class AXISMELD_OT_m3_object_display(Operator):
             self.report({'ERROR'}, str(error))
             return {'CANCELLED'}
         if hide:
-            _hidden_batches.append(frozenset(obj.session_uid for obj in objects if not before[obj][0]))
-            del _hidden_batches[:-20]
-        elif self.action == 'SHOW_LAST':
-            _hidden_batches.pop()
+            _remember_hidden(context, {obj.session_uid for obj in objects if not before[obj][0]})
+        elif self.action.startswith('SHOW_'):
+            _pending_toggle = None
+            if self.action == 'SHOW_LAST' and last_index is not None:
+                _hidden_batches.pop(last_index)
         elif self.action == 'TEMPLATE':
             _template_batch = frozenset(obj.session_uid for obj in objects)
         return {'FINISHED'}
@@ -1738,6 +1779,9 @@ def _frame_hierarchy(context):
 
 
 COMMAND_POLLS = {
+    **create_camera.COMMAND_POLLS, **create_light.COMMAND_POLLS,
+    **create_set.COMMAND_POLLS, **free_image_plane.COMMAND_POLLS,
+    **nurbs_display_options.COMMAND_POLLS, **visibility_options.COMMAND_POLLS,
     'modify.pause_modifiers': lambda c: node_evaluation.available(c, False),
     'modify.resume_modifiers': lambda c: node_evaluation.available(c, True),
     **match_options.COMMAND_POLLS, **selection_by_type_ui.COMMAND_POLLS,
@@ -1793,6 +1837,10 @@ for spec in SPECS:
         COMMAND_POLLS[spec.id] = lambda context, kind=values['kind']: nurbs_primitives.available(context, kind)
     elif call.operator == 'axismeld.m3_create':
         COMMAND_POLLS[spec.id] = lambda context, kind=values['kind']: _creation_poll(context, kind)
+    elif spec.id == 'display.toggle_visibility':
+        COMMAND_POLLS[spec.id] = lambda context: (
+            component_visibility.allowed(context) if context.mode == 'EDIT_MESH'
+            else visibility_options.available(context))
     elif spec.id == 'display.solid':
         COMMAND_POLLS[spec.id] = lambda context: (
             bpy.ops.view3d.axismeld_surface_cage_clear.poll() if context.mode == 'EDIT_SURFACE' else
@@ -1812,7 +1860,9 @@ for spec in SPECS:
                                                                 context.tool_settings.mesh_select_mode[domain])
 
 
-classes = (*node_evaluation.classes, *cluster_curve.classes, *contiguous_options.classes,
+classes = (*create_camera.classes, *create_light.classes, *create_set.classes, *free_image_plane.classes,
+           *component_visibility.classes, *nurbs_display_options.classes, *visibility_options.classes,
+           *node_evaluation.classes, *cluster_curve.classes, *contiguous_options.classes,
            *face_corners.classes, *similar_options.classes, *transform_options.classes,
            *match_options.classes, *selection_by_type_ui.classes,
            *bounds_options.classes, *convert_preview.classes, *display_options.classes,
