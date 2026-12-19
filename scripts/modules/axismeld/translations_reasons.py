@@ -684,7 +684,6 @@ ZH_HANS = {
  'Activate the Rotate tool first': '请先启用旋转工具',
  'Activate the Scale tool first': '请先启用缩放工具',
  'Activate Move, Rotate or Scale first': '请先启用移动、旋转或缩放工具',
- 'M1-P09: Preserving UVs is unavailable in this menu': 'M1-P09：此菜单暂不支持保持 UV',
  'M1-P09: UV edge loop selection is unavailable in this menu': 'M1-P09：此菜单暂不支持选择 UV 循环边',
  'M2-multi-component: Not implemented': 'M2-multi-component：尚未实现',
  'M2-vertex-face: Not implemented': 'M2-vertex-face：尚未实现',

@@ -679,6 +679,14 @@ struct Parser {
         (!text(*dict, "presentation", out.presentation) || kind != "menu" ||
          (out.presentation != "radial" && out.presentation != "list")))
       return false;
+    const std::string_view uv_parent = preserve_uv_parent(out.id);
+    if ((!uv_parent.empty() || out.command == "transform.preserve_uv") &&
+        (uv_parent.empty() || parent_id != uv_parent || parent_presentation != "list" ||
+         kind != "command" || out.command != "transform.preserve_uv" ||
+         out.indicator != "checkbox" || !children->elements().is_empty()))
+    {
+      return false;
+    }
     const bool mask = mask_id(out.id) || mask_id(parent_id) ||
                       out.command.starts_with("selection.mask_");
     if (mask && !mask_slot_matches(out, parent_id, kind, children->elements().size())) {

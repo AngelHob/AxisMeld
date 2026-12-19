@@ -86,6 +86,9 @@ void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene);
 
 /** Shared Maya layout gate, including detached viewports. */
 bool ED_view3d_axismeld_maya_panel(const bContext *C);
+/** Independent of the scene's Correct Face Attributes setting. */
+bool ED_view3d_axismeld_preserve_uv(const View3D *view);
+void ED_view3d_axismeld_preserve_uv_set(View3D *view, bool enable);
 /** View-local default for explicit asset member actions. No scene or ID ownership changes. */
 Collection *ED_view3d_axismeld_current_asset(const bContext *C);
 bool ED_view3d_axismeld_set_current_asset(bContext *C, Collection *collection);

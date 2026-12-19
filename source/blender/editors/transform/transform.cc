@@ -632,7 +632,7 @@ static void viewRedrawPost(bContext *C, TransInfo *t)
                                          UVCALC_TRANSFORM_CORRECT;
 
     if ((t->data_type == &TransConvertType_Mesh) &&
-        (t->settings->uvcalc_flag & uvcalc_correct_flag))
+        (t->axismeld_uv_corrected || (t->settings->uvcalc_flag & uvcalc_correct_flag)))
     {
       WM_event_add_notifier(C, NC_GEOM | ND_DATA, nullptr);
     }
@@ -735,7 +735,8 @@ static bool transform_modal_item_poll(const wmOperator *op, int value)
     case TFM_MODAL_VERT_EDGE_SLIDE:
     case TFM_MODAL_TRACKBALL:
     case TFM_MODAL_ROTATE_NORMALS: {
-      if ((t->axismeld_world_mirror_axis || t->axismeld_component_pivot_stamp) &&
+      if ((t->axismeld_world_mirror_axis || t->axismeld_component_pivot_stamp ||
+           t->axismeld_uv_corrected) &&
           ELEM(value, TFM_MODAL_VERT_EDGE_SLIDE, TFM_MODAL_ROTATE_NORMALS))
       {
         return false;
@@ -1178,7 +1179,8 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
       case TFM_MODAL_ROTATE_NORMALS:
       case TFM_MODAL_VERT_EDGE_SLIDE:
         /* A slide or normal edit cannot inherit a world pairing or a temporary mesh pivot. */
-        if ((t->axismeld_world_mirror_axis || t->axismeld_component_pivot_stamp) &&
+        if ((t->axismeld_world_mirror_axis || t->axismeld_component_pivot_stamp ||
+           t->axismeld_uv_corrected) &&
             ELEM(event->val, TFM_MODAL_VERT_EDGE_SLIDE, TFM_MODAL_ROTATE_NORMALS))
         {
           break;

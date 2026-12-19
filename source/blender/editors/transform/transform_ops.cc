@@ -513,8 +513,8 @@ static void transformops_loopsel_hack(bContext *C, wmOperator *op)
 #  error "loopslide hack removed!"
 #endif /* USE_LOOPSLIDE_HACK */
 
-/* Neither world pairing nor a temporary component pivot can be replayed from a
- * value alone. This marker is not inherited by the next drag. */
+/* View-specific tool drags cannot be replayed from a value alone. This marker is
+ * not inherited by the next drag. */
 static constexpr char world_drag_marker[] = "axismeld_world_drag";
 
 static bool world_drag_recorded(wmOperator *op)
@@ -633,7 +633,8 @@ static void transformops_exit(bContext *C, wmOperator *op)
   {
     axismeld_pivot_finish(C, t->axismeld_pivot);
   }
-  if ((t->axismeld_world_mirror_axis || t->axismeld_component_pivot_stamp) &&
+  if ((t->axismeld_world_mirror_axis || t->axismeld_component_pivot_stamp ||
+       t->axismeld_uv_corrected) &&
       t->state == TRANS_CONFIRM)
   {
     RNA_boolean_set(op->ptr, world_drag_marker, true);
@@ -663,8 +664,8 @@ static int transformops_data(bContext *C, wmOperator *op, const wmEvent *event)
       const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
       BKE_report(op->reports,
                  RPT_WARNING,
-                 zh ? "世界对称或临时组件枢轴不支持调整上一步或重复命令，请撤销后重新拖动" :
-                      "Cannot adjust or repeat a world symmetry or component pivot drag. "
+                 zh ? "世界对称、组件枢轴或保留 UV 的拖动无法直接重放，请撤销后重新拖动" :
+                      "Cannot replay a world symmetry, component pivot or Preserve UVs drag. "
                       "Undo and drag again");
       return 0;
     }
@@ -675,6 +676,10 @@ static int transformops_data(bContext *C, wmOperator *op, const wmEvent *event)
     int mode = transformops_mode(op);
     if (const View3D *view = mesh_tool_drag_view(C, op, event, mode)) {
       t->axismeld_world_mirror_axis = view->runtime.axismeld_world_mirror_axis();
+      const Scene *scene = CTX_data_scene(C);
+      t->axismeld_preserve_uv = scene && scene->toolsettings &&
+                                !(scene->toolsettings->uvcalc_flag & UVCALC_TRANSFORM_CORRECT) &&
+                                ED_view3d_axismeld_preserve_uv(view);
       if (!RNA_struct_property_is_set(op->ptr, "center_override") &&
           ED_view3d_axismeld_component_pivot_get(C, nullptr))
       {
@@ -1009,7 +1014,7 @@ void properties_register(wmOperatorType *ot, int flags)
   if (ot->invoke == transform_invoke &&
       STR_ELEM(ot->idname, OP_TRANSLATION, OP_ROTATION, OP_RESIZE, OP_TRACKBALL))
   {
-    prop = RNA_def_boolean(ot->srna, world_drag_marker, false, "World Symmetry or Component Pivot Drag", "");
+    prop = RNA_def_boolean(ot->srna, world_drag_marker, false, "Viewport Transform Gesture", "");
     RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   }
 

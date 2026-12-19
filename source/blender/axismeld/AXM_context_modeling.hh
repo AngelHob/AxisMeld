@@ -387,6 +387,21 @@ inline bool modeling_radial_allows_command(const std::string_view root,
   return false;
 }
 
+/* Preserve UVs is a live switch, only in the three transform companion lists. */
+inline std::string_view preserve_uv_parent(const std::string_view id)
+{
+  if (id == "tools.move_menu.preserve_uv") {
+    return "tools.move_menu";
+  }
+  if (id == "tools.rotate_menu.preserve_uv") {
+    return "tools.rotate_menu";
+  }
+  if (id == "tools.scale_menu.preserve_uv") {
+    return "tools.scale_menu";
+  }
+  return {};
+}
+
 /* Fixed authored state IDs: no arbitrary disabled controls or active values. */
 inline std::string_view unavailable_indicator(const std::string_view id)
 {
@@ -403,19 +418,16 @@ inline std::string_view unavailable_indicator(const std::string_view id)
       {"tools.move.symmetry.world", "checkbox"},
       {"tools.move.select.container", "checkbox"},
       {"tools.move.select.soft.global", "checkbox"},
-      {"tools.move_menu.preserve_uv", "checkbox"},
       {"tools.move_menu.preserve_children", "checkbox"},
       {"tools.move_menu.selection_constraints.uv_loop", "radio"},
       {"tools.rotate.symmetry.world", "checkbox"},
       {"tools.rotate.select.container", "checkbox"},
       {"tools.rotate.select.soft.global", "checkbox"},
-      {"tools.rotate_menu.preserve_uv", "checkbox"},
       {"tools.rotate_menu.preserve_children", "checkbox"},
       {"tools.rotate_menu.selection_constraints.uv_loop", "radio"},
       {"tools.scale.symmetry.world", "checkbox"},
       {"tools.scale.select.container", "checkbox"},
       {"tools.scale.select.soft.global", "checkbox"},
-      {"tools.scale_menu.preserve_uv", "checkbox"},
       {"tools.scale_menu.preserve_children", "checkbox"},
       {"tools.scale_menu.selection_constraints.uv_loop", "radio"},
       {"context.create_menu.interactive_creation", "checkbox"},

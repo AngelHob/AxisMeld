@@ -71,8 +71,7 @@ for _tool in _TOOLS:
     _menu = _p + '_menu'
     UNAVAILABLE_INDICATORS[_menu + '.selection_constraints.uv_loop'] = 'radio'
     if _tool != 'select':
-        for _suffix in ('preserve_uv', 'preserve_children'):
-            UNAVAILABLE_INDICATORS[_menu + '.' + _suffix] = 'checkbox'
+        UNAVAILABLE_INDICATORS[_menu + '.preserve_children'] = 'checkbox'
 
 # M1 tool plan, section 4. Paths are relative to each tool ring or companion.
 # Specific rows take precedence over their group, e.g. UV Edge Loop is P09.
@@ -83,7 +82,6 @@ _DISABLED_REASONS = {
     'select.soft.global': 'For cross-mesh falloff, edit the meshes together and use Volume. Meshes outside Edit Mode stay unchanged.',
     'transform_constraints': 'M1-P08: Maya transform constraints are unavailable here',
     'preserve_children': 'M1-P08: Preserving child positions is unavailable in this menu',
-    'preserve_uv': 'M1-P09: Preserving UVs is unavailable in this menu',
     'selection_constraints.uv_loop': 'M1-P09: UV edge loop selection is unavailable in this menu',
 }
 
@@ -258,7 +256,9 @@ def tool_companions(node):
                                 ('negative', transform_gestures.POSITIVE))
                 children.append(node(p + '.' + name, 'command', transform_gestures.COMMANDS[switch][0],
                                      command=switch))
-            children += [disabled(p, 'preserve_uv', 'Preserve UVs'),
+            uv = node(p + '.preserve_uv', 'command', 'Preserve UVs', command=transform_gestures.PRESERVE_UV)
+            uv.update(indicator='checkbox', checked=False)
+            children += [uv,
                          disabled(p, 'preserve_children', 'Preserve Children'),
                          node(p + '.tweak', 'command', 'Tweak Mode', command=transform_gestures.TWEAK)]
             if tool == 'move':

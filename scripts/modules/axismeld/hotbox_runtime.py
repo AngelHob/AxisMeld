@@ -767,6 +767,12 @@ def validate_snapshot(value):
         children = node['children']
         if not isinstance(children, list):
             raise ValueError('node children must be an array')
+        gestures = tool_actions.transform_gestures
+        if identifier in gestures.UV_ROWS or node['command'] == gestures.PRESERVE_UV:
+            if (kind != 'command' or node['command'] != gestures.PRESERVE_UV or
+                    gestures.UV_ROWS.get(identifier) != parent_id or parent_presentation != 'list' or
+                    children or node.get('indicator') != 'checkbox'):
+                raise ValueError('Invalid Preserve UVs row')
         if not mask_menu.valid_slot(node, parent_id):
             raise ValueError('Invalid selection mask row')
         item_value = node.get('value', '')
@@ -1233,7 +1239,12 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                 enabled, hint, checked = capability_cache[command]
                 node.update(enabled=enabled, reason=hint, indicator='checkbox', checked=checked)
                 continue
-            allowed, reason = tool_actions.available(context, command)
+            if command == tool_actions.transform_gestures.PRESERVE_UV:
+                if command not in capability_cache:
+                    capability_cache[command] = tool_actions.available(context, command)
+                allowed, reason = capability_cache[command]
+            else:
+                allowed, reason = tool_actions.available(context, command)
             node['enabled'] = allowed
             node['reason'] = (node['reason'] or tool_actions.hint(command)) if allowed else reason
             state = tool_actions.state(context, command)

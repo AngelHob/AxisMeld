@@ -1410,6 +1410,16 @@ static void rna_SpaceView3D_axismeld_vertex_lighting_set(PointerRNA *ptr, int va
          ((value << V3D_AXIS_VERTEX_LIGHTING_SHIFT) & V3D_AXIS_VERTEX_LIGHTING_MASK);
 }
 
+static bool rna_SpaceView3D_axismeld_preserve_uv_get(PointerRNA *ptr)
+{
+  return ED_view3d_axismeld_preserve_uv(static_cast<const View3D *>(ptr->data));
+}
+
+static void rna_SpaceView3D_axismeld_preserve_uv_set(PointerRNA *ptr, bool value)
+{
+  ED_view3d_axismeld_preserve_uv_set(static_cast<View3D *>(ptr->data), value);
+}
+
 static int rna_SpaceView3D_axismeld_world_mirror_axis_get(PointerRNA *ptr)
 {
   return static_cast<const View3D *>(ptr->data)->runtime.axismeld_world_mirror_axis();
@@ -6870,6 +6880,14 @@ static void rna_def_space_view3d(BlenderRNA *brna)
       {3, "Z", 0, "Z", "Reflect mesh transform changes across world Z = 0"},
       {0, nullptr, 0, nullptr, nullptr},
   };
+  prop = RNA_def_property(srna, "axismeld_preserve_uv", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_preserve_uv_get",
+                                 "rna_SpaceView3D_axismeld_preserve_uv_set");
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Preserve UVs", "Correct UVs during Move, Rotate and Scale tool drags in this view");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
   prop = RNA_def_property(srna, "axismeld_world_mirror_axis", PROP_ENUM, PROP_NONE);
   RNA_def_property_enum_items(prop, axismeld_world_axes);
   RNA_def_property_enum_funcs(prop,

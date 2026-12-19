@@ -46,3 +46,4 @@
 "transform.tweak",
 "transform.free_rotate",
 "transform.positive_drag",
+"transform.preserve_uv",

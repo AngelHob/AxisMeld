@@ -30,6 +30,7 @@
 
 #include "BKE_context.hh"
 #include "BKE_crazyspace.hh"
+#include "BKE_customdata.hh"
 #include "BKE_editmesh.hh"
 #include "BKE_lib_id.hh"
 #include "BKE_mesh.hh"
@@ -196,7 +197,77 @@ struct TransCustomDataLayer {
   } merge_group;
 
   bool use_merge_group;
+  bool uv_only;
 };
+
+/* The public corner float2 attributes are UV maps. Leave internal and temporary data alone. */
+static bool mesh_customdatacorrect_uv_layer(const CustomDataLayer &layer)
+{
+  return layer.type == CD_PROP_FLOAT2 && layer.name[0] && layer.name[0] != '.' &&
+         !(layer.flag & CD_FLAG_NOCOPY);
+}
+
+static void mesh_customdatacorrect_interp(TransCustomDataLayer *tcld, BMLoop *dst, BMFace *src)
+{
+  if (!tcld->uv_only) {
+    BM_loop_interp_from_face(tcld->bm, dst, src, false, false);
+    return;
+  }
+
+  /* BM_loop_interp_from_face projects once, but writes every interpolatable layer.
+   * Use its projection and polygon weights with the single-layer CustomData API. */
+  float normal[3], axis[3][3], point[2];
+  copy_v3_v3(normal, src->no);
+  if (is_zero_v3(normal)) {
+    float tangent[3];
+    BM_face_calc_tangent_auto(src, tangent);
+    ortho_v3_v3(normal, tangent);
+    if (normalize_v3(normal) == 0.0f) {
+      return;
+    }
+  }
+  axis_dominant_v3_to_m3(axis, normal);
+  const int count = src->len;
+  Array<float2, BM_DEFAULT_NGON_STACK_SIZE> coords(count);
+  Array<float, BM_DEFAULT_NGON_STACK_SIZE> weights(count);
+  Array<const void *, BM_DEFAULT_NGON_STACK_SIZE> values(count);
+  BMLoop *loop = BM_FACE_FIRST_LOOP(src);
+  for (int i = 0; i < count; i++, loop = loop->next) {
+    mul_v2_m3v3(coords[i], axis, loop->v->co);
+  }
+  mul_v2_m3v3(point, axis, dst->v->co);
+  interp_weights_poly_v2(
+      weights.data(), reinterpret_cast<float (*)[2]>(coords.data()), count, point);
+
+  CustomData &data = tcld->bm->ldata;
+  for (int j = 0; j < tcld->merge_group.customdatalayer_map_len; j++) {
+    const int n = tcld->merge_group.customdatalayer_map[j];
+    const int offset = data.layers[n].offset;
+    /* Both original faces and substitute faces have the same loop layout. */
+    loop = BM_FACE_FIRST_LOOP(src);
+    for (int i = 0; i < count; i++, loop = loop->next) {
+      values[i] = BM_ELEM_CD_GET_VOID_P(loop, offset);
+    }
+    CustomData_bmesh_interp_n(
+        &data, values.data(), weights.data(), count, BM_ELEM_CD_GET_VOID_P(dst, offset), n);
+  }
+}
+
+static void mesh_customdatacorrect_restore_uv(TransCustomDataLayer *tcld)
+{
+  for (const auto &item : tcld->origfaces->items()) {
+    BMLoop *dst = BM_FACE_FIRST_LOOP(item.key);
+    BMLoop *src = BM_FACE_FIRST_LOOP(item.value);
+    BLI_assert(item.key->len == item.value->len);
+    for (int i = 0; i < item.key->len; i++, dst = dst->next, src = src->next) {
+      for (int j = 0; j < tcld->merge_group.customdatalayer_map_len; j++) {
+        const int n = tcld->merge_group.customdatalayer_map[j];
+        const int offset = tcld->bm->ldata.layers[n].offset;
+        copy_v2_v2(BM_ELEM_CD_GET_FLOAT_P(dst, offset), BM_ELEM_CD_GET_FLOAT_P(src, offset));
+      }
+    }
+  }
+}
 
 #define USE_FACE_SUBSTITUTE
 #ifdef USE_FACE_SUBSTITUTE
@@ -257,7 +328,7 @@ static void mesh_customdatacorrect_face_substitute_set(TransCustomDataLayer *tcl
     BMLoop *l_iter, *l_first;
     l_iter = l_first = BM_FACE_FIRST_LOOP(f);
     do {
-      BM_loop_interp_from_face(bm, l_iter, f_substitute, false, false);
+      mesh_customdatacorrect_interp(tcld, l_iter, f_substitute);
     } while ((l_iter = l_iter->next) != l_first);
 
     /* Use the substitute face as the reference during the transformation. */
@@ -380,7 +451,9 @@ static void mesh_customdatacorrect_init_container_merge_group(TransDataContainer
   int *customdatalayer_map = MEM_new_array_uninitialized<int>(bm->ldata.totlayer, __func__);
   int layer_math_map_len = 0;
   for (int i = 0; i < bm->ldata.totlayer; i++) {
-    if (CustomData_layer_has_math(&bm->ldata, i)) {
+    if (tcld->uv_only ? mesh_customdatacorrect_uv_layer(bm->ldata.layers[i]) :
+                        CustomData_layer_has_math(&bm->ldata, i))
+    {
       customdatalayer_map[layer_math_map_len++] = i;
     }
   }
@@ -389,6 +462,10 @@ static void mesh_customdatacorrect_init_container_merge_group(TransDataContainer
   tcld->merge_group.data_len = tc->data_len + tc->data_mirror_len;
   tcld->merge_group.customdatalayer_map = customdatalayer_map;
   tcld->merge_group.customdatalayer_map_len = layer_math_map_len;
+  if (!tcld->use_merge_group) {
+    /* UV-only interpolation needs the layer map even without Keep Connected. */
+    return;
+  }
   tcld->merge_group.origverts = MEM_new<Map<BMVert *, TransDataBasic *>>(__func__);
   tcld->merge_group.origverts->reserve(tcld->merge_group.data_len);
   tcld->merge_group.data = static_cast<TransCustomDataMergeGroup *>(BLI_memarena_alloc(
@@ -396,7 +473,8 @@ static void mesh_customdatacorrect_init_container_merge_group(TransDataContainer
 }
 
 static TransCustomDataLayer *mesh_customdatacorrect_create_impl(TransDataContainer *tc,
-                                                                const bool use_merge_group)
+                                                                const bool use_merge_group,
+                                                                const bool uv_only)
 {
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(tc->obedit);
 
@@ -411,6 +489,25 @@ static TransCustomDataLayer *mesh_customdatacorrect_create_impl(TransDataContain
     return nullptr;
   }
 
+  if (uv_only) {
+    if (!bm->totface || (tc->data_len == 0 && tc->data_mirror_len == 0) ||
+        CustomData_has_layer(&bm->ldata, CD_MDISPS) ||
+        BKE_modifiers_findby_type(tc->obedit, eModifierType_Multires))
+    {
+      return nullptr;
+    }
+    bool found = false;
+    for (int i = 0; i < bm->ldata.totlayer; i++) {
+      if (mesh_customdatacorrect_uv_layer(bm->ldata.layers[i])) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      return nullptr;
+    }
+  }
+
   TransCustomDataLayer *tcld = MEM_new_zeroed<TransCustomDataLayer>(__func__);
   tcld->bm = bm;
   tcld->arena = BLI_memarena_new(BLI_MEMARENA_STD_BUFSIZE, __func__);
@@ -418,10 +515,11 @@ static TransCustomDataLayer *mesh_customdatacorrect_create_impl(TransDataContain
   /* Init `cd_loop_mdisp_offset` to -1 to avoid problems with a valid index. */
   tcld->cd_loop_mdisp_offset = -1;
   tcld->use_merge_group = use_merge_group;
+  tcld->uv_only = uv_only;
 
   mesh_customdatacorrect_init_container_generic(tc, tcld);
 
-  if (tcld->use_merge_group) {
+  if (tcld->use_merge_group || uv_only) {
     mesh_customdatacorrect_init_container_merge_group(tc, tcld);
   }
 
@@ -443,10 +541,13 @@ static TransCustomDataLayer *mesh_customdatacorrect_create_impl(TransDataContain
   return tcld;
 }
 
-static void mesh_customdatacorrect_create(TransDataContainer *tc, const bool use_merge_group)
+static void mesh_customdatacorrect_create(TransInfo *t,
+                                          TransDataContainer *tc,
+                                          const bool use_merge_group,
+                                          const bool uv_only)
 {
   TransCustomDataLayer *customdatacorrect;
-  customdatacorrect = mesh_customdatacorrect_create_impl(tc, use_merge_group);
+  customdatacorrect = mesh_customdatacorrect_create_impl(tc, use_merge_group, uv_only);
 
   if (!customdatacorrect) {
     return;
@@ -455,6 +556,9 @@ static void mesh_customdatacorrect_create(TransDataContainer *tc, const bool use
   TransCustomDataMesh *tcmd = mesh_customdata_ensure(tc);
   BLI_assert(tcmd->cd_layer_correct == nullptr);
   tcmd->cd_layer_correct = customdatacorrect;
+  if (uv_only) {
+    t->axismeld_uv_corrected = true;
+  }
 }
 
 static void mesh_customdatacorrect_free(TransCustomDataLayer *tcld)
@@ -480,6 +584,19 @@ static void mesh_customdatacorrect_free(TransCustomDataLayer *tcld)
 
 void transform_convert_mesh_customdatacorrect_init(TransInfo *t)
 {
+  /* A modal switch can exit below without creating a new correction container. */
+  if (t->axismeld_uv_corrected) {
+    FOREACH_TRANS_DATA_CONTAINER (t, tc) {
+      auto *tcmd = static_cast<TransCustomDataMesh *>(tc->custom.type.data);
+      if (tcmd && tcmd->cd_layer_correct && tcmd->cd_layer_correct->uv_only) {
+        mesh_customdatacorrect_restore_uv(tcmd->cd_layer_correct);
+        mesh_customdatacorrect_free(tcmd->cd_layer_correct);
+        tcmd->cd_layer_correct = nullptr;
+      }
+    }
+  }
+
+  bool uv_only = false;
   bool use_merge_group = false;
   if (ELEM(t->mode, TFM_EDGE_SLIDE, TFM_VERT_SLIDE)) {
     if (!(t->settings->uvcalc_flag & UVCALC_TRANSFORM_CORRECT_SLIDE)) {
@@ -502,8 +619,12 @@ void transform_convert_mesh_customdatacorrect_init(TransInfo *t)
   {
     {
       if (!(t->settings->uvcalc_flag & UVCALC_TRANSFORM_CORRECT)) {
-        /* No custom-data correction. */
-        return;
+        if (!t->axismeld_preserve_uv ||
+            !ELEM(t->mode, TFM_TRANSLATION, TFM_ROTATION, TFM_RESIZE, TFM_TRACKBALL))
+        {
+          return;
+        }
+        uv_only = true;
       }
       use_merge_group = (t->settings->uvcalc_flag & UVCALC_TRANSFORM_CORRECT_KEEP_CONNECTED) != 0;
     }
@@ -521,7 +642,7 @@ void transform_convert_mesh_customdatacorrect_init(TransInfo *t)
       }
     }
 
-    mesh_customdatacorrect_create(tc, use_merge_group);
+    mesh_customdatacorrect_create(t, tc, use_merge_group, uv_only);
   }
 }
 
@@ -553,7 +674,8 @@ static void mesh_customdatacorrect_apply_vert(TransCustomDataLayer *tcld,
   int j, l_num;
   float *loop_weights;
   const bool is_moved = (len_squared_v3v3(v->co, co_orig_3d) > FLT_EPSILON);
-  const bool do_loop_weight = is_moved && tcld->merge_group.customdatalayer_map_len;
+  const bool do_loop_weight = is_moved && tcld->use_merge_group &&
+                              tcld->merge_group.customdatalayer_map_len;
   const float *v_proj_axis = v->no;
   /* Original (`l->prev`, `l`, `l->next`) projections for each loop ('l' remains unchanged). */
   float v_proj[3][3];
@@ -583,7 +705,7 @@ static void mesh_customdatacorrect_apply_vert(TransCustomDataLayer *tcld,
 
     /* Only loop data, no vertex data since that contains shape keys,
      * and we do not want to mess up other shape keys. */
-    BM_loop_interp_from_face(bm, l, f_copy, false, false);
+    mesh_customdatacorrect_interp(tcld, l, f_copy);
 
     /* Weight the loop. */
     if (do_loop_weight) {
@@ -730,6 +852,10 @@ static void mesh_customdatacorrect_restore(TransInfo *t)
     }
 
     BMesh *bm = tcld->bm;
+    if (tcld->uv_only) {
+      mesh_customdatacorrect_restore_uv(tcld);
+      continue;
+    }
     BMesh *bm_copy = tcld->bm_origfaces;
     const BMCustomDataCopyMap cd_loop_map = CustomData_bmesh_copy_map_calc(bm_copy->ldata,
                                                                            bm->ldata);

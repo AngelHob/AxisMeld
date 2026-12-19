@@ -384,6 +384,8 @@ struct ComponentPivot {
 };
 
 struct ViewCache {
+  /* A view setting, independent of scene or quad history. */
+  bool preserve_uv = false;
   ComponentPivot pivot;
   SurfaceCage cage;
   Set<unsigned int> selection_handles;
@@ -456,12 +458,14 @@ static ViewCache &cache_ensure(const bContext *C, View3D *v3d, ScrArea *area)
   auto *cache = static_cast<ViewCache *>(v3d->runtime.axismeld_view_cache);
   const auto signature = topology(area);
   const unsigned int scene_uid = CTX_data_scene(C)->id.session_uid;
+  const bool preserve_uv = cache && cache->preserve_uv;
   if (cache && (cache->scene_uid != scene_uid || cache->topology != signature)) {
     delete cache;
     cache = nullptr;
   }
   if (!cache) {
     cache = new ViewCache();
+    cache->preserve_uv = preserve_uv;
     cache->scene_uid = scene_uid;
     cache->topology = signature;
     v3d->runtime.axismeld_view_cache = cache;
@@ -634,6 +638,27 @@ static bool toggle_quad(bContext *C, ViewCache &cache)
 void axismeld_view_cache_free(void *cache)
 {
   delete static_cast<ViewCache *>(cache);
+}
+
+bool ED_view3d_axismeld_preserve_uv(const View3D *view)
+{
+  const auto *cache = static_cast<const ViewCache *>(view->runtime.axismeld_view_cache);
+  return cache && cache->preserve_uv;
+}
+
+void ED_view3d_axismeld_preserve_uv_set(View3D *view, const bool enable)
+{
+  auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
+  if (!cache) {
+    if (!enable) {
+      return;
+    }
+    /* Scene and topology will be filled in when a scene-specific feature starts. */
+    cache = new ViewCache();
+    view->runtime.axismeld_view_cache = cache;
+    view->runtime.axismeld_view_cache_free = axismeld_view_cache_free;
+  }
+  cache->preserve_uv = enable;
 }
 
 bool axismeld_boxview_clip_preserve(const ScrArea *area)

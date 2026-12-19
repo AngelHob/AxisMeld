@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R46 · 变换热盒保留 UV（开发中）
+
+- [保留 UV](development/2026-12-19-preserve-uv.md) 包含[热盒开关](development/2026-12-19-transform-uv-menu.md)和[编辑器单层插值](development/2026-12-19-transform-uv-correct.md)。
+
 ## 2026-12-19 · R45 · 资产成员、当前集合与标签（开发中）
 
 - [资产成员](development/2026-12-19-asset-members.md) 接通[视区当前集合](development/2026-12-19-current-asset.md)、[原生标签](development/2026-12-19-asset-tags.md)与[成员编辑](development/2026-12-19-asset-links.md)。
