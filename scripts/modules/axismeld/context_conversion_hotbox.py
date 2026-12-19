@@ -59,7 +59,7 @@ def conversion_menus(node):
         difference = SPECS[command].difference if command in SPECS else ''
         return node(identifier, 'command' if command else 'disabled', label,
                     command=command, direction=direction, enabled=bool(command), children=children,
-                    reason=difference[:128] if command else 'Maya selection operation is not adapted')
+                    reason=difference if command else 'Maya selection operation is not adapted')
     groups = [node(CONVERSION_ROOT + '.' + name, 'menu', label, direction=direction,
                    presentation='radial', children=[
                        row(f'{CONVERSION_ROOT}.{name}.{suffix}', title, command, child_direction)

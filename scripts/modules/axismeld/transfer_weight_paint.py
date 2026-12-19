@@ -78,11 +78,9 @@ def _target(context, options):
         raise ValueError(_LAYERS)
 
     group = obj.vertex_groups.get(mod.vertex_group)
-    ts = context.tool_settings
-    if (not group or group.lock_weight or not obj.vertex_groups.active or
+    if (not paint._single_group(obj, group, context.tool_settings) or
             mesh.use_paint_mask or mesh.use_paint_mask_vertex or mesh.use_mirror_x or
-            mesh.use_mirror_y or mesh.use_mirror_z or ts.use_auto_normalize or ts.use_multipaint or
-            ts.use_lock_relative or (ts.weight_paint and ts.weight_paint.use_group_restrict)):
+            mesh.use_mirror_y or mesh.use_mirror_z):
         raise ValueError(_GROUP)
     if options and not paint._panel(context, False):
         raise ValueError('Tool Settings unavailable in this view')

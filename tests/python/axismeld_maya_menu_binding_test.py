@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/modules'))
 from axismeld.maya_menu_catalog import _binding
 from axismeld.modeling_registry import SPECS
+from axismeld_expected_hotbox import CREATE_OPTIONS, HOTBOX_LABELS
 
 # Deliberately independent of the binder's preferred/unavailable constants.
 EXPECTED_PREFERRED = {
@@ -34,13 +35,17 @@ EXPECTED_PREFERRED = {
     'SetVertexNormal': 'normals.set_vector',
     'TransferAttributes': 'mesh.transfer_attributes',
     'CleanupPolygon': 'mesh.cleanup_selection',
+    'SplitMeshWithProjectedCurve': 'mesh.split_projected_copy',
+    'EnterConnectTool': 'tool.mesh_connect',
+    'PolyCreaseTool': 'tool.mesh_crease',
+    'UnsmoothPolygon': 'mesh.object_unsmooth',
 }
-EXPECTED_DISABLED = {
-    'ReorderRotationDialog',
-}
-EXPECTED_UNAVAILABLE_SINGLETONS = {
-    'PolygonSelectionConstraints',
-    'EditMembershipTool', 'DuplicateCurve',
+EXPECTED_CONTEXT_OPTIONS = {'PolyRemeshOptions'}
+EXPECTED_SINGLETONS = {
+    'ReorderRotationDialog': 'transform.reorder_rotation',
+    'PolygonSelectionConstraints': 'select.polygon_filter',
+    'EditMembershipTool': 'deform.edit_members',
+    'DuplicateCurve': 'curve.duplicate_surface_curves',
 }
 EXPECTED_CORE_SELECTION = {
     'SelectNone': 'selection.clear', 'SelectToggleMode': 'selection.toggle_component',
@@ -73,9 +78,9 @@ def walk(nodes):
 class BindingDecisionTest(unittest.TestCase):
     def test_review_explicitly_covers_all_current_ambiguities(self):
         ambiguous = {rtc for rtc, commands in candidates().items() if len(commands) > 1}
-        self.assertEqual(len(EXPECTED_PREFERRED), 20)
-        self.assertEqual(len(EXPECTED_DISABLED), 1)
-        self.assertEqual(ambiguous, set(EXPECTED_PREFERRED) | EXPECTED_DISABLED)
+        self.assertEqual(len(EXPECTED_PREFERRED), 24)
+        self.assertEqual(len(EXPECTED_CONTEXT_OPTIONS), 1)
+        self.assertEqual(ambiguous, set(EXPECTED_PREFERRED) | EXPECTED_CONTEXT_OPTIONS)
 
     def test_preferred_binding_is_independent_of_candidate_order(self):
         original = candidates()
@@ -87,22 +92,29 @@ class BindingDecisionTest(unittest.TestCase):
                     self.assertEqual(actual, expected)
                     self.assertTrue(reason, 'An adapted Maya label needs an honest difference')
 
-    def test_disabled_identity_cannot_fall_back_even_to_one_available_candidate(self):
-        original = candidates()
-        for rtc in EXPECTED_DISABLED:
-            for ids in (original[rtc], list(reversed(original[rtc])), original[rtc][:1], []):
-                with self.subTest(rtc=rtc, ids=ids):
-                    command, reason = _binding({'maya_command': rtc}, 'modeling.mesh', {rtc: ids})
-                    self.assertEqual(command, '')
-                    self.assertTrue(reason)
+    def test_context_options_require_their_body_to_resolve_ambiguity(self):
+        rtc = 'PolyRemeshOptions'
+        expected = ['mesh.remesh_faces.options', 'mesh.remesh_surface.options']
+        self.assertCountEqual(candidates()[rtc], expected)
+        for ids in (expected, expected[::-1], []):
+            with self.subTest(ids=ids):
+                command, reason = _binding({'maya_command': rtc}, 'modeling.mesh', {rtc: ids})
+                self.assertEqual(command, '')
+                self.assertTrue(reason)
 
     def test_single_candidate_is_not_permission_to_replace_a_different_dialog(self):
+        for rtc, wrong in (('SnapPointToPoint', 'snap.two_points'), ('DuplicateSpecial', 'mesh.combine')):
+            command, reason = _binding({'maya_command': rtc}, 'common.modify', {rtc: [wrong]})
+            self.assertEqual(command, '')
+            self.assertTrue(reason)
+
+    def test_reviewed_singletons_keep_the_exact_adapter(self):
         declared = candidates()
-        for rtc in EXPECTED_UNAVAILABLE_SINGLETONS:
+        for rtc, expected in EXPECTED_SINGLETONS.items():
             with self.subTest(rtc=rtc):
-                self.assertEqual(len(declared[rtc]), 1)
+                self.assertEqual(declared[rtc], [expected])
                 command, reason = _binding({'maya_command': rtc}, 'common.modify', declared)
-                self.assertEqual(command, '')
+                self.assertEqual(command, expected)
                 self.assertTrue(reason)
 
     def test_existing_core_selection_actions_keep_their_exact_maya_entry(self):
@@ -164,7 +176,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         cls.reference = REFERENCE_MENUS
 
     def test_all_specs_remain_reachable_from_maya_or_blender_extensions(self):
-        self.assertEqual(len(SPECS), 646, 'Re-audit a deliberate capability inventory change')
+        self.assertEqual(len(SPECS), 1089, 'Re-audit a deliberate capability inventory change')
         self.assertIn('internal.blender', self.by_id, 'Maya hierarchy has not been wired yet')
         extension = self.by_id['internal.blender']
         self.assertEqual(extension['kind'], 'menu')
@@ -172,15 +184,21 @@ class FinalCatalogBindingTest(unittest.TestCase):
         allowed = [self.by_id[identifier] for identifier in EXPECTED_ROOTS] + [extension]
         reachable = {entry['command'] for entry in walk(allowed) if entry['kind'] == 'command'}
         self.assertEqual(set(SPECS) - reachable, set())
+        nested = {command: key for key, command in CREATE_OPTIONS.items()}
+        nested['display.hud_poly_count.options'] = 'maya.common.display.heads_up_display.poly_count.options'
+        for primitive in ('sphere', 'cube', 'plane', 'cylinder', 'cone', 'torus', 'disc'):
+            stem = 'polygon_disc' if primitive == 'disc' else primitive
+            nested['mesh.create_' + primitive + '.options'] = 'maya.common.create.polygon_primitives.' + stem + '.options'
         for command in SPECS:
-            self.assertIn('m3.' + command, self.by_id)
-            self.assertEqual(self.by_id['m3.' + command]['command'], command)
+            key = nested.get(command, 'm3.' + command)
+            self.assertEqual(self.by_id[key]['command'], command)
 
     def test_blender_only_specs_keep_their_category_and_section_groups(self):
         extension = self.by_id['internal.blender']
         remaining = {entry['command'] for entry in walk((extension,)) if entry['kind'] == 'command'}
         for command in remaining & set(SPECS):
-            spec = SPECS[command]
+            # A paired cell lives under its parent command, not in a second section.
+            spec = SPECS.get(command.removesuffix('.options'), SPECS[command])
             parent = extension
             with self.subTest(command=command):
                 for label in (spec.category, *spec.section):
@@ -188,7 +206,12 @@ class FinalCatalogBindingTest(unittest.TestCase):
                                if child['kind'] == 'menu' and child['label'] == label]
                     self.assertEqual(len(matches), 1, (command, label))
                     parent = matches[0]
-                self.assertIn('m3.' + command, {child['id'] for child in parent['children']})
+                body = 'm3.' + command.removesuffix('.options')
+                if command.endswith('.options') and body in self.by_id:
+                    self.assertIn(self.by_id[body], parent['children'])
+                    self.assertEqual([item['id'] for item in self.by_id[body]['children']], ['m3.' + command])
+                else:
+                    self.assertIn('m3.' + command, {child['id'] for child in parent['children']})
 
     def test_internal_extensions_do_not_recreate_large_flat_operation_lists(self):
         for entry in walk((self.by_id['internal.blender'],)):
@@ -196,7 +219,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
                 body = [child for child in entry['children'] if child['kind'] != 'separator']
                 self.assertLessEqual(len(body), 40, entry['id'])
 
-    def test_real_create_primitive_bodies_reuse_core_adapters_but_options_stay_unavailable(self):
+    def test_real_create_primitive_bodies_pair_with_independent_options(self):
         expected = {
             'CreatePolygonSphere': 'mesh.create_sphere',
             'CreatePolygonCube': 'mesh.create_cube',
@@ -221,9 +244,10 @@ class FinalCatalogBindingTest(unittest.TestCase):
                 self.assertTrue(row.get('options'))
                 self.assertEqual(len(actual['children']), 1)
                 option = actual['children'][0]
-                self.assertEqual(option['kind'], 'disabled')
-                self.assertFalse(option['enabled'])
-                self.assertEqual(option['command'], '')
+                self.assertEqual(option['kind'], 'command')
+                self.assertTrue(option['enabled'])
+                self.assertEqual(option['id'], actual['id'] + '.options')
+                self.assertEqual(option['command'], expected[identity] + '.options')
         self.assertEqual(matched, expected)
 
     def test_existing_core_operations_remain_reachable_including_quad_view(self):
@@ -251,18 +275,55 @@ class FinalCatalogBindingTest(unittest.TestCase):
             if entry['command']:
                 self.assertEqual(assigned.setdefault(entry['id'], entry['command']), entry['command'])
 
+    def reference_children(self, actual, expected):
+        # Only these reviewed insertions and a shared pivot toggle differ
+        # from Maya. Check them in place before pairing every original row.
+        inserts = {
+            'common.display': (15, ['axismeld.common.display.subdivision_preview']),
+            'maya.common.display.hide': (12, ['m3.display.hide_subdiv_previews']),
+            'maya.common.display.show': (13, ['m3.display.show_subdiv_previews']),
+            'maya.modeling.mesh.smooth_proxy': (6, [
+                'm3.mesh.preview_base', 'm3.mesh.preview_both',
+                'm3.mesh.preview_smooth', 'm3.mesh.mirror_smooth_proxy']),
+            'modeling.edit_mesh': (35, ['m3.mesh.create_crease_set']),
+        }
+        children = list(actual['children'])
+        if expected['id'] in inserts:
+            offset, ids = inserts[expected['id']]
+            self.assertEqual([x['id'] for x in children[offset:offset + len(ids)]], ids)
+            del children[offset:offset + len(ids)]
+        original = [n for n in expected.get('children', ())
+                    if n['id'] != 'maya.common.display.transform_display.scale_pivots']
+        self.assertEqual(len(children), len(original), expected['id'])
+        return zip(children, original, strict=True)
+
     def test_maya_main_trees_have_exact_reference_structure_without_blender_sections(self):
+        from axismeld.maya_menu_catalog import ADAPTED_LABELS
+        self.assertNotIn('maya.common.display.transform_display.scale_pivots', self.by_id)
+        self.assertEqual(self.by_id['m3.display.transform_center']['command'], 'display.transform_center')
         self.assertEqual(tuple(node['id'] for node in self.reference), EXPECTED_ROOTS)
         seen_preferred = set()
         def compare(actual, expected):
             with self.subTest(path=expected.get('path', expected['id'])):
-                self.assertEqual(actual['label'], expected['label'])
+                cmd = actual['command']
+                label = SPECS[cmd].label if cmd in ADAPTED_LABELS else HOTBOX_LABELS.get(cmd, expected['label'])
+                self.assertEqual(actual['label'], label)
                 self.assertFalse(actual['id'].startswith('internal.'))
                 kind = expected.get('kind', 'menu')
-                if kind == 'menu':
+                dynamic = {
+                    'maya.common.file.recent_files': 'file.recent',
+                    'maya.common.file.recent_increments': 'file.recent_increments',
+                    'maya.common.file.recent_projects': 'file.recent_projects',
+                    'maya.pane.view.image_plane.image_plane_attributes': 'view.image_plane_attributes',
+                }
+                if expected['id'] in dynamic:
+                    self.assertEqual((kind, list(expected['children'])), ('menu', []))
+                    self.assertEqual((actual['id'], actual['kind'], actual['enabled'], actual['command']),
+                                     (expected['id'], 'command', True, dynamic[expected['id']]))
+                    self.assertEqual(actual['children'], [])
+                elif kind == 'menu':
                     self.assertEqual(actual['kind'], 'menu')
-                    self.assertEqual(len(actual['children']), len(expected.get('children', ())))
-                    for child, reference in zip(actual['children'], expected.get('children', ())):
+                    for child, reference in self.reference_children(actual, expected):
                         compare(child, reference)
                 elif kind == 'separator':
                     self.assertEqual(actual['kind'], 'separator')
@@ -278,44 +339,52 @@ class FinalCatalogBindingTest(unittest.TestCase):
                     if rtc in EXPECTED_PREFERRED:
                         seen_preferred.add(rtc)
                         self.assertEqual(actual['command'], EXPECTED_PREFERRED[rtc])
-                    if rtc in EXPECTED_DISABLED | EXPECTED_UNAVAILABLE_SINGLETONS:
-                        self.assertEqual(actual['kind'], 'disabled')
-                        self.assertEqual(actual['command'], '')
-                        self.assertFalse(actual['enabled'])
+                    if rtc in EXPECTED_SINGLETONS:
+                        self.assertEqual(actual['command'], EXPECTED_SINGLETONS[rtc])
+                        self.assertTrue(actual['enabled'])
         for expected in self.reference:
             compare(self.by_id[expected['id']], expected)
         self.assertEqual(seen_preferred, set(EXPECTED_PREFERRED))
 
     def test_real_options_are_independent_cells_never_reexecuting_main(self):
-        found = 0
+        from axismeld.maya_options import OPTION_COMMANDS
+        pane = {'view.tumble', 'view.track', 'view.dolly', 'view.zoom_box', 'view.roll',
+                'view.azimuth_elevation', 'view.yaw_pitch', 'view.walk', 'display.isolation_bookmark',
+                'view.renderer_menu', 'view.look_through_selected'}
+        special = {'view.camera_pan_zoom': 'view.camera_pan_zoom_values',
+                   'display.viewport_grid': 'display.grid.options'}
+        found = enabled = 0
+
         def compare_options(actual, expected):
-            nonlocal found
+            nonlocal found, enabled
             if expected.get('options'):
                 found += 1
                 self.assertEqual(len(actual['children']), 1)
                 option = actual['children'][0]
                 self.assertEqual(option['id'], actual['id'] + '.options')
                 self.assertEqual(option['label'], 'Options')
-                if actual['command'] == 'edit.duplicate_special':
-                    self.assertEqual(option['kind'], 'command')
-                    self.assertTrue(option['enabled'])
-                    self.assertEqual(option['command'], 'edit.duplicate_special.options')
-                    self.assertTrue(SPECS[option['command']].calls[0].invoke)
-                elif actual['command'] in {'transform.move', 'transform.rotate', 'transform.scale'}:
+                cmd = actual['command']
+                target = CREATE_OPTIONS.get(option['id']) or special.get(cmd)
+                if cmd in pane or cmd + '.options' in OPTION_COMMANDS:
+                    target = cmd + '.options'
+                if target:
                     self.assertEqual((option['kind'], option['enabled'], option['command']),
-                                     ('command', True, actual['command'] + '.options'))
+                                     ('command', True, target), actual['id'])
+                    self.assertNotEqual(cmd, target)
+                    enabled += 1
+                    if cmd == 'edit.duplicate_special':
+                        self.assertTrue(SPECS[target].calls[0].invoke)
                 else:
-                    self.assertEqual(option['kind'], 'disabled')
-                    self.assertFalse(option['enabled'])
-                    self.assertEqual(option['command'], '')
+                    self.assertEqual((option['kind'], option['enabled'], option['command']),
+                                     ('disabled', False, ''), actual['id'])
                 self.assertEqual(option['children'], [])
             if expected.get('kind', 'menu') == 'menu':
-                self.assertEqual(len(actual['children']), len(expected.get('children', ())))
-                for child, reference in zip(actual['children'], expected.get('children', ())):
+                for child, reference in self.reference_children(actual, expected):
                     compare_options(child, reference)
         for expected in self.reference:
             compare_options(self.by_id[expected['id']], expected)
         # Independently counted from the captured Maya 2026 reference, not the binder.
+        self.assertEqual(enabled, 226)
         self.assertEqual(found, 369, 'Review a deliberate reference Options inventory change')
 
 

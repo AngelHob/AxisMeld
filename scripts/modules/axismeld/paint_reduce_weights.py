@@ -20,6 +20,17 @@ def _panel(context, show):
     return menu_panel(context, 'TOOL', show=show)[0]
 
 
+def _single_group(obj, group, ts):
+    # Native multipaint requires multiple selected pose bones, auto-normalize
+    # a deform bone. Neither applies to a single non-armature modifier with
+    # no parenting. Keep both Blender defaults untouched.
+    return bool(group and not group.lock_weight and obj.vertex_groups.active and
+                not obj.parent and len(obj.modifiers) == 1 and
+                obj.modifiers[0].type in {'DECIMATE', 'DATA_TRANSFER'} and
+                not ts.use_lock_relative and
+                not (ts.weight_paint and ts.weight_paint.use_group_restrict))
+
+
 def _target(context, options):
     obj = context.active_object
     view = context.space_data
@@ -43,10 +54,7 @@ def _target(context, options):
             mod.vertex_group_factor <= 0 or not mod.vertex_group):
         return None
     group = obj.vertex_groups.get(mod.vertex_group)
-    ts = context.tool_settings
-    if (not group or group.lock_weight or not obj.vertex_groups.active or
-            ts.use_auto_normalize or ts.use_multipaint or ts.use_lock_relative or
-            (ts.weight_paint and ts.weight_paint.use_group_restrict) or
+    if (not _single_group(obj, group, context.tool_settings) or
             (options and not _panel(context, False))):
         return None
     return obj, mod, group

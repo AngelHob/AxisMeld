@@ -1,5 +1,7 @@
 # 网格工具 → 开孔副本选项
 
+实测当前原生 CDT 在仅给出边时没有识别内轮廓，嵌套的两张矩形生成 10 个三角形。按 BLI_delaunay_2d.hh 的 CDT_INSIDE_WITH_HOLES 传入闭合多边形索引，得到 8 个三角形。正文和选项共用该修正，继续逐项核对顶点来源、总面积、三角形方向及两圈边界。链接后先更新视层再判断结果可见性。
+
 Maya 2026 defaultRunTimeCommands.mel 的 MakeHoleToolOptions 打开 polyMergeFacetContext 的工具设置。polyMergeProperties.mel 和 polyMergeFacetValues.mel 提供合并模式，含投影到第一、中间和第二平面。AxisMeld 已有一次性双面副本工具及结果法向偏移。偏移本身不能让不同平面上的轮廓完成剖分。
 
 选项格复用 axismeld.m3_make_hole_copy，显式传 show_options=True。对两张平行平面多边形，按外轮廓、两平面中间或内轮廓选择投影平面，默认外轮廓。依旧按面积区分轮廓，不猜点击顺序。先在世界相对坐标检查两个非退化平面与平行度，沿外面法向正投影到同一平面，再复用原来的严格内含、边界、面积、朝向和三角剖分检查。选定平面后才计入原有世界法向偏移。拒绝相交相切、倾斜、非平面和精度不足的输入。

@@ -11,7 +11,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts' / 'modules'))
 
 from axismeld.commands import COMMANDS
-from axismeld_expected_hotbox import FILE, WINDOWS
+from axismeld_expected_hotbox import FILE, FILE_OPTIONS, WINDOWS
 from axismeld import hotbox_catalog
 from axismeld import hotbox_runtime
 from axismeld.hotbox_catalog import default_catalog
@@ -38,7 +38,7 @@ def menu_node(identifier, children=()):
 
 
 class HotboxCatalogTest(unittest.TestCase):
-    def test_only_reviewed_file_leaves_are_bound_without_shortcuts_or_replay(self):
+    def test_only_reviewed_file_leaves_are_bound_with_one_shortcut_and_no_replay(self):
         catalog = default_catalog()
         file_menu = node_by_id(catalog, 'common.file')
         bound = {n['id']: n['command'] for n in nodes((file_menu,)) if n['command']}
@@ -46,14 +46,17 @@ class HotboxCatalogTest(unittest.TestCase):
         windows = node_by_id(catalog, 'common.windows')
         self.assertEqual({n['id']: n['command'] for n in nodes((windows,)) if n['command']}, WINDOWS)
         for identifier, command in bound.items():
-            if command in COMMANDS:
+            if command == 'file.create_reference':
+                key = COMMANDS[command]
+                self.assertEqual((key.key, key.ctrl, key.alt, key.shift), ('R', True, False, False))
+            elif command in COMMANDS:
                 self.assertIsNone(COMMANDS[command].key)
             self.assertIn(command, hotbox_runtime.SUPPORTED_COMMANDS)
             self.assertEqual(hotbox_catalog.command_policy(command), (True, False))
-            for option in nodes((file_menu,)):
-                if option['id'] == identifier + '.options':
-                    self.assertFalse(option['enabled'])
-                    self.assertFalse(option['command'])
+            for option in node_by_id(catalog, identifier)['children']:
+                self.assertEqual(option['id'], identifier + '.options')
+                expected = FILE_OPTIONS.get(option['id'], '')
+                self.assertEqual((option['command'], option['enabled']), (expected, bool(expected)))
         self.assertNotIn('wm.open_mainfile', hotbox_runtime.SUPPORTED_COMMANDS)
         self.assertNotIn('file.new', hotbox_runtime.SUPPORTED_COMMANDS)
 

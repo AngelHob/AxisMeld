@@ -103,18 +103,25 @@ TEST(hotbox_model, WorkspaceCommandsBelongToOneRowAndCloseBeforeDispatch)
            R"(","kind":"command","label":"Workspace","enabled":true,"reason":"","children":[],"command":"workspace.)" +
            name + R"("})";
   };
+  const auto workspace = [](const std::string &entry) {
+    return snapshot(menu("common.windows", menu("maya.common.windows.workspaces", entry)));
+  };
   for (const std::string name : {"general",
                                    "modeling_standard",
+                                   "uv_editing",
                                    "rigging",
                                    "animation",
+                                   "fx",
                                    "rendering_standard",
+                                   "disable_docking_undocking",
                                    "reset_current_workspace_to_factory_default",
                                    "save_current_workspace_as"}) {
-    ASSERT_TRUE(parse_menu_snapshot(snapshot(leaf(name, name)), out, error)) << name << error;
+    ASSERT_TRUE(parse_menu_snapshot(workspace(leaf(name, name)), out, error)) << name << error;
+    EXPECT_FALSE(parse_menu_snapshot(snapshot(leaf(name, name)), out, error));
     EXPECT_TRUE(hotbox_command_closes("workspace." + name));
-    EXPECT_FALSE(parse_menu_snapshot(snapshot(leaf("other", name)), out, error));
+    EXPECT_FALSE(parse_menu_snapshot(workspace(leaf("other", name)), out, error));
   }
-  EXPECT_FALSE(parse_menu_snapshot(snapshot(leaf("delete_current_workspace", "delete_current_workspace")),
+  EXPECT_FALSE(parse_menu_snapshot(workspace(leaf("delete_current_workspace", "delete_current_workspace")),
                                    out,
                                    error));
 }
@@ -165,19 +172,46 @@ TEST(hotbox_model, OnlyReviewedFileSelectorsAreAdmittedAndCloseBeforeDispatch)
 {
   MenuSnapshot out{};
   std::string error;
-  const auto leaf = [](const std::string &command) {
-    return R"({"id":"file.action","kind":"command","label":"File","enabled":true,"reason":"","children":[],"command":")" +
-           command + R"("})";
+  const auto leaf = [](const std::string &id,
+                       const std::string &command,
+                       const std::string &children = "") {
+    return R"({"id":"maya.common.file.)" + id +
+           R"(","kind":"command","label":"File","enabled":true,"reason":"","children":[)" +
+           children + R"(],"command":")" + command + R"("})";
   };
-  for (const char *command : {"file.open", "file.save_as"}) {
-    ASSERT_TRUE(parse_menu_snapshot(snapshot(leaf(command)), out, error)) << command << error;
+  const auto file = [](const std::string &entry) {
+    return snapshot(menu("common.file", entry));
+  };
+  const std::pair<std::string, std::string> paired[] = {
+      {"new_scene", "file.new_scene"},
+      {"open_scene", "file.open"},
+      {"save_scene", "file.save"},
+      {"save_scene_as", "file.save_as"},
+      {"archive_scene", "file.archive_scene"},
+      {"optimize_scene_size", "file.cleanup"},
+      {"create_reference", "file.create_reference"},
+  };
+  for (const auto &[id, command] : paired) {
+    const std::string option = leaf(id + ".options", command + ".options");
+    const std::string body = leaf(id, command, option);
+    ASSERT_TRUE(parse_menu_snapshot(file(body), out, error)) << command << error;
     EXPECT_TRUE(hotbox_command_closes(command));
+    EXPECT_TRUE(hotbox_command_closes(command + ".options"));
+    EXPECT_FALSE(parse_menu_snapshot(snapshot(body), out, error));
+    EXPECT_FALSE(parse_menu_snapshot(file(leaf(id, command)), out, error));
+    EXPECT_FALSE(parse_menu_snapshot(file(leaf(id, command, leaf(id + ".options", command))),
+                                     out,
+                                     error));
   }
   for (const char *command : {"file.new", "file.revert", "file.save", "file.import",
-                             "file.open.extra", "wm.open_mainfile", "wm.save_as_mainfile",
-                             "wm.window_new"}) {
+                              "file.open.extra", "wm.open_mainfile", "wm.save_as_mainfile",
+                              "wm.window_new"}) {
     out.generation = 99;
-    EXPECT_FALSE(parse_menu_snapshot(snapshot(leaf(command)), out, error)) << command;
+    EXPECT_FALSE(parse_menu_snapshot(file(leaf("open_scene", command,
+                                               leaf("open_scene.options", "file.open.options"))),
+                                     out,
+                                     error))
+        << command;
     EXPECT_EQ(out.generation, 99);
   }
 }

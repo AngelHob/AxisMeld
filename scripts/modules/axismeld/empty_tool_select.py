@@ -33,6 +33,22 @@ def _original_drag(config, name, expected):
     return found == expected
 
 
+def _box_fallback(context, tool):
+    if tool.idname_fallback:
+        return tool.idname_fallback == 'builtin.select_box'
+    # wm_toolsystem discards the fallback name for tools without a fallback
+    # gizmo. Resolve the same selection group used on tool activation.
+    from bl_ui.space_toolsystem_common import ToolSelectPanelHelper
+    from bl_ui.space_axismeld_menubar import enabled
+    cls = ToolSelectPanelHelper._tool_class_from_space_type('VIEW_3D')
+    if not cls or cls.tool_fallback_id != 'builtin.select' or not enabled(context):
+        return False
+    if cls.tool_fallback_id not in cls._tool_group_active:
+        return True
+    item, _, _ = cls._tool_get_by_id_active_with_group(context, cls.tool_fallback_id)
+    return bool(item and item.idname == 'builtin.select_box')
+
+
 class AXISMELD_OT_empty_tool_select(bpy.types.Macro):
     bl_idname = _ID
     bl_label = 'Box Select Before Bisect'
@@ -54,7 +70,7 @@ class AXISMELD_OT_empty_tool_select(bpy.types.Macro):
                 sum(context.tool_settings.mesh_select_mode) != 1):
             return False
         tool = context.workspace.tools.from_space_view3d_mode('EDIT_MESH', create=False)
-        if not tool or tool.idname != 'builtin.bisect' or tool.idname_fallback != 'builtin.select_box':
+        if not tool or tool.idname != 'builtin.bisect' or not _box_fallback(context, tool):
             return False
         obj = context.edit_object
         if not obj or obj != context.active_object or tuple(context.objects_in_mode) != (obj,):

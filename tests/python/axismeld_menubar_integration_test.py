@@ -51,6 +51,82 @@ HUD_ROWS = ('camera_names', 'current_frame', 'evaluation', 'frame_rate', 'object
 
 
 class MenubarIsolationTests(unittest.TestCase):
+    def _restore_interaction_catalog(self, tree, command_ids, added_commands):
+        """Keep all preview actions reachable, and remove only the reviewed differences."""
+        from axismeld.commands import COMMANDS
+        delta = json.loads(Path(__file__).with_name('axismeld_hotbox_interactions.json').read_text('utf-8'))
+        self.assertEqual(delta['versions'], ['821b6e67037', '9c45fc6915e'])
+        additions = set(delta['new_commands'])
+        self.assertTrue(additions <= command_ids)
+        added_commands.update(additions)
+        self.assertEqual({k: (COMMANDS[k].key, COMMANDS[k].ctrl, COMMANDS[k].alt, COMMANDS[k].shift)
+                          for k in additions if COMMANDS[k].key}, {
+            'file.create_reference': ('R', True, False, False),
+            'window.main_menubar': ('M', True, False, False),
+            'window.pane_menubars': ('M', False, False, True),
+            'window.model_bars': ('M', True, False, True),
+            'hotbox.display_rows': ('M', False, True, False),
+        })
+
+        def digest(value):
+            return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+        def enabled():
+            return [n for n in walk(tree) if n['enabled'] and n['kind'] == 'command']
+
+        rows = list(walk(tree))
+        index = {n['id']: n for n in rows}
+        self.assertEqual(len(index), len(rows))
+        # Only the captions are limited to 128 characters. Until 9c45fc6915e
+        # these four tooltip strings also lost the last two characters.
+        note = ('One regular quad strip on a fully visible single-user mesh. '
+                'Duplicate inserts two adjacent loops. Split inserts one midpoint loop.')
+        for suffix in ('loop.delete', 'loop.duplicate', 'ring.split', 'ring.collapse'):
+            row = index['context.convert.' + suffix]
+            self.assertEqual(row['reason'], note)
+            row['reason'] = note[:128]
+        for key, expected in delta['roots']:
+            self.assertEqual(digest(index[key]), expected, key)
+        live = enabled()
+        current = {n['command'] for n in live}
+        for key, command in (
+                ('m3.object.convert_mesh', 'object.convert_mesh'),
+                ('m3.object.smooth_preview_mesh', 'object.smooth_preview_mesh'),
+                ('m3.mesh.subdivision_modifier', 'mesh.subdivision_modifier'),
+                ('maya.modeling.mesh.smooth', 'mesh.subdivision_modifier'),
+                ('maya.pane.show.isolate_select.bookmarks.bookmark_current_objects', 'display.isolation_bookmark'),
+                ('maya.pane.renderer.viewport_2_0', 'view.renderer_menu'),
+                ('maya.pane.view.camera_tools.yaw_pitch_tool', 'view.yaw_pitch'),
+                ('maya.pane.view.camera_tools.azimuth_elevation_tool', 'view.azimuth_elevation')):
+            self.assertEqual((index[key]['command'], index[key]['enabled']), (command, True))
+        self.assertEqual([c['id'] for c in index['maya.common.modify.convert']['children']].count(
+            'm3.mesh.subdivision_modifier'), 1)
+        self.assertIn('maya.modeling.mesh.smooth', [c['id'] for c in index['modeling.mesh']['children']])
+        moves = list(delta['moves'])
+        detach = set(delta['new_rows']) | {key for _, _, key in moves}
+        self.assertTrue(detach <= index.keys())
+        for row in rows:
+            row['children'] = [c for c in row['children'] if c['id'] not in detach]
+        for parent, position, item in delta['previous_rows']:
+            key = item['id']
+            self.assertNotIn(key, index)
+            index[key] = dict(item, children=[])
+            moves.append([parent, position, key])
+        for parent, position, key in sorted(moves):
+            index[parent]['children'].insert(position, index[key])
+        for fields, keys in delta['restore']:
+            for key in keys:
+                for field, value in fields.items():
+                    if value is None:
+                        del index[key][field]
+                    else:
+                        index[key][field] = value
+        self.assertEqual(digest(tree), delta['prior_tree'])
+        previous = enabled()
+        self.assertEqual(len(live) - len(previous), 178)
+        self.assertFalse({n['command'] for n in previous} - current)
+        return command_ids - additions
+
     def _restore_december_catalog(self, tree, command_ids, added_commands):
         """Check live routes before reversing the reviewed changes on a fresh tree."""
         from axismeld.commands import COMMANDS
@@ -58,6 +134,7 @@ class MenubarIsolationTests(unittest.TestCase):
         def digest(data):
             return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
+        command_ids = self._restore_interaction_catalog(tree, command_ids, added_commands)
         delta = json.loads(Path(__file__).with_name('axismeld_hotbox_delta.json').read_text(encoding='utf-8'))
         self.assertEqual(delta['versions'], ['69586316307', 'e60f822b8b4'])
         new_commands = set(delta['new_commands'])
@@ -71,6 +148,7 @@ class MenubarIsolationTests(unittest.TestCase):
             'mesh.preview_base': ('ONE', False, False, False),
             'mesh.preview_both': ('TWO', False, False, False),
             'mesh.preview_smooth': ('THREE', False, False, False),
+            'selection.vertex_face_pick': ('F9', False, False, True),
             'selection.soft': ('B', False, False, False),
             'transform.edit_pivot': ('D', False, False, False),
         })
@@ -413,10 +491,13 @@ class MenubarIsolationTests(unittest.TestCase):
         context = SimpleNamespace(area=SimpleNamespace(type='VIEW_3D'), region=SimpleNamespace(type='HEADER'),
                                   space_data=SimpleNamespace(type='VIEW_3D'))
         defaults = {'view.scene_lights': 'SEVEN', 'view.persportho': 'P',
+                    'view.create_camera_from_view': 'C', 'view.use_default_material': 'FIVE',
                     'view.undo_view_change': 'LEFT_BRACKET', 'view.redo_view_change': 'RIGHT_BRACKET'}
         for key in commands:
             self.assertEqual(COMMANDS[key].key, defaults.get(key))
             self.assertEqual(COMMANDS[key].alt, key == 'view.persportho')
+            chord = key in {'view.create_camera_from_view', 'view.use_default_material'}
+            self.assertEqual((COMMANDS[key].ctrl, COMMANDS[key].shift), (chord, chord))
             self.assertEqual(source.count('"' + key + '"'), 1)
             self.assertIn(key, hotbox_runtime.SUPPORTED_COMMANDS)
             self.assertFalse(viewport_actions.available(context, key)[0])
@@ -634,10 +715,9 @@ class MenubarIsolationTests(unittest.TestCase):
             self.assertEqual(row['command'], command)
             self.assertEqual([child['id'] for child in row['children']], [maya_id + '.options'])
             option = row['children'][0]
-            has_options = command == 'edit.duplicate_special'
-            self.assertEqual(option['kind'], 'command' if has_options else 'disabled')
-            self.assertEqual(option['enabled'], has_options)
-            self.assertEqual(option['command'], command + '.options' if has_options else '')
+            self.assertEqual(option['kind'], 'command')
+            self.assertTrue(option['enabled'])
+            self.assertEqual(option['command'], command + '.options')
             native = extension_nodes['m3.' + native_id]
             self.assertEqual(native['kind'], 'command')
             self.assertEqual(native['command'], native_id)
@@ -764,7 +844,12 @@ class MenubarIsolationTests(unittest.TestCase):
                 self.assertIn(identifier, actual)
                 expected_descendants = {node['id'] for node in walk((reference[identifier],))}
                 self.assertTrue(expected_descendants <= {node['id'] for node in walk((actual[identifier],))})
-        for path in (('File', 'Recent Projects'), ('Select', 'Quick Select Sets'),
+        for item in ('recent_projects', 'recent_increments'):
+            node = actual['maya.common.file.' + item]
+            self.assertEqual((node['kind'], node['native_key']), ('native', 'file.' + item))
+            self.assertTrue(node.get('dynamic'))
+            self.assertFalse(node.get('command'))
+        for path in (('Select', 'Quick Select Sets'),
                      ('Lighting/Shading', 'Assign Existing Material')):
             node = next(node for node in actual.values() if tuple(node.get('path', ())) == path)
             self.assertEqual(node['kind'], 'menu', path)

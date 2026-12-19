@@ -107,8 +107,9 @@ def _surface(matrix, rings, plane=None):
     if inside > 0:
         inner.reverse()
     bounds = [*_edges(outer), *_edges(inner)]
-    # BLI_delaunay_2d.hh: CDT_INSIDE_WITH_HOLES (even-odd). No vertex welding.
-    verts, _, faces, origins, _, _ = geometry.delaunay_2d_cdt(xy, bounds, [], 2, 1e-7)
+    # BLI_delaunay_2d.hh: CDT_INSIDE_WITH_HOLES (even-odd). Pass both closed
+    # polygons as face constraints. Bare edges can leave the center filled.
+    verts, _, faces, origins, _, _ = geometry.delaunay_2d_cdt(xy, [], [outer, inner], 2, 1e-7)
     if (len(verts) != count or len(faces) != count or len(origins) != count or
             any(len(ids) != 1 for ids in origins)):
         raise ValueError
@@ -211,6 +212,7 @@ class AXISMELD_OT_m3_make_hole_copy(Operator):
             result.location = location
             result.hide_render = True
             context.collection.objects.link(result)
+            context.view_layer.update()
             if (tuple(result.users_scene) != (context.scene,) or
                     not result.visible_get(view_layer=context.view_layer, viewport=context.space_data)):
                 raise ValueError

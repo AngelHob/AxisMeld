@@ -186,8 +186,9 @@ def suite():
         pending.extend(node.get('children', []))
     assert set(leaves) == {'file.open', 'file.save_as'}, leaves
     for node in leaves.values():
-        options = [n for n in node['children'] if n['label'] == 'Options']
-        assert options and all(not n['enabled'] and not n['command'] for n in options), node
+        option, = node['children']
+        assert option['kind'] == 'command' and option['enabled'], node
+        assert option['id'] == node['id'] + '.options' and option['command'] == node['command'] + '.options', node
     for op in (bpy.ops.wm.open_mainfile, bpy.ops.wm.save_as_mainfile):
         prop = op.get_rna_type().properties['axismeld_release_token']
         assert prop.is_hidden and prop.is_skip_save and prop.default == 0

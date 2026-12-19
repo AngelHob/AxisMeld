@@ -10,10 +10,81 @@ FILE = {
         ('save_preferences', 'save_preferences'), ('import', 'import'), ('export_all', 'export'),
         ('view_image', 'view_image'), ('view_sequence', 'view_sequence'),
         ('recent_files', 'recent'), ('exit', 'quit'),
+        ('archive_scene', 'archive_scene'), ('optimize_scene_size', 'cleanup'),
+        ('export_selection', 'export_selection'), ('create_reference', 'create_reference'),
+        ('reference_editor', 'reference_editor'), ('project_window', 'project_window'),
+        ('recent_increments', 'recent_increments'), ('recent_projects', 'recent_projects'),
     )
 }
 
+FILE_OPTIONS = {
+    'maya.common.file.' + row + '.options': 'file.' + command + '.options'
+    for row, command in (
+        ('new_scene', 'new_scene'), ('open_scene', 'open'), ('save_scene', 'save'),
+        ('save_scene_as', 'save_as'), ('archive_scene', 'archive_scene'),
+        ('optimize_scene_size', 'cleanup'), ('create_reference', 'create_reference'),
+    )
+}
+FILE.update(FILE_OPTIONS)
+
+CREATE_OPTIONS = {
+    'maya.common.create.lights.' + stem + '_light.options': 'object.create_light_' + kind + '.options'
+    for stem, kind in (('directional', 'sun'), ('point', 'point'), ('spot', 'spot'), ('area', 'area'))
+}
+CREATE_OPTIONS['maya.common.create.cameras.camera.options'] = 'object.create_camera.options'
+
+# Menu bar opens independent editors. The hotbox also offers pane replacements.
+EDITOR_LABELS = {
+    'editor.viewport': '3D Viewport', 'editor.text': 'Text Editor', 'editor.console': 'Python Console',
+    'editor.nla': 'Nonlinear Animation', 'editor.shape': 'Shape Key Editor',
+    'editor.shader': 'Shader Editor', 'editor.assets': 'Asset Browser',
+}
+SHARED_LABELS = {
+    'file.cleanup': 'Optimize Scene Size (Unused Data)',
+    'file.create_reference': 'Create Reference (Link)...',
+    'file.reference_editor': 'Reference Editor (Libraries)',
+    'edit.clear_object_constraints': 'Object Constraints...',
+    'edit.clear_motion_paths': 'Object Motion Path Caches...',
+    'window.attribute_spreadsheet': 'Attribute Spread Sheet (Transforms)',
+    'window.component_editor': 'Component Editor · Active Vertex Weights',
+    'window.display_layers': 'Display Layer Editor (Collections)',
+    'window.file_paths': 'File Path Editor (Read Only)',
+}
+MENUBAR_LABELS = {
+    **SHARED_LABELS,
+    **{key: value + ' (New Window)' for key, value in EDITOR_LABELS.items()},
+    'editor.nodes': 'Node Editor (New Window)',
+    'file.recent_increments': 'Recent Increments (By Filename)',
+    'file.recent_projects': 'Recent Projects (This Session)',
+}
+HOTBOX_LABELS = {
+    **SHARED_LABELS, **EDITOR_LABELS,
+    'file.recent_increments': 'Recent Increments (By Filename)',
+    'file.recent_projects': 'Recent Projects (This Session)',
+    'display.viewport_curve': 'Curves (NURBS, Bézier, Poly)',
+    'display.viewport_hair': 'Hair Curves (Curves Objects)',
+    'display.viewport_empty': 'Empties (Including Images)',
+    'display.viewport_annotation': 'Viewport Annotations',
+    'view.renderer_menu': 'Scene Renderer...',
+}
+
 WINDOWS = {
+    'maya.common.windows.general_editors.viewport': 'editor.viewport',
+    'maya.common.windows.general_editors.attribute_spread_sheet': 'window.attribute_spreadsheet',
+    'maya.common.windows.general_editors.component_editor': 'window.component_editor',
+    'maya.common.windows.general_editors.display_layer_editor': 'window.display_layers',
+    'maya.common.windows.general_editors.file_path_editor': 'window.file_paths',
+    'maya.common.windows.general_editors.script_editor': 'editor.text',
+    'maya.common.windows.general_editors.command_shell': 'editor.console',
+    'maya.common.windows.animation_editors.time_editor': 'editor.nla',
+    'maya.common.windows.animation_editors.shape_editor': 'editor.shape',
+    'maya.common.windows.rendering_editors.render_view': 'window.render_view',
+    'maya.common.windows.rendering_editors.hypershade': 'editor.shader',
+    'maya.common.windows.node_editor': 'editor.nodes',
+    'maya.common.windows.content_browser': 'editor.assets',
+    'maya.common.windows.playblast': 'window.playblast',
+    'maya.common.windows.playblast.options': 'window.playblast.options',
+    'maya.common.windows.output_window': 'window.output_window',
     'maya.common.windows.general_editors.attribute_editor': 'properties.attribute',
     'maya.common.windows.general_editors.channel_box_layer_editor': 'properties.channel',
     'maya.common.windows.general_editors.tool_settings': 'properties.tool_settings',

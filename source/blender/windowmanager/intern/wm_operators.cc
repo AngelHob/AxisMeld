@@ -1493,16 +1493,29 @@ struct wmOpPopUp {
   bool include_properties;
 };
 
+static void wm_dialog_exec_owned(bContext *C, wmOperator *op, const bool free_op)
+{
+  /* An AxisMeld dialog can lose its source or selection while open. A failed
+   * poll returns before wm_operator_exec takes ownership. Record the owner
+   * before calling: a handled operator may no longer exist afterwards. */
+  const bool owned = free_op && op && op->type &&
+                     StringRef(op->type->idname).startswith("AXISMELD_OT_");
+  const wmOperatorStatus status = WM_operator_call_ex(C, op, true);
+  if (owned && status == OPERATOR_CANCELLED) {
+    if (op->type->cancel) {
+      op->type->cancel(C, op);
+    }
+    WM_operator_free(op);
+  }
+}
+
 /* Only invoked by OK button in popups created with #wm_block_dialog_create(). */
 static void dialog_exec_cb(bContext *C, wmOpPopUp *data, ui::Block *block)
 {
-  wmOperator *op;
-  {
-    /* Execute will free the operator.
-     * In this case, wm_operator_ui_popup_cancel won't run. */
-    op = data->op;
-    MEM_delete(data);
-  }
+  /* The cancel callback won't run after closing the block with RETURN_OK. */
+  wmOperator *op = data->op;
+  const bool free_op = data->free_op;
+  MEM_delete(data);
 
   /* Explicitly set RETURN_OK flag, otherwise the menu might be canceled
    * in case WM_operator_call_ex exits/reloads the current file (#49199). */
@@ -1514,7 +1527,7 @@ static void dialog_exec_cb(bContext *C, wmOpPopUp *data, ui::Block *block)
   wmWindow *win = CTX_wm_window(C);
   popup_block_close(C, win, block);
 
-  WM_operator_call_ex(C, op, true);
+  wm_dialog_exec_owned(C, op, free_op);
 }
 
 static void wm_operator_ui_popup_cancel(bContext *C, void *user_data);
@@ -1716,8 +1729,15 @@ static ui::Block *wm_operator_ui_create(bContext *C, ARegion *region, void *user
   ui::Layout &layout = ui::block_layout(
       block, ui::LayoutDirection::Vertical, ui::LayoutType::Panel, 0, 0, data->width, 0, 0, style);
 
-  /* Since UI is defined the auto-layout args are not used. */
-  uiTemplateOperatorPropertyButs(C, &layout, op, ui::BUT_LABEL_ALIGN_COLUMN, 0);
+  /* These popups edit ID properties immediately, outside operator execution.
+   * Preserve the native buttons' undo flags. Never enable this in redo panels. */
+  const bool edits_data = STREQ(op->type->idname, "AXISMELD_OT_attribute_spreadsheet") ||
+                          STREQ(op->type->idname, "AXISMELD_OT_image_plane_attributes");
+  uiTemplateOperatorPropertyButs(C,
+                                 &layout,
+                                 op,
+                                 ui::BUT_LABEL_ALIGN_COLUMN,
+                                 edits_data ? ui::TEMPLATE_OP_PROPS_ALLOW_UNDO_PUSH : 0);
 
   block_func_set(block, nullptr, nullptr, nullptr);
 
@@ -1750,7 +1770,7 @@ static void wm_operator_ui_popup_ok(bContext *C, void *arg, int retval)
   wmOperator *op = data->op;
 
   if (op && retval > 0) {
-    WM_operator_call_ex(C, op, true);
+    wm_dialog_exec_owned(C, op, data->free_op);
   }
 
   MEM_delete(data);

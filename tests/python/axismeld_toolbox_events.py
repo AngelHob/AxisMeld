@@ -17,6 +17,7 @@ def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--blender', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--shelf-only', action='store_true')
     args = parser.parse_args()
     if sys.platform != 'win32':
         parser.error('The desktop replay requires Windows')
@@ -32,6 +33,8 @@ def run():
     with tempfile.TemporaryDirectory(prefix='toolbox-', dir=output) as temp:
         env = isolated_environment(temp)
         env['AXISMELD_TEST_ARTIFACTS'] = str(output)
+        if args.shelf_only:
+            env['AXISMELD_TEST_SHELF_ONLY'] = '1'
         command = [str(binary), '--factory-startup', '--offline-mode', '--disable-autoexec',
                    '--window-border', '--window-geometry', '80', '80', '1640', '960',
                    '--python-exit-code', '1', '--python', str(script)]
@@ -149,7 +152,7 @@ def suite():
         return tools.x + tools.width // 2, tools.y + tools.height - round((22 + 31 * index) * scale)
 
     def click(index, count=1, *, batched=False):
-        point = position(index)
+        point = index if isinstance(index, tuple) else position(index)
         post(point, 0x0200)
         yield from settle(3)
         for click_index in range(count):
@@ -163,6 +166,32 @@ def suite():
 
     print('START', active(), recent(), dock._current(area), scale, tools.x, tools.y, tools.width, tools.height,
           flush=True)
+    if os.environ.get('AXISMELD_TEST_SHELF_ONLY'):
+        # Real Win32 press timing is required for KM_DBL_CLICK. Restrict this
+        # fixture to the factory one-row Poly Modeling shelf at UI scale 1.
+        from bl_ui import space_axismeld_shelf as shelf
+        from axismeld import shelf_config
+        tab = shelf.active(context)
+        assert scale == 1 and tab == 'Poly Modeling'
+        keys = [shelf_config.action(item) for item in shelf.pages()[tab]]
+        assert keys[14] == 'bevel' and keys[16] == 'knife'
+        before = (len(bpy.data.objects), len(context.active_object.data.vertices))
+        bevel = (474, win.height - 97)
+        knife = (542, win.height - 97)
+        yield from click(bevel, 2)
+        shot('shelf-settings')
+        assert context.mode == 'EDIT_MESH' and active() == 'builtin.bevel'
+        assert dock._current(area) == 'Tool'
+        with override():
+            assert bpy.ops.mesh.select_all(action='SELECT') == {'FINISHED'}
+        yield from settle()
+        yield from click(knife, 2, batched=True)
+        assert active() == 'builtin.knife' and dock._current(area) == 'Tool'
+        assert before == (len(bpy.data.objects), len(context.active_object.data.vertices))
+        assert context.active_object.data.total_vert_sel == before[1]
+        print('AXISMELD_TOOLBOX_PASS', flush=True)
+        return
+
     shot('01-initial')
     # The empty recent slot is inert. Button activation requires a release inside it.
     yield from click(6.35, 2)

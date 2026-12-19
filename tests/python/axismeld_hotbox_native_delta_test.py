@@ -61,12 +61,10 @@ class Delta(unittest.TestCase):
     def test_fixed_rows_and_wrong_parents(self):
         self.ctx.preferences.view.show_developer_ui = True
         doc, nodes = self.catalog()
+        from axismeld_expected_hotbox import FILE, FILE_OPTIONS
         expected = {
-            'common.file': {'maya.common.file.' + name: 'file.' + cmd for name, cmd in (
-                ('new_scene', 'new_scene'), ('open_scene', 'open'), ('save_scene', 'save'),
-                ('save_scene_as', 'save_as'), ('increment_and_save', 'save_incremental'),
-                ('save_preferences', 'save_preferences'), ('import', 'import'), ('export_all', 'export'),
-                ('export_selection', 'export_selection'), ('recent_files', 'recent'), ('exit', 'quit'))},
+            'common.file': {k: v for k, v in FILE.items() if k not in FILE_OPTIONS},
+            **{k.removesuffix('.options'): {k: v} for k, v in FILE_OPTIONS.items()},
             'popup.edit.history': {k: k for k in ('popup.edit.undo_history', 'popup.edit.adjust_last',
                                                   'popup.edit.repeat_history')},
             'popup.edit.find': {k: k for k in ('popup.edit.search', 'popup.edit.operator_search')},
@@ -98,8 +96,7 @@ class Delta(unittest.TestCase):
                     with patch.dict(row, command='edit.undo'):
                         with self.assertRaises(ValueError):
                             rt.validate_snapshot(doc)
-        for name in ('new_scene', 'open_scene', 'save_scene', 'save_scene_as', 'import', 'export_all',
-                     'export_selection'):
+        for name in ('import', 'export_all', 'export_selection'):
             key = 'maya.common.file.' + name
             self.assertEqual([(c['id'], c['kind'], c['command']) for c in nodes[key][0]['children']],
                              [(key + '.options', 'disabled', '')])

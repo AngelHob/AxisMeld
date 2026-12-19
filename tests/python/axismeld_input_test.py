@@ -436,7 +436,10 @@ class AddonConflictTest(unittest.TestCase):
                      '3D View Tool: Edit Armature, Roll', 'Grease Pencil Draw Mode'):
             for key in ('W', 'A', 'SPACE', 'F'):
                 with self.subTest(name=name, key=key):
-                    self.assertFalse(addon_conflicts(self.addon(name, {'type': key}), baseline_bindings()))
+                    expected = []
+                    if key == 'SPACE' and name in {'Sculpt', '3D View Tool: Sculpt, Box Mask'}:
+                        expected.append(f'Addon {name}: addon.example overlaps hotbox.open')
+                    self.assertEqual(addon_conflicts(self.addon(name, {'type': key}), baseline_bindings()), expected)
         for name in ('Curve', 'Lattice'):
             self.assertEqual(addon_conflicts(self.addon(name, {'type': 'SPACE'}), baseline_bindings()),
                              [f'Addon {name}: addon.example overlaps hotbox.open'])

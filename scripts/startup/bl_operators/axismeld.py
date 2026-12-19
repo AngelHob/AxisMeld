@@ -527,13 +527,16 @@ classes = (AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_a
            AXISMELD_OT_hotbox_setting, AXISMELD_OT_hotbox_refresh, AXISMELD_OT_hotbox_reset_appearance,
            *hotkey_keyboard.classes, *marking_editor.classes, *modeling_common_ops.classes, *modeling_mesh_ops.classes, *modeling_shapes_ops.classes,
            *context_attributes.classes, *context_history.classes, *context_history_table.classes, *context_materials.classes, *context_metadata.classes, *context_paint.classes,
-           *empty_tool_select.classes, *look_through.classes, *navigation_options.classes,
+           *look_through.classes, *navigation_options.classes,
            *object_modeling_ops.classes, *skin_weight_ops.classes, *edit_preselection.classes, *crash_ui.classes)
 
 
 def register():
     from bpy.utils import register_class
     from axismeld import translations
+    # Macro lacks the Operator metaclass used by bl_operators' generic unregister loop.
+    for cls in empty_tool_select.classes:
+        register_class(cls)
     translations.register()
     crash_ui.register()
     bpy.app.handlers.load_pre.append(bpy.app.handlers.persistent(property_navigation.clear_navigation))
@@ -563,3 +566,6 @@ def unregister():
     modeling_common_ops.parameter_pick.clear_session()
     property_navigation.clear_navigation()
     translations.unregister()
+    for cls in reversed(empty_tool_select.classes):
+        if "bl_rna" in cls.__dict__:
+            unregister_class(cls)

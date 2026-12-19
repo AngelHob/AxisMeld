@@ -307,6 +307,70 @@ def panel_maps(win, area, region, wait):
     print('PANEL_PROTECTED', flush=True)
 
 
+def attribute_table(win, area, region, wait):
+    """Two committed cells undo separately. Closing the popup is inert."""
+    ctx = bpy.context
+    x, y = region.x + region.width // 2, region.y + region.height // 2
+    factor = ctx.preferences.system.ui_scale
+
+    def event(kind, value, dx=0, dy=0, **mods):
+        win.event_simulate(type=kind, value=value, x=x+round(dx*factor), y=y-round(dy*factor), **mods)
+
+    def click(kind, dx=0, dy=0, **mods):
+        event('MOUSEMOVE', 'NOTHING', dx, dy)
+        yield from wait(3)
+        event(kind, 'PRESS', dx, dy, **mods)
+        yield from wait(3)
+        event(kind, 'RELEASE', dx, dy, **mods)
+        yield from wait(5)
+
+    def positions():
+        return [tuple(bpy.data.objects[name].location) for name in ('Axis A', 'Axis B')]
+
+    def depth():
+        stack = ctx.window_manager.undo_stack
+        return sum(not step.is_substep for step in stack.steps[:stack.active_index+1])
+
+    with ctx.temp_override(window=win, area=area, region=region):
+        ctx.active_object.name = 'Axis A'
+        bpy.ops.mesh.primitive_cube_add(location=(3, 0, 0))
+        ctx.active_object.name = 'Axis B'
+        ctx.active_object.lock_location[1] = True
+        bpy.data.objects['Axis A'].select_set(True)
+        bpy.ops.ed.undo_push(message='Two cubes')
+    event('MOUSEMOVE', 'NOTHING')
+    yield from wait(5)
+    start = depth()
+    with ctx.temp_override(window=win, area=area, region=region):
+        assert 'RUNNING_MODAL' in runtime.dispatch(ctx, 'window.attribute_spreadsheet')
+    yield from wait(6)
+    yield from click('LEFTMOUSE', 311, 111, alt=True)
+    yield from click('A', 311, 111, ctrl=True)
+    event('SEVEN', 'PRESS', 311, 111, unicode='7')
+    event('SEVEN', 'RELEASE', 311, 111)
+    yield from wait(3)
+    yield from click('RET', 311, 111, alt=True)
+    assert positions() == [(7, 0, 0), (3, 0, 0)] and depth() == start+1
+
+    # Cross a row vertically first. Only the source object may move.
+    event('MOUSEMOVE', 'NOTHING', 651, 111)
+    yield from wait(3)
+    event('LEFTMOUSE', 'PRESS', 651, 111)
+    yield from wait(3)
+    for dx in (651, 657, 665, 672, 706):
+        event('MOUSEMOVE', 'NOTHING', dx, 136)
+        yield from wait(3)
+    event('LEFTMOUSE', 'RELEASE', 706, 136)
+    yield from wait(6)
+    yield from click('ESC', 635, 136)
+    a, b = positions()
+    assert a[:2] == (7, 0) and a[2] != 0 and b == (3, 0, 0) and depth() == start+2
+    for value in (7, 0):
+        yield from click('Z', ctrl=True)
+        assert positions() == [(value, 0, 0), (3, 0, 0)]
+    print('TABLE_CELL_UNDO_OK', flush=True)
+
+
 def image_attributes(win, area, region, wait, page, point, root):
     from axismeld import camera_background, menubar_runtime, viewport_actions
     ctx = bpy.context
@@ -366,6 +430,28 @@ def image_attributes(win, area, region, wait, page, point, root):
     assert bg.alpha == .25 and second.alpha == .75 and not other.data.background_images
     assert ctx.view_layer.objects.active == other
     print('PLATE_ATTRIBUTE_CONTROLS', x, win.height-y, flush=True)
+
+    # Move the second opacity slider, keeping the original and selected cameras separate.
+    stack = ctx.window_manager.undo_stack
+    start = stack.active_index
+    scale = ctx.preferences.system.ui_scale
+    for kind, state, offset in (('MOUSEMOVE', 'NOTHING', 150), ('LEFTMOUSE', 'PRESS', 150),
+                                ('MOUSEMOVE', 'NOTHING', 163), ('MOUSEMOVE', 'NOTHING', 174),
+                                ('MOUSEMOVE', 'NOTHING', 191), ('LEFTMOUSE', 'RELEASE', 191)):
+        win.event_simulate(type=kind, value=state, x=x+round(offset*scale), y=y-round(93*scale))
+        yield from wait(3)
+    yield from key('ESC')
+    print('PLATE_OPACITY', bg.alpha, second.alpha, 'steps', stack.active_index-start, flush=True)
+    assert bg.alpha == .25 and .75 < second.alpha < 1.0 and stack.active_index == start + 1
+    assert ctx.view_layer.objects.active == other and not other.data.background_images
+    with scope():
+        assert bpy.ops.ed.undo() == {'FINISHED'}
+    yield from wait(7)
+    assert [slot.alpha for slot in win.scene.camera.data.background_images] == [.25, .75]
+    assert win.scene.camera.data.show_background_images
+    assert ctx.view_layer.objects.active.name == 'Other camera'
+    assert not ctx.view_layer.objects.active.data.background_images
+    print('PLATE_UNDO_OK', flush=True)
 
 
 def image_plane(win, area, region, cases, wait, page, point, root):

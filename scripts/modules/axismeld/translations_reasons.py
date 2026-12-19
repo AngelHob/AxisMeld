@@ -7,6 +7,182 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    "Adjust one existing session preview across all views. No new modifier, render change or legacy subdivision surface.":
+        "在所有视图中调整本次会话已有的一项预览。不新增修改器，不影响渲染，也不创建旧式细分曲面。",
+    "Adjust target edge length and iterations before creating a separate wire mesh.":
+        "设置目标边长和迭代次数，再创建独立的线框网格。",
+    "Apply selected transform channels to independent static meshes. Local coordinates may change.":
+        "将所选变换通道应用到独立的静态网格。局部坐标可能改变。",
+    "Apply the same fixed subdivision to Basis and each static relative target. A non-rendering copy contains only geometry and keys, offset along world X.":
+        "对基形及各静态相对形态键应用相同的固定级别细分。副本只保留几何体和形态键，沿世界 X 轴偏移，不参与渲染。",
+    "Assign group numbers to static relative shape keys with separate masks. Normalize a chosen group once per vertex on copies. No slider or animation edits.":
+        "为各有独立遮罩的静态相对形态键指定组号。在副本上对所选组逐顶点归一化一次，不改动滑块值或动画。",
+    "Bevel only the manifold border of selected faces. Local offset and overlap clamp.":
+        "仅对所选面区域的流形边界倒角。使用局部偏移量，限制重叠。",
+    "Bind one additional driver after the original Surface Deform. Select the active driven mesh and one driver. Session only. Serial Blender modifiers do not blend Maya influence weights.":
+        "选中活动的被驱动网格和一个驱动物体，在原表面形变之后再绑定该驱动物体。仅限本次会话。Blender 串联修改器不按 Maya 方式混合影响权重。",
+    "Choose a drawing plane or project corners onto a mesh on confirmation. Optionally reverse the face or close it at a chosen corner count.":
+        "选择绘制平面，或在确认时将角点投射到网格上。可翻转面，或在达到指定角点数时自动闭合。",
+    "Choose an orientation for this tool in the current scene":
+        "为当前场景中的此工具选择变换方向",
+    "Clear recorded D translations on one unchanged mesh in this session. World geometry stays in place. Local coordinates and textures may change.":
+        "清除本次会话中单个未修改网格的 D 枢轴平移记录。几何体在世界空间中保持原位，局部坐标和纹理可能改变。",
+    "Click corners on a plane through the 3D cursor facing the view. Enter creates one polygon, Esc cancels. Options apply to one outline.":
+        "在经过 3D 游标且正对视图的平面上单击放置角点。按 Enter 创建一个多边形，按 Esc 取消。选项仅用于本次轮廓。",
+    "Configure available surface guides in this viewport. Editing CVs also affects picking. No global or new-object defaults.":
+        "配置当前视窗可用的曲面辅助显示。编辑控制顶点也会影响拾取。不更改全局或新建物体的默认设置。",
+    "Copy the other surface and match its specified edge to the active surface. Position only. Keep original open NURBS surfaces.":
+        "复制另一张曲面，将副本的指定边与活动曲面对齐。仅匹配位置，保留原开放 NURBS 曲面。",
+    "Create Basis and an editable relative shape key on one static mesh without existing keys. No deformer history node.":
+        "在没有形态键的单个静态网格上创建基形和一个可编辑的相对形态键。不创建变形器历史节点。",
+    "Current view layer only. Only registered parameter point empties. After undo or reopening, use the Outliner.":
+        "仅作用于当前视图层中已登记的参数点空物体。撤销或重新打开工程后，请使用大纲视图。",
+    "Disable the modifier on this session’s projection copy. Nodes and object links stay intact. Re-enable in the modifier panel.":
+        "停用本次会话所建投影副本上的修改器。保留节点和物体链接，可在修改器面板中重新启用。",
+    "Extrude separate interior vertices along local normals. Width is measured along adjacent edges.":
+        "沿局部法线分别挤出互不相邻的内部顶点。宽度沿相邻边测量。",
+    "Four-wave approximation on a closed sphere. Adjust frequencies and powers in Adjust Last Operation.":
+        "在闭合球面上以四个波形近似。可在“调整上一步操作”中修改频率和幂次。",
+    "Frame the selection in free 3D views of the current window.":
+        "在当前窗口的各个自由 3D 视图中聚焦所选项。",
+    "Frame visible objects separately in each free 3D view of the current window.":
+        "在当前窗口的每个自由 3D 视图中分别聚焦该视图的可见物体。",
+    "Hide evaluated geometry only while editing one static NURBS surface in this solid or wireframe view. Keep the control points and cage visible.":
+        "仅在当前实体或线框视图中编辑单张静态 NURBS 曲面时隐藏求值后的几何体。控制点和控制笼仍可见。",
+    "Hide unselected CVs on one edited NURBS surface across all views.":
+        "在所有视图中隐藏当前编辑的单张 NURBS 曲面上未选中的控制顶点。",
+    "Hide whole preview objects in a single-view layer, including previewed originals.":
+        "仅当此视图层有一个 3D 视图时，隐藏整个预览物体，包括正在预览的原物体。",
+    "Include visible descendants in free 3D views of this window. Edit Mode uses selected components.":
+        "在本窗口的自由 3D 视图中一并聚焦可见的各级子物体。编辑模式下使用所选组件。",
+    "Join matching complete clamped edges with a cubic blend. Set bias and tangent strength without trimming the source surfaces.":
+        "在两条完整且匹配的夹持边界间创建三次过渡曲面。可设置偏向和切线强度，不修剪原曲面。",
+    "Keep one binary group rigid on a non-rendering Simple Deform copy. Follow mean displacement only, without following rotation or separate islands.":
+        "在不参与渲染的简易形变副本上，让一个权重仅为 0 或 1 的顶点组保持刚性。只跟随平均位移，不跟随旋转，也不按独立网格岛分别处理。",
+    "Keep the modifier and curves. Clear only the registered target. This session only. Use a single local Curve modifier created with Deform Along Selected Curve and a static open 3D Poly or NURBS curve.":
+        "仅清除本次会话中已登记的目标，保留修改器和曲线。须使用“沿所选曲线变形”创建的单个本地曲线修改器，以及一条静态开放的 3D 折线或 NURBS 曲线。",
+    "Knife Project from the captured view onto an independent wire copy. Geometry only, no detachment, tolerance or Maya history.":
+        "从记录的视图对独立线框副本执行投影切割。仅生成几何体，不分离，不提供容差设置或 Maya 构建历史。",
+    "Live named color on an independent geometry snapshot with matching indices. One-way viewport preview only. No shared mesh or per-instance color edits.":
+        "在索引匹配的独立几何快照上实时引用指定名称的颜色属性。仅供视窗单向预览，不共享网格，也不支持逐实例编辑颜色。",
+    "Local offsets per vertex, edge or face. Separate edges and faces also rotate and scale about their own pivots. No randomization or construction history.":
+        "按顶点、边或面分别进行局部偏移。独立的边和面还可绕各自的枢轴旋转和缩放。不支持随机化或构建历史。",
+    "Look through the selected camera, light or object in this view only":
+        "仅在当前视图中从所选相机、灯光或物体的视角查看",
+    "Lower a single viewport subdivision modifier or approximate inverse subdivision on a separate non-rendering wire copy of a regular quad mesh.":
+        "降低单个细分修改器的视窗级别，或在规则四边面网格的独立线框副本上近似反细分。副本不参与渲染。",
+    "Mask an independent tessellated patch using one closed projected curve. Pause or resume the viewport modifier on a trim copy. Keep the original.":
+        "用一条闭合投影曲线遮罩独立的网格化曲面片。可暂停或恢复修剪副本的视窗修改器，保留原件。",
+    "Mirror selected faces across a local plane outside the mesh or on its boundary. Only matching open seam vertices exactly on the plane can be merged.":
+        "以网格外部或边界上的局部平面镜像所选面。仅合并恰好位于该平面上且相互匹配的开放接缝顶点。",
+    "Move matching edges to their midpoint on two independent copies. No welding or tangent matching. Keep original open NURBS surfaces.":
+        "在两个独立副本上，将匹配边的对应点移至两点中点。不焊接、不匹配切线，保留原开放 NURBS 曲面。",
+    "Move one specified corner per surface to the midpoint on independent copies. No welding. Keep original open NURBS surfaces.":
+        "在独立副本上，将每张曲面的一个指定角点移至两角点的中点。不焊接，保留原开放 NURBS 曲面。",
+    "Name an orientation from one selected edge":
+        "根据一条所选边创建并命名变换方向",
+    "Name an orientation from one selected face":
+        "根据一个所选面创建并命名变换方向",
+    "Name an orientation from one selected vertex normal":
+        "根据一个所选顶点的法线创建并命名变换方向",
+    "Name an orientation from the selected active object":
+        "根据选中的活动物体创建并命名变换方向",
+    "Offset evaluated vertices along their world normals. Geometry only. Self-intersections are possible. Keep original open NURBS surfaces.":
+        "将求值后的顶点沿各自的世界空间法线偏移。仅生成几何体，可能出现自相交。保留原开放 NURBS 曲面。",
+    "One Blender vertex group on identical indexed local geometry. Import to a new group or replace the matching unlocked active group. AxisMeld snapshots only, no Maya file support.":
+        "仅处理局部几何和索引均一致的单个 Blender 顶点组。可导入到新组，或替换匹配且未锁定的活动组。仅支持 AxisMeld 快照，不支持 Maya 文件。",
+    "One midpoint cut across selected opposite edges or adjacent quads. End faces use opposite edges.":
+        "在所选对边或相邻四边面上沿中点切割一次。首尾面使用对边。",
+    "Only supported static modifier stacks on selected meshes. Restore only modifiers paused here during the current session. All views, render unchanged.":
+        "仅适用于所选网格上受支持的静态修改器堆栈。只恢复本次会话中在此暂停的修改器。影响所有视图，不影响渲染。",
+    "Open linked libraries in a new Outliner window.":
+        "在新的大纲视图窗口中打开链接库。",
+    "Open the workspace menu to manage saved layouts.":
+        "打开工作区菜单，管理已保存的布局。",
+    "Parallel projection onto one open equal-weight patch. Only sampled points lie on the surface. Static polyline, no construction history.":
+        "平行投影到单张开放的等权曲面。仅采样点保证落在曲面上。生成静态折线，不保留构建历史。",
+    "Pick a local pivot edge of one convex supporting quad. Outward sweep only.":
+        "在单个有支撑的凸四边面上选一条边作为局部枢轴，仅可向外扫掠。",
+    "Rebuild one selected patch as an independent non-rendering triangle mesh. Boundary edges stay fixed. No material or attribute transfer.":
+        "将选中的单张曲面重建为独立的三角网格，不参与渲染。保持边界边不动，不传递材质或属性。",
+    "Reduce relative edge length error on a static, non-rendering copy. Use one unmasked Simple Deform mesh with up to 50000 vertices.":
+        "在不参与渲染的静态副本上减小边长的相对误差。请使用单个带简易形变修改器且未设遮罩的网格，顶点数不超过 50000。",
+    "Remove a triple midpoint knot only if the original cubic span can be recovered. One clamped NURBS patch with equal weights along the chosen direction.":
+        "仅当能还原原来的三次曲面段时，才移除中点处的三重节点。请使用单张端点夹持的 NURBS 曲面，所选方向上的权重须相等。",
+    "Replace two parallel, facing convex caps with a linear bridge on one mesh.":
+        "在同一网格上，用线性桥接替换两个平行且相向的凸端面。",
+    "Reset selected local transform channels on independent static mesh objects.":
+        "重置独立静态网格物体上选定的局部变换通道。",
+    "Reshape a copy by changing knot multiplicity. Keep the open clamped NURBS original. Center CV only. Five quadratic or seven cubic controls. Use Options to restore simple knots.":
+        "通过改变节点重数调整副本形状，保留原有的开放端点夹持 NURBS 曲线。仅处理中心 CV。二次曲线须有 5 个控制点，三次曲线须有 7 个。可在选项中恢复单重节点。",
+    "Restore only listed objects hidden by this command in this session, across this layer.":
+        "在整个当前视图层中，仅恢复列表内由此命令在本次会话中隐藏的物体。",
+    "Restore selectively hidden CVs or confirm revealing all hidden CVs on this surface.":
+        "恢复单独隐藏的 CV，或确认显示此曲面上所有隐藏的 CV。",
+    "Retarget to a new rest curve. Existing curves are not edited. This session only. Use a single local Curve modifier created with Deform Along Selected Curve and a static open 3D Poly or NURBS curve.":
+        "将修改器指向新的基准曲线，保留已有曲线。仅限本次会话。请使用由“沿所选曲线变形”创建的单个本地曲线修改器，以及一条静态、开放的三维折线或 NURBS 曲线。",
+    "Reverse the selected faces and propagate winding through their visible orientable shells. Uses native corner normal handling without a construction history node.":
+        "翻转所选面，并在其所在的可见、可定向网格壳内统一面绕序。沿用原生面角法线处理，不创建构建历史节点。",
+    "Sample one open NURBS patch into an independent editable quad cage with viewport subdivision. Keep the original. No legacy subdivision history.":
+        "对单张开放的 NURBS 曲面采样，生成独立、可编辑且启用视图细分的四边形控制笼。保留原件，不包含旧版细分历史。",
+    "Select 2–16 compatible patches. Match full edges within a world gap and average shared corners. Position only. No welding or tangent matching. Keep original open NURBS surfaces.":
+        "选择 2 至 16 张兼容曲面。按世界空间间隙容差匹配整条边界，共用角点取平均位置。只调整位置，不焊接或匹配切线。保留原有开放 NURBS 曲面。",
+    "Select a clamped surface, then a clamped NURBS curve with at least four controls. Its endpoint must touch a surface corner or a 2 by 2 parallelogram. Tangent only. Keep both originals.":
+        "先选择端点夹持的曲面，再选择至少有 4 个控制点的端点夹持 NURBS 曲线。曲线端点须与曲面角点重合，或落在由 2×2 个控制点构成的平行四边形曲面上。仅对齐切线，保留两个原件。",
+    "Select a matching inner mesh and an active outer mesh with one Shrinkwrap modifier. Make a zero-offset wire copy with live rays and render disabled.":
+        "选择匹配的内层网格，并将带一个缩裹修改器的外层网格设为活动项。创建零偏移线框副本，实时进行射线投影，不参与渲染。",
+    "Select an open patch and its registered projected curve. Distance is in normalized surface parameters. Create a static polyline.":
+        "选择一张开放曲面及其已登记的投影曲线。距离按归一化曲面参数计算。生成静态折线。",
+    "Select matching elements in one domain of one complete local mesh. Enter Edit Mode only on a match. No automatic geometry repair.":
+        "在单个完整的本地网格上，选择同一组件域内符合条件的元素。仅在有匹配项时进入编辑模式，不自动修复几何体。",
+    "Select three consecutive vertices of one face in order. Renumber a static mesh copy by depth-first face traversal. Keep editing the original.":
+        "按顺序选择同一面上的三个连续顶点。按面深度优先遍历的顺序对静态网格副本重新编号，继续编辑原件。",
+    "Select two static clamped rectangular NURBS grids with unit weights and a shared straight edge. Create an independent constant-radius surface on the common interval. No trimming.":
+        "选择两张共用一条直边的静态矩形 NURBS 控制网，端点须夹持且权重均为 1。在共同区间内创建独立的等半径曲面，不修剪原曲面。",
+    "Selected meshes in this view only. Show the original mesh or shape key Basis without creating, selecting or changing any objects.":
+        "仅在当前视图中显示所选网格的原始网格或形态键基形。不创建、选择或修改任何物体。",
+    "Set or offset each selected component crease within the Blender range of 0 to 1.":
+        "为每个所选组件设置折痕值或调整其偏移量，结果限制在 Blender 的 0 至 1 范围内。",
+    "Set solid display in Object Mode. In Surface Edit Mode restore this view’s geometry only when Surface Cage Only is active.":
+        "在物体模式下设为实体显示。在曲面编辑模式下，仅当“仅显示曲面控制笼”已启用时，才恢复当前视图中的几何体显示。",
+    "Set the Euler order on static local objects. For animated or locked objects use Blender Object Properties > Transform.":
+        "设置本地静态物体的欧拉旋转顺序。对于有动画或已锁定的物体，请使用 Blender 的“物体属性 > 变换”。",
+    "Show Nonlinear Animation in this panel.":
+        "在当前面板中显示非线性动画编辑器。",
+    "Show and select a non-rendering copy of the original control curve. This session only. Use a single local Curve modifier created with Deform Along Selected Curve and a static open 3D Poly or NURBS curve.":
+        "显示并选中原控制曲线的副本，副本不参与渲染。仅限本次会话。请使用由“沿所选曲线变形”创建的单个本地曲线修改器，以及一条静态、开放的三维折线或 NURBS 曲线。",
+    "Show base control cage guides over the active session preview in this viewport. Use the fitted cage in Edit Mode. Faces are represented by center points.":
+        "在当前视图中，为本次会话的活动预览叠加基础控制笼参考线。编辑模式使用贴合后的控制笼，面以中心点表示。",
+    "Show up to 96 color samples of the active public point, edge or face scalar on the selected active mesh. Switch off and on again to change meshes.":
+        "对已选中的活动网格，按当前活动的公开点、边或面标量属性着色，最多显示 96 个采样点。切换网格后请关闭再开启。",
+    "Split a single cubic span at its midpoint without changing the surface shape. One clamped NURBS patch with equal weights along the chosen direction.":
+        "在单个三次曲面段的中点处分割，保持曲面形状不变。请使用单张端点夹持的 NURBS 曲面，所选方向上的权重须相等。",
+    "Superformula approximation. Adjust each profile and its powers in Adjust Last Operation.":
+        "使用超级公式近似生成形状。可在“调整上一步操作”中调节各轮廓及其指数。",
+    "This session only. Bake a static mask for an unmasked Curve modifier using deformation bounds. Up to 200000 visible vertices. No live locator.":
+        "仅限本次会话。根据变形范围，为未设遮罩的曲线修改器烘焙静态遮罩。最多支持 200000 个可见顶点，不创建动态定位器。",
+    "Toggle a stored stitch shape on selected batch copies. Affects viewport and render. No dynamic link to the original surfaces.":
+        "在选中的批量缝合副本上切换已保存的缝合形态。影响视图和渲染，不与原曲面动态关联。",
+    "Toggle clickable offset crosses in this view for selected objects. Use Select to pick. Clear with no selection. No persistent handle positions.":
+        "在当前视图中切换所选物体的偏移十字手柄。用选择工具点击手柄即可选取物体。无选择时清空手柄，不持久保存手柄位置。",
+    "Toggle point display and mouse picking in this Maya viewport. Existing selections and keyboard edits remain active.":
+        "在当前 Maya 视图中切换点的显示和鼠标拾取。已有选择和键盘编辑仍然有效。",
+    "Transient parameters on one open static NURBS object. Use the viewport actions to create independent results.":
+        "在单个开放的静态 NURBS 物体上临时拾取参数。使用视图中的操作创建独立结果。",
+    "Unbind only the added layer. Keep both modifiers and targets. Select the active driven mesh and one driver. Session only. Serial Blender modifiers do not blend Maya influence weights.":
+        "仅解除新增层的绑定，保留两个修改器及其目标。请选择一个驱动物体，并将受驱动网格设为活动项。仅限本次会话。串联的 Blender 修改器不会混合 Maya 影响权重。",
+    "Use Show Curve Deform Reference Copy first. Group the two independent curves under a new Empty. Only the control curve drives the original mesh.":
+        "请先使用“显示曲线变形基准副本”。将两条独立曲线归到新建的空物体下。只有控制曲线驱动原网格。",
+    "Use a separate curve and an active bound mesh. Bake relative distances to a new group once. Moving the holder curve does not update the mask.":
+        "选择一条独立曲线，并将已绑定的网格设为活动项。根据相对距离一次性烘焙到新顶点组。移动保护线不会更新遮罩。",
+    "Use one rectangular Catmull-Clark cage without creases. Copy the controls into a single approximate NURBS patch. Keep the source.":
+        "请使用单个无折痕的矩形 Catmull-Clark 控制笼。复制控制点，生成单张近似的 NURBS 曲面，保留原件。",
+    "Use the active mesh as the numbering reference. Enter matching triples of consecutive vertices on both meshes. Only a new non-rendering target copy is renumbered.":
+        "以活动网格为编号基准。在两个网格上分别指定相互对应的三个连续顶点。仅对新建的目标副本重新编号，副本不参与渲染。",
+    "Use two sets of registered open projected curves. Sampled linear boundaries, cubic across the gap. Static NURBS copy.":
+        "使用两组已登记的开放投影曲线。边界按采样点线性连接，间隙方向采用三次插值。生成静态 NURBS 副本。",
+    "Weld and round the matching edge of two tessellated patches. Keep the input surfaces and create a separate mesh excluded from rendering.":
+        "焊接两张已细分为网格的曲面的匹配边界并倒圆。保留输入曲面，生成独立网格，不参与渲染。",
  'Use two small closed triangle or planar quad meshes with a clean crossing':
      '请使用两个横向相交的小型封闭网格，网格应由三角面或平整凸四边面组成。',
  'Insert intersection edges on an independent wire copy of the active mesh':

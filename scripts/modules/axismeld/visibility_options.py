@@ -97,6 +97,16 @@ def _apply(context, operator, rule, selected, previous, *, remember=False):
             obj.hide_set(value, view_layer=layer)
         if any(obj.hide_get(view_layer=layer) != value for obj, value in changes.items()):
             raise RuntimeError
+        # Blender clears BASE_SELECTED on hide. Reselect the whole group only when
+        # H brings it back with no intervening selection and all members selectable.
+        if previous and not selected and not hide:
+            layer.update()
+            if (layer.objects.active == active and not display._selected_flags(context) and
+                    set(previous).issubset(context.selectable_objects)):
+                for obj in previous:
+                    obj.select_set(True, view_layer=layer)
+                if set(display._selected_flags(context)) != set(previous):
+                    raise RuntimeError
     except (ReferenceError, RuntimeError, TypeError, ValueError):
         try:
             for obj in changes:

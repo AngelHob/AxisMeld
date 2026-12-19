@@ -41,7 +41,7 @@ def launch():
                                                          'view_manage',
                                                          'poly_extra',
                                                          'gear_adjust', 'next_panes',
-                                                         'two_points', 'three_points', 'plate_attrs'))
+                                                         'two_points', 'three_points', 'plate_attrs', 'attr_cells'))
     args = parser.parse_args()
     root = args.output.resolve()
     root.mkdir(parents=True)
@@ -104,7 +104,8 @@ def window_state(win, selected):
     menu = next(n for n in windows['children'] if n['id'] == WORKSPACE_MENU)
     presets = {n['id'].split('.')[-1]: n['checked'] for n in menu['children']
                if n.get('indicator') == 'radio' and n['enabled']}
-    assert set(presets) == {'general', 'modeling_standard', 'animation', 'rigging', 'rendering_standard'}, presets
+    assert set(presets) == {'general', 'modeling_standard', 'uv_editing', 'animation', 'rigging',
+                            'fx', 'rendering_standard'}, presets
     assert sum(presets.values()) == 1 and presets[{'GENERAL': 'general', 'MODELING': 'modeling_standard'}[selected]]
     return region, menus, windows, menu
 
@@ -1184,6 +1185,9 @@ def window_controls(win, cases):
         if label in cases:
             from axismeld_modeling_menu_cases import snap_pairs
             yield from snap_pairs(win, *area_region(), invoke, wait, dialog_click, ROOT, n)
+    if 'attr_cells' in cases:
+        from axismeld_view_menu_cases import attribute_table
+        yield from attribute_table(win, *area_region(), wait)
     if 'plate_attrs' in cases:
         from axismeld_view_menu_cases import image_attributes
         yield from image_attributes(win, *area_region(), wait, page, point, ROOT)
@@ -1660,7 +1664,45 @@ def window_controls(win, cases):
         ctx.collection.objects.link(local)
         yield from wait()
         matrices = original.matrix_world.copy(), local.matrix_world.copy()
-        assert invoke('view.look_through_selected', hot=True) == {'CANCELLED'}
+        obj = ctx.active_object
+        light = next(o for o in ctx.scene.objects if o.type == 'LIGHT')
+        clips = (view.clip_start, view.clip_end)
+        saved = (obj.matrix_world.copy(), light.matrix_world.copy(), original.data.clip_start, original.data.clip_end)
+        show = 'view.look_through_selected'
+        assert obj.type == 'MESH'
+        light.select_set(True)
+        assert invoke(show, hot=True) == {'CANCELLED'}
+        light.select_set(False)
+        assert invoke(show, hot=True) == {'FINISHED'}
+        yield from wait(16)
+        assert view.use_local_camera and view.camera == obj and rv.view_perspective == 'CAMERA'
+        assert ctx.scene.camera == original and clips == (view.clip_start, view.clip_end)
+        rv.view_perspective = 'PERSP'
+        view.use_local_camera = False
+        obj.select_set(False)
+        light.select_set(True)
+        ctx.view_layer.objects.active = light
+        yield from wait(6)
+        assert 'CANCELLED' not in invoke(show + '.options', hot=True)
+        yield from wait(5)
+        obj.select_set(True)
+        x, y = region.x + region.width//2, region.y + region.height//2
+        for value in ('PRESS', 'RELEASE'):
+            win.event_simulate(type='RET', value=value, x=x, y=y)
+        yield from wait(6)
+        assert rv.view_perspective == 'PERSP' and clips == (view.clip_start, view.clip_end)
+        obj.select_set(False)
+        assert 'CANCELLED' not in invoke(show + '.options', hot=True)
+        yield from wait(6)
+        for value in ('PRESS', 'RELEASE'):
+            win.event_simulate(type='RET', value=value, x=x, y=y)
+        yield from wait(16)
+        assert rv.view_perspective == 'CAMERA' and view.use_local_camera and view.camera == light
+        assert ctx.scene.camera == original and clips == (view.clip_start, view.clip_end)
+        assert saved == (obj.matrix_world, light.matrix_world, original.data.clip_start, original.data.clip_end)
+        rv.view_perspective = 'PERSP'
+        view.use_local_camera = False
+        print('WINDOW_LAMP_MESH_OK', flush=True)
         with ctx.temp_override(window=win, area=area, region=region):
             bpy.ops.object.select_all(action='DESELECT')
             local.select_set(True)

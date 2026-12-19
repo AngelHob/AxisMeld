@@ -67,6 +67,7 @@ class MenubarCatalogTest(unittest.TestCase):
         from axismeld.maya_menu_catalog import ADAPTED_LABELS
         from axismeld.modeling_registry import SPECS
         from axismeld.maya_options import OPTION_COMMANDS
+        from axismeld_expected_hotbox import CREATE_OPTIONS, FILE, FILE_OPTIONS, MENUBAR_LABELS, WINDOWS
         actual = {item['id']: item for item in self.nodes}
         # Both Maya pivot rows share Blender's one transform center indicator.
         merged = 'maya.common.display.transform_display.scale_pivots'
@@ -78,7 +79,8 @@ class MenubarCatalogTest(unittest.TestCase):
             current = actual[reference['id']]
             command = current.get('command') or ''
             label = SPECS[command].label if command in ADAPTED_LABELS else reference['label']
-            self.assertEqual(current['label'], label, reference['id'])
+            route = command or FILE.get(reference['id']) or WINDOWS.get(reference['id'])
+            self.assertEqual(current['label'], MENUBAR_LABELS.get(route, label), reference['id'])
             expected = [child for child in reference.get('children', ()) if child['id'] != merged]
             expected_ids = [item['id'] for item in expected]
             self.assertEqual([item['id'] for item in current['children']
@@ -87,7 +89,12 @@ class MenubarCatalogTest(unittest.TestCase):
                 compare(child)
             if reference.get('options'):
                 self.assertIn('options', current)
-                if (command + '.options' in OPTION_COMMANDS and
+                option_id = reference['id'] + '.options'
+                self.assertEqual(current['options']['id'], option_id)
+                known = FILE_OPTIONS.get(option_id) or CREATE_OPTIONS.get(option_id)
+                if known:
+                    self.assertEqual(current['options']['command'], known, reference['id'])
+                elif (command + '.options' in OPTION_COMMANDS and
                         reference['id'].startswith(('maya.common.', 'maya.modeling.'))):
                     self.assertEqual(current['options'].get('command'), command + '.options', reference['id'])
                 else:
