@@ -104,17 +104,23 @@ def _status(obj, visible):
     return ''
 
 
-def _columns(layout):
+def _columns(layout, compact):
+    if compact:
+        stack = layout.column(align=True)
+        top = stack.split(factor=.52, align=True)
+        name, note = top.row(align=True), top.row(align=True)
+        bottom = stack.split(factor=.42, align=True)
+        return name, bottom.row(align=True), bottom.row(align=True), note
     row = layout.row(align=True)
-    left = row.split(factor=.43, align=True)
+    left = row.split(factor=.39, align=True)
     name = left.row(align=True)
-    middle = left.split(factor=.34, align=True)
+    middle = left.split(factor=.33, align=True)
     color = middle.row(align=True)
-    right = middle.split(factor=.58, align=True)
+    right = middle.split(factor=.51, align=True)
     return name, color, right.row(align=True), right.row(align=True)
 
 
-def _draw_light(layout, source, token, row):
+def _draw_light(layout, source, token, row, compact):
     _, identity, obj = row
     layer, view = source.view_layer, source.area.spaces.active
     try:
@@ -126,7 +132,7 @@ def _draw_light(layout, source, token, row):
         return
     light = obj.data
     status = _status(obj, visible)
-    name, color, energy, note = _columns(layout)
+    name, color, energy, note = _columns(layout, compact)
     pick = name.row(align=True)
     pick.enabled = visible and view.show_object_select_light and not obj.hide_select
     button = pick.operator('axismeld.select_light_row', text='', icon='RESTRICT_SELECT_OFF',
@@ -139,9 +145,11 @@ def _draw_light(layout, source, token, row):
         cell.prop(light, path, text='')
     if light.use_temperature:
         color.label(text='Tint')
-    note.label(text='W/m²' if light.type == 'SUN' else 'W', translate=False)
+    unit = 'W/m²' if light.type == 'SUN' else 'W'
     if status:
-        note.label(text=iface(status), icon='LOCKED', translate=False)
+        note.label(text=unit + ' · ' + iface(status), icon='LOCKED', translate=False)
+    else:
+        note.label(text=unit, translate=False)
 
 
 class AXISMELD_OT_light_editor(bpy.types.Operator):
@@ -178,10 +186,12 @@ class AXISMELD_OT_light_editor(bpy.types.Operator):
         if not self._token:
             return {'CANCELLED'}
         scale = max(.5, context.preferences.system.ui_scale)
-        self._size = max(1, min(14, int(context.window.height / scale / 28) - 9))
+        width = max(320, min(790, int(context.window.width / scale) - 48))
+        self._compact = width < 620
+        lines = int(context.window.height / scale / 28) - 9
+        self._size = max(1, min(14, lines // 2 if self._compact else lines))
         self._collect(context.view_layer)
         self.check(context)
-        width = max(320, min(790, int(context.window.width / scale) - 48))
         return context.window_manager.invoke_popup(self, width=width)
 
     def check(self, context):
@@ -224,14 +234,14 @@ class AXISMELD_OT_light_editor(bpy.types.Operator):
         if not self._matches:
             layout.label(text='No matching lights', icon='INFO')
             return
-        name, color, energy, note = _columns(layout)
+        name, color, energy, note = _columns(layout, self._compact)
         name.label(text='Object')
         color.label(text='Color')
         energy.label(text='Power / Strength')
         note.label(text='Unit / Status')
         start = (self.page - 1) * self._size
         for row in self._matches[start:start + self._size]:
-            _draw_light(layout, source, self._token, row)
+            _draw_light(layout, source, self._token, row, self._compact)
         layout.label(text='Cell edits apply immediately. Closing keeps committed changes.', icon='INFO')
 
 

@@ -60,6 +60,7 @@ class _View:
 
 
 _views = {}
+_undo_layers = {}
 _handle = None
 _colors = {
     'hole_faces': (1.0, 0.12, 0.44, 0.58),
@@ -495,12 +496,26 @@ def _listen():
 
 @persistent
 def _reset(_unused):
+    _undo_layers.clear()
     _views.clear()
     _listen()
 
 
 @persistent
 def _forget_geometry(_unused):
+    # A memfile undo can recreate a Scene's ViewLayer at a different address.
+    # Keep only scalar identities across undo, never an RNA reference.
+    _undo_layers.clear()
+    if not _views:
+        return
+    tracked = {key[2:] for key in _views}
+    scenes = {uid for uid, _ in tracked}
+    for scene in bpy.data.scenes:
+        if scene.session_uid in scenes:
+            for layer in scene.view_layers:
+                layer_key = scene.session_uid, layer.as_pointer()
+                if layer_key in tracked:
+                    _undo_layers[layer_key] = layer.name
     for view in _views.values():
         if view.sample_settings.mode == 'MANUAL':
             settings = view.sample_settings
@@ -511,10 +526,29 @@ def _forget_geometry(_unused):
         view.tangent_cache = None
 
 
+@persistent
+def _restore_layers(_unused):
+    if not _undo_layers:
+        return
+    scenes = {uid for uid, _ in _undo_layers}
+    layers = {(s.session_uid, v.name): v.as_pointer() for s in bpy.data.scenes
+              if s.session_uid in scenes for v in s.view_layers}
+    # Remove the old keys together. Pointers can be exchanged by the allocator.
+    saved = [(key, _views.pop(key)) for key in tuple(_views) if key[2:] in _undo_layers]
+    for key, view in saved:
+        pointer = layers.get((key[2], _undo_layers[key[2:]]))
+        if pointer:
+            _views.setdefault((*key[:3], pointer), view)
+    _undo_layers.clear()
+    _listen()
+
+
 def _hooks():
     return ((bpy.app.handlers.load_pre, _reset),
             (bpy.app.handlers.undo_pre, _forget_geometry),
-            (bpy.app.handlers.redo_pre, _forget_geometry))
+            (bpy.app.handlers.redo_pre, _forget_geometry),
+            (bpy.app.handlers.undo_post, _restore_layers),
+            (bpy.app.handlers.redo_post, _restore_layers))
 
 
 def commit(context, view):

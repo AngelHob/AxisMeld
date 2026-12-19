@@ -79,6 +79,14 @@ TEST(hotbox_icons, RepresentativeOperationsAndModifierOptionsUseNativeSemantics)
       {"view.wireframe", ICON_SHADING_WIRE},
       {"view.perspective", ICON_VIEW_PERSPECTIVE},
       {"tool.object_mesh_knife", ICON_MOD_TRIANGULATE},
+      {"create.camera", ICON_CAMERA_DATA},
+      {"create.stereo_camera", ICON_CAMERA_STEREO},
+      {"panel.create_stereo_camera", ICON_CAMERA_STEREO},
+      {"window.light_editor", ICON_OUTLINER_OB_LIGHT},
+      {"view.flat_shade_all", ICON_NORMALS_FACE},
+      {"view.x_ray_active_components", ICON_XRAY},
+      {"deform.paint_cluster.options", ICON_HOOK},
+      {"deform.paint_shrinkwrap.options", ICON_MOD_SHRINKWRAP},
   };
   for (const auto &[command, icon] : expected) {
     EXPECT_EQ(hotbox_semantic_icon(item(command)), icon) << command;

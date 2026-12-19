@@ -24,4 +24,6 @@
 3. **视图区**。透视与六个轴向[新建摄影机](2026-12-19-panel-camera-create.md)、[锁定](2026-12-19-lock-camera.md)和[立体摄影机](2026-12-19-stereo-camera.md)。增加[活动资产](2026-12-19-hud-current-asset.md)、[选中组件透视](2026-12-19-xray-components.md)、[平面着色](2026-12-19-flat-viewport.md)、[线框平滑](2026-12-19-smooth-wire.md)、[操纵器](2026-12-19-display-gizmos.md)、[分类显隐](2026-12-19-visibility-families.md)和[骨骼选择](2026-12-19-select-bones.md)。
 4. **建模**。接入[体积图元](2026-12-19-volume-primitives.md)、[属性采样](2026-12-19-attribute-sample-options.md)、[曲线创建](2026-12-19-curve-create-options.md)、[控制点编辑](2026-12-19-curve-edit-options.md)和[曲面输出](2026-12-19-curve-shape-options.md)。变形工作流包括[修改器](2026-12-19-deform-options.md)、[权重绘制](2026-12-19-deformer-paint.md)、[形态键](2026-12-19-shape-target-options.md)、[挂钩与镜像](2026-12-19-hook-weight-options.md)、[非变形历史](2026-12-19-nondeformer-options.md)及[菜单开销](2026-12-19-deform-menu-cost.md)。
 
+新接入的灯光、渲染层、立体摄影机、透显、体积图元和绘制权重菜单按命令选择 Blender 内置图标。相同命令的选项与最近记录沿用正文图标，不从翻译结果推断，也不另打包贴图。
+
 [包围盒着色](2026-12-19-viewport-bounds.md)还需处理拾取、深度和吸附。保留灰项，避免使用跨视图的物体显示开关替代。保留子级和无对应实现的专业工具保持此前范围。

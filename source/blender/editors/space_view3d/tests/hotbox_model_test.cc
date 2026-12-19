@@ -1,5 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 AxisMeld Authors
  * SPDX-License-Identifier: GPL-2.0-or-later */
+#include <unordered_map>
+
 #include "AXM_hotbox_menu.hh"
 #include "AXM_context_modeling.hh"
 #include "testing/testing.h"
@@ -188,6 +190,9 @@ TEST(hotbox_model, OnlyReviewedFileSelectorsAreAdmittedAndCloseBeforeDispatch)
       {"save_scene", "file.save"},
       {"save_scene_as", "file.save_as"},
       {"archive_scene", "file.archive_scene"},
+      {"import", "file.import"},
+      {"export_all", "file.export"},
+      {"export_selection", "file.export_selection"},
       {"optimize_scene_size", "file.cleanup"},
       {"create_reference", "file.create_reference"},
   };
@@ -263,6 +268,48 @@ TEST(hotbox_model, ExpandedToolTreeRetainsBoundedAtomicParsing)
   EXPECT_EQ(out.menus.front().children.size(), 800);
 }
 
+TEST(hotbox_model, ViewportAndWindowActionsKeepTheirExactMenuParents)
+{
+  MenuSnapshot out{};
+  std::string error;
+  struct Entry {
+    const char *parent;
+    const char *id;
+    const char *command;
+  };
+  const Entry entries[] = {
+      {"common.windows", "maya.common.windows.home", "window.home"},
+      {"common.windows", "maya.common.windows.minimize_application", "window.minimize_application"},
+      {"maya.common.windows.animation_editors", "maya.common.windows.animation_editors.expression_editor",
+       "window.drivers"},
+      {"maya.common.windows.rendering_editors", "maya.common.windows.rendering_editors.light_editor",
+       "window.light_editor"},
+      {"maya.common.windows.rendering_editors", "maya.common.windows.rendering_editors.render_setup",
+       "window.render_layers"},
+      {"maya.common.create.cameras", "maya.common.create.cameras.stereo_camera", "create.stereo_camera"},
+      {"maya.pane.panels.stereo", "maya.pane.panels.stereo.create_stereo_camera",
+       "panel.create_stereo_camera"},
+      {"maya.pane.panels.perspective", "maya.pane.panels.perspective.new", "panel.new_perspective"},
+      {"maya.pane.panels.orthographic.new", "maya.pane.panels.orthographic.new.left", "panel.new_left"},
+      {"pane.view", "maya.pane.view.lock_camera", "view.lock_camera"},
+      {"pane.shading", "maya.pane.shading.flat_shade_all", "view.flat_shade_all"},
+      {"pane.shading", "maya.pane.shading.x_ray_active_components", "view.x_ray_active_components"},
+      {"pane.shading", "maya.pane.shading.cycle_rig_display_mode", "view.cycle_rig_display"},
+      {"pane.shading", "maya.pane.shading.smooth_wireframe", "view.smooth_wireframe"},
+  };
+  for (const auto &[parent, id, command] : entries) {
+    const auto leaf = std::string(R"({"id":")") + id +
+                      R"(","kind":"command","label":"Action","enabled":true,"reason":"","children":[],)" +
+                      R"("command":")" + command + R"("})";
+    ASSERT_TRUE(parse_menu_snapshot(snapshot(menu(parent, leaf)), out, error)) << command << error;
+    out.generation = 99;
+    EXPECT_FALSE(parse_menu_snapshot(snapshot(menu("other", leaf)), out, error)) << command;
+    EXPECT_FALSE(parse_menu_snapshot(snapshot(menu(parent, replace(leaf, id, "wrong"))), out, error))
+        << command;
+    EXPECT_EQ(out.generation, 99);
+  }
+}
+
 TEST(hotbox_model, ModelingCommandsAndReadOnlyIndicatorsRemainExplicit)
 {
   const char *registered[] = {
@@ -274,10 +321,31 @@ TEST(hotbox_model, ModelingCommandsAndReadOnlyIndicatorsRemainExplicit)
     return R"({"id":"action","kind":"command","label":"Action","enabled":true,"reason":"","children":[],"command":")" +
            command + R"(","indicator":"radio","checked":false})";
   };
+  const std::unordered_map<std::string, std::pair<std::string, std::string>> create_options = {
+      {"object.create_camera.options", {"create.camera", "maya.common.create.cameras.camera"}},
+      {"object.create_light_sun.options", {"create.light_sun", "maya.common.create.lights.directional_light"}},
+      {"object.create_light_point.options", {"create.light_point", "maya.common.create.lights.point_light"}},
+      {"object.create_light_spot.options", {"create.light_spot", "maya.common.create.lights.spot_light"}},
+      {"object.create_light_area.options", {"create.light_area", "maya.common.create.lights.area_light"}},
+  };
+  int tested_options = 0;
   for (const auto *command : registered) {
+    if (const auto it = create_options.find(command); it != create_options.end()) {
+      const auto &[body, row] = it->second;
+      const std::string parent = row.substr(0, row.rfind('.'));
+      const auto action = replace(leaf(body), "action", row);
+      const auto option = replace(leaf(command), "action", row + ".options");
+      const auto nested = replace(action, "[]", "[" + option + "]");
+      ASSERT_FALSE(parse_menu_snapshot(snapshot(leaf(command)), out, error)) << command;
+      ASSERT_TRUE(parse_menu_snapshot(snapshot(menu(parent, nested)), out, error)) << command << error;
+      EXPECT_FALSE(parse_menu_snapshot(snapshot(menu(parent, action)), out, error)) << command;
+      tested_options++;
+      continue;
+    }
     ASSERT_TRUE(parse_menu_snapshot(snapshot(leaf(command)), out, error)) << command << error;
     EXPECT_EQ(menu_radio_state(out, out.menus[0].children[0]), MenuRadioState::Unselected);
   }
+  EXPECT_EQ(tested_options, create_options.size());
   const std::string valid = leaf(registered[0]);
   for (const auto &bad : {leaf("modeling.execute_arbitrary"),
                           replace(valid, "\"checked\":false", "\"checked\":0"),

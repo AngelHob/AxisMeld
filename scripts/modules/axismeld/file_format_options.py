@@ -5,7 +5,7 @@
 from math import isfinite
 
 import bpy
-from bpy.props import BoolProperty, EnumProperty, FloatProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
 from . import export_selection, file_save_options
 from .translations import iface
@@ -117,7 +117,9 @@ def run(context, command):
 
 
 def _items(self, _context):
-    return [entry[0] for entry in getattr(self, '_formats', {}).values()]
+    # Enum callbacks receive OperatorProperties, not the live Operator instance.
+    mask = self.available_formats
+    return [item for item, *_ in _FORMATS if mask & (1 << item[3])]
 
 
 def _reset(self, _context):
@@ -140,6 +142,7 @@ class AXISMELD_OT_file_format_options(bpy.types.Operator):
     bl_options = {'INTERNAL'}
 
     command: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    available_formats: IntProperty(options={'HIDDEN', 'SKIP_SAVE'})
     file_format: EnumProperty(name='File Type', items=_items, update=_reset, options={'SKIP_SAVE'})
     use_scale: BoolProperty(name='Override Scale', options={'SKIP_SAVE'})
     scale: FloatProperty(name='Scale', default=1.0, min=1e-6, soft_max=100.0, precision=6, options={'SKIP_SAVE'})
@@ -161,6 +164,7 @@ class AXISMELD_OT_file_format_options(bpy.types.Operator):
         self._formats = {entry[0][0]: entry for entry in _formats(context, self.command)}
         if not self._origin or not self._formats:
             return {'CANCELLED'}
+        self.available_formats = sum(1 << entry[0][3] for entry in self._formats.values())
         self.file_format = next(iter(self._formats))
         return context.window_manager.invoke_props_dialog(
             self, width=430, title=iface(_TITLES[self.command]), confirm_text=iface('Choose File...'), translate=False)

@@ -2098,7 +2098,7 @@ class VIEW3D_MT_axismeld_panels(Menu):
             stereo.enabled, reason = menubar_runtime.available(context, 'action', key, token)
             op = stereo.operator('axismeld.menubar_execute',
                                  text=_t(context, 'Create Stereo Camera...', '创建立体摄影机…'),
-                                 translate=False, icon='CAMERA_DATA')
+                                 translate=False, icon='CAMERA_STEREO')
             op.kind, op.key, op.token, op.reason = 'action', key, token, reason
         else:
             view.menu('VIEW3D_MT_view_viewpoint', text=_t(context, 'Viewpoint', '视向'), translate=False)

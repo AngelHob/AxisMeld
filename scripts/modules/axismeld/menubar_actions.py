@@ -28,7 +28,7 @@ for _key, _label, _icon in (
 
 MINIMIZE = 'window.minimize_application'
 ACTIONS[MINIMIZE] = {
-    'label': 'Minimize Application', 'category': 'Windows', 'section': (), 'icon': 'WINDOW',
+    'label': 'Minimize Application', 'category': 'Windows', 'section': (), 'icon': 'REMOVE',
     'reason': "Minimize this application's main windows and their owned windows",
 }
 _RAISE_WINDOWS = {'window.raise_main_window': False, 'window.raise_application_windows': True}
@@ -109,7 +109,7 @@ WINDOW_EDITOR_ROWS = {
 }
 HOTBOX_WINDOWS = {**PANEL_ROWS, **WINDOW_EDITOR_ROWS}
 STEREO = 'create.stereo_camera'
-ACTIONS[STEREO] = dict(label='Stereo Camera', category='Create', section=('Cameras',), icon='CAMERA_DATA',
+ACTIONS[STEREO] = dict(label='Stereo Camera', category='Create', section=('Cameras',), icon='CAMERA_STEREO',
                        reason='Create a native stereo camera in a Stereo 3D scene without changing render settings')
 HOTBOX_CREATES = {
     STEREO: 'maya.common.create.cameras.stereo_camera',
