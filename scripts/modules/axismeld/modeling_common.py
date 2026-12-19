@@ -670,6 +670,14 @@ for _key, _label, _action, _rtc, _scope in (
                      kwargs={'action': _action}, requires='object', section=('Convert',), maya=(_rtc,),
                      difference=_scope + ' Keep the source. Exclude the copy from renders.', replayable=False,
                      source='scripts/modules/axismeld/convert_type_displace.py'))
+for _suffix, _label, _rtc in (
+        ('', 'Texture to Geometry', 'TextureToGeometry'),
+        ('.options', 'Texture to Geometry Options', 'TextureToGeometryOptions')):
+    _specs.append(op('object.texture_to_geometry' + _suffix, _label, 'Modify',
+                     'axismeld.texture_to_geometry', modes=O, invoke=True, section=('Convert',),
+                     maya=(_rtc,), kwargs={'show_options': bool(_suffix)}, replayable=False,
+                     difference='Trace one image mask into a new mesh at the origin or on the selected UV surface. No color segmentation.',
+                     source='scripts/modules/axismeld/texture_to_geometry.py'))
 for _key, _label, _action, _rtc in (
         ('object.convert_mesh.options', 'NURBS to Polygons Options', 'SURFACE', 'NURBSToPolygonsOptions'),
         ('object.smooth_preview_mesh', 'Smooth Mesh Preview to Polygons', 'PREVIEW', 'CreatePolyFromPreview'),

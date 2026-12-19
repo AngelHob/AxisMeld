@@ -64,6 +64,7 @@ set(SRC
   grease_pencil/sculpt_thickness.cc
   grease_pencil/sculpt_twist.cc
   grease_pencil/tint.cc
+  grease_pencil/axismeld_texture_mesh.cc
   grease_pencil/trace.cc
   grease_pencil/trace_util.cc
   grease_pencil/vertex_average.cc

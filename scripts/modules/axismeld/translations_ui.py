@@ -6,6 +6,11 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Texture to Geometry Options': '纹理到几何体选项',
+    'Dark Pixels': '暗部',
+    'Light Pixels': '亮部',
+    'Use transparency when present, otherwise dark pixels': '有透明区域时按透明度生成，否则使用暗部',
+    'One mask, with holes. No color materials.': '按前景轮廓生成网格，保留孔洞，不生成分色材质。',
     'Maya Cut Modifiers': 'Maya 切割修饰键',
     'Right Angles': '直角约束',
     'Edge Step Snap': '按步长吸附',

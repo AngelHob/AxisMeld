@@ -19,6 +19,12 @@
 
 namespace blender {
 
+struct wmOperatorType;
+
+namespace ed::sculpt_paint::greasepencil {
+void AXISMELD_OT_texture_mask_mesh(wmOperatorType *ot);
+}
+
 namespace bke {
 class CurvesGeometry;
 }

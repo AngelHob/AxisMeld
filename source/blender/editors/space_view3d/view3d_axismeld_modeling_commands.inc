@@ -847,6 +847,8 @@
 "object.strokes_to_nurbs.options",
 "object.subdiv_to_polygons",
 "object.subdiv_to_polygons.options",
+"object.texture_to_geometry",
+"object.texture_to_geometry.options",
 "object.transfer_scalar_properties",
 "object.transfer_scalar_properties.options",
 "object.type_to_curves",

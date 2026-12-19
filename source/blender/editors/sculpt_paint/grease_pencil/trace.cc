@@ -554,6 +554,7 @@ void ED_operatortypes_grease_pencil_trace()
 
 #ifdef WITH_POTRACE
   WM_operatortype_append(GREASE_PENCIL_OT_trace_image);
+  WM_operatortype_append(AXISMELD_OT_texture_mask_mesh);
 #endif
 }
 

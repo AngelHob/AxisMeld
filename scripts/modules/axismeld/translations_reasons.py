@@ -7,6 +7,17 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Trace one image mask into a new mesh at the origin or on the selected UV surface. No color segmentation.': '将单张图像的前景转为新网格，放在原点或贴合选中网格的 UV 表面。暂不自动分色。',
+    'This build does not include native texture tracing': '此构建未包含原生纹理描摹功能',
+    'Choose a single still image': '请选择一张静态图像',
+    'The target mesh has changed': '目标网格已改变',
+    'Fit to Selection requires an active UV map': '贴合选中物体需要活动 UV 贴图',
+    'Cannot read the image as RGBA': '无法按 RGBA 读取图像',
+    'Use a mask of at most 16 megapixels': '请使用不超过 1600 万像素的蒙版',
+    'Could not trace the image mask': '无法描摹图像蒙版',
+    'No foreground found at this threshold': '此阈值下未找到前景',
+    'Reduce mask detail or simplify the target mesh': '请降低蒙版细节或简化目标网格',
+    'The image mask does not cover a usable surface': '图像蒙版未覆盖可用的表面',
     'After the first point, use Shift for edge steps and Ctrl to ignore snapping': '放置首点后按住 Shift 沿边等分，Ctrl 暂停吸附，Ctrl+Shift 约束直角。关闭后沿用刀具键图',
     'Start with the options defaults and confirm to run a new operation on the current selection. This does not adjust the previous result.': '从默认参数开始，确认后在当前选区执行新操作。上次结果保持不变。',
     'Drag to slice through the mesh and release to confirm': '拖动切开网格，松开确认',

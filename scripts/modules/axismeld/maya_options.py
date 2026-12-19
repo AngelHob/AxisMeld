@@ -73,6 +73,7 @@ _MODIFY_BOXES = {
     'transform.match_pivots': ('match_transformations.match_pivots', 'MatchPivots'),
     'transform.bake_pivot': ('bake_pivot', 'BakeCustomPivot'),
     'object.geometry_to_bounds': ('convert.geometry_to_bounding_box', 'GeometryToBoundingBox'),
+    'object.texture_to_geometry': ('convert.texture_to_geometry', 'TextureToGeometry'),
     'object.convert_curve': ('convert.polygon_edges_to_curve', 'CreateCurveFromPoly'),
     'object.convert_mesh': ('convert.nurbs_to_polygons', 'NURBSToPolygons'),
     'object.subdiv_to_polygons': ('convert.subdiv_to_polygons', 'TesselateSubdivSurface'),

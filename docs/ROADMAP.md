@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R148 · 纹理到几何体（开发中）
+
+- [纹理到几何体](development/2026-12-20-texture-to-geometry.md) 复用构建内置 Potrace 与填充算法，主行与选项共用输入处理和投影。等待集中验收。
+
 ## 2026-12-20 · R147 · 多切割的 Maya 修饰键与边刻度（开发中）
 
 - [多切割修饰键](development/2026-12-20-knife-modifiers.md) 增加可切换的落点交互、边等分标记和面内直角引导。
