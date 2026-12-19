@@ -2,6 +2,11 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R261–R264 · 浮窗页签回停、通道盒插入选项和各自原点（开发中）
+
+- [页签回停](development/2026-12-20-retab.md)和[关键帧数值](development/2026-12-20-pasteconnect.md)复用原入口。
+- [边面分岛](development/2026-12-20-islandpivot.md)与[切镜来源](development/2026-12-20-cut-navigation-source.md)沿用原生工具和场景同步。
+
 ## 2026-12-20 · R257–R260 · 数值变换的共同轴心、切镜键和停靠反馈（开发中）
 
 - [活动组件](development/2026-12-20-activepivot.md)、[共同轴心](development/2026-12-20-shared-pivot.md)、[切镜键](development/2026-12-20-cutkeys.md)和[停靠提示](development/2026-12-20-tabhint.md)按各自工作流待验。

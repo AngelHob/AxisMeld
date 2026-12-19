@@ -61,6 +61,7 @@ namespace blender {
 struct ui::SidebarOrigin {
   std::weak_ptr<SidebarOrigin> source;
   std::string signature;
+  bool tab_clicked = false;
 };
 
 static bool screen_maya_interface_enabled(const wmWindow *win, const bool require_normal)
@@ -1487,6 +1488,8 @@ struct DockDrag {
   DockAction preview = Invalid;
   int last_xy[2] = {};
   bool original_sidebar = false;
+  bool tab_click = false;
+  bool return_on_release = false;
 };
 
 static void dock_draw_preview(const wmWindow * /*win*/, void *arg)
@@ -1658,6 +1661,21 @@ static wmOperatorStatus dock_modal(bContext *C, wmOperator *op, const wmEvent *e
         dock_cancel(C, op);
         return OPERATOR_FINISHED;
       }
+      if (!drag->moved && drag->tab_click) {
+        const bool click = !event->modifier && !event->keymodifier &&
+                           screen_dock_strip_hit(drag->source, drag->area, event->xy) == 0;
+        if (drag->return_on_release) {
+          dock_context(C, drag->source, drag->area);
+          dock_cancel(C, op);
+          return click ? dock_run(C, op, Sidebar, 1, event->xy, false) : OPERATOR_CANCELLED;
+        }
+        if (click) {
+          const ARegion *page = dock_return_region(drag->area, nullptr);
+          if (page && page->runtime->sidebar_origin) {
+            page->runtime->sidebar_origin->tab_clicked = true;
+          }
+        }
+      }
       const bool repeated = drag->tab && drag->tab == drag->area->spacedata.first() &&
                             !screen_dock_collapsed(drag->area) &&
                             !screen_maya_layout_locked(drag->source);
@@ -1698,6 +1716,30 @@ static wmOperatorStatus dock_invoke(bContext *C, wmOperator *op, const wmEvent *
     }
     return OPERATOR_FINISHED;
   }
+  /* Only a real floating category label may consume the WM double-click.
+   * The grip and trailing strip both use -1. Neither is a label. */
+  const ARegion *floating = win->parent && !panel && hit == 0 ?
+                                dock_return_region(area, nullptr) :
+                                nullptr;
+  const auto record = floating ? floating->runtime->sidebar_origin : nullptr;
+  const bool tab_click = record && !record->source.expired() && event->type == LEFTMOUSE &&
+                         !event->modifier && !event->keymodifier;
+  const bool second = event->val == KM_DBL_CLICK;
+  const bool first_click = record && record->tab_clicked;
+  if (record) {
+    record->tab_clicked = false;
+  }
+  std::string target;
+  if (second) {
+    bool original = false;
+    if (!tab_click || !first_click || event->prev_press_type != LEFTMOUSE ||
+        event->prev_press_modifier || event->prev_press_keymodifier ||
+        screen_dock_strip_hit(win, area, event->prev_press_xy) != 0 ||
+        dock_menu_sidebar(C, op, target, &original).action != Sidebar || !original)
+    {
+      return OPERATOR_PASS_THROUGH;
+    }
+  }
   DockDrag *drag = MEM_new<DockDrag>(__func__);
   drag->source = win;
   drag->screen = CTX_wm_screen(C);
@@ -1710,6 +1752,13 @@ static wmOperatorStatus dock_invoke(bContext *C, wmOperator *op, const wmEvent *
   drag->hit = hit;
   drag->tab = hit == -1 ? nullptr : tabs[hit];
   drag->panel = panel;
+  drag->tab_click = tab_click;
+  drag->return_on_release = second;
+  if (second) {
+    /* Revalidate both ends on release. A drag still chooses its own destination. */
+    RNA_string_set(op->ptr, "menu_state", dock_menu_state(win, area, tabs).c_str());
+    RNA_string_set(op->ptr, "sidebar_target", target.c_str());
+  }
   if (panel) {
     drag->start[0] = RNA_int_get(op->ptr, "x");
     drag->start[1] = RNA_int_get(op->ptr, "y");

@@ -17,13 +17,15 @@ def _key(context):
 
 
 def checked(context):
-    return bool(_visible and context.window and _key(context) in _visible)
+    return bool(_visible and context.window and context.workspace and context.screen and
+                _key(context) in _visible)
 
 
 def _timeline(context):
     from bl_ui.space_axismeld_layout import is_maya
 
-    if not is_maya(context) or context.screen.is_fullscreen:
+    if (not context.window or not context.workspace or not context.screen or
+            context.screen.show_fullscreen or not is_maya(context)):
         return None
     areas = context.screen.areas
     bottom = min((area.y for area in areas), default=None)
@@ -77,7 +79,8 @@ def _segments(scene):
 
 def _can_jump(context):
     scene = context.scene
-    return (checked(context) and context.area == _timeline(context) and scene.is_editable and
+    return (checked(context) and context.area is not None and context.area == _timeline(context) and
+            scene is not None and scene.is_editable and
             scene.render.frame_map_old == scene.render.frame_map_new and
             not context.screen.is_animation_playing and not context.window_manager.is_interface_locked and
             not bpy.app.is_job_running('RENDER'))

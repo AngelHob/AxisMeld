@@ -127,9 +127,9 @@ def _extent(context, records):
                 '请检查关键帧的范围、数值和相邻时间间隔。')
 
 
-def _connected(context, source, before, frame, value):
+def _insert(context, source, before, frame, value, connect):
     try:
-        return timeline.insert(source, before, _clip.span, frame, value)
+        return timeline.insert(source, before, _clip.span, frame, value, connect=connect)
     except ValueError as error:
         if str(error) == 'Pasting would merge or reorder keyframes':
             _reject(context, 'A key occupies the insertion time or would overlap. Choose another frame.',
@@ -138,7 +138,7 @@ def _connected(context, source, before, frame, value):
                 '平移后的关键帧或手柄超出范围。')
 
 
-def plan(context, active, mask, operation):
+def plan(context, active, mask, operation, *, connect=True):
     """Transient RNA references are valid only during the current invoke or execute."""
     paste = operation == 'PASTE'
     if operation not in {'COPY', 'CUT', 'DELETE', 'PASTE'} or not mask or (paste and not _clip):
@@ -196,7 +196,7 @@ def plan(context, active, mask, operation):
                 if not isfinite(value):
                     _reject(context, 'Invalid destination channel value.', '目标通道值无效。')
                 _stamp(digest, value)
-                after = _connected(context, source, before, frame, value)
+                after = _insert(context, source, before, frame, value, connect)
                 count += len(source)
                 if _clip.span[1] > _clip.span[0]:
                     shifted += sum(keyframe_records.COORDS.unpack(raw)[0] > frame for raw, _ in before)

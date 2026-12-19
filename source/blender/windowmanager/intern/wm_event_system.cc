@@ -5194,7 +5194,9 @@ static eHandlerActionFlag wm_event_do_handlers_area_regions(bContext *C,
   if (!region_hovered) {
     /* A dock strip lives between the area edge and its editor regions. Never
      * intercept buttons, gizmos or native keymaps inside an editor. */
-    if (ELEM(event->type, LEFTMOUSE, RIGHTMOUSE) && event->val == KM_PRESS &&
+    const bool tab_double = event->type == LEFTMOUSE && event->val == KM_DBL_CLICK &&
+                            !event->modifier && !event->keymodifier && CTX_wm_window(C)->parent;
+    if (((ELEM(event->type, LEFTMOUSE, RIGHTMOUSE) && event->val == KM_PRESS) || tab_double) &&
         STREQ(U.keyconfigstr, "AxisMeld_Maya_2026"))
     {
       wmOperatorType *ot = WM_operatortype_find("SCREEN_OT_axismeld_dock", true);

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Connected insert of one channel using a shared clipboard time span."""
+"""Insert one channel using a shared clipboard time span and optional value matching."""
 
 from math import fsum, isfinite
 from struct import error as StructError
@@ -48,7 +48,7 @@ def bounds(records):
     return first, last
 
 
-def insert(source, destination, span, frame, value):
+def insert(source, destination, span, frame, value, *, connect=True):
     """Return a new snapshot. The caller commits only after every channel succeeds."""
     try:
         start, end = span
@@ -67,9 +67,13 @@ def insert(source, destination, span, frame, value):
                 first_value = y
             # Sum the three terms together so cancelling large source values
             # does not discard the target value or a small handle offset.
-            packed = COORDS.pack(fsum((frame, x, -start)), fsum((value, y, -first_value)),
-                                 fsum((frame, lx, -start)), fsum((value, ly, -first_value)),
-                                 fsum((frame, rx, -start)), fsum((value, ry, -first_value)))
+            if connect:
+                y = fsum((value, y, -first_value))
+                ly = fsum((value, ly, -first_value))
+                ry = fsum((value, ry, -first_value))
+            packed = COORDS.pack(fsum((frame, x, -start)), y,
+                                 fsum((frame, lx, -start)), ly,
+                                 fsum((frame, rx, -start)), ry)
             pasted.append((packed, style))
         if not pasted:
             raise ValueError(_INVALID)

@@ -3,7 +3,7 @@
 """Key editing for highlighted transform rows. Only explicit actions read F-Curves."""
 
 import bpy
-from bpy.props import IntProperty, StringProperty
+from bpy.props import BoolProperty, IntProperty, StringProperty
 
 from axismeld import channel_key_clipboard as keys
 from axismeld.custom_axis import text
@@ -64,11 +64,11 @@ class VIEW3D_MT_axismeld_channel_keys(bpy.types.Menu):
                 op.operation = action
 
 
-def _get(operator, context, operation):
+def _get(operator, context, operation, *, connect=True):
     from . import space_axismeld_dock as dock
     try:
         if operator.source and operator.source == _source(context, operator.mask):
-            return keys.plan(context, dock._target(context), operator.mask, operation)
+            return keys.plan(context, dock._target(context), operator.mask, operation, connect=connect)
     except keys.Refused as error:
         operator.report({'WARNING'}, str(error))
         return None
@@ -112,11 +112,13 @@ class AXISMELD_OT_channel_key_edit(bpy.types.Operator):
     source: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
     mask: IntProperty(min=0, max=1023, options={'SKIP_SAVE', 'HIDDEN'})
     operation: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
+    connect: BoolProperty(name='Match Target Values', default=True, options={'SKIP_SAVE'})
 
     def invoke(self, context, event):
         if self.operation not in {'CUT', 'PASTE', 'DELETE'}:
             return {'CANCELLED'}
-        plan = _get(self, context, self.operation)
+        # Preview timing and source identity before the user chooses the value offset.
+        plan = _get(self, context, self.operation, connect=False)
         if not plan:
             return {'CANCELLED'}
         self._signature = plan.signature
@@ -137,8 +139,13 @@ class AXISMELD_OT_channel_key_edit(bpy.types.Operator):
         if self.operation == 'PASTE':
             label = text(context, 'Insert at {0:g} on {1} selected item(s).', '在第 {0:g} 帧插入，影响 {1} 个选中项。')
             column.label(text=label.format(frame, targets), translate=False)
-            column.label(text=text(context, 'Match each target value at the current frame.',
-                                   '每行按目标当前值衔接。'), translate=False)
+            column.prop(self, 'connect', text=text(context, 'Match Target Values', '衔接目标当前值'),
+                        translate=False)
+            hint = (text(context, 'Match the first key in each row to its target at the current frame.',
+                         '各行首键对齐对应目标在当前帧的值。') if self.connect else
+                    text(context, 'Keep copied key and handle values. Only shift time.',
+                         '保留源关键帧和手柄的数值，仅移动时间。'))
+            column.label(text=hint, translate=False)
             if shifted:
                 label = text(context, '{0} existing keys will move forward by {1:g} frames.',
                              '将把 {0} 个已有关键帧向后移动 {1:g} 帧。')
@@ -158,7 +165,7 @@ class AXISMELD_OT_channel_key_edit(bpy.types.Operator):
         self._signature = None
         if not signature:
             return {'CANCELLED'}
-        plan = _get(self, context, self.operation)
+        plan = _get(self, context, self.operation, connect=self.connect)
         if not plan:
             return {'CANCELLED'}
         if plan.signature != signature:
