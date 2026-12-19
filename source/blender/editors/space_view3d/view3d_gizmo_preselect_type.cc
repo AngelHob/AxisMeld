@@ -465,6 +465,7 @@ struct MeshEdgeRingGizmo3D {
   int base_index;
   int edge_index;
   int isolate_session;
+  int preview_cuts;
   EditMesh_PreSelEdgeRing *psel;
 };
 
@@ -572,8 +573,10 @@ static int gizmo_preselect_edgering_test_select(bContext *C, wmGizmo *gz, const 
     gz_ring->edge_index = -1;
   }
 
-  if (!scope_changed && (prev.base_index == gz_ring->base_index) &&
-      (prev.edge_index == gz_ring->edge_index))
+  /* The tool settings may change without moving the pointer to another edge. */
+  const int preview_cuts = best.eed ? loopcut_tool_preview_cuts_from_toolsettings(C) : 0;
+  if (!scope_changed && prev.base_index == gz_ring->base_index &&
+      prev.edge_index == gz_ring->edge_index && preview_cuts == gz_ring->preview_cuts)
   {
     /* pass (only recalculate on change) */
   }
@@ -584,9 +587,9 @@ static int gizmo_preselect_edgering_test_select(bContext *C, wmGizmo *gz, const 
                              ed::mesh::isolate::drawing_mask(
                                  vc.v3d, DEG_get_evaluated(vc.depsgraph, best.ob), vc.depsgraph) :
                              nullptr;
-      const int cuts = loopcut_tool_preview_cuts_from_toolsettings(C);
-      const auto result = mask ? scoped_ring::preview(gz_ring->psel, bm, best.eed, *mask, cuts) :
-                                 scoped_ring::Result::Invalid;
+      const auto result = mask ?
+                              scoped_ring::preview(gz_ring->psel, bm, best.eed, *mask, preview_cuts) :
+                              scoped_ring::Result::Invalid;
       if (result == scoped_ring::Result::Invalid) {
         EDBM_preselect_edgering_clear(gz_ring->psel);
         gz_ring->base_index = gz_ring->edge_index = -1;
@@ -602,7 +605,6 @@ static int gizmo_preselect_edgering_test_select(bContext *C, wmGizmo *gz, const 
       Array<float3> storage;
       const Span<float3> vert_positions = BKE_editmesh_vert_coords_when_deformed(
           vc.depsgraph, scene_eval, ob_eval, storage);
-      const int preview_cuts = loopcut_tool_preview_cuts_from_toolsettings(C);
       EDBM_preselect_edgering_update_from_edge(
           gz_ring->psel, bm, best.eed, preview_cuts, vert_positions);
     }
@@ -610,6 +612,7 @@ static int gizmo_preselect_edgering_test_select(bContext *C, wmGizmo *gz, const 
       EDBM_preselect_edgering_clear(gz_ring->psel);
     }
 
+    gz_ring->preview_cuts = best.eed ? preview_cuts : 0;
     gz_ring->isolate_session = session;
     RNA_int_set(gz->ptr, "isolate_session", session);
     RNA_int_set(gz->ptr, "object_index", gz_ring->base_index);
@@ -634,6 +637,7 @@ static void gizmo_preselect_edgering_setup(wmGizmo *gz)
   }
   gz_ring->base_index = -1;
   gz_ring->isolate_session = 0;
+  gz_ring->preview_cuts = 0;
   new (&gz_ring->bases) Vector<Base *>();
 }
 

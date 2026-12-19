@@ -3295,6 +3295,24 @@ static void track_menu_motion(bContext *C, HotboxData &data, const MenuRect &rec
   }
 }
 
+/* A posted zone can be clicked again while Space remains down. Use this press
+ * just like a dwell, never a previous stroke's cached center for the same ID.
+ * Callers pass a copy of the rectangle because open_menu rebuilds the layout. */
+static bool post_radial_child(bContext *C, HotboxData &data, const MenuRect &rect)
+{
+  const float x = data.pointer_position[0], y = data.pointer_position[1];
+  data.radial_centers[rect.id] = {x, y};
+  const bool opened = open_menu(C, data, rect);
+  if (!opened) {
+    data.radial_centers.erase(rect.id);
+  }
+  data.dwell.park(x, y);
+  data.hover_id.clear();
+  data.hover_depth = -1;
+  data.pending_leaf.clear();
+  return opened;
+}
+
 static void check_radial_dwell(bContext *C, HotboxData &data)
 {
   /* Recheck the last processed motion against the current ring. A timer is not a new
@@ -3306,16 +3324,7 @@ static void check_radial_dwell(bContext *C, HotboxData &data)
   }
   if (data.dwell.consume(hit->id, hit->depth, BLI_time_now_seconds())) {
     const MenuRect rect = *hit;
-    /* A wide parent label can put its center well beyond the actual resting pointer.
-     * Record this once, never while moving inside the new child. */
-    data.radial_centers[rect.id] = {data.pointer_position[0], data.pointer_position[1]};
-    if (!open_menu(C, data, rect)) {
-      data.radial_centers.erase(rect.id);
-    }
-    data.dwell.park(data.pointer_position[0], data.pointer_position[1]);
-    data.hover_id.clear();
-    data.hover_depth = -1;
-    data.pending_leaf.clear();
+    post_radial_child(C, data, rect);
     ED_region_tag_redraw(data.region);
   }
 }
@@ -3651,7 +3660,10 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
       }
     }
     else if (node && node->kind == MenuKind::Menu) {
-      data.menu_entered_on_press = open_menu(C, data, rect);
+      const bool zone_child = data.in_outer_zone() && active_radial_menu(data) &&
+                              rect.direction_label && node->presentation == "radial";
+      data.menu_entered_on_press = zone_child ? post_radial_child(C, data, rect) :
+                                               open_menu(C, data, rect);
       data.navigation_consumed = !data.menu_entered_on_press;
     }
   }
@@ -3670,7 +3682,10 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
                            return r.depth == 0 && r.id == data.open_path.front() && x >= r.x &&
                                   x < r.x + r.width && y >= r.y && y < r.y + r.height;
                          });
-      data.mouse_moved_since_press = !click;
+      /* A parked zone click is still opening its directory. Once the pointer
+       * leaves the existing child guard, normal drag and release rules resume. */
+      const bool parked_zone = blocked && data.in_outer_zone() && active_radial_menu(data);
+      data.mouse_moved_since_press = !click && !parked_zone;
     }
   }
   if (event->type == data.active_mouse && event->val == KM_RELEASE && data.menu_entered_on_press &&

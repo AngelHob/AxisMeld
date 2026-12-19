@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R157–R159 · 短分区滚动、环切和热盒子环（开发中）
+
+- [双区滚动](development/2026-12-20-dockheight.md)、[持续环切参数](development/2026-12-20-meshtool.md)和[外区重复起划](development/2026-12-20-radialzone.md)待上机。
+
 ## 2026-12-20 · R156 · Illustrator 8 曲线与倒角（开发中）
 
 - [Illustrator 路径](development/2026-12-20-illustrator-paths.md) 接入现有菜单主行与选项，记录上游许可、支持范围及文件读取边界。

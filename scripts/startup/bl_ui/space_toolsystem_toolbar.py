@@ -1211,8 +1211,8 @@ class _defs_edit_mesh:
 
         def draw_settings(_context, layout, tool):
             props = tool.operator_properties("mesh.loopcut_slide")
-            props_macro = props.MESH_OT_loopcut
-            layout.prop(props_macro, "number_cuts")
+            cut = props.MESH_OT_loopcut
+            layout.prop(cut, "number_cuts")
             props_macro = props.TRANSFORM_OT_edge_slide
             if (_context and _context.mode == 'EDIT_MESH' and _context.region.type == 'UI' and
                     _context.space_data.type == 'VIEW_3D'):
@@ -1220,6 +1220,11 @@ class _defs_edit_mesh:
                 from .space_axismeld_layout import _t, is_maya_panel
                 if (_context.window_manager.keyconfigs.active.name == PRESET_NAME and
                         is_maya_panel(_context)):
+                    layout.prop(cut, "smoothness", text=_t(_context, "Smoothness", "平滑度"), translate=False)
+                    if cut.smoothness != 0.0:
+                        layout.prop(cut, "falloff", text=_t(_context, "Falloff", "衰减"), translate=False)
+                        layout.label(text=_t(_context, "Linear Preview Only", "仅线性预览，切割时平滑"),
+                                     icon='INFO', translate=False)
                     layout.prop(props_macro, "use_even", text=_t(_context, "Even Slide", "等距滑移"),
                                 translate=False)
                     row = layout.row()

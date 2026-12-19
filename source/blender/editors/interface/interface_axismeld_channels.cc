@@ -397,11 +397,15 @@ static rcti thumb(const ChannelStack &s, const int pane)
 {
   const rcti &body = s.bounds[pane ? Layers : Channels];
   const float h = BLI_rcti_size_y(&body);
-  if (h <= 0 || !s.limit[pane]) {
+  if (h < 2 || !s.limit[pane]) {
     return {};
   }
-  const int span = std::min(int(h),
-                            std::max(int(UI_UNIT_Y * s.scale), int(h * h / (h + s.limit[pane]))));
+  /* Reserve travel even when a single button fills the entire pane. */
+  const int two_rows = int(std::round(2.0f * UI_UNIT_Y * s.scale));
+  const int max_span = int(h) < two_rows ? int(h) / 2 : int(h) - 1;
+  const int span = std::min(max_span,
+                            std::max(int(UI_UNIT_Y * s.scale),
+                                     int(h * h / (h + s.limit[pane]))));
   const int top = body.ymax - int(std::round((h - span) * s.scroll[pane] / s.limit[pane]));
   return {body.xmax - std::max(2, int(UI_UNIT_X * s.scale * 0.15f)), body.xmax, top - span, top};
 }
@@ -489,6 +493,9 @@ void channel_stack_draw_grip(ARegion *region)
   for (int pane = 0; pane < 2; pane++) {
     if (s.limit[pane]) {
       const rcti knob = thumb(s, pane);
+      if (!BLI_rcti_size_y(&knob)) {
+        continue;
+      }
       const rcti &body = s.bounds[pane ? Layers : Channels];
       theme::get_color_4fv(TH_TEXT, color);
       immUniformColor4f(color[0], color[1], color[2], 0.07f);
@@ -626,7 +633,9 @@ int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
   }
   if (ELEM(event->type, WHEELUPMOUSE, WHEELDOWNMOUSE, MOUSEPAN)) {
     if (pane >= 0 && stack->limit[pane]) {
-      const int step = std::max(1, int(std::round(2.0f * UI_UNIT_Y * stack->scale)));
+      const int height = BLI_rcti_size_y(&stack->bounds[pane ? Layers : Channels]);
+      const int two_rows = std::max(1, int(std::round(2.0f * UI_UNIT_Y * stack->scale)));
+      const int step = height < two_rows ? std::max(1, height / 2) : two_rows;
       const int delta = event->type == MOUSEPAN ? event->xy[1] - event->prev_xy[1] :
                                                   (event->type == WHEELUPMOUSE ? -step : step);
       stack->scroll[pane] = std::clamp(stack->scroll[pane] + delta, 0, stack->limit[pane]);
@@ -644,7 +653,8 @@ int channel_stack_event(bContext *C, ARegion *region, const wmEvent *event)
         return WM_UI_HANDLER_CONTINUE;
       }
       const int step = std::max(1, int(std::round(UI_UNIT_Y * stack->scale)));
-      const int page = std::max(1, BLI_rcti_size_y(&body) - step);
+      const int height = BLI_rcti_size_y(&body);
+      const int page = std::max(height / 2, height - step);
       const int delta = y < knob.ymin ? page : -page;
       stack->scroll[pane] = std::clamp(stack->scroll[pane] + delta, 0, stack->limit[pane]);
       WM_tooltip_clear(C, win);
