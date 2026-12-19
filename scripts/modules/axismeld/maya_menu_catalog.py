@@ -340,7 +340,7 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
-    *VERTEX_BAKE,
+    *VERTEX_BAKE, 'color.key_selected',
     *CAMERA_VISIBILITY,
     *color_preview.CHOICES,
     'curve.lock_length', 'curve.unlock_length',

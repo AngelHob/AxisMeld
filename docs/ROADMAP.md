@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R34 · 顶点色关键帧（开发中）
+
+- [顶点色关键帧](development/2026-12-19-vertex-keys.md) 集成[成员标记](development/2026-12-19-vertex-key-members.md)、[原生节点](development/2026-12-19-vertex-key-nodes.md)和[曲线](development/2026-12-19-vertex-key-curves.md)。保持原始颜色可编辑，集中验收见功能开发清单。
+
 ## 2026-12-19 · R33 · 顶点烘焙集与预照明（开发中）
 
 - [网格显示菜单](development/2026-12-19-vertex-bake-menu.md)接入烘焙集的指定、编辑以及预照明和选项。首版保留原生采样与输出算法，面级成员归属及第三方导出器对自定义属性的处理另行评估。

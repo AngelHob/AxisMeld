@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规则执行',
+ "Set Keyframe for Selected Vertex Colors...": "为所选顶点色设置关键帧…",
+ "Select components on a single-user mesh with active colors at a whole frame": "请在整数帧选择单用户网格的组件，并激活颜色属性",
+ "Animate selected vertex or face-corner colors with a native node modifier and RGBA curves. Edit base colors in Edit Mode and preview in Object Mode.": "用原生几何节点修改器和 RGBA 曲线给所选顶点或面角的颜色设置关键帧。在编辑模式修改原色，切到物体模式预览。",
  "Prelight did not finish. No new color attributes were kept": "预照明未完成，未保留本次新建的颜色层",
  "Prelight requires local single-user meshes and a new color name": "预照明需要本地单用户网格，以及尚未使用的颜色层名称",
  "Select a camera or look through a camera": "请选中相机，或进入相机视图",

@@ -17,6 +17,7 @@
 "color.blend_overwrite",
 "color.blend_subtract",
 "color.display_active",
+"color.key_selected",
 "color.lighting_diffuse",
 "color.lighting_none",
 "color.link_preview",

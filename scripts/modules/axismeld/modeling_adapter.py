@@ -149,6 +149,7 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    'color.key_selected': 'Select components on a single-user mesh with active colors at a whole frame',
     'color.bake_set_new': 'Select editable local mesh objects in Object Mode',
     'color.bake_set_edit': 'Select a local mesh with an assigned vertex bake set',
     'color.bake_set_assign': 'Select local mesh objects and create a vertex bake set first',
@@ -448,7 +449,7 @@ def command_state(context, command):
 
 def run(context, command, *, invoke=True):
     command = _mode_command(context, command)
-    if not invoke and command in VERTEX_BAKE:
+    if not invoke and (command in VERTEX_BAKE or command == 'color.key_selected'):
         return {'CANCELLED'}
     if command == 'color.attribute_editor':
         from . import context_colors

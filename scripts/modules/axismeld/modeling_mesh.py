@@ -897,6 +897,12 @@ _add('color.select_shared_instances', 'Select Mesh Instances Sharing the Active 
      source='source/blender/editors/object/object_select.cc; Maya polyColorSelectSharedInstances.mel',
      difference='Select visible selectable objects sharing the entire mesh and its active color attribute. '
                 'Separate per-instance color sets are unavailable.')
+_edit('color.key_selected', 'Set Keyframe for Selected Vertex Colors...', 'axismeld.vertex_keys',
+      category='Mesh Display', requires='selection', section=('Color Attributes',),
+      invoke=True, replayable=False, maya=('SetKeyframeForVertexColor',),
+      source='scripts/modules/axismeld/vertex_keys.py',
+      difference='Animate selected vertex or face-corner colors with a native node modifier and RGBA curves. '
+                 'Edit base colors in Edit Mode and preview in Object Mode.')
 VERTEX_PRELIGHT = frozenset({'color.prelight', 'color.prelight_options'})
 VERTEX_BAKE = VERTEX_PRELIGHT | {'color.bake_set_new', 'color.bake_set_assign', 'color.bake_set_edit'}
 for _options in (False, True):
