@@ -841,6 +841,8 @@
 "object.strokes_to_curves.options",
 "object.strokes_to_mesh",
 "object.strokes_to_mesh.options",
+"object.strokes_to_nurbs",
+"object.strokes_to_nurbs.options",
 "object.subdiv_to_polygons",
 "object.subdiv_to_polygons.options",
 "object.transfer_scalar_properties",

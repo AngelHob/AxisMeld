@@ -369,7 +369,7 @@ ADAPTED_LABELS = frozenset({
     'display.hide_skin_rigs', 'display.show_skin_rigs',
     'display.hide_bone_controls', 'display.show_bone_controls',
     'object.type_to_curves', 'object.displacement_to_polygons', 'object.displacement_to_polygons_with_history',
-    'object.strokes_to_mesh', 'object.strokes_to_curves',
+    'object.strokes_to_mesh', 'object.strokes_to_curves', 'object.strokes_to_nurbs',
     'selection.fluid_domains', 'selection.particle_emitters', 'selection.rigid_bodies',
     'selection.rigid_constraints', 'selection.cloth_objects',
     *BRUSH_LABELS, *STROKES, 'transform.align_tool', 'mesh.conform', 'mesh.flip', 'mesh.paint_transfer_attributes',

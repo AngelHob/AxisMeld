@@ -2215,6 +2215,8 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Object Origins': '物体原点',
  'Show Grease Pencil objects in this viewport. Annotations stay unchanged.': '在本视窗中显示蜡笔物体，保留批注显示状态。',
  'Show lattice objects in this viewport. Their deformation effects stay unchanged.': '在本视窗中显示晶格物体，保留其变形效果。',
+ 'Grease Pencil Stroke to NURBS Tube': '蜡笔笔画转 NURBS 管面',
+ 'Grease Pencil Stroke to NURBS Tube Options': '蜡笔笔画转 NURBS 管面选项',
  'Grease Pencil Strokes to Tube Mesh': '蜡笔笔画转管状网格',
  'Grease Pencil Strokes to Poly Curve': '蜡笔笔画转折线曲线',
  'Grease Pencil Strokes to Tube Mesh Options': '蜡笔笔画转管状网格选项',

@@ -34,6 +34,10 @@ def _allowed(ctx, target):
         return False
     if target == 'MESH':
         return view.show_object_viewport_mesh and view.show_object_select_mesh
+    if target == 'SURFACE':
+        layer = obj.data.layers.active
+        return bool(layer and not layer.hide and layer.opacity > 0 and
+                    view.show_object_viewport_surf and view.show_object_select_surf)
     return view.show_object_viewport_curve and view.show_object_select_curve
 
 
@@ -71,6 +75,8 @@ def _read(ctx, target):
     rows = []
     count = strokes = 0
     for layer in evaluated.data.layers:
+        if target == 'SURFACE' and layer.name != active_name:
+            continue
         if layer.hide or layer.opacity <= 0:
             continue
         frame = layer.current_frame()
@@ -88,6 +94,8 @@ def _read(ctx, target):
                 continue
             n = len(stroke.points)
             count += n
+            if target == 'SURFACE' and (rows or stroke.cyclic or n > 2048):
+                raise ValueError
             # DNA_curves_types.h: CURVE_TYPE_POLY == 1. Refuse handles, dots and collapsed segments.
             if stroke.curve_type != 1 or n < (3 if stroke.cyclic else 2) or count > 32768:
                 raise ValueError

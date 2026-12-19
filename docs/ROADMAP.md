@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R67 · 蜡笔笔画转 NURBS 管面（开发中）
+
+- [笔画转 NURBS 管面](development/2026-12-19-pencil-nurbs-adapter.md) 共用蜡笔读取器和曲面放样，保留网格与曲线入口。
+
 ## 2026-12-19 · R66 · 选定灯光的视区预览（开发中）
 
 - [选定灯光预览](development/2026-12-19-selected-lights.md)采用当前视区的临时状态，沿用 EEVEE 交互入口重置采样，不改着色算法或物体数据。

@@ -233,6 +233,7 @@ KEY_ICONS = {
     'object.displacement_to_polygons': 'MOD_DISPLACE',
     'object.strokes_to_mesh': 'MESH_CYLINDER',
     'object.strokes_to_curves': 'CURVE_PATH',
+    'object.strokes_to_nurbs': 'SURFACE_NCYLINDER',
     'object.displacement_to_polygons_with_history': 'GEOMETRY_NODES',
     'selection.grease_pencil_objects': 'OUTLINER_OB_GREASEPENCIL',
     'display.hide_grease_pencil_objects': 'HIDE_ON',

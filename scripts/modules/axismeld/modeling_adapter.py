@@ -149,6 +149,8 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    **{key: 'Select one editable Grease Pencil with a visible open polyline on the active layer'
+       for key in ('object.strokes_to_nurbs', 'object.strokes_to_nurbs.options')},
     'color.key_selected': 'Select components on a single-user mesh with active colors at a whole frame',
     'color.bake_set_new': 'Select editable local mesh objects in Object Mode',
     'color.bake_set_edit': 'Select a local mesh with an assigned vertex bake set',

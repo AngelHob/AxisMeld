@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Select one editable Grease Pencil with a visible open polyline on the active layer': '请选择一个可编辑的蜡笔对象，活动层应有一条可见的开放折线',
     'Use selected light objects in Material Preview or the EEVEE viewport. World, emission and final render stay unchanged.': '在材质预览或 EEVEE 视口中，仅使用选定的灯光物体。环境、自发光和最终渲染不变。',
     'Draw Grease Pencil': '蜡笔绘制',
     'Start drawing on the active Grease Pencil object without creating a stroke': '进入活动蜡笔物体的绘制模式，不立即落笔。',
