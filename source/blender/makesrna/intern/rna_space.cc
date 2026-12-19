@@ -1286,6 +1286,24 @@ static bool rna_SpaceView3D_axismeld_can_edit_origin(View3D *view, bContext *C)
   return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_pivot_target(C) != 0;
 }
 
+static void rna_SpaceView3D_axismeld_live_history(View3D *view,
+                                                 bContext *C,
+                                                 const char **result,
+                                                 int *r_length)
+{
+  const std::string rows = C && CTX_wm_view3d(C) == view ? ED_view3d_axismeld_live_history(C) :
+                                                           std::string();
+  *result = BLI_strdup(rows.c_str());
+  *r_length = int(rows.size());
+}
+
+static bool rna_SpaceView3D_axismeld_live_restore(
+    View3D *view, bContext *C, int slot, int object_uid, int mesh_uid)
+{
+  return C && CTX_wm_view3d(C) == view &&
+         ED_view3d_axismeld_live_restore(C, slot, object_uid, mesh_uid);
+}
+
 static Object *rna_SpaceView3D_axismeld_live_reference(View3D *view, bContext *C, bool candidate)
 {
   return C && CTX_wm_view3d(C) == view ? ED_view3d_axismeld_live_reference(C, candidate) : nullptr;
@@ -6665,6 +6683,24 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
   RNA_def_function_ui_description(func, "Check the cached menu state without retrieving a collection");
   prop = RNA_def_boolean(func, "available", false, "", "A current collection asset is set");
+  RNA_def_function_return(func, prop);
+
+  func = RNA_def_function(srna, "axismeld_live_history", "rna_SpaceView3D_axismeld_live_history");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Read the move snap menu for this view");
+  prop = RNA_def_string(func, "rows", "", 0, "", "Current and recent target labels with identity");
+  RNA_def_parameter_flags(prop, PROP_DYNAMIC, PARM_OUTPUT);
+
+  func = RNA_def_function(srna, "axismeld_live_restore", "rna_SpaceView3D_axismeld_live_restore");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Restore a still eligible move snap history entry");
+  prop = RNA_def_int(func, "slot", 1, 1, 8, "", "Recent slot", 1, 8);
+  RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
+  prop = RNA_def_int(func, "object_uid", 0, INT_MIN, INT_MAX, "", "Object identity", INT_MIN, INT_MAX);
+  RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
+  prop = RNA_def_int(func, "mesh_uid", 0, INT_MIN, INT_MAX, "", "Mesh identity", INT_MIN, INT_MAX);
+  RNA_def_parameter_flags(prop, PropertyFlag(0), PARM_REQUIRED);
+  prop = RNA_def_boolean(func, "success", false, "", "The target was restored");
   RNA_def_function_return(func, prop);
 
   func = RNA_def_function(srna, "axismeld_live_reference", "rna_SpaceView3D_axismeld_live_reference");

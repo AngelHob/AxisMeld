@@ -9,6 +9,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <string>
 
 #include "BLI_bounds_types.hh"
 #include "BLI_enum_flags.hh"
@@ -78,6 +79,9 @@ bool ED_view3d_axismeld_lattice_shape_hidden(const bContext *C, const View3D *vi
 
 /** Read the registered target (including a selected target), or a candidate if unoccupied. */
 Object *ED_view3d_axismeld_live_reference(bContext *C, bool candidate);
+/** Read current registration and eligible history for the move snap popup. */
+std::string ED_view3d_axismeld_live_history(bContext *C);
+bool ED_view3d_axismeld_live_restore(bContext *C, int slot, int object_uid, int mesh_uid);
 /** Borrow the active live target in this view for the duration of the current call. */
 Object *ED_view3d_axismeld_live_object(bContext *C);
 /** Per-View3D, runtime-only translation snap target. Zero leaves native snapping alone. */

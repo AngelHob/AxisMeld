@@ -384,6 +384,9 @@ struct ComponentPivot {
   bool dirty = false;
 };
 
+using LiveIdentity = std::array<unsigned int, 2>;
+static constexpr int live_history_limit = 8;
+
 struct ViewCache {
   /* A view setting, independent of scene or quad history. */
   bool preserve_uv = false;
@@ -396,6 +399,7 @@ struct ViewCache {
   std::string asset_label;
   unsigned int live_object = 0;
   unsigned int live_mesh = 0;
+  std::array<LiveIdentity, live_history_limit> live_history{};
   std::shared_ptr<DetachedPanel> detached;
   eV3DShadingColorType last_color = V3D_SHADING_MATERIAL_COLOR;
   eV3DShadingColorType before_single = V3D_SHADING_MATERIAL_COLOR;
@@ -1117,6 +1121,7 @@ void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene)
     cache->asset_label.clear();
     cache->live_object = cache->live_mesh = 0;
     cache->pivot = {};
+    cache->live_history = {};
   }
 }
 
@@ -2002,6 +2007,123 @@ Object *ED_view3d_axismeld_live_reference(bContext *C, const bool candidate)
   return nullptr;
 }
 
+static void live_set(bContext *C, ViewCache &cache, const Object &ob)
+{
+  const LiveIdentity key{ob.id.session_uid, ob.data->session_uid};
+  auto &history = cache.live_history;
+  auto it = std::find(history.begin(), history.end(), key);
+  if (it == history.end()) {
+    --it;
+  }
+  std::move_backward(history.begin(), it, it + 1);
+  history.front() = key;
+  cache.live_object = key[0];
+  cache.live_mesh = key[1];
+  ED_area_tag_redraw(CTX_wm_area(C));
+}
+
+static ViewCache *live_history_cache(bContext *C)
+{
+  View3D *view = CTX_wm_view3d(C);
+  const Scene *scene = CTX_data_scene(C);
+  if (!view || view->localvd || !scene || !CTX_data_view_layer(C) || !CTX_wm_window(C) ||
+      !axismeld_view_context_poll(C) || !screen_maya_layout(CTX_wm_window(C)))
+  {
+    return nullptr;
+  }
+  auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
+  return cache && cache->scene_uid == scene->id.session_uid ? cache : nullptr;
+}
+
+static bool live_matches(const LiveIdentity &key, const Object &ob)
+{
+  return ob.id.session_uid == key[0] && ob.type == OB_MESH && ob.data &&
+         ob.data->session_uid == key[1];
+}
+
+std::string ED_view3d_axismeld_live_history(bContext *C)
+{
+  const ViewCache *cache = live_history_cache(C);
+  if (!cache || (!cache->live_object && !cache->live_history.front()[0])) {
+    return {};
+  }
+  const View3D *view = CTX_wm_view3d(C);
+  const bool can_restore = CTX_data_mode_enum(C) == CTX_MODE_OBJECT;
+  const LiveIdentity current{cache->live_object, cache->live_mesh};
+  const auto &history = cache->live_history;
+  const Object *registered = nullptr;
+  std::array<const Object *, live_history_limit> eligible{};
+  ViewLayer *layer = CTX_data_view_layer(C);
+  BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
+  for (const Base &base : *BKE_view_layer_object_bases_get(layer)) {
+    const Object &ob = *base.object;
+    if (live_matches(current, ob)) {
+      if (live_surface(view, &base)) {
+        registered = &ob;
+      }
+      continue;
+    }
+    if (!can_restore || ob.type != OB_MESH || !ob.data || (base.flag & BASE_SELECTED)) {
+      continue;
+    }
+    const LiveIdentity key{ob.id.session_uid, ob.data->session_uid};
+    const auto it = std::find(history.begin(), history.end(), key);
+    if (it != history.end() && live_surface(view, &base)) {
+      eligible[it - history.begin()] = &ob;
+    }
+  }
+
+  /* Slot zero is the current registration. An empty name keeps stale targets clearable.
+   * Numeric fields are private click tokens. The final field is display text only. */
+  std::string result;
+  auto append = [&](const int slot, const LiveIdentity &key, const Object *ob) {
+    std::string name = ob ? ob->id.name + 2 : "";
+    std::replace(name.begin(), name.end(), '\n', ' ');
+    std::replace(name.begin(), name.end(), '\r', ' ');
+    result += std::to_string(slot) + " " + std::to_string(int(key[0])) + " " +
+              std::to_string(int(key[1])) + " " + name + "\n";
+  };
+  if (current[0]) {
+    append(0, current, registered);
+  }
+  for (int i = 0; i < int(history.size()); i++) {
+    if (eligible[i]) {
+      append(i + 1, history[i], eligible[i]);
+    }
+  }
+  return result;
+}
+
+bool ED_view3d_axismeld_live_restore(bContext *C,
+                                    const int slot,
+                                    const int object_uid,
+                                    const int mesh_uid)
+{
+  ViewCache *cache = live_history_cache(C);
+  if (!cache || CTX_data_mode_enum(C) != CTX_MODE_OBJECT || slot < 1 ||
+      slot > int(cache->live_history.size()))
+  {
+    return false;
+  }
+  const LiveIdentity key = cache->live_history[slot - 1];
+  if (!key[0] || key[0] != uint32_t(object_uid) || key[1] != uint32_t(mesh_uid) ||
+      key == LiveIdentity{cache->live_object, cache->live_mesh})
+  {
+    return false;
+  }
+  ViewLayer *layer = CTX_data_view_layer(C);
+  BKE_view_layer_synced_ensure(*CTX_data_main(C), CTX_data_scene(C), layer);
+  for (const Base &base : *BKE_view_layer_object_bases_get(layer)) {
+    if (live_matches(key, *base.object) && !(base.flag & BASE_SELECTED) &&
+        live_surface(CTX_wm_view3d(C), &base))
+    {
+      live_set(C, *cache, *base.object);
+      return true;
+    }
+  }
+  return false;
+}
+
 static wmOperatorStatus live_clear_exec(bContext *C, wmOperator *op)
 {
   ViewCache *cache = live_cache(C);
@@ -2024,9 +2146,7 @@ static wmOperatorStatus live_exec(bContext *C, wmOperator *op)
   }
   const Object *ob = BKE_view_layer_active_object_get(CTX_data_view_layer(C));
   auto &cache = cache_ensure(C, CTX_wm_view3d(C), CTX_wm_area(C));
-  cache.live_object = ob->id.session_uid;
-  cache.live_mesh = ob->data->session_uid;
-  ED_area_tag_redraw(CTX_wm_area(C));
+  live_set(C, cache, *ob);
   BKE_report(op->reports, RPT_INFO, "Move another selection to snap to this mesh. Click again to clear");
   return OPERATOR_FINISHED;
 }

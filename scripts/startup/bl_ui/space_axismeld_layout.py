@@ -861,25 +861,42 @@ class AXISMELD_OT_status_button(Operator):
         return {'FINISHED'}
 
 
-def _status_live_target(context, source):
+def _status_live_rows(context, source):
     if not source or not is_maya(context):
-        return None
+        return ()
     with _view(source):
         view = source.area.spaces.active
         reference = getattr(view, 'axismeld_live_reference', None)
-        if not reference:
-            return None
-        obj = reference()
-        clear = obj is not None
-        if not clear:
-            obj = reference(candidate=True)
-        if obj is None:
-            return None
         token = menubar_runtime.source_token(bpy.context)
-        if not token:
-            return None
-        return (str((token, view.as_pointer(), source.scene.session_uid, clear,
-                     obj.session_uid, obj.data.session_uid)), clear, obj.name)
+        if not reference or not token:
+            return ()
+        origin = (token, view.as_pointer(), source.scene.session_uid)
+        current, recent = (), []
+        history = getattr(view, 'axismeld_live_history', None)
+        if history:
+            # Keep names out of the identity. Only the first three fields are numeric.
+            for line in history().split('\n'):
+                if not line:
+                    continue
+                slot, uid, mesh, name = line.split(' ', 3)
+                key = (int(slot), int(uid), int(mesh))
+                if key[0]:
+                    recent.append((key, name))
+                else:
+                    current = (key, name)
+        else:
+            obj = reference()
+            if obj:
+                current = ((0, obj.session_uid, obj.data.session_uid), obj.name)
+
+        registration = current[0] if current else ()
+        if not current:
+            obj = reference(candidate=True)
+            if obj:
+                current = ((-1, obj.session_uid, obj.data.session_uid), obj.name)
+        if current:
+            recent.insert(0, current)
+        return tuple((str((origin, registration, key)), key, name) for key, name in recent)
 
 
 class AXISMELD_OT_status_live(Operator):
@@ -895,28 +912,42 @@ class AXISMELD_OT_status_live(Operator):
 
     def execute(self, context):
         source = _source(context)
-        state = _status_live_target(context, source)
-        if not state or state[0] != self.identity:
+        key = next((key for identity, key, _ in _status_live_rows(context, source)
+                    if identity == self.identity), None)
+        if not key:
             return {'CANCELLED'}
         with _view(source):
+            if key[0] > 0:
+                restored = source.area.spaces.active.axismeld_live_restore(*key)
+                return {'FINISHED'} if restored else {'CANCELLED'}
             clear = bpy.ops.view3d.axismeld_live_clear
-            if clear.poll() != state[1]:
+            if clear.poll() != (key[0] == 0):
                 return {'CANCELLED'}
-            action = clear if state[1] else bpy.ops.view3d.axismeld_live
+            action = clear if key[0] == 0 else bpy.ops.view3d.axismeld_live
             return action('EXEC_DEFAULT') if action.poll() else {'CANCELLED'}
 
 
 def _status_live_menu(layout, context):
-    state = _status_live_target(context, _source(context))
-    if not state:
-        return
-    identity, clear, name = state
-    layout.separator()
-    label = _t(context, 'Move Snap Target', '移动吸附目标') if clear else _t(context, 'Active Mesh', '活动网格')
-    layout.label(text=label + ' · ' + name, translate=False, icon='MESH_DATA')
-    text = (_t(context, 'Clear Move Snap Target', '清除移动吸附目标') if clear else
-            _t(context, 'Set Active Mesh as Move Snap Target', '设活动网格为移动吸附目标'))
-    layout.operator('axismeld.status_live', text=text, translate=False).identity = identity
+    heading = True
+    for identity, key, name in _status_live_rows(context, _source(context)):
+        if key[0] > 0:
+            if heading:
+                layout.separator()
+                layout.label(text=_t(context, 'Recent Move Snap Targets', '最近的移动吸附目标'),
+                             translate=False)
+                heading = False
+            layout.operator('axismeld.status_live', text=name, translate=False,
+                            icon='MESH_DATA').identity = identity
+            continue
+        clear = key[0] == 0
+        layout.separator()
+        label = (_t(context, 'Move Snap Target', '移动吸附目标') if clear else
+                 _t(context, 'Active Mesh', '活动网格'))
+        label += ' · ' + (name or _t(context, 'Unavailable', '不可用'))
+        layout.label(text=label, translate=False, icon='MESH_DATA')
+        text = (_t(context, 'Clear Move Snap Target', '清除移动吸附目标') if clear else
+                _t(context, 'Set Active Mesh as Move Snap Target', '设活动网格为移动吸附目标'))
+        layout.operator('axismeld.status_live', text=text, translate=False).identity = identity
 
 
 def _status_options(layout, context, index):
