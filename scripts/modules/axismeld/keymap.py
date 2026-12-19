@@ -301,6 +301,11 @@ def generate_keymaps(base, bindings):
         if (name == 'Dopesheet' and args.get('space_type') == 'DOPESHEET_EDITOR' and
                 args.get('region_type') == 'WINDOW' and not args.get('modal')):
             _bookmark_bindings(content['items'], result)
+            # Industry uses Ctrl+arrows for range navigation. Leave both shortcuts opt-in.
+            for direction, arrow in (('previous', 'LEFT_ARROW'), ('next', 'RIGHT_ARROW')):
+                content['items'].append(('axismeld.' + direction + '_camera_cut',
+                                         {'type': arrow, 'value': 'PRESS', 'ctrl': True},
+                                         {'active': False}))
         if (name == '3D View Tool: Edit Mesh, Knife' and not args.get('modal') and
                 args.get('space_type') == 'VIEW_3D' and args.get('region_type') == 'WINDOW'):
             # The running Knife keeps its own modal map. These gestures are for an idle tool.

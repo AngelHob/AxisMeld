@@ -1485,6 +1485,8 @@ struct DockDrag {
   void *callback = nullptr;
   rctf rect = {};
   DockAction preview = Invalid;
+  int last_xy[2] = {};
+  bool original_sidebar = false;
 };
 
 static void dock_draw_preview(const wmWindow * /*win*/, void *arg)
@@ -1514,6 +1516,19 @@ static void dock_draw_preview(const wmWindow * /*win*/, void *arg)
                                               dock_text("Dock", "停靠");
   const int font = ui::style_get_dpi()->widget.uifont_id;
   BLF_size(font, 13 * UI_SCALE_FAC);
+  if (drag->preview == Sidebar) {
+    const float room = BLI_rctf_size_x(&drag->rect) - 8 * UI_SCALE_FAC;
+    if (drag->original_sidebar) {
+      hint = dock_text("Return to Original Sidebar", "放回原侧栏");
+    }
+    if (BLF_width(font, hint, BLF_DRAW_STR_DUMMY_MAX) > room) {
+      hint = drag->original_sidebar ? dock_text("Original Sidebar", "原侧栏") :
+                                      dock_text("Sidebar", "侧栏");
+    }
+    if (BLF_width(font, hint, BLF_DRAW_STR_DUMMY_MAX) > room) {
+      return; /* Keep just the drop outline on a collapsed strip. */
+    }
+  }
   BLF_color4f(font, 1, 1, 1, 1);
   BLF_position(font,
                BLI_rctf_cent_x(&drag->rect) - BLF_width(font, hint, BLF_DRAW_STR_DUMMY_MAX) / 2,
@@ -1532,14 +1547,19 @@ static void dock_unpreview(bContext *C, DockDrag *drag)
   drag->overlay = nullptr;
 }
 
+static DockAction dock_drag_action(const wmEvent *event)
+{
+  return event->modifier & KM_SHIFT ? Float : Drag;
+}
+
 static void dock_preview(bContext *C, wmOperator *op, DockDrag *drag, const wmEvent *event)
 {
   const DockTarget to = dock_target(drag->source,
                                     drag->panel ? nullptr : drag->area,
                                     drag->tab,
                                     op,
-                                    event->xy,
-                                    event->modifier & KM_SHIFT ? Float : Drag);
+                                    drag->last_xy,
+                                    dock_drag_action(event));
   const bool same = !drag->panel && to.area == drag->area;
   const bool invalid = to.action == Invalid || screen_maya_layout_locked(drag->source) ||
                        (same && (!drag->tab || screen_dock_tabs(drag->area).size() < 2 ||
@@ -1560,6 +1580,13 @@ static void dock_preview(bContext *C, wmOperator *op, DockDrag *drag, const wmEv
   switch (to.action) {
     case Sidebar: {
       rcti rect;
+      drag->original_sidebar = false;
+      if (to.win == drag->source->parent && CTX_wm_area(C) == drag->area) {
+        std::string state;
+        bool original = false;
+        const DockTarget origin = dock_menu_sidebar(C, op, state, &original);
+        drag->original_sidebar = original && origin.win == to.win && origin.area == to.area;
+      }
       if (dock_sidebar_rect(to.area, rect)) {
         BLI_rctf_rcti_copy(&r, &rect);
       }
@@ -1611,7 +1638,15 @@ static wmOperatorStatus dock_modal(bContext *C, wmOperator *op, const wmEvent *e
     dock_cancel(C, op);
     return OPERATOR_CANCELLED;
   }
+  /* A modifier can change the drop action without any intervening mouse motion.
+   * Keep the last actual pointer sample for the same cross-window hit test. */
+  if (drag->moved && ELEM(event->type, EVT_LEFTSHIFTKEY, EVT_RIGHTSHIFTKEY) &&
+      ELEM(event->val, KM_PRESS, KM_RELEASE))
+  {
+    dock_preview(C, op, drag, event);
+  }
   if (ELEM(event->type, MOUSEMOVE, LEFTMOUSE)) {
+    copy_v2_v2_int(drag->last_xy, event->xy);
     drag->moved |= len_manhattan_v2v2_int(event->xy, drag->start) > WM_event_drag_threshold(event);
     if (event->type == LEFTMOUSE && event->val == KM_RELEASE) {
       if (drag->panel && !drag->moved) {
@@ -1626,7 +1661,7 @@ static wmOperatorStatus dock_modal(bContext *C, wmOperator *op, const wmEvent *e
       const bool repeated = drag->tab && drag->tab == drag->area->spacedata.first() &&
                             !screen_dock_collapsed(drag->area) &&
                             !screen_maya_layout_locked(drag->source);
-      const DockAction action = drag->moved ? (event->modifier & KM_SHIFT ? Float : Drag) :
+      const DockAction action = drag->moved ? dock_drag_action(event) :
                                               (repeated ? Toggle : Select);
       const int hit = drag->hit;
       dock_context(C, drag->source, drag->area);

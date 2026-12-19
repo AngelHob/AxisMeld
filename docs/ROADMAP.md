@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R257–R260 · 数值变换的共同轴心、切镜键和停靠反馈（开发中）
+
+- [活动组件](development/2026-12-20-activepivot.md)、[共同轴心](development/2026-12-20-shared-pivot.md)、[切镜键](development/2026-12-20-cutkeys.md)和[停靠提示](development/2026-12-20-tabhint.md)按各自工作流待验。
+
 ## 2026-12-20 · R254–R256 · 在指针处重复创建、原侧栏与切换选键（开发中）
 
 - [指针处重复创建](development/2026-12-20-repeat-pointer.md)、[原侧栏身份](development/2026-12-20-sidebarorigin.md)和[相邻选键](development/2026-12-20-stepselected.md)待逐项验证。

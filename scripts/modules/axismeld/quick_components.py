@@ -29,9 +29,9 @@ def _targets(context, mode):
         if mode != 'REL':
             raise ValueError(_t(context, 'Use Relative Transform for component rotation or scale',
                                 '请使用相对变换旋转或缩放组件'))
-        if pivot not in {'MEDIAN_POINT', 'BOUNDING_BOX_CENTER', 'CURSOR'}:
-            raise ValueError(_t(context, 'Choose Median Point, Bounding Box Center or 3D Cursor',
-                                '请选择中点、包围盒中心或三维游标'))
+        if pivot not in {'MEDIAN_POINT', 'BOUNDING_BOX_CENTER', 'CURSOR', 'ACTIVE_ELEMENT'}:
+            raise ValueError(_t(context, 'Choose Median Point, Bounding Box Center, 3D Cursor or Active Element',
+                                '请选择中点、包围盒中心、三维游标或活动元素'))
     if settings.use_proportional_edit or settings.use_mesh_automerge:
         raise ValueError(_t(context, 'Turn off Proportional Editing and Auto Merge for numeric input',
                             '数值输入需要关闭比例编辑与自动合并'))
@@ -59,6 +59,10 @@ def _targets(context, mode):
         targets.append(obj)
     if not targets:
         raise ValueError(_t(context, 'Select vertices, edges or faces', '请选择点、边或面'))
+    if (kind != 'MOVE' and pivot == 'ACTIVE_ELEMENT' and
+            (context.edit_object != context.view_layer.objects.active or context.edit_object not in targets)):
+        raise SelectionChanged(_t(context, 'Select an element on the active edit mesh',
+                                  '请在活动编辑网格上选择一个元素'))
     return kind, targets
 
 
@@ -75,9 +79,54 @@ def binding(context, mode):
             pivot, cursor, meshes), ''
 
 
+def _active_pivot(context, obj, bm):
+    # select_history.active exposes the tail only. Match BM_select_history_active_get
+    # for face precedence and fail closed instead of falling back to another center.
+    def invalid():
+        return SelectionChanged(_t(context, 'Reselect an active vertex, edge or face on the active mesh',
+                                   '请在活动网格上重新选择活动点、边或面'))
+
+    try:
+        last = bm.select_history.active
+        if last is not None and (not last.is_valid or last.hide or not last.select):
+            raise invalid()
+        element = last
+        if last is None or isinstance(last, bmesh.types.BMFace):
+            face = bm.faces.active
+            if face is not None and face.is_valid and face.select:
+                element = face
+        if element is None or not element.is_valid or element.hide or not element.select:
+            raise invalid()
+
+        if isinstance(element, bmesh.types.BMVert):
+            verts = (element,)
+            center = element.co.copy()
+        elif isinstance(element, bmesh.types.BMEdge):
+            verts = tuple(element.verts)
+            center = (verts[0].co + verts[1].co) * 0.5
+        elif isinstance(element, bmesh.types.BMFace):
+            verts = tuple(element.verts)
+            center = element.calc_center_median()
+        else:
+            raise invalid()
+        if any(not v.is_valid or v.hide or not v.select for v in verts):
+            raise invalid()
+        world = obj.matrix_world @ center
+        if not all(map(math.isfinite, world)):
+            raise invalid()
+        # BMesh hashes use native identities, unlike the mutable element indices.
+        token = (obj.session_uid, hash(bm), hash(last) if last is not None else None,
+                 type(element).__name__, hash(element), tuple(map(hash, verts)), tuple(world))
+        return token, world
+    except (ReferenceError, RuntimeError) as error:
+        raise invalid() from error
+
+
 def _capture(context, objects, *, collect=False):
     # Keep no live BM elements in the window draft. Compare iteration slots and exact float positions.
     stamps, live = [], []
+    use_active = context.tool_settings.transform_pivot_point == 'ACTIVE_ELEMENT' and tool(context) != 'MOVE'
+    active_center = None
     for obj in objects:
         bm = bmesh.from_edit_mesh(obj.data)
         indices = array('I')
@@ -98,7 +147,12 @@ def _capture(context, objects, *, collect=False):
         stamps.append((obj.data.session_uid, len(bm.verts), len(bm.edges), len(bm.faces), indices, coords))
         if collect:
             live.append((obj, bm, verts, coords))
-    return stamps, live
+        if use_active and obj == context.edit_object:
+            token, active_center = _active_pivot(context, obj, bm)
+            stamps[-1] += (token,)
+    if use_active and active_center is None:
+        raise SelectionChanged(_t(context, 'Selection changed. Start a new entry', '选择已变化，请重新输入'))
+    return stamps, live, active_center
 
 
 def snapshot(context, mode):
@@ -127,7 +181,7 @@ def _pivot(context, live):
     return Vector(tuple((a + b) / 2.0 for a, b in zip(low, high)))
 
 
-def _world_delta(context, mode, kind, values, live):
+def _world_delta(context, mode, kind, values, live, active_center):
     fields = {i: _single(context, n) for i, n in _numbers(context, values).items()}
     identity = Matrix.Identity(3)
     offset = Vector((0.0, 0.0, 0.0))
@@ -145,7 +199,8 @@ def _world_delta(context, mode, kind, values, live):
         if getattr(context.space_data, 'axismeld_prevent_negative_scale', False) and min(fields.values()) < 0:
             raise ValueError(_t(context, 'Prevent Negative Scale is enabled', '当前已阻止负缩放'))
         change = Matrix.Diagonal(Vector(tuple(fields.get(i, 1.0) for i in range(3))))
-    return change - identity, offset, _pivot(context, live)
+    center = active_center if active_center is not None else _pivot(context, live)
+    return change - identity, offset, center
 
 
 def _local(context, obj, delta, offset, center):
@@ -170,10 +225,10 @@ def _update(obj, bm):
 
 def apply(context, mode, values, stamp):
     kind, objects = _targets(context, mode)
-    current, live = _capture(context, objects, collect=True)
+    current, live, active_center = _capture(context, objects, collect=True)
     if not stamp or current != stamp:
         raise SelectionChanged(_t(context, 'Selection changed. Start a new entry', '选择已变化，请重新输入'))
-    delta = _world_delta(context, mode, kind, values, live)
+    delta = _world_delta(context, mode, kind, values, live, active_center)
     plan = []
     for obj, bm, verts, coords in live:
         matrix = _local(context, obj, *delta)

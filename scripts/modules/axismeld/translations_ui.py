@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Previous Camera Cut': '上一切镜区段',
+    'Next Camera Cut': '下一切镜区段',
+    'Original Sidebar': '原侧栏',
     'Repeat Mesh Primitive at Pointer': '在指针处重复创建网格基本体',
     'Step Selected Keys': '切换选定关键帧',
     'Repeat the last native mesh primitive at the pointer on a live mesh or the grid': '在吸附目标网格或栅格的鼠标位置重复创建上一个原生网格基本体',

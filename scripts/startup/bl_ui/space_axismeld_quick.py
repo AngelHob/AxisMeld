@@ -314,6 +314,9 @@ def draw(row, context):
     if mode in ('ABS', 'REL'):
         hint = _t(context, 'Q/W world position · E degrees · R scale. Tab changes axis, Enter applies to the selection',
                   'Q/W 世界坐标、E 旋转（度）、R 缩放。Tab 换轴，回车应用到所选物体')
+        if mode == 'REL':
+            hint = _t(context, 'Q/W offset · E degrees · R factors. Rotate and scale around the selected pivot',
+                      'Q/W 偏移、E 角度、R 倍率。旋转和缩放使用所选轴心')
         if len(draft.identity) >= 4 and draft.identity[3] == 'EDIT_MESH':
             fields.context_string_set('axismeld_component_input', '1')
             if mode == 'ABS':

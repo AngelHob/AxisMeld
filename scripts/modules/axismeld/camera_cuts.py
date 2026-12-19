@@ -167,4 +167,60 @@ def draw(layout, context):
         row.operator(command, text='', icon='TRIA_RIGHT').step = 1
 
 
-classes = (AXISMELD_OT_cut_slider, AXISMELD_OT_camera_cut_jump)
+def _owns_shortcut(configs, operator, event):
+    # Resolve conflicts in the actual merged keymap, including late add-on registrations.
+    shared = {'Time Scrub', 'Dopesheet', 'Dopesheet Generic', 'Animation', 'Animation Channels',
+              'Frames', 'Markers', 'View2D', 'View2D Buttons List', 'Screen', 'Screen Editing',
+              'Window', 'User Interface'}
+    modifiers = ('ctrl', 'shift', 'alt', 'oskey', 'hyper')
+    found = False
+    for config in (configs.addon, configs.user):
+        for km in getattr(config, 'keymaps', ()):
+            if km.is_modal or (km.name not in shared and km.space_type != 'DOPESHEET_EDITOR'):
+                continue
+            for item in km.keymap_items:
+                if not item.active or item.type != event.type:
+                    continue
+                if not item.any and any(getattr(item, mod) not in (-1, int(getattr(event, mod)))
+                                        for mod in modifiers):
+                    continue
+                if (config == configs.addon or found or km.name != 'Dopesheet' or
+                        item.idname != operator or item.map_type != 'KEYBOARD' or
+                        item.value != 'PRESS' or item.key_modifier != 'NONE' or item.any or
+                        any(getattr(item, mod) == -1 for mod in modifiers)):
+                    return False
+                found = True
+    return found
+
+
+class _CutShortcut:
+    bl_options = {'INTERNAL'}
+
+    @classmethod
+    def poll(cls, context):
+        from .commands import PRESET_NAME
+
+        return (context.region is not None and context.region.type == 'WINDOW' and
+                context.window_manager.keyconfigs.active.name == PRESET_NAME and _can_jump(context))
+
+    def invoke(self, context, event):
+        if event.value != 'PRESS' or not _owns_shortcut(
+                context.window_manager.keyconfigs, type(self).bl_idname, event):
+            return {'PASS_THROUGH'}
+        return bpy.ops.axismeld.camera_cut_jump('INVOKE_DEFAULT', step=self.step)
+
+
+class AXISMELD_OT_previous_camera_cut(_CutShortcut, bpy.types.Operator):
+    bl_idname = 'axismeld.previous_camera_cut'
+    bl_label = 'Previous Camera Cut'
+    step = -1
+
+
+class AXISMELD_OT_next_camera_cut(_CutShortcut, bpy.types.Operator):
+    bl_idname = 'axismeld.next_camera_cut'
+    bl_label = 'Next Camera Cut'
+    step = 1
+
+
+classes = (AXISMELD_OT_cut_slider, AXISMELD_OT_camera_cut_jump,
+           AXISMELD_OT_previous_camera_cut, AXISMELD_OT_next_camera_cut)
