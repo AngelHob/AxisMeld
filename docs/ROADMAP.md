@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R54 · 面菜单调用原有映射（开发中）
+
+- [面映射](development/2026-12-19-context-face-mapping.md) 配合[受限派发](development/2026-12-19-mapping-dispatch.md) ，让正文与参数分离，保留物体域原有限制。
+
 ## 2026-12-19 · R53 · 物体右键的 UV 集入口（开发中）
 
 - [3D 物体右键 UV 集](development/2026-12-19-object-uv-menu.md) 复用原管理器、单层激活与链接查询，保留材质向量网络。

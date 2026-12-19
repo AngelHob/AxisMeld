@@ -20,6 +20,7 @@ from .context_hotbox import (COMPONENT_MENU, COMPONENT_MENU_COMMANDS, TARGET_COM
                              target_provider, UNAVAILABLE_INDICATORS as COMPONENT_UNAVAILABLE_INDICATORS)
 from .context_conversion_hotbox import CONVERSION_MENU, CONVERSION_ROOT
 from .history_hotbox import HISTORY_LINKS, HISTORY_ROOT
+from . import context_face_mapping
 from .context_modeling_hotbox import (modeling_root, MODEL_ROOTS, MODEL_COMPANION_MAP,
                                      MODEL_COMPANION_ROOTS, MODEL_MENU_COMMANDS, requires_explicit_selection)
 from .object_modeling_hotbox import (OBJECT_ROOT, OBJECT_MENU, OBJECT_TOOLS, OBJECT_ACTION_COMMANDS,
@@ -79,7 +80,7 @@ _session_document = {'schema_version': 1, 'settings': {}}
 # selectors, preferences pages and workspace routes are callable from Window and File.
 SUPPORTED_COMMANDS = frozenset({
     *hotbox_edit.PARENTS,
-    *viewport_hud.COMMANDS,
+    *viewport_hud.COMMANDS, *context_face_mapping.COMMANDS,
     *viewport_actions.COMMANDS,
     *viewport_actions.LISTS,
     *viewport_actions.POPOVERS,
@@ -182,6 +183,8 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
             return hotbox_zones.run(context, command)
         if command.startswith(hotbox_workflow.PREFIX):
             return hotbox_workflow.run(context, command, _settings)
+        if command in context_face_mapping.COMMANDS:
+            return {'CANCELLED'} if polygon_row else context_face_mapping.run(context, command)
         if command in TARGET_COMMANDS:
             provider = target_provider(command)
             if not provider or context.mode != 'OBJECT':
@@ -813,6 +816,13 @@ def validate_snapshot(value):
                 if children or not hotbox_zones.command_allowed(
                         identifier, parent_id, node.get('direction'), node['command']):
                     raise ValueError('Invalid hotbox zone action')
+            elif identifier in context_face_mapping.ROWS or node['command'] in context_face_mapping.COMMANDS:
+                key = node['command']
+                if (context_face_mapping.ROWS.get(identifier) != key or
+                        parent_id != identifier.rpartition('.')[0] or
+                        (key.endswith('.options') and parent_command != key.removesuffix('.options')) or
+                        (not key.endswith('.options') and (not children or children[0].get('command') != key + '.options'))):
+                    raise ValueError('Invalid face projection row')
             elif identifier in HISTORY_LINKS:
                 if HISTORY_LINKS[identifier] != node['command'] or parent_id != HISTORY_ROOT or children:
                     raise ValueError('Invalid history modifier link')
@@ -1284,6 +1294,8 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             enabled = (context.mode == 'OBJECT' and (scope != 'ALL' or not context.selected_objects) and
                        polygon_display.allowed(context, node['command'], scope))
             reason = '' if enabled else polygon_display.unavailable_reason(context, node['command'], scope)
+        elif node['command'] in context_face_mapping.COMMANDS:
+            enabled, reason = context_face_mapping.available(context, node['command'], cache=capability_cache)
         elif node['command'] in MODELING_SPECS:
             enabled, reason = adapter.modeling_adapter.available(
                 context, node['command'], cache=capability_cache)
@@ -1351,7 +1363,10 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
                 enabled, reason = False, 'Requires the matching selected Mesh component domain'
         if (preselection and requires_explicit_selection(node['command']) and
                 identifier.startswith(tuple(root + '.' for root in (*MODEL_ROOTS, *MODEL_COMPANION_ROOTS)))):
-            enabled, reason = False, 'Select components before opening an options dialog'
+            enabled = False
+            reason = ('Select visible faces first. Pointer preselection is not supported'
+                      if node['command'] in context_face_mapping.COMMANDS
+                      else 'Select components before opening an options dialog')
         blocked = viewport_actions.shading_block(context, node['command'])
         if blocked:
             enabled, reason = False, blocked

@@ -7,6 +7,18 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Use the original 3D viewport in Edit Mesh face mode': '请在原 3D 视图中进入网格编辑的面选择模式',
+    'Select visible faces first. Pointer preselection is not supported': '请先选中可见面，不能直接使用悬停预选',
+    'Edit one visible, local, single-user mesh': '请编辑一个可见、本地且未共享的网格',
+    'Finish editing and choose an active UV map': '请结束当前操作并选择活动 UV 集',
+    'Choose an active UV map': '请选择活动 UV 集',
+    'Deselect hidden faces and faces outside the isolated view before projecting': '投影前请取消对隐藏面和独立显示范围外面的选择',
+    'Unknown face mapping command': '未知的面映射命令',
+    'Set a perspective or orthographic scene camera first': '请先指定透视或正交的场景相机',
+    'Projection options unavailable': '当前投影选项不可用',
+    'This 3D projection uses the selection normal. Fixed axes are unavailable': '当前 3D 投影使用选区法线，暂不支持固定轴向',
+    'Project selected faces onto the active UV map': '将所选面投影到活动 UV 集',
+    'Change projection settings without applying': '只修改投影参数，不执行映射',
     'Select one independent static mesh with Auto Keying off and global undo on':
         '请选择一个独立的静态网格，关闭自动关键帧并启用全局撤销',
     'Select vertices, edges or faces on a single editable mesh': '请在单个可编辑网格中选点、边或面',

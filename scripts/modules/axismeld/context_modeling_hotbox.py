@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Fixed single-domain Edit Mesh menus and a strictly read-only root selector."""
+from . import context_face_mapping
 from .mesh_parameter_entries import ENTRIES as MESH_PARAMETERS
 from .modeling_tool_entries import ENTRIES as TOOL_ENTRIES
 
@@ -15,7 +16,7 @@ _OPTION_BODIES = frozenset({
 
 
 def requires_explicit_selection(command):
-    return command.endswith('.options') or command in {
+    return command.endswith('.options') or command in context_face_mapping.COMMANDS or command in {
         'mesh.wedge_face', 'mesh.subdiv_hole_copy', 'mesh.reorder_vertices', 'mesh.remesh_faces',
         'mesh.transform_components'}
 
@@ -243,8 +244,8 @@ _DISPLAY_ROWS = {
         ('reset', 'Reset Polygon Display', False, 'display.reset_polygon_display'),
     ),
 }
-MODEL_MENU_COMMANDS = {}
-MODEL_MENU_DOMAINS = {}
+MODEL_MENU_COMMANDS = dict(context_face_mapping.ROWS)
+MODEL_MENU_DOMAINS = dict.fromkeys(context_face_mapping.ROWS, 'face')
 for _domain, _root in zip(('vertex', 'edge', 'face'), MODEL_COMPANION_ROOTS):
     for _suffix, _label, _options, _command in _COMPANION_ROWS[_domain]:
         if _command:
@@ -285,6 +286,12 @@ def modeling_companions(node):
             result = dict(item)
             result['id'] = item['id'].replace(OBJECT_MENU, parent, 1)
             result['children'] = [reidentify(child) for child in item['children']]
+            if command := context_face_mapping.ROWS.get(result['id']):
+                hint = ('Change projection settings without applying' if command.endswith('.options') else
+                        'Project selected faces onto the active UV map')
+                result.update(kind='command', command=command, enabled=True, reason=hint)
+            elif result['id'].startswith('context.modeling_face_menu.mapping.planar_'):
+                result['reason'] = 'This 3D projection uses the selection normal. Fixed axes are unavailable'
             return result
         return reidentify(source)
 

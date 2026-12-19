@@ -519,10 +519,36 @@ inline bool component_menu_selection_wide(const std::string_view command)
          command == "selection.similar.options";
 }
 
+/* Face projections belong exclusively to the list accompanying the face marking menu. */
+inline constexpr std::string_view face_mapping_menu = "context.modeling_face_menu.mapping";
+
+inline bool face_mapping_allows_command(std::string_view id, std::string_view command)
+{
+  constexpr std::string_view row_prefix = "context.modeling_face_menu.mapping.";
+  constexpr std::string_view command_prefix = "mapping.face.";
+  if (!id.starts_with(row_prefix) || !command.starts_with(command_prefix)) {
+    return false;
+  }
+  id.remove_prefix(row_prefix.size());
+  command.remove_prefix(command_prefix.size());
+  if (id != command) {
+    return false;
+  }
+  constexpr std::string_view option = ".options";
+  if (id.ends_with(option)) {
+    id.remove_suffix(option.size());
+  }
+  return id == "planar" || id == "cylindrical" || id == "spherical" || id == "automatic" ||
+         id == "camera" || id == "normal";
+}
+
 inline bool modeling_menu_allows_command(const std::string_view root,
                                          const std::string_view id,
                                          const std::string_view command)
 {
+  if (command.starts_with("mapping.face.")) {
+    return root == "context.modeling_face" && face_mapping_allows_command(id, command);
+  }
   struct Entry { std::string_view root, row, command; };
   constexpr Entry entries[] = {
       {"context.modeling_vertex", "context.modeling_vertex_menu.connect_components", "mesh.connect_path"},

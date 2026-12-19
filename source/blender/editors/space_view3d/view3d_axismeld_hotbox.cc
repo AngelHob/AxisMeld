@@ -1838,6 +1838,21 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
   // Strings must outlive cleanup and Python rebuilding its catalog/context.
   const std::string command = leaf.command, value = leaf.value;
   const bool setting = leaf.kind == MenuKind::Setting;
+  if (command.starts_with("mapping.face.")) {
+    /* Never turn a pointer target into a selection for projection or its options.
+     * With no pointer target, source_context rechecks the explicit face selection. */
+    if (!data.modeling_session || data.object_modeling_session || data.projection_only ||
+        data.edit_target.object_uid || data.tool_root != "context.modeling_face" ||
+        leaf.kind != MenuKind::Command || !leaf.enabled ||
+        !face_mapping_allows_command(leaf.id, command) || !source_context(C, data))
+    {
+      cleanup(C, op);
+      return OPERATOR_CANCELLED;
+    }
+    cleanup(C, op);
+    const auto result = axismeld_hotbox_dispatch(C, command.c_str());
+    return (result & OPERATOR_RUNNING_MODAL) ? OPERATOR_FINISHED : result;
+  }
   const bool copy_panel = command == "panel.tear_off_copy";
   const bool attributes = command == "view.camera_attribute_editor";
   const CameraBackgroundAction *background = nullptr;
