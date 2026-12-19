@@ -6,6 +6,7 @@ import json
 import unicodedata
 
 from _bpy_internal.filesystem.locking import mutex_lock_and_open
+from .viewport_roles import VIEWPORT_ROLES
 from .workspace_config import _atomic_write
 
 
@@ -13,6 +14,9 @@ _PREFIX = 'show_object_viewport_'
 _MAX_BYTES = 1024 * 1024
 _BUILTINS = {'all', 'none', '全部', '无'}
 _active = {}
+_IMAGE = '@images'
+_ROLES = {'@role' + str(row[0].bit_length() - 1): row[0] for row in VIEWPORT_ROLES.values()}
+_EXTRA = frozenset((_IMAGE, *_ROLES))
 
 
 class PresetError(ValueError):
@@ -42,8 +46,40 @@ def snapshot(view):
             if key.startswith(_PREFIX) and not prop.is_runtime}
 
 
+def capture(view):
+    """A full Show snapshot. Keep snapshot() for callers managing native types only."""
+    flags = snapshot(view)
+    props = view.bl_rna.properties
+    if all(key in props and not props[key].is_runtime
+           for key in ('axismeld_hidden_roles', 'axismeld_show_image_empties')):
+        hidden = view.axismeld_hidden_roles
+        flags[_IMAGE] = view.axismeld_show_image_empties
+        flags.update((key, not (hidden & bit)) for key, bit in _ROLES.items())
+    return flags
+
+
+def types_only(flags):
+    return _IMAGE not in flags
+
+
+def matches(flags, saved):
+    return all(flags.get(key) == value for key, value in saved.items())
+
+
+def matching_name(flags, profiles, active):
+    if active in profiles and matches(flags, profiles[active]):
+        return active
+    exact = next((name for name, saved in profiles.items() if flags == saved), '')
+    return exact or next((name for name, saved in profiles.items() if matches(flags, saved)), '')
+
+
+def builtin(flags):
+    return all(flags.values()) or not any(value for key, value in flags.items() if key not in _EXTRA)
+
+
 def _validate(profiles, fields):
-    if not isinstance(profiles, dict):
+    native = fields - _EXTRA
+    if not native or not isinstance(profiles, dict):
         raise PresetError('DATA')
     names = set()
     masks = set()
@@ -51,11 +87,11 @@ def _validate(profiles, fields):
         if _name(name) != name or name.casefold() in names:
             raise PresetError('NAME')
         names.add(name.casefold())
-        if (not isinstance(flags, dict) or flags.keys() != fields or
+        if (not isinstance(flags, dict) or flags.keys() not in (native, native | _EXTRA) or
                 any(type(value) is not bool for value in flags.values())):
             raise PresetError('DATA')
-        shown = frozenset(key for key, value in flags.items() if value)
-        if not shown or len(shown) == len(fields) or shown in masks:
+        shown = frozenset(flags.items())
+        if builtin(flags) or shown in masks:
             raise PresetError('DUPLICATE')
         masks.add(shown)
 
@@ -76,6 +112,14 @@ def _revision(raw):
 
 
 def load(path, flags):
+    """Project for legacy readers only, never for edits or the Show menu."""
+    profiles, revision = load_full(path, flags)
+    if types_only(flags):
+        profiles = {name: {key: row[key] for key in flags} for name, row in profiles.items()}
+    return profiles, revision
+
+
+def load_full(path, flags):
     raw = _read(path)
     if raw is None:
         return {}, _revision(None)
@@ -100,7 +144,7 @@ def edit(path, flags, name, expected, *, delete=False):
     if lock is None:
         raise PresetError('BUSY')
     try:
-        profiles, revision = load(path, flags)
+        profiles, revision = load_full(path, flags)
         if expected != revision:
             raise PresetError('CHANGED')
         if delete:
@@ -131,17 +175,26 @@ def edit(path, flags, name, expected, *, delete=False):
 
 
 def apply(view, flags):
-    before = snapshot(view)
+    before = capture(view)
     _validate({'Preset': flags}, before.keys())
+    if not flags.keys() <= before.keys():
+        raise PresetError('DATA')
+    changes = [(_PREFIX + key, value) for key, value in flags.items()
+               if key not in _EXTRA and value != before[key]]
+    if not types_only(flags):
+        changes.append(('axismeld_show_image_empties', flags[_IMAGE]))
+        hidden = sum(bit for key, bit in _ROLES.items() if not flags[key])
+        changes.append(('axismeld_hidden_roles', hidden))
     done = []
     try:
-        for key, old in before.items():
-            if flags[key] != old:
-                setattr(view, _PREFIX + key, flags[key])
-                done.append(key)
+        for prop, value in changes:
+            old = getattr(view, prop)
+            if old != value:
+                setattr(view, prop, value)
+                done.append((prop, old))
     except (AttributeError, RuntimeError, TypeError, ValueError):
-        for key in reversed(done):
-            setattr(view, _PREFIX + key, before[key])
+        for prop, old in reversed(done):
+            setattr(view, prop, old)
         raise
 
 

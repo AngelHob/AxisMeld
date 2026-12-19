@@ -6,6 +6,18 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'AxisMeld Construction Planes': 'AxisMeld 构建平面',
+    'Subdivision Modifier Meshes': '细分曲面网格',
+    'Rigid Body Objects': '刚体物体',
+    'Fluid Domain Meshes': '流体域网格',
+    'Cloth Modifier Meshes': '布料网格',
+    'Objects with Holdout Enabled': '启用遮罩的物体',
+    'Hidden Object Categories': '隐藏的物体分类',
+    'Additional exclusions in this viewport only': '仅在当前视口额外排除的物体分类',
+    'Excluded Roles (Viewport)': '排除分类（跟随视口）',
+    'Excluded Roles (Playblast)': '排除分类（拍屏覆盖）',
+    'Playblast Hidden Roles': '拍屏排除分类',
+    'Hidden object roles with a viewport type override, or -1 to inherit the view': '拍屏覆盖的排除分类，-1 表示跟随视口',
     'Text Layout and Offset...': '文字排版与偏移…',
     'Text Layout and Offset': '文字排版与偏移',
     'Adjust local offsets, size and spacing on one unshared static text object. Applies to the entire text block.': '调整单个独享静态文字物体的本地偏移、字号和间距。作用于整段文字。',

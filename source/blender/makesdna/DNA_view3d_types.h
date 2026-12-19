@@ -86,6 +86,18 @@ enum eAxisMeldViewOptions : uint8_t {
   V3D_AXIS_HIGHLIGHT_AFFECTED = (1 << 7),
 };
 
+/** Session-only object categories. Match Show > Viewport, presets and the Playblast mask. */
+enum eAxisMeldHiddenRole : int {
+  V3D_AXIS_HIDE_CONSTRUCTION_PLANES = 1 << 0,
+  V3D_AXIS_HIDE_SUBSURF = 1 << 1,
+  V3D_AXIS_HIDE_RIGID_BODIES = 1 << 2,
+  V3D_AXIS_HIDE_RIGID_CONSTRAINTS = 1 << 3,
+  V3D_AXIS_HIDE_FLUID_DOMAINS = 1 << 4,
+  V3D_AXIS_HIDE_CLOTH = 1 << 5,
+  V3D_AXIS_HIDE_COLLISION = 1 << 6,
+  V3D_AXIS_HIDE_HOLDOUTS = 1 << 7,
+};
+
 /** #View3D_Runtime.axismeld_display_options. Keep the HUD and color overrides independent. */
 enum eAxisMeldDisplayOptions : uint8_t {
   V3D_AXIS_HIDE_HUD = (1 << 0),
@@ -817,7 +829,8 @@ struct View3D_Runtime {
   char axismeld_preview_use_gamma = 0;
   char axismeld_preview_raw = 0;
   char axismeld_preview_has_raw = 0;
-  char _pad_axismeld_preview[4] = {};
+  /** Additional viewport exclusions. Does not modify an object's visibility flags. */
+  int axismeld_hidden_roles = 0;
 
   /** Never alias the surface and lattice point filters or transform center in #flag.
    * Navigation history defaults on. A transition invalidates every quad slot. */

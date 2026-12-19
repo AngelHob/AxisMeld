@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R205–R208 · 按物体分类显示、保存视口预设和独立拍屏过滤（开发中）
+
+- [视口物体分类](development/2026-12-20-role-visibility.md)同时接[菜单](development/2026-12-20-rolemenus.md)、[拍屏](development/2026-12-20-roleplayblast.md)和[个人预设](development/2026-12-20-rolepresets.md)。保留原生类型和独立视区，未开始验收。
+
 ## 2026-12-20 · R201–R204 · 材质加载读数、纹理控制显隐、文字排版和运动路径（开发中）
 
 - [材质加载](development/2026-12-20-material-hud.md)、[纹理控制物体](development/2026-12-20-displayroles.md)、[文字排版](development/2026-12-20-typetool.md)、[运动路径](development/2026-12-20-windoweditors.md)已接到原有行，待后续集中验收。

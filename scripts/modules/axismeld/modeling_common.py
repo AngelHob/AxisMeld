@@ -8,6 +8,7 @@ from . import stroke_convert_entries
 from . import pixel_move_entries, select_bones_entries, visibility_family_entries, volume_entries
 from .modeling_schema import NativeCall, op
 from .selection_by_type import TYPES as SELECTION_TYPES
+from .viewport_roles import VIEWPORT_ROLES
 
 O = ('OBJECT',)
 M = ('EDIT_MESH',)
@@ -1111,6 +1112,7 @@ VIEWPORT_FILTERS = {
     'RIGGING': ('Armatures, Lattices and Empties', None),
     'LIGHTING': ('Cameras, Lights and Light Probes', None),
     'IMAGE_PLANES': ('Image Empties', 'axismeld_show_image_empties'),
+    **{key: (role[3], None) for key, role in VIEWPORT_ROLES.items()},
 }
 # Show > Viewport identities, distinct from the same names under Playblast Display.
 # Reuse the original Display settings and their mode checks, including in the compact menu.
@@ -1122,6 +1124,10 @@ VIEWPORT_SETTINGS = {
 }
 _GROUP_HINT = 'Hide these three object types if all are enabled. Otherwise show all three in this viewport.'
 ADAPTED_VIEWPORT_FILTERS = {
+    **{key: (key.lower(), original, zh,
+             ('Object Mode with Polygons visible. ' if mesh_only else 'Object Mode. ') +
+             'Filter this viewport only. Other filters still apply. Simulation and rendering stay unchanged.')
+       for key, (_, mesh_only, original, _, zh) in VIEWPORT_ROLES.items()},
     'GEOMETRY': ('curves_surfaces', 'Curves && Surfaces', '曲线、曲面和网格', _GROUP_HINT),
     'FX': ('fx', 'FX', '毛发曲线、点云和体积', _GROUP_HINT),
     'RIGGING': ('rigging_animation', 'Rigging && Animation', '骨架、晶格和空物体', _GROUP_HINT),
@@ -1143,7 +1149,8 @@ ADAPTED_VIEWPORT_FILTERS = {
 ISOLATE_VIEW_REASON = ('Toggle isolation in this viewport. To save the group with the scene, '
                        'choose Bookmark Current Objects.')
 ISOLATE_REASON = 'Changes only the objects in this viewport’s Local View. Keeps selection and empty isolation.'
-FILTER_REASON = 'Changes visibility in this viewport only. All and None affect object types only.'
+FILTER_REASON = ('Changes visibility in this viewport only. All also clears subtype filters. '
+                 'None hides object types and preserves subtype filters.')
 for action, (identifier, label) in ISOLATE_ACTIONS.items():
     _specs.append(op(identifier, label, 'Display', 'axismeld.isolate_members',
                      kwargs={'action': action}, section=('Viewport', 'Isolate Select'), undo=False, replayable=False,
@@ -1151,7 +1158,8 @@ for action, (identifier, label) in ISOLATE_ACTIONS.items():
 for action, (label, _attribute) in VIEWPORT_FILTERS.items():
     panel_key = {'CURVE': 'ONE', 'MESH': 'TWO'}.get(action)
     _specs.append(op('display.viewport_' + action.lower(), label, 'Display', 'axismeld.viewport_filter',
-                     modes=ALL, kwargs={'action': action}, section=('Viewport',), undo=False, replayable=False,
+                     modes=O if action in VIEWPORT_ROLES else ALL, kwargs={'action': action},
+                     section=('Viewport',), undo=False, replayable=False,
                      key=panel_key, alt=panel_key is not None,
                      source='scripts/modules/axismeld/modeling_common_ops.py',
                      difference=ADAPTED_VIEWPORT_FILTERS[action][3] if action in ADAPTED_VIEWPORT_FILTERS else FILTER_REASON))

@@ -41,7 +41,7 @@ from .point_to_point import (
 )
 from . import window_elements
 from .modeling_common import (ADAPTED_VIEWPORT_FILTERS, ALL, SETTINGS, SPECS, VIEWPORT_FILTERS,
-                              WORKSPACE_BARS, WINDOW_UI_COMMANDS)
+                              VIEWPORT_ROLES, WORKSPACE_BARS, WINDOW_UI_COMMANDS)
 
 
 def _object_mode(context):
@@ -687,21 +687,38 @@ def _filter_target(view, action):
     return target, VIEWPORT_FILTERS[action][1]
 
 
-def image_filter_supported(context):
+def _subtype_supported(context, attribute):
     from bl_ui.space_axismeld_layout import is_maya
     from .commands import PRESET_NAME
-    return (hasattr(context.space_data, 'axismeld_show_image_empties') and
+    return (hasattr(context.space_data, attribute) and
             getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME and is_maya(context))
+
+
+def image_filter_supported(context):
+    return _subtype_supported(context, 'axismeld_show_image_empties')
 
 
 def image_filter_available(context):
     return image_filter_supported(context) and context.space_data.show_object_viewport_empty
 
 
+def _role_parent_visible(view, action):
+    return not VIEWPORT_ROLES[action][1] or view.show_object_viewport_mesh
+
+
+def role_filter_available(context, action):
+    return (context.mode == 'OBJECT' and _subtype_supported(context, 'axismeld_hidden_roles') and
+            _role_parent_visible(context.space_data, action))
+
+
 def viewport_filter_checked(view, action):
+    if action in VIEWPORT_ROLES:
+        return (_role_parent_visible(view, action) and
+                not (getattr(view, 'axismeld_hidden_roles', -1) & VIEWPORT_ROLES[action][0]))
     if action == 'IMAGE_PLANES':
         return view.show_object_viewport_empty and getattr(view, 'axismeld_show_image_empties', False)
-    if action == 'ALL' and not getattr(view, 'axismeld_show_image_empties', True):
+    if action == 'ALL' and (not getattr(view, 'axismeld_show_image_empties', True) or
+                            getattr(view, 'axismeld_hidden_roles', 0)):
         return False
     target, attribute = _filter_target(view, action)
     if attribute:
@@ -722,6 +739,12 @@ class AXISMELD_OT_viewport_filter(Operator):
 
     def execute(self, context):
         view = context.space_data
+        if self.action in VIEWPORT_ROLES:
+            if not role_filter_available(context, self.action):
+                return {'CANCELLED'}
+            view.axismeld_hidden_roles ^= VIEWPORT_ROLES[self.action][0]
+            context.area.tag_redraw()
+            return {'FINISHED'}
         if self.action == 'IMAGE_PLANES' and not image_filter_available(context):
             return {'CANCELLED'}
         target, attribute = _filter_target(view, self.action)
@@ -735,6 +758,9 @@ class AXISMELD_OT_viewport_filter(Operator):
                     setattr(view, prop, visible)
             if self.action == 'ALL' and image_filter_supported(context) and not view.axismeld_show_image_empties:
                 view.axismeld_show_image_empties = True
+            if (self.action == 'ALL' and _subtype_supported(context, 'axismeld_hidden_roles') and
+                    view.axismeld_hidden_roles):
+                view.axismeld_hidden_roles = 0
         context.area.tag_redraw()
         return {'FINISHED'}
 
@@ -2038,6 +2064,8 @@ COMMAND_POLLS = {
     **euler_order.COMMAND_POLLS,
     'selection.component_boundary': _component_boundary_poll,
     'display.viewport_image_planes': image_filter_available,
+    **{'display.viewport_' + action.lower(): lambda context, action=action: role_filter_available(context, action)
+       for action in VIEWPORT_ROLES},
     'object.group_lods': manual_lods.can_create,
     'object.group_lods.options': manual_lods.has_groups,
     'object.ungroup_lods': manual_lods.has_groups,

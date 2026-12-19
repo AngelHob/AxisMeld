@@ -1930,6 +1930,16 @@ static void rna_SpaceView3D_axismeld_pick_asset_set(PointerRNA *ptr, bool value)
   }
 }
 
+static int rna_SpaceView3D_axismeld_hidden_roles_get(PointerRNA *ptr)
+{
+  return static_cast<const View3D *>(ptr->data)->runtime.axismeld_hidden_roles;
+}
+
+static void rna_SpaceView3D_axismeld_hidden_roles_set(PointerRNA *ptr, const int value)
+{
+  static_cast<View3D *>(ptr->data)->runtime.axismeld_hidden_roles = value & 255;
+}
+
 static bool rna_SpaceView3D_axismeld_show_image_empties_get(PointerRNA *ptr)
 {
   const auto *view = static_cast<const View3D *>(ptr->data);
@@ -7372,6 +7382,18 @@ static void rna_def_space_view3d(BlenderRNA *brna)
                            "Pick Nearest Asset Object",
                            "Click to select the nearest marked asset on the object or its parent "
                            "chain, or the clicked object if none is marked");
+  RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
+
+  prop = RNA_def_property(srna, "axismeld_hidden_roles", PROP_INT, PROP_NONE);
+  RNA_def_property_int_funcs(prop,
+                             "rna_SpaceView3D_axismeld_hidden_roles_get",
+                             "rna_SpaceView3D_axismeld_hidden_roles_set",
+                             nullptr);
+  RNA_def_property_range(prop, 0, 255);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(
+      prop, "Hidden Object Categories", "Additional exclusions in this viewport only");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
   prop = RNA_def_property(srna, "axismeld_show_image_empties", PROP_BOOLEAN, PROP_NONE);

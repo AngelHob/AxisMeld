@@ -4,6 +4,8 @@
 
 from itertools import count
 
+from .viewport_roles import PLAYBLAST_ROLES
+
 TYPES = ('mesh', 'curve', 'surf', 'meta', 'font', 'curves', 'pointcloud', 'volume',
          'armature', 'lattice', 'empty', 'grease_pencil', 'camera', 'light', 'speaker', 'light_probe')
 GROUPS = {
@@ -18,9 +20,12 @@ _BITS.update({'playblast.' + group: sum(_BITS['playblast.' + name] for name in n
               for group, names in GROUPS.items()})
 _ALL = (1 << len(TYPES)) - 1
 _OVERRIDE = 'playblast.override'
-COMMANDS = (_OVERRIDE, 'playblast.all', 'playblast.none', *_BITS)
+ROLES = tuple(PLAYBLAST_ROLES)
+_ROLE_BITS = {'playblast.' + name: row[0] for name, row in PLAYBLAST_ROLES.items()}
+_ROLE_ALL = sum(_ROLE_BITS.values())
+COMMANDS = (_OVERRIDE, 'playblast.all', 'playblast.none', *_BITS, *_ROLE_BITS)
 _ERRORS = (AttributeError, ReferenceError, RuntimeError, TypeError, ValueError)
-# (enabled, custom visibility, revision); no RNA wrappers survive a call.
+# (enabled, visible types, revision, hidden roles). No RNA wrappers survive a call.
 _settings = {}
 _revisions = count(1)
 
@@ -52,10 +57,13 @@ ROWS = {
     'playblast.utilities': (PARENT + '.viewport_utilities', 'Other Objects', '其他物体'),
     'playblast.grease_pencil': (PARENT + '.strokes', 'Grease Pencil', '蜡笔'),
     'playblast.speaker': ('panel.playblast.speaker', 'Speakers', '扬声器'),
+    **{'playblast.' + name: (PARENT + '.' + name, row[3], row[4]) for name, row in PLAYBLAST_ROLES.items()},
 }
 _PLAIN = {'playblast.all', 'playblast.none'}
 _GROUPS = {'playblast.' + name for name in GROUPS}
-SECTIONS = {*_GROUPS, 'playblast.all'}
+SECTIONS = {*_GROUPS, 'playblast.all', 'playblast.construction_planes'}
+_ROLE_HINT = 'Allow this role in Playblast. Object types and other visibility filters still apply.'
+_ROLE_UNAVAILABLE = 'Playblast role overrides require an updated application'
 HINT = 'Playblast object types only. Object and collection visibility still applies.'
 
 
@@ -115,10 +123,25 @@ def capture(context):
     key = _source(context)
     if not key:
         raise ValueError('Source window is unavailable')
-    enabled, bits, revision = _settings.get(key, (False, 0, 0))
+    enabled, bits, revision, _hidden = _settings.get(key, (False, 0, 0, -1))
     view = context.space_data
     return (bits if enabled and _supported() else -1, _viewport(view), revision,
             bool(view.region_quadviews))
+
+
+def capture_roles(context, override):
+    """Return the effective override (-1 inherits), source hidden bits and native support."""
+    import bpy
+    source = getattr(context.space_data, 'axismeld_hidden_roles', -1)
+    if not isinstance(source, int) or not 0 <= source <= _ROLE_ALL:
+        return -1, -1, False
+    try:
+        prop = bpy.ops.render.opengl.get_rna_type().properties.get('axismeld_playblast_hidden_roles')
+        supported = bool(prop and prop.type == 'INT' and prop.hard_min <= -1 and prop.hard_max >= _ROLE_ALL)
+    except _ERRORS:
+        supported = False
+    previous = _settings.get(_source(context)) if supported and override >= 0 else None
+    return (previous[3] if previous and previous[0] else -1), source, supported
 
 
 def mask(context):
@@ -135,6 +158,8 @@ def available(context, command):
             return False, 'Source window is unavailable'
         if not _supported():
             return False, 'Playblast display overrides require an updated application'
+        if command in _ROLE_BITS and not capture_roles(context, -1)[2]:
+            return False, _ROLE_UNAVAILABLE
         if context.window_manager.is_interface_locked:
             return False, 'Stop playback or rendering before starting a Playblast'
         if command != _OVERRIDE and not _settings.get(key, (False,))[0]:
@@ -144,7 +169,9 @@ def available(context, command):
         return False, 'Source window is unavailable'
 
 
-def _state(key, bits, enabled):
+def _state(key, bits, enabled, hidden):
+    if key in _ROLE_BITS:
+        return not (hidden & _ROLE_BITS[key]) if hidden >= 0 else None
     if key in _PLAIN:
         return None
     if key == _OVERRIDE:
@@ -158,8 +185,10 @@ def menu_state(context):
     ok, reason = available(context, _OVERRIDE)
     try:
         active, source, _revision, _quad = capture(context)
+        custom, viewport, supported = capture_roles(context, active)
+        hidden = custom if custom >= 0 else viewport
     except _ERRORS:
-        active, source = -1, 0
+        active, source, hidden, supported = -1, 0, -1, False
         ok, reason = False, 'Source window is unavailable'
     enabled = active >= 0
     bits = active if enabled else source
@@ -167,7 +196,12 @@ def menu_state(context):
     for key in ROWS:
         editable = ok and (key == _OVERRIDE or enabled)
         why = HINT if editable else reason or 'Enable the Playblast display override first'
-        status[key] = editable, why, _state(key, bits, enabled)
+        if key in _ROLE_BITS:
+            if not supported:
+                editable, why = False, reason or _ROLE_UNAVAILABLE
+            elif editable:
+                why = _ROLE_HINT
+        status[key] = editable, why, _state(key, bits, enabled, hidden)
     return status
 
 
@@ -176,12 +210,15 @@ def checked(context, command):
         return False
     try:
         active, source, _revision, _quad = capture(context)
+        custom, viewport, supported = capture_roles(context, active)
     except _ERRORS:
         return False
     bits = active if active >= 0 else source
+    hidden = custom if custom >= 0 else viewport
     if command in _PLAIN:
-        return bits == (_ALL if command == 'playblast.all' else 0)
-    return _state(command, bits, active >= 0)
+        show = command == 'playblast.all'
+        return bits == (_ALL if show else 0) and (not supported or hidden == (0 if show else _ROLE_ALL))
+    return bool(_state(command, bits, active >= 0, hidden))
 
 
 def populate(context, menu, chinese):
@@ -231,22 +268,33 @@ def run(context, command):
         if key is None:
             return {'CANCELLED'}
         previous = _settings.get(key)
+        _, source_roles, supported = capture_roles(context, -1)
         if previous is None:
-            enabled, bits = False, _viewport(context.space_data)
+            enabled, bits, hidden = False, _viewport(context.space_data), -1
         else:
-            enabled, bits, _ = previous
+            enabled, bits, _, hidden = previous
+        if supported and hidden < 0:
+            hidden = source_roles
         if command == _OVERRIDE:
             enabled = not enabled
         elif command == 'playblast.all':
             bits = _ALL
+            if supported:
+                hidden = 0
         elif command == 'playblast.none':
             bits = 0
+            if supported:
+                hidden = _ROLE_ALL
+        elif command in _ROLE_BITS:
+            if not supported:
+                return {'CANCELLED'}
+            hidden ^= _ROLE_BITS[command]
         else:
             selected = _BITS[command]
             bits = bits & ~selected if bits & selected == selected else bits | selected
-        if previous is None or previous[:2] != (enabled, bits):
+        if previous is None or previous[:2] != (enabled, bits) or previous[3] != hidden:
             context.area.tag_redraw()
-            _settings[key] = (enabled, bits, next(_revisions))
+            _settings[key] = (enabled, bits, next(_revisions), hidden)
         return {'FINISHED'}
     except _ERRORS:
         return {'CANCELLED'}

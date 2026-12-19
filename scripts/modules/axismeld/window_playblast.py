@@ -64,9 +64,10 @@ def _capture(context):
     camera = view.camera if rv.view_perspective == 'CAMERA' else None
     from .modeling_common_ops import image_filter_supported
     hide_images = not getattr(view, 'axismeld_show_image_empties', True) and image_filter_supported(context)
+    display = playblast_display.capture(context)
     return dict(token=token, workspace=context.workspace.session_uid, scene=scene.session_uid,
                 name=scene.name, mode=context.mode, source=view.as_pointer(), pane=rv.as_pointer(),
-                display=playblast_display.capture(context), hide_images=hide_images,
+                display=display, roles=playblast_display.capture_roles(context, display[0]), hide_images=hide_images,
                 camera=camera.session_uid if camera else 0, perspective=rv.view_perspective,
                 shading=view.shading.type, file=bpy.data.filepath, prefix=prefix, raw=render.filepath,
                 start=start, end=end, preview=scene.use_preview_range, step=scene.frame_step,
@@ -119,6 +120,17 @@ class AXISMELD_OT_playblast(bpy.types.Operator):
         title = iface('Follow Viewport Types' if override < 0 else 'Playblast Type Override')
         layout.label(text=f"{title}   {bits.bit_count()} / {len(playblast_display.TYPES)}",
                      icon='HIDE_ON' if not bits else 'HIDE_OFF', translate=False)
+        custom, inherited, _supported = source['roles']
+        hidden = custom if custom >= 0 else inherited
+        if hidden >= 0:
+            title = iface('Excluded Roles (Viewport)' if custom < 0 else 'Excluded Roles (Playblast)')
+            layout.label(text=f"{title}   {hidden.bit_count()} / {len(playblast_display.ROLES)}",
+                         icon='FILTER', translate=False)
+            if hidden and self.show_options:
+                entries = layout.column(align=True)
+                for bit, _, _, title, _ in playblast_display.PLAYBLAST_ROLES.values():
+                    if hidden & bit:
+                        entries.label(text=iface(title), icon='HIDE_ON', translate=False)
         if source['hide_images'] and bits & (1 << playblast_display.TYPES.index('empty')):
             layout.label(text='Image empties stay hidden by the source viewport.', icon='INFO')
         if override >= 0:
@@ -161,6 +173,9 @@ class AXISMELD_OT_playblast(bpy.types.Operator):
                 self._source = None
                 mask = source['display'][0]
                 extra = {'axismeld_playblast_types': mask} if mask >= 0 else {}
+                hidden = source['roles'][0]
+                if mask >= 0 and hidden >= 0:
+                    extra['axismeld_playblast_hidden_roles'] = hidden
                 result = bpy.ops.render.opengl(
                     'INVOKE_DEFAULT', False, animation=True, render_keyed_only=self.keyed_only,
                     view_context=True, sequencer=False, write_still=False, **extra)

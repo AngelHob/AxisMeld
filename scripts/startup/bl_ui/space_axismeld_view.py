@@ -11,7 +11,9 @@ from axismeld import view_isolation as isolation
 from axismeld import component_sets, face_isolation, set_management
 from axismeld import viewport_presets as presets
 from axismeld import viewport_actions
-from axismeld.modeling_common import ADAPTED_VIEWPORT_FILTERS, ISOLATE_ACTIONS, VIEWPORT_FILTERS, VIEWPORT_SETTINGS
+from axismeld.modeling_common import (
+    ADAPTED_VIEWPORT_FILTERS, ISOLATE_ACTIONS, VIEWPORT_FILTERS, VIEWPORT_ROLES, VIEWPORT_SETTINGS,
+)
 from axismeld.translations_maya import MENU_CONTEXT
 from axismeld.modeling_common_ops import viewport_filter_checked, viewport_grid_property
 from .space_axismeld_layout import is_maya_panel, _source, _t
@@ -878,6 +880,10 @@ def _filter_item(layout, context, action):
         from axismeld.modeling_common_ops import image_filter_available
         layout = layout.row()
         layout.enabled = image_filter_available(context)
+    elif action in VIEWPORT_ROLES:
+        from axismeld.modeling_common_ops import role_filter_available
+        layout = layout.row()
+        layout.enabled = role_filter_available(context, action)
     if attribute or action in ADAPTED_VIEWPORT_FILTERS:
         icon = 'CHECKBOX_HLT' if checked else 'CHECKBOX_DEHLT'
     else:
@@ -898,9 +904,10 @@ class VIEW3D_MT_axismeld_viewport(Menu):
         from axismeld.modeling_common_ops import command_state
         groups = (
             ('GEOMETRY', 'CURVE', 'nurbs_cvs', 'SURF', 'nurbs_hulls', 'MESH'),
-            ('FX', 'HAIR'),
+            ('CONSTRUCTION_PLANES', 'SUBDIVISON_SURFACES'),
+            ('FX', 'HAIR', 'DYNAMICS', 'DYNAMIC_CONSTRAINTS', 'FLUIDS', 'NCLOTHS', 'NRIGIDS'),
             ('RIGGING', 'LATTICES', 'JOINTS', 'EMPTY', 'IMAGE_PLANES', 'MOTION_TRAILS', 'pivots', 'handles'),
-            ('LIGHTING', 'CAMERA', 'LIGHT'),
+            ('LIGHTING', 'CAMERA', 'LIGHT', 'HOLD_OUTS'),
             ('STROKES', 'GRID', 'GIZMO', 'OUTLINE', 'ANNOTATION'),
         )
         for index, group in enumerate(groups):
@@ -930,7 +937,7 @@ def _preset_file():
 @lru_cache(maxsize=1)
 def _menu_profiles(path, _stamp, fields):
     # Hotbox hover asks about three commands. Cache only the display snapshot.
-    return presets.load(path, dict.fromkeys(fields))
+    return presets.load_full(path, dict.fromkeys(fields))
 
 
 def _read_profiles(flags):
@@ -945,8 +952,12 @@ def _read_profiles(flags):
 
 def _preset_enabled(action, flags, profiles, active):
     if action == 'SAVE':
-        return any(flags.values()) and not all(flags.values()) and flags not in profiles.values()
-    return active in profiles and (action == 'DELETE' or (action == 'RESET' and flags != profiles[active]))
+        return not presets.builtin(flags) and flags not in profiles.values()
+    if active not in profiles:
+        return False
+    saved = profiles[active]
+    return action == 'DELETE' or (action == 'RESET' and saved.keys() <= flags.keys() and
+                                  not presets.matches(flags, saved))
 
 
 def panel_action(context, action, *, execute=False):
@@ -983,8 +994,8 @@ def panel_action(context, action, *, execute=False):
         active = presets.current(view)
         if action != 'SAVE' and not active:
             return unavailable
-        flags = presets.snapshot(view)
-        if action == 'SAVE' and (all(flags.values()) or not any(flags.values())):
+        flags = presets.capture(view)
+        if action == 'SAVE' and presets.builtin(flags):
             return unavailable
         profiles, revision = _read_profiles(flags)
         if not _preset_enabled(action, flags, profiles, active):
@@ -1000,7 +1011,7 @@ def panel_action(context, action, *, execute=False):
 _PRESET_ERRORS = {
     'NAME': ('Choose a non-reserved name of 1–64 characters', '请输入 1 至 64 个字符，避开内建预设名称'),
     'EXISTS': ('This preset name already exists', '已存在同名预设'),
-    'DUPLICATE': ('A preset already matches these object types', '已有预设使用相同的对象类型组合'),
+    'DUPLICATE': ('These visibility filters already match a preset', '已有预设使用相同的显示过滤组合'),
     'DATA': ('Cannot read viewport presets', '无法读取视口预设'),
     'BUSY': ('Viewport presets are busy or read-only', '视口预设正被占用或为只读'),
     'CHANGED': ('Presets changed on disk. Reopen the menu', '预设文件已变更，请重新打开菜单'),
@@ -1026,13 +1037,14 @@ class AXISMELD_OT_viewport_preset(Operator):
         if properties.action == 'DELETE':
             return _t(context, 'Delete the personal preset. Keep the current view', '仅删除个人预设，保留当前视图')
         if properties.action == 'SAVE':
-            return _t(context, 'Save the visible object types for reuse across projects',
-                      '保存当前可见的对象类型，供其他工程使用')
-        return _t(context, 'Apply object type visibility in this view only. Keep selection locks',
-                  '仅更改此视窗的对象类型可见性，保留选择锁')
+            return _t(context, 'Save object types, image empties and role filters across projects',
+                      '保存对象类型、图像空物体和物体分类过滤设置，供其他工程使用')
+        return _t(context, 'Apply saved filters in this view only. Type-only presets keep image and role filters',
+                  '仅在此视窗应用预设。“仅类型”预设保留图像和物体分类过滤设置')
 
     def draw(self, context):
-        self.layout.label(text=_t(context, 'Save visible object types', '保存当前可见的对象类型'), translate=False)
+        self.layout.label(text=_t(context, 'Object types, image empties and roles',
+                                  '对象类型、图像空物体和物体分类过滤'), translate=False)
         self.layout.prop(self, 'name', text=_t(context, 'Name', '名称'), translate=False)
 
     def invoke(self, context, event):
@@ -1051,7 +1063,7 @@ class AXISMELD_OT_viewport_preset(Operator):
             if self.action in {'RESET', 'DELETE'} and self.name != presets.current(view):
                 raise presets.PresetError('CHANGED')
             path = _preset_file()
-            flags = presets.snapshot(view)
+            flags = presets.capture(view)
             if self.action in {'SAVE', 'DELETE'}:
                 name = presets.edit(path, flags, self.name, self.revision, delete=self.action == 'DELETE')
                 if self.action == 'DELETE':
@@ -1060,7 +1072,7 @@ class AXISMELD_OT_viewport_preset(Operator):
                     presets.remember(view, name)
                 _menu_profiles.cache_clear()
             else:
-                profiles, revision = presets.load(path, flags)
+                profiles, revision = presets.load_full(path, flags)
                 if revision != self.revision or self.name not in profiles:
                     raise presets.PresetError('CHANGED')
                 presets.apply(view, profiles[self.name])
@@ -1110,7 +1122,7 @@ def open_named_list(context, command):
 
 def _draw_presets(layout, context, *, recall_only=False):
     view = context.space_data
-    flags = presets.snapshot(view)
+    flags = presets.capture(view)
     try:
         profiles, revision = _read_profiles(flags)
     except (OSError, presets.PresetError):
@@ -1118,9 +1130,15 @@ def _draw_presets(layout, context, *, recall_only=False):
         return
     active = presets.current(view)
     layout.operator_context = 'INVOKE_REGION_WIN'
+    matched = presets.matching_name(flags, profiles, active)
     for name, saved in profiles.items():
-        icon = 'RADIOBUT_ON' if flags == saved else 'RADIOBUT_OFF'
-        op = layout.operator('axismeld.viewport_preset', text=name, icon=icon, translate=False)
+        icon = 'RADIOBUT_ON' if name == matched else 'RADIOBUT_OFF'
+        label = name
+        if presets.types_only(saved):
+            label += ' · ' + _t(context, 'Types only', '仅类型')
+        row = layout.row()
+        row.enabled = saved.keys() <= flags.keys()
+        op = row.operator('axismeld.viewport_preset', text=label, icon=icon, translate=False)
         op.action, op.name, op.revision = 'APPLY', name, revision
     if recall_only:
         if not profiles:

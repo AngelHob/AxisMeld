@@ -266,6 +266,8 @@ bool BKE_layer_collection_has_layer_collection(LayerCollection *lc_parent,
  */
 void BKE_base_set_visible(
     const Main &bmain, Scene *scene, ViewLayer *view_layer, Base *base, bool extend);
+/** Test just the view's additional object categories, including on dupli instances. */
+bool BKE_viewport_role_excluded(const View3D &view, const Object &object);
 bool BKE_base_is_visible(const View3D *v3d, const Base *base);
 bool BKE_object_is_visible_in_viewport(const View3D *v3d, const Object *ob);
 /**

@@ -107,6 +107,7 @@ struct OGLRender : public RenderJobBase {
 
   View3D *v3d = nullptr;
   int axismeld_playblast_types = -1;
+  int axismeld_playblast_hidden_roles = -1;
   RegionView3D *rv3d = nullptr;
   ARegion *region = nullptr;
 
@@ -170,6 +171,9 @@ static View3D *opengl_playblast_view(const OGLRender &render, std::optional<View
     return render.v3d;
   }
   View3D &view = storage.emplace(dna::shallow_copy(*render.v3d));
+  if (render.axismeld_playblast_hidden_roles >= 0) {
+    view.runtime.axismeld_hidden_roles = render.axismeld_playblast_hidden_roles;
+  }
   /* Stable visible bits, independent of the sparse ObjectType enum. */
   static constexpr ObjectType types[] = {
       OB_MESH,     OB_CURVES_LEGACY, OB_SURF,       OB_MBALL,
@@ -866,6 +870,10 @@ static bool screen_opengl_render_init(bContext *C, wmOperator *op)
 
   if (is_view_context) {
     oglrender->axismeld_playblast_types = playblast_types;
+    if (playblast_types >= 0) {
+      oglrender->axismeld_playblast_hidden_roles = RNA_int_get(op->ptr,
+                                                              "axismeld_playblast_hidden_roles");
+    }
     /* Prefer the camera in quad view only for regular viewport renders. */
     if (playblast_types >= 0) {
       oglrender->v3d = CTX_wm_view3d(C);
@@ -1555,6 +1563,16 @@ void RENDER_OT_opengl(wmOperatorType *ot)
                      "Visible object types for this viewport animation, or -1 to inherit the view",
                      -1,
                      65535);
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_int(ot->srna,
+                     "axismeld_playblast_hidden_roles",
+                     -1,
+                     -1,
+                     255,
+                     "Playblast Hidden Roles",
+                     "Hidden object roles with a viewport type override, or -1 to inherit the view",
+                     -1,
+                     255);
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 

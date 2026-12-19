@@ -1061,7 +1061,10 @@ DrawFilter draw_filter_from_viewport_object_impl(const DRWContext &draw_ctx,
     if (check_select) {
       object_type_exclude |= v3d.object_type_exclude_select;
     }
-    if ((object_type_exclude & (1 << ob.type)) != 0) {
+    if ((object_type_exclude & (1 << ob.type)) != 0 ||
+        (filter_can_exclude_duplis && v3d.runtime.axismeld_hidden_roles &&
+         BKE_viewport_role_excluded(v3d, ob)))
+    {
       return skip;
     }
 

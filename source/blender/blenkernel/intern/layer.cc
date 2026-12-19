@@ -25,6 +25,7 @@
 #include "BKE_animsys.hh"
 #include "BKE_collection.hh"
 #include "BKE_freestyle.h"
+#include "BKE_global.hh"
 #include "BKE_idprop.hh"
 #include "BKE_layer.hh"
 #include "BKE_lib_id.hh"
@@ -38,10 +39,13 @@
 #include "DNA_ID.h"
 #include "DNA_collection_types.h"
 #include "DNA_layer_types.h"
+#include "DNA_modifier_types.h"
 #include "DNA_node_types.h"
+#include "DNA_object_force_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_space_types.h"
+#include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
 #include "DNA_windowmanager_types.h"
 #include "DNA_world_types.h"
@@ -1674,6 +1678,64 @@ void BKE_base_set_visible(
   BKE_view_layer_need_resync_tag(view_layer);
 }
 
+/* Filter only a specific View3D, just like object_type_exclude_viewport. Use the same
+ * object for evaluated drawing and original-base picking. No dependency graph evaluation,
+ * writes to Base flags or changes to the modifier stack are needed here. */
+bool BKE_viewport_role_excluded(const View3D &view, const Object &object)
+{
+  const int mask = view.runtime.axismeld_hidden_roles;
+  if (mask == 0 || (!G.factory_startup && (U.flag & USER_AXISMELD_BLENDER_UI)) ||
+      std::strcmp(U.keyconfigstr, "AxisMeld_Maya_2026") != 0)
+  {
+    return false;
+  }
+
+  const Object *ob = DEG_get_original(&object);
+  if (!ob || ob->mode != OB_MODE_OBJECT) {
+    return false;
+  }
+  if (((mask & V3D_AXIS_HIDE_HOLDOUTS) && (ob->visibility_flag & OB_HOLDOUT)) ||
+      ((mask & V3D_AXIS_HIDE_RIGID_BODIES) && ob->rigidbody_object) ||
+      ((mask & V3D_AXIS_HIDE_RIGID_CONSTRAINTS) && ob->rigidbody_constraint))
+  {
+    return true;
+  }
+  if (ob->type != OB_MESH) {
+    return false;
+  }
+  if (mask & V3D_AXIS_HIDE_CONSTRUCTION_PLANES) {
+    const IDProperty *tag = IDP_GetPropertyFromGroup_null(ob->id.properties,
+                                                         "_axismeld_construction_plane_v1");
+    if (tag && tag->type == IDP_BOOLEAN && IDP_bool_get(tag)) {
+      return true;
+    }
+  }
+
+  if (mask & (V3D_AXIS_HIDE_SUBSURF | V3D_AXIS_HIDE_FLUID_DOMAINS | V3D_AXIS_HIDE_CLOTH |
+              V3D_AXIS_HIDE_COLLISION))
+  {
+    for (const ModifierData &modifier : ob->modifiers) {
+      if (!(modifier.mode & eModifierMode_Realtime)) {
+        continue;
+      }
+      if (((mask & V3D_AXIS_HIDE_SUBSURF) && modifier.type == eModifierType_Subsurf) ||
+          ((mask & V3D_AXIS_HIDE_CLOTH) && modifier.type == eModifierType_Cloth) ||
+          ((mask & V3D_AXIS_HIDE_COLLISION) && modifier.type == eModifierType_Collision && ob->pd &&
+           ob->pd->deflect))
+      {
+        return true;
+      }
+      if ((mask & V3D_AXIS_HIDE_FLUID_DOMAINS) && modifier.type == eModifierType_Fluid) {
+        const auto &fluid = reinterpret_cast<const FluidModifierData &>(modifier);
+        if (fluid.domain && (fluid.type & MOD_FLUID_TYPE_DOMAIN)) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 bool BKE_base_is_visible(const View3D *v3d, const Base *base)
 {
   if ((base->flag & BASE_ENABLED_AND_MAYBE_VISIBLE_IN_VIEWPORT) == 0) {
@@ -1688,7 +1750,9 @@ bool BKE_base_is_visible(const View3D *v3d, const Base *base)
     return false;
   }
 
-  if (((1 << (base->object->type)) & v3d->object_type_exclude_viewport) != 0) {
+  if (((1 << (base->object->type)) & v3d->object_type_exclude_viewport) != 0 ||
+      (v3d->runtime.axismeld_hidden_roles && BKE_viewport_role_excluded(*v3d, *base->object)))
+  {
     return false;
   }
 
@@ -1707,7 +1771,9 @@ bool BKE_object_is_visible_in_viewport(const View3D *v3d, const Object *ob)
     return false;
   }
 
-  if ((v3d->object_type_exclude_viewport & (1 << ob->type)) != 0) {
+  if ((v3d->object_type_exclude_viewport & (1 << ob->type)) != 0 ||
+      (v3d->runtime.axismeld_hidden_roles && BKE_viewport_role_excluded(*v3d, *ob)))
+  {
     return false;
   }
 

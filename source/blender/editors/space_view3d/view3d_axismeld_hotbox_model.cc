@@ -583,6 +583,14 @@ static constexpr std::pair<std::string_view, std::string_view> playblast_rows[] 
     {"playblast.utilities", "maya.pane.show.playblast_display.viewport_utilities"},
     {"playblast.grease_pencil", "maya.pane.show.playblast_display.strokes"},
     {"playblast.speaker", "panel.playblast.speaker"},
+    {"playblast.construction_planes", "maya.pane.show.playblast_display.construction_planes"},
+    {"playblast.subdiv_surfaces", "maya.pane.show.playblast_display.subdiv_surfaces"},
+    {"playblast.dynamics", "maya.pane.show.playblast_display.dynamics"},
+    {"playblast.dynamic_constraints", "maya.pane.show.playblast_display.dynamic_constraints"},
+    {"playblast.fluids", "maya.pane.show.playblast_display.fluids"},
+    {"playblast.ncloths", "maya.pane.show.playblast_display.ncloths"},
+    {"playblast.nrigids", "maya.pane.show.playblast_display.nrigids"},
+    {"playblast.hold_outs", "maya.pane.show.playblast_display.hold_outs"},
 };
 
 static bool playblast_binding(const std::string_view command, const std::string_view id)

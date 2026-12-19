@@ -757,6 +757,11 @@ static eSnapMode iter_snap_objects(SnapObjectContext *sctx, IterSnapObjsCallback
       object_duplilist(sctx->runtime.depsgraph, obj_eval, nullptr, duplilist);
       for (DupliObject &dupli_ob : duplilist) {
         BLI_assert(DEG_is_evaluated(dupli_ob.ob));
+        if (view && view->runtime.axismeld_hidden_roles &&
+            BKE_viewport_role_excluded(*view, *dupli_ob.ob))
+        {
+          continue;
+        }
         const ID *ob_data = dupli_ob.ob_data ? data_for_snap_dupli(dupli_ob.ob_data) : nullptr;
         tmp = sob_callback(sctx,
                            dupli_ob.ob,

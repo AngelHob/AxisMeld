@@ -7,6 +7,11 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Allow this role in Playblast. Object types and other visibility filters still apply.': '允许拍屏显示此类物体，仍受类型和其他可见性过滤限制。',
+    'Playblast role overrides require an updated application': '拍屏分类覆盖需要新版程序',
+    'Changes visibility in this viewport only. All also clears subtype filters. None hides object types and preserves subtype filters.': '仅改变当前视口的可见性。“全部”同时重置子类过滤，“无”隐藏物体类型并保留子类设置。',
+    'Object Mode. Filter this viewport only. Other filters still apply. Simulation and rendering stay unchanged.': '仅物体模式下过滤当前视口，其他可见性限制继续生效。不改仿真和渲染。',
+    'Object Mode with Polygons visible. Filter this viewport only. Other filters still apply. Simulation and rendering stay unchanged.': '需要物体模式并允许显示多边形。仅过滤当前视口，其他可见性限制继续生效。不改仿真和渲染。',
     'Set the range, calculate and display the selected object’s motion path without editing keyframes': '设置帧范围、计算并显示所选物体的运动路径，不编辑关键帧',
     'Select one editable local object in Object Mode': '在物体模式下选择一个可编辑的本地物体',
     'Use native Properties for armatures with cached bone paths': '已有骨骼路径缓存，请使用原生骨架属性页',
