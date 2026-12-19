@@ -7,6 +7,10 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Use a Maya 3D View in Object Mode with playback stopped and Global Undo enabled': '在 Maya 布局的物体模式下停止播放，并启用全局撤销。',
+    'Select a visible mesh with a Displace modifier': '请选择带有位移修改器的可见网格。',
+    'Use local editable meshes in one scene without animated Displace visibility or NLA tracks': '请选择仅在当前场景中使用的本地可编辑网格。位移显示不能受动画或驱动控制，物体不能含非线性动画轨道。',
+    'Invert each selected mesh Displace viewport switch. Saved on the object. Rendering is unchanged.': '逐个切换所选网格位移修改器的视口显示。设置随物体保存，渲染开关保持不变。',
     'Step to visible vertices, adjacent edge loops or rings, or parallel face loops': '移动选择至可见的相邻顶点、相邻循环边或边环，或平行的面循环。',
     'Move the vertex selection to adjacent visible points in the view direction': '沿当前视图方向将顶点选择移到可见的相邻点。',
     'Move the selection one step along a curve, surface or lattice parameter axis': '沿曲线、曲面或晶格的参数轴移动一格选择。',

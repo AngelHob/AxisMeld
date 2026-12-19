@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Toggle Displace Modifiers in Viewports': '切换位移修改器预览',
     'Walk Mesh Components': '沿网格移动选择',
     'Walk Selected Vertices': '沿网格移动顶点选择',
     'Walk Control Points Left': '向左移动控制点选择',

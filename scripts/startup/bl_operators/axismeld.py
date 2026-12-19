@@ -237,6 +237,9 @@ class AXISMELD_OT_command(Operator):
                 result = bpy.ops.view3d.axismeld_hotbox(
                     'INVOKE_DEFAULT', use_trigger_event=True, tool_menu=interaction_keys.PERSONAL[self.command])
                 return {'FINISHED'} if 'RUNNING_MODAL' in result else result
+            if self.command == interaction_keys.displacement_preview.KEY:
+                # Resolve users, modifiers and animated paths only once on the actual press.
+                return interaction_keys.displacement_preview.run(context, self.command)
             if self.command in interaction_keys.KEY_STEPS:
                 # This action resolves a potentially large key selection only once, at execution.
                 return interaction_keys.step_selected_key.run(context, self.command)
@@ -639,6 +642,7 @@ class AXISMELD_Preferences(KeyConfigPreferences):
 
 
 classes = (*node_editor_ops.classes, *pick_walk_control.classes, *render_view_keys.classes,
+           *interaction_keys.displacement_preview.classes,
            *interaction_keys.step_selected_key.classes, *control_target.classes, *pick_angle.classes, AXISMELD_OT_view_media, AXISMELD_OT_panel_display, AXISMELD_OT_swap_attribute_channel,
            AXISMELD_OT_object_transform_properties, AXISMELD_OT_modifier_properties,
            AXISMELD_OT_select_all_bones, AXISMELD_OT_bone_command, AXISMELD_OT_command,

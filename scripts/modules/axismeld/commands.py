@@ -137,6 +137,8 @@ COMMANDS = MappingProxyType({command.id: command for command in (
       for identifier, (_, orientation) in ORIENTATIONS.items()),
     Command(interaction_keys.ISOLATE_SELECTED, 'Isolate Current Selection', 'I', shift=True,
             difference='Isolate or reload selected objects or faces in this view. Clear the selection to leave isolation.'),
+    Command(interaction_keys.displacement_preview.KEY, 'Toggle Displace Modifiers in Viewports', 'THREE', alt=True,
+            difference='Invert each selected mesh Displace viewport switch. Saved on the object. Rendering is unchanged.'),
     Command(interaction_keys.CYCLE_BACKGROUND, 'Cycle Viewport Background Color', 'B', alt=True,
             difference='Cycle black, gray, light gray and the original background in this Solid or Wireframe view.'),
     Command(interaction_keys.RECENT_TOOL, 'Last Used Tool', 'Y',

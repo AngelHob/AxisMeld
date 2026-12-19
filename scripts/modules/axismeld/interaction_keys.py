@@ -4,7 +4,7 @@
 
 from . import cycle_background, cycle_rig, file_references, hotbox_rows_key, manipulator_size, menubar_visibility
 from . import mask_menu, pixel_move_entries, select_bones_entries, viewport_time
-from . import marking_profile, repeat_pointer, step_selected_key
+from . import displacement_preview, marking_profile, repeat_pointer, step_selected_key
 from .tool_hotbox import TRANSFORM_OPTIONS
 
 CREATE_CAMERA = 'view.create_camera_from_view'
@@ -25,7 +25,7 @@ CAMERA_ACTIONS = ('view.cycle_through_cameras', 'view.select_camera')
 OPTIONAL_OBJECT_KEYS = frozenset((*ARRANGEMENTS, *CAMERA_ACTIONS))
 KEY_STEPS = frozenset({step_selected_key.PREVIOUS, step_selected_key.NEXT})
 CAMERA_FRAME = 'view.camera_pan_zoom'
-OBJECT_CHORDS = KEY_STEPS | {repeat_pointer.KEY, CAMERA_FRAME}
+OBJECT_CHORDS = KEY_STEPS | {repeat_pointer.KEY, CAMERA_FRAME, displacement_preview.KEY}
 PREVIEW_LEVELS = frozenset({'display.preview_level_up', 'display.preview_level_down'})
 # Existing M3 commands can already have explicit mouse bindings. Guard only the new chords.
 PROXY_KEYS = frozenset({'mesh.toggle_smooth_proxy', 'mesh.show_smooth_proxy', 'mesh.smooth_proxy.options'})
@@ -55,6 +55,7 @@ ROUTED = KEYS.difference(PANEL_CHORDS, MODELING, BONE_COMMANDS, mask_menu.TOOLS,
                          TOOL_OPTION_KEYS, PERSONAL, {VIRTUAL_TIME, VIEW_HOME, CAMERA_FRAME})
 ALIASES = {
     'SearchEngine': SEARCH,
+    'ToggleDisplacement': displacement_preview.KEY,
     'AssignNewMaterial': ASSIGN_MATERIAL,
     'RepeatLastActionAtMousePosition': repeat_pointer.KEY,
     'SelectPreviousKey': step_selected_key.PREVIOUS,
@@ -91,6 +92,8 @@ ALIASES = {
 
 
 def backend(key):
+    if key == displacement_preview.KEY:
+        return displacement_preview
     if key == ASSIGN_MATERIAL:
         from . import context_materials
         return context_materials
