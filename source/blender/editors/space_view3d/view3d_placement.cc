@@ -39,6 +39,7 @@
 #include "WM_tool_handoff.hh"
 #include "WM_toolsystem.hh"
 
+#include "ED_axismeld_snap_keys.hh"
 #include "ED_gizmo_utils.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
@@ -91,6 +92,9 @@ enum StepIndex {
   STEP_BASE = 0,
   STEP_DEPTH = 1,
 };
+
+using ed::transform::AxisMeldSnapKey;
+using ed::transform::AxisMeldSnapKeys;
 
 enum NurbsPlacement { NURBS_DISABLED, NURBS_ONCE, NURBS_REPEAT };
 enum PlacementShape {
@@ -196,6 +200,7 @@ struct InteractivePlaceData {
   int press_xy[2];
   bool dragged;
   bool click_default;
+  AxisMeldSnapKeys snap_keys;
   unsigned int collection_uid;
 
   /* WORKAROUND: We need to remove #SCE_SNAP_TO_GRID temporarily. */
@@ -842,6 +847,64 @@ static bool view3d_interactive_add_calc_snap(bContext * /*C*/,
 /** \name Add Object Modal Operator
  * \{ */
 
+static AxisMeldSnapKey placement_snap_key(const wmEventType type)
+{
+  switch (type) {
+    case EVT_XKEY:
+      return AxisMeldSnapKey::Grid;
+    case EVT_VKEY:
+      return AxisMeldSnapKey::Vertex;
+    case EVT_CKEY:
+      return AxisMeldSnapKey::Curve;
+    default:
+      return AxisMeldSnapKey::None;
+  }
+}
+
+static void placement_target_update(InteractivePlaceData *ipd)
+{
+  if (ipd->shape == AX_SHAPE_NONE || !ipd->snap_state) {
+    return;
+  }
+  auto &flags = ipd->snap_state->flag;
+  flags |= V3D_SNAPCURSOR_AXISMELD_PLACEMENT;
+  flags &= ~V3D_SNAPCURSOR_AXISMELD_TARGETS;
+  switch (ipd->snap_keys.active()) {
+    case AxisMeldSnapKey::Grid:
+      flags |= V3D_SNAPCURSOR_AXISMELD_GRID;
+      break;
+    case AxisMeldSnapKey::Vertex:
+      flags |= V3D_SNAPCURSOR_AXISMELD_VERTEX;
+      break;
+    case AxisMeldSnapKey::Curve:
+      flags |= V3D_SNAPCURSOR_AXISMELD_CURVE;
+      break;
+    default:
+      break;
+  }
+}
+
+static bool placement_target_event(InteractivePlaceData *ipd, const wmEvent *event)
+{
+  if (ipd->shape == AX_SHAPE_NONE) {
+    return false;
+  }
+  const AxisMeldSnapKey key = placement_snap_key(event->type);
+  if (key == AxisMeldSnapKey::None) {
+    return false;
+  }
+  if (event->val == KM_RELEASE) {
+    return ipd->snap_keys.release(key);
+  }
+  if (event->val == KM_PRESS && !ipd->completion_ring &&
+      !(event->modifier & (KM_CTRL | KM_ALT | KM_OSKEY)) &&
+      !(key == AxisMeldSnapKey::Curve && (event->modifier & KM_SHIFT)))
+  {
+    return ipd->snap_keys.press(key);
+  }
+  return false;
+}
+
 static void view3d_interactive_add_begin(bContext *C, wmOperator *op, const wmEvent *event)
 {
   V3DSnapCursorState *snap_state = ED_view3d_cursor_snap_state_active_get();
@@ -865,6 +928,13 @@ static void view3d_interactive_add_begin(bContext *C, wmOperator *op, const wmEv
   V3DSnapCursorState *snap_state_new = ED_view3d_cursor_snap_state_create();
   if (snap_state_new) {
     ipd->snap_state = snap_state = snap_state_new;
+    if (ipd->shape != AX_SHAPE_NONE && !ipd->snap_keys.size &&
+        !(event->modifier & (KM_CTRL | KM_ALT | KM_OSKEY)) &&
+        !(event->keymodifier == EVT_CKEY && (event->modifier & KM_SHIFT)))
+    {
+      ipd->snap_keys.press(placement_snap_key(event->keymodifier));
+    }
+    placement_target_update(ipd);
 
     /* For drag events, update the location since it will be set from the drag-start.
      * This is needed as cursor-drawing doesn't deal with drag events and will use
@@ -1062,7 +1132,20 @@ static void view3d_interactive_add_status(wmOperator *op, bContext *C)
                    PLACE_MODAL_PIVOT_CENTER_ON,
                    ipd->step[ipd->step_index].is_centered);
   }
-  status.opmodal(IFACE_("Snap"), op->type, PLACE_MODAL_SNAP_ON, ipd->use_snap);
+  switch (ipd->snap_keys.active()) {
+    case AxisMeldSnapKey::Grid:
+      status.item(IFACE_("Snap to Grid"), ICON_EVENT_X);
+      break;
+    case AxisMeldSnapKey::Vertex:
+      status.item(IFACE_("Snap to Vertices"), ICON_EVENT_V);
+      break;
+    case AxisMeldSnapKey::Curve:
+      status.item(IFACE_("Snap to Curves"), ICON_EVENT_C);
+      break;
+    default:
+      status.opmodal(IFACE_("Snap"), op->type, PLACE_MODAL_SNAP_ON, ipd->use_snap);
+      break;
+  }
 }
 
 static bool placement_supports_handoff(bContext *C, wmOperator *op, InteractivePlaceData *ipd)
@@ -1339,6 +1422,7 @@ static wmOperatorStatus placement_add_axismeld(bContext *C,
   WM_operator_properties_free(&props);
   const bool again = (result & OPERATOR_FINISHED) && !tool_switch && repeat && current();
   const unsigned int collection_uid = ipd->collection_uid;
+  const AxisMeldSnapKeys held = ipd->snap_keys;
   view3d_interactive_add_exit(C, op);
   if (!again) {
     return (result & OPERATOR_FINISHED) ? OPERATOR_FINISHED : OPERATOR_CANCELLED;
@@ -1354,6 +1438,7 @@ static wmOperatorStatus placement_add_axismeld(bContext *C,
   next->primitive_type = ePlace_PrimType(RNA_enum_get(op->ptr, "primitive_type"));
   next->shape = shape;
   next->repeat = repeat;
+  next->snap_keys = held;
   next->collection_uid = collection_uid;
   next->wait_for_input = true;
   view3d_interactive_add_status(op, C);
@@ -1363,7 +1448,9 @@ static wmOperatorStatus placement_add_axismeld(bContext *C,
 static void view3d_interactive_add_cancel(bContext *C, wmOperator *op)
 {
   auto *ipd = static_cast<InteractivePlaceData *>(op->customdata);
-  if (ipd->maya_handoff && ipd->snap_to_ptr && ipd->scene == CTX_data_scene(C)) {
+  if (ipd->maya_handoff && ipd->shape == AX_SHAPE_NONE && ipd->snap_to_ptr &&
+      ipd->scene == CTX_data_scene(C))
+  {
     ToolSettings *ts = CTX_data_tool_settings(C);
     if (ts && ELEM(ipd->snap_to_ptr, &ts->snap_mode, &ts->snap_mode_tools)) {
       *ipd->snap_to_ptr = ipd->snap_to_restore;
@@ -1416,7 +1503,15 @@ static bool placement_drag_point(InteractivePlaceData *ipd,
   {
     return false;
   }
-  if (ipd->use_snap && (ipd->snap_to_restore & (SCE_SNAP_TO_GRID | SCE_SNAP_TO_INCREMENT))) {
+  if (index == STEP_DEPTH && ipd->shape != AX_SHAPE_NONE) {
+    return true;
+  }
+  if (ipd->snap_keys.active() == AxisMeldSnapKey::Grid) {
+    idp_snap_calc_incremental(ipd->scene, ipd->v3d, ipd->region, nullptr, r_point);
+  }
+  else if (!ipd->snap_keys.size && ipd->use_snap &&
+           (ipd->snap_to_restore & (SCE_SNAP_TO_GRID | SCE_SNAP_TO_INCREMENT)))
+  {
     idp_snap_calc_incremental(ipd->scene, ipd->v3d, ipd->region, ipd->co_src, r_point);
   }
   return true;
@@ -1437,12 +1532,22 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
                          event->val == WM_TOOL_CONFIRM;
   if (ipd->maya_handoff &&
       ((event->type == EVT_MODAL_MAP && event->val == WM_TOOL_DISCARD) ||
+       (ipd->shape != AX_SHAPE_NONE && event->type == WINDEACTIVATE) ||
        ipd->scene != CTX_data_scene(C) || ipd->area != CTX_wm_area(C) ||
        ipd->region != CTX_wm_region(C) || ipd->v3d != CTX_wm_view3d(C) ||
        CTX_data_mode_enum(C) != CTX_MODE_OBJECT))
   {
     view3d_interactive_add_cancel(C, op);
     return OPERATOR_CANCELLED;
+  }
+
+  const bool target_changed = placement_target_event(ipd, event);
+  if (target_changed) {
+    placement_target_update(ipd);
+    view3d_interactive_add_status(op, C);
+    if (!ipd->completion_ring) {
+      do_cursor_update = true;
+    }
   }
 
   /* The placement owns its unfinished edit and receives the real release. Navigation
@@ -1521,7 +1626,7 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
         if (ipd->maya_handoff && event->type == RIGHTMOUSE && event->val == KM_RELEASE) {
           return OPERATOR_RUNNING_MODAL;
         }
-        if (ipd->snap_to_ptr) {
+        if (ipd->shape == AX_SHAPE_NONE && ipd->snap_to_ptr) {
           *ipd->snap_to_ptr = ipd->snap_to_restore;
         }
         view3d_interactive_add_exit(C, op);
@@ -1599,7 +1704,7 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
           return OPERATOR_CANCELLED;
         }
         ED_view3d_cursor_snap_state_prevpoint_set(ipd->snap_state, ipd->co_src);
-        if (ipd->shape != AX_SHAPE_TORUS && (ipd->snap_to_restore & SCE_SNAP_TO_GRID)) {
+        if (!gesture && (ipd->snap_to_restore & SCE_SNAP_TO_GRID)) {
           /* Don't snap to grid in #STEP_DEPTH. */
           *ipd->snap_to_ptr = ipd->snap_to_restore & ~SCE_SNAP_TO_GRID;
         }
@@ -1626,6 +1731,9 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
 
         copy_v3_v3(ipd->step[1].co_dst, ipd->step[0].co_dst);
         ipd->step_index = STEP_DEPTH;
+        if (gesture && ipd->shape != AX_SHAPE_TORUS && ipd->snap_state) {
+          ipd->snap_state->flag |= V3D_SNAPCURSOR_AXISMELD_HEIGHT;
+        }
         if (gesture) {
           do_redraw = true;
           do_cursor_update = false;
@@ -1651,8 +1759,9 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
           view3d_interactive_add_cancel(C, op);
           return OPERATOR_CANCELLED;
         }
-        /* Restore snap mode. */
-        *ipd->snap_to_ptr = ipd->snap_to_restore;
+        if (!gesture) {
+          *ipd->snap_to_ptr = ipd->snap_to_restore;
+        }
 
         /* Confirm. */
         BoundBox bounds;
@@ -1785,13 +1894,19 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
 
     /* Calculate the snap location on mouse-move or when toggling snap. */
     if (ipd->maya_handoff && ipd->snap_state &&
-        (second_press ||
-         (event->type == EVT_MODAL_MAP && ELEM(event->val, PLACE_MODAL_SNAP_ON, PLACE_MODAL_SNAP_OFF))))
+        (gesture || (event->type == EVT_MODAL_MAP &&
+                     ELEM(event->val, PLACE_MODAL_SNAP_ON, PLACE_MODAL_SNAP_OFF))))
     {
-      /* A modifier change can be followed by a tool switch without a mouse move. */
+      /* A key change can be followed by a click or a tool switch without any mouse motion.
+       * The cursor cache includes the held target as well as pointer coordinates. */
       int mval[2];
       WM_event_drag_start_mval(event, region, mval);
       ED_view3d_cursor_snap_data_update(ipd->snap_state, C, region, mval);
+      if (gesture) {
+        const V3DSnapCursorData *snap = ED_view3d_cursor_snap_data_get();
+        ipd->use_snap = snap->is_enabled;
+        ipd->is_snap_invert = snap->is_snap_invert;
+      }
     }
     ipd->is_snap_found = false;
     if (ipd->use_snap) {
@@ -1824,7 +1939,22 @@ static wmOperatorStatus view3d_interactive_add_modal(bContext *C,
           float close[3], delta[3];
           closest_to_plane_normalized_v3(close, ipd->step[STEP_BASE].plane, point);
           sub_v3_v3v3(delta, close, ipd->step[STEP_BASE].co_dst);
-          sub_v3_v3v3(ipd->step[STEP_DEPTH].co_dst, point, delta);
+          float *dst = ipd->step[STEP_DEPTH].co_dst;
+          sub_v3_v3v3(dst, point, delta);
+          if (gesture && !ipd->is_snap_found && ipd->use_snap &&
+              (ipd->snap_keys.active() == AxisMeldSnapKey::Grid ||
+               (!ipd->snap_keys.size &&
+                (ipd->snap_to_restore & (SCE_SNAP_TO_GRID | SCE_SNAP_TO_INCREMENT)))))
+          {
+            const float step = ED_view3d_grid_view_scale(ipd->scene, ipd->v3d, region, nullptr);
+            if (step > FLT_EPSILON) {
+              const float *base = ipd->step[STEP_BASE].co_dst;
+              const float *axis = ipd->matrix_orient[ipd->orient_axis];
+              sub_v3_v3v3(delta, dst, base);
+              const float height = roundf(dot_v3v3(delta, axis) / step) * step;
+              madd_v3_v3v3fl(dst, base, axis, height);
+            }
+          }
         }
       }
     }

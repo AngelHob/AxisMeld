@@ -35,6 +35,7 @@ set(SRC
   ../include/ED_axismeld_isolate.hh
   ../include/ED_axismeld_masked_copy.hh
   ../include/ED_axismeld_sets.hh
+  ../include/ED_axismeld_snap_keys.hh
   ../include/ED_buttons.hh
   ../include/ED_clip.hh
   ../include/ED_curve.hh

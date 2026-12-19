@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Snap to Grid': '吸附到网格线',
+    'Snap to Vertices': '吸附到顶点',
+    'Snap to Curves': '吸附到曲线',
     'Expand paths to selected objects in this Outliner without changing filters': '展开当前大纲中所选物体的路径，保留筛选。',
     'No selected objects in the current Outliner tree': '当前大纲树中没有选中的物体。',
     'Reveal Selected Object Paths': '展开所选物体路径',

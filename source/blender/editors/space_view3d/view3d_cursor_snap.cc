@@ -68,6 +68,8 @@ struct SnapCursorDataIntern {
   struct {
     int2 mval;
     uint8_t modifier;
+    int placement_target;
+    bool placement_plane;
   } last_eventstate;
 
 #ifdef USE_SNAP_DETECT_FROM_KEYMAP_HACK
@@ -500,7 +502,15 @@ static bool v3d_cursor_eventstate_has_changed(SnapCursorDataIntern *data_intern,
                                               const int2 &mval,
                                               uint8_t event_modifier)
 {
-  if (mval != data_intern->last_eventstate.mval) {
+  if (!state) {
+    state = ED_view3d_cursor_snap_state_active_get();
+  }
+  if (mval != data_intern->last_eventstate.mval ||
+      (state->flag & (V3D_SNAPCURSOR_AXISMELD_TARGETS | V3D_SNAPCURSOR_AXISMELD_HEIGHT)) !=
+          data_intern->last_eventstate.placement_target ||
+      (state->draw_plane && (state->flag & V3D_SNAPCURSOR_AXISMELD_PLACEMENT)) !=
+          data_intern->last_eventstate.placement_plane)
+  {
     return true;
   }
 
@@ -614,7 +624,25 @@ static void v3d_cursor_snap_update(V3DSnapCursorState *state,
   V3DSnapCursorData *snap_data = &data_intern->snap_data;
   ToolSettings *tool_settings = scene->toolsettings;
 
+  const int temporary = state->flag & V3D_SNAPCURSOR_AXISMELD_TARGETS;
+  data_intern->last_eventstate.placement_target = temporary |
+                                                 (state->flag & V3D_SNAPCURSOR_AXISMELD_HEIGHT);
+  data_intern->last_eventstate.placement_plane = state->draw_plane &&
+                                                (state->flag & V3D_SNAPCURSOR_AXISMELD_PLACEMENT);
   eSnapMode snap_elements = v3d_cursor_snap_elements(tool_settings);
+  if (temporary == V3D_SNAPCURSOR_AXISMELD_GRID) {
+    snap_elements = SCE_SNAP_TO_GRID;
+  }
+  else if (temporary == V3D_SNAPCURSOR_AXISMELD_VERTEX) {
+    snap_elements = SCE_SNAP_TO_VERTEX;
+  }
+  else if (temporary == V3D_SNAPCURSOR_AXISMELD_CURVE) {
+    snap_elements = SCE_SNAP_TO_POINT;
+  }
+  if (state->flag & V3D_SNAPCURSOR_AXISMELD_HEIGHT) {
+    /* A ground-plane grid hit would collapse the height. The gesture snaps the scalar instead. */
+    snap_elements &= ~SCE_SNAP_TO_GRID;
+  }
   const bool calc_plane_omat = v3d_cursor_snap_calc_plane();
 
   snap_data->is_enabled = true;
@@ -623,7 +651,7 @@ static void v3d_cursor_snap_update(V3DSnapCursorState *state,
     snap_data->is_snap_invert = v3d_cursor_is_snap_invert(data_intern, event_modifier);
 #endif
 
-    if (snap_data->is_snap_invert != ((tool_settings->snap_flag & SCE_SNAP) == 0)) {
+    if (!temporary && snap_data->is_snap_invert != ((tool_settings->snap_flag & SCE_SNAP) == 0)) {
       snap_data->is_enabled = false;
       if (!calc_plane_omat) {
         snap_data->type_target = SCE_SNAP_TO_NONE;
@@ -674,6 +702,7 @@ static void v3d_cursor_snap_update(V3DSnapCursorState *state,
 
       ed::transform::SnapObjectParams params{};
       params.snap_target_select = SCE_SNAP_TARGET_ALL;
+      params.axismeld_curve_only = temporary == V3D_SNAPCURSOR_AXISMELD_CURVE;
       params.edit_mode_type = edit_mode_type;
       params.occlusion_test = (state->flag & V3D_SNAPCURSOR_OCCLUSION_ALWAYS_TRUE) ?
                                   ed::transform::SNAP_OCCLUSION_ALWAYS :
@@ -1019,6 +1048,9 @@ void ED_view3d_cursor_snap_state_default_set(V3DSnapCursorState *state)
   /* These values are temporarily set by the tool.
    * They are not convenient as default values.
    * So reset to null. */
+  g_data_intern.state_default.flag &= ~(V3D_SNAPCURSOR_AXISMELD_TARGETS |
+                                       V3D_SNAPCURSOR_AXISMELD_PLACEMENT |
+                                       V3D_SNAPCURSOR_AXISMELD_HEIGHT);
   g_data_intern.state_default.prevpoint = nullptr;
   g_data_intern.state_default.draw_plane = false;
   g_data_intern.state_default.draw_box = false;

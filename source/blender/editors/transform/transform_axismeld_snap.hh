@@ -2,6 +2,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #pragma once
 
+#include "ED_axismeld_snap_keys.hh"
+
 namespace blender {
 struct bContext;
 struct wmOperator;
@@ -12,8 +14,6 @@ namespace blender::ed::transform {
 
 struct AxisMeldSlideSurface;
 
-enum class AxisMeldSnapKey { None, Grid, Vertex, Increment, Curve };
-
 struct AxisMeldSnapSettings {
   int mode;
   bool enabled;
@@ -21,7 +21,7 @@ struct AxisMeldSnapSettings {
 };
 
 /* TransInfo uses MEM_new_zeroed: preserve a trivial, zero-initializable member. */
-struct AxisMeldSnapState {
+struct AxisMeldSnapState : AxisMeldSnapKeys {
   /** Borrowed only by the dedicated constrained mesh gesture. */
   AxisMeldSlideSurface *surface;
   /** Final per-axis world steps for Adjust Last Operation, not part of the temporary key stack. */
@@ -35,45 +35,15 @@ struct AxisMeldSnapState {
   bool mode_reset_pending;
   bool refresh_on_motion;
   AxisMeldSnapSettings base;
-  AxisMeldSnapKey keys[4];
-  int size;
-
-  AxisMeldSnapKey active() const
-  {
-    return size ? keys[size - 1] : AxisMeldSnapKey::None;
-  }
-  bool held(const AxisMeldSnapKey key) const
-  {
-    for (int i = 0; i < size; i++) {
-      if (keys[i] == key) {
-        return true;
-      }
-    }
-    return false;
-  }
   bool press(const AxisMeldSnapKey key, const AxisMeldSnapSettings current)
   {
-    if (key == AxisMeldSnapKey::None || held(key)) {
+    if (!AxisMeldSnapKeys::press(key)) {
       return false;
     }
-    if (size == 0) {
+    if (size == 1) {
       base = current;
     }
-    keys[size++] = key;
     return true;
-  }
-  bool release(const AxisMeldSnapKey key)
-  {
-    for (int i = 0; i < size; i++) {
-      if (keys[i] == key) {
-        for (int j = i + 1; j < size; j++) {
-          keys[j - 1] = keys[j];
-        }
-        size--;
-        return true;
-      }
-    }
-    return false;
   }
   void clear()
   {
