@@ -8,7 +8,7 @@ import bpy
 from bpy.props import BoolProperty, IntProperty, StringProperty
 from bpy.types import Menu, Operator
 
-from axismeld import menubar_runtime as runtime, quick_names, quick_transform, tool_hotbox
+from axismeld import menubar_runtime as runtime, quick_components, quick_names, quick_transform, tool_hotbox
 
 
 _MODES = (
@@ -27,6 +27,7 @@ class _Draft:
     identity: tuple
     token: str = field(default_factory=lambda: str(next(_tokens)))
     values: dict = field(default_factory=dict)
+    components: list | None = None
 
 
 def _t(context, en, zh):
@@ -80,6 +81,9 @@ def _binding(context, source_key, mode):
     """Called under the resolved 3D view, including its local visibility."""
     active = context.active_object
     key = (source_key, context.workspace.session_uid, mode, context.mode)
+    if context.mode == 'EDIT_MESH' and mode in {'ABS', 'REL'}:
+        targets, message = quick_components.binding(context, mode)
+        return (*key, tool_hotbox.current_tool_root(context), targets), '', message
     if context.mode != 'OBJECT':
         return key, '', _t(context, 'Use Object Mode', '请在物体模式下使用')
     if mode == 'SELECT':
@@ -230,6 +234,7 @@ class AXISMELD_OT_quick_input(Operator):
     field: StringProperty(options={'SKIP_SAVE'})
     text: StringProperty(options={'SKIP_SAVE'})
     discard: BoolProperty(options={'SKIP_SAVE'})
+    focus: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     def execute(self, context):
         from .space_axismeld_layout import is_maya
@@ -256,11 +261,34 @@ class AXISMELD_OT_quick_input(Operator):
                 _windows.pop(window, None)
                 self.report({'WARNING'}, reason or _t(context, 'Target changed. Input discarded', '目标已改变，已放弃输入'))
                 return {'CANCELLED'}
+            if self.focus:
+                # Capture the initial selection once the UI has finished dispatching the click.
+                # A focus event itself never commits a property or pushes an undo step.
+                if numeric and context.mode == 'EDIT_MESH':
+                    try:
+                        current = quick_components.snapshot(context, mode)
+                        if draft.components is None or not any(draft.values.values()):
+                            draft.components = current
+                        elif draft.components != current:
+                            raise ValueError(_t(context, 'Selection changed. Start a new entry',
+                                                '选择已变化，请重新输入'))
+                    except ValueError as error:
+                        _windows.pop(window, None)
+                        self.report({'WARNING'}, str(error))
+                        _redraw(context)
+                return {'CANCELLED'}
             draft.values[self.field] = self.text
             if numeric:
                 try:
-                    changed = quick_transform.apply(context, mode, [draft.values.get(k, '') for k in _FIELDS[:3]])
+                    values = [draft.values.get(k, '') for k in _FIELDS[:3]]
+                    if context.mode == 'EDIT_MESH':
+                        changed = quick_components.apply(context, mode, values, draft.components)
+                    else:
+                        changed = quick_transform.apply(context, mode, values)
                 except ValueError as error:
+                    if isinstance(error, quick_components.SelectionChanged):
+                        _windows.pop(window, None)
+                        _redraw(context)
                     self.report({'WARNING'}, str(error))
                     return {'CANCELLED'}
             else:
@@ -286,6 +314,14 @@ def draw(row, context):
     if mode in ('ABS', 'REL'):
         hint = _t(context, 'Q/W world position · E degrees · R scale. Tab changes axis, Enter applies to the selection',
                   'Q/W 世界坐标、E 旋转（度）、R 缩放。Tab 换轴，回车应用到所选物体')
+        if len(draft.identity) >= 4 and draft.identity[3] == 'EDIT_MESH':
+            fields.context_string_set('axismeld_component_input', '1')
+            if mode == 'ABS':
+                hint = _t(context, 'Align each selected vertex on the entered world axes. Blank axes do not move',
+                          '逐点对齐到填写的世界坐标，可能压平选区。留空轴保持原位')
+            else:
+                hint = _t(context, 'Q/W offset · E degrees · R factors. Enter transforms selected components',
+                          'Q/W 位移、E 旋转（度）、R 缩放倍率。回车应用到所选组件')
         fields.context_string_set('axismeld_help', reason or hint)
         for axis, key in zip('XYZ', _FIELDS):
             cell = fields.row(align=True)

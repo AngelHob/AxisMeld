@@ -4164,6 +4164,18 @@ static void textedit_begin(bContext *C, Button *but, HandleButtonData *data)
   {
     if (const auto token = button_context_string_get(but, "axismeld_quick_token")) {
       data->axismeld_quick_token = token->c_str();
+      if (data->area->spacetype == SPACE_TOPBAR &&
+          button_context_string_get(but, "axismeld_component_input"))
+      {
+        /* Bind the draft to the edit selection on focus, never during top-bar redraw. */
+        if (wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_quick_input", true)) {
+          PointerRNA *props = MEM_new<PointerRNA>(__func__, WM_operator_properties_create_ptr(ot));
+          RNA_string_set(props, "token", data->axismeld_quick_token.c_str());
+          RNA_string_set(props, "field", RNA_property_identifier(but->rnaprop));
+          RNA_boolean_set(props, "focus", true);
+          handle_afterfunc_add_operator_ex(ot, &props, wm::OpCallContext::ExecDefault, nullptr);
+        }
+      }
     }
   }
   wmWindow *win = data->window;

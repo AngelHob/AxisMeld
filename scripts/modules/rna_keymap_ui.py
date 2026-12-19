@@ -456,7 +456,10 @@ def _axismeld_chord(text):
     return tests
 
 
-def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld=False, visual=None, related=None):
+def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld=False, visual=None,
+                  related=None, edited=False):
+    if edited:
+        from axismeld.hotkey_keyboard import edited_item
 
     if related:
         from axismeld.hotkey_keyboard import related_match
@@ -464,6 +467,9 @@ def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld
 
         def filter_func(kmi):
             return related_match(related, km, kmi)
+    elif edited and not filter_text and visual is None:
+        def filter_func(kmi):
+            return True
     elif visual is not None:
         from axismeld.hotkey_keyboard import item_matches, map_visible
         scope, event, modifiers = visual
@@ -588,7 +594,8 @@ def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld
             continue
         layout.context_pointer_set("keymap", km)
 
-        filtered_items = [kmi for kmi in km.keymap_items if filter_func(kmi)]
+        filtered_items = [kmi for kmi in km.keymap_items
+                          if (not edited or edited_item(kmi)) and filter_func(kmi)]
 
         if filtered_items:
             found = True
@@ -603,7 +610,8 @@ def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld
             if km.is_user_modified:
                 subrow = row.row()
                 subrow.alignment = 'RIGHT'
-                subrow.operator("preferences.keymap_restore", text="Restore Entire Keymap" if related else "Restore")
+                subrow.operator("preferences.keymap_restore",
+                                text="Restore Entire Keymap" if related or edited else "Restore")
                 # Add margin to space the button from the scroll-bar.
                 subrow.separator()
 
@@ -611,6 +619,8 @@ def draw_filtered(display_keymaps, filter_type, filter_text, layout, *, axismeld
                 draw_kmi(display_keymaps, kc, km, kmi, col, 1, related=related)
     if related and not found:
         layout.label(text="No matching bindings remain", icon='INFO')
+    elif edited and not found:
+        layout.label(text="No edited bindings match this filter", icon='INFO')
     return True
 
 
@@ -673,10 +683,12 @@ def draw_keymaps(context, layout):
         clear_related(context)
     filter_type = spref.filter_type
     filter_text = spref.filter_text.strip()
-    if filter_text or related:
+    maya_prefs = kc_active.preferences if axismeld else None
+    edited = bool(maya_prefs and maya_prefs.hotkey_modified and not related)
+    if filter_text or related or edited:
         filter_text = filter_text.lower()
         ok = draw_filtered(display_keymaps, filter_type, filter_text, layout, axismeld=axismeld,
-                           visual=visual, related=related)
+                           visual=visual, related=related, edited=edited)
     else:
         draw_hierarchy(display_keymaps, layout)
         ok = True
@@ -698,7 +710,10 @@ def draw_keymaps(context, layout):
             search_placeholder += " (Ctrl+D)"
     rowsubsub.prop(spref, "filter_text", text="", icon='VIEWZOOM', placeholder=search_placeholder)
 
-    if not filter_text and not related:
+    if maya_prefs and not related:
+        rowsub.prop(maya_prefs, "hotkey_modified", toggle=True)
+
+    if not filter_text and not related and not edited:
         # When the keyconfig defines its own preferences.
         kc_prefs = kc_active.preferences
         if kc_prefs is not None:

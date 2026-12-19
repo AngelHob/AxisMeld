@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Edited Only': '仅改键',
+    'Show added or modified bindings, including disabled edits. Export scope stays unchanged': '只显示新增或改过的绑定，含手动禁用项。不改变导出范围',
+    'No edited bindings match this filter': '没有符合筛选条件的改键',
     'Expand Selected Object Branches': '展开所选物体分支',
     'Collapse Selected Object Branches': '收起所选物体分支',
     'Expand selected objects and their descendants in this Outliner': '在当前大纲中展开所选物体和它们的下级',

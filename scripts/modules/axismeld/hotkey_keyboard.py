@@ -177,14 +177,19 @@ def item_matches(item, scope, modifiers):
             item.oskey == 0 and item.hyper == 0 and not item.any and item.key_modifier == 'NONE')
 
 
-def _entries(display_keymaps, scope, modifiers, *, only=None):
+def edited_item(item):
+    return item.is_user_defined or item.is_user_modified
+
+
+def _entries(display_keymaps, scope, modifiers, *, only=None, edited=False):
     for km, _kc in display_keymaps:
         active = km.active()
         if not map_visible(active, scope):
             continue
         for item in active.keymap_items:
             event = item.type
-            if (event == only if only else event in _EVENTS) and item_matches(item, scope, modifiers):
+            if ((event == only if only else event in _EVENTS) and item_matches(item, scope, modifiers)
+                    and (not edited or edited_item(item))):
                 yield active, item
 
 
@@ -212,7 +217,8 @@ class AXISMELD_OT_hotkey_lookup(bpy.types.Operator):
         kc = context.window_manager.keyconfigs.user
         modifiers = selected(context.space_data)[1] or _modifiers(prefs)
         lines = [_query(event, modifiers)[1:]]
-        for km, kmi in _entries(keyconfig_merge(kc, kc), prefs.hotkey_scope, modifiers, only=event):
+        edited = prefs.hotkey_modified and not _route(context)
+        for km, kmi in _entries(keyconfig_merge(kc, kc), prefs.hotkey_scope, modifiers, only=event, edited=edited):
             if len(lines) >= 8:
                 lines.append('…')
                 break
@@ -224,7 +230,8 @@ class AXISMELD_OT_hotkey_lookup(bpy.types.Operator):
             off = '' if kmi.active else ' · ' + tip('Disabled')
             lines.append(iface(km.name, 'WindowManager') + '  /  ' + iface(name) + '  ·  ' + phase + off + identity)
         if len(lines) == 1:
-            lines.append(tip('No exact binding in this scope. Prefix and wildcard shortcuts may still apply.'))
+            lines.append(tip('No edited binding matches this key in this scope.') if edited else
+                         tip('No exact binding in this scope. Prefix and wildcard shortcuts may still apply.'))
         return '\n'.join(lines)
 
     def execute(self, context):
@@ -273,7 +280,8 @@ def draw(context, layout, display_keymaps):
     current, held = selected(context.space_data)
     modifiers = held or _modifiers(prefs)
     totals, active = Counter(), Counter()
-    for _km, item in _entries(display_keymaps, scope, modifiers):
+    edited = prefs.hotkey_modified and not _route(context)
+    for _km, item in _entries(display_keymaps, scope, modifiers, edited=edited):
         totals[item.type] += 1
         if item.active:
             active[item.type] += 1
@@ -316,7 +324,8 @@ def _source(context):
     if not prefs:
         return None
     return (context.window.as_pointer(), context.area.as_pointer(), prefs.as_pointer(),
-            space.filter_type, space.filter_text, prefs.hotkey_scope, prefs.hotkey_keyboard)
+            space.filter_type, space.filter_text, prefs.hotkey_scope, prefs.hotkey_keyboard,
+            prefs.hotkey_modified)
 
 
 def _route(context):
@@ -383,7 +392,7 @@ class AXISMELD_OT_hotkey_related(bpy.types.Operator):
             if self.chord or self.command:
                 return {'CANCELLED'}
             path = ()
-        elif not context.space_data.filter_text.strip():
+        elif not context.space_data.filter_text.strip() and not _active(context).hotkey_modified:
             return {'CANCELLED'}
         elif self.chord:
             if len(path) != 1 or self.command != path[0]:

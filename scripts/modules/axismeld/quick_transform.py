@@ -18,7 +18,7 @@ def _t(context, en, zh):
 
 
 def tool(context):
-    if context.mode != 'OBJECT' or not context.workspace:
+    if context.mode not in {'OBJECT', 'EDIT_MESH'} or not context.workspace:
         return ''
     return {'tools.select': 'MOVE', 'tools.move': 'MOVE', 'tools.rotate': 'ROTATE', 'tools.scale': 'SCALE'}.get(
         tool_hotbox.current_tool_root(context), '')
@@ -69,7 +69,7 @@ def _object_target(context, obj, kind, path):
 
 def _targets(context, mode):
     kind = tool(context)
-    if (not kind or not context.area or context.area.type != 'VIEW_3D' or
+    if (context.mode != 'OBJECT' or not kind or not context.area or context.area.type != 'VIEW_3D' or
             not context.region or context.region.type != 'WINDOW' or mode not in (None, 'ABS', 'REL')):
         raise ValueError(_t(context, 'Use Q, W, E or R in Object Mode', '请在物体模式下使用 Q、W、E 或 R'))
     selected = tuple(context.selected_objects)

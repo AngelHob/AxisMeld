@@ -546,6 +546,14 @@ def _channel_groups(target, mask, shown=1023):
                          (channel_actions.rotation_path(target), 'Rotate', '旋转'),
                          ('scale', 'Scale', '缩放')):
         yield path, en, zh, shown & sum(1 << i for i, (prop, _) in enumerate(rows) if prop == path)
+    # The lock mapping normalizes XYZ indices and gives W/angle no axis index.
+    columns = [0, 0, 0]
+    for row, field in enumerate(rows):
+        _, axis = channel_actions.lock_field(*field)
+        if axis is not None:
+            columns[axis] |= 1 << row
+    for letter, bits in zip('XYZ', columns):
+        yield f'AXIS_{letter}', f'{letter} Components', f'{letter} 分量', shown & bits
     yield 'INVERT', 'Invert Channel Selection', '反选通道', ((1 << len(rows)) - 1) & shown & ~mask
 
 
@@ -1312,7 +1320,7 @@ class VIEW3D_MT_axismeld_channel_groups(Menu):
         layout = self.layout
         layout.operator_context = 'INVOKE_REGION_WIN'
         for group, en, zh, bits in _channel_groups(_target(context), mask, shown):
-            if group == 'INVERT':
+            if group in {'AXIS_X', 'INVERT'}:
                 layout.separator()
             row = layout.row()
             row.enabled = bits != mask and (bool(bits) or group == 'INVERT')

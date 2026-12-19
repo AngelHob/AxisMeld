@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R197–R200 · 组件数值输入、按轴选通道和仅看已改快捷键（开发中）
+
+- [组件数值输入](development/2026-12-20-component-input.md)、[按轴选通道](development/2026-12-20-channelmenu.md)、[仅改键](development/2026-12-20-keysets.md)、[工具包参数](development/2026-12-20-toolkitflow.md)合入源码，验证后置。
+
 ## 2026-12-20 · R193–R196 · 大纲分支、快速划入子菜单与多物体数值变换（开发中）
 
 - [大纲分支](development/2026-12-20-outlinerflow.md)、[热盒快速划入](development/2026-12-20-hotboxflow.md)、[隐藏手柄输入](development/2026-12-20-toolflow.md)、[多物体数值变换](development/2026-12-20-quick-hierarchy.md)已落入源码，留待集中验证。

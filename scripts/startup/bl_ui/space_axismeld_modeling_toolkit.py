@@ -188,6 +188,31 @@ def _component_option(key):
     return None
 
 
+# Only expose the exact object dialogs paired with the toolkit's existing actions.
+_MESH_DIALOGS = {
+    'mesh.combine_objects': ('axismeld.combine_options', {}),
+    'mesh.subdivision_modifier': ('axismeld.object_modeling_action',
+                                  {'command': 'object.modeling_smooth_options', 'target_uid': ''}),
+    'mesh.boolean_difference': ('axismeld.boolean_options', {'operation': 'DIFFERENCE', 'reverse': False}),
+}
+
+
+@cache
+def _toolkit_option(mode, key):
+    if mode == 'EDIT_MESH':
+        return _component_option(key)
+    if mode != 'OBJECT' or key not in _MESH_DIALOGS:
+        return None
+    option = key + '.options'
+    spec = modeling_adapter.SPECS.get(option)
+    if option not in OPTION_COMMANDS or not spec or len(spec.calls) != 1:
+        return None
+    call = spec.calls[0]
+    if call.invoke and mode in call.modes and (call.operator, dict(call.kwargs)) == _MESH_DIALOGS[key]:
+        return option
+    return None
+
+
 def _availability(context, token, groups):
     # The sidebar must not dispatch to a different viewport if its own view is hidden.
     source = menubar_runtime.shortcut_source(context, 'command', 'tool.mesh_knife', token)
@@ -202,7 +227,7 @@ def _availability(context, token, groups):
             for key, *_ in group:
                 ok, reason = modeling_adapter.available(bpy.context, key, cache=cache, panel_preview=True)
                 results[key] = (ok, reason, key in _SETTINGS and active_tool == _SETTINGS[key])
-                if context.mode == 'EDIT_MESH' and (option := _component_option(key)):
+                if option := _toolkit_option(bpy.context.mode, key):
                     enabled, hint = modeling_adapter.available(
                         bpy.context, option, cache=cache, panel_preview=True)
                     results[option] = (enabled, hint, False)
@@ -256,7 +281,7 @@ def _group(layout, context, status, token, columns, title, commands):
     grid.scale_y = 1.12
     for key, english, chinese, icon in commands:
         ok, reason, active = status.get(key, (False, '', False))
-        option = _component_option(key) if context.mode == 'EDIT_MESH' else None
+        option = _toolkit_option(context.mode, key)
         row = grid.row(align=True)
         cell = row.row(align=True) if option else row
         cell.enabled = ok
@@ -344,8 +369,10 @@ def draw(layout, context):
     if mesh_mode:
         columns = 2 if context.region.width >= 242 * context.preferences.system.ui_scale else 1
         _constraints(layout, context, token, columns)
-        _group(layout, context, status, token, columns, ('Mesh', '网格'), _MESH)
-        component_columns = 1 if edit and context.region.width < 312 * context.preferences.system.ui_scale else columns
+        option_columns = 1 if context.region.width < 312 * context.preferences.system.ui_scale else columns
+        mesh_columns = columns if edit else option_columns
+        _group(layout, context, status, token, mesh_columns, ('Mesh', '网格'), _MESH)
+        component_columns = option_columns if edit else columns
         _group(layout, context, status, token, component_columns, ('Components', '组件'), components)
         _group(layout, context, status, token, columns, ('Tools', '工具'), _TOOLS)
         if edit:

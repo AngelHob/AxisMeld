@@ -472,6 +472,9 @@ class AXISMELD_Preferences(KeyConfigPreferences):
     bl_idname = PRESET_NAME
 
     hotkey_keyboard: BoolProperty(name='Visual Keyboard', default=False, options={'SKIP_SAVE'})
+    hotkey_modified: BoolProperty(
+        name='Edited Only', default=False, options={'SKIP_SAVE'},
+        description='Show added or modified bindings, including disabled edits. Export scope stays unchanged')
     hotkey_scope: EnumProperty(
         name='Keyboard Scope', default='VIEW', options={'SKIP_SAVE'},
         items=(('VIEW', '3D View', 'Common 3D View and shared maps, excluding modal maps'),

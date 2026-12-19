@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'No edited binding matches this key in this scope.': '当前范围内此键没有匹配的改动。',
     'No selected object branches in the current Outliner tree': '当前大纲中没有选中的物体分支',
     'Fit one selected edge chain to adjacent curvature on a regular quad strip. Use the options for native relaxation along the loop.': '根据规则四边面带的邻接曲率调整一条选中边链。原生沿环松弛可从选项进入。',
     'Select visible, selectable meshes with Collision enabled in the viewport for cloth or soft bodies.': '选择视窗中启用了布料或软体碰撞且可见、可选的网格。',
