@@ -231,6 +231,7 @@ _SELECTION_HINTS = {
     'display.highlight_affected': 'Use Object Mode in a Maya viewport with overlays enabled',
     'display.vertex_dots': 'Enable overlays and select edges or faces without vertex mode',
     'display.frame_children_all': 'Select items in a free view outside a locked camera.',
+    'display.cut_slider': 'Use a Maya main window with one bottom timeline and a visible header',
     'display.time_slider': 'Use an unlocked Maya main window with one standalone bottom timeline',
     'display.toolbox': 'Use an unlocked Maya main window with one left Outliner tool box',
     **{key: 'Use an unlocked Maya workspace in the main window outside maximized areas'

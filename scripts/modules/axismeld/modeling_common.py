@@ -416,6 +416,11 @@ for identifier in SETTINGS:
                         alt=identifier == 'display.wire_overlay',
                         maya=_setting_maya.get(identifier, ()), line=1473,
                         difference='Edits only the named Blender viewport/tool setting; no geometry or temporary hold-key emulation.'))
+_specs.append(op('display.cut_slider', 'Camera Cut Navigation (Timeline)', 'Display', 'axismeld.cut_slider',
+                 modes=ALL, undo=False, replayable=False, section=('UI Elements',),
+                 maya=('ToggleCutView',),
+                 difference='Show camera marker navigation on the timeline. Jumping may switch the render camera.',
+                 source='scripts/modules/axismeld/camera_cuts.py'))
 _specs.append(op('display.time_slider', 'Time Slider', 'Display', 'screen.axismeld_time_slider',
                  modes=ALL, undo=False, replayable=False, section=('UI Elements',),
                  maya=('ToggleTimeSlider',),
@@ -449,7 +454,8 @@ UI_GROUPS = {
     'display.restore_ui': ('RESTORE', 'Restore UI Elements', 'RestoreUIElements',
                            'Restore the visibility settings from before Hide All or Show All.'),
 }
-WINDOW_UI_COMMANDS = frozenset((*WORKSPACE_BARS, 'display.toolbox', 'display.time_slider', *UI_GROUPS))
+WINDOW_UI_COMMANDS = frozenset((*WORKSPACE_BARS, 'display.toolbox', 'display.time_slider',
+                                'display.cut_slider', *UI_GROUPS))
 for _identifier, (_action, _label, _maya, _reason) in UI_GROUPS.items():
     _specs.append(op(_identifier, _label, 'Display', 'axismeld.ui_elements', modes=ALL,
                      kwargs={'action': _action}, undo=False, replayable=False,

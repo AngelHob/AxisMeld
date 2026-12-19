@@ -986,6 +986,60 @@ static std::string dock_menu_state(const wmWindow *win,
   return std::to_string(tabs.size()) + ":" + std::to_string(state);
 }
 
+static bool panel_editor_window(const wmWindow *source, const wmWindow *win);
+static std::string panel_editor_key(const wmWindow *source, const wmWindow *win, const ScrArea *area);
+
+/* A context menu has no drop coordinates. Only infer a destination when a
+ * disposable child belongs to one main window with a single ordinary view. */
+static DockTarget dock_menu_sidebar(bContext *C, wmOperator *op, std::string &state)
+{
+  wmWindow *child = CTX_wm_window(C);
+  wmWindow *owner = child->parent;
+  ScrArea *src = CTX_wm_area(C);
+  if (!owner || owner->parent || !child->scene || !panel_editor_window(child, child) ||
+      !panel_editor_window(child, owner) || !child->global_areas.areabase.is_empty() ||
+      screen_maya_layout_locked(owner) || screen_maya_layout_locked(child) ||
+      screen_dock_collapsed(src) || src->butspacetype || dock_busy(child, src, op))
+  {
+    return {};
+  }
+  bScreen *screen = WM_window_get_active_screen(child);
+  bScreen *main = WM_window_get_active_screen(owner);
+  const char *page = screen_dock_page(dock_return_region(src, nullptr));
+  if (!page || screen != CTX_wm_screen(C) || screen->animtimer || main->animtimer ||
+      !screen->areabase.is_single() || screen->areabase.first() != src)
+  {
+    return {};
+  }
+  /* Closing the empty window must never close another editor with it. */
+  for (const wmWindow &other : CTX_wm_manager(C)->windows) {
+    if (other.parent == child) {
+      return {};
+    }
+  }
+  ScrArea *target = nullptr;
+  for (ScrArea &area : main->areabase) {
+    if (area.spacetype != SPACE_VIEW3D ||
+        screen_dock_page(BKE_area_find_region_type(&area, RGN_TYPE_UI)))
+    {
+      continue;
+    }
+    if (target) {
+      return {};
+    }
+    target = &area;
+  }
+  rcti rect;
+  if (!target || target->butspacetype || !dock_valid_area(owner, target) ||
+      !dock_sidebar_rect(target, rect) || dock_busy(owner, target, op))
+  {
+    return {};
+  }
+  state = panel_editor_key(child, owner, target) + ":" +
+          dock_menu_state(owner, target, screen_dock_tabs(target)) + ":" + page;
+  return {owner, target, Sidebar};
+}
+
 static wmOperatorStatus dock_run(
     bContext *C, wmOperator *op, DockAction action, int index, const int xy[2], bool group)
 {
@@ -1006,6 +1060,17 @@ static wmOperatorStatus dock_run(
     return OPERATOR_CANCELLED;
   }
   SpaceLink *sl = index > 0 ? tabs[index - 1] : area->spacedata.first();
+  if (action == Sidebar) {
+    std::string state;
+    const DockTarget to = dock_menu_sidebar(C, op, state);
+    if (to.action != Sidebar || !RNA_struct_property_is_set(op->ptr, "menu_state") ||
+        RNA_string_get(op->ptr, "sidebar_target") != state || RNA_string_length(op->ptr, "page"))
+    {
+      return OPERATOR_CANCELLED;
+    }
+    return dock_transfer(C, op, win, area, tabs, sl, to, xy) ? OPERATOR_FINISHED :
+                                                             OPERATOR_CANCELLED;
+  }
   if (ELEM(action, Drag, Float, Merge, Left, Right, Top, Bottom)) {
     const bool panel = RNA_string_length(op->ptr, "page") != 0;
     const DockTarget to = dock_target(
@@ -1114,6 +1179,7 @@ static void dock_menu(bContext *C, const wmEvent *event, int hit)
     RNA_boolean_set(&ptr, "group", hit == -1);
     RNA_int_set(&ptr, "x", event->xy[0]);
     RNA_int_set(&ptr, "y", event->xy[1]);
+    return ptr;
   };
   if (screen_dock_collapsed(CTX_wm_area(C))) {
     item(Toggle, dock_text("Expand Tab Group", "展开选项卡组"));
@@ -1122,6 +1188,11 @@ static void dock_menu(bContext *C, const wmEvent *event, int hit)
     item(Duplicate, dock_text("Duplicate", "复制"), ICON_DUPLICATE);
     item(Toggle, dock_text("Collapse Tab Group", "收拢选项卡组"));
     item(Float, dock_text("Float", "浮动"), ICON_WINDOW);
+    std::string target;
+    if (dock_menu_sidebar(C, nullptr, target).action == Sidebar) {
+      PointerRNA ptr = item(Sidebar, dock_text("Return to Main Window Sidebar", "放回主窗口侧栏"));
+      RNA_string_set(&ptr, "sidebar_target", target.c_str());
+    }
     layout.separator();
     layout.label(dock_text("Tab Direction", "选项卡方向"), ICON_NONE);
     item(AlignTop, dock_text("Top", "顶"));
@@ -1668,6 +1739,7 @@ void SCREEN_OT_axismeld_dock(wmOperatorType *ot)
       {AlignTop, "ALIGN_TOP", 0, "Top", ""},
       {AlignLeft, "ALIGN_LEFT", 0, "Left", ""},
       {AlignRight, "ALIGN_RIGHT", 0, "Right", ""},
+      {Sidebar, "RETURN_SIDEBAR", 0, "Return to Main Window Sidebar", ""},
       {0, nullptr, 0, nullptr, nullptr},
   };
   ot->name = "Dock Editor";
@@ -1681,6 +1753,8 @@ void SCREEN_OT_axismeld_dock(wmOperatorType *ot)
   RNA_def_enum(ot->srna, "action", actions, Drag, "Action", "");
   RNA_def_string(ot->srna, "page", nullptr, 64, "Sidebar Category", "");
   PropertyRNA *prop = RNA_def_string(ot->srna, "menu_state", nullptr, 32, "Menu State", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_string(ot->srna, "sidebar_target", nullptr, 0, "Sidebar Target", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
   RNA_def_boolean(ot->srna, "group", false, "Whole Group", "");
   RNA_def_int(

@@ -560,11 +560,16 @@ static wmOperatorStatus stroke_modal(bContext *C, wmOperator *op, const wmEvent 
     }
     BKE_report(op->reports, RPT_WARNING, "Place the remaining arc points first");
   }
-  else if (event->type == EVT_BACKSPACEKEY && event->val == KM_PRESS) {
-    if (!state.points.is_empty()) {
-      state.points.remove_last();
+  else if (event->val == KM_PRESS && event->keymodifier == EVENT_NONE &&
+           ((!event->modifier && ELEM(event->type, EVT_BACKSPACEKEY, EVT_DELKEY)) ||
+            (event->modifier == KM_CTRL && event->type == EVT_ZKEY)))
+  {
+    /* Undo only committed clicks. A handle drag may be editing an earlier point or the
+     * center of a two-point arc. Never delete another endpoint or invoke scene undo. */
+    if ((event->flag & WM_EVENT_IS_REPEAT) || state.drag >= 0 || state.points.is_empty()) {
+      return OPERATOR_RUNNING_MODAL;
     }
-    state.drag = -1;
+    state.points.remove_last();
     state.hovering = state.flipped = false;
     state.center_offset = 0;
     ED_region_tag_redraw(state.region);
@@ -608,7 +613,8 @@ void CURVE_OT_axismeld_create_arc(wmOperatorType *ot)
 {
   ot->name = "Create Circular Arc";
   ot->idname = "CURVE_OT_axismeld_create_arc";
-  ot->description = "Place arc points, drag the handles, and press Enter to create a NURBS arc";
+  ot->description = "Place arc points, drag the handles, Backspace/Delete or Ctrl-Z to undo a "
+                    "point, Enter to create a NURBS arc";
   ot->poll = stroke_poll;
   ot->invoke = [](bContext *C, wmOperator *op, const wmEvent *) {
     return stroke_invoke(C, op, RNA_boolean_get(op->ptr, "three_points") ? 3 : 2);
@@ -635,7 +641,8 @@ void CURVE_OT_axismeld_create_ep(wmOperatorType *ot)
 {
   ot->name = "EP Curve Tool";
   ot->idname = "CURVE_OT_axismeld_create_ep";
-  ot->description = "Click or drag edit points, then press Enter to create an interpolating cubic NURBS curve";
+  ot->description = "Click or drag edit points, Backspace/Delete or Ctrl-Z to undo a point, "
+                    "Enter to create an interpolating cubic NURBS curve";
   ot->poll = stroke_poll;
   ot->invoke = [](bContext *C, wmOperator *op, const wmEvent *) {
     return stroke_invoke(C, op, 0);

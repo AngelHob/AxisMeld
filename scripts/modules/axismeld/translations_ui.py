@@ -6,6 +6,12 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Camera Cut Navigation (Timeline)': '摄影机切镜导航（时间轴）',
+    'Go to Camera Cut': '定位到切镜区段',
+    'Show camera marker navigation on the timeline. Jumping may switch the render camera.': '在时间轴显示摄影机标记导航，跳帧可能切换渲染摄影机。',
+    'Return to Main Window Sidebar': '放回主窗口侧栏',
+    'Place arc points, drag the handles, Backspace/Delete or Ctrl-Z to undo a point, Enter to create a NURBS arc': '放置圆弧点，拖动手柄调整，退格键、Delete 或 Ctrl+Z 撤回一点，回车创建 NURBS 圆弧',
+    'Click or drag edit points, Backspace/Delete or Ctrl-Z to undo a point, Enter to create an interpolating cubic NURBS curve': '单击或拖动编辑点，退格键、Delete 或 Ctrl+Z 撤回一点，回车创建经过编辑点的三次 NURBS 曲线',
     'Click corners, Home or Insert to toggle left-drag corner editing, middle-drag a nearby corner or drag elsewhere to adjust the last corner, Backspace/Delete or Ctrl-Z to undo a corner, Enter to create, Esc to cancel': '单击落点，Home 或 Insert 切换左键调整角点，中键拖动附近角点或在空白处微调上一点，退格键、Delete 或 Ctrl+Z 撤回一点，回车创建，Esc 取消',
     'Channel Keys': '通道关键帧',
     'Edit Channel Keys': '编辑通道关键帧',

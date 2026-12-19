@@ -1012,6 +1012,8 @@ def playback_controls(layout, context):
 
     maya = _maya_timeline(context)
     if maya:
+        from axismeld import camera_cuts
+        camera_cuts.draw(layout, context)
         _maya_ranges(layout, context)
     layout.separator_spacer()
 

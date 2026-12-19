@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Use a Maya main window with one bottom timeline and a visible header': '需要 Maya 主窗口中唯一的底部时间轴和可见标题栏',
     'Stop playback and rendering and use Object Mode in a local scene': '请停止播放和渲染，在本地场景中使用物体模式',
     'Add a timeline marker first': '请先添加时间标记',
     'Hide or restore mesh measurements. Start with edge length and face area. Requires overlays and text in Edit Mode outside face isolation.': '隐藏或恢复网格测量值，首次显示边长和面面积。请在网格编辑模式下退出面独显，开启叠加层及文字。',

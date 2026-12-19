@@ -276,6 +276,7 @@
 "display.custom_nurbs.options",
 "display.custom_polygon",
 "display.custom_polygon.options",
+"display.cut_slider",
 "display.distortion_analysis",
 "display.edge_angle",
 "display.edge_length",

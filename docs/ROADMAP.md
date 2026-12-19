@@ -2,6 +2,14 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R251–R253 · 镜头导航、浮窗放回和曲线撤点（开发中）
+
+- [切镜导航](development/2026-12-20-cutslider.md)、[单页放回](development/2026-12-20-panelreturn.md)与[曲线撤点](development/2026-12-20-curvereturn.md)已接入开发分支，待集中验证。
+
+## 2026-12-20 · R250 · 开发接手与阶段顺序
+
+- 从[操作与实现索引](development/2026-12-20-interaction-map.md)查找用户操作与入口，功能开发阶段仅记待验范围。
+
 ## 2026-12-20 · R248–R249 · 创建多边形角点与长菜单防误触（开发中）
 
 - [点选轮廓角点](development/2026-12-20-polygonhandle.md)和[子菜单重排保护](development/2026-12-20-hotboxenabled.md)待实窗验收。

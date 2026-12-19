@@ -8,6 +8,7 @@ from mathutils import Matrix, Vector
 
 from .duplicate_special import AXISMELD_OT_m3_duplicate_special
 from .object_annotation import AXISMELD_OT_m3_object_annotation
+from . import camera_cuts
 from . import parameter_pick, position_markers
 from .construction_visibility import (
     AXISMELD_OT_m3_construction_visibility, AXISMELD_OT_m3_control_visibility, AXISMELD_OT_m3_wrap_visibility,
@@ -825,6 +826,8 @@ def _workspace_bars_editable(context):
 
 
 def command_state(context, identifier):
+    if identifier == camera_cuts.KEY:
+        return 'checkbox', camera_cuts.checked(context)
     if identifier in {asset_members.CLEAR, asset_members.CHOOSE}:
         getter = getattr(context.space_data, 'axismeld_has_current_asset', None)
         return 'radio', bool(getter and getter()) == (identifier == asset_members.CHOOSE)
@@ -2124,6 +2127,7 @@ COMMAND_POLLS = {
     nurbs_primitives.EXIT_AFTER: lambda context: nurbs_primitives.SETTINGS[nurbs_primitives.INTERACTIVE],
     'display.frame_children_all': _frame_hierarchy,
     **dict.fromkeys(WINDOW_UI_COMMANDS, _workspace_bars_editable),
+    camera_cuts.KEY: camera_cuts.available,
     'display.restore_ui': lambda context: _workspace_bars_editable(context) and window_elements.can_restore(context),
     'edit.group': lambda context: AXISMELD_OT_m3_group.poll(context),
     'edit.ungroup': _ungroupable,
@@ -2184,6 +2188,7 @@ for spec in SPECS:
 
 classes = (*asset_members.classes, *create_camera.classes, *create_light.classes, *world_light.classes, *create_set.classes, *create_asset.classes, *free_image_plane.classes,
            *curve_create_options.classes, *volume_primitives.classes, *display_gizmos.classes,
+           *camera_cuts.classes,
            *attribute_sample_options.classes, *visibility_families.classes, *select_bones.classes,
            *convert_type_displace.classes, *pixel_move.classes, *mask_select.classes, *object_walk.classes,
            *liquid_mesh.classes,

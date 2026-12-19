@@ -377,6 +377,7 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    'display.cut_slider',
     'transform.type_layout',
     'modify.paint_color_attribute',
     *VERTEX_BAKE, 'color.key_selected',
