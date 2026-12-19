@@ -319,13 +319,14 @@ _FILTERS = (
     ('SELECTED', 'Only Selected Rows', '仅所选行'),
     ('KEYED', 'Keys or Samples in Active Action', '当前动作中有键或采样的行'),
     ('UNLOCKED', 'Unlocked Rows', '未锁定行'),
+    ('HIDE', 'Hide Highlighted Rows (View Only)', '隐藏高亮行（仅本视图）'),
 )
 
 
 def _shown(target, rows, mode, pinned):
     if mode == 'ALL':
         return (1 << len(rows)) - 1
-    if mode == 'SELECTED':
+    if mode in {'SELECTED', 'HIDE'}:
         return pinned
     if mode == 'KEYED':
         from bpy_extras.anim_utils import action_get_channelbag_for_slot
@@ -393,16 +394,30 @@ class AXISMELD_OT_channel_filter(Operator):
     display: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     mode: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
+    @classmethod
+    def description(cls, context, properties):
+        if properties.mode == 'HIDE':
+            from .space_axismeld_layout import _t
+            return _t(context, 'Keep a snapshot of the remaining visible rows. Show All restores every row. '
+                      'Keyability and locks stay unchanged.',
+                      '固定显示其余可见行，用“显示全部变换通道”恢复。不改变可键控性或锁定状态。')
+        return ''
+
     def execute(self, context):
         if (not self.token or self.token != _channel_token(context) or
                 self.mode not in {key for key, _, _ in _FILTERS}):
             return {'CANCELLED'}
         view = _channel_view(context, self.token)
-        _, _, mask, anchor = view
-        if self.display != repr(view) or (self.mode == 'SELECTED' and not mask):
+        _, visible, mask, anchor = view
+        if self.display != repr(view) or (self.mode in {'SELECTED', 'HIDE'} and not mask):
             return {'CANCELLED'}
         target = _target(context)
         pinned = mask if self.mode == 'SELECTED' else 0
+        if self.mode == 'HIDE':
+            if self.token in _scrub_preview:
+                return {'CANCELLED'}
+            pinned = visible & ~mask
+            anchor = -1
         shown = _shown(target, channel_actions.rows(target), self.mode, pinned)
         if self.mode == 'ALL':
             _channel_filters.pop(self.token, None)
@@ -438,8 +453,11 @@ class VIEW3D_MT_axismeld_channel_filter(Menu):
         self.layout.operator_context = 'INVOKE_REGION_WIN'
         for mode, en, zh in _FILTERS:
             row = self.layout.row()
-            row.enabled = mode != 'SELECTED' or bool(view[2])
+            row.enabled = ((mode not in {'SELECTED', 'HIDE'} or bool(view[2])) and
+                           (mode != 'HIDE' or token not in _scrub_preview))
             icon = 'RADIOBUT_ON' if view[0] == mode else 'RADIOBUT_OFF'
+            if mode == 'HIDE' and view[0] != mode:
+                icon = 'HIDE_ON'
             _filter_button(row, token, view, mode, _t(context, en, zh), icon)
 
 

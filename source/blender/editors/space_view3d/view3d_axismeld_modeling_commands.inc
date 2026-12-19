@@ -967,6 +967,7 @@
 "selection.similar_vert_faces",
 "selection.similar_vert_groups",
 "selection.similar_vert_normal",
+"selection.sphere_cast_targets",
 "selection.surface_border",
 "selection.surface_border.options",
 "selection.surface_cv_boundary",

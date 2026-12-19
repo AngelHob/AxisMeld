@@ -415,13 +415,17 @@ class AXISMELD_OT_m3_delete_components(Operator):
         return bpy.ops.curve.delete('EXEC_DEFAULT', False, type='VERT')
 
 
-def _select_hook_targets(operator, context, *, curves=False):
+def _select_controller_targets(operator, context, action):
     if getattr(context.space_data, 'type', '') != 'VIEW_3D':
         return {'CANCELLED'}
     layer = context.view_layer
     # Like native Select Grouped > Hook, but across owners. Bone subtargets
     # must not turn into a request to select an entire armature.
-    if curves:
+    if action == 'SPHERE_CAST_TARGETS':
+        controllers = {mod.object for owner in layer.objects for mod in owner.modifiers
+                       if mod.type == 'CAST' and mod.cast_type == 'SPHERE' and
+                       mod.object is not None and mod.object != owner}
+    elif action == 'CURVE_TARGETS':
         controllers = {mod.object for owner in layer.objects for mod in owner.modifiers
                        if mod.type == 'CURVE' and mod.object is not None and
                        mod.object.type == 'CURVE' and mod.object != owner}
@@ -433,7 +437,11 @@ def _select_hook_targets(operator, context, *, curves=False):
     if not targets:
         view = context.preferences.view
         zh = view.use_translate_interface and view.language.startswith('zh')
-        if curves:
+        if action == 'SPHERE_CAST_TARGETS':
+            operator.report({'INFO'}, '当前视区没有可选的球形投射控制物体' if zh else
+                            'No selectable sphere Cast control objects in this viewport')
+            return {'CANCELLED'}
+        if action == 'CURVE_TARGETS':
             operator.report({'INFO'}, '当前视区没有可选的曲线变形控制对象' if zh else
                             'No selectable Curve modifier targets in this viewport')
             return {'CANCELLED'}
@@ -465,17 +473,16 @@ class AXISMELD_OT_m3_select(Operator):
     bl_options = {'REGISTER', 'UNDO'}
 
     action: EnumProperty(items=[(key, key.title(), '') for key in
-                                ('HIERARCHY', 'GEOMETRY', 'IMAGE', 'ASSETS', 'HOOK_TARGETS', 'CURVE_TARGETS')])
+                                ('HIERARCHY', 'GEOMETRY', 'IMAGE', 'ASSETS', 'HOOK_TARGETS',
+                                 'CURVE_TARGETS', 'SPHERE_CAST_TARGETS')])
 
     @classmethod
     def poll(cls, context):
         return context.mode == 'OBJECT' and context.view_layer is not None
 
     def execute(self, context):
-        if self.action == 'HOOK_TARGETS':
-            return _select_hook_targets(self, context)
-        if self.action == 'CURVE_TARGETS':
-            return _select_hook_targets(self, context, curves=True)
+        if self.action in {'HOOK_TARGETS', 'CURVE_TARGETS', 'SPHERE_CAST_TARGETS'}:
+            return _select_controller_targets(self, context, self.action)
         if self.action == 'HIERARCHY':
             targets = set(_selected(context))
             stack = list(targets)

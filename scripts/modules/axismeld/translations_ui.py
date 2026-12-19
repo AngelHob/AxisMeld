@@ -280,6 +280,8 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Requires a 3D viewport outside modal editing': '需要未在执行交互工具的 3D 视图',
  'Keep the existing animation editor mode in this panel.': '当前面板已有其他动画模式，保留该模式。',
  'Show or hide lattice cage wires in this Maya viewport in Edit Mode. Lattice points and their selection are independent.': '在当前 Maya 视图的编辑模式显示或隐藏晶格笼线，独立于控制点显示与选择。',
+ 'Sphere Cast Control Objects': '球形投射控制物体',
+ 'Select visible, selectable control objects directly referenced by spherical Cast modifiers in this view layer.': '选择当前视图层内球形投射修改器直接指定且在此视区可见、可选的控制物体。',
  'Curve Deform Targets': '曲线变形控制对象',
  'Select pickable control curves referenced by Curve modifiers in this view layer.': '选择本视图层中由曲线修改器引用且可选的控制曲线。',
  'Only directly referenced control empties in this view layer. Show confirms manually hidden targets.': '仅影响当前视图层里直接引用的控制空物体。显示时会列出目标供确认，包含手动隐藏的物体。',

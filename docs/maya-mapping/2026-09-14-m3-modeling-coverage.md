@@ -2,7 +2,7 @@
 
 日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。
 
-新增 1221 个语义命令。Maya 去重动作分类：adapted 497；deferred 262；planned 1；dynamic_dependency 3。
+新增 1222 个语义命令。Maya 去重动作分类：adapted 497；deferred 262；planned 1；dynamic_dependency 3。
 
 M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。
 
@@ -17,6 +17,7 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | selection.geometry / Select > All by Type | All Geometry / adapted | OBJECT / axismeld.m3_select EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |
 | deform.cluster_curve / Select > Selection | Hook Each CV on a Curve Copy / adapted | OBJECT / axismeld.cluster_curve INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | One native world-space Hook per CV on a separate static clamped 3D NURBS curve (2 to 32 CVs). |
 | selection.hook_targets / Select > All by Type | Hook Targets / adapted | OBJECT / axismeld.m3_select EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Select pickable Hook controller objects in this view layer, excluding bone targets. |
+| selection.sphere_cast_targets / Select > All by Type | Sphere Cast Control Objects / adapted | OBJECT / axismeld.m3_select EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Select visible, selectable control objects directly referenced by spherical Cast modifiers in this view layer. |
 | selection.curve_deform_targets / Select > All by Type | Curve Deform Targets / adapted | OBJECT / axismeld.m3_select EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Select pickable control curves referenced by Curve modifiers in this view layer. |
 | selection.transforms / Select > All by Type | All Objects / adapted | OBJECT / object.select_all EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Blender objects carry transforms; this excludes Maya transform-only DAG nodes. |
 | selection.image_planes / Select > All by Type | Image Empties / adapted | OBJECT / axismeld.m3_select EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Uses Blender native selection, geometry and parameter semantics. |

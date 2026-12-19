@@ -162,7 +162,22 @@ static void hotbox_layout_impl(HotboxVisual &data)
   // A long companion can fit the viewport but move its marking ring far from
   // the press. As in Maya, let it extend over e.g. the timeline in this window.
   const auto displacement = [&](const MenuLayout &layout) {
-    if (layout.return_regions.empty() || data.tool_root.empty()) {
+    if (layout.return_regions.empty()) {
+      return 0.0f;
+    }
+    /* A parent can fit even when the next ring is pushed sideways by a sidebar.
+     * Compare the visible ring to its own dwell point in region coordinates.
+     * Hidden ancestors and previously visited siblings must not move a list. */
+    const MenuRect &current = layout.return_regions.back();
+    const auto posted = data.radial_centers.find(current.id);
+    if (posted != data.radial_centers.end() && !data.open_path.empty() &&
+        current.id == data.open_path.back())
+    {
+      const float dx = current.x + current.width / 2 - posted->second[0];
+      const float dy = current.y + current.height / 2 - posted->second[1];
+      return dx * dx + dy * dy;
+    }
+    if (data.tool_root.empty()) {
       return 0.0f;
     }
     const MenuRect &root = layout.return_regions.front();

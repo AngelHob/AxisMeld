@@ -9,9 +9,9 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1221,
+  "command_count": 1222,
   "category_commands": {
-    "Select": 133,
+    "Select": 134,
     "Display": 176,
     "Modify": 152,
     "Edit": 38,
@@ -266,6 +266,46 @@
       "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_select; Maya SelectAllClusters",
       "maya": [
         "SelectAllClusters"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "selection.sphere_cast_targets",
+      "label": "Sphere Cast Control Objects",
+      "category": "Select",
+      "calls": [
+        {
+          "operator": "axismeld.m3_select",
+          "modes": [
+            "OBJECT"
+          ],
+          "kwargs": [
+            [
+              "action",
+              "SPHERE_CAST_TARGETS"
+            ]
+          ],
+          "invoke": false,
+          "undo": true,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "All by Type"
+      ],
+      "requires": "",
+      "replayable": true,
+      "classification": "adapted",
+      "difference": "Select visible, selectable control objects directly referenced by spherical Cast modifiers in this view layer.",
+      "source": "scripts/modules/axismeld/modeling_common_ops.py; native axismeld.m3_select; Maya SelectAllSculptObjects",
+      "maya": [
+        "SelectAllSculptObjects"
       ],
       "key": null,
       "ctrl": false,

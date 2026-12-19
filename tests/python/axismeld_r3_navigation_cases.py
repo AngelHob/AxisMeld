@@ -182,16 +182,16 @@ def _open(api):
     prefs.language, prefs.use_translate_interface = previous
 
 
-def _stroke(api, name, points, **mods):
+def _stroke(api, name, points, *, start=None, **mods):
     put, wait = api['put'], api['wait']
-    x, y = api['mid']()
-    put('MOUSEMOVE', 'NOTHING')
+    x, y = start or api['mid']()
+    put('MOUSEMOVE', 'NOTHING', start)
     yield from wait(2)
-    put('Q', **mods)
+    put('Q', pt=start, **mods)
     yield from wait(3)
     opened = [op.bl_idname for op in api['win'].modal_operators]
     assert 'VIEW3D_OT_axismeld_hotbox' in opened, (mods, opened)
-    put('LEFTMOUSE', **mods)
+    put('LEFTMOUSE', pt=start, **mods)
     yield from wait(6)
     for i, (dx, dy) in enumerate(points):
         end = (x + dx, y + dy)
