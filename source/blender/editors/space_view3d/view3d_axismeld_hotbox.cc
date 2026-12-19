@@ -966,6 +966,7 @@ static void rearm_tool(bContext *C, HotboxData &data)
 {
   remove_draw_callback(C, data);
   data.dwell.clear();
+  data.radial_centers.clear();
   data.tool_shown = false;
   data.active_mouse = 0;
   data.open_path.clear();
@@ -2711,7 +2712,12 @@ static void check_radial_dwell(bContext *C, HotboxData &data)
   }
   if (data.dwell.consume(hit->id, hit->depth, BLI_time_now_seconds())) {
     const MenuRect rect = *hit;
-    open_menu(C, data, rect);
+    /* A wide parent label can put its center well beyond the actual resting pointer.
+     * Record this once, never while moving inside the new child. */
+    data.radial_centers[rect.id] = {data.pointer_position[0], data.pointer_position[1]};
+    if (!open_menu(C, data, rect)) {
+      data.radial_centers.erase(rect.id);
+    }
     data.dwell.park(data.pointer_position[0], data.pointer_position[1]);
     data.hover_id.clear();
     data.hover_depth = -1;

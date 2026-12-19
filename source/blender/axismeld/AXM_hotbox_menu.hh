@@ -94,6 +94,9 @@ struct MenuLayout {
   std::vector<MenuRect> native_columns;     // Complete per-column backdrop and hit bounds.
 };
 
+/** One pointer position per posted child ring. Empty for top-level or static layouts. */
+using RadialCenters = std::unordered_map<std::string, std::array<float, 2>>;
+
 /* Half-open layout bounds in the original WINDOW's logical coordinates. */
 struct MenuBounds {
   float xmin, ymin, xmax, ymax;
@@ -126,7 +129,8 @@ MenuLayout layout_menu(const MenuSnapshot &snapshot,
                        const std::unordered_map<std::string, float> &label_widths,
                        const std::array<float, 2> *popup_origin = nullptr,
                        std::string_view tool_root = {},
-                       const std::vector<std::string> &companion_path = {});
+                       const std::vector<std::string> &companion_path = {},
+                       const RadialCenters &radial_centers = {});
 /* Fit inside the unobscured bounds, then return every geometry vector in WINDOW coordinates.
  * Only layout anchors are clamped; the caller's real gesture/press origins remain unchanged. */
 MenuLayout layout_menu_in_bounds(
@@ -139,7 +143,8 @@ MenuLayout layout_menu_in_bounds(
     const std::unordered_map<std::string, float> &label_widths,
     const std::array<float, 2> *popup_origin = nullptr,
     std::string_view tool_root = {},
-    const std::vector<std::string> &companion_path = {});
+    const std::vector<std::string> &companion_path = {},
+    const RadialCenters &radial_centers = {});
 /* Compatibility bridge: complete menus always return zero and ignore stale page state. */
 int menu_scroll_offset_transition(const MenuLayout &layout,
                                   std::string_view owner,

@@ -1100,6 +1100,53 @@ TEST(axismeld_hotbox_menu, NarrowRadialsRejectAtomicallyInsteadOfReducingViewsCl
   EXPECT_NE(rect(roomy, "context.create_menu.platonic"), nullptr);
 }
 
+TEST(axismeld_hotbox_menu, NestedRadialUsesDwellPointInBothCoordinateSystems)
+{
+  auto snapshot = default_snapshot();
+  snapshot.center_buttons[0] = "tools.move";
+  auto widths = measured(snapshot);
+  const std::string first = "tools.move.axis", second = first + ".custom";
+  const RadialCenters posted = {{first, {894, 436}}, {second, {974, 436}}};
+  const MenuBounds bounds = {112, 57, 1720, 895};
+  for (const float label_width : {40.0f, 160.0f}) {
+    widths[first] = label_width;
+    for (const bool space : {false, true}) {
+      std::vector<std::string> path = {"tools.move", first, second};
+      if (space) {
+        path.insert(path.begin(), "center");
+      }
+      const auto layout = [&](const RadialCenters &points) {
+        return layout_menu_in_bounds(
+            snapshot, bounds, 814, 436, path, {}, widths, nullptr, space ? "" : "tools.move", {}, points);
+      };
+      const MenuLayout child = layout(posted);
+      ASSERT_TRUE(child.supported);
+      ASSERT_GE(child.return_regions.size(), 3);
+      const auto &center = child.return_regions.back();
+      EXPECT_EQ(center.id, second);
+      EXPECT_FLOAT_EQ(center.x + center.width / 2, 974);
+      EXPECT_FLOAT_EQ(center.y + center.height / 2, 436);
+      EXPECT_EQ(menu_return_target(child, 974, 436), second);
+      EXPECT_EQ(hit_marking_menu_rect(child, second, 974, 436), nullptr);
+      const auto *next = hit_marking_menu_rect(child, second, 1054, 436);
+      ASSERT_NE(next, nullptr);
+      EXPECT_EQ(next->id, second + ".custom");
+
+      path.pop_back();
+      const MenuLayout parent = layout(posted);
+      ASSERT_TRUE(parent.supported);
+      ASSERT_GE(parent.return_regions.size(), 2);
+      const auto &restored = parent.return_regions.back();
+      EXPECT_EQ(restored.id, first);
+      EXPECT_FLOAT_EQ(restored.x + restored.width / 2, 894);
+      EXPECT_FLOAT_EQ(restored.y + restored.height / 2, 436);
+      RadialCenters bad = posted;
+      bad[first][0] = std::numeric_limits<float>::quiet_NaN();
+      EXPECT_FALSE(layout(bad).supported);
+    }
+  }
+}
+
 TEST(axismeld_hotbox_menu, WideRadialChildCenterAndOutwardHitsIgnoreHiddenAncestors)
 {
   auto snapshot = default_snapshot();

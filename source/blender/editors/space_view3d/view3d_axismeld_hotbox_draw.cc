@@ -157,7 +157,8 @@ static void hotbox_layout_impl(HotboxVisual &data)
                                             data.label_widths,
                                             (data.marking || data.in_outer_zone()) ? &origin : nullptr,
                                             data.tool_root,
-                                            data.companion_path);
+                                            data.companion_path,
+                                            data.radial_centers);
   // A long companion can fit the viewport but move its marking ring far from
   // the press. As in Maya, let it extend over e.g. the timeline in this window.
   const auto displacement = [&](const MenuLayout &layout) {
@@ -182,7 +183,8 @@ static void hotbox_layout_impl(HotboxVisual &data)
                                                 data.open_path, data.scroll_offsets,
                                                 data.label_widths,
                                                 (data.marking || data.in_outer_zone()) ? &origin : nullptr,
-                                                data.tool_root, data.companion_path);
+                                                data.tool_root, data.companion_path,
+                                                data.radial_centers);
     if (expanded.supported && (needs_space || displacement(expanded) < shift)) {
       data.menu_layout = std::move(expanded);
     }

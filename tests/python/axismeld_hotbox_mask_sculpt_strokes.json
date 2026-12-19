@@ -1,0 +1,36 @@
+{
+  "versions": [
+    "35aedae3983",
+    "84f804d008c"
+  ],
+  "roots": [
+    ["modeling", "de1d92bca92cf0308f78cd2645f4e0844a17f04b62717c2b594b6475041a3444"],
+    ["internal", "cb7de81a228be5a5db0cb0ed9af3903691babdd4396b3c83eb3542182cdf6a45"]
+  ],
+  "prior_tree": "6d6c0012fe92c62aa7553d7f712ec0f80101aa4bfe8821ba38a5134f8d2da82d",
+  "new_commands": [
+    "sculpt.imprint",
+    "sculpt.imprint.options",
+    "sculpt.repeat",
+    "sculpt.repeat.options",
+    "sculpt.spray",
+    "sculpt.spray.options"
+  ],
+  "new_rows": [
+    "m3.sculpt.imprint",
+    "m3.sculpt.repeat",
+    "m3.sculpt.spray"
+  ],
+  "moves": [],
+  "previous_rows": [
+    ["maya.modeling.mesh_tools.sculpting_tools", 7, {"id": "maya.modeling.mesh_tools.sculpting_tools.spray_tool", "kind": "disabled", "label": "Spray Tool", "command": "", "enabled": false, "reason": "Maya command adapter not implemented"}],
+    ["maya.modeling.mesh_tools.sculpting_tools.spray_tool", 0, {"id": "maya.modeling.mesh_tools.sculpting_tools.spray_tool.options", "kind": "disabled", "label": "Options", "command": "", "enabled": false, "reason": "Maya parameter adapter not implemented; main action is not invoked"}],
+    ["maya.modeling.mesh_tools.sculpting_tools", 8, {"id": "maya.modeling.mesh_tools.sculpting_tools.repeat_tool", "kind": "disabled", "label": "Repeat Tool", "command": "", "enabled": false, "reason": "Maya command adapter not implemented"}],
+    ["maya.modeling.mesh_tools.sculpting_tools.repeat_tool", 0, {"id": "maya.modeling.mesh_tools.sculpting_tools.repeat_tool.options", "kind": "disabled", "label": "Options", "command": "", "enabled": false, "reason": "Maya parameter adapter not implemented; main action is not invoked"}],
+    ["maya.modeling.mesh_tools.sculpting_tools", 9, {"id": "maya.modeling.mesh_tools.sculpting_tools.imprint_tool", "kind": "disabled", "label": "Imprint Tool", "command": "", "enabled": false, "reason": "Maya command adapter not implemented"}],
+    ["maya.modeling.mesh_tools.sculpting_tools.imprint_tool", 0, {"id": "maya.modeling.mesh_tools.sculpting_tools.imprint_tool.options", "kind": "disabled", "label": "Options", "command": "", "enabled": false, "reason": "Maya parameter adapter not implemented; main action is not invoked"}]
+  ],
+  "restore": [
+    [{"command": "", "enabled": false, "kind": "disabled", "label": "All Lines", "reason": "These component types cannot share a single picking mask"}, ["tools.component_mask.lines.all"]]
+  ]
+}

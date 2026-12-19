@@ -24,7 +24,7 @@ def _brush(context):
     if not sculpt_brushes.active(context, 'sculpt.sculpt'):
         return None
     brush = context.tool_settings.sculpt.brush
-    if (not brush.is_editable or brush.override_library or brush.animation_data or
+    if (not brush.is_editable or brush.override_library or getattr(brush, 'animation_data', None) or
             any(brush.is_property_readonly(field) for field in _FIELDS)):
         return None
     return brush

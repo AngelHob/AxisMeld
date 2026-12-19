@@ -75,7 +75,7 @@ constexpr IconMatch exact_icons[] = {
     {"tools.component_mask.points.subdiv", ICON_MOD_SUBSURF},
     {"tools.component_mask.parameters.all", ICON_SELECT_SET},
     {"tools.component_mask.parameters.subdiv", ICON_UV_DATA},
-    {"tools.component_mask.lines.all", ICON_SELECT_SET},
+    {"tools.component_mask.lines.all", ICON_SNAP_EDGE},
     {"tools.component_mask.lines.trim", ICON_MOD_EDGESPLIT},
     {"tools.component_mask.lines.springs", ICON_FORCE_HARMONIC},
     {"tools.component_mask.pivots.all", ICON_PIVOT_INDIVIDUAL},

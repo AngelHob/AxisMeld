@@ -243,6 +243,7 @@ class LayoutBuilder {
   const std::unordered_map<std::string, int> &offsets;
   const std::unordered_map<std::string, float> &widths;
   const std::array<float, 2> *popup_origin;
+  const RadialCenters &radial_centers;
 
   const MenuRect *rect(const std::string &id) const
   {
@@ -963,6 +964,18 @@ class LayoutBuilder {
       ring_anchor.y += (anchor.height - 24) / 2;
       ring_anchor.width = center_width;
       ring_anchor.height = 24;
+      if (anchor.direction_label) {
+        const auto posted = radial_centers.find(owner.id);
+        if (posted != radial_centers.end()) {
+          const auto &point = posted->second;
+          if (!std::isfinite(point[0]) || !std::isfinite(point[1])) {
+            result.supported = false;
+            return;
+          }
+          ring_anchor.x = point[0] - ring_anchor.width / 2;
+          ring_anchor.y = point[1] - ring_anchor.height / 2;
+        }
+      }
       result.supported &= ellipse(owner, ring_anchor, depth, items, 0, nullptr, true);
       if (result.supported) {
         // Absent directions block gestures but never consume viewport fitting space
@@ -1081,7 +1094,8 @@ MenuLayout layout_menu_in_bounds(
     const std::unordered_map<std::string, float> &label_widths,
     const std::array<float, 2> *popup_origin,
     const std::string_view tool_root,
-    const std::vector<std::string> &companion_path)
+    const std::vector<std::string> &companion_path,
+    const RadialCenters &radial_centers)
 {
   if (!std::isfinite(bounds.xmin) || !std::isfinite(bounds.ymin) ||
       !std::isfinite(bounds.xmax) || !std::isfinite(bounds.ymax) ||
@@ -1099,6 +1113,10 @@ MenuLayout layout_menu_in_bounds(
     local_origin = {(*popup_origin)[0] - bounds.xmin,
                     (*popup_origin)[1] - bounds.ymin};
   }
+  RadialCenters local_centers;
+  for (const auto &[key, point] : radial_centers) {
+    local_centers[key] = {point[0] - bounds.xmin, point[1] - bounds.ymin};
+  }
   auto layout = layout_menu(snapshot,
                             width,
                             height,
@@ -1109,7 +1127,8 @@ MenuLayout layout_menu_in_bounds(
                             label_widths,
                             popup_origin ? &local_origin : nullptr,
                             tool_root,
-                            companion_path);
+                            companion_path,
+                            local_centers);
   if (!layout.supported) {
     return {{}, false};
   }
@@ -1133,7 +1152,8 @@ MenuLayout layout_menu(const MenuSnapshot &snapshot,
                        const std::unordered_map<std::string, float> &label_widths,
                        const std::array<float, 2> *popup_origin,
                        const std::string_view tool_root,
-                       const std::vector<std::string> &companion_path)
+                       const std::vector<std::string> &companion_path,
+                       const RadialCenters &radial_centers)
 {
   if (!std::isfinite(width) || !std::isfinite(height) || !std::isfinite(center_x) ||
       !std::isfinite(center_y) || width < 340 || height < 200 || center_x < 0 ||
@@ -1166,7 +1186,8 @@ MenuLayout layout_menu(const MenuSnapshot &snapshot,
                       row_path,
                       scroll_offsets,
                       label_widths,
-                      popup_origin};
+                      popup_origin,
+                      radial_centers};
   if (!tool_root.empty()) {
     const MenuNode *node = find_node(snapshot.menus, std::string(tool_root));
     if (!node || node->presentation != "radial" || open_path.empty() ||
