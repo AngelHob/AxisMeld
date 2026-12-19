@@ -369,6 +369,7 @@ ADAPTED_LABELS = frozenset({
     'display.hide_sphere_cast_controls', 'display.show_sphere_cast_controls',
     'display.hide_skin_rigs', 'display.show_skin_rigs',
     'display.hide_bone_controls', 'display.show_bone_controls',
+    'object.fluid_to_polygons', 'object.create_illustrator',
     'object.type_to_curves', 'object.displacement_to_polygons', 'object.displacement_to_polygons_with_history',
     'object.strokes_to_mesh', 'object.strokes_to_curves', 'object.strokes_to_nurbs',
     'selection.fluid_domains', 'selection.particle_emitters', 'selection.rigid_bodies',

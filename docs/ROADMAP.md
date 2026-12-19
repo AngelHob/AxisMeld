@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R164 · 图像与网格转换入口（开发中）
+
+- [转换与导入交互范围](development/2026-12-20-texture-to-geometry.md) 约束正文及选项的非交互调用。
+
 ## 2026-12-20 · R162–R163 · 液体转网格和渲染组右键（开发中）
 
 - [液体网格转换](development/2026-12-20-liquidmesh.md)与[顶部渲染组](development/2026-12-20-statusinput.md)待验证。

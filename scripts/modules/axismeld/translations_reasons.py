@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Select one baked liquid domain with a visible surface at this frame': '请选择在当前帧已有可见表面的单个已烘焙液体域',
+    'Use Object Mode and an independent editable collection in a 3D Viewport': '请在三维视窗的物体模式中使用独立可编辑集合',
+    'Use Object Mode, a visible writable collection and native image tracing': '需要物体模式、可见且可写的集合和原生图像描摹功能',
     'Copy the visible baked liquid surface at the current frame. Requires a non-triangulated domain and no other geometry modifiers. Keep the source and exclude the static copy from renders.': '复制当前帧可见且已烘焙的液体表面。要求原始域含非三角面且没有其他几何修改器。保留原件，静态副本不参与渲染。',
     'Follow the normal color settings for this shading mode': '跟随当前着色模式的默认色彩设置',
     'Toggle between zero and the last exposure': '在零和上次调整的曝光值之间切换',

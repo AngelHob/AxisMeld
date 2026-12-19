@@ -149,6 +149,11 @@ def _requirement(context, requirement, cache=None):
 
 
 _SELECTION_HINTS = {
+    'object.fluid_to_polygons': 'Select one baked liquid domain with a visible surface at this frame',
+    'object.create_illustrator': 'Use Object Mode and an independent editable collection in a 3D Viewport',
+    'object.create_illustrator.options': 'Use Object Mode and an independent editable collection in a 3D Viewport',
+    'object.texture_to_geometry': 'Use Object Mode, a visible writable collection and native image tracing',
+    'object.texture_to_geometry.options': 'Use Object Mode, a visible writable collection and native image tracing',
     **{key: 'Select one editable Grease Pencil with a visible open polyline on the active layer'
        for key in ('object.strokes_to_nurbs', 'object.strokes_to_nurbs.options')},
     'color.key_selected': 'Select components on a single-user mesh with active colors at a whole frame',
@@ -556,6 +561,8 @@ def run(context, command, *, invoke=True):
                                   'mesh.retopologize_copy', 'mesh.reorder_vertices', 'mesh.transfer_vertex_order',
                                   'mesh.remesh_faces',
                                   'object.smooth_preview_mesh', 'object.subdiv_to_polygons',
+                                  'object.texture_to_geometry', 'object.create_illustrator',
+                                  'object.fluid_to_polygons',
                                   'object.type_to_curves', 'object.displacement_to_polygons',
                                   'object.displacement_to_polygons_with_history',
                                   'display.show_grease_pencil_objects', 'display.show_ik_targets',
