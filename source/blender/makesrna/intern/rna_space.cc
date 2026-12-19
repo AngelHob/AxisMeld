@@ -1520,7 +1520,7 @@ static void rna_SpaceView3D_axismeld_film_fit_preview_set(PointerRNA *ptr, int v
          ((value << V3D_AXIS_FILM_FIT_SHIFT) & V3D_AXIS_FILM_FIT_MASK);
 }
 
-static void rna_SpaceView3D_axismeld_guides_update(Main *, Scene *, PointerRNA *ptr)
+static void rna_SpaceView3D_axismeld_redraw(Main *, Scene *, PointerRNA *ptr)
 {
   ScrArea *area = rna_area_from_space(ptr);
   if (area && area->spacedata.first() == ptr->data) {
@@ -6768,6 +6768,61 @@ static void rna_def_space_view3d_overlay(BlenderRNA *brna)
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 }
 
+static void rna_def_axismeld_solid_preview(StructRNA *srna)
+{
+  static const EnumPropertyItem fog_modes[] = {
+      {0, "LINEAR", 0, "Linear", "Fade from the start distance to the end distance"},
+      {1, "EXPONENTIAL", 0, "Exponential", "Use exponential depth attenuation"},
+      {2, "EXPONENTIAL_SQUARED", 0, "Exponential Squared", "Square depth times density before attenuation"},
+      {0, nullptr, 0, nullptr, nullptr},
+  };
+  static const float fog_color[4] = {0.5f, 0.5f, 0.5f, 1.0f};
+  const auto preview = [](PropertyRNA *prop, const char *name, const char *hint) {
+    RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE | PROP_NO_DEG_UPDATE);
+    RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+    RNA_def_property_ui_text(prop, name, hint);
+    RNA_def_property_update(prop, 0, "rna_SpaceView3D_axismeld_redraw");
+  };
+
+  PropertyRNA *prop = RNA_def_property(srna, "axismeld_two_sided_lighting", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_negative_sdna(prop, nullptr, "runtime.axismeld_single_sided", 1);
+  RNA_def_property_boolean_default(prop, true);
+  preview(prop, "Two Sided Lighting", "Flip back face normals for Studio lighting in this Solid view");
+
+  prop = RNA_def_property(srna, "axismeld_fog_enabled", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_sdna(prop, nullptr, "runtime.axismeld_fog_enabled", 1);
+  preview(prop, "Hardware Fog", "Preview depth fog on Solid surfaces in this viewport");
+
+  prop = RNA_def_property(srna, "axismeld_fog_mode", PROP_ENUM, PROP_NONE);
+  RNA_def_property_enum_sdna(prop, nullptr, "runtime.axismeld_fog_mode");
+  RNA_def_property_enum_items(prop, fog_modes);
+  preview(prop, "Fog Mode", "Depth attenuation in the interactive viewport");
+
+  prop = RNA_def_property(srna, "axismeld_fog_start", PROP_FLOAT, PROP_DISTANCE);
+  RNA_def_property_float_sdna(prop, nullptr, "runtime.axismeld_fog_start");
+  RNA_def_property_range(prop, 0.0f, 1000000.0f);
+  preview(prop, "Fog Start", "View depth where linear fog starts");
+
+  prop = RNA_def_property(srna, "axismeld_fog_end", PROP_FLOAT, PROP_DISTANCE);
+  RNA_def_property_float_sdna(prop, nullptr, "runtime.axismeld_fog_end");
+  RNA_def_property_range(prop, 0.0f, 1000000.0f);
+  RNA_def_property_float_default(prop, 100.0f);
+  preview(prop, "Fog End", "View depth where linear fog reaches maximum opacity");
+
+  prop = RNA_def_property(srna, "axismeld_fog_density", PROP_FLOAT, PROP_FACTOR);
+  RNA_def_property_float_sdna(prop, nullptr, "runtime.axismeld_fog_density");
+  RNA_def_property_range(prop, 0.0f, 1.0f);
+  RNA_def_property_float_default(prop, 0.1f);
+  preview(prop, "Fog Density", "Density for exponential fog modes");
+
+  prop = RNA_def_property(srna, "axismeld_fog_color", PROP_FLOAT, PROP_COLOR);
+  RNA_def_property_float_sdna(prop, nullptr, "runtime.axismeld_fog_color");
+  RNA_def_property_array(prop, 4);
+  RNA_def_property_range(prop, 0.0f, 1.0f);
+  RNA_def_property_float_array_default(prop, fog_color);
+  preview(prop, "Fog Color", "Linear fog color and maximum opacity");
+}
+
 static void rna_def_space_view3d(BlenderRNA *brna)
 {
   StructRNA *srna;
@@ -7003,6 +7058,8 @@ static void rna_def_space_view3d(BlenderRNA *brna)
                            "Use drawn triangle normals in this Solid viewport without editing meshes");
   RNA_def_property_update(prop, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
 
+  rna_def_axismeld_solid_preview(srna);
+
   prop = RNA_def_property(srna, "axismeld_field_chart", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_funcs(prop,
                                  "rna_SpaceView3D_axismeld_field_chart_get",
@@ -7011,7 +7068,7 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(
       prop, "Field Chart", "Show the 12-field animation chart in this viewport");
-  RNA_def_property_update(prop, 0, "rna_SpaceView3D_axismeld_guides_update");
+  RNA_def_property_update(prop, 0, "rna_SpaceView3D_axismeld_redraw");
 
   prop = RNA_def_property(srna, "axismeld_film_origin", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_funcs(prop,
@@ -7021,7 +7078,7 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(
       prop, "Film Origin", "Show the optical axis reference point in this viewport");
-  RNA_def_property_update(prop, 0, "rna_SpaceView3D_axismeld_guides_update");
+  RNA_def_property_update(prop, 0, "rna_SpaceView3D_axismeld_redraw");
 
   prop = RNA_def_property(srna, "axismeld_film_pivot", PROP_BOOLEAN, PROP_NONE);
   RNA_def_property_boolean_funcs(prop,
@@ -7030,7 +7087,7 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE | PROP_NO_DEG_UPDATE);
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(prop, "Film Pivot", "Show the film roll pivot in this viewport");
-  RNA_def_property_update(prop, 0, "rna_SpaceView3D_axismeld_guides_update");
+  RNA_def_property_update(prop, 0, "rna_SpaceView3D_axismeld_redraw");
 
   prop = RNA_def_property(srna, "axismeld_film_fit_preview", PROP_INT, PROP_NONE);
   RNA_def_property_int_funcs(prop,

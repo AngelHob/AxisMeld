@@ -19,7 +19,7 @@ _FILTERS = frozenset(key for key, (_, attr) in VIEWPORT_FILTERS.items()
                      if attr or key in VIEWPORT_ROLES or key == 'DIMENSIONS')
 _COMMANDS = frozenset({
     'display.wire_overlay', 'display.xray', 'display.backface_culling', view.DEFAULT_MATERIAL,
-    view.XRAY_COMPONENTS, view.XRAY_JOINTS, view.TEXTURES, view.DEPTH_OF_FIELD,
+    view.XRAY_COMPONENTS, view.XRAY_JOINTS, view.TEXTURES, view.FOG, view.DEPTH_OF_FIELD,
 })
 _OVERLAYS = {'show_text', 'show_stats', 'show_relationship_lines'}
 _PREVIEW = {'use_scene_lights', 'use_scene_world', 'use_scene_lights_render', 'use_scene_world_render'}
@@ -32,7 +32,7 @@ _FREE = _FRAME | frozenset({view.PERSP_ORTHO, view.VIEW_HOME, *view.AXIS_VIEWS,
 ACTIONS = {
     VIEW: _CAMERA | _FREE | {view.SEQUENCE_TIME},
     SHADING: _COMMANDS | _FLAT | {'shading.type.' + key for key in _TYPES},
-    LIGHTING: frozenset({'view.shadows', *_PREVIEW, *('light.' + key for key in _LIGHTS),
+    LIGHTING: frozenset({'view.shadows', view.TWO_SIDED, *_PREVIEW, *('light.' + key for key in _LIGHTS),
                          *(mode + '.' + key for mode in _MODES for key in _LAMPS)}),
     SHOW: _FILTERS | _SETTINGS | _OVERLAYS,
 }
@@ -149,7 +149,7 @@ def _reverse(context, menu, action):
         if action.startswith('use_scene_lights') and view.selected_light_field(context):
             return None
         return action if not shading.is_property_readonly(action) else None
-    elif action != 'view.shadows':
+    elif action not in {'view.shadows', view.TWO_SIDED}:
         mode, key = action.split('.', 1)
         if (mode != shading.type or not view.selected_light_field(context) or
                 not runtime.available(context, 'command', key, source)[0]):

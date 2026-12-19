@@ -108,6 +108,12 @@ struct FragOut {
     color.rgb *= workbench::get_shadow(srt.world, N, shadow);
   }
 
+  if (srt.world.world_data.axismeld_fog_color.a > 0.0f) {
+    color.rgb = workbench::axismeld_fog(color.rgb,
+                                        view.depth_screen_to_view(depth),
+                                        srt.world.world_data.axismeld_fog_params,
+                                        srt.world.world_data.axismeld_fog_color);
+  }
   frag_out.color = color;
 }
 

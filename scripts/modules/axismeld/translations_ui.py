@@ -6,6 +6,11 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Hardware Fog Options': '硬件雾选项',
+    'Fog Mode': '雾模式',
+    'Fog Density': '雾密度',
+    'Exponential Squared': '指数平方',
+    'Maximum Opacity': '最大不透明度',
     'Camera Cuts': '切镜',
     'Find Camera Cut...': '查找切镜…',
     'Follow Scene Camera (Sequence Time)': '跟随场景摄影机（序列时间）',

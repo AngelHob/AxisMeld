@@ -225,6 +225,10 @@ SELECTION_LABELS = MappingProxyType({
 FLAT_MESH_LABEL = 'Flat Shade All (Mesh Triangles)'
 SMOOTH_WIRE = 'view.smooth_wireframe'
 SMOOTH_WIRE_LABEL = 'Smooth Wireframe (Preferences)...'
+TWO_SIDED = 'view.two_sided_lighting'
+FOG = 'view.hardware_fog'
+FOG_OPTIONS = FOG + '.options'
+FOG_ROW = 'maya.pane.shading.hardware_fog'
 DEPTH_OF_FIELD = 'view.depth_of_field'
 APPLY_SHADING = 'view.apply_shading'
 SHADING_ROWS = MappingProxyType({FLAT_MESH: 'maya.pane.shading.flat_shade_all',
@@ -288,6 +292,12 @@ COMMANDS = MappingProxyType({
                 'Use triangle normals on meshes in this Solid viewport. Smooth Shade All restores native normals.'),
     SMOOTH_WIRE: (SMOOTH_WIRE, ('Shading', 'Smooth Wireframe'),
                   'Open global wire smoothing preferences. Edit Mode changes require a restart.'),
+    FOG: (FOG, ('Shading', 'Hardware Fog'),
+          'Preview depth fog on solid surfaces in this viewport. The world, overlays and final render stay unchanged.'),
+    FOG_OPTIONS: (FOG_OPTIONS, ('Shading', 'Hardware Fog', 'Hardware Fog Options'),
+                  'Adjust fog falloff, color and maximum opacity in this viewport.'),
+    TWO_SIDED: (TWO_SIDED, ('Lighting', 'Two Sided Lighting'),
+                'Flip back face normals on opaque meshes for Studio lighting in this viewport. Keep back faces visible.'),
     DEPTH_OF_FIELD: (DEPTH_OF_FIELD, ('Shading', 'Depth of Field'),
                      'Use a single Solid camera view with camera depth of field enabled and no transparent X-Ray.'),
     'view.default_lighting': ('view.default_lighting', ('Lighting', 'Use Default Lighting'),
@@ -942,6 +952,12 @@ def _view_toggle(command):
 
 
 def command_state(context, command):
+    if command == TWO_SIDED:
+        value = getattr(getattr(context, 'space_data', None), 'axismeld_two_sided_lighting', None)
+        return ('checkbox', value) if type(value) is bool else None
+    if command in {FOG, FOG_OPTIONS}:
+        from . import viewport_fog
+        return viewport_fog.command_state(context, command)
     if command == SEQUENCE_TIME:
         return 'checkbox', sequence_view.checked(context)
     if command == PREVIEW_MATERIAL:
@@ -1067,6 +1083,23 @@ _VIEW_OPERATORS = frozenset({CYCLE_RIG, FLAT_MESH, *SELECTION_LABELS, LOCK_CAMER
 
 
 def available(context, command):
+    if command == TWO_SIDED:
+        from . import flat_viewport
+        view = flat_viewport._view(context)
+        if (not view or not hasattr(view, 'axismeld_two_sided_lighting') or
+                view.is_property_readonly('axismeld_two_sided_lighting')):
+            return False, 'Use a 3D viewport with the Maya layout and keymap'
+        shading = view.shading
+        if (shading.type != 'SOLID' or shading.light != 'STUDIO' or
+                (shading.color_type == 'VERTEX' and context.mode in {'OBJECT', 'EDIT_MESH'} and
+                 getattr(view, 'axismeld_vertex_lighting', 0) == 1)):
+            return False, 'Use Solid shading with Studio lighting'
+        if shading.show_backface_culling or shading.show_xray:
+            return False, 'Turn off Backface Culling and X-Ray to preview back face lighting'
+        return True, ''
+    if command in {FOG, FOG_OPTIONS}:
+        from . import viewport_fog
+        return viewport_fog.available(context, command)
     if command == SEQUENCE_TIME:
         return sequence_view.available(context)
     if command in sequence_view.CUTS:
@@ -1242,6 +1275,16 @@ def available(context, command):
 
 
 def run(context, command):
+    if command == TWO_SIDED:
+        if not available(context, command)[0]:
+            return {'CANCELLED'}
+        view = context.space_data
+        target = not view.axismeld_two_sided_lighting
+        view.axismeld_two_sided_lighting = target
+        return {'FINISHED'} if view.axismeld_two_sided_lighting == target else {'CANCELLED'}
+    if command in {FOG, FOG_OPTIONS}:
+        from . import viewport_fog
+        return viewport_fog.run(context, command)
     if command == SEQUENCE_TIME:
         return sequence_view.execute(context)
     if command in sequence_view.CUTS:

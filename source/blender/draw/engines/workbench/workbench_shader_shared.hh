@@ -52,6 +52,13 @@ struct [[host_shared]] WorldData {
   float xray_alpha;
 
   float4 background_color;
+  float4 axismeld_fog_params; /* Start, end, density, mode. */
+  float4 axismeld_fog_color;  /* Linear RGB and maximum amount, zero when disabled. */
+
+  bool32_t axismeld_single_sided;
+  int _pad0;
+  int _pad1;
+  int _pad2;
 };
 
 struct [[host_shared]] ExtrudedFrustum {

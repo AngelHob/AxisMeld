@@ -8,8 +8,8 @@ GROUPS = (
                      'camera_properties', 'views', 'pan_zoom', 'image')),
     ('Guides', '构图辅助', ('grid', 'overlays', 'gizmos', 'film', 'resolution', 'mask',
                          'chart', 'origin', 'roll_pivot', 'thirds', 'center', 'safe')),
-    ('Shading', '着色', ('shading', 'default_material', 'wire', 'textures', 'lights', 'shadows')),
-    ('Effects', '显示效果', ('cavity', 'dof')),
+    ('Shading', '着色', ('shading', 'default_material', 'wire', 'textures', 'lights', 'two_sided', 'shadows')),
+    ('Effects', '显示效果', ('cavity', 'fog', 'dof')),
     ('Isolate Select', '独立显示', ('isolate',)),
     ('X-Ray', '透显', ('xray', 'components')),
     ('Color Management', '色彩管理', ('exposure', 'gamma', 'transform')),
@@ -51,6 +51,8 @@ BUTTONS = {
     'origin': (32, 'Film Origin (Optical Axis)', '胶片原点（光轴）'),
     'roll_pivot': (33, 'Film Pivot (Viewport Center)', '胶片轴心（视区中心）'),
     'sequence': (34, 'Follow Scene Camera (Sequence Time)', '跟随场景摄影机（序列时间）'),
+    'two_sided': (35, 'Two Sided Lighting', '双面照明'),
+    'fog': (36, 'Hardware Fog', '硬件雾'),
 }
 
 COLLAPSED = 'axismeld_panel_collapsed'

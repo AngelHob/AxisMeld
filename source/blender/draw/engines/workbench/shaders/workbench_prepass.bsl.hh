@@ -167,13 +167,14 @@ struct MeshIn {
 
   v_out.object_id = int(id.resource_id<1>() & 0xFFFFu) + 1;
   if (world.world_data.flat_triangles != 0) {
-    /* Only mesh vertices replace the interpolated normal. IDs start at one, so the
-     * sign can distinguish this payload without allocating a second varying. */
     v_out.normal = view.point_world_to_view(world_pos);
-    v_out.object_id = -v_out.object_id;
   }
   else {
     v_out.normal = normalize(obj.normal_object_to_view(view, v_in.nor));
+  }
+  if (world.world_data.flat_triangles != 0 || world.world_data.axismeld_single_sided) {
+    /* Mesh discriminator for both overrides. IDs start at one. */
+    v_out.object_id = -v_out.object_id;
   }
 
   materials.material_data_get(
@@ -387,6 +388,31 @@ float3 triangle_normal(float3 position, int mode)
   return (side < 0.0f ? -n : n) / sqrt(length_squared);
 }
 
+/* The back of a head-on polygon can land exactly on the sphere-map singularity. */
+float2 axismeld_back_normal_encode(float3 n)
+{
+  float len_sq = dot(n, n);
+  if (!(len_sq > 0.0f)) {
+    return float2(1.0f, 0.5f);
+  }
+  n = n / sqrt(len_sq);
+  if (n.z >= 0.0f) {
+    return normal_encode(true, n);
+  }
+  float xy_sq = dot(n.xy, n.xy);
+  if (!(xy_sq > 1.0e-20f)) {
+    return float2(1.0f, 0.5f);
+  }
+  /* Equivalent radius without dividing by sqrt(1 + z). */
+  float2 delta = (n.xy / sqrt(xy_sq)) * sqrt((1.0f - n.z) * 0.125f);
+  if (n.z < -0.995f) {
+    /* Round inward on a half-float grid near the rim. The native decoder requires
+     * the stored sample to stay inside the radius-0.5 disk after quantization. */
+    delta = sign(delta) * floor(abs(delta) * 2048.0f) / 2048.0f;
+  }
+  return delta + 0.5f;
+}
+
 struct OpaqueOut {
   [[frag_color(0)]] float4 material;
   [[frag_color(1)]] float2 normal;
@@ -410,8 +436,14 @@ struct OpaqueOut {
       front = true; /* Already oriented. Preserve actual facing for the MatCap channel. */
     }
   }
-  frag_out.object_id = uint(object_id);
-  frag_out.normal = normal_encode(front, normal);
+  frag_out.object_id = uint(abs(object_id));
+  if (world.world_data.axismeld_single_sided && !facing && v_out.object_id < 0) {
+    /* The geometric branch has already oriented its normal towards the viewer. */
+    frag_out.normal = axismeld_back_normal_encode(front ? -normal : normal);
+  }
+  else {
+    frag_out.normal = normal_encode(front, normal);
+  }
 
   frag_out.material = float4(v_out.color, float_pair_encode(v_out.roughness, v_out.metallic));
 
@@ -451,12 +483,11 @@ struct TransparentOut {
   float2 uv_viewport = frag_co.xy * world.world_data.viewport_size_inv;
   float3 vP = view.point_screen_to_view(float3(uv_viewport, 0.5f));
   float3 I = view.view_incident_vector(vP);
-  int object_id = v_out.object_id;
+  int object_id = abs(v_out.object_id);
   float3 normal = v_out.normal;
   if (world.world_data.flat_triangles != 0) {
     float3 geometric = triangle_normal(v_out.normal, world.world_data.flat_triangles);
-    if (object_id < 0) {
-      object_id = -object_id;
+    if (v_out.object_id < 0) {
       normal = geometric;
     }
   }
@@ -480,6 +511,12 @@ struct TransparentOut {
   }
 
   shaded_color *= get_shadow(world, N, srt.force_shadowing);
+  if (world.world_data.axismeld_fog_color.a > 0.0f) {
+    shaded_color = workbench::axismeld_fog(shaded_color,
+                                           view.depth_screen_to_view(frag_co.z),
+                                           world.world_data.axismeld_fog_params,
+                                           world.world_data.axismeld_fog_color);
+  }
 
   float alpha;
   if (srt.use_gsplat) [[static_branch]] {

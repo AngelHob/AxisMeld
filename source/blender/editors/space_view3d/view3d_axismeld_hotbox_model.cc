@@ -501,6 +501,9 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "view.scene_lights",
                                                   "view.no_scene_lights",
                                                   "view.selected_lights",
+                                                  "view.hardware_fog",
+                                                  "view.hardware_fog.options",
+                                                  "view.two_sided_lighting",
                                                   "display.isolation_previous",
                                                   "view.preview_material",
                                                   "view.scene_world",
@@ -1518,6 +1521,17 @@ struct Parser {
             !panel_matches(shaded_selection, "maya.pane.shading.smooth_shade_selected_items") ||
             !panel_matches(flat_selection, "maya.pane.shading.flat_shade_selected_items") ||
             !panel_matches(smooth_wire, "maya.pane.shading.smooth_wireframe") ||
+            !panel_matches("view.two_sided_lighting", "maya.pane.lighting.two_sided_lighting") ||
+            (out.command == "view.two_sided_lighting" &&
+             (parent_id != "pane.lighting" || out.indicator != "checkbox")) ||
+            ((out.command == "view.hardware_fog") != (out.id == "maya.pane.shading.hardware_fog")) ||
+            (out.command == "view.hardware_fog" &&
+             (parent_id != "pane.shading" || out.indicator != "checkbox" ||
+              children->elements().size() != 1)) ||
+            !panel_matches("view.hardware_fog.options", "maya.pane.shading.hardware_fog.options") ||
+            (out.command == "view.hardware_fog.options" &&
+             (parent_id != "maya.pane.shading.hardware_fog" || parent_command != "view.hardware_fog" ||
+              !out.indicator.empty())) ||
             !panel_matches(depth_of_field, "maya.pane.shading.depth_of_field") ||
             ((out.command == default_material || out.command == hardware_texturing ||
               out.command == x_ray_joints || out.command == x_ray_active ||
@@ -1696,7 +1710,8 @@ struct Parser {
             (next.kind != MenuKind::Command || next.command != out.command + ".options")) ||
            (out.command == "view.look_through_selected" &&
             (next.kind != MenuKind::Command || next.command != "view.look_through_selected.options")) ||
-           ((drag_action || out.command == "view.walk" || out.command == "view.renderer_menu" ||
+           ((drag_action || out.command == "view.walk" || out.command == "view.hardware_fog" ||
+             out.command == "view.renderer_menu" ||
              out.command == "display.isolation_bookmark") &&
             (next.kind != MenuKind::Command || next.command != out.command + ".options")) ||
            (!create_option.empty() && (next.kind != MenuKind::Command || next.command != create_option)) ||

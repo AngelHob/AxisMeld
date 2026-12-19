@@ -31,7 +31,7 @@ def _targets(context):
                 yield window, area, region
 
 
-def _changes(source, view):
+def _changes(source, view, *, maya_target=False):
     src, dst = source.shading, view.shading
     yield dst, 'type', src.type
     wire = src.type == 'WIREFRAME'
@@ -43,6 +43,9 @@ def _changes(source, view):
     if not wire:
         yield dst, 'show_backface_culling', src.show_backface_culling
         yield view.overlay, 'show_wireframes', source.overlay.show_wireframes
+        # Maya copies the switch, keeping the destination's own fog parameters.
+        if maya_target and hasattr(source, 'axismeld_fog_enabled') and hasattr(view, 'axismeld_fog_enabled'):
+            yield view, 'axismeld_fog_enabled', source.axismeld_fog_enabled
         # Default Material is not part of Maya's Apply Current to All.
         if ('SINGLE' not in {src.color_type, dst.color_type} and
                 (src.color_type == 'TEXTURE') != (dst.color_type == 'TEXTURE')):
@@ -51,13 +54,15 @@ def _changes(source, view):
 
 def _apply(context, targets):
     import bpy
+    from bl_ui.space_axismeld_layout import is_maya
     source = context.space_data
+    maya_source = is_maya(context)
     changed = []
     try:
         for window, area, region in targets:
             view = area.spaces.active
             with context.temp_override(window=window, area=area, region=region):
-                for owner, key, value in _changes(source, view):
+                for owner, key, value in _changes(source, view, maya_target=maya_source and is_maya(bpy.context)):
                     previous = getattr(owner, key)
                     if value == previous:
                         continue

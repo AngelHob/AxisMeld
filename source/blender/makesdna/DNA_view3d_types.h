@@ -846,7 +846,14 @@ struct View3D_Runtime {
   uint8_t axismeld_display_options = 0;
   uint8_t axismeld_view_options = 0;
   uint8_t axismeld_field_guides = 0;
-  char _pad_guides[7] = {};
+  /** Interactive Workbench overrides. File writing already clears this runtime. */
+  uint8_t axismeld_single_sided = 0;
+  uint8_t axismeld_fog_enabled = 0;
+  uint8_t axismeld_fog_mode = 0;
+  float axismeld_fog_start = 0.0f;
+  float axismeld_fog_end = 100.0f;
+  float axismeld_fog_density = 0.1f;
+  float axismeld_fog_color[4] = {0.5f, 0.5f, 0.5f, 1.0f};
 
 #ifdef __cplusplus
   uint8_t axismeld_world_mirror_axis() const

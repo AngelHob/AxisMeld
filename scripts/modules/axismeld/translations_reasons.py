@@ -7,6 +7,14 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Preview depth fog on solid surfaces in this viewport. The world, overlays and final render stay unchanged.': '在此视区的实体表面预览深度雾，世界环境、叠加层与最终渲染保持原状。',
+    'Adjust fog falloff, color and maximum opacity in this viewport.': '调整此视区的雾衰减、颜色和最大不透明度。',
+    'Flip back face normals on opaque meshes for Studio lighting in this viewport. Keep back faces visible.': '为此视区的不透明网格背面翻转照明法线。使用摄影棚灯光，保留背面可见性。',
+    'Use a 3D viewport with the Maya layout and keymap': '请在使用 Maya 布局和快捷键的 3D 视区操作',
+    'Hardware fog is unavailable in this viewport': '此视区无法使用硬件雾',
+    'Use Solid shading in this viewport': '请将此视区切换为实体着色',
+    'Use Solid shading with Studio lighting': '请使用实体着色和摄影棚灯光',
+    'Turn off Backface Culling and X-Ray to preview back face lighting': '请先关闭背面剔除和透显，再预览背面照明',
     'Jump to a camera segment in the playback range. This changes the scene frame and can switch the render camera.': '跳到播放范围内一个镜头的起点。此操作会改变当前帧，可能切换场景渲染摄影机。',
     'Follow the scene camera in this viewport first': '先让当前视区跟随场景摄影机',
     'Use an idle editable scene without time remapping': '请先停止播放或渲染，并使用未开启时间重映射的可编辑场景',

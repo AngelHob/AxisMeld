@@ -8,6 +8,8 @@
 
 #include "workbench_private.hh"
 
+#include <cmath>
+
 #include "DNA_userdef_types.h"
 
 #include "BKE_camera.h"
@@ -176,9 +178,9 @@ void SceneState::init(const DRWContext *context,
   }
 
   int triangle_mode = 0;
-  if (v3d && rv3d && (v3d->runtime.flag & V3D_RUNTIME_AXIS_FLAT_TRIANGLES) &&
-      (!(v3d->runtime.axismeld_view_options & V3D_AXIS_SHADE_SELECTED) ||
-       context->axismeld_shade_selected) &&
+  bool single_sided = false;
+  if (v3d && rv3d &&
+      ((v3d->runtime.flag & V3D_RUNTIME_AXIS_FLAT_TRIANGLES) || v3d->runtime.axismeld_single_sided) &&
       context->mode == DRWContext::VIEWPORT && !context->is_image_render() &&
       !context->is_viewport_image_render() && shading.type == OB_SOLID &&
       ELEM(shading.light, V3D_LIGHTING_STUDIO, V3D_LIGHTING_MATCAP) &&
@@ -186,10 +188,22 @@ void SceneState::init(const DRWContext *context,
   {
     const wmWindow *win = CTX_wm_window(context->evil_C);
     if (win && screen_maya_layout(win)) {
-      triangle_mode = rv3d->is_persp ? 1 : 2;
+      if ((v3d->runtime.flag & V3D_RUNTIME_AXIS_FLAT_TRIANGLES) &&
+          (!(v3d->runtime.axismeld_view_options & V3D_AXIS_SHADE_SELECTED) ||
+           context->axismeld_shade_selected))
+      {
+        triangle_mode = rv3d->is_persp ? 1 : 2;
+      }
+      single_sided = v3d->runtime.axismeld_single_sided && !is_render_mode &&
+                     v3d->shading.light == V3D_LIGHTING_STUDIO &&
+                     shading.light == V3D_LIGHTING_STUDIO && !SHADING_XRAY_ENABLED(shading) &&
+                     !(shading.flag & V3D_SHADING_BACKFACE_CULLING);
     }
   }
   if (assign_if_different(flat_triangles, triangle_mode)) {
+    reset_taa = true;
+  }
+  if (assign_if_different(axismeld_single_sided, single_sided)) {
     reset_taa = true;
   }
 
@@ -231,6 +245,35 @@ void SceneState::init(const DRWContext *context,
   }
 
   if (shading != previous_shading) {
+    reset_taa = true;
+  }
+
+  float4 fog_params(0.0f), fog_color(0.0f);
+  if (v3d && rv3d && v3d->runtime.axismeld_fog_enabled && v3d->shading.type == OB_SOLID &&
+      context->mode == DRWContext::VIEWPORT && !context->is_image_render() &&
+      !context->is_viewport_image_render() && STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") &&
+      context->evil_C)
+  {
+    const wmWindow *win = CTX_wm_window(context->evil_C);
+    const auto &runtime = v3d->runtime;
+    const int mode = runtime.axismeld_fog_mode;
+    const float start = runtime.axismeld_fog_start;
+    const float end = runtime.axismeld_fog_end;
+    const float density = runtime.axismeld_fog_density;
+    const float4 color(runtime.axismeld_fog_color);
+    if (win && screen_maya_layout(win) && ELEM(mode, 0, 1, 2) &&
+        std::isfinite(start) && std::isfinite(end) && std::isfinite(density) &&
+        (mode == 0 ? end > start : density > 0.0f) && color.w > 0.0f && color.w <= 1.0f &&
+        std::isfinite(color.x) && std::isfinite(color.y) && std::isfinite(color.z))
+    {
+      fog_params = float4(start, end, density, float(mode));
+      fog_color = color;
+    }
+  }
+  if (assign_if_different(axismeld_fog_params, fog_params)) {
+    reset_taa = true;
+  }
+  if (assign_if_different(axismeld_fog_color, fog_color)) {
     reset_taa = true;
   }
 

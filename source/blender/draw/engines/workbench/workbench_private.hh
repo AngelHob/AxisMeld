@@ -166,6 +166,7 @@ struct SceneState {
   eLightingType lighting_type = eLightingType::STUDIO;
   bool xray_mode = false;
   int flat_triangles = 0;
+  bool axismeld_single_sided = false;
   int axismeld_vertex_blend = 0;
   unsigned int axismeld_camera_uid = 0;
   uint64_t axismeld_camera_revision = 0;
@@ -174,6 +175,8 @@ struct SceneState {
   Vector<float4> clip_planes;
 
   float4 background_color = float4(0);
+  float4 axismeld_fog_params = float4(0);
+  float4 axismeld_fog_color = float4(0);
 
   bool draw_cavity = false;
   bool draw_curvature = false;

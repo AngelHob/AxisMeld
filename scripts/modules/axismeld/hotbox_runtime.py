@@ -1020,6 +1020,21 @@ def validate_snapshot(value):
                 popover = viewport_actions.POPOVERS.get(node['command'])
                 if not popover or identifier != 'panel.' + node['command'] or parent_id != popover[0] or children:
                     raise ValueError('Invalid viewport popover')
+            elif (node['command'] == viewport_actions.FOG or identifier == viewport_actions.FOG_ROW):
+                if (node['command'] != viewport_actions.FOG or identifier != viewport_actions.FOG_ROW or
+                        parent_id != 'pane.shading' or node.get('indicator') != 'checkbox' or
+                        len(children) != 1 or children[0].get('command') != viewport_actions.FOG_OPTIONS):
+                    raise ValueError('Invalid Hardware Fog entry')
+            elif (node['command'] == viewport_actions.FOG_OPTIONS or
+                  identifier == viewport_actions.FOG_ROW + '.options'):
+                if (node['command'] != viewport_actions.FOG_OPTIONS or identifier != viewport_actions.FOG_ROW + '.options'
+                        or parent_id != viewport_actions.FOG_ROW or parent_command != viewport_actions.FOG or
+                        children or 'indicator' in node):
+                    raise ValueError('Invalid Hardware Fog options')
+            elif (node['command'] == viewport_actions.TWO_SIDED or identifier == 'maya.pane.lighting.two_sided_lighting'):
+                if (node['command'] != viewport_actions.TWO_SIDED or identifier != 'maya.pane.lighting.two_sided_lighting'
+                        or parent_id != 'pane.lighting' or children or node.get('indicator') != 'checkbox'):
+                    raise ValueError('Invalid Two Sided Lighting entry')
             elif node['command'] in shading or identifier in shading.values():
                 if parent_id != 'pane.shading' or shading.get(node['command']) != identifier or children:
                     raise ValueError('Invalid Shading row')

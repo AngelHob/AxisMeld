@@ -10,7 +10,7 @@ from axismeld import sequence_view, view_bookmarks as views
 from axismeld import view_isolation as isolation
 from axismeld import component_sets, face_isolation, set_management
 from axismeld import viewport_presets as presets
-from axismeld import viewport_actions
+from axismeld import viewport_actions, viewport_fog
 from axismeld import panel_repeat as repeat
 from axismeld.modeling_common import (
     ADAPTED_VIEWPORT_FILTERS, ISOLATE_ACTIONS, VIEWPORT_FILTERS, VIEWPORT_ROLES, VIEWPORT_SETTINGS,
@@ -1264,7 +1264,7 @@ class VIEW3D_MT_axismeld_shading(Menu):
         for key in (viewport_actions.DEFAULT_MATERIAL, 'display.wire_overlay', 'display.xray',
                     viewport_actions.XRAY_JOINTS, viewport_actions.XRAY_COMPONENTS, viewport_actions.CYCLE_RIG,
                     'display.backface_culling',
-                    viewport_actions.SMOOTH_WIRE, viewport_actions.TEXTURES,
+                    viewport_actions.SMOOTH_WIRE, viewport_actions.TEXTURES, viewport_actions.FOG,
                     viewport_actions.DEPTH_OF_FIELD, viewport_actions.APPLY_SHADING):
             if key == viewport_actions.CYCLE_RIG:
                 if context.mode == 'POSE':
@@ -1286,7 +1286,8 @@ class VIEW3D_MT_axismeld_shading(Menu):
             apply = key == viewport_actions.APPLY_SHADING
             if apply:
                 self.layout.separator()
-            row = self.layout.row()
+            pair = self.layout.row(align=True) if key == viewport_actions.FOG else None
+            row = pair.row(align=True) if pair is not None else self.layout.row()
             state = None if apply else menubar_runtime.state(context, 'command', key, token)
             blocked = viewport_actions.shading_block(context, key)
             if state and state[0] == 'checkbox':
@@ -1297,6 +1298,15 @@ class VIEW3D_MT_axismeld_shading(Menu):
             op = row.operator('axismeld.menubar_execute', text=iface(label, MENU_CONTEXT),
                               translate=False, icon=icon)
             op.kind, op.key, op.token, op.reason = 'command', key, token, blocked or hint
+            if pair is not None:
+                gear = pair.row(align=True)
+                option = viewport_actions.FOG_OPTIONS
+                ready, reason = menubar_runtime.available(context, 'command', option, token)
+                gear.enabled = bool(token and ready)
+                gear.operator_context = 'INVOKE_REGION_WIN'
+                edit = gear.operator('axismeld.menubar_execute', text='', icon='PREFERENCES')
+                edit.kind, edit.key, edit.token = 'command', option, token
+                edit.reason = reason or viewport_actions.COMMANDS[option][2]
         self.layout.separator()
         self.layout.popover(panel='VIEW3D_PT_shading', text=_t(context, 'Shading Settings', '着色设置'))
 
@@ -1316,6 +1326,16 @@ class VIEW3D_MT_axismeld_lighting(Menu):
             source = menubar_runtime.resolve_source(context)
             local = source and source.area == context.area and context.space_data == context.area.spaces.active
             token = menubar_runtime.source_token(context) if local else ''
+            key = viewport_actions.TWO_SIDED
+            _, path, hint = viewport_actions.COMMANDS[key]
+            toggle = self.layout.row()
+            state = menubar_runtime.state(context, 'command', key, token) if token else None
+            ready, reason = menubar_runtime.available(context, 'command', key, token)
+            toggle.enabled = bool(token and ready and state)
+            repeat.mark(toggle, context, repeat.LIGHTING, key, token)
+            op = toggle.operator('axismeld.menubar_execute', text=iface(path[-1], MENU_CONTEXT),
+                                 translate=False, icon='CHECKBOX_HLT' if state and state[1] else 'CHECKBOX_DEHLT')
+            op.kind, op.key, op.token, op.reason = 'command', key, token, reason or hint
             key = 'view.shadows'
             _, path, hint = viewport_actions.COMMANDS[key]
             state = menubar_runtime.state(context, 'command', key, token) if token else None
@@ -1484,6 +1504,7 @@ def draw_buttons(layout, context):
     bar.command(row, slots, 'textures', viewport_actions.TEXTURES, 'TEXTURE')
     bar.command(row, slots, 'lights', viewport_actions.SCENE_LIGHTS, 'LIGHT_DATA',
                 off=viewport_actions.NO_SCENE_LIGHTS)
+    bar.command(row, slots, 'two_sided', viewport_actions.TWO_SIDED, 'NORMALS_FACE')
     bar.command(row, slots, 'shadows', 'view.shadows', 'LIGHT_SUN')
 
     slots = bar.group(row, 3)
@@ -1491,6 +1512,7 @@ def draw_buttons(layout, context):
         cavity = bar.button(row, 'cavity')
         cavity.enabled = shading.type == 'SOLID' and not (shading.show_xray and shading.xray_alpha != 1.0)
         cavity.prop(shading, 'show_cavity', text='', icon='MOD_SMOOTH')
+    bar.command(row, slots, 'fog', viewport_actions.FOG, 'VOLUME_DATA')
     bar.command(row, slots, 'dof', viewport_actions.DEPTH_OF_FIELD, 'VIEWZOOM')
 
     if 'isolate' in bar.group(row, 4):
@@ -1565,7 +1587,7 @@ class VIEW3D_PT_axismeld_mesh_mirror(bpy.types.Panel):
         symmetry.draw_options(context, self.layout)
 
 
-classes = (*panel_bar.classes, VIEW3D_PT_axismeld_smooth_wire, VIEW3D_PT_axismeld_mesh_mirror, AXISMELD_OT_camera_from_view,
+classes = (*panel_bar.classes, *viewport_fog.classes, VIEW3D_PT_axismeld_smooth_wire, VIEW3D_PT_axismeld_mesh_mirror, AXISMELD_OT_camera_from_view,
            AXISMELD_PG_view_bookmark, AXISMELD_OT_view_recall, AXISMELD_OT_find_view_bookmark,
            AXISMELD_UL_view_bookmark_order, AXISMELD_OT_order_view_bookmarks,
            AXISMELD_OT_view_bookmark,

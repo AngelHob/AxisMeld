@@ -19,6 +19,24 @@ struct World {
   [[uniform(WB_WORLD_SLOT)]] const WorldData &world_data;
 };
 
+/* Both passes provide view-space Z. The caller skips this for disabled fog and background. */
+float3 axismeld_fog(float3 rgb, float view_z, float4 params, float4 fog)
+{
+  float depth = abs(view_z);
+  float amount;
+  if (params.w == 0.0f) {
+    amount = clamp((depth - params.x) / (params.y - params.x), 0.0f, 1.0f);
+  }
+  else {
+    float optical_depth = params.z * depth;
+    if (params.w == 2.0f) {
+      optical_depth *= optical_depth;
+    }
+    amount = 1.0f - exp(-optical_depth);
+  }
+  return mix(rgb, fog.rgb, amount * fog.a);
+}
+
 /* From http://aras-p.info/texts/CompactNormalStorage.html
  * Using Method #4: Sphere-map Transform */
 float3 normal_decode(float4 enc)

@@ -416,6 +416,10 @@ def resolve(root, reference, command):
         if command == 'view.walk':
             return command + '.options', 'Show global walk navigation preferences without starting a walk'
         return command + '.options', 'Perform one navigation step without changing drag settings'
+    if (root == 'pane.shading' and command == viewport_actions.FOG and
+            _fixed_pair(reference, viewport_actions.FOG_ROW, '', '')):
+        key = viewport_actions.FOG_OPTIONS
+        return key, viewport_actions.COMMANDS[key][2]
     if root == 'pane.view' and command == 'view.camera_pan_zoom':
         identifier = 'maya.pane.view.camera_tools.2d_pan_zoom_tool'
         options = reference.get('options') or {}
