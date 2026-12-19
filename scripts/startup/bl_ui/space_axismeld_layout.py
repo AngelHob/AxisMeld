@@ -1089,6 +1089,7 @@ def draw_topbar(layout, context):
         return
     if slot == 1:
         if not context.screen.show_statusbar:
+            command.dismiss(context)
             layout.template_reports_banner()
             layout.template_running_jobs()
         layout.label(text=_t(context, 'Workspace', '工作区'))
@@ -1189,6 +1190,7 @@ def _active_tool_help(context):
 
 def draw_statusbar(layout, context):
     if not is_maya(context):
+        command.dismiss(context)
         return
     mask = _hidden_bars(context)
     if not mask & _BAR_BITS['COMMAND']:

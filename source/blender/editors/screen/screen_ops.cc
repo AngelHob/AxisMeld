@@ -978,6 +978,20 @@ static wmOperatorStatus maya_bar_exec(bContext *C, wmOperator *op)
     CTX_wm_screen(C)->do_refresh = true;
     ED_screen_global_areas_refresh(win);
   }
+  /* The command and help lines change the contents, not the status bar height.
+   * A geometry refresh can otherwise leave the old field visible and interactive. */
+  if (delta & (maya_bar_command | maya_bar_help)) {
+    for (wmWindow &other : CTX_wm_manager(C)->windows) {
+      if (WM_window_get_active_workspace(&other) != ws) {
+        continue;
+      }
+      for (ScrArea &area : other.global_areas.areabase) {
+        if (area.spacetype == SPACE_STATUSBAR) {
+          ED_area_tag_redraw(&area);
+        }
+      }
+    }
+  }
   WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
   WM_event_add_mousemove(win);
   return OPERATOR_FINISHED;

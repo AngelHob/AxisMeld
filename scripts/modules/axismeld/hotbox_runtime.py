@@ -1159,6 +1159,12 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
             continue
         if node['command'] in tool_actions.COMMANDS:
             command = node['command']
+            if command == tool_actions.soft_selection.COLOR:
+                if command not in capability_cache:
+                    capability_cache[command] = tool_actions.soft_selection.color_row(context)
+                enabled, hint, checked = capability_cache[command]
+                node.update(enabled=enabled, reason=hint, indicator='checkbox', checked=checked)
+                continue
             allowed, reason = tool_actions.available(context, command)
             node['enabled'] = allowed
             node['reason'] = (node['reason'] or tool_actions.hint(command)) if allowed else reason

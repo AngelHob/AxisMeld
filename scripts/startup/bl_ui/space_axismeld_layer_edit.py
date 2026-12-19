@@ -107,6 +107,7 @@ class AXISMELD_OT_layer_create(Operator):
 
     name: StringProperty(options={'SKIP_SAVE'})
     include_selected: BoolProperty(default=False, options={'SKIP_SAVE'})
+    make_current: BoolProperty(default=False, options={'SKIP_SAVE'})
 
     @classmethod
     def poll(cls, context):
@@ -125,7 +126,11 @@ class AXISMELD_OT_layer_create(Operator):
 
     def invoke(self, context, event):
         self._source = _source(context)
+        from .space_axismeld_layer_bar import _can_choose, _display, _identity
         self._members = frozenset(obj.session_uid for obj in _members(context))
+        self._before = _identity(context.view_layer.active_layer_collection)
+        self._can_choose = _can_choose(context)
+        self.make_current = self._can_choose and _display(context).make_current
         self.name = _t(context, 'Collection', '集合')
         if self.include_selected and not self._members:
             self.report({'WARNING'}, _t(context, 'Select visible, selectable local objects without instances',
@@ -142,6 +147,13 @@ class AXISMELD_OT_layer_create(Operator):
         row.enabled = bool(self._members)
         row.prop(self, 'include_selected', translate=False,
                  text=_t(context, 'Link selected objects', '链接选中物体') + f' ({len(self._members)})')
+        row = layout.row()
+        row.enabled = self._can_choose
+        row.prop(self, 'make_current', text=_t(context, 'Make Current Collection', '设为当前集合'),
+                 translate=False)
+        if self.make_current:
+            layout.label(text=_t(context, 'New objects in this view layer will use this collection',
+                                 '该视图层中新建的物体将默认加入此集合'), translate=False, icon='INFO')
         if not self._members:
             layout.label(text=_t(context, 'Select visible, selectable local objects without instances',
                                  '请选择可见、未锁定选择的本地物体，不含集合实例'), translate=False, icon='INFO')
@@ -158,6 +170,13 @@ class AXISMELD_OT_layer_create(Operator):
         name = self.name.strip()
         if not name or not self.poll(context) or getattr(self, '_source', None) != _source(context):
             return {'CANCELLED'}
+        if self.make_current:
+            from .space_axismeld_layer_bar import _can_choose, _destination, _identity, _make_current
+            if (not self._can_choose or not _can_choose(context) or
+                    _identity(context.view_layer.active_layer_collection) != self._before):
+                self.report({'WARNING'}, _t(context, 'Current collection or view changed. Reopen the dialog.',
+                                            '当前集合或视图已变，请重新打开对话框。'))
+                return {'CANCELLED'}
         items = _members(context) if self.include_selected else ()
         if self.include_selected and (not items or self._members != {obj.session_uid for obj in items}):
             self.report({'WARNING'}, _t(context, 'Selection changed or unavailable', '选择已变化或不可用'))
@@ -173,6 +192,19 @@ class AXISMELD_OT_layer_create(Operator):
                 bpy.data.collections.remove(collection, do_unlink=True)
             self.report({'ERROR'}, str(exc))
             return {'CANCELLED'}
+        if self.make_current:
+            # Collection creation already succeeded. Never roll it back for a failed UI activation.
+            try:
+                root = context.view_layer.layer_collection
+                layer = next((child for child in root.children if child.collection == collection), None)
+                target = _destination(context, _identity(layer)) if layer else None
+                activated = target and (_make_current(context, target) or
+                                        context.view_layer.active_layer_collection == target)
+            except (ReferenceError, RuntimeError, TypeError, ValueError):
+                activated = False
+            if not activated:
+                self.report({'WARNING'}, _t(context, 'Created the collection but could not make it current',
+                                            '已创建集合，未能设为当前集合'))
         return {'FINISHED'}
 
 

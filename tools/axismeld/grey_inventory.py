@@ -22,8 +22,6 @@ LEADS = {
         'modeling_common.py:display.hide_construction_planes', '现有隐藏作用于视层，不能直接替代独立视区筛选'),
     'maya.pane.show.viewport.hud': (
         'space_view3d.py:overlay.show_text', '只覆盖原生部分文字，需核对其他 HUD'),
-    'maya.common.edit.keys.paste_keys': (
-        'space_graph/graph_edit.cc:paste_graph_keys', '可匹配隐藏通道，缺少安全目标限制'),
 }
 
 

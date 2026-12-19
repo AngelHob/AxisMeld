@@ -1,0 +1,17 @@
+{
+  "versions": [
+    "d68c934200e",
+    "d133e7ae7b0"
+  ],
+  "roots": [
+    ["common", "d8366f3059d6f313ea90c54eab8e87f280ce6397df19a21a246bbd1114eb61c2"]
+  ],
+  "prior_tree": "fd968ed49b932589a1729de4c36c3aa003ac24596bee93fb3a5b2da85a5f2f54",
+  "new_commands": [],
+  "new_rows": [],
+  "moves": [],
+  "previous_rows": [],
+  "restore": [
+    [{"command": "", "enabled": false, "kind": "disabled", "reason": "Maya command adapter not implemented"}, ["maya.common.edit.keys.paste_keys"]]
+  ]
+}

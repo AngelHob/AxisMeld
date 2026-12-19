@@ -13,6 +13,7 @@ class _Display:
     def __init__(self):
         self.row = ''
         self.alphabetical = False
+        self.make_current = False
         self.orders = {}
 
     def ordered(self, parent, entries):
@@ -74,7 +75,60 @@ _ACTIONS = {
     'MANUAL': ('Manual Order', '手动顺序'),
     'ALPHA': ('Sort by Name', '按名称排序'),
     'RESET': ('Restore Collection Order', '恢复集合顺序'),
+    'CURRENT': ('Choose the default collection for new objects in this view layer. Existing objects stay put',
+                '为该视图层新建的物体指定默认集合，不移动现有物体'),
+    'NEW_CURRENT': ('Offer to make new collections current when created here, for this session',
+                    '本次会话从这里新建集合时，默认将其设为当前集合'),
 }
+
+
+def _can_choose(context):
+    scene, view = context.scene, context.space_data
+    return (context.mode == 'OBJECT' and scene.is_editable and not scene.library and
+            not scene.override_library and not context.screen.is_animation_playing and
+            not context.window_manager.is_interface_locked and
+            not view.local_view and not view.use_local_collections)
+
+
+def _destination(context, token):
+    """Resolve the exact occurrence. Never select an alternate path to a shared collection."""
+    if not token or not _can_choose(context):
+        return None
+    todo = [context.view_layer.layer_collection]
+    while todo:
+        layer = todo.pop()
+        collection = layer.collection
+        if (layer.exclude or collection.hide_viewport or collection.hide_select or
+                not layer.visible_get() or not _writable(collection)):
+            continue
+        if _identity(layer) == token:
+            return layer
+        todo.extend(layer.children)
+    return None
+
+
+def _current_source(context, layer):
+    active = context.view_layer.active_layer_collection
+    return repr((_source(context), context.workspace.session_uid, _identity(active),
+                 _identity(layer), layer.name, _display(context).row))
+
+
+def _make_current(context, layer):
+    if not layer or context.view_layer.active_layer_collection == layer:
+        return False
+    context.view_layer.active_layer_collection = layer
+    return context.view_layer.active_layer_collection == layer
+
+
+def _draw_current(layout, context, layer, *, root=False):
+    current = layer == context.view_layer.active_layer_collection
+    token = _identity(layer)
+    row = layout.row()
+    row.enabled = not current and _destination(context, token) is not None
+    label = (_t(context, 'Use Scene Collection', '使用场景根集合') if root else
+             _t(context, 'Make Current Collection', '设为当前集合'))
+    _button(row, _current_source(context, layer), 'CURRENT', token,
+            text=label, icon='CHECKMARK' if current else 'OUTLINER_COLLECTION')
 
 
 class AXISMELD_OT_layer_row(Operator):
@@ -96,10 +150,17 @@ class AXISMELD_OT_layer_row(Operator):
         return bool(context.area and context.area.type == 'VIEW_3D' and is_maya_panel(context))
 
     def execute(self, context):
+        if self.action == 'CURRENT':
+            layer = _destination(context, self.token)
+            if not layer or self.source != _current_source(context, layer):
+                return {'CANCELLED'}
+            return {'FINISHED'} if _make_current(context, layer) else {'CANCELLED'}
         if self.source != repr(_source(context)):
             return {'CANCELLED'}
         state = _display(context, write=True)
-        if self.action in {'ALPHA', 'MANUAL', 'RESET'}:
+        if self.action == 'NEW_CURRENT':
+            state.make_current = not state.make_current
+        elif self.action in {'ALPHA', 'MANUAL', 'RESET'}:
             state.alphabetical = self.action == 'ALPHA'
             if self.action == 'RESET':
                 state.orders.clear()
@@ -143,7 +204,10 @@ def collection_controls(context, draw_members):
         row.context_string_set('axismeld_layer_title', child.name)
         _button(row, source, 'FOCUS', token, text='', emboss=False,
                 icon='RADIOBUT_ON' if state.row == token else 'RADIOBUT_OFF')
-        return draw_members(row, child, icon)
+        mark = draw_members(row, child, icon)
+        if mark == 'NONE' and child == context.view_layer.active_layer_collection:
+            return 'CHECKMARK'
+        return mark
 
     return members, state.ordered
 
@@ -229,6 +293,7 @@ class VIEW3D_MT_axismeld_layer_row_context(Menu):
         request = _request(context, layer)
         layout = self.layout
         _draw_members(layout, context, layer, request)
+        _draw_current(layout, context, layer)
         if _writable(layer.collection) and bpy.ops.axismeld.layer_edit.poll():
             draw_edit_actions(layout, context, layer.collection, request)
         layout.separator()
@@ -245,12 +310,15 @@ class VIEW3D_MT_axismeld_layers(Menu):
         if getattr(context, 'axismeld_display_compact', '') == '1':
             _tools(layout, context, state, labels=True)
             layout.separator()
+        _draw_current(layout, context, context.view_layer.layer_collection, root=True)
+        layout.separator()
         _, layer = _row(context, state.row)
         if not layer:
             layout.label(text=_t(context, 'Choose a row with its circle', '请单击圆点选择一行'),
                          translate=False, icon='RADIOBUT_OFF')
             return
         token = _draw_members(layout, context, layer)
+        _draw_current(layout, context, layer)
         row = layout.row()
         row.enabled = _writable(layer.collection) and bpy.ops.axismeld.layer_edit.poll()
         row.context_string_set('axismeld_layer_token', token)
@@ -278,6 +346,9 @@ class VIEW3D_MT_axismeld_layer_options(Menu):
         self.layout.template_search(context.window, 'view_layer', context.scene, 'view_layers',
                                     new='scene.view_layer_add', unlink='scene.view_layer_remove')
         self.layout.prop(context.space_data, 'use_local_collections')
+        _button(self.layout, source, 'NEW_CURRENT',
+                text=_t(context, 'Make New Collections Current', '将新建集合设为当前'),
+                icon='CHECKBOX_HLT' if state.make_current else 'CHECKBOX_DEHLT')
 
 
 class VIEW3D_MT_axismeld_layer_help(Menu):
@@ -287,6 +358,7 @@ class VIEW3D_MT_axismeld_layer_help(Menu):
         for icon, en, zh in (
                 ('RADIOBUT_ON', 'Circle selects a row. Arrows reorder this view only.', '圆点选行，箭头只调整本视图顺序'),
                 ('LAYER_USED', 'Select members. Shift-click adds to selection.', '成员图标选择物体，Shift 单击追加'),
+                ('CHECKMARK', 'Current collection for new objects in this view layer.', '该视图层中新建物体的默认集合'),
                 ('HIDE_OFF', 'Click a name to isolate. The eye toggles visibility.', '单击名称独显，眼睛切换可见性'),
                 ('GROUP', 'New from selection keeps all previous memberships.', '从选择新建时保留原有集合归属'),
                 ('INFO', 'Local Collections limit visibility changes to this view.', '局部集合将显隐变化限制在本视图')):

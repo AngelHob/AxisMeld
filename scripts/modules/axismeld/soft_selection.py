@@ -18,14 +18,46 @@ COMMANDS = {
 ROWS = {'toggle': TOGGLE, 'object': OBJECT, 'volume': VOLUME, 'surface': SURFACE, 'color': COLOR}
 
 
+def _color_reason(context, view):
+    # Explain a native refusal only. Do not try to reproduce evaluated mesh/material checks.
+    obj = getattr(context, 'edit_object', None)
+    if (getattr(context, 'mode', None) != 'EDIT_MESH' or obj is None or
+            getattr(view, 'type', None) != 'VIEW_3D'):
+        return 'Edit one mesh in the 3D Viewport for soft selection feedback.'
+    if view.local_view:
+        return 'Exit Local View or isolation for soft selection feedback.'
+    if view.shading.type != 'SOLID':
+        return 'Use Solid shading for soft selection feedback.'
+    if not view.overlay.show_overlays:
+        return 'Show overlays for soft selection feedback.'
+    if view.shading.show_xray:
+        return 'Turn off X-Ray for soft selection feedback.'
+    if obj.show_in_front or obj.display_type in {'WIRE', 'BOUNDS'}:
+        return 'Feedback requires a solid mesh with In Front off.'
+    if obj.modifiers:
+        return 'Soft selection feedback requires a mesh without modifiers.'
+    mesh = obj.data
+    if mesh.use_mirror_x or mesh.use_mirror_y or mesh.use_mirror_z:
+        return 'Soft selection feedback is unavailable with mesh symmetry.'
+    if view.shading.color_type not in {'MATERIAL', 'SINGLE', 'OBJECT', 'RANDOM'}:
+        return 'For feedback, use Material, Single, Object or Random Solid color.'
+    return 'Use an opaque Solid view of one plain edit mesh with up to 200,000 vertices.'
+
+
+def color_row(context):
+    view = getattr(context, 'space_data', None)
+    checked = bool(getattr(view, 'axismeld_soft_colors', False))
+    if getattr(view, 'axismeld_soft_colors_supported', lambda: False)():
+        return True, COMMANDS[COLOR][1], checked
+    if checked:
+        return True, 'Feedback paused in this view. Click to turn it off.', True
+    return False, _color_reason(context, view), False
+
+
 def available(context, command):
     if command == COLOR:
-        view = getattr(context, 'space_data', None)
-        if getattr(view, 'axismeld_soft_colors', False):
-            return True, ''
-        if not getattr(view, 'axismeld_soft_colors_supported', lambda: False)():
-            return False, 'Use an opaque Solid view of one plain edit mesh with up to 200,000 vertices.'
-        return True, ''
+        enabled, hint, _ = color_row(context)
+        return enabled, '' if enabled else hint
     if (command not in COMMANDS or context.mode not in {
             'OBJECT', 'EDIT_MESH', 'EDIT_CURVE', 'EDIT_SURFACE', 'EDIT_LATTICE'} or
             getattr(context.space_data, 'type', '') != 'VIEW_3D' or

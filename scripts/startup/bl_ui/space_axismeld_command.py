@@ -14,6 +14,7 @@ from axismeld import menubar_runtime as runtime
 _ids = count(1)
 _windows = {}
 _FIELD = 'axismeld_command_query'
+_MIN_WIDTH = 1100
 
 
 @dataclass
@@ -29,13 +30,13 @@ def _state(context):
 
 def _get(_manager):
     draft = _state(bpy.context)
-    return draft.text if draft else ''
+    return draft.text if draft and draft.token else ''
 
 
 def _set(_manager, value):
     # Losing focus stores a draft only. Never run a search from an RNA setter.
     draft = _state(bpy.context)
-    if draft:
+    if draft and draft.token:
         draft.text = value
 
 
@@ -78,10 +79,16 @@ class AXISMELD_OT_status_query(Operator):
         return _t(context, 'Search commands, then choose a result', '搜索命令后从列表中选择要执行的操作')
 
     def execute(self, context):
-        from .space_axismeld_layout import _t, is_maya
+        from .space_axismeld_layout import _BAR_BITS, _hidden_bars, _t, is_maya
         draft = _state(context)
-        if (not draft or not is_maya(context) or draft.token != self.token or
-                self.field not in {'', _FIELD} or draft.binding != _bind(context)):
+        if not draft or not self.token or draft.token != self.token or self.field not in {'', _FIELD}:
+            return {'CANCELLED'}
+        if (not is_maya(context) or not context.screen.show_statusbar or
+                _hidden_bars(context) & _BAR_BITS['COMMAND'] or draft.binding != _bind(context)):
+            dismiss(context)
+            return {'CANCELLED'}
+        if context.window.width / context.preferences.system.ui_scale < _MIN_WIDTH:
+            draft.token = ''
             return {'CANCELLED'}
         if self.discard:
             dismiss(context)
@@ -111,12 +118,17 @@ def draw(row, context):
     from .space_axismeld_layout import _t
     title = _t(context, 'Search Commands', '搜索命令')
     width = context.region.width / context.preferences.system.ui_scale
-    if width < 1100:
-        dismiss(context)
+    draft = _state(context)
+    if width < _MIN_WIDTH:
+        # Suspend an already committed draft, never submit it from the compact search button.
+        if draft:
+            if not draft.text or draft.binding != _bind(context):
+                dismiss(context)
+            else:
+                draft.token = ''
         row.operator('axismeld.status_search', icon='VIEWZOOM', text=title, translate=False)
         return
     binding = _bind(context)
-    draft = _state(context)
     if draft is None or draft.binding != binding:
         window = context.window.as_pointer()
         if window not in _windows:
@@ -124,6 +136,8 @@ def draw(row, context):
             for old in _windows.keys() - live:
                 del _windows[old]
         draft = _windows[window] = _Draft(binding)
+    elif not draft.token:
+        draft.token = str(next(_ids))
     cell = row.row(align=True)
     cell.ui_units_x = 10.0 if width >= 1500 else 7.5
     cell.context_string_set('axismeld_quick_token', draft.token)
