@@ -6,6 +6,10 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Find by Pressing a Shortcut': '按快捷键查找',
+    'Look up one exact shortcut in the current filter without changing any bindings': '在当前筛选范围内精确查找快捷键，不更改任何绑定',
+    'Press a shortcut (Esc or click to cancel)': '请按快捷键（Esc 或单击取消）',
+    'Dissolve interior edges or separate interior vertices. Each face may participate only once.': '溶解内部边或相互分离的内部顶点。每个面最多参与一次。',
     'Assign New Material to Selected Faces': '为选中面指定新材质',
     'Start Mesh Tool from Object Mode': '从物体模式启动网格工具',
     'Increase Existing Preview Level': '提高当前预览级别',

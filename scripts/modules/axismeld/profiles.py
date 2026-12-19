@@ -30,10 +30,12 @@ class ResolvedProfile:
     diagnostics: list
 
 
-def normalize_event(event, *, keyboard_only=False):
+def normalize_event(event, *, keyboard_only=False, proxy=False):
     if not isinstance(event, dict) or set(event) - {'type', 'value', *MODIFIERS}:
         raise ValueError('event must contain only type, value and boolean modifiers')
-    if not isinstance(event.get('type'), str) or event['type'] not in KEY_TYPES:
+    grave = (proxy and event.get('type') == 'ACCENT_GRAVE' and
+             (event.get('ctrl') or event.get('shift')) and not event.get('alt') and not event.get('oskey'))
+    if not isinstance(event.get('type'), str) or (event['type'] not in KEY_TYPES and not grave):
         raise ValueError('unsupported event type')
     if keyboard_only and event['type'].endswith('MOUSE'):
         raise ValueError('hotbox.open requires a keyboard event')
@@ -50,7 +52,8 @@ def event_signature(event):
 
 # Existing profiles may already own newly introduced panel keys. Only the
 # implicit defaults yield. Two explicitly assigned shortcuts must still fail.
-_PANEL_DEFAULTS = frozenset({*interaction_keys.KEYS, *VIEW_STEP_KEYS, *SMOOTH_KEYS, 'display.viewport_curve', 'display.viewport_mesh',
+_PANEL_DEFAULTS = frozenset({*interaction_keys.KEYS, *interaction_keys.PROXY_KEYS, *VIEW_STEP_KEYS,
+                            *SMOOTH_KEYS, 'display.viewport_curve', 'display.viewport_mesh',
                             'display.viewport_image_planes',
                             'display.wire_overlay', 'view.persportho', 'selection.soft', 'transform.edit_pivot',
                             interaction_keys.TOGGLE_PIVOT})
@@ -66,7 +69,8 @@ def _apply(bindings, document, implicit, follow_frame):
         raise ValueError('unknown command or invalid bindings object')
     candidate = {key: (dict(value) if value else None) for key, value in bindings.items()}
     for command, event in changes.items():
-        candidate[command] = (normalize_event(event, keyboard_only=command == 'hotbox.open')
+        candidate[command] = (normalize_event(event, keyboard_only=command == 'hotbox.open',
+                                              proxy=command in interaction_keys.PROXY_KEYS)
                               if event is not None else None)
         if command in interaction_keys.KEYS and candidate[command] and candidate[command]['type'].endswith('MOUSE'):
             raise ValueError('This command requires a keyboard event')

@@ -2,6 +2,11 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R277–R279 · 平滑代理、批量溶解和快捷键反查（开发中）
+
+- [代理按键](development/2026-12-20-proxykeys.md)与[实键反查](development/2026-12-20-keylisten.md)保留原键图和个人设置。
+- [多选删除边或顶点](development/2026-12-20-multidissolve.md)复用 Blender 原生溶解。
+
 ## 2026-12-20 · R270–R276 · 视区工具键、画框导航和选面指定材质（开发中）
 
 - [建模按键](development/2026-12-20-meshentry.md)、[预览级别](development/2026-12-20-previewstep.md)、[图像平面](development/2026-12-20-panelshort.md)和[画框](development/2026-12-20-camera-hotkey.md)均沿用已有工具或属性。[Shift+J](development/2026-12-20-relativesnap.md)保留现状。

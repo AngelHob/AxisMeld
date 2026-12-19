@@ -262,6 +262,78 @@ class AXISMELD_OT_hotkey_lookup(bpy.types.Operator):
         return {'FINISHED'}
 
 
+def _listen_source(context):
+    if (not context.window or not context.area or not context.region or
+            context.region.type != 'WINDOW' or context.area.type != 'PREFERENCES' or
+            context.preferences.active_section != 'KEYMAP'):
+        return None
+    prefs = _active(context)
+    if not prefs or not prefs.hotkey_keyboard:
+        return None
+    return (_source(context.window, context.area, prefs), context.space_data.as_pointer(),
+            context.region.as_pointer(), _modifiers(prefs), prefs.hotkey_extra)
+
+
+class AXISMELD_OT_hotkey_listen(bpy.types.Operator):
+    bl_idname = 'axismeld.hotkey_listen'
+    bl_label = 'Find by Pressing a Shortcut'
+    bl_description = 'Look up one exact shortcut in the current filter without changing any bindings'
+    bl_options = {'INTERNAL', 'BLOCKING'}
+
+    owner: StringProperty(options={'SKIP_SAVE', 'HIDDEN'})
+
+    @classmethod
+    def poll(cls, context):
+        return _listen_source(context) is not None and not context.window.modal_operators
+
+    def invoke(self, context, event):
+        self._origin = _listen_source(context)
+        self.owner = str(context.space_data.as_pointer())
+        self._key = None
+        context.window_manager.modal_handler_add(self)
+        context.area.tag_redraw()
+        return {'RUNNING_MODAL'}
+
+    def modal(self, context, event):
+        kind = event.type
+        if (kind == 'WINDOW_DEACTIVATE' or self._origin != _listen_source(context) or
+                not (0 <= event.mouse_x < context.window.width and
+                     0 <= event.mouse_y < context.window.height)):
+            if context.area:
+                context.area.tag_redraw()
+            return {'CANCELLED', 'PASS_THROUGH'}
+        if kind.startswith('TIMER'):
+            return {'PASS_THROUGH'}
+        if kind in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE'}:
+            return {'RUNNING_MODAL'}
+        if not (event.oskey or event.hyper):
+            if kind in {'LEFT_CTRL', 'RIGHT_CTRL', 'LEFT_SHIFT', 'RIGHT_SHIFT', 'LEFT_ALT', 'RIGHT_ALT'}:
+                return {'RUNNING_MODAL'}
+            if kind in _EVENTS and kind != 'ESC' and not kind.endswith('MOUSE'):
+                if self._key is None and event.value == 'PRESS' and not event.is_repeat:
+                    self._key = kind
+                    self._held = (event.ctrl, event.shift, event.alt)
+                    return {'RUNNING_MODAL'}
+                if kind == self._key:
+                    # Consume auto-repeat and release. A modifier can come up before the main key.
+                    if event.value != 'RELEASE':
+                        return {'RUNNING_MODAL'}
+                    space = context.space_data
+                    clear_related(context)
+                    space.filter_type = 'KEY'
+                    space.filter_text = _query(kind, self._held)
+                    if any(kind in row for row in _EXTRA):
+                        _active(context).hotkey_extra = True
+                    context.area.tag_redraw()
+                    return {'FINISHED'}
+        context.area.tag_redraw()
+        return {'CANCELLED'}
+
+    def cancel(self, context):
+        if context.area:
+            context.area.tag_redraw()
+
+
 def draw(context, layout, display_keymaps):
     prefs = _active(context)
     if prefs is None:
@@ -293,8 +365,16 @@ def draw(context, layout, display_keymaps):
     bar.separator()
     bar.prop(prefs, 'hotkey_extra', text='Numpad', toggle=True)
     bar.operator('axismeld.hotkey_lookup', text='', icon='LOOP_BACK').event = 'clear'
+    listening = any(op.bl_idname == 'AXISMELD_OT_hotkey_listen' and
+                    op.properties.owner == str(context.space_data.as_pointer())
+                    for op in context.window.modal_operators)
+    listen = bar.row(align=True)
+    listen.operator_context = 'INVOKE_REGION_WIN'
+    listen.operator('axismeld.hotkey_listen', text='', icon='KEY_EMPTY1', depress=listening)
     info = keyboard.row(align=True)
-    if current:
+    if listening:
+        info.label(text='Press a shortcut (Esc or click to cancel)', icon='INFO')
+    elif current:
         info.label(text=_query(current, modifiers)[1:] + '   ' + str(active[current]) + ' / ' +
                    str(totals[current]) + '  ' + iface('active / total'), translate=False, icon='KEYINGSET')
     else:
@@ -497,4 +577,4 @@ def draw_related_item(row, path, km, item):
         op.chord = chord
 
 
-classes = (AXISMELD_OT_hotkey_lookup, AXISMELD_OT_hotkey_related)
+classes = (AXISMELD_OT_hotkey_lookup, AXISMELD_OT_hotkey_related, AXISMELD_OT_hotkey_listen)

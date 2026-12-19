@@ -195,11 +195,14 @@ for _key, (_mode, _identity, _label, _hint) in PROXY_DISPLAY.items():
     _add(_key, _label, 'Mesh', 'axismeld.smooth_proxy', section=('Smooth Proxy',),
          kwargs={'mode': _mode}, maya=(_identity,) if _identity else (), replayable=False, difference=_hint,
          invoke=_mode in {'MIRROR', 'UNMIRROR'},
+         key='ACCENT_GRAVE' if _mode in {'TOGGLE', 'BOTH'} else None,
+         ctrl=_mode == 'TOGGLE', shift=_mode == 'BOTH',
          source='scripts/modules/axismeld/smooth_proxy.py')
 
 
 _add('mesh.smooth_proxy.options', 'Smooth Proxy Options', 'Mesh', 'axismeld.smooth_proxy',
      section=('Smooth Proxy',), kwargs={'mode': 'CREATE_OPTIONS'}, maya=('SmoothProxyOptions',),
+     key='ACCENT_GRAVE', ctrl=True, shift=True,
      invoke=True, replayable=False, source='scripts/modules/axismeld/smooth_proxy.py',
      difference='Choose a subdivision level and optional local mirror for the non-rendering wire preview.')
 
@@ -251,7 +254,7 @@ for _name, _label, _maya, _hint in (
         ('detach_components', 'Detach', 'DetachComponent',
          'Split one shared vertex, an interior edge chain or a connected face patch in place.'),
         ('delete_edge_vertex', 'Delete Edge/Vertex', 'DeletePolyElements',
-         'Dissolve one interior edge or vertex, keeping the surface and boundary.')):
+         'Dissolve interior edges or separate interior vertices. Each face may participate only once.')):
     _edit('mesh.' + _name, _label, 'axismeld.m3_' + _name, section=('Topology',),
           requires='', maya=(_maya,), difference=_hint)
 

@@ -287,7 +287,7 @@ _SELECTION_HINTS = {
     'transform.bake_pivot': 'Use a named custom Move, Rotate or Scale orientation on one static mesh with unit scale.',
     'snap.point_to_point': 'Select one vertex on each of two independent static meshes. Confirm which whole object moves.',
     'mesh.flip_triangle_edge': 'Select one interior edge shared by two triangles',
-    'mesh.delete_edge_vertex': 'Select one interior vertex or one interior edge',
+    'mesh.delete_edge_vertex': 'Select up to 256 interior edges or separate interior vertices without shared faces',
     'mesh.detach_components': 'Select a shared vertex, interior edge chain or connected faces',
     **{'selection.' + action: 'Select edges in one regular quad strip. Use a single editable mesh without symmetry, isolation or shape keys.'
        for action in ('loop_delete', 'loop_duplicate', 'ring_split', 'ring_collapse')},

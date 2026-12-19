@@ -26,6 +26,8 @@ KEY_STEPS = frozenset({step_selected_key.PREVIOUS, step_selected_key.NEXT})
 CAMERA_FRAME = 'view.camera_pan_zoom'
 OBJECT_CHORDS = KEY_STEPS | {repeat_pointer.KEY, CAMERA_FRAME}
 PREVIEW_LEVELS = frozenset({'display.preview_level_up', 'display.preview_level_down'})
+# Existing M3 commands can already have explicit mouse bindings. Guard only the new chords.
+PROXY_KEYS = frozenset({'mesh.toggle_smooth_proxy', 'mesh.show_smooth_proxy', 'mesh.smooth_proxy.options'})
 STRICT_FALLBACKS = VIEW_FALLBACKS | OPTIONAL_OBJECT_KEYS | OBJECT_CHORDS | PREVIEW_LEVELS
 DEFAULT_MATERIAL = 'view.use_default_material'
 RECENT_TOOL = 'tool.recent'

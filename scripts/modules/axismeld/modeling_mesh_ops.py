@@ -986,6 +986,70 @@ def _flip_pair(edge, faces):
     return opposite(a, b, c, d) and opposite(c, d, a, b)
 
 
+def _dissolve_patch(bm, domain, count):
+    """Find disconnected selections without scanning a large mesh on each menu poll."""
+    seq = bm.edges if domain else bm.verts
+    if len(seq) <= 4096:
+        items = {item for item in seq if item.select}
+    else:
+        kind = bmesh.types.BMEdge if domain else bmesh.types.BMVert
+        items = {item for item in bm.select_history if isinstance(item, kind) and item.select}
+        if domain and len(items) < count:
+            # Loop selection often records just the clicked edge.
+            todo = list(items)
+            seen = set()
+            while todo and len(items) < count:
+                for vert in todo.pop().verts:
+                    if vert in seen:
+                        continue
+                    seen.add(vert)
+                    for edge in vert.link_edges:
+                        if edge.select and edge not in items:
+                            items.add(edge)
+                            todo.append(edge)
+    return items if len(items) == count else set()
+
+
+def _independent_dissolves(items, domain, verts):
+    # Native dissolve joins face pairs in sequence. No input face may be used twice.
+    if domain:
+        for vert in verts:
+            degree = sum(edge.select for edge in vert.link_edges)
+            if degree == 2:
+                if vert.is_boundary or len(vert.link_edges) != 4:
+                    return False
+            elif degree != 1 or (not vert.is_boundary and len(vert.link_edges) < 4):
+                return False
+    consumed = set()
+    checked = set(verts)
+    outputs = set()
+    for item in items:
+        faces = tuple(item.link_faces)
+        if any(face in consumed for face in faces):
+            return False
+        consumed.update(faces)
+        rim = {vert for face in faces for vert in face.verts}
+        if domain:
+            if not item.is_manifold or len(rim) != sum(len(face.verts) for face in faces) - 2:
+                return False
+        else:
+            if item.is_boundary or len(faces) < 3:
+                return False
+            rim.remove(item)
+            if len(rim) != sum(len(face.verts) - 2 for face in faces):
+                return False
+        if not all(_clear_fan(vert) for vert in rim - checked):
+            return False
+        checked.update(rim)
+        # Two legal joins can together close onto the same set of vertices.
+        result = frozenset(rim)
+        if result in outputs or any(len(face.verts) == len(rim) and set(face.verts) == rim
+                                    for face in next(iter(rim)).link_faces):
+            return False
+        outputs.add(result)
+    return True
+
+
 def _component_operation(context, action):
     if (not _editable_mesh(context, ('EDIT_MESH',)) or len(context.objects_in_mode) != 1 or
             context.object.data.users != 1 or getattr(context.space_data, 'type', '') != 'VIEW_3D' or
@@ -1000,11 +1064,15 @@ def _component_operation(context, action):
     mesh = context.object.data
     counts = tuple(mesh.count_selected_items())
     count = counts[domain]
-    if (not count or count > 256 or (count != 1 and (not detach or domain == 0)) or
+    batch = action == 'delete_edge_vertex' and count > 1
+    if (not count or count > 256 or (count != 1 and not batch and (not detach or domain == 0)) or
             (flip and domain != 1) or (not detach and domain == 2)):
         return None
+    if batch and (counts[2] or (domain == 0 and counts[1]) or counts[0] > 2 * count or
+                  getattr(context.space_data, 'axismeld_isolate_session', 0)):
+        return None
     bm = bmesh.from_edit_mesh(mesh)
-    patch = _component_patch(bm, domain, count)
+    patch = _dissolve_patch(bm, domain, count) if batch else _component_patch(bm, domain, count)
     if not patch:
         return None
     faces = patch if domain == 2 else set()
@@ -1030,6 +1098,13 @@ def _component_operation(context, action):
                     return None
             return bpy.ops.mesh.edge_split, {'type': 'EDGE'}
         return None
+
+    if batch:
+        if not _independent_dissolves(patch, domain, verts):
+            return None
+        if domain == 0:
+            return bpy.ops.mesh.dissolve_verts, {'use_face_split': False, 'use_boundary_tear': False}
+        return bpy.ops.mesh.dissolve_edges, {'use_verts': False, 'use_face_split': False}
 
     item = next(iter(patch))
     adjacent = tuple(item.link_faces)

@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Select up to 256 interior edges or separate interior vertices without shared faces': '请选择最多 256 条内边或互不共面的内部顶点，每个面只涉及一个选中元素',
     'Select visible faces on one local single-user mesh with data-linked slots': '请选择单用户本地网格中的可见面，并使用数据关联材质槽',
     'Step one existing session preview between the control hull and level 3 in all views. No new modifier or render change.': '在所有视图中逐级切换现有预览，可选控制笼至三级。不新建修改器或改变渲染。',
     'Choose a new material for selected meshes or selected faces.': '为选中的网格或选中的面选择新材质。',

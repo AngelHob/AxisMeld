@@ -214,7 +214,10 @@ class AXISMELD_OT_command(Operator):
         return self._run(context, False)
 
     def invoke(self, context, event):
-        if self.command in interaction_keys.KEYS:
+        proxy_grave = self.command in interaction_keys.PROXY_KEYS and event.type == 'ACCENT_GRAVE'
+        if proxy_grave and (not (event.ctrl or event.shift) or event.alt or event.oskey or event.hyper):
+            return {'PASS_THROUGH'}
+        if self.command in interaction_keys.KEYS or proxy_grave:
             from axismeld.keymap import interaction_key_free
             from bl_ui.space_axismeld_layout import is_maya_panel
             if (self.command == interaction_keys.CYCLE_BACKGROUND and event.type == 'B' and

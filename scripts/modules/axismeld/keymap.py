@@ -390,6 +390,7 @@ def generate_keymaps(base, bindings):
         local_owned.extend(event for layer in (baseline_bindings(), bindings)
                            for identifier, event in binding_events(layer)
                            if event and identifier in MODELING_SPECS and identifier not in interaction_keys.MODELING and
+                           not (identifier in interaction_keys.PROXY_KEYS and event['type'] == 'ACCENT_GRAVE') and
                            name in keymap_targets(identifier))
         if name == 'Object Mode':
             if mode_map and history_keys:
@@ -696,6 +697,7 @@ def interaction_key_free(context, command, event):
              'EDIT_ARMATURE': 'Armature', 'SCULPT': 'Sculpt'}.get(context.mode)
     if not scope or scope not in _command_modes(command):
         return False
+    strict = command in interaction_keys.STRICT_FALLBACKS or command in interaction_keys.PROXY_KEYS
     for km in configs.user.keymaps:
         if scope not in _map_modes(km):
             continue
@@ -703,14 +705,14 @@ def interaction_key_free(context, command, event):
             if not item.active or item.type != event.type:
                 continue
             # View and layout shortcuts yield even to stock bindings or release-only shortcuts.
-            if command not in interaction_keys.STRICT_FALLBACKS and item.value not in {'ANY', 'PRESS'}:
+            if not strict and item.value not in {'ANY', 'PRESS'}:
                 continue
             if (item.idname in {'axismeld.command', 'axismeld.bone_command'} and
                     getattr(item.properties, 'command', '') == command):
                 continue
             if command in {interaction_keys.VIRTUAL_TIME, interaction_keys.CAMERA_FRAME} and gesture_command(item) == command:
                 continue
-            if command not in interaction_keys.STRICT_FALLBACKS and not (
+            if not strict and not (
                     item.is_user_defined or item.is_user_modified or item.id <= 0):
                 continue
             if item.key_modifier != 'NONE':
