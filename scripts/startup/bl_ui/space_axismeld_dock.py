@@ -4,7 +4,8 @@
 import bpy
 from bpy.props import IntProperty, StringProperty
 from bpy.types import Menu, Operator, Panel
-from axismeld import channel_actions, menubar_runtime, popup_choices
+from axismeld import channel_actions, channel_mute, menubar_runtime, popup_choices
+from . import space_axismeld_channel_sync as channel_sync
 from axismeld.translations import iface, tip
 
 _CHANNEL = 'Channel Box'
@@ -318,6 +319,8 @@ _FILTERS = (
     ('ALL', 'Show All Transform Channels', '显示全部变换通道'),
     ('SELECTED', 'Only Selected Rows', '仅所选行'),
     ('KEYED', 'Keys or Samples in Active Action', '当前动作中有键或采样的行'),
+    ('MUTED', 'Muted Curves in Active Action', '当前动作中已禁用的曲线'),
+    ('DRIVEN', 'Channels with Drivers', '有驱动的通道'),
     ('UNLOCKED', 'Unlocked Rows', '未锁定行'),
     ('HIDE', 'Hide Highlighted Rows (View Only)', '隐藏高亮行（仅本视图）'),
 )
@@ -328,18 +331,29 @@ def _shown(target, rows, mode, pinned):
         return (1 << len(rows)) - 1
     if mode in {'SELECTED', 'HIDE'}:
         return pinned
-    if mode == 'KEYED':
+    if mode in {'KEYED', 'MUTED', 'DRIVEN'}:
         from bpy_extras.anim_utils import action_get_channelbag_for_slot
         data = target.id_data.animation_data
-        bag = data and action_get_channelbag_for_slot(data.action, data.action_slot)
-        if not bag:
+        if not data:
             return 0
+        if mode == 'DRIVEN':
+            curves = data.drivers
+        else:
+            if not data.action or not data.action_slot:
+                return 0
+            bag = action_get_channelbag_for_slot(data.action, data.action_slot)
+            if not bag:
+                return 0
+            curves = bag.fcurves
         paths = {prop: target.path_from_id(prop) if hasattr(target, 'bone') else prop
                  for prop in dict(rows)}
         mask = 0
         for i, (prop, index) in enumerate(rows):
-            curve = bag.fcurves.find(paths[prop], index=index)
-            if curve and (curve.keyframe_points or curve.sampled_points):
+            curve = curves.find(paths[prop], index=index)
+            if curve is None:
+                continue
+            if (mode == 'DRIVEN' or (mode == 'MUTED' and curve.mute) or
+                    (mode == 'KEYED' and (curve.keyframe_points or curve.sampled_points))):
                 mask |= 1 << i
         return mask
     result = 0
@@ -429,6 +443,8 @@ class AXISMELD_OT_channel_filter(Operator):
             _channel_filters[self.token] = self.mode, pinned
         if self.token in _channel_selection:
             _channel_selection[self.token] = mask & shown, anchor if anchor >= 0 and shown & (1 << anchor) else -1
+            if mask & ~shown:
+                channel_sync.sync(context, self.token, mask & shown)
         _scrub_targets.pop(self.token, None)
         context.area.tag_redraw()
         return {'FINISHED'}
@@ -529,6 +545,7 @@ class AXISMELD_OT_select_channel(Operator):
             _channel_selection.pop(old)
             _scrub_targets.pop(old, None)
         _channel_selection[self.token] = selection
+        channel_sync.sync(context, self.token, selection[0])
         _scrub_targets.pop(self.token, None)
         if context.mode == 'OBJECT' and self.row >= 0 and selection[0]:
             _scrub_targets[self.token] = _channel_targets(context)
@@ -566,9 +583,15 @@ class AXISMELD_OT_copy_channels(Operator):
 
 
 _CHANNEL_ACTIONS = {
-    'KEY': ('Key Selected', '为所选通道设置关键帧', 'KEY_HLT'),
+    'KEY': ('Key Selected', '为选定项设置关键帧', 'KEY_HLT'),
     'KEY_ALL': ('Key All Transform Channels', '为全部变换通道设帧', 'KEY_HLT'),
-    'PASTE': ('Paste Selected Attribute Values', '粘贴所选属性值', 'PASTEDOWN'),
+    'BREAKDOWN': ('Breakdown Selected', '为选定项设置受控关键点', 'KEYTYPE_BREAKDOWN_VEC'),
+    'BREAKDOWN_ALL': ('Breakdown All Transforms', '为全部变换设置受控关键点', 'KEYTYPE_BREAKDOWN_VEC'),
+    'MUTE': ('Mute Selected Channels', '禁用选定通道', 'MUTE_IPO_ON'),
+    'MUTE_ALL': ('Mute All Transform Channels', '禁用全部变换通道', 'MUTE_IPO_ON'),
+    'UNMUTE': ('Unmute Selected Channels', '取消禁用选定通道', 'MUTE_IPO_OFF'),
+    'UNMUTE_ALL': ('Unmute All Transform Channels', '取消禁用全部变换通道', 'MUTE_IPO_OFF'),
+    'PASTE': ('Paste Selected Attribute Values', '粘贴选定属性值', 'PASTEDOWN'),
     'DUPLICATE_VALUES': ('Copy Values to Other Selected Objects', '复制数值到其他所选物体', 'DUPLICATE'),
     'RESET': ('Reset Selected to Default', '重置所选通道为默认值', 'LOOP_BACK'),
     'LOCK': ('Lock Selected', '锁定所选通道', 'LOCKED'),
@@ -642,6 +665,13 @@ class AXISMELD_OT_channel_action(Operator):
         if properties.operation == 'PASTE' and properties.paste_row >= 0:
             return _t(context, 'Paste matching values on this row or its selected rows. Use Edit for the full set',
                       '仅按名称粘贴至此行或此行所在的高亮行组。整批粘贴请用标题“编辑”菜单')
+        if properties.operation in {'BREAKDOWN', 'BREAKDOWN_ALL'}:
+            return _t(context, 'Set native Breakdown keys at this frame. Timing stays fixed when adjacent keys move',
+                      '在当前帧设置 Blender 受控关键点。移动相邻键时，该点的时间保持不变')
+        if properties.operation in channel_mute.COMMANDS:
+            return _t(context, 'Toggle evaluation on eligible transform curves of the selection. '
+                      'Skip shared actions, NLA, drivers and protected curves. Does not store a hold value',
+                      '切换所选项变换曲线的求值。跳过共享动作、NLA、驱动和受保护曲线，不保存保持值')
         if properties.operation == 'KEY_ALL':
             if context.mode == 'POSE':
                 return _t(context, 'Key location, rotation and scale of selected bones in the active armature. Skip protected channels',
@@ -673,13 +703,20 @@ class AXISMELD_OT_channel_action(Operator):
             result = channel_actions.apply(destinations, 'PASTE', values, options=options,
                                            frame=scene.frame_current + scene.frame_subframe)
             return _channel_result(self, context, self.operation, result)
-        if self.operation == 'KEY_ALL':
+        if self.operation in channel_mute.COMMANDS:
+            if self.display != repr(view) or self.mask & ~view[1]:
+                return {'CANCELLED'}
+            return channel_mute.execute(self, context, _target(context), _channel_targets(context))
+        if self.operation in {'KEY_ALL', 'BREAKDOWN_ALL'}:
             if self.targets != _all_key_targets(context, _channel_targets(context)):
                 return {'CANCELLED'}
             channels = ()  # Resolved per target, independently of the selected rows.
         else:
             # Legacy direct calls have no menu snapshot and operate on the current selection.
-            if self.targets and self.targets != _channel_targets(context):
+            if self.operation == 'BREAKDOWN':
+                if self.targets != _all_key_targets(context, _channel_targets(context)):
+                    return {'CANCELLED'}
+            elif self.targets and self.targets != _channel_targets(context):
                 return {'CANCELLED'}
             if self.operation != 'PASTE' and self.mask & ~view[1]:
                 return {'CANCELLED'}
@@ -724,9 +761,13 @@ def _channel_result(operator, context, operation, result):
     if result.grouped_rotation:
         operator.report({'WARNING'}, _t(context, 'NLA blending requires all four editable quaternion channels',
                                     'NLA 混合设帧需要同时选择四个可编辑的四元数分量'))
+    if result.untagged_keys:
+        count = result.untagged_keys
+        operator.report({'WARNING'}, _t(context, f'Updated {count} keys without changing their key type',
+                                    f'已更新 {count} 个键值，未能更改关键帧类型'))
     if result.failed_keys:
         count = result.failed_keys
-        if operation in {'KEY', 'KEY_ALL'}:
+        if operation in {'KEY', 'KEY_ALL', 'BREAKDOWN', 'BREAKDOWN_ALL'}:
             message = _t(context, f'No key inserted for {count} channels', f'{count} 个通道未插入关键帧')
         else:
             message = _t(context, f'Values changed without automatic keys on {count} channels',
@@ -1021,24 +1062,35 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
     paste_row = -1 if clicked is None else clicked
     values = _paste_values(context, view, paste_row)
     layout.operator_context = 'INVOKE_REGION_WIN'
+    animation = ('KEY', 'KEY_ALL', 'BREAKDOWN', 'BREAKDOWN_ALL', *channel_mute.COMMANDS)
+    mute_targets = (channel_mute.plans(context, _target(context), mask, targets)
+                    if section in {'ALL', 'CHANNELS'} else {})
     actions = {
-        'ALL': ('KEY', 'KEY_ALL', 'COPY', 'PASTE', 'RESET', 'LOCK', 'UNLOCK'),
-        'CHANNELS': ('KEY',),
+        'ALL': (*animation, 'COPY', 'PASTE', 'RESET', 'LOCK', 'UNLOCK'),
+        'CHANNELS': animation,
         'EDIT': ('COPY', 'PASTE', 'RESET', 'LOCK', 'UNLOCK'),
         'OBJECT': ('KEY_ALL',),
     }[section]
     for action in actions:
-        if action == 'LOCK' or (action == 'COPY' and section == 'ALL'):
+        if action in {'LOCK', 'MUTE'} or (action == 'COPY' and section == 'ALL'):
             layout.separator()
         row = layout.row()
-        row.enabled = action == 'KEY_ALL' or bool(values if action == 'PASTE' else mask)
+        if action in channel_mute.COMMANDS:
+            row.enabled = action in mute_targets
+        else:
+            row.enabled = action in {'KEY_ALL', 'BREAKDOWN_ALL'} or bool(values if action == 'PASTE' else mask)
         if action == 'COPY':
             op = row.operator('axismeld.copy_channels', icon='COPYDOWN', translate=False,
-                              text=_t(context, 'Copy Selected Attribute Values', '复制所选属性值'))
+                              text=_t(context, 'Copy Selected Attribute Values', '复制选定属性值'))
         else:
             en, zh, icon = _CHANNEL_ACTIONS[action]
-            if mode != 'ALL' and action == 'KEY_ALL':
-                en, zh = 'Key All Transforms (Including Hidden Rows)', '为全部变换设帧（含隐藏行）'
+            if mode != 'ALL' and action.endswith('_ALL'):
+                en += ' (Including Hidden Rows)'
+                zh += '（含隐藏行）'
+            if action in mute_targets:
+                count = len(mute_targets[action][1])
+                en += f' ({count})'
+                zh += f'（{count}）'
             if action == 'PASTE':
                 if clicked is not None:
                     if mask.bit_count() == 1:
@@ -1054,8 +1106,15 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
             if action == 'PASTE':
                 op.paste_row = paste_row
                 op.clipboard_stamp = _clipboard_stamp()
-            op.targets = _all_key_targets(context, targets) if action == 'KEY_ALL' else targets
+            if action in channel_mute.COMMANDS:
+                op.targets = mute_targets[action][0] if action in mute_targets else ''
+            else:
+                stamp_time = action in {'KEY_ALL', 'BREAKDOWN', 'BREAKDOWN_ALL'}
+                op.targets = _all_key_targets(context, targets) if stamp_time else targets
         op.token, op.mask, op.display = token, mask, repr(view)
+    if section == 'CHANNELS':
+        layout.separator()
+        channel_sync.draw(layout, context, token)
     if section == 'EDIT':
         if context.mode == 'OBJECT':
             request = _duplicate_values(context, selected)
@@ -2847,6 +2906,7 @@ def _reset(_unused):
     _input_rows.clear()
     _anim_views.clear()
     _channel_selection.clear()
+    channel_sync.reset()
     _channel_filters.clear()
     _scrub_targets.clear()
     _scrub_preview.clear()
@@ -2895,6 +2955,7 @@ classes = (
     AXISMELD_OT_channel_filter,
     AXISMELD_OT_channel_lead,
     VIEW3D_MT_axismeld_channel_filter,
+    *channel_sync.classes,
     AXISMELD_OT_select_channel,
     AXISMELD_OT_channel_scrub,
     AXISMELD_OT_copy_channels,

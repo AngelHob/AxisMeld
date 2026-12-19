@@ -10,6 +10,7 @@ class Result:
     changed: int = 0
     skipped: int = 0
     failed_keys: int = 0
+    untagged_keys: int = 0
     unsupported_locks: int = 0
     grouped_rotation: int = 0
     unkeyable: int = 0
@@ -167,6 +168,45 @@ def _partial_nla_rotation(obj, channels, protected):
             any((path, i) not in channels or (path, i) in protected or _readonly(obj, path, i) for i in range(4)))
 
 
+def _breakdown_target(obj, path, index, frame):
+    """Return the existing same-frame key, or reject a nearby key that Blender would replace."""
+    from bisect import bisect_left
+    from struct import pack, unpack
+    from bpy_extras.anim_utils import action_get_channelbag_for_slot
+
+    owner = _owner(obj)
+    data = owner.animation_data
+    if not data:
+        return True, None
+    if data.use_tweak_mode or data.nla_tracks:
+        return False, None
+    if not data.action:
+        return True, None
+    action = data.action
+    if (action.library or action.override_library or action.users - int(action.use_fake_user) != 1 or
+            len(action.layers) > 1 or (action.layers and len(action.layers[0].strips) > 1)):
+        return False, None
+    bag = action_get_channelbag_for_slot(action, data.action_slot) if data.action_slot else None
+    if not bag:
+        return True, None
+    key_path = obj.path_from_id(path) if owner != obj else path
+    curve = bag.fcurves.find(key_path, index=index)
+    if not curve:
+        return True, None
+    # The key insertion API works at single precision with BEZT_BINARYSEARCH_THRESH.
+    t = unpack('f', pack('f', frame))[0]
+    keys = curve.keyframe_points
+    i = bisect_left(keys, t, key=lambda point: point.co[0])
+    existing = None
+    for j in range(max(0, i - 1), min(len(keys), i + 2)):
+        x = keys[j].co[0]
+        if x == t and existing is None:
+            existing = j
+        elif abs(x - t) <= 0.01:
+            return False, None
+    return True, (curve, existing) if existing is not None else None
+
+
 def apply_selected(context, operation, channels, *, preview=None):
     """Apply the channel menu's keying policy. None means an incompatible active keying set."""
     from bpy_extras.anim_utils import AutoKeying
@@ -179,7 +219,7 @@ def apply_selected(context, operation, channels, *, preview=None):
     else:
         return Result()
     options = None
-    if operation in {'KEY', 'KEY_ALL'}:
+    if operation in {'KEY', 'KEY_ALL', 'BREAKDOWN', 'BREAKDOWN_ALL'}:
         options = AutoKeying.keying_options(context)
     elif operation in {'PASTE', 'RESET', 'OFFSET'}:
         try:
@@ -196,7 +236,12 @@ def apply(objects, operation, channels, *, frame=0, options=None, preview=None):
     Paste and offset channels map (property, component) to scalar values. For an
     offset preview, collect editable starting values without assigning or keying.
     """
-    all_transforms = operation == 'KEY_ALL'
+    breakdown = operation in {'BREAKDOWN', 'BREAKDOWN_ALL'}
+    all_transforms = operation in {'KEY_ALL', 'BREAKDOWN_ALL'}
+    if breakdown:
+        # Always allow tagging an existing same-time key, even with Only Insert Needed.
+        options = (options or set()) - {'INSERTKEY_NEEDED', 'INSERTKEY_CYCLE_AWARE'}
+        operation = 'KEY'
     if all_transforms:
         # Only key the requested frame. Cycle-aware insertion may also replace the
         # opposite endpoint of a perfect cycle. Keep the caller's options intact.
@@ -297,7 +342,24 @@ def apply(objects, operation, channels, *, frame=0, options=None, preview=None):
                 continue
             if keying:
                 try:
-                    inserted = obj.keyframe_insert(data_path=path, index=index, frame=frame, options=options or set())
+                    if breakdown:
+                        allowed, existing = _breakdown_target(obj, path, index, frame)
+                        if not allowed:
+                            result.skipped += 1
+                            continue
+                        inserted = obj.keyframe_insert(data_path=path, index=index, frame=frame,
+                                                       options=options, keytype='BREAKDOWN')
+                        if inserted and existing:
+                            # Replacing a key updates its value and handles but retains its type.
+                            curve, pos = existing
+                            try:
+                                curve.keyframe_points[pos].type = 'BREAKDOWN'
+                            except (AttributeError, IndexError, ReferenceError, TypeError, RuntimeError, ValueError):
+                                # The value was already written. Preserve the undo step.
+                                result.untagged_keys += 1
+                    else:
+                        inserted = obj.keyframe_insert(data_path=path, index=index, frame=frame,
+                                                       options=options or set())
                 except (AttributeError, ValueError, TypeError, RuntimeError):
                     inserted = False
                 if not inserted:

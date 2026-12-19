@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R23 · 通道盒受控关键点、禁用和曲线选择（开发中）
+
+- [受控关键点](development/2026-12-19-channel-breakdowns.md)、[通道禁用](development/2026-12-19-channel-mute.md)、[曲线选择](development/2026-12-19-channel-graph-sync.md) 已接入，沿用 Blender 动作槽和原生曲线，未实测。
+
 ## 2026-12-19 · R22 · 层行多选、视口分组与多切割（开发中）
 
 - [层行多选](development/2026-12-19-layer-multiselect.md)、[视口分组](development/2026-12-19-viewport-show-groups.md)和[多切割修饰键](development/2026-12-19-multicut-modifiers.md)已合入。后续处理通道盒打键与图表联动。
