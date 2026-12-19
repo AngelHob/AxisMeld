@@ -233,21 +233,13 @@ def dispatch(context, command, *, file_release_token=0, polygon_row='', control_
             return {'CANCELLED'} if polygon_row else edit_by_type.hotbox(context, command)
         if command in hotbox_files.ROWS and command not in hotbox_files.SELECTORS:
             return {'CANCELLED'} if polygon_row else hotbox_files.run(context, command)
-        if command in {menubar_actions.STEREO, viewport_actions.PANEL_STEREO}:
+        if (command in menubar_actions.STEREO_ACTIONS or command in menubar_actions.STEREO_EDITS or
+                command == viewport_actions.PANEL_STEREO):
             if polygon_row:
                 return {'CANCELLED'}
-            from bl_ui import space_axismeld_dock
             from . import stereo_camera
-            origin = stereo_camera.snapshot(context)
-            if not origin:
-                return {'CANCELLED'}
-
-            def stereo_after_release(ctx, _token):
-                if origin != stereo_camera.snapshot(ctx):
-                    return {'CANCELLED'}
-                return stereo_camera.run(ctx)
-
-            return space_axismeld_dock._after_hotbox_release(context, stereo_after_release, defer=True)
+            key = menubar_actions.STEREO if command == viewport_actions.PANEL_STEREO else command
+            return stereo_camera.after_release(context, key)
         if command in MEDIA_ROWS:
             import bpy
             return bpy.ops.axismeld.view_media('INVOKE_DEFAULT', sequence=command == 'file.view_sequence')
@@ -1004,9 +996,10 @@ def validate_snapshot(value):
                         (node['command'] in {viewport_actions.CAMERA_ATTRIBUTES, viewport_actions.LOCK_CAMERA} and
                          parent_id != 'pane.view')):
                     raise ValueError('Invalid camera display row')
-            elif node['command'] == menubar_actions.STEREO or identifier == creates[menubar_actions.STEREO]:
-                if (node['command'] != menubar_actions.STEREO or identifier != creates[menubar_actions.STEREO] or
-                        parent_id != identifier.rpartition('.')[0] or parent_command or children):
+            elif (node['command'] in menubar_actions.STEREO_ACTIONS or
+                  any(identifier == creates[key] for key in menubar_actions.STEREO_ACTIONS)):
+                if (creates.get(node['command']) != identifier or parent_id != identifier.rpartition('.')[0] or
+                        parent_command or children):
                     raise ValueError('Invalid Stereo Camera row')
             elif node['command'] in creates or identifier in creates.values():
                 if (creates.get(node['command']) != identifier or parent_id != identifier.rpartition('.')[0] or

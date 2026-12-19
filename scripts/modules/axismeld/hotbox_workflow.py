@@ -202,6 +202,11 @@ def run(context, key, settings):
     if not token or not _capability(context, target, token)[0]:
         return {'CANCELLED'}
     kind = target.item['kind']
+    if kind == 'action':
+        from . import menubar_actions
+        if target.key in menubar_actions.STEREO_ACTIONS or target.key in menubar_actions.STEREO_EDITS:
+            from . import stereo_camera
+            return stereo_camera.after_release(context, target.key)
     if kind in _ACTION:
         return menubar_runtime.run(context, kind, target.key, token)
     from . import hotbox_workflow_native

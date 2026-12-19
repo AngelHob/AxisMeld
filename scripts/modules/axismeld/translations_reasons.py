@@ -7,6 +7,16 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Create three stereo cameras under one Empty with separate convergence distances, without layer compositing': '在同一空物体下创建三台会聚距离不同的立体摄影机，不自动分层合成',
+    'Use Object Mode with cameras and empties visible and selectable in a writable collection': '请在物体模式使用可写集合，并允许显示和选择摄影机及空物体',
+    'Switch Mesh Cache and Mesh Sequence Cache modifiers on selected meshes in all viewports. Render switches stay unchanged.': '在所有视窗中切换所选网格的网格缓存和网格序列缓存修改器，保留渲染开关。',
+    'Adjust native stereo settings on the active selected camera': '调整当前选中摄影机的原生立体参数',
+    'Switch between cameras without changing the active object or render camera': '切换查看摄影机，不改变活动物体或渲染摄影机',
+    'Stop playback and rendering and use Object Mode': '停止播放和渲染并切换到物体模式',
+    'Select a camera group or at least two cameras': '选择摄影机组或至少两台摄影机',
+    'Select a visible mesh with a cache modifier to change': '选择带有可切换缓存修改器的可见网格',
+    'Use local editable mesh objects without animated cache visibility or NLA tracks': '请使用可编辑的本地网格，缓存可见性须无动画或非线性动画轨道',
+    'Stop playback and use Object Mode in an editable scene with Undo enabled': '请停止播放、启用撤销，并在可编辑场景中切到物体模式',
     'Add a background shader to this scene. Lights the world and brightens the background.': '为当前场景增加一个环境光着色器，同时提亮背景。',
     'Add a mesh filled with an emissive volume at the 3D cursor. Solid view shows the boundary.': '在 3D 游标处添加含发光体积的网格。实体视图显示边界。',
     'Use Object Mode with a local editable World and EEVEE or Cycles': '请在物体模式下使用本地可编辑的世界和 EEVEE 或 Cycles',

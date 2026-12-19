@@ -11,8 +11,8 @@ from hashlib import sha256
 from . import bezier_hotbox
 from .maya_menu_catalog import (ADAPTED_LABELS, LIVE_INDICATORS, _binding, UNAVAILABLE_BINDINGS,
                                 visible_children)
-from .menubar_actions import (ACTIONS, CREATE_BINDINGS, GRAPH_OPTIONS, PANEL_BINDINGS, PANEL_ROWS,
-                              STEREO, WINDOW_ADAPTERS, graph_option)
+from .menubar_actions import (ACTIONS, CACHE_ROWS, CREATE_BINDINGS, GRAPH_OPTIONS, PANEL_BINDINGS, PANEL_ROWS,
+                              STEREO_ACTIONS, STEREO_ROWS, WINDOW_ADAPTERS, graph_option)
 from .menubar_native import NATIVE_KEYS
 from .menubar_reference import MENU_SETS, REFERENCE_MENUS
 from . import edit_by_type, export_selection, file_workflows, maya_options
@@ -432,11 +432,15 @@ def build_menubar():
                 key, hint = resolved
                 result['options'].update(kind='command', command=key, reason=hint)
             editor = PANEL_BINDINGS.get((reference['id'], identity)) if root_id == 'common.windows' else None
-            if option_body == STEREO and root_id == 'common.create':
+            stereo_key = (STEREO_ROWS.get(reference['id']) if root_id == 'menubar.rendering.stereo' and
+                          not identity else option_body if root_id == 'common.create' and
+                          option_body in STEREO_ACTIONS else None)
+            if stereo_key:
                 if reference['kind'] != 'item' or reference.get('children') or reference.get('options'):
                     raise ValueError('Invalid Stereo Camera row')
-                result.update(kind='action', command='', action_key=STEREO, icon=ACTIONS[STEREO]['icon'],
-                              reason=ACTIONS[STEREO]['reason'])
+                stereo = ACTIONS[stereo_key]
+                result.update(kind='action', command='', action_key=stereo_key, icon=stereo['icon'],
+                              label=stereo['label'], reason=stereo['reason'])
             elif editor == 'window.home':
                 # Move the existing native entry. Keep the same operator and native identity.
                 result.update(kind='native', command='', native_key='help.splash', icon=ACTIONS[editor]['icon'],
@@ -452,6 +456,10 @@ def build_menubar():
                 key = _PANEL_ROWS[reference['id']]
                 result.update(kind='action', action_key=key, icon=ACTIONS[key]['icon'],
                               reason=ACTIONS[key]['reason'])
+            elif root_id == 'menubar.cache' and (reference['id'], identity) in CACHE_ROWS:
+                key = CACHE_ROWS[reference['id'], identity]
+                result.update(kind='action', command='', action_key=key, icon=ACTIONS[key]['icon'],
+                              label=ACTIONS[key]['label'], reason=ACTIONS[key]['reason'])
             elif identity in NATIVE_BINDINGS:
                 if identity in {'PreferencesWindow', 'ViewImage', 'ViewSequence'}:
                     result['command'] = ''  # The hotbox action shares this native destination.

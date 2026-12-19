@@ -6,6 +6,13 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Near/Mid/Far Stereo Camera Group...': '近中远立体摄影机组…',
+    'Stereo Camera Settings': '立体摄影机设置',
+    'Stereo Camera Group Settings': '立体摄影机组设置',
+    'AxisMeld Interactive Tutorials': 'AxisMeld 交互教程',
+    'Disable Selected Mesh Caches in Viewports…': '在视窗中禁用所选网格缓存…',
+    'Enable Selected Mesh Caches in Viewports…': '在视窗中启用所选网格缓存…',
+    'Mesh Cache Modifiers in Viewports': '视窗中的网格缓存修改器',
     'Ambient Light (World)': '环境光（世界）',
     'Ambient Light (World) Options': '环境光（世界）选项',
     'Volume Light (Emissive Volume)': '体积光（发光体积）',

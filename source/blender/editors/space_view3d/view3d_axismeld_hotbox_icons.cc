@@ -34,6 +34,8 @@ constexpr IconMatch exact_icons[] = {
     {"window.minimize_application", ICON_REMOVE},
     {"create.camera", ICON_CAMERA_DATA},
     {"create.stereo_camera", ICON_CAMERA_STEREO},
+    {"create.multi_stereo_rig", ICON_OUTLINER_OB_CAMERA},
+    {"window.stereo_editor", ICON_CAMERA_DATA},
     {"panel.create_stereo_camera", ICON_CAMERA_STEREO},
     {"create.light_sun", ICON_LIGHT_SUN},
     {"create.light_area", ICON_LIGHT_AREA},

@@ -17,10 +17,10 @@ from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets,
 from axismeld import viewport_hud, object_partitions, vertex_bake_sets
 from axismeld import (attribute_spreadsheet, connection_editor, file_path_editor, menubar_actions, window_channel_control,
                        asset_editor, namespace_editor, modifier_profiler, object_graph, window_layers, window_light_linking, window_lights, window_node_choice,
-                       window_motion_paths,
+                       window_motion_paths, window_stereo,
                        window_playblast, window_render_properties)
 from axismeld import edit_by_type_ui, edit_keys_ui, file_format_options, file_reference_options, file_save_options
-from axismeld import project_folder, recent_projects, scene_archive, selection_relationships
+from axismeld import cache_view, local_tutorials, project_folder, recent_projects, scene_archive, selection_relationships
 from . import space_axismeld_partitions
 from axismeld.panel_views import AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, clear_ignored_frames
 from axismeld.camera_background import (AXISMELD_OT_camera_background, AXISMELD_MT_image_plane,
@@ -1152,7 +1152,11 @@ def _draw_item(layout, context, node):
     if kind == 'help_operator':
         row = layout.row(align=True)
         row.operator_context = 'INVOKE_DEFAULT'
-        row.operator(node['operator'], text=node['label'], text_ctxt=_caption_context(node), icon=node['icon'])
+        if 'tutorial' in node:
+            _search_names(row, node, node['label'])
+        op = row.operator(node['operator'], text=node['label'], text_ctxt=_caption_context(node), icon=node['icon'])
+        if 'tutorial' in node:
+            op.topic = node['tutorial']
         return
     if kind == 'skin_weight':
         from axismeld.skin_weight_ops import context_error
@@ -1338,6 +1342,11 @@ def _menu_nodes(context, identifier):
         return space_axismeld_workspaces.window_items(nodes)
     if identifier == 'menubar.rendering.render':
         return [dict(_rendering.ENGINE_SELECTOR_ROW) if n['id'] == _rendering.ENGINE_SELECTOR else n for n in nodes]
+    if identifier == local_tutorials.ROOT and enabled(context):
+        return [dict(node, kind='help_operator', operator='axismeld.local_tutorial', icon='HELP',
+                     tutorial=local_tutorials.ROWS[node['id']])
+                if node['id'] in local_tutorials.ROWS and node['kind'] == 'disabled' else node
+                for node in nodes]
     if identifier == 'menubar.help':
         # Keep the reference capture and IDs intact. Only replace the disabled preview entries.
         result = []
@@ -1503,10 +1512,11 @@ def unregister_props():
 
 classes = ((*attribute_spreadsheet.classes, *file_path_editor.classes, *window_layers.classes, *window_lights.classes,
             *asset_editor.classes, *namespace_editor.classes, *modifier_profiler.classes, *object_graph.classes, *connection_editor.classes, *window_channel_control.classes, *window_light_linking.classes, *window_render_properties.classes,
-            *window_motion_paths.classes,
+            *cache_view.classes, *window_motion_paths.classes, *window_stereo.classes,
             *window_playblast.classes, *window_node_choice.classes,
             *edit_by_type_ui.classes, *edit_keys_ui.classes, *file_format_options.classes, *file_reference_options.classes,
             *file_save_options.classes,
+            *local_tutorials.classes,
             *project_folder.classes, *recent_projects.classes, *scene_archive.classes, *selection_relationships.classes,
             AXISMELD_MT_export_selection,
             AXISMELD_OT_camera_frame_drag, AXISMELD_OT_panel_view_values, AXISMELD_OT_camera_background, AXISMELD_OT_image_plane_attributes, AXISMELD_MT_image_plane,

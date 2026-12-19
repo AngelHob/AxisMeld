@@ -26,6 +26,20 @@ for _key, _label, _icon in (
         'reason': 'Navigate native Blender properties in an existing editor; preserve pins and scene data',
     }
 
+CACHE_ROWS = {}
+CACHE_SWITCHES = {}
+for _enable, _verb, _rtc in ((False, 'Disable', 'DisableAllGeometryCache'),
+                              (True, 'Enable', 'EnableAllGeometryCache')):
+    _key = 'cache.' + _verb.lower() + '_mesh_viewport'
+    _row = 'maya.menubar.cache.geometry_cache.' + _verb.lower() + '_all_caches_on_selected'
+    CACHE_ROWS[_row, _rtc] = _key
+    CACHE_SWITCHES[_key] = _enable
+    ACTIONS[_key] = dict(label=_verb + ' Selected Mesh Caches in Viewports…',
+                         category='Cache', section=('Geometry Cache',), icon='MOD_MESHDEFORM',
+                         reason='Switch Mesh Cache and Mesh Sequence Cache modifiers on selected meshes '
+                                'in all viewports. Render switches stay unchanged.')
+
+
 MINIMIZE = 'window.minimize_application'
 ACTIONS[MINIMIZE] = {
     'label': 'Minimize Application', 'category': 'Windows', 'section': (), 'icon': 'REMOVE',
@@ -75,6 +89,8 @@ def graph_option(reference, key):
 
 
 WINDOW_ADAPTERS = {
+    'window.stereo_editor': ('maya.common.windows.rendering_editors.custom_stereo_rig_editor',
+                             'OpenStereoRigManager'),
     **GRAPH_WINDOWS,
     'window.collection_membership': ('maya.common.windows.relationship_editors.display_layers',
                                      'LayerRelationshipEditor'),
@@ -141,6 +157,10 @@ for _key, _label, _icon, _hint in (
          'Open the Blender Drivers Editor to view or edit driver expressions'),
         ('window.render_layers', 'Render Setup (View Layer)', 'RENDERLAYERS',
          'Open View Layer Properties for render passes without changing the render engine'),
+        ('window.stereo_editor', 'Stereo Camera Settings', 'CAMERA_DATA',
+         'Adjust native stereo settings on the active selected camera'),
+        ('window.stereo_group_editor', 'Stereo Camera Group Settings', 'OUTLINER_OB_GROUP_INSTANCE',
+         'Switch between cameras without changing the active object or render camera'),
         ('window.light_editor', 'Light Editor', 'OUTLINER_OB_LIGHT',
          'Find lights and adjust color and power in the current view layer'),
         ('window.display_layers', 'Display Layer Editor (Collections)', 'OUTLINER_COLLECTION',
@@ -207,10 +227,25 @@ def clip_rows(nodes, *, hotbox=False, panel=False):
 
 
 STEREO = 'create.stereo_camera'
+STEREO_GROUP = 'create.multi_stereo_rig'
+STEREO_ACTIONS = (STEREO, STEREO_GROUP)
+STEREO_EDITS = ('window.stereo_editor', 'window.stereo_group_editor')
+STEREO_ROWS = {
+    'maya.menubar.rendering.stereo.' + parent + '.' + leaf: key
+    for stem, suffix, actions in (
+        ('create', '_fc2dd94212_2', (('stereo_camera', STEREO), ('multi_stereo_rig', STEREO_GROUP))),
+        ('editors', '_191d05fa7a_2', (('custom_stereo_rig', STEREO_EDITS[0]),
+                                     ('custom_multi_rig', STEREO_EDITS[1]))))
+    for parent in (stem, stem + suffix) for leaf, key in actions
+}
+ACTIONS[STEREO_GROUP] = dict(
+    label='Near/Mid/Far Stereo Camera Group...', category='Create', section=('Cameras',), icon='OUTLINER_OB_CAMERA',
+    reason='Create three stereo cameras under one Empty with separate convergence distances, without layer compositing')
 ACTIONS[STEREO] = dict(label='Stereo Camera', category='Create', section=('Cameras',), icon='CAMERA_STEREO',
                        reason='Create a native stereo camera in a Stereo 3D scene without changing render settings')
 HOTBOX_CREATES = {
     STEREO: 'maya.common.create.cameras.stereo_camera',
+    STEREO_GROUP: 'maya.common.create.cameras.multi_stereo_rig',
     'create.camera': 'maya.common.create.cameras.camera',
     'create.light_sun': 'maya.common.create.lights.directional_light',
     'create.light_point': 'maya.common.create.lights.point_light',
@@ -296,13 +331,16 @@ _LIGHT_LINKS = frozenset({'window.light_centric', 'window.object_centric'})
 _RENDER_OBJECT = frozenset({'window.render_flags', 'window.shading_group'})
 _MEMBERSHIP = frozenset({'window.collection_membership', 'window.partition_membership'})
 OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {
-    'window.motion_trail',
+    'window.motion_trail', *STEREO_EDITS,
     *GRAPH_WINDOWS, *GRAPH_OPTIONS, 'window.asset_editor', 'window.modifier_profiler',
     'window.channel_control', 'window.animation_layers', 'window.connection_editor', 'window.namespace_editor',
 }
 
 
 def _object_editor(key):
+    if key in STEREO_EDITS:
+        from . import window_stereo
+        return window_stereo
     if key in GRAPH_WINDOWS or key in GRAPH_OPTIONS:
         from . import object_graph
         return object_graph
@@ -363,6 +401,9 @@ def available(context, key, *, hotbox=False):
         if not _live_window(context):
             return False, 'Source window is unavailable'
         import bpy
+        if key in CACHE_SWITCHES:
+            from . import cache_view
+            return cache_view.available(context, CACHE_SWITCHES[key])
         if key == MINIMIZE:
             import sys
             if sys.platform != 'win32' or 'axismeld_minimize_application' not in dir(bpy.ops.wm):
@@ -383,7 +424,7 @@ def available(context, key, *, hotbox=False):
         if key in _PROPERTY_TARGETS:
             from . import property_navigation
             return property_navigation.available(context, _PROPERTY_TARGETS[key])
-        if key == STEREO:
+        if key in STEREO_ACTIONS:
             from . import stereo_camera
             return stereo_camera.available(context, key)
         if hotbox and key not in HOTBOX_CREATES:
@@ -537,7 +578,9 @@ def run(context, key, *, hotbox=False):
     import bpy
     if not available(context, key, hotbox=hotbox)[0]:
         return {'CANCELLED'}
-    if key == STEREO:
+    if key in CACHE_SWITCHES:
+        return bpy.ops.axismeld.cache_view('INVOKE_DEFAULT', True, enable=CACHE_SWITCHES[key])
+    if key in STEREO_ACTIONS:
         from . import stereo_camera
         return stereo_camera.run(context, key)
     if key == MINIMIZE:

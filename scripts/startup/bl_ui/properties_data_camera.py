@@ -181,12 +181,12 @@ class DATA_PT_camera_stereoscopy(CameraButtonsPanel, Panel):
         return (super().poll(context) and render.use_multiview and render.views_format == 'STEREO_3D')
 
     def draw(self, context):
-        layout = self.layout
-        layout.use_property_split = True
+        self.draw_settings(self.layout, context.scene.render, context.camera)
 
-        render = context.scene.render
-        st = context.camera.stereo
-        cam = context.camera
+    @staticmethod
+    def draw_settings(layout, render, cam):
+        layout.use_property_split = True
+        st = cam.stereo
 
         is_spherical_stereo = cam.type != 'ORTHO' and render.use_spherical_stereo
         use_spherical_stereo = is_spherical_stereo and st.use_spherical_stereo

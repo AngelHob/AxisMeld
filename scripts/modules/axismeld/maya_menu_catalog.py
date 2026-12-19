@@ -29,7 +29,8 @@ from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .sculpt_brushes import BRUSH_LABELS, STROKES
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
 from . import window_preview
-from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS, STEREO, WINDOW_ADAPTERS, graph_option
+from .menubar_actions import (ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS, STEREO, STEREO_ACTIONS,
+                              WINDOW_ADAPTERS, graph_option)
 from .modeling_common import (ADAPTED_VIEWPORT_FILTERS, CAMERA_VISIBILITY, FILTER_REASON, ISOLATE_ACTIONS, ISOLATE_REASON,
                               ISOLATE_VIEW_REASON, VIEWPORT_FILTERS, VIEWPORT_SETTINGS)
 
@@ -297,6 +298,15 @@ def _preview_menu():
 
 def visible_children(reference):
     children = reference.get('children', ())
+    if reference.get('id') == 'menubar.rendering.stereo' and len(children) == 12:
+        # Maya's plugin initialized the entire menu twice at capture time. Preserve
+        # source rows and only project once while the two groups remain identical.
+        def content(node):
+            return ({k: v for k, v in node.items() if k not in {'id', 'children'}},
+                    tuple(content(child) for child in node.get('children', ())))
+
+        if all(content(left) == content(right) for left, right in zip(children[:6], children[6:])):
+            return children[:6]
     if reference.get('id') == 'maya.common.display.heads_up_display':
         # XGen was present only in the top menu capture. Share its fixed checkbox.
         xgen = 'maya.common.display.heads_up_display.xgen_info'
@@ -599,9 +609,11 @@ def rebuild_maya_menus(roots, node):
                 label, command = 'Scene Renderer...', pane_renderer.MENU
                 unavailable = 'Open the scene renderer menu. Changing the engine affects the scene.'
             elif action:
-                if action == STEREO and (kind != 'item' or parent_id != identifier.rpartition('.')[0] or
-                                         reference.get('options') or reference.get('children')):
-                    raise ValueError('Invalid Create Stereo Camera action')
+                if action in STEREO_ACTIONS:
+                    if (kind != 'item' or parent_id != identifier.rpartition('.')[0] or
+                            reference.get('options') or reference.get('children')):
+                        raise ValueError('Invalid Create Stereo Camera action')
+                    label = ACTIONS[action]['label']
                 command, unavailable = action, ACTIONS[action]['reason']
                 if action in WINDOW_ADAPTERS:
                     label = ACTIONS[action]['label'].removesuffix(' (New Window)')

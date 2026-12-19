@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R217–R220 · 本地教程、网格缓存显示和立体摄影机组（开发中）
+
+- [本地交互教程](development/2026-12-20-helpstart.md)、[缓存显示](development/2026-12-20-cacheview.md)、[近中远摄影机组](development/2026-12-20-stereogroup.md)和[立体菜单](development/2026-12-20-stereo-menu.md)已在本地接入。
+
 ## 2026-12-20 · R213–R216 · 工作区、抬头显示、绘制属性和灯光（开发中）
 
 - [工作区](development/2026-12-20-workspacevariants.md)、[骨架及毛发显示](development/2026-12-20-hudrig.md)、[绘制目标](development/2026-12-20-modelingpaint.md)和[灯光](development/2026-12-20-environment-volume-lights.md)进入源码。保留原编辑器、绘制入口及普通灯光。
