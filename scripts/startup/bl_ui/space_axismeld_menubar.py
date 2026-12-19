@@ -16,7 +16,7 @@ from axismeld.workspace_menu_catalog import build_workspace_menubar
 from axismeld import component_sets, menubar_native, menubar_runtime, pose_sets, quick_sets, set_management, set_origins
 from axismeld import viewport_hud, object_partitions
 from axismeld import (attribute_spreadsheet, connection_editor, file_path_editor, menubar_actions, window_channel_control,
-                       window_layers, window_light_linking, window_lights, window_node_choice,
+                       object_graph, window_layers, window_light_linking, window_lights, window_node_choice,
                        window_playblast, window_render_properties)
 from axismeld import edit_by_type_ui, edit_keys_ui, file_format_options, file_reference_options, file_save_options
 from axismeld import project_folder, recent_projects, scene_archive, selection_relationships
@@ -1189,6 +1189,19 @@ def _draw_item(layout, context, node):
     option = node.get('options')
     if option:
         cell = row.row(align=True)
+        if (option.get('kind') == 'action' and option.get('action_key') in menubar_actions.GRAPH_OPTIONS and
+                option['action_key'] == node.get('action_key', '') + '.options'):
+            key = option['action_key']
+            token = menubar_runtime.source_token(context)
+            available, reason = menubar_runtime.available(context, 'action', key, token)
+            stamp = menubar_runtime.editor_stamp(context, key, token) if available else ''
+            cell.enabled = bool(stamp)
+            _search_names(cell, node, node['label'], options=True)
+            op = cell.operator(AXISMELD_OT_menubar_execute.bl_idname, text='', icon='PREFERENCES')
+            op.kind, op.key, op.token = 'action', key, token
+            op.editor_subject = stamp
+            op.reason = reason or option['reason']
+            return
         if option.get('kind') == 'command' and option.get('command') in OPTION_COMMANDS:
             token = menubar_runtime.source_token(context)
             cell.enabled, reason = menubar_runtime.available(context, 'command', option['command'], token)
@@ -1414,7 +1427,7 @@ def unregister_props():
 
 
 classes = ((*attribute_spreadsheet.classes, *file_path_editor.classes, *window_layers.classes, *window_lights.classes,
-            *connection_editor.classes, *window_channel_control.classes, *window_light_linking.classes, *window_render_properties.classes,
+            *object_graph.classes, *connection_editor.classes, *window_channel_control.classes, *window_light_linking.classes, *window_render_properties.classes,
             *window_playblast.classes, *window_node_choice.classes,
             *edit_by_type_ui.classes, *edit_keys_ui.classes, *file_format_options.classes, *file_reference_options.classes,
             *file_save_options.classes,

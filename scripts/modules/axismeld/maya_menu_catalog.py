@@ -27,7 +27,7 @@ from .viewport_hud import COMMANDS as HUD_COMMANDS
 from .sculpt_brushes import BRUSH_LABELS, STROKES
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
 from . import window_preview
-from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS, STEREO, WINDOW_ADAPTERS
+from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS, STEREO, WINDOW_ADAPTERS, graph_option
 from .modeling_common import (ADAPTED_VIEWPORT_FILTERS, CAMERA_VISIBILITY, FILTER_REASON, ISOLATE_ACTIONS, ISOLATE_REASON,
                               ISOLATE_VIEW_REASON, VIEWPORT_FILTERS, VIEWPORT_SETTINGS)
 
@@ -602,7 +602,11 @@ def rebuild_maya_menus(roots, node):
                 MAYA_ROW_INDICATORS[identifier] = indicator
             options = reference.get('options')
             resolved = maya_options.resolve(root_id, reference, command)
-            if resolved:
+            if graph_key := graph_option(reference, action):
+                result['children'] = [node(identifier + '.options', 'command', 'Options', command=graph_key,
+                                           enabled=True, reason=ACTIONS[graph_key]['reason'])]
+                MAYA_ADAPTATION_REASONS[identifier + '.options'] = ACTIONS[graph_key]['reason']
+            elif resolved:
                 key, hint = resolved
                 used_commands.add(key)
                 result['children'] = [node(identifier + '.options', 'command', 'Options',

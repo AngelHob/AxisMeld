@@ -56,7 +56,26 @@ PANEL_ROWS = {
 # contain identically named commands with a different window or panel target.
 RENDER_TABS = {'properties.render': 'RENDER', 'window.render_layers': 'VIEW_LAYER',
                'window.shading_group': 'MATERIAL'}
+GRAPH_WINDOWS = {
+    'window.hypergraph_hierarchy': (_PANEL_PREFIX + 'hypergraph_hierarchy', 'HypergraphHierarchyWindow'),
+    'window.hypergraph_connections': (_PANEL_PREFIX + 'hypergraph_connections', 'HypergraphDGWindow'),
+}
+GRAPH_ROWS = frozenset(row for row, _ in GRAPH_WINDOWS.values())
+GRAPH_OPTIONS = {key + '.options': row + '.options' for key, (row, _) in GRAPH_WINDOWS.items()}
+
+
+def graph_option(reference, key):
+    option = reference.get('options') or {}
+    if (key in GRAPH_WINDOWS and GRAPH_WINDOWS[key] == (reference.get('id'), reference.get('maya_command')) and
+            reference.get('kind') == 'item' and not reference.get('children') and
+            option.get('kind') == 'item' and option.get('maya_command') == '' and
+            option.get('id') == GRAPH_OPTIONS[key + '.options'] and not option.get('children')):
+        return key + '.options'
+    return None
+
+
 WINDOW_ADAPTERS = {
+    **GRAPH_WINDOWS,
     'window.collection_membership': ('maya.common.windows.relationship_editors.display_layers',
                                      'LayerRelationshipEditor'),
     'window.partition_membership': ('maya.common.windows.relationship_editors.partitions',
@@ -122,6 +141,14 @@ for _key, _label, _icon, _hint in (
          'Manage collections in the current view layer without changing the layout'),
         ('window.file_paths', 'File Path Editor (Read Only)', 'FILE_FOLDER',
          'Browse and copy referenced file paths without relinking files'),
+        ('window.hypergraph_hierarchy', 'Hypergraph: Object Hierarchy', 'OUTLINER',
+         'Browse object parents and children in this view layer. Filter, refocus or select an object.'),
+        ('window.hypergraph_connections', 'Hypergraph: Direct Object Connections', 'NODETREE',
+         'Browse parent links and supported modifier, constraint and driver dependencies without editing nodes.'),
+        ('window.hypergraph_hierarchy.options', 'Object Hierarchy Options', 'PREFERENCES',
+         'Choose parents, children or both and start from the active object or list for this opening.'),
+        ('window.hypergraph_connections.options', 'Object Connection Options', 'PREFERENCES',
+         'Choose inputs, outputs or both and start from the active object or list for this opening.'),
         ('window.connection_editor', 'Connection Editor (Transform Drivers)', 'DRIVER',
          'Connect one local transform channel between two selected objects without replacing animation'),
         ('window.component_editor', 'Component Editor · Active Vertex Weights', 'GROUP_VERTEX',
@@ -139,6 +166,7 @@ for _key, _label, _icon, _hint in (
     ACTIONS[_key] = dict(label=_label, category='Windows', section=(), icon=_icon, reason=_hint)
 
 WINDOW_EDITOR_ROWS = {
+    **GRAPH_OPTIONS,
     **{key: row for key, (row, _) in WINDOW_ADAPTERS.items()},
     'editor.outliner': 'maya.common.windows.outliner',
     'editor.graph': 'maya.common.windows.animation_editors.graph_editor',
@@ -256,11 +284,15 @@ _LIGHT_LINKS = frozenset({'window.light_centric', 'window.object_centric'})
 _RENDER_OBJECT = frozenset({'window.render_flags', 'window.shading_group'})
 _MEMBERSHIP = frozenset({'window.collection_membership', 'window.partition_membership'})
 OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {
+    *GRAPH_WINDOWS, *GRAPH_OPTIONS,
     'window.channel_control', 'window.animation_layers', 'window.connection_editor',
 }
 
 
 def _object_editor(key):
+    if key in GRAPH_WINDOWS or key in GRAPH_OPTIONS:
+        from . import object_graph
+        return object_graph
     if key == 'window.connection_editor':
         from . import connection_editor
         return connection_editor

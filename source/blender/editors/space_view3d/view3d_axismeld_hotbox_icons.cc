@@ -156,6 +156,8 @@ constexpr IconMatch exact_icons[] = {
     {"editor.graph", ICON_GRAPH},
     {"editor.dopesheet", ICON_ACTION},
     {"window.component_editor", ICON_GROUP_VERTEX},
+    {"window.hypergraph_hierarchy", ICON_OUTLINER},
+    {"window.hypergraph_connections", ICON_NODETREE},
     {"window.connection_editor", ICON_DRIVER},
     {"editor.viewport", ICON_VIEW3D},
     {"window.attribute_spreadsheet", ICON_SPREADSHEET},

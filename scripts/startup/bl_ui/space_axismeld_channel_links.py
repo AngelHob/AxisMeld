@@ -10,6 +10,7 @@ import bpy
 from bpy.props import BoolProperty, IntProperty, StringProperty
 
 from axismeld import channel_actions, connection_editor
+from axismeld.native_object_selection import select_peer as _select
 from axismeld.translations import iface
 from .space_axismeld_channel_controls import row_label, settings
 from .space_axismeld_layout import _t
@@ -132,29 +133,6 @@ class AXISMELD_OT_find_channel_links(bpy.types.Operator):
             _results[key] = _source(context, self.token), str(next(_serial)), rows, [0, 0]
         context.area.tag_redraw()
         return {'FINISHED'}
-
-
-def _select(ctx, active, peer, selectable):
-    layer = ctx.view_layer
-    selected = set(ctx.selected_objects)
-    if active not in selected or not selected.issubset(selectable):
-        return False
-    touched = []
-    try:
-        for obj in (peer, *(selected - {peer})):
-            touched.append(obj)
-            obj.select_set(obj == peer, view_layer=layer)
-            if obj.select_get(view_layer=layer) != (obj == peer):
-                raise RuntimeError
-        layer.objects.active = peer
-        if layer.objects.active != peer:
-            raise RuntimeError
-    except (RuntimeError, ReferenceError, TypeError):
-        for obj in reversed(touched):
-            obj.select_set(obj in selected, view_layer=layer)
-        layer.objects.active = active
-        return False
-    return True
 
 
 class AXISMELD_OT_follow_channel_link(bpy.types.Operator):

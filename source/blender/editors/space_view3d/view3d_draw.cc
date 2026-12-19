@@ -1952,7 +1952,29 @@ Base *axismeld_pick_selection_handle(const bContext *C, const int mval[2])
   return selection_handles_draw_or_pick(C, mval);
 }
 
-void view3d_draw_region_info(const bContext *C, ARegion *region)
+static void draw_camera_selection_note(const int count, const rcti &rect, const int x, int &y)
+{
+  const int width = rect.xmax - x - int(4 * U.widget_unit);
+  if (width <= 0 || y - VIEW3D_OVERLAY_LINEHEIGHT < rect.ymin + 2 * U.widget_unit) {
+    return;
+  }
+  const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
+  const int font = BLF_default();
+  std::string message = zh ?
+                            fmt::format("相机隐藏了 {} 个选中物体，仍可能参与操作", count) :
+                            fmt::format("Camera hides {} selected · Operations may still affect them",
+                                        count);
+  if (BLF_width(font, message.c_str(), message.size()) > float(width)) {
+    message = zh ? fmt::format("相机隐藏 · 仍选中 {}", count) :
+                   fmt::format("Camera hides {} selected", count);
+  }
+  if (BLF_width(font, message.c_str(), message.size()) <= float(width)) {
+    y -= VIEW3D_OVERLAY_LINEHEIGHT;
+    BLF_draw_default(x, y, 0.0f, message.c_str(), message.size());
+  }
+}
+
+void view3d_draw_region_info(const bContext *C, ARegion *region, const int camera_hidden_selected)
 {
   RegionView3D *rv3d = static_cast<RegionView3D *>(region->regiondata);
   View3D *v3d = CTX_wm_view3d(C);
@@ -2055,6 +2077,10 @@ void view3d_draw_region_info(const bContext *C, ARegion *region)
     if (show_hud && show_text) {
       if (U.uiflag & USER_SHOW_VIEWPORTNAME) {
         draw_viewport_name(C, region, v3d, xoffset, &yoffset);
+      }
+      /* In quad view this belongs to the actual camera pane, not the shared top-left HUD. */
+      if (camera_hidden_selected > 0 && rv3d->persp == RV3D_CAMOB) {
+        draw_camera_selection_note(camera_hidden_selected, *rect, xoffset, yoffset);
       }
 
       if (v3d->gridflag & (V3D_SHOW_FLOOR | V3D_SHOW_X | V3D_SHOW_Y | V3D_SHOW_Z) && region_ok) {

@@ -330,6 +330,10 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "editor.graph",
                                                   "editor.dopesheet",
                                                   "window.component_editor",
+                                                  "window.hypergraph_hierarchy",
+                                                  "window.hypergraph_hierarchy.options",
+                                                  "window.hypergraph_connections",
+                                                  "window.hypergraph_connections.options",
                                                   "window.connection_editor",
                                                   "editor.viewport",
                                                   "window.attribute_spreadsheet",
@@ -914,7 +918,7 @@ struct Parser {
         {
           return false;
         }
-        /* Native Create actions and their modeling dialogs are separate commands. */
+        /* Native Create and Hypergraph rows have fixed, distinct option actions. */
         const auto create_matches = [&](const std::string_view command,
                                         const std::string_view row,
                                         const std::string_view option) {
@@ -931,7 +935,13 @@ struct Parser {
           return out.command == command && out.id == row && parent_id == row.substr(0, row.rfind('.')) &&
                  children->elements().size() == 1;
         };
-        if (!create_matches("create.camera", "maya.common.create.cameras.camera", "object.create_camera.options") ||
+        if (!create_matches("window.hypergraph_hierarchy",
+                            "maya.common.windows.general_editors.hypergraph_hierarchy",
+                            "window.hypergraph_hierarchy.options") ||
+            !create_matches("window.hypergraph_connections",
+                            "maya.common.windows.general_editors.hypergraph_connections",
+                            "window.hypergraph_connections.options") ||
+            !create_matches("create.camera", "maya.common.create.cameras.camera", "object.create_camera.options") ||
             !create_matches("create.light_sun", "maya.common.create.lights.directional_light",
                             "object.create_light_sun.options") ||
             !create_matches("create.light_point", "maya.common.create.lights.point_light",

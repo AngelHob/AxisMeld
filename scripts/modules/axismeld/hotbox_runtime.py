@@ -968,6 +968,16 @@ def validate_snapshot(value):
             elif node['command'] in window_preview.ROWS or identifier in window_preview.ROWS.values():
                 if not window_preview.valid_row(identifier, node['command'], parent_id, parent_command, children):
                     raise ValueError('Invalid Windows preview command')
+            elif node['command'] in menubar_actions.GRAPH_OPTIONS or identifier in menubar_actions.GRAPH_OPTIONS.values():
+                key = node['command']
+                if (menubar_actions.GRAPH_OPTIONS.get(key) != identifier or children or
+                        parent_command != key.removesuffix('.options') or parent_id != identifier.removesuffix('.options')):
+                    raise ValueError('Invalid object graph options')
+            elif node['command'] in menubar_actions.GRAPH_WINDOWS or identifier in menubar_actions.GRAPH_ROWS:
+                if (panels.get(node['command']) != identifier or parent_id != 'maya.common.windows.general_editors' or
+                        parent_command or len(children) != 1 or children[0].get('kind') != 'command' or
+                        children[0].get('command') != node['command'] + '.options'):
+                    raise ValueError('Invalid object graph row')
             elif node['command'] in panels or identifier in panels.values():
                 target_parent = identifier.rpartition('.')[0]
                 if target_parent == 'maya.common.windows':

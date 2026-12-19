@@ -1162,6 +1162,11 @@ static void foreach_obref_in_scene(
 {
   DupliList duplilist;
   Map<InstancesKey, VectorList<DupliObject *>> dupli_map;
+  const bool count_camera_selection = draw_ctx.mode == DRWContext::VIEWPORT &&
+                                      draw_ctx.axismeld_camera_visibility && draw_ctx.v3d &&
+                                      !(draw_ctx.v3d->flag2 & V3D_HIDE_OVERLAYS) &&
+                                      !(draw_ctx.v3d->overlay.flag & V3D_OVERLAY_HIDE_TEXT);
+  int camera_hidden_selected = 0;
 
   Object tmp_object;
   bke::ObjectRuntime tmp_runtime;
@@ -1200,6 +1205,20 @@ static void foreach_obref_in_scene(
 
     /* Decide drawability for the top-level object, then fall through to the dupli path. */
     const DrawFilter parent_filter = should_draw_object_cb(*ob, process_duplis);
+
+    /* Count once per direct object in the serial DEG iterator, not in the predicate
+     * shared by instances, picking and depth passes. Other visibility filters win. */
+    if (count_camera_selection && ELEM(parent_filter, DrawFilter::Skip, DrawFilter::SkipRecursive) &&
+        !is_preview_dupli && (ob->base_flag & BASE_SELECTED) &&
+        !(ob->base_flag & (BASE_FROM_DUPLI | BASE_FROM_SET)) &&
+        !(draw_ctx.axismeld_hide_image_empties && ob->type == OB_EMPTY &&
+          ob->empty_drawtype == OB_EMPTY_IMAGE) &&
+        BKE_object_is_visible_in_viewport(v3d, ob) &&
+        draw_ctx.axismeld_camera_visibility->hides(DEG_get_original(ob)->id.session_uid,
+                                                   draw_ctx.axismeld_camera_uid))
+    {
+      ++camera_hidden_selected;
+    }
 
     if (parent_filter == DrawFilter::DrawMasked) {
       /* Never hand an unfiltered object to the engines on a stale or invalid association. */
@@ -1318,6 +1337,7 @@ static void foreach_obref_in_scene(
     }
   }
   DEG_OBJECT_ITER_END;
+  draw_ctx.axismeld_camera_hidden_selected = camera_hidden_selected;
 }
 
 }  // namespace draw

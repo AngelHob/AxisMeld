@@ -10,7 +10,8 @@ from hashlib import sha256
 
 from .maya_menu_catalog import (ADAPTED_LABELS, LIVE_INDICATORS, _binding, UNAVAILABLE_BINDINGS,
                                 visible_children)
-from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS, PANEL_ROWS, STEREO, WINDOW_ADAPTERS
+from .menubar_actions import (ACTIONS, CREATE_BINDINGS, GRAPH_OPTIONS, PANEL_BINDINGS, PANEL_ROWS,
+                              STEREO, WINDOW_ADAPTERS, graph_option)
 from .menubar_native import NATIVE_KEYS
 from .menubar_reference import MENU_SETS, REFERENCE_MENUS
 from . import edit_by_type, export_selection, file_workflows, maya_options
@@ -403,6 +404,8 @@ def build_menubar():
             elif editor in WINDOW_ADAPTERS:
                 result.update(kind='action', command='', action_key=editor, icon=ACTIONS[editor]['icon'],
                               label=ACTIONS[editor]['label'], reason=ACTIONS[editor]['reason'])
+                if graph_key := graph_option(reference, editor):
+                    result['options'].update(kind='action', action_key=graph_key, reason=ACTIONS[graph_key]['reason'])
             elif (reference['id'] in _PANEL_ROWS and
                   (reference['id'] != 'maya.common.windows.minimize_application' or
                    editor == 'window.minimize_application')):
@@ -470,7 +473,7 @@ def build_menubar():
 
     used_actions = {item.get('action_key') for item in _walk(menus)}
     for key, metadata in ACTIONS.items():
-        if key in used_actions or key == 'window.home':
+        if key in used_actions or key in GRAPH_OPTIONS or key == 'window.home':
             continue
         root = roots[CATEGORY_ROOTS[metadata['category']]]
         path = EDITOR_PATHS[key] if key.startswith('editor.') else metadata['section']
