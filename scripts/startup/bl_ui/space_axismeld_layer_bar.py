@@ -365,6 +365,131 @@ def _draw_members(layout, context, layer, request=''):
     return token
 
 
+def _member_batch(context, state):
+    """Include only members reachable down a visible, selectable occurrence."""
+    from hashlib import sha256
+
+    if (context.mode != 'OBJECT' or not is_maya_panel(context) or
+            len(state.selected) < 2 or not state.revision):
+        return None
+    members, rows = set(), []
+    pending = [(context.view_layer.layer_collection, True, False)]
+    while pending:
+        parent, visible, inherited = pending.pop()
+        for layer in parent.children:
+            collection = layer.collection
+            if layer.exclude or collection.hide_viewport:
+                continue
+            token = _identity(layer)
+            allowed = visible and not collection.hide_select and layer.visible_get()
+            included = inherited or token in state.selected
+            if token in state.selected:
+                rows.append((token, _identity(parent), layer.name, allowed))
+            if allowed and included:
+                members.update(collection.objects)
+            if layer.children:
+                pending.append((layer, allowed, included))
+    if len(rows) != len(state.selected) or not members:
+        return None
+
+    view = context.space_data
+    selected = set(context.selected_objects)
+    candidates = [obj for obj in context.selectable_objects
+                  if (obj in members or obj in selected) and obj.mode == 'OBJECT' and
+                  not (obj.type == 'EMPTY' and obj.empty_display_type == 'IMAGE' and
+                       not (view.axismeld_show_image_empties and view.axismeld_pick_image_empties))]
+    # Sidebar and popup regions have no RegionView3D. Respect every camera in this area.
+    windows = [region for region in context.area.regions if region.type == 'WINDOW']
+    if not windows:
+        return None
+    for region in windows:
+        with context.temp_override(region=region):
+            if context.region_data and context.region_data.view_perspective == 'CAMERA':
+                candidates = [obj for obj in candidates if not view.axismeld_camera_hidden(obj)]
+    targets = [obj for obj in candidates if obj in members]
+    if not targets:
+        return None
+    active = context.view_layer.objects.active
+    removable = selected.intersection(candidates).difference(targets)
+    stamp = (_source(context), context.workspace.session_uid, state.revision, rows,
+             active.session_uid if active else 0, sorted(obj.session_uid for obj in selected),
+             tuple(obj.session_uid for obj in targets), sorted(obj.session_uid for obj in removable))
+    return sha256(repr(stamp).encode()).hexdigest(), targets, selected, removable
+
+
+class AXISMELD_OT_layer_selected_members(Operator):
+    bl_idname = 'axismeld.layer_selected_members'
+    bl_label = 'Select Objects in Selected Layers'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+
+    @classmethod
+    def description(cls, context, properties):
+        return _t(context, 'Select visible members, including child layers. Shift-click to add',
+                  '选择所选层和子层中可见且允许选择的物体。Shift 单击追加选择')
+
+    @classmethod
+    def poll(cls, context):
+        return bool(context.area and context.area.type == 'VIEW_3D' and
+                    context.mode == 'OBJECT' and is_maya_panel(context))
+
+    def invoke(self, context, event):
+        batch = _member_batch(context, _display(context))
+        if not batch or batch[0] != self.source:
+            return {'CANCELLED'}
+        _, targets, selected, removable = batch
+        layer = context.view_layer
+        active = layer.objects.active
+        keep_active = active in targets or (event.shift and active in selected and active in removable)
+        changed = set(targets).difference(selected)
+        if not event.shift:
+            changed.update(removable)
+        if not changed and keep_active:
+            return {'CANCELLED'}
+        touched = []
+        try:
+            for obj in changed:
+                touched.append(obj)
+                desired = obj not in selected
+                obj.select_set(desired, view_layer=layer)
+                if obj.select_get(view_layer=layer) != desired:
+                    raise RuntimeError
+            if not keep_active:
+                layer.objects.active = targets[0]
+                if layer.objects.active != targets[0]:
+                    raise RuntimeError
+        except (ReferenceError, RuntimeError, TypeError, ValueError):
+            restored = True
+            for obj in reversed(touched):
+                try:
+                    obj.select_set(obj in selected, view_layer=layer)
+                    restored &= obj.select_get(view_layer=layer) == (obj in selected)
+                except (ReferenceError, RuntimeError, TypeError, ValueError):
+                    restored = False
+            try:
+                if layer.objects.active != active:
+                    layer.objects.active = active
+                restored &= layer.objects.active == active
+            except (ReferenceError, RuntimeError, TypeError, ValueError):
+                restored = False
+            if restored:
+                return {'CANCELLED'}
+            self.report({'WARNING'}, _t(context, 'Selection restoration incomplete. Undo this action.',
+                                       '未能完整恢复选择，请撤销本次操作。'))
+        return {'FINISHED'}
+
+
+def _draw_member_batch(layout, context, state):
+    batch = _member_batch(context, state)
+    row = layout.row()
+    row.operator_context = 'INVOKE_DEFAULT'
+    row.enabled = bool(batch)
+    op = row.operator('axismeld.layer_selected_members', translate=False, icon='RESTRICT_SELECT_OFF',
+                      text=_t(context, 'Select Objects in Selected Layers', '选择所选显示层内物体'))
+    op.source = batch[0] if batch else ''
+
+
 class VIEW3D_MT_axismeld_layer_row_context(Menu):
     bl_label = 'Display Layer'
 
@@ -379,6 +504,9 @@ class VIEW3D_MT_axismeld_layer_row_context(Menu):
         request = _request(context, layer)
         layout = self.layout
         _draw_members(layout, context, layer, request)
+        state = _display(context)
+        if len(state.selected) > 1 and _identity(layer) in state.selected:
+            _draw_member_batch(layout, context, state)
         _draw_current(layout, context, layer)
         if _writable(layer.collection) and bpy.ops.axismeld.layer_edit.poll():
             draw_edit_actions(layout, context, layer.collection, request)
@@ -523,6 +651,7 @@ class VIEW3D_MT_axismeld_layers(Menu):
         _draw_current(layout, context, context.view_layer.layer_collection, root=True)
         layout.separator()
         if len(state.selected) > 1:
+            _draw_member_batch(layout, context, state)
             _draw_visibility(layout, context, state)
             if not state.same_parent:
                 layout.label(text=_t(context, 'Move rows under one parent only', '仅可移动同一父级下的行'),
@@ -577,6 +706,8 @@ class VIEW3D_MT_axismeld_layer_help(Menu):
                 ('RADIOBUT_ON', 'Circle selects a row. Arrows reorder this view only.', '圆点选行，箭头只调整本视图顺序'),
                 ('RADIOBUT_ON', 'Shift selects a range. Ctrl toggles a row.', 'Shift 选连续行，Ctrl 增减单行'),
                 ('LAYER_USED', 'Select members. Shift-click adds to selection.', '成员图标选择物体，Shift 单击追加'),
+                ('RESTRICT_SELECT_OFF', 'Right-click a selected row to select members of all selected layers.',
+                 '右键单击已选行可选择所有选中层的成员'),
                 ('CHECKMARK', 'Current collection for new objects in this view layer.', '该视图层中新建物体的默认集合'),
                 ('HIDE_OFF', 'Click a name to isolate. The eye toggles visibility.', '单击名称独显，眼睛切换可见性'),
                 ('GROUP', 'New from selection keeps all previous memberships.', '从选择新建时保留原有集合归属'),
@@ -627,6 +758,7 @@ def draw_bar(layout, context, *, popup=False):
 classes = (
     AXISMELD_OT_layer_row,
     AXISMELD_OT_layer_visibility,
+    AXISMELD_OT_layer_selected_members,
     VIEW3D_MT_axismeld_layers,
     VIEW3D_MT_axismeld_layer_row_context,
     VIEW3D_MT_axismeld_layer_options,
