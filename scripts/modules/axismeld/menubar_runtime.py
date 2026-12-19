@@ -114,6 +114,39 @@ def source_token(context):
         return ''
 
 
+def shelf_handoff_origin(properties):
+    """Called by WM in the live edit owner's region, before it asks the old tool to finish."""
+    import bpy
+    from bl_ui import space_axismeld_shelf as shelf
+    from . import shelf_config
+
+    context = bpy.context
+    if (getattr(context.area, 'type', None) != 'VIEW_3D' or
+            getattr(context.region, 'type', None) != 'WINDOW'):
+        return ''
+    index = properties.axismeld_shelf_index
+    if index >= 0:
+        tab = shelf.active(context)
+        items = shelf.pages().get(tab, ())
+        key = properties.axismeld_shelf_key
+        if (properties.axismeld_shelf_revision != shelf._drag_token(tab) or
+                index >= len(items) or shelf_config.action(items[index]) != key):
+            return ''
+        if key.startswith('#'):
+            node = shelf._COMMANDS.get(key)
+            if (not node or node.get('kind') != 'command' or getattr(properties, 'kind', None) != 'command' or
+                    node.get('command') != properties.key):
+                return ''
+        elif not getattr(properties, 'axismeld_shelf_tool', False) or key != properties.key:
+            return ''
+    elif not getattr(properties, 'axismeld_toolbox_button', False):
+        return ''
+    source = resolve_source(context)
+    if not source or not _same(source.area, context.area) or not _same(source.region, context.region):
+        return ''
+    return source_token(context)
+
+
 def _from_token(context, token, needs_viewport):
     if not isinstance(token, str) or not token or len(token) > 512:
         return None

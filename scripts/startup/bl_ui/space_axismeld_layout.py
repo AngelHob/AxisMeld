@@ -594,6 +594,10 @@ class AXISMELD_OT_shelf_action(Operator):
     axismeld_shelf_index: bpy.props.IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_tip: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_shelf_revision: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_handoff_origin: StringProperty(
+        options={'HIDDEN', 'SKIP_SAVE'}, get=menubar_runtime.shelf_handoff_origin)
+    axismeld_handoff_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_toolbox_button: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_tool: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_show_settings: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
@@ -626,7 +630,8 @@ class AXISMELD_OT_shelf_action(Operator):
         return extra + '\n' + title if extra else title
 
     def execute(self, context):
-        source = _source(context)
+        source = (menubar_runtime._from_token(context, self.axismeld_handoff_source, True)
+                  if self.axismeld_handoff_source else _source(context))
         if not source or not is_maya(context):
             return {'CANCELLED'}
         key = self.key
@@ -696,6 +701,8 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
     if key in _TOOLS:
         item = _tool_item(source, key, index)
         cell.enabled = item is not None
+        if item:
+            cell.context_string_set('axismeld_handoff_button', key)
         if item and key in {'select_box', 'move', 'rotate', 'scale'}:
             # Only the shortcut lookup borrows the 3D source. Keep the actual
             # shelf action, drag payload and double-click properties untouched.
@@ -737,7 +744,9 @@ def _button(layout, context, source, key, *, index=-1, appearance=None, custom_t
     op.key, op.axismeld_shelf_key, op.axismeld_shelf_index = key, key, index
     op.axismeld_toolbox_button = primary
     if index >= 0 and key in _TOOLS:
+        from . import space_axismeld_shelf as shelf
         op.axismeld_shelf_tool = True
+        op.axismeld_shelf_revision = shelf._drag_token(shelf.active(context))
     if custom_tip:
         op.axismeld_shelf_tip = custom_tip
 
@@ -751,6 +760,7 @@ def _recent_button(layout, context, source):
         cell.operator('axismeld.shelf_action', text='', icon='TIME').key = 'recent_empty'
         return
     active = context.workspace.tools.from_space_view3d_mode(context.mode, create=False)
+    cell.context_string_set('axismeld_handoff_button', item.idname)
     cell.context_string_set('axismeld_help', _recent_title(context, item))
     op = cell.operator('axismeld.shelf_action', text='',
                        icon_value=ToolSelectPanelHelper._icon_value_from_icon_handle(item.icon),

@@ -2892,10 +2892,12 @@ static bool wm_tool_source(bContext *C, const wmEventHandler_Op *handler)
          STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") && CTX_data_mode_enum(C) != CTX_MODE_EDIT_TEXT;
 }
 
-/* Only the dedicated workspace's global shelf and left tool box share a
- * viewport. Never guess between separate views or across a window change. */
-static bool wm_tool_external_shelf(bContext *C, const wmEventHandler_Op *handler)
+/* The edit, not the largest split pane under a global header, owns the handoff. */
+static bool wm_tool_external_shelf(bContext *C,
+                                   const wmEventHandler_Op *handler,
+                                   bool &r_multiple)
 {
+  r_multiple = false;
   const ScrArea *area = CTX_wm_area(C);
   const ARegion *region = CTX_wm_region(C);
   if (!area || !region ||
@@ -2915,17 +2917,36 @@ static bool wm_tool_external_shelf(bContext *C, const wmEventHandler_Op *handler
     return false;
   }
   int views = 0;
+  bool owner = false;
   for (const ScrArea &view : CTX_wm_screen(C)->areabase) {
-    if (view.spacetype == SPACE_VIEW3D) {
-      if (&view != handler->context.area) {
-        return false;
-      }
-      for (const ARegion &part : view.regionbase) {
-        views += part.regiontype == RGN_TYPE_WINDOW;
+    if (view.spacetype != SPACE_VIEW3D) {
+      continue;
+    }
+    for (const ARegion &part : view.regionbase) {
+      if (part.regiontype == RGN_TYPE_WINDOW) {
+        views++;
+        if (&view == handler->context.area && &part == handler->context.region) {
+          owner = part.runtime && part.runtime->visible && part.winx > 1 && part.winy > 1;
+        }
       }
     }
   }
-  return views == 1;
+  if (!owner) {
+    return false;
+  }
+  if (views > 1) {
+    for (const wmEventHandler &base : CTX_wm_window(C)->runtime->modalhandlers) {
+      if (base.type != WM_HANDLER_TYPE_OP || (base.flag & WM_HANDLER_DO_FREE)) {
+        continue;
+      }
+      const auto *other = reinterpret_cast<const wmEventHandler_Op *>(&base);
+      if (other != handler && wm_tool_edit(other)) {
+        return false;
+      }
+    }
+    r_multiple = true;
+  }
+  return true;
 }
 
 /* Let the UI browse tools without sending the pointer to the edit underneath.
@@ -2933,7 +2954,8 @@ static bool wm_tool_external_shelf(bContext *C, const wmEventHandler_Op *handler
 bool WM_modal_tool_browse(bContext *C, const wmEventHandler_Op *handler, const wmEvent *event)
 {
   ARegion *region = CTX_wm_region(C);
-  const bool external = wm_tool_external_shelf(C, handler);
+  bool multiple;
+  const bool external = wm_tool_external_shelf(C, handler, multiple);
   if (!region || !(external || wm_tool_source(C, handler))) {
     return false;
   }
@@ -2958,6 +2980,10 @@ bool WM_modal_tool_browse(bContext *C, const wmEventHandler_Op *handler, const w
                             RNA_struct_find_property(item->ptr, "axismeld_tool_menu") :
                             nullptr;
     return prop && RNA_property_type(prop) == PROP_BOOLEAN && RNA_property_boolean_get(item->ptr, prop);
+  }
+  if (multiple && event->type == LEFTMOUSE && event->val == KM_PRESS) {
+    const ui::Button *button = ui::but_find_mouse_over(region, event);
+    return button && ui::button_context_string_get(button, "axismeld_handoff_button").has_value();
   }
   if (header && event->type == LEFTMOUSE && event->val == KM_PRESS) {
     const ui::Button *button = ui::but_find_mouse_over(region, event);
@@ -3459,6 +3485,31 @@ static eHandlerActionFlag wm_handler_operator_call(bContext *C,
   return WM_HANDLER_BREAK;
 }
 
+/* Called in the edit owner's region. Python checks the current shelf slot and supplies
+ * the existing viewport identity format. This operator invocation alone carries it. */
+static bool wm_tool_pin_shelf_source(const wmOperatorType *target, PointerRNA *properties)
+{
+  if (!properties ||
+      !STR_ELEM(target->idname, "AXISMELD_OT_shelf_action", "AXISMELD_OT_menubar_execute"))
+  {
+    return false;
+  }
+  const char *field = STREQ(target->idname, "AXISMELD_OT_shelf_action") ?
+                          "axismeld_handoff_source" :
+                          "token";
+  if (!RNA_struct_find_property(properties, "axismeld_handoff_origin") ||
+      !RNA_struct_find_property(properties, field))
+  {
+    return false;
+  }
+  const std::string source = RNA_string_get(properties, "axismeld_handoff_origin");
+  if (source.empty()) {
+    return false;
+  }
+  RNA_string_set(properties, field, source.c_str());
+  return true;
+}
+
 /* Called from the chosen UI action, never while drawing, polling or opening a menu.
  * A menu may itself be a modal handler. Leave the retired node for the outer loop. */
 bool WM_modal_tool_dispatch(bContext *C, wmOperatorType *target, PointerRNA *properties)
@@ -3473,7 +3524,8 @@ bool WM_modal_tool_dispatch(bContext *C, wmOperatorType *target, PointerRNA *pro
       continue;
     }
     auto *handler = reinterpret_cast<wmEventHandler_Op *>(&base);
-    const bool external = wm_tool_external_shelf(C, handler);
+    bool multiple;
+    const bool external = wm_tool_external_shelf(C, handler, multiple);
     if (!external && !wm_tool_source(C, handler)) {
       continue;
     }
@@ -3488,7 +3540,7 @@ bool WM_modal_tool_dispatch(bContext *C, wmOperatorType *target, PointerRNA *pro
     /* Workspace navigation keeps a participating edit live. The ordinary
      * workspace switch will check scene, mode and the destination viewport.
      * Other profile operations, e.g. reset or delete, remain blocked here. */
-    if (external && area->spacetype == SPACE_TOPBAR &&
+    if (external && !multiple && area->spacetype == SPACE_TOPBAR &&
         handler->tool_workspace_change.rebind && properties)
     {
       if (STREQ(target->idname, "AXISMELD_OT_choose_workspace")) {
@@ -3505,8 +3557,9 @@ bool WM_modal_tool_dispatch(bContext *C, wmOperatorType *target, PointerRNA *pro
     CTX_wm_region_set(C, handler->context.region);
     bool completed = false;
     const RegionView3D *rv3d = CTX_wm_region_view3d(C);
-    if (rv3d && !(rv3d->rflag & RV3D_NAVIGATING) && wm_tool_target(target, properties, false) &&
-        WM_operator_poll(C, target))
+    if (rv3d && !(rv3d->rflag & RV3D_NAVIGATING) &&
+        (!multiple || wm_tool_pin_shelf_source(target, properties)) &&
+        wm_tool_target(target, properties, false) && WM_operator_poll(C, target))
     {
       wmEvent event = *win->runtime->eventstate;
       event.type = EVT_RETKEY;

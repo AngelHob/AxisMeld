@@ -1419,6 +1419,8 @@ def draw_items(layout, context, source):
             available, reason = menubar_runtime.available(context, kind, command, token)
             cell = row.row(align=True)
             cell.enabled = available
+            if available and kind == 'command':
+                cell.context_string_set('axismeld_handoff_button', key)
             title = _label(item, context)
             if style.get('badge') and _view_style != 'TEXT':
                 cell.context_string_set('axismeld_shelf_badge', style['badge'])
@@ -1432,6 +1434,7 @@ def draw_items(layout, context, source):
                                icon=icon or 'NONE')
             op.kind, op.key, op.token, op.reason = kind, command, token, reason or node.get('reason', '')
             op.axismeld_shelf_index, op.axismeld_shelf_key = index, key
+            op.axismeld_shelf_revision = _drag_token(tab)
             if style:
                 op.axismeld_shelf_tip = '\n'.join(filter(None, (_label(key, context), custom)))
         else:

@@ -602,6 +602,9 @@ class AXISMELD_OT_menubar_execute(Operator):
     axismeld_shelf_index: IntProperty(default=-1, options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     axismeld_shelf_tip: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_shelf_revision: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    axismeld_handoff_origin: StringProperty(
+        options={'HIDDEN', 'SKIP_SAVE'}, get=menubar_runtime.shelf_handoff_origin)
     axismeld_tool_target: BoolProperty(
         options={'HIDDEN', 'SKIP_SAVE'},
         get=lambda props: menubar_runtime.is_tool_target(bpy.context, props.kind, props.key, props.token),
