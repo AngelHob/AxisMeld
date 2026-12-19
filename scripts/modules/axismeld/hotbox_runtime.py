@@ -436,6 +436,12 @@ def apply_setting(context, setting, value):
         _row_checkpoint = (original, after) if batch and original != after else None
 
 
+def marking_name(root):
+    """Read one effective personal label for keymap display, never a dialog draft."""
+    menus = _settings.get('marking_menus', DEFAULT_SETTINGS['marking_menus'])
+    return menus[root]['label'] if root in marking_profile.CUSTOM else ''
+
+
 def marking_settings():
     """The dialog never edits the active hotbox until the user accepts it."""
     result = deepcopy(_settings)
@@ -1593,8 +1599,14 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
 
 
 def snapshot(context, *, preselection=None, include_empty_rmb=False, include_workflows=True,
-             component_actions=False, control_shape=None, control_target=None, bezier_root=None):
+             component_actions=False, control_shape=None, control_target=None, bezier_root=None,
+             personal_menu=None):
     """Return a capability-resolved snapshot for a live Blender context."""
+    if personal_menu is not None and (
+            personal_menu not in marking_profile.CUSTOM or include_workflows or
+            preselection is not None or include_empty_rmb or component_actions or
+            control_shape is not None or control_target is not None or bezier_root is not None):
+        raise ValueError('Invalid personal marking menu request')
     catalog = _catalog_with_recent(include_empty_rmb=include_empty_rmb)
     viewport_actions.insert_lists(context, catalog)
     hotbox_sets.insert(context, catalog)
@@ -1627,4 +1639,10 @@ def snapshot(context, *, preselection=None, include_empty_rmb=False, include_wor
                         center_buttons={button: None if key in marking_profile.MENU_LABELS else key
                                         for button, key in settings['center_buttons'].items()})
         settings.pop('zone_buttons', None)
+        if personal_menu is not None:
+            # A held key can open a ring with no Space binding. Only this snapshot changes.
+            settings.setdefault('marking_menus', DEFAULT_SETTINGS['marking_menus'])
+            settings['center_buttons'] = {button: personal_menu if button == 'LEFTMOUSE' else None
+                                          for button in marking_profile.BUTTONS}
+            hotbox_zones.attach(context, menus, settings, personal_only=True)
     return serialize_snapshot(make_snapshot(generation=_next_generation(), settings=settings, menus=menus))

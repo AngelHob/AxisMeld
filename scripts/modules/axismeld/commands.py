@@ -40,6 +40,9 @@ class Command:
 
 COMMANDS = MappingProxyType({command.id: command for command in (
     *(Command(key, label, difference=reason) for key, (_, label, reason) in HUD_COMMANDS.items()),
+    *(Command(key, interaction_keys.marking_profile.MENU_LABELS[root],
+              difference='Hold the assigned key and drag with the left mouse button to choose a direction.')
+      for key, root in interaction_keys.PERSONAL.items()),
     *(Command(key, label, difference=('Return from the original unsplit pane with the same layout.'
                                      if key == 'panel.previous_arrangement' else
                                      'Requires a previous merge in this unchanged, unlocked layout.'))

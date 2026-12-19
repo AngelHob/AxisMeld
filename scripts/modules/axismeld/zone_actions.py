@@ -49,6 +49,34 @@ _ROWS = (
     ('pivot_active', 'Active Element', 'pivot.active'),
     ('pivot_bounds', 'Bounding Box Center', 'pivot.bounds'),
     ('pivot_cursor', '3D Cursor', 'pivot.cursor'),
+    ('isolate', 'Isolate Select', 'display.isolate'),
+    ('isolate_load', 'Load Selected Objects', 'display.isolate_load'),
+    ('isolate_add', 'Add Selected Objects', 'display.isolate_add'),
+    ('isolate_subtract', 'Remove Selected Objects', 'display.isolate_subtract'),
+    ('toggle_visibility', 'Toggle Show/Hide', 'display.toggle_visibility'),
+    ('hide_selected', 'Hide Selected', 'display.hide_selected'),
+    ('hide_unselected', 'Hide Unselected', 'display.hide_unselected'),
+    ('show_selected', 'Show Selected', 'display.show_selected'),
+    ('show_last_hidden', 'Show Last Hidden', 'display.show_last_hidden'),
+    ('lasso', 'Lasso Select', 'selection.lasso'),
+    ('paint_select', 'Paint Selection', 'selection.paint'),
+    ('edge_loop', 'Edge Loop', 'selection.edge_loop'),
+    ('edge_ring', 'Edge Ring', 'selection.edge_ring'),
+    ('boundary', 'Selection Boundary (Current Type)', 'selection.component_boundary'),
+    ('shell', 'Connected Shell', 'selection.linked_mesh'),
+    ('convert_vertex', 'Convert to Vertices', 'selection.convert_vert'),
+    ('convert_edge', 'Convert to Edges', 'selection.convert_edge'),
+    ('convert_face', 'Convert to Faces', 'selection.convert_face'),
+    ('knife', 'Multi-Cut', 'tool.mesh_knife'),
+    ('poly_build', 'Quad Draw', 'tool.mesh_poly_build'),
+    ('loopcut', 'Insert Edge Loop', 'tool.mesh_loopcut'),
+    ('offset_loop', 'Offset Edge Loop', 'tool.mesh_offset_loop'),
+    ('edge_slide', 'Slide Edge Tool', 'tool.mesh_edge_slide'),
+    ('connect', 'Connect Tool', 'tool.mesh_connect'),
+    ('target_weld', 'Target Weld', 'tool.mesh_target_weld'),
+    ('crease', 'Crease Tool', 'tool.mesh_crease'),
+    ('extrude', 'Extrude Region Tool', 'tool.mesh_extrude'),
+    ('bevel', 'Bevel Tool', 'tool.mesh_bevel'),
 )
 
 ACTIONS = {'zone.action.' + suffix: label for suffix, label, _ in _ROWS}
@@ -64,15 +92,39 @@ def available(context, key):
             getattr(context.region, 'type', None) != 'WINDOW'):
         return False, 'Requires a 3D View window'
     # A personal ring cannot finish a modal edit or replay its release as a tool shortcut.
-    if any(op.bl_idname != 'VIEW3D_OT_axismeld_hotbox' for op in window.modal_operators):
+    if any(op.bl_idname not in {'VIEW3D_OT_axismeld_hotbox', 'view3d.axismeld_hotbox'}
+           for op in window.modal_operators):
         return False, 'Finish the active operation first'
     if target.startswith('tool_snap.'):
         from . import tool_snap
         return tool_snap.available(context, target)
     from . import adapter
-    if target in adapter.TOOLS and not adapter.is_tool_target(context, target):
+    if target.startswith('tool.mesh_'):
+        # Skip adapters that enter Edit Mode or change the selection domain on release.
+        if context.mode != 'EDIT_MESH':
+            return False, 'Requires Mesh Edit Mode'
+        call = adapter.modeling_adapter.resolve(context, target)
+        if not call or call.operator != 'wm.tool_set_by_id':
+            return False, 'Tool unavailable in this mode'
+    if target in {'selection.edge_loop', 'selection.edge_ring', 'selection.component_boundary',
+                  'selection.linked_mesh', 'selection.convert_vert', 'selection.convert_edge',
+                  'selection.convert_face'}:
+        if context.mode != 'EDIT_MESH':
+            return False, 'Requires Mesh Edit Mode'
+        edge_seed = target in {'selection.edge_loop', 'selection.edge_ring'}
+        if not any((obj.data.total_edge_sel if edge_seed else obj.data.total_vert_sel)
+                   for obj in context.objects_in_mode_unique_data if obj.type == 'MESH'):
+            return False, 'Select at least one edge' if edge_seed else 'Select mesh components'
+    if (target in adapter.TOOLS or target.startswith('tool.mesh_')) and not adapter.is_tool_target(context, target):
         return False, 'Tool unavailable in this mode'
     return adapter.available(context, target)
+
+
+def state(context, key):
+    if _TARGETS.get(key) == 'display.isolate':
+        from . import modeling_adapter
+        return modeling_adapter.command_state(context, 'display.isolate')
+    return None
 
 
 def run(context, key):

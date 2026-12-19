@@ -229,6 +229,13 @@ class AXISMELD_OT_command(Operator):
                     not is_maya_panel(context) or
                     context.window.modal_operators or not interaction_key_free(context, self.command, event)):
                 return {'PASS_THROUGH'}
+            if self.command in interaction_keys.PERSONAL:
+                if (event.hyper or context.mode not in {'OBJECT', 'EDIT_MESH'} or
+                        getattr(context.region, 'type', '') != 'WINDOW'):
+                    return {'PASS_THROUGH'}
+                result = bpy.ops.view3d.axismeld_hotbox(
+                    'INVOKE_DEFAULT', use_trigger_event=True, tool_menu=interaction_keys.PERSONAL[self.command])
+                return {'FINISHED'} if 'RUNNING_MODAL' in result else result
             if self.command in interaction_keys.KEY_STEPS:
                 # This action resolves a potentially large key selection only once, at execution.
                 return interaction_keys.step_selected_key.run(context, self.command)
@@ -400,12 +407,21 @@ class AXISMELD_OT_hotbox_refresh(Operator):
     include_workflows: BoolProperty(default=True, options={'HIDDEN', 'SKIP_SAVE'})
     component_rmb: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     control_uid: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    personal_menu: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
     def execute(self, context):
         wm = context.window_manager
         wm.axismeld_hotbox_snapshot = ''
         try:
-            if self.component_rmb:
+            if self.personal_menu:
+                from bl_ui.space_axismeld_layout import is_maya_panel
+                if (self.include_workflows or self.component_rmb or self.control_uid or
+                        self.personal_menu not in interaction_keys.PERSONAL.values() or
+                        context.mode not in {'OBJECT', 'EDIT_MESH'} or not is_maya_panel(context)):
+                    return {'CANCELLED'}
+                wm.axismeld_hotbox_snapshot = hotbox_runtime.snapshot(
+                    context, include_workflows=False, personal_menu=self.personal_menu)
+            elif self.component_rmb:
                 if self.include_workflows or context.mode != 'OBJECT':
                     return {'CANCELLED'}
                 target = None

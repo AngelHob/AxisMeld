@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R284–R288 · 个人标记菜单直接改键与常用方向动作（开发中）
+
+- [按住方向环](development/2026-12-20-personalnative.md)、[独立绑定](development/2026-12-20-personal-shortcut.md)、[编辑器提示](development/2026-12-20-personalbinding.md)、[方向动作](development/2026-12-20-personalactions.md)和[键位定位](development/2026-12-20-personal-key-navigation.md)共用四个原槽位和原生方向环。
+
 ## 2026-12-20 · R280–R283 · 多网格平滑预览与层列表拖动（开发中）
 
 - [显示层眼睛](development/2026-12-20-layereyes.md)只约束通道盒下区。

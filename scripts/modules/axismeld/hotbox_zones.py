@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Space-only outer marking menus. No dynamic operator names or stored actions."""
+"""Space and held-key marking menus. No dynamic operator names or stored actions."""
 
 from . import marking_profile, zone_actions, zone_east, zone_north, zone_south, zone_west
 
@@ -41,7 +41,7 @@ def bound_menus(settings):
                      for target in settings.get(group, {}).values() if target)
 
 
-def attach(context, menus, settings):
+def attach(context, menus, settings, *, personal_only=False):
     from .hotbox_catalog import _node
 
     def row(root, module, entry, *, slot=None):
@@ -61,7 +61,7 @@ def attach(context, menus, settings):
         return node
 
     internal = next(menu for menu in menus if menu['id'] == 'internal')
-    for root, label, module in _MODULES:
+    for root, label, module in (() if personal_only else _MODULES):
         items = module.rows(context) if module is zone_west and context is not None else module.ROWS
         children = [row(root, module, item) for item in items]
         if module is zone_east:

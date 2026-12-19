@@ -477,7 +477,7 @@ def generate_keymaps(base, bindings):
                     content['items'].append(item)
         if menu_set_map and not args.get('modal'):
             # These menu actions have no default chord. An explicit profile disable wins too.
-            for command in interaction_keys.TOOL_OPTION_KEYS:
+            for command in (*interaction_keys.TOOL_OPTION_KEYS, *interaction_keys.PERSONAL):
                 if command not in bindings:
                     content['items'].append(('axismeld.command', {'type': 'NONE', 'value': 'PRESS'},
                                              {'active': False, 'properties': [('command', command)]}))
@@ -686,7 +686,7 @@ def smooth_key_free(keyconfigs, mode, command):
 def interaction_key_free(context, command, event):
     """Keep an effective custom binding ahead of an implicit Maya chord."""
     if (command in interaction_keys.OPTIONAL_OBJECT_KEYS or command in interaction_keys.OBJECT_CHORDS or
-            command in interaction_keys.TOOL_OPTION_KEYS) and (
+            command in interaction_keys.TOOL_OPTION_KEYS or command in interaction_keys.PERSONAL) and (
             event.type not in KEY_TYPES or event.type.endswith('MOUSE')):
         return False
     configs = context.window_manager.keyconfigs

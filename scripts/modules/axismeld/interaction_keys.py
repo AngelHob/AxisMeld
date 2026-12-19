@@ -4,7 +4,7 @@
 
 from . import cycle_background, cycle_rig, file_references, hotbox_rows_key, manipulator_size, menubar_visibility
 from . import mask_menu, pixel_move_entries, select_bones_entries, viewport_time
-from . import repeat_pointer, step_selected_key
+from . import marking_profile, repeat_pointer, step_selected_key
 from .tool_hotbox import TRANSFORM_OPTIONS
 
 CREATE_CAMERA = 'view.create_camera_from_view'
@@ -13,7 +13,8 @@ SEARCH = 'view.search_commands'
 ASSIGN_MATERIAL = 'material.assign_new'
 # Share a viewport binding across Object and Mesh, without taking the held tool keys.
 TOOL_OPTION_KEYS = tuple(TRANSFORM_OPTIONS)
-VIEW_FALLBACKS = frozenset({VIEW_HOME, SEARCH, ASSIGN_MATERIAL, *TOOL_OPTION_KEYS})
+PERSONAL = {f'hotbox.personal_{i}': root for i, root in enumerate(marking_profile.CUSTOM, 1)}
+VIEW_FALLBACKS = frozenset({VIEW_HOME, SEARCH, ASSIGN_MATERIAL, *TOOL_OPTION_KEYS, *PERSONAL})
 # Unassigned until the user edits the inactive Maya template or binds a profile key.
 ARRANGEMENTS = {
     'panel.previous_arrangement': ('LEFT_BRACKET', 'Previous Arrangement', 'PreviousViewArrangement'),
@@ -51,7 +52,7 @@ VIEW = (menubar_visibility.COMMANDS | hotbox_rows_key.COMMANDS |
         {DEFAULT_MATERIAL, CYCLE_BACKGROUND} | VIEW_FALLBACKS | SIZE_KEYS | VIEW_TIME)
 KEYS = OBJECT | VIEW | MODELING | BONE_COMMANDS | {*mask_menu.TOOLS, RECENT_TOOL, ISOLATE_SELECTED, VIRTUAL_TIME}
 ROUTED = KEYS.difference(PANEL_CHORDS, MODELING, BONE_COMMANDS, mask_menu.TOOLS, CAMERA_ACTIONS,
-                         TOOL_OPTION_KEYS, {VIRTUAL_TIME, VIEW_HOME, CAMERA_FRAME})
+                         TOOL_OPTION_KEYS, PERSONAL, {VIRTUAL_TIME, VIEW_HOME, CAMERA_FRAME})
 ALIASES = {
     'SearchEngine': SEARCH,
     'AssignNewMaterial': ASSIGN_MATERIAL,

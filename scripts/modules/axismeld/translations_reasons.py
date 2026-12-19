@@ -7,6 +7,10 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Select at least one edge': '至少选择一条边',
+    'Select mesh components': '请选择网格组件',
+    'Hold the assigned key and drag with the left mouse button to choose a direction.': '按住已分配的快捷键并用鼠标左键拖动，松开左键选取方向。',
+    'Invalid personal marking menu request': '个人标记菜单请求无效。',
     'Select local meshes with an active managed preview': '请选择本次会话已开启预览的本地网格',
     'Select local meshes without other modifiers within the preview limit': '请选择不含其他修改器且未超出预览上限的本地网格',
     'Enable overlays and select meshes that can display their original cages': '请开启叠加层并选择可显示原始线笼的网格',

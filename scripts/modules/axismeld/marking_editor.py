@@ -9,7 +9,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 
 from . import hotbox_catalog, hotbox_runtime, hotbox_zones, translations
-from .marking_profile import CUSTOM, DIRECTIONS, ZONES, default_buttons, default_menus
+from .marking_profile import CUSTOM, DIRECTIONS, MENU_LABELS, ZONES, default_buttons, default_menus
 
 
 _BUTTONS = ('LEFTMOUSE', 'MIDDLEMOUSE', 'RIGHTMOUSE')
@@ -97,6 +97,42 @@ def _fields(settings):
             yield f'item_{i}_{direction}', 'action', actions, direction
 
 
+def _direct_key(context, i, zh):
+    from .commands import PRESET_NAME
+    from .hotkey_keyboard import binding_command
+    from .profiles import KEY_TYPES
+
+    configs = context.window_manager.keyconfigs
+    if getattr(configs.active, 'name', None) != PRESET_NAME or not configs.user:
+        return '快捷键 · 需要 Maya 键位预设' if zh else 'Shortcut · Requires the Maya keymap'
+
+    key = f'hotbox.personal_{i}'
+    keys = []
+    for km in configs.user.keymaps:
+        if (km.name != '3D View' or km.is_modal or km.space_type != 'VIEW_3D' or
+                km.region_type != 'WINDOW'):
+            continue
+        for item in km.keymap_items:
+            if (not item.active or item.idname != 'axismeld.command' or
+                    item.type not in KEY_TYPES or item.type.endswith('MOUSE') or
+                    item.value not in {'PRESS', 'ANY'} or item.key_modifier != 'NONE'):
+                continue
+            command = binding_command(km, item)
+            if command and command.id == key:
+                chord = item.to_string() or item.type
+                if chord not in keys:
+                    keys.append(chord)
+    if keys:
+        suffix = f'  +{len(keys) - 2}' if len(keys) > 2 else ''
+        return ('直接快捷键  ' if zh else 'Direct shortcut  ') + '  /  '.join(keys[:2]) + suffix
+
+    # Keymap search resolves the fixed command label, never the editable ring name.
+    name = MENU_LABELS[CUSTOM[i - 1]]
+    if zh:
+        return '未绑定 · 在键位映射中按名称查找“' + translations.iface(name, 'Operator') + '”'
+    return f'Unbound · Search Keymap by name: {name}'
+
+
 def _storage(context, zh):
     note = hotbox_runtime.settings_storage_note(context)
     if note.startswith('User settings: '):
@@ -120,6 +156,7 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
                        [(str(i), f'Personal {i}', '') for i in range(1, len(CUSTOM) + 1)],
                        default='ASSIGN', options={'SKIP_SAVE'})
     rmb_popups: BoolProperty(options={'SKIP_SAVE'})
+    edit_shortcut: BoolProperty(options={'SKIP_SAVE'})
 
     def invoke(self, context, event):
         zh = self._chinese = _zh(context)
@@ -127,7 +164,8 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         self._draft = deepcopy(self._base)
         self._draft.setdefault('zone_buttons', default_buttons())
         self._draft.setdefault('marking_menus', default_menus())
-        self.page = 'ASSIGN'
+        self._shortcut_page = self.page = 'ASSIGN'
+        self.edit_shortcut = False
         self.rmb_popups = self._draft.get('center_rmb_popups', False)
         for i, menu in enumerate(CUSTOM, 1):
             setattr(self, f'label_{i}', self._draft['marking_menus'][menu]['label'])
@@ -234,6 +272,10 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
     def check(self, context):
         if not hasattr(self, '_history'):
             return True
+        # A request on one page must never open the shortcut of a different ring.
+        if self._shortcut_page != self.page:
+            self._shortcut_page = self.page
+            self.edit_shortcut = False
         # The popup check also runs after text/search edits and page changes.
         self._remember_assignments(self._assignment_snapshot())
         for prop, _, _ in _ASSIGN_TOOLS:
@@ -264,7 +306,7 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         if self.page == 'ASSIGN':
             self._assignments(layout, zh)
         else:
-            self._ring(layout, int(self.page), zh)
+            self._ring(layout, context, int(self.page), zh)
         layout.separator()
         layout.label(text=_storage(context, zh), icon='INFO', translate=False)
 
@@ -311,11 +353,17 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
             if buttons:
                 groups.append(_ZONE_NAMES[zone][int(zh)] + ' ' + ''.join(buttons))
         if not groups:
-            return '尚未分配 · 在区域分配页选择此菜单' if zh else 'Not assigned · Choose this menu in Assignments'
-        return ('分配  ' if zh else 'Bindings  ') + '    '.join(groups)
+            return '热盒区域未分配 · 在区域分配页选择此菜单' if zh else 'No hotbox zones · Choose this menu in Assignments'
+        return ('热盒区域  ' if zh else 'Hotbox zones  ') + '    '.join(groups)
 
-    def _ring(self, layout, i, zh):
+    def _ring(self, layout, context, i, zh):
         layout.prop(self, f'label_{i}', text='名称' if zh else 'Name', translate=False)
+        from .commands import PRESET_NAME
+        keys = layout.row(align=True)
+        keys.label(text=_direct_key(context, i, zh), translate=False)
+        if getattr(context.window_manager.keyconfigs.active, 'name', '') == PRESET_NAME:
+            keys.prop(self, 'edit_shortcut', text='应用后编辑快捷键' if zh else 'Edit Shortcut on Apply',
+                      translate=False, toggle=True, icon='KEYINGSET')
         bindings = self._bindings(i, zh)
         layout.label(text=bindings, translate=False)
         if '*' in bindings:
@@ -394,6 +442,15 @@ class AXISMELD_OT_marking_editor(bpy.types.Operator):
         except ValueError as error:
             self.report({'ERROR'}, str(error))
             return {'CANCELLED'}
+        if self.edit_shortcut and self.page != 'ASSIGN' and self._shortcut_page == self.page:
+            from . import hotkey_keyboard
+            try:
+                opened = hotkey_keyboard.open_bindings(context, f'hotbox.personal_{self.page}')
+            except (AttributeError, ReferenceError, RuntimeError, TypeError):
+                opened = set()
+            if 'FINISHED' not in opened:
+                self.report({'INFO'}, '菜单已应用，当前无法定位到对应的键位映射。' if zh else
+                            'Menu applied. Its keymap entry could not be opened.')
         return {'FINISHED'}
 
 

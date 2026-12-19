@@ -205,7 +205,8 @@ bool axismeld_hotbox_guard_allows_tool_session(const wmOperator *op, const int t
 std::string axismeld_hotbox_refresh(bContext *C,
                                      const bool include_workflows,
                                      const bool component_rmb,
-                                     const unsigned int control_uid)
+                                     const unsigned int control_uid,
+                                     const char *personal_menu)
 {
   wmWindowManager *wm = CTX_wm_manager(C);
   if (!wm) {
@@ -221,6 +222,16 @@ std::string axismeld_hotbox_refresh(bContext *C,
     return {};
   }
   PointerRNA props = WM_operator_properties_create("AXISMELD_OT_hotbox_refresh");
+  if (personal_menu) {
+    if (include_workflows || component_rmb || control_uid ||
+        !axismeld::personal_marking_root(personal_menu) ||
+        !RNA_struct_find_property(&props, "personal_menu"))
+    {
+      WM_operator_properties_free(&props);
+      return {};
+    }
+    RNA_string_set(&props, "personal_menu", personal_menu);
+  }
   RNA_boolean_set(&props, "include_workflows", include_workflows);
   if (component_rmb) {
     RNA_boolean_set(&props, "component_rmb", true);

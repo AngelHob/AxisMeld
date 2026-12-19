@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Convert to Vertices': '转换为顶点',
+    'Convert to Edges': '转换为边',
+    'Convert to Faces': '转换为面',
     'Step selected previews between the control hull and level 3 in all views. No new modifier or render change.': '在全部视图中，将选中预览在控制笼和三级之间逐级调整。不新建修改器或改变渲染。',
     'Adjust existing previews on the selected meshes across all views. No new modifier, render change or legacy subdivision surface.': '调整选中网格在全部视图中的现有预览。不新建修改器或改变渲染。',
     'Show the original cage and smooth mesh together. Requires overlays.': '同时显示原始线笼和平滑结果。需要开启叠加层。',

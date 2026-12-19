@@ -76,7 +76,8 @@ struct bContext;
 std::string axismeld_hotbox_refresh(bContext *C,
                                      bool include_workflows = true,
                                      bool component_rmb = false,
-                                     unsigned int control_uid = 0);
+                                     unsigned int control_uid = 0,
+                                     const char *personal_menu = nullptr);
 /* Caller owns UI lifetime: close-before policy, remove visuals, dispatch, then guard. */
 wmOperatorStatus axismeld_hotbox_dispatch(bContext *C, const char *command,
                                         int *r_file_token = nullptr,

@@ -124,6 +124,16 @@ def _menu_captions():
     return captions
 
 
+def binding_title(command):
+    """Keep the slot recognisable when users give two menus the same name."""
+    title = iface(command.label, 'Operator')
+    if command.id.startswith('hotbox.personal_'):
+        from . import hotbox_runtime, interaction_keys
+        if root := interaction_keys.PERSONAL.get(command.id):
+            return title + ' · ' + hotbox_runtime.marking_name(root)
+    return title
+
+
 def matches_command(km, item, query):
     command = binding_command(km, item)
     if command is None:
@@ -133,7 +143,7 @@ def matches_command(km, item, query):
     query = query.casefold()
     label = command.label
     return (query in command.id.casefold() or query in label.casefold() or
-            query in ZH_HANS.get(label, '').casefold() or query in iface(label, 'Operator').casefold() or
+            query in ZH_HANS.get(label, '').casefold() or query in binding_title(command).casefold() or
             any(query in name for name in _maya_aliases().get(command.id, ())) or
             any(query in caption.casefold() or query in zh.casefold() or
                 query in ZH_HANS.get(caption, '').casefold() or query in iface(caption, context).casefold()
@@ -554,7 +564,7 @@ def draw_related_header(context, layout):
         if len(path) == 1:
             from .commands import COMMANDS
             command = COMMANDS.get(path[0])
-            title = iface(command.label, 'Operator') if command else path[0]
+            title = binding_title(command) if command else path[0]
             row.label(text=iface('Same command') + '  ·  ' + title, translate=False)
             layout.label(text='Changes apply to one row at a time', icon='INFO')
         else:

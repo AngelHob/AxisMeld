@@ -152,6 +152,7 @@ struct HotboxData : HotboxVisual {
   std::vector<std::pair<unsigned int, unsigned int>> object_selection;
   wmEventModifierFlag required_modifiers = wmEventModifierFlag(0);
   unsigned int control_workspace_uid = 0;
+  unsigned int personal_workspace_uid = 0;
   bool control_hover = false;
   unsigned int component_target_uid = 0;
   unsigned int component_data_uid = 0;
@@ -1027,6 +1028,10 @@ static bool source_context(bContext *C, const HotboxData &data)
          CTX_wm_region(C) == data.region && CTX_data_mode_enum(C) == data.mode &&
          CTX_data_scene(C) && CTX_data_scene(C)->id.session_uid == data.scene_uid &&
          modeling_menu_poll(C) &&
+         (!personal_marking_root(data.tool_root) ||
+          (screen_maya_layout(data.window) && CTX_wm_workspace(C) &&
+           CTX_wm_workspace(C)->id.session_uid == data.personal_workspace_uid &&
+           CTX_data_view_layer(C) == data.component_view_layer)) &&
          (!data.component_session || CTX_data_view_layer(C) == data.component_view_layer) &&
          ((data.tool_root != control_rmb_root && !bezier_tool_root(data.tool_root)) ||
           control_source_current(C, data)) &&
@@ -1148,7 +1153,11 @@ static bool refresh(bContext *C, HotboxData &data, const bool opening_tool = fal
 {
   MenuSnapshot next;
   std::string error;
-  if (!parse_menu_snapshot(axismeld_hotbox_refresh(C, data.tool_root.empty()), next, error)) {
+  const bool personal = personal_marking_root(data.tool_root);
+  const std::string json = personal ?
+                               axismeld_hotbox_refresh(C, false, false, 0, data.tool_root.c_str()) :
+                               axismeld_hotbox_refresh(C, data.tool_root.empty());
+  if (!parse_menu_snapshot(json, next, error) || (personal && !source_context(C, data))) {
     return false;
   }
   if (hotbox_find_node(next.menus, control_rmb_root) ||
@@ -2129,6 +2138,20 @@ static void knife_menu_build(MenuSnapshot &snapshot, const KnifeMenuState &state
 static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf)
 {
   auto &data = *static_cast<HotboxData *>(op->customdata);
+  if (personal_marking_root(data.tool_root)) {
+    /* The snapshot parser already verifies zone_parent. Only a direct directional
+     * command of this posted ring may use the existing close-before-dispatch path. */
+    const MenuNode *root = radial_root(data.snapshot, data.tool_root);
+    if (!root || !source_context(C, data) || !leaf.enabled || leaf.kind != MenuKind::Command ||
+        !leaf.command.starts_with("zone.") || leaf.direction.empty() ||
+        leaf.id != data.tool_root + "." + leaf.direction ||
+        std::none_of(root->children.begin(), root->children.end(), [&](const MenuNode &item) {
+          return &item == &leaf;
+        }))
+    {
+      return close_guard(C, op, true);
+    }
+  }
   if (data.tool_root == knife_root) {
     if (data.direct_context_session && leaf.enabled && leaf.kind == MenuKind::Command &&
         leaf.command == leaf.id && source_context(C, data) &&
@@ -2708,10 +2731,19 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   const bool history = tool_root == history_root;
   const bool mask = mask_tool_root(tool_root);
   const bool knife = tool_root == knife_root;
-  const bool tool = mask || knife || tool_root == "tools.select" || tool_root == "tools.move" ||
-                    tool_root == "tools.rotate" || tool_root == "tools.scale";
+  const bool personal = personal_marking_root(tool_root);
+  const bool tool = personal || mask || knife || tool_root == "tools.select" ||
+                    tool_root == "tools.move" || tool_root == "tools.rotate" ||
+                    tool_root == "tools.scale";
   const bool direct_context = RNA_boolean_get(op->ptr, "direct_context");
   const bool from_key = RNA_boolean_get(op->ptr, "use_trigger_event");
+  if (personal &&
+      (!from_key || direct_context || RNA_struct_property_is_set(op->ptr, "menu_json") ||
+       !axismeld_view_context_poll(C) || !CTX_wm_workspace(C) ||
+       !screen_maya_layout(CTX_wm_window(C))))
+  {
+    return OPERATOR_PASS_THROUGH;
+  }
   const bool bezier = bezier_tool_root(tool_root);
   if (tool_root == bezier_menu ||
       (bezier && (direct_context || from_key || CTX_data_mode_enum(C) != CTX_MODE_EDIT_CURVE ||
@@ -2789,6 +2821,11 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
         (trigger->flag & WM_EVENT_IS_REPEAT))
     {
       return OPERATOR_CANCELLED;
+    }
+    if (personal && (trigger->type == EVT_ESCKEY || ISKEYMODIFIER(trigger->type) ||
+                     trigger->keymodifier))
+    {
+      return OPERATOR_PASS_THROUGH;
     }
     event = trigger;
   }
@@ -3117,6 +3154,9 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   data->playback = playback;
   data->component_target_uid = target_uid;
   data->component_view_layer = CTX_data_view_layer(C);
+  if (personal) {
+    data->personal_workspace_uid = CTX_wm_workspace(C)->id.session_uid;
+  }
   if (mask) {
     data->mask_source = history_context(C);
   }
@@ -3439,8 +3479,10 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
     if (event->type == owned && event->val == KM_RELEASE) {
       data.active_mouse = 0;
     }
+    const bool consumed = personal_marking_root(data.tool_root) && data.tool_shown &&
+                          event->type == owned && event->val == KM_RELEASE;
     close_guard(C, op, !(event->type == data.trigger && event->val == KM_RELEASE));
-    return OPERATOR_FINISHED | OPERATOR_PASS_THROUGH;
+    return consumed ? OPERATOR_FINISHED : OPERATOR_FINISHED | OPERATOR_PASS_THROUGH;
   }
   if (!data.tool_shown) {
     if (event->type != LEFTMOUSE || event->val != KM_PRESS) {

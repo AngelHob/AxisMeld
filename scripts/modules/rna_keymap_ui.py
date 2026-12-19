@@ -54,6 +54,9 @@ def _keymap_item_name(kmi):
             command = None
         keymap = {'axismeld.select_all_bones': 'Armature', 'axismeld.bone_command': 'Pose'}.get(kmi.idname)
         if command is not None and command_operator(command.id, keymap) == kmi.idname:
+            if command.id.startswith("hotbox.personal_"):
+                from axismeld.hotkey_keyboard import binding_title
+                return binding_title(command)
             return command.label
     return kmi.name
 
