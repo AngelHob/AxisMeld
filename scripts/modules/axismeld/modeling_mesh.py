@@ -941,7 +941,7 @@ for _preview_key, (_value, _rtc, _label) in color_preview.CHOICES.items():
          difference=(color_preview.LIGHT_HINT if _lighting else
                      color_preview.BLEND_HINT if _value else color_preview.OVERWRITE_HINT))
 _add('color.attribute_convert', 'Convert Active Color Attribute...', 'Mesh Display',
-     'geometry.color_attribute_convert', requires='mesh', section=('Color Attributes',),
+     'axismeld.m3_color_convert', requires='mesh', section=('Color Attributes',),
      invoke=True, maya=('ModifyCurrentSet',),
      difference='Convert the active Blender color attribute between POINT/CORNER and FLOAT_COLOR/BYTE_COLOR; '
                 'not Maya color-set representation/per-instance options.')

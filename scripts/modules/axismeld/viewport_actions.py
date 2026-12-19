@@ -79,7 +79,16 @@ PANEL_LAYOUTS = MappingProxyType({
     'panel.four_panes': (4, 'FourViewArrangement'),
 })
 PANEL_STEREO = 'panel.create_stereo_camera'
+# Separate capture identities from Windows. These dialogs never replace an area.
+PANEL_RELATIONSHIPS = MappingProxyType({
+    'panel.hypergraph_hierarchy': 'window.hypergraph_hierarchy',
+    'panel.hypergraph_connections': 'window.hypergraph_connections',
+    'panel.relationship_editor': 'window.collection_membership',
+})
 PANEL_ROWS = MappingProxyType({
+    'panel.hypergraph_hierarchy': 'maya.pane.panels.hypergraph_panel.new_scene_hierarchy',
+    'panel.hypergraph_connections': 'maya.pane.panels.hypergraph_panel.new_input_and_output_connections',
+    'panel.relationship_editor': 'maya.pane.panels.panel.relationship_editor',
     PANEL_STEREO: 'maya.pane.panels.stereo.create_stereo_camera',
     **{key: row for key, (row, _) in NEW_CAMERAS.items()},
     **{key: 'maya.pane.panels.layouts.' + key.split('.')[1] for key in PANEL_LAYOUTS},
@@ -943,6 +952,9 @@ def available(context, command):
                 tuple(op.bl_idname for op in window.modal_operators) in ((), ('VIEW3D_OT_axismeld_hotbox',))):
             return True, ''
         return False, 'Use one unlocked perspective view in Object Mode with no other modal tool.'
+    if command in PANEL_RELATIONSHIPS:
+        from . import menubar_actions
+        return menubar_actions.available(context, PANEL_RELATIONSHIPS[command], hotbox=True)
     if command == 'panel.panel_editor':
         from . import window_preferences
         return window_preferences.available(context, 'preferences.panel_editor')
@@ -1054,6 +1066,8 @@ def run(context, command):
             return {'CANCELLED'}
         from . import adapter
         return adapter.run(context, 'view.toggle_quad', invoke=False)
+    if command in PANEL_RELATIONSHIPS:
+        return {'CANCELLED'}  # Only the object-window release path may dispatch these aliases.
     if command == 'panel.panel_editor':
         from . import window_preferences
         return window_preferences.run(context, 'preferences.panel_editor')

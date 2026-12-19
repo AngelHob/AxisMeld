@@ -234,6 +234,10 @@ def dispatch(context, command, *, file_release_token=0, polygon_row=''):
         if command in MEDIA_ROWS:
             import bpy
             return bpy.ops.axismeld.view_media('INVOKE_DEFAULT', sequence=command == 'file.view_sequence')
+        if command in viewport_actions.PANEL_RELATIONSHIPS:
+            if polygon_row:
+                return {'CANCELLED'}
+            command = viewport_actions.PANEL_RELATIONSHIPS[command]
         if command in menubar_actions.OBJECT_WINDOWS:
             from bl_ui import space_axismeld_dock
             if not menubar_actions.available(context, command, hotbox=True)[0]:
@@ -944,7 +948,9 @@ def validate_snapshot(value):
                     raise ValueError('Invalid Create option')
             elif node['command'] in views or identifier in views.values():
                 if (views.get(node['command']) != identifier or
-                        ((node['command'] in viewport_actions.NEW_CAMERAS or node['command'] == viewport_actions.PANEL_STEREO) and
+                        ((node['command'] in viewport_actions.NEW_CAMERAS or
+                          node['command'] in viewport_actions.PANEL_RELATIONSHIPS or
+                          node['command'] == viewport_actions.PANEL_STEREO) and
                          (parent_command or parent_id != identifier.rpartition('.')[0])) or
                         (node['command'] in {viewport_actions.COPY_PANEL, viewport_actions.DETACH_PANEL, 'panel.panel_editor'}
                          and parent_id != 'pane.panels') or

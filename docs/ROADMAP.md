@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R36 · 集合关系并排与面板入口（开发中）
+
+- [西北关系区](development/2026-12-19-north-sets.md)接入[活动集合](development/2026-12-19-north-membership.md)与[面板菜单](development/2026-12-19-pane-relationships.md)。补充[颜色轨道归属保护](development/2026-12-19-color-track-ownership.md)。
+
 ## 2026-12-19 · R35 · 边环方向键与热盒布局（开发中）
 
 - [方向键和热盒](development/2026-12-19-mesh-walk-hotbox.md) 接入[边环](development/2026-12-19-pick-walk-ring.md)、[超图切换](development/2026-12-19-object-graph-switch.md)以及[渲染三分](development/2026-12-19-north-render.md)。

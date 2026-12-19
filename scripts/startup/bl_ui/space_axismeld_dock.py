@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Maya workspace pages in the standard 3D View sidebar."""
 import bpy
-from bpy.props import IntProperty, StringProperty
+from bpy.props import BoolProperty, IntProperty, StringProperty
 from bpy.types import Menu, Operator, Panel
 from axismeld import channel_actions, channel_mute, menubar_runtime, popup_choices
 from . import space_axismeld_channel_attributes as channel_attributes
@@ -1576,6 +1576,7 @@ class AXISMELD_OT_layer_members(Operator):
     bl_label = 'Select Objects in Collection'
     bl_options = {'INTERNAL', 'UNDO'}
 
+    direct_only: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     token: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     row_request: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
 
@@ -1595,6 +1596,8 @@ class AXISMELD_OT_layer_members(Operator):
         if self.row_request:
             from .space_axismeld_layer_bar import requested_layer
             layer = requested_layer(context, self.token, self.row_request)
+        elif self.direct_only:
+            layer = context.view_layer.active_layer_collection
         else:
             layer = context.layer_collection
         if (not layer or self.token != _layer_token(layer) or not layer.visible_get() or
@@ -1603,7 +1606,7 @@ class AXISMELD_OT_layer_members(Operator):
 
         # Only inspect membership on click. Keep the current viewport's selection restrictions,
         # including local view, hidden bases and objects with more than one collection path.
-        members = set(layer.collection.all_objects)
+        members = set(layer.collection.objects if self.direct_only else layer.collection.all_objects)
         targets = [obj for obj in context.selectable_objects if obj in members]
         if not targets:
             return {'CANCELLED'}
@@ -2864,6 +2867,20 @@ class VIEW3D_MT_axismeld_panels(Menu):
         settings = row.operator('axismeld.look_through_options', text='', icon='PREFERENCES')
         settings.source_panel = op.token
         settings.target_uid = op.camera_uid
+        from axismeld import menubar_actions, viewport_actions
+        view.separator()
+        token = menubar_runtime.source_token(context)
+        for key in viewport_actions.PANEL_RELATIONSHIPS.values():
+            action = menubar_actions.ACTIONS[key]
+            possible, reason = menubar_runtime.available(context, 'action', key, token)
+            stamp = menubar_runtime.editor_stamp(context, key, token) if possible else ''
+            entry = view.row()
+            entry.enabled = bool(stamp)
+            op = entry.operator('axismeld.menubar_execute', text=iface(action['label']),
+                                translate=False, icon=action['icon'])
+            op.kind, op.key, op.token = 'action', key, token
+            op.editor_subject, op.reason = stamp, reason or action['reason']
+        view.separator()
         view.menu('VIEW3D_MT_axismeld_panel_layouts', text=_t(context, 'Layouts', '布局'),
                   translate=False, icon='AREA_DOCK')
         saved = view.row()

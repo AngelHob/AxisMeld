@@ -34,6 +34,9 @@ class OUTLINER_HT_header(Header):
         layout.template_header()
 
         layout.prop(space, "display_mode", icon_only=True)
+        if display_mode == 'VIEW_LAYER' and _maya_outliner(context):
+            from axismeld import north_membership
+            north_membership.draw(context, layout)
 
         if display_mode == 'DATA_API':
             OUTLINER_MT_editor_menus.draw_collapsible(context, layout)

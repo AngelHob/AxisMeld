@@ -2115,7 +2115,7 @@ void VIEW3D_OT_axismeld_return_panel(wmOperatorType *ot)
 
 enum class PaneAction {
   Side, Stack, Top, Bottom, Left, Right, Restore, Next, Shader, ShaderOutliner, Graph, GraphOutliner,
-  ShaderRender,
+  ShaderRender, Relationships,
 };
 
 static bool north_pending(bContext *C)
@@ -2194,7 +2194,7 @@ static bool north_source(bContext *C, const MayaPaneSplit split)
     Object *object = CTX_data_active_object(C);
     return object && object->actcol > 0 && BKE_object_material_get(object, object->actcol);
   }
-  return split.north_editor == SPACE_GRAPH;
+  return ELEM(split.north_editor, SPACE_GRAPH, SPACE_OUTLINER);
 }
 
 static bool north_page(const ScrArea &area, const int expected, const unsigned int result_uid = 0)
@@ -2218,6 +2218,41 @@ static bool north_page(const ScrArea &area, const int expected, const unsigned i
   }
   return expected == SPACE_OUTLINER &&
          area.spacedata.first_as<SpaceOutliner>()->outlinevis == SO_VIEW_LAYER;
+}
+
+/* Header capability only. Do not use a filter preset as proof of ownership: normal
+ * Outliners and other North layouts may display the same collections. */
+static bool north_membership_poll(bContext *C)
+{
+  const ScrArea *page = CTX_wm_area(C);
+  const wmWindow *win = CTX_wm_window(C);
+  const bScreen *screen = CTX_wm_screen(C);
+  if (!page || !north_page(*page, SPACE_OUTLINER) || !win || !screen || !screen_maya_layout(win)) {
+    return false;
+  }
+  const ScrArea *source = nullptr;
+  for (const ScrArea &area : screen->areabase) {
+    if (area.spacetype == SPACE_VIEW3D) {
+      if (source || area.butspacetype || area.spacedata.is_empty()) {
+        return false;
+      }
+      source = &area;
+    }
+  }
+  if (!source) {
+    return false;
+  }
+  const View3D *view = source->spacedata.first_as<View3D>();
+  const auto *cache = static_cast<const ViewCache *>(view->runtime.axismeld_view_cache);
+  if (!cache || !cache->arrangement || cache->scene_uid != CTX_data_scene(C)->id.session_uid) {
+    return false;
+  }
+  const PaneArrangement &saved = *cache->arrangement;
+  return saved.split.north_editor == SPACE_OUTLINER && !saved.split.three &&
+         saved.copy == uintptr_t(page) && saved.original == uintptr_t(source) &&
+         saved.window == win->winid && saved.workspace == CTX_wm_workspace(C)->id.session_uid &&
+         saved.screen == screen->id.session_uid && cache->topology == topology(source) &&
+         saved.layout == pane_layout(screen);
 }
 
 static void north_editor_set(bContext *C,
@@ -2355,6 +2390,9 @@ static bool pane_change(bContext *C, const PaneAction action, const bool execute
   if (north_pending(C)) {
     return false;
   }
+  if (action == PaneAction::Relationships) {
+    split = {true, false, false, SPACE_OUTLINER};
+  }
   if (ELEM(action, PaneAction::Shader, PaneAction::ShaderOutliner)) {
     split = {true, action == PaneAction::ShaderOutliner, false, SPACE_NODE};
   }
@@ -2397,6 +2435,14 @@ static bool pane_change(bContext *C, const PaneAction action, const bool execute
   }
   if (split.north_editor) {
     north_editor_set(C, copy, split.north_editor);
+    if (split.north_editor == SPACE_OUTLINER && north_page(*copy, SPACE_OUTLINER)) {
+      /* Keep nested collections and direct members, not object parenting or object contents.
+       * Choosing a collection must not clear the objects selected in the perspective pane. */
+      SpaceOutliner *page = copy->spacedata.first_as<SpaceOutliner>();
+      page->filter |= SO_FILTER_NO_CHILDREN | SO_FILTER_NO_OB_CONTENT;
+      page->flag &= ~SO_SYNC_SELECT;
+      ED_area_tag_redraw(copy);
+    }
     if (extra) {
       north_editor_set(C, extra, north_extra(split), split.north_render_uid);
     }
@@ -2487,6 +2533,22 @@ void VIEW3D_OT_axismeld_solid_color(wmOperatorType *ot)
   ot->flag = OPTYPE_INTERNAL;
   PropertyRNA *prop = RNA_def_boolean(ot->srna, "texture", false, "Hardware Texturing", "");
   RNA_def_property_flag(prop, PROP_SKIP_SAVE);
+}
+
+void VIEW3D_OT_axismeld_north_relationships(wmOperatorType *ot)
+{
+  ot->name = "Collection Membership and Perspective";
+  ot->idname = "VIEW3D_OT_axismeld_north_relationships";
+  pane_operator<PaneAction::Relationships>(ot);
+}
+
+void VIEW3D_OT_axismeld_north_membership(wmOperatorType *ot)
+{
+  ot->name = "Current North Collection Membership Panel";
+  ot->idname = "VIEW3D_OT_axismeld_north_membership";
+  ot->poll = north_membership_poll;
+  ot->exec = [](bContext *, wmOperator *) -> wmOperatorStatus { return OPERATOR_CANCELLED; };
+  ot->flag = OPTYPE_INTERNAL;
 }
 
 void VIEW3D_OT_axismeld_north_pending(wmOperatorType *ot)

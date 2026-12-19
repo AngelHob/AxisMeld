@@ -51,6 +51,8 @@ void VIEW3D_OT_axismeld_north_shader_render(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_north_shader_outliner(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_north_graph(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_north_graph_outliner(wmOperatorType *ot);
+void VIEW3D_OT_axismeld_north_relationships(wmOperatorType *ot);
+void VIEW3D_OT_axismeld_north_membership(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_north_pending(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_side_by_side(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_stacked(wmOperatorType *ot);

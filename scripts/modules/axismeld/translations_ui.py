@@ -303,6 +303,7 @@ ZH_HANS = {'Uses Blender operation semantics': '按 Blender 的原生操作规�
  'Single Perspective': '单个透视图',
  'Hypershade / Render / Perspective': 'Hypershade／渲染／透视图',
  'Material Shader / Render Result / Perspective': '材质着色器／渲染结果／透视图',
+ 'Collection Membership / Perspective': '集合成员关系／透视图',
  'Requires an existing Render Result and no image editor in the source panel history.': '需要已有渲染结果，且当前面板历史中不能有图像编辑器。',
  'Requires a finished render in the current slot and enough space for three panels.': '当前槽需有已完成的渲染，且空间足以容纳三个面板。',
  'Browse parents and children': '浏览父级和子级',

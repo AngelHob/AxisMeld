@@ -9,7 +9,7 @@ ROWS = (
     ('outliner', 'S', 'Open Outliner', 'zone.north.outliner'),
     ('graph_outliner', 'SW', 'Perspective / Graph Editor / Outliner', 'zone.north.graph_outliner'),
     ('graph', 'W', 'Perspective / Graph Editor', 'zone.north.graph'),
-    ('relationships', 'NW', 'Perspective / Relationship Editor', ''),
+    ('relationships', 'NW', 'Collection Membership / Perspective', 'zone.north.relationships'),
 )
 
 _LAYOUTS = {
@@ -17,6 +17,7 @@ _LAYOUTS = {
     'zone.north.shader_render': 'axismeld_north_shader_render',
     'zone.north.shader_outliner': 'axismeld_north_shader_outliner',
     'zone.north.graph': 'axismeld_north_graph',
+    'zone.north.relationships': 'axismeld_north_relationships',
     'zone.north.graph_outliner': 'axismeld_north_graph_outliner',
 }
 _SINGLE = 'zone.north.single'

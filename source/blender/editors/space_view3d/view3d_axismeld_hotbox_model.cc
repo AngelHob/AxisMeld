@@ -307,6 +307,9 @@ const std::unordered_set<std::string> commands = {"tool.select",
                                                   "panel.time_editor",
                                                   "panel.trax_editor",
                                                   "panel.uv_editor",
+                                                  "panel.hypergraph_hierarchy",
+                                                  "panel.hypergraph_connections",
+                                                  "panel.relationship_editor",
                                                   "panel.reference_editor",
                                                   "panel.edit_layouts",
                                                   "view.look_through_selected",
@@ -1166,6 +1169,15 @@ struct Parser {
             !panel_matches("panel.time_editor", "maya.pane.panels.panel.time_editor") ||
             !panel_matches("panel.trax_editor", "maya.pane.panels.panel.trax_editor") ||
             !panel_matches("panel.uv_editor", "maya.pane.panels.panel.uv_editor") ||
+            !panel_matches("panel.hypergraph_hierarchy",
+                           "maya.pane.panels.hypergraph_panel.new_scene_hierarchy") ||
+            !panel_matches("panel.hypergraph_connections",
+                           "maya.pane.panels.hypergraph_panel.new_input_and_output_connections") ||
+            ((out.command == "panel.hypergraph_hierarchy" ||
+              out.command == "panel.hypergraph_connections") &&
+             parent_id != "maya.pane.panels.hypergraph_panel") ||
+            !panel_matches("panel.relationship_editor", "maya.pane.panels.panel.relationship_editor") ||
+            (out.command == "panel.relationship_editor" && parent_id != "maya.pane.panels.panel") ||
             !panel_matches("panel.reference_editor", "maya.pane.panels.panel.reference_editor") ||
             !panel_matches("panel.edit_layouts", "maya.pane.panels.saved_layouts.edit_layouts") ||
             ((out.command == "panel.camera_sequencer" || out.command == "panel.time_editor" ||

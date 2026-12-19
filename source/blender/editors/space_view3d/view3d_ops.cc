@@ -216,6 +216,8 @@ void view3d_operatortypes()
   WM_operatortype_append(VIEW3D_OT_axismeld_north_shader_outliner);
   WM_operatortype_append(VIEW3D_OT_axismeld_north_graph);
   WM_operatortype_append(VIEW3D_OT_axismeld_north_graph_outliner);
+  WM_operatortype_append(VIEW3D_OT_axismeld_north_relationships);
+  WM_operatortype_append(VIEW3D_OT_axismeld_north_membership);
   WM_operatortype_append(VIEW3D_OT_axismeld_north_pending);
   WM_operatortype_append(VIEW3D_OT_axismeld_side_by_side);
   WM_operatortype_append(VIEW3D_OT_axismeld_stacked);

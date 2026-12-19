@@ -601,6 +601,13 @@ def _shared_color_instances(context):
                for other in context.selectable_objects)
 
 
+def _color_target(context):
+    obj = context.object
+    active = _active_color(context)
+    return (context.scene.session_uid, obj.session_uid, obj.data.session_uid,
+            active.as_pointer(), active.name, active.domain, active.data_type)
+
+
 class _ColorAction(Operator):
     bl_options = {'REGISTER', 'UNDO'}
     action = ''
@@ -621,6 +628,8 @@ class _ColorAction(Operator):
             return True
         if active is None:
             return False
+        if cls.action == 'convert':
+            return bpy.ops.geometry.color_attribute_convert.poll()
         if cls.action == 'set' and context.mode == 'EDIT_MESH':
             bm = bmesh.from_edit_mesh(context.object.data)
             elements = bm.verts if active.domain == 'POINT' else bm.faces
@@ -628,6 +637,12 @@ class _ColorAction(Operator):
         return True
 
     def draw(self, context):
+        if self.action == 'convert':
+            self.layout.use_property_split = True
+            self.layout.use_property_decorate = False
+            self.layout.prop(self, 'domain', expand=True)
+            self.layout.prop(self, 'data_type', expand=True)
+            return
         if self.action == 'active':
             self.layout.prop_search(self, 'name', context.object.data, 'color_attributes')
         elif self.action in ('add', 'rename'):
@@ -638,7 +653,27 @@ class _ColorAction(Operator):
         if self.action in ('add', 'set'):
             self.layout.prop(self, 'color')
 
+    def _protected(self, context, destination=None):
+        try:
+            vertex_keys.protect_attribute(context, _active_color(context), destination)
+        except ValueError as exc:
+            self.report({'WARNING'}, str(exc))
+            return True
+        return False
+
     def invoke(self, context, _event):
+        if self.action in {'rename', 'convert', 'remove'}:
+            if self._protected(context):
+                return {'CANCELLED'}
+            self._color_source = _color_target(context)
+        if self.action == 'convert':
+            active = _active_color(context)
+            if not self.properties.is_property_set('domain'):
+                self.domain = active.domain
+            if not self.properties.is_property_set('data_type'):
+                self.data_type = active.data_type
+            return context.window_manager.invoke_props_dialog(
+                self, width=300, title='Convert Color Attribute Domain', confirm_text='Convert')
         if self.action in ('rename', 'active'):
             self.name = _active_color(context).name
         return context.window_manager.invoke_props_dialog(self)
@@ -646,6 +681,18 @@ class _ColorAction(Operator):
     def execute(self, context):
         if not type(self).poll(context):
             return {'CANCELLED'}
+        if self.action in {'rename', 'convert', 'remove'}:
+            source = getattr(self, '_color_source', None)
+            if source is not None and source != _color_target(context):
+                from .custom_axis import text
+                self.report({'WARNING'}, text(context, 'Object or active color changed. Try again.',
+                                               '物体或活动颜色属性已变化，请重试。'))
+                return {'CANCELLED'}
+            if self._protected(context, self.name.strip() if self.action == 'rename' else None):
+                return {'CANCELLED'}
+            if self.action == 'convert':
+                return bpy.ops.geometry.color_attribute_convert(
+                    'EXEC_DEFAULT', False, domain=self.domain, data_type=self.data_type)
         mesh = context.object.data
         attributes = mesh.color_attributes
         active = attributes.active_color
@@ -720,14 +767,24 @@ class _ColorAction(Operator):
         return {'FINISHED'}
 
 
+# Match the native conversion operator's nonpersistent defaults, including direct EXEC.
+_convert_props = {
+    'domain': EnumProperty(name='Domain', items=[('POINT', 'Vertex', ''), ('CORNER', 'Face Corner', '')],
+                           default='POINT', options={'SKIP_SAVE'}),
+    'data_type': EnumProperty(name='Data Type', items=[('FLOAT_COLOR', 'Float Color', ''),
+                                                       ('BYTE_COLOR', 'Byte Color', '')],
+                              default='FLOAT_COLOR', options={'SKIP_SAVE'}),
+}
+
 _color_classes = tuple(type('AXISMELD_OT_m3_color_' + action, (_ColorAction,), {
     'bl_idname': 'axismeld.m3_color_' + action,
     'bl_label': {'add': 'Create Color Attribute', 'remove': 'Delete Active Color Attribute',
+                 'convert': 'Convert Color Attribute',
                  'rename': 'Rename Active Color Attribute', 'active': 'Choose Active Color Attribute',
                  'set': 'Set Color Value'}[action],
     'action': action,
-    '__annotations__': dict(_ColorAction.__annotations__),
-}) for action in ('add', 'remove', 'rename', 'active', 'set'))
+    '__annotations__': dict(_convert_props if action == 'convert' else _ColorAction.__annotations__),
+}) for action in ('add', 'remove', 'rename', 'active', 'set', 'convert'))
 
 
 class AXISMELD_OT_m3_color_display(Operator):
@@ -1191,7 +1248,6 @@ COMMAND_POLLS = {
     'color.display_active': AXISMELD_OT_m3_color_display.poll,
     **{key: _material_preview if color_preview.needs_material(key) else _vertex_preview
        for key in color_preview.CHOICES},
-    'color.attribute_convert': lambda c: _editable_mesh(c) and _active_color(c) is not None,
     'color.paint_mode': lambda c: _editable_mesh(c) and bool(c.object.data.polygons),
     'mesh.colors_rotate': lambda c: bool(_edit_meshes(c)) and _active_color(c) is not None,
     'mesh.colors_reverse': lambda c: bool(_edit_meshes(c)) and _active_color(c) is not None,

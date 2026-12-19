@@ -52,6 +52,56 @@ def _allowed(context):
 COMMAND_POLLS = {'color.key_selected': _allowed}
 
 
+def _source_names(tree):
+    """Read ownership even when evaluation is disabled or the track needs repair."""
+    names = set()
+    raw = tree.get(_TRACK)
+    if isinstance(raw, str) and len(raw) <= 4096:
+        try:
+            record = json.loads(raw)
+            if isinstance(record, list) and len(record) == 6 and isinstance(record[0], str) and record[0]:
+                names.add(record[0])
+        except (ValueError, RecursionError):
+            pass
+    for label, kind in (('AXM Color', 'GeometryNodeInputNamedAttribute'),
+                        ('AXM Store', 'GeometryNodeStoreNamedAttribute')):
+        node = tree.nodes.get(label)
+        if node and node.bl_idname == kind:
+            socket = node.inputs.get('Name')
+            if socket and not socket.is_linked and socket.default_value:
+                names.add(socket.default_value)
+    return names
+
+
+def protect_attribute(context, active, destination=None):
+    """Called on demand, never from menu polling. Another object may share this mesh."""
+    obj = context.object
+    mesh = obj.data
+    owners = (obj,) if mesh.users == 1 else (o for o in bpy.data.objects if o.data == mesh)
+    for owner in owners:
+        for modifier in owner.modifiers:
+            tree = modifier.node_group if modifier.type == 'NODES' else None
+            if not tree or (_TRACK not in tree and nodes._OWNER not in tree):
+                continue
+            names = _source_names(tree)
+            if not names:
+                raise _error(context, 'Cannot identify the source of a damaged vertex color track.',
+                             '无法识别已损坏的顶点色轨道所用的颜色属性。')
+            if active.name in names:
+                raise _error(context,
+                             f'{owner.name}: In Edit Mode, select components and use Mesh Display > '
+                             'Set Keyframe for Selected Vertex Colors > Remove Track. '
+                             'Disabling the modifier keeps the link.',
+                             f'{owner.name}：请在编辑模式选中组件，从“网格显示”中的顶点色关键帧入口'
+                             '先移除轨道。仅关闭修改器仍保留关联。')
+            if destination and any(mesh.attributes.get(name) is None for name in names):
+                # A truncated or automatically suffixed name could reclaim a missing source.
+                if (destination in names or len(destination.encode('utf8')) > 63 or
+                        (destination != active.name and mesh.attributes.get(destination) is not None)):
+                    raise _error(context, 'A missing track source reserves this name. Choose a unique name.',
+                                 '缺失的轨道源可能占用该名称，请使用其他不重复的名称。')
+
+
 def _track(context, obj, active, frame):
     found = None
     for index, modifier in enumerate(obj.modifiers):

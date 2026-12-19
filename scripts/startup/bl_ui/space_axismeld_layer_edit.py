@@ -6,6 +6,8 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 from bpy.types import Menu, Operator
 
+from axismeld import north_membership
+
 from .space_axismeld_layout import _t, is_maya_panel
 
 
@@ -389,6 +391,7 @@ def draw_actions(row, layer):
 
 
 classes = (
+    *north_membership.classes,
     AXISMELD_OT_layer_create,
     AXISMELD_OT_layer_edit,
     AXISMELD_OT_layer_properties,

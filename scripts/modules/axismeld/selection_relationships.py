@@ -152,6 +152,8 @@ class AXISMELD_OT_selection_relationships(bpy.types.Operator):
     bl_options = {'INTERNAL', 'UNDO'}
 
     key: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    north_origin: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
+    initial_collection: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     action: EnumProperty(items=(('VIEW', 'View Only', ''), ('ADD', 'Add Selection', ''),
                                 ('REMOVE', 'Remove Selection', '')), options={'SKIP_SAVE'})
     items_view: CollectionProperty(type=AXISMELD_PG_relation, options={'SKIP_SAVE'})
@@ -159,6 +161,7 @@ class AXISMELD_OT_selection_relationships(bpy.types.Operator):
 
     def invoke(self, context, event):
         self._source = menubar_runtime.source_token(context)
+        self._north = self.north_origin
         try:
             self._original = _snapshot(context, self.key)
         except _ERRORS:
@@ -174,6 +177,12 @@ class AXISMELD_OT_selection_relationships(bpy.types.Operator):
             row.parent_label = item.parent
             row.counts = f'{item.hits} / {item.count}'
             row.can_add, row.can_remove = item.add, item.remove
+        if self.initial_collection:
+            index = next((i for i, item in enumerate(self._original[1])
+                          if item.token == self.initial_collection), None)
+            if index is None or self.key != LAYERS:
+                return {'CANCELLED'}
+            self.row_index = index
         title = 'Collection Membership (Selection)' if self.key == LAYERS else 'Partitioned Object Sets (Selection)'
         return context.window_manager.invoke_props_dialog(self, title=iface(title), translate=False, width=500)
 
@@ -212,6 +221,11 @@ class AXISMELD_OT_selection_relationships(bpy.types.Operator):
                 return {'CANCELLED'}
             with menubar_runtime._override(source):
                 ctx = bpy.context
+                if self._north:
+                    from . import north_membership
+                    if self.key != LAYERS or not north_membership.still_open(ctx, self._north):
+                        self.report({'WARNING'}, iface('Source or selection changed. Reopen the command.'))
+                        return {'CANCELLED'}
                 if target(ctx, self.key) != original[0] or _snapshot(ctx, self.key) != original:
                     self.report({'WARNING'}, iface('Source or selection changed. Reopen the command.'))
                     return {'CANCELLED'}

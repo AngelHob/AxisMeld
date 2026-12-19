@@ -61,6 +61,7 @@ static const std::unordered_map<std::string_view, std::string_view> zone_parent 
     {"zone.north.graph", "zone.north"},
     {"zone.north.graph_outliner", "zone.north"},
     {"zone.north.outliner", "zone.north"},
+    {"zone.north.relationships", "zone.north"},
     {"zone.north.shader", "zone.north"},
     {"zone.north.shader_outliner", "zone.north"},
     {"zone.north.shader_render", "zone.north"},
