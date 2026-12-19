@@ -868,6 +868,8 @@ struct TransInfo {
   uint8_t axismeld_world_mirror_axis;
   /** Original world-space handle position. A zero stamp means native pivot behavior. */
   uint64_t axismeld_component_pivot_stamp;
+  /** A frozen world basis in orient[O_SCENE], independent of the scene's orientation slots. */
+  bool axismeld_component_axes;
   float axismeld_component_pivot[3];
 
   /** Numerical input. */

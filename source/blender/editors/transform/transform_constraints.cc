@@ -376,8 +376,9 @@ static void planeProjection(const TransInfo *t,
 static short transform_orientation_or_default(const TransInfo *t)
 {
   short orientation = t->orient[t->orient_curr].type;
-  if (orientation == V3D_ORIENT_CUSTOM_MATRIX) {
-    /* Use the real value of the "orient_type". */
+  if (orientation == V3D_ORIENT_CUSTOM_MATRIX && !t->axismeld_component_axes) {
+    /* Only a replay matrix stands in for another orientation. The temporary
+     * component frame is genuinely custom even when free rotation uses View. */
     orientation = t->orient[O_DEFAULT].type;
   }
   return orientation;

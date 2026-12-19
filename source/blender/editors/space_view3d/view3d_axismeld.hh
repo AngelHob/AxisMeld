@@ -27,6 +27,16 @@ struct wmEvent;
 bool axismeld_adjust_gesture_ready(bContext *C, const wmEvent *event);
 void axismeld_clear_gesture_prompt(bContext *C, unsigned int owner, const char *message);
 void VIEW3D_OT_axismeld_pivot(wmOperatorType *ot);
+enum eSnapMode : short;
+bool axismeld_component_pivot_axes(const bContext *C,
+                                   bool aim,
+                                   eSnapMode hit,
+                                   const float origin[3],
+                                   const float point[3],
+                                   const float normal[3],
+                                   const float obmat[4][4],
+                                   float r_axes[3][3]);
+void VIEW3D_OT_axismeld_reset_component_axes(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_component_pivot(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_reset_component_pivot(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_camera_tool(wmOperatorType *ot);

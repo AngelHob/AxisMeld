@@ -2020,7 +2020,8 @@ void saveTransform(bContext *C, TransInfo *t, wmOperator *op)
     }
   }
 
-  if ((prop = RNA_struct_find_property(op->ptr, "orient_type"))) {
+  /* A temporary frame belongs to this drag, never to operator history. */
+  if (!t->axismeld_component_axes && (prop = RNA_struct_find_property(op->ptr, "orient_type"))) {
     short orient_type_set, orient_type_curr;
     orient_type_set = RNA_property_is_set(op->ptr, prop) ? RNA_property_enum_get(op->ptr, prop) :
                                                            -1;

@@ -509,6 +509,11 @@ for kind, label, maya in (('ALL', 'Match All Transforms', 'MatchTransform'), ('L
                      invoke=True, replayable=False, section=('Match Transformations',), maya=(maya + 'Options',),
                      difference='Match chosen channels or axes to the active mesh. Size uses local box dimensions.',
                      source='scripts/modules/axismeld/match_options.py'))
+_specs.append(op('transform.reset_component_axes', 'Reset Component Pivot Orientation', 'Modify',
+                 'view3d.axismeld_reset_component_axes', modes=('EDIT_MESH',),
+                 undo=False, replayable=False, requires='selection', section=('Pivot',),
+                 source='source/blender/editors/space_view3d/view3d_axismeld_component_axes.cc',
+                 difference='Restore the tool axes and keep the current component pivot position'))
 _specs.append(op('transform.reset_component_pivot', 'Reset Component Pivot', 'Modify',
                  'view3d.axismeld_reset_component_pivot', modes=('EDIT_MESH',),
                  undo=False, replayable=False, requires='selection', section=('Pivot',),

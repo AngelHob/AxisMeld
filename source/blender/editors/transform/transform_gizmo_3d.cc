@@ -435,6 +435,7 @@ struct GizmoGroup {
   wmGizmo *gizmos[MAN_AXIS_LAST];
   float axismeld_size;
   bool component_pivot;
+  bool component_axes;
   axismeld::TransformAxisState axismeld_axis;
   SurfaceFrame surface;
   bool surface_active;
@@ -2443,7 +2444,16 @@ static void WIDGETGROUP_gizmo_refresh(const bContext *C, wmGizmoGroup *gzgroup)
                          CTX_data_mode_enum(C) == CTX_MODE_EDIT_MESH && CTX_wm_window(C) &&
                          screen_maya_layout(CTX_wm_window(C)) &&
                          ED_view3d_axismeld_component_pivot_get(C, rv3d->twmat[3]);
-  if (!ggd->component_pivot) {
+  float axes[3][3];
+  ggd->component_axes = ggd->component_pivot &&
+                        ED_view3d_axismeld_component_pivot_axes_get(C, axes);
+  if (ggd->component_axes) {
+    /* Do not replace the fourth column containing the temporary world pivot. */
+    for (int i = 0; i < 3; i++) {
+      copy_v3_v3(rv3d->twmat[i], axes[i]);
+    }
+  }
+  else if (!ggd->component_pivot) {
     gizmo_3d_calc_pos(
         C, scene, &tbounds, scene->toolsettings->transform_pivot_point, rv3d->twmat[3]);
   }
@@ -2478,7 +2488,7 @@ static bool surface_gizmo_update(const bContext *C, GizmoGroup &ggd, const bool 
   const View3D *view = CTX_wm_view3d(C);
   const bool scale = ggd.twtype == V3D_GIZMO_SHOW_OBJECT_SCALE;
   const int flag = scale ? V3D_RUNTIME_AXIS_SURFACE_SCALE : V3D_RUNTIME_AXIS_SURFACE_NORMAL;
-  if (!view || !(view->runtime.flag & flag) || ggd.use_twtype_refresh ||
+  if (ggd.component_axes || !view || !(view->runtime.flag & flag) || ggd.use_twtype_refresh ||
       (!scale && ggd.twtype != V3D_GIZMO_SHOW_OBJECT_TRANSLATE))
   {
     ggd.surface_checked = false;
@@ -2791,7 +2801,7 @@ static void WIDGETGROUP_gizmo_invoke_prepare(const bContext *C,
       ggd->surface_matrix_mask &= ~mask_bit;
     }
     const View3D *view = CTX_wm_view3d(C);
-    if (ggd->surface_active && view && ggd->surface_scale == scale_axis &&
+    if (!ggd->component_axes && ggd->surface_active && view && ggd->surface_scale == scale_axis &&
         surface_single_edit(C, view) && surface_gizmo_update(C, *ggd, false))
     {
       float matrix[3][3];

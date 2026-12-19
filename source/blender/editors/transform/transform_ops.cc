@@ -587,6 +587,12 @@ static bool component_pivot_confirm(bContext *C, TransInfo *t)
   {
     return false;
   }
+  float axes[3][3];
+  if (ED_view3d_axismeld_component_pivot_axes_get(C, axes) != t->axismeld_component_axes ||
+      (t->axismeld_component_axes && !equals_m3m3(axes, t->orient[O_SCENE].matrix)))
+  {
+    return false;
+  }
   if (t->mode != TFM_TRANSLATION) {
     return ELEM(t->mode, TFM_ROTATION, TFM_TRACKBALL, TFM_RESIZE);
   }

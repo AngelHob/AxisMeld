@@ -39,6 +39,7 @@
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
 #include "ED_uvedit.hh"
+#include "ED_view3d.hh"
 
 #include "WM_api.hh"
 
@@ -519,6 +520,19 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
     orient_types[O_DEFAULT] = eTOType(orient_type_default);
     orient_types[O_SCENE] = eTOType(orient_type_scene);
     orient_types[O_SET] = eTOType(orient_type_set);
+
+    /* Use the same world frame as the handles for both pre-constrained gestures
+     * and the first modal axis press. Leave the unconstrained orientation to
+     * each mode (notably view rotation). A second axis press chooses world. */
+    t->axismeld_component_axes = t->axismeld_component_pivot_stamp &&
+                                 ED_view3d_axismeld_component_pivot_axes_get(C, custom_matrix);
+    if (t->axismeld_component_axes) {
+      orient_types[O_DEFAULT] = eTOType(V3D_ORIENT_GLOBAL);
+      orient_types[O_SCENE] = eTOType(V3D_ORIENT_CUSTOM_MATRIX);
+      orient_types[O_SET] = eTOType(V3D_ORIENT_GLOBAL);
+      orient_type_apply = (t->con.mode & CON_APPLY) ? O_SCENE : O_DEFAULT;
+      t->is_orient_default_overwrite = false;
+    }
 
     for (int i = 0; i < 3; i++) {
       /* For efficiency, avoid calculating the same orientation twice. */

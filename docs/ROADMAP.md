@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R41 · 组件枢轴方向（开发中）
+
+- [临时方向](development/2026-12-19-component-pivot-alignment.md) 串接[点击规则](development/2026-12-19-pivot-snap.md)与[工具轴约束](development/2026-12-19-pivot-axes.md)。
+
 ## 2026-12-19 · R40 · 网格组件临时枢轴（开发中）
 
 - [组件枢轴](development/2026-12-19-component-pivot.md) 记录[放置手势](development/2026-12-19-pivot-drag.md)、[缓存](development/2026-12-19-pivot-store.md)和[变换中心](development/2026-12-19-pivot-center.md)。暂存于 3D 视区，不写游标或网格。

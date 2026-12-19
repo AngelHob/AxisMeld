@@ -373,6 +373,8 @@ struct ComponentPivot {
   uint64_t quick = 0;
   uintptr_t active = 0;
   float position[3] = {};
+  float axes[3][3] = {};
+  bool oriented = false;
   bool dirty = false;
 };
 
@@ -840,6 +842,21 @@ bool ED_view3d_axismeld_component_pivot_get(const bContext *C, float r_position[
   return true;
 }
 
+bool ED_view3d_axismeld_component_pivot_axes_get(const bContext *C, float r_axes[3][3])
+{
+  if (!ED_view3d_axismeld_component_pivot_get(C, nullptr)) {
+    return false;
+  }
+  const ComponentPivot *pivot = component_pivot_cache(CTX_wm_view3d(C));
+  if (!pivot || !pivot->oriented) {
+    return false;
+  }
+  if (r_axes) {
+    copy_m3_m3(r_axes, pivot->axes);
+  }
+  return true;
+}
+
 static void component_pivot_refresh(ScrArea *area)
 {
   for (ARegion &region : area->regionbase) {
@@ -852,7 +869,8 @@ static void component_pivot_refresh(ScrArea *area)
 
 bool ED_view3d_axismeld_component_pivot_set(bContext *C,
                                            const float position[3],
-                                           const uint64_t stamp)
+                                           const uint64_t stamp,
+                                           const float axes[3][3])
 {
   View3D *view = CTX_wm_view3d(C);
   ComponentPivot next;
@@ -861,6 +879,21 @@ bool ED_view3d_axismeld_component_pivot_set(bContext *C,
   {
     return false;
   }
+  if (axes) {
+    if (!is_finite_v3(axes[0]) || !is_finite_v3(axes[1]) || !is_finite_v3(axes[2]) ||
+        !is_orthonormal_m3(axes) || is_negative_m3(axes))
+    {
+      return false;
+    }
+    next.oriented = true;
+    copy_m3_m3(next.axes, axes);
+  }
+  else if (const ComponentPivot *prior = component_pivot_cache(view);
+           prior && prior->stamp == stamp && prior->oriented)
+  {
+    next.oriented = true;
+    copy_m3_m3(next.axes, prior->axes);
+  }
   next.stamp = stamp;
   copy_v3_v3(next.position, position);
   auto *cache = static_cast<ViewCache *>(view->runtime.axismeld_view_cache);
@@ -868,6 +901,16 @@ bool ED_view3d_axismeld_component_pivot_set(bContext *C,
     cache = &cache_ensure(C, view, CTX_wm_area(C));
   }
   cache->pivot = next;
+  component_pivot_refresh(CTX_wm_area(C));
+  return true;
+}
+
+bool ED_view3d_axismeld_component_pivot_axes_clear(bContext *C)
+{
+  if (!ED_view3d_axismeld_component_pivot_axes_get(C, nullptr)) {
+    return false;
+  }
+  component_pivot_cache(CTX_wm_view3d(C))->oriented = false;
   component_pivot_refresh(CTX_wm_area(C));
   return true;
 }

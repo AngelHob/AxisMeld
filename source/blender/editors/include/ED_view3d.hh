@@ -87,7 +87,14 @@ void ED_view3d_axismeld_live_scene(View3D *view, const Scene *scene);
 uint64_t ED_view3d_axismeld_component_pivot_stamp(const bContext *C);
 /** Cached read for gizmos and drawing. The output may be null for an existence check. */
 bool ED_view3d_axismeld_component_pivot_get(const bContext *C, float r_position[3]);
-bool ED_view3d_axismeld_component_pivot_set(bContext *C, const float position[3], uint64_t stamp);
+/** World-space column vectors belonging to the same selection and viewport as the center. */
+bool ED_view3d_axismeld_component_pivot_axes_get(const bContext *C, float r_axes[3][3]);
+/** Leave the orientation intact for position-only edits and for a confirmed Move drag. */
+bool ED_view3d_axismeld_component_pivot_set(bContext *C,
+                                          const float position[3],
+                                          uint64_t stamp,
+                                          const float axes[3][3] = nullptr);
+bool ED_view3d_axismeld_component_pivot_axes_clear(bContext *C);
 bool ED_view3d_axismeld_component_pivot_clear(bContext *C);
 /** View notifier hook. Selection changes request one recheck, mode exit discards the pivot. */
 void ED_view3d_axismeld_component_pivot_invalidate(View3D *view, bool discard);
