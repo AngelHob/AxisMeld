@@ -14,15 +14,14 @@ from typing import NamedTuple
 import bpy
 from bpy_extras.anim_utils import action_ensure_channelbag_for_slot
 
+from . import keyframe_records
+
 
 MAX_SOCKETS = 128
 MAX_FRAMES = 4096
 MAX_KEYS = 131072
 _RGBA = Struct('=4f')
-_COORDS = Struct('=6f')
-_KEY_FIELDS = ('interpolation', 'easing', 'type', 'handle_left_type', 'handle_right_type',
-               'back', 'amplitude', 'period', 'select_control_point', 'select_left_handle',
-               'select_right_handle')
+_COORDS = keyframe_records.COORDS
 
 
 class Snapshot(NamedTuple):
@@ -125,11 +124,10 @@ def _curves(tree, addresses):
 
 
 def _point(point, styles):
-    co, left, right = tuple(point.co), tuple(point.handle_left), tuple(point.handle_right)
-    if not all(map(isfinite, co + left + right + (point.back, point.amplitude, point.period))):
-        raise _error('Non-finite key or handle', '关键帧或手柄数值无效')
-    style = tuple(getattr(point, name) for name in _KEY_FIELDS)
-    return _COORDS.pack(*co, *left, *right), styles.setdefault(style, style)
+    try:
+        return keyframe_records.point(point, styles)
+    except keyframe_records.NonFiniteKey as exc:
+        raise _error('Non-finite key or handle', '关键帧或手柄数值无效') from exc
 
 
 def _read(tree, sockets, frame):
@@ -178,24 +176,7 @@ def _initialize(tree, action, addresses, values, frame):
 
 
 def _restore_curve(fc, row):
-    points = fc.keyframe_points
-    saved = row[-1]
-    if len(points) < len(saved):
-        points.add(len(saved) - len(points))
-    while len(points) > len(saved):
-        points.remove(points[-1], fast=True)
-    for point, (raw, fields) in zip(points, saved, strict=True):
-        coords = _COORDS.unpack(raw)
-        co, left, right = coords[:2], coords[2:4], coords[4:]
-        for name, value in zip(_KEY_FIELDS, fields, strict=True):
-            if getattr(point, name) != value:
-                setattr(point, name, value)
-        if tuple(point.co) != co:
-            point.co = co
-        if tuple(point.handle_left) != left:
-            point.handle_left = left
-        if tuple(point.handle_right) != right:
-            point.handle_right = right
+    keyframe_records.write(fc, row[-1])
     if fc.select != row[5]:
         fc.select = row[5]
     # The saved coordinates are already ordered. update() would recompute handles.

@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R245–R247 · 通道盒的整段关键帧（开发中）
+
+- [通道关键帧](development/2026-12-20-channel-key-editor.md)复用[控制点记录](development/2026-12-20-keyrecords.md)和[插入规则](development/2026-12-20-keyinsert.md)，核对各入口及多目标事务的待验场景。
+
 ## 2026-12-20 · R242–R244 · 轮廓角点微调和从热盒添加工具（开发中）
 
 - [角点微调](development/2026-12-20-polygonadjust.md)、[从热盒添加到工具架](development/2026-12-20-shelfhotbox.md)和[解除镜头绑定](development/2026-12-20-cameralinks.md)保留旧手势和数据操作边界。

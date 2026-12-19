@@ -8,6 +8,7 @@ from axismeld import channel_actions, channel_mute, menubar_runtime, panel_node_
 from . import space_axismeld_channel_attributes as channel_attributes
 from . import space_axismeld_channel_editors as channel_editors
 from . import space_axismeld_channel_links as channel_links
+from . import space_axismeld_channel_keys as channel_keys
 from . import space_axismeld_channel_sync as channel_sync
 from . import space_axismeld_track_bar as track_bar
 from axismeld.translations import iface, tip
@@ -1295,6 +1296,7 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
         row.menu('VIEW3D_MT_axismeld_channel_freeze', translate=False,
                  text=_t(context, 'Freeze Transformations (Selected Meshes)', '冻结变换（所选网格）'))
     if section in {'ALL', 'CHANNELS'}:
+        channel_keys.draw(layout, context, mask)
         from axismeld import connection_editor
         connection_editor.draw_break(layout, context, token, view, mask)
     if section == 'CHANNELS':
@@ -3320,6 +3322,7 @@ def _reset(_unused):
     channel_sync.reset()
     channel_attributes.reset()
     channel_links.reset()
+    channel_keys.reset()
     _channel_filters.clear()
     _scrub_targets.clear()
     _scrub_preview.clear()
@@ -3375,6 +3378,7 @@ classes = (
     *channel_attributes.classes,
     *channel_editors.classes,
     *channel_links.classes,
+    *channel_keys.classes,
     AXISMELD_OT_select_channel,
     AXISMELD_OT_channel_scrub,
     AXISMELD_OT_copy_channels,

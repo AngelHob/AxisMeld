@@ -6,6 +6,9 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Channel Keys': '通道关键帧',
+    'Edit Channel Keys': '编辑通道关键帧',
+    'Copy Channel Keys': '复制通道关键帧',
     'Click corners, middle-drag a nearby corner or drag elsewhere to adjust the last corner, Backspace/Delete or Ctrl-Z to undo a corner, Enter to create, Esc to cancel': '单击放置角点，中键拖动附近角点或在空白处微调上一点，退格键、Delete 或 Ctrl+Z 撤回一点，回车创建，Esc 取消',
     'Camera Markers (Frame Switching)...': '摄影机与时间标记（按帧切换）…',
     'Camera Markers (Frame Switching)': '摄影机与时间标记（按帧切换）',
