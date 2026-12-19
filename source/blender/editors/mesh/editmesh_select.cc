@@ -3343,7 +3343,9 @@ bool EDBM_select_pick(bContext *C,
 
   bool changed = false;
   bool found = unified_findnearest(&vc, bases, &base_index_active, &eve, &eed, &efa);
-  const int constraint = use_view_constraints && found && bases.size() == 1 && vc.v3d &&
+  /* unified_findnearest supplies a single owning Base even in multi-object edit mode.
+   * Expand only inside that Base's BMesh, after the native selection operation. */
+  const int constraint = use_view_constraints && found && vc.v3d &&
                                  !ed::mesh::isolate::active_session(vc.v3d) ?
                              (vc.v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK) :
                              V3D_AXIS_PICK_OFF;

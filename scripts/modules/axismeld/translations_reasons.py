@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Use one mesh selection mode outside component isolation.': '请退出组件独立显示，再选择一种网格组件模式。',
     'Unknown UV viewport command': '未识别的 3D 视图 UV 操作',
     'Use the original Maya 3D viewport': '请在原 Maya 布局的 3D 视图中操作',
     'UV options unavailable': '当前 UV 选项不可用',
