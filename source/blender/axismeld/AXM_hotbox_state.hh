@@ -2,10 +2,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace blender::axismeld {
 
@@ -185,6 +187,27 @@ class RadialDwell {
     return true;
   }
 };
+
+/* A center return can move the restored ring under a stationary pointer, even
+ * when only a list was closed. A stroke directly to a sibling bypasses this. */
+inline bool retract_to_center(std::vector<std::string> &path,
+                              const std::string_view target,
+                              RadialDwell &dwell,
+                              const bool motion,
+                              const float x,
+                              const float y)
+{
+  const auto begin = path.begin() + (!path.empty() && path.front() == "center" ? 1 : 0);
+  const auto owner = std::find(begin, path.end(), target);
+  if (owner == path.end() || owner + 1 == path.end()) {
+    return false;
+  }
+  path.erase(owner + 1, path.end());
+  if (motion) {
+    dwell.park(x, y);
+  }
+  return true;
+}
 
 class HotboxState {
  private:

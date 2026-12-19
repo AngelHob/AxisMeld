@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <string>
+#include <string_view>
 
 #include "MEM_guardedalloc.h"
 
@@ -347,6 +349,33 @@ static void region_draw_azones(ScrArea *area, ARegion *region)
   GPU_blend(GPU_BLEND_NONE);
 }
 
+/* Prefer axis boundaries over ordinary word breaks. A width-limited UTF-8 prefix alone
+ * can turn e.g. -12.75 m into an apparently complete -12. Keep numeric tokens with units. */
+static size_t view3d_status_break(const std::string_view text, const size_t fit)
+{
+  size_t word = 0;
+  for (size_t i = text.rfind(' ', fit); i != std::string_view::npos && i > 0;
+       i = text.rfind(' ', i - 1))
+  {
+    if (text[i - 1] == ' ' || text.substr(i).starts_with(" (")) {
+      return i;
+    }
+    if (word == 0 && text[i - 1] != ':') {
+      const size_t start = text.rfind(' ', i - 1) + 1;
+      if (text.substr(start, i - start).find_first_of("0123456789+-.") == std::string_view::npos)
+      {
+        word = i;
+      }
+    }
+  }
+  /* BLF supplies a UTF-8 boundary. Unspaced labels (e.g. Chinese) can wrap there
+   * as long as this would not show an incomplete number or signed value. */
+  if (!word && text.substr(0, fit).find_first_of("0123456789+-:") == std::string_view::npos) {
+    return fit;
+  }
+  return word;
+}
+
 /* In a full-screen or detached view there may be no window status bar. */
 static void view3d_draw_bottom_status(ARegion *region)
 {
@@ -357,12 +386,46 @@ static void view3d_draw_bottom_status(ARegion *region)
     return;
   }
   const int fontid = BLF_set_default();
-  const char *text = region->runtime->headerstr;
+  std::string_view rest = region->runtime->headerstr;
+  std::string_view lines[3];
+  std::string truncated;
+  const int limit = std::clamp(int(BLI_rcti_size_y(&bounds) / (4.0f * UI_UNIT_Y)), 1, 3);
+  int count = 0;
   float width = 0.0f;
-  const size_t bytes = BLF_width_to_strlen(fontid, text, strlen(text), available, &width);
+  while (!rest.empty()) {
+    float line_width;
+    const size_t fit = BLF_width_to_strlen(fontid, rest.data(), rest.size(), available, &line_width);
+    if (fit == rest.size()) {
+      lines[count++] = rest;
+      width = std::max(width, line_width);
+      break;
+    }
+    const size_t cut = view3d_status_break(rest, fit);
+    if (count + 1 == limit || cut == 0) {
+      constexpr char dots[] = "...";
+      const float space = available - BLF_width(fontid, dots, sizeof(dots) - 1);
+      const size_t prefix = space > 0.0f ?
+                                BLF_width_to_strlen(fontid, rest.data(), rest.size(), space, nullptr) :
+                                0;
+      truncated.assign(rest.substr(0, view3d_status_break(rest, prefix)));
+      truncated += dots;
+      lines[count++] = truncated;
+      width = std::max(width, BLF_width(fontid, truncated.data(), truncated.size()));
+      break;
+    }
+    lines[count++] = rest.substr(0, cut);
+    width = std::max(width, BLF_width(fontid, rest.data(), cut));
+    rest.remove_prefix(cut);
+    while (rest.starts_with(' ')) {
+      rest.remove_prefix(1);
+    }
+  }
+  if (count == 0) {
+    return;
+  }
   const float x = (bounds.xmin + bounds.xmax - width) * 0.5f;
   const float y = bounds.ymin + pad;
-  const rctf rect = {x - pad, x + width + pad, y, y + UI_UNIT_Y};
+  const rctf rect = {x - pad, x + width + pad, y, y + count * UI_UNIT_Y};
   float background[4];
   ui::theme::get_color_4fv(TH_HEADER, background);
   background[3] = 0.94f;
@@ -370,8 +433,10 @@ static void view3d_draw_bottom_status(ARegion *region)
   draw_roundbox_corner_set(ui::CNR_ALL);
   ui::draw_roundbox_4fv(&rect, true, 4.0f * UI_SCALE_FAC, background);
   ui::theme::font_theme_color_set(fontid, TH_TEXT);
-  BLF_position(fontid, x, y + 0.32f * UI_UNIT_Y, 0.0f);
-  BLF_draw(fontid, text, bytes);
+  for (int i = 0; i < count; i++) {
+    BLF_position(fontid, x, y + (count - 1 - i + 0.32f) * UI_UNIT_Y, 0.0f);
+    BLF_draw(fontid, lines[i].data(), lines[i].size());
+  }
   GPU_blend(GPU_BLEND_NONE);
 }
 

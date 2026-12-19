@@ -20,13 +20,18 @@ def requires_explicit_selection(command):
         'mesh.transform_components'}
 
 
-def _option_cell(node, identifier, body):
+def _option_command(body):
     if body == 'mesh.connect_components':
         body = 'mesh.connect_path'
     elif body == 'mesh.extrude_edges':
         body = 'mesh.extrude_region'
-    if body in _OPTION_BODIES:
-        return (node(identifier + '.options', 'command', 'Options', command=body + '.options'),)
+    return body + '.options' if body in _OPTION_BODIES else ''
+
+
+def _option_cell(node, identifier, body):
+    command = _option_command(body)
+    if command:
+        return (node(identifier + '.options', 'command', 'Options', command=command),)
     return (node(identifier + '.options', 'disabled', 'Options', enabled=False,
                  reason='M2d-P06.Options: Maya parameter adapter not implemented; main action is not invoked'),)
 
@@ -245,8 +250,8 @@ for _domain, _root in zip(('vertex', 'edge', 'face'), MODEL_COMPANION_ROOTS):
         if _command:
             MODEL_MENU_COMMANDS[_root + '.' + _suffix] = _command
             MODEL_MENU_DOMAINS[_root + '.' + _suffix] = _domain
-            if _options and _command in _OPTION_BODIES:
-                MODEL_MENU_COMMANDS[_root + '.' + _suffix + '.options'] = _command + '.options'
+            if _options and (_option := _option_command(_command)):
+                MODEL_MENU_COMMANDS[_root + '.' + _suffix + '.options'] = _option
                 MODEL_MENU_DOMAINS[_root + '.' + _suffix + '.options'] = _domain
     for _suffix, _label, _options, _command in _DISPLAY_ROWS[_domain]:
         if _command:

@@ -111,6 +111,8 @@ static bool boundary_bevel(BMesh *bm, const float offset, const int segments, co
   BM_mesh_normals_update(bm);
   BM_mesh_elem_hflag_disable_all(bm, BM_EDGE, BM_ELEM_TAG, false);
   Set<BMVert *> seen, paired;
+  Set<BMFace *> interior;
+  Vector<BMFace *> pending;
   int count = 0;
   BMIter iter;
   BMFace *face;
@@ -121,6 +123,7 @@ static bool boundary_bevel(BMesh *bm, const float offset, const int segments, co
     if (!(BM_face_calc_area(face) > 0.0f)) {
       return false;
     }
+    const int count_before_face = count;
     BMLoop *loop = BM_FACE_FIRST_LOOP(face);
     do {
       BMEdge *edge = loop->e;
@@ -145,8 +148,31 @@ static bool boundary_bevel(BMesh *bm, const float offset, const int segments, co
       }
       BM_elem_flag_enable(edge, BM_ELEM_TAG);
     } while ((loop = loop->next) != BM_FACE_FIRST_LOOP(face));
+    if (count == count_before_face) {
+      interior.add(face);
+    }
+    else {
+      pending.append(face);
+    }
   }
   if (count < 3 || seen.size() != paired.size()) {
+    return false;
+  }
+
+  /* Each selected island must have a border. Reach interior faces from all rims together
+   * so a valid region cannot mask a fully selected second shell. Every edge above passed
+   * BM_edge_is_contiguous, hence radial_next is the unique opposite loop. */
+  while (!pending.is_empty() && !interior.is_empty()) {
+    BMFace *current = pending.pop_last();
+    BMLoop *loop = BM_FACE_FIRST_LOOP(current);
+    do {
+      BMFace *neighbor = loop->radial_next->f;
+      if (interior.remove(neighbor)) {
+        pending.append(neighbor);
+      }
+    } while ((loop = loop->next) != BM_FACE_FIRST_LOOP(current));
+  }
+  if (!interior.is_empty()) {
     return false;
   }
 

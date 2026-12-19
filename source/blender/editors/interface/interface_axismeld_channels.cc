@@ -338,6 +338,37 @@ static ChannelHover thumb_hover(const int pane)
   return pane ? ChannelHover::LowerThumb : ChannelHover::UpperThumb;
 }
 
+void channel_stack_draw_background(ARegion *region)
+{
+  const auto &stack = region->runtime->channel_stack;
+  if (!stack || !stack->active) {
+    return;
+  }
+  const ChannelStack &s = *stack;
+  const rcti &body = s.bounds[Layers];
+  const int inset = std::max(1, int(std::round(0.35f * UI_UNIT_X * s.scale)));
+  /* In compact mode the header scrolls in the body too. Keep its own background. */
+  if (s.bounds[LayerBar].ymin == body.ymin || BLI_rcti_size_x(&body) <= 2 * inset ||
+      BLI_rcti_size_y(&body) <= inset + 1)
+  {
+    return;
+  }
+  float xmin, ymin, xmax, ymax;
+  view2d_region_to_view(&region->v2d, body.xmin + inset, body.ymin + inset, &xmin, &ymin);
+  view2d_region_to_view(&region->v2d, body.xmax - inset, body.ymax - 1, &xmax, &ymax);
+  float ink[4];
+  theme::get_color_4fv(TH_TEXT, ink);
+  const float tone = (ink[0] + ink[1] + ink[2] > 1.5f) ? 0.0f : 1.0f;
+  const uint pos = GPU_vertformat_attr_add(
+      immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
+  immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
+  GPU_blend(GPU_BLEND_ALPHA);
+  immUniformColor4f(tone, tone, tone, tone == 0.0f ? 0.16f : 0.12f);
+  immRectf(pos, xmin, ymin, xmax, ymax);
+  immUnbindProgram();
+  GPU_blend(GPU_BLEND_NONE);
+}
+
 void channel_stack_draw_grip(ARegion *region)
 {
   const auto &stack = region->runtime->channel_stack;

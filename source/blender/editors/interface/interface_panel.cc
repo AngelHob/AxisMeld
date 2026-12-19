@@ -1041,6 +1041,7 @@ bool panel_is_active(const Panel *panel)
 
 void panels_draw(const bContext *C, ARegion *region)
 {
+  channel_stack_draw_background(region);
   /* Draw in reverse order, because #Blocks are added in reverse order
    * and we need child panels to draw on top. */
   for (Block &block : region->runtime->uiblocks.items_reversed()) {

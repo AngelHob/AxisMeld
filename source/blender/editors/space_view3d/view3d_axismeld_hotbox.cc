@@ -644,7 +644,7 @@ static wmOperatorStatus dispatch_edit_target(bContext *C, const EditPreselection
 static bool modeling_tree_allowed(const MenuNode &node, const std::string_view root)
 {
   if (node.kind == MenuKind::Setting ||
-      (node.kind == MenuKind::Command && !modeling_root_allows_command(root, node.command)))
+      (node.kind == MenuKind::Command && !modeling_radial_allows_command(root, node.id, node.command)))
   {
     return false;
   }
@@ -1913,7 +1913,7 @@ static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf
     const bool companion = data.object_modeling_session ? object_menu_allows_command(leaf.id, command) :
         modeling_menu_allows_command(data.tool_root, leaf.id, command);
     if ((data.projection_only && (!companion || !object_menu_projection(command))) ||
-        setting || (!companion && !modeling_root_allows_command(data.tool_root, command)) ||
+        setting || (!companion && !modeling_radial_allows_command(data.tool_root, leaf.id, command)) ||
         !source_context(C, data))
     {
       cleanup(C, op);
@@ -2650,16 +2650,8 @@ static bool retract_menu(HotboxData &data, const float x, const float y, const b
     data.candidate = HotboxAction::None;
     return false;
   }
-  const auto begin = data.open_path.begin() +
-                     (!data.open_path.empty() && data.open_path.front() == "center" ? 1 : 0);
-  const auto owner = std::find(begin, data.open_path.end(), target);
-  if (owner == data.open_path.end() || owner + 1 == data.open_path.end()) {
+  if (!retract_to_center(data.open_path, target, data.dwell, motion, x, y)) {
     return false;
-  }
-  data.open_path.erase(owner + 1, data.open_path.end());
-  if (motion && current_owner && current_owner->presentation == "radial") {
-    // A restored parent may cover the return stroke. Wait for intentional new movement.
-    data.dwell.park(x, y);
   }
   data.return_path.clear();
   data.center_return_armed = false;

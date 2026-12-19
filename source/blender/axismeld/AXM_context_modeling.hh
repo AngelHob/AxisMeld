@@ -196,22 +196,22 @@ inline constexpr ObjectMenuCommand object_menu_commands[] = {
     {"context.modeling_object_menu.triangulate", "object.modeling_triangulate", ""},
     {"context.modeling_object_menu.quadrangulate", "object.modeling_quadrangulate", "object.modeling_quadrangulate_options"},
     {"context.modeling_object_menu.unsmooth", "mesh.object_unsmooth", "mesh.object_unsmooth.options"},
-    {"context.modeling_object_menu.subdiv_proxy", "mesh.smooth_proxy", ""},
+    {"context.modeling_object_menu.subdiv_proxy", "mesh.smooth_proxy", "mesh.smooth_proxy.options"},
     {"context.modeling_object_menu.project_curve", "curve.project_mesh", "curve.project_mesh.options"},
     {"context.modeling_object_menu.split_projected", "mesh.split_projected_copy", "mesh.split_projected_copy.options"},
     {"context.modeling_object_menu.crease", "tool.mesh_crease", "tool.mesh_crease.options"},
     {"context.modeling_object_menu.connect", "tool.mesh_connect", "tool.mesh_connect.options"},
     {"context.modeling_object_menu.separate", "mesh.separate_shells", ""},
-    {"context.modeling_object_menu.combine", "mesh.combine_objects", ""},
+    {"context.modeling_object_menu.combine", "mesh.combine_objects", "mesh.combine_objects.options"},
     {"context.modeling_object_menu.quad_draw", "tool.object_mesh_poly_build", "tool.mesh_poly_build.options"},
-    {"context.modeling_object_menu.booleans.slice", "mesh.boolean_slice", ""},
-    {"context.modeling_object_menu.booleans.hole_punch", "mesh.boolean_hole_punch", ""},
-    {"context.modeling_object_menu.booleans.cut_out", "mesh.boolean_cut_out", ""},
-    {"context.modeling_object_menu.booleans.split_edges", "mesh.boolean_split_edges", ""},
-    {"context.modeling_object_menu.booleans.union", "mesh.boolean_union", ""},
-    {"context.modeling_object_menu.booleans.difference", "mesh.boolean_difference", ""},
-    {"context.modeling_object_menu.booleans.difference_reverse", "mesh.boolean_difference_reverse", ""},
-    {"context.modeling_object_menu.booleans.intersection", "mesh.boolean_intersection", ""},
+    {"context.modeling_object_menu.booleans.slice", "mesh.boolean_slice", "mesh.boolean_slice.options"},
+    {"context.modeling_object_menu.booleans.hole_punch", "mesh.boolean_hole_punch", "mesh.boolean_hole_punch.options"},
+    {"context.modeling_object_menu.booleans.cut_out", "mesh.boolean_cut_out", "mesh.boolean_cut_out.options"},
+    {"context.modeling_object_menu.booleans.split_edges", "mesh.boolean_split_edges", "mesh.boolean_split_edges.options"},
+    {"context.modeling_object_menu.booleans.union", "mesh.boolean_union", "mesh.boolean_union.options"},
+    {"context.modeling_object_menu.booleans.difference", "mesh.boolean_difference", "mesh.boolean_difference.options"},
+    {"context.modeling_object_menu.booleans.difference_reverse", "mesh.boolean_difference_reverse", "mesh.boolean_difference_reverse.options"},
+    {"context.modeling_object_menu.booleans.intersection", "mesh.boolean_intersection", "mesh.boolean_intersection.options"},
     {"context.modeling_object_menu.polygon_display.backface_culling", "display.backface_culling", ""},
     {"context.modeling_object_menu.polygon_display.border_edges", "display.border_edges", ""},
     {"context.modeling_object_menu.polygon_display.face_normals", "display.face_normals", ""},
@@ -286,32 +286,35 @@ inline int modeling_root_domain(const std::string_view root)
 struct ModelingCommand {
   std::string_view command;
   int domains;  /* Vertex = 1, Edge = 2, Face = 4; independent of Blender enum values. */
+  std::string_view option_row = {};  /* Exact suffix under the domain root for parameter cells. */
 };
 inline constexpr ModelingCommand modeling_commands[] = {
     {"mesh.extrude_vertex_faces", 1},
-    {"mesh.extrude_vertex_faces.options", 1},
-    {"mesh.bevel_vertices.options", 1},
-    {"mesh.merge_distance.options", 1},
-    {"normals.average_custom.options", 1},
-    {"normals.set_from_faces.options", 1},
-    {"mesh.bevel_edges.options", 2},
-    {"normals.harden_by_angle.options", 2},
-    {"mesh.poke_faces.options", 4},
+    {"mesh.extrude_vertex_faces.options", 1, ".extrude.options"},
+    {"mesh.bevel_vertices.options", 1, ".bevel.options"},
+    {"mesh.merge_distance.options", 1, ".merge.distance.options"},
+    {"normals.average_custom.options", 1, ".normals.average.options"},
+    {"normals.set_from_faces.options", 1, ".normals.from_faces.options"},
+    {"mesh.bevel_edges.options", 2, ".bevel.options"},
+    {"normals.harden_by_angle.options", 2, ".normals.angle.options"},
+    {"mesh.poke_faces.options", 4, ".poke.options"},
     {"mesh.bevel_region_boundary", 4},
-    {"mesh.bevel_region_boundary.options", 4},
+    {"mesh.bevel_region_boundary.options", 4, ".bevel.options"},
     {"mesh.wedge_face", 4},
-    {"mesh.wedge_face.options", 4},
+    {"mesh.wedge_face.options", 4, ".wedge.options"},
     {"normals.reverse_propagate", 4},
-    {"normals.reverse.options", 4},
+    {"normals.reverse.options", 4, ".normals.reverse.options"},
     {"mesh.merge_center", 7},
     {"mesh.merge_distance", 1},
     {"mesh.average_vertices", 1},
+    {"mesh.average_vertices.options", 1, ".average.options"},
+    {"mesh.extrude_region.options", 6, ".extrude.options"},
     {"mesh.bevel_vertices", 1},
     {"tool.mesh_knife", 7},
-    {"tool.mesh_knife.options", 7},
-    {"tool.mesh_target_weld.options", 3},
+    {"tool.mesh_knife.options", 7, ".knife.options"},
+    {"tool.mesh_target_weld.options", 3, ".merge.target_weld.options"},
     {"tool.mesh_target_weld", 3},
-    {"mesh.merge_border_edges.options", 2},
+    {"mesh.merge_border_edges.options", 2, ".merge.border.options"},
     {"mesh.merge_border_edges", 2},
     {"selection.paint", 7},
     {"display.vertex_normals", 1},
@@ -360,6 +363,29 @@ inline bool modeling_root_allows_command(const std::string_view root,
   return false;
 }
 
+
+/* Keep the object ring on its existing contract. Edit-mode parameter cells must
+ * match their own radial row as well as the command's component domain. */
+inline bool modeling_radial_allows_command(const std::string_view root,
+                                           const std::string_view id,
+                                           const std::string_view command)
+{
+  if (root == object_modeling_root || (!id.ends_with(".options") && !command.ends_with(".options"))) {
+    return modeling_root_allows_command(root, command);
+  }
+  const int domain = modeling_root_domain(root);
+  if (domain < 0 || !id.starts_with(root)) {
+    return false;
+  }
+  for (const ModelingCommand &entry : modeling_commands) {
+    if (!entry.option_row.empty() && entry.command == command && (entry.domains & (1 << domain)) &&
+        id.substr(root.size()) == entry.option_row)
+    {
+      return true;
+    }
+  }
+  return false;
+}
 
 /* Fixed authored state IDs: no arbitrary disabled controls or active values. */
 inline std::string_view unavailable_indicator(const std::string_view id)
@@ -467,6 +493,12 @@ inline bool modeling_menu_allows_command(const std::string_view root,
   struct Entry { std::string_view root, row, command; };
   constexpr Entry entries[] = {
       {"context.modeling_vertex", "context.modeling_vertex_menu.connect_components", "mesh.connect_path"},
+      {"context.modeling_vertex", "context.modeling_vertex_menu.connect_components.options", "mesh.connect_path.options"},
+      {"context.modeling_edge", "context.modeling_edge_menu.connect_components.options", "mesh.connect_path.options"},
+      {"context.modeling_face", "context.modeling_face_menu.connect_components.options", "mesh.connect_path.options"},
+      {"context.modeling_vertex", "context.modeling_vertex_menu.apply_color.options", "color.set_value.options"},
+      {"context.modeling_face", "context.modeling_face_menu.extract.options", "mesh.extract_faces.options"},
+      {"context.modeling_face", "context.modeling_face_menu.duplicate.options", "mesh.duplicate_faces.options"},
       {"context.modeling_vertex", "context.modeling_vertex_menu.polygon_display.vertices", "display.vertex_dots"},
       {"context.modeling_vertex", "context.modeling_vertex_menu.circularize.options", "mesh.circularize.options"},
       {"context.modeling_edge", "context.modeling_edge_menu.connect_components", "mesh.connect_components"},

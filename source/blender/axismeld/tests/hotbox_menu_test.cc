@@ -8,6 +8,7 @@
 #include <set>
 
 #include "AXM_hotbox_menu.hh"
+#include "AXM_hotbox_state.hh"
 #include "AXM_context_modeling.hh"
 #include "AXM_history_hold.hh"
 #include "testing/testing.h"
@@ -488,6 +489,12 @@ TEST(axismeld_hotbox_menu, ObjectCompanionCatalogUsesExactMainAndOptionPairs)
   EXPECT_FALSE(object_menu_allows_command("context.modeling_object_menu.smooth", "object.modeling_smooth_options"));
   EXPECT_FALSE(modeling_root_allows_command(object_modeling_root, "tool.object_mesh_offset_loop"));
   EXPECT_FALSE(object_menu_command_registered("object.modeling_smooth_options.extra"));
+  EXPECT_FALSE(object_menu_allows_command("context.modeling_object_menu.booleans.union.options",
+                                          "mesh.boolean_difference.options"));
+  EXPECT_FALSE(object_menu_allows_command("context.modeling_object_menu.combine",
+                                          "mesh.combine_objects.options"));
+  EXPECT_FALSE(object_menu_allows_command("context.modeling_object_menu.subdiv_proxy.options",
+                                          "mesh.smooth_proxy"));
 }
 
 TEST(axismeld_hotbox_menu, FullObjectCompanionAndCascadeKeepRadialGeometryAndSpatialOcclusion)
@@ -539,10 +546,29 @@ TEST(axismeld_hotbox_menu, ModelingDirectRootsAndLeavesMatchTheRealCatalog)
     visit(ring->children, [&](const MenuNode &node) {
       if (node.kind == MenuKind::Command) {
         EXPECT_TRUE(modeling_root_allows_command(root, node.command)) << node.command;
+        EXPECT_TRUE(modeling_radial_allows_command(root, node.id, node.command)) << node.id;
         actual.insert(node.command);
       }
       EXPECT_NE(node.kind, MenuKind::Setting);
     });
+    const MenuNode *companion = nullptr;
+    visit(snapshot.menus, [&](const MenuNode &node) {
+      if (node.id == companion_root(root)) {
+        companion = &node;
+      }
+    });
+    ASSERT_NE(companion, nullptr);
+    visit(companion->children, [&](const MenuNode &node) {
+      if (node.kind == MenuKind::Command) {
+        EXPECT_TRUE(modeling_menu_allows_command(root, node.id, node.command)) << node.id;
+        EXPECT_FALSE(modeling_menu_allows_command(
+            modeling_roots[(domain + 1) % 3], node.id, node.command)) << node.id;
+      }
+    });
+    EXPECT_FALSE(modeling_radial_allows_command(
+        root, std::string(root) + ".bevel.options", "tool.mesh_knife.options"));
+    EXPECT_FALSE(modeling_radial_allows_command(
+        root, std::string(root) + ".knife.options", "tool.mesh_knife"));
     for (const auto &entry : modeling_commands) {
       EXPECT_EQ(actual.contains(entry.command), (entry.domains & (1 << domain)) != 0)
           << entry.command;
@@ -1354,6 +1380,37 @@ TEST(axismeld_hotbox_menu, RadialHitUsesCurrentCenterAndNeverAnOpenNativeList)
   ASSERT_NE(leaf, nullptr);
   EXPECT_EQ(hit_marking_menu_rect(native, "tools.move", leaf->x + 10, leaf->y + 12), nullptr);
   EXPECT_EQ(hit_menu_rect(native, leaf->x + 10, leaf->y + 12), leaf);
+}
+
+TEST(axismeld_hotbox_menu, ListCenterReturnDoesNotReleaseOntoRefittedNorth)
+{
+  const auto snapshot = default_snapshot();
+  const auto widths = measured(snapshot);
+  const std::string root = "context.modeling_object";
+  std::vector<std::string> path{root, root + ".normals"};
+  const auto layout = [&]() {
+    return layout_menu(snapshot, 1600, 1200, 800, 220, path, {}, widths, nullptr, root);
+  };
+  auto posted = layout();
+  ASSERT_TRUE(posted.supported);
+  ASSERT_FALSE(posted.return_regions.empty());
+  const auto &center = posted.return_regions.back();
+  const float x = center.x + center.width / 2;
+  const float y = center.y + center.height / 2 + 10;
+  const auto target = menu_return_target(posted, x, y);
+  ASSERT_EQ(target, root);
+  RadialDwell dwell;
+  ASSERT_TRUE(retract_to_center(path, target, dwell, true, x, y));
+  const auto restored = layout();
+  ASSERT_TRUE(restored.supported);
+  ASSERT_EQ(hit_menu(restored, x, y), root + ".weld");
+  EXPECT_TRUE(dwell.blocks_hit(x, y));
+
+  const auto *knife = rect(restored, root + ".knife");
+  ASSERT_NE(knife, nullptr);
+  const float west = knife->x + knife->width / 2, mid = knife->y + knife->height / 2;
+  EXPECT_FALSE(dwell.blocks_hit(west, mid));
+  EXPECT_EQ(hit_menu(restored, west, mid), root + ".knife");
 }
 
 TEST(axismeld_hotbox_menu, ComponentUVReturnsAtViewportCorners)
