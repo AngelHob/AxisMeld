@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R307–R308、R310 · 雕刻笔刷按住调整与快捷键设置（开发中）
+
+- [雕刻键图](development/2026-12-20-sculpt-keys.md)共用[按住调节](development/2026-12-20-brushhold.md)和[切换画笔](development/2026-12-20-sculptswitch.md)的输入归属。
+
 ## 2026-12-20 · R303–R306 · 方向环编辑关键帧，多网格编辑保留活动走选（开发中）
 
 - [关键帧方向环](development/2026-12-20-key-marking.md)复用原生弹层，分接[切线与标记](development/2026-12-20-keytangent.md)和[增减时间与剪贴](development/2026-12-20-keymarkedit.md)。[多网格走选](development/2026-12-20-walkmulti.md)只修改活动网格的选择。

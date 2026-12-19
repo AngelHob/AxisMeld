@@ -557,7 +557,7 @@ def generate_keymaps(base, bindings):
     elif hotbox_items:
         result.append(('AxisMeld Hotbox', {'space_type': 'VIEW_3D', 'region_type': 'WINDOW'},
                        {'items': hotbox_items}))
-    from . import control_walk_bindings, editor_keys, paint_return_keys
+    from . import control_walk_bindings, editor_keys, paint_return_keys, sculpt_keys
     editor_keys.add_keymaps(result, bindings)
     # A click with the key held opens the marking menu. Keep the exact factory key
     # as the direct fallback in other layouts, when disabled or after a user edit.
@@ -571,6 +571,7 @@ def generate_keymaps(base, bindings):
             items.insert(items.index(original), (editor_keys.KEY_MARK, dict(chord), None))
     control_walk_bindings.install(result, bindings)
     paint_return_keys.install(result, bindings)
+    sculpt_keys.install(result)
     # Supplemental bindings never displace native controls or invalidate a mesh profile.
     for name, args, content in result:
         if ((name not in MASK_MAPS.values() and name not in BONE_MAPS) or

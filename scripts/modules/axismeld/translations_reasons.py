@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'The sculpt brush could not be activated.': '无法激活雕刻笔刷。',
     'Blender constant interpolation holds the current value, not the next value.': 'Blender 的恒定插值保持当前值，无法提前保持下一个键的值。',
     'Blender has no separate Maya Plateau outgoing tangent.': 'Blender 没有对应 Maya 平台切线的独立出切线。',
     'Select editable object transform keys in the Graph Editor or at the current frame in the 3D View.': '在曲线图表选中物体变换键，或在三维视窗选中当前帧有变换键的物体。',

@@ -6,6 +6,12 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Adjust Sculpt Brush Radius': '调整雕刻笔刷半径',
+    'Adjust Sculpt Brush Strength': '调整雕刻笔刷强度',
+    'Hold the shortcut and left-drag horizontally to adjust the sculpt brush radius': '按住快捷键后按住鼠标左键水平拖动，调整雕刻笔刷半径',
+    'Hold the shortcut and left-drag horizontally to adjust the sculpt brush strength': '按住快捷键后按住鼠标左键水平拖动，调整雕刻笔刷强度',
+    'Center on Sculpt Stroke': '居中显示雕刻笔划',
+    'Center this view on the last sculpt stroke without zooming': '将当前视图中心移至上次雕刻笔划，保持缩放',
     'Keyframe and Tangent Marking Menu': '关键帧与切线标记菜单',
     'Hold and press the left mouse button. Move left for keys or right for tangents': '按住快捷键后按鼠标左键，向左选择关键帧操作，向右选择切线',
     'Edit Keys and Tangents': '编辑关键帧与切线',
