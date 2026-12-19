@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R358–R361 · 在相机视图显示真实滚转轴心（开发中）
+
+- [胶片轴心](development/2026-12-20-film-pivot.md) 的[当前视区标记](development/2026-12-20-rollpivot.md)、[菜单命令](development/2026-12-20-rollaction.md)和[滚转中心绘制](development/2026-12-20-rollguide.md)已接入。
+
 ## 2026-12-20 · R353–R357 · 滑动边中键临时越界与独立工具菜单（开发中）
 
 - [滑动边](development/2026-12-20-edgeslide.md) 的[操作提示](development/2026-12-20-slideinput.md)、[当前工具菜单](development/2026-12-20-slidemark.md)和[输入来源](development/2026-12-20-slide-source.md)已接入。[R251–352 接手索引](development/2026-12-20-interaction-index.md)按操作跳转。

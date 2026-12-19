@@ -1552,6 +1552,18 @@ static void rna_SpaceView3D_axismeld_film_origin_set(PointerRNA *ptr, bool value
   SET_FLAG_FROM_TEST(view->runtime.axismeld_field_guides, value, V3D_AXIS_FILM_ORIGIN);
 }
 
+static bool rna_SpaceView3D_axismeld_film_pivot_get(PointerRNA *ptr)
+{
+  const auto *view = static_cast<const View3D *>(ptr->data);
+  return (view->runtime.axismeld_field_guides & V3D_AXIS_FILM_PIVOT) != 0;
+}
+
+static void rna_SpaceView3D_axismeld_film_pivot_set(PointerRNA *ptr, bool value)
+{
+  auto *view = static_cast<View3D *>(ptr->data);
+  SET_FLAG_FROM_TEST(view->runtime.axismeld_field_guides, value, V3D_AXIS_FILM_PIVOT);
+}
+
 static bool rna_SpaceView3D_axismeld_highlight_affected_get(PointerRNA *ptr)
 {
   const auto *view = static_cast<const View3D *>(ptr->data);
@@ -7009,6 +7021,15 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
   RNA_def_property_ui_text(
       prop, "Film Origin", "Show the optical axis reference point in this viewport");
+  RNA_def_property_update(prop, 0, "rna_SpaceView3D_axismeld_guides_update");
+
+  prop = RNA_def_property(srna, "axismeld_film_pivot", PROP_BOOLEAN, PROP_NONE);
+  RNA_def_property_boolean_funcs(prop,
+                                 "rna_SpaceView3D_axismeld_film_pivot_get",
+                                 "rna_SpaceView3D_axismeld_film_pivot_set");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE | PROP_NO_DEG_UPDATE);
+  RNA_def_property_clear_flag(prop, PROP_ANIMATABLE);
+  RNA_def_property_ui_text(prop, "Film Pivot", "Show the film roll pivot in this viewport");
   RNA_def_property_update(prop, 0, "rna_SpaceView3D_axismeld_guides_update");
 
   prop = RNA_def_property(srna, "axismeld_film_fit_preview", PROP_INT, PROP_NONE);

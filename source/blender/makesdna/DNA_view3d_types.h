@@ -90,6 +90,7 @@ enum eAxisMeldViewOptions : uint8_t {
 enum eAxisMeldFieldGuides : uint8_t {
   V3D_AXIS_FIELD_CHART = (1 << 0),
   V3D_AXIS_FILM_ORIGIN = (1 << 1),
+  V3D_AXIS_FILM_PIVOT = (1 << 2),
 };
 
 /** Session-only object categories. Match Show > Viewport, presets and the Playblast mask. */

@@ -192,7 +192,12 @@ THIRDS = 'view.camera_thirds'
 FRAME_CENTER = 'view.camera_frame_center'
 FIELD_CHART = 'view.field_chart'
 FILM_ORIGIN = 'view.film_origin'
-VIEW_GUIDES = MappingProxyType({FIELD_CHART: 'axismeld_field_chart', FILM_ORIGIN: 'axismeld_film_origin'})
+FILM_PIVOT = 'view.film_pivot'
+VIEW_GUIDES = MappingProxyType({
+    FIELD_CHART: 'axismeld_field_chart',
+    FILM_ORIGIN: 'axismeld_film_origin',
+    FILM_PIVOT: 'axismeld_film_pivot',
+})
 COMPOSITION_GUIDES = (*VIEW_GUIDES, THIRDS, FRAME_CENTER)
 FILM_FITS = MappingProxyType({
     'view.film_fit_fill': (1, 'fill', 'Film Fit Preview: Fill'),
@@ -240,6 +245,7 @@ CAMERA_ROWS = MappingProxyType({CAMERA_ATTRIBUTES: 'maya.pane.view.camera_attrib
                                    for key, (_, suffix, _) in FILM_FITS.items()},
                                 FIELD_CHART: 'maya.pane.view.camera_settings.field_chart',
                                 FILM_ORIGIN: 'maya.pane.view.camera_settings.film_origin',
+                                FILM_PIVOT: 'maya.pane.view.camera_settings.film_pivot',
                                 THIRDS: 'axismeld.pane.view.camera_settings.thirds',
                                 FRAME_CENTER: 'axismeld.pane.view.camera_settings.frame_center',
                                 SAFE_AREAS: 'maya.pane.view.camera_settings.safe_action'})
@@ -353,6 +359,8 @@ COMMANDS = MappingProxyType({
                   'Show 12 proportional fields in this viewport. Field 12 matches the output resolution gate.'),
     FILM_ORIGIN: (FILM_ORIGIN, ('View', 'Camera Settings', 'Film Origin (Optical Axis)'),
                   'Mark the optical axis in this viewport, accounting for camera lens shift.'),
+    FILM_PIVOT: (FILM_PIVOT, ('View', 'Camera Settings', 'Film Pivot (Viewport Center)'),
+                 'Mark the fixed roll pivot at the center of this viewport without changing the camera.'),
     THIRDS: (THIRDS, ('View', 'Camera Settings', 'Rule of Thirds (Shared Camera)'),
              'Requires Object Mode, camera view, overlays, camera guides and editable local camera data without animation.'),
     FRAME_CENTER: (FRAME_CENTER, ('View', 'Camera Settings', 'Frame Center Cross (Shared Camera)'),

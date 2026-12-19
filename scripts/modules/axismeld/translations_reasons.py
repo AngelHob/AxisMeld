@@ -7,6 +7,7 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Mark the fixed roll pivot at the center of this viewport without changing the camera.': '标出当前视区中心的固定滚转轴心，不改变相机。',
     'Select an edge between two visible rows of quads': '请选择位于两排可见四边面之间的边',
     'Offset the existing selection with native edge slide': '使用原生边滑移偏移当前选区',
     'Offset on a click without dragging': '单击且未拖动时使用的偏移比例',

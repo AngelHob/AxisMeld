@@ -581,6 +581,24 @@ static void drawviewborder(Scene *scene,
       imm_draw_box_wire_2d(shdr_pos, x1i, y1i, x2i, y2i);
     }
 
+    if (fields && (field_guides & V3D_AXIS_FILM_PIVOT)) {
+      /* Match the integer pivot of the active roll/flip matrix, not the panned frame. */
+      const float x = region->winx / 2;
+      const float y = region->winy / 2;
+      const float unit = UI_SCALE_FAC;
+      const float radius = 12.0f * unit;
+      immUniformColor3f(0.3f, 1.0f, 0.55f);
+      imm_draw_circle_partial_wire_2d(shdr_pos, x, y, radius, 40, 65.0f, 295.0f);
+
+      /* The arc ends at twelve o'clock. Offset the tip clear of the center guide. */
+      const float top = y + radius;
+      immBegin(GPU_PRIM_TRIS, 3);
+      immVertex2f(shdr_pos, x - unit, top + 3.0f * unit);
+      immVertex2f(shdr_pos, x - unit, top - 3.0f * unit);
+      immVertex2f(shdr_pos, x + 4.0f * unit, top);
+      immEnd();
+    }
+
     if (fields && (field_guides & V3D_AXIS_FILM_ORIGIN)) {
       /* Only zero the image-plane shift. The viewport plane keeps its actual shift,
        * zoom and pan, so the optical axis need not pass through the frame center. */

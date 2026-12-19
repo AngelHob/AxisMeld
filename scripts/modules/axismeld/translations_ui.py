@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Film Pivot (Viewport Center)': '胶片轴心（视区中心）',
     'Extend Slide': '临时越界',
     'Slide Tool Drag': '滑动边工具拖动',
     'Slide Reference': '滑动参考侧',
