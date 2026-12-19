@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R201–R204 · 材质加载读数、纹理控制显隐、文字排版和运动路径（开发中）
+
+- [材质加载](development/2026-12-20-material-hud.md)、[纹理控制物体](development/2026-12-20-displayroles.md)、[文字排版](development/2026-12-20-typetool.md)、[运动路径](development/2026-12-20-windoweditors.md)已接到原有行，待后续集中验收。
+
 ## 2026-12-20 · R197–R200 · 组件数值输入、按轴选通道和仅看已改快捷键（开发中）
 
 - [组件数值输入](development/2026-12-20-component-input.md)、[按轴选通道](development/2026-12-20-channelmenu.md)、[仅改键](development/2026-12-20-keysets.md)、[工具包参数](development/2026-12-20-toolkitflow.md)合入源码，验证后置。

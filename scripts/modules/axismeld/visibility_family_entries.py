@@ -19,6 +19,9 @@ FAMILIES = {
                     'Direct control objects of spherical Cast modifiers.'),
     'SKIN_RIG': ('skin_rigs', 'Skin Armature Objects', 'SmoothSkinInfluences',
                  'Whole armature objects referenced by Armature modifiers.'),
+    'TEXTURE_CONTROL': ('texture_controls', 'Texture Coordinate Empties', 'TexturePlacements',
+                        'Whole non-instance empties feeding texture vectors through Object coordinates '
+                        'in connected top-level material nodes, including multi-purpose empties.'),
     'BONE_CONTROL': ('bone_controls', 'Bone Control Empties', 'Controllers',
                      'Empty targets of bone transform constraints and IK pole targets.'),
     'IK_TARGET': ('ik_targets', 'IK Target Objects', 'IKHandles',

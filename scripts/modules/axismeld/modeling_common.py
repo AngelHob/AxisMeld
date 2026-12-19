@@ -590,6 +590,12 @@ _specs.append(op('transform.shrink_fatten.options', 'Move Along Normals Options'
                  maya=('MoveNormalToolOptions',), section=('Transform Actions',),
                  difference='Set the distance and even thickness for the native Shrink/Fatten operation.',
                  source='scripts/modules/axismeld/normal_move_options.py'))
+_specs.append(op('transform.type_layout', 'Text Layout and Offset...', 'Modify',
+                 'axismeld.type_layout', modes=O, requires='object', invoke=True,
+                 maya=('EditPolygonType',), section=('Transform Actions',),
+                 difference='Adjust local offsets, size and spacing on one unshared static text object. '
+                            'Applies to the entire text block.',
+                 source='scripts/modules/axismeld/type_tool.py'))
 _specs.append(op('transform.universal_tool.options', 'Universal Manipulator Options', 'Modify',
                  'axismeld.universal_options', modes=ALL, invoke=True, undo=False,
                  maya=('UniversalManipOptions',), section=('Transform Actions',),

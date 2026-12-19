@@ -82,6 +82,7 @@ WINDOW_ADAPTERS = {
                                     'PartitionEditor'),
     'window.animation_layers': ('maya.common.windows.relationship_editors.animation_layers',
                                 'AnimLayerRelationshipEditor'),
+    'window.motion_trail': ('maya.common.windows.animation_editors.motion_trail_editor', 'OpenMotionTrailEditor'),
     'editor.trax': ('maya.common.windows.animation_editors.trax_editor', 'CharacterAnimationEditor'),
     'editor.sequencer': ('maya.common.windows.animation_editors.camera_sequencer', 'SequenceEditor'),
     'window.channel_control': ('maya.common.windows.general_editors.channel_control', 'ChannelControlEditor'),
@@ -118,6 +119,8 @@ for _key, _label, _icon, _hint in (
          'Review and edit selected objects in mutually exclusive local quick sets'),
         ('window.animation_layers', 'Animation Layers (Object NLA Tracks)', 'NLA_PUSHDOWN',
          'Show NLA tracks for the selected active object without changing the sidebar'),
+        ('window.motion_trail', 'Motion Paths (Object)', 'CURVE_PATH',
+         'Set the range, calculate and display the selected object’s motion path without editing keyframes'),
         ('editor.trax', 'Trax · Nonlinear Animation (New Window)', 'NLA',
          'Open the Blender Nonlinear Animation Editor in a new window and keep the current layout'),
         ('editor.sequencer', 'Video Sequencer (New Window)', 'SEQUENCE',
@@ -293,6 +296,7 @@ _LIGHT_LINKS = frozenset({'window.light_centric', 'window.object_centric'})
 _RENDER_OBJECT = frozenset({'window.render_flags', 'window.shading_group'})
 _MEMBERSHIP = frozenset({'window.collection_membership', 'window.partition_membership'})
 OBJECT_WINDOWS = _LIGHT_LINKS | _RENDER_OBJECT | _MEMBERSHIP | {
+    'window.motion_trail',
     *GRAPH_WINDOWS, *GRAPH_OPTIONS, 'window.asset_editor', 'window.modifier_profiler',
     'window.channel_control', 'window.animation_layers', 'window.connection_editor', 'window.namespace_editor',
 }
@@ -317,6 +321,9 @@ def _object_editor(key):
     if key in _MEMBERSHIP:
         from . import selection_relationships
         return selection_relationships
+    if key == 'window.motion_trail':
+        from . import window_motion_paths
+        return window_motion_paths
     if key == 'window.animation_layers':
         from . import window_layers
         return window_layers

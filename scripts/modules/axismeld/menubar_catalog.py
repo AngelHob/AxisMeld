@@ -249,6 +249,8 @@ KEY_ICONS = {
     'display.show_skin_rigs': 'CON_ARMATURE',
     'display.hide_bone_controls': 'EMPTY_ARROWS',
     'display.show_bone_controls': 'EMPTY_AXIS',
+    'display.hide_texture_controls': 'HIDE_ON',
+    'display.show_texture_controls': 'HIDE_OFF',
     'transform.pixel_up': 'TRIA_UP_BAR',
     'transform.pixel_down': 'TRIA_DOWN_BAR',
     'transform.pixel_left': 'TRIA_LEFT_BAR',

@@ -352,6 +352,7 @@ def visible_children(reference):
 
 # The label must describe the result actually produced by the Blender operation.
 ADAPTED_LABELS = frozenset({
+    'transform.type_layout',
     'modify.paint_color_attribute',
     *VERTEX_BAKE, 'color.key_selected',
     *CAMERA_VISIBILITY,
@@ -370,6 +371,7 @@ ADAPTED_LABELS = frozenset({
     'display.hide_sphere_cast_controls', 'display.show_sphere_cast_controls',
     'display.hide_skin_rigs', 'display.show_skin_rigs',
     'display.hide_bone_controls', 'display.show_bone_controls',
+    'display.hide_texture_controls', 'display.show_texture_controls',
     'object.fluid_to_polygons', 'object.create_illustrator',
     'object.type_to_curves', 'object.displacement_to_polygons', 'object.displacement_to_polygons_with_history',
     'object.strokes_to_mesh', 'object.strokes_to_curves', 'object.strokes_to_nurbs',

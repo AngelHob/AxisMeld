@@ -13,12 +13,14 @@
 #include "ED_screen.hh"
 #include "ED_view3d.hh"
 
+#include "DRW_engine.hh"
 #include "DRW_render.hh"
 
 #include "RE_pipeline.h"
 
 #include "eevee_engine.h" /* Own include. */
 
+#include "draw_manager.hh"
 #include "draw_view_data.hh"
 
 #include "eevee_instance.hh"
@@ -56,6 +58,28 @@ void Engine::free_static()
 }
 
 }  // namespace eevee
+
+bool DRW_viewport_material_stats(DRWViewportMaterialStats &r_stats)
+{
+  const DRWContext *ctx = DRW_context_get();
+  if (!ctx || ctx->mode != DRWContext::VIEWPORT || !ctx->view_data_active) {
+    return false;
+  }
+  const DRWViewData &view = *ctx->view_data_active;
+  if (!view.manager || !view.eevee.instance || !view.eevee.instance->used) {
+    return false;
+  }
+  const auto &engine = *static_cast<const eevee::Instance *>(view.eevee.instance);
+  if (!engine.is_viewport() || engine.is_image_render || engine.is_viewport_image_render ||
+      !engine.is_loaded(engine.needed_shaders) || !engine.film.is_valid_render_extent())
+  {
+    return false;
+  }
+  r_stats = {view.manager->deferred_texture_request_count(),
+             engine.materials.queued_shaders_count,
+             engine.materials.queued_optimize_shaders_count};
+  return true;
+}
 
 using namespace blender::eevee;
 

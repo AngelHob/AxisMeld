@@ -339,6 +339,12 @@ class Manager {
     return !deferred_textures_.is_empty();
   }
 
+  /** Sync requests retained until the next begin_sync(), including already loaded textures. */
+  int64_t deferred_texture_request_count() const
+  {
+    return deferred_textures_.size();
+  }
+
   /**
    * Return the number of resource handles allocated.
    */

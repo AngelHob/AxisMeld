@@ -26,6 +26,7 @@ from . import illustrator_create, stroke_convert, stroke_nurbs, texture_to_geome
 from . import attribute_sample_options, display_gizmos, select_bones, visibility_families, volume_primitives
 from . import component_visibility, nurbs_display_options, visibility_options
 from . import replace_options, snap_together_options, universal_options
+from . import type_tool
 from .translations import iface
 from . import match_options, node_evaluation, selection_by_type_ui
 from . import surface_border, surface_cv_visibility, surface_hull
@@ -2029,6 +2030,7 @@ COMMAND_POLLS = {
     **edges_to_curve.COMMAND_POLLS, **pivot_options.COMMAND_POLLS,
     **align_objects_options.COMMAND_POLLS, **align_tool.COMMAND_POLLS, **normal_move_options.COMMAND_POLLS,
     **point_to_point.COMMAND_POLLS, **replace_options.COMMAND_POLLS, **universal_options.COMMAND_POLLS,
+    **type_tool.COMMAND_POLLS,
     **position_markers.COMMAND_POLLS,
     **group_options.COMMAND_POLLS, **parent_options.COMMAND_POLLS, **transfer_attribute_options.COMMAND_POLLS,
     **face_corners.COMMAND_POLLS,
@@ -2118,6 +2120,7 @@ classes = (*asset_members.classes, *create_camera.classes, *create_light.classes
            *edges_to_curve.classes, *pivot_options.classes,
            *align_objects_options.classes, *align_tool.classes, *normal_move_options.classes,
            *point_to_point.classes, *replace_options.classes, *snap_together_options.classes, *universal_options.classes,
+           *type_tool.classes,
            *parameter_pick.classes, *group_options.classes, *parent_options.classes, *transfer_attribute_options.classes,
            *manual_lods.classes, *model_lods.classes, *surface_border.classes, *surface_hull.classes,
            *surface_cv_visibility.classes,

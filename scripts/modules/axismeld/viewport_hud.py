@@ -32,6 +32,9 @@ COMMANDS = MappingProxyType({
     'display.hud_caps_lock': (
         'Caps Lock', 'Caps Lock (Windows)',
         'Show Caps Lock status when the viewport redraws on Windows.'),
+    'display.hud_material_loading': (
+        'Material Loading Details', 'Material Loading Details (EEVEE)',
+        'EEVEE preview only. Show texture requests in the last sync and pending shader work with engine messages.'),
     'display.hud_cache': (
         'Cache', 'Point Cache (Active Object)',
         'Show point cache frame marks for the active object. Exclude unknown or outdated indexes from the marked count.'),
@@ -86,6 +89,7 @@ _READOUTS = {
     'display.hud_current_asset': 1 << 8,
     'display.hud_in_view_messages': 1 << 9,
     'display.hud_cache': 1 << 10,
+    'display.hud_material_loading': 1 << 11,
 }
 _OVERLAYS = {
     'display.hud_evaluation': 'show_performance',
@@ -113,8 +117,7 @@ def _target(context, command):
         return None, ()
     if command == 'display.hud_caps_lock' and sys.platform != 'win32':
         return None, ()
-    if command in {'display.hud_caps_lock', 'display.hud_particle_count',
-                   'display.hud_current_asset', 'display.hud_in_view_messages', 'display.hud_cache'}:
+    if command in _READOUTS and _READOUTS[command] >= (1 << 6):
         # Older hosts can clamp new bits to their maximum, enabling unrelated readouts.
         properties = getattr(getattr(view, 'bl_rna', None), 'properties', {})
         required = (_READOUTS[command] << 1) - 1  # Include every lower bit already enabled.

@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 #include "BLI_string_ref.hh"
 struct DRWInstanceDataList;
 class GHOST_IContext;
@@ -63,6 +65,16 @@ void DRW_draw_view(const bContext *C);
  * Draw render engine info.
  */
 void DRW_draw_region_engine_info(int xoffset, int *yoffset, int line_height);
+
+/** Last viewport sync. The texture count is requests, not outstanding file loads. */
+struct DRWViewportMaterialStats {
+  int64_t texture_requests;
+  int64_t shader_compiles;
+  int64_t shader_optimizations;
+};
+
+/** Read only from the current onscreen EEVEE draw. Return false without a synchronized view. */
+bool DRW_viewport_material_stats(DRWViewportMaterialStats &r_stats);
 
 /**
  * \param context: can be nullptr, optionally passed to the DRWContext for draw handlers/callbacks.

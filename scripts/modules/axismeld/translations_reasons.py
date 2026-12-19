@@ -7,6 +7,10 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Set the range, calculate and display the selected object’s motion path without editing keyframes': '设置帧范围、计算并显示所选物体的运动路径，不编辑关键帧',
+    'Select one editable local object in Object Mode': '在物体模式下选择一个可编辑的本地物体',
+    'Use native Properties for armatures with cached bone paths': '已有骨骼路径缓存，请使用原生骨架属性页',
+    'EEVEE preview only. Show texture requests in the last sync and pending shader work with engine messages.': '仅限 EEVEE 视口预览，配合引擎消息显示最近一次同步的纹理请求数和待处理的着色器任务。',
     'No edited binding matches this key in this scope.': '当前范围内此键没有匹配的改动。',
     'No selected object branches in the current Outliner tree': '当前大纲中没有选中的物体分支',
     'Fit one selected edge chain to adjacent curvature on a regular quad strip. Use the options for native relaxation along the loop.': '根据规则四边面带的邻接曲率调整一条选中边链。原生沿环松弛可从选项进入。',

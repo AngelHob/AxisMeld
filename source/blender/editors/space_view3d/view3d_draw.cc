@@ -1756,6 +1756,21 @@ static void draw_axismeld_readouts(const bContext *C,
     }
     line(fmt::format("{} {}", IFACE_("Viewport Renderer"), name));
   }
+  if ((flags & HUD_MATERIAL_LOADING) && ELEM(v3d->shading.type, OB_MATERIAL, OB_RENDER)) {
+    DRWViewportMaterialStats stats;
+    if (DRW_viewport_material_stats(stats)) {
+      std::string text = fmt::format("{} {}", IFACE_("Texture Requests"), stats.texture_requests);
+      /* The engine info above already shows non-zero compilations, or optimization
+       * progress when there are no compilations left. Only complete that readout. */
+      if (!stats.shader_compiles) {
+        text += fmt::format("  {} 0", IFACE_("Pending Compiles"));
+      }
+      if (stats.shader_compiles || !stats.shader_optimizations) {
+        text += fmt::format("  {} {}", IFACE_("Pending Optimizations"), stats.shader_optimizations);
+      }
+      line(text);
+    }
+  }
   if (flags & HUD_PARTICLE_COUNT) {
     Object *active = CTX_data_active_object(C);
     ParticleSystem *current = psys_get_current(active);
@@ -2176,8 +2191,9 @@ void view3d_draw_region_info(const bContext *C, ARegion *region, const int camer
                            region->runtime->quadview_index == bke::ARegionQuadviewIndex::TopRight;
     if (show_hud && show_text && (region_ok || quad_user)) {
       int flags = ED_axismeld_hud_readouts_get(v3d);
-      if ((flags & (HUD_IN_VIEW_MESSAGES | HUD_CACHE)) && !ED_view3d_axismeld_maya_panel(C)) {
-        flags &= ~(HUD_IN_VIEW_MESSAGES | HUD_CACHE);
+      constexpr int maya_only = HUD_IN_VIEW_MESSAGES | HUD_CACHE | HUD_MATERIAL_LOADING;
+      if ((flags & maya_only) && !ED_view3d_axismeld_maya_panel(C)) {
+        flags &= ~maya_only;
       }
       if (region->alignment == RGN_ALIGN_QSPLIT) {
         flags = quad_user ? (flags & HUD_LENS) : (flags & ~HUD_LENS);
