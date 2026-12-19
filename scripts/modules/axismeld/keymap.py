@@ -559,6 +559,16 @@ def generate_keymaps(base, bindings):
                        {'items': hotbox_items}))
     from . import control_walk_bindings, editor_keys, paint_return_keys
     editor_keys.add_keymaps(result, bindings)
+    # A click with the key held opens the marking menu. Keep the exact factory key
+    # as the direct fallback in other layouts, when disabled or after a user edit.
+    for name, args, content in result:
+        if name != 'Object Mode' or args.get('modal') or args.get('space_type') != 'EMPTY':
+            continue
+        chord = {'type': 'S', 'value': 'PRESS', 'shift': True}
+        original = ('anim.keyframe_insert', chord, None)
+        items = content['items']
+        if [item for item in items if overlaps(item[1], chord)] == [original]:
+            items.insert(items.index(original), (editor_keys.KEY_MARK, dict(chord), None))
     control_walk_bindings.install(result, bindings)
     paint_return_keys.install(result, bindings)
     # Supplemental bindings never displace native controls or invalidate a mesh profile.

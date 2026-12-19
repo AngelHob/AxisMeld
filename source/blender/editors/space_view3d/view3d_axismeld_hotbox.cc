@@ -34,6 +34,8 @@
 #include "DNA_userdef_types.h"
 #include "DNA_workspace_types.h"
 #include "BLI_string.hh"
+#include "BLI_serialize.hh"
+#include <sstream>
 #include "BLT_lang.hh"
 #include "BLT_translation.hh"
 #include "ED_screen.hh"
@@ -106,6 +108,8 @@ struct HotboxData : HotboxVisual {
   ScrArea *area;
   ARegion *region;
   View3D *space;
+  SpaceGraph *graph_space = nullptr;
+  std::string key_origin, key_targets;
   rcti region_rect;
   wmTimer *timer = nullptr;
   void *draw_handle = nullptr;
@@ -164,6 +168,8 @@ struct HotboxData : HotboxVisual {
   std::vector<std::string> return_path;
   bool center_return_armed = false;
 };
+
+#include "view3d_axismeld_key_mark.inc"
 
 /* Only live regions are read here; no sibling pointers survive this calculation. */
 static MenuBounds hotbox_safe_bounds(const ScrArea &area, ARegion &region, const float scale)
@@ -234,8 +240,11 @@ static bool source_containers_live(const bContext *C, const HotboxData &data)
   if (!wm || BLI_findindex(&wm->windows, data.window) < 0 ||
       WM_window_get_active_screen(data.window) != data.screen ||
       BLI_findindex(&data.screen->areabase, data.area) < 0 ||
-      data.area->spacetype != SPACE_VIEW3D ||
-      data.area->spacedata.first_as<View3D>() != data.space ||
+      (data.graph_space ?
+           (data.area->spacetype != SPACE_GRAPH ||
+            data.area->spacedata.first_as<SpaceGraph>() != data.graph_space) :
+           (data.area->spacetype != SPACE_VIEW3D ||
+            data.area->spacedata.first_as<View3D>() != data.space)) ||
       BLI_findindex(&data.area->regionbase, data.region) < 0)
   {
     return false;
@@ -249,7 +258,7 @@ static bool source_live(const bContext *C, const HotboxData &data)
     return false;
   }
   const rcti &rect = data.region->winrct;
-  return data.region->regiontype == RGN_TYPE_WINDOW && data.region->regiondata &&
+  return data.region->regiontype == RGN_TYPE_WINDOW && (data.graph_space || data.region->regiondata) &&
          data.scale == UI_SCALE_FAC && rect.xmin == data.region_rect.xmin &&
          rect.xmax == data.region_rect.xmax && rect.ymin == data.region_rect.ymin &&
          rect.ymax == data.region_rect.ymax &&
@@ -371,7 +380,7 @@ static void draw(const wmWindow *window, void *customdata)
   // icon colors must retain the source viewport's contrast, including empty radios.
   ui::theme::bThemeState previous_theme;
   ui::theme::theme_store(&previous_theme);
-  ui::theme::theme_set(SPACE_VIEW3D, RGN_TYPE_WINDOW);
+  ui::theme::theme_set(data.graph_space ? SPACE_GRAPH : SPACE_VIEW3D, RGN_TYPE_WINDOW);
   hotbox_draw(draw_context, data, offset);
   // Restore encoded pixels without another transfer-function conversion.
   GPU_framebuffer_bind(data.draw_encoded_fb);
@@ -1027,8 +1036,8 @@ static bool source_context(bContext *C, const HotboxData &data)
   return CTX_wm_window(C) == data.window && CTX_wm_area(C) == data.area &&
          CTX_wm_region(C) == data.region && CTX_data_mode_enum(C) == data.mode &&
          CTX_data_scene(C) && CTX_data_scene(C)->id.session_uid == data.scene_uid &&
-         modeling_menu_poll(C) &&
-         (!personal_marking_root(data.tool_root) ||
+         (data.key_origin.empty() ? modeling_menu_poll(C) : key_mark_poll(C)) &&
+         ((data.key_origin.empty() && !personal_marking_root(data.tool_root)) ||
           (screen_maya_layout(data.window) && CTX_wm_workspace(C) &&
            CTX_wm_workspace(C)->id.session_uid == data.personal_workspace_uid &&
            CTX_data_view_layer(C) == data.component_view_layer)) &&
@@ -1153,6 +1162,15 @@ static bool refresh(bContext *C, HotboxData &data, const bool opening_tool = fal
 {
   MenuSnapshot next;
   std::string error;
+  if (!data.key_origin.empty()) {
+    if (!opening_tool || !post_key_mark(C, data, next) || !source_context(C, data)) {
+      return false;
+    }
+    install_snapshot(data, std::move(next));
+    hotbox_measure(data);
+    hotbox_layout(data);
+    return data.menu_layout.supported;
+  }
   const bool personal = personal_marking_root(data.tool_root);
   const std::string json = personal ?
                                axismeld_hotbox_refresh(C, false, false, 0, data.tool_root.c_str()) :
@@ -2138,6 +2156,17 @@ static void knife_menu_build(MenuSnapshot &snapshot, const KnifeMenuState &state
 static wmOperatorStatus submit(bContext *C, wmOperator *op, const MenuNode &leaf)
 {
   auto &data = *static_cast<HotboxData *>(op->customdata);
+  if (!data.key_origin.empty()) {
+    if (!leaf.enabled || leaf.kind != MenuKind::Command || leaf.direction.empty() ||
+        !source_context(C, data) || hotbox_find_node(data.snapshot.menus, leaf.id) != &leaf)
+    {
+      return close_guard(C, op, true);
+    }
+    const std::string command = leaf.command, origin = data.key_targets;
+    close_guard(C, op, true);
+    key_mark_call(C, command, origin);
+    return OPERATOR_FINISHED;
+  }
   if (personal_marking_root(data.tool_root)) {
     /* The snapshot parser already verifies zone_parent. Only a direct directional
      * command of this posted ring may use the existing close-before-dispatch path. */
@@ -2720,9 +2749,17 @@ static bool mask_tool_root(const std::string_view root)
   return root == "tools.component_mask" || root == "tools.polygon_mask";
 }
 
-static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event)
+static wmOperatorStatus start_hotbox(bContext *C,
+                                     wmOperator *op,
+                                     const wmEvent *event,
+                                     const bool key_mark)
 {
-  std::string tool_root = RNA_string_get(op->ptr, "tool_menu");
+  std::string tool_root = key_mark ? key_mark_root : RNA_string_get(op->ptr, "tool_menu");
+  if ((!key_mark && tool_root == key_mark_root) ||
+      (key_mark && (!key_mark_poll(C) || RNA_string_get(op->ptr, "origin").empty())))
+  {
+    return OPERATOR_PASS_THROUGH;
+  }
   const bool component = tool_root == "context.components";
   const bool creation = tool_root == "context.create";
   const bool object_modeling = tool_root == object_modeling_root;
@@ -2732,11 +2769,11 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   const bool mask = mask_tool_root(tool_root);
   const bool knife = tool_root == knife_root;
   const bool personal = personal_marking_root(tool_root);
-  const bool tool = personal || mask || knife || tool_root == "tools.select" ||
+  const bool tool = key_mark || personal || mask || knife || tool_root == "tools.select" ||
                     tool_root == "tools.move" || tool_root == "tools.rotate" ||
                     tool_root == "tools.scale";
-  const bool direct_context = RNA_boolean_get(op->ptr, "direct_context");
-  const bool from_key = RNA_boolean_get(op->ptr, "use_trigger_event");
+  const bool direct_context = !key_mark && RNA_boolean_get(op->ptr, "direct_context");
+  const bool from_key = key_mark || RNA_boolean_get(op->ptr, "use_trigger_event");
   if (personal &&
       (!from_key || direct_context || RNA_struct_property_is_set(op->ptr, "menu_json") ||
        !axismeld_view_context_poll(C) || !CTX_wm_workspace(C) ||
@@ -2767,7 +2804,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
     return OPERATOR_PASS_THROUGH;
   }
   /* Keep the existing hidden RNA name for the deferred Frames binding. */
-  const bool playback_space = RNA_boolean_get(op->ptr, "pose_playback");
+  const bool playback_space = !key_mark && RNA_boolean_get(op->ptr, "pose_playback");
   const bool paint_space = CTX_data_mode_enum(C) == CTX_MODE_SCULPT ||
                            pencil_space_mode(CTX_data_mode_enum(C));
   unsigned int playback_object_uid = 0, playback_data_uid = 0;
@@ -2809,7 +2846,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
       return OPERATOR_PASS_THROUGH;
     }
   }
-  else if (!tool_root.empty() && !axismeld_view_context_poll(C)) {
+  else if (!key_mark && !tool_root.empty() && !axismeld_view_context_poll(C)) {
     return OPERATOR_PASS_THROUGH;
   }
   if (from_key && !playback_space) {
@@ -2822,7 +2859,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
     {
       return OPERATOR_CANCELLED;
     }
-    if (personal && (trigger->type == EVT_ESCKEY || ISKEYMODIFIER(trigger->type) ||
+    if ((personal || key_mark) && (trigger->type == EVT_ESCKEY || ISKEYMODIFIER(trigger->type) ||
                      trigger->keymodifier))
     {
       return OPERATOR_PASS_THROUGH;
@@ -2882,7 +2919,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   }
   /* Keyboard tools already refresh on every stroke. Avoid building and measuring a
    * duplicate catalog on key-down, including for a tap that never opens a menu. */
-  const bool explicit_menu = RNA_struct_property_is_set(op->ptr, "menu_json");
+  const bool explicit_menu = !key_mark && RNA_struct_property_is_set(op->ptr, "menu_json");
   KnifeMenuState knife_state;
   if (knife && (!direct_context || explicit_menu || from_key ||
                 !EDBM_knife_menu_state(C, knife_state)))
@@ -3154,7 +3191,13 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   data->playback = playback;
   data->component_target_uid = target_uid;
   data->component_view_layer = CTX_data_view_layer(C);
-  if (personal) {
+  if (key_mark) {
+    data->key_origin = RNA_string_get(op->ptr, "origin");
+    if (CTX_wm_area(C)->spacetype == SPACE_GRAPH) {
+      data->graph_space = CTX_wm_space_graph(C);
+    }
+  }
+  if (personal || key_mark) {
     data->personal_workspace_uid = CTX_wm_workspace(C)->id.session_uid;
   }
   if (mask) {
@@ -3237,13 +3280,15 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   // Keyboard tool bindings may be remapped with modifiers, which must survive each rearmed stroke.
   // Primary Space keeps its independent modifier handling; component invokes are unmodified.
   data->required_modifiers = !tool_root.empty() ? event->modifier : wmEventModifierFlag(0);
-  data->tap_eligible = tool_root.empty();
+  data->tap_eligible = tool_root.empty() ||
+                       (key_mark && !data->graph_space && RNA_boolean_get(op->ptr, "tap") &&
+                        event->type == EVT_SKEY && event->modifier == KM_SHIFT);
   install_snapshot(*data, std::move(snapshot));
   data->window = window;
   data->screen = CTX_wm_screen(C);
   data->area = CTX_wm_area(C);
   data->region = CTX_wm_region(C);
-  data->space = CTX_wm_view3d(C);
+  data->space = data->graph_space ? nullptr : CTX_wm_view3d(C);
   data->region_rect = data->region->winrct;
   // Do not retain the invocation's store, Python override or scene pointers.
   data->draw_context = CTX_create();
@@ -3274,7 +3319,7 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
                RPT_WARNING,
                "Viewport cannot fit hotbox targets (minimum 340 x 200 logical pixels)");
   }
-  data->state.begin(BLI_time_now_seconds(), RNA_float_get(op->ptr, "tap_seconds"));
+  data->state.begin(BLI_time_now_seconds(), key_mark ? 0.4f : RNA_float_get(op->ptr, "tap_seconds"));
   op->customdata = data;
   if (tool_root.empty() && data->menu_layout.supported) {
     data->draw_handle = WM_draw_cb_activate(data->window, draw, data);
@@ -3296,6 +3341,16 @@ static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event
   WM_event_add_modal_handler(C, op);
   ED_region_tag_redraw(data->region);
   return OPERATOR_RUNNING_MODAL;
+}
+
+static wmOperatorStatus invoke(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  return start_hotbox(C, op, event, false);
+}
+
+static wmOperatorStatus invoke_key_mark(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  return start_hotbox(C, op, event, true);
 }
 
 /* A center return consumes this event. A sibling return keeps it for normal
@@ -3479,7 +3534,8 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
     if (event->type == owned && event->val == KM_RELEASE) {
       data.active_mouse = 0;
     }
-    const bool consumed = personal_marking_root(data.tool_root) && data.tool_shown &&
+    const bool consumed = (personal_marking_root(data.tool_root) || !data.key_origin.empty()) &&
+                          data.tool_shown &&
                           event->type == owned && event->val == KM_RELEASE;
     close_guard(C, op, !(event->type == data.trigger && event->val == KM_RELEASE));
     return consumed ? OPERATOR_FINISHED : OPERATOR_FINISHED | OPERATOR_PASS_THROUGH;
@@ -3499,6 +3555,7 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
       return close_guard(C, op, true) | OPERATOR_PASS_THROUGH;
     }
     data.tool_shown = true;
+    data.tap_eligible = false;
     if (data.history_session) { data.history.post(history_context(C)); }
     data.active_mouse = LEFTMOUSE;
     data.center[0] = data.origin[0] = data.press_position[0] = x;
@@ -3631,7 +3688,7 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
   const bool mask_release = event->val == KM_RELEASE && event->type != data.trigger &&
                             ELEM(event->type, EVT_LEFTSHIFTKEY, EVT_RIGHTSHIFTKEY,
                                  EVT_LEFTALTKEY, EVT_RIGHTALTKEY) &&
-                            mask_tool_root(data.tool_root);
+                            (mask_tool_root(data.tool_root) || !data.key_origin.empty());
   if (data.draw_failed || (event->type == EVT_ESCKEY && !previous_escape) ||
       !source_context(C, data) ||
       ((data.creation_session || data.tool_root == empty_rmb_root) && !empty_object_selection(C))) {
@@ -3700,6 +3757,17 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
         if (!command.empty()) {
           const auto result = axismeld_hotbox_dispatch(C, command.c_str());
           return (result & OPERATOR_RUNNING_MODAL) ? OPERATOR_FINISHED : result;
+        }
+        return OPERATOR_FINISHED;
+      }
+      if (!data.key_origin.empty()) {
+        const bool tap_key = data.tap_eligible && !data.tool_shown &&
+                             event->modifier == data.required_modifiers &&
+                             ED_area_find_region_xy_visual(data.area, RGN_TYPE_ANY, event->xy) == data.region;
+        const std::string origin = data.key_origin;
+        close_guard(C, op, false);
+        if (tap_key) {
+          key_mark_call(C, "TAP", origin);
         }
         return OPERATOR_FINISHED;
       }
@@ -4147,6 +4215,22 @@ void VIEW3D_OT_axismeld_camera_attributes(wmOperatorType *ot)
   ot->exec = camera_attributes_exec;
   ot->flag = OPTYPE_INTERNAL;
   PropertyRNA *prop = RNA_def_string(ot->srna, "camera_token", nullptr, 32, "Camera", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+}
+
+void ANIM_OT_axismeld_key_mark(wmOperatorType *ot)
+{
+  ot->name = "Keyframe and Tangent Marking Menu";
+  ot->idname = "ANIM_OT_axismeld_key_mark";
+  ot->description = "Show keys or tangent controls on left mouse press";
+  ot->poll = key_mark_poll;
+  ot->invoke = invoke_key_mark;
+  ot->modal = modal;
+  ot->cancel = cleanup;
+  ot->flag = OPTYPE_INTERNAL;
+  PropertyRNA *prop = RNA_def_string(ot->srna, "origin", nullptr, 48, "Source", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna, "tap", false, "Retain Insert Keyframe", "");
   RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 

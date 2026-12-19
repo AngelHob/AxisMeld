@@ -13,6 +13,7 @@ NODE_OPS = {name: 'axismeld.node_' + name.lower() for name in NODE_KEYS}
 _SHARED = {'Window', 'Screen', 'Screen Editing', 'Frames', 'Animation', 'User Interface'}
 _REGIONS = {'Image': 'IMAGE_EDITOR', 'Node Editor': 'NODE_EDITOR',
             'Graph Editor': 'GRAPH_EDITOR', 'Dopesheet': 'DOPESHEET_EDITOR'}
+KEY_MARK = 'axismeld.key_mark_menu'
 _GRAPH_INSERT = 'axismeld.graph_insert'
 _SCRUB = 'axismeld.editor_scrub'
 _UI_KEYS = {
@@ -54,6 +55,7 @@ def _entries(owner, bindings):
         from .interaction_keys import VIRTUAL_TIME
         if owner == 'Graph Editor':
             yield _GRAPH_INSERT, {'type': 'I', 'value': 'PRESS'}
+            yield KEY_MARK, {'type': 'S', 'value': 'PRESS', 'shift': True}
         if event := bindings.get(VIRTUAL_TIME):
             yield _SCRUB, dict(event)
 

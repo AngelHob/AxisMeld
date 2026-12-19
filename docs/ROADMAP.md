@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R303–R306 · 方向环编辑关键帧，多网格编辑保留活动走选（开发中）
+
+- [关键帧方向环](development/2026-12-20-key-marking.md)复用原生弹层，分接[切线与标记](development/2026-12-20-keytangent.md)和[增减时间与剪贴](development/2026-12-20-keymarkedit.md)。[多网格走选](development/2026-12-20-walkmulti.md)只修改活动网格的选择。
+
 ## 2026-12-20 · R299–R302 · 曲线上按指针时间插键，动画编辑器中拖浏览（开发中）
 
 - [插键](development/2026-12-20-graphinsert.md)与[时间提示](development/2026-12-20-graph-gesture.md)、[图表虚拟时间](development/2026-12-20-editorscrub.md)共用[输入优先级](development/2026-12-20-editor-input.md)。

@@ -133,6 +133,7 @@ void ED_operatortypes_mesh()
   WM_operatortype_append(MESH_OT_select_similar_region);
   WM_operatortype_append(MESH_OT_select_mode);
   WM_operatortype_append(MESH_OT_axismeld_walk_vertex);
+  WM_operatortype_append(MESH_OT_axismeld_walk_visible);
   WM_operatortype_append(MESH_OT_select_edge_loop_multi);
   WM_operatortype_append(MESH_OT_select_edge_ring_multi);
   WM_operatortype_append(MESH_OT_select_boundary_loop_multi);

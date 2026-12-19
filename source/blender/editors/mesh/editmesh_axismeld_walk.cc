@@ -10,7 +10,9 @@
  */
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
+#include <string>
 
 #include "MEM_guardedalloc.h"
 
@@ -25,7 +27,10 @@
 #include "BKE_editmesh.hh"
 #include "BKE_global.hh"
 #include "BKE_layer.hh"
+#include "BKE_lib_id.hh"
 
+#include "DNA_layer_types.h"
+#include "DNA_mesh_types.h"
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
@@ -152,6 +157,37 @@ static BMVert *walk_target(const ARegion &region,
   return target;
 }
 
+template<typename Test>
+static bool walk_ids_visible(ViewContext &vc,
+                             const Span<Base *> bases,
+                             const short mode,
+                             rcti rect,
+                             const Test &test)
+{
+  const int pad = int(std::ceil(ED_view3d_select_dist_px()));
+  rect.xmin = std::max(0, rect.xmin - pad);
+  rect.ymin = std::max(0, rect.ymin - pad);
+  rect.xmax = std::min(int(vc.region->winx) - 1, rect.xmax + pad);
+  rect.ymax = std::min(int(vc.region->winy) - 1, rect.ymax + pad);
+
+  DRW_select_buffer_context_create(vc.depsgraph, bases, mode);
+  uint length = 0;
+  BLI_bitmap *visible = DRW_select_buffer_bitmap_from_rect(
+      vc.depsgraph, vc.region, vc.v3d, &rect, &length);
+  if (!visible) {
+    return false;
+  }
+  const uint offset = DRW_select_buffer_context_offset_for_object_elem(
+      vc.depsgraph, vc.obedit, mode);
+  const auto found = [&](const int index) {
+    return offset > 0 && offset <= length && index >= 0 && uint(index) <= length - offset &&
+           BLI_BITMAP_TEST_BOOL(visible, offset - 1 + uint(index));
+  };
+  const bool ok = test(found);
+  MEM_delete(visible);
+  return ok;
+}
+
 static bool endpoints_visible(ViewContext &vc,
                               const Span<Base *> bases,
                               const WalkProjection &points,
@@ -170,33 +206,14 @@ static bool endpoints_visible(ViewContext &vc,
       rect.ymax = std::max(rect.ymax, int(p.y));
     }
   }
-  const int pad = int(std::ceil(ED_view3d_select_dist_px()));
-  rect.xmin = std::max(0, rect.xmin - pad);
-  rect.ymin = std::max(0, rect.ymin - pad);
-  rect.xmax = std::min(int(vc.region->winx) - 1, rect.xmax + pad);
-  rect.ymax = std::min(int(vc.region->winy) - 1, rect.ymax + pad);
-
-  DRW_select_buffer_context_create(vc.depsgraph, bases, SCE_SELECT_VERTEX);
-  uint length = 0;
-  BLI_bitmap *visible = DRW_select_buffer_bitmap_from_rect(
-      vc.depsgraph, vc.region, vc.v3d, &rect, &length);
-  if (!visible) {
-    return false;
-  }
-  const uint offset = DRW_select_buffer_context_offset_for_object_elem(
-      vc.depsgraph, vc.obedit, SCE_SELECT_VERTEX);
-  const auto found = [&](BMVert *v) {
-    const int index = BM_elem_index_get(v);
-    return offset > 0 && offset <= length && index >= 0 && uint(index) <= length - offset &&
-           BLI_BITMAP_TEST_BOOL(visible, offset - 1 + uint(index));
-  };
-  const bool ok = std::all_of(sources.begin(), sources.end(), found) &&
-                  std::all_of(targets.begin(), targets.end(), found);
-  MEM_delete(visible);
-  return ok;
+  return walk_ids_visible(vc, bases, SCE_SELECT_VERTEX, rect, [&](const auto &has_id) {
+    const auto found = [&](BMVert *v) { return has_id(BM_elem_index_get(v)); };
+    return std::all_of(sources.begin(), sources.end(), found) &&
+           std::all_of(targets.begin(), targets.end(), found);
+  });
 }
 
-static bool walk_vertex_poll(bContext *C)
+static bool walk_poll(bContext *C, const short mode)
 {
   if (!ED_operator_editmesh_region_view3d(C) || !CTX_wm_window(C) ||
       !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !screen_maya_layout(CTX_wm_window(C)))
@@ -207,7 +224,179 @@ static bool walk_vertex_poll(bContext *C)
   return view && !view->localvd && !ed::mesh::isolate::active_session(view) &&
          (view->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK) == V3D_AXIS_PICK_OFF &&
          CTX_data_edit_object(C) == CTX_data_active_object(C) &&
-         CTX_data_scene(C)->toolsettings->selectmode == SCE_SELECT_VERTEX;
+         CTX_data_scene(C)->toolsettings->selectmode == mode;
+}
+
+static bool walk_bases_valid(const ViewContext &vc, const Span<Base *> bases)
+{
+  Base *active = BKE_view_layer_active_base_get(vc.view_layer);
+  if (!active || active->object != vc.obedit || !bases.contains(active)) {
+    return false;
+  }
+  if (bases.size() == 1) {
+    return true;
+  }
+  if (!(active->flag & BASE_SELECTABLE) || (vc.v3d->flag2 & V3D_HIDE_OVERLAYS) ||
+      (vc.v3d->overlay.edit_flag & V3D_OVERLAY_EDIT_RETOPOLOGY))
+  {
+    return false;
+  }
+  /* Keep every editing base in the depth pass, including unselected occluders.
+   * Never de-duplicate shared data or infer the active object from draw order. */
+  for (const Base *base : bases) {
+    const Object *ob = base->object;
+    if (ob->type != OB_MESH || !ob->data || ob->data->us != 1 || ob->modifiers.first ||
+        id_cast<const Mesh *>(ob->data)->key || ob->dt < OB_SOLID ||
+        (ob->dtx & OB_DRAW_IN_FRONT) || (ob->transflag & OB_DUPLI) ||
+        !BKE_base_is_visible(vc.v3d, base) || ED_view3d_axismeld_camera_hidden(vc.C, ob))
+    {
+      return false;
+    }
+    const BMesh *bm = BKE_editmesh_bmesh_get(ob);
+    if (!bm || (base != active && (bm->totvertsel || bm->totedgesel || bm->totfacesel))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool walk_vertex_poll(bContext *C)
+{
+  return walk_poll(C, SCE_SELECT_VERTEX);
+}
+
+static bool walk_visible_poll(bContext *C)
+{
+  return walk_poll(C, SCE_SELECT_EDGE) || walk_poll(C, SCE_SELECT_FACE);
+}
+
+static bool walk_loop_indices(BMesh *bm, Vector<int> &indices)
+{
+  if (bm->totedgesel != 1 || indices.size() != 1) {
+    return false;
+  }
+  BMEdge *seed = BM_edge_at_index(bm, indices.first());
+  if (!BM_elem_flag_test(seed, BM_ELEM_SELECT) || !BM_edge_is_contiguous(seed)) {
+    return false;
+  }
+  BMWalker walker;
+  BMW_init(&walker,
+           bm,
+           BMW_EDGELOOP,
+           BMW_MASK_NOP,
+           BMW_MASK_NOP,
+           BMW_MASK_NOP,
+           BMW_FLAG_TEST_HIDDEN,
+           BMW_NIL_LAY,
+           BMWDelimitFlag(BMW_DELIMIT_EDGE_LOOP_OUTER_CORNERS | BMW_DELIMIT_EDGE_LOOP_NGONS));
+  for (auto *edge = static_cast<BMEdge *>(BMW_begin(&walker, seed)); edge;
+       edge = static_cast<BMEdge *>(BMW_step(&walker)))
+  {
+    if (edge != seed) {
+      indices.append(BM_elem_index_get(edge));
+    }
+  }
+  BMW_end(&walker);
+  return indices.size() > 1;
+}
+
+static wmOperatorStatus walk_visible_exec(bContext *C, wmOperator *op)
+{
+  if (!walk_visible_poll(C) || !WM_draw_region_get_viewport(CTX_wm_region(C))) {
+    return OPERATOR_CANCELLED;
+  }
+  ViewContext vc = em_setup_viewcontext(C);
+  const Vector<Base *> bases = BKE_view_layer_array_from_bases_in_edit_mode(
+      *vc.bmain, vc.scene, vc.view_layer, vc.v3d);
+  if (!vc.em || !vc.rv3d || vc.region->winx <= 0 || vc.region->winy <= 0 ||
+      bases.size() < 2 || !walk_bases_valid(vc, bases))
+  {
+    return OPERATOR_CANCELLED;
+  }
+  BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc.obedit);
+  const short mode = vc.scene->toolsettings->selectmode;
+  if (!bm || bm->selectmode != mode || vc.em->selectmode != mode) {
+    return OPERATOR_CANCELLED;
+  }
+  const bool edges = mode == SCE_SELECT_EDGE;
+  const int count = edges ? bm->totedge : bm->totface;
+  Vector<int> indices;
+  const std::string list = RNA_string_get(op->ptr, "indices");
+  const char *end = list.data() + list.size();
+  for (const char *p = list.data(); p < end;) {
+    int index;
+    const auto result = std::from_chars(p, end, index);
+    if (result.ec != std::errc() || index < 0 || index >= count ||
+        (result.ptr != end && (*result.ptr != ',' || result.ptr + 1 == end)))
+    {
+      return OPERATOR_CANCELLED;
+    }
+    indices.append(index);
+    if (result.ptr == end) {
+      break;
+    }
+    p = result.ptr + 1;
+  }
+  if (indices.is_empty()) {
+    return OPERATOR_CANCELLED;
+  }
+  const auto type = edges ? BM_EDGE : BM_FACE;
+  BM_mesh_elem_index_ensure(bm, type);
+  BM_mesh_elem_table_ensure(bm, type);
+  if (RNA_boolean_get(op->ptr, "expand_loop") && (!edges || !walk_loop_indices(bm, indices))) {
+    return OPERATOR_CANCELLED;
+  }
+
+  ED_view3d_init_mats_rv3d(vc.obedit, vc.rv3d);
+  rcti rect = {vc.region->winx, 0, vc.region->winy, 0};
+  const auto project = [&](const BMVert *v) {
+    float co[2];
+    if (BM_elem_flag_test(v, BM_ELEM_HIDDEN) ||
+        ED_view3d_project_float_object(vc.region, v->co, co, V3D_PROJ_TEST_CLIP_DEFAULT |
+                                                           V3D_PROJ_TEST_CLIP_FAR |
+                                                           V3D_PROJ_TEST_CLIP_ZERO) != V3D_PROJ_RET_OK ||
+        !std::isfinite(co[0]) || !std::isfinite(co[1]) ||
+        co[0] < 0 || co[1] < 0 || co[0] >= vc.region->winx || co[1] >= vc.region->winy)
+    {
+      return false;
+    }
+    rect.xmin = std::min(rect.xmin, int(co[0]));
+    rect.ymin = std::min(rect.ymin, int(co[1]));
+    rect.xmax = std::max(rect.xmax, int(co[0]));
+    rect.ymax = std::max(rect.ymax, int(co[1]));
+    return true;
+  };
+  for (const int index : indices) {
+    if (edges) {
+      BMEdge *e = BM_edge_at_index(bm, index);
+      if (BM_elem_flag_test(e, BM_ELEM_HIDDEN) || !project(e->v1) || !project(e->v2)) {
+        return OPERATOR_CANCELLED;
+      }
+    }
+    else {
+      BMFace *f = BM_face_at_index(bm, index);
+      if (BM_elem_flag_test(f, BM_ELEM_HIDDEN)) {
+        return OPERATOR_CANCELLED;
+      }
+      BMLoop *loop;
+      BMIter iter;
+      BM_ITER_ELEM (loop, &iter, f, BM_LOOPS_OF_FACE) {
+        if (BM_elem_flag_test(loop->e, BM_ELEM_HIDDEN) || !project(loop->v)) {
+          return OPERATOR_CANCELLED;
+        }
+      }
+    }
+  }
+  if (!XRAY_FLAG_ENABLED(vc.v3d)) {
+    view3d_operator_needs_gpu(C);
+    if (!walk_ids_visible(vc, bases, mode, rect, [&](const auto &found) {
+          return std::all_of(indices.begin(), indices.end(), found);
+        }))
+    {
+      return OPERATOR_CANCELLED;
+    }
+  }
+  return OPERATOR_FINISHED;
 }
 
 static wmOperatorStatus walk_vertex_exec(bContext *C, wmOperator *op)
@@ -223,9 +412,7 @@ static wmOperatorStatus walk_vertex_exec(bContext *C, wmOperator *op)
   }
   const Vector<Base *> bases = BKE_view_layer_array_from_bases_in_edit_mode(
       *vc.bmain, vc.scene, vc.view_layer, vc.v3d);
-  if (bases.size() != 1 || bases[0]->object != vc.obedit ||
-      BKE_view_layer_active_base_get(vc.view_layer) != bases[0])
-  {
+  if (!walk_bases_valid(vc, bases)) {
     return OPERATOR_CANCELLED;
   }
   BMesh *bm = BKE_editmesh_bmesh_get_for_write(vc.obedit);
@@ -326,6 +513,19 @@ static wmOperatorStatus walk_vertex_exec(bContext *C, wmOperator *op)
 }
 
 }  // namespace
+
+void MESH_OT_axismeld_walk_visible(wmOperatorType *ot)
+{
+  ot->name = "Check Mesh Walk Visibility";
+  ot->idname = "MESH_OT_axismeld_walk_visible";
+  ot->poll = walk_visible_poll;
+  ot->exec = walk_visible_exec;
+  ot->flag = OPTYPE_INTERNAL;
+  PropertyRNA *prop = RNA_def_string(ot->srna, "indices", "", 0, "Edit Indices", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+  prop = RNA_def_boolean(ot->srna, "expand_loop", false, "Include Edge Loop", "");
+  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
+}
 
 void MESH_OT_axismeld_walk_vertex(wmOperatorType *ot)
 {

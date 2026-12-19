@@ -6,6 +6,11 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Keyframe and Tangent Marking Menu': '关键帧与切线标记菜单',
+    'Hold and press the left mouse button. Move left for keys or right for tangents': '按住快捷键后按鼠标左键，向左选择关键帧操作，向右选择切线',
+    'Edit Keys and Tangents': '编辑关键帧与切线',
+    'Keyframe Menu Request': '关键帧菜单操作',
+    'Show keys or tangent controls on left mouse press': '按下鼠标左键显示关键帧与切线选项',
     'Insert Keyframes on Curves': '在曲线上插入关键帧',
     'Virtual Time Slider in Animation Editors': '动画编辑器虚拟时间滑块',
     'Toggle Displace Modifiers in Viewports': '切换位移修改器预览',
