@@ -144,6 +144,7 @@ class AXISMELD_OT_virtual_time(bpy.types.Operator):
             return {'FINISHED', 'PASS_THROUGH'}
         if kind == self._key:
             if value == 'RELEASE':
+                from .keymap import interaction_key_free
                 if self._anchor is not None:
                     self._released = True
                     return {'RUNNING_MODAL'}

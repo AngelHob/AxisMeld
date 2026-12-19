@@ -222,6 +222,8 @@ KEY_ICONS = {
     'view.undoable_movement': 'SORTTIME',
     'object.type_to_curves': 'FONT_DATA',
     'object.displacement_to_polygons': 'MOD_DISPLACE',
+    'object.strokes_to_mesh': 'MESH_CYLINDER',
+    'object.strokes_to_curves': 'CURVE_PATH',
     'object.displacement_to_polygons_with_history': 'GEOMETRY_NODES',
     'selection.grease_pencil_objects': 'OUTLINER_OB_GREASEPENCIL',
     'display.hide_grease_pencil_objects': 'HIDE_ON',

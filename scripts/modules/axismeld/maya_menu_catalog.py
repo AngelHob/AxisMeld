@@ -281,6 +281,7 @@ ADAPTED_LABELS = frozenset({
     'selection.grease_pencil_objects', 'display.hide_grease_pencil_objects', 'display.show_grease_pencil_objects',
     'display.hide_ik_targets', 'display.show_ik_targets',
     'object.type_to_curves', 'object.displacement_to_polygons', 'object.displacement_to_polygons_with_history',
+    'object.strokes_to_mesh', 'object.strokes_to_curves',
     'selection.fluid_domains', 'selection.particle_emitters', 'selection.rigid_bodies',
     'selection.rigid_constraints', 'selection.cloth_objects',
     *BRUSH_LABELS, 'transform.align_tool', 'mesh.conform', 'mesh.flip', 'mesh.paint_transfer_attributes',
@@ -397,6 +398,7 @@ def rebuild_maya_menus(roots, node):
             result = node(identifier, 'separator', label, enabled=False)
         else:
             action = None
+            reused_setting = False
             if root_id in {'common.windows', 'common.create'}:
                 bindings = PANEL_BINDINGS if root_id == 'common.windows' else CREATE_BINDINGS
                 action = bindings.get((identifier, reference.get('maya_command')))
@@ -470,7 +472,9 @@ def rebuild_maya_menus(roots, node):
                     label = ACTIONS[action]['label'].removesuffix(' (New Window)')
             elif (root_id == 'pane.show' and reference.get('maya_command') == '' and
                   (setting := _VIEWPORT_SETTINGS.get((identifier, tuple(reference.get('path', ())))))):
+                # This alias may not steal the original Display row's ID or menu position.
                 command, label = setting
+                reused_setting = True
                 unavailable = SPECS[command].difference
             elif (root_id == 'pane.show' and reference.get('maya_command') == '' and
                   (filter_key := _VIEWPORT_ADAPTATIONS.get((identifier, tuple(reference.get('path', ())))))):
@@ -502,7 +506,7 @@ def rebuild_maya_menus(roots, node):
                 label = SMOOTH_WIRE_LABEL
             if command in edit_by_type.COMMANDS:
                 label = edit_by_type.LABELS[command]
-            if command in SPECS:
+            if command in SPECS and not reused_setting:
                 if command in ADAPTED_LABELS:
                     label = SPECS[command].label
                 stable = 'm3.' + command
