@@ -41,6 +41,11 @@ EDITOR_LABELS = {
     'editor.shader': 'Shader Editor', 'editor.assets': 'Asset Browser',
 }
 SHARED_LABELS = {
+    'window.channel_control': 'Channel Control (Transform Locks)',
+    'window.render_flags': 'Rendering Flags (Object Visibility)',
+    'window.shading_group': 'Active Material Properties',
+    'window.light_centric': 'Light-Centric (Active Light)',
+    'window.object_centric': 'Object-Centric (Direct Links)',
     'file.cleanup': 'Optimize Scene Size (Unused Data)',
     'file.create_reference': 'Create Reference (Link)...',
     'file.reference_editor': 'Reference Editor (Libraries)',
@@ -62,6 +67,7 @@ MENUBAR_LABELS = {
     'file.recent_projects': 'Recent Projects (This Session)',
 }
 HOTBOX_LABELS = {
+    'view.undoable_movement': 'Undoable Movement (Free View)',
     **SHARED_LABELS, **EDITOR_LABELS,
     'file.recent_increments': 'Recent Increments (By Filename)',
     'file.recent_projects': 'Recent Projects (This Session)',
@@ -76,6 +82,11 @@ HOTBOX_LABELS = {
 }
 
 WINDOWS = {
+    'maya.common.windows.general_editors.channel_control': 'window.channel_control',
+    'maya.common.windows.rendering_editors.rendering_flags': 'window.render_flags',
+    'maya.common.windows.rendering_editors.shading_group_attributes': 'window.shading_group',
+    'maya.common.windows.relationship_editors.light_linking.light_centric': 'window.light_centric',
+    'maya.common.windows.relationship_editors.light_linking.object_centric': 'window.object_centric',
     'maya.common.windows.home': 'window.home',
     'maya.common.windows.animation_editors.expression_editor': 'window.drivers',
     'maya.common.windows.rendering_editors.render_setup': 'window.render_layers',

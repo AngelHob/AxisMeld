@@ -164,11 +164,15 @@ class ModelingRegistryTest(unittest.TestCase):
             self.assertIn(base[0][2]['items'][0], content['items'])
             tools = {'tool.select': 'Q', 'transform.move': 'W', 'transform.rotate': 'E',
                      'transform.scale': 'R', 'tool.recent': 'Y', 'context.tool_hotbox': 'RIGHTMOUSE'}
+            if name == 'Curve':
+                tools['tool.component_mask'] = 'Q'
             seen = {}
             for operator, event, data in content['items']:
                 if operator == 'axismeld.command':
                     command = dict(data['properties'])['command']
                     if command in tools:
+                        if command == 'tool.component_mask':
+                            self.assertTrue(event.get('shift'))
                         self.assertNotIn(command, seen)
                         seen[command] = event['type']
                     else:

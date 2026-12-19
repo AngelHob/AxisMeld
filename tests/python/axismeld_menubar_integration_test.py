@@ -135,7 +135,7 @@ class MenubarIsolationTests(unittest.TestCase):
         from axismeld.commands import COMMANDS
 
         delta = json.loads(Path(__file__).with_name('axismeld_hotbox_viewport_modeling.json').read_text('utf-8'))
-        self.assertEqual(delta['versions'], ['258762e603c', 'bceee2a2062'])
+        self.assertEqual(delta['versions'], ['258762e603c', 'a9a5a693cd9'])
         additions = set(delta['new_commands'])
         self.assertTrue(additions <= command_ids)
         added_commands.update(additions)
@@ -149,6 +149,18 @@ class MenubarIsolationTests(unittest.TestCase):
             'transform.toggle_pivot': ('INSERT', False, False, False),
             'view.manipulator_larger': ('EQUAL', False, False, False),
             'view.manipulator_smaller': ('MINUS', False, False, False),
+            'time.prev_key': ('COMMA', False, False, False),
+            'time.next_key': ('PERIOD', False, False, False),
+            'time.prev_frame': ('COMMA', False, True, False),
+            'time.next_frame': ('PERIOD', False, True, False),
+            'time.play_pause': ('V', False, True, False),
+            'time.start': ('V', False, True, True),
+            'tool.component_mask': ('Q', False, False, True),
+            'tool.polygon_mask': ('Q', False, True, False),
+            **{'selection.walk_' + d: (d.upper() + '_ARROW', False, False, False)
+               for d in ('up', 'down', 'left', 'right')},
+            **{'transform.pixel_' + d: (d.upper() + '_ARROW', False, True, False)
+               for d in ('up', 'down', 'left', 'right')},
         })
 
         def digest(value):
@@ -168,7 +180,7 @@ class MenubarIsolationTests(unittest.TestCase):
         self._reverse_rows(delta, index, rows)
         self.assertEqual(digest(tree), delta['prior_tree'])
         previous = enabled(walk(tree))
-        self.assertEqual(len(before) - len(previous), 95)
+        self.assertEqual(len(before) - len(previous), 135)
         self.assertFalse(set(previous) - set(before))
         return command_ids - additions
 
@@ -532,7 +544,8 @@ class MenubarIsolationTests(unittest.TestCase):
                     'view.ignore_2d_pan_zoom', 'view.film_gate', 'view.camera_pan_zoom',
                     'view.camera_pan_zoom_values', 'view.clip_range', 'view.find_orthographic_camera',
                     'view.find_perspective_camera', 'view.lock_camera', 'view.x_ray_active_components',
-                    'view.flat_shade_all', 'view.smooth_wireframe', 'view.cycle_rig_display'}
+                    'view.flat_shade_all', 'view.smooth_wireframe', 'view.cycle_rig_display',
+                    'view.undoable_movement'}
         self.assertEqual(commands, set(viewport_actions.COMMANDS))
         # Count the declaration, not the later row and parent checks.
         source = source[:source.index('};', source.index('std::unordered_set<std::string> commands ='))]

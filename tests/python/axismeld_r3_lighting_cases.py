@@ -178,5 +178,35 @@ def _energy(api):
     assert bpy.data.objects[original_name].data.energy == original_energy
 
 
+def _color(api):
+    api['put']('MOUSEMOVE', 'NOTHING', api['mid']())
+    yield from api['wait'](4)
+    with api['view']():
+        ctx = bpy.context
+        lamp, = [ob for ob in ctx.view_layer.objects if ob.type == 'LIGHT']
+        name = lamp.name
+        lamp.data.color = (.22, .44, .66)
+        original = tuple(lamp.data.color)
+        energy = lamp.data.energy
+        bpy.ops.ed.undo_push(message='Before light color')
+        assert window_lights.run(ctx) == {'RUNNING_MODAL'}
+    yield from api['wait'](8)
+    x, y = api['mid']()
+    swatch = x + 382, y - 85
+    yield from api['tap']('LEFTMOUSE', swatch)
+    api['grab']('color-picker')
+    # Choose a warm tone directly on the color wheel and return to the light table.
+    yield from api['tap']('LEFTMOUSE', (x + 390, y + 112))
+    api['put']('MOUSEMOVE', 'NOTHING', (x + 543, y - 88))
+    yield from api['wait'](9)
+    api['log']('color edit', tuple(lamp.data.color))
+    assert lamp.data.color.r > .5 and lamp.data.color.b < .15 and lamp.data.energy == energy
+    yield from api['tap']('ESC', swatch)
+    with api['view']():
+        assert bpy.ops.ed.undo() == {'FINISHED'}
+    yield from api['wait'](5)
+    assert tuple(bpy.data.objects[name].data.color) == original
+
+
 def cases():
-    return [('energy', _energy), ('lights', _lights), ('gizmos', _gizmos), ('families', _family)]
+    return [('color', _color), ('energy', _energy), ('lights', _lights), ('gizmos', _gizmos), ('families', _family)]

@@ -176,7 +176,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         cls.reference = REFERENCE_MENUS
 
     def test_all_specs_remain_reachable_from_maya_or_blender_extensions(self):
-        self.assertEqual(len(SPECS), 1157, 'Re-audit a deliberate capability inventory change')
+        self.assertEqual(len(SPECS), 1179, 'Re-audit a deliberate capability inventory change')
         self.assertIn('internal.blender', self.by_id, 'Maya hierarchy has not been wired yet')
         extension = self.by_id['internal.blender']
         self.assertEqual(extension['kind'], 'menu')
@@ -185,6 +185,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         reachable = {entry['command'] for entry in walk(allowed) if entry['kind'] == 'command'}
         self.assertEqual(set(SPECS) - reachable, set())
         nested = {command: key for key, command in CREATE_OPTIONS.items()}
+        nested['curve.extrude.options'] = 'maya.modeling.curves.extend.extend_curve.options'
         nested['display.hud_poly_count.options'] = 'maya.common.display.heads_up_display.poly_count.options'
         for primitive in ('sphere', 'cube', 'plane', 'cylinder', 'cone', 'torus', 'disc'):
             stem = 'polygon_disc' if primitive == 'disc' else primitive
@@ -384,7 +385,7 @@ class FinalCatalogBindingTest(unittest.TestCase):
         for expected in self.reference:
             compare_options(self.by_id[expected['id']], expected)
         # Independently counted from the captured Maya 2026 reference, not the binder.
-        self.assertEqual(enabled, 276)
+        self.assertEqual(enabled, 286)
         self.assertEqual(found, 369, 'Review a deliberate reference Options inventory change')
 
 

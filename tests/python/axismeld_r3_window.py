@@ -57,6 +57,11 @@ from axismeld_r3_primitive_cases import cases as primitives
 from axismeld_r3_lighting_cases import cases as lightings
 from axismeld_r3_bone_cases import cases as bones
 from axismeld_r3_display_cases import cases as displays
+from axismeld_r3_navigation_cases import cases as navigation
+from axismeld_r3_conversion_cases import cases as conversions
+from axismeld_r3_option_cases import cases as options
+from axismeld_r3_target_cases import cases as targets
+from axismeld_r3_panel_cases import cases as panels
 
 ctx = bpy.context
 root = Path(os.environ['AXISMELD_TEST_ROOT']).resolve()
@@ -71,7 +76,8 @@ def wait(count):
 
 def suite():
     tests = [*files(), *cameras(), *curves(), *deform(),
-             *keys(), *primitives(), *lightings(), *bones(), *displays()]
+             *keys(), *primitives(), *lightings(), *bones(), *displays(),
+             *navigation(), *conversions(), *options(), *targets(), *panels()]
     cases = dict(tests)
     selected = json.loads(os.environ['AXM_R3_CASES'])
     assert len(cases) == len(tests) and set(selected) <= cases.keys(), selected
