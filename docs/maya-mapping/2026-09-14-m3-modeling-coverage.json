@@ -9,7 +9,7 @@
     "planned": 1,
     "dynamic_dependency": 3
   },
-  "command_count": 1211,
+  "command_count": 1217,
   "category_commands": {
     "Select": 133,
     "Display": 176,
@@ -18,7 +18,7 @@
     "Create": 102,
     "Mesh": 96,
     "Edit Mesh": 97,
-    "Mesh Tools": 81,
+    "Mesh Tools": 87,
     "Mesh Display": 71,
     "Curves": 78,
     "Surfaces": 83,
@@ -36083,6 +36083,246 @@
       "source": "scripts/modules/axismeld/sculpt_detail_filter.py",
       "maya": [
         "ShowMeshAmplifyToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.spray",
+      "label": "Draw: Spaced Dabs with Jitter…",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.draw_stroke",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.spray"
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Confirm spaced Draw dabs scattered along the stroke. Keeps your existing tip.",
+      "source": "scripts/modules/axismeld/sculpt_strokes.py",
+      "maya": [
+        "SetMeshSprayTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.spray.options",
+      "label": "Draw: Spaced Dabs with Jitter Options…",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.draw_stroke",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.spray.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Confirm spaced Draw dabs scattered along the stroke. Keeps your existing tip.",
+      "source": "scripts/modules/axismeld/sculpt_strokes.py",
+      "maya": [
+        "ShowMeshSprayToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.repeat",
+      "label": "Draw: Repeated Spaced Dabs…",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.draw_stroke",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.repeat"
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Confirm repeated Draw dabs with no position jitter. Keeps your existing tip.",
+      "source": "scripts/modules/axismeld/sculpt_strokes.py",
+      "maya": [
+        "SetMeshRepeatTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.repeat.options",
+      "label": "Draw: Repeated Spaced Dabs Options…",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.draw_stroke",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.repeat.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Confirm repeated Draw dabs with no position jitter. Keeps your existing tip.",
+      "source": "scripts/modules/axismeld/sculpt_strokes.py",
+      "maya": [
+        "ShowMeshRepeatToolOptions"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.imprint",
+      "label": "Draw: Anchored Stamp…",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.draw_stroke",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.imprint"
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Confirm a single Draw dab scaled by dragging. Keeps your existing tip.",
+      "source": "scripts/modules/axismeld/sculpt_strokes.py",
+      "maya": [
+        "SetMeshImprintTool"
+      ],
+      "key": null,
+      "ctrl": false,
+      "shift": false,
+      "alt": false,
+      "manual_status": "待人工测试",
+      "default_bindings": [],
+      "parameter_entry": "Edit > Adjust Last Operation / native tool or modifier properties"
+    },
+    {
+      "id": "sculpt.imprint.options",
+      "label": "Draw: Anchored Stamp Options…",
+      "category": "Mesh Tools",
+      "calls": [
+        {
+          "operator": "axismeld.draw_stroke",
+          "modes": [
+            "SCULPT"
+          ],
+          "kwargs": [
+            [
+              "command",
+              "sculpt.imprint.options"
+            ]
+          ],
+          "invoke": true,
+          "undo": false,
+          "finish_edit": false
+        }
+      ],
+      "section": [
+        "Sculpting Tools"
+      ],
+      "requires": "",
+      "replayable": false,
+      "classification": "adapted",
+      "difference": "Confirm a single Draw dab scaled by dragging. Keeps your existing tip.",
+      "source": "scripts/modules/axismeld/sculpt_strokes.py",
+      "maya": [
+        "ShowMeshImprintToolOptions"
       ],
       "key": null,
       "ctrl": false,

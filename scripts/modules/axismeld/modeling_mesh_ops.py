@@ -11,7 +11,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProp
 from bpy.types import Operator
 from mathutils import Color
 from . import bridge_faces, empty_poly_build, object_cleanup, object_retopology, object_unsmooth
-from . import sculpt_detail_filter, split_projected_copy
+from . import sculpt_detail_filter, sculpt_strokes, split_projected_copy
 from . import nurbs_control
 from . import subdiv_components, subdiv_smoothness, subdiv_visibility
 from . import connect_tool, create_polygon_options, transform_components, wedge_face
@@ -1185,6 +1185,6 @@ classes = (*mesh_conform.classes, *mesh_flip.classes, *paint_reduce_weights.clas
            AXISMELD_OT_m3_normal_length, AXISMELD_OT_m3_modeling_toolbar, AXISMELD_OT_m3_mesh_distortion,
            *_color_classes, AXISMELD_OT_m3_color_display, AXISMELD_OT_m3_separate_shells,
            *_component_classes, *mesh_parameters.classes, *normal_options.classes, *vertex_normal.classes, *explicit_normals.classes,
-           *sculpt_detail_filter.classes, *transfer_attributes.classes,
+           *sculpt_detail_filter.classes, *sculpt_strokes.classes, *transfer_attributes.classes,
            AXISMELD_OT_m3_modeling_toolkit, *cleanup_selection.classes, *object_cleanup.classes,
            *connect_edges.classes)

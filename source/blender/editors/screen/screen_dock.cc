@@ -436,7 +436,7 @@ static bool dock_duplicate(bContext *C, ScrArea *area, SpaceLink *sl, Vector<Spa
 
 /* A detached Maya category is a temporary, otherwise empty VIEW_3D. Never
  * consume an editor with its own history, or an entire multi-tab group. */
-static const char *dock_return_page(const ScrArea *area, const SpaceLink *tab)
+static const ARegion *dock_return_region(const ScrArea *area, const SpaceLink *tab)
 {
   if (!area) {
     return nullptr;
@@ -454,7 +454,7 @@ static const char *dock_return_page(const ScrArea *area, const SpaceLink *tab)
   for (const ARegion &region : regions) {
     const char *page = screen_dock_page(&region);
     if (page && STR_ELEM(page, "Channel Box", "Attribute Editor", "Modeling Toolkit", "Tool")) {
-      return page;
+      return &region;
     }
   }
   return nullptr;
@@ -507,7 +507,7 @@ bool screen_maya_panel_ready(bContext *C, wmWindow *child)
   bScreen *screen = WM_window_get_active_screen(child);
   ScrArea *floating = screen->areabase.first();
   return screen->areabase.is_single() && single(floating) && floating->spacedata.is_single() &&
-         !dock_return_page(floating, nullptr);
+         !dock_return_region(floating, nullptr);
 }
 
 /* Only the active View3D travels. The owner's other editors never enter the disposable window. */
@@ -660,7 +660,7 @@ static DockTarget dock_target(wmWindow *source,
       }
     }
   }
-  if (win && action == Drag && dock_return_page(origin, tab)) {
+  if (win && action == Drag && dock_return_region(origin, tab)) {
     /* A floating category often covers the exact spot it came from. Only
      * look through that one-page child, and only for a real parent sidebar. */
     wmWindow *target = win;
@@ -766,7 +766,8 @@ static bool dock_transfer(bContext *C,
   /* A grip carries the group. A tab carries just that instance. */
   const bool empty = !panel && (!chosen || tabs.size() == 1);
   if (to.action == Sidebar) {
-    const char *category = dock_return_page(src, chosen);
+    const ARegion *returning = dock_return_region(src, chosen);
+    const char *category = screen_dock_page(returning);
     ARegion *sidebar = BKE_area_find_region_type(to.area, RGN_TYPE_UI);
     /* An inactive category tab can return to the visible view in its own group.
      * Never discard the receiving view or its entire group. */
@@ -779,6 +780,9 @@ static bool dock_transfer(bContext *C,
     /* Select explicitly. Clicking an already active category would collapse it. */
     dock_context(C, to.win, to.area);
     ui::panel_category_active_set(sidebar, category);
+    if (STREQ(category, "Channel Box")) {
+      ui::channel_split_set(*sidebar, ui::channel_split_get(*returning));
+    }
     if (sidebar->sizex <= int(UI_PANEL_CATEGORY_MIN_WIDTH + 8)) {
       sidebar->sizex = UI_SIDEBAR_PANEL_WIDTH;
     }
@@ -875,6 +879,7 @@ static bool dock_transfer(bContext *C,
   if (panel) {
     SpaceType *type = BKE_spacetype_from_id(SPACE_VIEW3D);
     activate = type->create(src, WM_window_get_active_scene(srcwin));
+    ARegion *sidebar = BKE_area_find_region_type(src, RGN_TYPE_UI);
     for (ARegion &region : activate->regionbase) {
       if (region.regiontype == RGN_TYPE_UI) {
         region.flag |= dock_page_flag;
@@ -882,10 +887,12 @@ static bool dock_transfer(bContext *C,
         auto *category = MEM_new<PanelCategoryStack>(__func__);
         STRNCPY_UTF8(category->idname, page.c_str());
         BLI_addhead(&region.panels_category_active, category);
+        if (sidebar && page == "Channel Box") {
+          ui::channel_split_set(region, ui::channel_split_get(*sidebar));
+        }
       }
     }
     carry.append(activate);
-    ARegion *sidebar = BKE_area_find_region_type(src, RGN_TYPE_UI);
     if (sidebar && !screen_dock_page(sidebar) && !sidebar->panels_category_active.is_empty() &&
         page == sidebar->panels_category_active.first()->idname)
     {
@@ -1228,7 +1235,7 @@ static bool panel_editor_category(bContext *C,
       }
       const Vector<SpaceLink *> tabs = screen_dock_tabs(&area);
       for (const int i : tabs.index_range()) {
-        const char *page = dock_return_page(&area, tabs[i]);
+        const char *page = screen_dock_page(dock_return_region(&area, tabs[i]));
         if (!page || category != page) {
           continue;
         }

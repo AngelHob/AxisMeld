@@ -38,6 +38,7 @@
 #include "WM_types.hh"
 #include "wm_event_system.hh"
 
+#include "UI_axismeld_dock.hh"
 #include "UI_interface_c.hh"
 #include "UI_resources.hh"
 #include "UI_view2d.hh"
@@ -49,7 +50,7 @@ namespace blender::ui {
 
 enum Section { ChannelBar, Channels, LayerBar, Layers, SectionCount };
 
-static constexpr float default_layer_fraction = 0.34f;
+static constexpr float default_layer_fraction = channel_split_default / 10000.0f;
 
 enum class ChannelHover { None, Divider, UpperThumb, LowerThumb };
 
@@ -68,6 +69,25 @@ struct ChannelStack {
   float scale = 1.0f;
   bool active = false;
 };
+
+int channel_split_get(const ARegion &region)
+{
+  const auto &stack = region.runtime->channel_stack;
+  return stack ? std::clamp(int(std::round(stack->layer_fraction * 10000.0f)), 1, 9999) :
+                 channel_split_default;
+}
+
+void channel_split_set(ARegion &region, const int split)
+{
+  auto &stack = region.runtime->channel_stack;
+  if (!stack && split == channel_split_default) {
+    return;
+  }
+  if (!stack || stack.use_count() > 1) {
+    stack = std::make_shared<ChannelStack>();
+  }
+  stack->layer_fraction = std::clamp(split, 1, 9999) / 10000.0f;
+}
 
 static int section_for(const Panel *panel)
 {
@@ -168,7 +188,9 @@ bool channel_stack_layout(const bContext *C, ARegion *region, const int offset_x
     extra_height += gap + panel_size_y(panel);
   }
   if (!storage || storage.use_count() > 1) {
+    const float fraction = storage ? storage->layer_fraction : default_layer_fraction;
     storage = std::make_shared<ChannelStack>();
+    storage->layer_fraction = fraction;
   }
   ChannelStack &s = *storage;
   /* Switch before clamping to the new content height. An empty NLA page must not

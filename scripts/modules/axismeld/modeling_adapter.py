@@ -308,6 +308,11 @@ def available(context, command, *, cache=None, panel_preview=False):
     if context.mode == 'OBJECT' and (command in sculpt_brushes.BRUSHES or command in sculpt_brushes.OPTIONS):
         from . import sculpt_entry
         return sculpt_entry.available(context, command, cache=cache)
+    if command in sculpt_brushes.STROKE_COMMANDS:
+        from . import sculpt_strokes
+        if sculpt_strokes.AXISMELD_OT_draw_stroke.poll(context):
+            return True, ''
+        return False, 'Activate the built-in Draw brush in Sculpt Mode first.'
     if command in {'sculpt.detail_filter', 'sculpt.detail_filter.options'}:
         from . import sculpt_detail_filter
         if context.mode == 'SCULPT' and not sculpt_detail_filter.undo_ready(context):
@@ -422,6 +427,8 @@ def run(context, command, *, invoke=True):
     if command in sculpt_targets.DELEGATES:
         return run(context, sculpt_targets.DELEGATES[command], invoke=invoke)
     if not invoke and command in {'object.create_annotation', 'transform.reset_d_pivot', 'color.link_preview'}:
+        return {'CANCELLED'}
+    if not invoke and command in sculpt_brushes.STROKE_COMMANDS:
         return {'CANCELLED'}
     if not invoke and command in {'sculpt.detail_filter', 'sculpt.detail_filter.options'}:
         return {'CANCELLED'}

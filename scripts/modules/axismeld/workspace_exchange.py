@@ -62,13 +62,17 @@ def _screen(screen):
             _require(type(value) in (float, int) and 0 <= value <= 1)
         _require(type(area['spaces']) is list and 1 <= len(area['spaces']) <= 256)
         for page in area['spaces']:
-            _fields(page, {'type'}, _BOOL | _SIZES | {'sidebar', 'rank', 'views', 'sequencer_view'})
+            _fields(page, {'type'}, _BOOL | _SIZES | {
+                'sidebar', 'rank', 'views', 'sequencer_view', 'channel_split'})
             _require(page['type'] in _EDITORS and page.get('sidebar', '') in _SIDEBARS)
             for key in _BOOL.intersection(page):
                 _require(type(page[key]) is bool)
             for key in _SIZES.intersection(page):
                 _int(page[key])
             _int(page.get('rank', 0))
+            if 'channel_split' in page:
+                _require(page['type'] == 'VIEW_3D')
+                _int(page['channel_split'], 1, 9999)
             if page.get('detached'):
                 _require(page['type'] == 'VIEW_3D' and page.get('sidebar') in _DOCK)
             if 'sequencer_view' in page:

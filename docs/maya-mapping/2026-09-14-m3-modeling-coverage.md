@@ -2,7 +2,7 @@
 
 日期：2026-09-14。来源为本机 Maya 2026 官方菜单、运行时命令身份与默认键位文件，以及本机 Blender 源码。只整理功能身份和差异，没有复制 Autodesk 实现。
 
-新增 1211 个语义命令。Maya 去重动作分类：adapted 497；deferred 262；planned 1；dynamic_dependency 3。
+新增 1217 个语义命令。Maya 去重动作分类：adapted 497；deferred 262；planned 1；dynamic_dependency 3。
 
 M3 的交付边界是原生能力接入、默认键位核实、逐项映射和确实缺失能力的独立计划；不是 Maya 所有算法完全等价。完整绘制/动画/绑定及 UV 后置。
 
@@ -905,6 +905,12 @@ M3 的交付边界是原生能力接入、默认键位核实、逐项映射和�
 | mesh.flip / Edit Mesh > Components | Flip Components Across Symmetry Seam / adapted | EDIT_MESH / axismeld.flip_mesh EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Swap selected vertices and their opposite partners using one local mirror axis and topology |
 | sculpt.detail_filter / Mesh Tools > Sculpting Tools | Enhance Details (Mesh Filter)… / adapted | SCULPT / axismeld.detail_filter INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Confirm one Sculpt filter pass on non-hidden vertices, including back faces. Masks reduce the effect. |
 | sculpt.detail_filter.options / Mesh Tools > Sculpting Tools | Enhance Details (Mesh Filter) Options… / adapted | SCULPT / axismeld.detail_filter INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Confirm one Sculpt filter pass on non-hidden vertices, including back faces. Masks reduce the effect. |
+| sculpt.spray / Mesh Tools > Sculpting Tools | Draw: Spaced Dabs with Jitter… / adapted | SCULPT / axismeld.draw_stroke INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Confirm spaced Draw dabs scattered along the stroke. Keeps your existing tip. |
+| sculpt.spray.options / Mesh Tools > Sculpting Tools | Draw: Spaced Dabs with Jitter Options… / adapted | SCULPT / axismeld.draw_stroke INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Confirm spaced Draw dabs scattered along the stroke. Keeps your existing tip. |
+| sculpt.repeat / Mesh Tools > Sculpting Tools | Draw: Repeated Spaced Dabs… / adapted | SCULPT / axismeld.draw_stroke INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Confirm repeated Draw dabs with no position jitter. Keeps your existing tip. |
+| sculpt.repeat.options / Mesh Tools > Sculpting Tools | Draw: Repeated Spaced Dabs Options… / adapted | SCULPT / axismeld.draw_stroke INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Confirm repeated Draw dabs with no position jitter. Keeps your existing tip. |
+| sculpt.imprint / Mesh Tools > Sculpting Tools | Draw: Anchored Stamp… / adapted | SCULPT / axismeld.draw_stroke INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Confirm a single Draw dab scaled by dragging. Keeps your existing tip. |
+| sculpt.imprint.options / Mesh Tools > Sculpting Tools | Draw: Anchored Stamp Options… / adapted | SCULPT / axismeld.draw_stroke INVOKE | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Confirm a single Draw dab scaled by dragging. Keeps your existing tip. |
 | sculpt.sculpt / Mesh Tools > Sculpting Tools | Sculpt Tool / adapted | SCULPT / brush.asset_activate EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode. |
 | sculpt.sculpt.options / Mesh Tools > Sculpting Tools | Sculpt Tool Options / adapted | SCULPT / axismeld.sculpt_tool_settings EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Activate the sculpt brush and show its settings in the right sidebar |
 | sculpt.smooth / Mesh Tools > Sculpting Tools | Smooth Tool / adapted | SCULPT / brush.asset_activate EXEC | 无AxisMeld专用绑定 / Edit > Adjust Last Operation 或原生属性 | Activate the built-in brush without a stroke. From Object Mode this enters Sculpt Mode. |

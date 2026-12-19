@@ -13,6 +13,7 @@ PRESETS = {
     'ANIMATION': ('Animation', '动画'),
     'FX': ('FX', '特效'),
     'RENDERING': ('Rendering - Standard', '渲染 - 标准'),
+    'RENDERING_EXPERT': ('Rendering - Expert', '渲染 - 专家'),
 }
 
 # Only reviewed equivalents share a route with the workspace picker.
@@ -29,6 +30,7 @@ WORKSPACE_ROWS = {
     WORKSPACE_MENU + '.animation': ('PRESET', 'ANIMATION'),
     WORKSPACE_MENU + '.fx': ('PRESET', 'FX'),
     WORKSPACE_MENU + '.rendering_standard': ('PRESET', 'RENDERING'),
+    WORKSPACE_MENU + '.rendering_expert': ('PRESET', 'RENDERING_EXPERT'),
     WORKSPACE_MENU + '.reset_current_workspace_to_factory_default': ('RESET', ''),
     WORKSPACE_MENU + '.save_current_workspace_as': ('SAVE', ''),
     WORKSPACE_MENU + '.disable_docking_undocking': ('LOCK', ''),
@@ -51,6 +53,8 @@ _LAYOUTS = {
     'FX': ('FX', 'FX', 'Attribute Editor', ('GeometryNodeTree', 'SPREADSHEET')),
     'RENDERING': ('RENDERING', 'Rendering', 'Attribute Editor',
                   ('ShaderNodeTree', 'CompositorNodeTree', 'IMAGE_EDITOR')),
+    'RENDERING_EXPERT': ('RENDERING', 'Poly Modeling', 'Attribute Editor',
+                         ('IMAGE_EDITOR', 'PROPERTIES', 'TEXT_EDITOR')),
 }
 
 
@@ -93,6 +97,10 @@ def preset(key, width, height, scale=1.0):
             view_w = round(max(360 * scale, available * 0.43))
             companion = _area(left + view_w, bottom, body_w - view_w, body_h, *tabs)
 
+    if key == 'RENDERING_EXPERT' and body_w >= 1200 * scale:
+        view_w = round(body_w * 0.60)
+        companion = _area(left + view_w, bottom, body_w - view_w, body_h, *tabs)
+
     if tabs and companion is None and body_h >= 430 * scale:
         lower = round(body_h * (0.45 if key == 'UV' else 0.32))
         view_y += lower
@@ -111,7 +119,8 @@ def preset(key, width, height, scale=1.0):
     view_tabs = tabs if companion is None else []
     areas = [_area(left, view_y, view_w, height - view_y, view, *view_tabs)]
     if key != 'MODELING_EXPERT':
-        areas.append(_area(0, outline_y, left, height - outline_y, {'type': 'OUTLINER', 'tools': True, 'header': True}))
+        areas.append(_area(0, outline_y, left, height - outline_y,
+                           {'type': 'OUTLINER', 'tools': key != 'RENDERING_EXPERT', 'header': True}))
         areas.append(_area(0, 0, width, bottom, {'type': 'TIMELINE', 'header': True}))
     if companion is not None:
         areas.append(companion)

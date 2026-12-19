@@ -8,7 +8,8 @@ from axismeld.workflows.workspaces import PRESETS
 from .space_axismeld_layout import _t
 
 
-TARGETS = frozenset({'GENERAL', 'MODELING', 'MODELING_EXPERT', 'SCULPTING', 'RIGGING', 'ANIMATION', 'RENDERING'})
+TARGETS = frozenset({'GENERAL', 'MODELING', 'MODELING_EXPERT', 'SCULPTING', 'RIGGING', 'ANIMATION',
+                     'RENDERING', 'RENDERING_EXPERT'})
 _links = {}
 
 

@@ -34,6 +34,11 @@ bool screen_maya_restore_panes(
 namespace ui {
 struct Button;
 
+/** Portion of the Channel Box sidebar allocated to layers, in ten-thousandths. */
+constexpr int channel_split_default = 3400;
+int channel_split_get(const ARegion &region);
+void channel_split_set(ARegion &region, int split);
+
 /** Draw-only override for a pending Channel Box drag in this block. */
 std::optional<bool> channel_drag_selection(const Button *but);
 

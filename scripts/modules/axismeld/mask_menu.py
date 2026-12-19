@@ -11,10 +11,12 @@ TOOLS = {COMPONENT: _COMPONENT, POLYGON: _POLYGON}
 DOMAINS = {'selection.mask_vertices': 'VERT', 'selection.mask_edges': 'EDGE', 'selection.mask_faces': 'FACE'}
 
 POINTS = 'selection.mask_points'
-COMMANDS = frozenset((*DOMAINS, POINTS))
+LINES = 'selection.mask_lines'
+COMMANDS = frozenset((*DOMAINS, POINTS, LINES))
 
 ROWS = {
     _COMPONENT + '.points.all': POINTS,
+    _COMPONENT + '.lines.all': LINES,
     _POLYGON + '.vertices': 'selection.mask_vertices',
     _POLYGON + '.edges': 'selection.mask_edges',
     _POLYGON + '.faces': 'selection.mask_faces',
@@ -61,7 +63,7 @@ _RINGS = {
         ('subdiv', 'SW', 'Subdivision Mesh UVs', _SUBDIV),
     ),
     _COMPONENT + '.lines': (
-        ('all', 'E', 'All Lines', _MIXED),
+        ('all', 'E', 'Mesh Edges (Keep Selection)'),
         ('edges', 'S', 'Polygon Edges'),
         ('isoparms', 'W', 'Pick Surface Isoparms…'),
         ('trim', 'N', 'Trim Edges', 'No native trimmed surface edge picking domain'),

@@ -18,7 +18,7 @@
 {"tools.component_mask.parameters.curve", "tools.component_mask.parameters", "S", "command", "selection.curve_point", 0},
 {"tools.component_mask.parameters.surface", "tools.component_mask.parameters", "W", "command", "selection.surface_point", 0},
 {"tools.component_mask.parameters.subdiv", "tools.component_mask.parameters", "SW", "disabled", "", 0},
-{"tools.component_mask.lines.all", "tools.component_mask.lines", "E", "disabled", "", 0},
+{"tools.component_mask.lines.all", "tools.component_mask.lines", "E", "command", "selection.mask_lines", 0},
 {"tools.component_mask.lines.edges", "tools.component_mask.lines", "S", "command", "selection.mask_edges", 0},
 {"tools.component_mask.lines.isoparms", "tools.component_mask.lines", "W", "command", "selection.isoparm", 0},
 {"tools.component_mask.lines.trim", "tools.component_mask.lines", "N", "disabled", "", 0},

@@ -30,9 +30,9 @@ def area_for(layout, editor):
 class WorkspacePresetTest(unittest.TestCase):
     def test_labels_menu_and_shelf_sources(self):
         self.assertEqual(tuple(PRESETS), ('GENERAL', 'MODELING', 'MODELING_EXPERT', 'SCULPTING',
-                                         'UV', 'RIGGING', 'ANIMATION', 'FX', 'RENDERING'))
+                                         'UV', 'RIGGING', 'ANIMATION', 'FX', 'RENDERING', 'RENDERING_EXPERT'))
         self.assertEqual(tuple(label[1] for label in PRESETS.values()),
-                         ('常规', '建模 - 标准', '建模 - 专家', '雕刻', 'UV 编辑', '绑定', '动画', '特效', '渲染 - 标准'))
+                         ('常规', '建模 - 标准', '建模 - 专家', '雕刻', 'UV 编辑', '绑定', '动画', '特效', '渲染 - 标准', '渲染 - 专家'))
         self.assertEqual(len(set(en for en, _ in PRESETS.values())), len(PRESETS))
         shelves = {name for name, _, _ in workflows.SHELVES}
         for key in PRESETS:
@@ -41,7 +41,9 @@ class WorkspacePresetTest(unittest.TestCase):
             self.assertEqual(layout['windows'], [])
             self.assertIn(layout['menu'], workflows.MENU_ROOTS)
             self.assertIn(layout['shelf'], shelves)
-            self.assertEqual(layout['menu'], 'MODELING' if key in {'GENERAL', 'MODELING_EXPERT', 'SCULPTING', 'UV'} else key)
+            menu = {'GENERAL': 'MODELING', 'MODELING_EXPERT': 'MODELING', 'SCULPTING': 'MODELING',
+                    'UV': 'MODELING', 'RENDERING_EXPERT': 'RENDERING'}.get(key, key)
+            self.assertEqual(layout['menu'], menu)
         self.assertEqual(preset('GENERAL', 1920, 900)['shelf'], 'Poly Modeling')
         self.assertEqual(preset('MODELING_EXPERT', 1920, 900)['shelf'], 'Poly Modeling')
         self.assertEqual(preset('SCULPTING', 1920, 900)['shelf'], 'Sculpting')
@@ -90,7 +92,7 @@ class WorkspacePresetTest(unittest.TestCase):
                     self.assertEqual((timeline['x'], timeline['y'], timeline['w']), (0, 0, width))
                     outliner = area_for(layout, 'OUTLINER')
                     self.assertEqual(outliner['x'], 0)
-                    self.assertTrue(outliner['spaces'][0]['tools'])
+                    self.assertEqual(outliner['spaces'][0]['tools'], key != 'RENDERING_EXPERT')
                     view = area_for(layout, 'VIEW_3D')['spaces'][0]
                     self.assertEqual(view['type'], 'VIEW_3D')
                     self.assertTrue(view['header'] and view['tool_header'])
@@ -99,7 +101,7 @@ class WorkspacePresetTest(unittest.TestCase):
     def test_scaled_general_and_specialist_sidebars(self):
         pages = {'GENERAL': 'Channel Box', 'MODELING': 'Modeling Toolkit', 'SCULPTING': 'Tool', 'UV': '',
                  'RIGGING': 'Channel Box', 'ANIMATION': 'Channel Box',
-                 'FX': 'Attribute Editor', 'RENDERING': 'Attribute Editor'}
+                 'FX': 'Attribute Editor', 'RENDERING': 'Attribute Editor', 'RENDERING_EXPERT': 'Attribute Editor'}
         for key, page in pages.items():
             for scale in (1, 2):
                 layout = preset(key, 1920 * scale, 900 * scale, scale)
@@ -108,6 +110,17 @@ class WorkspacePresetTest(unittest.TestCase):
                 view = area_for(layout, 'VIEW_3D')['spaces'][0]
                 self.assertEqual(view['sidebar'], page)
                 self.assertEqual(view['sidebar_width'], 281)
+
+    def test_render_expert_image_first(self):
+        for width in (1920, 960):
+            layout = preset('RENDERING_EXPERT', width, 900)
+            self.assertEqual(layout['shelf'], 'Poly Modeling')
+            result, view = area_for(layout, 'IMAGE_EDITOR'), area_for(layout, 'VIEW_3D')
+            self.assertEqual(result['spaces'][0]['type'], 'IMAGE_EDITOR')
+            if width == 1920:
+                self.assertEqual(result['x'], view['x'] + view['w'])
+            else:
+                self.assertEqual(result['y'] + result['h'], view['y'])
 
     def test_uv_side_by_side_and_stacked(self):
         wide = preset('UV', 1920, 900)
@@ -131,7 +144,8 @@ class WorkspacePresetTest(unittest.TestCase):
                    'RIGGING': ['DRIVERS', 'PROPERTIES'],
                    'ANIMATION': ['GRAPH_EDITOR', 'DOPESHEET_EDITOR', 'NLA_EDITOR'],
                    'FX': ['GeometryNodeTree', 'SPREADSHEET'],
-                   'RENDERING': ['ShaderNodeTree', 'CompositorNodeTree', 'IMAGE_EDITOR']}
+                   'RENDERING': ['ShaderNodeTree', 'CompositorNodeTree', 'IMAGE_EDITOR'],
+                   'RENDERING_EXPERT': ['IMAGE_EDITOR', 'PROPERTIES', 'TEXT_EDITOR']}
         for key, tabs in editors.items():
             with self.subTest(key=key):
                 small = preset(key, 640, 360)

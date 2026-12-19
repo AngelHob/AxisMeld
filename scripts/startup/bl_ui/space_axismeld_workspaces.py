@@ -482,6 +482,9 @@ def _preset(context, key):
     layout = preset(key, width, height, context.preferences.system.ui_scale)
     if key == 'MODELING_EXPERT':
         layout['settings'] = {'axismeld_hidden_bars': BAR_BITS['STATUS'] | BAR_BITS['SHELF']}
+    elif key == 'RENDERING_EXPERT':
+        hidden = ('SHELF', 'RANGE', 'COMMAND', 'HELP')
+        layout['settings'] = {'axismeld_hidden_bars': sum(BAR_BITS[name] for name in hidden)}
     return layout
 
 
@@ -501,7 +504,7 @@ def _label(context, workspace):
     return workspace.name
 
 
-_MODE_SAFE = {'SCULPTING', 'MODELING_EXPERT'}
+_MODE_SAFE = {'SCULPTING', 'MODELING_EXPERT', 'RENDERING_EXPERT'}
 _MODE_BLOCKED = ('This layout requires unpinned workspaces with default mode settings.',
                  '此布局要求两个工作区均未固定场景，且工作区模式设置为默认值。')
 
@@ -516,6 +519,29 @@ def _mode_safe(context, target):
         for ws in (current, destination) if ws is not None)
 
 
+def _restore_preset(context, key, menu=''):
+    layout = _preset(context, key)
+    if menu:
+        layout['menu'] = menu
+    workspace = _restore(context, layout)
+    if key != 'RENDERING_EXPERT':
+        return
+    # Only the newly materialized factory screen, before the switch notifier.
+    # Never resolve project IDs from a saved layout or overwrite an existing image.
+    try:
+        image = bpy.data.images.get('Render Result')
+        if (not image or image.library or image.source != 'VIEWER' or image.type != 'RENDER_RESULT' or
+                bpy.app.is_job_running('RENDER')):
+            return
+        pages = [page for screen in workspace.screens for area in screen.areas
+                 for page in area.spaces if page.type == 'IMAGE_EDITOR']
+        if len(pages) == 1 and pages[0].mode == 'VIEW' and pages[0].image is None:
+            pages[0].image = image
+    except _errors as error:
+        # The switch was already queued. The optional viewer can remain empty.
+        print('AxisMeld: cannot display existing Render Result:', error)
+
+
 def _apply(context, action, target, name):
     global _load_error
     if action == 'PRESET':
@@ -524,13 +550,10 @@ def _apply(context, action, target, name):
         if existing:
             choose(context, existing, menu=menu)
         else:
-            layout = _preset(context, target)
-            if menu:
-                layout['menu'] = menu
-            _restore(context, layout)
+            _restore_preset(context, target, menu)
         return
     if action == 'RESET' and not target:
-        _restore(context, _preset(context, _builtin(context.workspace) or 'GENERAL'))
+        _restore_preset(context, _builtin(context.workspace) or 'GENERAL')
         return
     state = _read()
     if action == 'SESSION':
@@ -614,6 +637,9 @@ class AXISMELD_OT_workspace_profile(Operator):
         if properties.action == 'PRESET' and properties.target in _MODE_SAFE:
             if not _mode_safe(context, properties.target):
                 return _t(context, *_MODE_BLOCKED)
+            if properties.target == 'RENDERING_EXPERT':
+                return _t(context, 'Show the 3D View and image editor for existing results. No render starts.',
+                          '显示 3D 视图和用于查看已有渲染结果的图像编辑器，不启动渲染。')
             if properties.target == 'MODELING_EXPERT':
                 return _t(context, 'Focus on one 3D View. Use the workspace menu to switch back.',
                           '专注单个 3D 视图，可从工作区菜单切回原布局。')

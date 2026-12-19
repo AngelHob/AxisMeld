@@ -137,4 +137,105 @@ class AXISMELD_OT_mask_points(bpy.types.Operator):
                 bpy.ops.object.mode_set('EXEC_DEFAULT', False, mode='OBJECT')
 
 
-classes = (AXISMELD_OT_select_mask, AXISMELD_OT_mask_points)
+def lines_available(context):
+    obj = getattr(context, 'active_object', None)
+    if (not obj or obj.type != 'MESH' or obj.hide_select or obj.library or obj.data.library or
+            not points_available(context)[0] or
+            not context.space_data.show_object_select_mesh):
+        return False, 'Select one editable mesh outside component isolation'
+    return True, 'Keep selected edges and face boundaries. Independent selected points prevent switching.'
+
+
+def _mesh_lines(mesh):
+    """Capture before EDBM_mesh_make flushes through the previous scene domain."""
+    import numpy as np
+
+    def flags(items, prop):
+        values = np.empty(len(items), dtype=np.bool_)
+        if values.size:
+            items.foreach_get(prop, values)
+        return values
+
+    edges = flags(mesh.edges, 'select')
+    faces = flags(mesh.polygons, 'select')
+    if faces.any():
+        if (faces & flags(mesh.polygons, 'hide')).any():
+            return None
+        if not edges.all():
+            starts = np.empty(len(faces) + 1, dtype=np.int32)
+            mesh.polygons.foreach_get('loop_start', starts[:-1])
+            starts[-1] = len(mesh.loops)
+            corners = np.empty(len(mesh.loops), dtype=np.int32)
+            mesh.loops.foreach_get('edge_index', corners)
+            edges[corners[np.repeat(faces, np.diff(starts))]] = True
+    if (edges & flags(mesh.edges, 'hide')).any():
+        return None
+    points = flags(mesh.vertices, 'select')
+    if points.any():
+        if not edges.any() or (points & flags(mesh.vertices, 'hide')).any():
+            return None
+        endpoints = np.empty((len(edges), 2), dtype=np.int32)
+        mesh.edges.foreach_get('vertices', endpoints.ravel())
+        points[endpoints[edges]] = False
+        if points.any():
+            return None
+    return edges.tobytes()
+
+
+class AXISMELD_OT_mask_lines(bpy.types.Operator):
+    bl_idname = 'axismeld.mask_lines'
+    bl_label = 'Mesh Edges (Keep Selection)'
+    bl_options = {'INTERNAL', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return lines_available(context)[0]
+
+    def execute(self, context):
+        import bmesh
+        from .translations import iface
+        if not lines_available(context)[0]:
+            return {'CANCELLED'}
+        obj = context.active_object
+        entered = context.mode == 'OBJECT'
+        if entered:
+            saved = _mesh_lines(obj.data)
+            valid = saved is not None
+        else:
+            bm = bmesh.from_edit_mesh(obj.data)
+            valid = not (any(v.select and (v.hide or not any(e.select for e in v.link_edges)) for v in bm.verts)
+                         or any(e.select and e.hide for e in bm.edges)
+                         or any(f.select and (f.hide or not all(e.select for e in f.edges)) for f in bm.faces))
+        if not valid:
+            self.report({'WARNING'}, iface('Resolve independent point or hidden selections before switching to edges'))
+            return {'CANCELLED'}
+        if entered and bpy.ops.object.mode_set('EXEC_DEFAULT', False, mode='EDIT') != {'FINISHED'}:
+            return {'CANCELLED'}
+        success = False
+        try:
+            if context.mode != 'EDIT_MESH' or context.edit_object != obj or not lines_available(context)[0]:
+                return {'CANCELLED'}
+            if entered and len(bmesh.from_edit_mesh(obj.data).edges) != len(saved):
+                return {'CANCELLED'}
+            if tuple(context.tool_settings.mesh_select_mode) != (False, True, False):
+                if bpy.ops.mesh.select_mode('EXEC_DEFAULT', False, type='EDGE',
+                                            use_extend=False, use_expand=False) != {'FINISHED'}:
+                    return {'CANCELLED'}
+            if entered:
+                bm = bmesh.from_edit_mesh(obj.data)
+                changed = False
+                for edge, selected in zip(bm.edges, saved, strict=True):
+                    if edge.select != selected:
+                        edge.select_set(bool(selected))
+                        changed = True
+                if changed:
+                    bm.select_flush_mode(flush_down=True)
+                    bmesh.update_edit_mesh(obj.data, loop_triangles=False, destructive=False)
+            success = True
+            return {'FINISHED'}
+        finally:
+            if entered and not success and context.edit_object == obj and bpy.ops.object.mode_set.poll():
+                bpy.ops.object.mode_set('EXEC_DEFAULT', False, mode='OBJECT')
+
+
+classes = (AXISMELD_OT_select_mask, AXISMELD_OT_mask_points, AXISMELD_OT_mask_lines)

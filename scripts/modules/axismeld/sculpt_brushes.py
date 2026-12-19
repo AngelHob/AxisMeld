@@ -22,6 +22,18 @@ BRUSHES = {
 }
 OPTIONS = {body + '.options': body for body in BRUSHES}
 
+# These edit stroke parameters only. Do not add them to the asset activation map.
+STROKES = {
+    'sculpt.spray': ('Spray', 'Draw: Spaced Dabs with Jitter…',
+                     'Confirm spaced Draw dabs scattered along the stroke. Keeps your existing tip.'),
+    'sculpt.repeat': ('Repeat', 'Draw: Repeated Spaced Dabs…',
+                      'Confirm repeated Draw dabs with no position jitter. Keeps your existing tip.'),
+    'sculpt.imprint': ('Imprint', 'Draw: Anchored Stamp…',
+                       'Confirm a single Draw dab scaled by dragging. Keeps your existing tip.'),
+}
+STROKE_OPTIONS = frozenset(body + '.options' for body in STROKES)
+STROKE_COMMANDS = STROKE_OPTIONS.union(STROKES)
+
 # Keep the RTC stem in BRUSHES independent of the visible Blender adaptation.
 BRUSH_LABELS = {
     'sculpt.relax': 'Relax Slide (Shift to Relax)',

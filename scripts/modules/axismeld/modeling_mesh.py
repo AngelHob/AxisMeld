@@ -9,7 +9,7 @@ from .polygon_display_keys import (CULLING_ACTIONS, CULLING_HINT,
                                    POLYGON_ACTIONS, RESET, POLYGON_HINT, RESET_HINT,
                                    ATTRIBUTE_HINT, ATTRIBUTE_SAMPLES)
 from .sculpt_brushes import ASSET_PATH, BRUSHES, BRUSH_HINTS, BRUSH_LABELS
-from . import sculpt_targets
+from . import sculpt_brushes, sculpt_targets
 from .modifier_options import OPTIONS as MODIFIER_OPTIONS
 
 _M = ('EDIT_MESH',)
@@ -948,6 +948,16 @@ for _options in (False, True):
          maya=(('ShowMeshAmplifyToolOptions' if _options else 'SetMeshAmplifyTool'),),
          source='scripts/modules/axismeld/sculpt_detail_filter.py',
          difference='Confirm one Sculpt filter pass on non-hidden vertices, including back faces. Masks reduce the effect.')
+
+
+for _body, (_stem, _title, _hint) in sculpt_brushes.STROKES.items():
+    for _options in (False, True):
+        _command = _body + ('.options' if _options else '')
+        _rtc = 'ShowMesh' + _stem + 'ToolOptions' if _options else 'SetMesh' + _stem + 'Tool'
+        _add(_command, _title if not _options else _title[:-1] + ' Options…',
+             'Mesh Tools', 'axismeld.draw_stroke', modes=('SCULPT',), section=('Sculpting Tools',),
+             invoke=True, replayable=False, undo=False, kwargs={'command': _command},
+             maya=(_rtc,), source='scripts/modules/axismeld/sculpt_strokes.py', difference=_hint)
 
 
 for _id, (_label, _brush, _kind) in BRUSHES.items():

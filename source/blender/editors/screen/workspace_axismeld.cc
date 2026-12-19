@@ -227,6 +227,11 @@ static bool parse_layout(const char *layout, Plan &plan)
       {
         return false;
       }
+      if (page->lookup("channel_split") &&
+          (editor->type != SPACE_VIEW3D || !IN_RANGE_INCL(number(*page, "channel_split"), 1, 9999)))
+      {
+        return false;
+      }
       if (const ArrayValue *views = page->lookup_array("views")) {
         if (editor->type != SPACE_VIEW3D || !ELEM(views->elements().size(), 1, 4)) {
           return false;
@@ -308,6 +313,10 @@ static void capture_regions(const ListBaseT<ARegion> &regions, const SpaceLink &
           ED_axismeld_sidebar_widths(reinterpret_cast<const View3D *>(&sl), regular, attribute);
           page.append_int("sidebar_width", regular);
           page.append_int("attribute_width", attribute);
+          const int split = ui::channel_split_get(region);
+          if (split != ui::channel_split_default) {
+            page.append_int("channel_split", split);
+          }
         }
         else {
           page.append_int("sidebar_width", region.sizex);
@@ -476,6 +485,9 @@ static void build_page(ScrArea *area, const Scene *scene, const Dict &page)
           }
         }
         region.sizex = std::clamp(number(page, "sidebar_width", region.sizex), 0, 8192);
+        if (item.type == SPACE_VIEW3D && page.lookup("channel_split")) {
+          ui::channel_split_set(region, number(page, "channel_split"));
+        }
         if (item.type == SPACE_VIEW3D && number(page, "attribute_width") > 0) {
           ED_axismeld_sidebar_restore(area->spacedata.first_as<View3D>(),
                                       region.sizex,

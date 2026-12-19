@@ -24,7 +24,7 @@ from .viewport_actions import (COMMANDS as PANEL_ACTIONS, COPY_PANEL, DETACH_PAN
                                VIEWPORT_HUD, VIEWPORT_HUD_LABEL,
                                SMOOTH_WIRE, SMOOTH_WIRE_LABEL, UNDOABLE_MOVEMENT, NO_SCENE_LIGHTS)
 from .viewport_hud import COMMANDS as HUD_COMMANDS
-from .sculpt_brushes import BRUSH_LABELS
+from .sculpt_brushes import BRUSH_LABELS, STROKES
 from .window_preferences import BINDINGS as PREFERENCE_BINDINGS
 from . import window_preview
 from .menubar_actions import ACTIONS, CREATE_BINDINGS, PANEL_BINDINGS, STEREO, WINDOW_ADAPTERS
@@ -315,7 +315,7 @@ ADAPTED_LABELS = frozenset({
     'object.strokes_to_mesh', 'object.strokes_to_curves',
     'selection.fluid_domains', 'selection.particle_emitters', 'selection.rigid_bodies',
     'selection.rigid_constraints', 'selection.cloth_objects',
-    *BRUSH_LABELS, 'transform.align_tool', 'mesh.conform', 'mesh.flip', 'mesh.paint_transfer_attributes',
+    *BRUSH_LABELS, *STROKES, 'transform.align_tool', 'mesh.conform', 'mesh.flip', 'mesh.paint_transfer_attributes',
     'sculpt.smooth_target', 'sculpt.mask_target', 'sculpt.detail_filter',
     'curve.sweep_copy',
     *FACE_MATERIAL_COMMANDS,
