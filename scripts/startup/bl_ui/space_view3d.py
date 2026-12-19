@@ -2202,7 +2202,7 @@ class VIEW3D_MT_edit_lattice_context_menu(Menu):
 class VIEW3D_MT_select_edit_lattice(Menu):
     bl_label = "Select"
 
-    def draw(self, _context):
+    def draw(self, context):
         layout = self.layout
 
         layout.operator("lattice.select_all", text="All").action = 'SELECT'
@@ -2224,6 +2224,8 @@ class VIEW3D_MT_select_edit_lattice(Menu):
 
         layout.operator("lattice.select_more", text="More")
         layout.operator("lattice.select_less", text="Less")
+        from axismeld import pick_walk_control
+        pick_walk_control.draw_depth(layout, context)
 
         layout.separator()
 

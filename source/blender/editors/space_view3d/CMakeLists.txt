@@ -21,6 +21,7 @@ set(SRC
   space_view3d.cc
   view3d_axismeld_camera_visibility.cc
   view3d_axismeld_components.cc
+  view3d_axismeld_control_walk.cc
   view3d_axismeld_copy_intern.hh
   view3d_axismeld_masked_copy.cc
   view3d_axismeld_hotbox.cc

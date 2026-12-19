@@ -46,6 +46,7 @@ void VIEW3D_OT_axismeld_reset_component_pivot(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_camera_tool(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_camera_angle(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_camera_attributes(wmOperatorType *ot);
+void VIEW3D_OT_axismeld_control_walk(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_hotbox(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_hotbox_release_guard(wmOperatorType *ot);
 void VIEW3D_OT_axismeld_view(wmOperatorType *ot);

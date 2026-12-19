@@ -6,6 +6,15 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Walk Mesh Components': '沿网格移动选择',
+    'Walk Selected Vertices': '沿网格移动顶点选择',
+    'Walk Control Points Left': '向左移动控制点选择',
+    'Walk Control Points Right': '向右移动控制点选择',
+    'Walk Control Points Up': '向上移动控制点选择',
+    'Walk Control Points Down': '向下移动控制点选择',
+    'Walk Lattice Points In': '向内移动晶格点选择',
+    'Walk Lattice Points Out': '向外移动晶格点选择',
+    'Walk Control Points': '移动控制点选择',
     'Hide Node Attributes': '隐藏节点属性',
     'Show Connected Attributes': '显示已连接的属性',
     'Show All Attributes': '显示全部属性',

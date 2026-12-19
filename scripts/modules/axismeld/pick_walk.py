@@ -1,11 +1,11 @@
 # SPDX-FileCopyrightText: 2026 AxisMeld Authors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Edit-mesh edge loop and ring pick walking, limited to unambiguous quad strips."""
+"""Edit-mesh Pick Walk. The active selection domain owns a single step."""
 
 import bmesh
 import bpy
 
-from . import keymap, pick_walk_ring
+from . import context_view, keymap, pick_walk_face, pick_walk_ring
 
 
 def _free_key(context, event):
@@ -103,24 +103,70 @@ def _adjacent(bm, edges, right):
     return target
 
 
+def _walk_faces(mesh, arrow):
+    if arrow not in {'LEFT_ARROW', 'RIGHT_ARROW'} or mesh.total_face_sel < 2:
+        return {'PASS_THROUGH'}
+    bm = bmesh.from_edit_mesh(mesh)
+    faces = [f for f in bm.faces if f.select]
+    if (len(faces) != mesh.total_face_sel or
+            mesh.total_vert_sel != len({v for f in faces for v in f.verts}) or
+            mesh.total_edge_sel != len({e for f in faces for e in f.edges})):
+        return {'PASS_THROUGH'}
+    target = pick_walk_face.target(bm, faces, arrow == 'RIGHT_ARROW')
+    if target is None:
+        return {'PASS_THROUGH'}
+    if not target:
+        return {'CANCELLED'}
+    bm.select_history.clear()
+    for face in faces:
+        face.select_set(False)
+    for face in target:
+        face.select_set(True)
+    bm.select_flush_mode()
+    for face in target[:2]:
+        bm.select_history.add(face)
+    bm.faces.active = target[1]
+    bmesh.update_edit_mesh(mesh, loop_triangles=False, destructive=False)
+    return {'FINISHED'}
+
+
 class AXISMELD_OT_pick_walk_loop(bpy.types.Operator):
     bl_idname = 'axismeld.pick_walk_loop'
-    bl_label = 'Walk Edge Loop or Ring'
+    bl_label = 'Walk Mesh Components'
+    bl_description = 'Step to visible vertices, adjacent edge loops or rings, or parallel face loops'
     bl_options = {'INTERNAL', 'UNDO'}
 
     @classmethod
     def poll(cls, context):
+        from bl_ui.space_axismeld_layout import is_maya_panel
         return (context.mode == 'EDIT_MESH' and context.area and context.area.type == 'VIEW_3D' and
                 context.region and context.region.type == 'WINDOW' and not context.space_data.local_view and
-                context.workspace.get('axismeld_maya_layout') == 1 and
-                tuple(context.tool_settings.mesh_select_mode) == (False, True, False))
+                context.region_data is not None and is_maya_panel(context) and
+                sum(context.tool_settings.mesh_select_mode) == 1)
 
     def invoke(self, context, event):
         skip = {'PASS_THROUGH'}
         obj = context.edit_object
-        if not obj or tuple(context.objects_in_mode) != (obj,) or not _free_key(context, event):
+        if (not obj or tuple(context.objects_in_mode) != (obj,) or context.window.modal_operators or
+                not _free_key(context, event)):
             return skip
         mesh = obj.data
+        vertex_mode, edge_mode, _face_mode = context.tool_settings.mesh_select_mode
+        if not edge_mode:
+            view = context.space_data
+            if (view.axismeld_selection_constraint != 'OFF' or view.axismeld_isolate_session or
+                    not view.overlay.show_overlays or obj.hide_select or
+                    not obj.visible_get(view_layer=context.view_layer, viewport=view) or
+                    context_view.camera_hidden(context, obj)):
+                return skip
+            if not vertex_mode:
+                return _walk_faces(mesh, event.type)
+            if not mesh.total_vert_sel or not bpy.ops.mesh.axismeld_walk_vertex.poll():
+                return skip
+            if event.is_repeat:
+                return {'CANCELLED'}
+            return bpy.ops.mesh.axismeld_walk_vertex(
+                'EXEC_DEFAULT', False, direction=event.type.removesuffix('_ARROW'))
         if mesh.total_edge_sel == 0 or mesh.total_face_sel:
             return skip
         bm = bmesh.from_edit_mesh(mesh)

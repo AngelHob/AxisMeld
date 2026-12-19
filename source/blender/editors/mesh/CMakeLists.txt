@@ -27,6 +27,7 @@ set(SRC
   editmesh_axismeld_connect.cc
   editmesh_axismeld_loop.cc
   editmesh_axismeld_vertex_extrude.cc
+  editmesh_axismeld_walk.cc
   editmesh_axismeld_weld.cc
   editmesh_axismeld_face_bevel.cc
   editmesh_axismeld_mirror_faces.cc

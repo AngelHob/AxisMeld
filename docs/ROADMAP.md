@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R293–R297 · 沿网格、曲线、曲面和晶格移动选择（开发中）
+
+- [方向键入口](development/2026-12-20-component-walk.md)覆盖[面环](development/2026-12-20-facewalk.md)、[顶点](development/2026-12-20-vertwalk.md)、[控制网](development/2026-12-20-controlwalk.md)和[原生活动点](development/2026-12-20-controlactive.md)。
+
 ## 2026-12-20 · R289–R292 · 节点编辑器选择与显示，渲染结果按键（开发中）
 
 - [编辑器按键](development/2026-12-20-node-editor-keys.md)接入[节点属性](development/2026-12-20-nodeattrs.md)、[上下游选择](development/2026-12-20-nodeflow.md)与[渲染槽](development/2026-12-20-renderviewkeys.md)，沿用原有节点树和图像数据。

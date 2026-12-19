@@ -253,6 +253,7 @@ void edbm_selectmode_flush_filtered(BMesh *bm, short mode, const BMWalkFilter *f
 void MESH_OT_select_similar(wmOperatorType *ot);
 void MESH_OT_select_similar_region(wmOperatorType *ot);
 void MESH_OT_select_mode(wmOperatorType *ot);
+void MESH_OT_axismeld_walk_vertex(wmOperatorType *ot);
 void MESH_OT_select_edge_loop_multi(wmOperatorType *ot);
 void MESH_OT_select_edge_ring_multi(wmOperatorType *ot);
 void MESH_OT_select_boundary_loop_multi(wmOperatorType *ot);

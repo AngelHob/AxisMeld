@@ -7,6 +7,9 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Step to visible vertices, adjacent edge loops or rings, or parallel face loops': '移动选择至可见的相邻顶点、相邻循环边或边环，或平行的面循环。',
+    'Move the vertex selection to adjacent visible points in the view direction': '沿当前视图方向将顶点选择移到可见的相邻点。',
+    'Move the selection one step along a curve, surface or lattice parameter axis': '沿曲线、曲面或晶格的参数轴移动一格选择。',
     'Collapse selected nodes without changing their socket display choices': '折叠选定节点，保留各插口的显示设置',
     'Expand selected nodes and hide their unused sockets': '展开选定节点并隐藏未连接的插口',
     'Expand selected nodes and show all available sockets': '展开选定节点并显示所有可用插口',
