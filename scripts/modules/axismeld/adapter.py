@@ -100,6 +100,9 @@ def available(context, command, *, source_id=None, cache=None):
         if not getattr(context.space_data, 'axismeld_show_image_empties', True):
             return False, 'Enable Image Empties in Show > Viewport first'
         return True, ''
+    if command == mask_menu.PIVOT:
+        from . import mask_pivot
+        return mask_pivot.available(context)
     if command == mask_menu.PARTICLES:
         from . import particle_mask
         return particle_mask.available(context)
@@ -414,6 +417,9 @@ def run(context, command, *, invoke=True, keyboard_tool_session=False, file_rele
         setattr(view, field, not getattr(view, field))
         context.area.tag_redraw()
         return {'FINISHED'}
+    if command == mask_menu.PIVOT:
+        from . import mask_pivot
+        return mask_pivot.run(context) if invoke else {'CANCELLED'}
     if command == mask_menu.PARTICLES:
         from . import particle_mask
         return particle_mask.run(context) if invoke else {'CANCELLED'}

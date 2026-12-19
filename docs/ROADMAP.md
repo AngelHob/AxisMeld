@@ -1,5 +1,9 @@
 # AxisMeld 整体规划与路线图
 
+## 2026-12-19 · R48 · 热盒启动共用枢轴（开发中）
+
+- [共用枢轴](development/2026-12-19-shared-pivot-menu.md) 通过 Shift+Q 进入原生编辑，窗口、视图、物体或模式变化时不启动。保留独立旋转／缩放枢轴的不可用提示。
+
 ## 2026-12-19 · R47 · 组件选择与返回（开发中）
 
 - [组件菜单](development/2026-12-19-component-entry.md) 复用 [毛发点编辑](development/2026-12-19-particle-mask.md)、[骨架编辑](development/2026-12-19-joint-mask.md) 和 [返回快捷键](development/2026-12-19-mask-return.md)。原生显示和计算行为一并保留。

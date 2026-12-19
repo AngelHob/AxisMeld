@@ -69,7 +69,13 @@ static void pivot_cancel(bContext *C, wmOperator *op)
 
 static wmOperatorStatus pivot_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
-  if (!axismeld_adjust_gesture_ready(C, event)) {
+  const bool from_menu = RNA_boolean_get(op->ptr, "from_menu");
+  if (from_menu) {
+    if (!axismeld_adjust_menu_ready(C, event)) {
+      return OPERATOR_CANCELLED;
+    }
+  }
+  else if (!axismeld_adjust_gesture_ready(C, event)) {
     return OPERATOR_PASS_THROUGH;
   }
   const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
@@ -88,9 +94,11 @@ static wmOperatorStatus pivot_invoke(bContext *C, wmOperator *op, const wmEvent 
   data->workspace_uid = CTX_wm_workspace(C)->id.session_uid;
   data->scene_uid = CTX_data_scene(C)->id.session_uid;
   data->object_uid = owner;
-  data->trigger = event->type;
-  data->modifier = event->modifier;
-  data->toggle = RNA_boolean_get(op->ptr, "toggle");
+  /* The hotbox owns its releases. Arm for a new drag, without adopting the invoke event. */
+  data->trigger = from_menu ? EVENT_NONE : event->type;
+  data->modifier = from_menu ? wmEventModifierFlag(0) : event->modifier;
+  data->trigger_down = !from_menu;
+  data->toggle = from_menu || RNA_boolean_get(op->ptr, "toggle");
   data->status = zh ? "移动枢轴    左键拖动原点    中键沿已选轴    保持世界几何位置    Esc 取消" :
                       "Edit Pivot    Drag origin with LMB    MMB along selected axis    Keep world geometry    Esc Cancel";
   if (data->toggle) {
@@ -98,6 +106,11 @@ static wmOperatorStatus pivot_invoke(bContext *C, wmOperator *op, const wmEvent 
     data->status = zh ?
                        "移动枢轴    左键拖动    中键沿已选轴    拖动时 Esc 取消本次    松开后再按切换键、回车或 Esc 退出" :
                        "Edit Pivot    LMB Drag    MMB Along Axis    Esc during drag cancels one move    Toggle again, Enter or Esc between drags to exit";
+  }
+  if (from_menu) {
+    data->status = zh ?
+                       "编辑物体原点    左键拖动 / 中键沿轴    松开提交    拖动时 Esc 取消本次    空闲回车、Esc 或右键退出" :
+                       "Edit Object Origin    LMB Drag / MMB Axis    Release to Apply    Esc Cancels Drag    Idle: Enter, Esc or RMB to Exit";
   }
   ED_workspace_status_text(C, data->status);
   op->customdata = data;
@@ -115,6 +128,23 @@ static void pivot_drag_done(bContext *C, void *window, bool /*finished*/)
   }
 }
 
+static void pivot_release_guard(bContext *C,
+                                const wmEventType trigger,
+                                const wmEventType button,
+                                const bool trigger_down,
+                                const bool button_down)
+{
+  if (trigger == EVENT_NONE) {
+    /* A menu session can only own a real mouse press. Use that single guard slot. */
+    if (button_down && button != EVENT_NONE) {
+      axismeld_hotbox_guard_begin(C, button, EVENT_NONE, true, false);
+    }
+    return;
+  }
+  axismeld_hotbox_guard_begin(
+      C, trigger, button == EVENT_NONE ? LEFTMOUSE : button, trigger_down, button_down);
+}
+
 static wmOperatorStatus pivot_drag(bContext *C, wmOperator *op, const wmEvent *event)
 {
   const PivotGesture data = *static_cast<PivotGesture *>(op->customdata);
@@ -123,7 +153,7 @@ static wmOperatorStatus pivot_drag(bContext *C, wmOperator *op, const wmEvent *e
   }
   if (ED_view3d_axismeld_pivot_target(C) != data.object_uid) {
     pivot_cancel(C, op);
-    axismeld_hotbox_guard_begin(C, data.trigger, data.button, data.trigger_down, true);
+    pivot_release_guard(C, data.trigger, data.button, data.trigger_down, true);
     return OPERATOR_CANCELLED;
   }
   if (data.toggle) {
@@ -172,7 +202,7 @@ static wmOperatorStatus pivot_drag(bContext *C, wmOperator *op, const wmEvent *e
     return OPERATOR_FINISHED;
   }
   pivot_cancel(C, op);
-  axismeld_hotbox_guard_begin(C, data.trigger, data.button, data.trigger_down, true);
+  pivot_release_guard(C, data.trigger, data.button, data.trigger_down, true);
   return result;
 }
 
@@ -196,8 +226,7 @@ static wmOperatorStatus pivot_modal(bContext *C, wmOperator *op, const wmEvent *
     const bool owned_mouse = mouse != EVENT_NONE && !(event->type == mouse && release);
     pivot_cancel(C, op);
     if (owned_key || owned_mouse) {
-      axismeld_hotbox_guard_begin(
-          C, key, mouse == EVENT_NONE ? LEFTMOUSE : mouse, owned_key, owned_mouse);
+      pivot_release_guard(C, key, mouse, owned_key, owned_mouse);
     }
     return result;
   };
@@ -225,7 +254,7 @@ static wmOperatorStatus pivot_modal(bContext *C, wmOperator *op, const wmEvent *
       data.snap = EVENT_NONE;
       return OPERATOR_RUNNING_MODAL;
     }
-    if (event->type == data.trigger) {
+    if (data.trigger != EVENT_NONE && event->type == data.trigger) {
       if (release) {
         data.trigger_down = false;
         return OPERATOR_RUNNING_MODAL;
@@ -245,6 +274,10 @@ static wmOperatorStatus pivot_modal(bContext *C, wmOperator *op, const wmEvent *
       return stop(OPERATOR_CANCELLED);
     }
     if (press && event->type == RIGHTMOUSE && data.button == EVENT_NONE) {
+      if (data.trigger == EVENT_NONE) {
+        data.button = RIGHTMOUSE;
+        return stop(OPERATOR_CANCELLED);
+      }
       return stop(OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH);
     }
     if (release && event->type == data.button) {
@@ -270,7 +303,7 @@ static wmOperatorStatus pivot_modal(bContext *C, wmOperator *op, const wmEvent *
   {
     return stop(OPERATOR_CANCELLED);
   }
-  if (event->type == data.trigger) {
+  if (data.trigger != EVENT_NONE && event->type == data.trigger) {
     return OPERATOR_RUNNING_MODAL;
   }
   if (ELEM(event->type, EVT_XKEY, EVT_CKEY, EVT_VKEY, EVT_JKEY) &&
@@ -331,6 +364,12 @@ void VIEW3D_OT_axismeld_pivot(wmOperatorType *ot)
                                        "Toggle Edit Pivot",
                                        "Keep moving the origin across successive drags");
   RNA_def_property_flag(toggle, PROP_HIDDEN | PROP_SKIP_SAVE);
+  PropertyRNA *from_menu = RNA_def_boolean(ot->srna,
+                                          "from_menu",
+                                          false,
+                                          "Edit Origin from Menu",
+                                          "Wait for successive origin drags without a held key");
+  RNA_def_property_flag(from_menu, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 }  // namespace blender

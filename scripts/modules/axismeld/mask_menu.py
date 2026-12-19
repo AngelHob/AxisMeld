@@ -15,6 +15,7 @@ LINES = 'selection.mask_lines'
 PARAMETERS = 'selection.mask_parameters'
 LATTICE = 'selection.mask_lattice'
 PARTICLES = 'selection.mask_particle_keys'
+PIVOT = 'selection.mask_shared_pivot'
 JOINTS = 'selection.mask_joint_points'
 AXES = 'selection.mask_bone_axes'
 IMAGES = 'selection.mask_image_planes'
@@ -23,12 +24,13 @@ PICK_FIELDS = {
     IMAGES: ('axismeld_pick_image_empties', 'Pick Image Empties', 'Ignore Image Empties'),
     HANDLES: ('axismeld_pick_selection_handles', 'Pick Selection Handles', 'Ignore Selection Handles'),
 }
-COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE, PARAMETERS, PARTICLES, JOINTS, AXES, *PICK_FIELDS))
+COMMANDS = frozenset((*DOMAINS, POINTS, LINES, LATTICE, PARAMETERS, PARTICLES, PIVOT, JOINTS, AXES, *PICK_FIELDS))
 
 ROWS = {
     _COMPONENT + '.points.all': POINTS,
     _COMPONENT + '.points.lattice': LATTICE,
     _COMPONENT + '.points.particles': PARTICLES,
+    _COMPONENT + '.pivots.all': PIVOT,
     _COMPONENT + '.pivots.joint': JOINTS,
     _COMPONENT + '.misc.axes': AXES,
     _COMPONENT + '.lines.all': LINES,
@@ -88,7 +90,7 @@ _RINGS = {
         ('springs', 'SE', 'Springs', 'No spring component picking mask'),
     ),
     _COMPONENT + '.pivots': (
-        ('all', 'SW', 'All Pivots', _PIVOT),
+        ('all', 'SW', 'Edit Shared Pivot'),
         ('rotate', 'NW', 'Rotate Pivots', _PIVOT),
         ('scale', 'NE', 'Scale Pivots', _PIVOT),
         ('joint', 'SE', 'Select Bone Endpoints'),

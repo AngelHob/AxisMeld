@@ -7,6 +7,15 @@ Translations preserve selection, topology, data, cancellation and Undo boundarie
 """
 
 ZH_HANS = {
+    'Select one independent static mesh with Auto Keying off and global undo on':
+        '请选择一个独立的静态网格，关闭自动关键帧并启用全局撤销',
+    'Select vertices, edges or faces on a single editable mesh': '请在单个可编辑网格中选点、边或面',
+    'Use a Maya 3D View in Object or Mesh Edit Mode and stop playback':
+        '请停止播放，在 Maya 视图中进入物体模式或网格编辑模式',
+    'Each drag moves the object origin and keeps world geometry. Enter exits':
+        '每次拖动都会移动物体原点，保持几何在世界中的位置。按回车退出',
+    'Set a shared rotation and scale pivot in this view. Enter exits':
+        '设置当前视图内旋转和缩放共用的中心。按回车退出',
     'Use a Maya 3D View in Object Mode': '在 Maya 布局的 3D 视图进入物体模式',
     'Select one visible local editable mesh': '请选择一个可见且可编辑的本地网格',
     'Use one enabled local legacy hair system without dynamics or baked caches': '仅支持一个已启用的本地传统毛发系统，须关闭动力学和缓存',

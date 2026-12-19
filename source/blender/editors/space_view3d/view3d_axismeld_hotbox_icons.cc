@@ -59,6 +59,7 @@ constexpr IconMatch exact_icons[] = {
     {"selection.mask_parameters", ICON_CURVE_PATH},
     {"selection.mask_lattice", ICON_LATTICE_DATA},
     {"selection.mask_particle_keys", ICON_PARTICLE_DATA},
+    {"selection.mask_shared_pivot", ICON_PIVOT_CURSOR},
     {"selection.mask_joint_points", ICON_BONE_DATA},
     {"selection.mask_bone_axes", ICON_ORIENTATION_LOCAL},
     {"selection.mask_selection_handles", ICON_RESTRICT_SELECT_OFF},

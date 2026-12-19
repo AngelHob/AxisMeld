@@ -1321,6 +1321,11 @@ def _apply_runtime_capabilities(context, menus, *, preselection=None, component_
               node['command'] in viewport_actions.IMAGE_ROWS or
               node['command'] == viewport_actions.CAMERA_ATTRIBUTES):
             enabled, reason = viewport_actions.available(context, node['command'])
+        elif node['command'] == mask_menu.PIVOT:
+            from . import mask_pivot
+            from .translations import iface
+            node['label'] = iface(mask_pivot.label(context))
+            enabled, reason = adapter.available(context, node['command'])
         elif node['command'] in mask_menu.PICK_FIELDS:
             enabled, reason = adapter.available(context, node['command'])
             if enabled:

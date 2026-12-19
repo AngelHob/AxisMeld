@@ -157,8 +157,12 @@ static void component_cancel(bContext *C, wmOperator *op)
 
 static wmOperatorStatus component_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
-  if (!axismeld_adjust_gesture_ready(C, event)) {
-    return OPERATOR_PASS_THROUGH;
+  const bool from_menu = RNA_boolean_get(op->ptr, "from_menu");
+  const wmOperatorStatus rejected = from_menu ? OPERATOR_CANCELLED : OPERATOR_PASS_THROUGH;
+  if (!(from_menu ? axismeld_adjust_menu_ready(C, event) :
+                    axismeld_adjust_gesture_ready(C, event)))
+  {
+    return rejected;
   }
   const uint64_t stamp = ED_view3d_axismeld_component_pivot_stamp(C);
   const Object *ob = CTX_data_edit_object(C);
@@ -168,7 +172,7 @@ static wmOperatorStatus component_invoke(bContext *C, wmOperator *op, const wmEv
        !ed::transform::calc_pivot_pos(C, V3D_AROUND_CENTER_MEDIAN, center)) ||
       !is_finite_v3(center))
   {
-    return OPERATOR_PASS_THROUGH;
+    return rejected;
   }
   auto *d = MEM_new<ComponentPivotDrag>(__func__);
   d->window = CTX_wm_window(C);
@@ -189,9 +193,11 @@ static wmOperatorStatus component_invoke(bContext *C, wmOperator *op, const wmEv
   std::memcpy(d->projection, d->rv->persmat, sizeof(d->projection));
   copy_v3_v3(d->center, center);
   d->has_axes = ED_view3d_axismeld_component_pivot_axes_get(C, d->axes);
-  d->trigger = event->type;
-  d->modifier = event->modifier;
-  d->toggle = RNA_boolean_get(op->ptr, "toggle");
+  /* The hotbox owns its trigger and mouse release, even if invocation came from a key. */
+  d->trigger = from_menu ? EVENT_NONE : event->type;
+  d->down = !from_menu;
+  d->modifier = from_menu ? wmEventModifierFlag(0) : event->modifier;
+  d->toggle = from_menu || RNA_boolean_get(op->ptr, "toggle");
   const bool zh = BLT_translate_iface() && STRPREFIX(BLT_lang_get(), "zh");
   d->status = zh ?
                   (d->toggle ?
@@ -200,6 +206,11 @@ static wmOperatorStatus component_invoke(bContext *C, wmOperator *op, const wmEv
                   (d->toggle ?
                        "LMB Align  Shift Move  Ctrl Orient  Ctrl+Shift Aim  V/C/X Vertex/Edge/Grid  RMB Reset  Enter Exit  Esc Cancel" :
                        "LMB Align  Shift Move  Ctrl Orient  Ctrl+Shift Aim  V/C/X Vertex/Edge/Grid  RMB Reset  Release to Exit  Esc Cancel");
+  if (from_menu) {
+    d->status = zh ?
+                    "旋转与缩放共用枢轴  左键对齐  Shift 移动  Ctrl 定向  Ctrl+Shift 指向  V/C/X 点/边/网格  右键重置  回车退出  Esc 取消" :
+                    "Rotate/Scale Pivot  LMB Align  Shift Move  Ctrl Orient  Ctrl+Shift Aim  V/C/X Vertex/Edge/Grid  RMB Reset  Enter Exit  Esc Cancel";
+  }
   ED_workspace_status_text(C, d->status);
   d->draw = ED_region_draw_cb_activate(d->type, component_draw, d, REGION_DRAW_POST_PIXEL);
   op->customdata = d;
@@ -324,7 +335,13 @@ static wmOperatorStatus component_modal(bContext *C, wmOperator *op, const wmEve
     const bool owned_key = d.down && !(event->type == key && release);
     const bool owned_mouse = mouse != EVENT_NONE && !(event->type == mouse && release);
     component_cancel(C, op);
-    if (owned_key || owned_mouse) {
+    if (key == EVENT_NONE && owned_mouse) {
+      /* A mouse-only guard needs a real trigger. Reset may interrupt an active drag. */
+      const bool reset_drag = press && event->type == RIGHTMOUSE && mouse != RIGHTMOUSE;
+      axismeld_hotbox_guard_begin(
+          C, mouse, reset_drag ? RIGHTMOUSE : EVENT_NONE, true, reset_drag);
+    }
+    else if (owned_key || owned_mouse) {
       axismeld_hotbox_guard_begin(
           C, key, mouse == EVENT_NONE ? LEFTMOUSE : mouse, owned_key, owned_mouse);
     }
@@ -336,7 +353,7 @@ static wmOperatorStatus component_modal(bContext *C, wmOperator *op, const wmEve
     return stop(OPERATOR_CANCELLED);
   }
   const bool key_up = release && event->type == d.trigger && !d.toggle;
-  if (event->type == d.trigger && !key_up) {
+  if (d.trigger != EVENT_NONE && event->type == d.trigger && !key_up) {
     if (release) {
       d.down = false;
     }
@@ -467,6 +484,12 @@ void VIEW3D_OT_axismeld_component_pivot(wmOperatorType *ot)
   PropertyRNA *toggle = RNA_def_boolean(
       ot->srna, "toggle", false, "Toggle Edit Pivot", "Stay active across successive placements");
   RNA_def_property_flag(toggle, PROP_HIDDEN | PROP_SKIP_SAVE);
+  PropertyRNA *from_menu = RNA_def_boolean(ot->srna,
+                                           "from_menu",
+                                           false,
+                                           "From Menu",
+                                           "Edit the shared rotation and scale pivot until exit");
+  RNA_def_property_flag(from_menu, PROP_HIDDEN | PROP_SKIP_SAVE);
 }
 
 void VIEW3D_OT_axismeld_reset_component_pivot(wmOperatorType *ot)

@@ -25,6 +25,8 @@ void axismeld_preselection_clear(ARegion *region);
 void axismeld_preselection_draw(const bContext *C, ARegion *region);
 struct wmEvent;
 bool axismeld_adjust_gesture_ready(bContext *C, const wmEvent *event);
+/** Only after the originating menu and its release guard have retired. */
+bool axismeld_adjust_menu_ready(bContext *C, const wmEvent *event);
 void axismeld_clear_gesture_prompt(bContext *C, unsigned int owner, const char *message);
 void VIEW3D_OT_axismeld_pivot(wmOperatorType *ot);
 enum eSnapMode : short;

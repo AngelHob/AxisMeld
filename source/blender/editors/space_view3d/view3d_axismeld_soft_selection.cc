@@ -7,6 +7,7 @@
 #include "MEM_guardedalloc.h"
 
 #include "BKE_context.hh"
+#include "BKE_global.hh"
 #include "BKE_lib_id.hh"
 #include "BKE_library.hh"
 #include "BKE_main.hh"
@@ -35,6 +36,7 @@
 #include "DNA_space_types.h"
 #include "BLI_string.hh"
 #include "UI_interface.hh"
+#include "UI_interface_c.hh"
 #include "UI_resources.hh"
 #include "WM_api.hh"
 #include "WM_event_types.hh"
@@ -278,13 +280,10 @@ static wmOperatorStatus soft_modal(bContext *C, wmOperator *op, const wmEvent *e
 }
 }  // namespace
 
-bool axismeld_adjust_gesture_ready(bContext *C, const wmEvent *event)
+static bool adjust_region_ready(bContext *C, const wmEvent *event)
 {
   wmWindow *win = CTX_wm_window(C);
-  if (!ISKEYBOARD(event->type) || ISKEYMODIFIER(event->type) || event->type == EVT_ESCKEY ||
-      event->val != KM_PRESS || (event->flag & WM_EVENT_IS_REPEAT) ||
-      !WM_cursor_modal_is_set_ok(win) || !soft_inside(C, event))
-  {
+  if (!win || !WM_cursor_modal_is_set_ok(win) || !soft_inside(C, event)) {
     return false;
   }
   for (const wmEventHandler &handler : win->runtime->modalhandlers) {
@@ -303,6 +302,32 @@ bool axismeld_adjust_gesture_ready(bContext *C, const wmEvent *event)
   return true;
 }
 
+bool axismeld_adjust_gesture_ready(bContext *C, const wmEvent *event)
+{
+  return event && ISKEYBOARD(event->type) && !ISKEYMODIFIER(event->type) &&
+         event->type != EVT_ESCKEY && event->val == KM_PRESS &&
+         !(event->flag & WM_EVENT_IS_REPEAT) && adjust_region_ready(C, event);
+}
+
+bool axismeld_adjust_menu_ready(bContext *C, const wmEvent *event)
+{
+  /* Deferred INVOKE_DEFAULT receives the window's event state. A modifier may still
+   * be held, but don't claim a new stroke started while waiting for the release. */
+  const wmWindow *win = CTX_wm_window(C);
+  const bScreen *screen = CTX_wm_screen(C);
+  const ARegion *region = CTX_wm_region(C);
+  const RegionView3D *rv = CTX_wm_region_view3d(C);
+  if (!event || !win || !win->active || !screen || !region || !rv ||
+      (screen->active_region && screen->active_region != region) ||
+      !axismeld_view_context_poll(C) || !screen_maya_layout(win) ||
+      CTX_wm_manager(C)->runtime->is_interface_locked || G.moving || rv->smooth_timer ||
+      (rv->rflag & RV3D_NAVIGATING) || event->type == EVT_ESCKEY ||
+      (event->val == KM_PRESS && !ISKEYMODIFIER(event->type)))
+  {
+    return false;
+  }
+  return adjust_region_ready(C, event) && !ui::region_block_find_mouse_over(region, event->xy, true);
+}
 
 void axismeld_clear_gesture_prompt(bContext *C, unsigned int owner, const char *message)
 {

@@ -1271,12 +1271,17 @@ static bool rna_SpaceView3D_axismeld_set_current_asset(View3D *view,
   return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_set_current_asset(C, collection);
 }
 
-static Object *rna_SpaceView3D_axismeld_live_object(View3D *view, bContext *C)
 static bool rna_SpaceView3D_axismeld_has_current_asset(View3D *view, bContext *C)
 {
   return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_current_asset_label(C) != nullptr;
 }
 
+static bool rna_SpaceView3D_axismeld_can_edit_origin(View3D *view, bContext *C)
+{
+  return C && CTX_wm_view3d(C) == view && ED_view3d_axismeld_pivot_target(C) != 0;
+}
+
+static Object *rna_SpaceView3D_axismeld_live_object(View3D *view, bContext *C)
 {
   return C && CTX_wm_view3d(C) == view ? ED_view3d_axismeld_live_object(C) : nullptr;
 }
@@ -6571,7 +6576,12 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   prop = RNA_def_boolean(func, "success", false, "", "The current asset was set or cleared");
   RNA_def_function_return(func, prop);
 
-  func = RNA_def_function(srna, "axismeld_live_object", "rna_SpaceView3D_axismeld_live_object");
+  func = RNA_def_function(srna, "axismeld_can_edit_origin", "rna_SpaceView3D_axismeld_can_edit_origin");
+  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
+  RNA_def_function_ui_description(func, "Check eligibility for editing the active mesh origin");
+  prop = RNA_def_boolean(func, "available", false, "", "An editable origin is selected");
+  RNA_def_function_return(func, prop);
+
   func = RNA_def_function(
       srna, "axismeld_has_current_asset", "rna_SpaceView3D_axismeld_has_current_asset");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
@@ -6579,6 +6589,7 @@ static void rna_def_space_view3d(BlenderRNA *brna)
   prop = RNA_def_boolean(func, "available", false, "", "A current collection asset is set");
   RNA_def_function_return(func, prop);
 
+  func = RNA_def_function(srna, "axismeld_live_object", "rna_SpaceView3D_axismeld_live_object");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
   RNA_def_function_ui_description(func, "Get this view's eligible unselected snap target");
   prop = RNA_def_pointer(func, "object", "Object", "", "Live mesh, or None if unavailable");

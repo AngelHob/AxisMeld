@@ -23,7 +23,7 @@
 {"tools.component_mask.lines.isoparms", "tools.component_mask.lines", "W", "command", "selection.isoparm", 0},
 {"tools.component_mask.lines.trim", "tools.component_mask.lines", "N", "disabled", "", 0},
 {"tools.component_mask.lines.springs", "tools.component_mask.lines", "SE", "disabled", "", 0},
-{"tools.component_mask.pivots.all", "tools.component_mask.pivots", "SW", "disabled", "", 0},
+{"tools.component_mask.pivots.all", "tools.component_mask.pivots", "SW", "command", "selection.mask_shared_pivot", 0},
 {"tools.component_mask.pivots.rotate", "tools.component_mask.pivots", "NW", "disabled", "", 0},
 {"tools.component_mask.pivots.scale", "tools.component_mask.pivots", "NE", "disabled", "", 0},
 {"tools.component_mask.pivots.joint", "tools.component_mask.pivots", "SE", "command", "selection.mask_joint_points", 0},
