@@ -23,6 +23,7 @@
 #include "BLI_rand_c.hh"
 #include "BLI_utildefines_stack.hh"
 #include "BLI_set.hh"
+#include "BLI_string.hh"
 #include "BLI_vector.hh"
 
 #include "BKE_attribute.h"
@@ -31,6 +32,7 @@
 #include "BKE_customdata.hh"
 #include "BKE_deform.hh"
 #include "BKE_editmesh.hh"
+#include "BKE_global.hh"
 #include "BKE_layer.hh"
 #include "BKE_mesh.hh"
 #include "BKE_mesh_wrapper.hh"
@@ -53,11 +55,15 @@
 #include "ED_uvedit.hh"
 #include "ED_view3d.hh"
 
+#include "UI_axismeld_dock.hh"
+
 #include "BLT_translation.hh"
 
 #include "DNA_mesh_types.h"
 #include "DNA_meshdata_types.h"
 #include "DNA_object_types.h"
+#include "DNA_screen_types.h"
+#include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
 
 #include "bmesh_tools.hh"
@@ -67,6 +73,7 @@
 
 #include "DRW_select_buffer.hh"
 
+#include "mesh_axismeld_span.hh"
 #include "mesh_intern.hh" /* Own include. */
 
 namespace blender {
@@ -2983,6 +2990,10 @@ static wmOperatorStatus edbm_select_loop_or_ring_invoke_impl(bContext *C,
 
 static wmOperatorStatus edbm_select_loop_exec(bContext *C, wmOperator *op)
 {
+  /* A directed pick has no replayable native edge index. Normal Undo/Redo uses the mesh. */
+  if (RNA_boolean_get(op->ptr, "axismeld_directed")) {
+    return OPERATOR_CANCELLED;
+  }
   Object *obedit = CTX_data_edit_object(C);
   BMEditMesh *em = BKE_editmesh_from_object(obedit);
   const char *delimit_prop = (em->selectmode & SCE_SELECT_FACE) ? "delimit_face_loop" :
@@ -2991,8 +3002,142 @@ static wmOperatorStatus edbm_select_loop_exec(bContext *C, wmOperator *op)
       C, op, false, BMWDelimitFlag(RNA_enum_get(op->ptr, delimit_prop)));
 }
 
+static bool axismeld_pick_span_ends(bContext *C,
+                                    const wmEvent *event,
+                                    Object *&r_object,
+                                    BMElem *&r_start,
+                                    BMElem *&r_hit)
+{
+  r_object = nullptr;
+  r_start = r_hit = nullptr;
+  if (!event || event->type != LEFTMOUSE || event->val != KM_DBL_CLICK ||
+      event->modifier != KM_SHIFT || event->keymodifier ||
+      !STREQ(U.keyconfigstr, "AxisMeld_Maya_2026") || !CTX_wm_window(C) ||
+      !screen_maya_layout(CTX_wm_window(C)) || CTX_data_mode_enum(C) != CTX_MODE_EDIT_MESH)
+  {
+    return false;
+  }
+
+  const View3D *v3d = CTX_wm_view3d(C);
+  const ARegion *region = CTX_wm_region(C);
+  Object *object = CTX_data_edit_object(C);
+  if (!v3d || !region || region->regiontype != RGN_TYPE_WINDOW || !CTX_wm_region_view3d(C) ||
+      v3d->localvd || ed::mesh::isolate::active_session(v3d) ||
+      (v3d->runtime.flag & V3D_RUNTIME_AXIS_PICK_MASK) != V3D_AXIS_PICK_OFF ||
+      !object || object->type != OB_MESH || object != CTX_data_active_object(C))
+  {
+    return false;
+  }
+
+  ViewContext vc = em_setup_viewcontext(C);
+  if (vc.obedit != object || !vc.em || vc.em->selectmode != vc.scene->toolsettings->selectmode) {
+    return false;
+  }
+  const short mode = vc.em->selectmode;
+  if (!ELEM(mode, SCE_SELECT_VERTEX, SCE_SELECT_EDGE, SCE_SELECT_FACE)) {
+    return false;
+  }
+  const BMesh *bm = BKE_editmesh_bmesh_get(object);
+  const BMEditSelection *last = bm ? bm->selected.last() : nullptr;
+  const char type = mode == SCE_SELECT_VERTEX ? BM_VERT :
+                    mode == SCE_SELECT_EDGE   ? BM_EDGE :
+                                                BM_FACE;
+  /* A first click that toggled the hit off did not append it. Never skip history entries. */
+  if (!last || !last->prev || last->htype != type || last->prev->htype != type ||
+      !last->ele || !last->prev->ele || last->ele == last->prev->ele ||
+      !BM_elem_flag_test(last->ele, BM_ELEM_SELECT) ||
+      !BM_elem_flag_test(last->prev->ele, BM_ELEM_SELECT) ||
+      BM_elem_flag_test(last->ele, BM_ELEM_HIDDEN) ||
+      BM_elem_flag_test(last->prev->ele, BM_ELEM_HIDDEN) ||
+      (type == BM_FACE && reinterpret_cast<BMFace *>(last->ele) != bm->act_face))
+  {
+    return false;
+  }
+
+  const Vector<Base *> bases = BKE_view_layer_array_from_bases_in_edit_mode(
+      *vc.bmain, vc.scene, vc.view_layer, vc.v3d);
+  if (bases.size() != 1 || bases[0]->object != object ||
+      BKE_view_layer_active_base_get(vc.view_layer) != bases[0])
+  {
+    return false;
+  }
+
+  view3d_operator_needs_gpu(C);
+  vc.mval[0] = event->mval[0];
+  vc.mval[1] = event->mval[1];
+  BMVert *vert = nullptr;
+  BMEdge *edge = nullptr;
+  BMFace *face = nullptr;
+  if (!XRAY_FLAG_ENABLED(v3d)) {
+    int index = -1;
+    if (!EDBM_unified_findnearest(&vc, bases, &index, &vert, &edge, &face) || index != 0) {
+      return false;
+    }
+  }
+  else {
+    /* Re-pick the first click without X-Ray cycling to a different element underneath. */
+    float distance = ED_view3d_select_dist_px();
+    if (type == BM_VERT) {
+      vert = EDBM_vert_find_nearest_ex(&vc, &distance, false, false, bases, nullptr);
+    }
+    else if (type == BM_EDGE) {
+      edge = EDBM_edge_find_nearest_ex(&vc, &distance, nullptr, false, false, nullptr, bases, nullptr);
+    }
+    else {
+      face = EDBM_face_find_nearest_ex(
+          &vc, &distance, nullptr, true, false, false, nullptr, bases, nullptr);
+    }
+  }
+
+  BMElem *hit = vert ? reinterpret_cast<BMElem *>(vert) :
+                edge ? reinterpret_cast<BMElem *>(edge) :
+                       reinterpret_cast<BMElem *>(face);
+  if (hit != last->ele) {
+    return false;
+  }
+  r_object = object;
+  r_start = last->prev->ele;
+  r_hit = hit;
+  return true;
+}
+
 static wmOperatorStatus edbm_select_loop_invoke(bContext *C, wmOperator *op, const wmEvent *event)
 {
+  if (RNA_boolean_get(op->ptr, "extend") && !RNA_boolean_get(op->ptr, "deselect") &&
+      !RNA_boolean_get(op->ptr, "toggle") &&
+      !RNA_struct_property_is_set(op->ptr, "object_index") &&
+      !RNA_struct_property_is_set(op->ptr, "edge_index"))
+  {
+    Object *object = nullptr;
+    BMElem *start = nullptr;
+    BMElem *hit = nullptr;
+    if (axismeld_pick_span_ends(C, event, object, start, hit)) {
+      Vector<BMElem *> path;
+      if (ed::mesh::axismeld_plan_span(start, hit, path)) {
+        BMesh *bm = BKE_editmesh_bmesh_get_for_write(object);
+        BMEditMesh *em = BKE_editmesh_from_object(object);
+        bool changed = false;
+        for (BMElem *elem : path) {
+          if (!BM_elem_flag_test(elem, BM_ELEM_SELECT)) {
+            BM_elem_select_set(bm, elem, true);
+            changed = true;
+          }
+        }
+        /* The first click already activated hit. Never select an unrelated native loop
+         * just because this run was already complete. */
+        if (!changed) {
+          return OPERATOR_CANCELLED;
+        }
+        RNA_boolean_set(op->ptr, "axismeld_directed", true);
+        EDBM_selectmode_flush(bm, em->selectmode);
+        BM_select_history_validate(bm);
+        EDBM_uvselect_clear(bm);
+        DEG_id_tag_update(object->data, ID_RECALC_SELECT);
+        WM_event_add_notifier(C, NC_GEOM | ND_SELECT, object->data);
+        return OPERATOR_FINISHED;
+      }
+    }
+  }
   return edbm_select_loop_or_ring_invoke_impl(C, op, event);
 }
 
@@ -3012,9 +3157,12 @@ static wmOperatorStatus edbm_select_ring_invoke(bContext *C, wmOperator *op, con
 }
 
 static bool edbm_select_loop_poll_property(const bContext *C,
-                                           wmOperator * /*op*/,
+                                           wmOperator * op,
                                            const PropertyRNA *prop)
 {
+  if (op && op->ptr && RNA_boolean_get(op->ptr, "axismeld_directed")) {
+    return false;
+  }
   Object *obedit = CTX_data_edit_object(C);
   BMEditMesh *em = BKE_editmesh_from_object(obedit);
   const char *prop_id = RNA_property_identifier(prop);
@@ -3086,6 +3234,9 @@ void MESH_OT_loop_select(wmOperatorType *ot)
                     "Face Loop Delimit",
                     "Delimit face loop selection");
 
+  PropertyRNA *directed = RNA_def_boolean(
+      ot->srna, "axismeld_directed", false, "Directed Loop", "Extended from two picked components");
+  RNA_def_property_flag(directed, PROP_HIDDEN | PROP_SKIP_SAVE);
   edbm_select_loop_or_ring_properties(ot);
 }
 

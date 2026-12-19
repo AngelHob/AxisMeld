@@ -69,6 +69,7 @@ set(SRC
 
   editmesh_axismeld_partition.hh
   mesh_axismeld_join.hh
+  mesh_axismeld_span.hh
   mesh_intern.hh
 )
 
