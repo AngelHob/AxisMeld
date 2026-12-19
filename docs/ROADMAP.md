@@ -2,6 +2,10 @@
 
 [主界面与建模接手指南](development/2026-12-20-workflow-guide.md) · [当前问题](CURRENT_ISSUES.md) · [待验场景](development/2026-12-19-interaction-worklist.md)
 
+## 2026-12-20 · R242–R244 · 轮廓角点微调和从热盒添加工具（开发中）
+
+- [角点微调](development/2026-12-20-polygonadjust.md)、[从热盒添加到工具架](development/2026-12-20-shelfhotbox.md)和[解除镜头绑定](development/2026-12-20-cameralinks.md)保留旧手势和数据操作边界。
+
 ## 2026-12-20 · R238–R241 · 多边形退点、工具架和摄影机关系（开发中）
 
 - [退回落点](development/2026-12-20-polygonundo.md)、[工具架来源](development/2026-12-20-toolboxdrag.md)、[摄影机标记](development/2026-12-20-cameraeditor.md)和[紧凑搜索](development/2026-12-20-command-compact.md)待分项验证。

@@ -6,6 +6,7 @@ Names of user objects, bones, paths and feature-set authors are not catalog keys
 """
 
 ZH_HANS = {
+    'Click corners, middle-drag a nearby corner or drag elsewhere to adjust the last corner, Backspace/Delete or Ctrl-Z to undo a corner, Enter to create, Esc to cancel': '单击放置角点，中键拖动附近角点或在空白处微调上一点，退格键、Delete 或 Ctrl+Z 撤回一点，回车创建，Esc 取消',
     'Camera Markers (Frame Switching)...': '摄影机与时间标记（按帧切换）…',
     'Camera Markers (Frame Switching)': '摄影机与时间标记（按帧切换）',
     'Go to a timeline marker or bind the active camera for scene and render camera cuts': '定位到时间标记，或绑定活动摄影机以按帧切换场景和渲染镜头',

@@ -125,6 +125,7 @@ struct HotboxData : HotboxVisual {
   bool mouse_moved_since_press = false;
   /* An explicit click on a command in an already posted Space zone. */
   std::string zone_click_id;
+  std::string shelf_row, shelf_owner;
   int menu_press_xy[2] = {};
   /* Layout can move the directory when a cascade fits inward. Keep the original hit box. */
   MenuRect pressed_directory{};
@@ -3477,6 +3478,56 @@ static wmOperatorStatus tool_modal(bContext *C, wmOperator *op, const wmEvent *e
   return OPERATOR_RUNNING_MODAL;
 }
 
+/* A direct list click owns both releases. Never enter command dispatch, even if
+ * a changed catalog or a hidden shelf now prevents adding the button. */
+static wmOperatorStatus shelf_click(bContext *C, wmOperator *op, const wmEvent *event)
+{
+  auto &data = *static_cast<HotboxData *>(op->customdata);
+  if (event->type == data.trigger && event->val == KM_RELEASE) {
+    return close_guard(C, op, false);
+  }
+  const bool release = event->type == LEFTMOUSE && event->val == KM_RELEASE;
+  if (release) {
+    data.active_mouse = 0;
+  }
+  if (!release && !ISMOUSE_MOTION(event->type)) {
+    if (event->type != data.trigger &&
+        (event->val == KM_PRESS ||
+         (event->val == KM_RELEASE &&
+          ELEM(event->type, EVT_LEFTCTRLKEY, EVT_RIGHTCTRLKEY, EVT_LEFTSHIFTKEY, EVT_RIGHTSHIFTKEY))))
+    {
+      return close_guard(C, op, true);
+    }
+    return OPERATOR_RUNNING_MODAL;
+  }
+  const float x = (event->xy[0] - data.region->winrct.xmin) / data.scale;
+  const float y = (event->xy[1] - data.region->winrct.ymin) / data.scale;
+  const MenuRect *rect = hit_menu_rect(data.menu_layout, x, y);
+  if (event->modifier != (KM_CTRL | KM_SHIFT) || WM_event_drag_test(event, data.menu_press_xy) ||
+      !rect || !rect->interactive || rect->option_box || rect->id != data.shelf_row ||
+      rect->owner != data.shelf_owner)
+  {
+    return close_guard(C, op, true);
+  }
+  if (!release) {
+    return OPERATOR_RUNNING_MODAL;
+  }
+  const MenuNode *node = hotbox_find_node(data.snapshot.menus, data.shelf_row);
+  wmOperatorType *ot = WM_operatortype_find("AXISMELD_OT_hotbox_shelf", true);
+  if (!node || !ot || !ui::axismeld_shelf_visible(data.window)) {
+    BKE_report(CTX_wm_reports(C), RPT_WARNING, "Use a static command with the main shelf visible");
+    return close_guard(C, op, true);
+  }
+  PointerRNA props = WM_operator_properties_create_ptr(ot);
+  RNA_string_set(&props, "row", data.shelf_row.c_str());
+  RNA_string_set(&props, "owner", data.shelf_owner.c_str());
+  RNA_string_set(&props, "command", node->command.c_str());
+  const wmOperatorStatus result = close_guard(C, op, true);
+  WM_operator_name_call_ptr(C, ot, wm::OpCallContext::ExecDefault, &props, nullptr);
+  WM_operator_properties_free(&props);
+  return result;
+}
+
 static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   auto &data = *static_cast<HotboxData *>(op->customdata);
@@ -3523,6 +3574,9 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
   }
   if (previous_escape) {
     return OPERATOR_RUNNING_MODAL;
+  }
+  if (!data.shelf_row.empty()) {
+    return shelf_click(C, op, event);
   }
   data.state.advance(BLI_time_now_seconds());
   if (event->type == TIMER && event->customdata == data.timer && data.active_mouse &&
@@ -3649,6 +3703,19 @@ static wmOperatorStatus modal(bContext *C, wmOperator *op, const wmEvent *event)
     data.press_position[1] = y;
     data.pending_leaf.clear();
     data.zone_click_id.clear();
+    if (event->type == LEFTMOUSE && event->modifier == (KM_CTRL | KM_SHIFT) &&
+        ISKEYBOARD(data.trigger) && screen_maya_layout(data.window) && !data.open_path.empty() &&
+        (data.open_path.front().starts_with("common.") ||
+         data.open_path.front().starts_with("modeling.")) &&
+        rect.native_menu && !rect.native_menu_standalone && !rect.direction_label &&
+        !rect.option_box && !rect.companion && !rect.owner.empty() && node &&
+        node->enabled && node->kind == MenuKind::Command)
+    {
+      data.shelf_row = item;
+      data.shelf_owner = rect.owner;
+      data.dwell.clear();
+      return OPERATOR_RUNNING_MODAL;
+    }
     if (data.in_outer_zone() && active_radial_menu(data) && rect.direction_label && node &&
         node->enabled && node->kind == MenuKind::Command)
     {

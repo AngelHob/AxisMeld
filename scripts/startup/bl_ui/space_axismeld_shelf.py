@@ -359,6 +359,38 @@ class AXISMELD_OT_shelf_drop(_Shelf, Operator):
                                  move_from=source[0] if route == 'move' else None)
 
 
+class AXISMELD_OT_hotbox_shelf(_Shelf, Operator):
+    bl_idname = 'axismeld.hotbox_shelf'
+    bl_label = 'Add to Shelf'
+
+    row: StringProperty(options=_hidden)
+    owner: StringProperty(options=_hidden)
+    command: StringProperty(options=_hidden)
+
+    def execute(self, context):
+        from axismeld.maya_menu_catalog import MAYA_SHELF_ROWS
+
+        entry = MAYA_SHELF_ROWS.get(self.row)
+        key = '#' + entry[1] if entry else ''
+        node = _COMMANDS.get(key, {})
+        kind = node.get('kind')
+        identity = node.get('command') if kind == 'command' else node.get('action_key')
+        token = menubar_runtime.source_token(context)
+        if (not entry or entry[0] != self.owner or entry[2] != self.command or
+                not token or key not in _ALLOWED or identity != self.command or
+                not menubar_runtime.available(context, kind, identity, token)[0]):
+            self.report({'WARNING'}, _t(context, 'Use a static command with the main shelf visible',
+                                        '请显示主工具架并选择可用的固定命令'))
+            return {'CANCELLED'}
+        tab = active(context)
+        if _problem:
+            self.report({'WARNING'}, _t(context, 'Shelf unchanged. ', '工具架未更改。') + _problem)
+            return {'CANCELLED'}
+        return bpy.ops.axismeld.shelf_drop('EXEC_DEFAULT', False, key=key, destination=tab,
+                                           route='add', drag_token=_drag_token(tab))
+
+
+
 class AXISMELD_OT_shelf_tab(_Shelf, Operator):
     bl_idname = 'axismeld.shelf_tab'
     bl_label = 'Select Shelf'
@@ -1685,6 +1717,7 @@ classes = (AXISMELD_OT_shelf_tab, AXISMELD_OT_shelf_drop, AXISMELD_OT_shelf_edit
            AXISMELD_OT_shelf_appearance, AXISMELD_OT_shelf_popup_command, AXISMELD_OT_shelf_bindings,
            AXISMELD_OT_shelf_position, AXISMELD_OT_shelf_targets, AXISMELD_OT_shelf_jump,
            AXISMELD_OT_shelf_find_copy,
+           AXISMELD_OT_hotbox_shelf,
            *(_add_menu(i) for i in range(len(_ADD_GROUPS))), AXISMELD_MT_shelf_add,
            AXISMELD_MT_shelf_button, AXISMELD_MT_shelf_items, AXISMELD_MT_shelf_copy, AXISMELD_MT_shelf_pages,
            AXISMELD_MT_shelf_navigation, AXISMELD_OT_shelf_view, AXISMELD_MT_shelf_view, AXISMELD_MT_shelf)

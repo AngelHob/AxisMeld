@@ -11309,6 +11309,11 @@ static ARegion *shelf_region(wmWindow *win, const bool include_hidden = false)
   return nullptr;
 }
 
+bool axismeld_shelf_visible(wmWindow *win)
+{
+  return win && !win->parent && shelf_region(win) != nullptr;
+}
+
 static int shelf_insertion_index(ARegion *region, const wmEvent *event)
 {
   int index = -1;

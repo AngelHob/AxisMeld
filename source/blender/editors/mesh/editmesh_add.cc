@@ -10,6 +10,8 @@
 #include <cstdarg>
 #include <memory>
 
+#include "MEM_guardedalloc.h"
+
 #include "BLI_math_geom_c.hh"
 #include "BLI_math_matrix_c.hh"
 #include "BLI_math_vector.hh"
@@ -32,6 +34,7 @@
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
+#include "DNA_userdef_types.h"
 #include "DNA_view3d_types.h"
 
 #include "DEG_depsgraph.hh"
@@ -49,6 +52,7 @@
 #include "RNA_define.hh"
 
 #include "WM_api.hh"
+#include "WM_event_types.hh"
 #include "WM_tool_handoff.hh"
 #include "WM_types.hh"
 
@@ -499,6 +503,109 @@ static wmOperatorStatus axismeld_polygon_invoke(bContext *C, wmOperator *op, con
   return OPERATOR_RUNNING_MODAL;
 }
 
+/* The polyline may reallocate its points during navigation. Only keep the index. */
+struct PolygonCornerDrag {
+  int index = -1;
+  int press_xy[2];
+  int2 original;
+  bool moved = false;
+};
+
+static bool axismeld_polygon_adjust(bContext *C,
+                                    wmOperator *op,
+                                    wmGesture &gesture,
+                                    const wmEvent &event,
+                                    const bool undo_point)
+{
+  auto *drag = static_cast<PolygonCornerDrag *>(gesture.user_data.data);
+  const bool middle = event.type == MIDDLEMOUSE;
+  const bool inside = BLI_rcti_isect_pt_v(&gesture.winrct, event.xy);
+  auto *xy = static_cast<short (*)[2]>(gesture.customdata);
+  if (!drag || drag->index < 0) {
+    if (!middle || event.val != KM_PRESS || event.modifier || event.keymodifier != EVENT_NONE ||
+        gesture.move || !inside || gesture.points < 1)
+    {
+      return false;
+    }
+    if (!drag) {
+      drag = MEM_new<PolygonCornerDrag>(__func__);
+      gesture.user_data.data = drag;
+      gesture.user_data.free_fn = [](void *data) {
+        MEM_delete(static_cast<PolygonCornerDrag *>(data));
+      };
+    }
+    const int2 mouse(event.xy[0] - gesture.winrct.xmin, event.xy[1] - gesture.winrct.ymin);
+    drag->index = gesture.points - 1;
+    float best = 10.0f * UI_SCALE_FAC;
+    best *= best;
+    for (int i = gesture.points - 1; i >= 0; i--) {
+      const float dx = float(mouse.x - xy[i][0]), dy = float(mouse.y - xy[i][1]);
+      const float distance = dx * dx + dy * dy;
+      if (distance < best) {
+        drag->index = i;
+        best = distance;
+      }
+    }
+    drag->original = int2(xy[drag->index][0], xy[drag->index][1]);
+    drag->press_xy[0] = event.xy[0];
+    drag->press_xy[1] = event.xy[1];
+    drag->moved = false;
+    return true;
+  }
+
+  const bool release = middle && event.val == KM_RELEASE;
+  const bool interrupt = undo_point || ELEM(event.type, EVT_MODAL_MAP, WINDEACTIVATE) ||
+                         (middle && event.val == KM_PRESS);
+  if (!interrupt && !release && !ISMOUSE_MOTION(event.type)) {
+    return false;
+  }
+
+  drag->moved |= !interrupt && WM_event_drag_test(&event, drag->press_xy);
+  int2 point = drag->original;
+  if (drag->moved && !interrupt && inside) {
+    const int2 candidate = point + int2(event.xy[0] - drag->press_xy[0],
+                                        event.xy[1] - drag->press_xy[1]);
+    if (candidate.x >= 0 && candidate.y >= 0 && candidate.x <= SHRT_MAX &&
+        candidate.y <= SHRT_MAX && candidate.x <= BLI_rcti_size_x(&gesture.winrct) &&
+        candidate.y <= BLI_rcti_size_y(&gesture.winrct))
+    {
+      point = candidate;
+    }
+  }
+  short *corner = xy[drag->index];
+  corner[0] = short(point.x);
+  corner[1] = short(point.y);
+  if (release && point != drag->original) {
+    Vector<int2> path;
+    for (int i = 0; i < gesture.points; i++) {
+      path.append(int2(xy[i][0], xy[i][1]));
+    }
+    if ((gesture.points == 2 && path[0] == path[1]) ||
+        (gesture.points >= 3 && !axismeld_polygon_simple(path)))
+    {
+      corner[0] = short(drag->original.x);
+      corner[1] = short(drag->original.y);
+      BKE_report(op->reports,
+                 RPT_WARNING,
+                 "Draw a simple outline without overlapping or flat corners");
+    }
+  }
+  /* Keep the trailing preview on the last committed corner until ordinary motion resumes. */
+  gesture.mval = int2(xy[gesture.points - 1][0], xy[gesture.points - 1][1]);
+  if (!interrupt && gesture.points == 1) {
+    /* A single moving corner needs a stationary endpoint for the dashed preview. */
+    gesture.mval = drag->original;
+  }
+  if (release && inside) {
+    gesture.mval = int2(event.xy[0] - gesture.winrct.xmin, event.xy[1] - gesture.winrct.ymin);
+  }
+  CTX_wm_screen(C)->do_draw_gesture = true;
+  if (release || interrupt) {
+    drag->index = -1;
+  }
+  return !interrupt;
+}
+
 static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, const wmEvent *event)
 {
   auto *gesture = static_cast<wmGesture *>(op->customdata);
@@ -512,10 +619,13 @@ static wmOperatorStatus axismeld_polygon_modal(bContext *C, wmOperator *op, cons
   }
   /* Only raw presses reach this branch. Respect remapped Gesture Polyline actions.
    * Space-move needs its last point as a stable translation anchor until release. */
-  if (event->val == KM_PRESS && event->keymodifier == EVENT_NONE &&
-      ((!event->modifier && ELEM(event->type, EVT_BACKSPACEKEY, EVT_DELKEY)) ||
-       (event->modifier == KM_CTRL && event->type == EVT_ZKEY)))
-  {
+  const bool undo_point = event->val == KM_PRESS && event->keymodifier == EVENT_NONE &&
+                          ((!event->modifier && ELEM(event->type, EVT_BACKSPACEKEY, EVT_DELKEY)) ||
+                           (event->modifier == KM_CTRL && event->type == EVT_ZKEY));
+  if (gesture && axismeld_polygon_adjust(C, op, *gesture, *event, undo_point)) {
+    return OPERATOR_RUNNING_MODAL;
+  }
+  if (undo_point) {
     if (!gesture || gesture->move || (event->flag & WM_EVENT_IS_REPEAT)) {
       return OPERATOR_RUNNING_MODAL;
     }
@@ -591,8 +701,8 @@ void MESH_OT_axismeld_create_polygon(wmOperatorType *ot)
 {
   ot->name = "Create Polygon";
   ot->idname = "MESH_OT_axismeld_create_polygon";
-  ot->description = "Click corners, Backspace/Delete or Ctrl-Z to undo a corner, Enter to create, "
-                    "Esc to cancel";
+  ot->description = "Click corners, middle-drag a nearby corner or drag elsewhere to adjust the last "
+                    "corner, Backspace/Delete or Ctrl-Z to undo a corner, Enter to create, Esc to cancel";
   ot->poll = axismeld_polygon_poll;
   ot->invoke = axismeld_polygon_invoke;
   ot->modal = axismeld_polygon_modal;

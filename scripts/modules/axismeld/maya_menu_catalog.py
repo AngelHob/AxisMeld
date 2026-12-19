@@ -188,6 +188,8 @@ LIVE_INDICATORS = {
 MAYA_ROW_INDICATORS = {}
 MAYA_ADAPTATION_REASONS = {}
 MAYA_ROW_IDS = set()
+# Normalized list ID -> (direct menu, original menubar row ID, body command).
+MAYA_SHELF_ROWS = {}
 
 
 def _walk(nodes):
@@ -484,6 +486,7 @@ def rebuild_maya_menus(roots, node):
     MAYA_ROW_INDICATORS.clear()
     MAYA_ADAPTATION_REASONS.clear()
     MAYA_ROW_IDS.clear()
+    MAYA_SHELF_ROWS.clear()
 
     def convert(reference, root_id, parent_id=''):
         kind = reference['kind']
@@ -709,6 +712,9 @@ def rebuild_maya_menus(roots, node):
             raise ValueError('Duplicate normalized Maya node ID: ' + result['id'])
         used_ids.add(result['id'])
         MAYA_ROW_IDS.add(result['id'])
+        if (root_id.startswith(('common.', 'modeling.')) and parent_id and
+                result['kind'] == 'command' and result['command']):
+            MAYA_SHELF_ROWS[result['id']] = (parent_id, reference['id'], result['command'])
         return result
 
     for reference in REFERENCE_MENUS:

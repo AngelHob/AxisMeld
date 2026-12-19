@@ -50,6 +50,9 @@ std::optional<bool> channel_drag_selection(const Button *but);
 /** Passive panel animation, never an active drag or button interaction. */
 bool panel_handler_is_animating(const wmEventHandler_UI &handler);
 
+/** Only the visible main-window shelf is a destination for hotbox clicks. */
+bool axismeld_shelf_visible(wmWindow *win);
+
 /* Defer active-sidebar collapse until release. A drag or cancel must not
  * touch the original sidebar geometry. */
 bool dock_is_category(bContext *C, ARegion *region, const Button *but);
