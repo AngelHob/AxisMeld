@@ -5,7 +5,7 @@
 from math import isfinite
 
 import bpy
-from bpy.props import BoolProperty
+from bpy.props import BoolProperty, StringProperty
 from bpy.types import Operator
 
 from .custom_axis import text
@@ -60,6 +60,30 @@ def allowed(context, freeze):
                 for obj in objects))
 
 
+def _targets(objects):
+    return tuple(sorted((obj.session_uid, obj.data.session_uid, obj.name, obj.rotation_mode,
+                         tuple(tuple(getattr(obj, key)) for key, _ in _channels(obj)))
+                        for obj in objects))
+
+
+def channel_source(context):
+    """Short-lived context stamp shared by the channel popup and its child menu."""
+    from hashlib import sha256
+    from bl_ui import space_axismeld_dock as dock
+
+    if (context.mode != 'OBJECT' or context.window_manager.is_interface_locked or
+            not context.area or context.area.type != 'VIEW_3D'):
+        return ''
+    token = dock._channel_token(context)
+    if not token or token in dock._scrub_preview or not allowed(context, True):
+        return ''
+    stamp = (token, dock._channel_view(context, token), context.workspace.session_uid,
+             context.space_data.as_pointer(), context.view_layer.as_pointer(),
+             dock._current(context.area), context.area.axismeld_channel_detached,
+             _targets(context.selected_objects))
+    return sha256(repr(stamp).encode('utf-8')).hexdigest()
+
+
 def _snapshot(context, freeze):
     from .menubar_runtime import source_token
 
@@ -79,10 +103,7 @@ def _snapshot(context, freeze):
     if any(obj in objects for inst in bpy.data.objects if inst.instance_collection
            for obj in inst.instance_collection.all_objects):
         return None
-    targets = tuple(sorted((obj.session_uid, obj.data.session_uid, obj.name, obj.rotation_mode,
-                            tuple(tuple(getattr(obj, key)) for key, _ in _channels(obj)))
-                           for obj in objects))
-    return token, freeze, context.active_object.session_uid, targets
+    return token, freeze, context.active_object.session_uid, _targets(objects)
 
 
 class AXISMELD_OT_transform_options(Operator):
@@ -90,12 +111,17 @@ class AXISMELD_OT_transform_options(Operator):
     bl_label = 'Transform Channels'
     bl_options = {'INTERNAL', 'UNDO'}
 
+    channel_source: StringProperty(options={'HIDDEN', 'SKIP_SAVE'})
     freeze: BoolProperty(options={'HIDDEN', 'SKIP_SAVE'})
     location: BoolProperty(name='Translation', default=True, options={'SKIP_SAVE'})
     rotation: BoolProperty(name='Rotation', default=True, options={'SKIP_SAVE'})
     scale: BoolProperty(name='Scale', default=True, options={'SKIP_SAVE'})
 
     def invoke(self, context, event):
+        self._channel = self.channel_source
+        if self._channel and (not self.freeze or self._channel != channel_source(context)):
+            self.report({'WARNING'}, text(context, 'Reopen the Channel Box menu.', '请重新打开通道盒菜单。'))
+            return {'CANCELLED'}
         self._stamp = _snapshot(context, self.freeze)
         if not self._stamp:
             self.report({'WARNING'}, text(context, 'Select independent, unlocked static meshes.',
@@ -133,7 +159,8 @@ class AXISMELD_OT_transform_options(Operator):
         if not any(enabled):
             self.report({'WARNING'}, text(context, 'Choose at least one channel.', '请至少选择一组通道。'))
             return {'CANCELLED'}
-        if not stamp or stamp != _snapshot(context, self.freeze):
+        if (not stamp or (self._channel and self._channel != channel_source(context)) or
+                stamp != _snapshot(context, self.freeze)):
             self.report({'WARNING'}, text(context, 'Selection or transforms changed. Confirm again.',
                                            '选择或变换已改变，请重新确认。'))
             return {'CANCELLED'}

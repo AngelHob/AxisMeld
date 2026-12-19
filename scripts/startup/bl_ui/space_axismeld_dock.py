@@ -1154,6 +1154,14 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
                 stamp_time = action in {'KEY_ALL', 'BREAKDOWN', 'BREAKDOWN_ALL'}
                 op.targets = _all_key_targets(context, targets) if stamp_time else targets
         op.token, op.mask, op.display = token, mask, repr(view)
+    if clicked is not None and context.mode == 'OBJECT':
+        from axismeld import transform_options
+        source = transform_options.channel_source(context)
+        row = layout.row()
+        row.enabled = bool(source)
+        row.context_string_set('axismeld_freeze_source', source)
+        row.menu('VIEW3D_MT_axismeld_channel_freeze', translate=False,
+                 text=_t(context, 'Freeze Transformations (Selected Meshes)', '冻结变换（所选网格）'))
     if section in {'ALL', 'CHANNELS'}:
         from axismeld import connection_editor
         connection_editor.draw_break(layout, context, token, view, mask)
@@ -1203,6 +1211,28 @@ def _channel_menu(layout, context, clicked=None, *, section='ALL'):
             en, zh = 'Select Visible Channels', '选择可见通道'
         op = row.operator('axismeld.select_channel', text=_t(context, en, zh), translate=False)
         op.token, op.row, op.display = token, index, repr(view)
+
+
+class VIEW3D_MT_axismeld_channel_freeze(Menu):
+    bl_label = 'Freeze Transformations'
+
+    def draw(self, context):
+        from axismeld import transform_options
+        from .space_axismeld_layout import _t
+
+        source = getattr(context, 'axismeld_freeze_source', '')
+        if not source or source != transform_options.channel_source(context):
+            return
+        layout = self.layout
+        layout.operator_context = 'INVOKE_REGION_WIN'
+        for en, zh, flags in (('Translation…', '平移…', (True, False, False)),
+                              ('Rotation…', '旋转…', (False, True, False)),
+                              ('Scale…', '缩放…', (False, False, True)),
+                              ('All…', '全部…', (True, True, True))):
+            op = layout.operator('axismeld.transform_options', text=_t(context, en, zh), translate=False)
+            op.channel_source = source
+            op.freeze = True
+            op.location, op.rotation, op.scale = flags
 
 
 class VIEW3D_MT_axismeld_channel_groups(Menu):
@@ -3044,6 +3074,7 @@ classes = (
     AXISMELD_OT_channel_scrub,
     AXISMELD_OT_copy_channels,
     AXISMELD_OT_channel_action,
+    VIEW3D_MT_axismeld_channel_freeze,
     VIEW3D_MT_axismeld_channel_groups,
     VIEW3D_MT_axismeld_channel_actions,
     VIEW3D_MT_axismeld_channel_select,
